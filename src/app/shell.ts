@@ -2,8 +2,8 @@
  * What features may use from the shell. Together with the types in `./extensions`, this is the only
  * part of `src/app` that a feature imports.
  */
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
@@ -12,6 +12,7 @@ import { showToast } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
 
+export { ErrorBoundary } from './ErrorBoundary';
 export { Screen } from './Screen';
 
 /** Everything features have plugged into one place, in order. */
@@ -86,13 +87,51 @@ export const useShellStore = create<ShellState>((set) => ({
 export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
   `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
 
-/** Opens and closes the sheet. Its state is the address, so Back closes it. */
+/** Kept with each sheet's entry in the browser history, to leave without piling up entries. */
+interface SheetEntry {
+  /** Presses of Back from here to the bare plot. 0 when it is not underneath. */
+  toPlot: number;
+  /** The same sheet without its action is one press of Back away. */
+  overSheet?: boolean;
+}
+
+/**
+ * Opens and closes the sheet. Its state is the address, so Back closes it, and so does its cross:
+ * both end at the same entry of the history.
+ */
 export function useSheet() {
   const navigate = useNavigate();
+  const { pathname, state, key } = useLocation();
+  const here = state as SheetEntry | null;
+  const isOpen = /^\/plot\/(bed|tree|structure|area)\//.test(pathname);
+  // Going back takes a moment. A second tap in the meantime must not go back twice.
+  const left = useRef<string | null>(null);
+  const goBack = (steps: number) => {
+    if (left.current === key) return;
+    left.current = key;
+    navigate(-steps);
+  };
+
   return {
-    open: (target: MapTarget, options: { action?: string; replace?: boolean } = {}) =>
-      navigate(sheetPath(target, options.action), { replace: options.replace }),
-    close: () => navigate('/plot', { replace: true }),
+    /** Shows something, in place of what the sheet shows now. `action` opens its choices. */
+    open: (target: MapTarget, { action }: { action?: string } = {}) =>
+      navigate(sheetPath(target, action), {
+        replace: isOpen,
+        state: { toPlot: isOpen ? (here?.toPlot ?? 0) : pathname === '/plot' ? 1 : 0 },
+      }),
+    close: () => {
+      if (here?.toPlot) goBack(here.toPlot);
+      else navigate('/plot', { replace: true });
+    },
+    /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
+    openAction: (target: MapTarget, action: string) =>
+      navigate(sheetPath(target, action), {
+        state: { toPlot: here?.toPlot ? here.toPlot + 1 : 0, overSheet: true },
+      }),
+    closeAction: (target: MapTarget) => {
+      if (here?.overSheet) goBack(1);
+      else navigate(sheetPath(target), { replace: true, state: here });
+    },
   };
 }
 

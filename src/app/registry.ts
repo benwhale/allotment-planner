@@ -1,4 +1,5 @@
 /** Finds what features export. Nothing here names a feature. */
+import { localKey } from '../env';
 import type { AppRoute, Extensions } from './extensions';
 
 type RouteModule = { routes?: AppRoute[] };
@@ -10,7 +11,7 @@ const extensionModules = import.meta.glob<ExtensionModule>('../features/*/extens
   eager: true,
 });
 
-const EXAMPLES_KEY = 'allotment-examples';
+const EXAMPLES_KEY = localKey('examples');
 const isExample = (path: string) => path.includes('/features/example/');
 
 /** The example feature stays out of the app unless this device turns it on in the gallery. */

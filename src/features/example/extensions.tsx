@@ -92,13 +92,9 @@ export const sheetActions: SheetAction[] = [
     appliesTo: 'bed',
     label: 'Example weeded',
     icon: FlaskConical,
-    run: async ({ target }) => {
-      const date = new Date().toISOString().slice(0, 10);
-      const { historyId } = await repo.add('amendments', {
-        bedId: target.id,
-        date,
-        kind: 'weeded',
-      });
+    run: async ({ target, today }) => {
+      const weeded = { bedId: target.id, date: today, kind: 'weeded' } as const;
+      const { historyId } = await repo.add('amendments', weeded, 'Example weeding');
       toastUndo('Example weeding logged', historyId);
     },
   },

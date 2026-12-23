@@ -9,18 +9,20 @@ import {
   type ImportProblem,
   readBackup,
   repo,
+  usePlot,
   useSetting,
 } from '@/db';
-import { yearOf } from '@/domain/dates';
+import { DEFAULT_TIME_ZONE, dateInZone, yearOf } from '@/domain/dates';
 import { formatDay } from '@/domain/reasons';
+import type { ISODate } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/Dialog';
 import { formatAgo, plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
 
-async function makeFile(): Promise<File> {
+async function makeFile(today: ISODate): Promise<File> {
   const backup = await exportBackup(db, Date.now());
-  const name = `allotment-backup-${backup.exportedAt.slice(0, 10)}.json`;
+  const name = `allotment-backup-${today}.json`;
   return new File([JSON.stringify(backup)], name, { type: 'application/json' });
 }
 
@@ -48,14 +50,17 @@ export function BackupSection() {
   const last = useSetting('lastBackupAt');
   const today = useToday();
   const picker = useRef<HTMLInputElement>(null);
+  const zone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;
+  // The file stays while the dialog slides away, so that its words do not change on the way.
   const [chosen, setChosen] = useState<BackupContents | null>(null);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const save = async (how: 'download' | 'share') => {
     setError(undefined);
     try {
-      const file = await makeFile();
+      const file = await makeFile(today);
       if (how === 'share') await navigator.share({ files: [file], title: 'Allotment backup' });
       else download(file);
       await repo.setSetting('lastBackupAt', Date.now());
@@ -71,6 +76,7 @@ export function BackupSection() {
     setError(undefined);
     try {
       setChosen(readBackup(await file.text()));
+      setAsking(true);
     } catch (e) {
       setError(e instanceof ImportError ? problems[e.problem] : 'That file could not be read.');
     }
@@ -86,11 +92,11 @@ export function BackupSection() {
       setError('The backup could not be restored. Nothing was changed.');
     } finally {
       setBusy(false);
-      setChosen(null);
+      setAsking(false);
     }
   };
 
-  const date = chosen?.exportedAt.slice(0, 10) ?? today;
+  const date = chosen ? dateInZone(Date.parse(chosen.exportedAt), zone) : today;
   const exported =
     yearOf(date) === yearOf(today) ? formatDay(date) : `${formatDay(date)} ${yearOf(date)}`;
 
@@ -136,8 +142,8 @@ export function BackupSection() {
       )}
       <StorageStatus />
       <ConfirmDialog
-        open={chosen !== null}
-        onClose={() => setChosen(null)}
+        open={asking}
+        onClose={() => setAsking(false)}
         onConfirm={() => void restore()}
         title="Replace what’s here?"
         confirmLabel="Replace with backup"

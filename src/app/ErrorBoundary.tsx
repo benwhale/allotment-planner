@@ -27,9 +27,12 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
     if (!error) return this.props.children;
     if (this.props.inline) {
       return (
-        <p role="alert" className="text-small text-alert">
-          This part could not be shown. ({error.message})
-        </p>
+        <div role="alert" className="flex items-center gap-3 text-small text-alert">
+          <p className="min-w-0 flex-1">This part could not be shown. ({error.message})</p>
+          <Button variant="secondary" onClick={() => this.setState({ error: null })}>
+            Try again
+          </Button>
+        </div>
       );
     }
     return <ErrorScreen error={error} />;

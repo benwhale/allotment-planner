@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   type ReactNode,
   useCallback,
@@ -52,8 +52,9 @@ export interface BottomSheetProps {
 }
 
 /**
- * A sheet with three heights that leaves the page behind it usable. It can be dragged, and the
- * handle is also a button. On a wide screen it is a panel down the right-hand side.
+ * A sheet with three heights that leaves the page behind it usable. Its header can be dragged,
+ * flicked or tapped, and has a button that does the same. On a wide screen it is a panel down the
+ * right-hand side.
  */
 export function BottomSheet(props: BottomSheetProps) {
   const wide = useWide();
@@ -61,7 +62,18 @@ export function BottomSheet(props: BottomSheetProps) {
 }
 
 function SidePanel({ open, onClose, title, peek, onHeightChange, children }: BottomSheetProps) {
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => onHeightChange?.(0), [onHeightChange]);
+  // The panel takes the focus and gives it back, as the sheet on a phone does.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | SVGElement | null;
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      const isLost = !document.activeElement || document.activeElement === document.body;
+      if (isLost && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -73,8 +85,10 @@ function SidePanel({ open, onClose, title, peek, onHeightChange, children }: Bot
   if (!open) return null;
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       aria-label={title}
-      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-line bg-surface px-5 pt-4 pb-8"
+      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-line bg-surface px-5 pt-4 pb-8 outline-none"
     >
       <Heading title={<h2 className="text-heading">{title}</h2>} peek={peek} onClose={onClose} />
       <div className="mt-4">{children}</div>
@@ -118,6 +132,8 @@ function PhoneSheet({
   useEffect(() => () => onHeightChange?.(0), [onHeightChange]);
 
   const next: Record<SheetSize, SheetSize> = { peek: 'half', half: 'full', full: 'peek' };
+  /** Where a press on the header began, unless it was on one of its buttons. */
+  const headerPress = useRef<number | null>(null);
 
   return (
     <Drawer.Root
@@ -125,6 +141,7 @@ function PhoneSheet({
       onOpenChange={(isOpen) => !isOpen && onClose()}
       modal={false}
       disablePointerDismissal
+      snapToSequentialPoints // a flick moves one height, rather than closing a full sheet
       snapPoints={[points.peek, points.half, points.full]}
       snapPoint={points[size]}
       onSnapPointChange={(point) => {
@@ -136,25 +153,43 @@ function PhoneSheet({
         <Drawer.Viewport className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center">
           <Drawer.Popup
             style={{ height: points.full }}
+            onPointerDownCapture={() => {
+              headerPress.current = null;
+            }}
+            onClick={(e) => {
+              // Listens here because the drawer captures the mouse, which sends the click to the
+              // popup. A drag ends in a click too, but far from where it began.
+              const from = headerPress.current;
+              headerPress.current = null;
+              if (e.detail > 0 && from !== null && Math.abs(e.clientY - from) <= 8) {
+                onSizeChange(next[size]);
+              }
+            }}
             className="pointer-events-auto flex w-full max-w-2xl touch-none flex-col rounded-t-sheet bg-surface pb-[max(0px,calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] text-ink shadow-sheet outline-none transition-transform duration-250 ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none"
           >
             <div
               ref={measureHeader}
-              className="shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              onPointerDown={(e) => {
+                const onControl = (e.target as Element).closest('a, button, input, select');
+                headerPress.current = onControl ? null : e.clientY;
+              }}
+              className="shrink-0 px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             >
-              <button
-                type="button"
-                aria-label={size === 'full' ? 'Make smaller' : 'Show more'}
-                onClick={() => onSizeChange(next[size])}
-                className="mx-auto -mb-3 flex h-8 w-24 items-start justify-center pt-2.5"
-              >
-                <span className="h-1 w-10 rounded-full bg-control-line opacity-60" />
-              </button>
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-2.5 mx-auto h-1 w-10 rounded-full bg-control-line opacity-60"
+              />
               <Heading
                 title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
                 peek={peek}
                 onClose={onClose}
-              />
+              >
+                <IconButton
+                  icon={size === 'full' ? ChevronDown : ChevronUp}
+                  label={size === 'full' ? 'Make smaller' : 'Show more'}
+                  onClick={() => onSizeChange(next[size])}
+                />
+              </Heading>
             </div>
             <Drawer.Content
               inert={size === 'peek'}
@@ -173,18 +208,23 @@ function Heading({
   title,
   peek,
   onClose,
+  children,
 }: {
   title: ReactNode;
   peek?: ReactNode;
   onClose: () => void;
+  /** Buttons before the cross. */
+  children?: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3">
-      <div className="min-w-0 flex-1 pt-2">
-        {title}
-        {peek}
+    <>
+      <div className="flex items-start">
+        <div className="min-w-0 flex-1 pt-2">{title}</div>
+        {children}
+        <IconButton icon={X} label="Close" onClick={onClose} className="-mr-2" />
       </div>
-      <IconButton icon={X} label="Close" onClick={onClose} className="-mr-2" />
-    </div>
+      {/* Tucked up beside the buttons, but free to use the whole width. */}
+      {peek && <div className="-mt-2">{peek}</div>}
+    </>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useSetting } from '../db';
 import type { Settings } from '../domain/types';
+import { localKey } from '../env';
 
 export type ThemeName = 'light' | 'dark' | 'sun';
 
 /** index.html reads this before the first paint, because the database answers too late. */
-const THEME_KEY = 'allotment-theme';
+const THEME_KEY = localKey('theme');
 
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)');
 

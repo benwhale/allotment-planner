@@ -1,5 +1,5 @@
 import { ArrowLeft, Settings } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
@@ -25,13 +25,17 @@ export function Screen({
 }) {
   const navigate = useNavigate();
   const { key } = useLocation();
+  useEffect(() => {
+    document.title = `${title} · Allotment Planner`;
+  }, [title]);
   return (
     <main
       className={cn(
         'mx-auto flex w-full flex-col',
         fill
           ? 'h-dvh pb-(--chrome-bottom)'
-          : 'max-w-2xl px-4 pb-[calc(var(--chrome-bottom)+1.5rem)]',
+          : // Clear of the sheet too, so that the last row can always be brought into view.
+            'max-w-2xl px-4 pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+1.5rem)]',
       )}
     >
       <header

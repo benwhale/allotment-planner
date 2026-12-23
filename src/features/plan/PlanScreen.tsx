@@ -1,6 +1,6 @@
 import { CalendarRange } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
-import { Screen, useExtensions } from '@/app/shell';
+import { ErrorBoundary, Screen, useExtensions } from '@/app/shell';
 import { EmptyState } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 
@@ -22,7 +22,9 @@ export function PlanScreen() {
               onChange={(id) => navigate(`/plan/${id}`, { replace: true })}
             />
           )}
-          <current.Component />
+          <ErrorBoundary key={current.id} inline>
+            <current.Component />
+          </ErrorBoundary>
         </>
       ) : (
         <EmptyState icon={CalendarRange} title="Nothing planned yet">

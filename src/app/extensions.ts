@@ -14,6 +14,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
+import type { ISODate } from '../domain/types';
 import type { MapLayer, MapSource, MapTarget, MapTargetKind, MapTool } from '../map/types';
 
 export type { MapLayer, MapSource, MapTarget, MapTool };
@@ -60,11 +61,14 @@ interface SheetActionBase extends Ordered {
 
 /**
  * A large button in the sheet, also listed in the long-press menu. It either acts at once with
- * `run`, or opens `Component` in the sheet for choices.
+ * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot.
  */
 export type SheetAction = SheetActionBase &
   (
-    | { run: (props: SheetProps) => void | Promise<void>; Component?: undefined }
+    | {
+        run: (props: SheetProps & { today: ISODate }) => void | Promise<void>;
+        Component?: undefined;
+      }
     | { Component: ComponentType<SheetProps & { onDone: () => void }>; run?: undefined }
   );
 

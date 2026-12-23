@@ -24,6 +24,23 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
   await expect(beds(page)).toHaveCount(count);
 });
 
+const top = async (page: Page) => Math.round((await sheet(page).boundingBox())?.y ?? 0);
+
+/** Drags the sheet by its header: as fast as it goes for a flick, or over some time. */
+async function pull(page: Page, by: number, ms = 0) {
+  const box = await sheet(page).boundingBox();
+  if (!box) throw new Error('No sheet');
+  const [x, y] = [box.x + 120, box.y + 30];
+  const steps = ms ? Math.round(ms / 25) : 4;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(x, y + (by * i) / steps);
+    if (ms) await page.waitForTimeout(ms / steps);
+  }
+  await page.mouse.up();
+}
+
 test('the sheet opens, grows, and closes with Back', async ({ page }) => {
   await page.goto('./#/plot');
   await beds(page).first().click();
@@ -31,25 +48,61 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
   await expect(page).toHaveURL(/#\/plot\/bed\//);
 
   const more = page.getByRole('button', { name: 'Show more' });
-  const top = async () => (await sheet(page).boundingBox())?.y ?? 0;
   await page.waitForTimeout(400);
-  const peekTop = await top();
+  const peek = await top(page);
   await more.click();
-  await expect.poll(top).toBeLessThan(peekTop - 50);
+  await expect.poll(() => top(page)).toBeLessThan(peek - 50);
   await more.click();
-  await expect.poll(top).toBeLessThan(60);
+  await expect.poll(() => top(page)).toBeLessThan(60);
   await page.getByRole('button', { name: 'Make smaller' }).click();
-  await expect.poll(top).toBeGreaterThan(peekTop - 5);
+  await expect.poll(() => top(page)).toBe(peek);
+  await sheet(page).getByRole('heading', { name: 'Fruit bed' }).click();
+  await expect.poll(() => top(page)).toBeLessThan(peek - 50);
 
-  // The page behind stays usable: another bed takes over the sheet, and Back goes to the first.
+  // The page behind stays usable: another bed takes over the sheet.
   await beds(page).nth(1).click();
   await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
   await page.goBack();
-  await expect(sheet(page).getByRole('heading', { name: 'Fruit bed' })).toBeVisible();
-
-  await page.goBack();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/plot$/);
+});
+
+test('a flick or a drag moves the sheet one height at a time', async ({ page }) => {
+  await page.goto('./#/plot');
+  await beds(page).first().click();
+  await page.waitForTimeout(400);
+  const peek = await top(page);
+  const { height } = page.viewportSize() ?? { height: 0 };
+  const isHalf = () =>
+    expect.poll(async () => Math.abs((await top(page)) - height / 2)).toBeLessThan(3);
+  const isFull = () => expect.poll(() => top(page)).toBeLessThan(60);
+
+  await pull(page, -100);
+  await isHalf();
+  await pull(page, -100);
+  await isFull();
+  await pull(page, 100);
+  await isHalf();
+  await pull(page, -height * 0.4, 700);
+  await isFull();
+  await pull(page, height * 0.4, 700);
+  await isHalf();
+  await pull(page, 100);
+  await expect.poll(() => top(page)).toBe(peek);
+  await pull(page, 50);
+  await expect(sheet(page)).toBeHidden();
+});
+
+test('closing sheets with the cross leaves nothing to go back through', async ({ page }) => {
+  await page.goto('./#/today');
+  await tab(page, 'Plot').click();
+  for (const i of [0, 1, 2]) {
+    await beds(page).nth(i).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet(page)).toBeHidden();
+  }
+  await page.goBack();
+  await expect(heading(page, 'Today')).toBeVisible();
 });
 
 test('on a wide screen the sheet is a panel beside the page', async ({ page }) => {
@@ -96,6 +149,36 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(page.getByText('No example notes.')).toBeVisible();
 });
 
+test('the choices of an action survive a reload, and Back leads to the sheet', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('switch', { name: 'Show the example feature' }).click();
+  await expect(page.getByRole('switch', { name: 'Show the example feature' })).toBeChecked();
+  await page.goto('./#/plot');
+  await beds(page).first().click();
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Example note', exact: true }).click();
+  await page.reload();
+  const field = page.getByRole('textbox', { name: 'Example note' });
+  await expect(field).toBeInViewport();
+  await field.fill('Still here');
+
+  await page.goBack();
+  await expect(field).toBeHidden();
+  await expect(sheet(page).getByRole('heading', { name: 'Fruit bed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Example note', exact: true }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plot$/);
+});
+
+test('opens even when the browser never answers about storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (navigator.storage) navigator.storage.persist = () => new Promise(() => {});
+  });
+  await page.goto('./#/today');
+  await expect(heading(page, 'Today')).toBeVisible();
+});
+
 test('a backup brings everything back on a new phone', async ({ page, browser, baseURL }) => {
   await page.goto('./#/plot');
   await beds(page).first().click();
@@ -124,8 +207,12 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
   await choose('holiday.json', Buffer.from('{"a":1}'));
   await expect(fresh.getByText('That file isn’t a backup from this app.')).toBeVisible();
 
+  // Saving first, as the dialog suggests, shows a toast. It must not cover the dialog's buttons.
+  await fresh.getByRole('button', { name: 'Save a backup' }).click();
+  await expect(fresh.getByText('Backup saved')).toBeVisible();
   await choose('backup.json', contents);
-  await fresh.getByRole('button', { name: 'Replace with backup' }).click();
+  await fresh.getByRole('button', { name: 'Cancel' }).click({ trial: true, timeout: 2000 });
+  await fresh.getByRole('button', { name: 'Replace with backup' }).click({ timeout: 2000 });
   await expect(fresh.getByText('Backup restored')).toBeVisible();
   await fresh.goto('./#/plot');
   await expect(beds(fresh).first()).toBeVisible();
@@ -159,6 +246,29 @@ test.describe('location', () => {
     await expect(page.getByRole('searchbox', { name: 'Village or town' })).toBeVisible();
   });
 
+  test('a slow position fix does not overrule a town chosen meanwhile', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (found) => {
+        const coords = { latitude: 51.5, longitude: -1.5 };
+        setTimeout(() => found({ coords } as GeolocationPosition), 1200);
+      };
+    });
+    // The longest place name in Britain also has to fit.
+    const name = 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch';
+    await page.route('https://geocoding-api.open-meteo.com/**', (route) =>
+      route.fulfill({ json: { results: [{ id: 1, name, latitude: 50.1, longitude: -1.9 }] } }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#/settings');
+    await page.getByRole('button', { name: 'I’m at the plot now' }).click();
+    await page.getByRole('searchbox', { name: 'Village or town' }).fill('Llanfair');
+    await page.getByRole('button', { name }).click();
+    await expect(page.getByText('50.10, -1.90')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('50.10, -1.90')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+
   test('copes when the search does not answer', async ({ page }) => {
     await page.route('https://geocoding-api.open-meteo.com/**', (route) => route.abort());
     await page.goto('./#/settings');
@@ -173,9 +283,12 @@ test.describe('location', () => {
 
 test('nothing is wider than a phone, and every control is big enough', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['today', 'plot', 'plan', 'journal', 'settings', 'dev/gallery']) {
-    await page.goto(`./#/${path}`);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  for (const path of ['today', 'plan', 'journal', 'settings', 'dev/gallery', 'plot', 'sheet']) {
+    if (path === 'sheet') await beds(page).first().click();
+    else await page.goto(`./#/${path}`);
+    await expect(
+      page.getByRole('heading', { level: path === 'sheet' ? 2 : 1 }).first(),
+    ).toBeVisible();
     const found = await page.evaluate(() => {
       const small = [...document.querySelectorAll('button, a[href], input, select')]
         .filter((el) => el.checkVisibility() && !el.closest('p'))

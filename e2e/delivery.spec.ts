@@ -57,6 +57,17 @@ test('production build registers a worker that works offline and leaves previews
   }
 });
 
+test('a preview cannot change the real app', async ({ page }) => {
+  await page.goto('./pr-preview/pr-0/#/dev/gallery');
+  await page.getByRole('switch', { name: 'Show the example feature' }).click();
+  await page.goto('./pr-preview/pr-0/#/today');
+  await expect(page.getByText('Example card')).toBeVisible();
+  await page.goto('./#/today');
+  await expect(page.locator('html')).toHaveAttribute('data-build', 'production');
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByText('Example card')).toHaveCount(0);
+});
+
 test('preview build registers no service worker', async ({ page }) => {
   await page.goto('./pr-preview/pr-0/');
   await expect(page.locator('html')).toHaveAttribute('data-build', 'preview');

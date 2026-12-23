@@ -1,5 +1,5 @@
 import type { AppRoute } from '@/app/extensions';
-import { Screen, useExtensions } from '@/app/shell';
+import { ErrorBoundary, Screen, useExtensions } from '@/app/shell';
 import { Card } from '@/ui/Card';
 
 function SettingsScreen() {
@@ -8,7 +8,9 @@ function SettingsScreen() {
     <Screen title="Settings" back="/today">
       {sections.map(({ id, title, Component }) => (
         <Card key={id} title={title}>
-          <Component />
+          <ErrorBoundary inline>
+            <Component />
+          </ErrorBoundary>
         </Card>
       ))}
     </Screen>
