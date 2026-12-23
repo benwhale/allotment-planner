@@ -88,7 +88,7 @@
   }
 
   /* The map gives way to the panel beside it. */
-  :root[data-panel] main {
+  :root[data-panel] [data-tabs] {
     padding-right: var(--panel-width);
   }
 }

@@ -58,7 +58,7 @@ function Toasts() {
     >
       <Base.Content className="flex min-h-14 items-center gap-2 py-1 pr-1 pl-4">
         <div className="min-w-0 flex-1 py-2">
-          <Base.Title className="text-body font-semibold" />
+          <Base.Title className="font-sans text-body font-semibold" />
           <Base.Description className="text-small" />
         </div>
         {toast.data?.action && (
