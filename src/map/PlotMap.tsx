@@ -159,6 +159,8 @@ export function PlotMap({
     measure();
 
     let owner: MapTool | null = null;
+    /** What the last tap selected; undefined when a tool used it. */
+    let tapped: MapTarget | null | undefined;
     const tapAt = (at: Vec): MapTap => {
       const ctx = context();
       const world = ctx.toWorld(at);
@@ -178,13 +180,16 @@ export function PlotMap({
       tap(at) {
         const tap = tapAt(at);
         const ctx = context();
+        tapped = undefined;
         if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-        ctx.select(nextSelection(tap.hits, store.getState().selection));
+        tapped = nextSelection(tap.hits, store.getState().selection);
+        ctx.select(tapped);
       },
       doubleTap(at) {
-        const { hits } = tapAt(at);
+        // The first tap may have opened a sheet and set the map moving, so what is under the finger
+        // now can be something else: go to what that tap selected.
+        const target = tapped === undefined ? tapAt(at).hits[0] : tapped;
         const s = store.getState();
-        const target = hits.find((h) => isDeepEqual(h, s.selection)) ?? hits[0];
         const shape = target && shapeOf(latest.current.scene.layout, target);
         const before = s.camera;
         if (shape) s.reveal(shape, { zoom: true });

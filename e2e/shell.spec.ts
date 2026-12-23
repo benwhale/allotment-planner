@@ -39,8 +39,15 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
 
   const more = page.getByRole('button', { name: 'Show more' });
   const top = async () => (await sheet(page).boundingBox())?.y ?? 0;
-  await page.waitForTimeout(400);
-  const peekTop = await top();
+  const { height } = page.viewportSize() ?? { height: 0 };
+  let peekTop = height;
+  await expect
+    .poll(async () => {
+      const before = peekTop;
+      peekTop = await top();
+      return peekTop < height - 40 && peekTop === before; // up, and at rest
+    })
+    .toBe(true);
   await more.click();
   await expect.poll(top).toBeLessThan(peekTop - 50);
   await more.click();

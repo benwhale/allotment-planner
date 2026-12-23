@@ -139,6 +139,22 @@ describe('PlotMap', () => {
     expect(store.getState().camera).toEqual(whole);
   });
 
+  it('zooms to what the first tap selected, even when a sheet has moved the map since', () => {
+    const { store, surface } = show();
+    act(() => store.getState().zoomBy(3));
+    act(() => store.getState().reveal({ type: 'rect', x: 0, y: 300, w: 300, h: 120 }));
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    clock += 1000;
+    point(surface, 'pointerdown', at);
+    point(surface, 'pointerup', at);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+    act(() => store.getState().panBy(-300 * store.getState().camera.zoom, 0));
+    expect(store.getState().toWorld(at).x).toBeGreaterThan(300); // no longer over the bed
+    point(surface, 'pointerdown', at);
+    point(surface, 'pointerup', at);
+    expect(store.getState().toWorld({ x: 195, y: 300 }).x).toBeCloseTo(150);
+  });
+
   it('offers quick actions on a long press', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();
