@@ -1,5 +1,6 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
-import { yearOf } from '../dates';
+import { turnedInOn } from '../condition/ledger';
+import { addDays, daysBetween, monthOf, yearOf } from '../dates';
 import type {
   Amendment,
   Crop,
@@ -31,11 +32,14 @@ export interface HistoryCrop {
   /** When it was, or is planned to be, in the ground. Null = not known. */
   from: ISODate | null;
   to: ISODate | null;
+  /** It died, so it needs no more room. */
+  failed?: true;
   /** Bed-local, as on the planting. Absent = the whole bed. */
   region?: Shape;
 }
 
 export interface BedYear {
+  /** A growing season, not a harvest year: see `growingSeason`. */
   year: number;
   crops: HistoryCrop[];
   /** Each group once, in the order they were grown. */
@@ -67,43 +71,88 @@ export function groundSpan(
   };
 }
 
-/** A crop that failed as seed never hosted anything; one that failed as a plant did. */
-function wasInGround(p: Planting): boolean {
-  return !p.failed || p.actual.plantOut !== undefined || p.actual.firstHarvest !== undefined;
+/** Days from March to October of a year that fall within a span. */
+function growingDays(from: ISODate, to: ISODate, year: number): number {
+  const [start, end] = [`${year}-03-01`, `${year}-11-01`];
+  return Math.max(0, daysBetween(from > start ? from : start, to < end ? to : end));
 }
 
 /**
- * The bed's past and planned crops by `seasonYear`. A perennial counts in every year from its first
- * until it is cleared, or until `through`.
+ * The growing season that an annual or biennial mostly used, which is what a rotation counts by.
+ * That is the harvest year (`Planting.seasonYear`) for nearly everything, garlic planted in October
+ * included. Broccoli planted in June and picked the next April belongs to the year it was planted,
+ * so that potatoes can follow it and the next brassicas come three years after it, as in the RHS
+ * plans.
+ */
+export function growingSeason(
+  { from, to }: { from: ISODate | null; to?: ISODate | null | undefined },
+  seasonYear: number,
+): number {
+  if (!from) return seasonYear;
+  const before = to
+    ? growingDays(from, to, seasonYear - 1) > growingDays(from, to, seasonYear)
+    : seasonAfter(from) < seasonYear;
+  return before ? seasonYear - 1 : seasonYear;
+}
+
+/** The first growing season for something planted on a date. September is too late for this one. */
+const seasonAfter = (date: ISODate) => yearOf(date) + (monthOf(date) > 8 ? 1 : 0);
+
+/**
+ * A crop that failed as seed never hosted anything. One that failed as a plant did, and so did one
+ * that was already growing when it was added, which has no start in its plan or its log.
+ */
+function wasInGround({ failed, plan, actual }: Planting): boolean {
+  if (!failed || actual.plantOut || actual.firstHarvest) return true;
+  const starts = [plan, actual].flatMap((s) => [s.sowIndoors, s.sowDirect, s.plantOut]);
+  return !starts.some(Boolean);
+}
+
+/**
+ * The bed's past and planned crops by growing season. A perennial counts in every season from its
+ * first until it is cleared, or until `through`.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
   const years = new Map<number, HistoryCrop[]>();
-  const add = (year: number, crop: HistoryCrop) => {
-    if (year <= through) years.set(year, [...(years.get(year) ?? []), crop]);
+  const add = (crop: HistoryCrop, first: number, last = first) => {
+    for (let y = first; y <= Math.min(last, through); y++) {
+      years.set(y, [...(years.get(y) ?? []), crop]);
+    }
   };
 
   for (const planting of ctx.plantings) {
     if (planting.bedId !== bedId || planting.deletedAt !== null || !wasInGround(planting)) continue;
     const crop = ctx.crops(planting.cropId);
     if (!crop) continue;
+    const { seasonYear, failed } = planting;
+    const { from, to } = groundSpan(planting, crop);
     const entry: HistoryCrop = {
       group: countsAs(crop),
       family: crop.family,
       cropId: crop.id,
       plantingId: planting.id,
-      ...groundSpan(planting, crop),
+      from,
+      // The plan no longer says when a dead crop goes.
+      to: failed ? (planting.actual.clear ?? null) : to,
+      ...(failed ? { failed } : {}),
       ...(planting.region ? { region: planting.region } : {}),
     };
-    const { seasonYear } = planting;
-    const stays = entry.to ? yearOf(entry.to) : through;
-    const last = crop.lifecycle === 'perennial' ? Math.max(stays, seasonYear) : seasonYear;
-    for (let y = seasonYear; y <= Math.min(last, through); y++) add(y, entry);
+    if (crop.lifecycle === 'perennial') {
+      const first = from ? Math.min(seasonAfter(from), seasonYear) : seasonYear;
+      // Cleared by the end of March, it was not there for that year's season.
+      const gone = entry.to ? yearOf(addDays(entry.to, -90)) : failed ? first : through;
+      add(entry, first, Math.max(first, gone));
+    } else {
+      add(entry, growingSeason({ from, to }, seasonYear));
+    }
   }
 
-  for (const line of ctx.amendments ?? []) {
-    if (line.bedId !== bedId || line.deletedAt !== null) continue;
+  const lines = (ctx.amendments ?? []).filter((a) => a.bedId === bedId && a.deletedAt === null);
+  for (const line of lines) {
     if (line.kind !== 'green-manure-sown') continue;
-    add(yearOf(line.date), { ...greenManureCountsAs(line.material), from: line.date, to: null });
+    const span = { from: line.date, to: turnedInOn(line, lines)?.date ?? null };
+    const year = span.to ? growingSeason(span, yearOf(line.date) + 1) : seasonAfter(line.date);
+    add({ ...greenManureCountsAs(line.material), ...span }, year);
   }
 
   return [...years]
@@ -135,6 +184,8 @@ export interface SoilDisease {
   persistsUntilYear: number;
   /** Rotation groups or crop ids. */
   affects: string[];
+  /** Each group with a host in it: all of the group, or only some of its crops. */
+  groups: Partial<Record<RotationGroup, 'all' | 'some'>>;
 }
 
 /**
@@ -157,7 +208,18 @@ export function soilDiseases(bedId: string, ctx: RotationContext): SoilDisease[]
       avoidUntilYear: seenYear + Math.min(avoidYears[problem.id] ?? persists, persists),
       persistsUntilYear: seenYear + persists,
       affects: problem.affects,
+      groups: hostGroups(problem.affects, ctx.crops),
     });
   }
   return [...found.values()];
+}
+
+function hostGroups(affects: readonly string[], crops: CropLookup): SoilDisease['groups'] {
+  const groups: SoilDisease['groups'] = {};
+  for (const id of affects) {
+    const crop = crops(id);
+    if (!crop) groups[id as RotationGroup] = 'all';
+    else groups[countsAs(crop)] ??= 'some';
+  }
+  return groups;
 }

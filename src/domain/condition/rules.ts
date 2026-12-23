@@ -10,7 +10,9 @@ import {
   isOrganic,
   latest,
   ledgerFor,
+  PH_LASTS_DAYS,
   PH_SETTLES_DAYS,
+  phFor,
   phOn,
   upsetsPh,
 } from './ledger';
@@ -43,21 +45,20 @@ export interface ConditionAdvice {
  * anywhere from one to six months, and three is the middle (docs/research/02 §4). Manured ground
  * is best for roots the year after (RHS, parsnips), and fresh manure needs about six months to rot.
  * Growers' advice is not to lime for potatoes in the year or two before, because of scab
- * (https://teagasc.ie/?p=5677). How long lime lasts is our own reading: retest after two years.
+ * (https://teagasc.ie/?p=5677).
  */
-const LIME_MANURE_GAP_DAYS = 90;
+export const LIME_MANURE_GAP_DAYS = 90;
 const FRESH_BEFORE_ROOTS_DAYS = 365;
 const MANURE_BEFORE_ROOTS_DAYS = 183;
 const FRESH_ROTS_DAYS = 183;
 const LIME_BEFORE_POTATOES_DAYS = 365;
-const LIME_LASTS_DAYS = 730;
 const FED_DAYS = 365;
 /** RHS: "pH 6.5 is the best all-round", and above it no lime is needed. */
 const NEUTRAL_ENOUGH = 6.5;
 
 const about = (a: Amendment): Reason => ({ kind: 'amendment', amendment: a.kind, date: a.date });
 const tested = (date: ISODate): Reason => ({ kind: 'amendment', amendment: 'ph-test', date });
-const say = (text: string): Reason => ({ kind: 'text', text });
+const text = (words: string): Reason => ({ kind: 'text', text: words });
 const ph = (value: number) => value.toFixed(1);
 
 const isPotato = (crop: Crop) =>
@@ -80,48 +81,12 @@ export function conditionRules(
   const ledger = ledgerFor(bed.id, amendments, date);
   const advice: ConditionAdvice[] = [];
 
-  const manure = latest(ledger, ['manure'], date);
-  if (manure) {
-    const age = daysBetween(manure.date, date);
-    const fresh = isFresh(manure);
-    const dugIn = latest(ledger, ['dug', 'forked'], date);
-    // The RHS allows well-rotted manure on the surface even for carrots; dug in, it forks them.
-    const onTop = fresh === false && !(dugIn && dugIn.date >= manure.date);
-    const add = (level: 'avoid' | 'caution', title: string, why: string, days: number) =>
-      advice.push({
-        rule: 'fresh-manure',
-        level,
-        title,
-        reasons: [about(manure), say(why)],
-        until: addDays(manure.date, days),
-      });
-    if (crop.manure === 'avoid-fresh') {
-      const why = isRoot(crop)
-        ? 'Roots fork in recently manured ground'
-        : 'It does better in ground manured for an earlier crop';
-      if (fresh && age < FRESH_BEFORE_ROOTS_DAYS) {
-        add('avoid', 'Manured too recently', why, FRESH_BEFORE_ROOTS_DAYS);
-      } else if (!fresh && !onTop && age < MANURE_BEFORE_ROOTS_DAYS) {
-        add('caution', 'Manured recently', why, MANURE_BEFORE_ROOTS_DAYS);
-      }
-    } else if (fresh && age < FRESH_ROTS_DAYS) {
-      if (isEatenRaw(crop)) {
-        add(
-          'avoid',
-          'Fresh manure on the bed',
-          'Not safe under crops that are eaten raw',
-          FRESH_ROTS_DAYS,
-        );
-      } else {
-        add(
-          'caution',
-          'Fresh manure on the bed',
-          'It can scorch young plants until it has rotted, in about 6 months',
-          FRESH_ROTS_DAYS,
-        );
-      }
-    }
-  }
+  // The one that matters most, which need not be the last: rotted manure on top of fresh.
+  const manured = ledger
+    .filter((a) => a.kind === 'manure')
+    .flatMap((a) => manureAdvice(a, ledger, crop, date) ?? [])
+    .sort((a, b) => order[a.level] - order[b.level] || b.until.localeCompare(a.until));
+  advice.push(...manured.slice(0, 1));
 
   const green = greenManureOn(ledger, date);
   if (green?.state === 'growing') {
@@ -129,7 +94,7 @@ export function conditionRules(
       rule: 'green-manure-growing',
       level: 'caution',
       title: 'Dig in the green manure first',
-      reasons: [about(green.sown), say('It needs about a month to break down before sowing')],
+      reasons: [about(green.sown), text('It needs about a month to break down before sowing')],
       action: 'green-manure-dug-in',
     });
   }
@@ -138,13 +103,15 @@ export function conditionRules(
       rule: 'green-manure-resting',
       level: 'caution',
       title: 'Let the green manure break down',
-      reasons: [about(green.dugIn), say('Seeds and young plants struggle in it for about a month')],
+      reasons: [
+        about(green.dugIn),
+        text('Seeds and young plants struggle in it for about a month'),
+      ],
       until: green.until,
     });
   }
 
-  const lastReading = phOn(ledger, date);
-  const reading = lastReading?.reliable ? lastReading : null;
+  const reading = phFor(bed.id, amendments, date);
   const limed = latest(ledger, ['lime'], date);
   const limedAgo = limed ? daysBetween(limed.date, date) : Number.POSITIVE_INFINITY;
   if (isPotato(crop) && limed && limedAgo < LIME_BEFORE_POTATOES_DAYS) {
@@ -152,11 +119,12 @@ export function conditionRules(
       rule: 'limed-potatoes',
       level: 'caution',
       title: 'Limed recently',
-      reasons: [about(limed), say('Lime can bring on scab in potatoes')],
+      reasons: [about(limed), text('Lime can bring on scab in potatoes')],
       until: addDays(limed.date, LIME_BEFORE_POTATOES_DAYS),
     });
   }
   const test = reading && tested(reading.date);
+  const found = reading && `pH ${ph(reading.ph)}${reading.elsewhere ? ' in another bed' : ''}`;
   const [low, high] = crop.ph ?? [];
   if (wantsLime(crop)) {
     const needs = Math.min(low ?? NEUTRAL_ENOUGH, NEUTRAL_ENOUGH);
@@ -168,19 +136,21 @@ export function conditionRules(
           title: 'Lime the bed first',
           reasons: [
             test,
-            say(`pH ${ph(reading.ph)}, and it likes ${ph(needs)} or more`),
-            ...(countsAs(crop) === 'brassica' ? [say('Lime also helps to hold off clubroot')] : []),
+            text(`${found}, and it likes ${ph(needs)} or more`),
+            ...(countsAs(crop) === 'brassica'
+              ? [text('Lime also helps to hold off clubroot')]
+              : []),
           ],
           action: 'lime',
         });
       }
-    } else if (limedAgo >= LIME_LASTS_DAYS) {
+    } else if (limedAgo >= PH_LASTS_DAYS) {
       advice.push({
         rule: 'lime-first',
         level: 'tip',
         title: 'Test the soil pH first',
         reasons: [
-          say(
+          text(
             `It likes a pH of ${ph(needs)} or more, and there is no recent test or lime on record`,
           ),
         ],
@@ -192,7 +162,7 @@ export function conditionRules(
       rule: 'too-acid',
       level: 'caution',
       title: 'The soil may be too acid',
-      reasons: [test, say(`pH ${ph(reading.ph)}, and it likes ${ph(low)} or more`)],
+      reasons: [test, text(`${found}, and it likes ${ph(low)} or more`)],
       ...(isPotato(crop) ? {} : { action: 'lime' as const }),
     });
   }
@@ -201,7 +171,7 @@ export function conditionRules(
       rule: 'too-alkaline',
       level: 'caution',
       title: 'The soil may be too alkaline',
-      reasons: [test, say(`pH ${ph(reading.ph)}, and it likes ${ph(high)} or less`)],
+      reasons: [test, text(`${found}, and it likes ${ph(high)} or less`)],
     });
   }
 
@@ -214,7 +184,7 @@ export function conditionRules(
       level: 'tip',
       title: nearLime ? 'Add compost first' : 'Add manure or compost first',
       reasons: [
-        say(
+        text(
           fed
             ? `A hungry crop, and the bed was last fed in ${formatMonth(fed.date)}`
             : 'A hungry crop, and there is no manure or compost on record',
@@ -224,9 +194,58 @@ export function conditionRules(
     });
   }
 
-  const order = { avoid: 0, caution: 1, tip: 2 };
   return advice.sort((a, b) => order[a.level] - order[b.level]);
 }
+
+const order = { avoid: 0, caution: 1, tip: 2 };
+
+/** What one spreading of manure means for a crop that goes in later. */
+function manureAdvice(
+  manure: Amendment,
+  ledger: readonly Amendment[],
+  crop: Crop,
+  date: ISODate,
+): (ConditionAdvice & { until: ISODate }) | null {
+  const age = daysBetween(manure.date, date);
+  const fresh = isFresh(manure);
+  const say = (level: 'avoid' | 'caution', title: string, why: string, days: number) =>
+    age < days
+      ? {
+          rule: 'fresh-manure' as const,
+          level,
+          title,
+          reasons: [about(manure), text(why)],
+          until: addDays(manure.date, days),
+        }
+      : null;
+
+  if (crop.manure === 'avoid-fresh') {
+    const why = isRoot(crop)
+      ? 'Roots fork in recently manured ground'
+      : 'It does better in ground manured for an earlier crop';
+    if (fresh) return say('avoid', 'Manured too recently', why, FRESH_BEFORE_ROOTS_DAYS);
+    // The RHS allows well-rotted manure on the surface even for carrots; dug in, it forks them.
+    const isDugIn = ledger.some((a) => isDigging(a) && a.date >= manure.date);
+    if (fresh === false && !isDugIn) return null;
+    return say('caution', 'Manured recently', why, MANURE_BEFORE_ROOTS_DAYS);
+  }
+  if (!fresh) return null;
+  return isEatenRaw(crop)
+    ? say(
+        'avoid',
+        'Fresh manure on the bed',
+        'Not safe under crops that are eaten raw',
+        FRESH_ROTS_DAYS,
+      )
+    : say(
+        'caution',
+        'Fresh manure on the bed',
+        'It can scorch young plants until it has rotted, in about 6 months',
+        FRESH_ROTS_DAYS,
+      );
+}
+
+const isDigging = (a: Amendment) => a.kind === 'dug' || a.kind === 'forked';
 
 /**
  * Advice for doing something to a bed's soil on a date, to show as it is logged or planned.
@@ -255,7 +274,7 @@ export function amendmentRules(
       title: 'Keep lime and manure apart',
       reasons: [
         about(clash),
-        say('Together they lose nitrogen to the air. Leave about 3 months between them'),
+        text('Together they lose nitrogen to the air. Leave about 3 months between them'),
       ],
       until: addDays(clash.date, LIME_MANURE_GAP_DAYS),
     });
@@ -270,7 +289,7 @@ export function amendmentRules(
         title: 'This bed may not need lime',
         reasons: [
           tested(reading.date),
-          say(`pH ${ph(reading.ph)}, and ${ph(NEUTRAL_ENOUGH)} is enough for most crops`),
+          text(`pH ${ph(reading.ph)}, and ${ph(NEUTRAL_ENOUGH)} is enough for most crops`),
         ],
       });
     }
@@ -279,7 +298,7 @@ export function amendmentRules(
         rule: 'limed-potatoes',
         level: 'caution',
         title: 'Potatoes are due here',
-        reasons: [say('Lime can bring on scab in potatoes. Lime after them instead')],
+        reasons: [text('Lime can bring on scab in potatoes. Lime after them instead')],
       });
     }
   }
@@ -291,7 +310,7 @@ export function amendmentRules(
       level: 'caution',
       title: `${sensitive.name} is due here`,
       reasons: [
-        say(
+        text(
           isRoot(sensitive)
             ? 'Roots fork in recently manured ground. Leave well-rotted manure on the surface, or use another bed'
             : 'It does better in ground manured for an earlier crop',
@@ -308,7 +327,7 @@ export function amendmentRules(
         rule: 'ph-unsettled',
         level: 'tip',
         title: 'The reading may mislead',
-        reasons: [about(upset), say('A pH test settles about 3 months after feeding or liming')],
+        reasons: [about(upset), text('A pH test settles about 3 months after feeding or liming')],
         until: addDays(upset.date, PH_SETTLES_DAYS),
       });
     }

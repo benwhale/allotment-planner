@@ -76,12 +76,12 @@ const brief: [ConditionBadge['kind'], string, Amendment['kind'][], number][] = [
 
 /** The state of a bed on a day, from its ledger. */
 export function conditionOf(
-  bed: Pick<Bed, 'id' | 'cover' | 'mulch'>,
+  bed: Pick<Bed, 'id' | 'cover' | 'mulch' | 'createdAt'>,
   amendments: readonly Amendment[],
   today: ISODate,
 ): BedCondition {
   const ledger = ledgerFor(bed.id, amendments, today);
-  const surface = surfaceOn(bed, ledger);
+  const surface = surfaceOn(bed, amendments, today);
   const badges: ConditionBadge[] = [];
 
   if (surface.cover !== 'open') {

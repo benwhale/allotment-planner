@@ -1,14 +1,22 @@
 /** Moves this year's crops on to next year's beds. */
+import { addDays, daysBetween } from '../dates';
 import { areaM2, centroid } from '../geometry';
-import type { Bed, Planting } from '../types';
+import type { Bed, Crop, ISODate, Planting } from '../types';
 import { type RotationCheck, type RotationLevel, rotationCheck, worstLevel } from './check';
 import { countsAs } from './groups';
-import { bedHistory, type RotationContext, soilDiseases } from './history';
+import {
+  bedHistory,
+  groundSpan,
+  growingSeason,
+  type HistoryCrop,
+  type RotationContext,
+  soilDiseases,
+} from './history';
 import { courseFor, type RotationScheme, rotatingBeds, rotatingGroups } from './scheme';
 
 export interface CropMove {
   fromBedId: string;
-  /** Null when there is no free bed left for them. */
+  /** Null when no bed is left for them, or only ones to avoid. */
   toBedId: string | null;
   /** This year's plantings that move together, to copy into the new bed. */
   plantings: Planting[];
@@ -16,6 +24,8 @@ export interface CropMove {
   level: RotationLevel | null;
   /** The check of each planting in its new bed, by planting id. */
   checks: Record<string, RotationCheck>;
+  /** Set when the last crop in the new bed is still there on the day these would go in. */
+  freeFrom?: ISODate;
 }
 
 export interface NextYearPlan {
@@ -26,12 +36,17 @@ export interface NextYearPlan {
 }
 
 const COST: Record<RotationLevel, number> = { ok: 0, caution: 40, avoid: 100 };
+/** The most that waiting for a full bed can cost: worse than a caution, better than an "avoid". */
+const LONGEST_WAIT = 60;
+
+const nextYear = (date: ISODate) => addDays(date, 365);
+const isGreenManure = (crop: Crop | undefined) => crop?.rotationGroup === 'green-manure';
 
 /**
- * Suggests where everything grown in `fromYear` could go the year after. What shared a bed stays
- * together, because it shared netting, feeding and timing. Perennials stay where they are, green
- * manures are left out, and beds that already have crops for the new year are not used. The best
- * overall match is found, not the first that works.
+ * Suggests where everything grown in the season `fromYear` could go the year after. What shared a
+ * bed stays together, because it shared netting, feeding and timing. Perennials stay where they
+ * are, green manures are left out, and beds that already have crops for the new year are not used.
+ * The best overall match is found, not the first that works.
  */
 export function planNextYear(
   beds: readonly Bed[],
@@ -41,70 +56,94 @@ export function planNextYear(
 ): NextYearPlan {
   const year = fromYear + 1;
   const open = rotatingBeds(beds, ctx, year);
-  const live = ctx.plantings.filter((p) => p.deletedAt === null && p.bedId !== null);
-  const holds = new Set(live.filter((p) => p.seasonYear === year).map((p) => p.bedId));
-  const targets = open.filter((bed) => !holds.has(bed.id));
+  const histories = new Map(open.map((bed) => [bed.id, bedHistory(bed.id, ctx, year)]));
+  // A green manure that is dug in by summer leaves the bed free for the year's crop.
+  const holds = (c: HistoryCrop) =>
+    c.cropId !== undefined &&
+    !c.failed &&
+    (!isGreenManure(ctx.crops(c.cropId)) || (c.to ?? '') > `${year}-06-30`);
+  const isPlanned = (bed: Bed) =>
+    histories.get(bed.id)?.some((h) => h.year === year && h.crops.some(holds)) ?? false;
+  const targets = open.filter((bed) => !isPlanned(bed));
 
   const sets = beds.flatMap((bed) => {
-    const plantings = live.filter((p) => {
+    const grown = ctx.plantings.filter((p) => {
       const crop = ctx.crops(p.cropId);
-      return (
-        p.bedId === bed.id &&
-        p.seasonYear === fromYear &&
-        crop !== undefined &&
-        crop.lifecycle !== 'perennial' &&
-        crop.rotationGroup !== 'green-manure'
-      );
+      if (p.bedId !== bed.id || p.deletedAt !== null || !crop || isGreenManure(crop)) return false;
+      if (crop.lifecycle === 'perennial') return false;
+      return growingSeason(groundSpan(p, crop), p.seasonYear) === fromYear;
     });
+    // A sowing that failed is still wanted next year, but not twice if a later one came up.
+    const plantings = grown.filter(
+      (p) => !p.failed || !grown.some((q) => q !== p && !q.failed && q.cropId === p.cropId),
+    );
     return plantings.length > 0 ? [{ bed, plantings }] : [];
   });
 
   const largest = Math.max(1, ...beds.map((b) => areaM2(b.shape)));
-  const options = sets.map(({ bed, plantings }) =>
-    targets.map((target, order) => {
-      const history = bedHistory(target.id, ctx, year);
+  const options = sets.map(({ bed, plantings }) => {
+    const moved = plantings.flatMap((p) => {
+      const crop = ctx.crops(p.cropId);
+      if (!crop) return [];
+      const { from, to } = groundSpan(p, crop);
+      const variety = crop.varieties.find((v) => v.id === p.varietyId);
+      return {
+        id: p.id,
+        crop,
+        year: p.seasonYear + 1,
+        from: from && nextYear(from),
+        to: to && nextYear(to),
+        ...(variety ? { variety } : {}),
+      };
+    });
+    const goesIn = moved.flatMap((m) => m.from ?? []).sort()[0];
+
+    return targets.map((target, order) => {
+      const history = histories.get(target.id) ?? [];
       const diseases = soilDiseases(target.id, ctx);
       const checks: Record<string, RotationCheck> = {};
       let cost = 0;
-      for (const p of plantings) {
-        const crop = ctx.crops(p.cropId);
-        if (!crop) continue;
-        const variety = crop.varieties.find((v) => v.id === p.varietyId);
-        const check = rotationCheck(
-          { crop, year, ...(variety ? { variety } : {}) },
-          history,
-          diseases,
-        );
-        checks[p.id] = check;
-        cost += (COST[check.level] * 0.1) / plantings.length;
-        const group = countsAs(crop);
+      for (const { id, ...candidate } of moved) {
+        const check = rotationCheck(candidate, history, diseases);
+        checks[id] = check;
+        cost += (COST[check.level] * 0.1) / moved.length;
+        const group = countsAs(candidate.crop);
         if (scheme && target.rotationSlot !== undefined && rotatingGroups.includes(group)) {
           const due = courseFor(scheme, target.rotationSlot, year);
-          if (!due.includes(group)) cost += 25 / plantings.length;
+          if (!due.includes(group)) cost += 25 / moved.length;
         }
       }
-      cost += COST[worstLevel(Object.values(checks).map((c) => c.level))];
+      const level = worstLevel(Object.values(checks).map((c) => c.level));
+      cost += COST[level];
+
+      const ends = history.filter((h) => h.year >= fromYear).flatMap((h) => h.crops);
+      const free = ends
+        .flatMap((c) => c.to ?? [])
+        .toSorted()
+        .at(-1);
+      const wait = goesIn && free ? daysBetween(goesIn, free) : 0;
+      if (wait > 0) cost += Math.min(wait, LONGEST_WAIT);
+
       const [a, b] = [centroid(bed.shape), centroid(target.shape)];
       cost += (Math.abs(areaM2(bed.shape) - areaM2(target.shape)) / largest) * 20;
       cost += bed.id === target.id ? 5 : Math.hypot(a.x - b.x, a.y - b.y) / 10_000;
-      return { cost: cost + order * 1e-6, checks };
-    }),
-  );
+      const freeFrom = wait > 0 && free ? { freeFrom: free } : {};
+      return { cost: cost + order * 1e-6, level, checks, ...freeFrom };
+    });
+  });
 
   const match = assign(options.map((row) => row.map((o) => o.cost)));
   return {
     year,
-    alreadyPlanned: open.filter((bed) => holds.has(bed.id)).map((bed) => bed.id),
+    alreadyPlanned: open.filter(isPlanned).map((bed) => bed.id),
     moves: sets.map(({ bed, plantings }, i) => {
-      const target = targets[match[i] ?? -1];
-      const checks = (target && options[i]?.[match[i] ?? -1]?.checks) ?? {};
-      return {
-        fromBedId: bed.id,
-        toBedId: target?.id ?? null,
-        plantings,
-        level: target ? worstLevel(Object.values(checks).map((c) => c.level)) : null,
-        checks,
-      };
+      const at = match[i] ?? -1;
+      const [target, option] = [targets[at], options[i]?.[at]];
+      if (!target || !option || option.level === 'avoid') {
+        return { fromBedId: bed.id, toBedId: null, plantings, level: null, checks: {} };
+      }
+      const { cost: _, ...found } = option;
+      return { fromBedId: bed.id, toBedId: target.id, plantings, ...found };
     }),
   };
 }

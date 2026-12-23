@@ -3,10 +3,11 @@ import starterFile from '../../docs/starter-plot.json';
 import type { Amendment, Bed, Crop, Planting, ProblemLog } from '../domain/types';
 
 let count = 0;
+/** Rows are written a minute apart, as if by hand. */
 const meta = () => ({
   id: `row-${++count}`,
-  createdAt: count,
-  updatedAt: count,
+  createdAt: count * 60_000,
+  updatedAt: count * 60_000,
   deletedAt: null,
   rev: 1,
 });

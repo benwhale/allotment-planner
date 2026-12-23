@@ -1,18 +1,13 @@
 /** Optional rotation templates, and which part of the rotation each bed is in. */
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Plot, Reason, RotationGroup } from '../types';
-import {
-  diseaseReason,
-  type RotationCheck,
-  type RotationLevel,
-  rotationRules,
-  worstLevel,
-} from './check';
+import { diseaseReason, type RotationLevel, rotationRules, worstLevel } from './check';
 import {
   type BedHistory,
   bedHistory,
   type HistoryCrop,
   type RotationContext,
+  type SoilDisease,
   soilDiseases,
 } from './history';
 
@@ -77,7 +72,8 @@ export const rotatingGroups = Object.keys(rotationRules) as RotationGroup[];
  * them that summer.
  */
 export function rotatingBeds(beds: readonly Bed[], ctx: RotationContext, year: number): Bed[] {
-  const stays = (c: HistoryCrop) => c.group === 'perennial' && (!c.to || c.to > `${year}-06-30`);
+  const stays = (c: HistoryCrop) =>
+    c.group === 'perennial' && !c.failed && (!c.to || c.to > `${year}-06-30`);
   return beds.filter((bed) => {
     if (bed.deletedAt !== null || bed.use !== 'annual') return false;
     const now = bedHistory(bed.id, ctx, year).find((h) => h.year === year);
@@ -85,20 +81,40 @@ export function rotatingBeds(beds: readonly Bed[], ctx: RotationContext, year: n
   });
 }
 
+export interface GroupRank {
+  group: RotationGroup;
+  level: RotationLevel;
+  reasons: Reason[];
+  /** The latest earlier season with this group. Null = not on record. */
+  lastYear: number | null;
+  yearsSince: number | null;
+}
+
 /** How a whole group would fare in a bed, before a crop is chosen. */
 export function checkGroup(
   group: RotationGroup,
   history: BedHistory,
+  diseases: readonly SoilDisease[],
   year: number,
-): RotationCheck & { yearsSince: number | null } {
+): GroupRank {
+  const reasons: Reason[] = [];
+  let level: RotationLevel = 'ok';
   const rule = rotationRules[group];
   const lastYear = history.find((h) => h.year < year && h.groups.includes(group))?.year ?? null;
-  if (!rule || lastYear === null) return { level: 'ok', reasons: [], lastYear, yearsSince: null };
-  const yearsSince = year - lastYear;
-  const level: RotationLevel =
-    yearsSince >= rule.minGapYears ? 'ok' : yearsSince === 1 ? rule.nextYear : 'caution';
-  const reason: Reason = { kind: 'rotation', group, lastYear, minGapYears: rule.minGapYears };
-  return { level, reasons: [reason], lastYear, yearsSince };
+  const yearsSince = rule && lastYear !== null ? year - lastYear : null;
+  if (rule && lastYear !== null && yearsSince !== null) {
+    if (yearsSince < rule.minGapYears) level = yearsSince === 1 ? rule.nextYear : 'caution';
+    reasons.push({ kind: 'rotation', group, lastYear, minGapYears: rule.minGapYears });
+  }
+  for (const d of diseases) {
+    const hosts = d.groups[group];
+    if (!hosts || year < d.seenYear || year >= d.persistsUntilYear) continue;
+    // When only some of the group are hosts, the others may still go in.
+    const ruledOut = hosts === 'all' && year < d.avoidUntilYear;
+    level = worstLevel([level, ruledOut ? 'avoid' : 'caution']);
+    reasons.unshift(diseaseReason(d));
+  }
+  return { group, level, reasons, lastYear, yearsSince };
 }
 
 const COST: Record<RotationLevel, number> = { ok: 0, caution: 4, avoid: 10 };
@@ -115,6 +131,7 @@ export function slotScorer(
 
   const fit = beds.map((bed) => {
     const history = bedHistory(bed.id, ctx, year);
+    const diseases = soilDiseases(bed.id, ctx);
     const planned = history.find((h) => h.year === year)?.groups ?? [];
     const last = history.find((h) => h.year === year - 1)?.groups ?? [];
     const rotating = planned.filter((g) => rotatingGroups.includes(g));
@@ -122,7 +139,7 @@ export function slotScorer(
       let cost = 0;
       for (let ahead = 0; ahead < slots; ahead++) {
         const course = courseFor(scheme, slot, year + ahead) as RotationGroup[];
-        const each = course.map((g) => COST[checkGroup(g, history, year + ahead).level]);
+        const each = course.map((g) => COST[checkGroup(g, history, diseases, year + ahead).level]);
         const mean = each.reduce((a, b) => a + b, 0) / Math.max(1, each.length);
         cost += mean * (ahead === 0 ? 3 : 1);
       }
@@ -199,11 +216,6 @@ export function assignSlots(
   return Object.fromEntries(beds.map((bed, i) => [bed.id, best[i] ?? 0]));
 }
 
-export interface GroupRank extends RotationCheck {
-  group: RotationGroup;
-  yearsSince: number | null;
-}
-
 export interface BedOutlook {
   bedId: string;
   year: number;
@@ -235,18 +247,7 @@ export function rankGroups(bedId: string, ctx: RotationContext, year: number): G
   const last = history.find((h) => h.year === year - 1)?.groups ?? [];
   const next = last.flatMap((g) => followedBy[g] ?? []);
   return rotatingGroups
-    .map((group) => {
-      const check = checkGroup(group, history, year);
-      const disease = diseases.find((d) => d.affects.includes(group) && year < d.persistsUntilYear);
-      if (!disease) return { group, ...check };
-      const level: RotationLevel = year < disease.avoidUntilYear ? 'avoid' : 'caution';
-      return {
-        group,
-        ...check,
-        level: worstLevel([check.level, level]),
-        reasons: [diseaseReason(disease), ...check.reasons],
-      };
-    })
+    .map((group) => checkGroup(group, history, diseases, year))
     .sort(
       (a, b) =>
         COST[a.level] - COST[b.level] ||

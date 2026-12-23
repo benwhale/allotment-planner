@@ -1,4 +1,5 @@
 /** Whether a crop should go in a bed in a given year. */
+import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import type { Crop, ISODate, Planting, Reason, RotationGroup, Shape, Variety } from '../types';
 import { countsAs } from './groups';
@@ -6,6 +7,7 @@ import {
   type BedHistory,
   bedHistory,
   groundSpan,
+  growingSeason,
   type HistoryCrop,
   type RotationContext,
   type SoilDisease,
@@ -41,8 +43,12 @@ export interface RotationCandidate {
   variety?: Variety;
   /** The harvest year, as `Planting.seasonYear`. */
   year: number;
-  /** When it would go in the ground. Lets the check see a repeat within one year. */
+  /**
+   * When it would be in the ground. Without it, a repeat within one season goes unseen, and
+   * broccoli for next spring is taken to be planted next year.
+   */
   from?: ISODate | null;
+  to?: ISODate | null;
   /** Bed-local. A crop in the other half of the bed counts for less. */
   region?: Shape;
 }
@@ -51,8 +57,10 @@ export interface RotationCheck {
   level: RotationLevel;
   /** What decided the level; when it is ok, when the group last grew here, if it ever did. */
   reasons: Reason[];
-  /** The latest earlier year with the same group. Null = not on record. */
+  /** The latest earlier season with the same group. Null = not on record. */
   lastYear: number | null;
+  /** The growing season it would use. Pass it to `describeReasons` as `names.year`. */
+  season: number;
 }
 
 const levels = ['ok', 'caution', 'avoid'] as const;
@@ -67,8 +75,8 @@ export function worstLevel(all: Iterable<RotationLevel>): RotationLevel {
 
 const eased = (level: RotationLevel): RotationLevel => (level === 'avoid' ? 'caution' : 'ok');
 
-/** Plots of ground in one bed that barely touch. Soil still moves between them, so it only eases. */
-function apart(a: Shape | undefined, b: Shape | undefined): boolean {
+/** Two pieces of ground in one bed that barely touch. */
+export function apart(a: Shape | undefined, b: Shape | undefined): boolean {
   return a !== undefined && b !== undefined && overlapFraction(a, b) < 0.1;
 }
 
@@ -78,72 +86,80 @@ export const diseaseReason = (d: SoilDisease): Reason => ({
   untilYear: d.persistsUntilYear,
 });
 
+/** A crop that stood this long before the next is as hard on the ground as last year's would be. */
+const LONG_CROP_DAYS = 120;
+
 export function rotationCheck(
-  { crop, variety, year, from, region }: RotationCandidate,
+  { crop, variety, year, from, to, region }: RotationCandidate,
   history: BedHistory,
   diseases: readonly SoilDisease[] = [],
 ): RotationCheck {
   const group = countsAs(crop);
   const rule = rotationRules[group];
-  const earlier = history.filter((h) => h.year < year);
-  const lastYear = earlier.find((h) => h.groups.includes(group))?.year ?? null;
+  const season = growingSeason({ from: from ?? null, to }, year);
+  const earlier = history.filter((h) => h.year < season);
 
   let level: RotationLevel = 'ok';
-  let reason: Reason | null =
-    rule && lastYear !== null
-      ? { kind: 'rotation', group, lastYear, minGapYears: rule.minGapYears }
-      : null;
-
+  let reason: Reason | null = null;
+  let lastYear: number | null = null;
   const raise = (to: RotationLevel, because: Reason) => {
     if (rank(to) > rank(level)) [level, reason] = [to, because];
   };
 
   if (rule) {
-    const { minGapYears } = rule;
-    const repeat = (lastYear: number): Reason => ({
-      kind: 'rotation',
-      group,
-      lastYear,
-      minGapYears,
-    });
-    const levelFor = (h: HistoryCrop, found: RotationLevel) =>
-      apart(region, h.region) ? eased(found) : found;
-
-    for (const past of earlier) {
-      const gap = year - past.year;
-      if (gap >= minGapYears) break;
+    for (const past of history.filter((h) => h.year <= season)) {
+      const gap = season - past.year;
       for (const h of past.crops.filter((c) => c.group === group)) {
-        raise(levelFor(h, gap === 1 ? rule.nextYear : 'caution'), repeat(past.year));
-      }
-    }
-    // Spring cabbage cleared in June and kale planted in July is a repeat too.
-    for (const h of history.find((y) => y.year === year)?.crops ?? []) {
-      if (h.group === group && from && h.to && h.to <= from) {
-        raise(levelFor(h, 'caution'), repeat(year));
+        // In the same season, it only comes first if it was over by then.
+        const stood = gap === 0 ? daysBefore(h, from) : null;
+        if (gap === 0 && stood === null) continue;
+        lastYear ??= past.year;
+        const because: Reason = {
+          kind: 'rotation',
+          group,
+          lastYear: past.year,
+          minGapYears: rule.minGapYears,
+        };
+        reason ??= because;
+        if (gap >= rule.minGapYears) continue;
+        const isNext = gap === 1 || (stood ?? 0) >= LONG_CROP_DAYS;
+        const found = isNext ? rule.nextYear : 'caution';
+        // Soil still moves between two halves of a bed, so that only eases it.
+        raise(apart(region, h.region) ? eased(found) : found, because);
       }
     }
   } else if (group === 'flexible' || group === 'cucurbit') {
     const same = (h: HistoryCrop) =>
       crop.family === 'other' ? h.cropId === crop.id : h.family === crop.family;
     const grewIn = (y: number) => earlier.find((h) => h.year === y)?.crops.some(same) ?? false;
-    if (grewIn(year - 1) && grewIn(year - 2)) {
+    if (grewIn(season - 1) && grewIn(season - 2)) {
       const name = crop.family === 'other' ? group : crop.family;
-      raise('caution', { kind: 'rotation', group: name, lastYear: year - 1, minGapYears: 2 });
+      raise('caution', { kind: 'rotation', group: name, lastYear: season - 1, minGapYears: 2 });
     }
   }
 
   const reasons: Reason[] = reason ? [reason] : [];
   for (const d of diseases) {
     const hosts = [group, crop.rotationGroup, crop.id];
-    if (year < d.seenYear || year >= d.persistsUntilYear) continue;
+    if (season < d.seenYear || season >= d.persistsUntilYear) continue;
     if (!d.affects.some((a) => hosts.includes(a))) continue;
     const resists = variety?.resistances?.includes(d.problemId) ?? false;
-    const ruledOut = year < d.avoidUntilYear && !resists;
+    const ruledOut = season < d.avoidUntilYear && !resists;
     const found = ruledOut ? 'avoid' : 'caution';
     if (rank(found) > rank(level)) level = found;
     reasons.unshift(diseaseReason(d));
   }
-  return { level, reasons, lastYear };
+  return { level, reasons, lastYear, season };
+}
+
+/**
+ * How long a crop of the same season stood before a date. Null when it was not over by then, or
+ * nobody knows. A green manure in the ledger has to go before anything else is planted.
+ */
+function daysBefore({ from, to, cropId }: HistoryCrop, date?: ISODate | null): number | null {
+  const end = to ?? (cropId ? null : date);
+  if (!date || !end || end > date || (from && from >= date)) return null;
+  return from ? daysBetween(from, end) : 0;
 }
 
 /** The same check for a crop that is already planned or growing. Null if it has no bed or crop. */
@@ -151,13 +167,12 @@ export function checkPlanting(planting: Planting, ctx: RotationContext): Rotatio
   const crop = ctx.crops(planting.cropId);
   if (!crop || !planting.bedId) return null;
   const others = { ...ctx, plantings: ctx.plantings.filter((p) => p.id !== planting.id) };
-  const { from } = groundSpan(planting, crop);
   const variety = crop.varieties.find((v) => v.id === planting.varietyId);
   return rotationCheck(
     {
       crop,
       year: planting.seasonYear,
-      from,
+      ...groundSpan(planting, crop),
       ...(variety ? { variety } : {}),
       ...(planting.region ? { region: planting.region } : {}),
     },

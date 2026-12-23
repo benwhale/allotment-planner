@@ -26,7 +26,8 @@ export function greenManureLines(
 ): Amendment[] {
   return plantings.flatMap((p) => {
     const crop = crops(p.cropId);
-    if (!p.bedId || p.deletedAt !== null || crop?.rotationGroup !== 'green-manure') return [];
+    if (!p.bedId || p.deletedAt !== null || p.failed) return [];
+    if (crop?.rotationGroup !== 'green-manure') return [];
     const line = (kind: Amendment['kind'], date: ISODate): Amendment => ({
       id: `${p.id}:${kind}`,
       createdAt: p.createdAt,
@@ -65,24 +66,41 @@ export function latest(
 export function isFresh(manure: Amendment): boolean | undefined {
   if (manure.fresh !== undefined) return manure.fresh;
   const material = manure.material ?? '';
-  if (/rotted|not fresh|composted|aged/i.test(material)) return false;
-  return /fresh|\braw\b/i.test(material) ? true : undefined;
+  if (/\b(un|not|half|part|partly|semi)[ -]?(well[ -])?(rotted|composted)/i.test(material))
+    return true;
+  if (/\b(rotted|composted|aged|old|not fresh)\b/i.test(material)) return false;
+  return /\b(fresh|raw)\b/i.test(material) ? true : undefined;
 }
 
-/** What was on the bed that day. The ledger knows; the bed's own fields fill in when it is empty. */
+/** The repository writes a new bed and the line for its first cover in one go. */
+const TOGETHER_MS = 1000;
+
+/**
+ * What was on the bed that day. Pass every line, later ones too: a bed whose ledger never mentions
+ * a cover (or a mulch) has always had its current one, and otherwise it was bare before the first
+ * line, unless it came to the app with that cover on.
+ */
 export function surfaceOn(
-  bed: Pick<Bed, 'cover' | 'mulch'>,
-  ledger: readonly Amendment[],
+  bed: Pick<Bed, 'id' | 'cover' | 'mulch' | 'createdAt'>,
+  amendments: readonly Amendment[],
+  on: ISODate,
 ): { cover: Cover; coveredOn?: ISODate; mulch: Mulch; mulchedOn?: ISODate } {
-  const covering = ledger.findLast((a) => a.kind === 'covered' || a.kind === 'uncovered');
-  const mulching = ledger.findLast((a) => a.kind === 'mulch' || a.kind === 'mulch-removed');
-  const cover = covering ? (covering.kind === 'covered' && covering.cover) || 'open' : bed.cover;
-  const mulch = mulching ? (mulching.kind === 'mulch' && mulching.mulch) || 'none' : bed.mulch;
+  const all = ledgerFor(bed.id, amendments, '9999-12-31');
+  const lineOf = (kinds: Amendment['kind'][]) => {
+    const lines = all.filter((a) => kinds.includes(a.kind));
+    const cameWithBed = lines[0] && Math.abs(lines[0].createdAt - bed.createdAt) < TOGETHER_MS;
+    const line = lines.findLast((a) => a.date <= on) ?? (cameWithBed ? lines[0] : undefined);
+    return { never: lines.length === 0, line };
+  };
+  const covering = lineOf(['covered', 'uncovered']);
+  const mulching = lineOf(['mulch', 'mulch-removed']);
+  const cover = covering.never ? bed.cover : (covering.line?.cover ?? 'open');
+  const mulch = mulching.never ? bed.mulch : (mulching.line?.mulch ?? 'none');
   return {
     cover,
-    ...(covering && cover !== 'open' ? { coveredOn: covering.date } : {}),
+    ...(covering.line && cover !== 'open' ? { coveredOn: covering.line.date } : {}),
     mulch,
-    ...(mulching && mulch !== 'none' ? { mulchedOn: mulching.date } : {}),
+    ...(mulching.line && mulch !== 'none' ? { mulchedOn: mulching.line.date } : {}),
   };
 }
 
@@ -103,7 +121,7 @@ export const upsetsPh = ['lime', 'fertiliser', 'manure', 'compost', 'leafmould']
 /** The last pH test in two years, unless lime has gone on since and changed it. */
 export function phOn(ledger: readonly Amendment[], on: ISODate): PhReading | null {
   const test = ledger.findLast((a) => a.kind === 'ph-test' && a.ph !== undefined && a.date <= on);
-  if (test?.ph === undefined || daysBetween(test.date, on) >= 730) return null;
+  if (test?.ph === undefined || daysBetween(test.date, on) >= PH_LASTS_DAYS) return null;
   const limed = latest(ledger, ['lime'], on);
   if (limed && limed.date > test.date) return null;
   const before = ledger.filter((a) => a.date <= test.date);
@@ -114,8 +132,47 @@ export function phOn(ledger: readonly Amendment[], on: ISODate): PhReading | nul
   };
 }
 
+/** How long a pH test, or a dressing of lime, is worth going by. Our own reading: two years. */
+export const PH_LASTS_DAYS = 730;
+
+/**
+ * The reading to plan with. Beds on one plot have much the same soil, so a test in another bed will
+ * do for one that has none of its own, as long as neither has been limed.
+ */
+export function phFor(
+  bedId: string,
+  amendments: readonly Amendment[],
+  on: ISODate,
+): { ph: number; date: ISODate; elsewhere: boolean } | null {
+  const ledger = ledgerFor(bedId, amendments, on);
+  const own = phOn(ledger, on);
+  if (own?.reliable) return { ph: own.ph, date: own.date, elsewhere: false };
+  if (latest(ledger, ['lime'], on, PH_LASTS_DAYS)) return null;
+
+  const others = new Set(amendments.map((a) => a.bedId));
+  others.delete(bedId);
+  const readings = [...others].flatMap((id) => {
+    const lines = ledgerFor(id, amendments, on);
+    const test = latest(lines, ['ph-test'], on, PH_LASTS_DAYS);
+    // As it was on the day: lime put on since says nothing about this bed.
+    const then = test && phOn(lines, test.date);
+    if (!then?.reliable || latest(lines, ['lime'], then.date, PH_LASTS_DAYS)) return [];
+    return { ph: then.ph, date: then.date, elsewhere: true };
+  });
+  return readings.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+}
+
 /** Green manure needs about a month to break down before anything is sown (RHS, green manures). */
 export const GREEN_MANURE_RESTS_DAYS = 28;
+
+const endsGreenManure: Amendment['kind'][] = ['green-manure-dug-in', 'dug', 'forked'];
+
+/** The line that ended a green manure. Digging or forking the bed over ends it too. */
+export function turnedInOn(sown: Amendment, ledger: readonly Amendment[]): Amendment | undefined {
+  return ledger
+    .filter((a) => endsGreenManure.includes(a.kind) && a.date > sown.date)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+}
 
 /**
  * A green manure that is still growing, or was dug in less than a month ago. One with no digging-in
@@ -130,9 +187,11 @@ export function greenManureOn(
   | null {
   const last = latest(ledger, ['green-manure-sown', 'green-manure-dug-in'], on, 365);
   if (!last) return null;
-  if (last.kind === 'green-manure-sown') return { state: 'growing', sown: last };
-  const until = addDays(last.date, GREEN_MANURE_RESTS_DAYS);
-  return until > on ? { state: 'resting', until, dugIn: last } : null;
+  const past = ledger.filter((a) => a.date <= on);
+  const dugIn = last.kind === 'green-manure-dug-in' ? last : turnedInOn(last, past);
+  if (!dugIn) return { state: 'growing', sown: last };
+  const until = addDays(dugIn.date, GREEN_MANURE_RESTS_DAYS);
+  return until > on ? { state: 'resting', until, dugIn } : null;
 }
 
 /** Whether something put organic matter on the bed. */

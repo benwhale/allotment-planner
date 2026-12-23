@@ -1,6 +1,7 @@
 /** Seasonal jobs that get each bed's soil ready for what is planned in it. */
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
 import { formatAbout, formatMonth } from '../reasons/format';
+import { apart } from '../rotation/check';
 import { groundSpan } from '../rotation/history';
 import type {
   Amendment,
@@ -11,6 +12,7 @@ import type {
   MonthDay,
   Planting,
   Reason,
+  Shape,
   SoilType,
   Task,
 } from '../types';
@@ -23,7 +25,7 @@ import {
   surfaceOn,
   upsetsPh,
 } from './ledger';
-import { conditionRules, digInWindow } from './rules';
+import { conditionRules, digInWindow, LIME_MANURE_GAP_DAYS } from './rules';
 
 export interface ConditionTaskInput {
   beds: readonly Bed[];
@@ -44,7 +46,7 @@ const SANDY: readonly SoilType[] = ['sand', 'sandy-loam'];
 
 /** A planting that is in the bed. */
 interface Growing {
-  crop: Crop;
+  region?: Shape | undefined;
   /** Null = nobody knows. */
   to: ISODate | null;
 }
@@ -78,9 +80,11 @@ export function conditionTasks(input: ConditionTaskInput, today: ISODate): Task[
     .flatMap((bed) => {
       const uses = bedUses(bed.id, plantings, crops, today);
       const ledger = ledgerFor(bed.id, amendments, today);
-      const job = { bed, ledger, amendments, today, ...uses };
+      const job: Job = { bed, ledger, amendments, today, workable: today, ...uses };
       const dig = digInJob(job);
       if (bed.use === 'perennial') return dig;
+      // Nothing else can be done to the soil until the green manure is dug in.
+      job.workable = dig[0]?.window.from ?? today;
       const feed = feedJob(job);
       // Manure or compost spread by the end of January protects the soil as well.
       const winter = winterJob(job).filter((w) => !feed.some((f) => f.window.from <= w.window.to));
@@ -88,12 +92,9 @@ export function conditionTasks(input: ConditionTaskInput, today: ISODate): Task[
     })
     .sort((a, b) => a.window.from.localeCompare(b.window.from));
 
-  // Beds on one plot have much the same soil, so one test in two years is enough to go on.
-  const tested = beds.some((b) =>
-    latest(ledgerFor(b.id, amendments, today), ['ph-test'], today, 730),
-  );
-  const firstTest = tasks.find((t) => isTest(t));
-  return tasks.filter((t) => !isTest(t) || (!tested && t === firstTest));
+  // One test will do for the whole plot (see `phFor`).
+  const firstTest = tasks.find(isTest);
+  return tasks.filter((t) => !isTest(t) || t === firstTest);
 }
 
 const isTest = ({ action }: Task) =>
@@ -105,6 +106,8 @@ interface Job {
   ledger: Amendment[];
   amendments: readonly Amendment[];
   today: ISODate;
+  /** The first day that the soil can be worked. */
+  workable: ISODate;
   growing: Growing[];
   /** Soonest first. */
   coming: Coming[];
@@ -125,18 +128,19 @@ function bedUses(
       continue;
     }
     const { from, to } = groundSpan(planting, crop);
+    const { region } = planting;
     const { plantOut, sowDirect, clear } = planting.actual;
     if (clear && clear <= today) continue;
     const start = plantOut ?? (planting.plan.plantOut ? undefined : sowDirect);
     if (start) {
-      if (start <= today) growing.push({ crop, to });
+      if (start <= today) growing.push({ region, to });
       else coming.push({ planting, crop, from: start, to });
     } else if (from) {
       const late = daysBetween(from, today);
       if (late <= LATE_DAYS) coming.push({ planting, crop, from: later(from, today), to });
-      else if (!to || to >= today) growing.push({ crop, to });
+      else if (!to || to >= today) growing.push({ region, to });
     } else if (isUndatedGrowing(planting, crop, today)) {
-      growing.push({ crop, to });
+      growing.push({ region, to });
     }
   }
   coming.sort((a, b) => a.from.localeCompare(b.from));
@@ -224,13 +228,17 @@ function beforeItFlowers(sown: ISODate): DateWindow {
  * the first crop with no known end.
  */
 function gapsBefore(job: Job, use: Coming, leadDays: number): DateWindow[] {
-  let free = job.today;
-  for (const { to } of job.growing) {
+  // What grows in the other half of the bed is not in the way.
+  const isClear = (region: Shape | undefined) => apart(region, use.planting.region);
+  let free = job.workable;
+  for (const { region, to } of job.growing) {
+    if (isClear(region)) continue;
     if (!to) return [];
     free = later(free, to);
   }
   const gaps: DateWindow[] = [];
   for (const u of job.coming) {
+    if (isClear(u.planting.region)) continue;
     const isLast = u === use;
     gaps.push({ from: free, to: addDays(u.from, isLast ? -leadDays : -FEED_LEAD_DAYS) });
     if (isLast || !u.to) break;
@@ -297,16 +305,20 @@ function feedJob(job: Job): Task[] {
     const rules = conditionRules(bed, amendments, use.crop, use.from);
     const advice = rules.find((a) => a.rule === 'feed-first');
     if (!advice) continue;
-    const start = SANDY.includes(bed.soil) ? '02-01' : '10-01';
-    const window = season(use, [start, '03-31'], gapsBefore(job, use, FEED_LEAD_DAYS), today);
+    const opens = SANDY.includes(bed.soil) ? '02-01' : '10-01';
+    const window = season(use, [opens, '03-31'], gapsBefore(job, use, FEED_LEAD_DAYS), today);
     if (!window) continue;
+    const { from: start } = window;
     const roots = ahead.find((u) => u.crop.manure === 'avoid-fresh');
-    const compost = advice.action === 'compost' || roots !== undefined;
+    // The advice is for planting time. Lime on the soil now matters for spreading it.
+    const limed = latest(job.ledger, ['lime'], today, LIME_MANURE_GAP_DAYS);
+    const nearLime = limed && start < addDays(limed.date, LIME_MANURE_GAP_DAYS);
+    const compost = advice.action === 'compost' || nearLime || roots !== undefined;
     return [
       make(
         job,
         `feed:${bed.id}:${yearOf(use.from)}`,
-        `${compost ? 'Compost' : 'Manure'} ${bed.name}`,
+        `Add ${compost ? 'compost' : 'manure'} to ${bed.name}`,
         window,
         compost ? 'compost' : 'manure',
         [
@@ -340,7 +352,7 @@ function winterJob(job: Job): Task[] {
     if (!to || to > `${winter + 1}-01-15`) return [];
     empty = later(empty, to);
   }
-  const { cover, mulch } = surfaceOn(bed, ledger);
+  const { cover, mulch } = surfaceOn(bed, job.amendments, today);
   const dressed = latest(ledger, ['manure', 'compost'], today, 150);
   if (cover !== 'open' || mulch !== 'none' || dressed || greenManureOn(ledger, today)) return [];
 
