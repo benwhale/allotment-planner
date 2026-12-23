@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { useSetting } from '../../db';
 import { useExtensions, useSheet, useShellStore, useToday } from '../shell';
@@ -18,6 +18,17 @@ export function QuickActions() {
   const { key } = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Back, or any other move, closes it
   useEffect(() => setMenu(null), [key, setMenu]);
+  // A long press opens the menu with the finger still down. When it lifts, the browser reports a
+  // mouse press as well, which is not a tap beside the menu.
+  const isPressedSince = useRef(false);
+  useEffect(() => {
+    isPressedSince.current = !menu;
+    const onPress = () => {
+      isPressedSince.current = true;
+    };
+    window.addEventListener('pointerdown', onPress, true);
+    return () => window.removeEventListener('pointerdown', onPress, true);
+  }, [menu]);
   if (!menu || !record) return null;
 
   const { target, at } = menu;
@@ -26,7 +37,14 @@ export function QuickActions() {
     'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-leaf-soft';
 
   return (
-    <Menu.Root open onOpenChange={(next) => !next && setMenu(null)}>
+    <Menu.Root
+      open
+      onOpenChange={(isOpen, details) => {
+        const isRelease = details.reason === 'outside-press' && !isPressedSince.current;
+        if (isRelease) details.cancel();
+        else if (!isOpen) setMenu(null);
+      }}
+    >
       <Menu.Portal>
         <Menu.Positioner
           anchor={{ getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }}

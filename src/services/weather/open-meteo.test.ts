@@ -84,12 +84,22 @@ describe('a recorded forecast', () => {
     });
   });
 
-  it('has hourly rain for today and the next two days only', () => {
-    expect(days.filter((d) => d.rainByHourMm).map((d) => d.date)).toEqual([
-      '2026-12-23',
-      '2026-12-24',
-      '2026-12-25',
+  it('has hourly rain for past days, today and the next two days', () => {
+    const withHours = days.filter((d) => d.rainByHourMm);
+    expect(withHours.map((d) => d.date)).toEqual(days.slice(0, 7).map((d) => d.date));
+    expect(withHours.at(-1)?.date).toBe('2026-12-25');
+    const fell = (date: string) =>
+      day(date)?.rainByHourMm?.flatMap((mm, hour) => (mm > 0 ? [[hour, mm]] : []));
+    // The recording stamps these six values 10:00 to 15:00.
+    expect(fell('2026-12-21')).toEqual([
+      [9, 0.1],
+      [10, 0.1],
+      [11, 0.5],
+      [12, 1.8],
+      [13, 1.5],
+      [14, 0.5],
     ]);
+    expect(fell('2026-12-22')).toEqual([[23, 0.1]]);
   });
 
   it('works out each night from the evening before to nine in the morning', () => {

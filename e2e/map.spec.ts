@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { showExamples } from './helpers';
 
 const bed = (page: Page, name: string) =>
   page
@@ -307,9 +308,7 @@ test('a double tap brings a bed close', async ({ page }) => {
 
 test('a feature folder alone can say something about each bed on the map', async ({ page }) => {
   await page.goto('./#/dev/gallery');
-  const reloaded = page.waitForEvent('load'); // the switch starts the app again
-  await page.getByRole('switch', { name: 'Show the example feature' }).click();
-  await reloaded;
+  await showExamples(page);
   await page.goto('./#/plot');
   await expect(page.getByRole('button', { name: 'Bed 5, example words' })).toBeVisible();
 });

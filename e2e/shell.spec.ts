@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { showExamples } from './helpers';
 
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation').getByRole('link', { name, exact: true });
@@ -157,8 +158,7 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(page.getByText('Example card')).toHaveCount(0);
 
   await page.goto('./#/dev/gallery');
-  await page.getByRole('switch', { name: 'Show the example feature' }).click();
-  await expect(page.getByRole('switch', { name: 'Show the example feature' })).toBeChecked();
+  await showExamples(page);
   await page.goto('./#/example');
   await expect(heading(page, 'Example')).toBeVisible();
   await page.goto('./#/today');
@@ -182,8 +182,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   hasTouch,
 }) => {
   await page.goto('./#/dev/gallery');
-  await page.getByRole('switch', { name: 'Show the example feature' }).click();
-  await expect(page.getByRole('switch', { name: 'Show the example feature' })).toBeChecked();
+  await showExamples(page);
   await openList(page);
   await beds(page).first().click();
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -211,10 +210,17 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await button.press('Enter');
   await expect(field).toBeHidden();
   await expect(button).toBeFocused();
+
+  // Another bed takes the place of the sheet and its action, so Back closes that one too.
   await button.click();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Show as a list' }).click(); // a map since the reload
+  await beds(page).nth(1).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
+  await page.goBack();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/plot$/);
+  await page.goBack();
+  await expect(heading(page, 'Gallery')).toBeVisible();
 });
 
 test('the sheet stays on the screen when the phone is turned', async ({ page }) => {

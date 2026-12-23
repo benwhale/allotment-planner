@@ -79,8 +79,9 @@ export interface LastFrostEstimate {
   /**
    * 'expected': frost, in the air or on the ground, is in the forecast for the coming week. The
    * others are about air frost. 'likely' and 'possible': more, or less, than half of past years had
-   * another one. 'probably-over': past the safe date, with none in the forecast. 'over': no year on
-   * record had one this late and the coming week is clear, or it is July or later.
+   * another one. 'probably-over': past the safe date, with none in the forecast. 'over': the same,
+   * and either no year on record had one this late and the coming week is clear, or it is July. From
+   * August it is always 'over'.
    */
   state: 'expected' | 'likely' | 'possible' | 'probably-over' | 'over';
   /**
