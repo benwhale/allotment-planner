@@ -27,6 +27,8 @@ const RADIATION_FROST_C = 4;
 const MORNING_HOUR = 9;
 /** Minimum temperatures more than a week ahead are too uncertain to act on. */
 const NIGHTS_AHEAD = 7;
+/** No forecast reaches further than this many nights. */
+const WHOLE_FORECAST = 16;
 
 export interface OutlookOptions {
   frost?: FrostSettings;
@@ -77,8 +79,8 @@ export interface LastFrostEstimate {
   /**
    * 'expected': frost, in the air or on the ground, is in the forecast for the coming week. The
    * others are about air frost. 'likely' and 'possible': more, or less, than half of past years had
-   * another one. 'probably-over': past the safe date, with nothing in the forecast. 'over': no year
-   * on record had one this late and the coming week is clear, or it is summer.
+   * another one. 'probably-over': past the safe date, with none in the forecast. 'over': no year on
+   * record had one this late and the coming week is clear, or it is July or later.
    */
   state: 'expected' | 'likely' | 'possible' | 'probably-over' | 'over';
   /**
@@ -101,11 +103,10 @@ export function rollingLastFrost(
   // From August on, a frost in the forecast is one of autumn's.
   if (monthOf(today) >= 8) return { state: 'over', chancePct: 0, clearUntil: null };
 
-  const frosts = (nights: number) =>
-    frostOutlook(days, today, { frost, hour, nights }).filter(
-      (night) => night.level !== 'ground-frost-possible',
-    );
-  const next = frosts(NIGHTS_AHEAD)[0];
+  const frosts = frostOutlook(days, today, { frost, hour, nights: WHOLE_FORECAST }).filter(
+    (night) => night.level !== 'ground-frost-possible',
+  );
+  const next = frosts.find((night) => night.date <= addDays(today, NIGHTS_AHEAD));
   const known = new Set(days.map((d) => d.date));
   let clearUntil: ISODate | null = null;
   for (let n = 1; n <= NIGHTS_AHEAD; n++) {
@@ -119,11 +120,11 @@ export function rollingLastFrost(
     : chanceOfFrostAfter(stats, frost?.microclimate ?? 'average', clearUntil ?? today);
   const base = { chancePct, clearUntil };
   if (next) return { ...base, state: 'expected', next };
-  if (monthOf(today) === 7) return { ...base, state: 'over' };
 
   const { lastMedian, lastSafe } = frostDates(stats, frost, yearOf(today));
-  // A frost further ahead is too uncertain to warn about, but not to say that frost is over.
-  if (today >= lastSafe && frosts(days.length).length === 0) {
+  // A frost further ahead is too uncertain to warn about, but enough not to say that it is over.
+  if (today >= lastSafe && frosts.length === 0) {
+    if (monthOf(today) === 7) return { ...base, state: 'over' };
     const isWeekClear = clearUntil !== null && daysBetween(today, clearUntil) >= NIGHTS_AHEAD;
     if (isWeekClear) return { ...base, state: chancePct === 0 ? 'over' : 'probably-over' };
     if (chancePct === 0) return { ...base, state: 'probably-over' };

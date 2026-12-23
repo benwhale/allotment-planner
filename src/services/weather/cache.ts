@@ -1,6 +1,7 @@
 /** Where the weather is kept between visits. */
 import type { AllotmentDb, Repo } from '@/db';
 import type { ClimateStats, WeatherDay } from '@/domain/types';
+import { isDemoHost } from '@/env';
 
 export interface WeatherCache {
   load(placeKey: string): Promise<{ days: WeatherDay[]; climate: ClimateStats | null }>;
@@ -34,3 +35,6 @@ export const noCache: WeatherCache = {
   saveDays: async () => undefined,
   saveClimate: async () => undefined,
 };
+
+export const cacheFor = (hostname: string, ...where: Parameters<typeof databaseCache>) =>
+  isDemoHost(hostname) ? noCache : databaseCache(...where);

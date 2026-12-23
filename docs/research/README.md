@@ -18,8 +18,7 @@ Five research passes were run on 23 Dec 2026. Each file ends with "Implications 
 
 ## Known gaps to close during the build
 
-- Live Open-Meteo forecast and archive calls were blocked by a shared-IP quota during research; package D2 must verify the request URLs first.
-- Frost statistics were verified on NASA POWER data for a Midlands location, not on Open-Meteo for the owner's location; the app computes them for the real location at first run.
+- Frost statistics were verified on NASA POWER and Open-Meteo data for a Midlands location, not for the owner's; the app computes them for the real location at first run. (Package D2 checked the live Open-Meteo requests, which a shared quota had blocked during the research.)
 - Reddit and the main UK allotment forums could not be fetched; forum pain points are at search-snippet level.
 - Crop values marked ‡ and parameters marked ⚠️ in the research are from general knowledge and need a source or an "unreviewed" flag (package C1).
 - SVG pan and zoom smoothness on a real iPhone is unproven; package P1 includes an on-device check.

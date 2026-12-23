@@ -68,7 +68,8 @@ interface Session {
   abort: AbortController;
   /** Reading the cache, while that is going on. */
   loading: Promise<void> | null;
-  running: Promise<void> | null;
+  /** Requests under way, so that none is made twice at the same time. */
+  requests: Partial<Record<Job, Promise<void>>>;
   /** The archive has been asked, so days it does not have are not asked for again. */
   isGapFilled: boolean;
   retries: Partial<Record<Job, { attempts: number; at: number; kind: WeatherErrorKind }>>;
@@ -99,7 +100,8 @@ const newest = (days: readonly WeatherDay[]) =>
 export function createWeatherService({
   provider,
   cache,
-  now = Date.now,
+  // Looked up on each call, so that a clock replaced later, as in tests, is the one that counts.
+  now = () => Date.now(),
   random = Math.random,
 }: WeatherServiceOptions) {
   const store = createStore<WeatherState>(() => nothing);
@@ -151,10 +153,10 @@ export function createWeatherService({
   const keep = (saving: Promise<void>) => saving.catch(() => undefined);
 
   /** How far back to ask: three months at first, then only to the oldest day that can change. */
-  function pastDaysNeeded(place: WeatherPlace, today: ISODate): number {
+  function pastDaysNeeded(today: ISODate): number {
     const settled = new Set(
       measured()
-        .filter((d) => dateInZone(d.fetchedAt, place.timezone) >= addDays(d.date, REVISED_DAYS))
+        .filter((d) => d.fetchedAt >= Date.parse(d.date) + REVISED_DAYS * DAY)
         .map((d) => d.date),
     );
     for (let n = PAST_DAYS; n > REVISED_DAYS; n--) {
@@ -166,7 +168,7 @@ export function createWeatherService({
   async function fetchForecast(s: Session): Promise<void> {
     const today = todayAt(s.place);
     const fetchedAt = now();
-    const needed = pastDaysNeeded(s.place, today);
+    const needed = pastDaysNeeded(today);
     // A night starts on the evening before, so the oldest day needs the day before it as well.
     const pastDays = Math.min(PAST_DAYS, needed + 1);
     const reply = await provider.forecast(
@@ -252,22 +254,29 @@ export function createWeatherService({
     return computedFor !== lastFullYear(todayAt(place));
   };
 
-  /** Runs one request, unless it failed too recently, and notes when to try again if it fails. */
-  async function attempt(
-    s: Session,
-    job: Job,
-    force: boolean,
-    work: () => Promise<void>,
-  ): Promise<void> {
+  /** Makes one request, unless it is under way already or failed too recently. */
+  function attempt(s: Session, job: Job, force: boolean, work: () => Promise<void>): Promise<void> {
+    const underWay = s.requests[job];
+    if (underWay) return underWay;
     const last = s.retries[job];
-    if (last && !force && now() < last.at) return;
+    if (last && !force && now() < last.at) return Promise.resolve();
     set(s, { refreshing: true });
+    const request = tryOnce(s, job, work).finally(() => {
+      delete s.requests[job];
+      set(s, { refreshing: Object.keys(s.requests).length > 0 });
+    });
+    s.requests[job] = request;
+    return request;
+  }
+
+  /** Notes when to try again if the work fails. */
+  async function tryOnce(s: Session, job: Job, work: () => Promise<void>): Promise<void> {
     try {
       await work();
       delete s.retries[job];
     } catch (error) {
       if (s.abort.signal.aborted) return;
-      const attempts = (last?.attempts ?? 0) + 1;
+      const attempts = (s.retries[job]?.attempts ?? 0) + 1;
       const { kind, retryAfterMs = 0 } =
         error instanceof WeatherError ? error : new WeatherError('failed', String(error));
       const backoff = Math.min(LONGEST_WAIT_MS, MINUTE * 2 ** (attempts - 1));
@@ -279,19 +288,31 @@ export function createWeatherService({
           status: store.getState().days.length ? 'ready' : 'unavailable',
         });
       }
-    } finally {
-      set(s, { refreshing: false });
     }
   }
 
-  async function run(s: Session, force: boolean): Promise<void> {
+  /**
+   * Fetches what is due. `force` is for a button: it does not wait for the next due time. The parts
+   * run on their own, so a press on the button counts even while the long history is loading.
+   */
+  async function refresh({ force = false }: { force?: boolean } = {}): Promise<void> {
+    const s = session;
+    if (!s) return;
     await s.loading;
     // Another tab may have fetched since, which saves a request.
     if (isForecastDue()) await loadCache(s);
     if (!isCurrent(s)) return;
-    if (force || isForecastDue()) await attempt(s, 'forecast', force, () => fetchForecast(s));
+    // After a failed press on the button, the retry is due even though the forecast may not be.
+    if (force || isForecastDue() || s.retries.forecast) {
+      await attempt(s, 'forecast', force, () => fetchForecast(s));
+    }
     // If the forecast cannot be had, the rest cannot either.
-    if (!isCurrent(s) || s.retries.forecast) return;
+    if (!s.retries.forecast) await fetchHistory(s, force);
+    if (isCurrent(s)) schedule();
+  }
+
+  async function fetchHistory(s: Session, force: boolean): Promise<void> {
+    if (!isCurrent(s)) return;
     const missing = s.isGapFilled ? null : gap(todayAt(s.place));
     if (missing) await attempt(s, 'gap', force, () => fillGap(s, missing));
     // What another tab has fetched since no longer needs a retry here.
@@ -300,16 +321,6 @@ export function createWeatherService({
     const year = lastFullYear(todayAt(s.place));
     if (isClimateDue(s.place)) await attempt(s, 'climate', force, () => fetchClimate(s, year));
     else delete s.retries.climate;
-  }
-
-  function refresh({ force = false }: { force?: boolean } = {}): Promise<void> {
-    const s = session;
-    if (!s) return Promise.resolve();
-    s.running ??= run(s, force).finally(() => {
-      s.running = null;
-      if (isCurrent(s)) schedule();
-    });
-    return s.running;
   }
 
   /** Looks again when the next thing is due, while a screen is showing the weather. */
@@ -322,18 +333,23 @@ export function createWeatherService({
     timer = setTimeout(check, Math.max(MINUTE / 2, due - now()));
   }
 
+  const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
   function check(): void {
     // A hidden page waits until the user comes back to it.
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    void refresh();
+    if (!isHidden()) void refresh();
   }
 
-  /** The connection came back, so a wait that was only about the connection is over. */
-  function backOnline(): void {
-    for (const [job, retry] of Object.entries(session?.retries ?? {})) {
-      if (session && retry.kind !== 'busy') delete session.retries[job as Job];
+  /**
+   * The connection came back, or the user did. A wait after a lost connection is over then, because
+   * a phone on a weak signal may never say that it was offline. A busy service still gets its rest.
+   */
+  function comeBack(): void {
+    if (isHidden()) return;
+    for (const retry of Object.values(session?.retries ?? {})) {
+      if (retry.kind !== 'busy') Object.assign(retry, { attempts: 0, at: now() });
     }
-    check();
+    void refresh();
   }
 
   return {
@@ -362,7 +378,7 @@ export function createWeatherService({
         place,
         abort: new AbortController(),
         loading: null,
-        running: null,
+        requests: {},
         isGapFilled: false,
         retries: {},
       };
@@ -371,15 +387,14 @@ export function createWeatherService({
       if (listeners > 0) void refresh();
     },
 
-    /** Fetches what is due. `force` is for a button: it does not wait for the next due time. */
     refresh,
 
     /** Keeps the weather fresh while something shows it. Returns a function that stops. */
     connect(): () => void {
       listeners++;
       if (listeners === 1 && typeof window !== 'undefined') {
-        window.addEventListener('online', backOnline);
-        document.addEventListener('visibilitychange', check);
+        window.addEventListener('online', comeBack);
+        document.addEventListener('visibilitychange', comeBack);
       }
       check();
       let isConnected = true;
@@ -390,8 +405,8 @@ export function createWeatherService({
         if (listeners > 0) return;
         clearTimeout(timer);
         if (typeof window !== 'undefined') {
-          window.removeEventListener('online', backOnline);
-          document.removeEventListener('visibilitychange', check);
+          window.removeEventListener('online', comeBack);
+          document.removeEventListener('visibilitychange', comeBack);
         }
       };
     },

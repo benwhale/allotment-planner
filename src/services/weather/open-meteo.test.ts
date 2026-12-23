@@ -177,6 +177,18 @@ describe('incomplete replies', () => {
     });
   });
 
+  it('counts a night from 18:00 to 09:00', () => {
+    const time = Array.from({ length: 48 }, (_, h) => start - 3600 + h * 3600);
+    /** The second night when every hour has 9 °C except one, which is freezing. */
+    const coldAt = (cold: number) => {
+      const [, second] = parse(
+        reply({}, { time, temperature_2m: time.map((_, h) => (h === cold ? 0 : 9)) }),
+      );
+      return second?.night?.minC;
+    };
+    expect([17, 18, 24 + 9, 24 + 10].map(coldAt)).toEqual([9, 0, 0, 9]);
+  });
+
   it('keeps a night with a temperature but no cloud or wind', () => {
     const time = Array.from({ length: 48 }, (_, h) => start - 3600 + h * 3600);
     const [, second] = parse(reply({}, { time, temperature_2m: time.map((_, h) => 20 - h * 0.1) }));

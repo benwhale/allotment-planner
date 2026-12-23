@@ -3,7 +3,7 @@ import { addDays } from '@/domain/dates';
 import type { DailyClimate } from '@/domain/frost';
 import type { ClimateStats, WeatherDay } from '@/domain/types';
 import { testDb } from '@/test/db';
-import { databaseCache, noCache, type WeatherCache } from './cache';
+import { cacheFor, databaseCache, noCache, type WeatherCache } from './cache';
 import { WeatherError, type WeatherProvider } from './provider';
 import { createWeatherService, REFRESH_MS } from './service';
 
@@ -332,12 +332,65 @@ describe('when requests fail', () => {
     expect(state()).toMatchObject({ problem: null, updatedAt: START + 1 });
   });
 
+  it('tries at once when the user comes back, unless the service is busy', async () => {
+    for (const kind of ['failed', 'busy'] as const) {
+      vi.setSystemTime(START);
+      const { provider, open } = setUp(freshCache(5 * HOUR));
+      provider.forecast.mockRejectedValue(new WeatherError(kind, 'HTTP error', 3 * HOUR));
+      const close = await open();
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(provider.forecast).toHaveBeenCalledTimes(kind === 'busy' ? 1 : 2);
+      close();
+    }
+  });
+
   it('tries at once when the user asks', async () => {
     const { provider, service, state, open } = setUp(freshCache(5 * HOUR));
     provider.forecast.mockRejectedValueOnce(new WeatherError('busy', 'HTTP 429', 2 * HOUR));
     await open();
     await service.refresh({ force: true });
     expect(state().problem).toBeNull();
+  });
+
+  it('makes good a failed press on the button, even if the weather was not old yet', async () => {
+    const { provider, service, state, open } = setUp(freshCache(HOUR));
+    await open();
+    provider.forecast.mockRejectedValue(offline);
+    await service.refresh({ force: true });
+    expect(state().problem?.kind).toBe('offline');
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(provider.forecast).toHaveBeenCalledTimes(2);
+    provider.forecast.mockResolvedValueOnce(stretch(TODAY, 16));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(provider.forecast).toHaveBeenCalledTimes(3);
+    expect(state().problem).toBeNull();
+  });
+
+  it('hears the button while the history is still loading, and asks nothing twice', async () => {
+    const { provider, service, state, open } = setUp();
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { history } = aProvider();
+    provider.history.mockImplementationOnce(async (...asked) => {
+      await slow;
+      return history(...asked);
+    });
+    await open();
+    expect(provider.forecast).toHaveBeenCalledTimes(1);
+    expect(state()).toMatchObject({ status: 'ready', refreshing: true, climate: null });
+    void service.refresh({ force: true });
+    void service.refresh({ force: true });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(provider.forecast).toHaveBeenCalledTimes(2);
+    expect(provider.history).toHaveBeenCalledTimes(1);
+    expect(state().refreshing).toBe(true);
+    release();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state()).toMatchObject({ refreshing: false, climate: { years: 30 } });
   });
 
   it('does not let failing history hold up the forecast', async () => {
@@ -469,6 +522,14 @@ describe('the database cache', () => {
     expect(days.map((d) => d.date)).toEqual(['2027-04-01', '2027-04-02', '2027-04-03']);
     expect(climate?.key).toBe(KEY);
     expect(await cache.load('9.99,9.99')).toEqual({ days: [], climate: null });
+  });
+
+  it('is used everywhere but on an address shared with other sites', () => {
+    const { db, repo } = testDb();
+    expect(cacheFor('raw.githack.com', db, repo)).toBe(noCache);
+    for (const hostname of ['someone.github.io', 'localhost', 'plot.example.ts.net', '']) {
+      expect(cacheFor(hostname, db, repo)).not.toBe(noCache);
+    }
   });
 
   it('keeps nothing on an address shared with other sites', async () => {

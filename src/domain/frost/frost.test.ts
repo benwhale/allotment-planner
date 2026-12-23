@@ -267,6 +267,9 @@ describe('rollingLastFrost', () => {
     // Without a forecast the record alone is not quite enough.
     expect(rollingLastFrost(thirtyYears, [], '2027-06-10').state).toBe('probably-over');
     expect(rollingLastFrost(null, [], '2027-07-15').state).toBe('over');
+    const july = daysFrom('2027-07-01', 16);
+    july[9] = aDay('2027-07-10', { tMinC: -1 });
+    expect(rollingLastFrost(thirtyYears, july, '2027-07-01').state).toBe('possible');
     const cold = daysFrom('2027-10-20', 5, { tMinC: -3 });
     expect(rollingLastFrost(thirtyYears, cold, '2027-10-20').state).toBe('over');
   });
@@ -279,6 +282,20 @@ describe('rollingLastFrost', () => {
       state: 'possible',
       clearUntil: '2027-05-26',
     });
+  });
+
+  it('looks at the same nights before nine in the morning as after', () => {
+    const days = daysFrom('2027-05-10', 16);
+    days[7] = aDay('2027-05-17', { tMinC: -3 });
+    const inAWeek = { state: 'expected', clearUntil: '2027-05-16', next: { date: '2027-05-17' } };
+    for (const hour of [0, 5, 8, 9, 14]) {
+      expect(rollingLastFrost(thirtyYears, days, '2027-05-10', { hour })).toMatchObject(inAWeek);
+    }
+    // The night in progress counts until it is over.
+    days[0] = aDay('2027-05-10', { tMinC: -1 });
+    const at = (hour: number) => rollingLastFrost(thirtyYears, days, '2027-05-10', { hour });
+    expect(at(5)).toMatchObject({ next: { date: '2027-05-10' }, clearUntil: null });
+    expect(at(9)).toMatchObject(inAWeek);
   });
 
   it("goes by the user's own date when there is one", () => {
