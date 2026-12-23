@@ -379,7 +379,17 @@ Median frost-free season (0 °C): about 210 days. The most recent 10 years gave 
 
 Reading the table: tender plants (courgettes, beans, tomatoes) go out after the **2 °C / 90th percentile date — about 19 May** — which lines up well with the traditional Midlands "after mid-May" advice. That agreement is the main evidence the method is sound.
 
-Caveats: NASA POWER is a ~50 km reanalysis grid (MERRA-2) and is not what the app will use; expect Open-Meteo's ERA5-Land (11 km, elevation-adjusted) to differ by several days. Any gridded product smooths out frost pockets and urban warmth.
+**Checked against Open-Meteo later the same day.** The app's own archive request (`models=era5_seamless`, 1996 to 2025, same place) answered in 1.6 s with 10,958 days and no gaps. Counting in a 365-day year:
+
+| Threshold | Earliest | 10th pct | Median | 80th pct | 90th pct | Latest |
+|---|---|---|---|---|---|---|
+| Last spring tmin ≤ 0 °C | 19 Mar | 24 Mar | **16 Apr** | 28 Apr | **6 May** | 13 May |
+| Last spring tmin ≤ 2 °C | 28 Mar | 16 Apr | **2 May** | 13 May | **16 May** | 30 May |
+| First autumn tmin ≤ 0 °C | 19 Oct | 25 Oct | **16 Nov** | | 27 Nov | |
+
+The two sources agree to within three days on every date the app uses. Median annual rain is similar too (763 mm in NASA POWER, a mean of 733 mm here).
+
+Caveats: NASA POWER is a ~50 km reanalysis grid (MERRA-2). Open-Meteo's ERA5-Land is finer (11 km, elevation-adjusted), but any gridded product smooths out frost pockets and urban warmth.
 
 The same run gave growing-degree-day normals for April–September: **base 5 °C ≈ 1,550** (range 1,370–1,760), **base 10 °C ≈ 700** (range 540–880), and median annual rain 763 mm.
 
@@ -482,8 +492,7 @@ Minimum germination temperatures from the Oregon State / UC extension tables (�
 
 ### Still to verify
 
-- Live Open-Meteo forecast and archive calls (blocked by quota here), including the `models=era5_seamless` parameter and `ukmo_seamless` in the forecast endpoint.
-- Re-run §4.2 on Open-Meteo ERA5-Land and compare with the NASA POWER figures.
+- `ukmo_seamless` in the forecast endpoint. (The default forecast call and the archive call with `models=era5_seamless` are now ✅ verified; see §4.2 and `src/services/weather/open-meteo.ts`. Two things the docs do not say: the last forecast day can come back with every value null, and a reply's hours all use the offset from UTC at the time of asking.)
 - Met Office DataHub CORS behaviour; whether WOW has any usable API.
 - All rows marked ⚠️ in the tables, especially polytunnel ET factor, container factor, rootstock canopy sizes and the hedge root strip.
 

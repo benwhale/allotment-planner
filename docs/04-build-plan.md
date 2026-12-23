@@ -162,9 +162,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** local weather, cached offline, and computed frost dates. Delivers R4, R18, part of R17.
 
-**Owns:** `src/services/weather/`, `src/domain/frost/`, a weather section in `src/features/settings/` via extension. **Needs:** F0.
+**Owns:** `src/services/weather/`, `src/domain/frost/`, `src/domain/weather/`, and `src/features/weather/` with the weather and frost section of Settings, plugged in as an extension. **Needs:** F0.
 
-**Scope:** 03 §5.2 in full. Verify the live forecast and archive request URLs against the Open-Meteo docs (the research could not call them because of a shared-IP quota) and record the working URLs in the code comments. Tests run against recorded fixtures, never the live API. Rain-gauge entry writes `RainReading`. Settings shows the frost dates with their range, the microclimate nudge and manual override. A small hook `useWeather()` exposes days, status and "updated N hours ago".
+**Scope:** 03 §5.2 in full. The live forecast and archive requests are verified, and their URLs are in `src/services/weather/open-meteo.ts`. Tests run against recorded fixtures, never the live API. Rain-gauge entry writes `RainReading`. Settings shows the frost dates with their range, the microclimate nudge and manual override. A small hook `useWeather()` exposes days, status and "updated N hours ago".
 
 **Acceptance**
 - With a location set, 92 past days and 16 forecast days are stored; with the network off the app still works from cache and says how old the data is.
