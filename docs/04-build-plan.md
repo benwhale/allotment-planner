@@ -5,24 +5,27 @@ How the work is cut so that independent threads can build in parallel, review ea
 ## 1. Order of work
 
 ```
-Wave 0   F0 Foundations ────────────────────────────────────────────────┐
-                                                                        │ merge, deploy, link works on a phone
-Wave 1   (parallel, no UI overlap; each depends only on F0)             ▼
-         P1 Map view      A1 Plant art      C1 Crop data     D2 Weather + frost
-         D3 Water engine  D4 Schedule + spacing engine       D5 Rotation + condition engine
+Wave 0   F0 Foundations (three PRs: scaffold, contract, shell and kit)
 
-Wave 2   (parallel; each lists what it needs from wave 1)
-         P2 Map editor         U1 Plantings          U3 Bed sheet: water + condition
-         U4 Today              U5 Plan tab           D6 Problem alerts     D7 Suggestions engine
+Wave 1   (parallel; start when F0's contract PR has merged)
+         M1 Map core      A1 Plant art      C1 Crop data     D2 Weather + frost
+         D3 Water engine  D4 Schedule + spacing engine       D5 Rotation + condition engine
+         H1 Self-host the static build
+
+Wave 2   (parallel; each lists what it needs)
+         P1 Plot tab + Living Plot finish    P2 Map editor      U1 Plantings
+         U3 Bed sheet: water + condition     U4 Today           U5 Plan tab
 
 Wave 3   (parallel)
-         U2 Layers + season scrubber    U6 Suggestions + gaps UI    U7 Journal + problems UI
-         U8 Structures + water butts    X1 Onboarding + install + backup
+         D6 Problem alerts    D7 Suggestions engine    U2 Layers + season scrubber
+         U6 Suggestions + gaps UI    U7 Journal + problems UI
+         U8 Structures + water butts    X1 Onboarding + install coach
 
 Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pass    S1 Sync server (Release 3)
 ```
 
-- Release 1 ("usable at Christmas") is waves 0 to 2. Release 2 is waves 3 and 4 without S1.
+- Release 1 ("usable at Christmas") is waves 0 to 2. Release 2 is waves 3 and 4 without S1. This matches 01 §4.
+- Pure-domain and data packages (A1, C1, D2 to D5, H1) may start as soon as F0's second PR (the contract) has merged. Packages with UI wait for F0's third PR (shell and kit).
 - A wave 2 package may start as soon as the specific packages it depends on have merged; it does not wait for the whole wave.
 - Domain engines (D packages) are pure TypeScript with tests and no UI, so they can run at full speed in parallel from the moment F0 merges.
 
@@ -42,7 +45,12 @@ The owner asked for independent agents to review and merge autonomously.
 
 1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
 2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the five questions in 02 §7 for anything visible; no personal data (site name, coordinates) committed.
-3. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
+3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
+   - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
+   - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
+   - After an approval for the current head sha and a green `ci` check, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`. A new commit invalidates the approval.
+   - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time; the author rebases and re-runs CI immediately before merging so migration numbers never collide.
+3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
 4. When the reviewer approves and CI is green, the PR is squash-merged. Never merge with failing or skipped checks, and never disable a test to get green.
 5. If author and reviewer disagree after two rounds, the reviewer's reading of these docs wins for correctness and rules; for taste, the design doc wins; if the docs are silent, pick the option that is easier to change later and note it in the PR.
 6. Anything that cannot be undone or that changes the product's goal (deleting user data on migration, adding a hosted service or account, publishing anything personal) is not merged autonomously; it is raised with the owner.
@@ -65,15 +73,17 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** a deployed, installable, empty-but-real app and every shared contract, so that all later work is additive.
 
-**Owns:** everything at the root, `src/app/`, `src/ui/`, `src/db/`, `src/domain/types.ts`, `src/domain/geometry/`, `src/data/tables/`, `.github/`.
+**Owns:** everything at the root, `src/app/`, `src/ui/`, `src/db/`, `src/domain/types.ts`, `src/domain/geometry/`, `src/data/tables/` (soil and tree defaults), `src/features/settings/`, `.github/`.
 
 **PR cuts**
 1. Scaffold: Vite, React, TypeScript, router with hash routes, Tailwind with `tokens.css` from 02 §5.1, fonts self-hosted, Biome, Vitest, Playwright (iPhone and Pixel projects, served under a sub-path), `ci.yml`, `deploy.yml`, `preview.yml`, PWA manifest and icons, `.nojekyll`. Replace the placeholder site with the app, keeping `design/concept.html` reachable.
-2. Contract: `domain/types.ts` exactly as 03 §4; Dexie schema and `repo.ts` (stamps `SyncMeta`, tombstones, outbox, `useLiveQuery` helpers); export and import with Zod validation; `seed.ts` that loads `docs/starter-plot.json` on first run; `domain/geometry` with tests; default tables (soil, tree defaults) from research 03.
-3. Shell and kit: four tabs and settings route with placeholder screens; self-registering `routes` and `extensions` globs (03 §3 rule 3) with one example of each; UI kit (button, chip, card, list row, bottom sheet with three heights, dialog, toast with undo, stepper, segmented control, state badge, droplet gauge, empty state) and the `#/dev/gallery` route; light, dark and bright-sun themes; safe-area handling; Settings with location search (Open-Meteo geocoding) or device location, units, theme, export, import, storage persistence status, About with data attributions.
+2. Contract: `domain/types.ts` exactly as 03 §4; Dexie schema and `repo.ts` (stamps `SyncMeta`, tombstones, `transaction(label, fn)` with `editHistory` for undo, `useLiveQuery` helpers); export and import with Zod validation; `seed.ts` that loads the layout from `docs/starter-plot.json` on first run using the defaulting rules in 03 §4.6 (plantings are added by C1); `domain/geometry` with tests; default tables (soil, tree defaults) from research 03.
+3. Shell and kit: four tabs and settings route with placeholder screens; every extension point in 03 §3 rule 3 defined in `src/app/extensions.ts` with one working example of each; the sheet container (three heights) that collects `sheetSections` and `sheetActions`; "Update available" toast; demo mode on raw.githack; no service worker in preview builds; UI kit (button, chip, card, list row, bottom sheet with three heights, dialog, toast with undo, stepper, segmented control, state badge, droplet gauge, empty state) and the `#/dev/gallery` route; light, dark and bright-sun themes; safe-area handling; Settings with location by place-name search (Open-Meteo geocoding; do not promise postcodes), device location or typed coordinates, units, theme, export, import, storage persistence status, About with data attributions.
 
 **Acceptance**
-- `main` deploys automatically; the app opens from the `gh-pages` branch through both addresses in 03 §7; a PR gets a working preview link with an isolated database.
+- `main` deploys automatically and the deploy keeps `pr-preview/`; `curl` of the raw.githack address returns the app's HTML and its relative assets resolve; a PR gets a preview folder on `gh-pages` with an isolated database and no service worker, and its comment gives both addresses. (The github.io address depends on the owner's Pages setting and is not a merge gate.)
+- A Playwright test builds with the preview flag and asserts no service worker registers; another asserts the production worker's navigation fallback excludes `/pr-preview/`.
+- A CI step fails the build if a denylist of personal terms (held in the repository secret `PRIVACY_DENYLIST`, skipped when the secret is absent) or coordinate-like literals outside test fixtures appear in the tree.
 - First run seeds the starter plot; export then import on a fresh profile restores it exactly.
 - The gallery shows every component in all three themes; a Playwright screenshot of it is attached.
 - A stub feature can add a route, a Today card and a bed-sheet section without touching files outside its folder.
@@ -81,21 +91,34 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ---
 
-### P1. Map view
+### M1. Map core (wave 1, on the critical path: give it its own thread)
 
-**Goal:** the plot drawn beautifully and navigable by touch. Delivers R1 (view), R19, part of R6.
+**Goal:** the shared map everything else draws on. Delivers R1 (view).
 
-**Owns:** `src/features/plot/`. **Needs:** F0. Uses A1 glyphs when available (draw crop swatches until then).
+**Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**PR cuts**
-1. Camera and gestures (pan, pinch, double-tap, buttons, fit), `buildScene`, ground, areas, beds, trees, structures, labels with collision rules, selection, the bed sheet container with peek content. **Includes the on-device stress scene (60 beds, 400 glyphs) behind `#/dev/stress`.**
-2. Living Plot finish: textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and droplet badge (fed by a stub until D3 lands), level of detail, influence-zone drawing, accessible labels and the "list of beds" alternative.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
-- The starter plot renders to scale and matches `design/concept.html` in character.
-- Pan and pinch stay smooth in the stress scene on a real phone (reported in the PR from the preview link; if not smooth, the PR says what was measured and what was changed).
-- Labels never overlap other beds; beds are focusable with spoken labels.
-- Tapping a bed opens the sheet and keeps the bed visible.
+- The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
+- The gesture reducer is unit-tested with synthetic pointer sequences (pan, pinch about a midpoint, double-tap).
+- A Playwright trace of a scripted pan across the stress scene under 4× CPU throttling keeps 95% of frames under 32 ms; the numbers are in the PR. (A real-phone check by the owner is a follow-up, not a gate.)
+- A feature outside `src/map/` can add a layer and a tool without editing `src/map/`.
+
+---
+
+### P1. Plot tab and Living Plot finish
+
+**Goal:** the plot drawn beautifully. Delivers R19, part of R6.
+
+**Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
+
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and droplet badge (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+
+**Acceptance**
+- A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (soil texture, timber edge, shadow, canopies, hedge texture, glyphs at true spacing, droplet badges, compass, scale).
+- The M1 frame-time test still passes with textures and glyphs on.
+- A test asserts no label's box intersects another bed.
 
 ---
 
@@ -105,12 +128,12 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/art/`. **Needs:** F0.
 
-**Scope:** one module per family archetype exporting a pure `draw(stage 0..4, sizeCm, seed, accent) → SVG symbol content`; texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; a gallery page `#/dev/art` showing every glyph at every stage.
+**Scope:** one module per `GlyphKey` (03 §4.7) exporting a pure `draw(stage 0..4, sizeCm, seed, accent) → SVG symbol content`; texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; a gallery page `#/dev/art` showing every glyph at every stage.
 
 **Acceptance**
 - Every `GlyphKey` used by the crop data has a glyph with five distinct stages that reads at 16 px and at 120 px.
 - Same seed gives the same drawing. No SVG filters. Each symbol is small (budget: under 40 path commands at map sizes).
-- The art gallery screenshot is attached and looks like one family of illustrations.
+- The art gallery screenshot is attached. Every glyph uses only the shared palette and stroke widths exported from `src/art/style.ts` (asserted by a test).
 
 ---
 
@@ -121,14 +144,15 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **Owns:** `src/data/crops/`, `src/data/problems/`, `src/features/crops/`. **Needs:** F0.
 
 **PR cuts**
-1. The 15 worked crops from research 02 §10.3, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
+1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
 3. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms; seed box.
 
 **Rules:** our own wording and numbers checked against at least one named source per crop, with the URL in `sources`. Anything from general knowledge only is `quality: 'unreviewed'` and shows a small "unreviewed" mark in the app. Use web research; do not copy text.
 
 **Acceptance**
-- All crops validate; the snapshot calendar is sensible on review (no tender crop planted out before the safe frost date, no harvest before sowing, garlic and overwintering crops handled by fixed dates).
+- All crops validate. Tests assert for every crop: stages are in order, no harvest before sowing, no tender or half-hardy crop planted out before the safe frost date, fixed-date crops (garlic, overwintering onions) ignore frost shifts, every perennial has harvest windows. The snapshot calendar is attached for human reading.
+- The first PR includes the seven crops the starter plot needs and adds the starter plantings (03 §4.6).
 - Catalogue search finds crops by alias ("courgette" and "zucchini", "swede" and "rutabaga").
 - A custom crop behaves like a built-in one everywhere.
 
@@ -154,7 +178,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** per-bed water state with tree, hedge and structure influences. Delivers R3, R6, engine for R5 and R14 (butts).
 
-**Owns:** `src/domain/water/`, `src/domain/influences/`, `src/data/tables/kc.ts`. **Needs:** F0.
+**Owns:** `src/domain/water/` (including butt level and `buttAdvice`), `src/domain/influences/`, `src/data/tables/kc-fallback.ts`. **Needs:** F0.
 
 **Scope:** 03 §5.3, §5.4 and §5.9, implementing research 03 §2 and §3 with its default tables. Pure functions with structured `reasons`. Includes the forecast projection, `daysUntilWater`, litres and cans needed, hold-off advice, surface bucket for new sowings, soil-check resets, covered beds, mulch, butt level.
 
@@ -169,7 +193,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17.
 
-**Owns:** `src/domain/schedule/`, `src/domain/spacing/`, `src/domain/tasks/` (planting tasks only; U4 owns the merge). **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
+**Owns:** `src/domain/schedule/` (including `tasksForPlanting`, `statusOf` and yearly care tasks for perennials and trees), `src/domain/spacing/`. **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
 
 **Acceptance**
 - Tomato sown indoors resolves to sow, prick out, harden off and plant out in the right order with hardening off starting 10 to 14 days before planting out, all after the safe frost date where they should be.
@@ -198,12 +222,13 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** thumb-friendly layout editing. Delivers R1 (edit), R14 (placing structures), R6 (placing trees).
 
-**Owns:** `src/features/plot-edit/`. **Needs:** P1.
+**Owns:** `src/features/plot-edit/` (a `mapTools` item plus `sheetSections` for geometry). **Needs:** M1.
 
 **Scope:** 02 §3.2 and §3.4 in full: modes, select-then-drag, handles, snapping with guides, numeric entry, add palette for beds, areas, trees, hedges and all structure kinds, polygon and L-shape editing, duplicate, repeat as grid, lock, delete with undo toast, persistent undo and redo, "needs confirm" dots, plot size and north bearing.
 
 **Acceptance**
-- On a phone, the owner can correct the starter layout: move and resize a bed to exact centimetres, turn a hedge block into something else, move the stump, drag a tree canopy to size, add a shed and a water butt.
+- A Playwright script at phone size corrects the starter layout: moves and resizes a bed to exact centimetres, turns a hedge block into another kind, moves the stump, resizes a tree canopy, adds a shed and a water butt.
+- Moving, rotating and resizing a bed carries its plantings (regions are bed-local).
 - Nothing moves in View mode. Every drag has a button alternative.
 - Undo restores any edit, including delete, across a page reload.
 - Playwright covers add, move, resize by numeric entry, delete and undo on both phone projects.
@@ -214,7 +239,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17 in the UI.
 
-**Owns:** `src/features/plantings/`. **Needs:** D4, C1 (first PR), P1.
+**Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region). **Needs:** D4, C1 (first PR), M1.
 
 **Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
 
@@ -229,9 +254,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** the bed's operating panel. Delivers R2, R3, R5 in the UI.
 
-**Owns:** `src/features/bed/`. **Needs:** D3, D5, D2, P1.
+**Owns:** `src/features/bed/` (sheet peek content; Water, Condition, Rotation and Bed settings sections; the "Watered" and "Condition" sheet actions; the tree sheet's size and influence section). **Needs:** D3, D5, D2, M1. It does not need U1: "Plant" and the growing list arrive through extension points.
 
-**Scope:** 02 §3.5 and §4.3: peek, half and full contents; Watered with amount options; 14-day water chart with rain, watering and soil water (follow the `dataviz` guidance: one chart, direct labels, not colour alone); the reason sentence built from `reasons`; soil check; rain-gauge entry; condition chips and ledger; rotation strip; bed settings.
+**Scope:** 02 §3.5 and §4.3: Watered with amount options; 14-day water chart with rain, watering and soil water (follow the `dataviz` guidance: one chart, direct labels, not colour alone); the reason sentence built from `reasons`; soil check; rain-gauge entry; condition chips and ledger; rotation strip; bed settings.
 
 **Acceptance**
 - The reason line names real inputs ("4 mm rain in 8 days; apple tree roots add about 20%").
@@ -244,7 +269,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** the five-second answer. Delivers R21 (operate), R5, R16, R18 in the UI.
 
-**Owns:** `src/features/today/`, `src/domain/tasks/today.ts`. **Needs:** D2, D3, D4.
+**Owns:** `src/features/today/`, `src/domain/tasks/`. **Needs:** D2, D3, D4, D5, C1 (first PR). Alerts from D6 arrive later through a Today card and need no change here.
 
 **Scope:** 02 §2 and §4.1: weather strip with rain in the last 7 days and the next 48 hours; frost banner; "Needs water" card with Water all, per-bed chips and hold-off advice; jobs grouped Overdue, Today, This week with done, snooze and dismiss (swipe plus buttons); ready to harvest with quick log; custom tasks; extension slots for cards from other features; the season-aware default tab.
 
@@ -286,15 +311,15 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3.
 
-**Acceptance:** for an empty bed and date, returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; butt placement advice returns sensible positions for the starter plot with a shed added.
+**Acceptance:** for an empty bed and date, returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; it never duplicates butt advice, which belongs to D3.
 
 ---
 
 ### U2. Layers and season scrubber
 
-**Owns:** `src/features/plot/layers/`, `src/features/plot/scrubber/` (coordinate with P1's owner; these are new files). **Needs:** P1, U1, D3, D5. Delivers R20, parts of R3, R15.
+**Owns:** `src/features/layers/` (`mapLayers` items and the scrubber as a Plot-tab extension). **Needs:** P1, U1, D3, D5. Delivers R20, parts of R3, R15.
 
-**Acceptance:** each layer in 02 §3.3 has a legend and a non-colour channel; scrubbing a year redraws growth stages and gaps without dropped frames on a phone; "ghost last year" works; a list alternative exists for each layer.
+**Acceptance:** each layer in 02 §3.3 has a legend and a non-colour channel; scrubbing a year redraws growth stages and gaps within the M1 frame-time budget; "ghost last year" works; a list alternative exists for each layer.
 
 ### U6. Suggestions and gaps UI
 
@@ -304,13 +329,13 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U7. Journal and problems UI
 
-**Owns:** `src/features/journal/`. **Needs:** U1, D6. Delivers R12 (logging), R21.
+**Owns:** `src/features/journal/` (the Journal tab, the "Log" sheet action, the "Problems and notes" sheet section). **Needs:** U1, D6. Delivers R12 (logging), R21.
 
 **Acceptance:** harvest quick-log with presets and totals by crop and year; problem logging with photo, likely problems for the crop and season first, and soil-persistent problems creating rotation exclusions; notes with photos; per-bed history; photos resized before storage and included optionally in export.
 
 ### U8. Structures and water butts
 
-**Owns:** `src/features/structures/`. **Needs:** P2, D3, D7. Delivers R14.
+**Owns:** `src/features/structures/` (structure sheet sections, cover controls, butt level, Sun layer). **Needs:** P2, D3. Delivers R14.
 
 **Acceptance:** a butt linked to a shed roof shows an estimated level that rises with rain and falls when watering is logged from it; covers (cloche, fleece, polytunnel) can be put on a bed and change its water model; placement advice is shown on the map with reasons; shade estimate from tall structures appears in the Sun layer.
 
@@ -318,38 +343,61 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/onboarding/`. **Needs:** F0, P2. Delivers R22.
 
-**Acceptance:** first run follows 02 §4.5; iOS install coach; persist status; weekly backup nudge with share-sheet export; update prompt when a new version is deployed.
+**Acceptance:** first run follows 02 §4.5; iOS install coach; weekly backup nudge with share-sheet export. (The update toast, persist status and "last backup" age are already in F0.)
 
 ### X2. Ambience and polish
 
-**Needs:** P1, A1, D2. Time-of-day tint, weather layer, seasonal trees, growth transitions, Calm switch, reduced-motion path, bright-sun theme check. Acceptance: no measurable loss of pan and zoom smoothness; everything pauses when hidden.
+**Owns:** `src/features/ambience/` (a `mapLayers` decoration). **Needs:** P1, A1, D2. Time-of-day tint, weather layer, seasonal trees, growth transitions, Calm switch, reduced-motion path, bright-sun theme check. Acceptance: no measurable loss of pan and zoom smoothness; everything pauses when hidden.
 
 ### X3. Accessibility, performance and end-to-end pass
 
 A fresh thread audits the whole app against 02 §6 and §7 (use the `design:accessibility-review` and `design:design-critique` skills), fixes what it finds, adds an end-to-end "season in the life" test, and files anything larger as follow-up work.
 
+### H1. Self-host the static build (Release 1)
+
+**Goal:** the owner can run the app at home over Tailscale without waiting for sync. Delivers R23.
+
+**Owns:** `server/static/`, `Dockerfile`, `docs/self-hosting.md`. **Needs:** F0 PR 1.
+
+**Acceptance:** `node server/static/serve.mjs` and `docker run` each serve `dist/` on a port with correct caching headers (no-cache for `index.html` and the service worker, long cache for hashed assets), checked by a test that fetches them; `docs/self-hosting.md` gives the exact `tailscale serve` command for HTTPS on the tailnet and the export-then-import steps to move data from the hosted address. The Tailscale step itself can only be confirmed by the owner and is listed as such.
+
 ### S1. Sync server (Release 3)
 
-**Owns:** `server/`, `src/services/sync/`. Scope in 03 §8. Acceptance: two browser profiles converge after offline edits on both; `docker compose up` plus `tailscale serve` instructions tested and written in `docs/self-hosting.md`.
+**Owns:** `server/`, `src/services/sync/`. Scope in 03 §8. Acceptance: two browser profiles converge after offline edits on both, in an automated test; `docker compose up` works; `docs/self-hosting.md` is extended.
 
 ## 4. Suggested thread allocation
 
 | Thread | Packages, in order |
 |---|---|
-| 1 | F0, then P1, then P2, then U2 |
-| 2 | A1, then X2 |
-| 3 | C1 (three PRs), then D6 |
-| 4 | D2, then U4 |
-| 5 | D3, then U3, then U8 |
-| 6 | D4, then U1, then U6 |
-| 7 | D5, then U5, then D7 |
-| 8 | Reviewer for all PRs (fresh agent per review), then U7, X1, X3 |
+| 1 | F0, then P2, then X1 |
+| 2 | M1, then P1, then U2 |
+| 3 | A1, then H1, then X2 |
+| 4 | C1 (three PRs), then D6, then U7 |
+| 5 | D2, then U4 |
+| 6 | D3, then U3, then U8 |
+| 7 | D4, then U1, then U6 |
+| 8 | D5, then U5, then D7 |
+| last | X3, by a thread that built none of the UI |
 
-Threads 2 to 7 start when F0's second PR (the contract) has merged; they do not need to wait for F0's third PR unless they build UI.
+F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every PR, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
+
+### Who builds which part of the sheets
+
+| Part | Package |
+|---|---|
+| Sheet container, three heights, action row, long-press menu | F0 |
+| Bed peek content; Water, Condition, Rotation, Bed settings sections; Watered and Condition actions | U3 |
+| Growing now and next; Plant action | U1 |
+| Problems and notes; Log action | U7 |
+| Geometry section (numeric entry) in Edit mode | P2 |
+| Tree sheet: size and influence | U3. Tree care jobs come from D4 through U4. |
+| Structure sheet, covers, butts | U8 |
+| "What could go here?" section and action | U6 |
 
 ## 5. What needs the owner
 
+0. Nothing blocks the build. The items below improve it.
 1. **One repository setting for the proper phone address:** Settings → Pages → Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. Until then the raw.githack address works for looking, without installing.
 2. **On first run in the app:** set the plot's location, confirm the starter layout (objects marked "Check me"), and choose soil type.
-3. **A two-minute check on a real phone** of the first map PR's preview link (smoothness of pan and pinch).
+3. **A two-minute check on a real phone** of the map (smoothness of pan and pinch at `#/dev/stress`), since automated tests cannot run real iOS Safari.
 4. Later, for Release 3: a machine on the tailnet to run the sync server.

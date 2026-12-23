@@ -40,7 +40,7 @@ Every item in the owner's brief, where it is designed, and which work package bu
 
 | # | From the brief | What it means here | Design | Package |
 |---|---|---|---|---|
-| R1 | Visually map out the plot and the beds | To-scale map; rectangles, rotated rectangles, polygons and circles; paths, grass, boundary, north bearing | 02 §3, 03 §4 | P1, P2 |
+| R1 | Visually map out the plot and the beds | To-scale map; rectangles, rotated rectangles, polygons and circles; paths, grass, boundary, north bearing | 02 §3, 03 §4 | M1, P1, P2 |
 | R2 | Condition of the beds, manured etc. | Dated bed condition ledger: manure, compost, lime, mulch, green manure, dug/no-dig, covered, weeded, pH test; derived condition badges and rules | 02 §4.3, 03 §5.6 | D5, U3 |
 | R3 | Track watering state | Per-bed daily soil-water balance, four plain states, "days until water needed" | 03 §5.3 | D3, U3, U4 |
 | R4 | Use local weather for natural watering | Open-Meteo rain, ET0 and forecast for the plot's location; cached offline; rain-gauge override | 03 §5.2 | D2 |
@@ -51,8 +51,8 @@ Every item in the owner's brief, where it is designed, and which work package bu
 | R9 | The space they need | Spacing engine: rows or blocks, plants per area, mature-spread drawing, per-planting override | 03 §5.5 | D4, U1 |
 | R10 | When to sow and when to harvest | Event chain per planting resolved to real dates from frost dates, with harvest window | 03 §5.5 | D4, U5 |
 | R11 | Varieties | Variety records override crop defaults (earliness, type, resistance); unlimited custom varieties; seed box | 03 §4 | C1, U1 |
-| R12 | Problems | Pest, disease and disorder catalogue; weather- and calendar-driven alerts gated on what is planted; problem log per bed that feeds rotation | 03 §5.7 | C1, D6, U7 |
-| R13 | Suggestions | "What could go here now", gap fillers, follow-on crops, rotation-aware and condition-aware, each with reasons | 03 §5.8 | D7, U6 |
+| R12 | Problems | Pest, disease and disorder catalogue; weather- and calendar-driven alerts gated on what is planted; problem log per bed that feeds rotation | 02 §4.7, 03 §5.7 | C1, D6, U7 |
+| R13 | Suggestions | "What could go here now", gap fillers, follow-on crops, rotation-aware and condition-aware, each with reasons | 02 §4.6, 03 §5.8 | D7, U6 |
 | R14 | Structures and water butt placement | Shed, greenhouse, polytunnel, cold frame, compost bays, water butts, fruit cage, fences, taps; butts fill from a roof and track level; placement advice | 02 §3.4, 03 §5.9 | P2, D3, U8 |
 | R15 | Rotation | Per-bed family history, years-since warnings with disease-specific gaps, optional 3 or 4 year template, year-on-year ghost overlay | 03 §5.6 | D5, U5 |
 | R16 | Sow indoors, plant out, harden off | Separate tasks in the chain with correct lead times; hardening-off start prompted 10 to 14 days before plant-out | 03 §5.5 | D4, U4 |
@@ -62,7 +62,7 @@ Every item in the owner's brief, where it is designed, and which work package bu
 | R20 | Usability superb, best in class | Phone-first IA, View and Edit modes, bottom sheets, quick-log, time scrubber, accessibility and outdoor mode | 02 | all U and P packages, X3 |
 | R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
 | R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
-| R23 | Run on Tailscale in about a week | Same static build served from a home machine, plus an optional small sync server | 03 §8 | S1 |
+| R23 | Run on Tailscale in about a week | Same static build served from a home machine (H1, Release 1), then an optional small sync server (S1) | 03 §8 | H1, S1 |
 | R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every PR, CI gates, squash merge | 04 §2 | process |
 
 ## 4. Scope by release
@@ -79,6 +79,8 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 - Weather, frost dates, per-bed water state with tree competition, mark-as-watered.
 - Bed condition ledger and rotation warnings.
 - Today screen and a first Plan timeline.
+- Update prompt, storage-persistence status and "last backup" age.
+- A script and instructions to serve the same build at home over Tailscale (data moves by export and import until sync exists).
 
 ### Release 2: "Best in class"
 
@@ -91,7 +93,7 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 
 ### Release 3: "Lives at home"
 
-- Self-hosting over Tailscale with a small sync and backup server so phone and laptop share data.
+- A small sync and backup server for the self-hosted setup so phone and laptop share data.
 - Desktop layout refinements, printable plan and sowing calendar.
 - Notifications for frost and watering once installed.
 

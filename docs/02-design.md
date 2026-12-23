@@ -39,7 +39,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "Done" button replaces the tab bar.
 
 - Select first, then drag. Dragging an unselected object pans the map.
-- Handles have a hit area of at least 44 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
+- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
 - Snapping: 10 cm grid (5 cm when zoomed in), neighbour edges and centres, the plot boundary, and equal gaps between beds. Guide lines show while snapping. Rotation snaps to 15° with a strong detent at 0° and 90°.
 - **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape.
 - Add palette: bed (rectangle, L-shape, polygon, circle), path, tree, hedge, and structures (§3.4). New objects appear in the centre of the view.
@@ -57,7 +57,7 @@ Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "
 
 ### 3.4 Structures
 
-Shed, greenhouse, polytunnel, cold frame, cloche or tunnel (attached to a bed as a cover), compost bay, water butt, tap or trough, fruit cage, fence, gate, bench, pond, stump. Each has a footprint, an optional height (for shade) and type-specific properties. A water butt has capacity, the roof it collects from and a current level.
+In the Add palette the user sees one list; in the data model they split three ways. **Structures:** shed, greenhouse, polytunnel, cold frame, compost bay, water butt, tap or trough (kind `tap`), fruit cage, gate, bench, stump. **Areas:** path, grass, hedge, fence, pond. **Bed covers** (a property of a bed, not an object): fleece, mesh, cloche, cold frame. Each has a footprint, an optional height (for shade) and type-specific properties. A water butt has capacity, the roof it collects from and a current level.
 
 ### 3.5 The bottom sheet
 
@@ -107,10 +107,27 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 ### 4.5 First run
 
-1. "Where is your plot?" Search a place or postcode, or use device location. Skippable. This sets weather and frost dates.
+1. "Where is your plot?" Search a place name, use device location, or type coordinates. Skippable. This sets weather and frost dates.
 2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
 3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
 4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup.
+
+### 4.6 Suggestions and gaps
+
+- **"What could go here?"** is an action on any bed with free space (and on a free region when adding a planting). It opens a list of up to eight crops, best first. Each row shows the crop glyph and name, the dated summary ("Sow direct now, harvest from late Sep") and one or two reason chips ("3 years since brassicas", "Limed in Feb", "Seeds in your box"). Cautions show in amber ("Thirsty crop beside the apple tree"). Tapping a row opens the normal planting summary card pre-filled; Save plants it.
+- **Gaps** is a view in the Plan tab: a list of free bed-windows of three weeks or more through the year ("Bed 9: free 8 Jul to spring"), each with its top two fillers and a "Plant" button.
+- Today shows at most two suggestion cards, and only when a bed is empty now or about to be.
+
+### 4.7 Problems and alerts
+
+- **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, and when it stops applying, with Done, Snooze and Dismiss. Frost tonight is the only alert promoted to a banner.
+- **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
+- Each catalogue problem has a page: signs, what to do, prevention, which of your beds have had it.
+- A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
+
+### 4.8 Crops and the seed box
+
+The Plan tab has a segmented control: Timeline, Calendar, Rotation, Gaps, Crops. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" is the same catalogue component.
 
 ## 5. Visual design: "Living Plot"
 
@@ -134,11 +151,24 @@ Colours (light theme; contrast ratios against parchment are in the research doc)
 | `--alert` | `#B3261E` | Problems, "water today", frost tonight |
 | `--line` | `#E3DCCB` | Hairlines |
 
-Map-only fills: soil `#6B4A33`, wet soil `#4A3223`, dry soil `#A07D5E`, manured soil `#553726`, grass `#9DBF7A`, grass shade `#86AC66`, woodchip `#C9A46B`, timber `#8A6A45`, hedge `#3E6B3A`, canopy `#5E9A55` at 70% opacity.
+Map-only fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity. Moisture ramp `--moist-wet` `#0B3C5D`, `--moist-fine` `#3F86BB`, `--moist-soon` `#D08A2E`, `--moist-today` `#B3261E`. Dark-theme values use the same token names.
 
 Dark theme: night `#121A15`, surface `#1B2620`, text `#E8EFE6`, leaf `#7FCB8B`, water `#6DB7E8`, amber `#F0B354`, alert `#FF8A80`. A separate "Bright sun" theme uses pure white, near-black text and heavier strokes.
 
-Rotation families use the Okabe–Ito set with a letter each: Brassicas B `#0072B2`, Legumes L `#009E73`, Alliums A `#CC79A7`, Potato family S `#D55E00`, Roots and umbellifers R `#E69F00`, Cucurbits C `#F0E442` (with dark outline), Beet family and others O `#56B4E9`, Perennial P `#555555`.
+Rotation groups use the Okabe–Ito set, each with a letter and a token:
+
+| `rotationGroup` | Letter | Token | Hex |
+|---|---|---|---|
+| brassica | B | `--rot-brassica` | `#0072B2` |
+| legume | L | `--rot-legume` | `#009E73` |
+| allium | A | `--rot-allium` | `#CC79A7` |
+| solanaceae | S | `--rot-solanaceae` | `#D55E00` |
+| umbellifer | R | `--rot-umbellifer` | `#E69F00` |
+| cucurbit | C | `--rot-cucurbit` | `#F0E442` (dark outline) |
+| chenopod | O | `--rot-chenopod` | `#56B4E9` |
+| perennial | P | `--rot-perennial` | `#555555` |
+| flexible | F | `--rot-flexible` | `#8A8F87` (hatched) |
+| green-manure | G | `--rot-green-manure` | `#7A9A3A` (stippled; mustard counts as brassica) |
 
 Type: **Fraunces** (headings, large numerals) and **Figtree** (interface text, tabular numerals), both open-licence and self-hosted. Body text is 16 px minimum, labels 13 px minimum.
 

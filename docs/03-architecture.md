@@ -57,7 +57,7 @@ src/
   app/              shell, routes, providers, tab bar, error boundary
   domain/           pure TS, one folder per module, each with index.ts + *.test.ts
     types.ts        entity types and Zod schemas (THE contract, §4)
-    geometry/  schedule/  spacing/  water/  frost/  rotation/
+    geometry/  schedule/  spacing/  water/  influences/  frost/  rotation/
     condition/  problems/  suggest/  tasks/
   db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
   data/
@@ -67,9 +67,11 @@ src/
   services/         weather/ (client, cache, provider interface), sync/ (later)
   art/              glyphs/ (one file per family archetype), textures/, structures/
   ui/               tokens.css, components, gallery
+  map/              shared map core: scene builder, camera, map store, pointer routing,
+                    <PlotMap> component, layer and tool interfaces (§6). Not a feature.
   features/
-    today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/
-    crops/  settings/  onboarding/
+    today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/
+    suggest/  structures/  settings/  onboarding/
 e2e/                Playwright specs, one per feature
 server/             sync server (Release 3)
 docs/               this folder
@@ -77,10 +79,20 @@ docs/               this folder
 
 Rules that keep parallel threads from colliding:
 
-1. **Dependency direction is one-way.** `features → ui, art, domain, db, services`. `domain` imports only from `domain` and `data`. Features never import each other; anything shared moves down in its own PR.
-2. **One file per crop, problem, migration, glyph and route module**, registered with `import.meta.glob`. Adding one never edits a shared index.
-3. **Feature routes self-register.** Each feature exports `routes` from `features/<name>/routes.tsx`; the shell globs them. Each feature may also export `todayCards`, `bedSheetSections` and `mapLayers` from `features/<name>/extensions.tsx`, which the Today screen, bed sheet and map collect the same way. This is how a feature adds a card or a section without editing another feature's files.
-4. **All writes go through `db/repo.ts`**, which stamps sync metadata. No feature calls a Dexie table's `put` directly.
+1. **Dependency direction is one-way.** `features → map, ui, art, domain, db, services`; `map → ui, art, domain`. `domain` imports only from `domain` and `data`. Features never import each other; anything shared moves down in its own PR.
+2. **One file per crop, problem, glyph and route module**, registered with `import.meta.glob`. Adding one never edits a shared index. Database migrations are the exception: they are numbered, so only contract PRs add them, one at a time.
+3. **Features plug in through extension points, never by editing each other.** Each feature exports `routes` from `features/<name>/routes.tsx`; the shell globs them (and `src/**/dev-routes.tsx` for developer galleries such as `#/dev/art`). Each feature may also export any of the following from `features/<name>/extensions.tsx`, each item carrying an `order` number. F0 defines these interfaces in `src/app/extensions.ts` with one working example of each.
+
+   | Extension point | Collected by | Item shape (indicative) |
+   |---|---|---|
+   | `todayCards` | Today screen | `{ id, order, Component }` |
+   | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure', title, Component({ target }) , peek?: Component }` |
+   | `sheetActions` | Sheet action row and long-press menu | `{ id, order, appliesTo, label, icon, run({ target }) \| Component }` |
+   | `mapLayers` | Map layer chips | `{ id, order, label, legend, decorate(scene, ctx) → SceneNode[] }` |
+   | `mapTools` | Map pointer routing | `{ id, isActive(state), onPointer(ev, ctx), Overlay? }` (Edit mode, region drawing) |
+   | `settingsSections` | Settings | `{ id, order, title, Component }` |
+   | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
+4. **All writes go through `db/repo.ts`**, which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
 5. **World units are integer centimetres.** Display converts to metres.
 
 ## 4. Data model (the contract)
@@ -110,7 +122,8 @@ interface Plot extends SyncMeta {
   northBearingDeg: number;            // 0 = north is up
   ground: 'grass' | 'soil' | 'woodchip' | 'gravel' | 'paving';
   location?: { lat: number; lon: number; elevationM?: number; label?: string; timezone: string };
-  frost?: FrostSettings;              // §5.2; computed stats and user overrides
+  frost?: FrostSettings;              // §4.7; user overrides and microclimate
+  rotationScheme?: { years: 3 | 4; startYear: number; groups: string[][] };   // optional template; beds point at it with rotationSlot
   defaults: { soil: SoilType; wateringMethod: 'can' | 'hose' | 'drip'; canLitres: number; hoseLitresPerMin: number };
 }
 
@@ -125,6 +138,7 @@ interface Bed extends SyncMeta {
   soil: SoilType;                     // 'sand' | 'sandy-loam' | 'loam' | 'clay-loam' | 'clay' | 'silt' | 'compost-mix'
   soilDepthCm: number | null;         // null = open ground
   raised: boolean; edging?: 'timber' | 'none' | 'brick';
+  rotationSlot?: number;              // position in the plot's rotation scheme, if one is used
   cover: 'open' | 'fleece' | 'mesh' | 'cloche' | 'coldframe' | 'polytunnel' | 'greenhouse';
   mulch: 'none' | 'compost' | 'straw' | 'woodchip' | 'membrane';
   exposure: 'sheltered' | 'normal' | 'exposed';
@@ -168,7 +182,7 @@ interface Planting extends SyncMeta {
   plotId: string; bedId: string | null;      // null = planned but unplaced, or in pots at home
   cropId: string; varietyId?: string; varietyName?: string;
   methodId: string;                           // which CropMethod of the crop
-  region?: Shape;                             // part of the bed, in plot coordinates; absent = whole bed
+  region?: Shape;                             // part of the bed, in BED-LOCAL coordinates (relative to the bed shape's own origin, before rotation), so plantings travel with the bed; absent = whole bed
   layout: 'rows' | 'block' | 'single' | 'broadcast';
   spacing?: { inRowCm: number; betweenRowCm: number };   // override of crop default
   rowDirectionDeg?: number;
@@ -177,7 +191,7 @@ interface Planting extends SyncMeta {
   successionGroupId?: string; successionIndex?: number;
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
-  status: 'planned' | 'sown' | 'hardening' | 'growing' | 'harvesting' | 'cleared' | 'failed';
+  failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
   seed: number;                               // for stable glyph variation
   notes?: string;
 }
@@ -196,20 +210,22 @@ interface SeedPacket extends SyncMeta {                     // the seed box
 ```ts
 interface WateringEvent extends SyncMeta {
   bedId: string; date: ISODate;
-  amount: { kind: 'soak' } | { kind: 'litres'; litres: number } | { kind: 'mm'; mm: number };
+  kind: 'soak' | 'light' | 'cans' | 'litres' | 'minutes';   // what the user tapped
+  litres: number;                                            // always stored, resolved at log time (a soak = litres to refill the bed then)
   method: 'can' | 'hose' | 'drip'; sourceButtId?: string;
 }
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
 interface RainReading extends SyncMeta { plotId: string; date: ISODate; mm: number }   // user's rain gauge
 interface Amendment extends SyncMeta {                    // the bed condition ledger
   bedId: string; date: ISODate;
-  kind: 'manure' | 'compost' | 'leafmould' | 'lime' | 'fertiliser' | 'mulch' | 'green-manure-sown'
+  kind: 'manure' | 'compost' | 'leafmould' | 'lime' | 'fertiliser' | 'mulch' | 'mulch-removed' | 'green-manure-sown'
       | 'green-manure-dug-in' | 'dug' | 'forked' | 'weeded' | 'covered' | 'uncovered' | 'ph-test';
+  cover?: Bed['cover']; mulch?: Bed['mulch'];              // for 'covered' and 'mulch': what was put on
   material?: string;                                      // 'well-rotted horse manure', 'fresh', 'Growmore' …
   fresh?: boolean; amount?: string; ph?: number; notes?: string;
 }
 interface Harvest extends SyncMeta {
-  plantingId: string; bedId: string; date: ISODate;
+  plantingId?: string; treeId?: string; bedId?: string; date: ISODate;   // one of plantingId or treeId
   quantity: { kind: 'g'; g: number } | { kind: 'count'; n: number } | { kind: 'rough'; size: 'handful' | 'bowl' | 'trug' };
   notes?: string;
 }
@@ -233,11 +249,11 @@ interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODat
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
   soilTemp6cmC?: number; humidHours90?: number; fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
-  lastFrostDoy: number[]; firstFrostDoy: number[]; lastGrassFrostDoy: number[] }   // one entry per year
+  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[] }   // one entry per year; null = no frost that year
 interface Setting { key: string; value: unknown }
 ```
 
-Dexie tables: `plots, beds, areas, trees, structures, plantings, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, outbox`. Index `plotId`, `bedId`, `date` and `updatedAt` where present.
+Dexie tables: `plots, beds, areas, trees, structures, plantings, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory`. There is no outbox table: sync (Release 3) finds changes by `updatedAt` against a per-server cursor kept in `settings`. Index `plotId`, `bedId`, `date` and `updatedAt` where present.
 
 The database name is `allotment` plus an optional build-time namespace (`VITE_DB_NAMESPACE`) so that PR previews on the same origin never touch real data.
 
@@ -259,7 +275,10 @@ interface Crop {
   harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number };
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
-  water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; rootDepthCm: number; depletionP: number; criticalStages: string[] };
+  water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
+           rootDepthCm: number; depletionP: number; criticalStages: string[] };   // the crop file is the only home of Kc; data/tables holds per-group fallbacks used when a custom crop omits them
+  perennial?: { harvestWindows: [string, string][];           // 'MM-DD' pairs each year, e.g. rhubarb ['04-01','07-31']
+                yearsToFirstHarvest: number; yearlyCare: { name: string; window: [string, string]; note?: string }[] };   // prune, feed, mulch, thin fruit
   feed: 'light' | 'moderate' | 'heavy';
   manure: 'wants' | 'ok' | 'avoid-fresh'; ph?: [number, number]; limeBefore?: boolean;
   sun: 'full' | 'part';
@@ -280,6 +299,8 @@ interface CropMethod {
   weeksToTransplant?: number; hardenOffDays?: number;
   plantOutWeeks?: [number, number];
   minSoilTempC?: number;
+  lastSowWeeks?: number;              // latest viable sowing, weeks relative to FIRST autumn frost (negative = before); or use lastSowDate
+  lastSowDate?: string;               // 'MM-DD'
   frostShift: 'with-frost' | 'against-frost' | 'none';   // spring sowings move later with a later frost; post-solstice ones move earlier
 }
 interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number];
@@ -289,6 +310,66 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
   activeMonths: number[]; trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
+
+### 4.6 Rules that go with the model
+
+- **Cover and mulch have history.** `Bed.cover` and `Bed.mulch` hold the current value for drawing. Whenever they change, `repo` also writes a dated `Amendment` (`covered` with `cover`, `uncovered`, `mulch` with `mulch`, `mulch-removed`). The water model reads the history from amendments, so changing a cover today does not rewrite the past. Only `cloche`, `coldframe`, `polytunnel` and `greenhouse` block rain; `fleece` and `mesh` let it through.
+- **Plantings follow their bed.** Regions are bed-local, so moving, rotating or resizing a bed carries its plantings. Resizing a bed smaller than a region clips the region and flags the planting.
+- **Status is derived.** `schedule.statusOf(planting, today)` returns `planned | sown | pricked-out | hardening | planted-out | harvesting | cleared | failed` from `actual` and `failed`.
+- **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method, the current season year and no actual dates.
+- **Time zone** defaults to `Europe/London` until a location is set.
+- **Undo history** lives in `editHistory` (`{ id, at, label, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn)`.
+- **Export** is one JSON file of all synced tables without photo blobs, plus an optional separate zip of photos, so a phone never has to hold every photo in memory as text.
+- **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise 30% depleted. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
+
+### 4.7 Shared value types
+
+```ts
+type Polygon = { type: 'polygon'; points: [number, number][] };
+type Family = 'brassicaceae' | 'fabaceae' | 'amaryllidaceae' | 'solanaceae' | 'apiaceae' | 'amaranthaceae'
+            | 'cucurbitaceae' | 'asteraceae' | 'poaceae' | 'rosaceae' | 'lamiaceae' | 'polygonaceae'
+            | 'grossulariaceae' | 'ericaceae' | 'boraginaceae' | 'other';
+type GlyphKey = 'brassica' | 'allium' | 'leek' | 'legume-bush' | 'legume-climbing' | 'potato' | 'tomato'
+              | 'root' | 'beet' | 'cucurbit' | 'salad' | 'sweetcorn' | 'herb' | 'strawberry' | 'rhubarb'
+              | 'asparagus' | 'artichoke' | 'soft-fruit' | 'cane-fruit' | 'tree' | 'flower' | 'green-manure';
+interface FrostSettings { microclimate: 'frost-pocket' | 'average' | 'sheltered';
+  override?: { lastFrost?: string; firstFrost?: string } }            // 'MM-DD'
+interface FrostDates { lastMedian: ISODate; lastSafe: ISODate; lastGrassSafe: ISODate; firstMedian: ISODate;
+  source: 'computed' | 'override' | 'default'; years?: number }       // 'default' = a UK-wide fallback until history loads
+type Reason =                                                          // structured facts; the UI writes the sentence
+  | { kind: 'rain'; mm: number; days: number } | { kind: 'et'; mm: number; days: number }
+  | { kind: 'watered'; litres: number; date: ISODate } | { kind: 'forecast-rain'; mm: number; date: ISODate; probPct: number }
+  | { kind: 'tree'; treeId: string; sharePct: number } | { kind: 'hedge'; areaId: string; sharePct: number }
+  | { kind: 'cover'; cover: Bed['cover'] } | { kind: 'mulch' } | { kind: 'soil-check'; state: SoilCheck['state']; date: ISODate }
+  | { kind: 'critical-stage'; cropId: string; stage: string } | { kind: 'model-reset' }
+  | { kind: 'rotation'; group: string; lastYear: number; minGapYears: number } | { kind: 'soil-disease'; problemId: string; untilYear: number }
+  | { kind: 'amendment'; amendment: Amendment['kind']; date: ISODate } | { kind: 'season'; note: string }
+  | { kind: 'soil-temp'; c: number; needC: number } | { kind: 'frost-risk'; date: ISODate; tMinC: number }
+  | { kind: 'text'; text: string };                                    // escape hatch; prefer a structured kind
+interface Task { key: string;                                          // stable; matches TaskState.taskKey
+  kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
+      | 'water' | 'protect' | 'condition' | 'tree-care' | 'custom' | 'wait';
+  title: string; window: { from: ISODate; to: ISODate }; bedId?: string; plantingId?: string; treeId?: string;
+  reasons: Reason[]; action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true } }
+interface Alert { key: string; kind: 'frost' | 'blight' | 'pest-window' | 'wind' | 'heat' | 'dry-spell';
+  severity: 1 | 2 | 3; title: string; problemId?: string; affects: { plantingId: string }[];
+  from: ISODate; to: ISODate; whatToDo: string; reasons: Reason[] }
+interface Suggestion { key: string; cropId: string; methodId: string; bedId: string;
+  window: { from: ISODate; to: ISODate }; score: number; reasons: Reason[]; cautions: Reason[] }
+```
+
+Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor`, `canLitres` and `demoMode`.
+
+Ownership of overlapping jobs, so that nothing is built twice:
+
+| Thing | One owner |
+|---|---|
+| Frost detection from the forecast (`frostOutlook`) | `domain/frost` (D2). `domain/problems` (D6) turns it into an `Alert` gated on tender plantings. |
+| `tasksForPlanting` and `statusOf` | `domain/schedule` (D4) |
+| `tasks.today` merge and capping | `domain/tasks` (U4), which only merges lists it is given |
+| Perennial and tree yearly care tasks | `domain/schedule` (D4), from `Crop.perennial.yearlyCare` |
+| Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
+| Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
 
 ## 5. Domain modules
 
@@ -306,7 +387,7 @@ Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled g
 
 ### 5.3 `water`
 The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings, weatherDays, events, influences, today) → { series, depletionMm, tawMm, rawMm, state, daysUntilWater, needLitres, reasons[] }`.
-- Inputs in: rain (user gauge reading beats the API), watering events (1 litre on 1 m² is 1 mm), nothing for covered beds.
+- Inputs in: rain (user gauge reading beats the API), watering events (1 litre on 1 m² is 1 mm), no rain for beds under a rain-blocking cover (§4.6).
 - Out: reference evapotranspiration × crop coefficient by stage × stress factor × mulch factor, plus tree and hedge uptake.
 - A `SoilCheck` resets the state ("wet" to field capacity, "dry" to the stress point).
 - States from depletion relative to readily available water: Wet, Fine, Water soon, Water today. New sowings and transplants use a shallow surface bucket for their first fortnight.
@@ -341,6 +422,8 @@ The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings
 
 ## 6. Map rendering
 
+The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: date, active layer, tools), the map store (camera, selection, mode), `buildScene`, hit-testing, and the `mapLayers` and `mapTools` interfaces from §3. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.
+
 - A pure function `buildScene(entities, date, layer, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
 - Layers bottom to top: ground, areas (paths, grass), beds, structures, plantings, trees and hedges, influence zones, overlays, selection and handles, then a screen-space HUD.
 - Camera `{ x, y, zoom }` lives in Zustand. During a gesture the transform is written straight to the camera group in a `requestAnimationFrame` callback; the store is updated when the gesture ends.
@@ -353,15 +436,19 @@ The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings
 - `deploy.yml` builds `main` and publishes `dist/` to the root of the `gh-pages` branch. `preview.yml` publishes every PR to `gh-pages/pr-preview/pr-<n>/` with its own database namespace, and comments the link on the PR. `ci.yml` runs Biome, `tsc`, Vitest, build and Playwright.
 - **Primary address (needs one setting from the owner):** `https://benwhale.github.io/allotment-planner/`, once GitHub Pages is set to "Deploy from a branch: `gh-pages` / root" in the repository settings. This gives a proper origin, so the PWA installs to the home screen and storage persists.
 - **Fallback that needs nothing:** `https://raw.githack.com/benwhale/allotment-planner/gh-pages/index.html`. Look-only: it shares an origin with other projects and cannot run a service worker, so data there should be treated as disposable.
-- Therefore the build must work under any sub-path: relative asset URLs, hash routes, and a service worker that registers only when its scope allows.
+- Therefore the build must work under any sub-path: relative asset URLs and hash routes.
+- **Service worker rules.** Only the production build on a first-party origin registers one. PR preview builds never do (a build flag), and the production worker excludes `/pr-preview/` from its navigation fallback so it cannot serve the main app in place of a preview. On `raw.githack.com` the app runs in **demo mode**: no service worker, a banner saying data there is temporary, and the location is kept in memory only, because that origin is shared with other people's pages and is cached for up to an hour.
+- The main deploy must preserve the `pr-preview/` folder on `gh-pages` (the placeholder workflow in this repository force-pushes and must be replaced by F0). PR previews are reachable at the Pages address once Pages is enabled, and before that at `https://raw.githack.com/benwhale/allotment-planner/gh-pages/pr-preview/pr-<n>/index.html`; the preview comment should give both.
+- An "Update available" toast (the PWA plugin's prompt) and the "last backup" age are part of the shell from the first release.
 - Data moves between origins and devices by export and import (a single JSON file, with photos optional) until sync exists.
 - Safari may evict storage for sites not on the home screen after seven days without use. Mitigations: an install coach on iOS, `navigator.storage.persist()`, a visible "last backup" age, and a weekly backup nudge.
 
 ## 8. Self-hosting and sync (Release 3)
 
 - `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as blobs by id.
+- Before sync exists, self-hosting is just serving `dist/`: package H1 ships a tiny static server script and Dockerfile with `tailscale serve` instructions, and data moves by export and import.
 - Run with `docker compose up` or `node server`, exposed with `tailscale serve` to get HTTPS on the tailnet (required for service workers). Access control is the tailnet plus a shared token.
-- The client's repository already writes an outbox, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".
+- Every row already carries `updatedAt` and tombstones, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".
 - With a server present, it can also proxy weather and send push notifications.
 
 ## 9. Testing and quality gates
