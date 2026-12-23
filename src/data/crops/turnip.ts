@@ -1,0 +1,191 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'turnip',
+  name: 'Turnip',
+  aliases: ['turnips', 'salad turnip', 'baby turnip', 'turnip tops'],
+  binomial: 'Brassica rapa (Rapifera Group)',
+  family: 'brassicaceae',
+  rotationGroup: 'brassica',
+  category: 'veg',
+  lifecycle: 'biennial',
+  hardiness: 'hardy',
+  glyph: 'root',
+  colour: '#C58FB0',
+  methods: [
+    {
+      id: 'direct-sow',
+      label: 'Sow where it will grow',
+      anchor: 'last-frost',
+      sowWeeks: [-9, 13],
+      depthCm: 1,
+      germinationDays: [4, 10],
+      minSoilTempC: 5,
+      lastSowDate: '08-15',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'indoor-sow',
+      label: 'Sow in modules, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-13, -8],
+      depthCm: 2,
+      germinationDays: [4, 8],
+      weeksToTransplant: 4,
+      hardenOffDays: 7,
+      plantOutWeeks: [-9, -4],
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [42, 70],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'once',
+    durationDays: 21,
+    readyWhen: 'Golf ball size to eat raw, or tennis ball size to cook. Larger ones go woody.',
+  },
+  spacing: {
+    inRowCm: 15,
+    betweenRowCm: 25,
+  },
+  height: {
+    cm: 30,
+    needsSupport: false,
+  },
+  spreadCm: 20,
+  water: {
+    need: 'medium',
+    kc: [0.7, 1.05, 0.95],
+    stageDays: [12, 20, 25, 12],
+    rootDepthCm: 30,
+    depletionP: 0.5,
+    criticalStages: ['while the roots swell'],
+  },
+  feed: 'light',
+  manure: 'avoid-fresh',
+  ph: [6, 7.5],
+  limeBefore: true,
+  sun: 'full',
+  succession: {
+    intervalDays: 21,
+    maxSowings: 7,
+  },
+  goodAfter: ['legume', 'potato-first-early'],
+  goodBefore: ['legume', 'garlic', 'solanaceae'],
+  problems: [
+    {
+      problemId: 'flea-beetle',
+      severity: 3,
+    },
+    {
+      problemId: 'clubroot',
+      severity: 2,
+    },
+    {
+      problemId: 'cabbage-root-fly',
+      severity: 2,
+    },
+    {
+      problemId: 'bolting',
+      severity: 1,
+    },
+    {
+      problemId: 'downy-mildew',
+      severity: 1,
+    },
+    {
+      problemId: 'powdery-mildew',
+      severity: 1,
+    },
+  ],
+  protection: [
+    {
+      type: 'mesh',
+      why: 'Keeps out flea beetle and root fly',
+      fromStage: 'sowDirect',
+    },
+  ],
+  care: [
+    {
+      name: 'Thin early',
+      afterStage: 'sowDirect',
+      offsetDays: 18,
+      note: 'To about 15 cm apart, or 10 cm for baby roots.',
+    },
+  ],
+  milestones: [
+    {
+      key: 'bulbing',
+      label: 'The root starts to swell at soil level',
+      daysToFirstHarvest: [14, 25],
+    },
+  ],
+  thermal: {
+    baseC: 0,
+    gddToMaturity: [0, 0],
+  },
+  varieties: [
+    {
+      id: 'tokyo-cross',
+      name: 'Tokyo Cross',
+      type: 'Quick, white, F1',
+      daysToMaturity: [35, 50],
+      agm: true,
+    },
+    {
+      id: 'oasis',
+      name: 'Oasis',
+      type: 'White',
+      daysToMaturity: [42, 60],
+      agm: true,
+      notes: 'Slow to bolt.',
+    },
+    {
+      id: 'snowball',
+      name: 'Snowball',
+      type: 'White, round',
+      daysToMaturity: [42, 60],
+    },
+    {
+      id: 'milan-purple-top',
+      name: 'Milan Purple Top',
+      type: 'Early, flat',
+      daysToMaturity: [42, 60],
+    },
+    {
+      id: 'sweetbell',
+      name: 'Sweetbell',
+      type: 'Salad, F1',
+      daysToMaturity: [45, 60],
+      notes: 'Crisp and sweet enough to eat raw.',
+    },
+    {
+      id: 'temari-red',
+      name: 'Temari Red',
+      type: 'Red, F1',
+      agm: true,
+    },
+    {
+      id: 'golden-ball',
+      name: 'Golden Ball',
+      type: 'Yellow, for autumn',
+      daysToMaturity: [65, 85],
+      overrides: {
+        spacing: {
+          inRowCm: 20,
+          betweenRowCm: 30,
+        },
+      },
+      notes: 'Sow in July and August. Keeps well once lifted.',
+    },
+  ],
+  notes: 'Fast enough to fit before or after another crop. The leaves are good greens too.',
+  sources: [
+    'https://www.rhs.org.uk/vegetables/turnips/grow-your-own',
+    'https://www.kingsseeds.com/14905-Turnip-Snowball',
+    'https://www.kingsseeds.com/14903-Turnip-Milan-Purple-Top',
+    'https://www.kingsseeds.com/14909-Turnip-Sweetbell-F1',
+    'https://www.kingsseeds.com/14901-Turnip-Golden-Ball',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;
