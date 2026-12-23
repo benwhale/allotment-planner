@@ -88,8 +88,8 @@ Rules that keep parallel threads from colliding:
    | `todayCards` | Today screen | `{ id, order, Component }` |
    | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure', title, Component({ target }) , peek?: Component }` |
    | `sheetActions` | Sheet action row and long-press menu | `{ id, order, appliesTo, label, icon, run({ target }) \| Component }` |
-   | `mapLayers` | Map layer chips | `{ id, order, label, legend, decorate(scene, ctx) → SceneNode[] }` |
-   | `mapTools` | Map pointer routing | `{ id, isActive(state), onPointer(ev, ctx), Overlay? }` (Edit mode, region drawing) |
+   | `mapLayers` | Map layer chips | `{ id, order, label, Legend, useNodes(scene) → SceneNode[] }`, typed as `MapLayer` in `src/map/types.ts`. `useNodes` is called as a hook, so a layer can read its own data. |
+   | `mapTools` | Map pointer routing | `{ id, order, isActive(state), onPointer, onTap, onLongPress, onKey, WorldOverlay, ScreenOverlay }` (Edit mode, region drawing), typed as `MapTool` in `src/map/types.ts` |
    | `settingsSections` | Settings | `{ id, order, title, Component }` |
    | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
