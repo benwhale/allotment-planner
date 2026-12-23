@@ -57,7 +57,7 @@ src/
   app/              shell, routes, providers, tab bar, error boundary
   domain/           pure TS, one folder per module, each with index.ts + *.test.ts
     types.ts        entity types and Zod schemas (THE contract, §4)
-    geometry/  schedule/  spacing/  water/  influences/  frost/  rotation/
+    geometry/  schedule/  spacing/  water/  influences/  frost/  weather/  rotation/
     condition/  problems/  suggest/  tasks/  reasons/
   db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
   data/
@@ -402,12 +402,15 @@ Each is a folder in `src/domain/` exposing pure functions. Signatures are indica
 ### 5.1 `geometry`
 Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled grid is fine), distance from point to shape, rotate, snap, camera maths (`screenToWorld`, `worldToScreen`, `applyPinch`), free-space finding inside a bed.
 
-### 5.2 `frost` and the weather service
-- `services/weather` fetches one Open-Meteo forecast call (`past_days=92`, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts, weather code and sunshine; hourly temperature, humidity, cloud, wind, rain and 6 cm soil temperature) and stores `WeatherDay` rows. Open-Meteo's hourly rain is the sum of the hour before its time stamp, so it is shifted by one hour to fit `rainByHourMm`. Refetch at most every three hours; handle 429 with backoff; work offline from cache and show "weather updated 5 h ago". A provider interface allows another source later. Coordinates are rounded to two decimals before sending.
-- Once per year (and on location change) it fetches 30 years of daily minimum and maximum temperature, rain and ET0 from the archive API, and stores per-year frost days and monthly normals in `ClimateStats`.
-- `frostDates(stats, microclimate)` returns the median and 90%-safe last frost, median first autumn frost, and a grass-frost (2 °C) safe date. `microclimate` is a user nudge (frost pocket, average, sheltered or urban) of a few days either way. The user may override any date.
-- `frostOutlook(forecast, today)` gives short-range warnings (air frost at 0 °C or below, ground frost risk at 2 °C or below with light wind).
-- `rollingLastFrost(stats, forecast, today)` narrows the estimate as spring progresses: once the 16-day forecast is frost-free and the date is past the 90% date, it says "probably over".
+### 5.2 `frost`, `weather` and the weather service
+- `services/weather` fetches one Open-Meteo forecast call (`past_days` up to 92, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts, weather code and sunshine; hourly temperature, humidity, cloud, wind, rain and 6 cm soil temperature) and stores `WeatherDay` rows. The first call asks for all 92 days. Later ones ask only as far back as measured days are missing, and at least five days, because recent days are still being revised. Open-Meteo's hourly rain is the sum of the hour before its time stamp, so it is shifted by one hour to fit `rainByHourMm`. Times are asked for as Unix time, because its text times carry one offset for the whole reply and are an hour out on the far side of a clock change.
+- It refetches at most every three hours while a screen shows the weather. Failures back off from one minute to an hour, or for as long as a 429 asks, and never touch the cache. The app shows how old the weather is. A provider interface allows another source later. Coordinates are rounded to two decimals before sending. On `raw.githack.com` nothing is cached, because the keys contain the rounded location (§7).
+- Once per year (from 10 January, when the archive has the whole year) and on location change it fetches 30 years of daily minimum and maximum temperature, rain and ET0 from the archive API (`models=era5_seamless`), and stores per-year frost days and monthly normals in `ClimateStats`. Days are counted in a 365-day year, so leap years do not shift them.
+- `useWeather()` gives `{ status, days, climate, updatedAt, age, problem, refresh }`, `useFrostDates(year)` the dates below, and `usePlotTime()` the plot's date and hour. `saveRainReadings(plotId, readings)` stores what the user read from the gauge.
+- `frostDates(stats, settings, year)` returns the median and 90%-safe last frost, median first autumn frost, and a grass-frost (2 °C) safe date. `settings.microclimate` is a user nudge: a frost pocket is 12 days later in spring and 2 °C colder, a sheltered or urban plot 6 days earlier and 1 °C warmer. The user may override the dates; their own last frost date replaces both safe dates. `frostRanges` gives the spread over the years for display.
+- `frostOutlook(days, today, { frost, hour })` gives short-range warnings for the coming week: air frost at 0 °C or below, ground frost at 2 °C or below unless it is windy, and possible ground frost up to 4 °C on a clear, still night. It reads each night from 18:00 to 09:00, so frost that is over does not raise a warning.
+- `rollingLastFrost(stats, days, today)` narrows the estimate as spring progresses: the share of past years with a later frost, and "probably over" once the date is past the safe date with a frost-free week ahead.
+- `domain/weather` answers common questions about the days: `rainAhead` (rain still to come, which leaves out what fell earlier today), `rainBetween`, `lastUsefulRain`, `conditionsOf` (one word for the day), `soilTemperature` (five-day mean at 09:00 and the coldest morning ahead, for sowing gates) and `usualTemperature` (from the normals, for dates beyond the forecast).
 
 ### 5.3 `water`
 The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings, weatherDays, events, influences, today) → { series, depletionMm, tawMm, rawMm, state, daysUntilWater, needLitres, reasons[] }`.
