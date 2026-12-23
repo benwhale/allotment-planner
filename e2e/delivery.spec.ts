@@ -11,7 +11,8 @@ test('opens under a sub-path with every asset resolving', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('16px "Figtree Variable"'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('17px "Fira Sans"'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('700 30px "Besley Variable"'))).toBe(true);
   expect(failed).toEqual([]);
 });
 
