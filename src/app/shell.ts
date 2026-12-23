@@ -2,8 +2,8 @@
  * What features may use from the shell. Together with the types in `./extensions`, this is the only
  * part of `src/app` that a feature imports.
  */
-import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { type NavigateFunction, useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
@@ -87,12 +87,32 @@ export const useShellStore = create<ShellState>((set) => ({
 export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
   `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
 
-/** Kept with each sheet's entry in the browser history, to leave without piling up entries. */
+/** Kept with each sheet's entry in the browser history, so that closing takes all of it away. */
 interface SheetEntry {
-  /** Presses of Back from here to the bare plot. 0 when it is not underneath. */
-  toPlot: number;
-  /** The same sheet without its action is one press of Back away. */
-  overSheet?: boolean;
+  /** How many entries the sheet has added so far: a second one while an action is open. */
+  depth: number;
+  /** Whether the bare plot is right underneath them. */
+  onPlot: boolean;
+}
+
+let isGoingBack = false;
+
+/**
+ * Goes back, and then does the rest from there. That takes a moment. A second tap in the meantime
+ * must not go back twice.
+ */
+function goBack(navigate: NavigateFunction, steps: number, then?: () => void): void {
+  if (isGoingBack) return;
+  isGoingBack = true;
+  const arrive = () => {
+    clearTimeout(timer);
+    window.removeEventListener('popstate', arrive);
+    isGoingBack = false;
+    then?.();
+  };
+  const timer = setTimeout(arrive, 1000); // in case the browser had nowhere to go back to
+  window.addEventListener('popstate', arrive);
+  navigate(-steps);
 }
 
 /**
@@ -101,39 +121,36 @@ interface SheetEntry {
  */
 export function useSheet() {
   const navigate = useNavigate();
-  const { pathname, state, key } = useLocation();
-  const here = state as SheetEntry | null;
+  const { pathname, state } = useLocation();
+  const here = state as SheetEntry | null; // null when the address was typed or followed
   const isOpen = /^\/plot\/(bed|tree|structure|area)\//.test(pathname);
-  // Going back takes a moment. A second tap in the meantime must not go back twice.
-  const leaving = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key means that the page has moved
-  useEffect(() => {
-    leaving.current = false;
-  }, [key]);
-  const goBack = (steps: number) => {
-    if (leaving.current) return;
-    leaving.current = true;
-    navigate(-steps);
-  };
+  const isDeep = (here?.depth ?? 1) > 1;
 
   return {
     /** Shows something, in place of what the sheet shows now. `action` opens its choices. */
-    open: (target: MapTarget, { action }: { action?: string } = {}) =>
-      navigate(sheetPath(target, action), {
-        replace: isOpen,
-        state: { toPlot: isOpen ? (here?.toPlot ?? 0) : pathname === '/plot' ? 1 : 0 },
-      }),
+    open: (target: MapTarget, { action }: { action?: string } = {}) => {
+      const onPlot = isOpen ? (here?.onPlot ?? false) : pathname === '/plot';
+      const show = () =>
+        navigate(sheetPath(target, action), {
+          replace: isOpen,
+          state: { depth: 1, onPlot } satisfies SheetEntry,
+        });
+      if (isDeep) goBack(navigate, 1, show);
+      else show();
+    },
     close: () => {
-      if (here?.toPlot) goBack(here.toPlot);
-      else navigate('/plot', { replace: true });
+      const toPlot = () => navigate('/plot', { replace: true });
+      if (here?.onPlot) goBack(navigate, here.depth);
+      else if (isDeep) goBack(navigate, 1, toPlot);
+      else toPlot();
     },
     /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
     openAction: (target: MapTarget, action: string) =>
       navigate(sheetPath(target, action), {
-        state: { toPlot: here?.toPlot ? here.toPlot + 1 : 0, overSheet: true },
+        state: { depth: 2, onPlot: here?.onPlot ?? false } satisfies SheetEntry,
       }),
     closeAction: (target: MapTarget) => {
-      if (here?.overSheet) goBack(1);
+      if (isDeep) goBack(navigate, 1);
       else navigate(sheetPath(target), { replace: true, state: here });
     },
   };
@@ -142,7 +159,10 @@ export function useSheet() {
 /** Pixels of the map that the sheet covers, so that the map can keep the selection in view. */
 export const useSheetHeight = (): number => useShellStore((s) => s.sheetHeightPx);
 
-/** Opens the quick actions for something on the map, at a point on the screen. */
+/**
+ * Opens the quick actions for something on the map, at a point on the screen. A long press may call
+ * this with the finger still down: lifting it leaves the menu open.
+ */
 export const openQuickActions = (target: MapTarget, at: { x: number; y: number }): void =>
   useShellStore.getState().setMenu({ target, at });
 

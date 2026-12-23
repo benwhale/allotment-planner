@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { showExamples } from './helpers';
 
 const workerCount = (page: Page) =>
   page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
@@ -59,7 +60,7 @@ test('production build registers a worker that works offline and leaves previews
 
 test('a preview cannot change the real app', async ({ page }) => {
   await page.goto('./pr-preview/pr-0/#/dev/gallery');
-  await page.getByRole('switch', { name: 'Show the example feature' }).click();
+  await showExamples(page);
   await page.goto('./pr-preview/pr-0/#/today');
   await expect(page.getByText('Example card')).toBeVisible();
   await page.goto('./#/today');
