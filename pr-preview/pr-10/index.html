@@ -13,8 +13,10 @@
     <script>
       // Sets the theme before the first paint. src/app/theme.ts keeps it right afterwards.
       var theme = 'light';
+      var folder = location.pathname.replace(/[^/]*$/, '');
       try {
-        theme = localStorage.getItem('allotment-theme') || 'system';
+        // The same key as localKey('theme') in src/env.ts.
+        theme = localStorage.getItem(`allotment-theme:${folder}`) || 'system';
       } catch {}
       if (theme === 'system') {
         theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -22,8 +24,8 @@
       document.documentElement.dataset.theme = theme;
     </script>
     <title>Allotment Planner</title>
-    <script type="module" crossorigin src="./assets/index-B4nS_lcX.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Do4clYzl.css">
+    <script type="module" crossorigin src="./assets/index-D7_wHjd1.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DMGYdrYv.css">
   </head>
   <body>
     <div id="root"></div>
