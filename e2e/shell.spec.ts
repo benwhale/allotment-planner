@@ -7,6 +7,11 @@ const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name });
 const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
 const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
+/** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
+const openList = async (page: Page) => {
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+};
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');
@@ -16,16 +21,18 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
     await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
   }
   await tab(page, 'Plot').click();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   await expect(beds(page).first()).toBeVisible();
   const count = await beds(page).count();
   expect(count).toBeGreaterThan(5);
 
   await page.reload();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   await expect(beds(page)).toHaveCount(count);
 });
 
 test('the sheet opens, grows, and closes with Back', async ({ page }) => {
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(sheet(page)).toBeVisible();
   await expect(page).toHaveURL(/#\/plot\/bed\//);
@@ -54,7 +61,7 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
 
 test('on a wide screen the sheet is a panel beside the page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Fruit bed' });
   const left = (await panel.boundingBox())?.x ?? 0;
@@ -67,7 +74,7 @@ test('on a wide screen the sheet is a panel beside the page', async ({ page }) =
 test('an address for something deleted closes the sheet', async ({ page }) => {
   await page.goto('./#/plot/bed/nothing');
   await expect(page).toHaveURL(/#\/plot$/);
-  await expect(beds(page).first()).toBeVisible();
+  await expect(sheet(page)).toBeHidden();
 });
 
 test('a feature folder alone adds a route, a card, and parts of the sheet', async ({ page }) => {
@@ -83,7 +90,7 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await page.goto('./#/today');
   await expect(page.getByText('Example card')).toBeVisible();
 
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(page.getByText('Example peek line')).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -97,7 +104,7 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
 });
 
 test('a backup brings everything back on a new phone', async ({ page, browser, baseURL }) => {
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: 'It’s right' }).click();
@@ -116,7 +123,7 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
 
   const phone = await browser.newContext({ baseURL });
   const fresh = await phone.newPage();
-  await fresh.goto('./#/plot');
+  await openList(fresh);
   await expect(beds(fresh).first()).toContainText('Check me');
   await fresh.goto('./#/settings');
   const choose = async (name: string, buffer: Buffer) =>

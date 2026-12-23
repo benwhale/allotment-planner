@@ -1,0 +1,415 @@
+/**
+ * Joins fingers, camera and picture. It listens to the map's element, runs the gesture reducer and
+ * moves the picture without React, so that a gesture costs no rendering.
+ *
+ * The picture is painted a little larger than the screen, on its own compositor layer. While the
+ * camera moves only that layer's CSS transform changes, which phones do without repainting. The
+ * picture is painted afresh, sharp and at the right scale, when the movement ends or runs past the
+ * painted edge.
+ */
+import { boundsOfPoints, type Camera, type Vec, worldToScreen } from '../domain/geometry';
+import {
+  FLING_DECAY,
+  FLING_MS,
+  flingTarget,
+  type GestureEvent,
+  type GestureIntent,
+  type GestureState,
+  LONG_PRESS_MS,
+  reduceGesture,
+  startGesture,
+  TAP_SLOP_PX,
+} from './gestures';
+import type { MapStore, MapStoreState } from './store';
+import type { MapPointer } from './types';
+import { type Frame, keepOnPlot, turnedBox, zoomLimits } from './view';
+
+export interface SurfaceElements {
+  /** Receives the touches. */
+  root: HTMLElement;
+  /** The layer that is moved with CSS. */
+  paper: HTMLElement;
+  /** The group inside the SVG that holds the camera's transform when painted. */
+  group: SVGGElement;
+}
+
+export interface SurfaceHandlers {
+  /** Offers a finger to the tools. True from 'down' takes it. */
+  toolPointer(event: MapPointer): boolean;
+  tap(at: Vec): void;
+  doubleTap(at: Vec): void;
+  /** `isTaken` when a tool has the finger. True when something came of it. */
+  longPress(at: Vec, isTaken: boolean): boolean;
+  /** The picture was painted at a new scale: text and badges need their sizes again. */
+  painted(zoom: number): void;
+}
+
+/** How far the picture extends past each edge of the screen. */
+export function overscan(width: number, height: number): number {
+  return Math.round(Math.min(320, Math.max(width, height) * 0.35));
+}
+
+const EASE_MS = 260;
+const WHEEL_REST_MS = 140;
+
+interface Tween {
+  from: Camera;
+  to: Camera;
+  startedAt: number;
+  ms: number;
+  ease(t: number): number;
+}
+
+interface TakenFinger {
+  id: number;
+  start: Vec;
+  at: Vec;
+  dragging: boolean;
+}
+
+export interface Surface {
+  /** Paints at the current camera, for example after the element changed size. */
+  repaint(): void;
+  destroy(): void;
+}
+
+export function createSurface(
+  { root, paper, group }: SurfaceElements,
+  store: MapStore,
+  handlers: SurfaceHandlers,
+): Surface {
+  let live: Camera = store.getState().camera;
+  let painted: Camera = live;
+  let gesture: GestureState = startGesture(live);
+  let taken: TakenFinger | null = null;
+  let tween: Tween | null = null;
+  let frameRequest = 0;
+  let holdTimer = 0;
+  let wheelTimer = 0;
+
+  const frame = (s: MapStoreState = store.getState()): Frame => ({
+    plot: s.plot,
+    turn: s.turn,
+    viewport: s.viewport,
+    insets: s.insets,
+  });
+  const pad = () => {
+    const { width, height } = store.getState().viewport;
+    return overscan(width, height);
+  };
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** The system setting or the app's own Calm switch. */
+  const isStill = () => reducedMotion.matches || document.documentElement.hasAttribute('data-calm');
+
+  // ── Picture ────────────────────────────────────────────────────────────────
+
+  function paint(camera: Camera) {
+    const p = pad();
+    const zoomChanged = painted.zoom !== camera.zoom;
+    painted = camera;
+    group.setAttribute(
+      'transform',
+      `matrix(${camera.zoom} 0 0 ${camera.zoom} ${p - camera.x * camera.zoom} ${p - camera.y * camera.zoom})`,
+    );
+    paper.style.transform = 'none';
+    if (zoomChanged) handlers.painted(camera.zoom);
+  }
+
+  /** True while the painted picture still covers every part of the plot that is on screen. */
+  function isCovered(): boolean {
+    const scale = live.zoom / painted.zoom;
+    if (scale > 2.2 || scale < 0.45) return false;
+    const { plot, turn, viewport } = frame();
+    const box = turnedBox(plot, turn, plot.extent);
+    const p = pad();
+    const onScreen = (camera: Camera) =>
+      boundsOfPoints([
+        worldToScreen(camera, box),
+        worldToScreen(camera, { x: box.x + box.w, y: box.y + box.h }),
+      ]);
+    const plotNow = onScreen(live);
+    // The painted area, as it is placed on the screen now.
+    const left = (painted.x - live.x) * live.zoom - p * scale;
+    const top = (painted.y - live.y) * live.zoom - p * scale;
+    const right = left + (viewport.width + p * 2) * scale;
+    const bottom = top + (viewport.height + p * 2) * scale;
+    const slack = 1;
+    return (
+      left <= Math.max(0, plotNow.x) + slack &&
+      top <= Math.max(0, plotNow.y) + slack &&
+      right >= Math.min(viewport.width, plotNow.x + plotNow.w) - slack &&
+      bottom >= Math.min(viewport.height, plotNow.y + plotNow.h) - slack
+    );
+  }
+
+  function show() {
+    if (!isCovered()) {
+      paint(live);
+      return;
+    }
+    const scale = live.zoom / painted.zoom;
+    const p = pad();
+    // The paper's own corner is `p` outside the root, so scaling about it needs that taken out.
+    const x = (painted.x - live.x) * live.zoom + p - p * scale;
+    const y = (painted.y - live.y) * live.zoom + p - p * scale;
+    paper.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+  }
+
+  function requestShow() {
+    if (frameRequest === 0) frameRequest = requestAnimationFrame(tick);
+  }
+
+  function tick(now: number) {
+    frameRequest = 0;
+    if (tween) {
+      const t = Math.min(1, Math.max(0, now - tween.startedAt) / tween.ms);
+      if (t >= 1) {
+        live = tween.to;
+        tween = null;
+        paint(live);
+        return;
+      }
+      live = between(tween.from, tween.to, tween.ease(t));
+      requestShow();
+    }
+    show();
+  }
+
+  /** Straight to the store's camera, or there in steps. */
+  function follow(s: MapStoreState) {
+    const to = s.camera;
+    if (s.motion === 'jump' || isStill() || isSameCamera(live, to)) {
+      tween = null;
+      live = to;
+      paint(live);
+      return;
+    }
+    tween = {
+      from: live,
+      to,
+      startedAt: performance.now(),
+      ms: s.motion === 'glide' ? FLING_MS : EASE_MS,
+      ease: s.motion === 'glide' ? glide : easeOut,
+    };
+    requestShow();
+  }
+
+  // ── Fingers ────────────────────────────────────────────────────────────────
+
+  const place = (e: PointerEvent | WheelEvent | MouseEvent): Vec => {
+    const box = root.getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  };
+
+  function feed(event: GestureEvent) {
+    const s = store.getState();
+    const f = frame(s);
+    const { state, intents } = reduceGesture({ ...gesture, camera: live }, event, zoomLimits(f));
+    gesture = state;
+    if (!isSameCamera(state.camera, live)) {
+      tween = null;
+      live = keepOnPlot(state.camera, f);
+      requestShow();
+    }
+    for (const intent of intents) act(intent);
+  }
+
+  function act(intent: GestureIntent) {
+    switch (intent.type) {
+      case 'tap':
+        return handlers.tap(intent.at);
+      case 'double-tap':
+        return handlers.doubleTap(intent.at);
+      case 'long-press':
+        handlers.longPress(intent.at, false);
+        return;
+      case 'fling':
+        return store.getState().moveTo(flingTarget(live, intent.velocity), 'glide');
+      case 'settle':
+        return store.getState().moveTo(live, 'jump');
+    }
+  }
+
+  const pointerOf = (e: PointerEvent, type: MapPointer['type'], at: Vec): MapPointer => ({
+    type,
+    pointerId: e.pointerId,
+    pointerType: e.pointerType === 'mouse' || e.pointerType === 'pen' ? e.pointerType : 'touch',
+    screen: at,
+    world: store.getState().toWorld(at),
+    dragging: taken?.dragging ?? false,
+    shiftKey: e.shiftKey,
+    time: e.timeStamp,
+  });
+
+  function stopHold() {
+    window.clearTimeout(holdTimer);
+    holdTimer = 0;
+  }
+
+  function onDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const at = place(e);
+    try {
+      root.setPointerCapture(e.pointerId); // so a drag that leaves the map still ends
+    } catch {
+      // The finger has already lifted, or a script made this event.
+    }
+    stopMoving();
+    stopHold();
+
+    if (taken) {
+      // A second finger turns whatever the tool was doing into a pinch.
+      handlers.toolPointer({ ...pointerOf(e, 'cancel', taken.at), pointerId: taken.id });
+      feed({ type: 'down', id: taken.id, at: taken.at, t: e.timeStamp });
+      taken = null;
+    } else if (gesture.fingers.length === 0 && handlers.toolPointer(pointerOf(e, 'down', at))) {
+      taken = { id: e.pointerId, start: at, at, dragging: false };
+      holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+      return;
+    }
+    feed({ type: 'down', id: e.pointerId, at, t: e.timeStamp });
+    if (gesture.phase.kind === 'press') holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+  }
+
+  function onMove(e: PointerEvent) {
+    const at = place(e);
+    if (taken?.id === e.pointerId) {
+      taken.at = at;
+      if (Math.hypot(at.x - taken.start.x, at.y - taken.start.y) > TAP_SLOP_PX) {
+        taken.dragging = true;
+        stopHold();
+      }
+      handlers.toolPointer(pointerOf(e, 'move', at));
+      return;
+    }
+    if (!gesture.fingers.some((f) => f.id === e.pointerId)) return;
+    feed({ type: 'move', id: e.pointerId, at, t: e.timeStamp });
+    if (gesture.phase.kind !== 'press') stopHold();
+  }
+
+  function onUp(e: PointerEvent) {
+    const at = place(e);
+    const type = e.type === 'pointerup' ? 'up' : 'cancel';
+    stopHold();
+    if (taken?.id === e.pointerId) {
+      const wasTap = type === 'up' && !taken.dragging;
+      handlers.toolPointer(pointerOf(e, type, at));
+      taken = null;
+      if (wasTap) handlers.tap(at);
+      return;
+    }
+    feed({ type, id: e.pointerId, at, t: e.timeStamp });
+  }
+
+  function onHold() {
+    holdTimer = 0;
+    if (!taken) {
+      feed({ type: 'hold' });
+      return;
+    }
+    // A finger that rests before it drags is still a drag, unless a tool wants the long press.
+    const { id, at } = taken;
+    if (!handlers.longPress(at, true)) return;
+    handlers.toolPointer({
+      type: 'cancel',
+      pointerId: id,
+      pointerType: 'touch',
+      screen: at,
+      world: store.getState().toWorld(at),
+      dragging: false,
+      shiftKey: false,
+      time: performance.now(),
+    });
+    taken = null;
+  }
+
+  /** A finger on a gliding map stops it where it is. */
+  function stopMoving() {
+    if (!tween) return;
+    tween = null;
+    store.getState().moveTo(live, 'jump');
+  }
+
+  function onWheel(e: WheelEvent) {
+    e.preventDefault();
+    // Trackpads send small steps and pinches arrive with ctrl held; a mouse wheel sends big ones.
+    const isMouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50);
+    const isPinch = e.ctrlKey || e.metaKey;
+    const unit = e.deltaMode === 0 ? 1 : 33;
+    stopMoving();
+    feed({
+      type: 'wheel',
+      at: place(e),
+      dx: e.deltaX * unit,
+      dy: e.deltaY * unit * (isPinch && !isMouseWheel ? 4 : 1),
+      zoom: isPinch || isMouseWheel,
+    });
+    window.clearTimeout(wheelTimer);
+    wheelTimer = window.setTimeout(() => store.getState().moveTo(live, 'jump'), WHEEL_REST_MS);
+  }
+
+  function onContextMenu(e: MouseEvent) {
+    e.preventDefault();
+    // Phones send this as part of a long press, which the timer already handles.
+    if ((e as PointerEvent).pointerType === 'touch' || holdTimer || gesture.fingers.length) return;
+    handlers.longPress(place(e), false);
+  }
+
+  const swallow = (e: Event) => e.preventDefault();
+
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('pointermove', onMove);
+  root.addEventListener('pointerup', onUp);
+  root.addEventListener('pointercancel', onUp);
+  root.addEventListener('wheel', onWheel, { passive: false });
+  root.addEventListener('contextmenu', onContextMenu);
+  // Older iOS versions zoom the page on a pinch even with `touch-action: none`.
+  root.addEventListener('gesturestart', swallow, { passive: false });
+
+  store.getState().setLiveCamera(() => live);
+  const unsubscribe = store.subscribe((s, before) => {
+    if (s.camera !== before.camera || s.viewport !== before.viewport) follow(s);
+  });
+  paint(live);
+
+  return {
+    repaint: () => paint(live),
+    destroy() {
+      cancelAnimationFrame(frameRequest);
+      stopHold();
+      window.clearTimeout(wheelTimer);
+      unsubscribe();
+      store.getState().setLiveCamera(null);
+      root.removeEventListener('pointerdown', onDown);
+      root.removeEventListener('pointermove', onMove);
+      root.removeEventListener('pointerup', onUp);
+      root.removeEventListener('pointercancel', onUp);
+      root.removeEventListener('wheel', onWheel);
+      root.removeEventListener('contextmenu', onContextMenu);
+      root.removeEventListener('gesturestart', swallow);
+    },
+  };
+}
+
+// ── Motion ───────────────────────────────────────────────────────────────────
+
+const isSameCamera = (a: Camera, b: Camera) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
+
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/** Starts at the finger's speed and dies away. */
+const glide = (t: number) => (1 - Math.exp(-FLING_DECAY * t)) / (1 - Math.exp(-FLING_DECAY));
+
+/**
+ * Part of the way from one camera to another. Zoom changes evenly to the eye, and the point that
+ * the two views share stays still on screen.
+ */
+export function between(from: Camera, to: Camera, t: number): Camera {
+  const zoom = from.zoom * (to.zoom / from.zoom) ** t;
+  if (Math.abs(to.zoom / from.zoom - 1) < 1e-6) {
+    return { zoom, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+  }
+  // The share of the journey measured in 1/zoom, which is what x and y are proportional to.
+  const share = (1 / from.zoom - 1 / zoom) / (1 / from.zoom - 1 / to.zoom);
+  return { zoom, x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+}

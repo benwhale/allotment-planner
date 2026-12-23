@@ -3,7 +3,7 @@
  * "Show the example feature" is on in #/dev/gallery.
  */
 import { FlaskConical, NotebookPen } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   MapLayer,
   MapSource,
@@ -104,9 +104,19 @@ export const sheetActions: SheetAction[] = [
   },
 ];
 
-const exampleLooks = {};
 export const mapSources: MapSource[] = [
-  { id: 'example', order: 900, useLooks: () => exampleLooks },
+  {
+    id: 'example',
+    order: 900,
+    // What the map should show and say about each bed.
+    useLooks: (layout) =>
+      useMemo(
+        () => ({
+          beds: Object.fromEntries(layout.beds.map((b) => [b.id, { spoken: ['example words'] }])),
+        }),
+        [layout.beds],
+      ),
+  },
 ];
 
 export const mapLayers: MapLayer[] = [

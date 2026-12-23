@@ -1,0 +1,113 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+const bed = (page: Page, name: string) =>
+  page
+    .getByRole('group', { name: /^Map of/ })
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
+const boxOf = async (item: Locator) => {
+  const box = await item.boundingBox();
+  if (!box) throw new Error('Not on the page');
+  return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
+};
+/** Waits until the map has stopped moving. */
+const settled = async (item: Locator) => {
+  let before = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await item.boundingBox());
+      const isStill = now === before;
+      before = now;
+      return isStill;
+    })
+    .toBe(true);
+  return boxOf(item);
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+});
+
+test('the starter plot is drawn to scale', async ({ page }) => {
+  const [five, fruit] = [await settled(bed(page, 'Bed 5')), await boxOf(bed(page, 'Fruit bed'))];
+  // Both beds have the same scale: the sizes in the list are the sizes on the map.
+  const metres = async (name: string) => {
+    const row = page.getByRole('list', { name: 'Beds' }).getByRole('button', { name });
+    const [, w, h] = /([\d.]+)(?: m)? (?:by|×) ([\d.]+) m/.exec(await row.innerText()) ?? [];
+    return { w: Number(w), h: Number(h) };
+  };
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const [fiveM, fruitM] = [await metres('Bed 5'), await metres('Fruit bed')];
+  const pxPerMetre = five.width / fiveM.w;
+  expect(five.height / fiveM.h).toBeCloseTo(pxPerMetre, 0);
+  expect(fruit.width / fruitM.w).toBeCloseTo(pxPerMetre, 0);
+  expect(fruit.height / fruitM.h).toBeCloseTo(pxPerMetre, 0);
+});
+
+test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
+  const at = await settled(bed(page, 'Bed 8'));
+  await page.touchscreen.tap(at.midX, at.midY);
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 8' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/plot\/bed\//);
+  await expect(bed(page, 'Bed 8')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.waitForTimeout(500);
+  const selected = await settled(bed(page, 'Bed 8'));
+  expect(selected.y + selected.height).toBeLessThanOrEqual((await boxOf(sheet(page))).y);
+
+  // Straight to another bed, then Back closes the sheet rather than going to the first.
+  const next = await settled(bed(page, 'Bed 4'));
+  await page.touchscreen.tap(next.midX, next.midY);
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 4' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(bed(page, 'Bed 4')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a link to a bed opens with it selected', async ({ page }) => {
+  await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await page.reload();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await expect(bed(page, 'Bed 5')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('buttons zoom and fit, and a drag moves the view but never a bed', async ({ page }) => {
+  const whole = await settled(bed(page, 'Bed 5'));
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const near = await settled(bed(page, 'Bed 5'));
+  expect(near.width / whole.width).toBeCloseTo(2.25, 1);
+
+  await page.mouse.move(near.midX, near.midY);
+  await page.mouse.down();
+  await page.mouse.move(near.midX - 12, near.midY); // far enough to count as a drag
+  await page.mouse.move(near.midX - 52, near.midY - 30, { steps: 4 });
+  await page.waitForTimeout(200); // rests, so the map does not glide on
+  await page.mouse.up();
+  const moved = await settled(bed(page, 'Bed 5'));
+  expect(moved.midX).toBeCloseTo(near.midX - 40, 0);
+  expect(moved.midY).toBeCloseTo(near.midY - 30, 0);
+  await expect(sheet(page)).toBeHidden();
+
+  await page.getByRole('button', { name: 'Show the whole plot' }).click();
+  const back = await settled(bed(page, 'Bed 5'));
+  expect(back.midX).toBeCloseTo(whole.midX, 0);
+  expect(back.width).toBeCloseTo(whole.width, 0);
+});
+
+test('a double tap brings a bed close', async ({ page }) => {
+  const at = await settled(bed(page, 'Bed 5'));
+  await page.mouse.dblclick(at.midX, at.midY);
+  await expect
+    .poll(async () => (await boxOf(bed(page, 'Bed 5'))).width)
+    .toBeGreaterThan(at.width * 2);
+});
+
+test('a feature folder alone can say something about each bed on the map', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('switch', { name: 'Show the example feature' }).click();
+  await page.goto('./#/plot');
+  await expect(page.getByRole('button', { name: 'Bed 5, example words' })).toBeVisible();
+});
