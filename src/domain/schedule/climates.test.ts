@@ -18,6 +18,7 @@ import {
   startWindow,
 } from '.';
 import { earlier } from './anchors';
+import { plantingAgeDays } from './resolve';
 import { allCrops, aPlanting, colder, frost } from './test-crops';
 
 const climates: Record<string, FrostDates> = {
@@ -103,6 +104,13 @@ describe.each(ways)('$name', ({ choice, climate }) => {
         actual: { [stage]: date },
       });
       const e = expectationOf(planting, { crop, frost: climate, today: date });
+      const { sowIndoors, plantOut } = reflow(planting, { crop, frost: climate, today: date });
+      if (sowIndoors && plantOut) {
+        const age = daysBetween(sowIndoors.from, plantOut.from);
+        expect(age, `days old at planting, sown on ${date}`).toBeGreaterThanOrEqual(
+          plantingAgeDays(method),
+        );
+      }
       const moved = daysBetween(
         readyOn(planting.plan),
         readyOn(reflow(planting, { crop, frost: climate, today: date })),
@@ -126,11 +134,15 @@ describe.each(ways)('$name', ({ choice, climate }) => {
     for (const actual of logs) {
       const planting = aPlanting(crop, { methodId: method.id, plan, actual });
       const ctx = { crop, frost: climate, today: actual[root] ?? '2027-01-01' };
-      for (const { stage, state, due } of expectationOf(planting, ctx).stages) {
+      const e = expectationOf(planting, ctx);
+      const picked = e.get('firstHarvest')?.expected.from ?? '';
+      for (const { stage, state, due } of e.stages) {
         if (state === 'done') continue;
         for (const by of [-10, 5, 21]) {
           const wanted = { from: addDays(due.from, by), to: addDays(due.to, by) };
+          // Nobody can have the past, or a last harvest before the first.
           if (wanted.from <= ctx.today) continue;
+          if (stage === 'lastHarvest' && wanted.from < picked) continue;
           const moved = { ...planting, plan: editWindow(planting, stage, wanted, ctx) };
           const now = expectationOf(moved, ctx).get(stage)?.due;
           expect(now, `${stage} moved by ${by} days after ${JSON.stringify(actual)}`).toEqual(

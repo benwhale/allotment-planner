@@ -97,6 +97,19 @@ describe('rows', () => {
     for (const p of fit.positions) expect(Math.hypot(p.x - 100, p.y - 100)).toBeLessThanOrEqual(82);
   });
 
+  it('starts the rows of a round bed where most plants fit', () => {
+    const round: Shape = { type: 'circle', cx: 60, cy: 60, r: 60 };
+    // One row of three across the middle, rather than two rows with room for none.
+    const potatoes = fitPlants(round, { inRowCm: 30, betweenRowCm: 60 }, 'rows');
+    expect(potatoes.positions.map((p) => p.y)).toEqual([60, 60, 60]);
+    const kale = fitPlants(
+      { ...round, cx: 100, cy: 100, r: 90 },
+      { inRowCm: 45, betweenRowCm: 60 },
+      'rows',
+    );
+    expect(kale.count).toBeGreaterThanOrEqual(5);
+  });
+
   it('puts one row in a strip that is narrower than the row spacing', () => {
     expect(fitPlants(rect(0, 0, 300, 20), leeks, 'rows')).toMatchObject({ count: 20, rows: 1 });
   });
@@ -184,6 +197,15 @@ describe('room for a number of plants', () => {
     expect(found).toEqual({ region: rect(0, 0, 45, 120), rowDirectionDeg: 0 });
     const { region, rowDirectionDeg } = found as NonNullable<typeof found>;
     expect(fitPlants(region, leeks, 'rows', { rowDirectionDeg }).capacity).toBe(12);
+  });
+
+  it('gives even one plant its full width', () => {
+    const size = (spacing: Spacing, count: number, layout: 'rows' | 'block' = 'rows') =>
+      regionForCount(bed, spacing, layout, count)?.region.w;
+    expect(size({ inRowCm: 90, betweenRowCm: 90 }, 1)).toBe(90);
+    expect(size({ inRowCm: 50, betweenRowCm: 75 }, 2)).toBe(75);
+    expect(size(leeks, 8)).toBe(30);
+    expect(size(leeks, 5, 'block')).toBe(25);
   });
 
   it('says when they do not all fit', () => {

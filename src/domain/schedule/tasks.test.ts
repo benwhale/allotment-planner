@@ -12,6 +12,7 @@ import {
   frost,
   garlic,
   leek,
+  lettuce,
   parsnip,
   rhubarb,
   runnerBean,
@@ -67,7 +68,7 @@ describe('jobs for a planting', () => {
     const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-04-13' } });
     const tasks = tasksForPlanting(planting, { crop: tomato, frost, today: '2027-04-20' });
     const out = tasks.find((t) => t.kind === 'plant-out');
-    expect(out?.window.from).toBe('2027-06-01');
+    expect(out?.window.from).toBe('2027-06-08');
     expect(out?.reasons).toContainEqual({ kind: 'drift', days: 10, plantingId: 'p1' });
   });
 
@@ -119,8 +120,38 @@ describe('jobs for a planting', () => {
       tasks.filter((t) => t.title === earthUp.name).map((t) => [t.key, t.window.from]),
     ).toEqual([
       ['p1:care:earth-up-the-potatoes', '2027-05-01'],
-      ['p1:care:earth-up-the-potatoes:2', '2027-05-22'],
+      ['p1:care:earth-up-the-potatoes-2', '2027-05-22'],
     ]);
+  });
+
+  it('leaves out jobs that are for another way of growing', () => {
+    const care = [
+      { name: 'Thin the lettuces', afterStage: 'sowDirect' as const, offsetDays: 21 },
+      { name: 'Water them in', afterStage: 'plantOut' as const, offsetDays: 0 },
+      { name: 'Stop feeding', afterStage: 'firstHarvest' as const, offsetDays: -14 },
+    ];
+    const crop = { ...lettuce, care };
+    const names = (methodId: 'direct-sow' | 'indoor-sow') =>
+      tasksForPlanting(aPlanting(crop, { methodId }), { crop, frost, today: '2027-01-05' })
+        .filter((t) => t.kind === 'care')
+        .map((t) => t.title);
+    expect(names('direct-sow').sort()).toEqual([
+      'Stop feeding',
+      'Thin the lettuces',
+      'Water them in',
+    ]);
+    expect(names('indoor-sow').sort()).toEqual(['Stop feeding', 'Water them in']);
+  });
+
+  it('warns when frost will probably come before the crop does', () => {
+    const planting = aPlanting(runnerBean, { actual: { sowDirect: '2027-08-10' } });
+    const task = tasksForPlanting(planting, { crop: runnerBean, frost, today: '2027-08-11' }).find(
+      (t) => t.kind === 'harvest',
+    );
+    expect(task?.reasons[0]).toEqual({
+      kind: 'text',
+      text: 'Frost is likely before there is anything to pick',
+    });
   });
 
   it('says so when plants go out that nobody logged as hardening off', () => {
@@ -316,6 +347,27 @@ describe('every year', () => {
     const young = aPlanting(rhubarb, { actual: { plantOut: '2027-03-01' } }, 2026);
     const tasks = tasksForPlanting(young, { crop: rhubarb, frost, today: '2027-03-10' });
     expect(tasks.some((t) => t.kind === 'harvest')).toBe(false);
+  });
+
+  it('keeps two yearly jobs of the same name apart, whichever comes next', () => {
+    const { perennial } = apple as Required<Pick<typeof apple, 'perennial'>>;
+    const prune = 'Prune the gooseberries';
+    const yearlyCare = [
+      { name: prune, window: ['11-15', '03-01'] as [string, string] },
+      { name: prune, window: ['06-10', '07-10'] as [string, string] },
+    ];
+    const gooseberry = { ...apple, perennial: { ...perennial, yearlyCare } };
+    const keys = (today: string) =>
+      tasksForTree({ id: 't1' }, gooseberry, today)
+        .filter((t) => t.kind === 'tree-care')
+        .map((t) => [t.key, t.window.from]);
+    const winter = ['t1:yearly:prune-the-gooseberries:2027', '2027-11-15'];
+    expect(keys('2027-04-01')).toEqual([
+      ['t1:yearly:prune-the-gooseberries-2:2027', '2027-06-10'],
+      winter,
+    ]);
+    // Once the summer job has passed, the winter one keeps its key.
+    expect(keys('2027-08-01')[0]).toEqual(winter);
   });
 
   it('prunes and picks the apple tree', () => {

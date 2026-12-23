@@ -31,12 +31,18 @@ import {
   withVariety,
 } from './crop';
 import {
+  clearingAfter,
+  firstFrostAfter,
   frostOr,
   harvestPlan,
   lastStartDate,
   midpoint,
+  PLANTING_DAYS,
   type Plan,
   planFrom,
+  plantingAgeDays,
+  plantOutWindow,
+  prickOutWindow,
   seasonOf,
 } from './resolve';
 
@@ -102,25 +108,24 @@ const LATE_START_DAYS = 21;
 
 /** Days after which plants that were raised are taken to be in their bed, logged or not. */
 const LONG_PLANTED_DAYS = 45;
-/** Plants that finished hardening off late still get about a week in which to be planted. */
-const PLANTING_DAYS = 7;
 
 const move = (w: DateWindow, days: number): DateWindow => ({
   from: addDays(w.from, days),
   to: addDays(w.to, days),
 });
 
-/** Moves a window by as much as each end of `after` differs from `before`. */
-function moveBy(w: DateWindow, before?: DateWindow, after?: DateWindow): DateWindow {
-  if (!before || !after) return w;
-  const moved = {
-    from: addDays(w.from, daysBetween(before.from, after.from)),
-    to: addDays(w.to, daysBetween(before.to, after.to)),
-  };
-  if (moved.from <= moved.to) return moved;
-  // What is known narrowed it to nothing.
-  const middle = midpoint({ from: moved.to, to: moved.from });
-  return { from: middle, to: middle };
+/**
+ * Where a planned window ends up. One that came from the model (`before`) goes where the model now
+ * puts it, and narrows as dates become known. One that the user chose is only moved, by `days`.
+ */
+function follow(
+  planned: DateWindow,
+  before: DateWindow | undefined,
+  now: DateWindow | undefined,
+  days: number,
+): DateWindow {
+  const isOwn = !before || !now || planned.from !== before.from || planned.to !== before.to;
+  return isOwn ? move(planned, days) : now;
 }
 
 /** The day of a window that comes nearest to a date. */
@@ -171,16 +176,97 @@ const idFor = (stage: 'sowIndoors' | 'sowDirect' | 'plantOut'): CropMethod['id']
     stage
   ] as CropMethod['id'];
 
-/**
- * Days that a late sowing puts planting out back. An early one brings it forward only for a hardy
- * crop, because the others wait for the frost.
- */
-function carriedDays(plan: Plan, sown: DateWindow | undefined, choice: CropChoice): number {
+/** What a real sowing does to the day on which plants can go out. */
+function sowingEffect(
+  plan: Plan,
+  sown: DateWindow | undefined,
+  choice: CropChoice,
+  frost: FrostDates,
+) {
   const planned = plan.sowIndoors ?? plan.sowDirect;
-  if (!planned || !sown) return 0;
-  const missed = missedBy(planned, sown);
-  const { hardiness } = withVariety(choice.crop, choice.variety);
-  return hardiness === 'hardy' ? missed : Math.max(0, missed);
+  if (!planned || !sown) return null;
+  const [usual, now] = [planned, sown].map((w) => plantOutWindow(choice, w, frost).from);
+  return {
+    /** Days (0 or fewer) by which an early sowing brings them forward, if they do not wait for frost. */
+    early: Math.min(0, daysBetween(usual as ISODate, now as ISODate)),
+    /** Days after the first planned day that they were sown. */
+    delay: daysBetween(planned.from, sown.from),
+    planned,
+    sown,
+  };
+}
+
+/**
+ * When planting out falls due after a sowing: as planned, unless the plants are not old enough by
+ * then. That is the usual age, or the age at which the plan has them go out if that is less.
+ */
+function plantOutAfter(
+  plan: Plan,
+  sown: DateWindow | undefined,
+  choice: CropChoice,
+  frost: FrostDates,
+): DateWindow {
+  const out = plan.plantOut as DateWindow;
+  const effect = sowingEffect(plan, sown, choice, frost);
+  if (!effect) return out;
+  const plannedAge = Math.max(0, daysBetween(effect.planned.from, out.from));
+  const ready = addDays(effect.sown.from, Math.min(plantingAgeDays(choice.method), plannedAge));
+  const open = move(out, effect.early);
+  if (ready <= open.from) return open;
+  const least = Math.min(PLANTING_DAYS, daysBetween(out.from, out.to));
+  return { from: ready, to: later(open.to, addDays(ready, least)) };
+}
+
+/** The window to plan so that `plantOutAfter` gives `when`. */
+function plantOutFor(
+  when: DateWindow,
+  plan: Plan,
+  sown: DateWindow | undefined,
+  choice: CropChoice,
+  frost: FrostDates,
+): DateWindow {
+  const effect = sowingEffect(plan, sown, choice, frost);
+  if (!effect) return when;
+  const usual = addDays(effect.sown.from, plantingAgeDays(choice.method));
+  if (effect.delay <= 0 || when.from >= usual) return move(when, -effect.early);
+  // They go out younger than usual, so plan for that age.
+  const from = addDays(when.from, -effect.delay);
+  const length = daysBetween(when.from, when.to);
+  return { from, to: length < PLANTING_DAYS ? addDays(from, length) : when.to };
+}
+
+/** When a planting is first picked, or dug in, if it is started on these dates. */
+function harvestFrom(choice: CropChoice, starts: Plan, frost: FrostDates): ISODate | undefined {
+  const outcome = harvestPlan(choice, startsOf(starts), frost);
+  return (outcome.firstHarvest ?? outcome.clear)?.from;
+}
+
+/**
+ * Days that late starts put the harvest back: against the same planting with each start done on the
+ * nearest day that was planned for it, so nothing is late while its window is still open.
+ */
+function lateness(plan: Plan, starts: Plan, choice: CropChoice, frost: FrostDates): number {
+  const day = (date: ISODate): DateWindow => ({ from: date, to: date });
+  const real: Plan = {};
+  const nearest: Plan = {};
+  const sowing = plan.sowIndoors ? 'sowIndoors' : plan.sowDirect ? 'sowDirect' : null;
+  const sown = sowing && starts[sowing];
+  if (sowing && sown) {
+    real[sowing] = day(sown.from);
+    nearest[sowing] = day(nearestIn(plan[sowing] as DateWindow, sown.from));
+  }
+  if (plan.plantOut && starts.plantOut) {
+    const { from } = starts.plantOut;
+    const due = plantOutAfter(plan, sowing ? real[sowing] : undefined, choice, frost);
+    const onTime = plantOutAfter(plan, sowing ? nearest[sowing] : undefined, choice, frost);
+    const wasted = daysBetween(onTime.from, due.from);
+    real.plantOut = day(from);
+    nearest.plantOut = day(
+      nearestIn({ from: plan.plantOut.from, to: onTime.to }, addDays(from, -wasted)),
+    );
+  }
+  const [a, b] = [harvestFrom(choice, nearest, frost), harvestFrom(choice, real, frost)];
+  return a && b ? daysBetween(a, b) : 0;
 }
 
 /** Works out every stage's dates from the plan and what has happened so far. */
@@ -222,23 +308,27 @@ export function expectationOf(planting: Scheduled, ctx: ScheduleContext): Expect
   };
 
   // Sowing.
-  const sown = plan.sowIndoors ? 'sowIndoors' : plan.sowDirect ? 'sowDirect' : null;
-  if (sown && plan[sown]) settle(sown, plan[sown], true);
+  const sowing = plan.sowIndoors ? 'sowIndoors' : plan.sowDirect ? 'sowDirect' : null;
+  if (sowing) settle(sowing, plan[sowing] as DateWindow, true);
+  const sown = sowing ? expected[sowing] : undefined;
   if (plan.prickOut) {
-    settle('prickOut', moveBy(plan.prickOut, plan.sowIndoors, expected.sowIndoors), false);
+    const [before, now] = [plan.sowIndoors, sown].map((w) => w && prickOutWindow(w));
+    const days = plan.sowIndoors && sown ? missedBy(plan.sowIndoors, sown) : 0;
+    settle('prickOut', follow(plan.prickOut, before, now, days), false);
   }
 
   // Planting out.
-  const carried = carriedDays(plan, sown ? expected[sown] : undefined, choice);
   let isAssumedPlanted = false;
   if (plan.plantOut) {
-    let when = move(plan.plantOut, carried);
+    let when = plantOutAfter(plan, sown, choice, frost);
     if (plan.hardenOff) {
-      settle('hardenOff', move(plan.hardenOff, carried), false);
+      const full = hardenOffDays(choice);
+      const days = daysBetween(plan.plantOut.from, when.from);
+      const due = follow(plan.hardenOff, move(plan.plantOut, -full), move(when, -full), days);
+      settle('hardenOff', due, false);
       if (actual.hardenOff) {
         // A late start on hardening off does not make it any shorter, unless that was the plan.
-        const lead = Math.min(hardenOffDays(choice), leadOf(plan));
-        const ready = addDays(actual.hardenOff, lead);
+        const ready = addDays(actual.hardenOff, Math.min(full, leadOf(plan)));
         if (ready > when.from) {
           when = { from: ready, to: later(when.to, addDays(ready, PLANTING_DAYS)) };
         }
@@ -252,29 +342,42 @@ export function expectationOf(planting: Scheduled, ctx: ScheduleContext): Expect
     settle('plantOut', when, !isAssumedPlanted);
   }
 
-  // Harvest. The plan is moved by the difference between what its own starts would give and what
-  // the real ones do, so that a harvest window the user chose keeps what they meant by it.
+  // Harvest.
   const before = harvestPlan(choice, startsOf(plan), frost);
   const now = harvestPlan(choice, startsOf(expected), frost);
+  let days = lateness(plan, expected, choice, frost);
+  const startsLate = days;
   if (plan.firstHarvest) {
-    settle('firstHarvest', moveBy(plan.firstHarvest, before.firstHarvest, now.firstHarvest), false);
+    const when = follow(plan.firstHarvest, before.firstHarvest, now.firstHarvest, days);
+    settle('firstHarvest', when, false);
+    days += missedBy(when, expected.firstHarvest as DateWindow);
   }
   if (plan.lastHarvest) {
-    const lastFrom = (starts: Plan, first: DateWindow | undefined) =>
+    const lastAfter = (starts: Plan, first: DateWindow | undefined) =>
       harvestPlan(choice, startsOf(starts), frost, first).lastHarvest;
-    const when = moveBy(
+    let when = follow(
       plan.lastHarvest,
-      lastFrom(plan, plan.firstHarvest),
-      lastFrom(expected, expected.firstHarvest),
+      lastAfter(plan, plan.firstHarvest),
+      lastAfter(expected, expected.firstHarvest),
+      days,
     );
+    const ground = (expected.plantOut ?? expected.sowDirect)?.from;
+    if (days > 0 && ground && withVariety(crop, ctx.variety).hardiness === 'tender') {
+      // Being late does not buy a tender crop any time after the frost.
+      const end = firstFrostAfter(ground, frost);
+      const { from, to } = plan.lastHarvest;
+      when = { from: later(from, earlier(when.from, end)), to: later(to, earlier(when.to, end)) };
+    }
     const first = expected.firstHarvest?.from ?? when.from;
-    settle('lastHarvest', { from: later(when.from, first), to: later(when.to, first) }, false);
+    when = { from: later(when.from, first), to: later(when.to, first) };
+    settle('lastHarvest', when, false);
+    days += missedBy(when, expected.lastHarvest as DateWindow);
   }
   if (plan.clear) {
-    const when = plan.lastHarvest
-      ? moveBy(plan.clear, plan.lastHarvest, expected.lastHarvest)
-      : moveBy(plan.clear, before.clear, now.clear);
-    settle('clear', when, false);
+    const [was, will] = plan.lastHarvest
+      ? [clearingAfter(plan.lastHarvest), clearingAfter(expected.lastHarvest as DateWindow)]
+      : [before.clear, now.clear];
+    settle('clear', follow(plan.clear, was, will, days), false);
   }
   // Things that happened without being planned.
   for (const stage of order) {
@@ -308,36 +411,14 @@ export function expectationOf(planting: Scheduled, ctx: ScheduleContext): Expect
     stages,
     get: (stage) => stages.find((s) => s.stage === stage),
     next: stages.find((s) => s.state === 'next') ?? null,
-    driftDays: driftOf(),
+    driftDays: actual.firstHarvest
+      ? plan.firstHarvest
+        ? missedBy(plan.firstHarvest, expected.firstHarvest as DateWindow)
+        : 0
+      : startsLate,
     lapsed: isLapsed,
     established: root === null,
   };
-
-  /**
-   * Days between the harvest to expect and the one that the nearest planned dates would have given.
-   * Nothing is late while its window is still open.
-   */
-  function driftOf(): number {
-    if (actual.firstHarvest) {
-      const planned = planting.plan.firstHarvest;
-      return planned ? missedBy(planned, expected.firstHarvest as DateWindow) : 0;
-    }
-    const real: Plan = {};
-    const nearest: Plan = {};
-    for (const stage of ['sowIndoors', 'sowDirect', 'plantOut'] as const) {
-      const [planned, when] = [plan[stage], expected[stage]];
-      if (!planned || !when) continue;
-      const day = when.from;
-      const near = nearestIn(planned, stage === 'plantOut' ? addDays(day, -carried) : day);
-      real[stage] = { from: day, to: day };
-      nearest[stage] = { from: near, to: near };
-    }
-    const [a, b] = [nearest, real].map((starts) => {
-      const outcome = harvestPlan(choice, starts, frost);
-      return outcome.firstHarvest ?? outcome.clear;
-    });
-    return a && b ? daysBetween(a.from, b.from) : 0;
-  }
 }
 
 /** The days of hardening off that a plan leaves before planting out. */
@@ -426,7 +507,7 @@ export function groundPeriod(planting: Scheduled, ctx: ScheduleContext): GroundP
   const clearing = e.get('clear')?.expected;
   const planned = clearing ? midpoint(clearing) : null;
   if (planting.failed) return endingOn(planned ? earlier(planned, ctx.today) : ctx.today);
-  if (isPerennial(ctx.crop) || planned === null) return endingOn(null);
+  if (planned === null) return endingOn(null);
   // Nobody has said it is gone, so it is still there.
   const free = (date: ISODate) => (isIn ? later(date, addDays(ctx.today, 1)) : date);
   return {
@@ -465,48 +546,73 @@ export function editWindow(
     return planFrom(choice, when, frost);
   }
   const e = expectationOf(planting, ctx);
-  const seen = e.get(stage)?.due;
-  const was = old[stage];
-  if (!was || !seen) return { ...old, [stage]: when };
-
-  // Take off the shift that `expectationOf` puts on, so that it comes out at `when`. Planting out
-  // is only shifted by a late sowing: hardening off is changed to suit it below.
   const sown = (e.get('sowIndoors') ?? e.get('sowDirect'))?.expected;
-  const carried = carriedDays(old, sown, choice);
-  const [byFrom, byTo] =
-    stage === 'plantOut'
-      ? [carried, carried]
-      : [daysBetween(was.from, seen.from), daysBetween(was.to, seen.to)];
-  const ends = [addDays(when.from, -byFrom), addDays(when.to, -byTo)].sort() as [ISODate, ISODate];
-  const plan: Plan = { ...old, [stage]: { from: ends[0], to: ends[1] } };
+  const change = { planting, stage, when, choice, frost };
+  let stored = stage === 'plantOut' ? plantOutFor(when, old, sown, choice, frost) : when;
+  let plan = withStageAt(old, stored, change);
+  // Being late moves every later window, so take that off again until it comes out as asked.
+  for (let tries = 0; tries < 3; tries++) {
+    const due = expectationOf({ ...planting, plan }, ctx).get(stage)?.due;
+    if (!due || (due.from === when.from && due.to === when.to)) break;
+    const ends = [
+      addDays(stored.from, daysBetween(due.from, when.from)),
+      addDays(stored.to, daysBetween(due.to, when.to)),
+    ].sort() as [ISODate, ISODate];
+    stored = { from: ends[0], to: ends[1] };
+    plan = withStageAt(old, stored, change);
+  }
+  return plan;
+}
 
+interface Change {
+  planting: Scheduled;
+  stage: StageKey;
+  /** When the user wants it. */
+  when: DateWindow;
+  choice: CropChoice;
+  frost: FrostDates;
+}
+
+/** The plan with a stage at `stored`, and the stages that depend on it moved to suit. */
+function withStageAt(
+  old: Plan,
+  stored: DateWindow,
+  { planting: { actual }, stage, when, choice, frost }: Change,
+): Plan {
+  const plan: Plan = { ...old, [stage]: stored };
   if (plan.hardenOff && plan.plantOut) {
     if (stage === 'plantOut') {
-      const lead = actual.hardenOff
-        ? Math.min(leadOf(old), Math.max(0, daysBetween(actual.hardenOff, when.from)))
-        : Math.min(leadOf(old), hardenOffDays(choice));
-      plan.hardenOff = move(plan.plantOut, -lead);
+      const lead = Math.min(leadOf(old), hardenOffDays(choice));
+      const left = actual.hardenOff ? daysBetween(actual.hardenOff, when.from) : lead;
+      plan.hardenOff = move(stored, -Math.max(0, Math.min(lead, left)));
     } else if (stage === 'hardenOff') {
-      const ready = move(plan.hardenOff, hardenOffDays(choice));
+      const ready = move(stored, hardenOffDays(choice));
       if (ready.from > plan.plantOut.from) plan.plantOut = ready;
     }
   }
-  // What follows moves by as much as this moves it.
-  const after = STAGES.indexOf(stage);
-  const follows = (s: StageKey) => STAGES.indexOf(s) > after;
   const outcome = (p: Plan, first?: DateWindow) => harvestPlan(choice, startsOf(p), frost, first);
-  if (follows('firstHarvest') && old.firstHarvest) {
-    const [a, b] = [outcome(old).firstHarvest, outcome(plan).firstHarvest];
-    plan.firstHarvest = moveBy(old.firstHarvest, a, b);
+  const after = STAGES.indexOf(stage);
+  const isAfter = (s: StageKey) => STAGES.indexOf(s) > after;
+  let days = 0;
+  if (old.firstHarvest && plan.firstHarvest) {
+    if (isAfter('firstHarvest')) {
+      const [a, b] = [outcome(old).firstHarvest, outcome(plan).firstHarvest];
+      plan.firstHarvest = follow(old.firstHarvest, a, b, a && b ? daysBetween(a.from, b.from) : 0);
+    }
+    days = daysBetween(old.firstHarvest.from, plan.firstHarvest.from);
   }
-  if (follows('lastHarvest') && old.lastHarvest) {
-    const [a, b] = [outcome(old, old.firstHarvest), outcome(plan, plan.firstHarvest)];
-    plan.lastHarvest = moveBy(old.lastHarvest, a.lastHarvest, b.lastHarvest);
+  if (old.lastHarvest && plan.lastHarvest) {
+    if (isAfter('lastHarvest')) {
+      const [a, b] = [outcome(old, old.firstHarvest), outcome(plan, plan.firstHarvest)];
+      plan.lastHarvest = follow(old.lastHarvest, a.lastHarvest, b.lastHarvest, days);
+    }
+    days = daysBetween(old.lastHarvest.to, plan.lastHarvest.to);
   }
-  if (follows('clear') && old.clear) {
-    plan.clear = old.lastHarvest
-      ? moveBy(old.clear, old.lastHarvest, plan.lastHarvest)
-      : moveBy(old.clear, outcome(old).clear, outcome(plan).clear);
+  if (old.clear && isAfter('clear')) {
+    const [a, b] = plan.lastHarvest
+      ? [old.lastHarvest, plan.lastHarvest].map((w) => w && clearingAfter(w))
+      : [outcome(old).clear, outcome(plan).clear];
+    plan.clear = follow(old.clear, a, b, a && b ? daysBetween(a.to, b.to) : days);
   }
   return plan;
 }

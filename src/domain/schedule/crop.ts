@@ -80,8 +80,17 @@ export function isPrickedOut({ crop, method }: CropChoice): boolean {
 
 /** Days to first harvest, by the harvest rule beside `CropSchema`. */
 export function maturityDays({ crop, variety, method }: CropChoice): [number, number] {
-  return method.daysToMaturity ?? variety?.daysToMaturity ?? crop.daysToMaturity;
+  const own = variety?.daysToMaturity ?? crop.daysToMaturity;
+  if (!method.daysToMaturity) return own;
+  // A quick variety is as much quicker in a way of growing that has its own figure.
+  const days = method.daysToMaturity.map((n, i) =>
+    Math.max(LEAST_MATURITY_DAYS, n + (own[i] as number) - (crop.daysToMaturity[i] as number)),
+  );
+  return [Math.min(...days), Math.max(...days)];
 }
+
+/** Nothing is ready sooner than cress. */
+const LEAST_MATURITY_DAYS = 7;
 
 /** The season that brings a crop to harvest whenever it was sown, or null when days count. */
 export function harvestSeason({ variety, method }: CropChoice): [string, string] | null {

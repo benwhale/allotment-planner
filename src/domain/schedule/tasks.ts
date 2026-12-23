@@ -26,7 +26,14 @@ import {
   rootStage,
   withVariety,
 } from './crop';
-import { type Expectation, expectationOf, type ScheduleContext, statusOf } from './reflow';
+import {
+  choiceOf,
+  type Expectation,
+  expectationOf,
+  type ScheduleContext,
+  statusOf,
+} from './reflow';
+import { cropsBeforeFrost } from './resolve';
 import { cropNoun } from './words';
 
 export interface TaskContext extends ScheduleContext {
@@ -319,13 +326,18 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
 
   if (first.state !== 'done') {
     const { from } = first.expected;
+    const ground = (e.get('plantOut') ?? e.get('sowDirect'))?.expected;
+    const starts = { plantOut: ground, firstHarvest: first.expected };
+    const isTooLate = ctx.frost && !cropsBeforeFrost(choiceOf(planting, ctx), starts, ctx.frost);
     return {
       ...base,
       key: `${planting.id}:firstHarvest`,
       window: { from, to: later(until, from) },
       reasons: [
         ...signs,
-        { kind: 'season', note: `First harvest expected ${formatRange(first.expected)}` },
+        isTooLate
+          ? { kind: 'text', text: 'Frost is likely before there is anything to pick' }
+          : { kind: 'season', note: `First harvest expected ${formatRange(first.expected)}` },
         ...(isNotable(e.driftDays)
           ? [{ kind: 'drift' as const, days: e.driftDays, plantingId: planting.id }]
           : []),
@@ -355,40 +367,43 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-/** Numbers the second and later jobs of the same name, so that ticking one leaves the others. */
-function distinctKeys(tasks: Task[]): Task[] {
-  const seen = new Map<string, number>();
-  return tasks.map((task) => {
-    const n = (seen.get(task.key) ?? 0) + 1;
-    seen.set(task.key, n);
-    return n === 1 ? task : { ...task, key: `${task.key}:${n}` };
+/**
+ * A name for each job to use in its key. Later jobs of the same name are numbered by their place in
+ * the crop's list, so that ticking one off leaves the others, this year and every year.
+ */
+function keyNames(names: readonly string[]): string[] {
+  const slugs = names.map(slug);
+  return slugs.map((name, i) => {
+    const nth = slugs.slice(0, i).filter((other) => other === name).length + 1;
+    return nth === 1 ? name : `${name}-${nth}`;
   });
 }
 
-/** The stage to count from, or the nearest one that this way of growing has. */
+/** Where a job for a stage that this way of growing leaves out counts from, if it is wanted at all. */
+const STANDS_IN: Partial<Record<StageKey, StageKey>> = {
+  prickOut: 'sowIndoors',
+  hardenOff: 'plantOut',
+  plantOut: 'sowDirect',
+};
+
+/**
+ * The days that a job counts from. Null when the job is not for this way of growing: seedlings
+ * raised in modules are not thinned, and what is sown in its bed is not potted on.
+ */
 function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
-  const near: Partial<Record<StageKey, StageKey[]>> = {
-    sowIndoors: ['sowDirect', 'plantOut'],
-    sowDirect: ['sowIndoors', 'plantOut'],
-    prickOut: ['sowIndoors'],
-    hardenOff: ['plantOut'],
-    plantOut: ['sowDirect'],
-  };
-  for (const s of [stage, ...(near[stage] ?? [])]) {
-    const found = e.get(s);
-    if (found) return found.expected;
-  }
-  return null;
+  const other = STANDS_IN[stage];
+  return (e.get(stage) ?? (other && e.get(other)))?.expected ?? null;
 }
 
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
-  const tasks = ctx.crop.care.flatMap((care): Task[] => {
+  const names = keyNames(ctx.crop.care.map((c) => c.name));
+  const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
     const anchor = anchorFor(e, care.afterStage);
     if (!anchor) return [];
     const from = addDays(anchor.from, care.offsetDays);
     return [
       {
-        key: `${planting.id}:care:${slug(care.name)}`,
+        key: `${planting.id}:care:${names[i]}`,
         kind: 'care',
         title: care.name,
         window: { from, to: addDays(from, CARE_WINDOW_DAYS) },
@@ -398,7 +413,7 @@ function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Ta
       },
     ];
   });
-  return distinctKeys(tasks).filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
+  return tasks.filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
 }
 
 const SATISFIED_BY: Record<Crop['protection'][number]['type'], readonly Cover[]> = {
@@ -424,7 +439,7 @@ function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
   const tasks = new Map<string, Task>();
   for (const p of ctx.crop.protection) {
     if (SATISFIED_BY[p.type].includes(cover)) continue;
-    const when = anchorFor(e, p.fromStage ?? inGround);
+    const when = (p.fromStage && anchorFor(e, p.fromStage)) ?? anchorFor(e, inGround);
     if (!when || addDays(when.to, CARE_LINGER_DAYS) < ctx.today) continue;
     const why: Reason = { kind: 'text', text: p.why };
     const same = tasks.get(p.type);
@@ -471,11 +486,12 @@ function yearlyTasks(
 ): Task[] {
   const { perennial } = crop;
   if (!perennial) return [];
-  const care = perennial.yearlyCare.map((c): Task => {
+  const names = keyNames(perennial.yearlyCare.map((c) => c.name));
+  const care = perennial.yearlyCare.map((c, i): Task => {
     const when = nextOccurrence(c.window, today);
     return {
       ...owner,
-      key: `${id}:yearly:${slug(c.name)}:${yearOf(when.from)}`,
+      key: `${id}:yearly:${names[i]}:${yearOf(when.from)}`,
       kind: owner.treeId ? 'tree-care' : 'care',
       title: c.name,
       window: when,
@@ -483,12 +499,13 @@ function yearlyTasks(
     };
   });
   const harvests = perennialSeasons(crop, variety).flatMap((w): Task[] => {
-    const when = nextOccurrence(w, today);
-    if (firstHarvest && when.to < firstHarvest) return [];
+    const season = nextOccurrence(w, today);
+    if (firstHarvest && season.to < firstHarvest) return [];
+    const when = { from: later(season.from, firstHarvest ?? season.from), to: season.to };
     return [
       {
         ...owner,
-        key: `${id}:harvest:${when.from}`,
+        key: `${id}:harvest:${season.from}`,
         kind: 'harvest',
         title: harvestTitle(cropNoun(crop), crop),
         window: when,

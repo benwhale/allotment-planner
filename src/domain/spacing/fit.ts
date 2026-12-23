@@ -213,15 +213,26 @@ function bestGrid(
   const count = Math.floor((box.h - 2 * reach + HAIR) / across) + 1;
   const slack = box.h - 2 * reach - Math.max(0, count - 1) * across;
   if (box.h + HAIR < 2 * reach) return singleRow(points, box, along);
-  let best: PlantPosition[] = [];
   // Centred first, so that an even bed gets even margins.
-  for (const share of [0.5, 0, 1, 0.25, 0.75]) {
-    const first = box.y + reach + slack * share;
+  const starts = [0.5, 0, 1, 0.25, 0.75].map((share) => box.y + reach + slack * share);
+  if (shoelace(points) < box.w * box.h * 0.999) {
+    // Where the outline tapers, the best rows can start anywhere. Try one in the very middle too.
+    const middle = box.y + box.h / 2;
+    const top = box.y + reach;
+    const intoMiddle = (middle - top) % across;
+    starts.push(top + intoMiddle);
+    for (let i = 0; i < ROW_STARTS; i++) starts.push(top + (across * i) / ROW_STARTS);
+  }
+  let best: PlantPosition[] = [];
+  for (const first of starts) {
     const grid = gridFrom(points, first, box.y + box.h, along, across, reach, stagger, box);
     if (grid.length > best.length) best = grid;
   }
   return best;
 }
+
+/** How many places to try for the first row of a bed that is not a rectangle. */
+const ROW_STARTS = 16;
 
 function gridFrom(
   points: Vec[],
@@ -308,7 +319,8 @@ export function regionForCount(
   let best: { region: Rect; rowDirectionDeg: number } | null = null;
   let shortest = Number.POSITIVE_INFINITY;
   for (const rowDirectionDeg of directions) {
-    for (let step = MARK_CM; step < whole + MARK_CM; step += MARK_CM) {
+    const least = depthOfOne(spacing, layout, rowDirectionDeg, alongX);
+    for (let step = Math.ceil(least / MARK_CM) * MARK_CM; ; step += MARK_CM) {
       const length = Math.min(step, whole);
       if (length >= shortest) break;
       const region: Rect = alongX ? { ...free, w: length } : { ...free, h: length };
@@ -318,7 +330,22 @@ export function regionForCount(
         shortest = length;
         break;
       }
+      if (length === whole) break;
     }
   }
   return best;
+}
+
+/** How much of a bed's length one plant or one row takes up, so that a strip is never thinner. */
+function depthOfOne(
+  spacing: Spacing,
+  layout: Layout,
+  rowDirectionDeg: number,
+  alongX: boolean,
+): number {
+  if (layout === 'broadcast') return MARK_CM;
+  if (layout === 'block') return blockSpacing(spacing);
+  const turn = ((rowDirectionDeg - (alongX ? 0 : 90)) * Math.PI) / 180;
+  const isAcross = Math.abs(Math.sin(turn)) > 0.7;
+  return isAcross || layout === 'single' ? spacing.betweenRowCm : spacing.inRowCm;
 }

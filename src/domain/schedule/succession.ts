@@ -1,6 +1,7 @@
 /** Repeat sowings of one crop, so that it does not all come at once. */
 import { addDays, yearOf } from '../dates';
 import type { FrostDates, ISODate } from '../types';
+import { later } from './anchors';
 import type { CropChoice } from './crop';
 import { cropsBeforeFrost, lastStartDate, type Plan, planFrom, startWindow } from './resolve';
 
@@ -37,11 +38,13 @@ export function successionPlan(
     Math.round(intervalDays ?? choice.crop.succession?.intervalDays ?? DEFAULT_INTERVAL_DAYS),
   );
   const wanted = Math.max(1, count ?? choice.crop.succession?.maxSowings ?? MOST_SOWINGS);
-  const last = seasonEnd(choice, frost, firstSow);
+  const { opens, last } = seasonFor(choice, frost, firstSow);
   const sowings: Succession['sowings'] = [];
   let stoppedBySeason = false;
+  let date = firstSow;
   for (let index = 0; index < wanted; index++) {
-    const date = addDays(firstSow, index * interval);
+    // After a first sowing that jumps the gun, the rest wait for the season.
+    if (index > 0) date = later(addDays(date, interval), opens);
     const end = addDays(date, Math.min(SOWING_DAYS, interval - 1));
     const plan = planFrom(choice, { from: date, to: end }, frost);
     // The first sowing is the user's own choice of date, so it always stands.
@@ -54,12 +57,20 @@ export function successionPlan(
   return { sowings, intervalDays: interval, lastSowDate: last, stoppedBySeason };
 }
 
-function seasonEnd(choice: CropChoice, frost: FrostDates, firstSow: ISODate): ISODate {
+/** When the season that a first sowing belongs to opens, and the last day worth sowing on. */
+function seasonFor(choice: CropChoice, frost: FrostDates, firstSow: ISODate) {
   const year = yearOf(firstSow);
   // A window that opened last autumn can still be running.
-  const running = lastStartDate(choice, frost, year - 1);
-  if (running >= firstSow && startWindow(choice, frost, year - 1).from <= firstSow) return running;
-  return lastStartDate(choice, frost, year);
+  const [before, now] = [year - 1, year].map((y) => ({
+    opens: startWindow(choice, frost, y).from,
+    last: lastStartDate(choice, frost, y),
+  })) as [Season, Season];
+  return before.last >= firstSow && before.opens <= firstSow ? before : now;
+}
+
+interface Season {
+  opens: ISODate;
+  last: ISODate;
 }
 
 /** The most sowings worth offering, from a first date to the end of the season. */
