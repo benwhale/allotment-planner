@@ -36,9 +36,10 @@ export default {
       plantOutWeeks: [-6, 11],
       lastSowDate: '07-10',
       frostShift: 'with-frost',
+      daysToMaturity: [80, 105],
     },
   ],
-  daysToMaturity: [55, 75],
+  daysToMaturity: [65, 95],
   maturityFrom: 'sow',
   harvest: {
     style: 'once',
@@ -84,7 +85,7 @@ export default {
     },
   ],
   milestones: [
-    { key: 'germinated', label: 'Seedlings showing', daysToFirstHarvest: [38, 55] },
+    { key: 'germinated', label: 'Seedlings showing', daysToFirstHarvest: [50, 80] },
     {
       key: 'bolting',
       label: 'A flower stalk forming',
@@ -92,7 +93,7 @@ export default {
       note: 'Pull it now: the root will only get tougher.',
     },
   ],
-  thermal: { baseC: 4, gddToMaturity: [430, 650] },
+  thermal: { baseC: 4, gddToMaturity: [540, 900] },
   varieties: [
     {
       id: 'boltardy',

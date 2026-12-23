@@ -45,7 +45,7 @@ export default {
       hardenOffDays: 12,
       minSoilTempC: 12,
       frostShift: 'with-frost',
-      daysToMaturity: [25, 40],
+      daysToMaturity: [40, 56],
     },
   ],
   daysToMaturity: [55, 75],

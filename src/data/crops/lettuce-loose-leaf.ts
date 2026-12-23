@@ -35,11 +35,11 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-7, 15],
       lastSowWeeks: -8,
-      daysToMaturity: [42, 60],
+      daysToMaturity: [60, 80],
       frostShift: 'with-frost',
     },
   ],
-  daysToMaturity: [35, 50],
+  daysToMaturity: [45, 65],
   maturityFrom: 'sow',
   harvest: {
     style: 'cut-and-come-again',
@@ -81,7 +81,7 @@ export default {
     },
   ],
   milestones: [
-    { key: 'true-leaves', label: 'First true leaves', daysToFirstHarvest: [18, 28] },
+    { key: 'true-leaves', label: 'First true leaves', daysToFirstHarvest: [28, 45] },
     {
       key: 'bolting',
       label: 'Middle stretching upwards',
@@ -89,7 +89,7 @@ export default {
       note: 'Leaves turn bitter soon after, so pick it all.',
     },
   ],
-  thermal: { baseC: 4, gddToMaturity: [240, 380] },
+  thermal: { baseC: 4, gddToMaturity: [330, 540] },
   varieties: [
     { id: 'salad-bowl', name: 'Salad Bowl', type: 'Oak leaf', agm: true },
     { id: 'navara', name: 'Navara', type: 'Oak leaf, dark red', agm: true },

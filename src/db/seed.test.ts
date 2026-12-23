@@ -50,7 +50,7 @@ describe('starter plot', () => {
     expect(summary).toEqual([
       ['Bed 1', 'parsnip', 'gladiator', 'direct-sow', 2026, { sowDirect: '2026-04-15' }],
       ['Bed 8', 'leek', 'musselburgh', 'plants', 2026, { plantOut: '2026-06-25' }],
-      ['Bed 6', 'purple-sprouting-broccoli', 'claret', 'plants', 2026, { plantOut: '2026-06-25' }],
+      ['Bed 6', 'purple-sprouting-broccoli', 'claret', 'plants', 2027, { plantOut: '2026-06-25' }],
       ['Rhubarb bed', 'rhubarb', undefined, 'plants', 2026, { plantOut: '2023-11-15' }],
       ['Strawberry bed', 'strawberry', undefined, 'plants', 2026, { plantOut: '2024-08-20' }],
     ]);
@@ -62,6 +62,17 @@ describe('starter plot', () => {
     await seedIfEmpty(db, repo, starterPlot(), '2027-02-10');
     const leeks = await db.plantings.filter((p) => p.cropId === 'leek').first();
     expect(leeks).toMatchObject({ seasonYear: 2026, actual: { plantOut: '2026-06-25' } });
+  });
+
+  it('never dates a crop that is already growing in the future', async () => {
+    const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+    for (const today of months.map((m) => `2027-${m}-01`)) {
+      const { db, repo } = testDb();
+      await seedIfEmpty(db, repo, starterPlot(), today);
+      const started = (await db.plantings.toArray()).flatMap((p) => Object.values(p.actual));
+      expect(started.length).toBeGreaterThan(0);
+      expect(started.filter((date) => date > today)).toEqual([]);
+    }
   });
 
   it('seeds once when two calls race', async () => {

@@ -60,7 +60,7 @@ export default {
   goodAfter: ['solanaceae', 'cucurbit', 'sweetcorn'],
   goodBefore: ['carrot', 'beetroot', 'lettuce-loose-leaf', 'dwarf-french-bean'],
   problems: [
-    { problemId: 'rust', severity: 2 },
+    { problemId: 'leek-rust', severity: 2 },
     { problemId: 'onion-white-rot', severity: 3 },
     { problemId: 'allium-leaf-miner', severity: 2 },
     { problemId: 'birds', severity: 1 },
@@ -72,14 +72,14 @@ export default {
   care: [
     {
       name: 'Weed carefully',
-      afterStage: 'plantOut',
-      offsetDays: 120,
+      afterStage: 'firstHarvest',
+      offsetDays: -90,
       note: 'Garlic casts little shade and hates competition.',
     },
     {
       name: 'Snap off flower stalks',
-      afterStage: 'plantOut',
-      offsetDays: 215,
+      afterStage: 'firstHarvest',
+      offsetDays: -21,
       note: 'Hardneck types only. The curly stalks (scapes) are good to eat.',
     },
   ],
@@ -111,12 +111,12 @@ export default {
       name: 'Cristo',
       type: 'Softneck',
       agm: true,
-      notes: 'Strong flavour. Can also go in in early spring.',
+      notes: 'Strong flavour. Also does well from early spring planting.',
     },
     { id: 'arno', name: 'Arno', type: 'Softneck', notes: 'Stores well.' },
   ],
   notes:
-    'Most varieties need one to two months at 0 to 10 °C to split into cloves, which is why autumn planting is best. On heavy wet soil, start cloves in modules in a cold frame and plant out in spring.',
+    'A cold winter is what makes a bulb divide into cloves: below 10 °C for a month at the very least. That is why autumn planting is best. On heavy wet soil, start cloves in modules in a cold frame and plant out in spring.',
   sources: [
     'https://www.rhs.org.uk/vegetables/garlic/grow-your-own',
     'https://www.charlesdowding.co.uk/education/sowing-timeline',

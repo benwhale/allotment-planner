@@ -36,6 +36,37 @@ describe('crop search', () => {
     );
   });
 
+  it('finds a crop and its variety typed together, in either order', () => {
+    const best = (query: string) => {
+      const [first] = searchCrops(builtInCrops, query);
+      return [first?.crop.id, first?.variety?.name];
+    };
+    expect(best('victoria plum')).toEqual(['plum', 'Victoria']);
+    expect(best('rhubarb victoria')).toEqual(['rhubarb', 'Victoria']);
+    expect(best('bramley apple')).toEqual(['apple', "Bramley's Seedling"]);
+    expect(best('little gem lettuce')).toEqual(['lettuce-hearting', 'Little Gem']);
+    expect(best('musselburgh leeks')).toEqual(['leek', 'Musselburgh']);
+    expect(best('muselburgh leek')).toEqual(['leek', 'Musselburgh']); // one slip
+  });
+
+  it('does not mind where the spaces are', () => {
+    expect(find('runnerbean')).toEqual(['runner-bean']);
+    expect(find('runnerbeans')).toEqual(['runner-bean']);
+    expect(find('beet root')[0]).toBe('beetroot');
+    expect(find('sweet corn')[0]).toBe('sweetcorn');
+  });
+
+  it('ignores words about how it is sold, and finds the crop of an unknown variety', () => {
+    expect(find('apple tree')[0]).toBe('apple');
+    expect(find('broad bean seeds')[0]).toBe('broad-bean');
+    expect(searchCrops(builtInCrops, 'gladiator f1 parsnip seeds')[0]?.variety?.id).toBe(
+      'gladiator',
+    );
+    expect(searchCrops(builtInCrops, 'bill and bens broad bean')).toEqual([
+      { crop: builtInCrops.find((c) => c.id === 'broad-bean') },
+    ]);
+  });
+
   it("puts a crop's own name above other matches", () => {
     // 'Victoria' is a plum and a rhubarb, and 'pea' starts 'Pearl', a parsnip.
     expect(find('victoria').sort()).toEqual(['plum', 'rhubarb']);

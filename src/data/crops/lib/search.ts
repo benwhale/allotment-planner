@@ -45,60 +45,128 @@ function slips(a: string, b: string, limit: number): number {
   return old[b.length] ?? limit + 1;
 }
 
-/** How well a name answers a search: 0 is best, undefined is no match. */
-function rank(name: string, query: string): number | undefined {
-  if (name === query) return 0;
-  const words = name.split(' ');
-  const typed = query.split(' ');
-  if (typed.map(singular).join(' ') === words.map(singular).join(' ')) return 0;
-  if (name.startsWith(query)) return 1;
-  if (` ${name}`.includes(` ${query}`)) return 2;
-  // Every word typed starts or names some word, in any order: 'broccoli purple', 'beans'.
-  const found = (q: string) => words.some((w) => w.startsWith(q) || singular(w) === singular(q));
-  return typed.every(found) ? 3 : undefined;
+/** How far a typed word is from a word in a name: 0 when it fits, undefined when it does not. */
+type Compare = (typed: string, word: string) => number | undefined;
+
+/** The word itself, the start of it, or its plural. */
+const exactly: Compare = (typed, word) =>
+  word.startsWith(typed) || singular(word) === singular(typed) ? 0 : undefined;
+
+/** The same with a typing slip or two forgiven: 'brocolli', 'rubharb', 'leak'. */
+const loosely: Compare = (typed, word) => {
+  const limit = typed.length >= 6 ? 2 : typed.length >= 4 ? 1 : 0;
+  // Compares with the start of longer words too, so a slip while still typing is found.
+  const n = Math.min(slips(typed, word, limit), slips(typed, word.slice(0, typed.length), limit));
+  return n <= limit ? n : undefined;
+};
+
+/** The nearest of several words, or undefined when none will do. */
+function nearest(typed: string, words: readonly string[], compare: Compare): number | undefined {
+  const found = words.flatMap((w) => compare(typed, w) ?? []);
+  return found.length > 0 ? Math.min(...found) : undefined;
 }
 
-/** The same with a typing slip or two forgiven in each word: 'brocolli', 'rubharb', 'leak'. */
-function rankLoosely(name: string, query: string): number | undefined {
+const joined = (text: string) => singular(text.replaceAll(' ', ''));
+
+/** How well one name answers a search: 0 is best, undefined is no match. */
+function rank(name: string, query: string, compare: Compare): number | undefined {
   const words = name.split(' ');
-  const forgiven = query.split(' ').map((q) => {
-    const limit = q.length >= 6 ? 2 : q.length >= 4 ? 1 : 0;
-    // Compares with the start of longer words too, so a slip while still typing is found.
-    return Math.min(
-      ...words
-        .flatMap((w) => [slips(q, w, limit), slips(q, w.slice(0, q.length), limit)])
-        .map((n) => (n <= limit ? n : Number.POSITIVE_INFINITY)),
-    );
-  });
-  const total = forgiven.reduce((a, b) => a + b, 0);
-  return Number.isFinite(total) ? total : undefined;
+  const typed = query.split(' ');
+  if (compare === exactly) {
+    if (name === query) return 0;
+    if (typed.map(singular).join(' ') === words.map(singular).join(' ')) return 0;
+    if (joined(name) === joined(query)) return 0.5; // 'runnerbean', 'beet root'
+    if (name.startsWith(query)) return 1;
+    if (` ${name}`.includes(` ${query}`)) return 2;
+  }
+  // Every word typed starts or names some word, in any order: 'broccoli purple', 'beans'.
+  let total = compare === exactly ? 3 : 0;
+  for (const t of typed) {
+    const n = nearest(t, words, compare);
+    if (n === undefined) return undefined;
+    total += n;
+  }
+  return total;
 }
+
+/** A crop and its variety typed together, in either order: 'victoria plum', 'little gem lettuce'. */
+function rankTogether(
+  crop: readonly string[],
+  variety: readonly string[],
+  query: string,
+  compare: Compare,
+): number | undefined {
+  let total = 0;
+  let ofCrop = 0;
+  let ofVariety = 0;
+  for (const typed of query.split(' ')) {
+    const inVariety = nearest(typed, variety, compare);
+    const inCrop = nearest(typed, crop, compare);
+    if (inVariety !== undefined && inVariety <= (inCrop ?? Number.POSITIVE_INFINITY)) {
+      ofVariety++;
+      total += inVariety;
+    } else if (inCrop !== undefined) {
+      ofCrop++;
+      total += inCrop;
+    } else return undefined;
+  }
+  return ofCrop > 0 && ofVariety > 0 ? total : undefined;
+}
+
+/** Words that say how a thing is sold rather than what it is. */
+const PACKAGING = new Set(['seed', 'seeds', 'plant', 'plants', 'tree', 'trees', 'f1', 'organic']);
 
 /**
  * Crops whose name, other names or varieties match, best first. An empty search returns every crop
- * in the order given. Spelling slips are forgiven only when nothing matches exactly.
+ * in the order given. Spelling slips are forgiven only when nothing matches exactly, and a variety
+ * that the library does not know still finds its crop when the crop is named as well.
  */
 export function searchCrops(crops: readonly Crop[], query: string): CropMatch[] {
   const wanted = normalise(query);
   if (!wanted) return crops.map((crop) => ({ crop }));
-  const exact = find(crops, wanted, rank);
-  return exact.length > 0 ? exact : find(crops, wanted, rankLoosely);
+  const bare = wanted.split(' ').filter((w) => !PACKAGING.has(w));
+  const tries = bare.length > 0 && bare.join(' ') !== wanted ? [wanted, bare.join(' ')] : [wanted];
+  for (const compare of [exactly, loosely]) {
+    for (const q of tries) {
+      const found = find(crops, q, compare);
+      if (found.length > 0) return found;
+    }
+  }
+  return crops.filter((crop) => isNamedIn(crop, bare)).map((crop) => ({ crop }));
 }
 
-function find(crops: readonly Crop[], query: string, how: typeof rank): CropMatch[] {
+/** Whether every word of one of the crop's names was typed: 'gladiatrix parsnip'. */
+function isNamedIn(crop: Crop, typed: readonly string[]): boolean {
+  const said = new Set(typed.map(singular));
+  return [crop.name, ...crop.aliases].some((name) =>
+    normalise(name)
+      .split(' ')
+      .every((w) => said.has(singular(w))),
+  );
+}
+
+function find(crops: readonly Crop[], query: string, compare: Compare): CropMatch[] {
   const matches = crops.flatMap((crop) => {
     // A crop's own name beats its other names, which beat its varieties and its Latin name.
-    const names = [
+    const names: { text: string; handicap: number; variety?: Variety }[] = [
       { text: crop.name, handicap: 0 },
       ...crop.aliases.map((text) => ({ text, handicap: 0.5 })),
       ...(crop.binomial ? [{ text: crop.binomial, handicap: 6 }] : []),
       ...crop.varieties.map((variety) => ({ text: variety.name, handicap: 4, variety })),
     ];
     let best: { score: number; variety?: Variety } | undefined;
-    for (const { text, handicap, ...rest } of names) {
-      const r = how(normalise(text), query);
-      if (r === undefined) continue;
-      if (!best || r + handicap < best.score) best = { score: r + handicap, ...rest };
+    const offer = (rank: number | undefined, handicap: number, variety?: Variety) => {
+      if (rank === undefined || (best && best.score <= rank + handicap)) return;
+      best = { score: rank + handicap, ...(variety && { variety }) };
+    };
+    for (const { text, handicap, variety } of names) {
+      offer(rank(normalise(text), query, compare), handicap, variety);
+    }
+    if (query.includes(' ')) {
+      const own = [crop.name, ...crop.aliases].flatMap((n) => normalise(n).split(' '));
+      for (const variety of crop.varieties) {
+        offer(rankTogether(own, normalise(variety.name).split(' '), query, compare), 4, variety);
+      }
     }
     return best ? [{ crop, ...best }] : [];
   });

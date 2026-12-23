@@ -8,11 +8,12 @@ import {
   RotationGroupSchema,
 } from '../../../domain/types';
 import { builtInCrops, cropFiles } from '..';
-import { type Frosts, resolve } from './calendar';
+import { type Choice, careDates, type Frosts, type Resolved, resolve } from './calendar';
 
 /** The sources' own growing year: last frost mid-May, first frost mid-October. */
 const usual: Frosts = { lastSafe: '2027-05-15', firstMedian: '2027-10-15' };
 const colder: Frosts = { lastSafe: '2027-06-05', firstMedian: '2027-10-01' };
+const milder: Frosts = { lastSafe: '2027-04-10', firstMedian: '2027-11-05' };
 
 const crops = builtInCrops;
 const ids = new Set(crops.map((c) => c.id));
@@ -24,6 +25,22 @@ const problemsIn = (check: (crop: Crop) => (string | false | undefined)[]) =>
     check(crop)
       .filter((p): p is string => Boolean(p))
       .map((p) => `${crop.id}: ${p}`),
+  );
+
+/** Every way of growing every crop and variety, resolved for one place. */
+const problemsGrowing = (
+  frosts: Frosts,
+  check: (r: Resolved, choice: Choice) => (string | false | undefined)[],
+) =>
+  problemsIn((crop) =>
+    crop.methods.flatMap((method) =>
+      [undefined, ...crop.varieties].flatMap((variety) => {
+        const choice = { crop, method, variety };
+        return check(resolve(choice, frosts), choice)
+          .filter((p): p is string => Boolean(p))
+          .map((p) => `${method.id}${variety ? ` ${variety.name}` : ''} ${p}`);
+      }),
+    ),
   );
 
 describe('crop library', () => {
@@ -82,20 +99,51 @@ describe('crop library', () => {
     ).toEqual([]);
   });
 
-  it('puts the stages in order, for a usual and a colder site', () => {
+  it('puts the stages in order for every variety, in mild, usual and cold places', () => {
     const backwards = (w: DateWindow | undefined) => w && w.from > w.to;
-    for (const frosts of [usual, colder]) {
+    for (const frosts of [milder, usual, colder]) {
       expect(
-        problemsIn((c) =>
-          c.methods.flatMap((m) => {
-            const { start, plantOut, harvest } = resolve(c, m, frosts);
-            const inGround = plantOut ?? start;
+        problemsGrowing(frosts, ({ start, plantOut, firstHarvest, harvest }) => {
+          const inGround = plantOut ?? start;
+          return [
+            backwards(start) && `start ${start.from} to ${start.to}`,
+            backwards(plantOut) && `plant out ${plantOut?.from} to ${plantOut?.to}`,
+            backwards(firstHarvest) && `first harvest ${firstHarvest.from} to ${firstHarvest.to}`,
+            backwards(harvest) && `harvest ${harvest.from} to ${harvest.to}`,
+            plantOut && plantOut.from <= start.from && 'planted out before sowing',
+            daysBetween(inGround.from, firstHarvest.from) < 14 &&
+              `picked ${firstHarvest.from}, in the ground ${inGround.from}`,
+          ];
+        }),
+      ).toEqual([]);
+    }
+  });
+
+  it('gives varieties believable harvest times beside their crop', () => {
+    expect(
+      problemsGrowing(usual, ({ firstHarvest }, { crop, method, variety }) => {
+        if (!variety) return [];
+        const plain = resolve({ crop, method }, usual).firstHarvest;
+        const apart = daysBetween(plain.from, firstHarvest.from);
+        const furthest = crop.perennial || method.harvestDates ? 120 : 75;
+        return [Math.abs(apart) > furthest && `crops ${apart} days from the rest`];
+      }),
+    ).toEqual([]);
+  });
+
+  it('puts care jobs between sowing and the end of the crop', () => {
+    const lifted = (c: Crop) => c.harvest.style === 'once' || c.harvest.style === 'store';
+    for (const frosts of [milder, usual, colder]) {
+      expect(
+        problemsGrowing(frosts, (r, choice) =>
+          careDates(choice, r).flatMap(({ name, when }) => {
+            // Chitting and soil jobs come a few weeks before the first stage. Nothing else does.
+            const end = lifted(choice.crop) ? r.firstHarvest : r.harvest;
             return [
-              backwards(start) && `${m.id} start ${start.from} to ${start.to}`,
-              backwards(plantOut) && `${m.id} plant out ${plantOut?.from} to ${plantOut?.to}`,
-              backwards(harvest) && `${m.id} harvest ${harvest.from} to ${harvest.to}`,
-              plantOut && plantOut.from <= start.from && `${m.id} planted out before sowing`,
-              harvest.from <= inGround.from && `${m.id} harvested ${harvest.from} before it is in`,
+              daysBetween(when.from, r.start.from) > 42 && `"${name}" falls on ${when.from}`,
+              (when.from > end.from && lifted(choice.crop)) || when.to > end.to
+                ? `"${name}" falls on ${when.from} to ${when.to}, harvest ${end.from} to ${end.to}`
+                : false,
             ];
           }),
         ),
@@ -114,7 +162,7 @@ describe('crop library', () => {
                 return (m.sowWeeks?.[0] ?? 0) < -8 && 'tubers would come up into hard frost';
               }
               if (m.anchor === 'fixed') return false;
-              const { start, plantOut } = resolve(c, m, usual);
+              const { start, plantOut } = resolve({ crop: c, method: m }, usual);
               const out = plantOut ?? start;
               return out.from < usual.lastSafe && `${m.id} goes out ${out.from}`;
             }),
@@ -128,7 +176,8 @@ describe('crop library', () => {
     );
     expect(fixed.length).toBeGreaterThan(0);
     for (const { c, m } of fixed) {
-      expect(resolve(c, m, colder)).toEqual(resolve(c, m, usual));
+      const choice = { crop: c, method: m };
+      expect(resolve(choice, colder)).toEqual(resolve(choice, usual));
     }
   });
 
@@ -136,8 +185,8 @@ describe('crop library', () => {
     for (const c of crops) {
       for (const m of c.methods) {
         const shift = daysBetween(
-          resolve(c, m, usual).start.from,
-          resolve(c, m, colder).start.from,
+          resolve({ crop: c, method: m }, usual).start.from,
+          resolve({ crop: c, method: m }, colder).start.from,
         );
         const expected = { 'last-frost': 21, 'first-frost': -14, fixed: 0 }[m.anchor];
         expect({ crop: c.id, method: m.id, shift }).toEqual({
@@ -155,7 +204,7 @@ describe('crop library', () => {
         c.methods
           .filter((m) => m.id.startsWith('autumn-'))
           .flatMap((m) => {
-            const { start, harvest } = resolve(c, m, usual);
+            const { start, harvest } = resolve({ crop: c, method: m }, usual);
             return [
               monthOf(start.from) < 8 && `${m.id} starts ${start.from}`,
               harvest.from < '2028-01-01' && `${m.id} harvested ${harvest.from}`,
@@ -181,7 +230,7 @@ describe('crop library', () => {
         const { succession } = c;
         if (!succession) return [];
         const method = c.methods.find((m) => !m.id.startsWith('autumn-'));
-        const room = method ? resolve(c, method, usual).start : undefined;
+        const room = method ? resolve({ crop: c, method }, usual).start : undefined;
         const needed = succession.intervalDays * (succession.maxSowings - 1);
         return [
           Boolean(c.perennial) && 'is a perennial',
@@ -273,27 +322,62 @@ describe('crop library', () => {
       return `${Number(iso.slice(8))} ${months[monthOf(iso) - 1]}${nextYear}`;
     };
     const span = (w: DateWindow | undefined) => (w ? `${day(w.from)} to ${day(w.to)}` : '');
-    const rows = [...crops]
-      .sort((a, b) => a.id.localeCompare(b.id, 'en'))
-      .flatMap((c) =>
-        c.methods.map((m) => {
-          const { start, plantOut, harvest } = resolve(c, m, usual);
-          return [c.id, m.id, span(start), span(plantOut), span(harvest)];
-        }),
-      );
-    const table = [
-      ['Crop', 'Method', 'Sow or plant', 'Plant out', 'First to last harvest'],
-      ...rows,
-    ];
-    const widths = [0, 1, 2, 3, 4].map((i) => Math.max(...table.map((r) => r[i]?.length ?? 0)));
-    const lines = table.map((r) =>
-      r
-        .map((cell, i) => cell.padEnd(widths[i] ?? 0))
-        .join('  ')
-        .trimEnd(),
+    const sorted = [...crops].sort((a, b) => a.id.localeCompare(b.id, 'en'));
+
+    const growing = sorted.flatMap((crop) =>
+      crop.methods.map((method) => {
+        const { start, plantOut, harvest } = resolve({ crop, method }, usual);
+        return [crop.id, method.id, span(start), span(plantOut), span(harvest)];
+      }),
     );
-    const intro = `Every crop resolved for a last frost of ${usual.lastSafe} and a first frost of ${usual.firstMedian}.`;
-    await expect(`${[intro, '', ...lines].join('\n')}\n`).toMatchFileSnapshot('calendar.txt');
+    // Only varieties with their own timing, for the crop's usual method.
+    const varieties = sorted.flatMap((crop) => {
+      const method = crop.methods[0] as Crop['methods'][number];
+      return crop.varieties
+        .filter((v) => v.harvestDates ?? v.daysToMaturity)
+        .map((variety) => {
+          const { firstHarvest, harvest } = resolve({ crop, method, variety }, usual);
+          return [crop.id, variety.name, span(firstHarvest), span(harvest)];
+        });
+    });
+    const care = sorted.flatMap((crop) =>
+      crop.methods.flatMap((method) => {
+        const choice = { crop, method };
+        return careDates(choice, resolve(choice, usual)).map(({ name, when }) => [
+          crop.id,
+          method.id,
+          name,
+          span(when),
+        ]);
+      }),
+    );
+
+    const table = (rows: string[][]) => {
+      const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
+      return rows.map((r) =>
+        r
+          .map((cell, i) => cell.padEnd(widths?.[i] ?? 0))
+          .join('  ')
+          .trimEnd(),
+      );
+    };
+    const lines = [
+      `Every crop resolved for a last frost of ${usual.lastSafe} and a first frost of ${usual.firstMedian}.`,
+      '',
+      ...table([
+        ['Crop', 'Method', 'Sow or plant', 'Plant out', 'First to last harvest'],
+        ...growing,
+      ]),
+      '',
+      'Varieties with their own timing, for the first method of each crop.',
+      '',
+      ...table([['Crop', 'Variety', 'Harvest begins', 'First to last harvest'], ...varieties]),
+      '',
+      'Care jobs.',
+      '',
+      ...table([['Crop', 'Method', 'Job', 'When'], ...care]),
+    ];
+    await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('calendar.txt');
   });
 });
 

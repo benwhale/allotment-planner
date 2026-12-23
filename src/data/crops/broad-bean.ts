@@ -75,7 +75,7 @@ export default {
   problems: [
     { problemId: 'blackfly', severity: 3 },
     { problemId: 'chocolate-spot', severity: 2 },
-    { problemId: 'rust', severity: 1 },
+    { problemId: 'bean-rust', severity: 1 },
     { problemId: 'pea-and-bean-weevil', severity: 1 },
     { problemId: 'mice', severity: 2 },
     { problemId: 'slugs-and-snails', severity: 1 },
@@ -90,14 +90,14 @@ export default {
   care: [
     {
       name: 'Stake and string the rows',
-      afterStage: 'sowDirect',
-      offsetDays: 56,
+      afterStage: 'firstHarvest',
+      offsetDays: -45,
       note: 'A stake at each corner and about every 1.2 m, with string every 30 cm up.',
     },
     {
       name: 'Pinch out the tips',
-      afterStage: 'sowDirect',
-      offsetDays: 75,
+      afterStage: 'firstHarvest',
+      offsetDays: -20,
       note: 'Once the first pods have set. It removes the soft growth that blackfly like best, and you can eat the tips.',
     },
   ],

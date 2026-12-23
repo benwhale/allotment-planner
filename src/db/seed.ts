@@ -2,10 +2,12 @@
 import { z } from 'zod';
 import starterFile from '../../docs/starter-plot.json';
 import { builtInCatalogue } from '../data/crops';
-import { DEFAULT_TIME_ZONE, dateInZone, monthOf, onYear, yearOf } from '../domain/dates';
+import { addDays, DEFAULT_TIME_ZONE, dateInZone, monthOf, onYear, yearOf } from '../domain/dates';
 import {
   AreaSchema,
   BedSchema,
+  type Crop,
+  type CropMethod,
   firstStageOf,
   type ISODate,
   MonthDaySchema,
@@ -109,11 +111,26 @@ export const plotDefaults: Plot['defaults'] = {
   hoseLitresPerMin: 12,
 };
 
-/** The year that crops standing in the ground today were sown for. */
+type StarterPlanting = StarterPlot['plantings'][number];
+
+/** The year in which crops standing in the ground today were started. */
 const growingSeason = (today: ISODate): number =>
   monthOf(today) <= 4 ? yearOf(today) - 1 : yearOf(today);
 
-type StarterPlanting = StarterPlot['plantings'][number];
+/** When it went in: around the date given, and never later than today. */
+function startedOn(p: StarterPlanting, today: ISODate): ISODate {
+  const year = growingSeason(today) - p.seasonsAgo;
+  const date = onYear(p.startedAround, year);
+  return date > today ? onYear(p.startedAround, year - 1) : date;
+}
+
+/** The year a crop is first picked, which is the season it counts towards. */
+function harvestYear(crop: Crop, method: CropMethod, started: ISODate): number {
+  const days = method.harvestDates ? 60 : (method.daysToMaturity ?? crop.daysToMaturity)[0];
+  const ready = addDays(started, days);
+  const opens = method.harvestDates && onYear(method.harvestDates[0], yearOf(ready));
+  return opens && opens < ready ? yearOf(ready) + 1 : yearOf(ready);
+}
 
 function starterPlanting(
   p: StarterPlanting,
@@ -124,7 +141,7 @@ function starterPlanting(
   const crop = builtInCatalogue.crop(p.cropId);
   const method = crop?.methods.find((m) => m.id === 'plants') ?? crop?.methods[0];
   if (!crop || !method) throw new Error(`The crop library has no ${p.cropId}`);
-  const season = growingSeason(today);
+  const started = startedOn(p, today);
   return {
     ...place,
     cropId: p.cropId,
@@ -134,9 +151,9 @@ function starterPlanting(
     }),
     methodId: method.id,
     layout: p.layout,
-    seasonYear: season,
+    seasonYear: crop.perennial ? growingSeason(today) : harvestYear(crop, method, started),
     plan: {},
-    actual: { [firstStageOf[method.id]]: onYear(p.startedAround, season - p.seasonsAgo) },
+    actual: { [firstStageOf[method.id]]: started },
     seed: index + 1,
     needsConfirm: true,
     notes:

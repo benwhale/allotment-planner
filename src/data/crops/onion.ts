@@ -96,14 +96,14 @@ export default {
   care: [
     {
       name: 'Hand weed',
-      afterStage: 'plantOut',
-      offsetDays: 35,
+      afterStage: 'firstHarvest',
+      offsetDays: -75,
       note: 'The roots are shallow, so a hoe can cut them.',
     },
     {
       name: 'Stop watering',
-      afterStage: 'plantOut',
-      offsetDays: 115,
+      afterStage: 'firstHarvest',
+      offsetDays: -14,
       note: 'Once bulbs have swollen, so that they store well.',
     },
   ],

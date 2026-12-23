@@ -3,15 +3,15 @@ Every crop resolved for a last frost of 2027-05-15 and a first frost of 2027-10-
 Crop                       Method             Sow or plant         Plant out         First to last harvest
 apple                      bare-root          1 Nov to 15 Mar'28                     15 Aug'30 to 31 Oct'30
 apple                      plants             1 Oct to 15 Apr'28                     15 Aug'30 to 31 Oct'30
-beetroot                   direct-sow         27 Mar to 17 Jul                       21 May to 14 Nov
-beetroot                   indoor-sow         6 Mar to 3 Jul       3 Apr to 31 Jul   30 Apr to 31 Oct
+beetroot                   direct-sow         27 Mar to 17 Jul                       31 May to 4 Dec
+beetroot                   indoor-sow         6 Mar to 3 Jul       3 Apr to 31 Jul   25 May to 30 Nov
 broad-bean                 direct-sow         3 Mar to 5 May                         1 Jun to 22 Sep
 broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr  14 May to 7 Aug
 broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                       16 May'28 to 8 Aug'28
 carrot                     direct-sow         31 Mar to 7 Jul                        23 Jun to 26 Dec
 courgette                  indoor-sow         17 Apr to 8 May      22 May to 12 Jun  21 Jun to 15 Oct
 courgette                  direct-sow         26 May to 12 Jun                       20 Jul to 15 Oct
-courgette                  plants             22 May to 19 Jun                       16 Jun to 15 Oct
+courgette                  plants             22 May to 19 Jun                       1 Jul to 15 Oct
 garlic                     autumn-sets        1 Oct to 10 Dec                        1 Jun'28 to 15 Jul'28
 garlic                     sets               1 Feb to 20 Mar                        15 Jul to 10 Sep
 leek                       direct-sow         6 Mar to 1 May       22 May to 17 Jul  23 Aug to 31 Mar'28
@@ -20,8 +20,8 @@ leek                       plants             15 May to 17 Jul                  
 lettuce-hearting           indoor-sow         27 Feb to 24 Jul     27 Mar to 21 Aug  8 May to 13 Nov
 lettuce-hearting           direct-sow         27 Mar to 28 Jul                       5 Jun to 17 Nov
 lettuce-hearting           autumn-indoor-sow  1 Sep to 10 Oct      6 Oct to 14 Nov   1 Apr'28 to 31 May'28
-lettuce-loose-leaf         direct-sow         27 Mar to 31 Jul                       1 May to 3 Nov
-lettuce-loose-leaf         indoor-sow         27 Feb to 31 Jul     27 Mar to 28 Aug  10 Apr to 13 Nov
+lettuce-loose-leaf         direct-sow         27 Mar to 31 Jul                       11 May to 18 Nov
+lettuce-loose-leaf         indoor-sow         27 Feb to 31 Jul     27 Mar to 28 Aug  28 Apr to 3 Dec
 onion                      sets               10 Mar to 17 Apr                       8 Jul to 24 Oct
 onion                      autumn-sets        15 Sep to 10 Nov                       1 Jun'28 to 31 Jul'28
 onion                      indoor-sow         16 Jan to 6 Mar      24 Mar to 1 May   22 Jul to 7 Nov
@@ -43,3 +43,103 @@ sweetcorn                  indoor-sow         17 Apr to 15 May     22 May to 12 
 sweetcorn                  direct-sow         22 May to 9 Jun                        25 Aug to 15 Oct
 tomato                     indoor-sow         24 Mar to 7 Apr      22 May to 2 Jun   21 Jul to 15 Oct
 tomato                     plants             22 May to 12 Jun                       21 Jul to 15 Oct
+
+Varieties with their own timing, for the first method of each crop.
+
+Crop                       Variety                 Harvest begins          First to last harvest
+apple                      Discovery               15 Aug'30 to 15 Aug'30  15 Aug'30 to 10 Sep'30
+apple                      James Grieve            1 Sep'30 to 1 Sep'30    1 Sep'30 to 25 Sep'30
+apple                      Egremont Russet         20 Sep'30 to 20 Sep'30  20 Sep'30 to 15 Oct'30
+apple                      Sunset                  20 Sep'30 to 20 Sep'30  20 Sep'30 to 15 Oct'30
+apple                      Bramley's Seedling      1 Oct'30 to 1 Oct'30    1 Oct'30 to 31 Oct'30
+apple                      Fiesta                  1 Oct'30 to 1 Oct'30    1 Oct'30 to 28 Oct'30
+broad-bean                 Witkiem Manita          22 May to 13 Aug        22 May to 10 Sep
+carrot                     Adelaide                14 Jun to 10 Oct        14 Jun to 9 Dec
+carrot                     Nantes 2                19 Jun to 15 Oct        19 Jun to 14 Dec
+carrot                     Autumn King 2           19 Jul to 24 Nov        19 Jul to 23 Jan'28
+leek                       Musselburgh             22 Sep to 6 Jan'28      22 Sep to 5 May'28
+leek                       Oarsman                 12 Sep to 27 Dec        12 Sep to 25 Apr'28
+leek                       Stamford                3 Aug to 7 Nov          3 Aug to 6 Mar'28
+leek                       Krypton                 12 Sep to 17 Dec        12 Sep to 15 Apr'28
+leek                       Bandit                  12 Oct to 5 Feb'28      12 Oct to 4 Jun'28
+lettuce-hearting           Little Gem              28 Apr to 12 Oct        28 Apr to 26 Oct
+onion                      Centurion               28 Jun to 9 Sep         28 Jun to 9 Oct
+plum                       Victoria                15 Aug'31 to 15 Aug'31  15 Aug'31 to 10 Sep'31
+plum                       Czar                    28 Jul'31 to 28 Jul'31  28 Jul'31 to 20 Aug'31
+plum                       Opal                    25 Jul'31 to 25 Jul'31  25 Jul'31 to 15 Aug'31
+plum                       Marjorie's Seedling     15 Sep'31 to 15 Sep'31  15 Sep'31 to 8 Oct'31
+plum                       Oullins Gage            10 Aug'31 to 10 Aug'31  10 Aug'31 to 31 Aug'31
+plum                       Cambridge Gage          25 Aug'31 to 25 Aug'31  25 Aug'31 to 15 Sep'31
+purple-sprouting-broccoli  Claret                  1 Apr'28 to 1 Apr'28    1 Apr'28 to 15 May'28
+purple-sprouting-broccoli  Rudolph                 15 Nov to 15 Nov        15 Nov to 28 Feb'28
+purple-sprouting-broccoli  Cardinal                25 Mar'28 to 25 Mar'28  25 Mar'28 to 15 May'28
+purple-sprouting-broccoli  Early Purple Sprouting  1 Mar'28 to 1 Mar'28    1 Mar'28 to 5 May'28
+purple-sprouting-broccoli  White Eye               10 Feb'28 to 10 Feb'28  10 Feb'28 to 10 Apr'28
+rhubarb                    Timperley Early         15 Mar'29 to 15 Mar'29  15 Mar'29 to 15 Jul'29
+strawberry                 Honeoye                 1 Jun'28 to 1 Jun'28    1 Jun'28 to 25 Jun'28
+strawberry                 Cambridge Favourite     12 Jun'28 to 12 Jun'28  12 Jun'28 to 8 Jul'28
+strawberry                 Hapil                   8 Jun'28 to 8 Jun'28    8 Jun'28 to 2 Jul'28
+strawberry                 Florence                25 Jun'28 to 25 Jun'28  25 Jun'28 to 25 Jul'28
+strawberry                 Symphony                22 Jun'28 to 22 Jun'28  22 Jun'28 to 22 Jul'28
+strawberry                 Finesse                 15 Jun'28 to 15 Jun'28  15 Jun'28 to 30 Sep'28
+sweetcorn                  Swift                   26 Jul to 17 Sep        26 Jul to 8 Oct
+sweetcorn                  Earlibird               26 Jul to 20 Sep        26 Jul to 11 Oct
+
+Care jobs.
+
+Crop                       Method             Job                                When
+beetroot                   direct-sow         Thin the seedlings                 24 Apr to 14 Aug
+broad-bean                 direct-sow         Stake and string the rows          17 Apr to 11 Jul
+broad-bean                 direct-sow         Pinch out the tips                 12 May to 5 Aug
+broad-bean                 indoor-sow         Stake and string the rows          30 Mar to 26 May
+broad-bean                 indoor-sow         Pinch out the tips                 24 Apr to 20 Jun
+broad-bean                 autumn-direct-sow  Stake and string the rows          1 Apr'28 to 27 May'28
+broad-bean                 autumn-direct-sow  Pinch out the tips                 26 Apr'28 to 21 Jun'28
+carrot                     direct-sow         Thin the seedlings                 5 May to 11 Aug
+courgette                  indoor-sow         Mulch round the plants             5 Jun to 26 Jun
+courgette                  direct-sow         Mulch round the plants             9 Jun to 26 Jun
+courgette                  plants             Mulch round the plants             5 Jun to 3 Jul
+garlic                     autumn-sets        Weed carefully                     3 Mar'28 to 3 Mar'28
+garlic                     autumn-sets        Snap off flower stalks             11 May'28 to 11 May'28
+garlic                     sets               Weed carefully                     16 Apr to 16 Apr
+garlic                     sets               Snap off flower stalks             24 Jun to 24 Jun
+leek                       direct-sow         Draw soil up round the stems       21 Jul to 15 Sep
+leek                       indoor-sow         Draw soil up round the stems       16 Jun to 18 Aug
+leek                       plants             Draw soil up round the stems       14 Jul to 15 Sep
+lettuce-hearting           direct-sow         Thin the seedlings                 20 Apr to 21 Aug
+lettuce-loose-leaf         direct-sow         Thin the seedlings                 17 Apr to 21 Aug
+onion                      sets               Hand weed                          24 Apr to 11 Jul
+onion                      sets               Stop watering                      24 Jun to 10 Sep
+onion                      autumn-sets        Hand weed                          18 Mar'28 to 18 Mar'28
+onion                      autumn-sets        Stop watering                      18 May'28 to 18 May'28
+onion                      indoor-sow         Hand weed                          8 May to 25 Jul
+onion                      indoor-sow         Stop watering                      8 Jul to 24 Sep
+onion                      direct-sow         Hand weed                          27 May to 2 Aug
+onion                      direct-sow         Stop watering                      27 Jul to 2 Oct
+parsnip                    direct-sow         Thin the seedlings                 27 Apr to 22 Jun
+parsnip                    direct-sow         Mark the rows                      29 Sep to 24 Nov
+potato-first-early         tubers             Set tubers out to chit             13 Feb to 3 Mar
+potato-first-early         tubers             Earth up                           29 Apr to 17 May
+potato-first-early         tubers             Earth up again                     19 May to 6 Jun
+purple-sprouting-broccoli  indoor-sow         Feed if growth is slow             29 Jun to 14 Sep
+purple-sprouting-broccoli  indoor-sow         Firm in and stake                  13 Aug to 29 Oct
+purple-sprouting-broccoli  direct-sow         Feed if growth is slow             6 Jul to 28 Sep
+purple-sprouting-broccoli  direct-sow         Firm in and stake                  20 Aug to 12 Nov
+purple-sprouting-broccoli  plants             Feed if growth is slow             13 Jul to 28 Sep
+purple-sprouting-broccoli  plants             Firm in and stake                  27 Aug to 12 Nov
+runner-bean                indoor-sow         Put up canes                       19 May to 19 Jun
+runner-bean                indoor-sow         Tie in the first shoots            5 Jun to 6 Jul
+runner-bean                indoor-sow         Pinch out at the top of the canes  15 Jul to 15 Aug
+runner-bean                direct-sow         Put up canes                       12 May to 26 Jun
+runner-bean                direct-sow         Tie in the first shoots            29 May to 13 Jul
+runner-bean                direct-sow         Pinch out at the top of the canes  8 Jul to 22 Aug
+sweetcorn                  indoor-sow         Draw soil up round the stems       26 Jun to 17 Jul
+sweetcorn                  indoor-sow         Tap the plants on a still day      21 Jul to 11 Aug
+sweetcorn                  direct-sow         Draw soil up round the stems       26 Jun to 14 Jul
+sweetcorn                  direct-sow         Tap the plants on a still day      21 Jul to 8 Aug
+tomato                     indoor-sow         Tie in and pinch out side shoots   5 Jun to 16 Jun
+tomato                     indoor-sow         Start a high-potash feed           26 Jun to 7 Jul
+tomato                     indoor-sow         Pinch out the top                  31 Jul to 11 Aug
+tomato                     plants             Tie in and pinch out side shoots   5 Jun to 26 Jun
+tomato                     plants             Start a high-potash feed           26 Jun to 17 Jul
+tomato                     plants             Pinch out the top                  31 Jul to 21 Aug

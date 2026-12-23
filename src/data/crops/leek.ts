@@ -74,7 +74,7 @@ export default {
   problems: [
     { problemId: 'allium-leaf-miner', severity: 3 },
     { problemId: 'leek-moth', severity: 2 },
-    { problemId: 'rust', severity: 2 },
+    { problemId: 'leek-rust', severity: 2 },
     { problemId: 'onion-white-rot', severity: 2 },
     { problemId: 'bolting', severity: 1 },
   ],
@@ -111,7 +111,7 @@ export default {
       name: 'Oarsman',
       type: 'Winter, F1',
       daysToMaturity: [190, 240],
-      resistances: ['rust'],
+      resistances: ['leek-rust'],
       agm: true,
     },
     {
