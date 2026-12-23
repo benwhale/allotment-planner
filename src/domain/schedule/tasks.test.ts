@@ -1,0 +1,269 @@
+import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates';
+import type { WeatherDay } from '../types';
+import { cropNoun, tasksForPlanting, tasksForTree } from '.';
+import { nextOccurrence } from './tasks';
+import {
+  aCrop,
+  aDay,
+  aPlanting,
+  apple,
+  firstEarlyPotato,
+  frost,
+  garlic,
+  leek,
+  parsnip,
+  rhubarb,
+  runnerBean,
+  tomato,
+} from './test-crops';
+
+/** Five days behind and a week ahead at one soil temperature. */
+const soilAt = (today: string, c: number, over: Partial<WeatherDay> = {}) =>
+  Array.from({ length: 13 }, (_, i) => {
+    const date = addDays(today, i - 5);
+    return aDay(date, {
+      soilTemp6cmC: c,
+      kind: i > 5 ? 'forecast' : 'observed',
+      ...(i > 5 ? over : {}),
+    });
+  });
+const summary = (tasks: ReturnType<typeof tasksForPlanting>) =>
+  tasks.map((t) => [t.kind, t.title, t.window.from]);
+
+describe('jobs for a planting', () => {
+  it('lists the whole chain for a tomato, in order', () => {
+    const tasks = tasksForPlanting(aPlanting(tomato), {
+      crop: tomato,
+      frost,
+      today: '2027-01-05',
+    });
+    expect(summary(tasks)).toEqual([
+      ['sow-indoors', 'Sow outdoor tomatoes indoors', '2027-03-20'],
+      ['prick-out', 'Prick out the outdoor tomatoes', '2027-04-03'],
+      ['harden-off', 'Start hardening off the outdoor tomatoes', '2027-05-08'],
+      ['plant-out', 'Plant out the outdoor tomatoes', '2027-05-22'],
+      ['care', 'Stake the tomatoes', '2027-05-22'],
+      ['harvest', 'Pick outdoor tomatoes', '2027-07-21'],
+      ['clear', 'Clear the outdoor tomatoes', '2027-10-15'],
+    ]);
+    expect(tasks[0]).toMatchObject({
+      key: 'p1:sowIndoors',
+      plantingId: 'p1',
+      bedId: 'bed',
+      action: { stage: 'sowIndoors' },
+      reasons: [{ kind: 'season', note: 'Best done 20 Mar to 3 Apr here' }],
+    });
+    expect(new Set(tasks.map((t) => t.key)).size).toBe(tasks.length);
+  });
+
+  it('keeps the date a job was due, so that it shows as overdue', () => {
+    const planting = aPlanting(tomato);
+    const [first] = tasksForPlanting(planting, { crop: tomato, frost, today: '2027-04-10' });
+    expect(first?.window.to).toBe('2027-04-03');
+  });
+
+  it('says why later jobs have moved', () => {
+    const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-04-13' } });
+    const tasks = tasksForPlanting(planting, { crop: tomato, frost, today: '2027-04-20' });
+    const out = tasks.find((t) => t.kind === 'plant-out');
+    expect(out?.window.from).toBe('2027-06-01');
+    expect(out?.reasons).toContainEqual({ kind: 'drift', days: 10, plantingId: 'p1' });
+  });
+
+  it('has nothing to say about a crop that is over, failed or never happened', () => {
+    const over = aPlanting(garlic, { actual: { plantOut: '2026-10-20', clear: '2027-07-01' } });
+    const ctx = { crop: garlic, frost, today: '2027-07-10' };
+    expect(tasksForPlanting(over, ctx)).toEqual([]);
+    expect(tasksForPlanting({ ...over, actual: {}, failed: true }, ctx)).toEqual([]);
+    const missed = aPlanting(parsnip);
+    expect(tasksForPlanting(missed, { crop: parsnip, frost, today: '2027-09-01' })).toEqual([]);
+  });
+
+  it('numbers repeat sowings', () => {
+    const third = aPlanting(parsnip, { successionIndex: 2 });
+    const [sow] = tasksForPlanting(third, { crop: parsnip, frost, today: '2027-01-05' });
+    expect(sow?.title).toBe('Sow parsnips, sowing 3');
+  });
+
+  it('puts jobs before planting where they belong', () => {
+    const tasks = tasksForPlanting(aPlanting(firstEarlyPotato), {
+      crop: firstEarlyPotato,
+      frost,
+      today: '2027-01-05',
+    });
+    expect(summary(tasks)).toEqual([
+      ['care', 'Chit the seed potatoes', '2027-02-20'],
+      ['plant-out', 'Plant first early potatoes', '2027-03-27'],
+      ['care', 'Earth up the potatoes', '2027-05-01'],
+      ['harvest', 'Lift first early potatoes', '2027-06-19'],
+    ]);
+  });
+
+  it('drops a care job that nobody ticked off once it is long past', () => {
+    const planting = aPlanting(firstEarlyPotato, { actual: { plantOut: '2027-03-28' } });
+    const kinds = (today: string) =>
+      tasksForPlanting(planting, { crop: firstEarlyPotato, frost, today }).map((t) => t.kind);
+    expect(kinds('2027-05-10')).toContain('care');
+    expect(kinds('2027-06-10')).not.toContain('care');
+  });
+
+  it('asks for mesh over leeks unless the bed has it', () => {
+    const planting = aPlanting(leek);
+    const ctx = { crop: leek, frost, today: '2027-01-05' };
+    const protect = tasksForPlanting(planting, ctx).find((t) => t.kind === 'protect');
+    expect(protect).toMatchObject({
+      title: 'Cover the leeks with insect mesh',
+      window: { from: '2027-05-29' },
+    });
+    const covered = tasksForPlanting(planting, { ...ctx, bed: { cover: 'mesh' } });
+    expect(covered.some((t) => t.kind === 'protect')).toBe(false);
+  });
+});
+
+describe('waiting for the weather', () => {
+  const sowing = aPlanting(parsnip);
+
+  it('waits while the soil is cold, and says how cold', () => {
+    const today = '2027-03-10';
+    const [task] = tasksForPlanting(sowing, {
+      crop: parsnip,
+      frost,
+      today,
+      weather: soilAt(today, 4.6),
+    });
+    expect(task).toMatchObject({
+      key: 'p1:sowDirect:wait',
+      kind: 'wait',
+      title: 'Wait to sow parsnips',
+      reasons: [{ kind: 'soil-temp', c: 4.6, needC: 7 }],
+      action: { stage: 'sowDirect' },
+    });
+  });
+
+  it('goes ahead when the soil is warm, and gives that as a reason', () => {
+    const today = '2027-03-30';
+    const [task] = tasksForPlanting(sowing, {
+      crop: parsnip,
+      frost,
+      today,
+      weather: soilAt(today, 9),
+    });
+    expect(task).toMatchObject({ key: 'p1:sowDirect', kind: 'sow-direct' });
+    expect(task?.reasons[0]).toEqual({ kind: 'soil-temp', c: 9, needC: 7 });
+  });
+
+  it('waits when the warmth is about to end', () => {
+    const today = '2027-03-30';
+    const weather = soilAt(today, 8, { soilTemp6cmC: 4 });
+    const [task] = tasksForPlanting(sowing, { crop: parsnip, frost, today, weather });
+    expect(task).toMatchObject({ kind: 'wait', reasons: [{ kind: 'soil-temp', c: 4 }] });
+  });
+
+  it('does not hold back a job that is not due yet, or when there is no weather', () => {
+    const [early] = tasksForPlanting(sowing, {
+      crop: parsnip,
+      frost,
+      today: '2027-02-01',
+      weather: soilAt('2027-02-01', 3),
+    });
+    expect(early?.kind).toBe('sow-direct');
+    const [offline] = tasksForPlanting(sowing, { crop: parsnip, frost, today: '2027-03-10' });
+    expect(offline?.kind).toBe('sow-direct');
+  });
+
+  it('keeps tomatoes in while a frost is forecast, unless they go under cover', () => {
+    const today = '2027-05-24';
+    const planting = aPlanting(tomato, {
+      actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
+    });
+    const weather = soilAt(today, 13);
+    weather[8] = aDay(addDays(today, 3), { kind: 'forecast', soilTemp6cmC: 13, tMinC: 1.2 });
+    const ctx = { crop: tomato, frost, today, weather };
+    const out = tasksForPlanting(planting, ctx).find((t) => t.action && 'stage' in t.action);
+    expect(out).toMatchObject({
+      kind: 'wait',
+      title: 'Wait to plant out the outdoor tomatoes',
+      reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }],
+    });
+    const covered = tasksForPlanting(planting, { ...ctx, bed: { cover: 'fleece' } });
+    expect(covered.some((t) => t.kind === 'wait')).toBe(false);
+  });
+});
+
+describe('harvest jobs', () => {
+  const beans = aPlanting(runnerBean, {
+    actual: { sowDirect: '2027-05-20', firstHarvest: '2027-08-10' },
+  });
+  const pick = (today: string, lastPicked?: string) =>
+    tasksForPlanting(beans, { crop: runnerBean, frost, today, lastPicked }).find(
+      (t) => t.kind === 'harvest',
+    );
+
+  it('comes round again every few days while the crop lasts', () => {
+    expect(pick('2027-08-11')).toMatchObject({
+      key: 'p1:pick:2027-08-13',
+      window: { from: '2027-08-13' },
+    });
+    expect(pick('2027-08-11')?.action).toBeUndefined();
+    expect(pick('2027-08-20')?.key).toBe('p1:pick:2027-08-19');
+    expect(pick('2027-08-20', '2027-08-19')?.key).toBe('p1:pick:2027-08-22');
+    expect(pick('2027-12-01')).toBeUndefined();
+  });
+});
+
+describe('every year', () => {
+  it('finds the open or next window, also over new year', () => {
+    expect(nextOccurrence(['11-15', '02-28'], '2027-01-10')).toEqual({
+      from: '2026-11-15',
+      to: '2027-02-28',
+    });
+    expect(nextOccurrence(['11-15', '02-28'], '2027-03-10').from).toBe('2027-11-15');
+    expect(nextOccurrence(['04-01', '07-15'], '2027-08-01').from).toBe('2028-04-01');
+  });
+
+  it('looks after established rhubarb', () => {
+    const old = aPlanting(rhubarb, { plan: {} });
+    const tasks = tasksForPlanting(old, { crop: rhubarb, frost, today: '2026-12-23' });
+    expect(tasks.map((t) => [t.key, t.title])).toEqual([
+      ['p1:yearly:mulch-the-rhubarb:2026', 'Mulch the rhubarb'],
+      ['p1:harvest:2027-04-01', 'Pick rhubarb'],
+    ]);
+  });
+
+  it('does not offer a harvest in the year a crown goes in', () => {
+    const young = aPlanting(rhubarb, { actual: { plantOut: '2027-03-01' } }, 2026);
+    const tasks = tasksForPlanting(young, { crop: rhubarb, frost, today: '2027-03-10' });
+    expect(tasks.some((t) => t.kind === 'harvest')).toBe(false);
+  });
+
+  it('prunes and picks the apple tree', () => {
+    const tree = { id: 't1' };
+    const tasks = tasksForTree(tree, apple, '2026-12-23');
+    expect(tasks.map((t) => [t.kind, t.title, t.window.from, t.treeId])).toEqual([
+      ['tree-care', 'Winter-prune the apple', '2026-11-15', 't1'],
+      ['tree-care', 'Thin the fruit', '2027-06-25', 't1'],
+      ['harvest', 'Pick apples', '2027-09-01', 't1'],
+    ]);
+    const young = tasksForTree({ ...tree, plantedYear: 2026 }, apple, '2026-12-23');
+    expect(young.some((t) => t.kind === 'harvest')).toBe(false);
+  });
+});
+
+describe('words', () => {
+  it.each([
+    ['Broad bean', 'broad beans'],
+    ['Tomato (outdoor)', 'outdoor tomatoes'],
+    ['Potato, maincrop', 'maincrop potatoes'],
+    ['Onion (sets)', 'onions (sets)'],
+    ['Garlic', 'garlic'],
+    ['Brussels sprouts', 'Brussels sprouts'],
+    ['Florence fennel', 'Florence fennel'],
+    ['Radish', 'radishes'],
+    ['Strawberry', 'strawberries'],
+    ['Pea', 'peas'],
+    ['Purple sprouting broccoli', 'purple sprouting broccoli'],
+  ])('%s reads as %s', (name, noun) => {
+    expect(cropNoun(aCrop({ ...parsnip, name }))).toBe(noun);
+  });
+});
