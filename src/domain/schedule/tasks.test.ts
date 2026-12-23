@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import type { WeatherDay } from '../types';
 import { cropNoun, tasksForPlanting, tasksForTree } from '.';
-import { nextOccurrence } from './tasks';
+import { nextOccurrence, type TaskContext } from './tasks';
 import {
   aCrop,
   aDay,
@@ -235,9 +235,24 @@ describe('waiting for the weather', () => {
 
   it('waits when the warmth is about to end', () => {
     const today = '2027-03-30';
-    const weather = soilAt(today, 8, { soilTemp6cmC: 4 });
-    const [task] = tasksForPlanting(sowing, { crop: parsnip, frost, today, weather });
-    expect(task).toMatchObject({ kind: 'wait', reasons: [{ kind: 'soil-temp', c: 4 }] });
+    const jobWhen = (ahead: number) => {
+      const weather = soilAt(today, 8, { soilTemp6cmC: ahead });
+      return tasksForPlanting(sowing, { crop: parsnip, frost, today, weather })[0];
+    };
+    expect(jobWhen(4)).toMatchObject({
+      kind: 'wait',
+      reasons: [{ kind: 'text', text: 'Soil is 8 °C now, but will drop to about 4 °C this week' }],
+    });
+    expect(jobWhen(6)?.kind).toBe('sow-direct'); // seed sits out a cool morning or two
+  });
+
+  it('does not judge the soil under a cloche by the soil in the open', () => {
+    const today = '2027-03-10';
+    const ctx = { crop: parsnip, frost, today, weather: soilAt(today, 4.6) };
+    const kindUnder = (cover: 'fleece' | 'cloche') =>
+      tasksForPlanting(sowing, { ...ctx, bed: { cover } })[0]?.kind;
+    expect(kindUnder('fleece')).toBe('wait');
+    expect(kindUnder('cloche')).toBe('sow-direct');
   });
 
   it('does not hold back a job that is not due yet, or when there is no weather', () => {
@@ -252,22 +267,69 @@ describe('waiting for the weather', () => {
     expect(offline?.kind).toBe('sow-direct');
   });
 
-  it('keeps tomatoes in while a frost is forecast, unless they go under cover', () => {
+  describe('with tomatoes ready to go out', () => {
     const today = '2027-05-24';
     const planting = aPlanting(tomato, {
       actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
     });
-    const weather = soilAt(today, 13);
-    weather[8] = aDay(addDays(today, 3), { kind: 'forecast', soilTemp6cmC: 13, tMinC: 1.2 });
-    const ctx = { crop: tomato, frost, today, weather };
-    const out = tasksForPlanting(planting, ctx).find((t) => t.action && 'stage' in t.action);
-    expect(out).toMatchObject({
-      kind: 'wait',
-      title: 'Wait to plant out the outdoor tomatoes',
-      reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }],
+    /** One cold night, in three days' time unless said otherwise. */
+    const jobWith = (night: Partial<WeatherDay>, over: Partial<TaskContext> = {}, inDays = 3) => {
+      const weather = soilAt(today, 13);
+      weather[5 + inDays] = aDay(addDays(today, inDays), { soilTemp6cmC: 13, ...night });
+      const ctx = { crop: tomato, frost, today, weather, ...over };
+      return tasksForPlanting(planting, ctx).find((t) => t.action && 'stage' in t.action);
+    };
+
+    it('keeps them in while a frost is forecast', () => {
+      expect(jobWith({ tMinC: 1.2 })).toMatchObject({
+        kind: 'wait',
+        title: 'Wait to plant out the outdoor tomatoes',
+        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }],
+      });
+      expect(jobWith({ tMinC: 6 })?.kind).toBe('plant-out');
     });
-    const covered = tasksForPlanting(planting, { ...ctx, bed: { cover: 'fleece' } });
-    expect(covered.some((t) => t.kind === 'wait')).toBe(false);
+
+    it('trusts a cover to keep a light frost off, but not a hard one', () => {
+      const bed = { cover: 'fleece' as const };
+      expect(jobWith({ tMinC: 1.2 }, { bed })?.kind).toBe('plant-out');
+      expect(jobWith({ tMinC: -1 }, { bed })?.kind).toBe('wait');
+    });
+
+    it('watches for frost on the ground after a clear, still night', () => {
+      const night = { minC: 3.5, cloudPct: 10, windKmh: 3 };
+      expect(jobWith({ tMinC: 3.5, night })?.kind).toBe('wait');
+      expect(jobWith({ tMinC: 3.5, night: { ...night, cloudPct: 90 } })?.kind).toBe('plant-out');
+    });
+
+    it('takes a frost pocket to be colder than the forecast', () => {
+      const frostSettings = { microclimate: 'frost-pocket' as const };
+      expect(jobWith({ tMinC: 3.5 })?.kind).toBe('plant-out');
+      expect(jobWith({ tMinC: 3.5 }, { frostSettings })).toMatchObject({
+        kind: 'wait',
+        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }],
+      });
+    });
+
+    it('counts the night in progress until the morning', () => {
+      expect(jobWith({ tMinC: 0 }, { hour: 1 }, 0)?.kind).toBe('wait');
+      expect(jobWith({ tMinC: 0 }, { hour: 11 }, 0)?.kind).toBe('plant-out');
+    });
+  });
+
+  it('lets a half-hardy crop go out unless the air itself will freeze', () => {
+    const today = '2027-05-18';
+    const crop = aCrop({ ...lettuce, hardiness: 'half-hardy' });
+    const planting = aPlanting(crop, {
+      methodId: 'indoor-sow',
+      actual: { sowIndoors: '2027-04-10', hardenOff: '2027-05-08' },
+    });
+    const kindAt = (tMinC: number) => {
+      const weather = [aDay(addDays(today, 2), { tMinC })];
+      const tasks = tasksForPlanting(planting, { crop, frost, today, weather });
+      return tasks.find((t) => t.action && 'stage' in t.action)?.kind;
+    };
+    expect(kindAt(1)).toBe('plant-out');
+    expect(kindAt(-1)).toBe('wait');
   });
 });
 

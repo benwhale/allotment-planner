@@ -382,8 +382,8 @@ export function firstPerennialHarvest(
   // Everything planted in one season comes into crop together, whichever end of it that was.
   const { open, last } = seasonIn(choice, frost, seasonOf(choice, frost, planted));
   const isInSeason = open.from <= planted && planted <= addDays(last, LATE_PLANTING_DAYS);
-  // Four months of grace, so that a crop planted in August still fruits "a year later" in June.
-  const settling = Math.max(0, crop.perennial.yearsToFirstHarvest * 365 - 120);
+  // Two months of grace, so that a crop planted in August still fruits "a year later" in June.
+  const settling = Math.max(0, crop.perennial.yearsToFirstHarvest * 365 - 60);
   const earliest = addDays(isInSeason ? open.from : planted, settling);
   // A herb that is cut in its first year still has to grow first.
   const grown = addDays(planted, Math.min(LEAST_GROWING_DAYS, maturityDays(choice)[0]));

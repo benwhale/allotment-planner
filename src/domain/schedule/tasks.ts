@@ -1,11 +1,13 @@
 /** The jobs that a planting or a tree gives rise to, each with its window and its reasons. */
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
+import { AIR_FROST_C, frostOutlook, GRASS_FROST_C } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
 import type {
   Bed,
   Cover,
   Crop,
   DateWindow,
+  FrostSettings,
   ISODate,
   Planting,
   Reason,
@@ -14,6 +16,7 @@ import type {
   Tree,
   WeatherDay,
 } from '../types';
+import { soilTemperature } from '../weather';
 import { later, yearlyWindow } from './anchors';
 import {
   firstStage,
@@ -39,6 +42,10 @@ import { cropNoun } from './words';
 export interface TaskContext extends ScheduleContext {
   /** Observed and forecast days, in any order. Without them nothing waits for the weather. */
   weather?: readonly WeatherDay[] | undefined;
+  /** The plot's own settings, because a frost pocket is colder than the forecast for the area. */
+  frostSettings?: FrostSettings | undefined;
+  /** The hour now, so that a night that is over does not hold anything back. */
+  hour?: number | undefined;
   bed?: Pick<Bed, 'cover'> | undefined;
   /** The latest harvest logged for this planting, so that the next picking is spaced from it. */
   lastPicked?: ISODate | undefined;
@@ -234,9 +241,10 @@ function stageReasons(
 
 // ── Weather gates ────────────────────────────────────────────────────────────
 
-const FROST_LOOKAHEAD_DAYS = 7;
-/** A tender plant suffers in a ground frost, which comes with 2 °C at head height. */
-const FROST_LIMIT_C = { tender: 2, 'half-hardy': 0 } as const;
+/** The next few mornings may be this much colder than a seed needs. It sits out a cool spell. */
+const COOL_SPELL_C = 1;
+/** Glass and plastic keep the soil warmer than the forecast for open ground says. */
+const WARMS_SOIL: readonly Cover[] = ['cloche', 'coldframe', 'polytunnel', 'greenhouse'];
 /** RHS: heavy fleece keeps off about 2 °C of frost. The rest are taken to do about the same. */
 const COVER_WARMTH_C: Record<Cover, number> = {
   open: 0,
@@ -248,32 +256,7 @@ const COVER_WARMTH_C: Record<Cover, number> = {
   greenhouse: 2,
 };
 
-/**
- * The soil temperature that seeds feel: the mean of the last five days, or null without data. To a
- * tenth of a degree, as it is shown, so that a job never waits for a number that it has reached.
- */
-function recentSoilTemp(weather: readonly WeatherDay[], today: ISODate): number | null {
-  return meanSoilTemp(weather, addDays(today, -4), today);
-}
-
-function meanSoilTemp(weather: readonly WeatherDay[], from: ISODate, to: ISODate): number | null {
-  const temps = weather.flatMap((d) =>
-    d.date >= from && d.date <= to && d.soilTemp6cmC !== undefined ? [d.soilTemp6cmC] : [],
-  );
-  if (temps.length === 0) return null;
-  return Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10;
-}
-
-const nightC = (day: WeatherDay) => day.night?.minC ?? day.tMinC;
-
-/** The coldest night in the coming week, when it is cold enough to harm the crop. */
-function frostAhead(weather: readonly WeatherDay[], today: ISODate, limitC: number): Reason | null {
-  const nights = weather.filter(
-    (d) => d.date > today && d.date <= addDays(today, FROST_LOOKAHEAD_DAYS) && nightC(d) <= limitC,
-  );
-  const [first] = nights.sort((a, b) => nightC(a) - nightC(b));
-  return first ? { kind: 'frost-risk', date: first.date, tMinC: nightC(first) } : null;
-}
+const degrees = (c: number) => `${Math.round(c * 10) / 10 || 0} °C`.replace('-', '−');
 
 interface Gate {
   /** Why to wait. Empty when nothing stands in the way. */
@@ -284,24 +267,35 @@ interface Gate {
 
 function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext): Gate {
   const gate: Gate = { blocks: [], clears: [] };
-  const { weather, today, crop } = ctx;
-  if (!weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return gate;
+  if (!ctx.weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return gate;
+  const { crop, today, weather, frostSettings, hour } = ctx;
   const cover = ctx.bed?.cover ?? 'open';
 
   const needC = methodOf(crop, planting.methodId).minSoilTempC;
-  const nowC = recentSoilTemp(weather, today);
-  if (needC !== undefined && nowC !== null) {
-    const aheadC = meanSoilTemp(weather, addDays(today, 1), addDays(today, 5)) ?? nowC;
-    const isWarm = nowC >= needC && aheadC >= needC - 1;
-    const c = isWarm ? nowC : Math.min(nowC, aheadC);
-    (isWarm ? gate.clears : gate.blocks).push({ kind: 'soil-temp', c, needC });
+  const soil = WARMS_SOIL.includes(cover) ? null : soilTemperature(weather, today);
+  if (needC !== undefined && soil) {
+    const { recentC, coldestAheadC } = soil;
+    if (recentC < needC) {
+      gate.blocks.push({ kind: 'soil-temp', c: recentC, needC });
+    } else if (coldestAheadC !== null && coldestAheadC < needC - COOL_SPELL_C) {
+      const text = `Soil is ${degrees(recentC)} now, but will drop to about ${degrees(coldestAheadC)} this week`;
+      gate.blocks.push({ kind: 'text', text });
+    } else {
+      gate.clears.push({ kind: 'soil-temp', c: recentC, needC });
+    }
   }
 
-  const { hardiness } = withVariety(crop, ctx.variety);
   // Seed is safe in the ground for longer than the forecast can see.
+  const { hardiness } = withVariety(crop, ctx.variety);
   if (stage === 'plantOut' && hardiness !== 'hardy' && !isPlantedDormant(planting.methodId)) {
-    const frost = frostAhead(weather, today, FROST_LIMIT_C[hardiness] - COVER_WARMTH_C[cover]);
-    if (frost) gate.blocks.push(frost);
+    // Frost on the grass is enough to harm a tender plant in the open. The rest stand a little.
+    const isTender = hardiness === 'tender';
+    const limitC = (isTender ? GRASS_FROST_C : AIR_FROST_C) - COVER_WARMTH_C[cover];
+    const isBare = COVER_WARMTH_C[cover] === 0;
+    const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour })
+      .filter((night) => night.tMinC <= limitC || (isTender && isBare))
+      .sort((a, b) => a.tMinC - b.tMinC);
+    if (coldest) gate.blocks.push(...coldest.reasons);
   }
   return gate;
 }
