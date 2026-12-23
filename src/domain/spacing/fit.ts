@@ -184,6 +184,10 @@ const HAIR = 1e-3;
 /** Nobody plants to the centimetre, so a region this much too small still counts as big enough. */
 const GIVE_CM = 1;
 
+/** How many plants one row takes. Turning a bed leaves tiny errors that must not cost one. */
+const plantsAlong = (from: number, to: number, along: number): number =>
+  Math.floor((to - from + GIVE_CM + HAIR) / along);
+
 /** The stretches along which a whole strip of ground lies inside the outline. */
 function clearSpans(points: Vec[], top: number, bottom: number): Span[] {
   // The width of a strip only changes at its edges and where the outline has a corner.
@@ -231,7 +235,7 @@ function gridFrom(
 ): PlantPosition[] {
   const grid: PlantPosition[] = [];
   // Staggered rows share one lattice, so that neighbours interlock.
-  const latticeSlack = (box.w - Math.floor((box.w + GIVE_CM) / along) * along) / 2;
+  const latticeSlack = (box.w - plantsAlong(0, box.w, along) * along) / 2;
   let row = 0;
   for (let y = firstRow; y + reach <= end + HAIR; y += across, row++) {
     for (const [from, to] of clearSpans(points, y - reach, y + reach)) {
@@ -243,7 +247,7 @@ function gridFrom(
         }
         continue;
       }
-      const n = Math.floor((to - from + GIVE_CM) / along);
+      const n = plantsAlong(from, to, along);
       const margin = (to - from - n * along) / 2;
       for (let i = 0; i < n; i++) grid.push({ x: from + margin + (i + 0.5) * along, y, row });
     }
@@ -255,7 +259,7 @@ function gridFrom(
 function singleRow(points: Vec[], box: { y: number; h: number }, along: number): PlantPosition[] {
   const y = box.y + box.h / 2;
   return spansAt(points, y).flatMap(([from, to]) => {
-    const n = Math.floor((to - from + GIVE_CM) / along);
+    const n = plantsAlong(from, to, along);
     const margin = (to - from - n * along) / 2;
     return Array.from({ length: n }, (_, i) => ({
       x: from + margin + (i + 0.5) * along,

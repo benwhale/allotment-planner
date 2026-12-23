@@ -2,6 +2,7 @@
  * Worked crops for tests, from docs/research/02 §10.3, with the dates that the engine needs. They
  * are not the app's crop data, which lives in src/data/crops.
  */
+import { addDays } from '../dates';
 import type { Crop, CropMethod, FrostDates, New, Planting, WeatherDay } from '../types';
 import { methodOf } from './crop';
 import { type Plan, resolveMethod } from './resolve';
@@ -180,6 +181,14 @@ export const garlic = aCrop({
       sowDates: ['10-15', '12-15'],
       harvestDates: ['06-10', '07-15'],
     },
+    {
+      id: 'sets',
+      label: 'Plant cloves in spring',
+      anchor: 'fixed',
+      frostShift: 'none',
+      sowDates: ['02-01', '03-15'],
+      harvestDates: ['07-15', '08-20'],
+    },
   ],
   daysToMaturity: [230, 260],
   harvest: { style: 'store', durationDays: 14 },
@@ -225,6 +234,27 @@ export const sproutingBroccoli = aCrop({
   daysToMaturity: [270, 330],
   harvest: { style: 'pick-over', durationDays: 45 },
   spacing: { inRowCm: 60, betweenRowCm: 60 },
+});
+
+export const kale = aCrop({
+  id: 'kale',
+  name: 'Kale',
+  rotationGroup: 'brassica',
+  glyph: 'brassica',
+  methods: [
+    {
+      ...spring,
+      id: 'indoor-sow',
+      label: 'Sow in modules, plant out',
+      sowWeeks: [-3, 4],
+      weeksToTransplant: 5,
+      plantOutWeeks: [2, 10],
+      harvestDates: ['09-01', '04-15'],
+    },
+  ],
+  daysToMaturity: [90, 150],
+  harvest: { style: 'cut-and-come-again', durationDays: 200 },
+  spacing: { inRowCm: 45, betweenRowCm: 60 },
 });
 
 export const rhubarb = aCrop({
@@ -282,6 +312,49 @@ export const apple = aCrop({
   },
 });
 
+export const strawberry = aCrop({
+  id: 'strawberry',
+  name: 'Strawberry',
+  category: 'fruit',
+  rotationGroup: 'perennial',
+  glyph: 'strawberry',
+  lifecycle: 'perennial',
+  methods: [
+    {
+      id: 'autumn-plants',
+      label: 'Plant runners',
+      anchor: 'fixed',
+      frostShift: 'none',
+      sowDates: ['08-01', '09-30'],
+    },
+  ],
+  daysToMaturity: [270, 300],
+  harvest: { style: 'pick-over', durationDays: 28 },
+  spacing: { inRowCm: 40, betweenRowCm: 75 },
+  perennial: { harvestWindows: [['06-05', '07-10']], yearsToFirstHarvest: 1, yearlyCare: [] },
+});
+
+export const rye = aCrop({
+  id: 'grazing-rye',
+  name: 'Grazing rye',
+  category: 'green-manure',
+  rotationGroup: 'green-manure',
+  glyph: 'green-manure',
+  methods: [
+    {
+      id: 'autumn-direct-sow',
+      label: 'Sow direct',
+      anchor: 'fixed',
+      frostShift: 'none',
+      sowDates: ['08-15', '10-31'],
+      harvestDates: ['03-01', '04-15'],
+    },
+  ],
+  daysToMaturity: [120, 180],
+  harvest: { style: 'once', durationDays: 0 },
+  spacing: { inRowCm: 5, betweenRowCm: 15 },
+});
+
 export const phacelia = aCrop({
   id: 'phacelia',
   name: 'Phacelia',
@@ -303,8 +376,11 @@ export const allCrops = [
   garlic,
   runnerBean,
   sproutingBroccoli,
+  kale,
   rhubarb,
+  strawberry,
   phacelia,
+  rye,
 ];
 
 /** A made-up inland plot: safe from frost on 15 May. */
@@ -316,6 +392,15 @@ export const frost: FrostDates = {
   source: 'computed',
   years: 30,
 };
+
+/** A plot whose last frost comes this many days later than `frost`, and its first as much earlier. */
+export const colder = (days: number): FrostDates => ({
+  ...frost,
+  lastMedian: addDays(frost.lastMedian, days),
+  lastSafe: addDays(frost.lastSafe, days),
+  lastGrassSafe: addDays(frost.lastGrassSafe, days),
+  firstMedian: addDays(frost.firstMedian, -days),
+});
 
 export type TestPlanting = New<Planting> & { id: string };
 

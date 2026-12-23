@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../dates';
-import type { FrostDates, Variety } from '../types';
+import type { CropMethod, FrostDates, Variety } from '../types';
 import {
   editWindow,
   expectationOf,
   frostUnderCover,
   groundPeriod,
   growthOn,
+  isSeasonTooShort,
   lastStartDate,
   logStage,
   mostSowings,
@@ -25,16 +26,20 @@ import { frostInYear, weeksWindow } from './anchors';
 import { type CropChoice, methodOf } from './crop';
 import {
   aPlanting,
+  colder,
   firstEarlyPotato,
   frost,
   garlic,
+  kale,
   leek,
   lettuce,
   parsnip,
   phacelia,
   rhubarb,
   runnerBean,
+  rye,
   sproutingBroccoli,
+  strawberry,
   tomato,
 } from './test-crops';
 
@@ -44,13 +49,14 @@ const choice = (crop: typeof tomato, variety?: Variety, id = crop.methods[0]?.id
   method: methodOf(crop, id ?? 'direct-sow'),
 });
 const day = (date: string) => ({ from: date, to: date });
-/** A plot whose last frost is this many days later than the test plot's, and its first earlier. */
-const colder = (days: number): FrostDates => ({
+/** A mild coast, where the last frost is over in early March and the first comes at Christmas. */
+const mild: FrostDates = {
   ...frost,
-  lastSafe: addDays(frost.lastSafe, days),
-  lastGrassSafe: addDays(frost.lastGrassSafe, days),
-  firstMedian: addDays(frost.firstMedian, -days),
-});
+  lastMedian: '2027-02-20',
+  lastSafe: '2027-03-10',
+  lastGrassSafe: '2027-03-17',
+  firstMedian: '2027-12-24',
+};
 
 describe('dates for a way of growing', () => {
   it('takes a tomato from sowing to clearing in order, waiting for the frost', () => {
@@ -105,8 +111,8 @@ describe('dates for a way of growing', () => {
   });
 
   it('uses frost dates from any year, also when the first frost falls after new year', () => {
-    const mild = { ...frost, firstMedian: '2028-01-08' };
-    expect(frostInYear(mild, 2030)).toMatchObject({
+    const mildest = { ...frost, firstMedian: '2028-01-08' };
+    expect(frostInYear(mildest, 2030)).toMatchObject({
       lastSafe: '2030-05-15',
       firstMedian: '2031-01-08',
     });
@@ -127,6 +133,45 @@ describe('dates for a way of growing', () => {
     const latest = resolveMethod(choice(sproutingBroccoli, lateVariety), frost, 2027);
     expect(latest.firstHarvest?.from).toBe('2028-04-01');
     expect(latest.lastHarvest?.to).toBe('2028-05-20');
+  });
+
+  it('goes by the season of a quicker way of growing, whatever the days of the crop say', () => {
+    // Autumn garlic takes 230 days or more. In spring it is in the ground for five months.
+    const plan = nextPlan(choice(garlic, undefined, 'sets'), frost, '2027-01-05');
+    expect(plan.plantOut?.from).toBe('2027-02-01');
+    expect(plan.firstHarvest?.from).toBe('2027-07-15');
+  });
+
+  it('does not take a crop that stands the winter to be ready the same spring', () => {
+    const sown = nextPlan(choice(sproutingBroccoli), mild, '2027-02-10');
+    expect(sown.sowIndoors?.from).toBe('2027-02-10');
+    expect(sown.firstHarvest?.from).toBe('2028-02-15');
+  });
+
+  it('plants out in the season that a sowing at new year belongs to', () => {
+    const plan = nextPlan(choice(leek), mild, '2026-12-15');
+    expect(plan.sowIndoors?.from).toBe('2026-12-15');
+    expect(plan.plantOut?.from).toBe('2027-03-24');
+  });
+
+  it('says when frost leaves no time for a crop, and plans the first week worth a try', () => {
+    const [method] = runnerBean.methods as [CropMethod];
+    const slow = choice({ ...runnerBean, methods: [{ ...method, lastSowWeeks: -16 }] });
+    expect(isSeasonTooShort(slow, frost, 2027)).toBe(false);
+    const valley = colder(28);
+    expect(isSeasonTooShort(slow, valley, 2027)).toBe(true);
+    const week = { from: '2027-06-12', to: '2027-06-18' };
+    expect(resolveMethod(slow, valley, 2027).sowDirect).toEqual(week);
+    expect(nextPlan(slow, valley, '2027-01-01').sowDirect).toEqual(week);
+    expect(nextPlan(slow, valley, '2027-06-19').sowDirect?.from).toBe('2028-06-12');
+  });
+
+  it('guesses autumn for a custom crop that is planted in autumn', () => {
+    const [autumn] = garlic.methods as [CropMethod];
+    const { sowDates: _, harvestDates: __, ...bare } = autumn;
+    const plan = nextPlan(choice({ ...garlic, methods: [bare] }), frost, '2027-01-05');
+    expect(plan.plantOut?.from).toBe('2027-10-01'); // two weeks before the first frost
+    expect(plan.firstHarvest?.from).toBe(addDays('2027-10-01', 230));
   });
 
   it("puts a variety's days to maturity before the crop's", () => {
@@ -164,6 +209,12 @@ describe('dates for a way of growing', () => {
   it('ends a green manure by digging it in', () => {
     const plan = nextPlan(choice(phacelia), frost, '2027-04-10');
     expect(Object.keys(plan)).toEqual(['sowDirect', 'clear']);
+    expect(plan.clear?.from).toBe(addDays('2027-04-10', 60));
+    // Rye stands the winter, however soon it was sown.
+    expect(nextPlan(choice(rye), frost, '2027-08-15').clear).toEqual({
+      from: '2028-03-01',
+      to: '2028-04-15',
+    });
   });
 });
 
@@ -249,29 +300,43 @@ describe('repeat sowings', () => {
 });
 
 describe('following one crop with another', () => {
+  const today = '2027-01-05';
   const potatoes = aPlanting(firstEarlyPotato);
-  const until = groundPeriod(potatoes, {
-    crop: firstEarlyPotato,
-    frost,
-    today: '2027-01-05',
-  })?.until as string;
+  const ground = groundPeriod(potatoes, { crop: firstEarlyPotato, frost, today });
 
   it('raises leeks to be ready when the first early potatoes come out', () => {
-    expect(until).toBe('2027-08-09');
+    const { until, soonest } = ground as { until: string; soonest: string };
+    // The middle of the clearing window, or a week after the crop is ready if it is all lifted.
+    expect([soonest, until]).toEqual(['2027-07-11', '2027-07-21']);
     const lifted = '2027-07-05';
-    const fit = planForGap(choice(leek), frost, { from: lifted, to: null }, '2027-01-05');
+    const fit = planForGap(choice(leek), frost, { from: lifted, to: null }, today);
     // Ten weeks before the ground is free is 26 April.
     expect(fit?.plan.sowIndoors?.from).toBe('2027-04-26');
     expect(fit?.plan.plantOut?.from).toBe(lifted);
-    expect(fit).toMatchObject({ idleDays: 0, holdDays: 0, overrunDays: 0 });
+    expect(fit).toMatchObject({ idleDays: 0, holdDays: 0, overrunDays: 0, clearBy: null });
+  });
+
+  it('hurries the crop before only when nothing would fit after it otherwise', () => {
+    const { until, soonest } = ground as { until: string; soonest: string };
+    const gap = { from: until, soonest, to: null };
+    expect(planForGap(choice(leek), frost, gap, today)?.clearBy).toBeNull();
+    // Kale has to be sown by mid June and planted by the end of July.
+    const late = { from: '2027-09-20', soonest: '2027-07-20', to: '2028-04-30' };
+    const fit = planForGap(choice(kale), frost, late, today);
+    expect(fit).toMatchObject({ clearBy: '2027-07-20', idleDays: 0 });
+    expect(fit?.plan.plantOut?.from).toBe('2027-07-20');
+    // Without that, it could only go in next year.
+    expect(planForGap(choice(kale), frost, { ...late, soonest: null }, today)).toBeNull();
   });
 
   it('holds young plants in pots when sowing closes before the ideal day', () => {
     const fit = planForGap(choice(leek), frost, { from: '2027-07-20', to: null }, '2027-01-05');
     expect(fit?.plan.sowIndoors?.to).toBe('2027-05-01');
     expect(fit?.plan.plantOut?.from).toBe('2027-07-20');
-    expect(fit?.holdDays).toBeGreaterThan(0);
-    expect(fit?.holdDays).toBeLessThanOrEqual(28);
+    expect(fit?.holdDays).toBe(daysBetween(addDays('2027-05-01', 70), '2027-07-20'));
+    // Five weeks more is as long as leeks can wait. After that the ground is for something else.
+    const late = planForGap(choice(leek), frost, { from: '2027-08-20', to: null }, '2027-01-05');
+    expect(late?.plan.plantOut?.from).toBe('2028-05-29');
   });
 
   it('says how far a crop outstays a gap, and refuses one it cannot fill', () => {
@@ -348,9 +413,65 @@ describe('what really happened', () => {
       actual: { sowIndoors: '2027-02-20', plantOut: '2027-07-02' },
     });
     const e = expectationOf(planting, { crop: leek, frost, today: '2027-07-02' });
-    // Twenty days after the last day planned.
+    // Planted twenty days after the last day planned, so ten days late.
     expect(e.driftDays).toBe(10);
-    expect(e.get('firstHarvest')?.expected.from).toBe(addDays('2027-02-20', 180));
+    // They were due out on 1 May and waited for 62 days: 170 days, and half of those again.
+    expect(e.get('firstHarvest')?.expected.from).toBe(addDays('2027-02-20', 170 + 31));
+  });
+
+  it('never has a crop ready before it is in the ground', () => {
+    const plan = nextPlan(choice(lettuce, undefined, 'indoor-sow'), frost, '2027-03-01');
+    const waiting = aPlanting(lettuce, {
+      methodId: 'indoor-sow',
+      plan,
+      actual: { sowIndoors: '2027-03-01', plantOut: '2027-07-01' },
+    });
+    const e = expectationOf(waiting, { crop: lettuce, frost, today: '2027-07-01' });
+    expect(e.get('firstHarvest')?.expected.from).toBe('2027-07-22');
+    // Nor one that the season brings on.
+    const late = aPlanting(kale, { actual: { sowIndoors: '2027-06-10', plantOut: '2027-09-10' } });
+    const { firstHarvest } = reflow(late, { crop: kale, frost, today: '2027-09-10' });
+    expect(firstHarvest?.from).toBe('2027-09-22');
+  });
+
+  it('picks a crop started late in the same season, only later', () => {
+    const planned = aPlanting(kale);
+    expect(planned.plan.sowIndoors?.to).toBe('2027-06-12');
+    const start = (sowIndoors: string) => {
+      const planting = { ...planned, actual: { sowIndoors } };
+      return reflow(planting, { crop: kale, frost, today: sowIndoors }).firstHarvest?.from;
+    };
+    expect(start('2027-06-12')).toBe('2027-09-01');
+    expect(start('2027-06-20')).toBe('2027-09-01');
+    expect(start('2027-07-20')).toBe('2027-09-18');
+  });
+
+  it('gives plants their full time to harden off when that starts late', () => {
+    const actual = { sowIndoors: '2027-03-25', hardenOff: '2027-05-30' };
+    const e = expectationOf(aPlanting(tomato, { actual }), at('2027-05-30'));
+    expect(e.get('plantOut')?.due).toEqual({ from: '2027-06-13', to: '2027-06-20' });
+    expect(e.driftDays).toBe(8);
+  });
+
+  it('gives the bed back when plants fail before they get there', () => {
+    const actual = { sowIndoors: '2027-03-25' };
+    const lost = aPlanting(tomato, { actual, failed: true });
+    expect(groundPeriod(lost, at('2027-04-20'))).toBeNull();
+    expect(groundPeriod(lost, at('2027-12-20'))).toBeNull();
+    const eaten = { ...lost, actual: { ...actual, plantOut: '2027-05-29' } };
+    expect(groundPeriod(eaten, at('2027-06-10'))?.until).toBe('2027-06-10');
+  });
+
+  it('has everything planted in one season come into crop together', () => {
+    const first = (plantOut: string) =>
+      reflow(aPlanting(strawberry, { actual: { plantOut } }), {
+        crop: strawberry,
+        frost,
+        today: plantOut,
+      }).firstHarvest?.from;
+    expect(first('2027-08-10')).toBe('2028-06-05');
+    expect(first('2027-10-20')).toBe('2028-06-05');
+    expect(first('2028-03-20')).toBe('2029-06-05');
   });
 
   it('pushes a job nobody has done along with today, but remembers when it was due', () => {
@@ -381,7 +502,11 @@ describe('what really happened', () => {
     });
     const ctx = { crop: firstEarlyPotato, frost, today: '2027-06-21' };
     expect(statusOf(lifted, ctx.today, firstEarlyPotato)).toBe('cleared');
-    expect(groundPeriod(lifted, ctx)).toEqual({ from: '2027-03-30', until: '2027-06-20' });
+    expect(groundPeriod(lifted, ctx)).toEqual({
+      from: '2027-03-30',
+      until: '2027-06-20',
+      soonest: '2027-06-20',
+    });
     expect(expectationOf(lifted, ctx).next).toBeNull();
 
     // Bean plants are still standing after the last picking.
@@ -421,6 +546,7 @@ describe('what really happened', () => {
     expect(groundPeriod(old, { crop: leek, frost, today: '2026-12-23' })).toEqual({
       from: null,
       until: null,
+      soonest: null,
     });
   });
 
@@ -428,7 +554,7 @@ describe('what really happened', () => {
     const standing = aPlanting(parsnip, { actual: { sowDirect: '2027-03-20' } });
     const ctx = { crop: parsnip, frost, today: '2028-05-01' };
     expect(groundPeriod(standing, ctx)?.until).toBe('2028-05-02');
-    expect(groundPeriod({ ...standing, failed: true }, ctx)?.until).toBe('2028-02-10');
+    expect(groundPeriod({ ...standing, failed: true }, ctx)?.until).toBe('2028-01-12');
   });
 
   it('counts the first logged harvest as the first harvest', () => {
@@ -445,6 +571,8 @@ describe('what really happened', () => {
 
 describe('changing dates', () => {
   const ctx = { crop: tomato, frost, today: '2027-04-20' };
+  /** While everything is still on time. */
+  const early = { ...ctx, today: '2027-03-01' };
 
   it('comes out at the window the user chose, also after a late start', () => {
     const late = aPlanting(tomato, { actual: { sowIndoors: '2027-04-13' } });
@@ -462,10 +590,35 @@ describe('changing dates', () => {
 
   it('carries later stages along', () => {
     const planting = aPlanting(tomato);
-    const early = { ...ctx, today: '2027-03-01' };
     const plan = editWindow(planting, 'plantOut', { from: '2027-06-01', to: '2027-06-15' }, early);
     expect(plan.firstHarvest).toEqual({ from: '2027-07-31', to: '2027-09-08' });
     expect(plan.sowIndoors).toEqual(planting.plan.sowIndoors);
+  });
+
+  it('keeps a harvest window that the user chose when an earlier stage moves', () => {
+    const planned = aPlanting(tomato);
+    const chosen = editWindow(planned, 'firstHarvest', day('2027-08-20'), early);
+    const late = { ...planned, plan: chosen, actual: { sowIndoors: '2027-04-13' } };
+    // Ten days late, and so is the day that was chosen.
+    expect(reflow(late, ctx).firstHarvest).toEqual(day('2027-08-30'));
+  });
+
+  it('moves planting out, and hardening off with it', () => {
+    const planned = aPlanting(tomato);
+    const wanted = { from: '2027-06-12', to: '2027-06-19' };
+    const plan = editWindow(planned, 'plantOut', wanted, early);
+    expect(plan.hardenOff).toEqual({ from: '2027-05-29', to: '2027-06-05' });
+    // Once they are hardening off, asking for sooner or later still means that.
+    const actual = { sowIndoors: '2027-03-25', hardenOff: '2027-05-20' };
+    for (const from of ['2027-05-28', '2027-06-12']) {
+      const hardening = { ...planned, actual };
+      const now = { ...ctx, today: '2027-05-21' };
+      const moved = editWindow(hardening, 'plantOut', { from, to: '2027-06-19' }, now);
+      expect(reflow({ ...hardening, plan: moved }, now).plantOut?.from).toBe(from);
+    }
+    // And later hardening off needs later planting.
+    const slow = editWindow(planned, 'hardenOff', { from: '2027-06-01', to: '2027-06-08' }, early);
+    expect(slow.plantOut).toEqual({ from: '2027-06-15', to: '2027-06-22' });
   });
 
   it('clears the ground with the last of a lifted crop, and can take that back', () => {
@@ -545,5 +698,13 @@ describe('growth', () => {
       (d) => growthOn(old, d, { crop: rhubarb, today: '2027-01-10' })?.stage,
     );
     expect(stages).toEqual([1, 2, 4, 3]);
+  });
+
+  it('shows a perennial cropping from its very first season', () => {
+    const young = aPlanting(strawberry, { actual: { plantOut: '2027-08-20' } });
+    const stage = (date: string) =>
+      growthOn(young, date, { crop: strawberry, frost, today: '2027-09-01' })?.stage;
+    expect(stage('2028-05-01')).toBe(3);
+    expect(stage('2028-06-20')).toBe(4);
   });
 });

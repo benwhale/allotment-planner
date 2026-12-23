@@ -74,6 +74,14 @@ describe('rows', () => {
     expect(closest(fit)).toBeCloseTo(15);
   });
 
+  it('loses no plants to rounding, whichever way the bed is turned', () => {
+    const counts = Array.from({ length: 72 }, (_, i) => {
+      const turned = rect(40, 60, 300, 120, i * 5);
+      return fitPlants(turned, leeks, 'rows', { rowDirectionDeg: i * 5 }).count;
+    });
+    expect(new Set(counts)).toEqual(new Set([80]));
+  });
+
   it('fills both arms of an L-shaped bed and stays out of the notch', () => {
     const fit = fitPlants(lShape, leeks, 'rows', { rowDirectionDeg: 0 });
     // Four rows of twenty along the top, then six of eight down the arm.
@@ -254,6 +262,10 @@ describe('a bed over time', () => {
     const found = clashes({ shape }, [potatoes, garlic], leek);
     expect(found.map((c) => c.id)).toEqual(['potatoes']);
     expect(found[0]?.sharedCm2).toBeCloseTo(6000, -3);
+    // Also when it is small, and the other fills the bed.
+    const pot: Occupant = { id: 'pot', region: rect(20, 20, 10, 10), from: null, until: null };
+    expect(clashes({ shape }, [pot], { id: 'new', from: null, until: null })).toHaveLength(1);
+    expect(clashes({ shape }, [{ ...pot, region: undefined }], leek)).toHaveLength(1);
     // One leaves on the day the other arrives, and one only touches the other's edge.
     expect(clashes({ shape }, [potatoes], { ...leek, from: '2027-07-20' })).toEqual([]);
     expect(clashes({ shape }, [potatoes], { ...garlic, until: null })).toEqual([]);

@@ -112,8 +112,10 @@ export function clashes(
       (o.until === null || candidate.from === null || o.until > candidate.from) &&
       (candidate.until === null || o.from === null || o.from < candidate.until);
     if (!overlapsInTime) return [];
-    const sharedCm2 = intersectionArea(mine, o.region ?? local);
+    const theirs = o.region ?? local;
+    const sharedCm2 = intersectionArea(mine, theirs);
     // Regions that only touch can seem to share a sliver, because areas are sampled.
-    return sharedCm2 > area(mine) * 0.02 ? [{ id: o.id, sharedCm2 }] : [];
+    const sliver = Math.min(area(mine), area(theirs)) * 0.02;
+    return sharedCm2 > sliver ? [{ id: o.id, sharedCm2 }] : [];
   });
 }

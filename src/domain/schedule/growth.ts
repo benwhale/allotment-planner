@@ -28,9 +28,10 @@ export function growthOn(planting: Scheduled, date: ISODate, ctx: ScheduleContex
   if (ground.until !== null && date >= ground.until) return null;
 
   const { crop } = ctx;
-  if (isPerennial(crop)) return perennialGrowth(date, ground.from, ctx);
-
   const e = expectationOf(planting, ctx);
+  if (isPerennial(crop)) {
+    return perennialGrowth(date, ground.from, e.get('firstHarvest')?.expected.from ?? null, ctx);
+  }
   const sown = e.get('sowIndoors')?.expected.from ?? e.get('sowDirect')?.expected.from;
   const from = sown ?? (ground.from ? addDays(ground.from, -bornBefore(planting, ctx)) : null);
   const harvest = (e.get('firstHarvest') ?? e.get('clear'))?.expected;
@@ -63,6 +64,7 @@ function bornBefore(planting: Scheduled, { crop }: ScheduleContext): number {
 function perennialGrowth(
   date: ISODate,
   planted: ISODate | null,
+  firstHarvest: ISODate | null,
   { crop, variety }: ScheduleContext,
 ): Growth {
   const years = crop.perennial?.yearsToFirstHarvest ?? 1;
@@ -70,8 +72,9 @@ function perennialGrowth(
   const age = planted ? Math.min(1, daysBetween(planted, date) / settling) : 1;
   const sizeCm = crop.spreadCm * (0.35 + 0.65 * age);
   const month = monthOf(date);
+  const hasSettled = firstHarvest === null ? age === 1 : date >= firstHarvest;
   const isCropping =
-    age === 1 && perennialSeasons(crop, variety).some((w) => inYearlyWindow(date, w));
+    hasSettled && perennialSeasons(crop, variety).some((w) => inYearlyWindow(date, w));
   let stage: GrowthStage = 3;
   if (isCropping) stage = 4;
   else if (month >= 11 || month <= 2) stage = 1;

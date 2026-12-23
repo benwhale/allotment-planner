@@ -103,13 +103,21 @@ export function isPlantedDormant(id: CropMethod['id']): boolean {
   return ['sets', 'autumn-sets', 'tubers', 'crowns', 'bare-root'].includes(id);
 }
 
-const LIFTED = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'potato', 'salad']);
+const DUG_UP = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'potato']);
+
+/** What is eaten comes out of the ground, whether all at once or a few at a time. */
+export function isDugUp({ glyph, harvest }: Crop): boolean {
+  return DUG_UP.has(glyph) && harvest.style !== 'cut-and-come-again';
+}
 
 /** Harvesting takes the whole plant, so the last harvest also clears the ground. */
 export function isLifted(crop: Crop): boolean {
-  return (
-    (crop.harvest.style === 'once' || crop.harvest.style === 'store') && LIFTED.has(crop.glyph)
-  );
+  return isDugUp(crop) || (crop.glyph === 'salad' && crop.harvest.style === 'once');
+}
+
+/** All of it can be had at once when the space is wanted, rather than only as it ripens. */
+export function canLiftAll(crop: Crop): boolean {
+  return isDugUp(crop) || crop.harvest.style === 'once' || crop.harvest.style === 'store';
 }
 
 export const STAGES: readonly StageKey[] = [

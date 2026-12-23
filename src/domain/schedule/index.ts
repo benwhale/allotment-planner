@@ -14,7 +14,9 @@ export * from './growth';
 export * from './reflow';
 export {
   cropsBeforeFrost,
+  type Gap,
   type GapPlan,
+  isSeasonTooShort,
   lastStartDate,
   type NextPlanOptions,
   nextPlan,

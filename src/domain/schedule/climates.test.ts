@@ -1,0 +1,148 @@
+/** What has to hold for every crop in every climate, on whatever day it is started. */
+import { describe, expect, it } from 'vitest';
+import { addDays, daysBetween, yearOf } from '../dates';
+import type { DateWindow, FrostDates, ISODate, StageKey } from '../types';
+import {
+  type CropChoice,
+  editWindow,
+  expectationOf,
+  frostUnderCover,
+  groundPeriod,
+  isPerennial,
+  lastStartDate,
+  nextPlan,
+  type Plan,
+  reflow,
+  resolveMethod,
+  STAGES,
+  startWindow,
+} from '.';
+import { earlier } from './anchors';
+import { allCrops, aPlanting, colder, frost } from './test-crops';
+
+const climates: Record<string, FrostDates> = {
+  ordinary: frost,
+  'cold valley': colder(28),
+  'mild coast': colder(-60),
+  polytunnel: frostUnderCover(frost, 'polytunnel'),
+};
+
+const ways: { name: string; choice: CropChoice; climate: FrostDates }[] = Object.entries(
+  climates,
+).flatMap(([place, climate]) =>
+  allCrops.flatMap((crop) =>
+    crop.methods.map((method) => ({
+      name: `${crop.id} ${method.id}, ${place}`,
+      choice: { crop, method },
+      climate,
+    })),
+  ),
+);
+
+const days = (from: ISODate, count: number, step: number) =>
+  Array.from({ length: Math.ceil(count / step) }, (_, i) => addDays(from, i * step));
+
+const startOf = (plan: Plan) => {
+  const stage = (['sowIndoors', 'sowDirect', 'plantOut'] as const).find((s) => plan[s]);
+  if (!stage) throw new Error('It has no start');
+  return { stage, open: plan[stage] as DateWindow };
+};
+const readyOn = (plan: Plan): ISODate => (plan.firstHarvest ?? plan.clear)?.from ?? '';
+
+/** Everything wrong with a plan: windows inside out, stages out of order, or a year lost. */
+function faults(plan: Plan, isForYears: boolean): string[] {
+  const found: string[] = [];
+  let before: ISODate | undefined;
+  for (const stage of STAGES) {
+    const open = plan[stage];
+    if (!open) continue;
+    if (!(open.from <= open.to)) found.push(`${stage} closes before it opens`);
+    if (before && open.from < before && stage !== 'hardenOff') found.push(`${stage} too early`);
+    before = open.from;
+  }
+  const { open } = startOf(plan);
+  const ground = plan.plantOut ?? open;
+  if (daysBetween(open.from, ground.from) > 180) found.push('a year in pots');
+  const wait = daysBetween(ground.from, readyOn(plan));
+  if (wait < 14) found.push('ready at once');
+  if (wait > 400 && !isForYears) found.push('a year too long in the ground');
+  return found;
+}
+
+describe.each(ways)('$name', ({ choice, climate }) => {
+  const { crop, method } = choice;
+  const isForYears = isPerennial(crop);
+
+  it('has a calendar in order', () => {
+    for (const year of [2026, 2027, 2028]) {
+      expect(faults(resolveMethod(choice, climate, year), isForYears)).toEqual([]);
+    }
+  });
+
+  it('plans from any day of the year, never sooner for having started later', () => {
+    let last: ISODate = '2000-01-01';
+    for (const from of days('2027-01-01', 366, 5)) {
+      const plan = nextPlan(choice, climate, from);
+      expect(faults(plan, isForYears), `from ${from}`).toEqual([]);
+      expect(startOf(plan).open.from >= from).toBe(true);
+      const ready = readyOn(plan);
+      expect(ready >= last, `${ready} from ${from} on, but ${last} before that`).toBe(true);
+      last = ready;
+    }
+  });
+
+  it('keeps its harvest year on every day of its season, and a little after', () => {
+    const { from } = startWindow(choice, climate, 2027);
+    const until = addDays(lastStartDate(choice, climate, 2027), 14);
+    const plan = resolveMethod(choice, climate, 2027);
+    const { stage } = startOf(plan);
+    for (const date of days(from, daysBetween(from, until), 3)) {
+      const planting = aPlanting(crop, {
+        methodId: method.id,
+        plan: nextPlan(choice, climate, earlier(date, lastStartDate(choice, climate, 2027))),
+        actual: { [stage]: date },
+      });
+      const e = expectationOf(planting, { crop, frost: climate, today: date });
+      const moved = daysBetween(
+        readyOn(planting.plan),
+        readyOn(reflow(planting, { crop, frost: climate, today: date })),
+      );
+      expect(Math.abs(moved), `${stage} on ${date}`).toBeLessThan(60);
+      expect(e.driftDays).toBeLessThan(60);
+      const ground = groundPeriod(planting, { crop, frost: climate, today: date });
+      expect(ground?.until === null).toBe(isForYears);
+      expect((ground?.soonest ?? '') <= (ground?.until ?? '')).toBe(true);
+    }
+  });
+
+  it('comes out as asked when a stage still to come is moved', () => {
+    const plan = nextPlan(choice, climate, '2027-01-01');
+    const { stage: root, open } = startOf(plan);
+    const logs: Partial<Record<StageKey, ISODate>>[] = [
+      {},
+      { [root]: open.from },
+      { [root]: addDays(open.to, 10) },
+    ];
+    for (const actual of logs) {
+      const planting = aPlanting(crop, { methodId: method.id, plan, actual });
+      const ctx = { crop, frost: climate, today: actual[root] ?? '2027-01-01' };
+      for (const { stage, state, due } of expectationOf(planting, ctx).stages) {
+        if (state === 'done') continue;
+        for (const by of [-10, 5, 21]) {
+          const wanted = { from: addDays(due.from, by), to: addDays(due.to, by) };
+          if (wanted.from <= ctx.today) continue;
+          const moved = { ...planting, plan: editWindow(planting, stage, wanted, ctx) };
+          const now = expectationOf(moved, ctx).get(stage)?.due;
+          expect(now, `${stage} moved by ${by} days after ${JSON.stringify(actual)}`).toEqual(
+            wanted,
+          );
+        }
+      }
+    }
+  });
+});
+
+it('covers the crops that differ in how they are timed', () => {
+  expect(ways.length).toBeGreaterThan(50);
+  expect(new Set(ways.map((w) => yearOf(w.climate.lastSafe)))).toEqual(new Set([2027]));
+});

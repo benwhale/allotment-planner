@@ -108,6 +108,47 @@ describe('jobs for a planting', () => {
     expect(kinds('2027-06-10')).not.toContain('care');
   });
 
+  it('keeps repeated jobs apart, so that ticking one off leaves the others', () => {
+    const [chit, earthUp] = firstEarlyPotato.care as [
+      (typeof firstEarlyPotato.care)[number],
+      (typeof firstEarlyPotato.care)[number],
+    ];
+    const crop = { ...firstEarlyPotato, care: [chit, earthUp, { ...earthUp, offsetDays: 56 }] };
+    const tasks = tasksForPlanting(aPlanting(crop), { crop, frost, today: '2027-01-05' });
+    expect(
+      tasks.filter((t) => t.title === earthUp.name).map((t) => [t.key, t.window.from]),
+    ).toEqual([
+      ['p1:care:earth-up-the-potatoes', '2027-05-01'],
+      ['p1:care:earth-up-the-potatoes:2', '2027-05-22'],
+    ]);
+  });
+
+  it('says so when plants go out that nobody logged as hardening off', () => {
+    const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-03-25' } });
+    const said = (today: string) =>
+      tasksForPlanting(planting, { crop: tomato, frost, today })
+        .find((t) => t.kind === 'plant-out')
+        ?.reasons.some((r) => r.kind === 'text' && /hardening off/.test(r.text));
+    expect(said('2027-04-20')).toBe(false);
+    expect(said('2027-05-24')).toBe(true);
+  });
+
+  it('asks once for a cover, with everything it is for', () => {
+    const crop = {
+      ...leek,
+      protection: [
+        { type: 'mesh' as const, why: 'Keeps leaf miner off' },
+        { type: 'mesh' as const, why: 'Keeps leek moth off', fromStage: 'hardenOff' as const },
+      ],
+    };
+    const covers = tasksForPlanting(aPlanting(crop), { crop, frost, today: '2027-01-05' }).filter(
+      (t) => t.kind === 'protect',
+    );
+    expect(covers).toHaveLength(1);
+    expect(covers[0]?.reasons).toHaveLength(2);
+    expect(covers[0]?.window.from).toBe('2027-05-22'); // from the earlier of the two
+  });
+
   it('asks for mesh over leeks unless the bed has it', () => {
     const planting = aPlanting(leek);
     const ctx = { crop: leek, frost, today: '2027-01-05' };
@@ -139,6 +180,14 @@ describe('waiting for the weather', () => {
       reasons: [{ kind: 'soil-temp', c: 4.6, needC: 7 }],
       action: { stage: 'sowDirect' },
     });
+  });
+
+  it('goes by the temperature as it is shown', () => {
+    const today = '2027-03-30';
+    const kindAt = (c: number) =>
+      tasksForPlanting(sowing, { crop: parsnip, frost, today, weather: soilAt(today, c) })[0]?.kind;
+    expect(kindAt(6.96)).toBe('sow-direct'); // 7.0 °C
+    expect(kindAt(6.94)).toBe('wait'); // 6.9 °C
   });
 
   it('goes ahead when the soil is warm, and gives that as a reason', () => {
@@ -210,6 +259,38 @@ describe('harvest jobs', () => {
     expect(pick('2027-08-20', '2027-08-19')?.key).toBe('p1:pick:2027-08-22');
     expect(pick('2027-12-01')).toBeUndefined();
   });
+
+  it('leaves longer between lifting one lot of roots and the next', () => {
+    const actual = { sowDirect: '2027-03-20', firstHarvest: '2027-10-01' };
+    const [task] = tasksForPlanting(aPlanting(parsnip, { actual }), {
+      crop: parsnip,
+      frost,
+      today: '2027-10-04',
+    });
+    expect(task).toMatchObject({ title: 'Lift parsnips', window: { from: '2027-10-15' } });
+  });
+
+  it.each([
+    ['Lift', leek],
+    ['Cut', { ...leek, glyph: 'salad' as const }],
+    ['Cut', { ...leek, glyph: 'cucurbit' as const, harvest: { style: 'store', durationDays: 7 } }],
+    [
+      'Pick',
+      { ...leek, glyph: 'cucurbit' as const, harvest: { style: 'pick-over', durationDays: 7 } },
+    ],
+    [
+      'Pick',
+      {
+        ...leek,
+        glyph: 'beet' as const,
+        harvest: { style: 'cut-and-come-again', durationDays: 90 },
+      },
+    ],
+  ] as const)('says %s for the way a crop is taken', (verb, over) => {
+    const crop = aCrop({ ...over });
+    const tasks = tasksForPlanting(aPlanting(crop), { crop, frost, today: '2027-01-05' });
+    expect(tasks.find((t) => t.kind === 'harvest')?.title).toBe(`${verb} leeks`);
+  });
 });
 
 describe('every year', () => {
@@ -227,7 +308,7 @@ describe('every year', () => {
     const tasks = tasksForPlanting(old, { crop: rhubarb, frost, today: '2026-12-23' });
     expect(tasks.map((t) => [t.key, t.title])).toEqual([
       ['p1:yearly:mulch-the-rhubarb:2026', 'Mulch the rhubarb'],
-      ['p1:harvest:2027-04-01', 'Pick rhubarb'],
+      ['p1:harvest:2027-04-01', 'Pull rhubarb'],
     ]);
   });
 

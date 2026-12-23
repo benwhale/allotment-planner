@@ -23,11 +23,28 @@ export type Plan = Planting['plan'];
 /** Sowing jobs planned from a window longer than this get a slot inside it instead of all of it. */
 const SHORT_WINDOW_DAYS = 28;
 const SLOT_DAYS = 14;
-/** How long young plants can wait in their pots for ground to come free. */
-const MAX_HOLD_DAYS = 28;
+/**
+ * How long young plants can wait in their pots for ground to come free: about half as long again as
+ * it took to raise them, so a fortnight for lettuces and five weeks for leeks.
+ */
+const maxHoldDays = (leadDays: number) => Math.max(14, Math.round(leadDays / 2));
+/** What is left of a window that closes before it opens: a week in which to try all the same. */
+const SHORT_SEASON_DAYS = 6;
+const HALF_YEAR_DAYS = 183;
+/** A perennial planted up to this long after its season still counts as planted in it. */
+const LATE_PLANTING_DAYS = 42;
 
-/** The whole period in which the method's first stage works, opening in `year`. */
-export function startWindow(choice: CropChoice, frost: FrostDates, year: number): DateWindow {
+/** One year's chance to start a crop. */
+interface Season {
+  /** The days on which the first stage works well. */
+  open: DateWindow;
+  /** The latest day on which it is still worth doing. */
+  last: ISODate;
+  /** Here it would be too late to start before it is warm enough to. */
+  tooShort: boolean;
+}
+
+function seasonIn(choice: CropChoice, frost: FrostDates, year: number): Season {
   const { method } = choice;
   let open: DateWindow;
   if (method.sowDates) open = yearlyWindow(method.sowDates, year);
@@ -38,8 +55,21 @@ export function startWindow(choice: CropChoice, frost: FrostDates, year: number)
   if (method.id === 'plants' && floor && open.from < floor) {
     open = { from: floor, to: later(open.to, addDays(floor, SLOT_DAYS)) };
   }
-  const explicit = explicitLastStart(method, frost, year, open.from);
-  return explicit ? { from: open.from, to: earlier(open.to, explicit) } : open;
+
+  let last = writtenLastStart(method, frost, year);
+  if (last && last < open.from) {
+    // Either it runs over new year, or the plot's season is over before it can begin.
+    last = writtenLastStart(method, frost, year + 1) as ISODate;
+    if (daysBetween(open.from, last) > HALF_YEAR_DAYS) {
+      const to = addDays(open.from, SHORT_SEASON_DAYS);
+      return { open: { from: open.from, to }, last: to, tooShort: true };
+    }
+  }
+  return {
+    open: last ? { from: open.from, to: earlier(open.to, last) } : open,
+    last: last ?? open.to,
+    tooShort: false,
+  };
 }
 
 /** For a custom crop that says nothing about when it is sown. */
@@ -50,33 +80,51 @@ function guessedStart(choice: CropChoice, frost: FrostDates, year: number): Date
     const lead = isTransplanted(method) ? weeksToTransplant(method) * 7 : 0;
     return { from: addDays(out.from, -lead), to: addDays(out.to, -lead) };
   }
-  const { lastSafe } = frostInYear(frost, year);
-  const hardy = withVariety(crop, variety).hardiness === 'hardy';
-  const from = firstStage(method) === 'sowIndoors' || hardy ? -42 : 0;
+  const { firstMedian, lastSafe } = frostInYear(frost, year);
+  const isIndoors = firstStage(method) === 'sowIndoors';
+  if (method.id.startsWith('autumn-')) {
+    const from = isIndoors ? -49 : -14;
+    return { from: addDays(firstMedian, from), to: addDays(firstMedian, from + 42) };
+  }
+  const isHardy = withVariety(crop, variety).hardiness === 'hardy';
+  const from = isIndoors || isHardy ? -42 : 0;
   return { from: addDays(lastSafe, from), to: addDays(lastSafe, from + 42) };
 }
 
-function explicitLastStart(
-  method: CropMethod,
-  frost: FrostDates,
-  year: number,
-  notBefore: ISODate,
-): ISODate | null {
-  const inYear = (y: number): ISODate | null => {
-    if (method.lastSowDate) return onYear(method.lastSowDate, y);
-    if (method.lastSowWeeks !== undefined) {
-      return addDays(frostInYear(frost, y).firstMedian, method.lastSowWeeks * 7);
-    }
-    return null;
-  };
-  const last = inYear(year);
-  return last && last < notBefore ? inYear(year + 1) : last;
+function writtenLastStart(method: CropMethod, frost: FrostDates, year: number): ISODate | null {
+  if (method.lastSowDate) return onYear(method.lastSowDate, year);
+  if (method.lastSowWeeks === undefined) return null;
+  return addDays(frostInYear(frost, year).firstMedian, method.lastSowWeeks * 7);
+}
+
+/** The whole period in which the method's first stage works, opening in `year`. */
+export function startWindow(choice: CropChoice, frost: FrostDates, year: number): DateWindow {
+  return seasonIn(choice, frost, year).open;
 }
 
 /** The latest day on which the first stage is still worth doing in the season that opens in `year`. */
 export function lastStartDate(choice: CropChoice, frost: FrostDates, year: number): ISODate {
-  const open = startWindow(choice, frost, year);
-  return explicitLastStart(choice.method, frost, year, open.from) ?? open.to;
+  return seasonIn(choice, frost, year).last;
+}
+
+/**
+ * True when the plot's frosts leave no time for this way of growing the crop, such as sweetcorn
+ * sown outside in a cold valley. Its window is then the first week in which it could be tried.
+ */
+export function isSeasonTooShort(choice: CropChoice, frost: FrostDates, year: number): boolean {
+  return seasonIn(choice, frost, year).tooShort;
+}
+
+/** The year whose season a start belongs to: the one open on that day, or else the nearest. */
+export function seasonOf(choice: CropChoice, frost: FrostDates, start: ISODate): number {
+  const daysAway = (year: number) => {
+    const { open, last } = seasonIn(choice, frost, year);
+    return start < open.from
+      ? daysBetween(start, open.from)
+      : Math.max(0, daysBetween(last, start));
+  };
+  const year = yearOf(start);
+  return [year - 1, year + 1].reduce((a, b) => (daysAway(b) < daysAway(a) ? b : a), year);
 }
 
 /** The first day in a year on which a crop that frost harms can stand outside. */
@@ -92,12 +140,11 @@ function plantOutWindow(choice: CropChoice, start: DateWindow, frost: FrostDates
   const { method } = choice;
   const age = Math.round(weeksToTransplant(method) * 7);
   const ready = { from: addDays(start.from, age), to: addDays(start.to, age) };
-  const year = yearOf(ready.from);
   const opens = method.plantOutWeeks
-    ? weeksWindow(method, method.plantOutWeeks, frost, yearOf(start.from)).from
+    ? weeksWindow(method, method.plantOutWeeks, frost, seasonOf(choice, frost, start.from)).from
     : null;
   let from = ready.from;
-  for (const limit of [opens, outdoorFloor(choice, frost, year)])
+  for (const limit of [opens, outdoorFloor(choice, frost, yearOf(ready.from))])
     if (limit) from = later(from, limit);
   const waits = from > ready.from;
   return { from, to: later(ready.to, addDays(from, waits ? 14 : 7)) };
@@ -128,36 +175,95 @@ export function planFrom(
   return { ...plan, ...harvestPlan(choice, plan, frost) };
 }
 
-/** The stages from the first harvest on, for a crop started as `plan` says. */
-export function harvestPlan(choice: CropChoice, plan: Plan, frost: FrostDates): Plan {
+/**
+ * The stages from the first harvest on, for a crop started as `starts` says. When the first harvest
+ * is known, or was moved by the user, `first` makes the rest follow from that.
+ */
+export function harvestPlan(
+  choice: CropChoice,
+  starts: Plan,
+  frost: FrostDates,
+  first?: DateWindow,
+): Plan {
   const { crop } = choice;
-  const ground = plan.plantOut ?? plan.sowDirect;
-  if (!ground) return {};
+  const root = starts.sowIndoors ?? starts.sowDirect ?? starts.plantOut;
+  const ground = starts.plantOut ?? starts.sowDirect;
+  if (!root || !ground) return {};
 
   if (isPerennial(crop)) {
-    const first = firstPerennialHarvest(choice, ground.from);
-    return first ? { firstHarvest: first } : {};
+    const window = first ?? firstPerennialHarvest(choice, ground.from, frost);
+    return window ? { firstHarvest: window } : {};
   }
-  const base = plan[maturityStage(crop, plan) ?? 'plantOut'] ?? ground;
-  const [lo, hi] = maturityDays(choice);
-  const ready = { from: addDays(base.from, lo), to: addDays(base.to, hi) };
+  const dates = harvestSeason(choice);
+  const days = maturityDays(choice);
+  const ready = readyWindow(choice, starts, days);
+  if (dates) {
+    const least = Math.min(LEAST_GROWING_DAYS, days[0]);
+    const grown = readyWindow(choice, starts, [least, least]);
+    const usual = firstReady(choice, frost, seasonOf(choice, frost, root.from));
+    const season = seasonAfter(dates, usual, grown.from);
+    if (crop.category === 'green-manure') return { clear: season };
+    return withClearing(seasonalHarvest(choice, season, grown, first));
+  }
   if (crop.category === 'green-manure') return { clear: ready };
 
-  const season = harvestSeason(choice);
-  if (season) return seasonalHarvest(crop.harvest.durationDays, season, base.from);
-
   const { durationDays } = crop.harvest;
-  let first = ready;
-  let last = { from: addDays(first.from, durationDays), to: addDays(first.to, durationDays) };
+  let begin = first ?? ready;
+  let end = { from: addDays(begin.from, durationDays), to: addDays(begin.to, durationDays) };
   const frostDay = firstFrostAfter(ground.from, frost);
-  if (withVariety(crop, choice.variety).hardiness === 'tender' && first.from < frostDay) {
-    first = { from: first.from, to: earlier(first.to, frostDay) };
-    last = { from: earlier(last.from, frostDay), to: earlier(last.to, frostDay) };
+  if (withVariety(crop, choice.variety).hardiness === 'tender' && begin.from < frostDay) {
+    begin = first ?? { from: begin.from, to: earlier(begin.to, frostDay) };
+    end = { from: earlier(end.from, frostDay), to: earlier(end.to, frostDay) };
   }
-  return { firstHarvest: first, lastHarvest: last, clear: afterLast(last) };
+  return withClearing({ firstHarvest: begin, lastHarvest: end });
 }
 
-const afterLast = (last: DateWindow): DateWindow => ({ from: last.to, to: addDays(last.to, 7) });
+type Harvests = Required<Pick<Plan, 'firstHarvest' | 'lastHarvest'>>;
+
+/** The bed is cleared within about a week of the last harvest, whenever that turns out to be. */
+const withClearing = ({ firstHarvest, lastHarvest }: Harvests): Plan => ({
+  firstHarvest,
+  lastHarvest,
+  clear: { from: lastHarvest.from, to: addDays(lastHarvest.to, 7) },
+});
+
+/** Even a plant that is old for its pot needs this long in the ground before it crops. */
+const LEAST_DAYS_IN_GROUND = 14;
+
+/** When a crop has had the days it needs, from the earliest start to the latest. */
+function readyWindow(
+  choice: CropChoice,
+  starts: Plan,
+  [soonest, slowest]: readonly [number, number],
+): DateWindow {
+  const stage = maturityStage(choice.crop, starts) ?? 'plantOut';
+  const counted = starts[stage] as DateWindow;
+  const out = starts.plantOut;
+  if (stage === 'plantOut' || !out) {
+    return { from: addDays(counted.from, soonest), to: addDays(counted.to, slowest) };
+  }
+  const age = Math.round(weeksToTransplant(choice.method) * 7);
+  return {
+    from: readyAfterMoving(counted.from, out.from, age, soonest),
+    to: readyAfterMoving(counted.to, out.to, age, slowest),
+  };
+}
+
+/**
+ * Days to harvest from sowing suppose that the plant moves to its bed at the usual age. Time held
+ * in a pot beyond that counts for half, so a crop planted late is late, but not by as much.
+ */
+function readyAfterMoving(
+  sown: ISODate,
+  planted: ISODate,
+  ageDays: number,
+  maturity: number,
+): ISODate {
+  const usual = addDays(sown, ageDays);
+  const remaining = Math.max(LEAST_DAYS_IN_GROUND, maturity - ageDays);
+  const held = Math.min(remaining, Math.max(0, daysBetween(usual, planted)));
+  return addDays(later(usual, planted), remaining - Math.round(held / 2));
+}
 
 /** The first autumn frost to come after a date. */
 export function firstFrostAfter(date: ISODate, frost: FrostDates): ISODate {
@@ -174,38 +280,77 @@ export function maturityStage(
   return crop.maturityFrom === 'transplant' && plan.plantOut ? 'plantOut' : rootStage(plan);
 }
 
-/** A crop that the season brings on still needs about this long to be worth picking. */
+/** A crop that the season brings on still needs about this long before there is much to pick. */
 const LEAST_GROWING_DAYS = 60;
 
-/** The first such season to open after the crop was started. */
-function seasonalHarvest(
-  durationDays: number,
+/**
+ * A way of growing with a harvest season of its own can be a good deal quicker than the crop at
+ * large, as spring-planted garlic is. Its days to maturity then only tell one year from the next.
+ */
+const QUICKEST_SHARE = 0.6;
+
+/** When the start window of `year` opens, and when what was started that day might be ready. */
+function firstReady(choice: CropChoice, frost: FrostDates, year: number) {
+  const { crop, method } = choice;
+  const opened = startWindow(choice, frost, year).from;
+  const inPots =
+    crop.maturityFrom === 'transplant' && isTransplanted(method)
+      ? weeksToTransplant(method) * 7
+      : 0;
+  const growing = maturityDays(choice)[0] * QUICKEST_SHARE;
+  return { opened, ready: addDays(opened, Math.round(inPots + growing)) };
+}
+
+/**
+ * The yearly season in which a start is picked: the first to open after that start's own window
+ * does, and to be open still when a crop from it is ready. A crop started late is picked late in
+ * that same season, unless hardly any of it is left by the time there is something to pick.
+ */
+function seasonAfter(
   dates: readonly [string, string],
-  started: ISODate,
-): Plan {
-  const earliest = addDays(started, LEAST_GROWING_DAYS);
-  const season = [0, 1, 2]
-    .map((n) => yearlyWindow(dates, yearOf(started) + n))
-    .find(({ from }) => from >= earliest) as DateWindow;
+  { opened, ready }: ReturnType<typeof firstReady>,
+  grown: ISODate,
+): DateWindow {
+  for (let year = yearOf(opened); ; year++) {
+    const season = yearlyWindow(dates, year);
+    const enough = Math.min(14, daysBetween(season.from, season.to) / 4);
+    const left = daysBetween(later(ready, grown), season.to);
+    if (season.from >= opened && left >= enough) return season;
+  }
+}
+
+function seasonalHarvest(
+  choice: CropChoice,
+  season: DateWindow,
+  grown: DateWindow,
+  first?: DateWindow,
+): Harvests {
   const length = daysBetween(season.from, season.to);
-  const cropping = Math.min(durationDays, length);
+  const cropping = Math.min(choice.crop.harvest.durationDays, length);
   // Never less than a week of doubt about when it starts, however long it then crops.
   const doubt = Math.min(length, Math.max(7, length - cropping));
-  const last = { from: addDays(season.from, Math.max(cropping, doubt)), to: season.to };
-  return {
-    firstHarvest: { from: season.from, to: addDays(season.from, doubt) },
-    lastHarvest: last,
-    clear: afterLast(last),
-  };
+  const inSeason = (date: ISODate) => earlier(date, season.to);
+  const from = later(season.from, inSeason(grown.from));
+  const begin = first ?? { from, to: later(addDays(season.from, doubt), inSeason(grown.to)) };
+  const end = later(addDays(season.from, Math.max(cropping, doubt)), begin.from);
+  return { firstHarvest: begin, lastHarvest: { from: end, to: later(season.to, end) } };
 }
 
 /** The first yearly harvest once a perennial has had the years it needs to settle. */
-export function firstPerennialHarvest(choice: CropChoice, planted: ISODate): DateWindow | null {
+export function firstPerennialHarvest(
+  choice: CropChoice,
+  planted: ISODate,
+  frost: FrostDates,
+): DateWindow | null {
   const { crop, variety } = choice;
   const seasons = perennialSeasons(crop, variety);
   if (!crop.perennial || seasons.length === 0) return null;
+  // Everything planted in one season comes into crop together, whichever end of it that was.
+  const { open, last } = seasonIn(choice, frost, seasonOf(choice, frost, planted));
+  const isInSeason = open.from <= planted && planted <= addDays(last, LATE_PLANTING_DAYS);
   // Four months of grace, so that a crop planted in August still fruits "a year later" in June.
-  const earliest = addDays(planted, Math.max(0, crop.perennial.yearsToFirstHarvest * 365 - 120));
+  const settling = Math.max(0, crop.perennial.yearsToFirstHarvest * 365 - 120);
+  const earliest = addDays(isInSeason ? open.from : planted, settling);
   const windows = [0, 1].flatMap((n) => seasons.map((w) => yearlyWindow(w, yearOf(earliest) + n)));
   return windows.sort((a, b) => (a.from < b.from ? -1 : 1)).find((w) => w.from >= earliest) ?? null;
 }
@@ -249,8 +394,7 @@ function nextStart(
   slotDays: number,
 ): DateWindow {
   for (let year = yearOf(from) - 1; ; year++) {
-    const open = startWindow(choice, frost, year);
-    const last = lastStartDate(choice, frost, year);
+    const { open, last } = seasonIn(choice, frost, year);
     if (last < from) continue;
     const start = later(open.from, from);
     const isShort = daysBetween(start, open.to) <= SHORT_WINDOW_DAYS && start <= open.to;
@@ -259,67 +403,114 @@ function nextStart(
   }
 }
 
+/** Ground between two crops. */
+export interface Gap {
+  from: ISODate;
+  /** The day it could be free if the crop before it were hurried out (`GroundPeriod.soonest`). */
+  soonest?: ISODate | null | undefined;
+  /** Null = nothing is planned after it. */
+  to: ISODate | null;
+}
+
 export interface GapPlan {
   plan: Plan;
-  /** Days that young plants wait in pots because the ground is not free yet. */
+  /** The day by which the crop before has to make way, when that is sooner than it would. */
+  clearBy: ISODate | null;
+  /** Days that the youngest plants wait in pots, past planting age, for the ground to come free. */
   holdDays: number;
   /** Days that the ground lies empty before this crop goes in. */
   idleDays: number;
-  /** Days that the crop needs beyond the end of the gap. Zero when it fits. */
+  /** About how many days the crop needs beyond the end of the gap. Zero when it fits. */
   overrunDays: number;
 }
 
+/** Bare ground for longer than this is worth hurrying the crop before it for. */
+const LONG_IDLE_DAYS = 28;
+
 /**
- * Fits a crop into ground that is free from one date to another (null = for good), starting plants
- * early enough to be ready when it comes free: "leeks after first early potatoes". Null when the
- * crop cannot go in, or could not be picked, within the gap.
+ * Fits a crop into a gap, starting plants early enough to be ready when the ground comes free:
+ * "leeks after first early potatoes". When it would come free too late, but clearing the crop before
+ * it sooner would do, the plan is for that. Null when the crop cannot go in, or could not be picked,
+ * within the gap.
  */
 export function planForGap(
   choice: CropChoice,
   frost: FrostDates,
-  gap: { from: ISODate; to: ISODate | null },
+  gap: Gap,
   today: ISODate,
 ): GapPlan | null {
-  const free = later(gap.from, today);
-  const lead = isTransplanted(choice.method) ? Math.round(weeksToTransplant(choice.method) * 7) : 0;
+  const fit = fitFrom(choice, frost, gap.from, gap.to, today);
+  if (!gap.soonest || gap.soonest >= gap.from || (fit && fit.idleDays <= LONG_IDLE_DAYS)) {
+    return fit;
+  }
+  const hurried = fitFrom(choice, frost, gap.soonest, gap.to, today);
+  if (!hurried || hurried.idleDays > LONG_IDLE_DAYS) return fit;
+  const ground = hurried.plan.plantOut ?? hurried.plan.sowDirect;
+  return { ...hurried, clearBy: ground ? earlier(ground.from, gap.from) : gap.soonest };
+}
+
+function fitFrom(
+  choice: CropChoice,
+  frost: FrostDates,
+  freeFrom: ISODate,
+  freeTo: ISODate | null,
+  today: ISODate,
+): GapPlan | null {
+  const { method } = choice;
+  const free = later(freeFrom, today);
+  const lead = isTransplanted(method) ? Math.round(weeksToTransplant(method) * 7) : 0;
   const ideal = later(addDays(free, -lead), today);
 
-  // Started a little early and held in pots, when sowing closes before the ideal day.
-  let start: DateWindow | null = null;
+  let start = nextStart(choice, frost, ideal, SLOT_DAYS);
+  let out: DateWindow | undefined;
+  let holdDays = 0;
   if (lead > 0) {
-    for (const year of [yearOf(ideal) - 1, yearOf(ideal)]) {
-      const last = lastStartDate(choice, frost, year);
-      const held = daysBetween(last, ideal);
-      if (held > 0 && held <= MAX_HOLD_DAYS && last >= today) {
-        start = { from: later(addDays(last, -7), today), to: last };
-      }
+    // Sowing may close before the ideal day. Then sow at the last moment, and let the plants wait.
+    const held = lastSowingToHold(choice, frost, ideal, lead);
+    if (held && held >= today && start.from > ideal) {
+      start = { from: later(addDays(held, -7), today), to: held };
+      holdDays = daysBetween(addDays(held, lead), free);
     }
   }
-  start ??= nextStart(choice, frost, ideal, SLOT_DAYS);
-
-  let plan = planFrom(choice, start, frost);
-  let holdDays = 0;
-  if (plan.plantOut && lead > 0 && plan.plantOut.from < free) {
-    holdDays = daysBetween(plan.plantOut.from, free);
-    const out = { from: free, to: later(plan.plantOut.to, addDays(free, 7)) };
-    plan = planFrom(choice, start, frost, out);
+  const natural = planFrom(choice, start, frost);
+  if (lead > 0 && natural.plantOut && natural.plantOut.from < free) {
+    out = { from: free, to: later(natural.plantOut.to, addDays(free, 7)) };
   }
+  const plan = out ? planFrom(choice, start, frost, out) : natural;
+
   const ground = plan.plantOut ?? plan.sowDirect;
   if (!ground) return null;
-  if (gap.to !== null) {
+  if (freeTo !== null) {
     const picked = plan.firstHarvest ?? plan.clear;
-    if (ground.from > gap.to || !picked || picked.from > gap.to) return null;
+    if (ground.from > freeTo || !picked || picked.from > freeTo) return null;
   }
   if (!cropsBeforeFrost(choice, plan, frost)) return null;
-  const end = plan.clear?.to;
+  const end = plan.clear && midpoint(plan.clear);
   return {
     plan,
+    clearBy: null,
     holdDays,
     idleDays: Math.max(0, daysBetween(free, ground.from)),
     overrunDays:
-      gap.to === null ? 0 : end === undefined ? Infinity : Math.max(0, daysBetween(gap.to, end)),
+      freeTo === null ? 0 : end === undefined ? Infinity : Math.max(0, daysBetween(freeTo, end)),
   };
 }
+
+/** The last day for sowing plants that are to wait for the ground, or null if they could not. */
+function lastSowingToHold(
+  choice: CropChoice,
+  frost: FrostDates,
+  ideal: ISODate,
+  lead: number,
+): ISODate | null {
+  const years = [yearOf(ideal), yearOf(ideal) - 1];
+  const last = years.map((y) => lastStartDate(choice, frost, y)).find((date) => date < ideal);
+  return last && daysBetween(last, ideal) <= maxHoldDays(lead) ? last : null;
+}
+
+/** The middle of a window: when something will probably happen. */
+export const midpoint = ({ from, to }: DateWindow): ISODate =>
+  addDays(from, Math.floor(daysBetween(from, to) / 2));
 
 /** False when a tender crop would meet the first autumn frost before it gives anything. */
 export function cropsBeforeFrost(choice: CropChoice, plan: Plan, frost: FrostDates): boolean {

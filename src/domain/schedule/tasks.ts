@@ -17,6 +17,7 @@ import type {
 import { later, yearlyWindow } from './anchors';
 import {
   firstStage,
+  isDugUp,
   isLifted,
   isPerennial,
   isPlantedDormant,
@@ -45,6 +46,8 @@ type TaskPlanting = Pick<
 const CARE_LINGER_DAYS = 14;
 const CARE_WINDOW_DAYS = 10;
 
+/** Leeks and roots stand until they are wanted, so there is no hurry between one and the next. */
+const LIFT_EVERY_DAYS = 14;
 /** Days between pickings, by how the crop is harvested. */
 const PICK_EVERY: Record<Crop['harvest']['style'], number> = {
   'pick-over': 3,
@@ -127,7 +130,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       kind: KIND[stage],
       title: titleOf(stage, noun, planting, crop),
       window: due,
-      reasons: stageReasons(planting, stage, e),
+      reasons: stageReasons(planting, stage, e, ctx.today),
       action: { stage },
     };
     const waitFor = due.from <= ctx.today ? reasonsToWait(planting, stage, ctx) : null;
@@ -170,12 +173,36 @@ function titleOf(stage: StageKey, noun: string, planting: TaskPlanting, crop: Cr
   }
 }
 
+/** Nobody needs telling that a crop is a day or two behind. */
+const isNotable = (driftDays: number) => Math.abs(driftDays) >= 3;
+
+/** How the kitchen's share leaves the plant, where it is not simply picked. */
+const HARVEST_VERB: Partial<Record<Crop['glyph'], string>> = {
+  salad: 'Cut',
+  brassica: 'Cut',
+  herb: 'Cut',
+  flower: 'Cut',
+  asparagus: 'Cut',
+  artichoke: 'Cut',
+  rhubarb: 'Pull',
+};
+
 function harvestTitle(noun: string, crop: Crop): string {
-  if (isLifted(crop) && crop.glyph !== 'salad') return `Lift ${noun}`;
-  return crop.harvest.style === 'pick-over' ? `Pick ${noun}` : `Cut ${noun}`;
+  const isWholeSquash = crop.glyph === 'cucurbit' && crop.harvest.style !== 'pick-over';
+  const verb = isDugUp(crop)
+    ? 'Lift'
+    : isWholeSquash
+      ? 'Cut'
+      : (HARVEST_VERB[crop.glyph] ?? 'Pick');
+  return `${verb} ${noun}`;
 }
 
-function stageReasons(planting: TaskPlanting, stage: StageKey, e: Expectation): Reason[] {
+function stageReasons(
+  planting: TaskPlanting,
+  stage: StageKey,
+  e: Expectation,
+  today: ISODate,
+): Reason[] {
   const reasons: Reason[] = [];
   const planned = planting.plan[stage];
   const due = e.get(stage)?.due;
@@ -190,7 +217,11 @@ function stageReasons(planting: TaskPlanting, stage: StageKey, e: Expectation): 
   } else if (stage !== 'clear' && due) {
     reasons.push({ kind: 'season', note: `Best done ${formatRange(due)} here` });
   }
-  if (drift !== 0) reasons.push({ kind: 'drift', days: drift, plantingId: planting.id });
+  const hardening = stage === 'plantOut' ? e.get('hardenOff') : undefined;
+  if (hardening && hardening.state !== 'done' && hardening.due.from <= today) {
+    reasons.push({ kind: 'text', text: 'They have not been logged as hardening off' });
+  }
+  if (isNotable(drift)) reasons.push({ kind: 'drift', days: drift, plantingId: planting.id });
   return reasons;
 }
 
@@ -210,7 +241,10 @@ const COVER_WARMTH_C: Record<Cover, number> = {
   greenhouse: 2,
 };
 
-/** The soil temperature that seeds feel: the mean of the last five days, or null without data. */
+/**
+ * The soil temperature that seeds feel: the mean of the last five days, or null without data. To a
+ * tenth of a degree, as it is shown, so that a job never waits for a number that it has reached.
+ */
 function recentSoilTemp(weather: readonly WeatherDay[], today: ISODate): number | null {
   return meanSoilTemp(weather, addDays(today, -4), today);
 }
@@ -219,7 +253,8 @@ function meanSoilTemp(weather: readonly WeatherDay[], from: ISODate, to: ISODate
   const temps = weather.flatMap((d) =>
     d.date >= from && d.date <= to && d.soilTemp6cmC !== undefined ? [d.soilTemp6cmC] : [],
   );
-  return temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
+  if (temps.length === 0) return null;
+  return Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10;
 }
 
 const nightC = (day: WeatherDay) => day.night?.minC ?? day.tMinC;
@@ -251,7 +286,7 @@ function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext
   if (needC !== undefined && nowC !== null) {
     const aheadC = meanSoilTemp(weather, addDays(today, 1), addDays(today, 5)) ?? nowC;
     const isWarm = nowC >= needC && aheadC >= needC - 1;
-    const c = Math.round(Math.min(nowC, isWarm ? nowC : aheadC) * 10) / 10;
+    const c = isWarm ? nowC : Math.min(nowC, aheadC);
     (isWarm ? gate.clears : gate.blocks).push({ kind: 'soil-temp', c, needC });
   }
 
@@ -291,16 +326,16 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
       reasons: [
         ...signs,
         { kind: 'season', note: `First harvest expected ${formatRange(first.expected)}` },
-        ...(e.driftDays === 0
-          ? []
-          : [{ kind: 'drift' as const, days: e.driftDays, plantingId: planting.id }]),
+        ...(isNotable(e.driftDays)
+          ? [{ kind: 'drift' as const, days: e.driftDays, plantingId: planting.id }]
+          : []),
       ],
       action: { stage: 'firstHarvest' },
     };
   }
   // A new job every few days, so that ticking one off does not silence the rest of the season.
   const picked = ctx.lastPicked ?? first.expected.from;
-  const every = PICK_EVERY[crop.harvest.style];
+  const every = isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style];
   const rounds = Math.max(1, Math.floor(daysBetween(picked, ctx.today) / every));
   const from = addDays(picked, rounds * every);
   if (from > until) return null;
@@ -320,6 +355,16 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/** Numbers the second and later jobs of the same name, so that ticking one leaves the others. */
+function distinctKeys(tasks: Task[]): Task[] {
+  const seen = new Map<string, number>();
+  return tasks.map((task) => {
+    const n = (seen.get(task.key) ?? 0) + 1;
+    seen.set(task.key, n);
+    return n === 1 ? task : { ...task, key: `${task.key}:${n}` };
+  });
+}
+
 /** The stage to count from, or the nearest one that this way of growing has. */
 function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
   const near: Partial<Record<StageKey, StageKey[]>> = {
@@ -337,24 +382,23 @@ function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
 }
 
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
-  return ctx.crop.care.flatMap((care): Task[] => {
+  const tasks = ctx.crop.care.flatMap((care): Task[] => {
     const anchor = anchorFor(e, care.afterStage);
     if (!anchor) return [];
     const from = addDays(anchor.from, care.offsetDays);
-    const when = { from, to: addDays(from, CARE_WINDOW_DAYS) };
-    if (addDays(when.to, CARE_LINGER_DAYS) < ctx.today) return [];
     return [
       {
         key: `${planting.id}:care:${slug(care.name)}`,
         kind: 'care',
         title: care.name,
-        window: when,
+        window: { from, to: addDays(from, CARE_WINDOW_DAYS) },
         plantingId: planting.id,
         ...bedOf(planting),
         reasons: care.note ? [{ kind: 'text', text: care.note }] : [],
       },
     ];
   });
+  return distinctKeys(tasks).filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
 }
 
 const SATISFIED_BY: Record<Crop['protection'][number]['type'], readonly Cover[]> = {
@@ -376,22 +420,30 @@ const PROTECT_VERB: Record<Crop['protection'][number]['type'], (noun: string) =>
 function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const cover = ctx.bed?.cover ?? 'open';
   const inGround: StageKey = e.get('plantOut') ? 'plantOut' : 'sowDirect';
-  return ctx.crop.protection.flatMap((p): Task[] => {
-    if (SATISFIED_BY[p.type].includes(cover)) return [];
+  // One job for each cover, however many pests it keeps off.
+  const tasks = new Map<string, Task>();
+  for (const p of ctx.crop.protection) {
+    if (SATISFIED_BY[p.type].includes(cover)) continue;
     const when = anchorFor(e, p.fromStage ?? inGround);
-    if (!when || addDays(when.to, CARE_LINGER_DAYS) < ctx.today) return [];
-    return [
-      {
-        key: `${planting.id}:protect:${p.type}`,
-        kind: 'protect',
-        title: PROTECT_VERB[p.type](cropNoun(ctx.crop)),
-        window: when,
-        plantingId: planting.id,
-        ...bedOf(planting),
-        reasons: [{ kind: 'text', text: p.why }],
-      },
-    ];
-  });
+    if (!when || addDays(when.to, CARE_LINGER_DAYS) < ctx.today) continue;
+    const why: Reason = { kind: 'text', text: p.why };
+    const same = tasks.get(p.type);
+    if (same) {
+      same.reasons.push(why);
+      if (when.from < same.window.from) same.window = when;
+      continue;
+    }
+    tasks.set(p.type, {
+      key: `${planting.id}:protect:${p.type}`,
+      kind: 'protect',
+      title: PROTECT_VERB[p.type](cropNoun(ctx.crop)),
+      window: when,
+      plantingId: planting.id,
+      ...bedOf(planting),
+      reasons: [why],
+    });
+  }
+  return [...tasks.values()];
 }
 
 // ── Every year ───────────────────────────────────────────────────────────────
@@ -438,7 +490,7 @@ function yearlyTasks(
         ...owner,
         key: `${id}:harvest:${when.from}`,
         kind: 'harvest',
-        title: `Pick ${cropNoun(crop)}`,
+        title: harvestTitle(cropNoun(crop), crop),
         window: when,
         reasons: [
           ...(crop.harvest.readyWhen
