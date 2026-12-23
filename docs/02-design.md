@@ -1,6 +1,6 @@
 # 02. Experience and visual design
 
-Read with [`research/04-ux-and-visual-design.md`](research/04-ux-and-visual-design.md), which holds the evidence and the sources. This document is the decision. A living visual reference is in [`design/concept.html`](design/concept.html), drawn with the owner's real layout.
+Read with [`research/04-ux-and-visual-design.md`](research/04-ux-and-visual-design.md), which holds the evidence and the sources for the flows, and [`research/13-visual-identity.md`](research/13-visual-identity.md), which holds them for the look. This document is the decision. A living visual reference is in [`design/concept.html`](design/concept.html), drawn with the owner's real layout.
 
 ## 1. Design goals
 
@@ -32,7 +32,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 - Tap a bed, tree or structure: it is highlighted and the bottom sheet opens at its peek height. The map pans so the selection stays visible above the sheet.
 - Long-press a bed: quick actions (Watered, Log harvest, Add note, Report problem).
 - Labels: one short label per bed, placed inside the bed, hidden when it would not fit at the current zoom. Labels must never cover neighbouring beds. (The owner's previous tool fails at exactly this.)
-- Level of detail: individual plant glyphs when a plant is at least about 12 px across; otherwise a tinted crop swatch with the crop name.
+- Level of detail: individual plant glyphs when a plant is at least about 12 px across; otherwise the bed's rows are drawn as drills (§5.2).
 
 ### 3.2 Edit mode
 
@@ -50,10 +50,10 @@ Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "
 
 ### 3.3 Layers and time
 
-- **Layer chips** (one at a time): Natural, Moisture, Rotation, Soil, Sun, Harvest, Gaps. Turning a layer on desaturates the base art so the data reads. A legend strip is always visible while a layer is on.
+- **Layer chips** (one at a time): Natural, Moisture, Rotation, Soil, Sun, Harvest, Gaps. Turning a layer on replaces each bed's soil with one flat colour for its state and reduces plants to drills (§5.2). A legend strip is always visible while a layer is on.
 - Nothing is encoded by colour alone. Moisture pairs a blue ramp with a droplet gauge and a word. Rotation pairs colour-blind-safe colours with a family letter and pattern.
 - Influence zones (tree canopy, root zone, hedge strip, rain shadow) are drawn faintly when a tree or an affected bed is selected, and always in the Moisture and Sun layers.
-- **Season scrubber** above the tab bar: a twelve-month ruler with week snapping, frost-risk bands and a "Today" pill. Dragging redraws every bed for that date with crops at the right growth stage. Past dates show what was logged; future dates show the plan, drawn slightly lighter. A year switcher sits at its left end, and "ghost last year" prints last year's family letter faintly in each bed.
+- **Season scrubber** above the tab bar: a twelve-month ruler with week snapping, frost-risk bands and a flag for the date. Dragging redraws every bed for that date with crops at the right growth stage. Past dates show what was logged; future dates show the plan, and the flag says so ("Plan, 12 Sep"). A year switcher sits at its left end, and "ghost last year" prints last year's family letter faintly in each bed.
 
 ### 3.4 Structures
 
@@ -131,29 +131,47 @@ The Plan tab has a segmented control: Timeline, Calendar, Rotation, Gaps, Crops.
 
 ## 5. Visual design: "Living Plot"
 
-A soft, top-down, hand-painted miniature of the plot. Flat shapes, subtle grain, soft shadows from a single sun direction. The interface chrome is quiet (parchment, ink, one green) so the map carries the colour.
+The evidence, the audit of the first design and the typeface tests are in [`research/13-visual-identity.md`](research/13-visual-identity.md).
+
+An allotment already has a graphic language, and it is a printed one: the cropping plan, the seed packet, the plant label and the job list in the shed. All four are flat ink on a plain ground, and all four were made to be read outdoors with soil on your hands. Living Plot is those four things made live. It borrows their structure and none of their age: no faded paper, no worn textures, no ornaments.
+
+The app is used in full sun, in one hand. Sunlight squeezes every pair of colours towards the same small contrast, so what survives is what is furthest apart in lightness and is drawn large and thick. The rules below follow from that as much as from the look.
+
+**Seven rules.** Every screen is judged against them (§7).
+
+1. **Print, not glass.** Flat opaque inks on a white ground. No gradients, blur, glow, translucent panels or soft shadows. A tree's canopy is the one thing drawn see-through, because the beds under it matter.
+2. **One ink for words.** Text is `--ink`. A softer second ink, `--ink-muted`, is allowed for supporting sentences and a test holds it above 7 to 1. There is no grey text. Rank comes from size, weight and position.
+3. **Ruled, not boxed.** A section starts under an ink rule with its heading. Rows are divided by a line. Nothing sits in a rounded card. Outlines are kept for things that can be pressed and for labels.
+4. **Shape says what a thing is.** A fact is written on a pointed plant **label**. A state is a rectangular **stamp**. An action is a **block**. A quiet state is outlined; a state that asks for action is solid. The difference still reads with all colour removed.
+5. **Colour means something.** Green is "do this": primary actions, the active tab, done. Blue is water. Yellow is "soon". Red is "today" or a problem. The thing that is chosen is ink reversed out to white. Colour is never decoration and never the only signal.
+6. **The plot is the picture.** The map is where the colour and the drawing are, and the only place boldness is spent. Everything around it is plain, sturdy and quiet. A crop is always shown by its own drawing on a square of soil, never by an emoji or a stock icon.
+7. **Words do the work.** Whole short sentences ("3 mm of rain in 9 days against 31 mm lost"), not facts joined by dots. No capitals for labels, no label above a heading, no emoji.
 
 ### 5.1 Tokens
 
-Colours (light theme; contrast ratios against parchment are in the research doc).
+`src/ui/tokens.css` holds the values, and `tokens.test.ts` holds them to the rules and keeps the concept page's values equal to them. The light theme is shown. Every theme defines the same names.
 
-| Token | Hex | Use |
+| Token | Light | Use |
 |---|---|---|
-| `--parchment` | `#F6F1E7` | App background |
-| `--surface` | `#FFFDF8` | Cards and sheets |
-| `--ink` | `#1F2A22` | Text |
-| `--ink-muted` | `#5A6B5E` | Secondary text |
-| `--leaf` | `#2F6B3C` | Primary actions, "done" |
-| `--leaf-soft` | `#DDEBD9` | Selected chips, tints |
-| `--water` | `#1F6FA8` | Water state, watering actions |
-| `--water-deep` | `#0B3C5D` | Water text |
-| `--amber` | `#9A4B00` | Warnings ("water soon", frost watch) |
-| `--alert` | `#B3261E` | Problems, "water today", frost tonight |
-| `--line` | `#E3DCCB` | Hairlines |
+| `--ground` | `#FFFFFF` | The page. `--surface` (sheets and dialogs) is the same white: one paper. `--parchment` is the old name of `--ground`, kept until nothing uses it |
+| `--wash` | `#EEF1EC` | Pressed and resting fills behind controls. Never the only sign of a state |
+| `--ink` | `#0E1A14` | Words, rules, outlines |
+| `--ink-muted` | `#3B4A41` | Supporting sentences. 9 to 1 on white |
+| `--leaf` | `#1F5A3A` | "Do this": primary blocks, the active tab, ticked boxes. Text on it is `--on-leaf` |
+| `--water` | `#1259B5` | Water: watering actions, rain, the drop. `--water-deep` is water text on `--water-soft` |
+| `--caution` | `#F2A100` | "Soon": the solid fill of a Water soon stamp, with `--on-caution` text. It always keeps an ink outline, because yellow has no edge on white |
+| `--amber` | `#7A4400` | The same warning as text or an icon on white |
+| `--alert` | `#C0221A` | "Today", problems, frost tonight. Text on it is `--on-alert` |
+| `--rule`, `--control-line` | `#0E1A14` | Section rules and the outlines of controls, drawn at `--stroke` |
+| `--line` | `#8A958E` | The line between rows that spacing already separates. It never carries meaning |
+| `--stroke` | `2px` | The thinnest line that carries meaning. 3 px in Bright sun |
+| `--weight-text` | `400` | The weight of running text. 500 in Bright sun |
+| `--shadow-card` | `none` | There are no soft shadows. `--shadow-sheet` is a hard ink rule along the top of a sheet |
+| `--leaf-soft`, `--water-soft`, `--amber-soft`, `--alert-soft` | pale tints | Kept for the kit until it is restyled. A tint is never how a state is told |
 
-Map-only fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity. Moisture ramp `--moist-wet` `#0B3C5D`, `--moist-fine` `#3F86BB`, `--moist-soon` `#D08A2E`, `--moist-today` `#B3261E`. Dark-theme values use the same token names.
+Dark theme: ground `#0F1512`, ink `#EEF3EE`, leaf `#8FD9A8`, water `#8FBCFF`, caution `#FFC24A`, alert `#FF8F80`, with dark text on the solid colours. **Bright sun**: pure white and pure black, a darker green, blue and red, `--stroke` at 3 px and running text at weight 500. Bright sun is a light theme and stays one, because light grounds read better in glare.
 
-Dark theme: night `#121A15`, surface `#1B2620`, text `#E8EFE6`, leaf `#7FCB8B`, water `#6DB7E8`, amber `#F0B354`, alert `#FF8A80`. A separate "Bright sun" theme uses pure white, near-black text and heavier strokes.
+Map fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `gravel` `#B9B5A9`, `paving` `#C8C2B4`, `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity, and `shadow`, one flat tone. New with this design: `key` `#0E1A14`, the line round built things, and `plate` `#FFFFFF` with `plate-ink` `#0E1A14`, for names on the map. `label` and `label-halo` now give dark text with a white edge, and go when the map draws plates. Moisture: `--moist-wet` `#0A2E63`, `--moist-fine` `#3F86BB`, `--moist-soon` `#F2A100`, `--moist-today` `#C0221A`.
 
 Rotation groups use the Okabe–Ito set, each with a letter and a token:
 
@@ -170,15 +188,39 @@ Rotation groups use the Okabe–Ito set, each with a letter and a token:
 | flexible | F | `--rot-flexible` | `#8A8F87` (hatched) |
 | green-manure | G | `--rot-green-manure` | `#7A9A3A` (stippled; mustard counts as brassica, clover and tares as legume) |
 
-Type: **Fraunces** (headings, large numerals) and **Figtree** (interface text, tabular numerals), both open-licence and self-hosted. Body text is 16 px minimum, labels 13 px minimum.
+**Type.** Two faces, both open-licence and self-hosted.
 
-Shape and motion: 16 px card radius, 12 px control radius, 4 px spacing grid. Interface transitions 150 to 250 ms ease-out, growth morphs 400 ms. Everything respects `prefers-reduced-motion` and an in-app "Calm" switch.
+- **Besley**, bold, is the voice: screen titles, section headings, the name at the top of a sheet and large figures. It is a Clarendon, the sturdy slab serif of seed packets and show posters. Never smaller than 20 px, never italic, never in capitals. It always uses its own proportional figures: the font draws its bold tabular zero at the wrong weight, so `index.css` turns tabular figures off for headings and for the `font-display` class.
+- **Fira Sans** is the workhorse: everything else. 400 for sentences, 700 for names, labels and buttons, italic only for botanical names. Its zero cannot be read as a letter, its I, l and 1 all differ, and its figures are tabular so that columns line up.
 
-Icons: Lucide for the interface. Plants and map objects are our own procedural art (§5.2).
+| Class | Size / line, px | Use |
+|---|---|---|
+| `text-label` | 14 / 18 | Bold only: tab labels and names on map plates. The smallest type in the app |
+| `text-small` | 15 / 21 | Supporting sentences. Bold on labels, stamps and small blocks |
+| `text-body` | 17 / 24 | Running text and list rows |
+| `text-lead` | 20 / 26 | The one sentence a screen opens with |
+| `text-heading` | 24 / 30 | Section headings, in Besley |
+| `text-title` | 30 / 36 | Screen titles, in Besley |
+| `text-numeral` | 40 / 44 | Large figures, in Besley |
+
+Text is left-aligned. No capitals, no letter-spacing, no centred paragraphs. A fact that must be read at a glance, such as a state or an amount to water, is bold on a stamp or a figure of 24 px or more.
+
+**Shape.** Corners go by role, not one radius everywhere: `rounded-control` and `rounded-card` are 6 px (blocks, fields, dialogs), `rounded-tag` is 3 px (stamps, tick boxes), `rounded-sheet` is 0 because a sheet is a sheet of paper, and `rounded-full` is only for things that are round, such as a radio button or a water butt. Nothing is pill-shaped. A line that carries meaning is `--stroke` thick. Spacing is on a 4 px grid.
+
+**Motion.** Interface transitions 150 to 250 ms ease-out, growth morphs 400 ms. Motion only answers an action or shows time passing on the scrubber: no entrance animations, no hover lifts, no pulsing. Everything respects `prefers-reduced-motion` and an in-app "Calm" switch.
+
+**Icons.** The app's own actions and tabs (water, plant, log, condition, the four tabs, frost, the drop that empties) get our own icons: 24 px, strokes of about 2.4 px, with solid parts so that they hold in glare. Lucide is kept for ordinary utility icons (close, back, search, settings), drawn at a stroke of 2.5. No emoji anywhere. Plants and map objects are our own procedural art (§5.2).
 
 ### 5.2 Map art
 
-- **Beds**: rounded soil shapes. Raised beds have a timber edge. Soil tone carries moisture (darker when wet, paler with fine cracks when dry) and texture carries condition (manured is darker with flecks, mulched has straw dashes, covered has a fabric weave, weedy has scattered tufts). A droplet badge repeats the moisture state so tone is never the only signal.
+The map is drawn as a printed plan that happens to be alive.
+
+- **Two kinds of thing, drawn two ways.** Built things (the boards of a bed, a shed, a butt, a paved path) have square corners and an ink key line in `--map-key`, about 1.2 px on screen at any zoom and half as thick again in Bright sun. Living things (plants, trees, hedges, grass) are flat cut shapes in two or three tones with no outline.
+- **Flat.** No gradients, grain, blur or filters. Texture is a few printed marks in a second tone (tufts on grass, flecks on woodchip, scallops on a hedge, joints in slabs), sparse enough to stay quiet at fit zoom. Textures are small pre-rendered tiles scaled in world units. There is a "textures off" setting.
+- **Shadows** are one flat tone, `--map-shadow`, hard-edged and offset to a single sun direction. Canopies cast one too.
+- **Beds**: a timber edge with the key line, then soil. Soil tone carries moisture (darker when wet, paler when dry) and texture carries condition (manured has darker flecks, mulched has straw dashes, covered has an open mesh hatch in the plate colour, weedy has scattered tufts). Tone is never the only signal, because the bed's plate carries the state. A bed's edge always comes from its boards and key line, never from its fill: dry soil and woodchip are close in lightness.
+- **Names sit on plates.** A bed's name is on a white plate (`--map-plate` with the key line, text in `--map-plate-ink` at `text-label`) at the top left of the bed, like a label pushed into the soil. There is never text on soil, grass or leaves, and never a halo. Plates draw above canopies. A plate is hidden when it would not fit (§3.1).
+- **The state square.** A square joined to the end of the plate carries the bed's water state as a drop that empties: full for Wet, two thirds for Fine, one third for Water soon, empty for Water today. Wet and Fine are a blue drop on the plate colour. Water soon is an ink drop on solid yellow. Water today is a white drop on solid red. Fill, level and colour all change, so the state reads without colour.
 - **Plants**: a glyph grammar per family, drawn top-down at true spacing, in five growth stages (seed dot, seedling, juvenile, mature, fruiting or bolting). Variation comes from a random seed fixed per planting so rows look organic but never flicker.
 
 | Family | Glyph archetype |
@@ -197,21 +239,100 @@ Icons: Lucide for the interface. Plants and map objects are our own procedural a
 | Trees | Translucent seasonal canopy (bare, blossom, leaf, fruit, autumn) with trunk dot and a dashed root-zone ring |
 | Green manure | Even fine stipple across the area |
 
-- **Ground**: grass with tuft marks, woodchip paths with flecks, slabs with joints. Textures are small pre-rendered tiles scaled in world units. There is a "textures off" setting.
-- **Structures**: roofs seen from above with a ridge line and shadow; water butts as lidded circles with a level arc; compost bays as slatted squares.
-- **Ambience** (Release 2): time-of-day tint, drifting cloud shadows, rain streaks, frost sparkle, lit shed window at night, seasonal trees. Limited to one lightweight layer and paused when the tab is hidden.
+- **Level of detail.** Plants are drawn one by one when a plant is about 12 px or more across. Below that the bed shows its **drills**, as a cropping plan does: a line along each row in the crop's deep tone, with dashes in its pale tone, at the true row spacing. A bed never falls back to a tinted swatch.
+- **Not yet real is dashed.** An empty bed shows a dashed outline in the plate colour. A proposed planting (Draft my plan) is drawn as dashed drills with a dashed plate, and accepting it inks it in. The plan for a future date is drawn exactly like the record of a past one, and the scrubber's flag says which it is ("Plan, 12 Sep").
+- **Selection** is a string line: `--map-key` dashes over a `--map-selection` casing, with a peg at each corner. Never a glow.
+- **Influence zones** (root zones, shade, rain shadow) are dashed rings or open hatches in `--water` or `--map-key`, never fills.
+- **Layers.** Turning on a layer replaces each bed's soil with one flat colour for its state and reduces plants to drills. The plate still tells the state, and the key above the map is made of the same stamps as the rest of the app.
+- **Plan furniture**: a north point, and a scale bar in alternating ink and plate, as on a printed plan.
+- **Structures**: roofs seen from above with a ridge line and a flat shadow; water butts as lidded circles with a level arc; compost bays as slatted squares. All key-lined.
+- **Ambience** (Release 2): seasonal trees, rain as short flat strokes, frost as pale marks on the beds, a lit shed window at night, cloud shadows as flat shapes. Any tint is flat, and all of it is off in Bright sun. Limited to one lightweight layer and paused when the tab is hidden.
 
 ### 5.3 Components
 
-Buttons (primary, secondary, quiet, destructive), chips (filter, choice, status), cards, list rows (56 px on Today), bottom sheet, dialog, toast with undo, stepper, segmented control, date picker (native), search field, tabs, legend strip, timeline bar, droplet gauge, state badge, empty state. Each component lives in `src/ui/` with its states documented in a single gallery route (`#/dev/gallery`) used for visual checks.
+The kit in `src/ui/` carries the look, so a screen built from it has the look without its author choosing it. Each component's states are shown in the gallery route (`#/dev/gallery`), which is used for visual checks.
+
+| Component | What it is for | Drawn as |
+|---|---|---|
+| **Label** | A fact about a bed, crop or packet: "Manured in November", "Onion family", "3 years since brassicas" | A pointed tag with an ink outline at `--stroke`, a white fill and `text-small` bold. Not pressable |
+| **Stamp** | A state in a word, with its icon: "Water today", "Fine", "Firm", "Test first" | A rectangle, `rounded-tag`, at least 36 px high. Quiet states have an ink outline on white. States that ask for action are solid `--caution` with an ink outline, or solid `--alert` |
+| **Block** | An action | Primary: solid `--leaf`. Water actions: solid `--water`. Others: white with a `--control-line` outline. `rounded-control`, 48 px high or more, and 64 px for the row of main actions on a sheet, with the icon above the word |
+| **Choice strip** | Pick one of a few: layers, Plan views, amounts | Joined blocks that share their outlines. The chosen one is ink reversed to white. It scrolls sideways when it does not fit |
+| **Tick box** | Mark a job done | A 28 px square with a 2.5 px ink outline in a 48 px target. Ticked: solid `--leaf` with a white tick |
+| **Section** | A group on a screen | An ink rule at `--stroke`, then a Besley heading. No box, no fill, no shadow |
+| **Row** | One item in a list | At least 56 px high. The name on the left in bold, a figure on the right, a stamp at the far right. A `--line` between rows |
+| **Sheet** | The bottom sheet | White and square-topped, with a hard ink rule along its top edge and a short ink bar as the handle |
+| **Tab bar** | The four tabs | White, under the same hard ink rule as a sheet. Each tab is an icon over its label in `text-label` bold. The active tab is a solid `--leaf` block |
+| **Month strip** | The year at a glance, and the season scrubber | Twelve ruled boxes, J to D. Frost risk is a hatched band along the foot of the months it covers, never behind the letters. The date is an ink flag on a line |
+| **Balance bars** | Amounts that only mean something together, such as rain against loss | Bars on one shared scale, each with its figure and its word. Used in place of a row of big-number tiles |
+| **Crop tile** | The picture of a crop wherever one is needed | A key-lined square of soil with the crop's own glyph on it |
+| **Notice** | Something to know: frost tonight, blight weather | Urgent: a full-width solid `--alert` block. Otherwise a section with an icon. Never a card with a coloured stripe down one side |
+| **Toast** | A confirmation with Undo | Ink reversed to white, with the action in bold |
+| **Dialog and field** | | White with a `--control-line` outline at `--stroke`. Fields are 48 px high with their label above in `text-small` bold |
+| **Empty state** | | One sentence and one block |
+
+Buttons also come as quiet (text only, underlined) and destructive (outlined in `--alert`). The stepper, date picker (native), search field, timeline bar and droplet gauge are built from the same parts.
+
+Sections 3 and 4 were written before this vocabulary. Read their words as follows.
+
+| Where they say | Build |
+|---|---|
+| A chip that filters or picks: layer chips, condition chips, severity chips, amount chips | A choice strip, or a grid of outlined blocks when there are many |
+| A chip or badge that states a fact: crop chips, condition badges, reason chips | Labels |
+| A state badge or a pill | A stamp |
+| A card | A section, or a notice |
+| "Tinted", "faintly", "slightly lighter" | Outlined, dashed or hatched. A state is never told by a tint |
+| A red corner flag on a bed | A solid `--alert` square on the bed's plate |
+
+The four seed states, when they arrive: Good and Use this year are outlined, and Test first and Replace are solid yellow, each with its own word and icon. Red is kept for today and for problems, so that it stays rare.
 
 ### 5.4 Words
 
 Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log harvest"). States as words people use: Wet, Fine, Water soon, Water today. Dates as "Thu 14 May" and ranges as "late Jul to Oct". Say "about" for estimates. Empty states do a job: "Nothing to do today. Next: sow broad beans in 9 days."
 
+Write whole short sentences. No middle dots joining facts, no arrows on buttons or links, no emoji, no capitals for emphasis. A number always has its unit and its noun: "4 cans", "3 mm of rain".
+
+### 5.5 Defaults we refuse
+
+Generated interfaces drift to the same few looks, and the first version of this design was one of them (research 13). Each line is a default this app does not use, with what to use instead. A reviewer checks screenshots against this list.
+
+| Refused | Use instead |
+|---|---|
+| A cream or beige paper ground | White `--ground` |
+| A fine, high-contrast serif for headings; an italic or coloured word for emphasis | Besley bold, upright, in one ink |
+| A geometric sans chosen by habit | Fira Sans |
+| Pill-shaped chips and badges | Labels, stamps and choice strips |
+| A pale tint with coloured text as a status | An outlined or solid stamp |
+| Rounded cards with a hairline and a soft shadow; cards inside cards; grids of identical cards | Sections and rows |
+| Grey secondary text | `--ink-muted` at most, with size or weight for rank |
+| A row of big numbers with small labels | A sentence, or balance bars |
+| Emoji as icons | Our icons, or the crop's glyph |
+| Facts joined by middle dots | A sentence |
+| Capital-letter labels with wide spacing; a small label above a heading | A plain heading in sentence case |
+| Gradients, glows, glass, blur, translucent panels | Flat opaque fills |
+| Soft drop shadows; a hard offset shadow on a control | No shadow in the interface. Cast shadows belong to the map |
+| One-pixel hairlines that carry structure | Ink rules at `--stroke` |
+| A coloured stripe down one side of a card | A solid block, or nothing |
+| One corner radius on everything | Corners by role (§5.1) |
+| Thin outline icons at stock weight | Heavier strokes with solid parts |
+| An arrow on every link or button | A verb |
+| Sections that fade or slide in; hover lifts; pulsing dots; bouncy easing | Motion only in answer to an action |
+| A monospace face for figures | Fira Sans, whose figures are tabular |
+| Text over a photo, a texture or a pattern | Text on a plate or on the ground |
+
+The opposite failure is as common, so it is refused too: thick black borders on everything, offset shadows, rotated sticker badges and loud blocks of colour used as decoration. Here outlines are for things that can be pressed and for labels, content is ruled and not boxed, and colour appears only where it means something.
+
+### 5.6 Designing a new screen
+
+1. Start from the words: what must be read, and in what order, by someone standing at the plot.
+2. Build it from §5.3. If a new shape seems to be needed, it is probably a label, a stamp or a block. If it really is new, it goes into the kit in its own PR, not into the screen.
+3. Look at it at 390 px in the three themes, then as a greyscale screenshot. Check it against §5.5.
+4. Take one thing away.
+
 ## 6. Accessibility and outdoor use
 
-- WCAG 2.2 AA as the floor. Text contrast at least 4.5:1, 7:1 in the Bright sun theme.
+- WCAG 2.2 AA as the floor. Both inks reach 7 to 1 in the light and dark themes and 12 to 1 in Bright sun. Every other text pair reaches 4.5 to 1, and 7 to 1 in Bright sun. `tokens.test.ts` checks all of it.
+- In the interface, nothing that carries meaning is thinner than `--stroke`. No text sits on a texture, a picture or a pattern. Every state reads with colour removed.
 - Targets at least 48 px; 56 px rows on Today; at least 12 px between adjacent targets.
 - Every drag and multi-finger gesture has a single-tap alternative.
 - Each bed on the map is focusable with a spoken label ("Bed 4, onions, water soon"), and every map view has an equivalent list ("Beds by dryness").
@@ -222,8 +343,11 @@ Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log ha
 
 A reviewer checking a UI package should ask:
 
-1. Does it look right at 390 px wide, in light and dark themes, with real data and with none?
+1. Does it look right at 390 px wide, in the light, dark and Bright sun themes, with real data and with none?
 2. Can the main action be reached with a thumb and done in two taps?
 3. Is every number explained, and every state shown by more than colour?
 4. Does it match the tokens and components here, with no one-off colours or font sizes?
 5. Does it still feel fast with 60 beds and 400 plants?
+6. Does it keep the seven rules in §5, and is it free of every default in §5.5?
+7. As a greyscale screenshot, can you still tell what needs doing and which control does it?
+8. Would it read in full sun: no grey text, no thin line carrying meaning, no text on a texture?

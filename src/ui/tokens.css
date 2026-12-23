@@ -1,10 +1,10 @@
 /*
- * Design tokens: the single home of colour, weight, stroke and shadow values (docs/02-design.md §5.2).
+ * Design tokens: the single home of colour, weight, stroke and shadow values (docs/02-design.md §5.1).
  * This file is part of the shared contract: change it only in its own small PR.
  * Every theme defines the same names. tokens.test.ts checks completeness and contrast.
  *
  * The look is print, not glass: flat opaque inks on white, one ink for words, ruled lines
- * in place of cards, and no soft shadows. Read §5.1 before adding a value here.
+ * in place of cards, and no soft shadows. Read the seven rules in §5 before adding a value here.
  */
 
 :root,
