@@ -1,6 +1,17 @@
 /** Reading a bed's ledger of what was done to its soil. */
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
-import type { Amendment, Bed, Cover, Crop, DateWindow, ISODate, Mulch, Planting } from '../types';
+import { area, overlapFraction } from '../geometry';
+import type {
+  Amendment,
+  Bed,
+  Cover,
+  Crop,
+  DateWindow,
+  ISODate,
+  Mulch,
+  Planting,
+  Shape,
+} from '../types';
 
 /** A bed's live lines dated up to a day, oldest first. */
 export function ledgerFor(
@@ -16,6 +27,21 @@ export function ledgerFor(
     );
 }
 
+/** What the soil of the whole plot is worked out from. Rows may cover every bed. */
+export interface SoilContext {
+  beds: readonly Bed[];
+  plantings: readonly Planting[];
+  amendments: readonly Amendment[];
+  crops: (cropId: string) => Crop | undefined;
+}
+
+/** A crop on this much of a bed has it more or less to itself. */
+const MOST_OF_BED = 0.6;
+const shareOf = (bed: Pick<Bed, 'shape'>, region: Shape | undefined) =>
+  region ? area(region) / area(bed.shape) : 1;
+export const fillsBed = (bed: Pick<Bed, 'shape'>, region: Shape | undefined): boolean =>
+  shareOf(bed, region) >= MOST_OF_BED;
+
 /** The day a planting was logged as going in the ground. Pricking out does not count. */
 export const wentInOn = ({ plan, actual }: Planting): ISODate | undefined =>
   actual.plantOut ?? (plan.plantOut ? undefined : actual.sowDirect);
@@ -23,14 +49,10 @@ export const wentInOn = ({ plan, actual }: Planting): ISODate | undefined =>
 /**
  * The ledger with what the plantings say about the soil, which is what the rest of this folder
  * needs. A green manure can be added as a planting, and then counts as sown, and as dug in when it
- * is cleared. A crop that has gone in shows that the green manure before it is gone, whether or not
- * anyone logged digging it in.
+ * is cleared. And one is gone, whether or not anyone logged digging it in, once crops have gone into
+ * most of its ground.
  */
-export function fullLedger(
-  amendments: readonly Amendment[],
-  plantings: readonly Planting[],
-  crops: (cropId: string) => Crop | undefined,
-): Amendment[] {
+export function fullLedger({ beds, plantings, amendments, crops }: SoilContext): Amendment[] {
   const live = plantings.filter((p) => p.bedId && p.deletedAt === null);
   const isGreen = (p: Planting) => crops(p.cropId)?.rotationGroup === 'green-manure';
   const line = (
@@ -50,34 +72,47 @@ export function fullLedger(
     ...(material ? { material } : {}),
   });
 
+  const regions = new Map<string, Shape>();
   const planted = live.flatMap((p) => {
     const { sowDirect, clear } = p.actual;
     if (!isGreen(p) || p.failed || !sowDirect) return [];
     const name = crops(p.cropId)?.name;
-    return [
-      line(p, 'green-manure-sown', sowDirect, name),
-      ...(clear ? [line(p, 'green-manure-dug-in', clear, name)] : []),
-    ];
+    const sown = line(p, 'green-manure-sown', sowDirect, name);
+    if (p.region) regions.set(sown.id, p.region);
+    return [sown, ...(clear ? [line(p, 'green-manure-dug-in', clear, name)] : [])];
   });
   const lines = [...amendments, ...planted].filter((a) => a.deletedAt === null);
 
   const overtaken = lines.flatMap((sown) => {
-    if (sown.kind !== 'green-manure-sown') return [];
-    const here = lines.filter((a) => a.bedId === sown.bedId);
+    const bed = beds.find((b) => b.id === sown.bedId);
+    if (sown.kind !== 'green-manure-sown' || !bed) return [];
+    const here = lines.filter((a) => a.bedId === bed.id);
     if (turnedInOn(sown, here)) return [];
-    // One in part of the bed may stand beside it, until it is time for the green manure to go.
-    const due = beforeItFlowers(sown.date).from;
-    const days = live.flatMap((p) => {
-      const day = wentInOn(p);
-      const isNext = day && !isGreen(p) && p.bedId === sown.bedId;
-      return isNext && day > sown.date && (!p.region || day >= due) ? [day] : [];
-    });
-    const next = days.sort()[0];
-    if (!next) return [];
-    // Nobody knows the day, so it gets the benefit of the doubt.
-    const inTime = addDays(next, -GREEN_MANURE_RESTS_DAYS);
-    const date = inTime > sown.date ? inTime : addDays(sown.date, 1);
-    return [line(sown, 'green-manure-dug-in', date, sown.material)];
+
+    const since = live
+      .flatMap((p) => {
+        const day = wentInOn(p);
+        const isNext = day && day > sown.date && p.bedId === bed.id && !isGreen(p);
+        return isNext ? [{ day, region: p.region }] : [];
+      })
+      .sort((a, b) => a.day.localeCompare(b.day));
+    const ground = regions.get(sown.id);
+    const counted: Shape[] = [];
+    let share = 0;
+    for (const { day, region } of since) {
+      if (region) {
+        // Two crops in turn on the same ground count once.
+        if (counted.some((c) => overlapFraction(c, region) >= 0.1)) continue;
+        counted.push(region);
+      }
+      share += ground && region ? overlapFraction(ground, region) : shareOf(bed, region);
+      if (share < MOST_OF_BED) continue;
+      // Nobody knows the day it was dug in, so it gets the benefit of the doubt.
+      const inTime = addDays(day, -GREEN_MANURE_RESTS_DAYS);
+      const date = inTime > sown.date ? inTime : addDays(sown.date, 1);
+      return [line(sown, 'green-manure-dug-in', date, sown.material)];
+    }
+    return [];
   });
   return [...lines, ...overtaken];
 }

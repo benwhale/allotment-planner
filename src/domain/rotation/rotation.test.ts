@@ -138,6 +138,43 @@ describe('bedHistory', () => {
     ]);
   });
 
+  it('leaves out crops lost in a seedbed, and slow seed that was given up on', () => {
+    const years = (cropId: string, over: Partial<Planting>) =>
+      bedHistory(
+        'bed',
+        context([testPlanting('bed', cropId, 2027, { failed: true, ...over })]),
+        2028,
+      ).map((h) => h.year);
+    // Raised in a seedbed elsewhere, and dead before they were moved to this bed.
+    expect(
+      years('leek', {
+        plan: { plantOut: { from: '2027-06-10', to: '2027-06-24' } },
+        actual: { sowDirect: '2027-03-20', clear: '2027-06-01' },
+      }),
+    ).toEqual([]);
+    // Seven weeks is not long for parsnips to come up in and grow, and four months is.
+    const sowDirect = '2027-03-01';
+    expect(years('parsnip', { actual: { sowDirect, clear: '2027-04-20' } })).toEqual([]);
+    expect(years('parsnip', { actual: { sowDirect, clear: '2027-07-01' } })).toEqual([2027]);
+  });
+
+  it('counts a clover ley in every summer it stood', () => {
+    const clover = (dugIn: string) =>
+      context([], {
+        amendments: [
+          testAmendment('bed', 'green-manure-sown', '2025-04-20', { material: 'Red clover' }),
+          testAmendment('bed', 'green-manure-dug-in', dugIn),
+        ],
+      });
+    const years = (dugIn: string) => bedHistory('bed', clover(dugIn), 2028).map((h) => h.year);
+    expect(years('2027-03-20')).toEqual([2026, 2025]);
+    expect(years('2027-07-15')).toEqual([2027, 2026, 2025]);
+    expect(check('broad-bean', 2027, clover('2027-03-20'), '2027-04-20')).toMatchObject({
+      level: 'caution',
+      lastYear: 2026,
+    });
+  });
+
   it('includes a green manure from the ledger', () => {
     const amendments = [
       testAmendment('bed', 'green-manure-sown', '2026-08-20', { material: 'Mustard' }),
@@ -529,6 +566,17 @@ describe('the starter plot', () => {
     }
   });
 
+  it('does not follow this spring’s mustard with brassicas', () => {
+    const scheme = schemeFrom(4, 2027);
+    for (const { id } of beds) {
+      const amendments = [
+        testAmendment(id, 'green-manure-sown', '2027-03-15', { material: 'Mustard' }),
+      ];
+      const slot = assignSlots(beds, scheme, context(now, { amendments }), 2027)[id] ?? -1;
+      expect(courseFor(scheme, slot, 2027)).not.toContain('brassica');
+    }
+  });
+
   it('respects a crop that is already planned', () => {
     const planned = context([...now, testPlanting('Bed 2', 'cabbage', 2027)]);
     const scheme = schemeFrom(4, 2027);
@@ -646,6 +694,17 @@ describe('planNextYear, crops that stand over winter', () => {
       plan: { clear: { from: '2027-08-20', to: '2027-09-01' } },
     });
     expect(moves([cabbages, onions, ley]).alreadyPlanned).toEqual(['b']);
+    // One for the winter after leaves the summer free, and is not in the way either.
+    const later = testPlanting('b', 'phacelia', 2028, {
+      plan: {
+        sowDirect: { from: '2027-09-10', to: '2027-09-20' },
+        clear: { from: '2028-04-15', to: '2028-04-25' },
+      },
+    });
+    const dated = { ...cabbages, actual: { plantOut: '2026-06-10', clear: '2026-10-10' } };
+    expect(moves([dated, onions, later]).moves).toEqual(swapped);
+    const plan = planNextYear(beds, context([dated, onions, later]), 2026);
+    expect(plan.moves.map((m) => m.freeFrom)).toEqual([undefined, undefined]);
   });
 
   it('moves broccoli that is still standing, and leaves garlic for next year where it is', () => {
