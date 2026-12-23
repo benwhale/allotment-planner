@@ -81,9 +81,6 @@ const degreesBelow = (c: number, limit: number) =>
   Math.round(c) < Math.floor(limit) ? degrees(c) : `${Math.floor(c * 10) / 10} °C`;
 const inDays = (days: number) => (days <= 1 ? 'in the last day' : `in the last ${days} days`);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** The share is what roots take on top of the bed's own use, so it is not part of a whole. */
-const rootsAdd = (whose: string, sharePct: number) =>
-  `${whose}${whose.endsWith('s') ? "'" : "'s"} roots add about ${Math.round(sharePct)}% to what this bed uses`;
 const on = (date: ISODate) => `on ${formatDay(date)}`;
 
 /** One reason as a sentence, starting with a capital and without a full stop. */
@@ -102,9 +99,9 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'forecast-rain':
       return `About ${amount(reason.mm)} mm of rain expected ${on(reason.date)} (${Math.round(reason.probPct)}% likely)`;
     case 'tree':
-      return rootsAdd(names.tree?.(reason.treeId) ?? 'A nearby tree', reason.sharePct);
+      return `${names.tree?.(reason.treeId) ?? 'A nearby tree'} takes about ${Math.round(reason.sharePct)}% of the water`;
     case 'hedge':
-      return rootsAdd(names.area?.(reason.areaId) ?? 'The hedge', reason.sharePct);
+      return `${names.area?.(reason.areaId) ?? 'The hedge'} takes about ${Math.round(reason.sharePct)}% of the water`;
     case 'cover':
       return covers[reason.cover];
     case 'mulch':

@@ -54,20 +54,11 @@ describe('describeReason', () => {
       ],
     ],
     tree: [
-      [
-        { kind: 'tree', treeId: 't1', sharePct: 19.6 },
-        "Apple tree's roots add about 20% to what this bed uses",
-      ],
-      [
-        { kind: 'tree', treeId: 'gone', sharePct: 5 },
-        "A nearby tree's roots add about 5% to what this bed uses",
-      ],
+      [{ kind: 'tree', treeId: 't1', sharePct: 19.6 }, 'Apple tree takes about 20% of the water'],
+      [{ kind: 'tree', treeId: 'gone', sharePct: 5 }, 'A nearby tree takes about 5% of the water'],
     ],
     hedge: [
-      [
-        { kind: 'hedge', areaId: 'h1', sharePct: 10 },
-        "East hedge's roots add about 10% to what this bed uses",
-      ],
+      [{ kind: 'hedge', areaId: 'h1', sharePct: 10 }, 'East hedge takes about 10% of the water'],
     ],
     cover: [
       [{ kind: 'cover', cover: 'cloche' }, 'Under a cloche, so no rain reaches it'],
@@ -207,9 +198,7 @@ describe('describeReason', () => {
         ],
         names,
       ),
-    ).toBe(
-      "No rain in the last 9 days. Check it. Apple tree's roots add about 20% to what this bed uses.",
-    );
+    ).toBe('No rain in the last 9 days. Check it. Apple tree takes about 20% of the water.');
     expect(describeReasons([])).toBe('');
   });
 });

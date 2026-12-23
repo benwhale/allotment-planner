@@ -16,6 +16,7 @@ import {
   conditionTasks,
   greenManureLines,
   isFresh,
+  phFor,
 } from '.';
 
 const bed = testBed('bed', { name: 'Bed 4' });
@@ -100,6 +101,15 @@ describe('conditionOf', () => {
     expect(conditionOf(bed, hasty, '2027-03-01').ph).toMatchObject({ reliable: false });
   });
 
+  it('takes a test and lime on one day in the order they were logged', () => {
+    const [test, lime] = [line('ph-test', '2027-02-01', { ph: 5.6 }), line('lime', '2027-02-01')];
+    expect(conditionOf(bed, [test], '2027-02-01').ph).toMatchObject({ ph: 5.6, reliable: true });
+    expect(conditionOf(bed, [test, lime], '2027-02-01').ph).toBeNull();
+    // It was right on the day, so it still serves the other beds.
+    expect(phFor('other', [test, lime], '2027-02-10')).toMatchObject({ ph: 5.6, elsewhere: true });
+    expect(phFor('bed', [test, lime], '2027-02-10')).toBeNull();
+  });
+
   it('says a bed is weedy only where weeding is logged, in the growing season', () => {
     const ledger = [line('weeded', '2027-05-01')];
     const weedy = (today: string, more: Amendment[] = []) =>
@@ -130,6 +140,13 @@ describe('isFresh', () => {
     ['unrotted horse manure', true],
     ['not well rotted yet', true],
     ['part-rotted', true],
+    ['partially rotted', true],
+    ['not fully rotted', true],
+    ['not yet rotted', true],
+    ['2 weeks old', true],
+    ['Freshly collected', true],
+    ['Rotted for 2 years', false],
+    ['3 years old', false],
     ['Horse', undefined],
     ['Packaged, from a managed stable', undefined],
   ])('reads "%s"', (material, expected) => {
@@ -386,7 +403,9 @@ describe('conditionTasks', () => {
       from: '2027-02-20',
       to: '2027-03-27',
     });
-    expect(compost?.why).toMatch(/Not manure, because Carrot is planned here too/);
+    expect(compost?.why).toMatch(
+      /Not manure, because Carrot is planned here too\. Leave it on the surface/,
+    );
   });
 
   it('tests the soil for brassicas, then limes if it is acid', () => {
@@ -407,7 +426,71 @@ describe('conditionTasks', () => {
     ]);
     // Missed in winter: there is still time until six weeks before planting, and then there is not.
     expect(tasks('2027-03-20', cabbages, [fed, acid])).toMatchObject([{ to: '2027-04-29' }]);
-    expect(tasks('2027-05-01', cabbages, [fed, acid])).toEqual([]);
+    // After that it is late, and says so.
+    const late = tasks('2027-05-01', cabbages, [fed, acid]);
+    expect(late).toMatchObject([{ title: 'Lime Bed 4', from: '2027-05-01', to: '2027-06-03' }]);
+    expect(late[0]?.why).toMatch(/Lime works slowly, so the sooner the better/);
+    expect(tasks('2027-06-04', cabbages, [fed, acid])).toEqual([]);
+  });
+
+  it('limes after early potatoes and not before them, and still manures for the potatoes', () => {
+    const acid = line('ph-test', '2026-12-01', { ph: 5.6 });
+    const plan = [
+      planned('potato', '2027-04-05', '2027-06-20'),
+      planned('purple-sprouting-broccoli', '2027-07-01', '2028-05-01'),
+    ];
+    expect(tasks('2026-12-23', plan, [acid])).toMatchObject([
+      { title: 'Add manure to Bed 4', from: '2026-12-23', to: '2027-03-22' },
+      { title: 'Lime Bed 4', from: '2027-06-20', to: '2027-06-24' },
+    ]);
+  });
+
+  it('never asks for lime and manure within three months of each other', () => {
+    const acid = line('ph-test', '2026-12-01', { ph: 5.6 });
+    const half = (x: number) => ({ type: 'rect' as const, x, y: 0, w: 150, h: 120 });
+    const shared = [
+      planned('courgette', '2027-06-01', '2027-10-10', { region: half(0) }),
+      planned('cabbage', '2027-06-10', '2027-10-10', { region: half(150) }),
+    ];
+    const inTurn = [
+      planned('sweetcorn', '2027-05-20', '2027-09-15'),
+      planned('cabbage', '2027-11-10', '2028-05-10'),
+    ];
+    for (const plan of [shared, inTurn]) {
+      const titles = tasks('2026-12-23', plan, [acid]).map((t) => t.title);
+      expect(titles).toContain('Lime Bed 4');
+      expect(titles).toContain('Add compost to Bed 4');
+    }
+  });
+
+  it('mentions lime only where there is some', () => {
+    // A little under what leeks like, which is within the error of a home test.
+    const plan = [planned('leek', '2027-06-10', '2027-12-10')];
+    const [feed, ...others] = tasks('2026-12-23', plan, [
+      line('ph-test', '2026-12-01', { ph: 6.2 }),
+    ]);
+    expect(feed).toMatchObject({ title: 'Add manure to Bed 4' });
+    expect(others).toEqual([]);
+    // Well under it, the lime is on the list too.
+    const acid = tasks('2026-12-23', plan, [line('ph-test', '2026-12-01', { ph: 5.6 })]);
+    expect(acid.map((t) => t.title)).toEqual(['Lime Bed 4', 'Add compost to Bed 4']);
+  });
+
+  it('keeps manure away from roots, and not from garlic that goes in much later', () => {
+    const potatoes = planned('potato', '2027-04-05', '2027-07-20');
+    const garlic = planned('garlic', '2027-10-15', '2028-07-10');
+    expect(tasks('2026-12-23', [potatoes, garlic])[0]?.title).toBe('Add manure to Bed 4');
+    const early = planned('garlic', '2027-08-25', '2028-07-10');
+    expect(tasks('2026-12-23', [potatoes, early])[0]?.title).toBe('Add compost to Bed 4');
+  });
+
+  it('does not wait for ever for a crop that nobody logged as gone', () => {
+    // As the starter plot has them: a planting date and nothing else.
+    const leeks = testPlanting('bed', 'leek', 2026, { actual: { plantOut: '2026-06-25' } });
+    expect(tasks('2026-12-23', [leeks])).toEqual([]);
+    expect(tasks('2027-12-23', [leeks])).toMatchObject([{ title: 'Cover Bed 4 for the winter' }]);
+    const rhubarb = testPlanting('bed', 'rhubarb', 2026, { actual: { plantOut: '2023-11-15' } });
+    expect(tasks('2027-12-23', [rhubarb])).toEqual([]);
   });
 
   it('keeps lime three months after manure', () => {
@@ -478,8 +561,9 @@ describe('conditionTasks', () => {
     expect(tasks('2026-12-23', early, [rye])).toMatchObject([
       { from: '2027-02-11', to: '2027-02-25' },
     ]);
-    // Late, but before the crop goes in.
-    expect(tasks('2027-03-20', early, [rye])[0]).toMatchObject({ to: '2027-03-24' });
+    // Late, it stays on the list until it is done.
+    expect(tasks('2027-03-20', early, [rye])[0]).toMatchObject({ to: '2027-02-25' });
+    expect(tasks('2027-05-20', [], [rye])).toMatchObject([{ to: '2027-04-15' }]);
     expect(tasks('2027-03-20', early, [rye, line('green-manure-dug-in', '2027-02-20')])).toEqual(
       [],
     );

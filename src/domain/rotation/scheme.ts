@@ -1,9 +1,10 @@
 /** Optional rotation templates, and which part of the rotation each bed is in. */
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Plot, Reason, RotationGroup } from '../types';
-import { diseaseReason, type RotationLevel, rotationRules, worstLevel } from './check';
+import { daysBefore, diseaseReason, type RotationLevel, rotationRules, worstLevel } from './check';
 import {
   type BedHistory,
+  type BedYear,
   bedHistory,
   type HistoryCrop,
   type RotationContext,
@@ -100,7 +101,12 @@ export function checkGroup(
   const reasons: Reason[] = [];
   let level: RotationLevel = 'ok';
   const rule = rotationRules[group];
-  const lastYear = history.find((h) => h.year < year && h.groups.includes(group))?.year ?? null;
+  const comesFirst = (h: BedYear) =>
+    h.crops.some(
+      (c) =>
+        c.group === group && (h.year < year || (c.greenManure && daysBefore(c, year) !== null)),
+    );
+  const lastYear = history.find((h) => h.year <= year && comesFirst(h))?.year ?? null;
   const yearsSince = rule && lastYear !== null ? year - lastYear : null;
   if (rule && lastYear !== null && yearsSince !== null) {
     if (yearsSince < rule.minGapYears) level = yearsSince === 1 ? rule.nextYear : 'caution';
@@ -109,7 +115,7 @@ export function checkGroup(
   for (const d of diseases) {
     const hosts = d.groups[group];
     if (!hosts || year < d.seenYear || year >= d.persistsUntilYear) continue;
-    // When only some of the group are hosts, the others may still go in.
+    // When only one of the group is a host, the others may still go in.
     const ruledOut = hosts === 'all' && year < d.avoidUntilYear;
     level = worstLevel([level, ruledOut ? 'avoid' : 'caution']);
     reasons.unshift(diseaseReason(d));
@@ -132,9 +138,12 @@ export function slotScorer(
   const fit = beds.map((bed) => {
     const history = bedHistory(bed.id, ctx, year);
     const diseases = soilDiseases(bed.id, ctx);
-    const planned = history.find((h) => h.year === year)?.groups ?? [];
-    const last = history.find((h) => h.year === year - 1)?.groups ?? [];
-    const rotating = planned.filter((g) => rotatingGroups.includes(g));
+    const cropsIn = (y: number) =>
+      (history.find((h) => h.year === y)?.crops ?? [])
+        .filter((c) => !c.greenManure)
+        .map((c) => c.group);
+    const last = cropsIn(year - 1);
+    const rotating = cropsIn(year).filter((g) => rotatingGroups.includes(g));
     return Array.from({ length: slots }, (_, slot) => {
       let cost = 0;
       for (let ahead = 0; ahead < slots; ahead++) {

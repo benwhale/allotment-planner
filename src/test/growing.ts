@@ -82,8 +82,20 @@ const all: Crop[] = [
     varieties: [{ id: 'kilaton', name: 'Kilaton', resistances: ['clubroot'] }],
   }),
   testCrop({ id: 'broad-bean', family: 'fabaceae', rotationGroup: 'legume' }),
-  testCrop({ id: 'leek', family: 'amaryllidaceae', rotationGroup: 'allium', manure: 'wants' }),
+  testCrop({
+    id: 'leek',
+    family: 'amaryllidaceae',
+    rotationGroup: 'allium',
+    manure: 'wants',
+    ph: [6.5, 7.5],
+  }),
   testCrop({ id: 'onion', family: 'amaryllidaceae', rotationGroup: 'allium' }),
+  testCrop({
+    id: 'garlic',
+    family: 'amaryllidaceae',
+    rotationGroup: 'allium',
+    manure: 'avoid-fresh',
+  }),
   testCrop({
     id: 'potato',
     family: 'solanaceae',

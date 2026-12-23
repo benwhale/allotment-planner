@@ -1,5 +1,5 @@
 /** Whether a crop should go in a bed in a given year. */
-import { daysBetween } from '../dates';
+import { daysBetween, monthOf, yearOf } from '../dates';
 import { overlapFraction } from '../geometry';
 import type { Crop, ISODate, Planting, Reason, RotationGroup, Shape, Variety } from '../types';
 import { countsAs } from './groups';
@@ -57,7 +57,7 @@ export interface RotationCheck {
   level: RotationLevel;
   /** What decided the level; when it is ok, when the group last grew here, if it ever did. */
   reasons: Reason[];
-  /** The latest earlier season with the same group. Null = not on record. */
+  /** The latest season before it with the same group, or family. Null = not on record. */
   lastYear: number | null;
   /** The growing season it would use. Pass it to `describeReasons` as `names.year`. */
   season: number;
@@ -96,8 +96,11 @@ export function rotationCheck(
 ): RotationCheck {
   const group = countsAs(crop);
   const rule = rotationRules[group];
-  const season = growingSeason({ from: from ?? null, to }, year);
-  const earlier = history.filter((h) => h.year < season);
+  // A green manure sown after the summer's crop follows it, as next year's crop would.
+  const season =
+    crop.rotationGroup === 'green-manure' && from
+      ? yearOf(from) + (monthOf(from) >= 7 ? 1 : 0)
+      : growingSeason({ from: from ?? null, to }, year);
 
   let level: RotationLevel = 'ok';
   let reason: Reason | null = null;
@@ -111,7 +114,7 @@ export function rotationCheck(
       const gap = season - past.year;
       for (const h of past.crops.filter((c) => c.group === group)) {
         // In the same season, it only comes first if it was over by then.
-        const stood = gap === 0 ? daysBefore(h, from) : null;
+        const stood = gap === 0 ? daysBefore(h, season, from) : null;
         if (gap === 0 && stood === null) continue;
         lastYear ??= past.year;
         const because: Reason = {
@@ -128,11 +131,14 @@ export function rotationCheck(
         raise(apart(region, h.region) ? eased(found) : found, because);
       }
     }
-  } else if (group === 'flexible' || group === 'cucurbit') {
-    const same = (h: HistoryCrop) =>
+  } else {
+    // Families differ within these groups: lettuce and sweetcorn are both flexible.
+    const isKin = (h: HistoryCrop) =>
       crop.family === 'other' ? h.cropId === crop.id : h.family === crop.family;
-    const grewIn = (y: number) => earlier.find((h) => h.year === y)?.crops.some(same) ?? false;
-    if (grewIn(season - 1) && grewIn(season - 2)) {
+    const years = history.filter((h) => h.year < season && h.crops.some(isKin)).map((h) => h.year);
+    lastYear = years[0] ?? null;
+    const isMovable = group === 'flexible' || group === 'cucurbit';
+    if (isMovable && years.includes(season - 1) && years.includes(season - 2)) {
       const name = crop.family === 'other' ? group : crop.family;
       raise('caution', { kind: 'rotation', group: name, lastYear: season - 1, minGapYears: 2 });
     }
@@ -153,13 +159,20 @@ export function rotationCheck(
 }
 
 /**
- * How long a crop of the same season stood before a date. Null when it was not over by then, or
- * nobody knows. A green manure in the ledger has to go before anything else is planted.
+ * How long something in the same season stood before a crop. Null when it was not over by the day
+ * the crop goes in, or nobody knows. A spring green manure is over by then even when the day it is
+ * dug in, or the day the crop goes in, is not known.
  */
-function daysBefore({ from, to, cropId }: HistoryCrop, date?: ISODate | null): number | null {
-  const end = to ?? (cropId ? null : date);
-  if (!date || !end || end > date || (from && from >= date)) return null;
-  return from ? daysBetween(from, end) : 0;
+export function daysBefore(
+  { from, to, greenManure }: HistoryCrop,
+  season: number,
+  goesIn?: ISODate | null,
+): number | null {
+  const day = goesIn ?? (greenManure ? `${season}-07-01` : null);
+  if (!day || (from && from >= day)) return null;
+  const isOver = to !== null && to <= day;
+  if (!isOver && !greenManure) return null;
+  return from ? daysBetween(from, isOver ? to : day) : 0;
 }
 
 /** The same check for a crop that is already planned or growing. Null if it has no bed or crop. */

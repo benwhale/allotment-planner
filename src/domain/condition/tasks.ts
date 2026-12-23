@@ -2,7 +2,7 @@
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
 import { formatAbout, formatMonth } from '../reasons/format';
 import { apart } from '../rotation/check';
-import { groundSpan } from '../rotation/history';
+import { groundSpan, growingSeason } from '../rotation/history';
 import type {
   Amendment,
   Bed,
@@ -25,7 +25,15 @@ import {
   surfaceOn,
   upsetsPh,
 } from './ledger';
-import { conditionRules, digInWindow, LIME_MANURE_GAP_DAYS } from './rules';
+import {
+  conditionRules,
+  digInWindow,
+  isPotato,
+  isRoot,
+  LIME_BEFORE_POTATOES_DAYS,
+  LIME_MANURE_GAP_DAYS,
+  MANURE_BEFORE_ROOTS_DAYS,
+} from './rules';
 
 export interface ConditionTaskInput {
   beds: readonly Bed[];
@@ -38,8 +46,10 @@ export interface ConditionTaskInput {
 const LOOK_AHEAD_DAYS = 365;
 /** A planned crop with nothing logged is taken as late up to here, and as planted after it. */
 const LATE_DAYS = 60;
-/** Lime acts slowly, so it needs at least this long before planting. */
+/** Lime acts slowly, so give it this long before planting if the bed is free. */
 const LIME_LEAD_DAYS = 42;
+/** Late lime, such as between early potatoes and broccoli, still does some good. */
+const LATE_LIME_LEAD_DAYS = 7;
 const FEED_LEAD_DAYS = 14;
 /** These hold little, so the RHS feeds them from late winter and not in autumn. */
 const SANDY: readonly SoilType[] = ['sand', 'sandy-loam'];
@@ -84,11 +94,12 @@ export function conditionTasks(input: ConditionTaskInput, today: ISODate): Task[
       const dig = digInJob(job);
       if (bed.use === 'perennial') return dig;
       // Nothing else can be done to the soil until the green manure is dug in.
-      job.workable = dig[0]?.window.from ?? today;
-      const feed = feedJob(job);
+      if (dig[0]) job.workable = later(dig[0].window.from, today);
+      const lime = limeJob(job);
+      const feed = feedJob(job, lime[0]);
       // Manure or compost spread by the end of January protects the soil as well.
       const winter = winterJob(job).filter((w) => !feed.some((f) => f.window.from <= w.window.to));
-      return [...dig, ...limeJob(job), ...feed, ...winter];
+      return [...dig, ...lime, ...feed, ...winter];
     })
     .sort((a, b) => a.window.from.localeCompare(b.window.from));
 
@@ -132,6 +143,13 @@ function bedUses(
     const { plantOut, sowDirect, clear } = planting.actual;
     if (clear && clear <= today) continue;
     const start = plantOut ?? (planting.plan.plantOut ? undefined : sowDirect);
+    // Nobody logs everything: a crop with no end date is gone by the summer after its season.
+    const isGone =
+      to === null &&
+      from !== null &&
+      crop.lifecycle !== 'perennial' &&
+      today >= `${growingSeason({ from }, planting.seasonYear) + 1}-06-01`;
+    if (isGone) continue;
     if (start) {
       if (start <= today) growing.push({ region, to });
       else coming.push({ planting, crop, from: start, to });
@@ -189,15 +207,9 @@ function digInJob(job: Job): Task[] {
   if (green?.state !== 'growing' || green.sown.id.endsWith(':green-manure-sown')) return [];
   const next = job.coming[0];
   const flowers = beforeItFlowers(green.sown.date);
-  let windows = [flowers];
-  if (next) {
-    const last = addDays(next.from, -1);
-    windows = [digInWindow(next.from), { ...flowers, to: sooner(flowers.to, last) }]
-      .sort((x, y) => x.to.localeCompare(y.to))
-      .concat({ from: today, to: last });
-  }
-  const window = openWindow(windows, today);
-  if (!window) return [];
+  const inTime = next && digInWindow(next.from);
+  // Once the day has passed the job stays, overdue, for as long as the green manure does.
+  const window = inTime && inTime.to < flowers.to ? inTime : flowers;
   return [
     make(
       job,
@@ -266,21 +278,32 @@ const within = (use: Coming, today: ISODate) => use.from <= addDays(today, LOOK_
 
 /** Lime, or a pH test when nobody knows whether it is needed, for the first crop that asks. */
 function limeJob(job: Job): Task[] {
-  const { bed, ledger, amendments, today } = job;
-  for (const use of job.coming.filter((u) => within(u, today))) {
+  const { bed, ledger, amendments, coming, today } = job;
+  for (const use of coming.filter((u) => within(u, today))) {
     const advice = conditionRules(bed, amendments, use.crop, use.from).find(
-      (a) => a.rule === 'lime-first',
+      (a) => a.rule === 'lime-first' || (a.rule === 'too-acid' && a.action),
     );
     if (!advice?.action) continue;
     const testing = advice.action === 'ph-test';
     // Neither works soon after manure: a test misleads, and lime wastes the nitrogen.
     const upset = latest(ledger, testing ? upsetsPh : ['manure'], today, PH_SETTLES_DAYS);
     const wait = upset ? addDays(upset.date, PH_SETTLES_DAYS) : today;
+    const bringsScab = ({ from }: DateWindow) =>
+      coming.some(
+        (u) =>
+          isPotato(u.crop) && u.from > from && u.from <= addDays(from, LIME_BEFORE_POTATOES_DAYS),
+      );
     // Soil can be tested with crops in it, but only limed when it is empty.
-    const gaps = testing
-      ? [{ from: wait, to: addDays(use.from, -LIME_LEAD_DAYS) }]
-      : gapsBefore(job, use, LIME_LEAD_DAYS).map((g) => ({ ...g, from: later(wait, g.from) }));
-    const window = season(use, ['11-01', '02-28'], gaps, today);
+    const gaps = (lead: number) =>
+      testing
+        ? [{ from: wait, to: addDays(use.from, -lead) }]
+        : gapsBefore(job, use, lead)
+            .filter((g) => !bringsScab(g))
+            .map((g) => ({ ...g, from: later(wait, g.from) }));
+    const inTime = season(use, ['11-01', '02-28'], gaps(LIME_LEAD_DAYS), today);
+    const window =
+      inTime ??
+      (testing ? null : season(use, ['11-01', '02-28'], gaps(LATE_LIME_LEAD_DAYS), today));
     if (!window) continue;
     return [
       make(
@@ -289,7 +312,14 @@ function limeJob(job: Job): Task[] {
         testing ? `Test the soil pH in ${bed.name}` : `Lime ${bed.name}`,
         window,
         advice.action,
-        [dueHere(use), ...advice.reasons],
+        [
+          dueHere(use),
+          ...advice.reasons,
+          ...(testing
+            ? [text('Test before you feed or lime, because both upset the reading')]
+            : []),
+          ...(inTime ? [] : [text('Lime works slowly, so the sooner the better')]),
+        ],
         use,
       ),
     ];
@@ -297,8 +327,8 @@ function limeJob(job: Job): Task[] {
   return [];
 }
 
-/** Manure or compost for the first hungry crop. */
-function feedJob(job: Job): Task[] {
+/** Manure or compost for the first hungry crop. `lime` is the bed's own lime job, if it has one. */
+function feedJob(job: Job, lime: Task | undefined): Task[] {
   const { bed, amendments, today } = job;
   const ahead = job.coming.filter((u) => within(u, today));
   for (const use of ahead) {
@@ -306,33 +336,47 @@ function feedJob(job: Job): Task[] {
     const advice = rules.find((a) => a.rule === 'feed-first');
     if (!advice) continue;
     const opens = SANDY.includes(bed.soil) ? '02-01' : '10-01';
-    const window = season(use, [opens, '03-31'], gapsBefore(job, use, FEED_LEAD_DAYS), today);
-    if (!window) continue;
-    const { from: start } = window;
-    const roots = ahead.find((u) => u.crop.manure === 'avoid-fresh');
-    // The advice is for planting time. Lime on the soil now matters for spreading it.
-    const limed = latest(job.ledger, ['lime'], today, LIME_MANURE_GAP_DAYS);
-    const nearLime = limed && start < addDays(limed.date, LIME_MANURE_GAP_DAYS);
-    const compost = advice.action === 'compost' || nearLime || roots !== undefined;
+    const when = season(use, [opens, '03-31'], gapsBefore(job, use, FEED_LEAD_DAYS), today);
+    if (!when) continue;
+    // Compost is the safe choice near lime, and before crops that fork or rot in manured ground.
+    const roots = ahead.find(
+      (u) => u.crop.manure === 'avoid-fresh' && u.from < addDays(when.to, MANURE_BEFORE_ROOTS_DAYS),
+    );
+    const compost = roots !== undefined || isNearLime(job, when, lime);
     return [
       make(
         job,
         `feed:${bed.id}:${yearOf(use.from)}`,
         `Add ${compost ? 'compost' : 'manure'} to ${bed.name}`,
-        window,
+        when,
         compost ? 'compost' : 'manure',
         [
           dueHere(use),
           ...advice.reasons,
-          roots
-            ? text(`Not manure, because ${roots.crop.name} is planned here too`)
-            : text(compost ? 'Not manure, because of the lime' : 'Garden compost does as well'),
+          text(
+            roots
+              ? `Not manure, because ${roots.crop.name} is planned here too${isRoot(roots.crop) ? '. Leave it on the surface' : ''}`
+              : compost
+                ? 'Not manure, because of the lime'
+                : 'Garden compost does as well',
+          ),
         ],
         use,
       ),
     ];
   }
   return [];
+}
+
+/** Whether lime is on the bed, or due on it, within three months of these dates. */
+function isNearLime({ ledger, today }: Job, { from, to }: DateWindow, lime?: Task): boolean {
+  const limed = latest(ledger, ['lime'], today, LIME_MANURE_GAP_DAYS);
+  if (limed && from < addDays(limed.date, LIME_MANURE_GAP_DAYS)) return true;
+  if (!lime || isTest(lime)) return false;
+  return (
+    lime.window.from < addDays(to, LIME_MANURE_GAP_DAYS) &&
+    from < addDays(lime.window.to, LIME_MANURE_GAP_DAYS)
+  );
 }
 
 // ── Winter ───────────────────────────────────────────────────────────────────

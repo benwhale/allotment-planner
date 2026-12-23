@@ -34,6 +34,8 @@ export interface HistoryCrop {
   to: ISODate | null;
   /** It died, so it needs no more room. */
   failed?: true;
+  /** It makes way for a crop, so it always comes before that season's crop. */
+  greenManure?: true;
   /** Bed-local, as on the planting. Absent = the whole bed. */
   region?: Shape;
 }
@@ -98,19 +100,25 @@ export function growingSeason(
 /** The first growing season for something planted on a date. September is too late for this one. */
 const seasonAfter = (date: ISODate) => yearOf(date) + (monthOf(date) > 8 ? 1 : 0);
 
+/** Seed that came up at all has made plants with roots by now. */
+const SEEDLING_DAYS = 42;
+
 /**
  * A crop that failed as seed never hosted anything. One that failed as a plant did, and so did one
  * that was already growing when it was added, which has no start in its plan or its log.
  */
 function wasInGround({ failed, plan, actual }: Planting): boolean {
   if (!failed || actual.plantOut || actual.firstHarvest) return true;
+  const { sowDirect, clear } = actual;
+  if (sowDirect && clear && daysBetween(sowDirect, clear) >= SEEDLING_DAYS) return true;
   const starts = [plan, actual].flatMap((s) => [s.sowIndoors, s.sowDirect, s.plantOut]);
   return !starts.some(Boolean);
 }
 
 /**
  * The bed's past and planned crops by growing season. A perennial counts in every season from its
- * first until it is cleared, or until `through`.
+ * first until it is cleared, or until `through`. A green manure counts in the year it was sown, so
+ * that one sown in September comes before the next year's crop however late it is dug in.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
   const years = new Map<number, HistoryCrop[]>();
@@ -137,7 +145,9 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
       ...(failed ? { failed } : {}),
       ...(planting.region ? { region: planting.region } : {}),
     };
-    if (crop.lifecycle === 'perennial') {
+    if (crop.rotationGroup === 'green-manure') {
+      add({ ...entry, greenManure: true }, from ? yearOf(from) : seasonYear);
+    } else if (crop.lifecycle === 'perennial') {
       const first = from ? Math.min(seasonAfter(from), seasonYear) : seasonYear;
       // Cleared by the end of March, it was not there for that year's season.
       const gone = entry.to ? yearOf(addDays(entry.to, -90)) : failed ? first : through;
@@ -150,9 +160,9 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
   const lines = (ctx.amendments ?? []).filter((a) => a.bedId === bedId && a.deletedAt === null);
   for (const line of lines) {
     if (line.kind !== 'green-manure-sown') continue;
-    const span = { from: line.date, to: turnedInOn(line, lines)?.date ?? null };
-    const year = span.to ? growingSeason(span, yearOf(line.date) + 1) : seasonAfter(line.date);
-    add({ ...greenManureCountsAs(line.material), ...span }, year);
+    const to = turnedInOn(line, lines)?.date ?? null;
+    const entry = { ...greenManureCountsAs(line.material), from: line.date, to };
+    add({ ...entry, greenManure: true }, yearOf(line.date));
   }
 
   return [...years]
@@ -184,7 +194,10 @@ export interface SoilDisease {
   persistsUntilYear: number;
   /** Rotation groups or crop ids. */
   affects: string[];
-  /** Each group with a host in it: all of the group, or only some of its crops. */
+  /**
+   * The groups with hosts in them. 'some' when only one of a group's crops is a host. Potatoes and
+   * tomatoes together stand for their whole group.
+   */
   groups: Partial<Record<RotationGroup, 'all' | 'some'>>;
 }
 
@@ -218,8 +231,8 @@ function hostGroups(affects: readonly string[], crops: CropLookup): SoilDisease[
   const groups: SoilDisease['groups'] = {};
   for (const id of affects) {
     const crop = crops(id);
-    if (!crop) groups[id as RotationGroup] = 'all';
-    else groups[countsAs(crop)] ??= 'some';
+    const group = crop ? countsAs(crop) : (id as RotationGroup);
+    groups[group] = crop && !groups[group] ? 'some' : 'all';
   }
   return groups;
 }

@@ -58,12 +58,11 @@ export function planNextYear(
   const open = rotatingBeds(beds, ctx, year);
   const histories = new Map(open.map((bed) => [bed.id, bedHistory(bed.id, ctx, year)]));
   // A green manure that is dug in by summer leaves the bed free for the year's crop.
-  const holds = (c: HistoryCrop) =>
-    c.cropId !== undefined &&
-    !c.failed &&
-    (!isGreenManure(ctx.crops(c.cropId)) || (c.to ?? '') > `${year}-06-30`);
+  const holds = (c: HistoryCrop) => !c.failed && (!c.greenManure || (c.to ?? '') > `${year}-06-30`);
   const isPlanned = (bed: Bed) =>
-    histories.get(bed.id)?.some((h) => h.year === year && h.crops.some(holds)) ?? false;
+    histories.get(bed.id)?.some((h) => {
+      return h.crops.some((c) => (h.year === year || c.greenManure) && holds(c));
+    }) ?? false;
   const targets = open.filter((bed) => !isPlanned(bed));
 
   const sets = beds.flatMap((bed) => {

@@ -44,26 +44,29 @@ export interface ConditionAdvice {
  * How long each effect lasts. Lime with manure loses nitrogen as ammonia; sources put the gap
  * anywhere from one to six months, and three is the middle (docs/research/02 §4). Manured ground
  * is best for roots the year after (RHS, parsnips), and fresh manure needs about six months to rot.
- * Growers' advice is not to lime for potatoes in the year or two before, because of scab
- * (https://teagasc.ie/?p=5677).
+ * Lime brings on scab, so it goes on after the potatoes and not before them
+ * (https://www.rhs.org.uk/disease/potato-scabs).
  */
 export const LIME_MANURE_GAP_DAYS = 90;
 const FRESH_BEFORE_ROOTS_DAYS = 365;
-const MANURE_BEFORE_ROOTS_DAYS = 183;
+export const MANURE_BEFORE_ROOTS_DAYS = 183;
 const FRESH_ROTS_DAYS = 183;
-const LIME_BEFORE_POTATOES_DAYS = 365;
+export const LIME_BEFORE_POTATOES_DAYS = 365;
 const FED_DAYS = 365;
 /** RHS: "pH 6.5 is the best all-round", and above it no lime is needed. */
 const NEUTRAL_ENOUGH = 6.5;
+/** A home test kit is no closer than this, so a smaller miss is not worth a word. */
+const PH_ERROR = 0.3;
 
 const about = (a: Amendment): Reason => ({ kind: 'amendment', amendment: a.kind, date: a.date });
 const tested = (date: ISODate): Reason => ({ kind: 'amendment', amendment: 'ph-test', date });
 const text = (words: string): Reason => ({ kind: 'text', text: words });
 const ph = (value: number) => value.toFixed(1);
+const misses = (by: number) => Math.round(by * 10) > PH_ERROR * 10;
 
-const isPotato = (crop: Crop) =>
+export const isPotato = (crop: Crop) =>
   crop.family === 'solanaceae' && crop.methods.some((m) => m.id === 'tubers');
-const isRoot = (crop: Crop) => crop.glyph === 'root' || countsAs(crop) === 'umbellifer';
+export const isRoot = (crop: Crop) => crop.glyph === 'root' || countsAs(crop) === 'umbellifer';
 const isEatenRaw = (crop: Crop) => crop.glyph === 'salad' || crop.glyph === 'strawberry';
 export const wantsLime = (crop: Crop) =>
   crop.limeBefore ?? (countsAs(crop) === 'brassica' && crop.category !== 'green-manure');
@@ -157,7 +160,7 @@ export function conditionRules(
         action: 'ph-test',
       });
     }
-  } else if (reading && test && low !== undefined && reading.ph < low) {
+  } else if (reading && test && low !== undefined && misses(low - reading.ph)) {
     advice.push({
       rule: 'too-acid',
       level: 'caution',
@@ -166,7 +169,7 @@ export function conditionRules(
       ...(isPotato(crop) ? {} : { action: 'lime' as const }),
     });
   }
-  if (reading && test && high !== undefined && reading.ph > high) {
+  if (reading && test && high !== undefined && misses(reading.ph - high)) {
     advice.push({
       rule: 'too-alkaline',
       level: 'caution',

@@ -45,6 +45,7 @@ const problems = [
   problem('onion-white-rot', 15, ['allium']),
   problem('late-blight', 4, ['potato', 'tomato']),
   problem('potato-cyst-nematode', 10, ['potato', 'tomato']),
+  problem('potato-wart', 20, ['potato']),
 ];
 
 const context = (plantings: Planting[], over: Partial<RotationContext> = {}): RotationContext => ({
@@ -144,21 +145,64 @@ describe('bedHistory', () => {
     expect(bedHistory('bed', context([], { amendments }), 2027)[0]?.groups).toEqual(['brassica']);
   });
 
-  it('counts a green manure the same way from the ledger as from a planting', () => {
-    const [sown, dugIn] = ['2026-09-10', '2027-03-20'];
+  // However late it is dug in, and however it was recorded.
+  it.each([null, '2027-03-20', '2027-04-25'])(
+    'counts autumn mustard before the next year’s crop, dug in on %s',
+    (dugIn) => {
+      const sown = '2026-09-10';
+      const amendments = [
+        testAmendment('bed', 'green-manure-sown', sown, { material: 'Mustard' }),
+        ...(dugIn ? [testAmendment('bed', 'green-manure-dug-in', dugIn)] : []),
+      ];
+      const planting = testPlanting('bed', 'mustard', 2027, {
+        actual: { sowDirect: sown, ...(dugIn ? { clear: dugIn } : {}) },
+      });
+      const beans = testPlanting('bed', 'broad-bean', 2026);
+      for (const ctx of [context([beans], { amendments }), context([beans, planting])]) {
+        expect(bedHistory('bed', ctx, 2027).map((h) => [h.year, h.groups])).toEqual([
+          [2026, ['legume', 'brassica']],
+        ]);
+        expect(check('cabbage', 2027, ctx, '2027-06-10').level).toBe('avoid');
+        expect(check('cabbage', 2027, ctx).level).toBe('avoid');
+        expect(rankGroups('bed', ctx, 2027).at(-1)).toMatchObject({
+          group: 'brassica',
+          level: 'avoid',
+        });
+      }
+    },
+  );
+
+  it('counts spring mustard before that year’s crop', () => {
     const amendments = [
-      testAmendment('bed', 'green-manure-sown', sown, { material: 'Mustard' }),
-      testAmendment('bed', 'green-manure-dug-in', dugIn),
+      testAmendment('bed', 'green-manure-sown', '2027-03-15', { material: 'Mustard' }),
     ];
-    const planting = testPlanting('bed', 'mustard', 2027, {
-      actual: { sowDirect: sown, clear: dugIn },
+    const ctx = context([], { amendments });
+    expect(check('cabbage', 2027, ctx, '2027-07-01').level).toBe('caution');
+    expect(check('cabbage', 2027, ctx).level).toBe('caution');
+    expect(rankGroups('bed', ctx, 2027).at(-1)).toMatchObject({
+      group: 'brassica',
+      level: 'caution',
+      yearsSince: 0,
     });
-    for (const ctx of [context([], { amendments }), context([planting])]) {
-      expect(bedHistory('bed', ctx, 2027)).toMatchObject([
-        { year: 2026, crops: [{ group: 'brassica', from: sown, to: dugIn }] },
+    // Sown after them, it is the mustard that has to wait.
+    const later = [
+      testAmendment('bed', 'green-manure-sown', '2027-09-15', { material: 'Mustard' }),
+    ];
+    expect(check('cabbage', 2027, context([], { amendments: later })).level).toBe('ok');
+    const cabbages = context([testPlanting('bed', 'cabbage', 2027)]);
+    expect(check('mustard', 2027, cabbages, '2027-09-15').level).toBe('avoid');
+  });
+
+  it('remembers a crop that died late, though it was sown where it grew', () => {
+    const sown = (clear: string) =>
+      context([
+        testPlanting('bed', 'cabbage', 2026, {
+          failed: true,
+          actual: { sowDirect: '2026-05-10', clear },
+        }),
       ]);
-      expect(check('cabbage', 2027, ctx, '2027-06-10').level).toBe('avoid');
-    }
+    expect(bedHistory('bed', sown('2026-09-01'), 2027)).toHaveLength(1);
+    expect(bedHistory('bed', sown('2026-06-01'), 2027)).toHaveLength(0);
   });
 });
 
@@ -237,8 +281,9 @@ describe('rotationCheck', () => {
       level: 'caution',
       reasons: [{ kind: 'rotation', group: 'cucurbitaceae', lastYear: 2026 }],
     });
+    expect(check('courgette', 2027, once).lastYear).toBe(2026);
     // Lettuce is flexible too, but it is a different family.
-    expect(check('lettuce', 2027, twice).level).toBe('ok');
+    expect(check('lettuce', 2027, twice)).toMatchObject({ level: 'ok', lastYear: null });
   });
 
   it('sees a repeat within one year, but not crops that share the bed', () => {
@@ -332,23 +377,22 @@ describe('soil diseases', () => {
     expect(check('potato', 2030, ctx).level).toBe('ok');
   });
 
-  it('is a caution for a group when only some of its crops are hosts', () => {
-    const ctx = context([], {
-      problemLogs: [testProblemLog('2024-08-01', 'potato-cyst-nematode', { bedId: 'bed' })],
-    });
-    expect(check('potato', 2027, ctx).level).toBe('avoid');
-    expect(rankGroups('bed', ctx, 2027).at(-1)).toMatchObject({
+  it('rules out a group for its main crops, and only warns about it for one of them', () => {
+    const found = (problemId: string) =>
+      context([], { problemLogs: [testProblemLog('2024-08-01', problemId, { bedId: 'bed' })] });
+    const last = (problemId: string) => rankGroups('bed', found(problemId), 2027).at(-1);
+    expect(last('potato-cyst-nematode')).toMatchObject({
       group: 'solanaceae',
-      level: 'caution',
+      level: 'avoid',
       reasons: [{ kind: 'soil-disease', problemId: 'potato-cyst-nematode' }],
     });
-    const [outlook] = rotationOutlook(
-      [testBed('bed', { rotationSlot: 0 })],
-      schemeFrom(3, 2027),
-      ctx,
-      2027,
-    );
-    expect(outlook).toMatchObject({ course: ['solanaceae'], level: 'caution' });
+    expect(last('potato-wart')).toMatchObject({ group: 'solanaceae', level: 'caution' });
+    expect(check('potato', 2027, found('potato-wart')).level).toBe('avoid');
+    expect(check('tomato', 2027, found('potato-wart')).level).toBe('ok');
+
+    const beds = [testBed('bed', { rotationSlot: 0 })];
+    const outlook = rotationOutlook(beds, schemeFrom(3, 2027), found('potato-wart'), 2027);
+    expect(outlook).toMatchObject([{ course: ['solanaceae'], level: 'caution' }]);
   });
 
   it('counts from the latest time it was seen, and not before the first', () => {
@@ -472,6 +516,19 @@ describe('the starter plot', () => {
     expect(due.level).toBe('avoid');
   });
 
+  it('does not take autumn mustard for the crop to plan around', () => {
+    const amendments = beds.map((b) =>
+      testAmendment(b.id, 'green-manure-sown', '2026-09-10', { material: 'Mustard' }),
+    );
+    // Only this bed is clear of it, so the brassicas belong here.
+    const mustard = context([], { amendments: amendments.filter((a) => a.bedId !== 'Bed 5') });
+    for (const years of [3, 4] as const) {
+      const scheme = schemeFrom(years, 2027);
+      const slots = assignSlots(beds, scheme, mustard, 2027);
+      expect(courseFor(scheme, slots['Bed 5'] ?? -1, 2027)).toContain('brassica');
+    }
+  });
+
   it('respects a crop that is already planned', () => {
     const planned = context([...now, testPlanting('Bed 2', 'cabbage', 2027)]);
     const scheme = schemeFrom(4, 2027);
@@ -584,6 +641,11 @@ describe('planNextYear, crops that stand over winter', () => {
       },
     });
     expect(moves([cabbages, onions, summer]).alreadyPlanned).toEqual(['b']);
+    const ley = testPlanting('b', 'crimson-clover', 2027, {
+      actual: { sowDirect: '2026-09-01' },
+      plan: { clear: { from: '2027-08-20', to: '2027-09-01' } },
+    });
+    expect(moves([cabbages, onions, ley]).alreadyPlanned).toEqual(['b']);
   });
 
   it('moves broccoli that is still standing, and leaves garlic for next year where it is', () => {

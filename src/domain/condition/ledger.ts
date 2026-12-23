@@ -59,17 +59,29 @@ export function latest(
   );
 }
 
+const ROTTED = '(rotted|composted|broken down)';
+const freshWords = [
+  /\bfresh(ly)?\b/i,
+  /\braw\b/i,
+  new RegExp(`\\bun-?${ROTTED}`, 'i'),
+  new RegExp(
+    `\\b(not|half|semi|part|partly|partially|barely)\\b[ -]?([a-z]+[ -]){0,2}${ROTTED}`,
+    'i',
+  ),
+  /\b(days?|weeks?) old\b/i,
+];
+const rottedWords = [/\bnot fresh\b/i, new RegExp(`\\b${ROTTED}`, 'i'), /\b(aged|years? old)\b/i];
+
 /**
  * Whether manure went on fresh. The user's tick wins, then the words they wrote. Undefined when
  * neither says.
  */
 export function isFresh(manure: Amendment): boolean | undefined {
   if (manure.fresh !== undefined) return manure.fresh;
-  const material = manure.material ?? '';
-  if (/\b(un|not|half|part|partly|semi)[ -]?(well[ -])?(rotted|composted)/i.test(material))
-    return true;
-  if (/\b(rotted|composted|aged|old|not fresh)\b/i.test(material)) return false;
-  return /\b(fresh|raw)\b/i.test(material) ? true : undefined;
+  const says = (words: RegExp[]) => words.some((w) => w.test(manure.material ?? ''));
+  if (says(rottedWords.slice(0, 1))) return false;
+  if (says(freshWords)) return true;
+  return says(rottedWords) ? false : undefined;
 }
 
 /** The repository writes a new bed and the line for its first cover in one go. */
@@ -120,11 +132,13 @@ export const upsetsPh = ['lime', 'fertiliser', 'manure', 'compost', 'leafmould']
 
 /** The last pH test in two years, unless lime has gone on since and changed it. */
 export function phOn(ledger: readonly Amendment[], on: ISODate): PhReading | null {
-  const test = ledger.findLast((a) => a.kind === 'ph-test' && a.ph !== undefined && a.date <= on);
+  const past = ledger.filter((a) => a.date <= on);
+  const at = past.findLastIndex((a) => a.kind === 'ph-test' && a.ph !== undefined);
+  const test = past[at];
   if (test?.ph === undefined || daysBetween(test.date, on) >= PH_LASTS_DAYS) return null;
-  const limed = latest(ledger, ['lime'], on);
-  if (limed && limed.date > test.date) return null;
-  const before = ledger.filter((a) => a.date <= test.date);
+  // By their order and not their dates, because people test and lime on the same day.
+  const [before, after] = [past.slice(0, at), past.slice(at + 1)];
+  if (after.some((a) => a.kind === 'lime')) return null;
   return {
     ph: test.ph,
     date: test.date,
@@ -153,11 +167,11 @@ export function phFor(
   others.delete(bedId);
   const readings = [...others].flatMap((id) => {
     const lines = ledgerFor(id, amendments, on);
-    const test = latest(lines, ['ph-test'], on, PH_LASTS_DAYS);
     // As it was on the day: lime put on since says nothing about this bed.
-    const then = test && phOn(lines, test.date);
-    if (!then?.reliable || latest(lines, ['lime'], then.date, PH_LASTS_DAYS)) return [];
-    return { ph: then.ph, date: then.date, elsewhere: true };
+    const then = lines.slice(0, lines.findLastIndex((a) => a.kind === 'ph-test') + 1);
+    const reading = phOn(then, on);
+    if (!reading?.reliable || latest(then, ['lime'], reading.date, PH_LASTS_DAYS)) return [];
+    return { ph: reading.ph, date: reading.date, elsewhere: true };
   });
   return readings.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
 }
