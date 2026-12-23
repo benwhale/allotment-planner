@@ -251,9 +251,13 @@ interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: st
 ```ts
 interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODate; kind: 'observed' | 'forecast';
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
-  soilTemp6cmC?: number; humidHours90?: number; fetchedAt: number }
+  soilTemp6cmC?: number /* at 09:00 */; humidHours90?: number; weatherCode?: number /* WMO */; sunHours?: number;
+  rainByHourMm?: number[] /* 24 values; today and the next two days only */;
+  night?: { minC: number; cloudPct: number; windKmh: number } /* 18:00 the evening before to 09:00 on this date */;
+  fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
-  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[] }   // one entry per year; null = no frost that year
+  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[];   // one entry per year; null = no frost that year
+  normals?: { tMinC: number[]; tMaxC: number[]; rainMm: number[]; et0Mm: number[] } }   // 12 monthly values each; rain and ET0 are monthly totals
 interface Setting { key: string; value: unknown }
 ```
 
