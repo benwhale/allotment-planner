@@ -454,7 +454,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - Camera `{ x, y, zoom }` lives in Zustand. The picture is painted about a third larger than the screen, on a compositor layer of its own. During a gesture only that layer's CSS transform changes, in a `requestAnimationFrame` callback and without React. When the movement ends, or runs past the painted edge, the picture is painted again, sharp, and the store is updated.
 - Text, badges and outlines keep their size on screen, so they are drawn at `1 / zoom` and redrawn only when the picture is painted at a new scale.
 - No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. Below a zoom threshold glyphs collapse to swatches.
-- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms.
+- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. It runs in Chromium only: WebKit on the build machines has no graphics chip to move the picture with. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
 - The editor surface sets `touch-action: none`; the rest of the page scrolls normally.
 - **Early risk check:** the first map PR must be opened on the owner's phone through its preview link with a stress scene (60 beds, 400 glyphs, textures on).
 

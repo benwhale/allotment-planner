@@ -1,6 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 
-/** docs/04, M1: 95% of frames under 32 ms on the busiest map, with the processor slowed four times. */
+/**
+ * docs/04, M1: 95% of frames under 32 ms on the busiest map, with the processor slowed four times.
+ * Runs on the Pixel project only (see playwright.config.ts).
+ */
 const BUDGET_MS = 32;
 const SHARE = 0.95;
 /** Other tests share the machine and can only slow a run down, so the best of a few counts. */
@@ -84,21 +87,15 @@ function drive(page: Page, gesture: 'pan' | 'pinch'): Promise<Frames> {
 }
 
 for (const gesture of ['pan', 'pinch'] as const) {
-  test(`a ${gesture} across the busiest map keeps to the frame budget`, async ({
-    page,
-    browserName,
-  }, info) => {
+  test(`a ${gesture} across the busiest map keeps to the frame budget`, async ({ page }, info) => {
     await page.goto('./#/dev/stress');
     await expect(page.getByRole('button', { name: /^Bed 1\b/ })).toBeAttached();
     // Close enough for the plants to be drawn as plants.
     await page.locator('.map-surface').focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press('+');
     await page.waitForTimeout(500);
-    // Only Chromium can slow its processor down.
-    if (browserName === 'chromium') {
-      const devtools = await page.context().newCDPSession(page);
-      await devtools.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    }
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
     let best: Frames | undefined;
     for (let i = 0; i < ATTEMPTS && (best?.share ?? 0) < SHARE; i++) {

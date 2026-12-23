@@ -97,6 +97,56 @@ test('buttons zoom and fit, and a drag moves the view but never a bed', async ({
   expect(back.width).toBeCloseTo(whole.width, 0);
 });
 
+test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
+  await page.goto('./#/dev/stress');
+  await expect(page.locator('.map-target')).toHaveCount(66);
+  await page.waitForTimeout(500);
+  const found = await page.evaluate(async () => {
+    const surface = document.querySelector<HTMLElement>('.map-surface');
+    const drawing = surface?.querySelector('svg');
+    if (!surface || !drawing) throw new Error('There is no map');
+    let redraws = 0;
+    const observer = new MutationObserver((changes) => {
+      redraws += changes.length;
+    });
+    observer.observe(drawing, { subtree: true, childList: true, attributes: true });
+    const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+    let script = 0;
+    const send = (type: string, id: number, x: number, y: number) => {
+      const before = performance.now();
+      surface.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: id,
+          pointerType: 'touch',
+          button: type === 'pointermove' ? -1 : 0,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+      script += performance.now() - before;
+    };
+    const moves = 40;
+    send('pointerdown', 101, 200, 300);
+    for (let i = 1; i <= moves; i++) {
+      // One finger for the first half, then a second one joins for a pinch.
+      if (i === moves / 2) send('pointerdown', 102, 260, 360);
+      send('pointermove', 101, 200 - i * 2, 300 - i * 2);
+      await nextFrame();
+    }
+    const whileMoving = redraws;
+    send('pointerup', 102, 260, 360);
+    send('pointerup', 101, 120, 220);
+    await nextFrame();
+    await nextFrame();
+    observer.disconnect();
+    return { whileMoving, afterwards: redraws, scriptMs: script / moves };
+  });
+  expect(found.whileMoving).toBe(0);
+  expect(found.afterwards).toBeGreaterThan(0); // sharp again at the new scale
+  expect(found.scriptMs).toBeLessThan(4); // of the 16 in a frame
+});
+
 test('a double tap brings a bed close', async ({ page }) => {
   const at = await settled(bed(page, 'Bed 5'));
   await page.mouse.dblclick(at.midX, at.midY);

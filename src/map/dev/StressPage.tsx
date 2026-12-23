@@ -53,7 +53,8 @@ function FrameMeter() {
     };
   }, []);
   return (
-    <p className="bg-surface p-4 text-small">
+    // As tall as its longest text, so that the map keeps its size while the numbers change.
+    <p className="h-24 bg-surface p-4 text-small">
       {STRESS_BEDS} beds, {STRESS_PLANTS} plants. {text}
     </p>
   );
