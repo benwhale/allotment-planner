@@ -52,13 +52,19 @@ type Compare = (typed: string, word: string) => number | undefined;
 const exactly: Compare = (typed, word) =>
   word.startsWith(typed) || singular(word) === singular(typed) ? 0 : undefined;
 
-/** The same with a typing slip or two forgiven: 'brocolli', 'rubharb', 'leak'. */
-const loosely: Compare = (typed, word) => {
-  const limit = typed.length >= 6 ? 2 : typed.length >= 4 ? 1 : 0;
-  // Compares with the start of longer words too, so a slip while still typing is found.
-  const n = Math.min(slips(typed, word, limit), slips(typed, word.slice(0, typed.length), limit));
-  return n <= limit ? n : undefined;
-};
+/**
+ * The same with a typing slip or two forgiven: 'brocolli', 'rubharb', 'leak'. A word that some name
+ * already spells that way is not a slip, so 'sweet potato' never turns into a tomato.
+ */
+const loosely =
+  (known: ReadonlySet<string>): Compare =>
+  (typed, word) => {
+    if (known.has(typed)) return exactly(typed, word);
+    const limit = typed.length >= 6 ? 2 : typed.length >= 4 ? 1 : 0;
+    // Compares with the start of longer words too, so a slip while still typing is found.
+    const n = Math.min(slips(typed, word, limit), slips(typed, word.slice(0, typed.length), limit));
+    return n <= limit ? n : undefined;
+  };
 
 /** The nearest of several words, or undefined when none will do. */
 function nearest(typed: string, words: readonly string[], compare: Compare): number | undefined {
@@ -126,14 +132,25 @@ export function searchCrops(crops: readonly Crop[], query: string): CropMatch[] 
   if (!wanted) return crops.map((crop) => ({ crop }));
   const bare = wanted.split(' ').filter((w) => !PACKAGING.has(w));
   const tries = bare.length > 0 && bare.join(' ') !== wanted ? [wanted, bare.join(' ')] : [wanted];
-  for (const compare of [exactly, loosely]) {
+  const search = (compare: Compare) => {
     for (const q of tries) {
       const found = find(crops, q, compare);
       if (found.length > 0) return found;
     }
-  }
-  return crops.filter((crop) => isNamedIn(crop, bare)).map((crop) => ({ crop }));
+    return undefined;
+  };
+  const found = search(exactly) ?? search(loosely(wordsIn(crops)));
+  return found ?? crops.filter((crop) => isNamedIn(crop, bare)).map((crop) => ({ crop }));
 }
+
+/** Every word that names a crop or a variety. */
+const wordsIn = (crops: readonly Crop[]): ReadonlySet<string> =>
+  new Set(
+    crops
+      .flatMap((c) => [c.name, ...c.aliases, ...c.varieties.map((v) => v.name)])
+      .flatMap((name) => normalise(name).split(' '))
+      .flatMap((w) => [w, singular(w)]),
+  );
 
 /** Whether every word of one of the crop's names was typed: 'gladiatrix parsnip'. */
 function isNamedIn(crop: Crop, typed: readonly string[]): boolean {
@@ -165,7 +182,8 @@ function find(crops: readonly Crop[], query: string, compare: Compare): CropMatc
     if (query.includes(' ')) {
       const own = [crop.name, ...crop.aliases].flatMap((n) => normalise(n).split(' '));
       for (const variety of crop.varieties) {
-        offer(rankTogether(own, normalise(variety.name).split(' '), query, compare), 4, variety);
+        // Behind a variety whose own name begins this way: 'red f' is Red Fire, not a first early.
+        offer(rankTogether(own, normalise(variety.name).split(' '), query, compare), 5.5, variety);
       }
     }
     return best ? [{ crop, ...best }] : [];

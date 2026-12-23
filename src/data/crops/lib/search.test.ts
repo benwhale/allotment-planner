@@ -47,6 +47,8 @@ describe('crop search', () => {
     expect(best('little gem lettuce')).toEqual(['lettuce-hearting', 'Little Gem']);
     expect(best('musselburgh leeks')).toEqual(['leek', 'Musselburgh']);
     expect(best('muselburgh leek')).toEqual(['leek', 'Musselburgh']); // one slip
+    expect(best('red f')).toEqual(['purple-sprouting-broccoli', 'Red Fire']); // still typing
+    expect(best('scarlet e')).toEqual(['runner-bean', 'Scarlet Emperor']);
   });
 
   it('does not mind where the spaces are', () => {
@@ -81,6 +83,7 @@ describe('crop search', () => {
     expect(find('xyzzy')).toEqual([]);
     expect(find('leak')[0]).toBe('leek');
     expect(find('zzz')).toEqual([]); // too short to guess at
+    expect(find('sweet potato')).not.toContain('tomato'); // 'potato' is spelled correctly
   });
 
   it('returns everything for an empty search', () => {
