@@ -345,6 +345,34 @@ describe('when requests fail', () => {
     }
   });
 
+  it('starts with short waits again when the user comes back', async () => {
+    const { provider, state, open } = setUp(freshCache(5 * HOUR));
+    provider.forecast.mockRejectedValue(offline);
+    await open();
+    await vi.advanceTimersByTimeAsync(65 * MINUTE);
+    const wait = () => (state().problem?.retryAt ?? 0) - Date.now();
+    expect(wait()).toBeGreaterThan(20 * MINUTE);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(Math.round(wait() / MINUTE)).toBe(1);
+  });
+
+  it('does not ask for the long history on every return after a server error', async () => {
+    for (const [kind, times] of [
+      ['failed', 1],
+      ['offline', 2],
+    ] as const) {
+      vi.setSystemTime(START);
+      const { provider, open } = setUp();
+      provider.history.mockRejectedValue(new WeatherError(kind, 'No history'));
+      const close = await open();
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(provider.history).toHaveBeenCalledTimes(times);
+      close();
+    }
+  });
+
   it('tries at once when the user asks', async () => {
     const { provider, service, state, open } = setUp(freshCache(5 * HOUR));
     provider.forecast.mockRejectedValueOnce(new WeatherError('busy', 'HTTP 429', 2 * HOUR));
@@ -495,6 +523,8 @@ describe('while nothing shows the weather', () => {
     await open();
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     await vi.advanceTimersByTimeAsync(5 * HOUR);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
     expect(provider.forecast).not.toHaveBeenCalled();
     visibility.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
