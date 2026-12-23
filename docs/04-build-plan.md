@@ -17,7 +17,8 @@ Wave 2   (parallel; each lists what it needs)
          U3 Bed sheet: water + condition     U4 Today           U5 Plan tab
 
 Wave 3   (parallel)
-         D6 Problem alerts    D7 Suggestions engine    U2 Layers + season scrubber
+         D6 Problem alerts    D7 Suggestions engine    D8 Forecast + adjustments engine
+         U2 Layers + season scrubber    U9 Observations + adjustments UI
          U6 Suggestions + gaps UI    U7 Journal + problems UI
          U8 Structures + water butts    X1 Onboarding + install coach
 
@@ -146,7 +147,8 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **PR cuts**
 1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
-3. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms; seed box.
+3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date (fields in 03 §4.8 as they land). Numbers marked ‡ in the research are `unreviewed`.
+4. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms; seed box.
 
 **Rules:** our own wording and numbers checked against at least one named source per crop, with the URL in `sources`. Anything from general knowledge only is `quality: 'unreviewed'` and shows a small "unreviewed" mark in the app. Use web research; do not copy text.
 
@@ -315,6 +317,45 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ---
 
+### D8. Forecast and plan adjustment engine
+
+**Goal:** harvest forecasts that learn from what the grower sees, and concrete suggested changes when the plan drifts. Delivers R25 (prompts), R26, R27.
+
+**Owns:** `src/domain/forecast/`. **Needs:** D4, D2, C1 (crops with `milestones`), and the contract additions in 03 §4.8. Uses D3's bed water results and influences for `lateCause` when they are present.
+
+**Scope:** 03 §5.10 in full, following research 10 §5 (method), §6 (adjustment playbook, hold times, latest planting dates, what still fits) and §8 (which observations are worth asking for). Its first PR is a contract PR for the derived types listed at the end of 03 §4.8.
+
+**Acceptance**
+- **Anchoring:** worked-season tests for broad beans (autumn- and spring-sown), peas, French beans, tomatoes, courgettes, winter squash, sweetcorn, onions, garlic, potatoes, calabrese, purple sprouting broccoli, strawberries and an apple tree. In each, the window narrows when a milestone is logged and again at first harvest, and a later milestone makes earlier evidence irrelevant (changing the sowing date no longer moves the forecast).
+- **Pace:** a cool-spring fixture moves `'warmth'` crops later and says by how many days in `basis`; `'calendar'` and `'daylength'` crops do not move with temperature.
+- **Negative evidence:** a "not yet" answer moves the early end of the window; an overdue milestone gives `status: 'check'` and a prompt, not a silently later date.
+- **Readiness:** `nearly` and `ready` answers override the model.
+- **Own record:** two past seasons that ran 10% slow shift this season's forecast and produce an own-record reason; one odd season barely moves it.
+- **End of cropping:** falls back to the usual run; is cut by frost for tender crops and by blight or bolting observations; is extended by late pickings; is fixed by a `final` harvest.
+- **Late cause:** fixtures for a cold spell, a dry bed at flowering, a shaded bed and an over-held transplant each produce the matching first reason.
+- **Adjustments:** late crop with leeks to follow gives "hold and pot on"; with courgettes to follow gives ranked alternatives and never "hold"; a follow-on past its latest date gives "switch" with crops that still fit; an early crop gives "bring forward" or a catch crop; a failed sowing gives "re-sow" with a last worthwhile date; drift under a week gives nothing; succession spacing stays even; nothing is ever applied without acceptance.
+- **Prompts:** never more than one per planting per week or two a day; they stop once answered or skipped.
+
+---
+
+### U9. Observations, forecasts and adjustments UI
+
+**Goal:** 02 §4.9 in the app. Delivers R25, R26, R27.
+
+**Owns:** `src/features/observe/` (the "Observe" sheet action and screen, the forecast lines on planting rows through a `sheetSections` item, Today cards for prompts, readiness tests and adjustments, the forecast bars on the Plan timeline through a `planViews` decoration agreed with U5's owner, the yearly diary on the tree sheet). **Needs:** D8, U1, U4.
+
+**Acceptance**
+- Logging "first flowers" on broad beans takes two taps from the bed sheet and changes the forecast sentence and its reason at once, offline.
+- "Not yet" on a prompt is stored and changes the forecast.
+- Height is logged without the keyboard and is only offered on crops that set `observeHeight`.
+- The forecast always shows a window, a likely week, a confidence word with a bar, and the one observation that would sharpen it.
+- The readiness test replaces the date when the window opens; "Ready" starts the harvest log.
+- An adjustment card shows what, why and the consequence; "Other options" lists alternatives; Accept changes the plan and can be undone; Dismiss does not return for the same drift.
+- The timeline shows plan (outline) against forecast (solid).
+- A tree's bloom, set and picking dates for past years can be seen side by side.
+
+---
+
 ### U2. Layers and season scrubber
 
 **Owns:** `src/features/layers/` (`mapLayers` items and the scrubber as a Plot-tab extension). **Needs:** P1, U1, D3, D5. Delivers R20, parts of R3, R15.
@@ -373,7 +414,7 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 | 2 | M1, then P1, then U2 |
 | 3 | A1, then H1, then X2 |
 | 4 | C1 (three PRs), then D6, then U7 |
-| 5 | D2, then U4 |
+| 5 | D2, then U4, then D8, then U9 |
 | 6 | D3, then U3, then U8 |
 | 7 | D4, then U1, then U6 |
 | 8 | D5, then U5, then D7 |

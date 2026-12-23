@@ -129,6 +129,58 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 The Plan tab has a segmented control: Timeline, Calendar, Rotation, Gaps, Crops. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" is the same catalogue component.
 
+### 4.9 Watching growth, forecasting harvest and adjusting the plan
+
+The evidence and the per-crop numbers are in [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The idea in one line: **the forecast counts from the latest thing the grower has seen**, so it gets firmer as the season goes on, and the final call is a ten-second readiness test, not a date.
+
+**Observing.** Every planting (and every fruit tree and bush) has an "Observe" action, on its row in the bed sheet and under "Log". It opens one screen of large chips, with the most likely one for that crop and week first:
+
+- **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap logs it today; the date can be changed.
+- **How much of the crop**, only where it matters: tops fallen (some, about half, most), seedlings up (patchy, most).
+- **"How is it doing?"** Behind, On track, Ahead.
+- **"How tall?"** Offered only for crops where height says something (peas, beans, broad beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
+- Optional photo and note. Photos sit on the planting's timeline so that next year can be compared with this one.
+
+The app also asks at the right moment, as a Today job: "Are the broad beans flowering yet?" with **Yes**, **Not yet** and **Skip**. "Not yet" is recorded and moves the forecast, so the answer is never wasted. Limits: one prompt per planting per week, two prompts a day at most, only inside the window when the milestone is expected, and never a leaf count or a growth-stage code.
+
+**Sowings that have not come up.** Each direct sowing gets an expected emergence date from the crop and the soil temperature. If it has passed with no "Up", Today asks "Any sign of the carrots in Bed 7?" with Up, Patchy, Nothing yet. After about one and a half times the expected wait it offers "Re-sow?" and says whether a re-sow is still worth it ("still worth re-sowing until about 5 Jul").
+
+**Forecast.** Each planting row shows its forecast in words, never as a single date:
+
+> **Picking from about 14 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
+> Counted from first flowers on 6 May; pods usually follow 5 to 7 weeks later. A cool April put it about 8 days behind plan.
+> *Tell me when the pods start to fill and I can narrow this to about a week.*
+
+- Three confidence words set by the width of the window, shown with a bar of matching length: **Firm** (10 days or less), **Rough** (up to three weeks), **Early guess** (wider).
+- Crops driven by warmth (sweetcorn, beans, tomatoes, courgettes, peas) are counted in warmth since the milestone, so a cold spell visibly moves them. Crops driven by day length or by winter (onions, garlic, overwintered beans and brassicas, fruit) are counted on the calendar and say so.
+- After a season or two the forecast uses the plot's own record: "On your plot peas have run about a week slower than the book."
+- On the timeline the planned harvest bar is an outline and the forecast is solid, so drift is visible at a glance.
+
+**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower, hearting lettuce, garlic, fennel) say so: "Pick within about 5 days."
+
+**While it crops.** Pick-over crops remind at their own rhythm only while they are cropping ("Runner beans: pick every 2 to 3 days, or they stop flowering"). The end of cropping is forecast from the crop's usual run, cut short by first frost, blight or bolting, and stretched while pickings are still being logged ("Still cropping: extended a week"). After about ten quiet days it asks "Finished?". "That was the last of it" on a harvest log closes the planting and frees the bed.
+
+**Late or early, and why.** When a milestone has not appeared by its cautious date, or arrives well off the likely date, the app says so once and names the most likely cause from what it already knows, in this order: temperature ("the last three weeks ran 2 °C cool"), water (the bed was dry at a critical stage), light (the bed is shaded by the apple tree), a check at planting out (plants were held too long in pots), day length (the date will not move), then logged pests and disease.
+
+**Adjusting.** When a forecast moves a bed's free date by more than about a week and something depends on it, one card appears on Today and on the bed sheet:
+
+> **Broad beans in Bed 4 are running about 10 days late.**
+> The leeks were due to follow on 1 Jul. Leeks are happy to wait: **pot them on and plant on 11 Jul**.
+> [Accept] [Other options] [Dismiss]
+
+The proposal depends on how long the follow-on can wait and its latest worthwhile planting date:
+
+1. It can wait: hold it, with a "pot on" job ("Kale can wait about two weeks in a bigger pot").
+2. It cannot wait (courgettes, squash, sweetcorn, cauliflower and fennel dislike holding), or the latest date would be missed: "Other options" ranks what an experienced grower would do, each with its consequence: plant between the rows now (leeks or brassicas between early potatoes as they are dug); clear part of the bed and plant there; use another bed that is free; switch to a crop that still fits ("too late for calabrese; kale, chard or lettuce still fit"); or sow a green manure.
+3. The first crop is early: bring the follow-on forward, or fit a 4 to 6 week catch crop (radish, salad leaves, turnips).
+4. A crop has failed or bolted: clear it and offer what fits now.
+
+Later sowings in a succession are nudged the same way so that pickings stay evenly spaced. Accepting changes the plan and can be undone. A dismissed proposal does not come back unless the forecast moves by another week. **The app never changes the plan by itself.**
+
+**Fruit and perennials.** A tree or bush gets a yearly diary of up to seven taps (bud burst, full blossom, fruit set, June drop over, colouring, first pick, last pick). Blossom date forecasts picking for apples, plums and strawberries, and a blossom frost warning appears only for plants logged as in bloom or inside their usual bloom window. Young plants follow establishment rules ("No rhubarb pulled in year one"; "Asparagus: cut for six weeks this year").
+
+**Short-season guard rails** for tender crops, worked out from the first autumn frost: "Stop the outdoor tomatoes at four trusses", "A squash that sets after about 10 Aug will not ripen", "Sweetcorn needs silks by about 20 Aug".
+
 ## 5. Visual design: "Living Plot"
 
 A soft, top-down, hand-painted miniature of the plot. Flat shapes, subtle grain, soft shadows from a single sun direction. The interface chrome is quiet (parchment, ink, one green) so the map carries the colour.
