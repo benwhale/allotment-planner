@@ -58,7 +58,7 @@ src/
   domain/           pure TS, one folder per module, each with index.ts + *.test.ts
     types.ts        entity types and Zod schemas (THE contract, §4)
     geometry/  schedule/  spacing/  water/  influences/  frost/  rotation/
-    condition/  problems/  suggest/  tasks/
+    condition/  problems/  suggest/  tasks/  reasons/
   db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
   data/
     crops/          one file per crop (carrot.ts …), auto-registered
@@ -86,10 +86,11 @@ Rules that keep parallel threads from colliding:
    | Extension point | Collected by | Item shape (indicative) |
    |---|---|---|
    | `todayCards` | Today screen | `{ id, order, Component }` |
-   | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure', title, Component({ target }) , peek?: Component }` |
+   | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure' \| 'area', title, Component({ target }) , peek?: Component }` |
    | `sheetActions` | Sheet action row and long-press menu | `{ id, order, appliesTo, label, icon, run({ target }) \| Component }` |
-   | `mapLayers` | Map layer chips | `{ id, order, label, legend, decorate(scene, ctx) → SceneNode[] }` |
-   | `mapTools` | Map pointer routing | `{ id, isActive(state), onPointer(ev, ctx), Overlay? }` (Edit mode, region drawing) |
+   | `mapSources` | The map | `{ id, order, useLooks(layout, date) → { plants?, beds? } }`, typed as `MapSource` in `src/map/types.ts`: what grows where, and how each bed looks (moisture, condition, spoken words) |
+   | `mapLayers` | Map layer chips | `{ id, order, label, Legend, useNodes(scene) → SceneNode[] }`, typed as `MapLayer` in `src/map/types.ts`. `useNodes` is called as a hook, so a layer can read its own data. |
+   | `mapTools` | Map pointer routing | `{ id, order, isActive(state), onPointer, onTap, onLongPress, onKey, WorldOverlay, ScreenOverlay }` (Edit mode, region drawing), typed as `MapTool` in `src/map/types.ts` |
    | `settingsSections` | Settings | `{ id, order, title, Component }` |
    | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
@@ -250,9 +251,13 @@ interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: st
 ```ts
 interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODate; kind: 'observed' | 'forecast';
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
-  soilTemp6cmC?: number; humidHours90?: number; fetchedAt: number }
+  soilTemp6cmC?: number /* at 09:00 */; humidHours90?: number; weatherCode?: number /* WMO */; sunHours?: number;
+  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; today and the next two days only */;
+  night?: { minC: number; cloudPct?: number; windKmh?: number } /* 18:00 the evening before to 09:00 on this date; mean cloud and wind */;
+  fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
-  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[] }   // one entry per year; null = no frost that year
+  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[];   // one entry per year; null = no frost that year
+  normals?: { tMinC: number[]; tMaxC: number[]; rainMm: number[]; et0Mm: number[] } }   // 12 monthly values each: mean daily minimum and maximum, mean monthly total of rain and ET0
 interface Setting { key: string; value: unknown }
 ```
 
@@ -275,7 +280,8 @@ interface Crop {
   glyph: GlyphKey; colour: string;  // art archetype and accent
   methods: CropMethod[];            // at least one
   daysToMaturity: [number, number]; maturityFrom: 'sow' | 'transplant';
-  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number };
+  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number;
+             readyWhen?: string };          // the signs to look for
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
   water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
@@ -294,25 +300,32 @@ interface Crop {
   notes: string; sources: string[]; quality: 'reviewed' | 'unreviewed';
 }
 interface CropMethod {
-  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants';
+  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants'
+    | 'autumn-indoor-sow' | 'autumn-direct-sow' | 'autumn-sets' | 'autumn-plants';   // unique within a crop; autumn methods crop the following year
   label: string;
-  anchor: 'last-frost' | 'first-frost' | 'fixed';
-  sowWeeks?: [number, number];        // relative to anchor (negative = before); for 'fixed' use sowDates
-  sowDates?: [string, string];        // 'MM-DD' pairs for day-length-driven crops (garlic, overwintering onions)
+  anchor: 'last-frost' | 'first-frost' | 'fixed';   // FrostDates.lastSafe | FrostDates.firstMedian | calendar dates
+  sowWeeks?: [number, number];        // window for the method's FIRST STAGE (types.ts firstStageOf: sowing for seed, planting for the rest), relative to anchor (negative = before)
+  sowDates?: [string, string];        // the same window as 'MM-DD' for 'fixed', used by day-length-driven crops (garlic, overwintering onions)
+  depthCm?: number; germinationDays?: [number, number];
   weeksToTransplant?: number; hardenOffDays?: number;
-  plantOutWeeks?: [number, number];
+  plantOutWeeks?: [number, number];   // only when plants are moved, from indoors or from a seedbed (leeks)
   minSoilTempC?: number;
   lastSowWeeks?: number;              // latest viable sowing, weeks relative to FIRST autumn frost (negative = before); or use lastSowDate
   lastSowDate?: string;               // 'MM-DD'
-  frostShift: 'with-frost' | 'against-frost' | 'none';   // spring sowings move later with a later frost; post-solstice ones move earlier
+  frostShift: 'with-frost' | 'against-frost' | 'none';   // a label, not an extra shift: last-frost goes with with-frost, first-frost with against-frost, fixed with none, for custom crops too
+  daysToMaturity?: [number, number];  // for a method that is slower or faster than the crop's own (autumn-sown broad beans)
+  harvestDates?: [string, string];    // 'MM-DD', may run over new year: the season sets the harvest (garlic, purple sprouting broccoli)
 }
-interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number];
+interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number]; harvestDates?: [string, string];
   overrides?: Partial<Pick<Crop, 'spacing' | 'hardiness' | 'height'>>; resistances?: string[]; agm?: boolean; notes?: string }
 interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disorder';
   affects: string[];                  // rotation groups or crop ids
-  activeMonths: number[]; trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
+  activeMonths: number[]; riskWindows?: [string, string][];   // 'MM-DD' pairs: when to keep it covered (carrot fly flights); absent = go by activeMonths
+  trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
+
+**Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* after the planting's first stage, so broccoli sown in April crops next spring. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
 
 ### 4.6 Rules that go with the model
 
@@ -374,6 +387,7 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Perennial and tree yearly care tasks | `domain/schedule` (D4), from `Crop.perennial.yearlyCare` |
 | Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
+| Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
 
 ## 5. Domain modules
 
@@ -382,12 +396,15 @@ Each is a folder in `src/domain/` exposing pure functions. Signatures are indica
 ### 5.0 `dates`
 `src/domain/dates.ts` has the arithmetic on `YYYY-MM-DD` and `MM-DD` strings that every module needs (`addDays`, `daysBetween`, `dateInZone`, `inYearlyWindow` and so on). Use it instead of `Date`.
 
+### 5.0a `reasons`
+`describeReason(reason, names)` and `describeReasons(reasons, names)` turn structured reasons into plain sentences; `names` looks up what the user calls a crop, tree or problem. A new `Reason` kind must be worded here (the type check fails until it is). The same folder words dates: `formatDay` ("Thu 14 May"), `formatMonth` ("Nov '26"), `formatAbout` ("late Jul"), `formatRange` and `formatRelative`. `rotation/groups` has each rotation group's letter, its name, and `cropsOf(group)` for use inside a sentence.
+
 ### 5.1 `geometry`
 Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled grid is fine), distance from point to shape, rotate, snap, camera maths (`screenToWorld`, `worldToScreen`, `applyPinch`), free-space finding inside a bed.
 
 ### 5.2 `frost` and the weather service
-- `services/weather` fetches one Open-Meteo forecast call (`past_days=92`, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts; hourly temperature, humidity and 6 cm soil temperature) and stores `WeatherDay` rows. Refetch at most every three hours; handle 429 with backoff; work offline from cache and show "weather updated 5 h ago". A provider interface allows another source later. Coordinates are rounded to two decimals before sending.
-- Once per year (and on location change) it fetches 30 years of daily minimum temperature from the archive API and stores per-year frost days in `ClimateStats`.
+- `services/weather` fetches one Open-Meteo forecast call (`past_days=92`, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts, weather code and sunshine; hourly temperature, humidity, cloud, wind, rain and 6 cm soil temperature) and stores `WeatherDay` rows. Open-Meteo's hourly rain is the sum of the hour before its time stamp, so it is shifted by one hour to fit `rainByHourMm`. Refetch at most every three hours; handle 429 with backoff; work offline from cache and show "weather updated 5 h ago". A provider interface allows another source later. Coordinates are rounded to two decimals before sending.
+- Once per year (and on location change) it fetches 30 years of daily minimum and maximum temperature, rain and ET0 from the archive API, and stores per-year frost days and monthly normals in `ClimateStats`.
 - `frostDates(stats, microclimate)` returns the median and 90%-safe last frost, median first autumn frost, and a grass-frost (2 °C) safe date. `microclimate` is a user nudge (frost pocket, average, sheltered or urban) of a few days either way. The user may override any date.
 - `frostOutlook(forecast, today)` gives short-range warnings (air frost at 0 °C or below, ground frost risk at 2 °C or below with light wind).
 - `rollingLastFrost(stats, forecast, today)` narrows the estimate as spring progresses: once the 16-day forecast is frost-free and the date is past the 90% date, it says "probably over".
@@ -441,9 +458,9 @@ The per-bed daily bucket from research 03 §2.2. `computeBedWater(input) → Bed
 
 ## 6. Map rendering
 
-The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: date, active layer, tools), the map store (camera, selection, mode), `buildScene`, hit-testing, and the `mapLayers` and `mapTools` interfaces from §3. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.
+The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: the layout from `useLayout()`, today's date, and the collected `mapSources`, `mapLayers` and `mapTools`), the map store (camera, selection, mode, chosen layer, scrubbed date), `buildScene`, hit-testing, and the plug-in interfaces from §3. The map never reads the database: features hand it data through `mapSources`. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.
 
-- A pure function `buildScene(entities, date, layer, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
+- A pure function `buildScene({ layout, plants, bedLooks, date }, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
 - Layers bottom to top: ground, areas (paths, grass), beds, structures, plantings, trees and hedges, influence zones, overlays, selection and handles, then a screen-space HUD.
 - Camera `{ x, y, zoom }` lives in Zustand. During a gesture the transform is written straight to the camera group in a `requestAnimationFrame` callback; the store is updated when the gesture ends.
 - No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. Below a zoom threshold glyphs collapse to swatches.
