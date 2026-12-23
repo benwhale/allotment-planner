@@ -204,6 +204,10 @@ describe('frostOutlook', () => {
     expect(level(night(0), { frost: { microclimate: 'sheltered' } })).toBe('ground-frost');
   });
 
+  it('gives zero, not minus zero, for a night just below freezing', () => {
+    expect(Object.is(frostOutlook(night(-0.04), today)[0]?.tMinC, 0)).toBe(true);
+  });
+
   it("does not warn about this morning's frost once the morning is over", () => {
     const days = [aDay(today, { tMinC: -1 }), aDay(tonight)];
     expect(frostOutlook(days, today)).toEqual([]);
@@ -256,11 +260,33 @@ describe('rollingLastFrost', () => {
     expect(rollingLastFrost(thirtyYears, clear, '2027-05-05').state).not.toBe('over');
   });
 
-  it('says over after the latest year on record, and in autumn', () => {
+  it('says over after the latest year on record, and from July', () => {
     expect(rollingLastFrost(thirtyYears, daysFrom('2027-06-10', 9), '2027-06-10').state).toBe(
       'over',
     );
-    expect(rollingLastFrost(thirtyYears, [], '2027-09-01').state).toBe('over');
+    // Without a forecast the record alone is not quite enough.
+    expect(rollingLastFrost(thirtyYears, [], '2027-06-10').state).toBe('probably-over');
+    expect(rollingLastFrost(null, [], '2027-07-15').state).toBe('over');
+    const cold = daysFrom('2027-10-20', 5, { tMinC: -3 });
+    expect(rollingLastFrost(thirtyYears, cold, '2027-10-20').state).toBe('over');
+  });
+
+  it('does not say over while a frost stands further ahead in the forecast', () => {
+    const days = daysFrom('2027-05-19', 16);
+    expect(rollingLastFrost(thirtyYears, days, '2027-05-19').state).toBe('over');
+    days[9] = aDay('2027-05-28', { tMinC: -1 });
+    expect(rollingLastFrost(thirtyYears, days, '2027-05-19')).toMatchObject({
+      state: 'possible',
+      clearUntil: '2027-05-26',
+    });
+  });
+
+  it("goes by the user's own date when there is one", () => {
+    const frost = { microclimate: 'average' as const, override: { lastFrost: '04-01' } };
+    const on = (today: string) =>
+      rollingLastFrost(thirtyYears, daysFrom(today, 16), today, { frost });
+    expect(on('2027-03-20')).toMatchObject({ state: 'likely', chancePct: null });
+    expect(on('2027-04-02')).toMatchObject({ state: 'probably-over', chancePct: null });
   });
 
   it('works without history', () => {

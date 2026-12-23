@@ -168,21 +168,44 @@ describe('with a cache', () => {
     await open();
     await vi.advanceTimersByTimeAsync(HOUR + MINUTE);
     expect(provider.forecast).toHaveBeenCalledTimes(1);
-    expect(provider.forecast.mock.calls[0]?.[1].pastDays).toBe(5);
+    // Five days are still being revised, and the oldest of them needs the evening before it.
+    expect(provider.forecast.mock.calls[0]?.[1].pastDays).toBe(6);
     expect(state().updatedAt).toBeGreaterThan(START);
     await vi.advanceTimersByTimeAsync(REFRESH_MS + MINUTE);
     expect(provider.forecast).toHaveBeenCalledTimes(2);
   });
 
-  it('asks as far back as measured days are missing', async () => {
+  it('asks as far back as days are missing or were still being revised', async () => {
     const old = memoryCache(
       stretch(addDays(TODAY, -100), 80, { kind: 'observed', fetchedAt: START - 20 * 24 * HOUR }),
       aClimate(),
     );
     const { provider, state, open } = setUp(old);
     await open();
-    expect(provider.forecast.mock.calls[0]?.[1].pastDays).toBe(20);
+    // The last visit was 20 days ago. The four days before it had not settled by then.
+    expect(provider.forecast.mock.calls[0]?.[1].pastDays).toBe(24 + 1);
     expect(state().days).toHaveLength(80 + 20 + 16);
+  });
+
+  it('keeps the night of every past day over daily visits', async () => {
+    const { provider, state, open } = setUp();
+    // As in a real reply, the first day has no night because its evening is not there.
+    provider.forecast.mockImplementation(async (_place, request) =>
+      Array.from({ length: request.pastDays + request.forecastDays }, (_, n) => {
+        const date = addDays(request.today, n - request.pastDays);
+        return aDay(date, {
+          kind: date < request.today ? 'observed' : 'forecast',
+          fetchedAt: request.fetchedAt,
+          ...(n === 0 ? {} : { night: { minC: 3 } }),
+        });
+      }),
+    );
+    await open();
+    await vi.advanceTimersByTimeAsync(20 * 24 * HOUR);
+    const [oldest, ...others] = state().days;
+    expect(oldest).not.toHaveProperty('night');
+    expect(others.filter((d) => !d.night)).toEqual([]);
+    expect(others.length).toBeGreaterThan(120);
   });
 
   it('fills a gap of more than 92 days from the archive, once', async () => {
@@ -201,6 +224,27 @@ describe('with a cache', () => {
     expect(state().updatedAt).toBe(START);
     await service.refresh({ force: true });
     expect(provider.history).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces an old forecast with what the archive measured', async () => {
+    const lastVisit = START - 120 * 24 * HOUR;
+    const old = memoryCache(
+      [
+        ...stretch(addDays(TODAY, -140), 20, { kind: 'observed', fetchedAt: lastVisit }),
+        ...stretch(addDays(TODAY, -120), 16, { kind: 'forecast', fetchedAt: lastVisit }),
+      ],
+      aClimate(),
+    );
+    const { provider, state, open } = setUp(old);
+    await open();
+    expect(provider.history.mock.calls.map(([, from, to]) => [from, to])).toEqual([
+      [addDays(TODAY, -120), addDays(TODAY, -93)],
+    ]);
+    const past = state().days.filter((d) => d.date < TODAY);
+    expect(past).toHaveLength(140);
+    expect(past.filter((d) => d.kind !== 'observed')).toEqual([]);
+    expect(past.find((d) => d.date === addDays(TODAY, -110))?.rainMm).toBe(2);
+    expect(past.find((d) => d.date === addDays(TODAY, -130))?.rainMm).toBe(1);
   });
 
   it('works out the frost history again each year, once the archive has the whole year', async () => {
@@ -304,6 +348,22 @@ describe('when requests fail', () => {
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(state().climate?.years).toBe(30);
     expect(provider.forecast).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops retrying the history once another tab has it', async () => {
+    const cache = memoryCache();
+    const { provider, state, open } = setUp(cache);
+    provider.history.mockRejectedValue(new WeatherError('failed', 'HTTP 500'));
+    await open();
+    await cache.saveClimate(aClimate());
+    await vi.advanceTimersByTimeAsync(REFRESH_MS + MINUTE);
+    expect(state().climate?.years).toBe(30);
+    const asked = provider.history.mock.calls.length;
+    const waking = vi.spyOn(globalThis, 'setTimeout');
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    expect(provider.history).toHaveBeenCalledTimes(asked);
+    expect(waking).not.toHaveBeenCalled();
+    waking.mockRestore();
   });
 
   it('treats a reply without a single whole day as a failure', async () => {

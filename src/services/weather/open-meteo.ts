@@ -126,48 +126,46 @@ const dateOf = (seconds: number, offsetSeconds: number): ISODate =>
 const tidy = (value: number) => Math.round(value * 100) / 100 + 0;
 const isNumber = (value: number | null | undefined): value is number => typeof value === 'number';
 
-/** The values of one day by local hour. */
-interface Hours {
-  temperature: (number | null)[];
-  humidity: (number | null)[];
-  cloud: (number | null)[];
-  wind: (number | null)[];
-  soil: (number | null)[];
+/** One hourly reading. When the clocks go back, a day has the same local hour twice. */
+interface Reading {
+  hour: number;
+  temperature: number | null;
+  humidity: number | null;
+  cloud: number | null;
+  wind: number | null;
+  soil: number | null;
+}
+interface DayHours {
+  readings: Reading[];
+  /** Rain that fell from each local hour to the next. */
   rain: number[];
   rainHours: number;
 }
-const emptyHours = (): Hours => ({
-  temperature: Array(24).fill(null),
-  humidity: Array(24).fill(null),
-  cloud: Array(24).fill(null),
-  wind: Array(24).fill(null),
-  soil: Array(24).fill(null),
-  rain: Array(24).fill(0),
-  rainHours: 0,
-});
 
 function hoursByDate(
   hourly: z.infer<typeof ForecastReply>['hourly'],
   timezone: string,
-): Map<ISODate, Hours> {
+): Map<ISODate, DayHours> {
   const localTime = localTimeIn(timezone);
-  const byDate = new Map<ISODate, Hours>();
+  const byDate = new Map<ISODate, DayHours>();
   const hoursOn = (date: ISODate) => {
     let hours = byDate.get(date);
     if (!hours) {
-      hours = emptyHours();
+      hours = { readings: [], rain: Array(24).fill(0), rainHours: 0 };
       byDate.set(date, hours);
     }
     return hours;
   };
   hourly.time.forEach((seconds, i) => {
     const { date, hour } = localTime(seconds * 1000);
-    const hours = hoursOn(date);
-    hours.temperature[hour] = hourly.temperature_2m[i] ?? null;
-    hours.humidity[hour] = hourly.relative_humidity_2m[i] ?? null;
-    hours.cloud[hour] = hourly.cloud_cover[i] ?? null;
-    hours.wind[hour] = hourly.wind_speed_10m[i] ?? null;
-    hours.soil[hour] = hourly.soil_temperature_6cm[i] ?? null;
+    hoursOn(date).readings.push({
+      hour,
+      temperature: hourly.temperature_2m[i] ?? null,
+      humidity: hourly.relative_humidity_2m[i] ?? null,
+      cloud: hourly.cloud_cover[i] ?? null,
+      wind: hourly.wind_speed_10m[i] ?? null,
+      soil: hourly.soil_temperature_6cm[i] ?? null,
+    });
     // Rain is the sum of the hour before its time stamp.
     const rain = hourly.precipitation[i];
     if (isNumber(rain)) {
@@ -181,12 +179,17 @@ function hoursByDate(
 }
 
 /** 18:00 the evening before to 09:00 on the date itself. */
-function nightEnding(byDate: Map<ISODate, Hours>, date: ISODate): WeatherDay['night'] | undefined {
+function nightEnding(
+  byDate: Map<ISODate, DayHours>,
+  date: ISODate,
+): WeatherDay['night'] | undefined {
   const [evening, morning] = [byDate.get(addDays(date, -1)), byDate.get(date)];
+  const readings = [
+    ...(evening?.readings.filter((r) => r.hour >= 18) ?? []),
+    ...(morning?.readings.filter((r) => r.hour <= 9) ?? []),
+  ];
   const over = (field: 'temperature' | 'cloud' | 'wind') =>
-    [...(evening?.[field].slice(18) ?? []), ...(morning?.[field].slice(0, 10) ?? [])].filter(
-      isNumber,
-    );
+    readings.map((r) => r[field]).filter(isNumber);
   const temperatures = over('temperature');
   // With hours missing, the coldest one may be among them.
   if (temperatures.length < 14) return undefined;
@@ -239,9 +242,9 @@ export function parseForecast(
 
     const hours = byDate.get(date);
     if (hours) {
-      const soil = hours.soil[9];
+      const soil = hours.readings.find((r) => r.hour === 9)?.soil;
       if (isNumber(soil)) day.soilTemp6cmC = tidy(soil);
-      const humidity = hours.humidity.filter(isNumber);
+      const humidity = hours.readings.map((r) => r.humidity).filter(isNumber);
       if (humidity.length >= 23) day.humidHours90 = humidity.filter((h) => h >= 90).length;
       // 23 hours is a whole day when the clocks go forward.
       if (date >= today && date <= addDays(today, 2) && hours.rainHours >= 23) {

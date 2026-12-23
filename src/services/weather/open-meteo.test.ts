@@ -110,6 +110,31 @@ describe('a recorded day when the clocks go back', () => {
     // The rain stamped 08:00 UTC fell from 07:00 to 08:00 UTC, which was eight to nine.
     expect(days[0]?.rainByHourMm?.slice(7, 11)).toEqual([0, 0.3, 0.7, 0.2]);
   });
+
+  it('counts both of the hours that share a name', () => {
+    // On 31 October 2027 one o'clock comes twice: at 00:00 UTC, and again an hour later.
+    const start = Date.UTC(2027, 9, 29, 23) / 1000;
+    const time = Array.from({ length: 24 + 25 }, (_, h) => start + h * 3600);
+    const firstOneOClock = time.indexOf(Date.UTC(2027, 9, 31, 0) / 1000);
+    const only = (value: number, usual: number) =>
+      time.map((_, h) => (h === firstOneOClock ? value : usual));
+    const [, sunday] = parseForecast(
+      {
+        utc_offset_seconds: 3600,
+        daily: {
+          time: [start, start + 24 * 3600],
+          temperature_2m_min: [3, -1],
+          temperature_2m_max: [9, 9],
+          precipitation_sum: [0, 0],
+          et0_fao_evapotranspiration: [1, 1],
+        },
+        hourly: { time, temperature_2m: only(-1, 3), relative_humidity_2m: only(95, 80) },
+      },
+      place,
+      { today: '2027-10-30', fetchedAt: 1 },
+    );
+    expect(sunday).toMatchObject({ date: '2027-10-31', night: { minC: -1 }, humidHours90: 1 });
+  });
 });
 
 describe('incomplete replies', () => {

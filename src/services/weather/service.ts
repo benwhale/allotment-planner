@@ -145,15 +145,16 @@ export function createWeatherService({
     }
   }
 
+  const measured = () => store.getState().days.filter((d) => d.kind === 'observed');
+
   /** Storage can be full or blocked. The days in memory are still good. */
   const keep = (saving: Promise<void>) => saving.catch(() => undefined);
 
-  /** How far back to ask: three months at first, then only as far as days are missing. */
-  function pastDaysNeeded(today: ISODate): number {
+  /** How far back to ask: three months at first, then only to the oldest day that can change. */
+  function pastDaysNeeded(place: WeatherPlace, today: ISODate): number {
     const settled = new Set(
-      store
-        .getState()
-        .days.filter((d) => d.kind === 'observed')
+      measured()
+        .filter((d) => dateInZone(d.fetchedAt, place.timezone) >= addDays(d.date, REVISED_DAYS))
         .map((d) => d.date),
     );
     for (let n = PAST_DAYS; n > REVISED_DAYS; n--) {
@@ -165,11 +166,15 @@ export function createWeatherService({
   async function fetchForecast(s: Session): Promise<void> {
     const today = todayAt(s.place);
     const fetchedAt = now();
-    const days = await provider.forecast(
+    const needed = pastDaysNeeded(s.place, today);
+    // A night starts on the evening before, so the oldest day needs the day before it as well.
+    const pastDays = Math.min(PAST_DAYS, needed + 1);
+    const reply = await provider.forecast(
       s.place,
-      { today, fetchedAt, pastDays: pastDaysNeeded(today), forecastDays: FORECAST_DAYS },
+      { today, fetchedAt, pastDays, forecastDays: FORECAST_DAYS },
       s.abort.signal,
     );
+    const days = reply.filter((d) => d.date >= addDays(today, -needed));
     if (days.length === 0) throw new WeatherError('failed', 'The forecast had no complete days');
     set(s, {
       status: 'ready',
@@ -180,9 +185,12 @@ export function createWeatherService({
     await keep(cache.saveDays(days));
   }
 
-  /** Days older than the forecast service reaches, after the app was not opened for months. */
+  /**
+   * Days older than the forecast service reaches, after the app was not opened for months. The last
+   * days before that pause hold only what was forecast, so they count as missing too.
+   */
   function gap(today: ISODate): { from: ISODate; to: ISODate } | null {
-    const known = new Set(store.getState().days.map((d) => d.date));
+    const known = new Set(measured().map((d) => d.date));
     const first = store.getState().days[0]?.date;
     const reach = addDays(today, -PAST_DAYS - 1);
     if (!first || first > reach) return null;
@@ -197,7 +205,7 @@ export function createWeatherService({
 
   async function fillGap(s: Session, { from, to }: { from: ISODate; to: ISODate }): Promise<void> {
     const history = await provider.history(s.place, from, to, s.abort.signal);
-    const known = new Set(store.getState().days.map((d) => d.date));
+    const known = new Set(measured().map((d) => d.date));
     // Not counted as fresh: these days say nothing about how old the forecast is.
     const days = history.flatMap((d): WeatherDay[] =>
       known.has(d.date) || d.tMaxC === undefined || d.rainMm === undefined || d.et0Mm === undefined
@@ -286,9 +294,12 @@ export function createWeatherService({
     if (!isCurrent(s) || s.retries.forecast) return;
     const missing = s.isGapFilled ? null : gap(todayAt(s.place));
     if (missing) await attempt(s, 'gap', force, () => fillGap(s, missing));
-    if (!isCurrent(s) || !isClimateDue(s.place)) return;
+    // What another tab has fetched since no longer needs a retry here.
+    else delete s.retries.gap;
+    if (!isCurrent(s)) return;
     const year = lastFullYear(todayAt(s.place));
-    await attempt(s, 'climate', force, () => fetchClimate(s, year));
+    if (isClimateDue(s.place)) await attempt(s, 'climate', force, () => fetchClimate(s, year));
+    else delete s.retries.climate;
   }
 
   function refresh({ force = false }: { force?: boolean } = {}): Promise<void> {

@@ -1,5 +1,5 @@
 /** Frost in the days ahead: warnings for the coming nights, and whether spring's last frost has been. */
-import { addDays, daysBetween, monthOf } from '../dates';
+import { addDays, daysBetween, monthOf, yearOf } from '../dates';
 import type { ClimateStats, FrostSettings, ISODate, Reason, WeatherDay } from '../types';
 import { AIR_FROST_C, GRASS_FROST_C } from './climate';
 import { chanceOfFrostAfter, frostDates, microclimates } from './dates';
@@ -51,7 +51,8 @@ export function frostOutlook(
 
 function nightRisk(day: WeatherDay, frost: FrostSettings | undefined): FrostNight | null {
   const nudge = microclimates[frost?.microclimate ?? 'average'].tempC;
-  const tMinC = Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10;
+  // Adding zero turns negative zero into zero, which would otherwise be shown as "-0 °C".
+  const tMinC = Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10 + 0;
   const { cloudPct, windKmh } = day.night ?? {};
   const clearAndStill =
     cloudPct !== undefined && windKmh !== undefined && cloudPct < CLEAR_PCT && windKmh < STILL_KMH;
@@ -74,31 +75,37 @@ function nightRisk(day: WeatherDay, frost: FrostSettings | undefined): FrostNigh
 
 export interface LastFrostEstimate {
   /**
-   * 'expected': frost is in the forecast. 'likely' and 'possible': more, or less, than half of past
-   * years had another one. 'probably-over': past the safe date with a clear week ahead. 'over': no
-   * year on record had one this late, or it is summer.
+   * 'expected': frost, in the air or on the ground, is in the forecast for the coming week. The
+   * others are about air frost. 'likely' and 'possible': more, or less, than half of past years had
+   * another one. 'probably-over': past the safe date, with nothing in the forecast. 'over': no year
+   * on record had one this late and the coming week is clear, or it is summer.
    */
   state: 'expected' | 'likely' | 'possible' | 'probably-over' | 'over';
-  /** Share of past years with an air frost later than the nights already covered by the forecast. */
+  /**
+   * Share of past years with an air frost later than the nights that the forecast covers. Null
+   * without history, and when the user gave their own date, because the record does not decide then.
+   */
   chancePct: number | null;
-  /** Last night of an unbroken run in the forecast with no risk of frost. */
+  /** Last night of an unbroken run in the coming week without frost. */
   clearUntil: ISODate | null;
   next?: FrostNight;
 }
 
-/** Narrows the last frost estimate as spring goes on (03 §5.2). For use from January to July. */
+/** Narrows the last frost estimate as spring goes on (03 §5.2). */
 export function rollingLastFrost(
   stats: ClimateStats | null | undefined,
   days: readonly WeatherDay[],
   today: ISODate,
   { frost, hour = 12 }: Pick<OutlookOptions, 'frost' | 'hour'> = {},
 ): LastFrostEstimate {
+  // From August on, a frost in the forecast is one of autumn's.
   if (monthOf(today) >= 8) return { state: 'over', chancePct: 0, clearUntil: null };
 
-  const risky = frostOutlook(days, today, { frost, hour }).filter(
-    (night) => night.level !== 'ground-frost-possible',
-  );
-  const next = risky[0];
+  const frosts = (nights: number) =>
+    frostOutlook(days, today, { frost, hour, nights }).filter(
+      (night) => night.level !== 'ground-frost-possible',
+    );
+  const next = frosts(NIGHTS_AHEAD)[0];
   const known = new Set(days.map((d) => d.date));
   let clearUntil: ISODate | null = null;
   for (let n = 1; n <= NIGHTS_AHEAD; n++) {
@@ -107,16 +114,20 @@ export function rollingLastFrost(
     clearUntil = date;
   }
 
-  const microclimate = frost?.microclimate ?? 'average';
-  const chancePct = chanceOfFrostAfter(stats, microclimate, clearUntil ?? today);
+  const chancePct = frost?.override?.lastFrost
+    ? null
+    : chanceOfFrostAfter(stats, frost?.microclimate ?? 'average', clearUntil ?? today);
   const base = { chancePct, clearUntil };
   if (next) return { ...base, state: 'expected', next };
+  if (monthOf(today) === 7) return { ...base, state: 'over' };
 
-  const clearWeek = clearUntil !== null && daysBetween(today, clearUntil) >= NIGHTS_AHEAD;
-  const { lastMedian, lastSafe } = frostDates(stats, frost, Number(today.slice(0, 4)));
-  if (clearWeek && today >= lastSafe) {
-    return { ...base, state: chancePct === 0 ? 'over' : 'probably-over' };
+  const { lastMedian, lastSafe } = frostDates(stats, frost, yearOf(today));
+  // A frost further ahead is too uncertain to warn about, but not to say that frost is over.
+  if (today >= lastSafe && frosts(days.length).length === 0) {
+    const isWeekClear = clearUntil !== null && daysBetween(today, clearUntil) >= NIGHTS_AHEAD;
+    if (isWeekClear) return { ...base, state: chancePct === 0 ? 'over' : 'probably-over' };
+    if (chancePct === 0) return { ...base, state: 'probably-over' };
   }
-  const likely = chancePct === null ? today < lastMedian : chancePct >= 50;
-  return { ...base, state: likely ? 'likely' : 'possible' };
+  const isLikely = chancePct === null ? today < lastMedian : chancePct >= 50;
+  return { ...base, state: isLikely ? 'likely' : 'possible' };
 }
