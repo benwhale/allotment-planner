@@ -9,29 +9,43 @@ const binary = /\.(png|jpe?g|webp|gif|ico|woff2?|zip|pdf)$/i;
 const allowsPlaces = [/\.test\.tsx?$/, /(^|\/)fixtures\//, /^e2e\//, /^docs\/research\//];
 const skip = [/^package-lock\.json$/];
 
-const number = String.raw`-?\d{1,3}\.\d{3,}`;
+const lat = String.raw`(?:4[9]|5\d|6[01])\.\d{3,}`; // latitudes of the British Isles
+const lon = String.raw`-?\d{1,2}\.\d{3,}`;
+const gap = String.raw`["']?\s*,\s*["']?`;
 const coordinateRules = [
-  // a latitude in the British Isles, then a longitude
-  /(?<![\d.])(?:4[9]|5\d|6[01])\.\d{3,}\s*,\s*-?\d{1,2}\.\d{3,}/,
-  // a named latitude or longitude
-  new RegExp(String.raw`\b(?:lat|latitude|lon|lng|longitude)\b["']?\s*[:=]\s*["']?${number}`, 'i'),
+  // A pair in either order. \s spans line breaks, so a pair split over two lines is caught too.
+  new RegExp(String.raw`(?<![\d.])${lat}${gap}${lon}`, 'g'),
+  new RegExp(String.raw`(?<![\d.])${lon}${gap}${lat}(?!\d)`, 'g'),
+  // A named value with two or more decimals: latitude=, "lon":, plotLat =, home_lng:
+  /(?:\b|_)(?:lat|latitude|lon|lng|longitude)["']?\s*[:=]\s*["']?-?\d{1,3}\.\d{2,}/gi,
+  /[a-z](?:Lat|Latitude|Lon|Lng|Longitude)["']?\s*[:=]\s*["']?-?\d{1,3}\.\d{2,}/g,
 ];
-const postcode = /\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}\b/;
+const postcodeRules = [
+  /\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/g,
+  /\b[a-z]{1,2}\d[a-z\d]? \d[a-z]{2}\b/g, // lower case needs the space, or hashes would match
+];
 
 /** @returns {{ line: number, rule: string }[]} */
 export function scanText(file, text, denylist = []) {
   const findings = [];
-  const placesAllowed = allowsPlaces.some((r) => r.test(file));
-  for (const [i, line] of text.split('\n').entries()) {
-    const lower = line.toLowerCase();
-    denylist.forEach((term, n) => {
-      if (lower.includes(term)) findings.push({ line: i + 1, rule: `denylisted term ${n + 1}` });
-    });
-    if (placesAllowed) continue;
-    if (coordinateRules.some((r) => r.test(line))) {
-      findings.push({ line: i + 1, rule: 'looks like coordinates' });
+  const lineAt = (index) => text.slice(0, index).split('\n').length;
+  const add = (index, rule) => {
+    const line = lineAt(index);
+    if (!findings.some((f) => f.line === line && f.rule === rule)) findings.push({ line, rule });
+  };
+
+  const lower = text.toLowerCase();
+  denylist.forEach((term, n) => {
+    for (let i = lower.indexOf(term); i !== -1; i = lower.indexOf(term, i + term.length)) {
+      add(i, `denylisted term ${n + 1}`);
     }
-    if (postcode.test(line)) findings.push({ line: i + 1, rule: 'looks like a postcode' });
+  });
+  if (allowsPlaces.some((r) => r.test(file))) return findings;
+  for (const rule of coordinateRules) {
+    for (const match of text.matchAll(rule)) add(match.index, 'looks like coordinates');
+  }
+  for (const rule of postcodeRules) {
+    for (const match of text.matchAll(rule)) add(match.index, 'looks like a postcode');
   }
   return findings;
 }

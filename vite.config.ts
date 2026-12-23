@@ -55,7 +55,7 @@ export default defineConfig({
         short_name: 'Allotment',
         description: 'Plan and run your allotment plot.',
         lang: 'en-GB',
-        id: './',
+        // No `id`: './' would resolve to the origin root. The default is start_url, our own path.
         start_url: './',
         scope: './',
         display: 'standalone',
