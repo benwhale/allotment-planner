@@ -390,6 +390,7 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Perennial and tree yearly care tasks | `domain/schedule` (D4), from `Crop.perennial.yearlyCare` |
 | Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
+| Soil jobs (manure, lime, pH test, green manure, winter cover) | `domain/condition` (D5): `conditionTasks`. U4 groups and shows them. |
 | Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
 
 ## 5. Domain modules
@@ -435,9 +436,31 @@ The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings
 - `spacing.fit(regionShape, crop spacing, layout, rowDirection) → { positions[], count }` gives true plant positions for drawing and counts; `bedOccupancy(bed, plantings, date)` gives free space and gaps over time.
 
 ### 5.6 `rotation` and `condition`
-- `bedHistory(bedId, plantings) → { year → groups[] }` and `rotationCheck(bed, candidateCrop, history, problemLogs, year) → { level: 'ok' | 'caution' | 'avoid', reasons[] }` using per-group minimum gaps (default 3 years; 4 or more for alliums after white rot, 7 for brassicas after clubroot, and so on from research 02 §3). Perennial and flexible groups are exempt.
-- Optional template: assign beds to a 3 or 4 year scheme and show next year's suggestion.
-- `conditionOf(bed, amendments, today) → badges[]` and `conditionRules(bed, amendments, candidateCrop, today) → advice[]` (no fresh manure before carrots and parsnips; lime before brassicas; do not lime within three months of manure; cover or sow green manure on beds empty over winter; feed heavy feeders).
+Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationContext` is `{ plantings, crops, amendments?, problemLogs?, problems? }`. "Avoid" means do not suggest it, "caution" means allow it and say why. The app warns but never blocks.
+
+**Rotation**
+- Rotation counts by **growing season**: the year whose March to October a crop mostly used. That is `seasonYear`, the harvest year, for nearly everything, garlic included. Broccoli planted in June and picked next April counts for the year it was planted, so that potatoes can follow it and brassicas can return three years after it, as in the RHS plans. `growingSeason({ from, to }, seasonYear)` works it out from the dates, where they are known.
+- `bedHistory(bedId, ctx, throughYear)` lists the seasons with their crops and groups, newest first. A perennial counts in every season it stands. A crop that failed as seed does not count. A green manure, from the ledger or a planting, counts under its family, so mustard is a brassica, and in the year it was sown, so that it always comes before the crop it makes way for.
+- `rotationCheck({ crop, variety?, year, from?, to?, region? }, history, diseases) → { level, reasons, lastYear, season }` for a crop someone is about to choose, and `checkPlanting(planting, ctx)` for one that exists. Pass `season` on as `names.year` when wording the reasons. Default gaps:
+
+| Group | May return after | The very next year | Sooner than the gap |
+|---|---|---|---|
+| Brassica, allium, potato family, carrot family | 3 years (2024, then 2027) | avoid | caution |
+| Legume, beet family | 2 years | caution | |
+| Salads, sweetcorn, squash family | no fixed gap | | caution in the third year running |
+| Perennial | exempt | | |
+
+- A repeat within one season is a caution, or counts as the very next year if the first crop stood for four months or more, such as leeks straight after garlic. A crop in the other half of the same bed is one level milder, because soil still moves about.
+- `soilDiseases(bedId, ctx)` lists what was logged and how long it lasts. Hosts are "avoid" for 7 years after clubroot, 6 after potato cyst nematode and 3 after blight, then "caution" for as long as the disease can survive. For anything else, such as onion white rot, they are "avoid" for the whole of `soilPersistenceYears`. A variety that resists the disease turns "avoid" into "caution". When only one crop of a group is a host, the group as a whole is a "caution".
+- Templates are the two RHS plans (`rotationTemplates[3 | 4]`). `schemeFrom(years, startYear)` is what to store on the plot, `assignSlots(beds, scheme, ctx, year)` what to store on the beds, and `courseFor(scheme, slot, year)` reads them back. The share-out keeps groups off ground they were just on, follows what is already planned, gives each part a fair share of the ground and keeps its beds together so that they can share nets.
+- `rotationOutlook(beds, scheme | undefined, ctx, year)` gives each bed's suggestion for a year, with or without a template. `planNextYear(beds, ctx, fromYear, scheme?)` moves this year's crops on to next year's beds, keeping together what shared a bed, and finds the best match overall. It never proposes a bed to avoid, and says so when the new bed will not be free in time (`freeFrom`).
+
+**Condition**
+- `conditionOf(bed, amendments, today) → { badges, cover, mulch, manured, weedy, ph }` is a bed at a glance: "Manured Nov '26", "Covered".
+- Pass every line, for all beds and dates, and let the functions pick. A pH test in one bed does for the others, as long as neither has been limed (`phFor`), and a cover logged later says that the bed was open before it.
+- `conditionRules(bed, amendments, crop, date) → ConditionAdvice[]` is advice for growing a crop from a date, and `amendmentRules(kind, bed, amendments, date, nextCrops)` advice for doing something to the soil. Each has a level (`avoid`, `caution` or `tip`), a short title, reasons, and where it helps the `action` that puts it right and the date `until` which it applies. They cover fresh manure (before roots, under salads and as a scorch risk), lime (before brassicas, away from potatoes, 90 days from manure, not above pH 6.5), pH out of the crop's range, green manure that is still growing or breaking down, and feeding hungry crops.
+- Both take the ledger as `fullLedger(amendments, plantings, crops)` gives it. That adds what the plantings say about the soil: a green manure that was added as a planting, and the end of one that a crop has since gone into, for when nobody logged digging it in.
+- `conditionTasks({ beds, plantings, amendments, crops }, today) → Task[]` lists the soil jobs with their windows: test the pH (once for the plot) or lime, manure or compost, dig in a green manure, and sow one or cover ground that would stand empty all winter. The jobs of one bed agree with each other: lime goes on after potatoes and never before or beside them, and compost takes the place of manure within three months of lime or six months of roots. It gives one job per bed, so the screen groups those of one kind ("Cover 6 beds").
 
 ### 5.7 `problems`
 `alerts(plantings, crops, problems, weather, frost, today) → Alert[]`, always gated on what is actually planted: Hutton blight periods (two consecutive days with minimum 10 °C or more and at least six hours of 90% humidity) for potatoes and tomatoes; frost for tender plants that are out; carrot fly, allium leaf miner, leek moth and cabbage white flight windows ("cover now", "safe to uncover"); wind for staking and netting; heat and dry spells for bolting and blossom end rot.
