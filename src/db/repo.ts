@@ -7,14 +7,16 @@
 import { v7 as uuidv7 } from 'uuid';
 import { type ZodError, z } from 'zod';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
-import { clipRegion, unrotatedBounds } from '../domain/geometry';
+import { localBedShape, refitRegion } from '../domain/geometry';
 import {
   type Amendment,
   type Bed,
   type ClimateStats,
   ClimateStatsSchema,
   defaultSettings,
+  type Harvest,
   type New,
+  type Planting,
   type Plot,
   type PlotLocation,
   type SettingKey,
@@ -102,11 +104,6 @@ function sameContent(a: unknown, b: unknown): boolean {
   return [...keys].every((k) => sameContent(left[k], right[k]));
 }
 
-const isCoverChange = (a: Pick<Amendment, 'kind'>) =>
-  a.kind === 'covered' || a.kind === 'uncovered';
-const isMulchChange = (a: Pick<Amendment, 'kind'>) =>
-  a.kind === 'mulch' || a.kind === 'mulch-removed';
-
 export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
   const now = options.now ?? Date.now;
   const memoryLocations = new Map<string, PlotLocation>();
@@ -133,202 +130,6 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     return rest as AnyRow;
   }
 
-  async function transaction<R>(
-    label: string,
-    fn: (tx: Tx) => Promise<R> | R,
-    { scope = 'general', undoable = true }: TransactionOptions = {},
-  ): Promise<TransactionResult<R>> {
-    return db.transaction('rw', allTables(), async () => {
-      const before = new Map<string, HistoryRow>();
-      const after = new Map<string, HistoryRow>();
-
-      const read = (table: RecordTable, id: string) => db.table<AnyRow, string>(table).get(id);
-
-      const live = async (table: RecordTable, id: string) => {
-        const row = await read(table, id);
-        if (!row || row.deletedAt !== null) throw new Error(`No live row ${id} in "${table}"`);
-        return row;
-      };
-
-      /** Writes a row as given, remembering what was there for undo. */
-      const write = async (table: RecordTable, previous: AnyRow | undefined, next: AnyRow) => {
-        const row = table === 'plots' ? keepLocationOut(next) : next;
-        const key = `${table}:${row.id}`;
-        if (!before.has(key)) before.set(key, historyRow(table, row.id, previous));
-        after.set(key, historyRow(table, row.id, row));
-        await db.table(table).put(row);
-      };
-
-      const insert = async (table: RecordTable, data: object) => {
-        const at = now();
-        const meta: SyncMeta = {
-          id: uuidv7(),
-          createdAt: at,
-          updatedAt: at,
-          deletedAt: null,
-          rev: 1,
-        };
-        const row = parse(table, { ...data, ...meta }) as AnyRow;
-        await write(table, undefined, row);
-        return row;
-      };
-
-      const change = async (table: RecordTable, id: string, patch: object) => {
-        const previous = await live(table, id);
-        const current = table === 'plots' ? withLocation(previous as unknown as Plot) : previous;
-        const { id: _, createdAt, deletedAt, rev } = previous;
-        const row = parse(table, {
-          ...current,
-          ...patch,
-          id,
-          createdAt,
-          deletedAt,
-          updatedAt: now(),
-          rev: rev + 1,
-        }) as AnyRow;
-        await write(table, previous, row);
-        return { previous, row };
-      };
-
-      const erase = async (table: RecordTable, id: string) => {
-        const previous = await live(table, id);
-        const at = now();
-        const row = { ...previous, deletedAt: at, updatedAt: at, rev: previous.rev + 1 };
-        await write(table, previous, row);
-        return previous;
-      };
-
-      // ── Derived fields (§4.6) ────────────────────────────────────────────────
-
-      const todayAt = async (plotId: string) => {
-        const plot = (await read('plots', plotId)) as Plot | undefined;
-        const zone = plot && withLocation(plot).location?.timezone;
-        return dateInZone(now(), zone ?? DEFAULT_TIME_ZONE);
-      };
-
-      /** A changed cover or mulch on a bed becomes a dated line in its ledger. */
-      const logBedSurface = async (bed: Bed, previous: Pick<Bed, 'cover' | 'mulch'>) => {
-        if (bed.cover === previous.cover && bed.mulch === previous.mulch) return;
-        const base = { bedId: bed.id, date: await todayAt(bed.plotId) };
-        if (bed.cover !== previous.cover) {
-          await insert(
-            'amendments',
-            bed.cover === 'open'
-              ? { ...base, kind: 'uncovered' }
-              : { ...base, kind: 'covered', cover: bed.cover },
-          );
-        }
-        if (bed.mulch !== previous.mulch) {
-          await insert(
-            'amendments',
-            bed.mulch === 'none'
-              ? { ...base, kind: 'mulch-removed' }
-              : { ...base, kind: 'mulch', mulch: bed.mulch },
-          );
-        }
-      };
-
-      /** A changed ledger sets the bed's current cover or mulch from its latest line. */
-      const refreshBedSurface = async (bedId: string, cover: boolean, mulch: boolean) => {
-        const bed = (await read('beds', bedId)) as Bed | undefined;
-        if (!bed || bed.deletedAt !== null) return;
-        const today = await todayAt(bed.plotId);
-        const ledger = (await db.amendments.where('bedId').equals(bedId).toArray())
-          .filter((a) => a.deletedAt === null && a.date <= today)
-          .sort(
-            (a, b) =>
-              a.date.localeCompare(b.date) || a.createdAt - b.createdAt || a.id.localeCompare(b.id),
-          );
-        const patch: Partial<Bed> = {};
-        if (cover) patch.cover = ledger.findLast(isCoverChange)?.cover ?? 'open';
-        if (mulch) patch.mulch = ledger.findLast(isMulchChange)?.mulch ?? 'none';
-        if (sameContent({ ...bed, ...patch }, bed)) return;
-        await change('beds', bedId, patch);
-      };
-
-      /** Plantings are trimmed to a bed that got smaller, and flagged for the user to check. */
-      const clipPlantings = async (bed: Bed, previous: Bed) => {
-        const size = unrotatedBounds(bed.shape);
-        const old = unrotatedBounds(previous.shape);
-        if (size.w >= old.w && size.h >= old.h) return;
-        for (const planting of await db.plantings.where('bedId').equals(bed.id).toArray()) {
-          if (planting.deletedAt !== null || !planting.region) continue;
-          const region = clipRegion(planting.region, size);
-          if (region === planting.region) continue;
-          await change('plantings', planting.id, {
-            region: region ?? undefined,
-            needsConfirm: true,
-          });
-        }
-      };
-
-      const refreshFor = (...rows: (Amendment | undefined)[]) => {
-        const touched = rows.filter((a) => a !== undefined);
-        const beds = new Set(touched.map((a) => a.bedId));
-        return Promise.all(
-          [...beds].map((bedId) =>
-            refreshBedSurface(bedId, touched.some(isCoverChange), touched.some(isMulchChange)),
-          ),
-        );
-      };
-
-      const tx: Tx = {
-        async get(table, id) {
-          const row = await read(table, id);
-          if (!row || row.deletedAt !== null) return undefined;
-          return (table === 'plots' ? withLocation(row as unknown as Plot) : row) as never;
-        },
-        async add(table, data) {
-          const row = await insert(table, data);
-          if (table === 'beds') {
-            await logBedSurface(row as unknown as Bed, { cover: 'open', mulch: 'none' });
-          }
-          if (table === 'amendments') await refreshFor(row as unknown as Amendment);
-          return row as never;
-        },
-        async update(table, id, patch) {
-          const { previous, row } = await change(table, id, patch);
-          if (table === 'beds') {
-            const [bed, old] = [row, previous] as unknown as [Bed, Bed];
-            await logBedSurface(bed, old);
-            await clipPlantings(bed, old);
-          }
-          if (table === 'amendments') {
-            await refreshFor(previous as unknown as Amendment, row as unknown as Amendment);
-          }
-          return row as never;
-        },
-        async remove(table, id) {
-          const previous = await erase(table, id);
-          if (table === 'beds') {
-            for (const planting of await db.plantings.where('bedId').equals(id).toArray()) {
-              if (planting.deletedAt === null) await erase('plantings', planting.id);
-            }
-          }
-          if (table === 'amendments') await refreshFor(previous as unknown as Amendment);
-        },
-      };
-
-      const result = await fn(tx);
-      if (!undoable || after.size === 0) return { result, historyId: null };
-
-      // A new change makes the undone steps of the same scope unreachable.
-      const inScope = db.editHistory.where('scope').equals(scope);
-      await inScope.filter((e) => e.undone).delete();
-      const historyId = await db.editHistory.add({
-        at: now(),
-        label,
-        scope,
-        undone: false,
-        before: [...before.values()],
-        after: [...after.values()],
-      });
-      const surplus = (await db.editHistory.count()) - HISTORY_LIMIT;
-      if (surplus > 0) await db.editHistory.orderBy('id').limit(surplus).delete();
-      return { result, historyId };
-    });
-  }
-
   function historyRow(table: RecordTable, id: string, row: AnyRow | undefined): HistoryRow {
     if (!row || row.deletedAt !== null) return { table, id, row: null };
     // Photo files never change, so the history keeps only the record around them.
@@ -337,54 +138,374 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     return { table, id, row: rest };
   }
 
-  /** Puts `target` back where the database still holds `expected`. */
-  async function restore(expected: HistoryRow[], target: HistoryRow[]): Promise<boolean> {
+  const read = (table: RecordTable, id: string) => db.table<AnyRow, string>(table).get(id);
+
+  /**
+   * One unit of work inside a Dexie transaction. It remembers every row it touches, before and
+   * after, and holds the rules that keep rows consistent with each other (§4.6).
+   */
+  function unitOfWork() {
+    const before = new Map<string, HistoryRow>();
+    const after = new Map<string, HistoryRow>();
+
+    const live = async (table: RecordTable, id: string) => {
+      const row = await read(table, id);
+      if (!row || row.deletedAt !== null) throw new Error(`No live row ${id} in "${table}"`);
+      return row;
+    };
+
+    /** Writes a row as given, remembering what was there for undo. */
+    const write = async (table: RecordTable, previous: AnyRow | undefined, next: AnyRow) => {
+      const row = withoutUndefined(table === 'plots' ? keepLocationOut(next) : next);
+      const key = `${table}:${row.id}`;
+      if (!before.has(key)) before.set(key, historyRow(table, row.id, previous));
+      after.set(key, historyRow(table, row.id, row));
+      await db.table(table).put(row);
+    };
+
+    const insert = async (table: RecordTable, data: object) => {
+      const at = now();
+      const meta: SyncMeta = {
+        id: uuidv7(),
+        createdAt: at,
+        updatedAt: at,
+        deletedAt: null,
+        rev: 1,
+      };
+      const row = parse(table, { ...data, ...meta }) as AnyRow;
+      await write(table, undefined, row);
+      return row;
+    };
+
+    const change = async (table: RecordTable, id: string, patch: object) => {
+      const previous = await live(table, id);
+      const current = table === 'plots' ? withLocation(previous as unknown as Plot) : previous;
+      const { createdAt, deletedAt, rev } = previous;
+      const row = parse(table, {
+        ...current,
+        ...patch,
+        id,
+        createdAt,
+        deletedAt,
+        updatedAt: now(),
+        rev: rev + 1,
+      }) as AnyRow;
+      await write(table, previous, row);
+      return { previous, row };
+    };
+
+    const erase = async (table: RecordTable, id: string) => {
+      const previous = await live(table, id);
+      const at = now();
+      await write(table, previous, {
+        ...previous,
+        deletedAt: at,
+        updatedAt: at,
+        rev: previous.rev + 1,
+      });
+      return previous;
+    };
+
+    const todayAt = async (plotId: string) => {
+      const plot = (await read('plots', plotId)) as Plot | undefined;
+      const zone = plot && withLocation(plot).location?.timezone;
+      return dateInZone(now(), zone ?? DEFAULT_TIME_ZONE);
+    };
+
+    /** A changed cover or mulch on a bed becomes a dated line in its ledger. */
+    const logBedSurface = async (bed: Bed, previous: Pick<Bed, 'cover' | 'mulch'>) => {
+      if (bed.cover === previous.cover && bed.mulch === previous.mulch) return;
+      const base = { bedId: bed.id, date: await todayAt(bed.plotId) };
+      if (bed.cover !== previous.cover) {
+        await insert(
+          'amendments',
+          bed.cover === 'open'
+            ? { ...base, kind: 'uncovered' }
+            : { ...base, kind: 'covered', cover: bed.cover },
+        );
+      }
+      if (bed.mulch !== previous.mulch) {
+        await insert(
+          'amendments',
+          bed.mulch === 'none'
+            ? { ...base, kind: 'mulch-removed' }
+            : { ...base, kind: 'mulch', mulch: bed.mulch },
+        );
+      }
+    };
+
+    /** The ledger sets the bed's current cover and mulch, from its latest lines up to today. */
+    const refreshBedSurface = async (bedId: string) => {
+      const bed = (await read('beds', bedId)) as Bed | undefined;
+      if (!bed || bed.deletedAt !== null) return;
+      const today = await todayAt(bed.plotId);
+      const ledger = (await db.amendments.where('bedId').equals(bedId).toArray())
+        .filter((a) => a.deletedAt === null && a.date <= today)
+        .sort(
+          (a, b) =>
+            a.date.localeCompare(b.date) || a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+        );
+      const covering = ledger.findLast((a) => a.kind === 'covered' || a.kind === 'uncovered');
+      const mulching = ledger.findLast((a) => a.kind === 'mulch' || a.kind === 'mulch-removed');
+      const cover = (covering?.kind === 'covered' && covering.cover) || 'open';
+      const mulch = (mulching?.kind === 'mulch' && mulching.mulch) || 'none';
+      if (cover !== bed.cover || mulch !== bed.mulch) await change('beds', bedId, { cover, mulch });
+    };
+
+    /**
+     * Plantings are trimmed to a bed that lost ground under them, and flagged for the user to
+     * check. One that lost all its ground becomes unplaced.
+     */
+    const refitPlantings = async (bed: Bed, previous: Bed) => {
+      const [was, is] = [localBedShape(previous.shape), localBedShape(bed.shape)];
+      if (sameContent(was, is)) return;
+      for (const planting of await db.plantings.where('bedId').equals(bed.id).toArray()) {
+        if (planting.deletedAt !== null || !planting.region) continue;
+        const region = refitRegion(planting.region, was, is);
+        if (region === planting.region) continue;
+        await change('plantings', planting.id, {
+          ...(region ? { region } : { region: undefined, bedId: null }),
+          needsConfirm: true,
+        });
+      }
+    };
+
+    /** "That was the last of it" on a harvest is also the planting's actual last harvest. */
+    const refreshLastHarvest = async (previous?: Harvest, next?: Harvest) => {
+      for (const id of new Set([previous?.plantingId, next?.plantingId])) {
+        const planting = id ? await db.plantings.get(id) : undefined;
+        if (!planting || planting.deletedAt !== null) continue;
+        const finals = (await db.harvests.where('plantingId').equals(planting.id).toArray())
+          .filter((h) => h.deletedAt === null && h.final)
+          .map((h) => h.date)
+          .sort();
+        const { lastHarvest, ...actual } = planting.actual;
+        const withdrawn = previous?.final && previous.date === lastHarvest;
+        const date = finals.at(-1) ?? (withdrawn ? undefined : lastHarvest);
+        if (date === lastHarvest) continue;
+        await change('plantings', planting.id, {
+          actual: date ? { ...actual, lastHarvest: date } : actual,
+        });
+      }
+    };
+
+    return {
+      before,
+      after,
+      live,
+      write,
+      insert,
+      change,
+      erase,
+      logBedSurface,
+      refreshBedSurface,
+      refitPlantings,
+      refreshLastHarvest,
+    };
+  }
+
+  /** Runs a Dexie transaction, and forgets in-memory locations it set if it fails. */
+  async function atomic<R>(fn: () => Promise<R>): Promise<R> {
+    const saved = [...memoryLocations];
+    try {
+      return await db.transaction('rw', allTables(), fn);
+    } catch (e) {
+      memoryLocations.clear();
+      for (const [id, location] of saved) memoryLocations.set(id, location);
+      throw e;
+    }
+  }
+
+  async function transaction<R>(
+    label: string,
+    fn: (tx: Tx) => Promise<R> | R,
+    { scope = 'general', undoable = true }: TransactionOptions = {},
+  ): Promise<TransactionResult<R>> {
+    return atomic(async () => {
+      const work = unitOfWork();
+
+      const tx: Tx = {
+        async get(table, id) {
+          const row = await read(table, id);
+          if (!row || row.deletedAt !== null) return undefined;
+          return (table === 'plots' ? withLocation(row as unknown as Plot) : row) as never;
+        },
+        async add(table, data) {
+          const row = await work.insert(table, data);
+          if (table === 'beds') {
+            await work.logBedSurface(row as unknown as Bed, { cover: 'open', mulch: 'none' });
+          }
+          if (table === 'amendments') {
+            await work.refreshBedSurface((row as unknown as Amendment).bedId);
+          }
+          if (table === 'harvests') {
+            await work.refreshLastHarvest(undefined, row as unknown as Harvest);
+          }
+          return row as never;
+        },
+        async update(table, id, patch) {
+          const { previous, row } = await work.change(table, id, patch);
+          if (table === 'beds') {
+            const [bed, old] = [row, previous] as unknown as [Bed, Bed];
+            await work.logBedSurface(bed, old);
+            await work.refitPlantings(bed, old);
+          }
+          if (table === 'amendments') {
+            const [line, old] = [row, previous] as unknown as [Amendment, Amendment];
+            for (const bedId of new Set([old.bedId, line.bedId])) {
+              await work.refreshBedSurface(bedId);
+            }
+          }
+          if (table === 'harvests') {
+            await work.refreshLastHarvest(
+              previous as unknown as Harvest,
+              row as unknown as Harvest,
+            );
+          }
+          return row as never;
+        },
+        async remove(table, id) {
+          const previous = await work.erase(table, id);
+          if (table === 'beds') {
+            for (const planting of await db.plantings.where('bedId').equals(id).toArray()) {
+              if (planting.deletedAt === null) await work.erase('plantings', planting.id);
+            }
+          }
+          if (table === 'amendments') {
+            await work.refreshBedSurface((previous as unknown as Amendment).bedId);
+          }
+          if (table === 'harvests') {
+            await work.refreshLastHarvest(previous as unknown as Harvest, undefined);
+          }
+        },
+      };
+
+      const result = await fn(tx);
+      if (!undoable || work.after.size === 0) return { result, historyId: null };
+
+      // A new change makes the undone steps of the same scope unreachable.
+      const inScope = db.editHistory.where('scope').equals(scope);
+      await inScope.filter((e) => e.undoneSeq !== null).delete();
+      const historyId = await db.editHistory.add({
+        at: now(),
+        label,
+        scope,
+        undoneSeq: null,
+        before: [...work.before.values()],
+        after: [...work.after.values()],
+      });
+      const surplus = (await db.editHistory.count()) - HISTORY_LIMIT;
+      if (surplus > 0) await db.editHistory.orderBy('id').limit(surplus).delete();
+      return { result, historyId };
+    });
+  }
+
+  /**
+   * Puts `target` back where the database still holds `expected`, then applies the same rules as
+   * any other write. Returns both sides including rows that the rules changed, so that the step can
+   * be walked in the other direction; or null, with nothing written, when it no longer fits.
+   */
+  async function restore(
+    expected: HistoryRow[],
+    target: HistoryRow[],
+  ): Promise<{ expected: HistoryRow[]; target: HistoryRow[] } | null> {
     const content = (row: unknown) => {
       if (row === null) return null;
       const { updatedAt: _u, rev: _r, ...rest } = row as AnyRow;
       return rest;
     };
-    const current = await Promise.all(
-      expected.map((e) => db.table<AnyRow, string>(e.table).get(e.id)),
-    );
+    const current = await Promise.all(expected.map((e) => read(e.table, e.id)));
     const unchanged = expected.every((e, i) =>
       sameContent(content(historyRow(e.table, e.id, current[i]).row), content(e.row)),
     );
-    if (!unchanged) return false;
+    if (!unchanged) return null;
 
-    // Taking back a new bed must not strand crops that were planted in it afterwards.
-    const covered = new Set(expected.map((e) => e.id));
+    const inStep = new Map(target.map((t) => [`${t.table}:${t.id}`, t.row]));
     for (const t of target) {
-      if (t.table !== 'beds' || t.row !== null) continue;
-      const planted = await db.plantings.where('bedId').equals(t.id).toArray();
-      if (planted.some((p) => p.deletedAt === null && !covered.has(p.id))) return false;
+      // Taking back a new bed must not strand crops that were planted in it afterwards…
+      if (t.table === 'beds' && t.row === null) {
+        const planted = await db.plantings.where('bedId').equals(t.id).toArray();
+        if (planted.some((p) => p.deletedAt === null && !inStep.has(`plantings:${p.id}`))) {
+          return null;
+        }
+      }
+      // …and a planting must not come back in a bed that has gone since.
+      if (t.table === 'plantings' && t.row !== null) {
+        const { bedId } = t.row as Planting;
+        if (!bedId) continue;
+        const key = `beds:${bedId}`;
+        const bed = inStep.has(key) ? inStep.get(key) : await read('beds', bedId);
+        if (!bed || (bed as AnyRow).deletedAt !== null) return null;
+      }
     }
 
+    const work = unitOfWork();
     for (const [i, t] of target.entries()) {
       const row = current[i];
-      if (!row) return false;
+      if (!row) return null;
       const stamp = { updatedAt: now(), rev: row.rev + 1 };
-      await db.table(t.table).put(
+      await work.write(
+        t.table,
+        row,
         t.row === null
           ? { ...row, ...stamp, deletedAt: stamp.updatedAt }
           : {
               ...(t.row as AnyRow),
               ...(t.table === 'photos' ? { blob: row.blob } : {}),
+              ...(t.table === 'plots'
+                ? { location: memoryLocations.get(t.id) ?? (t.row as AnyRow).location }
+                : {}),
               ...stamp,
             },
       );
     }
-    return true;
+
+    const bedsToRefresh = new Set<string>();
+    for (const [i, t] of target.entries()) {
+      const [was, is] = [expected[i]?.row, t.row];
+      if (t.table === 'amendments') {
+        for (const line of [was, is]) if (line) bedsToRefresh.add((line as Amendment).bedId);
+      }
+      if (t.table === 'beds' && was && is) await work.refitPlantings(is as Bed, was as Bed);
+      if (t.table === 'harvests') {
+        await work.refreshLastHarvest(
+          (was as Harvest | null) ?? undefined,
+          (is as Harvest | null) ?? undefined,
+        );
+      }
+    }
+    for (const bedId of bedsToRefresh) await work.refreshBedSurface(bedId);
+    return { expected: [...work.before.values()], target: [...work.after.values()] };
   }
 
   async function step(entry: EditHistoryEntry | undefined, undo: boolean): Promise<UndoResult> {
-    if (!entry || entry.undone === undo) return { ok: false, reason: 'nothing' };
+    if (!entry || (entry.undoneSeq !== null) === undo) return { ok: false, reason: 'nothing' };
     const done = undo
       ? await restore(entry.after, entry.before)
       : await restore(entry.before, entry.after);
     if (!done) return { ok: false, reason: 'changed-since' };
-    await db.editHistory.update(entry.id, { undone: undo });
+    const latest = await db.editHistory.toArray();
+    await db.editHistory.update(entry.id, {
+      undoneSeq: undo ? Math.max(0, ...latest.map((e) => e.undoneSeq ?? 0)) + 1 : null,
+      before: undo ? done.target : done.expected,
+      after: undo ? done.expected : done.target,
+    });
     return { ok: true, label: entry.label };
+  }
+
+  async function dropIfStale(entry: EditHistoryEntry | undefined, result: UndoResult) {
+    if (entry && !result.ok && result.reason === 'changed-since') {
+      await db.editHistory.delete(entry.id);
+    }
+    return result;
+  }
+
+  async function settleLedger(): Promise<void> {
+    await atomic(async () => {
+      const work = unitOfWork();
+      const beds = new Set((await db.amendments.toArray()).map((a) => a.bedId));
+      for (const bedId of beds) await work.refreshBedSurface(bedId);
+    });
   }
 
   return {
@@ -415,40 +536,49 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
 
     /**
      * Takes back one step by its id (for a toast), or the latest step in a scope (for an undo
-     * button). Refuses with 'changed-since' when a later change touched the same rows.
+     * button). Refuses with 'changed-since' when a later change touched the same rows. A scope then
+     * drops that step, so that pressing undo again reaches the one before it.
      */
     async undo(target: { historyId: number } | { scope: string }): Promise<UndoResult> {
-      return db.transaction('rw', allTables(), async () => {
-        const entry =
-          'historyId' in target
-            ? await db.editHistory.get(target.historyId)
-            : await db.editHistory
-                .where('scope')
-                .equals(target.scope)
-                .filter((e) => !e.undone)
-                .last();
-        return step(entry, true);
+      return atomic(async () => {
+        if ('historyId' in target) return step(await db.editHistory.get(target.historyId), true);
+        const entry = await db.editHistory
+          .where('scope')
+          .equals(target.scope)
+          .filter((e) => e.undoneSeq === null)
+          .last();
+        return dropIfStale(entry, await step(entry, true));
       });
     },
 
     /** Puts back the step that was undone most recently in a scope. */
     async redo({ scope }: { scope: string }): Promise<UndoResult> {
-      return db.transaction('rw', allTables(), async () => {
-        const entry = await db.editHistory
+      return atomic(async () => {
+        const undone = await db.editHistory
           .where('scope')
           .equals(scope)
-          .filter((e) => e.undone)
-          .first();
-        return step(entry, false);
+          .filter((e) => e.undoneSeq !== null)
+          .sortBy('undoneSeq');
+        return dropIfStale(undone.at(-1), await step(undone.at(-1), false));
       });
     },
 
+    /**
+     * Brings each bed's current cover and mulch in line with its ledger. Run when the app opens,
+     * because a line dated in the future takes effect when its day comes.
+     */
+    settleLedger,
+
     /** Writes a backup that `readBackup` has checked. Clears the undo history. */
     async importBackup(contents: BackupContents, mode: 'replace' | 'merge'): Promise<void> {
-      if (mode === 'replace') memoryLocations.clear();
-      await writeBackup(db, contents, mode, (table, row) =>
-        table === 'plots' ? keepLocationOut(row as AnyRow) : row,
-      );
+      await atomic(async () => {
+        if (mode === 'replace') memoryLocations.clear();
+        await writeBackup(db, contents, mode, (table, row) =>
+          table === 'plots' ? keepLocationOut(row as AnyRow) : row,
+        );
+        // Beds and ledger lines merge separately, so they may disagree until this runs.
+        if (mode === 'merge') await settleLedger();
+      });
     },
 
     // ── Settings and caches: no history, no sync ───────────────────────────────

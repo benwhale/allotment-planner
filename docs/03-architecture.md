@@ -129,9 +129,10 @@ interface Plot extends SyncMeta {
 
 type Shape =
   | { type: 'rect'; x: number; y: number; w: number; h: number; rotationDeg?: number }
-  | { type: 'polygon'; points: [number, number][] }
+  | { type: 'polygon'; points: [number, number][]; rotationDeg?: number }
   | { type: 'circle'; cx: number; cy: number; r: number };
-// A rect's x, y is its top-left corner before rotation. It turns clockwise about its centre.
+// A rect's x, y and a polygon's points are before rotation. Both turn clockwise about the centre of
+// their bounding box, so a turned bed of any shape carries its bed-local plantings.
 
 interface Bed extends SyncMeta {
   plotId: string; name: string; shape: Shape; z: number;
@@ -315,20 +316,20 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
 
 ### 4.6 Rules that go with the model
 
-- **Cover and mulch have history.** `Bed.cover` and `Bed.mulch` hold the current value for drawing. Whenever they change, `repo` also writes a dated `Amendment` (`covered` with `cover`, `uncovered`, `mulch` with `mulch`, `mulch-removed`). The water model reads the history from amendments, so changing a cover today does not rewrite the past. It works the other way too: adding, changing or removing a cover or mulch amendment sets the bed's current value from the latest line dated today or earlier. Only `cloche`, `coldframe`, `polytunnel` and `greenhouse` block rain; `fleece` and `mesh` let it through.
-- **Plantings follow their bed.** Regions are bed-local, so moving, rotating or resizing a bed carries its plantings. Resizing a bed smaller than a region clips the region and sets `needsConfirm` on the planting; `repo` does this for every bed update.
+- **Cover and mulch have history.** `Bed.cover` and `Bed.mulch` hold the current value for drawing. Whenever they change, `repo` also writes a dated `Amendment` (`covered` with `cover`, `uncovered`, `mulch` with `mulch`, `mulch-removed`). The water model reads the history from amendments, so changing a cover today does not rewrite the past. It works the other way too: adding, changing or removing a cover or mulch amendment sets the bed's current value from the latest line dated today or earlier. `repo.settleLedger()` runs when the app opens, so a line dated in the future takes effect when its day comes. Only `cloche`, `coldframe`, `polytunnel` and `greenhouse` block rain; `fleece` and `mesh` let it through.
+- **Plantings follow their bed.** Regions are bed-local, so moving, rotating or resizing a bed carries its plantings. Resizing a bed smaller than a region clips the region and sets `needsConfirm` on the planting; `repo` does this for every change to a bed's shape, including undo. In a bed that is not a rectangle the region becomes the largest rectangle still on the bed. A planting that lost all its ground becomes unplaced (`bedId: null`).
 - **Status is derived.** `schedule.statusOf(planting, today)` returns `planned | sown | pricked-out | hardening | planted-out | harvesting | cleared | failed` from `actual` and `failed`.
 - **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method, the current season year and no actual dates.
 - **Time zone** defaults to `Europe/London` until a location is set.
 - **Deleting** marks a row with `deletedAt`. Deleting a bed also deletes its plantings, and undo brings both back. Events that pointed at them stay.
-- **Undo history** lives in `editHistory` (`{ id, at, label, scope, undone, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn, { scope })`. `repo.undo({ historyId })` takes back one step for a toast; `repo.undo({ scope })` and `repo.redo({ scope })` walk one screen's own steps, so undoing a layout edit never undoes a watering. Undo refuses with `changed-since` when a later change touched the same rows.
+- **Undo history** lives in `editHistory` (`{ id, at, label, scope, undoneSeq, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn, { scope })`. `repo.undo({ historyId })` takes back one step for a toast; `repo.undo({ scope })` and `repo.redo({ scope })` walk one screen's own steps, so undoing a layout edit never undoes a watering. Undo applies the same rules as any other write, and refuses with `changed-since` when a later change touched the same rows.
 - **Export** is one JSON file of all synced tables except photos, including deleted rows, plus an optional separate zip of photos, so a phone never has to hold every photo in memory as text.
 - **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise 30% depleted. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
 
 ### 4.7 Shared value types
 
 ```ts
-type Polygon = { type: 'polygon'; points: [number, number][] };
+type Polygon = { type: 'polygon'; points: [number, number][]; rotationDeg?: number };
 type Family = 'brassicaceae' | 'fabaceae' | 'amaryllidaceae' | 'solanaceae' | 'apiaceae' | 'amaranthaceae'
             | 'cucurbitaceae' | 'asteraceae' | 'poaceae' | 'rosaceae' | 'lamiaceae' | 'polygonaceae'
             | 'grossulariaceae' | 'ericaceae' | 'boraginaceae' | 'other';

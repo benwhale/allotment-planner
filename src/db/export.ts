@@ -59,6 +59,12 @@ export async function exportBackup(
   };
 }
 
+/** The tables a backup of this version must have. */
+function tablesAt(steps: readonly Migration[], version: number): RecordTable[] {
+  const names = steps.filter((s) => s.version <= version).flatMap((s) => Object.keys(s.stores));
+  return backupTables.filter((t) => names.includes(t));
+}
+
 /** Checks a backup completely, bringing older ones up to date, before anything is written. */
 export function readBackup(text: string, steps: readonly Migration[] = migrations): BackupContents {
   let json: unknown;
@@ -75,6 +81,9 @@ export function readBackup(text: string, steps: readonly Migration[] = migration
   const upgrades = steps.filter((s) => s.version > backup.schemaVersion);
   const rows: BackupContents['rows'] = {};
   const counts: BackupContents['counts'] = {};
+  const missing = tablesAt(steps, backup.schemaVersion).filter((t) => !backup.tables[t]);
+  if (missing.length > 0) throw new ImportError('damaged', `missing ${missing.join(', ')}`);
+
   for (const [name, source] of Object.entries(backup.tables)) {
     if (!backupTables.includes(name as RecordTable)) {
       throw new ImportError('damaged', `unknown table "${name}"`);

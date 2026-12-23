@@ -53,9 +53,11 @@ export const RectSchema = z.strictObject({
   h: PositiveCm,
   rotationDeg: z.number().optional(),
 });
+/** Points are before rotation; rotation is clockwise about the centre of their bounding box. */
 export const PolygonSchema = z.strictObject({
   type: z.literal('polygon'),
   points: z.array(Point).min(3),
+  rotationDeg: z.number().optional(),
 });
 export const CircleSchema = z.strictObject({
   type: z.literal('circle'),
@@ -174,6 +176,26 @@ export const GlyphKeySchema = z.enum([
 ]);
 export type GlyphKey = z.infer<typeof GlyphKeySchema>;
 
+/** Things a grower can see that say how far along a crop is. */
+export const MilestoneKeySchema = z.enum([
+  'germinated',
+  'true-leaves',
+  'established',
+  'first-flower',
+  'full-flower',
+  'fruit-set',
+  'pods-filling',
+  'bulbing',
+  'heading',
+  'tasselling',
+  'tops-falling',
+  'dying-back',
+  'colouring',
+  'bolting',
+  'cropping-slowing',
+]);
+export type MilestoneKey = z.infer<typeof MilestoneKeySchema>;
+
 export const FrostSettingsSchema = z.strictObject({
   microclimate: z.enum(['frost-pocket', 'average', 'sheltered']),
   override: z
@@ -187,12 +209,21 @@ export type FrostSettings = z.infer<typeof FrostSettingsSchema>;
 
 // ── 4.1 Place ────────────────────────────────────────────────────────────────
 
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const PlotLocationSchema = z.strictObject({
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
   elevationM: z.number().optional(),
   label: z.string().optional(),
-  timezone: z.string().min(1),
+  timezone: z.string().refine(isTimeZone, 'Not a time zone'), // IANA name
 });
 export type PlotLocation = z.infer<typeof PlotLocationSchema>;
 
@@ -428,6 +459,19 @@ export const CropSchema = z.strictObject({
       note: z.string().optional(),
     }),
   ),
+  /** What to look for, and how long after it the first harvest usually comes. */
+  milestones: z
+    .array(
+      z.strictObject({
+        key: MilestoneKeySchema,
+        label: z.string().min(1),
+        daysToFirstHarvest: Range,
+        note: z.string().optional(),
+      }),
+    )
+    .optional(),
+  /** Growing degree days from sowing or transplanting (see maturityFrom) to first harvest. */
+  thermal: z.strictObject({ baseC: z.number(), gddToMaturity: Range }).optional(),
   varieties: z.array(VarietySchema),
   notes: z.string(),
   sources: z.array(z.string()),
@@ -575,11 +619,33 @@ export const HarvestSchema = stored({
     z.strictObject({ kind: z.literal('count'), n: z.number().nonnegative() }),
     z.strictObject({ kind: z.literal('rough'), size: z.enum(['handful', 'bowl', 'trug']) }),
   ]),
+  final: z.boolean().optional(), // "that was the last of it": sets the planting's lastHarvest
   notes: z.string().optional(),
 }).refine((h) => (h.plantingId === undefined) !== (h.treeId === undefined), {
   error: 'A harvest belongs to one planting or one tree',
 });
 export type Harvest = z.infer<typeof HarvestSchema>;
+
+/** How a crop was doing on a day: the evidence that harvest forecasts are corrected with. */
+export const ObservationSchema = stored({
+  plantingId: Id.optional(),
+  treeId: Id.optional(),
+  bedId: Id.optional(),
+  date: ISODateSchema,
+  milestone: MilestoneKeySchema.optional(),
+  heightCm: z.number().nonnegative().optional(),
+  vigour: z.enum(['behind', 'on-track', 'ahead']).optional(),
+  photoIds: z.array(Id).optional(),
+  notes: z.string().optional(),
+}).refine(
+  (o) =>
+    o.milestone !== undefined ||
+    o.heightCm !== undefined ||
+    o.vigour !== undefined ||
+    Boolean(o.notes),
+  { error: 'An observation needs a milestone, a height, a vigour or a note' },
+);
+export type Observation = z.infer<typeof ObservationSchema>;
 
 export const ProblemLogSchema = stored({
   bedId: Id.optional(),
@@ -729,6 +795,11 @@ export type Reason =
   | { kind: 'season'; note: string }
   | { kind: 'soil-temp'; c: number; needC: number }
   | { kind: 'frost-risk'; date: ISODate; tMinC: number }
+  | { kind: 'observation'; milestone: MilestoneKey; date: ISODate }
+  | { kind: 'height'; cm: number; expectedCm: number; date: ISODate }
+  | { kind: 'thermal-time'; pct: number }
+  | { kind: 'drift'; days: number; plantingId: string }
+  | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {
@@ -752,6 +823,7 @@ export interface Task {
     | 'condition'
     | 'tree-care'
     | 'custom'
+    | 'observe' // "Are the broad beans flowering yet?"
     | 'wait';
   title: string;
   window: DateWindow;
@@ -759,7 +831,11 @@ export interface Task {
   plantingId?: string;
   treeId?: string;
   reasons: Reason[];
-  action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true };
+  action?:
+    | { stage: StageKey }
+    | { amendment: Amendment['kind'] }
+    | { observe: MilestoneKey }
+    | { water: true };
 }
 
 export interface Alert {
@@ -784,4 +860,33 @@ export interface Suggestion {
   score: number;
   reasons: Reason[];
   cautions: Reason[];
+}
+
+/** When a planting should crop, corrected by what was observed. `Planting.plan` stays the user's. */
+export interface HarvestForecast {
+  plantingId: string;
+  firstHarvest: DateWindow;
+  lastHarvest: DateWindow;
+  driftDays: number; // against the plan; positive = later
+  confidence: 'low' | 'medium' | 'high';
+  basis: Reason[];
+}
+
+/**
+ * A suggested change to the plan. Accepting it writes `changes` to `Planting.plan` in one
+ * transaction. Dismissing it stores a TaskState whose taskKey is this key.
+ */
+export interface PlanAdjustment {
+  key: string;
+  kind:
+    | 'shift-follow-on'
+    | 'delay-sowing'
+    | 'resow'
+    | 'swap-crop'
+    | 'clear-early'
+    | 'extend-harvest';
+  title: string;
+  changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
+  create?: { cropId: string; methodId: CropMethod['id']; bedId: string }[];
+  reasons: Reason[];
 }

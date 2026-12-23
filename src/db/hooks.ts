@@ -10,7 +10,9 @@ const isLive = (row: { deletedAt: number | null }) => row.deletedAt === null;
 export function useRows<T extends RecordTable>(table: T): RecordOf<T>[] | undefined {
   return useLiveQuery(async () => {
     const rows = await db.table<RecordOf<T>, string>(table).orderBy('id').toArray();
-    return rows.filter(isLive);
+    const live = rows.filter(isLive);
+    if (table !== 'plots') return live;
+    return live.map((p) => repo.withLocation(p as Plot)) as RecordOf<T>[];
   }, [table]);
 }
 
@@ -88,7 +90,10 @@ export function useUndoState(scope: string): { canUndo: boolean; canRedo: boolea
   return (
     useLiveQuery(async () => {
       const steps = await db.editHistory.where('scope').equals(scope).toArray();
-      return { canUndo: steps.some((s) => !s.undone), canRedo: steps.some((s) => s.undone) };
+      return {
+        canUndo: steps.some((s) => s.undoneSeq === null),
+        canRedo: steps.some((s) => s.undoneSeq !== null),
+      };
     }, [scope]) ?? { canUndo: false, canRedo: false }
   );
 }

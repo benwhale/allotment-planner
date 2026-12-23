@@ -117,6 +117,33 @@ describe('cover and mulch history', () => {
     expect(await db.amendments.filter((a) => a.deletedAt === null).count()).toBe(2);
   });
 
+  it('opens the bed when a line is changed to say so', async () => {
+    const { db, repo, bed } = await plotAndBed();
+    const date = '2027-04-01';
+    const line = { bedId: bed.id, date } as const;
+    const covered = await repo.add('amendments', { ...line, kind: 'covered', cover: 'mesh' });
+    const mulched = await repo.add('amendments', { ...line, kind: 'mulch', mulch: 'straw' });
+    expect(await db.beds.get(bed.id)).toMatchObject({ cover: 'mesh', mulch: 'straw' });
+    await repo.update('amendments', covered.result.id, { kind: 'uncovered' });
+    await repo.update('amendments', mulched.result.id, { kind: 'mulch-removed' });
+    expect(await db.beds.get(bed.id)).toMatchObject({ cover: 'open', mulch: 'none' });
+  });
+
+  it('takes up a future line when its day has come', async () => {
+    const { db, repo, clock, bed } = await plotAndBed();
+    await repo.add('amendments', {
+      bedId: bed.id,
+      date: '2027-04-20',
+      kind: 'covered',
+      cover: 'fleece',
+    });
+    await repo.settleLedger();
+    expect((await db.beds.get(bed.id))?.cover).toBe('open');
+    clock.now += 10 * 86_400_000;
+    await repo.settleLedger();
+    expect((await db.beds.get(bed.id))?.cover).toBe('fleece');
+  });
+
   it('starts the history of a bed that is added covered', async () => {
     const { db, repo, plot } = await plotAndBed();
     await repo.add('beds', aBed(plot.id, { cover: 'polytunnel' }));
@@ -144,8 +171,9 @@ describe('plantings and their bed', () => {
     const [whole, cut, gone] = await db.plantings.bulkGet(ids);
     expect(whole).toMatchObject({ region: region(0), rev: 1 });
     expect(cut).toMatchObject({ region: { x: 100, w: 50 }, needsConfirm: true });
+    // Not "the whole bed", which is what no region means for a planting that has a bed.
+    expect(gone).toMatchObject({ bedId: null, needsConfirm: true });
     expect(gone?.region).toBeUndefined();
-    expect(gone?.needsConfirm).toBe(true);
   });
 
   it('does not touch plantings when the bed only moves', async () => {
@@ -158,6 +186,60 @@ describe('plantings and their bed', () => {
       shape: { type: 'rect', x: 500, y: 100, w: 300, h: 120, rotationDeg: 45 },
     });
     expect(await db.plantings.get(result.id)).toEqual(result);
+  });
+});
+
+describe('the last harvest', () => {
+  const setUp = async () => {
+    const t = await plotAndBed();
+    const { result: planting } = await t.repo.add('plantings', aPlanting(t.plot.id, t.bed.id));
+    const lastHarvest = async () => (await t.db.plantings.get(planting.id))?.actual.lastHarvest;
+    const pick = (date: string, final?: boolean) =>
+      t.repo.add('harvests', {
+        plantingId: planting.id,
+        date,
+        quantity: { kind: 'count', n: 3 },
+        final,
+      });
+    return { ...t, planting, lastHarvest, pick };
+  };
+
+  it('is set by a final harvest and cleared when that is withdrawn', async () => {
+    const { repo, lastHarvest, pick } = await setUp();
+    await pick('2027-04-01');
+    expect(await lastHarvest()).toBeUndefined();
+    const { result, historyId } = await pick('2027-04-08', true);
+    expect(await lastHarvest()).toBe('2027-04-08');
+    await repo.update('harvests', result.id, { date: '2027-04-09' });
+    expect(await lastHarvest()).toBe('2027-04-09');
+    await repo.update('harvests', result.id, { final: undefined });
+    expect(await lastHarvest()).toBeUndefined();
+    expect(historyId).not.toBeNull();
+  });
+
+  it('leaves a date that the user set', async () => {
+    const { repo, planting, lastHarvest, pick } = await setUp();
+    await repo.update('plantings', planting.id, { actual: { lastHarvest: '2027-04-05' } });
+    const { result } = await pick('2027-04-01');
+    await repo.remove('harvests', result.id);
+    expect(await lastHarvest()).toBe('2027-04-05');
+  });
+
+  it('goes with the harvest when that is undone', async () => {
+    const { repo, lastHarvest, pick } = await setUp();
+    const { historyId } = await pick('2027-04-08', true);
+    await repo.undo({ historyId: historyId ?? -1 });
+    expect(await lastHarvest()).toBeUndefined();
+  });
+});
+
+describe('observations', () => {
+  it('need something observed', async () => {
+    const { repo } = testDb();
+    const date = '2027-05-20';
+    await repo.add('observations', { plantingId: 'p', date, milestone: 'first-flower' });
+    await repo.add('observations', { plantingId: 'p', date, heightCm: 45 });
+    await expect(repo.add('observations', { plantingId: 'p', date })).rejects.toThrow(/needs/);
   });
 });
 
@@ -245,6 +327,76 @@ describe('undo and redo', () => {
     expect(await db.amendments.filter((a) => a.deletedAt === null).count()).toBe(0);
   });
 
+  it('redoes the step undone last, even out of order', async () => {
+    const { db, repo, plot } = await plotAndBed();
+    const scope = 'layout';
+    const add = async (name: string) => {
+      const { result, historyId } = await repo.add('beds', aBed(plot.id, { name }), name, {
+        scope,
+      });
+      return { id: result.id, historyId: historyId ?? -1 };
+    };
+    const a = await add('A');
+    await add('B');
+    await add('C');
+    await repo.undo({ historyId: a.historyId });
+    await repo.undo({ scope });
+    expect(await repo.redo({ scope })).toEqual({ ok: true, label: 'C' });
+    expect(await repo.redo({ scope })).toEqual({ ok: true, label: 'A' });
+    expect((await db.beds.get(a.id))?.deletedAt).toBeNull();
+  });
+
+  it('does not bring a planting back into a bed that has gone', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id));
+    const removed = await repo.remove('plantings', result.id);
+    await repo.remove('beds', bed.id);
+    expect(await repo.undo({ historyId: removed.historyId ?? -1 })).toEqual({
+      ok: false,
+      reason: 'changed-since',
+    });
+    expect((await db.plantings.get(result.id))?.deletedAt).not.toBeNull();
+  });
+
+  it('trims plantings when it makes a bed smaller again, and restores them on redo', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const scope = 'layout';
+    const wide = { type: 'rect', x: 0, y: 0, w: 500, h: 120 } as const;
+    await repo.update('beds', bed.id, { shape: wide }, 'Widen', { scope });
+    const region = { type: 'rect', x: 250, y: 0, w: 150, h: 120 } as const;
+    const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region));
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    expect(await db.plantings.get(result.id)).toMatchObject({
+      region: { x: 250, w: 50 },
+      needsConfirm: true,
+    });
+    expect((await repo.redo({ scope })).ok).toBe(true);
+    const back = await db.plantings.get(result.id);
+    expect(back?.region).toEqual(region);
+    expect(back).not.toHaveProperty('needsConfirm');
+    expect((await db.beds.get(bed.id))?.shape).toEqual(wide);
+  });
+
+  it('keeps the cover that a later ledger line still says', async () => {
+    const { db, repo, bed } = await plotAndBed();
+    const cover = { bedId: bed.id, kind: 'covered', cover: 'fleece' } as const;
+    const first = await repo.add('amendments', { ...cover, date: '2027-03-01' });
+    await repo.add('amendments', { ...cover, date: '2027-04-01' });
+    expect((await repo.undo({ historyId: first.historyId ?? -1 })).ok).toBe(true);
+    expect((await db.beds.get(bed.id))?.cover).toBe('fleece');
+  });
+
+  it('steps past a stale step when undo is pressed again', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const scope = 'layout';
+    await repo.update('beds', bed.id, { name: 'B' }, 'Rename', { scope });
+    const { result } = await repo.add('beds', aBed(plot.id, { name: 'New' }), 'New', { scope });
+    await repo.update('beds', result.id, { notes: 'From another screen' });
+    expect(await repo.undo({ scope })).toEqual({ ok: false, reason: 'changed-since' });
+    expect(await repo.undo({ scope })).toEqual({ ok: true, label: 'Rename' });
+    expect((await db.beds.get(bed.id))?.name).toBe('Bed 1');
+  });
+
   it('marks an undone row as changed, so that sync will carry it', async () => {
     const { db, repo, clock, bed } = await plotAndBed();
     const { historyId } = await repo.update('beds', bed.id, { name: 'B' });
@@ -283,6 +435,27 @@ describe('demo mode', () => {
     expect(stored && repo.withLocation(stored).location).toEqual(location);
     await repo.update('plots', plot.id, { location: undefined });
     expect(stored && repo.withLocation(stored).location).toBeUndefined();
+  });
+});
+
+describe('failed transactions', () => {
+  it('forget a location that was only in memory', async () => {
+    const { db, repo, plot } = await plotAndBed({ locationInMemoryOnly: true });
+    const attempt = repo.transaction('Move', async (tx) => {
+      await tx.update('plots', plot.id, {
+        location: { lat: 1.5, lon: 2.5, timezone: 'Europe/London' },
+      });
+      throw new Error('Stop');
+    });
+    await expect(attempt).rejects.toThrow('Stop');
+    const stored = await db.plots.get(plot.id);
+    expect(stored && repo.withLocation(stored).location).toBeUndefined();
+  });
+
+  it('reject a time zone that does not exist', async () => {
+    const { repo } = testDb();
+    const location = { lat: 1.5, lon: 2.5, timezone: 'Mars/Olympus' };
+    await expect(repo.add('plots', aPlot({ location }))).rejects.toThrow(/time zone/);
   });
 });
 

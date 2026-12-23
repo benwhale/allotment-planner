@@ -17,6 +17,7 @@ export const initial: Migration = {
     rainReadings: 'id, plotId, date, [plotId+date], updatedAt',
     amendments: 'id, bedId, date, [bedId+date], updatedAt',
     harvests: 'id, plantingId, treeId, bedId, date, updatedAt',
+    observations: 'id, plantingId, treeId, bedId, date, updatedAt',
     problemLogs: 'id, bedId, plantingId, date, updatedAt',
     notes: 'id, bedId, plantingId, date, updatedAt',
     photos: 'id, updatedAt',

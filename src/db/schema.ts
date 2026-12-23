@@ -11,6 +11,7 @@ import {
   CustomVarietySchema,
   HarvestSchema,
   NoteSchema,
+  ObservationSchema,
   PhotoSchema,
   PlantingSchema,
   PlotSchema,
@@ -42,6 +43,7 @@ export const recordSchemas = {
   rainReadings: RainReadingSchema,
   amendments: AmendmentSchema,
   harvests: HarvestSchema,
+  observations: ObservationSchema,
   problemLogs: ProblemLogSchema,
   notes: NoteSchema,
   photos: PhotoSchema,
@@ -66,7 +68,8 @@ export interface EditHistoryEntry {
   label: string;
   /** Lets a screen undo its own edits only, for example 'layout' for the map editor. */
   scope: string;
-  undone: boolean;
+  /** Null while in effect. Undone steps count up, so that redo starts with the latest one. */
+  undoneSeq: number | null;
   before: HistoryRow[];
   after: HistoryRow[];
 }
@@ -91,12 +94,18 @@ export function databaseName(namespace = ''): string {
 
 export function createDb(name: string, steps: readonly Migration[] = migrations): AllotmentDb {
   const db = new Dexie(name);
+  // A device may skip versions, so each step sees only the tables that exist by then.
+  const known = new Set<string>();
   for (const { version, stores, upgradeRow } of steps) {
+    for (const [name, indexes] of Object.entries(stores)) {
+      if (indexes === null) known.delete(name);
+      else known.add(name);
+    }
+    const present = recordTables.filter((t) => known.has(t));
     const declared = db.version(version).stores(stores);
     if (upgradeRow) {
       declared.upgrade(async (tx) => {
-        for (const table of recordTables) {
-          if (!db.tables.some((t) => t.name === table)) continue;
+        for (const table of present) {
           await tx
             .table(table)
             .toCollection()

@@ -25,21 +25,39 @@ export function rotatePoint(p: Vec, about: Vec, deg: number): Vec {
   return { x: about.x + dx * cos - dy * sin, y: about.y + dx * sin + dy * cos };
 }
 
+/** The point a shape turns about: the centre of its bounding box before rotation. */
+export function pivot(shape: Shape): Vec {
+  const b = unrotatedBounds(shape);
+  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+}
+
+/** The bounding box before rotation is applied. */
+export function unrotatedBounds(shape: Shape): Bounds {
+  if (shape.type === 'rect') return { x: shape.x, y: shape.y, w: shape.w, h: shape.h };
+  if (shape.type === 'polygon') return boundsOfPoints(shape.points.map(([x, y]) => ({ x, y })));
+  return { x: shape.cx - shape.r, y: shape.cy - shape.r, w: shape.r * 2, h: shape.r * 2 };
+}
+
+export function rotationOf(shape: Shape): number {
+  return shape.type === 'circle' ? 0 : (shape.rotationDeg ?? 0);
+}
+
 /** The outline as points. A circle becomes a 48-sided polygon. */
 export function outline(shape: Shape): Vec[] {
   switch (shape.type) {
     case 'rect': {
       const { x, y, w, h } = shape;
-      const centre = { x: x + w / 2, y: y + h / 2 };
       return [
         { x, y },
         { x: x + w, y },
         { x: x + w, y: y + h },
         { x, y: y + h },
-      ].map((p) => rotatePoint(p, centre, shape.rotationDeg ?? 0));
+      ].map((p) => rotatePoint(p, pivot(shape), rotationOf(shape)));
     }
-    case 'polygon':
-      return shape.points.map(([x, y]) => ({ x, y }));
+    case 'polygon': {
+      const centre = pivot(shape);
+      return shape.points.map(([x, y]) => rotatePoint({ x, y }, centre, rotationOf(shape)));
+    }
     case 'circle':
       return Array.from({ length: CIRCLE_SIDES }, (_, i) => {
         const a = (i / CIRCLE_SIDES) * Math.PI * 2;
@@ -76,9 +94,7 @@ export function areaM2(shape: Shape): number {
 
 /** The smallest upright box around the shape, after rotation. */
 export function bounds(shape: Shape): Bounds {
-  if (shape.type === 'circle') {
-    return { x: shape.cx - shape.r, y: shape.cy - shape.r, w: shape.r * 2, h: shape.r * 2 };
-  }
+  if (shape.type === 'circle') return unrotatedBounds(shape);
   return boundsOfPoints(outline(shape));
 }
 
@@ -190,17 +206,7 @@ export function translate(shape: Shape, dx: number, dy: number): Shape {
 /** Turns a shape about its own centre. A circle is unchanged. */
 export function rotateShape(shape: Shape, deg: number): Shape {
   if (shape.type === 'circle') return shape;
-  if (shape.type === 'rect') {
-    return { ...shape, rotationDeg: normaliseDeg((shape.rotationDeg ?? 0) + deg) };
-  }
-  const centre = centroid(shape);
-  return {
-    ...shape,
-    points: outline(shape).map((p) => {
-      const q = rotatePoint(p, centre, deg);
-      return [Math.round(q.x), Math.round(q.y)];
-    }),
-  };
+  return { ...shape, rotationDeg: normaliseDeg(rotationOf(shape) + deg) };
 }
 
 /** 0 up to, but not including, 360. */

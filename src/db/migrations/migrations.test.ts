@@ -29,7 +29,7 @@ it('upgrades stored rows with upgradeRow and drops the old undo history', async 
     at: 0,
     label: 'x',
     scope: 'x',
-    undone: false,
+    undoneSeq: null,
     before: [],
     after: [],
   });
@@ -43,6 +43,26 @@ it('upgrades stored rows with upgradeRow and drops the old undo history', async 
   const upgraded = createDb(name, [...migrations, next]);
   expect(await upgraded.beds.where('name').equals('Bed 1!').count()).toBe(1);
   expect(await upgraded.editHistory.count()).toBe(0);
+  upgraded.close();
+});
+
+it('lets a device skip versions, including one before a table existed', async () => {
+  const name = 'migrations-skip';
+  onTestFinished(() => Dexie.delete(name));
+  const { observations: _, ...older } = migrations[0]?.stores ?? {};
+  const first: Migration = { version: 1, stores: older };
+  const old = createDb(name, [first]);
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  await old.beds.put({ ...aBed('plot'), ...meta });
+  old.close();
+
+  const upgraded = createDb(name, [
+    first,
+    { version: 2, stores: {}, upgradeRow: (_table, row) => ({ ...row, name: 'Two' }) },
+    { version: 3, stores: { observations: 'id, date' } },
+  ]);
+  expect((await upgraded.beds.get('a'))?.name).toBe('Two');
+  expect(await upgraded.observations.count()).toBe(0);
   upgraded.close();
 });
 

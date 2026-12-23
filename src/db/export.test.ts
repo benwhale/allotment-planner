@@ -62,6 +62,21 @@ describe('backup', () => {
     expect(await a.db.beds.get(extra.id)).toBeDefined();
   });
 
+  it('settles cover after a merge that takes only one side of it', async () => {
+    const a = testDb();
+    const { result: plot } = await a.repo.add('plots', aPlot());
+    const { result: bed } = await a.repo.add('beds', aBed(plot.id));
+    const b = testDb();
+    const share = async () => JSON.stringify(await exportBackup(a.db, a.clock.now));
+    await b.repo.importBackup(readBackup(await share()), 'replace');
+    a.clock.now += 1000;
+    await a.repo.update('beds', bed.id, { cover: 'cloche' });
+    b.clock.now += 2000;
+    await b.repo.update('beds', bed.id, { name: 'Renamed later' });
+    await b.repo.importBackup(readBackup(await share()), 'merge');
+    expect(await b.db.beds.get(bed.id)).toMatchObject({ name: 'Renamed later', cover: 'cloche' });
+  });
+
   it('counts live rows for the confirmation', async () => {
     const { db, clock } = await usedDb();
     const { counts } = readBackup(JSON.stringify(await exportBackup(db, clock.now)));
@@ -86,12 +101,15 @@ describe('backup', () => {
     expect(problem('hello')).toBe('not-a-backup');
     expect(problem('{"app":"something-else"}')).toBe('not-a-backup');
     expect(problem(JSON.stringify({ ...good, schemaVersion: 999 }))).toBe('newer-version');
+    expect(problem(JSON.stringify({ ...good, tables: {} }))).toBe('damaged');
     const [bed] = good.tables.beds ?? [];
     const withBeds = (beds: unknown[]) =>
       JSON.stringify({ ...good, tables: { ...good.tables, beds } });
     expect(problem(withBeds([{ ...bed, soil: 'cheese' }]))).toBe('damaged');
     expect(problem(withBeds([bed, bed]))).toBe('damaged');
-    expect(problem(JSON.stringify({ ...good, tables: { moles: [] } }))).toBe('damaged');
+    expect(problem(JSON.stringify({ ...good, tables: { ...good.tables, moles: [] } }))).toBe(
+      'damaged',
+    );
   });
 
   it('brings an older backup up to date with the same steps as the database', async () => {

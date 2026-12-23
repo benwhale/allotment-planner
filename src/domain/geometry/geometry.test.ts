@@ -16,6 +16,7 @@ import {
   largestFreeRect,
   localBedShape,
   overlapFraction,
+  refitRegion,
   regionToWorld,
   rotateShape,
   screenToWorld,
@@ -123,7 +124,7 @@ describe('bed-local coordinates', () => {
   });
 
   it('clips regions to a smaller bed', () => {
-    const size = { w: 200, h: 100 };
+    const size = rect(0, 0, 200, 100);
     const inside = rect(0, 0, 100, 100);
     expect(clipRegion(inside, size)).toBe(inside);
     expect(clipRegion(rect(150, 0, 100, 120), size)).toEqual(rect(150, 0, 50, 100));
@@ -135,6 +136,43 @@ describe('bed-local coordinates', () => {
   });
 });
 
+describe('beds that are not rectangles', () => {
+  it('turns a polygon about the centre of its box, carrying its regions', () => {
+    const bed = rotateShape(translate(lShape, 500, 40), 90);
+    // The top-left arm of the L is now at the top right.
+    expect(contains(bed, { x: 690, y: 50 })).toBe(true);
+    expect(contains(bed, { x: 510, y: 230 })).toBe(false);
+    const region = regionToWorld(bed, rect(0, 0, 100, 100));
+    expect(region).toEqual(rect(600, 40, 100, 100, 90));
+    expect(localBedShape(bed)).toEqual(lShape);
+  });
+
+  it('trims a region to ground that an L-shaped bed lost', () => {
+    const deeper: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [200, 0],
+        [200, 50],
+        [100, 50],
+        [100, 200],
+        [0, 200],
+      ],
+    };
+    const region = rect(100, 0, 100, 100);
+    expect(refitRegion(region, lShape, deeper)).toEqual(rect(100, 0, 100, 50));
+    const kept = rect(0, 0, 100, 200);
+    expect(refitRegion(kept, lShape, deeper)).toBe(kept);
+    expect(refitRegion(rect(110, 60, 80, 40), lShape, deeper)).toBeNull();
+  });
+
+  it('leaves a region alone when it already overhung the bed by as much', () => {
+    const region = rect(0, 0, 100, 100); // its corners are off this round bed
+    expect(refitRegion(region, circle, circle)).toBe(region);
+    expect(refitRegion(region, circle, { type: 'circle', cx: 60, cy: 60, r: 60 })).toBe(region);
+  });
+});
+
 describe('free space', () => {
   it('finds the largest free rectangle', () => {
     const bed = rect(0, 0, 300, 120);
@@ -142,6 +180,9 @@ describe('free space', () => {
     expect(largestFreeRect(bed, [rect(0, 0, 100, 120)])).toEqual(rect(100, 0, 200, 120));
     expect(largestFreeRect(bed, [rect(0, 0, 295, 120)])).toBeNull();
     expect(largestFreeRect(bed, [bed])).toBeNull();
+    // A neighbour that is off the grid is never overlapped.
+    const free = largestFreeRect(bed, [rect(0, 0, 102, 120)]) as Rect;
+    expect(free.x).toBeGreaterThanOrEqual(102);
   });
 
   it('stays inside an L-shaped bed', () => {
