@@ -15,9 +15,10 @@ Wave 1   (parallel; start when F0's contract PR has merged)
 Wave 2   (parallel; each lists what it needs)
          P1 Plot tab + Living Plot finish    P2 Map editor      U1 Plantings
          U3 Bed sheet: water + condition     U4 Today           U5 Plan tab
+         U10 Seed box + seed stock           D7 Draft plan engine (first slice of D7), then Draft my plan in U5
 
 Wave 3   (parallel)
-         D6 Problem alerts    D7 Suggestions engine    D8 Forecast + adjustments engine
+         D6 Problem alerts    D7 Suggestions engine (the rest)    D8 Forecast + adjustments engine
          U2 Layers + season scrubber    U9 Observations + adjustments UI
          U6 Suggestions + gaps UI    U7 Journal + problems UI
          U8 Structures + water butts    X1 Onboarding + install coach
@@ -148,6 +149,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
 3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date (fields in 03 §4.8 as they land). Numbers marked ‡ in the research are `unreviewed`.
+3a. Seed life for every crop (`seedLifeYears`, 03 §4.8), from the seed-life tables in research 09 §3.1 and research 15 §2.2, marked unreviewed where a figure has no source. U10 depends on it.
 4. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms; seed box.
 
 **Rules:** our own wording and numbers checked against at least one named source per crop, with the URL in `sources`. Anything from general knowledge only is `quality: 'unreviewed'` and shows a small "unreviewed" mark in the app. Use web research; do not copy text.
@@ -284,7 +286,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U5. Plan tab
 
-**Goal:** plan the year. Delivers R15, R10, R21 (plan) in the UI.
+**Goal:** plan the year. Delivers R15, R10, R21 (plan) and R29 (Draft my plan) in the UI.
 
 **Owns:** `src/features/plan/`. **Needs:** D4, D5, C1.
 
@@ -294,6 +296,16 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - The timeline is readable at 390 px wide with nine beds and twenty plantings.
 - Rotation view flags a repeat and explains it.
 - "What to sow now" matches the schedule engine for the location's frost dates.
+
+**Draft my plan (R29, 02 §4.10).** A second slice, built as soon as D7's `draftPlan` has merged. It lives in `src/features/plan/draft/`, stores the grow list through `repo` (`growLists`, 03 §4.8), shows the proposal on the shared `<PlotMap>` through its own `MapSource`, and writes accepted placements as plantings in one transaction with one undo entry. It imports no other feature.
+
+**Acceptance for Draft my plan**
+- Playwright at phone size, with no typing: open Draft my plan, add six crops by tapping chips, set one to "A lot", tap Draft, move one crop to another bed from the Move list, lock another, tap Try another (the locked and moved crops stay put), tap Use this plan. The Timeline then shows the plantings, and one Undo removes them all.
+- The draft is on screen within 1 second of tapping Draft on the Pixel profile with the CPU slowed four times.
+- Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
+- With a bed that has no history, the draft shows the note and the link to add last year's crops.
+- Reloading the page keeps the list, the locks and the arrangement that was showing.
+- Screenshots at 390 px: the list, the draft (map and cards), the placement sheet with Move open, and "Did not fit".
 
 ---
 
@@ -309,11 +321,25 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### D7. Suggestions engine
 
-**Goal:** useful ideas with reasons. Delivers R13 (engine), part of R8.
+**Goal:** useful ideas with reasons, for one bed and for the whole plot. Delivers R13 (engine), R29 (engine), part of R8.
 
 **Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3.
 
-**Acceptance:** for an empty bed and date, returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; it never duplicates butt advice, which belongs to D3.
+**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for `growLists` and the derived types (03 §4.8).
+
+**Acceptance for the draft plan**
+- Fixture: the starter plot, with parsnips standing in Bed 1 until February, leeks in Bed 8 until March and sprouting broccoli in Bed 6 until May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one rotation or condition reason.
+- A list that asks for more ground than is free returns the overflow in `unplaced`, each with a `no-room` reason and at least one fix, and must-haves are placed before the rest.
+- A bed with no history gets a `no-history` note and is still used.
+- A rotation "avoid" is never placed by the engine. A pin is always honoured, and a pin that breaks a rule carries the caution.
+- Thirsty crops (`water.need: 'high'`) score lower in a bed that shares water with a tree, and the placement says so.
+- Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps every pin.
+- The same input gives the same output. Nine beds and 25 items finish within the evaluation budget and in under 300 ms in the test run.
+- `acceptDraft` output validates against `PlantingSchema`, and `schedule.statusOf` reads each as planned.
+
+**Acceptance for single-bed suggestions and gaps**
+
+- For an empty bed and date, `suggestForBed` returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; it never duplicates butt advice, which belongs to D3.
 
 ---
 
@@ -353,6 +379,29 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - An adjustment card shows what, why and the consequence; "Other options" lists alternatives; Accept changes the plan and can be undone; Dismiss does not return for the same drift.
 - The timeline shows plan (outline) against forecast (solid).
 - A tree's bloom, set and picking dates for past years can be seen side by side.
+
+---
+
+### U10. Seed box and seed stock
+
+**Goal:** know what seed there is, what can be sown from it, and what to replace. Delivers R28 (02 §4.8, 03 §5.11).
+
+**Owns:** `src/domain/seeds/`, `src/features/seeds/`. **Needs:** C1 (the catalogue, packets and `seedLifeYears`), D4 (sowing windows), U1 (the planting flow records which packet a sowing used; until U1 has merged, build against `Planting.seedPacketId` set in fixtures). **Plugs into:** `planViews` ("Seeds"), `routes` (`#/seeds`), `todayCards`.
+
+**Scope**
+1. `packetState`, `sowableFromBox`, `replaceList` and `stepDown` as in 03 §5.11, with the `Reason` kinds for seed states added in a small contract PR.
+2. The Seeds view with its three segments and counts; the packet sheet; adding a packet with "Add another"; Bought it, Still fine and Not growing it; Copy list.
+3. The amount question after a sowing that used a packet, and the two Today cards, at most one showing at a time.
+
+Later (Release 2): quantities to buy worked out from plant counts and seeds per gram, buying-window prompts, germination results kept per packet, and last season's verdict beside each line.
+
+**Acceptance**
+- With today set in December, a parsnip packet from this year is "Replace", with the reason that parsnip seed rarely keeps beyond a year, and a tomato packet of the same year is "Good". No state or sentence says "dead" or "expired", and every estimate says "about".
+- With the fixture location's frost dates and today set to 1 March, broad beans and leeks in the box appear under "Sow now" with a method and a closing date, and French beans under "Later this year". A packet marked Empty appears in neither.
+- A planned crop with no packet, an empty packet, an over-age packet and a packet past its sow-by date each appear once in Replace with the right reason. "Bought it" removes the line and adds a packet dated this year, and Undo reverses both.
+- Logging a sowing that used a packet asks the amount question once. An answer updates the packet. Skipping changes nothing.
+- "Copy list" produces plain text with one line per item.
+- Playwright at phone size: add two packets, typing nothing but a variety name; see one under Sow now; plan it; log the sowing; step the packet down; open Replace. Screenshots of the three segments at 390 px.
 
 ---
 
@@ -413,11 +462,11 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 | 1 | F0, then P2, then X1 |
 | 2 | M1, then P1, then U2 |
 | 3 | A1, then H1, then X2 |
-| 4 | C1 (three PRs), then D6, then U7 |
+| 4 | C1 (three PRs), then U10, then D6, then U7 |
 | 5 | D2, then U4, then D8, then U9 |
 | 6 | D3, then U3, then U8 |
 | 7 | D4, then U1, then U6 |
-| 8 | D5, then U5, then D7 |
+| 8 | D5, then U5, then D7 (draft plan slice first), then Draft my plan in U5, then the rest of D7 |
 | last | X3, by a thread that built none of the UI |
 
 F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every PR, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
