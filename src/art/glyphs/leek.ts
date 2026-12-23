@@ -12,7 +12,9 @@ export const glyph = defineGlyph({
   name: 'Leek',
   examples: 'Leek',
   accent: 'sage',
-  typicalCm: 22,
+  typicalCm: 20,
+  rowCm: 15,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');
@@ -57,7 +59,7 @@ export const glyph = defineGlyph({
         if (b.lit(l.angle)) p.sweep(0, 0, l.angle, l.length * 0.7, l.lean * 0.4);
       }
     });
-    b.fill('cream', (p) => p.circle(0, 0, [0, 0, 4.5, 6.5, 10][stage] ?? 6.5));
-    if (stage === 4) b.stroke('white', b.w('fine'), (p) => p.ring(0, 0, 6, 190, 270));
+    b.fill('cream', (p) => p.circle(0, 0, [0, 0, 4.5, 6.5, 12.5][stage] ?? 6.5));
+    if (stage === 4) b.stroke('white', b.w('fine'), (p) => p.ring(0, 0, 8, 190, 270));
   },
 });

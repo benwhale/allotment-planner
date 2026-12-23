@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segments } from '../testing/path';
+import { outline, segments } from '../testing/path';
 import { Pen, polar } from './pen';
 import { rng } from './rng';
 
@@ -64,6 +64,50 @@ describe('Pen', () => {
     expect(pen.commands).toBe(3);
     expect(segments(pen.d).map((s) => s.letter)).toEqual(['M', 'A', 'A']);
     expect(segments(pen.d).at(-1)?.end).toEqual([-10, 0]);
+  });
+
+  it('draws both halves of an ellipse round one centre, whatever its size and turn', () => {
+    // The end points are rounded to a tenth, so the line between them is rarely the exact
+    // diameter. With exact radii each half would find a centre of its own and the two would meet
+    // in a notch. Every point of the outline has to lie on the one true ellipse.
+    const cases: [cx: number, cy: number, rx: number, ry: number, turn: number][] = [
+      [0, 0, 10, 5, 0],
+      [3.14, 5.92, 22.75, 22.75, 0],
+      [-1.2, -1.6, 46, 41.4, 233.3],
+      [7.5, -4.3, 13.5, 9.5, 47.7],
+      [2.5 + 0.6 * 6.18, 2.5 + 0.8 * 6.18, 36.12, 36.12, 53.13],
+      [0.04, -0.04, 3.5, 3.5, 0],
+    ];
+    for (const [cx, cy, rx, ry, turn] of cases) {
+      const d = new Pen().ellipse(cx, cy, rx, ry, turn).d;
+      const t = (-turn * Math.PI) / 180;
+      const off = outline(d, 24).map(([x, y]) => {
+        // The point in the ellipse's own frame, where the ellipse is a unit circle.
+        const [dx, dy] = [x - cx, y - cy];
+        const u = (dx * Math.cos(t) - dy * Math.sin(t)) / rx;
+        const v = (dx * Math.sin(t) + dy * Math.cos(t)) / ry;
+        return Math.abs(Math.hypot(u, v) - 1) * Math.min(rx, ry);
+      });
+      // Within the rounding of the path data: a tenth of a unit.
+      expect([d, Math.max(...off) < 0.1]).toEqual([d, true]);
+      // The two halves are mirror images through the centre.
+      const points = outline(d, 24);
+      const [a, b] = [points[11], points[35]];
+      expect(((a?.[0] ?? 0) + (b?.[0] ?? 0)) / 2).toBeCloseTo(cx, 0);
+      expect(((a?.[1] ?? 0) + (b?.[1] ?? 0)) / 2).toBeCloseTo(cy, 0);
+    }
+  });
+
+  it('would notch an ellipse if its radii were written exactly', () => {
+    // A circle of radius 8 turned 30 degrees: its ends round to (-6.9, -4) and (6.9, 4), which are
+    // a little closer together than the diameter. Written with the exact radius, each arc finds a
+    // centre of its own, half a unit to one side, and bulges past the true circle.
+    const exact = 'M-6.9 -4A8 8 30 1 0 6.9 4A8 8 30 1 0 -6.9 -4';
+    const furthest = (d: string) => Math.max(...outline(d, 24).map(([x, y]) => Math.hypot(x, y)));
+    expect(furthest(exact) - 8).toBeGreaterThan(0.5);
+    const drawn = new Pen().ellipse(0, 0, 8, 8, 30).d;
+    expect(drawn).toBe('M-6.9 -4A7.2 7.2 30 1 0 6.9 4A7.2 7.2 30 1 0 -6.9 -4');
+    expect(Math.abs(furthest(drawn) - 8)).toBeLessThan(0.1);
   });
 
   it('draws part of a ring clockwise, the long way round when asked', () => {

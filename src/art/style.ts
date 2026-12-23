@@ -153,6 +153,8 @@ export function shadowReach(height: number): number {
 // ── Themes ───────────────────────────────────────────────────────────────────
 
 const NIGHT = '#101812';
+/** How far the dark theme takes every colour towards night. */
+const DIM = 0.24;
 
 function channels(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -171,7 +173,14 @@ export function mix(a: string, b: string, amount: number): string {
 
 /** The dark theme dims the art towards night, a little less than the ground beneath it. */
 function forTheme(hex: string, theme: Theme): string {
-  return theme === 'dark' ? mix(hex, NIGHT, 0.24) : hex;
+  return theme === 'dark' ? mix(hex, NIGHT, DIM) : hex;
+}
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** `#abc` as `#aabbcc`. */
+function longHex(hex: string): string {
+  return hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
 }
 
 const isToken = (paint: string): paint is TokenColour => Object.hasOwn(TOKEN, paint);
@@ -191,29 +200,52 @@ export function paintVar(paint: Exclude<Paint, 'accent'>): string {
 
 /**
  * A paint as a CSS value. `accent` is the crop's colour if it has one; without it the drawing's
- * own fallback is used.
+ * own fallback is used. A crop's colour is given as it looks in daylight, so it is dimmed with the
+ * rest of the art in the dark theme: `--art-dim` says by how much.
  */
 export function paintCss(paint: Paint, accent?: string, fallback: ArtColour = 'leafLime'): string {
-  if (paint === 'accent') return accent ?? `var(${paintVar(fallback)})`;
-  return `var(${paintVar(paint)})`;
+  if (paint !== 'accent') return `var(${paintVar(paint)})`;
+  if (accent === undefined) return `var(${paintVar(fallback)})`;
+  return `color-mix(in srgb, ${NIGHT} var(--art-dim, 0%), ${accent})`;
 }
 
-/** A paint as a plain colour for one theme, for canvases and image tiles. */
+/**
+ * A paint as a plain colour for one theme, for canvases and image tiles. A crop's colour is
+ * dimmed for the dark theme when it is written as `#rgb` or `#rrggbb`, as `Crop.colour` is; any
+ * other form is passed on as it is.
+ */
 export function paintHex(
   paint: Paint,
   theme: Theme,
   accent?: string,
   fallback: ArtColour = 'leafLime',
 ): string {
-  if (paint === 'accent') return accent ?? forTheme(ART[fallback], theme);
+  if (paint === 'accent') {
+    if (accent === undefined) return forTheme(ART[fallback], theme);
+    return HEX.test(accent) ? forTheme(longHex(accent), theme) : accent;
+  }
   return isToken(paint) ? TOKEN[paint][theme] : forTheme(ART[paint], theme);
 }
+
+/**
+ * The rounded tile of soil that a plant stands on when it is shown away from the map: in a list,
+ * on a chip or on a crop page. The drawings are made to be seen on soil, and the tile trims a
+ * shadow that would otherwise spill over its neighbours.
+ */
+export const SOIL_TILE = {
+  background: paintCss('soil'),
+  borderRadius: '22%',
+  overflow: 'hidden',
+} as const;
 
 /** The style sheet that defines every `--art-*` property for the three themes. */
 export function artCss(): string {
   const block = (theme: Theme) =>
-    (Object.keys(ART) as ArtColour[])
-      .map((name) => `${paintVar(name)}:${forTheme(ART[name], theme)}`)
-      .join(';');
+    [
+      `--art-dim:${theme === 'dark' ? DIM * 100 : 0}%`,
+      ...(Object.keys(ART) as ArtColour[]).map(
+        (name) => `${paintVar(name)}:${forTheme(ART[name], theme)}`,
+      ),
+    ].join(';');
   return `:root,[data-theme="light"],[data-theme="sun"]{${block('light')}}[data-theme="dark"]{${block('dark')}}`;
 }

@@ -11,7 +11,9 @@ export const glyph = defineGlyph({
   name: 'Beet',
   examples: 'Beetroot, chard, spinach, perpetual spinach',
   accent: 'beet',
-  typicalCm: 22,
+  typicalCm: 18,
+  rowCm: 10,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');
@@ -47,8 +49,10 @@ export const glyph = defineGlyph({
       for (const l of leaves) p.sweep(0, 0, l.angle, l.length * 0.8, l.lean * 0.45);
     });
     if (stage === 4) {
-      b.fill('accent', (p) => p.circle(0, 0, 10.5));
-      b.stroke('white', b.w('fine'), (p) => p.ring(0, 0, 6.5, 190, 262), 'veil');
+      // The shoulder of the root, with a pale edge so that it reads in any colour.
+      b.fill('cream', (p) => p.circle(0, 0, 15.5));
+      b.fill('accent', (p) => p.circle(0, 0, 13));
+      b.stroke('white', b.w('fine'), (p) => p.ring(0, 0, 8, 190, 262), 'veil');
     }
   },
 });

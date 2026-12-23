@@ -11,13 +11,15 @@ export const glyph = defineGlyph({
   name: 'Climbing legume',
   examples: 'Runner bean, climbing French bean, tall pea, sweet pea',
   accent: 'red',
-  typicalCm: 45,
+  typicalCm: 35,
+  rowCm: 20,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     b.caneShadow(stage === 0 ? 22 : 34);
     if (stage === 0) {
       // The cane goes in first, with a seed either side of it.
-      b.fill('earthDeep', (p) => p.blob(0, 0, 12, 6, 0.14, rand), 'veil');
+      b.ground('earthDeep', (p) => p.blob(0, 0, 12, 6, 0.14, rand), 'veil');
       b.stroke('strawLight', b.w('light'), (p) =>
         p.dot(...polar(0, 0, b.turn, 7)).dot(...polar(0, 0, b.turn + 180, 7)),
       );
@@ -56,15 +58,17 @@ export const glyph = defineGlyph({
       for (const l of inner) if (b.lit(l.angle)) leaf(p, l);
     });
     if (stage === 4) {
-      b.stroke('leafLime', b.w('light'), (p) => {
-        for (const a of b.spread(2, 30, 110)) {
-          const [x, y] = polar(0, 0, a, 28);
-          p.sweep(x, y, a + 40, 19, 3);
+      // Long pale pods hang out past the leaves, where they show against the soil.
+      b.stroke('leafLime', b.w('mid'), (p) => {
+        for (const a of b.spread(3, 24, 100)) {
+          const [x, y] = polar(0, 0, a, 25);
+          p.sweep(x, y, a + 36, 24, 3.5);
         }
       });
     }
     if (stage >= 3) {
-      b.stroke('accent', b.w('light'), (p) => {
+      // The first flowers when mature; a plant in full flower while it crops.
+      b.stroke('accent', b.w(stage === 4 ? 'mid' : 'light'), (p) => {
         for (const a of b.spread(stage === 4 ? 4 : 2, 30, 20))
           p.dot(...polar(0, 0, a, rand.range(14, 34)));
       });

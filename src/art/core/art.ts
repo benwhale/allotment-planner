@@ -41,6 +41,21 @@ export interface Art {
   accent?: string;
   /** What `accent` means when the caller gave none. */
   accentFallback: ArtColour;
+  /**
+   * How many of the first layers lie flat on the ground: shadows, a mound, disturbed soil. The
+   * rest stand above it. The map lays the ground of every plant in a row before any plant, so
+   * that no shadow or mound lands on a neighbour's leaves. Left out when a drawing is one piece.
+   */
+  groundLayers?: number;
+}
+
+/** A drawing as its two parts: what lies on the ground, and what stands above it. */
+export function splitArt(art: Art): { ground: Art; standing: Art } {
+  const { groundLayers = 0, ...rest } = art;
+  return {
+    ground: { ...rest, layers: art.layers.slice(0, groundLayers) },
+    standing: { ...rest, layers: art.layers.slice(groundLayers) },
+  };
 }
 
 /** Collects layers. Each call paints one path on top of what is already there. */

@@ -1,11 +1,13 @@
 import { type ReactNode, useState } from 'react';
-import { type Glyph as GlyphInfo, STAGES, type Stage } from '../core/glyph';
+import { type Glyph as GlyphInfo, STAGES, type Stage, stageName } from '../core/glyph';
+import { groundId, variantId } from '../core/variants';
 import { glyphFor, glyphs } from '../glyphs';
-import { ArtLayers, ArtStyle } from '../react/ArtLayers';
-import { Glyph } from '../react/Glyph';
+import { ArtStyle } from '../react/ArtLayers';
+import { Glyph, GlyphSymbols } from '../react/Glyph';
 import { paintCss, THEMES, type Theme, type TokenColour } from '../style';
+import { bedPlan } from './bed-plan';
+import { SAMPLE_CROPS } from './sample-crops';
 
-const STAGE_NAMES = ['Seed', 'Seedling', 'Young', 'Mature', 'Cropping'] as const;
 const THEME_NAMES: Record<Theme, string> = { light: 'Light', dark: 'Dark', sun: 'Bright sun' };
 const SOILS: { paint: TokenColour; name: string }[] = [
   { paint: 'soilWet', name: 'Wet soil' },
@@ -13,31 +15,54 @@ const SOILS: { paint: TokenColour; name: string }[] = [
   { paint: 'soilDry', name: 'Dry soil' },
 ];
 
-/** A strip of soil with one row of the plant at its true spacing, as the map will draw it. */
-function BedStrip({ glyph, stage }: { glyph: GlyphInfo; stage: Stage }) {
-  // Three metres of bed, or enough for three of a large plant.
-  const widthCm = Math.max(300, glyph.typicalCm * 3.2);
-  const heightCm = Math.max(40, glyph.typicalCm * 1.25);
-  const gap = glyph.typicalCm * 0.92;
-  const count = Math.max(1, Math.floor((widthCm - 10) / gap));
-  const start = (widthCm - (count - 1) * gap) / 2;
+/** The name of a stage as a caption says it after the plant's name: "Leek, ready". */
+const said = (glyph: GlyphInfo, stage: Stage) => stageName(stage, glyph.lastStage).toLowerCase();
+
+/** How the plants of a sample bed are set out, in words. */
+const spacing = (glyph: GlyphInfo) =>
+  glyph.rowCm ? `at ${glyph.rowCm} cm apart` : 'sown broadcast';
+
+/**
+ * A strip of bed with the plant at its usual spacing, drawn the way the map draws a planting:
+ * shared symbols, with the ground under every plant before any plant.
+ */
+export function BedStrip({ glyph, stage }: { glyph: GlyphInfo; stage: Stage }) {
+  const { size, widthCm, heightCm, spots } = bedPlan(glyph);
+  const id = `bed-${glyph.key}-${stage}`;
+  const place = (spot: (typeof spots)[number]) => ({
+    x: spot.x - size / 2,
+    y: spot.y - size / 2,
+    width: size,
+    height: size,
+  });
   return (
     <svg
       viewBox={`0 0 ${widthCm} ${heightCm}`}
       className="block w-full rounded-tag bg-(--map-soil)"
       role="img"
-      aria-label={`${glyph.name}, ${STAGE_NAMES[stage].toLowerCase()}: a row at true spacing`}
+      aria-label={`${glyph.name}, ${said(glyph, stage)}: a bed ${spacing(glyph)}`}
     >
-      {Array.from({ length: count }, (_, i) => {
-        const art = glyph.draw(stage, glyph.typicalCm, 100 + i);
-        const s = glyph.typicalCm / 100;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row
-          <g key={i} transform={`translate(${start + i * gap} ${heightCm / 2}) scale(${s})`}>
-            <ArtLayers art={art} />
-          </g>
-        );
-      })}
+      <defs>
+        <GlyphSymbols id={id} glyph={glyph.key} stage={stage} sizeCm={size} seed={100} />
+      </defs>
+      <g data-bed="ground">
+        {spots.map((spot) => (
+          <use
+            key={`${spot.x} ${spot.y}`}
+            href={`#${groundId(variantId(id, spot.variant))}`}
+            {...place(spot)}
+          />
+        ))}
+      </g>
+      <g data-bed="plants">
+        {spots.map((spot) => (
+          <use
+            key={`${spot.x} ${spot.y}`}
+            href={`#${variantId(id, spot.variant)}`}
+            {...place(spot)}
+          />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -50,24 +75,24 @@ export function GlyphCard({ glyph }: { glyph: GlyphInfo }) {
       <div className="mt-2 flex flex-wrap gap-2">
         {STAGES.map((stage) => (
           <figure key={stage} className="m-0 flex-none">
-            <div className="rounded-tag bg-(--map-soil)">
-              <Glyph
-                glyph={glyph.key}
-                stage={stage}
-                size={120}
-                label={`${glyph.name}, ${STAGE_NAMES[stage].toLowerCase()}`}
-              />
-            </div>
+            <Glyph
+              glyph={glyph.key}
+              stage={stage}
+              size={120}
+              label={`${glyph.name}, ${said(glyph, stage)}`}
+            />
             <figcaption className="mt-1 flex items-center gap-2 text-label text-ink-muted">
-              <span className="inline-flex rounded-tag bg-(--map-soil)">
-                <Glyph glyph={glyph.key} stage={stage} size={16} />
-              </span>
-              {stage} {STAGE_NAMES[stage]}
+              <Glyph glyph={glyph.key} stage={stage} size={16} />
+              {stage} {stageName(stage, glyph.lastStage)}
             </figcaption>
           </figure>
         ))}
       </div>
-      <div className="mt-2 grid gap-1">
+      <p className="mt-2 text-label text-ink-muted">
+        A bed {spacing(glyph)}: young, mature, then {said(glyph, 4)}.
+      </p>
+      <div className="mt-1 grid gap-1">
+        <BedStrip glyph={glyph} stage={2} />
         <BedStrip glyph={glyph} stage={3} />
         <BedStrip glyph={glyph} stage={4} />
       </div>
@@ -90,11 +115,11 @@ function SmallSizes({ all }: { all: GlyphInfo[] }) {
                   style={{ background: paintCss(soil.paint) }}
                 >
                   {STAGES.map((stage) => (
-                    <Glyph key={stage} glyph={glyph.key} stage={stage} size={16} />
+                    <Glyph key={stage} glyph={glyph.key} stage={stage} size={16} ground="none" />
                   ))}
                   <span className="w-1" />
                   {STAGES.map((stage) => (
-                    <Glyph key={stage} glyph={glyph.key} stage={stage} size={28} />
+                    <Glyph key={stage} glyph={glyph.key} stage={stage} size={28} ground="none" />
                   ))}
                 </span>
                 {glyph.name}
@@ -107,78 +132,52 @@ function SmallSizes({ all }: { all: GlyphInfo[] }) {
   );
 }
 
-/** One archetype serves many crops: the crop's own colour tells them apart. */
-const CROP_COLOURS: { glyph: GlyphInfo['key']; stage: Stage; crops: [string, string][] }[] = [
-  {
-    glyph: 'root',
-    stage: 4,
-    crops: [
-      ['Carrot', paintCss('orange')],
-      ['Parsnip', paintCss('cream')],
-      ['Purple carrot', paintCss('purple')],
-      ['Radish', paintCss('red')],
-    ],
-  },
-  {
-    glyph: 'brassica',
-    stage: 4,
-    crops: [
-      ['Sprouting broccoli', paintCss('purple')],
-      ['Cauliflower', paintCss('cream')],
-      ['Calabrese', paintCss('leafDeep')],
-      ['Romanesco', paintCss('leafLime')],
-    ],
-  },
-  {
-    glyph: 'salad',
-    stage: 3,
-    crops: [
-      ['Green lettuce', paintCss('leafLime')],
-      ['Red lettuce', paintCss('beet')],
-      ['Radicchio', paintCss('redDeep')],
-      ['Endive', paintCss('leafPale')],
-    ],
-  },
-  {
-    glyph: 'tree',
-    stage: 4,
-    crops: [
-      ['Apple', paintCss('red')],
-      ['Plum', paintCss('purpleDeep')],
-      ['Pear', paintCss('yellow')],
-      ['Cherry', paintCss('redDeep')],
-    ],
-  },
-  {
-    glyph: 'allium',
-    stage: 4,
-    crops: [
-      ['Onion', paintCss('rust')],
-      ['Red onion', paintCss('beet')],
-      ['Garlic', paintCss('blossom')],
-      ['Shallot', paintCss('orange')],
-    ],
-  },
-];
-
+/**
+ * One archetype serves many crops, and the crop's own colour tells them apart. Each is shown
+ * mature and at its last stage, which has to read whatever the colour: a courgette and a
+ * gooseberry are as green as their leaves.
+ */
 function CropColours() {
   return (
-    <div className="grid gap-3 md:grid-cols-2" data-art="crop-colours">
-      {CROP_COLOURS.map(({ glyph, stage, crops }) => (
-        <section key={glyph} className="rounded-card border border-line bg-surface p-3">
-          <h3 className="text-lead">{glyphFor(glyph).name}</h3>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {crops.map(([name, colour]) => (
-              <figure key={name} className="m-0 w-18 flex-none">
-                <div className="rounded-tag bg-(--map-soil)">
-                  <Glyph glyph={glyph} stage={stage} size={72} accent={colour} label={name} />
-                </div>
-                <figcaption className="mt-1 text-label text-ink-muted">{name}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      ))}
+    <div
+      className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
+      data-art="crop-colours"
+    >
+      {SAMPLE_CROPS.map((crop) => {
+        const glyph = glyphFor(crop.glyph);
+        return (
+          <figure
+            key={crop.name}
+            className="m-0 rounded-card border border-line bg-surface p-2"
+            data-crop={crop.name}
+          >
+            <div className="flex items-end gap-1">
+              {([3, 4] as const).map((stage) => (
+                <Glyph
+                  key={stage}
+                  glyph={crop.glyph}
+                  stage={stage}
+                  size={56}
+                  accent={crop.colour}
+                  label={`${crop.name}, ${said(glyph, stage)}`}
+                />
+              ))}
+              {([3, 4] as const).map((stage) => (
+                <Glyph
+                  key={stage}
+                  glyph={crop.glyph}
+                  stage={stage}
+                  size={16}
+                  accent={crop.colour}
+                />
+              ))}
+            </div>
+            <figcaption className="mt-1 text-label text-ink-muted">
+              {crop.name}: mature, then {said(glyph, 4)}
+            </figcaption>
+          </figure>
+        );
+      })}
     </div>
   );
 }
@@ -224,7 +223,7 @@ export function ArtGallery() {
       </fieldset>
       <Part
         title="Plants"
-        note="Each archetype at its five growth stages, at 120 px and 16 px, then a row at true spacing when mature and when cropping."
+        note="Each archetype at its five growth stages, at 120 px and 16 px on a tile of soil, then beds at its usual spacing. The fifth stage is the crop ready to pick, or for leaf crops gone over."
       >
         <div className="grid gap-3 md:grid-cols-2">
           {all.map((glyph) => (
@@ -240,7 +239,7 @@ export function ArtGallery() {
       </Part>
       <Part
         title="Crop colours"
-        note="Crops that share an archetype are told apart by their own colour, on the fruit, root or leaf."
+        note="Crops that share an archetype are told apart by their own colour, on the fruit, root or leaf. These are the colours real crops have."
       >
         <CropColours />
       </Part>

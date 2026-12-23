@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Sweetcorn',
   accent: 'yellow',
   typicalCm: 45,
+  rowCm: 40,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');
@@ -41,7 +43,7 @@ export const glyph = defineGlyph({
     b.shadow(reach * 0.6, tall, 'ghost');
     b.fill('leafDeep', (p) => straps(p, (a) => !b.lit(a)));
     b.fill('leafBright', (p) => straps(p, b.lit));
-    let ribs = stage === 4 ? 3 : leaves.length;
+    let ribs = stage === 4 ? 2 : leaves.length;
     b.stroke('leafPale', b.w('hair'), (p) => {
       for (const l of leaves) {
         if (b.lit(l.angle) && ribs-- > 0) p.sweep(0, 0, l.angle, l.length * 0.68, l.lean * 0.4);
@@ -49,18 +51,19 @@ export const glyph = defineGlyph({
     });
     if (stage < 4) return void b.stroke('leafLime', b.w('mid'), (p) => p.dot(0, 0));
 
-    // Cobs against the stalk, then the tassel above everything.
-    b.stroke('accent', b.w('bold'), (p) => {
-      for (const a of b.spread(2, 30, 50)) {
-        const [x, y] = polar(0, 0, a, 8);
-        p.ray(x, y, a, 9);
-      }
-    });
-    b.stroke('strawLight', b.w('fine'), (p) => {
+    // Cobs against the stalk, pale-edged so that they read in any colour, then the tassel above
+    // everything.
+    const cobs = b.spread(2, 30, 50);
+    const cob = (p: Pen) => {
+      for (const a of cobs) p.ray(...polar(0, 0, a, 9), a, 10);
+    };
+    b.stroke('cream', b.by('heavy', 'heavy', 'bold'), cob);
+    b.stroke('accent', b.by('bold', 'bold', 'mid'), cob);
+    b.stroke('strawLight', b.w('light'), (p) => {
       // Three lines through the stalk make a six-point tassel.
       for (const a of [0, 60, 120].map((k) => b.turn + k + rand.around(0, 10))) {
-        const [x, y] = polar(0, 0, a, rand.range(9, 14));
-        p.line(x, y, ...polar(0, 0, a + 180 + rand.around(0, 14), rand.range(9, 14)));
+        const [x, y] = polar(0, 0, a, rand.range(11, 16));
+        p.line(x, y, ...polar(0, 0, a + 180 + rand.around(0, 14), rand.range(11, 16)));
       }
     });
   },

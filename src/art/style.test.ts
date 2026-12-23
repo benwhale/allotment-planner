@@ -13,6 +13,7 @@ import {
   paintCss,
   paintHex,
   paintVar,
+  SOIL_TILE,
   STROKE,
   SUN,
   shadowReach,
@@ -83,11 +84,38 @@ describe('the art style', () => {
   });
 
   it('paints the accent with the crop colour, or the fallback without one', () => {
-    expect(paintCss('accent', '#123456')).toBe('#123456');
-    expect(paintCss('accent', 'var(--rot-legume)')).toBe('var(--rot-legume)');
     expect(paintCss('accent', undefined, 'orange')).toBe('var(--art-orange)');
     expect(paintHex('accent', 'light', '#123456')).toBe('#123456');
+    expect(paintHex('accent', 'sun', '#123456')).toBe('#123456');
     expect(paintHex('accent', 'light', undefined, 'orange')).toBe(ART.orange);
+  });
+
+  it('dims the crop colour with the rest of the art in the dark theme', () => {
+    // On a page the amount comes from `--art-dim`, so a change of theme needs no redrawing.
+    expect(paintCss('accent', '#123456')).toBe(
+      'color-mix(in srgb, #101812 var(--art-dim, 0%), #123456)',
+    );
+    expect(paintCss('accent', 'var(--rot-legume)')).toBe(
+      'color-mix(in srgb, #101812 var(--art-dim, 0%), var(--rot-legume))',
+    );
+    const css = artCss();
+    expect(css).toMatch(/\[data-theme="light"\],\[data-theme="sun"\]\{--art-dim:0%;/);
+    expect(css).toMatch(/\[data-theme="dark"\]\{--art-dim:24%;/);
+    // On a canvas the same mix is worked out here, and it is the one the art colours get.
+    expect(paintHex('accent', 'dark', ART.orange)).toBe(paintHex('orange', 'dark'));
+    expect(paintHex('accent', 'dark', '#ffffff')).toBe(mix('#ffffff', '#101812', 0.24));
+    expect(paintHex('accent', 'dark', '#FFF')).toBe(paintHex('accent', 'dark', '#ffffff'));
+    expect(luminance(paintHex('accent', 'dark', '#e8792b'))).toBeLessThan(luminance('#e8792b'));
+    // A colour in any other form cannot be mixed here, and is passed on untouched.
+    expect(paintHex('accent', 'dark', 'rebeccapurple')).toBe('rebeccapurple');
+  });
+
+  it('gives an icon a rounded tile of soil that trims what falls outside it', () => {
+    expect(SOIL_TILE).toEqual({
+      background: 'var(--map-soil)',
+      borderRadius: '22%',
+      overflow: 'hidden',
+    });
   });
 
   it('gives plain colours for each theme', () => {

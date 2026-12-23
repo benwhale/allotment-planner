@@ -148,7 +148,11 @@ export class Pen {
   ellipse(cx: number, cy: number, rx: number, ry: number, turnDeg = 0): this {
     const [ax, ay] = polar(cx, cy, turnDeg + 180, rx);
     const [bx, by] = polar(cx, cy, turnDeg, rx);
-    const half = `A${num(rx)} ${num(ry)} ${num(turnDeg)} 1 0 `;
+    // Both radii are written a tenth small on purpose. The end points are rounded, so the line
+    // between them is rarely the exact diameter; with exact radii each half would then find a
+    // centre of its own and the two would meet in a notch. Radii too small to reach are scaled up
+    // by the renderer until that line is the diameter, which gives both halves one centre.
+    const half = `A${num(rx * 0.9)} ${num(ry * 0.9)} ${num(turnDeg)} 1 0 `;
     return this.raw(
       `M${num(ax)} ${num(ay)}${half}${num(bx)} ${num(by)}${half}${num(ax)} ${num(ay)}`,
       3,

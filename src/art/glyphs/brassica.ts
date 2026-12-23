@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Cabbage, kale, sprouting broccoli, cauliflower',
   accent: 'purple',
   typicalCm: 60,
+  rowCm: 50,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');

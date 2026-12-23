@@ -1,7 +1,7 @@
 /**
  * Bush legumes: broad beans, dwarf French beans, short peas. Leaflets in pairs on short stalks
- * round a central stem. At the last stage the flowers are out and the pods hang at the edge in the
- * crop's colour.
+ * round a central stem. At the last stage the pods hang out past the leaves in the crop's colour.
+ * Each has a pale edge, because a pod is often the same green as the leaf behind it.
  */
 import { defineGlyph } from '../core/glyph';
 import { type Pen, polar } from '../core/pen';
@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Broad bean, dwarf French bean, pea',
   accent: 'leafLime',
   typicalCm: 30,
+  rowCm: 20,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');
@@ -48,16 +50,12 @@ export const glyph = defineGlyph({
       for (const l of inner) if (b.lit(l.angle)) pair(p, l);
     });
     if (stage === 4) {
-      // Pods hang out past the leaves; flowers sit near the stem.
-      b.stroke('accent', b.w('light'), (p) => {
-        for (const a of b.spread(2, 30, 70)) {
-          const [x, y] = polar(0, 0, a, 30);
-          p.sweep(x, y, a + 35, 17, 3);
-        }
-      });
-      b.stroke('cream', b.w('light'), (p) => {
-        for (const a of b.spread(2, 40, 160)) p.dot(...polar(0, 0, a, 11));
-      });
+      const pods = b.spread(3, 22, 70).map((a) => ({ a, bend: rand.pick([-3.5, 3.5]) }));
+      const hang = (p: Pen) => {
+        for (const { a, bend } of pods) p.sweep(...polar(0, 0, a, 24), a + 30, 22, bend);
+      };
+      b.stroke('cream', b.by('heavy', 'bold', 'bold'), hang);
+      b.stroke('accent', b.by('bold', 'mid', 'light'), hang);
     } else {
       b.stroke('leafDeep', b.w('light'), (p) => p.dot(0, 0));
     }

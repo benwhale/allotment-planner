@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GlyphKeySchema } from '@/domain/types';
-import { type Art, commandCount } from './core/art';
-import { COMMAND_BUDGET, STAGES, type Stage, type Weight, weightOf } from './core/glyph';
+import { type Art, commandCount, splitArt } from './core/art';
+import { COMMAND_BUDGET, STAGES, type Stage, stageName, type Weight, weightOf } from './core/glyph';
 import { artMarkup } from './core/svg';
 import { drawGlyph, glyphFor, glyphs } from './glyphs';
 import { ALPHA, ART, DASH, DEEP_TONES, isPaint, PALE_TONES, STROKE } from './style';
@@ -53,6 +53,30 @@ describe('the glyph library', () => {
     expect(glyph.examples.length).toBeGreaterThan(2);
     expect(Object.hasOwn(ART, glyph.accent)).toBe(true);
     expect(glyph.typicalCm).toBeGreaterThan(5);
+    // Plants stand no further apart in a row than they spread; 0 means sown broadcast.
+    expect(glyph.rowCm).toBeGreaterThanOrEqual(0);
+    expect(glyph.rowCm).toBeLessThanOrEqual(glyph.typicalCm);
+    expect(['ready', 'over']).toContain(glyph.lastStage);
+  });
+
+  it('says what the fifth stage of each plant shows', () => {
+    // Leaf and stem crops are picked while they are mature, and their last stage is past it.
+    const over = [...glyphs.values()].filter((g) => g.lastStage === 'over').map((g) => g.key);
+    expect(over.sort()).toEqual(['asparagus', 'herb', 'rhubarb', 'salad']);
+    expect(STAGES.map((stage) => stageName(stage, 'ready'))).toEqual([
+      'Seed',
+      'Seedling',
+      'Young',
+      'Mature',
+      'Ready',
+    ]);
+    expect(stageName(3, 'over')).toBe('Mature');
+    expect(stageName(4, 'over')).toBe('Gone over');
+  });
+
+  it('has only green manure sown broadcast', () => {
+    const broadcast = [...glyphs.values()].filter((g) => g.rowCm === 0).map((g) => g.key);
+    expect(broadcast).toEqual(['green-manure']);
   });
 });
 
@@ -181,6 +205,21 @@ describe.each(keys)('%s', (key) => {
     }
   });
 
+  it('lays what is on the ground first, and says how much of the drawing that is', () => {
+    for (const { stage, art } of everyDrawing(key)) {
+      const { groundLayers = -1 } = art;
+      expect(Number.isInteger(groundLayers)).toBe(true);
+      expect(groundLayers).toBeGreaterThanOrEqual(0);
+      expect(groundLayers).toBeLessThanOrEqual(art.layers.length);
+      const { ground, standing } = splitArt(art);
+      expect([...ground.layers, ...standing.layers]).toEqual(art.layers);
+      // The plant itself never starts with a shadow: that would land on its neighbour's leaves.
+      expect(paints(standing)[0]).not.toBe('shadow');
+      // From the seedling on, something stands above the ground.
+      if (stage >= 1) expect(standing.layers.length).toBeGreaterThan(0);
+    }
+  });
+
   it('uses the crop colour at the last stage', () => {
     for (const seed of SEEDS.slice(0, 6)) {
       expect(paints(glyph.draw(4, glyph.typicalCm, seed))).toContain('accent');
@@ -193,9 +232,35 @@ describe.each(keys)('%s', (key) => {
       expect(markup).not.toMatch(/filter|url\(/);
       const colours = [...markup.matchAll(/(?:fill|stroke)="([^"]+)"/g)].map((m) => m[1]);
       for (const colour of colours) {
-        expect(colour).toMatch(/^(none|#abcdef|var\(--(art|map)-[a-z-]+\))$/);
+        expect(colour).toMatch(
+          /^(none|var\(--(art|map)-[a-z-]+\)|color-mix\(in srgb, #101812 var\(--art-dim, 0%\), #abcdef\))$/,
+        );
       }
     }
+  });
+});
+
+describe('ground and plant', () => {
+  it('puts the potato ridge on the ground in solid soil, so that a row joins into one', () => {
+    for (const stage of [1, 2, 3, 4] as Stage[]) {
+      const { ground } = splitArt(drawGlyph('potato', stage, 50, 9));
+      expect(paints(ground)).toEqual(['earth', 'shadow']);
+      expect(ground.layers[0]?.alpha).toBeUndefined();
+    }
+  });
+
+  it('puts the carpet of a green manure on the ground, so that patches join into one cover', () => {
+    for (const stage of [3, 4] as Stage[]) {
+      const { ground, standing } = splitArt(drawGlyph('green-manure', stage, 50, 9));
+      expect(paints(ground)).toEqual(['leafDeep']);
+      expect(ground.layers[0]?.alpha).toBeUndefined();
+      expect(standing.layers.length).toBeGreaterThan(1);
+    }
+  });
+
+  it('keeps a seed patch and its shadow under the seedling', () => {
+    expect(splitArt(drawGlyph('legume-bush', 0, 30, 9)).ground.layers).toHaveLength(1);
+    expect(paints(splitArt(drawGlyph('brassica', 3, 60, 9)).ground)).toEqual(['shadow']);
   });
 });
 

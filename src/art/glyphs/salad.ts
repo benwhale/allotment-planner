@@ -11,7 +11,9 @@ export const glyph = defineGlyph({
   name: 'Salad',
   examples: 'Lettuce, rocket, endive, mizuna',
   accent: 'leaf',
-  typicalCm: 28,
+  typicalCm: 27,
+  rowCm: 22,
+  lastStage: 'over',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');

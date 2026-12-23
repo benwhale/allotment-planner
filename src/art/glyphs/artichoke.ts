@@ -11,6 +11,8 @@ export const glyph = defineGlyph({
   examples: 'Globe artichoke, cardoon',
   accent: 'purple',
   typicalCm: 110,
+  rowCm: 90,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');

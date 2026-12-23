@@ -4,23 +4,20 @@
  */
 
 export type { Art, Layer } from './core/art';
-export { commandCount } from './core/art';
+export { commandCount, splitArt } from './core/art';
 export { type ArtContext, paintArt } from './core/canvas';
-export type { Glyph as GlyphInfo, Stage, Weight } from './core/glyph';
-export { COMMAND_BUDGET, STAGES, weightForPixels, weightOf } from './core/glyph';
+export type { Glyph as GlyphInfo, LastStage, Stage, Weight } from './core/glyph';
+export { COMMAND_BUDGET, STAGES, stageName, weightForPixels, weightOf } from './core/glyph';
 export { artDataUrl, artDocument, artMarkup, pathAttrs } from './core/svg';
+export { GLYPH_VARIANTS, glyphVariant, groundId, variantId, variantSeed } from './core/variants';
 export { drawGlyph, glyphFor, glyphs } from './glyphs';
 export { ArtLayers, ArtStyle } from './react/ArtLayers';
 export {
-  GLYPH_VARIANTS,
   Glyph,
   type GlyphProps,
   GlyphSymbol,
   type GlyphSymbolProps,
   GlyphSymbols,
-  glyphVariant,
-  variantId,
-  variantSeed,
 } from './react/Glyph';
 export {
   ALPHA,
@@ -31,6 +28,7 @@ export {
   type Paint,
   paintCss,
   paintHex,
+  SOIL_TILE,
   STROKE,
   SUN,
   shadowReach,

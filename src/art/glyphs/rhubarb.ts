@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Rhubarb',
   accent: 'rhubarb',
   typicalCm: 100,
+  rowCm: 90,
+  lastStage: 'over',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('crown');

@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Raspberry, blackberry, loganberry, tayberry',
   accent: 'rhubarb',
   typicalCm: 60,
+  rowCm: 45,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('whip');
@@ -24,7 +26,8 @@ export const glyph = defineGlyph({
     });
     const whorl = (c: (typeof canes)[number]) => [0, 90, 180, 270].map((q) => c.turn + q);
 
-    b.shadow(reach * 0.78, 0.6);
+    if (stage === 1) b.shadow(8, 0.3);
+    else b.shadow(reach * 0.78, 0.6);
     b.fill('leafDeep', (p) => {
       for (const c of canes) {
         if (!b.lit(c.angle)) for (const a of whorl(c)) p.spoon(c.x, c.y, a, c.size, c.size * 0.52);
@@ -36,9 +39,14 @@ export const glyph = defineGlyph({
       }
     });
     if (stage === 4) {
-      b.stroke('accent', b.w('mid'), (p) => {
-        for (const c of canes) p.dot(...polar(c.x, c.y, c.turn + 45, c.size * 0.62));
+      // A cluster of fruit at the tip of each cane, ringed in cream to read in any colour.
+      b.stroke('cream', b.by('heavy', 'bold', 'bold'), (p) => {
+        for (const c of canes) p.dot(c.x, c.y);
       });
+      b.stroke('accent', b.by('bold', 'mid', 'mid'), (p) => {
+        for (const c of canes) p.dot(c.x, c.y);
+      });
+      return;
     }
     b.stroke('woodLight', b.w('light'), (p) => {
       for (const c of canes) p.dot(c.x, c.y);

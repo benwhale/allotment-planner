@@ -1,7 +1,7 @@
 /**
  * Cucurbits: courgette, squash, pumpkin, cucumber. Big lobed leaves on pale stalks, a vine that
- * starts to trail, a yellow flower, and then fruit in the crop's colour lying at the edge of the
- * plant.
+ * starts to trail, a yellow flower, and then fruit in the crop's colour lying on the soil in the
+ * gaps between the leaves. Each fruit has a pale edge, because a courgette is as green as its leaf.
  */
 import { defineGlyph } from '../core/glyph';
 import { type Pen, polar } from '../core/pen';
@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Courgette, squash, pumpkin, cucumber',
   accent: 'orange',
   typicalCm: 100,
+  rowCm: 90,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');
@@ -45,8 +47,8 @@ export const glyph = defineGlyph({
         p.moveTo(0, 0).quadTo(x - ty * 0.2, y + tx * 0.2, tx, ty);
       });
     }
-    // The pale crown where the leaf stalks meet.
-    b.stroke('leafLime', b.w('mid'), (p) => p.dot(0, 0));
+    // The pale crown where the leaf stalks meet. Fruit takes its place at the last stage.
+    if (stage < 4) b.stroke('leafLime', b.w('mid'), (p) => p.dot(0, 0));
     b.fill('leafDeep', (p) => {
       for (const l of leaves) if (!b.lit(l.from)) leaf(p, l);
     });
@@ -57,10 +59,16 @@ export const glyph = defineGlyph({
       b.stroke('yellow', b.w('bold'), (p) => p.dot(...polar(0, 0, gap + 150, reach * 0.2)));
     }
     if (stage === 4) {
-      const [fx, fy] = polar(0, 0, gap - 6, reach * 0.6);
-      const [tx, ty] = polar(fx, fy, gap + 40, reach * 0.3);
-      b.stroke('accent', 'heavy', (p) => p.line(fx, fy, tx, ty));
-      b.stroke('white', b.w('fine'), (p) => p.line(fx - 1.6, fy - 2.2, tx - 1.6, ty - 2.2), 'veil');
+      const fruit = [gap - 4, gap + 180 + rand.around(0, 12)].map((angle) => ({
+        at: polar(0, 0, angle, reach * 0.74),
+        turn: angle + 70 + rand.around(0, 20),
+      }));
+      b.fill('cream', (p) => {
+        for (const f of fruit) p.ellipse(...f.at, 13.5, 9.5, f.turn);
+      });
+      b.fill('accent', (p) => {
+        for (const f of fruit) p.ellipse(...f.at, 11, 7, f.turn);
+      });
     }
   },
 });

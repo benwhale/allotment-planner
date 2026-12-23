@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Tomato, pepper, chilli, aubergine',
   accent: 'red',
   typicalCm: 50,
+  rowCm: 45,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seed');
@@ -24,7 +26,7 @@ export const glyph = defineGlyph({
 
     const reach = [0, 0, 30, 46, 46][stage] ?? 46;
     const staked = stage >= 3;
-    const leaves = b.spread(stage === 2 ? 4 : 5, 9).map((angle) => ({
+    const leaves = b.spread(stage === 3 ? 5 : 4, 9).map((angle) => ({
       angle,
       at: reach * rand.range(0.3, 0.4),
       size: reach * rand.range(0.56, 0.66),
@@ -36,9 +38,9 @@ export const glyph = defineGlyph({
 
     if (staked) b.caneShadow(36);
     b.shadow(reach * 0.8, staked ? 0.5 : 0);
-    // The shaded heart of the plant, seen between the leaves.
+    // The shaded heart of the plant, seen between the leaves, until fruit fills it.
     b.fill('leafDeep', (p) => {
-      p.circle(0, 0, reach * 0.42);
+      if (stage < 4) p.circle(0, 0, reach * 0.42);
       for (const l of leaves) if (!b.lit(l.angle)) leaf(p, l);
     });
     b.fill('leaf', (p) => {
@@ -50,9 +52,13 @@ export const glyph = defineGlyph({
       });
     }
     if (stage === 4) {
-      // A truss of fruit near the stem.
-      b.stroke('accent', b.w('bold'), (p) => {
-        for (const a of b.spread(3, 24, 36)) p.dot(...polar(0, 0, a, rand.range(11, 22)));
+      // A truss of fruit near the stem, each ringed in cream so that a green pepper shows too.
+      const truss = b.spread(3, 24, 36).map((a) => polar(0, 0, a, rand.range(12, 23)));
+      b.stroke('cream', b.by('heavy', 'heavy', 'bold'), (p) => {
+        for (const [x, y] of truss) p.dot(x, y);
+      });
+      b.stroke('accent', b.by('bold', 'bold', 'mid'), (p) => {
+        for (const [x, y] of truss) p.dot(x, y);
       });
     }
     if (staked) b.caneTop();

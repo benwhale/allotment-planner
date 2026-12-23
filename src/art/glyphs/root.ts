@@ -11,7 +11,9 @@ export const glyph = defineGlyph({
   name: 'Root',
   examples: 'Carrot, parsnip, turnip, radish, celeriac',
   accent: 'orange',
-  typicalCm: 15,
+  typicalCm: 13,
+  rowCm: 7,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');
@@ -32,13 +34,13 @@ export const glyph = defineGlyph({
     }
 
     const reach = [0, 0, 31, 47, 49][stage] ?? 47;
-    const fronds = b.spread(stage === 2 ? 5 : b.by(5, 6, 7), 10).map((angle) => ({
+    const fronds = b.spread(stage === 2 ? 5 : b.by(5, 6, stage === 4 ? 6 : 7), 10).map((angle) => ({
       angle,
       length: reach * rand.range(0.8, 1),
       fork: rand.range(0.48, 0.6),
       tines: rand.range(0.3, 0.4),
     }));
-    const between = b.spread(stage === 2 ? 3 : b.by(4, 2, 0), 14, 36);
+    const between = b.spread(stage === 2 ? 3 : stage === 4 ? b.by(2, 1, 0) : b.by(4, 2, 0), 14, 36);
 
     b.shadow(reach * 0.64, 0, 'ghost');
     // The stems, drawn in pairs through the crown.
@@ -60,7 +62,9 @@ export const glyph = defineGlyph({
       }
       for (const a of between) p.ray(0, 0, a, reach * rand.range(0.45, 0.62));
     });
-    // The shoulder of the root, standing proud of the soil when it is ready.
-    if (stage >= 3) b.fill('accent', (p) => p.circle(0, 0, stage === 4 ? 11 : 6));
+    // The shoulder of the root, standing proud of the soil when it is ready, with a pale edge so
+    // that it reads in any colour.
+    if (stage === 4) b.fill('cream', (p) => p.circle(0, 0, 17.5));
+    if (stage >= 3) b.fill('accent', (p) => p.circle(0, 0, stage === 4 ? 14 : 6));
   },
 });

@@ -11,6 +11,8 @@ export const glyph = defineGlyph({
   examples: 'Marigold, calendula, nasturtium, dahlia',
   accent: 'orange',
   typicalCm: 35,
+  rowCm: 25,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');

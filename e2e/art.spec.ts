@@ -1,14 +1,25 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import type { Art } from '../src/art/core/art';
-import { type Glyph, STAGES, type Stage, weightForPixels } from '../src/art/core/glyph';
+import { type Art, splitArt } from '../src/art/core/art';
+import { type Glyph, STAGES, type Stage, stageName, weightForPixels } from '../src/art/core/glyph';
 import { artMarkup, pathAttrs } from '../src/art/core/svg';
-import { paintHex, type Theme, type TokenColour } from '../src/art/style';
+import { GLYPH_VARIANTS, groundId, variantId, variantSeed } from '../src/art/core/variants';
+import { bedPlan } from '../src/art/gallery/bed-plan';
+import { SAMPLE_CROPS } from '../src/art/gallery/sample-crops';
+import {
+  ART,
+  artCss,
+  paintCss,
+  paintHex,
+  SOIL_TILE,
+  type Theme,
+  TOKEN,
+  type TokenColour,
+} from '../src/art/style';
 
 // These tests draw straight from src/art in a real browser, on a blank page: they do not depend
 // on any screen of the app. The place to look at the art by hand is #/dev/art.
 
-const STAGE_NAMES = ['Seed', 'Seedling', 'Young', 'Mature', 'Cropping'];
 const SOILS: TokenColour[] = ['soilWet', 'soil', 'soilDry'];
 const THEMES: Theme[] = ['light', 'dark'];
 
@@ -23,35 +34,92 @@ async function loadGlyphs(): Promise<Glyph[]> {
   return modules.map((module) => module.glyph);
 }
 
-const icon = (glyph: Glyph, stage: Stage, px: number, seed = 1): Art =>
-  glyph.draw(stage, glyph.typicalCm, seed, undefined, weightForPixels(px));
+const icon = (glyph: Glyph, stage: Stage, px: number, seed = 1, accent?: string): Art =>
+  glyph.draw(stage, glyph.typicalCm, seed, accent, weightForPixels(px));
 
-/** A page of every glyph at every stage, in plain colours, 390 px wide. */
-function contactSheet(glyphs: Glyph[], theme: Theme): string {
+const picture = (art: Art, px: number, theme: Theme) =>
+  `<svg width="${px}" height="${px}" viewBox="-56 -56 112 112">${artMarkup(art, theme)}</svg>`;
+
+/**
+ * A bed of one crop at its usual spacing, built the way the map builds a planting: a ground symbol
+ * and a plant symbol for each variant, then the ground of every plant before any plant.
+ */
+function bed(glyph: Glyph, stage: Stage, theme: Theme, accent?: string): string {
+  const { size, widthCm, heightCm, spots } = bedPlan(glyph);
+  const id = `bed-${glyph.key}-${stage}`;
+  const symbol = (name: string, art: Art) =>
+    `<symbol id="${name}" viewBox="${art.box.join(' ')}" overflow="visible">${artMarkup(art, theme)}</symbol>`;
+  const symbols = Array.from({ length: GLYPH_VARIANTS }, (_, variant) => {
+    const name = variantId(id, variant);
+    const { ground, standing } = splitArt(
+      glyph.draw(stage, size, variantSeed(100, variant), accent),
+    );
+    return symbol(groundId(name), ground) + symbol(name, standing);
+  });
+  const use = (name: string, spot: { x: number; y: number }) =>
+    `<use href="#${name}" x="${spot.x - size / 2}" y="${spot.y - size / 2}" width="${size}" height="${size}"/>`;
+  const grounds = spots.map((spot) => use(groundId(variantId(id, spot.variant)), spot));
+  const plants = spots.map((spot) => use(variantId(id, spot.variant), spot));
+  return `<svg class="bed" viewBox="0 0 ${widthCm} ${heightCm}" style="background:${paintHex('soil', theme)}"><defs>${symbols.join('')}</defs>${grounds.join('')}${plants.join('')}</svg>`;
+}
+
+function sheet(title: string, theme: Theme, body: string): string {
   const ink = paintHex(theme === 'dark' ? 'white' : 'pitch', theme);
   const paper = paintHex(theme === 'dark' ? 'pitch' : 'white', theme);
-  const picture = (art: Art, px: number) =>
-    `<svg width="${px}" height="${px}" viewBox="-56 -56 112 112">${artMarkup(art, theme)}</svg>`;
-  const rows = glyphs.map((glyph) => {
-    const large = STAGES.map(
-      (stage) =>
-        `<figure><div style="background:${paintHex('soil', theme)}">${picture(icon(glyph, stage, 64), 64)}</div><figcaption>${STAGE_NAMES[stage]}</figcaption></figure>`,
-    ).join('');
-    const small = SOILS.map(
-      (soil) =>
-        `<span class="strip" style="background:${paintHex(soil, theme)}">${STAGES.map((stage) => picture(icon(glyph, stage, 16), 16)).join('')}</span>`,
-    ).join('');
-    return `<section><h2>${glyph.name}</h2><div class="stages">${large}</div><div class="small">${small}</div></section>`;
-  });
-  return `<!doctype html><html lang="en-GB"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Plant glyphs</title><style>
+  return `<!doctype html><html lang="en-GB"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>
     body { margin: 0; padding: 12px; background: ${paper}; color: ${ink}; font: 13px/1.3 system-ui, sans-serif; }
     h1 { font-size: 18px; margin: 0 0 8px; } h2 { font-size: 14px; margin: 14px 0 4px; }
     figure { margin: 0; } figure div { border-radius: 8px; line-height: 0; } figcaption { font-size: 11px; }
     .stages { display: flex; gap: 6px; } .small { display: flex; gap: 6px; margin-top: 4px; }
     .strip { display: inline-flex; gap: 1px; padding: 3px; border-radius: 6px; line-height: 0; }
+    .bed { width: 100%; border-radius: 6px; margin-top: 4px; }
+    .crops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; }
+    .crops div { display: flex; gap: 3px; align-items: flex-end; padding: 3px; border-radius: 8px; line-height: 0; }
     svg { display: block; }
-  </style></head><body><h1>Plant glyphs, ${theme} theme</h1>
-  <p>Five stages at 64 px, then at 16 px on wet, usual and dry soil.</p>${rows.join('')}</body></html>`;
+  </style></head><body><h1>${title}, ${theme} theme</h1>${body}</body></html>`;
+}
+
+/** A page of every glyph at every stage, in plain colours, 390 px wide. */
+function contactSheet(glyphs: Glyph[], theme: Theme): string {
+  const rows = glyphs.map((glyph) => {
+    const large = STAGES.map(
+      (stage) =>
+        `<figure><div style="background:${paintHex('soil', theme)}">${picture(icon(glyph, stage, 64), 64, theme)}</div><figcaption>${stageName(stage, glyph.lastStage)}</figcaption></figure>`,
+    ).join('');
+    const small = SOILS.map(
+      (soil) =>
+        `<span class="strip" style="background:${paintHex(soil, theme)}">${STAGES.map((stage) => picture(icon(glyph, stage, 16), 16, theme)).join('')}</span>`,
+    ).join('');
+    const beds = ([2, 3, 4] as const).map((stage) => bed(glyph, stage, theme)).join('');
+    return `<section><h2>${glyph.name}</h2><div class="stages">${large}</div><div class="small">${small}</div>${beds}</section>`;
+  });
+  return sheet(
+    'Plant glyphs',
+    theme,
+    `<p>Five stages at 64 px, then at 16 px on wet, usual and dry soil, then beds at the usual spacing: young, mature and the last stage.</p>${rows.join('')}`,
+  );
+}
+
+/** Real crops in their own colours: mature and the last stage at 56 px and 16 px, then a bed. */
+function cropSheet(glyphs: Glyph[], theme: Theme): string {
+  const soil = paintHex('soil', theme);
+  const crops = SAMPLE_CROPS.map((crop) => {
+    const glyph = glyphs.find((g) => g.key === crop.glyph);
+    if (!glyph) throw new Error(`No glyph for ${crop.name}`);
+    const pictures = [56, 16]
+      .flatMap((px) =>
+        ([3, 4] as const).map((stage) =>
+          picture(icon(glyph, stage, px, 1, crop.colour), px, theme),
+        ),
+      )
+      .join('');
+    return `<figure data-crop="${crop.name}"><div style="background:${soil}">${pictures}</div>${bed(glyph, 4, theme, crop.colour)}<figcaption>${crop.name}: mature, then ${stageName(4, glyph.lastStage).toLowerCase()}</figcaption></figure>`;
+  });
+  return sheet(
+    'Crop colours',
+    theme,
+    `<p>Each crop in the colour its data gives it, mature and at its last stage, then a bed at that stage.</p><div class="crops">${crops.join('')}</div>`,
+  );
 }
 
 interface Job {
@@ -71,6 +139,12 @@ interface Job {
  * the bare ground: `seen` is the share of pixels that differ from the ground in lightness, which
  * is what is left of a drawing for someone who cannot tell green from brown; `ink` is the share
  * that differ at all.
+ *
+ * `tones` and `lights` say what the picture is made of, leaving out where: the share of its
+ * pixels near each of 125 colours, and near each of 9 steps from black to white. A pixel between
+ * two of them counts partly towards each, so a small shift of colour is a small change. Two
+ * pictures of the same plant with different seeds have nearly the same make-up, while a plant
+ * that has come into fruit has not.
  */
 async function measure(page: Page, jobs: Job[], px: number) {
   return page.evaluate(
@@ -111,14 +185,46 @@ async function measure(page: Page, jobs: Job[], px: number) {
         const { data } = ctx.getImageData(0, 0, px, px);
         let seen = 0;
         let ink = 0;
+        const steps = 5;
+        const tones = new Array<number>(steps ** 3).fill(0);
+        const lights = new Array<number>(9).fill(0);
+        const share = 1 / (px * px);
+        /** The two steps a value lies between, and how much of it belongs to each. */
+        const between = (value: number, count: number): [number, number, number] => {
+          const at = (value / 255) * (count - 1);
+          const low = Math.min(Math.floor(at), count - 2);
+          return [low, low + 1, at - low];
+        };
         for (let i = 0; i < data.length; i += 4) {
           const [r = 0, g = 0, b = 0] = [data[i], data[i + 1], data[i + 2]];
           const l = light(r, g, b);
           const contrast = (Math.max(l, base) + 0.05) / (Math.min(l, base) + 0.05);
           if (contrast >= 1.3) seen++;
           if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) > 36) ink++;
+          const [rs, gs, bs] = [between(r, steps), between(g, steps), between(b, steps)];
+          for (const [ri, rw] of [
+            [rs[0], 1 - rs[2]],
+            [rs[1], rs[2]],
+          ] as const) {
+            for (const [gi, gw] of [
+              [gs[0], 1 - gs[2]],
+              [gs[1], gs[2]],
+            ] as const) {
+              for (const [bi, bw] of [
+                [bs[0], 1 - bs[2]],
+                [bs[1], bs[2]],
+              ] as const) {
+                const bin = (ri * steps + gi) * steps + bi;
+                tones[bin] = (tones[bin] ?? 0) + rw * gw * bw * share;
+              }
+            }
+          }
+          // Lightness as the eye steps it, not as light is measured.
+          const [low, high, part] = between(Math.sqrt(l) * 255, lights.length);
+          lights[low] = (lights[low] ?? 0) + (1 - part) * share;
+          lights[high] = (lights[high] ?? 0) + part * share;
         }
-        return { seen: seen / (px * px), ink: ink / (px * px) };
+        return { seen: seen * share, ink: ink * share, tones, lights };
       });
     },
     { jobs, px },
@@ -154,6 +260,20 @@ for (const theme of THEMES) {
     );
     await page.screenshot({
       path: `screenshots/art-glyphs-${theme}-${info.project.name}.png`,
+      fullPage: true,
+    });
+  });
+
+  test(`a sheet of real crops in their own colours, ${theme} theme`, async ({ page }, info) => {
+    const glyphs = await loadGlyphs();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setContent(cropSheet(glyphs, theme));
+    await expect(page.locator('figure')).toHaveCount(SAMPLE_CROPS.length);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await page.screenshot({
+      path: `screenshots/art-crops-${theme}-${info.project.name}.png`,
       fullPage: true,
     });
   });
@@ -212,4 +332,168 @@ test('every glyph reads at 16 px on wet, usual and dry soil', async ({ page }, i
       r.stage === 3 && !(ink(r, 1) <= ink(r, 2) && ink(r, 2) <= r.ink && r.ink >= ink(r, 1) * 2),
   );
   expect(stalled.map(where)).toEqual([]);
+});
+
+/** How much of one make-up would have to change to give the other: 0 the same, 1 nothing shared. */
+function difference(a: readonly number[], b: readonly number[]): number {
+  return a.reduce((sum, value, i) => sum + Math.abs(value - (b[i] ?? 0)), 0) / 2;
+}
+
+function average(rows: readonly (readonly number[])[]): number[] {
+  const [first = []] = rows;
+  return first.map((_, i) => rows.reduce((sum, row) => sum + (row[i] ?? 0), 0) / rows.length);
+}
+
+test('the last stage can be told from a mature plant at 16 px, in any crop colour', async ({
+  page,
+}, info) => {
+  const glyphs = await loadGlyphs();
+  await page.setContent('<!doctype html><title>Measuring</title>');
+  const px = 32;
+  const theme: Theme = 'light';
+  const seedsA = Array.from({ length: 10 }, (_, i) => 11 + i * 7919);
+  const seedsB = Array.from({ length: 10 }, (_, i) => 500_009 + i * 104_729);
+  // Each glyph in its own colour, in the colours real crops give it, and in the worst case: a
+  // crop whose fruit or flower is the green of its own leaves, as a courgette, a gooseberry and
+  // a cooking apple are.
+  const cases = glyphs.flatMap((glyph) =>
+    [
+      { crop: 'default', colour: undefined },
+      ...SAMPLE_CROPS.filter((c) => c.glyph === glyph.key).map((c) => ({
+        crop: c.name,
+        colour: c.colour as string | undefined,
+      })),
+      { crop: 'as green as its leaf', colour: ART.leaf as string | undefined },
+    ].map(({ crop, colour }) => ({ glyph, crop, colour })),
+  );
+  const sets = [
+    { stage: 3 as Stage, seeds: seedsA },
+    { stage: 3 as Stage, seeds: seedsB },
+    { stage: 4 as Stage, seeds: seedsA },
+  ];
+  const jobs = cases.flatMap(({ glyph, colour }) =>
+    sets.flatMap(({ stage, seeds }) =>
+      seeds.map((seed) => job(icon(glyph, stage, 16, seed, colour), theme, 'soil')),
+    ),
+  );
+  const measured = await measure(page, jobs, px);
+  const perCase = sets.length * seedsA.length;
+  const rows = cases.map(({ glyph, crop }, i) => {
+    const of = (set: number, what: 'tones' | 'lights') =>
+      average(
+        measured
+          .slice(i * perCase + set * seedsA.length, i * perCase + (set + 1) * seedsA.length)
+          .map((m) => m[what]),
+      );
+    return {
+      glyph: glyph.key,
+      crop,
+      // Mature against the last stage, and mature against mature with other seeds.
+      change: difference(of(0, 'tones'), of(2, 'tones')),
+      chance: difference(of(0, 'tones'), of(1, 'tones')),
+      lightChange: difference(of(0, 'lights'), of(2, 'lights')),
+      lightChance: difference(of(0, 'lights'), of(1, 'lights')),
+    };
+  });
+  mkdirSync('screenshots', { recursive: true });
+  writeFileSync(`screenshots/art-stages-${info.project.name}.json`, JSON.stringify(rows, null, 1));
+  const where = (r: (typeof rows)[number]) =>
+    `${r.glyph} as ${r.crop}: ${(r.change * 100).toFixed(1)}% changes, ${(r.chance * 100).toFixed(1)}% by chance; in lightness ${(r.lightChange * 100).toFixed(1)}% against ${(r.lightChance * 100).toFixed(1)}%`;
+  expect(rows.length).toBe(glyphs.length * 2 + SAMPLE_CROPS.length);
+  // A fortieth of the picture's make-up changes, and several times more than a different seed
+  // changes it. Drawings that a person could not tell apart at this size measured under 2%
+  // (three plain fruit dots on a tomato, 1.2%); every glyph now measures 3% or more in every
+  // colour, and the bar sits a little below that to allow for how browsers differ at the edges
+  // of shapes.
+  expect(rows.filter((r) => r.change < 0.025 || r.change < r.chance * 2.5).map(where)).toEqual([]);
+  // The same in lightness alone, for someone who cannot tell the colours apart.
+  expect(
+    rows.filter((r) => r.lightChange < 0.008 || r.lightChange < r.lightChance * 2).map(where),
+  ).toEqual([]);
+});
+
+/** A computed colour as red, green and blue from 0 to 255: `rgb(…)` or `color(srgb …)`. */
+function channelsOf(colour: string): number[] {
+  const numbers = (colour.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).slice(0, 3).map(Number);
+  return colour.startsWith('color(') ? numbers.map((n) => n * 255) : numbers;
+}
+
+test('the crop colour dims with the dark theme, the same on a page as on a canvas', async ({
+  page,
+}) => {
+  // On a page the dimming is `color-mix()` with a custom property, which the browser works out;
+  // on a canvas it is worked out by `paintHex`. They have to agree, in every theme.
+  const colours = ['#e8792b', '#E6DDE6', '#3f7d3a', '#fff'];
+  const themes: Theme[] = ['light', 'dark', 'sun'];
+  const swatch = (theme: Theme, colour: string, i: number) =>
+    `<svg data-theme="${theme}" width="8" height="8"><rect id="${theme}-${i}" width="8" height="8" fill="${paintCss('accent', colour)}"/></svg>`;
+  await page.setContent(
+    `<!doctype html><title>Crop colours</title><style>${artCss()}</style>${themes
+      .flatMap((theme) => colours.map((colour, i) => swatch(theme, colour, i)))
+      .join(
+        '',
+      )}<svg width="8" height="8"><rect id="bare" width="8" height="8" fill="${paintCss('accent', '#e8792b')}"/></svg>`,
+  );
+  const computed = await page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('rect')].map((rect) => [rect.id, getComputedStyle(rect).fill]),
+    ),
+  );
+  for (const theme of themes) {
+    colours.forEach((colour, i) => {
+      const got = channelsOf(computed[`${theme}-${i}`] ?? '');
+      const want = channelsOf(
+        paintHex('accent', theme, colour).replace(
+          /^#(..)(..)(..)$/,
+          (_, r, g, b) => `rgb(${[r, g, b].map((c) => Number.parseInt(c, 16)).join(', ')})`,
+        ),
+      );
+      expect(got, `${colour} in ${theme}: ${computed[`${theme}-${i}`]}`).toHaveLength(3);
+      got.forEach((channel, c) => {
+        expect(Math.abs(channel - (want[c] ?? -99)), `${colour} in ${theme}`).toBeLessThanOrEqual(
+          1.5,
+        );
+      });
+    });
+  }
+  // The dark theme really is darker, and where no theme is set the colour is left alone.
+  expect(channelsOf(computed['dark-0'] ?? '')[0]).toBeLessThan(
+    channelsOf(computed['light-0'] ?? '')[0] ?? 0,
+  );
+  expect(channelsOf(computed.bare ?? '').map(Math.round)).toEqual([232, 121, 43]);
+});
+
+test('an icon stands on a rounded tile of soil that trims its shadow', async ({ page }) => {
+  const glyphs = await loadGlyphs();
+  const tree = glyphs.find((glyph) => glyph.key === 'tree');
+  if (!tree) throw new Error('No tree');
+  const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const tile = Object.entries(SOIL_TILE)
+    .map(([name, value]) => `${kebab(name)}:${value}`)
+    .join(';');
+  // A mature tree throws the longest shadow of any glyph: well past its box, down and right.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await page.setContent(
+    `<!doctype html><title>Tile</title><style>${artCss()} :root{--map-soil:${TOKEN.soil.light}} body{margin:0;background:#fff}</style>
+    <svg id="tile" width="100" height="100" viewBox="-56 -56 112 112" style="display:block;margin:20px;${tile}">${artMarkup(icon(tree, 3, 100))}</svg>`,
+  );
+  const pixel = (x: number, y: number) =>
+    page.screenshot({ clip: { x: 20 + x, y: 20 + y, width: 1, height: 1 } });
+  const paper = await pixel(200, 50);
+  // The corners are cut round: all four show the page.
+  for (const [x, y] of [
+    [1, 1],
+    [98, 1],
+    [1, 98],
+    [98, 98],
+  ] as const) {
+    expect((await pixel(x, y)).equals(paper), `corner ${x},${y}`).toBe(true);
+  }
+  // Nothing spills past the edges, where the shadow would otherwise fall.
+  expect((await pixel(104, 70)).equals(paper)).toBe(true);
+  expect((await pixel(70, 104)).equals(paper)).toBe(true);
+  // Inside, the middle of each edge is soil or plant, not page.
+  expect((await pixel(50, 2)).equals(paper)).toBe(false);
+  expect((await pixel(2, 50)).equals(paper)).toBe(false);
+  expect((await pixel(97, 50)).equals(paper)).toBe(false);
 });

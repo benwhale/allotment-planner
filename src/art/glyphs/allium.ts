@@ -12,6 +12,8 @@ export const glyph = defineGlyph({
   examples: 'Onion, shallot, garlic, spring onion',
   accent: 'orange',
   typicalCm: 15,
+  rowCm: 10,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('set');

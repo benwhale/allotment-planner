@@ -1,9 +1,10 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { weightForPixels } from '../core/glyph';
+import { GLYPH_VARIANTS, glyphVariant, groundId, variantId, variantSeed } from '../core/variants';
 import { drawGlyph } from '../glyphs';
 import { ArtStyle } from './ArtLayers';
-import { GLYPH_VARIANTS, Glyph, GlyphSymbols, glyphVariant, variantId, variantSeed } from './Glyph';
+import { Glyph, GlyphSymbols } from './Glyph';
 
 describe('<Glyph>', () => {
   it('draws the plant as an svg of the size asked for', () => {
@@ -37,12 +38,29 @@ describe('<Glyph>', () => {
     expect(paths(16)).not.toBe(paths(120));
   });
 
-  it('paints fruit and roots in the crop colour', () => {
-    const { container } = render(
-      <Glyph glyph="root" stage={4} size={32} accent="var(--art-cream)" />,
-    );
+  it('paints fruit and roots in the crop colour, which dims with the dark theme', () => {
+    const { container } = render(<Glyph glyph="root" stage={4} size={32} accent="#e8792b" />);
     const fills = [...container.querySelectorAll('path')].map((p) => p.getAttribute('fill'));
-    expect(fills).toContain('var(--art-cream)');
+    expect(fills).toContain('color-mix(in srgb, #101812 var(--art-dim, 0%), #e8792b)');
+  });
+
+  it('stands on a rounded tile of soil, which trims its shadow', () => {
+    const { container } = render(<Glyph glyph="tree" size={44} />);
+    const svg = container.querySelector('svg');
+    expect(svg?.dataset.ground).toBe('soil');
+    expect(svg?.style.background).toBe('var(--map-soil)');
+    expect(svg?.style.borderRadius).toBe('22%');
+    expect(svg?.style.overflow).toBe('hidden');
+  });
+
+  it('leaves the tile out where there is soil behind it already', () => {
+    const { container } = render(<Glyph glyph="tree" size={44} ground="none" />);
+    const svg = container.querySelector('svg');
+    expect(svg?.dataset.ground).toBe('none');
+    expect(svg?.style.background).toBe('');
+    expect(svg?.style.borderRadius).toBe('');
+    // The shadow may fall outside the box, as it does on the map.
+    expect(svg?.style.overflow).toBe('visible');
   });
 
   it('defines the palette once for the page, however many glyphs there are', () => {
@@ -62,33 +80,58 @@ describe('<Glyph>', () => {
 });
 
 describe('<GlyphSymbols>', () => {
-  it('makes a symbol for each variant, each one a different drawing to scale', () => {
+  const symbolsOf = (glyph: 'salad' | 'potato', sizeCm: number) => {
     const { container } = render(
       <svg>
         <title>test</title>
         <defs>
           <GlyphSymbols
             id="p1"
-            glyph="salad"
+            glyph={glyph}
             stage={3}
-            sizeCm={25}
+            sizeCm={sizeCm}
             seed={77}
             accent="var(--art-red)"
           />
         </defs>
       </svg>,
     );
-    const symbols = [...container.querySelectorAll('symbol')];
-    expect(symbols.map((s) => s.id)).toEqual(['p1-0', 'p1-1', 'p1-2', 'p1-3']);
+    return [...container.querySelectorAll('symbol')];
+  };
+  const paths = (symbol: Element | undefined) =>
+    [...(symbol?.querySelectorAll('path') ?? [])].map((p) => p.getAttribute('d'));
+
+  it('makes a symbol for each variant, each one a different drawing to scale', () => {
+    const symbols = symbolsOf('salad', 25);
+    expect(symbols.map((s) => s.id)).toEqual([
+      'p1-0-ground',
+      'p1-0',
+      'p1-1-ground',
+      'p1-1',
+      'p1-2-ground',
+      'p1-2',
+      'p1-3-ground',
+      'p1-3',
+    ]);
     for (const symbol of symbols) {
       expect(symbol.getAttribute('viewBox')).toBe('-50 -50 100 100');
       expect(symbol.getAttribute('overflow')).toBe('visible');
     }
-    const drawings = new Set(symbols.map((s) => s.innerHTML));
-    expect(drawings.size).toBe(GLYPH_VARIANTS);
-    expect(symbols[2]?.querySelector('path')?.getAttribute('d')).toBe(
-      drawGlyph('salad', 3, 25, variantSeed(77, 2)).layers[0]?.d,
-    );
+    const plants = symbols.filter((s) => !s.id.endsWith('-ground'));
+    expect(new Set(plants.map((s) => s.innerHTML)).size).toBe(GLYPH_VARIANTS);
+  });
+
+  it('keeps what lies on the ground apart from the plant, so that the map can lay it first', () => {
+    // A potato stands on a ridge and casts a shadow: both go under every plant of the row.
+    const symbols = symbolsOf('potato', 50);
+    const art = drawGlyph('potato', 3, 50, variantSeed(77, 2), 'var(--art-red)');
+    const ground = symbols.find((s) => s.id === groundId(variantId('p1', 2)));
+    const plant = symbols.find((s) => s.id === variantId('p1', 2));
+    expect(groundId('p1-2')).toBe('p1-2-ground');
+    expect(art.groundLayers).toBe(2);
+    expect(paths(ground)).toEqual(art.layers.slice(0, 2).map((l) => l.d));
+    expect(paths(plant)).toEqual(art.layers.slice(2).map((l) => l.d));
+    expect(ground?.querySelector('path')?.getAttribute('fill')).toBe('var(--art-earth)');
   });
 
   it('shares the variants out by the turn the map gives each plant', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ART } from '../style';
+import { ART, paintHex } from '../style';
 import type { Art } from './art';
 import { Canvas } from './art';
 import { artDataUrl, artDocument, artMarkup, pathAttrs } from './svg';
@@ -49,7 +49,7 @@ describe('SVG output', () => {
     expect(leaf?.opacity).toBeUndefined();
     expect(dot).toMatchObject({
       fill: 'none',
-      stroke: '#aa0000',
+      stroke: 'color-mix(in srgb, #101812 var(--art-dim, 0%), #aa0000)',
       strokeWidth: 6,
       strokeLinecap: 'round',
       strokeLinejoin: 'round',
@@ -57,6 +57,14 @@ describe('SVG output', () => {
     // Dashes have square ends, so that a wide dashed stroke draws clean bars.
     expect(dashes).toMatchObject({ strokeDasharray: '1.8 2.6', strokeWidth: 9 });
     expect(dashes?.strokeLinecap).toBeUndefined();
+  });
+
+  it('gives the crop colour plainly for an image, dimmed in the dark theme', () => {
+    const art = sample('#aa0000');
+    const dot = art.layers.find((layer) => layer.stroke === 'accent');
+    expect(dot && pathAttrs(dot, art, 'light').stroke).toBe('#aa0000');
+    expect(dot && pathAttrs(dot, art, 'dark').stroke).toBe(paintHex('accent', 'dark', '#aa0000'));
+    expect(dot && pathAttrs(dot, art, 'dark').stroke).not.toBe('#aa0000');
   });
 
   it('uses the fallback when the crop gives no colour', () => {

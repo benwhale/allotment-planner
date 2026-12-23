@@ -3,17 +3,44 @@
  * rules that keep them one family (a single sun, shared line weights, a small command budget).
  *
  * A glyph is drawn in a box 100 units across with the plant at its centre, seen from above. The
- * box is the plant's full spread, so a `<use>` of the symbol at `sizeCm` wide is to scale. Young
- * stages are drawn small inside the same box, so swapping one stage for the next reads as growth.
+ * box is the plant's full spread when grown, at every stage, so a `<use>` of the symbol at
+ * `sizeCm` wide is to scale. Young stages are drawn small inside the same box, so swapping one
+ * stage for the next reads as growth: the stage does the growing, never the size.
  */
 import type { GlyphKey } from '@/domain/types';
-import { type ArtColour, type Paint, STROKE_NAMES, type StrokeName, SUN } from '../style';
-import { type Art, Canvas } from './art';
+import {
+  type AlphaName,
+  type ArtColour,
+  type Paint,
+  STROKE_NAMES,
+  type StrokeName,
+  SUN,
+} from '../style';
+import { type Art, Canvas, type Layer } from './art';
+import type { Pen } from './pen';
 import { type Rng, rng } from './rng';
 
-/** 0 seed, 1 seedling, 2 young plant, 3 mature, 4 fruiting, flowering or bolting. */
+/** 0 seed, 1 seedling, 2 young plant, 3 mature, 4 the last stage (see `LastStage`). */
 export type Stage = 0 | 1 | 2 | 3 | 4;
 export const STAGES: readonly Stage[] = [0, 1, 2, 3, 4];
+
+/**
+ * What a glyph's fifth stage shows, because it is not the same thing for every crop:
+ * - `ready`: the crop at its best, to pick now. Fruit has coloured, pods hang, a bulb has swollen
+ *   and its tops have fallen. Draw stage 4 through the harvest.
+ * - `over`: past its best. A lettuce has bolted, a herb is in flower, the asparagus fern has
+ *   yellowed. Stay at stage 3 while the crop is being picked, and use stage 4 only once the
+ *   harvest has ended or the plant has run to seed.
+ */
+export type LastStage = 'ready' | 'over';
+
+const STAGE_NAMES = ['Seed', 'Seedling', 'Young', 'Mature'] as const;
+
+/** What a stage is called, for captions and spoken names. The fifth depends on the plant. */
+export function stageName(stage: Stage, lastStage: LastStage): string {
+  if (stage === 4) return lastStage === 'ready' ? 'Ready' : 'Gone over';
+  return STAGE_NAMES[stage];
+}
 
 /**
  * How big the plant is on the ground, which decides how it is drawn. Small plants get fewer,
@@ -46,6 +73,7 @@ export class Brush extends Canvas {
   readonly weight: Weight;
   /** A turn for the whole plant, so that neighbours do not line up. */
   readonly turn: number;
+  private readonly groundMarks = new Set<Layer>();
 
   constructor(
     readonly stage: Stage,
@@ -96,6 +124,26 @@ export class Brush extends Canvas {
     );
   }
 
+  /**
+   * Something that lies flat on the ground: a mound, a ridge, a patch of disturbed earth, a
+   * carpet of low leaves. Paint these before the plant. They and the shadows that come first are
+   * the drawing's ground layers, which the map draws for every plant before any plant.
+   */
+  ground(paint: Paint, draw: (pen: Pen) => void, alpha: AlphaName = 'full'): this {
+    this.fill(paint, draw, alpha);
+    const layer = this.layers[this.layers.length - 1];
+    if (layer) this.groundMarks.add(layer);
+    return this;
+  }
+
+  /** How many of the first layers lie on the ground: up to the first that stands above it. */
+  get groundLayers(): number {
+    const first = this.layers.findIndex(
+      (layer) => (layer.fill ?? layer.stroke) !== 'shadow' && !this.groundMarks.has(layer),
+    );
+    return first === -1 ? this.layers.length : first;
+  }
+
   /** The first pair of seed leaves, with their small shadow. */
   seedLeaves(paint: Paint, length: number, width: number): this {
     return this.shadow(length * 0.6).fill(paint, (p) => {
@@ -138,7 +186,7 @@ export class Brush extends Canvas {
    */
   sown(kind: 'seed' | 'seeds' | 'set' | 'tuber' | 'crown' | 'whip'): this {
     const dab = this.w('light');
-    this.fill(
+    this.ground(
       'earthDeep',
       (p) => p.blob(0, 0, kind === 'seeds' ? 13 : 11, 6, 0.14, this.rand),
       'veil',
@@ -195,14 +243,22 @@ export interface GlyphDef {
   accent: ArtColour;
   /** A usual full spread, for galleries and list icons. */
   typicalCm: number;
+  /**
+   * A usual distance between plants in a row, which is often less than the spread, for the
+   * gallery's sample beds. 0 for a crop that is sown broadcast and has no rows.
+   */
+  rowCm: number;
+  /** What the fifth stage shows: the crop ready to pick, or past it. */
+  lastStage: LastStage;
   paint(brush: Brush): void;
 }
 
 export interface Glyph extends Omit<GlyphDef, 'paint'> {
   /**
    * Draws the plant from above at one growth stage.
-   * @param stage 0 seed, 1 seedling, 2 young, 3 mature, 4 fruiting or bolting
-   * @param sizeCm the plant's full spread; the drawing's box is this wide on the map
+   * @param stage 0 seed, 1 seedling, 2 young, 3 mature, 4 ready or over (see `lastStage`)
+   * @param sizeCm the plant's full spread when grown, whatever the stage: the drawing's box is
+   *   this wide on the map, and young stages are drawn small inside it
    * @param seed the planting's seed; the same seed always gives the same drawing
    * @param accent the crop's colour (`Crop.colour`), used for fruit, flowers, roots and ribs
    * @param weight how boldly to draw. Left out, it follows `sizeCm`, which suits the map. A
@@ -223,6 +279,7 @@ export function defineGlyph(def: GlyphDef): Glyph {
         layers: brush.layers,
         ...(accent === undefined ? {} : { accent }),
         accentFallback: def.accent,
+        groundLayers: brush.groundLayers,
       };
     },
   };

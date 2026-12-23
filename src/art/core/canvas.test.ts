@@ -48,10 +48,12 @@ describe('paintArt', () => {
     expect(painted.map((p) => p.op)).toEqual(art.layers.map((l) => (l.fill ? 'fill' : 'stroke')));
     for (const p of painted) expect(p.colour).toMatch(/^#[0-9a-f]{6}$/);
     expect(painted[0]).toMatchObject({ colour: paintHex('shadow', 'dark'), alpha: 0.12 });
-    expect(painted.find((p) => p.colour === '#aa0000')).toMatchObject({
+    // The crop's colour is dimmed with everything else.
+    expect(painted.find((p) => p.colour === paintHex('accent', 'dark', '#aa0000'))).toMatchObject({
       op: 'stroke',
       cap: 'round',
     });
+    expect(painted.some((p) => p.colour === '#aa0000')).toBe(false);
   });
 
   it('draws dashed strokes with square ends and solid ones with round ends', () => {

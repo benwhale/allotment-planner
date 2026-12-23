@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
 import type { GlyphKey } from '@/domain/types';
+import { splitArt } from '../core/art';
 import { type Stage, type Weight, weightForPixels } from '../core/glyph';
+import { GLYPH_VARIANTS, groundId, variantId, variantSeed } from '../core/variants';
 import { drawGlyph, glyphFor } from '../glyphs';
+import { SOIL_TILE } from '../style';
 import { ArtLayers, ArtStyle } from './ArtLayers';
 
 export interface GlyphProps {
@@ -15,10 +18,19 @@ export interface GlyphProps {
   seed?: number;
   /** How boldly to draw. By default it follows `size`: simple when small, detailed when large. */
   weight?: Weight;
+  /**
+   * What the plant stands on. The drawings are made to be seen on soil: a pale leaf vanishes on a
+   * pale card, and a shadow there is a grey smudge. So by default the picture brings its own
+   * rounded tile of soil, which also trims the shadow neatly. Say `none` where there is soil
+   * behind it already.
+   */
+  ground?: 'soil' | 'none';
   /** Spoken name. Without one the picture is hidden from screen readers as decoration. */
   label?: string;
   className?: string;
 }
+
+const BARE = { overflow: 'visible' } as const;
 
 /** A plant glyph as a picture on its own: for lists, chips and the crop pages. */
 export function Glyph({
@@ -28,6 +40,7 @@ export function Glyph({
   accent,
   seed = 1,
   weight = weightForPixels(size),
+  ground = 'soil',
   label,
   className,
 }: GlyphProps) {
@@ -43,6 +56,8 @@ export function Glyph({
         width={size}
         height={size}
         className={className}
+        style={ground === 'soil' ? SOIL_TILE : BARE}
+        data-ground={ground}
         role={label ? 'img' : undefined}
         aria-label={label}
         aria-hidden={label ? undefined : true}
@@ -58,7 +73,10 @@ export interface GlyphSymbolProps {
   id: string;
   glyph: GlyphKey;
   stage: Stage;
-  /** The plant's full spread. Place the `<use>` this wide and high, centred on the plant. */
+  /**
+   * The plant's full spread when grown, whatever its stage (`PlantLook.plantCm`). Place each
+   * `<use>` this wide and high, centred on the plant.
+   */
   sizeCm: number;
   seed: number;
   accent?: string;
@@ -66,51 +84,40 @@ export interface GlyphSymbolProps {
 }
 
 /**
- * A glyph as a `<symbol>` for the map's `<defs>`. Place it with
- * `<use href={`#${id}`} x={cx - sizeCm / 2} y={cy - sizeCm / 2} width={sizeCm} height={sizeCm} />`.
- * The symbol lets its shadow fall outside the box. Do not rotate the `<use>`: the shadow and the
- * lit side would turn with it. Use `GlyphSymbols` to make neighbours differ instead.
+ * A glyph as two `<symbol>`s for the map's `<defs>`: `id` is the plant, and `groundId(id)` is
+ * what lies on the soil under it. Place both the same way,
+ * `<use href={`#${id}`} x={cx - sizeCm / 2} y={cy - sizeCm / 2} width={sizeCm} height={sizeCm} />`,
+ * with the ground of every plant in the planting before any of the plants. Plants often stand
+ * closer than they spread, and this keeps one plant's shadow or mound off the next one's leaves.
+ *
+ * The symbols let a shadow fall outside the box. Do not rotate a `<use>`: the shadow and the lit
+ * side would turn with it. Use `GlyphSymbols` to make neighbours differ instead.
  *
  * The colours come from `<ArtStyle />`, which the page must render once outside the `<svg>`.
  */
 export function GlyphSymbol({ id, glyph, stage, sizeCm, seed, accent, weight }: GlyphSymbolProps) {
-  const art = useMemo(
-    () => drawGlyph(glyph, stage, sizeCm, seed, accent, weight),
+  const { ground, standing } = useMemo(
+    () => splitArt(drawGlyph(glyph, stage, sizeCm, seed, accent, weight)),
     [glyph, stage, sizeCm, seed, accent, weight],
   );
+  const viewBox = standing.box.join(' ');
   return (
-    <symbol id={id} viewBox={art.box.join(' ')} overflow="visible">
-      <ArtLayers art={art} />
-    </symbol>
+    <>
+      <symbol id={groundId(id)} viewBox={viewBox} overflow="visible">
+        <ArtLayers art={ground} />
+      </symbol>
+      <symbol id={id} viewBox={viewBox} overflow="visible">
+        <ArtLayers art={standing} />
+      </symbol>
+    </>
   );
-}
-
-/** How many different drawings of one planting the map shares out among its plants. */
-export const GLYPH_VARIANTS = 4;
-
-/** The seed of one variant of a planting's glyph. */
-export function variantSeed(seed: number, variant: number): number {
-  return seed + variant * 7919;
-}
-
-/**
- * Which variant a plant uses, from the turn the map gives it (`PlantsNode.items[].turnDeg`). Each
- * variant is already turned its own way with the light kept right, so the `<use>` is not rotated.
- */
-export function glyphVariant(turnDeg: number, variants = GLYPH_VARIANTS): number {
-  const turn = ((turnDeg % 360) + 360) % 360;
-  return Math.min(Math.floor((turn / 360) * variants), variants - 1);
-}
-
-/** The id of one variant made by `GlyphSymbols`. */
-export function variantId(id: string, variant: number): string {
-  return `${id}-${variant}`;
 }
 
 /**
  * The symbols for one planting: a few drawings that differ in their turn and their details, so
- * that a row looks grown and not stamped. Point each plant at
- * `#${variantId(id, glyphVariant(item.turnDeg))}`.
+ * that a row looks grown and not stamped. Each plant uses the variant
+ * `variantId(id, glyphVariant(item.turnDeg))`: first its ground symbol, `groundId(…)`, for every
+ * plant, then the plant symbol itself for every plant.
  */
 export function GlyphSymbols({
   id,

@@ -1,6 +1,6 @@
 /**
- * Strawberries. A clump of three-part leaves on a central crown. White flowers when mature, then
- * fruit in the crop's colour showing at the edge, and a runner reaching out with a new plantlet.
+ * Strawberries. A clump of three-part leaves on a central crown. White flowers among the leaves
+ * when mature, then pointed fruit in the crop's colour hanging out past them on to the soil.
  */
 import { defineGlyph } from '../core/glyph';
 import { type Pen, polar } from '../core/pen';
@@ -10,7 +10,9 @@ export const glyph = defineGlyph({
   name: 'Strawberry',
   examples: 'Strawberry, alpine strawberry',
   accent: 'red',
-  typicalCm: 35,
+  typicalCm: 38,
+  rowCm: 35,
+  lastStage: 'ready',
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('crown');
@@ -27,19 +29,12 @@ export const glyph = defineGlyph({
       size: reach * 0.6 * rand.range(0.9, 1.08),
     }));
     // The young leaves in the middle all spring from the crown.
-    const inner = stage === 2 ? [] : b.spread(2, 20, 50);
+    const inner = stage === 2 ? [] : b.spread(stage === 4 ? 1 : 2, 20, 50);
     const leaf = (p: Pen, l: (typeof outer)[number]) => {
       const [x, y] = polar(0, 0, l.angle, l.at);
       p.sprig(x, y, l.angle, l.size, 136);
     };
 
-    if (stage === 4) {
-      // The runner goes under the leaves and ends in a plantlet.
-      const away = b.turn + 200;
-      const [rx, ry] = polar(0, 0, away, 49);
-      b.stroke('rhubarb', b.w('hair'), (p) => p.arcTo(0, 0, rx, ry, 5));
-      b.fill('leafBright', (p) => p.sprig(rx, ry, away + 60, 9, 150));
-    }
     b.shadow(reach * 0.84);
     b.fill('leafDeep', (p) => {
       for (const l of outer) if (!b.lit(l.angle)) leaf(p, l);
@@ -60,9 +55,21 @@ export const glyph = defineGlyph({
       });
     }
     if (stage === 4) {
-      b.stroke('accent', b.w('mid'), (p) => {
-        for (const a of b.spread(3, 26, 60)) p.dot(...polar(0, 0, a, reach * rand.range(0.5, 0.9)));
-      });
+      // Fruit hang out between the leaves, point first, each on a pale edge so that it reads in
+      // any colour: a white alpine strawberry is still not a flower.
+      const fruit = b.spread(4, 16, 45).map((angle) => ({
+        angle,
+        at: reach * rand.range(0.66, 0.8),
+      }));
+      const long = b.by(16, 14, 13);
+      const berry = (p: Pen, grow: number) => {
+        for (const f of fruit) {
+          const [x, y] = polar(0, 0, f.angle, f.at - grow);
+          p.heart(x, y, f.angle, long + grow * 2, (long + grow * 2) * 0.72);
+        }
+      };
+      b.fill('cream', (p) => berry(p, 2.5));
+      b.fill('accent', (p) => berry(p, 0));
     }
   },
 });
