@@ -35,6 +35,8 @@ interface SceneViewProps {
   isFaded: boolean;
   selection: MapTarget | null;
   onSelect(target: MapTarget): void;
+  /** A keyboard has reached something, which may be off screen. */
+  onFocus(target: MapTarget): void;
   /** Tools' own drawings, in world space. */
   children?: ReactNode;
 }
@@ -129,7 +131,7 @@ const isWorldNode = (n: SceneNode): n is WorldNode => n.type !== 'label' && n.ty
 
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
-function Targets({ layout, bedLooks, selection, zoom, onSelect }: SceneViewProps) {
+function Targets({ layout, bedLooks, selection, zoom, onSelect, onFocus }: SceneViewProps) {
   const items: { target: MapTarget; name: string; d: string }[] = [
     ...layout.beds.map((bed) => ({
       target: { kind: 'bed' as const, id: bed.id },
@@ -166,6 +168,7 @@ function Targets({ layout, bedLooks, selection, zoom, onSelect }: SceneViewProps
         data-target={target.kind}
         // Fingers are handled by the map itself; this is for keys and assistive technology.
         onClick={select}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && onFocus(target)}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key !== 'Enter' && e.key !== ' ') return;
           e.preventDefault();

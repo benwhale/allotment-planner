@@ -108,6 +108,12 @@ const soilTone = (look: BedLook): string => {
   return look.manured ? 'var(--map-soil-manured)' : 'var(--map-soil)';
 };
 
+/** "Bed 12" is still known by its number when the whole name does not fit. */
+function shortName(name: string): { short?: string } {
+  const [short] = name.match(/\b\d+[a-z]?$/i) ?? [];
+  return short && short !== name ? { short } : {};
+}
+
 function bedNodes(bed: Bed, look: BedLook, cropNames: readonly string[]): SceneNode[] {
   const key = `bed:${bed.id}`;
   return [
@@ -127,26 +133,42 @@ function bedNodes(bed: Bed, look: BedLook, cropNames: readonly string[]): SceneN
       band: 'labels',
       type: 'label',
       text: bed.name,
+      ...shortName(bed.name),
       ...(cropNames.length > 0 ? { detail: cropNames.join(', ') } : {}),
       within: bed.shape,
     },
   ];
 }
 
+/** There may be beds inside these. */
+const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
+
 function structureNodes(structure: Structure): SceneNode[] {
   const key = `structure:${structure.id}`;
+  const isWalkIn = walkIn.includes(structure.kind);
+  const body: SceneNode = {
+    key,
+    band: 'structures',
+    type: 'shape',
+    shape: structure.shape,
+    fill: structure.kind === 'waterbutt' ? 'var(--water)' : 'var(--map-timber)',
+    stroke: 'var(--map-shadow)',
+    strokeCm: 4,
+    cornerCm: 4,
+  };
   return [
-    shadowOf(key, structure.shape, 'structures', 4),
-    {
-      key,
-      band: 'structures',
-      type: 'shape',
-      shape: structure.shape,
-      fill: structure.kind === 'waterbutt' ? 'var(--water)' : 'var(--map-timber)',
-      stroke: 'var(--map-shadow)',
-      strokeCm: 4,
-      cornerCm: 4,
-    },
+    ...(isWalkIn
+      ? [
+          {
+            ...body,
+            key: `${key}:cover`,
+            fill: 'var(--surface)',
+            stroke: undefined,
+            opacity: 0.25,
+          },
+          { ...body, fill: 'none', stroke: 'var(--map-timber)', strokeCm: 8 },
+        ]
+      : [shadowOf(key, structure.shape, 'structures', 4), body]),
     {
       key: `${key}:label`,
       band: 'labels',

@@ -40,7 +40,7 @@ export interface Frame {
 export const noInsets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const MARGIN_PX = 16;
-const MIN_CLEAR_PX = 160;
+const MIN_FIT_PX = 160;
 /** One centimetre is never drawn larger than this many pixels. */
 const MAX_ZOOM = 4;
 
@@ -137,17 +137,13 @@ export function plotToScreen(camera: Camera, p: Vec, { plot, turn }: Placement):
   return worldToScreen(camera, toTurned(p, plot, turn));
 }
 
-/**
- * What the insets leave visible, in screen pixels. Never less than a strip: a sheet pulled all the
- * way up hides the map, and the plot should not shrink to a dot behind it.
- */
+/** What the insets leave visible, in screen pixels. */
 export function clearArea({ viewport, insets }: Pick<Frame, 'viewport' | 'insets'>): Bounds {
-  const room = (size: number, used: number) => Math.max(Math.min(MIN_CLEAR_PX, size), size - used);
   return {
     x: insets.left,
     y: insets.top,
-    w: room(viewport.width, insets.left + insets.right),
-    h: room(viewport.height, insets.top + insets.bottom),
+    w: Math.max(1, viewport.width - insets.left - insets.right),
+    h: Math.max(1, viewport.height - insets.top - insets.bottom),
   };
 }
 
@@ -160,10 +156,16 @@ export function clearCentre(frame: Pick<Frame, 'viewport' | 'insets'>): Vec {
 
 const anyZoom: ZoomLimits = { min: 0.001, max: MAX_ZOOM };
 
-/** Puts a box in turned space in the middle of the clear area, as large as the limits allow. */
+/**
+ * Puts a box in turned space in the middle of the clear area, as large as the limits allow. A sheet
+ * pulled all the way up leaves next to nothing clear, and the plot should not shrink to a dot
+ * behind it, so there is always a strip to fill.
+ */
 function frameBox(box: Bounds, frame: Frame, marginPx: number, limits: ZoomLimits): Camera {
   const clear = clearArea(frame);
-  const camera = fitBounds(box, { width: clear.w, height: clear.h }, marginPx, limits);
+  const width = Math.max(clear.w, Math.min(MIN_FIT_PX, frame.viewport.width));
+  const height = Math.max(clear.h, Math.min(MIN_FIT_PX, frame.viewport.height));
+  const camera = fitBounds(box, { width, height }, marginPx, limits);
   return { ...camera, x: camera.x - clear.x / camera.zoom, y: camera.y - clear.y / camera.zoom };
 }
 
@@ -199,7 +201,7 @@ export function revealCamera(
   const box = bounds(turnShape(shape, frame.plot, frame.turn));
   if (options.zoom) {
     const limits = zoomLimits(frame);
-    // Leave some of the neighbours in view, and never zoom out to "bring close".
+    // Leave some of the neighbours in view, and stop short of single plants for a small bed.
     const close = frameBox(box, frame, MARGIN_PX * 2.5, { min: limits.min, max: 1.6 });
     return keepOnPlot(close, frame);
   }
@@ -213,7 +215,8 @@ export function revealCamera(
   };
   const dx = shift(corner.x, box.w * camera.zoom, clear.x, clear.w);
   const dy = shift(corner.y, box.h * camera.zoom, clear.y, clear.h);
-  if (dx === 0 && dy === 0) return camera;
+  // Rounding alone must not count as a move: the map would stop refitting itself.
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return camera;
   return { ...camera, x: camera.x - dx / camera.zoom, y: camera.y - dy / camera.zoom };
 }
 

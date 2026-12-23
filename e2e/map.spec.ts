@@ -147,6 +147,102 @@ test('moving the busiest map redraws nothing until it comes to rest', async ({ p
   expect(found.scriptMs).toBeLessThan(4); // of the 16 in a frame
 });
 
+test('tabbing brings each thing into view, and taps still land where they look', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the map then moves in one frame
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await settled(bed(page, 'Bed 5'));
+  await page.getByRole('group', { name: /^Map of/ }).focus();
+  const map = await boxOf(page.getByRole('group', { name: /^Map of/ }));
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab');
+    const item = page.locator('.map-target:focus');
+    if ((await item.count()) === 0) break;
+    await expect(async () => {
+      const at = await boxOf(item);
+      expect(at.midX).toBeGreaterThan(map.x);
+      expect(at.midX).toBeLessThan(map.x + map.width);
+      expect(at.midY).toBeGreaterThan(map.y);
+      expect(at.midY).toBeLessThan(map.y + map.height);
+    }).toPass({ intervals: [20, 50, 100], timeout: 5000 });
+  }
+  const at = await settled(bed(page, 'Rhubarb bed'));
+  await page.touchscreen.tap(at.midX, at.midY);
+  await expect(sheet(page).getByRole('heading', { name: 'Rhubarb bed' })).toBeVisible();
+});
+
+test('closing the sheet with Escape gives the focus back to the bed', async ({ page }) => {
+  await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await expect(bed(page, 'Bed 5')).toBeFocused();
+});
+
+test('press and hold opens the quick actions, which stay when the finger lifts', async ({
+  page,
+  browserName,
+}) => {
+  const { midX: x, midY: y } = await settled(bed(page, 'Bed 5'));
+  if (browserName === 'chromium') {
+    const devtools = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchEnd') =>
+      devtools.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchStart' ? [{ x, y }] : [],
+      });
+    await touch('touchStart');
+    await page.waitForTimeout(560);
+    await touch('touchEnd');
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(560);
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(400);
+  await expect(sheet(page)).toBeHidden();
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plot$/);
+});
+
+test('the selection stays in view when the map changes size', async ({ page }) => {
+  const map = page.getByRole('group', { name: /^Map of/ });
+  const isWhole = async (name: string) => {
+    const [at, area] = [await settled(bed(page, name)), await boxOf(map)];
+    expect(at.x).toBeGreaterThanOrEqual(area.x);
+    expect(at.x + at.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(at.y).toBeGreaterThanOrEqual(area.y);
+    const top = (await sheet(page).isVisible()) ? (await boxOf(sheet(page))).y : Infinity;
+    expect(at.y + at.height).toBeLessThanOrEqual(Math.min(area.y + area.height, top));
+  };
+  // A phone turned on its side.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await bed(page, 'Bed 9').press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(500);
+  await isWhole('Bed 9');
+
+  // A wide screen, where the panel takes some of the map's width.
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Show the whole plot' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await settled(bed(page, 'Strawberry bed'));
+  await bed(page, 'Strawberry bed').press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Strawberry bed' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await isWhole('Strawberry bed');
+});
+
 test('a double tap brings a bed close', async ({ page }) => {
   const at = await settled(bed(page, 'Bed 5'));
   await page.mouse.dblclick(at.midX, at.midY);
@@ -157,7 +253,9 @@ test('a double tap brings a bed close', async ({ page }) => {
 
 test('a feature folder alone can say something about each bed on the map', async ({ page }) => {
   await page.goto('./#/dev/gallery');
+  const reloaded = page.waitForEvent('load'); // the switch starts the app again
   await page.getByRole('switch', { name: 'Show the example feature' }).click();
+  await reloaded;
   await page.goto('./#/plot');
   await expect(page.getByRole('button', { name: 'Bed 5, example words' })).toBeVisible();
 });

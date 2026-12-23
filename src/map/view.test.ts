@@ -112,9 +112,8 @@ describe('fitting', () => {
   });
 
   it('does not shrink the plot to a dot behind a sheet that covers everything', () => {
-    const half = fitCamera(phone({ insets: { ...noInsets, bottom: 440 } }));
-    expect(fitCamera(phone({ insets: { ...noInsets, bottom: 600 } }))).toEqual(half);
-    expect(clearArea({ viewport: { width: 390, height: 120 }, insets: noInsets }).h).toBe(120);
+    const high = fitCamera(phone({ insets: { ...noInsets, bottom: 440 } }));
+    expect(fitCamera(phone({ insets: { ...noInsets, bottom: 600 } }))).toEqual(high);
   });
 
   it('makes room for a canopy that reaches over the boundary', () => {

@@ -42,7 +42,10 @@ export interface PlotMapProps {
   sources?: readonly MapSource[];
   layers?: readonly MapLayer[];
   tools?: readonly MapTool[];
-  /** A long press that no tool used, on something selectable; `at` is a point in the window. */
+  /**
+   * A long press that no tool used, on something selectable. It does not select it. `at` is a point
+   * in the window.
+   */
   onLongPress?(target: MapTarget, at: Vec): void;
   /** Controls drawn over the map. */
   children?: ReactNode;
@@ -159,8 +162,8 @@ export function PlotMap({
     measure();
 
     let owner: MapTool | null = null;
-    /** What the last tap selected; undefined when a tool used it. */
-    let tapped: MapTarget | null | undefined;
+    /** What a double tap goes to, from its first tap; null when a tool used that one. */
+    let first: { target: MapTarget | undefined; zoom: number } | null = null;
     const tapAt = (at: Vec): MapTap => {
       const ctx = context();
       const world = ctx.toWorld(at);
@@ -180,32 +183,40 @@ export function PlotMap({
       tap(at) {
         const tap = tapAt(at);
         const ctx = context();
-        tapped = undefined;
+        first = null;
         if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-        tapped = nextSelection(tap.hits, store.getState().selection);
-        ctx.select(tapped);
+        const { selection, camera } = store.getState();
+        const selected = tap.hits.find((h) => isDeepEqual(h, selection));
+        first = { target: selected ?? tap.hits[0], zoom: camera.zoom };
+        ctx.select(nextSelection(tap.hits, selection));
       },
       doubleTap(at) {
-        // The first tap may have opened a sheet and set the map moving, so what is under the finger
-        // now can be something else: go to what that tap selected.
-        const target = tapped === undefined ? tapAt(at).hits[0] : tapped;
-        const s = store.getState();
+        const ctx = context();
+        if (!first) {
+          // To a tool, two quick taps are two taps.
+          const tap = tapAt(at);
+          if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
+          first = { target: tap.hits[0], zoom: store.getState().camera.zoom };
+        }
+        // The first tap may have moved the selection on to what is beneath, or opened a sheet and
+        // set the map moving. The thing to go to is what was under the finger before that.
+        const { target, zoom } = first;
         const shape = target && shapeOf(latest.current.scene.layout, target);
-        const before = s.camera;
-        if (shape) s.reveal(shape, { zoom: true });
+        if (target) ctx.select(target);
+        if (shape) ctx.reveal(shape, { zoom: true });
         // Already there, or nothing to go to: back out to the whole plot.
-        if (!shape || isNearly(before.zoom, store.getState().camera.zoom)) s.fit();
+        if (!shape || isNearly(zoom, store.getState().camera.zoom)) ctx.fit();
       },
       longPress(at, isTaken) {
         const tap = tapAt(at);
         const ctx = context();
         if (toolsNow().some((t) => t.onLongPress?.(tap, ctx))) return true;
         const target = tap.hits[0];
-        if (isTaken || !target || store.getState().mode === 'edit') return false;
-        ctx.select(target);
+        const { onLongPress } = latest.current;
+        if (!onLongPress || isTaken || !target || store.getState().mode === 'edit') return false;
         navigator.vibrate?.(10);
         const { left, top } = el.getBoundingClientRect();
-        latest.current.onLongPress?.(target, { x: at.x + left, y: at.y + top });
+        onLongPress(target, { x: at.x + left, y: at.y + top });
         return true;
       },
       // The picture has just been painted at its new scale with the old sizes of text, which looks
@@ -228,13 +239,20 @@ export function PlotMap({
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the size or turn changes
   useLayoutEffect(() => surface.current?.repaint(), [viewport, turn]);
 
-  // Keep the selection in sight when it changes or when a sheet covers part of the map.
+  const reveal = useCallback(
+    (target: MapTarget) => {
+      const shape = shapeOf(latest.current.scene.layout, target);
+      if (shape) store.getState().reveal(shape);
+    },
+    [store],
+  );
+
+  // Keep the selection in sight when it changes, and when a sheet covers part of the map or the
+  // map changes size.
   // biome-ignore lint/correctness/useExhaustiveDependencies: not when the shape itself is edited
   useEffect(() => {
-    if (!selection) return;
-    const shape = shapeOf(latest.current.scene.layout, selection);
-    if (shape) store.getState().reveal(shape);
-  }, [store, selection?.kind, selection?.id, insets]);
+    if (selection) reveal(selection);
+  }, [reveal, selection?.kind, selection?.id, insets, viewport]);
 
   function onKeyDown(e: KeyboardEvent) {
     const ctx = context();
@@ -302,6 +320,7 @@ export function PlotMap({
             isFaded={isFaded}
             selection={selection}
             onSelect={store.getState().select}
+            onFocus={reveal}
           >
             {activeTools.map(
               ({ id, WorldOverlay }) => WorldOverlay && <WorldOverlay key={id} zoom={zoom} />,

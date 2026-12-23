@@ -139,6 +139,30 @@ describe('PlotMap', () => {
     expect(store.getState().camera).toEqual(whole);
   });
 
+  it('goes in and out again on a tree with a bed under it', () => {
+    const { store, surface } = show({
+      layout: layoutWith({
+        beds: [{ shape: { type: 'rect', x: 0, y: 0, w: 600, h: 200 } }],
+        trees: [{ x: 100, y: 100, canopyRadiusCm: 90 }],
+      }),
+    });
+    const whole = store.getState().camera;
+    const twice = () => {
+      const at = store.getState().toScreen({ x: 100, y: 100 });
+      clock += 1000;
+      for (const _ of [1, 2]) {
+        point(surface, 'pointerdown', at);
+        point(surface, 'pointerup', at);
+      }
+    };
+    twice();
+    expect(store.getState().camera.zoom).toBeGreaterThan(whole.zoom * 2);
+    expect(store.getState().selection?.kind).toBe('tree');
+    twice();
+    expect(store.getState().camera.zoom).toBeCloseTo(whole.zoom);
+    expect(store.getState().selection?.kind).toBe('tree');
+  });
+
   it('zooms to what the first tap selected, even when a sheet has moved the map since', () => {
     const { store, surface } = show();
     act(() => store.getState().zoomBy(3));
@@ -155,6 +179,30 @@ describe('PlotMap', () => {
     expect(store.getState().toWorld({ x: 195, y: 300 }).x).toBeCloseTo(150);
   });
 
+  it('a tap on a moving map does not leave it halfway', () => {
+    delete document.documentElement.dataset.calm;
+    vi.useFakeTimers({
+      toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'],
+    });
+    const { store, surface } = show();
+    const { zoom } = store.getState().camera;
+    const onScreen = () => {
+      const { toScreen } = store.getState();
+      return (toScreen({ x: 100, y: 0 }).x - toScreen({ x: 0, y: 0 }).x) / 100;
+    };
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    act(() => store.getState().zoomBy(3));
+    wait(400);
+    expect(onScreen()).toBeCloseTo(zoom * 3);
+    act(() => store.getState().fit());
+    wait(80);
+    expect(onScreen()).toBeGreaterThan(zoom * 1.05);
+    tap(store, surface, { x: 1200, y: 600 });
+    wait(400);
+    expect(onScreen()).toBeCloseTo(zoom);
+    expect(store.getState().isFitted).toBe(true);
+  });
+
   it('offers quick actions on a long press', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();
@@ -167,7 +215,43 @@ describe('PlotMap', () => {
       { kind: 'bed', id: 'bed-0' },
       expect.objectContaining({ x: at.x }),
     );
-    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+    // Selecting would open the sheet as well, and it would take the focus from the menu.
+    expect(store.getState().selection).toBeNull();
+
+    // The browser would turn the lift into a click, which closes the menu again.
+    const lift = new Event('touchend', { cancelable: true });
+    surface.dispatchEvent(lift);
+    expect(lift.defaultPrevented).toBe(true);
+    tap(store, surface, { x: 150, y: 360 });
+    const next = new Event('touchend', { cancelable: true });
+    surface.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  it('a thumb that rests on empty ground can still pan and pinch', () => {
+    vi.useFakeTimers();
+    const { store, surface } = show({ onLongPress: vi.fn() });
+    const { camera } = store.getState();
+    point(surface, 'pointerdown', { x: 200, y: 560 }, 1);
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 100));
+    point(surface, 'pointerdown', { x: 250, y: 560 }, 2);
+    point(surface, 'pointermove', { x: 350, y: 560 }, 2);
+    clock += 500;
+    point(surface, 'pointerup', { x: 350, y: 560 }, 2);
+    point(surface, 'pointerup', { x: 200, y: 560 }, 1);
+    expect(store.getState().camera.zoom).toBeGreaterThan(camera.zoom * 2);
+  });
+
+  it('keeps the selection in view when the map changes size', () => {
+    const { store } = show();
+    act(() => {
+      store.getState().zoomBy(4);
+      store.getState().select({ kind: 'bed', id: 'bed-1' });
+    });
+    const right = () => store.getState().toScreen({ x: 700, y: 360 }).x;
+    expect(right()).toBeLessThan(390);
+    act(() => store.getState().setViewport(330, 600));
+    expect(right()).toBeLessThan(330);
   });
 
   it('offers paths to a keyboard only in Edit mode', () => {
@@ -303,16 +387,18 @@ describe('plug-ins from outside src/map', () => {
     expect(rest({ onLongPress: () => true })).toEqual(['down', 'cancel']);
   });
 
-  it('a tool can use taps and keys itself', () => {
+  it('a tool can use taps and keys itself, quick ones too', () => {
     const onTap = vi.fn(() => true);
     const onKey = vi.fn((e: KeyboardEvent) => e.key === 'ArrowLeft');
     const { store, surface } = show({
       tools: [{ id: 't', order: 1, isActive: () => true, onTap, onKey }],
     });
-    tap(store, surface, { x: 150, y: 360 });
-    expect(onTap).toHaveBeenCalledOnce();
-    expect(store.getState().selection).toBeNull();
     const { camera } = store.getState();
+    tap(store, surface, { x: 150, y: 360 });
+    clock -= 1000; // the second follows at once
+    tap(store, surface, { x: 150, y: 360 });
+    expect(onTap).toHaveBeenCalledTimes(2);
+    expect(store.getState().selection).toBeNull();
     fireEvent.keyDown(surface, { key: 'ArrowLeft' });
     expect(store.getState().camera).toBe(camera);
     fireEvent.keyDown(surface, { key: '+' });

@@ -37,6 +37,7 @@ export interface SurfaceHandlers {
   /** Offers a finger to the tools. True from 'down' takes it. */
   toolPointer(event: MapPointer): boolean;
   tap(at: Vec): void;
+  /** The second of two quick taps. The first has already been a `tap`. */
   doubleTap(at: Vec): void;
   /** `isTaken` when a tool has the finger. True when something came of it. */
   longPress(at: Vec, isTaken: boolean): boolean;
@@ -51,13 +52,15 @@ export function overscan(width: number, height: number): number {
 
 const EASE_MS = 260;
 const WHEEL_REST_MS = 140;
+/** A notch of a mouse wheel is at least this many pixels; a swipe on a trackpad starts smaller. */
+const WHEEL_NOTCH_PX = 50;
+const ZOOM_PER_WHEEL_PX = 0.0025;
 
 interface Tween {
   from: Camera;
   to: Camera;
   startedAt: number;
-  ms: number;
-  ease(t: number): number;
+  isGlide: boolean;
 }
 
 interface TakenFinger {
@@ -86,6 +89,9 @@ export function createSurface(
   let frameRequest = 0;
   let holdTimer = 0;
   let wheelTimer = 0;
+  let isMouseWheel = false;
+  /** The finger that is down has been used as a long press. */
+  let isLongPress = false;
 
   const frame = (s: MapStoreState = store.getState()): Frame => ({
     plot: s.plot,
@@ -162,14 +168,15 @@ export function createSurface(
   function tick(now: number) {
     frameRequest = 0;
     if (tween) {
-      const t = Math.min(1, Math.max(0, now - tween.startedAt) / tween.ms);
+      const { from, to, isGlide } = tween;
+      const t = Math.min(1, Math.max(0, now - tween.startedAt) / (isGlide ? FLING_MS : EASE_MS));
       if (t >= 1) {
-        live = tween.to;
+        live = to;
         tween = null;
         paint(live);
         return;
       }
-      live = between(tween.from, tween.to, tween.ease(t));
+      live = between(from, to, isGlide ? glide(t) : easeOut(t));
       requestShow();
     }
     show();
@@ -184,14 +191,23 @@ export function createSurface(
       paint(live);
       return;
     }
-    tween = {
-      from: live,
-      to,
-      startedAt: performance.now(),
-      ms: s.motion === 'glide' ? FLING_MS : EASE_MS,
-      ease: s.motion === 'glide' ? glide : easeOut,
-    };
+    tween = { from: live, to, startedAt: performance.now(), isGlide: s.motion === 'glide' };
     requestShow();
+  }
+
+  /** A finger or wheel stops the map where it is. A glide ends there. */
+  function pause() {
+    if (!tween) return;
+    const { isGlide } = tween;
+    tween = null;
+    if (isGlide) store.getState().moveTo(live, 'jump');
+  }
+
+  /** Goes on to where the map was heading, when whatever paused it did not move it. */
+  function resume() {
+    if (tween || taken || gesture.fingers.length > 0) return;
+    const s = store.getState();
+    if (!isSameCamera(live, s.camera)) follow(s);
   }
 
   // ── Fingers ────────────────────────────────────────────────────────────────
@@ -220,9 +236,6 @@ export function createSurface(
         return handlers.tap(intent.at);
       case 'double-tap':
         return handlers.doubleTap(intent.at);
-      case 'long-press':
-        handlers.longPress(intent.at, false);
-        return;
       case 'fling':
         return store.getState().moveTo(flingTarget(live, intent.velocity), 'glide');
       case 'settle':
@@ -249,12 +262,13 @@ export function createSurface(
   function onDown(e: PointerEvent) {
     if (e.button !== 0) return;
     const at = place(e);
+    isLongPress = false;
     try {
       root.setPointerCapture(e.pointerId); // so a drag that leaves the map still ends
     } catch {
       // The finger has already lifted, or a script made this event.
     }
-    stopMoving();
+    pause();
     stopHold();
 
     if (taken) {
@@ -296,23 +310,28 @@ export function createSurface(
       handlers.toolPointer(pointerOf(e, type, at));
       taken = null;
       if (wasTap) handlers.tap(at);
-      return;
+    } else {
+      feed({ type, id: e.pointerId, at, t: e.timeStamp });
     }
-    feed({ type, id: e.pointerId, at, t: e.timeStamp });
+    resume();
   }
 
+  /**
+   * A finger has rested for a moment. If nothing wants the long press, it stays what it was: a tap
+   * when it lifts, or a drag when it moves.
+   */
   function onHold() {
     holdTimer = 0;
+    const at = taken ? taken.at : gesture.phase.kind === 'press' ? gesture.phase.start : null;
+    if (!at || !handlers.longPress(at, taken !== null)) return;
+    isLongPress = true;
     if (!taken) {
-      feed({ type: 'hold' });
+      feed({ type: 'used' });
       return;
     }
-    // A finger that rests before it drags is still a drag, unless a tool wants the long press.
-    const { id, at } = taken;
-    if (!handlers.longPress(at, true)) return;
     handlers.toolPointer({
       type: 'cancel',
-      pointerId: id,
+      pointerId: taken.id,
       pointerType: 'touch',
       screen: at,
       world: store.getState().toWorld(at),
@@ -323,29 +342,50 @@ export function createSurface(
     taken = null;
   }
 
-  /** A finger on a gliding map stops it where it is. */
-  function stopMoving() {
-    if (!tween) return;
-    tween = null;
-    store.getState().moveTo(live, 'jump');
+  /** Browsers follow a lifted finger with a mouse click, which would close what has just opened. */
+  function onTouchEnd(e: TouchEvent) {
+    if (isLongPress && e.cancelable) e.preventDefault();
+  }
+
+  /** A wheel has no end, so the movement is over when it has been quiet for a moment. */
+  function settleSoon() {
+    window.clearTimeout(wheelTimer);
+    wheelTimer = window.setTimeout(() => {
+      wheelTimer = 0;
+      store.getState().moveTo(live, 'jump');
+    }, WHEEL_REST_MS);
   }
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
-    // Trackpads send small steps and pinches arrive with ctrl held; a mouse wheel sends big ones.
-    const isMouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50);
-    const isPinch = e.ctrlKey || e.metaKey;
+    pause();
+    // The first step of a run tells a mouse from a trackpad, whose swipes also reach big steps.
+    if (wheelTimer === 0) {
+      isMouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= WHEEL_NOTCH_PX);
+    }
     const unit = e.deltaMode === 0 ? 1 : 33;
-    stopMoving();
-    feed({
-      type: 'wheel',
-      at: place(e),
-      dx: e.deltaX * unit,
-      dy: e.deltaY * unit * (isPinch && !isMouseWheel ? 4 : 1),
-      zoom: isPinch || isMouseWheel,
-    });
-    window.clearTimeout(wheelTimer);
-    wheelTimer = window.setTimeout(() => store.getState().moveTo(live, 'jump'), WHEEL_REST_MS);
+    const isPinch = e.ctrlKey || e.metaKey; // how trackpads report one
+    if (isPinch || isMouseWheel) {
+      const px = e.deltaY * unit * (isMouseWheel ? 1 : 4);
+      feed({ type: 'zoom', at: place(e), factor: Math.exp(-px * ZOOM_PER_WHEEL_PX) });
+    } else {
+      feed({ type: 'scroll', dx: e.deltaX * unit, dy: e.deltaY * unit });
+    }
+    settleSoon();
+  }
+
+  // Safari has events of its own for a pinch. On a Mac they are the only sign of one. On a phone
+  // they come on top of the touches, and would zoom the page even with `touch-action: none`.
+  let pinchScale = 1;
+  function onSafariPinch(e: Event) {
+    e.preventDefault();
+    const { scale } = e as Event & { scale: number };
+    if (e.type === 'gesturechange' && !taken && gesture.fingers.length === 0) {
+      pause();
+      feed({ type: 'zoom', at: place(e as MouseEvent), factor: scale / pinchScale });
+      settleSoon();
+    }
+    pinchScale = e.type === 'gesturestart' ? 1 : scale;
   }
 
   function onContextMenu(e: MouseEvent) {
@@ -355,16 +395,15 @@ export function createSurface(
     handlers.longPress(place(e), false);
   }
 
-  const swallow = (e: Event) => e.preventDefault();
-
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', onUp);
   root.addEventListener('wheel', onWheel, { passive: false });
   root.addEventListener('contextmenu', onContextMenu);
-  // Older iOS versions zoom the page on a pinch even with `touch-action: none`.
-  root.addEventListener('gesturestart', swallow, { passive: false });
+  root.addEventListener('touchend', onTouchEnd, { passive: false });
+  root.addEventListener('gesturestart', onSafariPinch, { passive: false });
+  root.addEventListener('gesturechange', onSafariPinch, { passive: false });
 
   store.getState().setLiveCamera(() => live);
   const unsubscribe = store.subscribe((s, before) => {
@@ -386,7 +425,9 @@ export function createSurface(
       root.removeEventListener('pointercancel', onUp);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('contextmenu', onContextMenu);
-      root.removeEventListener('gesturestart', swallow);
+      root.removeEventListener('touchend', onTouchEnd);
+      root.removeEventListener('gesturestart', onSafariPinch);
+      root.removeEventListener('gesturechange', onSafariPinch);
     },
   };
 }

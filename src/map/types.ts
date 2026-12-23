@@ -165,6 +165,8 @@ export interface PlantsNode extends NodeBase {
 export interface LabelNode extends NodeBase {
   type: 'label';
   text: string;
+  /** Tried when the text does not fit, such as a letter or a number. */
+  short?: string;
   /** Shown under the text when there is room. */
   detail?: string;
   /** World centimetres. */

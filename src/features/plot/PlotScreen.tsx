@@ -14,6 +14,7 @@ import {
 import { type Layout, useLayout, useSetting } from '@/db';
 import { PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
+import { cn } from '@/ui/cn';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { formatLength } from '@/ui/format';
 import { PlotList } from './PlotList';
@@ -88,13 +89,20 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
 
 const ZOOM_STEP = 1.5;
 
-/** Everything a pinch does, for one thumb. They ride above the sheet. */
+/** Three buttons, the gaps between them and a margin at both ends. */
+const ZOOM_COLUMN_PX = 3 * 48 + 2 * 12 + 2 * 16;
+
+/** Everything a pinch does, for one thumb. They ride above the sheet, side by side if it is high. */
 function ZoomButtons() {
   const { zoomBy, fit } = useMapStore.getState();
   const bottom = useMapStore((s) => s.insets.bottom);
+  const isShort = useMapStore((s) => s.viewport.height - s.insets.bottom < ZOOM_COLUMN_PX);
   return (
     <div
-      className="absolute right-4 flex flex-col gap-3 transition-[bottom] duration-250 ease-ui"
+      className={cn(
+        'absolute right-4 flex gap-3 transition-[bottom] duration-250 ease-ui',
+        isShort ? 'flex-row-reverse' : 'flex-col',
+      )}
       style={{ bottom: bottom + 16 }}
     >
       <IconButton raised icon={Plus} label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} />
@@ -128,9 +136,8 @@ function useSelectionInAddress(): void {
       useMapStore.subscribe(({ selection }, before) => {
         const { target, sheet } = latest.current;
         if (selection === before.selection || isSame(selection, target)) return;
-        // Going from bed to bed replaces the address, so that Back always closes the sheet.
-        if (selection) void sheet.open(selection, { replace: target !== null });
-        else void sheet.close();
+        if (selection) sheet.open(selection);
+        else sheet.close();
       }),
     [],
   );

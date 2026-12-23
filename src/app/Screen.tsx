@@ -30,10 +30,11 @@ export function Screen({
   }, [title]);
   return (
     <main
+      data-fill={fill || undefined}
       className={cn(
         'mx-auto flex w-full flex-col',
         fill
-          ? 'h-dvh pb-(--chrome-bottom)'
+          ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
           : // Clear of the sheet too, so that the last row can always be brought into view.
             'max-w-2xl px-4 pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+1.5rem)]',
       )}

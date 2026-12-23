@@ -1,8 +1,13 @@
-/** #/dev/stress: the busiest map we promise to keep smooth, with a live count of slow frames. */
+/**
+ * #/dev/stress: the busiest map we promise to keep smooth, with a live count of slow frames.
+ * "Drag beds" switches on a bare tool, to measure what the editor will have to work with.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Vec } from '../../domain/geometry';
+import type { Bed } from '../../domain/types';
 import { PlotMap } from '../PlotMap';
 import { createMapStore } from '../store';
-import type { MapSource } from '../types';
+import type { MapSource, MapTool } from '../types';
 import { STRESS_BEDS, STRESS_PLANTS, stressScene } from './stress';
 
 export function StressPage() {
@@ -12,19 +17,50 @@ export function StressPage() {
     const looks = { plants, beds: bedLooks };
     return [{ id: 'stress', order: 0, useLooks: () => looks }];
   }, [plants, bedLooks]);
+  const isDragging = store((s) => s.toolId === 'drag');
+  const toggleTool = () => {
+    store.getState().setTool(isDragging ? null : 'drag');
+    store.getState().clearDrafts();
+  };
   return (
-    <main className="fixed inset-0 flex flex-col">
+    <main className="fixed inset-0 flex flex-col pb-(--chrome-bottom)">
       <PlotMap
         className="flex-1"
         layout={layout}
         today="2027-07-12"
         sources={sources}
+        tools={dragTools}
         store={store}
       />
+      <button type="button" className="h-12 bg-surface px-4 text-left" onClick={toggleTool}>
+        {isDragging ? 'Stop dragging' : 'Drag beds'}
+      </button>
       <FrameMeter />
     </main>
   );
 }
+
+let held: { bed: Bed; from: Vec } | null = null;
+const dragTools: MapTool[] = [
+  {
+    id: 'drag',
+    order: 1,
+    isActive: (state) => state.toolId === 'drag',
+    onPointer(event, { hitTest, scene, setDraft }) {
+      if (event.type === 'down') {
+        const hit = hitTest(event.world, ['bed'])[0];
+        const bed = hit && scene.layout.beds.find((b) => b.id === hit.id);
+        held = bed ? { bed, from: event.world } : null;
+      } else if (held && event.dragging && held.bed.shape.type === 'rect') {
+        const { bed, from } = held;
+        const x = Math.round(held.bed.shape.x + event.world.x - from.x);
+        const y = Math.round(held.bed.shape.y + event.world.y - from.y);
+        setDraft(bed.id, { ...held.bed.shape, x, y });
+      }
+      return held !== null;
+    },
+  },
+];
 
 const SAMPLE = 240;
 

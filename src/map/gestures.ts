@@ -2,8 +2,9 @@
  * The map's touch language as a pure reducer: pointer and wheel events in, a camera and intents
  * out. No DOM and no clock; every event carries its own time.
  *
- * One finger pans, two fingers pinch about their midpoint, a tap selects, a double tap zooms, a
- * double tap that drags zooms with one hand, and a long press opens quick actions.
+ * One finger pans, two fingers pinch about their midpoint, a tap selects, a double tap zooms, and a
+ * double tap that drags zooms with one hand. The caller times long presses, because only it knows
+ * whether there is anything to do with one: a thumb that just rests can still drag afterwards.
  */
 import {
   applyPinch,
@@ -31,7 +32,7 @@ interface Finger {
 
 type Phase =
   | { kind: 'idle' }
-  /** One finger is down and has not moved: may become a tap, a long press or a drag. */
+  /** One finger is down and has not moved: may become a tap or a drag. */
   | { kind: 'press'; start: Vec; again: boolean }
   | { kind: 'pan'; trail: { at: Vec; t: number }[] }
   | { kind: 'pinch' }
@@ -48,14 +49,15 @@ export interface GestureState {
 
 export type GestureEvent =
   | { type: 'down' | 'move' | 'up' | 'cancel'; id: number; at: Vec; t: number }
-  /** Sent by the caller LONG_PRESS_MS after a finger goes down. */
-  | { type: 'hold' }
-  | { type: 'wheel'; at: Vec; dx: number; dy: number; zoom: boolean };
+  /** The press has been used as a long press, so what is left of it does nothing. */
+  | { type: 'used' }
+  /** From a wheel or trackpad. */
+  | { type: 'scroll'; dx: number; dy: number }
+  | { type: 'zoom'; at: Vec; factor: number };
 
 export type GestureIntent =
   | { type: 'tap'; at: Vec }
   | { type: 'double-tap'; at: Vec }
-  | { type: 'long-press'; at: Vec }
   /** The camera should glide on; velocity is in pixels per millisecond. */
   | { type: 'fling'; velocity: Vec }
   /** The camera has stopped moving under the fingers. */
@@ -88,18 +90,18 @@ export function reduceGesture(
     case 'up':
     case 'cancel':
       return fingerGone(state, event);
-    case 'hold':
-      if (state.phase.kind !== 'press') return { state, intents: [] };
+    case 'used':
+      return { state: { ...state, phase: { kind: 'spent' }, lastTap: null }, intents: [] };
+    case 'scroll':
       return {
-        state: { ...state, phase: { kind: 'spent' }, lastTap: null },
-        intents: [{ type: 'long-press', at: state.phase.start }],
+        state: { ...state, camera: panBy(state.camera, -event.dx, -event.dy) },
+        intents: [],
       };
-    case 'wheel': {
-      const camera = event.zoom
-        ? zoomAt(state.camera, event.at, Math.exp(-event.dy * 0.0025), limits)
-        : panBy(state.camera, -event.dx, -event.dy);
-      return { state: { ...state, camera }, intents: [] };
-    }
+    case 'zoom':
+      return {
+        state: { ...state, camera: zoomAt(state.camera, event.at, event.factor, limits) },
+        intents: [],
+      };
   }
 }
 

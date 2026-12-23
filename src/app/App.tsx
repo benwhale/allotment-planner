@@ -69,7 +69,10 @@ function Shell() {
   }, [section]);
 
   return (
-    <div className="group/shell lg:pl-24" data-tabs={tabBarHidden ? 'hidden' : 'shown'}>
+    <div
+      className="group/shell flex min-h-dvh flex-col has-[>[data-fill]]:h-dvh lg:pl-24"
+      data-tabs={tabBarHidden ? 'hidden' : 'shown'}
+    >
       {isDemoHost(window.location.hostname) && (
         <p className="bg-amber-soft px-4 py-2 text-center text-small font-semibold text-amber">
           Demo: anything you add here is temporary, and your location is not saved.

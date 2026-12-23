@@ -40,43 +40,53 @@ function corners({ at, turnDeg, widthPx, heightPx }: PlacedLabel, zoom: number):
 
 describe('placeLabel', () => {
   it('writes across a wide bed and up a tall one', () => {
-    const wide = placeLabel(rect(0, 0, 300, 120), 'Bed 1', undefined, 0.25);
+    const wide = placeLabel(rect(0, 0, 300, 120), { text: 'Bed 1' }, 0.25);
     expect(wide).toMatchObject({ at: { x: 150, y: 60 }, turnDeg: 0 });
-    const tall = placeLabel(rect(0, 0, 100, 400), 'Rhubarb bed', undefined, 0.25);
+    const tall = placeLabel(rect(0, 0, 100, 400), { text: 'Rhubarb bed' }, 0.25);
     expect(tall?.turnDeg).toBe(-90);
   });
 
   it('breaks a name over two lines before it turns it', () => {
-    const placed = placeLabel(rect(0, 0, 300, 160), 'Strawberry bed', undefined, 0.3);
+    const placed = placeLabel(rect(0, 0, 300, 160), { text: 'Strawberry bed' }, 0.3);
     expect(words(placed)).toEqual(['Strawberry', 'bed']);
     expect(placed?.turnDeg).toBe(0);
   });
 
   it('leaves out a label that cannot be read', () => {
-    expect(placeLabel(rect(0, 0, 100, 40), 'Bed 1', undefined, 0.2)).toBeNull();
-    expect(placeLabel(rect(0, 0, 300, 120), 'Bed 1', undefined, 0.05)).toBeNull();
+    expect(placeLabel(rect(0, 0, 100, 40), { text: 'Bed 1' }, 0.2)).toBeNull();
+    expect(placeLabel(rect(0, 0, 300, 120), { text: 'Bed 1' }, 0.05)).toBeNull();
+  });
+
+  it('falls back to a short form before it gives up', () => {
+    const name = { text: 'Bed 12', short: '12' };
+    expect(words(placeLabel(rect(0, 0, 200, 120), name, 0.3))).toEqual(['Bed 12']);
+    const number = placeLabel(rect(0, 0, 300, 80), name, 0.2);
+    expect(words(number)).toEqual(['12']);
+    expect(number?.turnDeg).toBe(0);
+    expect(placeLabel(rect(0, 0, 60, 60), name, 0.2)).toBeNull();
   });
 
   it('is never smaller than 13 px', () => {
     for (const zoom of [0.2, 0.3, 0.5, 1, 3]) {
-      const placed = placeLabel(rect(0, 0, 300, 120), 'Bed 1', 'Leek', zoom);
+      const placed = placeLabel(rect(0, 0, 300, 120), { text: 'Bed 1', detail: 'Leek' }, zoom);
       for (const line of placed?.lines ?? []) expect(line.px).toBeGreaterThanOrEqual(LABEL_PX);
     }
   });
 
   it('adds what is growing when there is room', () => {
-    expect(words(placeLabel(rect(0, 0, 300, 120), 'Bed 1', 'Leek', 0.25))).toEqual(['Bed 1']);
-    expect(words(placeLabel(rect(0, 0, 300, 120), 'Bed 1', 'Leek', 0.6))).toEqual([
-      'Bed 1',
-      'Leek',
-    ]);
+    expect(
+      words(placeLabel(rect(0, 0, 300, 120), { text: 'Bed 1', detail: 'Leek' }, 0.25)),
+    ).toEqual(['Bed 1']);
+    expect(words(placeLabel(rect(0, 0, 300, 120), { text: 'Bed 1', detail: 'Leek' }, 0.6))).toEqual(
+      ['Bed 1', 'Leek'],
+    );
   });
 
   it('follows a turned bed but is never upside down', () => {
-    expect(placeLabel(rect(0, 0, 300, 120, 30), 'Bed 1', undefined, 0.5)?.turnDeg).toBe(30);
-    expect(placeLabel(rect(0, 0, 300, 120, 170), 'Bed 1', undefined, 0.5)?.turnDeg).toBe(-10);
+    expect(placeLabel(rect(0, 0, 300, 120, 30), { text: 'Bed 1' }, 0.5)?.turnDeg).toBe(30);
+    expect(placeLabel(rect(0, 0, 300, 120, 170), { text: 'Bed 1' }, 0.5)?.turnDeg).toBe(-10);
     for (let deg = 0; deg < 360; deg += 15) {
-      const turn = placeLabel(rect(0, 0, 300, 120, deg), 'Bed 1', undefined, 0.5)?.turnDeg ?? 0;
+      const turn = placeLabel(rect(0, 0, 300, 120, deg), { text: 'Bed 1' }, 0.5)?.turnDeg ?? 0;
       expect(Math.abs(turn)).toBeLessThanOrEqual(90);
     }
   });
@@ -104,7 +114,11 @@ describe('placeLabel', () => {
     let placedCount = 0;
     for (const shape of shapes) {
       for (const zoom of [0.15, 0.2, 0.24, 0.3, 0.5, 0.8, 1.5, 3]) {
-        const placed = placeLabel(labelRoom(shape), 'Strawberry bed', 'Leek, Parsnip', zoom);
+        const placed = placeLabel(
+          labelRoom(shape),
+          { text: 'Strawberry bed', detail: 'Leek, Parsnip' },
+          zoom,
+        );
         if (!placed) continue;
         placedCount++;
         for (const p of corners(placed, zoom)) expect(contains(shape, p)).toBe(true);

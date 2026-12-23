@@ -65,6 +65,24 @@ describe('buildScene', () => {
     expect(node(nodes, 'plants:p4')).toBeUndefined();
   });
 
+  it('knows a bed by its number when there is no room for its name', () => {
+    const named = layoutWith({ beds: [{ name: 'Bed 12' }, { name: 'Rhubarb bed' }] });
+    const { nodes } = buildScene({ layout: named, date });
+    expect(node(nodes, 'bed:bed-0:label')).toMatchObject({ text: 'Bed 12', short: '12' });
+    expect(node(nodes, 'bed:bed-1:label')).not.toHaveProperty('short');
+  });
+
+  it('does not hide the beds inside a polytunnel', () => {
+    const inside = layoutWith({
+      beds: [{}],
+      structures: [{ kind: 'polytunnel' }, { kind: 'shed' }],
+    });
+    const { nodes } = buildScene({ layout: inside, date });
+    expect(node(nodes, 'structure:structure-0')).toMatchObject({ fill: 'none' });
+    expect(node(nodes, 'structure:structure-0:cover')).toMatchObject({ opacity: 0.25 });
+    expect(node(nodes, 'structure:structure-1')).toMatchObject({ fill: 'var(--map-timber)' });
+  });
+
   it('gives the same drawing every time', () => {
     const input = { layout, date, plants: [plantsOf({ bedId: 'bed-1' })] };
     expect(buildScene(input)).toEqual(buildScene(input));

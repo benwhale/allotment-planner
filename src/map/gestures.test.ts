@@ -5,7 +5,6 @@ import {
   type GestureEvent,
   type GestureIntent,
   type GestureState,
-  LONG_PRESS_MS,
   reduceGesture,
   startGesture,
 } from './gestures';
@@ -85,21 +84,23 @@ describe('one finger', () => {
     expect(pan.types).toEqual(['settle']);
   });
 
-  it('long-presses when it stays put, and is then ignored', () => {
-    const { intents, camera, state } = play([
+  it('is ignored until it lifts once it has been used as a long press', () => {
+    const { types, camera, state } = play([
       a.down(50, 60, 0),
-      { type: 'hold' },
-      a.move(150, 60, LONG_PRESS_MS + 100),
-      a.up(150, 60, LONG_PRESS_MS + 200),
+      { type: 'used' },
+      a.move(150, 60, 600),
+      a.up(150, 60, 700),
+      ...[a.down(50, 60, 800), a.up(50, 60, 850)],
     ]);
-    expect(intents).toEqual([{ type: 'long-press', at: { x: 50, y: 60 } }]);
+    expect(types).toEqual(['tap']); // and not a double tap
     expect(camera).toEqual(start);
     expect(state.phase.kind).toBe('idle');
   });
 
-  it('does not long-press once it is panning', () => {
-    const { types } = play([a.down(50, 60, 0), a.move(90, 60, 16), { type: 'hold' }]);
-    expect(types).toEqual([]);
+  it('can rest for as long as it likes before it drags or lifts', () => {
+    const { camera } = play([a.down(50, 60, 0), a.move(70, 60, 2000), a.move(90, 60, 2016)]);
+    expect(camera.x).toBeCloseTo(start.x - 20 / start.zoom);
+    expect(play([a.down(50, 60, 0), a.up(52, 60, 2000)]).types).toEqual(['tap']);
   });
 });
 
@@ -191,13 +192,13 @@ describe('wheel', () => {
 
   it('zooms about the pointer', () => {
     const held = screenToWorld(start, at);
-    const { camera } = play([{ type: 'wheel', at, dx: 0, dy: -100, zoom: true }]);
+    const { camera } = play([{ type: 'zoom', at, factor: 1.3 }]);
     expect(camera.zoom).toBeGreaterThan(start.zoom);
     expectUnder(camera, at, held);
   });
 
   it('pans on a trackpad', () => {
-    const { camera } = play([{ type: 'wheel', at, dx: 10, dy: 20, zoom: false }]);
+    const { camera } = play([{ type: 'scroll', dx: 10, dy: 20 }]);
     expect(camera).toEqual({ x: 120, y: 90, zoom: 0.5 });
   });
 });

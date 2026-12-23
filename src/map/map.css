@@ -4,9 +4,10 @@
 @layer theme, base, components, utilities;
 
 @layer components {
+  /* `clip`, not `hidden`: a browser may still scroll a hidden overflow to reach the focus. */
   .map-root {
     position: relative;
-    overflow: hidden;
+    overflow: clip;
     background: var(--parchment);
     isolation: isolate;
   }
@@ -14,7 +15,7 @@
   .map-surface {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: clip;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

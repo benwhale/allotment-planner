@@ -76,14 +76,15 @@ function readable(deg: number): number {
   return half >= 90 ? half - 180 : half;
 }
 
+type LabelText = Pick<LabelNode, 'text' | 'short' | 'detail'>;
+
 /**
- * Tries, in order: one line across, two lines across, then the same along the room's length.
- * `detail` is added underneath when it fits too.
+ * Tries, in order: one line across, two lines across, then the same along the room's length, and
+ * then the short form. `detail` is added underneath when it fits too.
  */
 export function placeLabel(
   room: Rect,
-  text: string,
-  detail: string | undefined,
+  { text, short, detail }: LabelText,
   zoom: number,
   measure: MeasureText = roughWidth,
 ): PlacedLabel | null {
@@ -123,7 +124,13 @@ export function placeLabel(
       (wrapped && attempt(px, wrapped, h, w, turn - 90));
     if (placed) return placed;
   }
-  return null;
+
+  // A letter or a number may sit closer to the edges, and is never turned on its side.
+  if (!short) return null;
+  const widthPx = measure(short, LABEL_PX, 600);
+  if (widthPx + 4 > room.w * zoom || LABEL_PX + 2 > room.h * zoom) return null;
+  const lines: PlacedLabel['lines'] = [{ text: short, px: LABEL_PX, weight: 600, dy: 0 }];
+  return { at, turnDeg: readable(turn), lines, widthPx, heightPx: LABEL_PX };
 }
 
 /** The upright box that a placed label covers, in the same space as its `at`. */
@@ -151,7 +158,7 @@ export function layoutLabels(
   const taken: Bounds[] = [];
   return nodes.flatMap((node) => {
     const room = toView(labelRoom(node.within));
-    const placed = placeLabel(room, node.text, node.detail, zoom, measure);
+    const placed = placeLabel(room, node, zoom, measure);
     if (!placed) return [];
     const box = coveredBox(placed, zoom);
     if (taken.some((t) => overlaps(t, box))) return [];

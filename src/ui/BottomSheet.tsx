@@ -61,19 +61,31 @@ export function BottomSheet(props: BottomSheetProps) {
   return wide ? <SidePanel {...props} /> : <PhoneSheet {...props} />;
 }
 
+/**
+ * Remembers what had the focus when the sheet opened. The function it returns gives the focus back
+ * if closing has lost it.
+ */
+function useOpener(open: boolean): () => void {
+  const opener = useRef<HTMLElement | SVGElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement as HTMLElement | SVGElement | null;
+  }, [open]);
+  return useCallback(() => {
+    const isLost = !document.activeElement || document.activeElement === document.body;
+    if (isLost && opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+  }, []);
+}
+
 function SidePanel({ open, onClose, title, peek, onHeightChange, children }: BottomSheetProps) {
   const panel = useRef<HTMLElement>(null);
+  const giveFocusBack = useOpener(open);
   useEffect(() => onHeightChange?.(0), [onHeightChange]);
   // The panel takes the focus and gives it back, as the sheet on a phone does.
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | SVGElement | null;
     panel.current?.focus({ preventScroll: true });
-    return () => {
-      const isLost = !document.activeElement || document.activeElement === document.body;
-      if (isLost && opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, [open]);
+    return giveFocusBack;
+  }, [open, giveFocusBack]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -107,6 +119,7 @@ function PhoneSheet({
   children,
 }: BottomSheetProps) {
   const viewport = useViewportHeight();
+  const giveFocusBack = useOpener(open);
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
 
@@ -139,6 +152,9 @@ function PhoneSheet({
     <Drawer.Root
       open={open}
       onOpenChange={(isOpen) => !isOpen && onClose()}
+      // The drawer gives the focus back itself, but not to a shape on the map. It is still on the
+      // page at this point, and gone by the next frame.
+      onOpenChangeComplete={(isOpen) => !isOpen && requestAnimationFrame(giveFocusBack)}
       modal={false}
       disablePointerDismissal
       snapToSequentialPoints // a flick moves one height, rather than closing a full sheet
