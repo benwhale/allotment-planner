@@ -86,8 +86,9 @@ Rules that keep parallel threads from colliding:
    | Extension point | Collected by | Item shape (indicative) |
    |---|---|---|
    | `todayCards` | Today screen | `{ id, order, Component }` |
-   | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure', title, Component({ target }) , peek?: Component }` |
+   | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure' \| 'area', title, Component({ target }) , peek?: Component }` |
    | `sheetActions` | Sheet action row and long-press menu | `{ id, order, appliesTo, label, icon, run({ target }) \| Component }` |
+   | `mapSources` | The map | `{ id, order, useLooks(layout, date) → { plants?, beds? } }`, typed as `MapSource` in `src/map/types.ts`: what grows where, and how each bed looks (moisture, condition, spoken words) |
    | `mapLayers` | Map layer chips | `{ id, order, label, Legend, useNodes(scene) → SceneNode[] }`, typed as `MapLayer` in `src/map/types.ts`. `useNodes` is called as a hook, so a layer can read its own data. |
    | `mapTools` | Map pointer routing | `{ id, order, isActive(state), onPointer, onTap, onLongPress, onKey, WorldOverlay, ScreenOverlay }` (Edit mode, region drawing), typed as `MapTool` in `src/map/types.ts` |
    | `settingsSections` | Settings | `{ id, order, title, Component }` |
@@ -429,9 +430,9 @@ The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings
 
 ## 6. Map rendering
 
-The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: date, active layer, tools), the map store (camera, selection, mode), `buildScene`, hit-testing, and the `mapLayers` and `mapTools` interfaces from §3. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.
+The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: the layout from `useLayout()`, today's date, and the collected `mapSources`, `mapLayers` and `mapTools`), the map store (camera, selection, mode, chosen layer, scrubbed date), `buildScene`, hit-testing, and the plug-in interfaces from §3. The map never reads the database: features hand it data through `mapSources`. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.
 
-- A pure function `buildScene(entities, date, layer, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
+- A pure function `buildScene({ layout, plants, bedLooks, date }, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
 - Layers bottom to top: ground, areas (paths, grass), beds, structures, plantings, trees and hedges, influence zones, overlays, selection and handles, then a screen-space HUD.
 - Camera `{ x, y, zoom }` lives in Zustand. During a gesture the transform is written straight to the camera group in a `requestAnimationFrame` callback; the store is updated when the gesture ends.
 - No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. Below a zoom threshold glyphs collapse to swatches.

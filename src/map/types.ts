@@ -9,7 +9,18 @@
  */
 import type { ComponentType, ReactNode } from 'react';
 import type { Camera, Vec, Viewport } from '../domain/geometry';
-import type { Area, Bed, GlyphKey, ISODate, Plot, Shape, Structure, Tree } from '../domain/types';
+import type {
+  Area,
+  Bed,
+  Cover,
+  GlyphKey,
+  ISODate,
+  Mulch,
+  Plot,
+  Shape,
+  Structure,
+  Tree,
+} from '../domain/types';
 
 // ── Selection ────────────────────────────────────────────────────────────────
 
@@ -56,13 +67,33 @@ export interface PlantLook {
   planned?: boolean;
 }
 
-/** How a bed looks on one date. Anything left out is drawn as ordinary soil. */
+/** How a bed looks on one date. Anything left out is drawn from the bed's own record. */
 export interface BedLook {
   moisture?: 'wet' | 'fine' | 'soon' | 'today';
   manured?: boolean;
   weedy?: boolean;
-  /** The words a screen reader adds after the bed's name, such as "onions, water soon". */
-  spoken?: string;
+  /** What was on the bed on that date, when it differs from the bed's current value. */
+  cover?: Cover;
+  mulch?: Mulch;
+  /** Words a screen reader adds after the bed's name, such as "onions" or "water soon". */
+  spoken?: readonly string[];
+}
+
+/**
+ * Tells the map what is growing and how the beds are. The map cannot read the database, so features
+ * supply this: export these as `mapSources` from a feature. All of them are always on.
+ *
+ * The map joins the results in `order`: `plants` are added together, `beds` are merged field by
+ * field with later sources winning, and `spoken` words are added together.
+ */
+export interface MapSource {
+  id: string;
+  order: number;
+  /** Called as a React hook. Keep the result stable while its inputs are unchanged. */
+  useLooks(
+    layout: MapLayout,
+    date: ISODate,
+  ): { plants?: readonly PlantLook[]; beds?: Readonly<Record<string, BedLook>> };
 }
 
 /**
@@ -155,6 +186,7 @@ export interface CustomNode extends NodeBase {
 export type SceneNode = ShapeNode | PathNode | PlantsNode | LabelNode | MarkNode | CustomNode;
 
 export interface Scene {
+  /** With `MapState.drafts` applied, so everything drawn follows a shape while it is dragged. */
   layout: MapLayout;
   plants: readonly PlantLook[];
   bedLooks: Readonly<Record<string, BedLook>>;
@@ -177,10 +209,17 @@ export interface Insets {
 }
 
 export interface MapState {
-  /** Where the map is, or is heading when a move is animated. Not updated during a gesture. */
+  /**
+   * Where the map is, or is heading when a move is animated. Not updated during a gesture. On a
+   * turned map x and y are in turned space, so convert points with `toWorld` and `toScreen`, not
+   * with `screenToWorld` from domain/geometry.
+   */
   camera: Camera;
   viewport: Viewport;
-  /** Edges covered by a sheet or controls, in pixels. Fitting and focusing keep clear of them. */
+  /**
+   * Edges covered by a sheet or controls, in pixels: the largest that any owner has set. Fitting
+   * and revealing keep clear of them.
+   */
   insets: Insets;
   turn: MapTurn;
   /** Beds never move in 'view'. */
@@ -192,7 +231,10 @@ export interface MapState {
   toolId: string | null;
   /** A date picked with the season scrubber; null = today. */
   date: ISODate | null;
-  /** Shapes being dragged, by record id, drawn in place of the stored ones until they are saved. */
+  /**
+   * Shapes being dragged, by the id of a bed, area, structure or tree (a circle: its centre and
+   * canopy), drawn in place of the stored ones until they are saved.
+   */
   drafts: Readonly<Record<string, Shape>>;
 }
 
@@ -203,7 +245,8 @@ export interface MapActions {
   setTool(id: string | null): void;
   setDate(date: ISODate | null): void;
   setTurn(turn: MapTurn): void;
-  setInsets(insets: Partial<Insets>): void;
+  /** Each owner, such as 'sheet' or 'scrubber', sets its own; null takes them away. */
+  setInsets(owner: string, insets: Partial<Insets> | null): void;
   setDraft(id: string, shape: Shape | null): void;
   clearDrafts(): void;
   /** Whole plot in view. */
@@ -213,6 +256,11 @@ export interface MapActions {
   panBy(dxPx: number, dyPx: number): void;
   /** Moves just enough to show a shape clear of the insets; `zoom` also brings it close. */
   reveal(shape: Shape, options?: { zoom?: boolean }): void;
+  /** For the camera on screen at this moment, also in the middle of a gesture. */
+  toWorld(screen: Vec): Vec;
+  toScreen(world: Vec): Vec;
+  /** The world point in the middle of what the insets leave visible. */
+  centre(): Vec;
 }
 
 // ── Layers ───────────────────────────────────────────────────────────────────
@@ -264,9 +312,6 @@ export interface MapTap {
 export interface MapToolContext extends MapActions {
   getState(): MapState;
   scene: Scene;
-  /** For the camera on screen at this moment, also in the middle of a gesture. */
-  toWorld(screen: Vec): Vec;
-  toScreen(world: Vec): Vec;
   /** Pixels per centimetre on screen at this moment. */
   zoom(): number;
   hitTest(world: Vec, kinds?: readonly MapTargetKind[]): readonly MapTarget[];
@@ -281,6 +326,10 @@ export interface MapTool {
   /**
    * Return true from 'down' to take that finger: the map will not pan with it. If a second finger
    * then starts a pinch, the tool gets 'cancel' and the map takes over.
+   *
+   * A taken finger that lifts without dragging is still a tap, and one that stays still is still a
+   * long press: after 'up' (or 'cancel' for a long press) the map calls `onTap` or `onLongPress`
+   * and, if that is not handled, selects as usual.
    */
   onPointer?(event: MapPointer, ctx: MapToolContext): boolean | undefined;
   /** Return true when handled; otherwise the map selects what was tapped. */
