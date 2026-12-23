@@ -14,7 +14,7 @@ import {
   conditionOf,
   conditionRules,
   conditionTasks,
-  greenManureLines,
+  fullLedger,
   isFresh,
   phFor,
 } from '.';
@@ -314,7 +314,7 @@ describe('amendmentRules', () => {
   });
 });
 
-describe('greenManureLines', () => {
+describe('fullLedger', () => {
   it('turns green manure plantings into ledger lines', () => {
     const plantings = [
       testPlanting('bed', 'phacelia', 2027, {
@@ -327,10 +327,36 @@ describe('greenManureLines', () => {
       testPlanting('bed', 'cabbage', 2027, { actual: { sowDirect: '2027-08-01' } }),
       testPlanting('bed', 'phacelia', 2027),
     ];
-    expect(greenManureLines(plantings, testCrops)).toMatchObject([
+    expect(fullLedger([], plantings, testCrops)).toMatchObject([
       { bedId: 'bed', kind: 'green-manure-sown', date: '2027-08-01', material: 'Mustard' },
       { bedId: 'bed', kind: 'green-manure-dug-in', date: '2027-10-10' },
     ]);
+  });
+
+  it('takes a green manure as gone once the next crop is in', () => {
+    const rye = line('green-manure-sown', '2026-09-10', { material: 'Rye' });
+    const potatoes = (plantOut: string, over: Partial<Planting> = {}) =>
+      testPlanting('bed', 'potato', 2027, { actual: { plantOut }, ...over });
+    const ends = (plantings: Planting[], lines = [rye]) =>
+      fullLedger(lines, plantings, testCrops)
+        .filter((a) => a.kind === 'green-manure-dug-in')
+        .map((a) => a.date);
+
+    expect(ends([potatoes('2027-04-05')])).toEqual(['2027-03-08']);
+    // Quick work gets the benefit of the doubt, down to the day after sowing.
+    expect(ends([potatoes('2026-09-20')])).toEqual(['2026-09-11']);
+    // It was sown under these, or they are only planned, or in another bed.
+    expect(ends([potatoes('2026-04-05')])).toEqual([]);
+    expect(ends([testPlanting('bed', 'potato', 2027)])).toEqual([]);
+    expect(ends([{ ...potatoes('2027-04-05'), bedId: 'other' }])).toEqual([]);
+    // Digging that was logged wins.
+    const dug = line('dug', '2027-02-20');
+    expect(ends([potatoes('2027-04-05')], [rye, dug])).toEqual([]);
+
+    // Garlic in half the bed can stand beside it over winter, but not potatoes in spring.
+    const region = { type: 'rect' as const, x: 0, y: 0, w: 150, h: 120 };
+    expect(ends([potatoes('2026-10-15', { region })])).toEqual([]);
+    expect(ends([potatoes('2027-04-05', { region })])).toEqual(['2027-03-08']);
   });
 });
 
@@ -443,6 +469,23 @@ describe('conditionTasks', () => {
       { title: 'Add manure to Bed 4', from: '2026-12-23', to: '2027-03-22' },
       { title: 'Lime Bed 4', from: '2027-06-20', to: '2027-06-24' },
     ]);
+  });
+
+  it('keeps lime off a bed with potatoes in any part of it', () => {
+    const acid = line('ph-test', '2026-12-01', { ph: 5.6 });
+    const half = (x: number) => ({ type: 'rect' as const, x, y: 0, w: 150, h: 120 });
+    const beside = [
+      testPlanting('bed', 'potato', 2027, {
+        region: half(0),
+        actual: { plantOut: '2027-04-05' },
+        plan: { clear: { from: '2027-06-20', to: '2027-06-20' } },
+      }),
+      planned('cabbage', '2027-06-10', '2027-10-10', { region: half(150) }),
+      planned('purple-sprouting-broccoli', '2027-08-10', '2028-04-10', { region: half(0) }),
+    ];
+    const lime = tasks('2027-04-20', beside, [acid]).filter((t) => t.action === 'lime');
+    expect(lime).toMatchObject([{ from: '2027-06-20', to: '2027-06-29' }]);
+    expect(lime[0]?.why).toMatch(/^Purple sprouting broccoli goes in here/);
   });
 
   it('never asks for lime and manure within three months of each other', () => {
@@ -567,6 +610,9 @@ describe('conditionTasks', () => {
     expect(tasks('2027-03-20', early, [rye, line('green-manure-dug-in', '2027-02-20')])).toEqual(
       [],
     );
+    // Onions in the ground show that somebody did it.
+    const onions = testPlanting('bed', 'onion', 2027, { actual: { plantOut: '2027-03-25' } });
+    expect(tasks('2027-05-20', [onions], [rye])).toEqual([]);
   });
 
   it('sows a green manure in autumn, and covers the soil when it is too late for that', () => {

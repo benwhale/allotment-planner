@@ -17,13 +17,15 @@ import type {
   Task,
 } from '../types';
 import {
-  greenManureLines,
+  beforeItFlowers,
+  fullLedger,
   greenManureOn,
   latest,
   ledgerFor,
   PH_SETTLES_DAYS,
   surfaceOn,
   upsetsPh,
+  wentInOn,
 } from './ledger';
 import {
   conditionRules,
@@ -56,6 +58,7 @@ const SANDY: readonly SoilType[] = ['sand', 'sandy-loam'];
 
 /** A planting that is in the bed. */
 interface Growing {
+  crop: Crop;
   region?: Shape | undefined;
   /** Null = nobody knows. */
   to: ISODate | null;
@@ -84,7 +87,7 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
  */
 export function conditionTasks(input: ConditionTaskInput, today: ISODate): Task[] {
   const { beds, plantings, crops } = input;
-  const amendments = [...input.amendments, ...greenManureLines(plantings, crops)];
+  const amendments = fullLedger(input.amendments, plantings, crops);
   const tasks = beds
     .filter((bed) => bed.deletedAt === null)
     .flatMap((bed) => {
@@ -140,9 +143,9 @@ function bedUses(
     }
     const { from, to } = groundSpan(planting, crop);
     const { region } = planting;
-    const { plantOut, sowDirect, clear } = planting.actual;
+    const { clear } = planting.actual;
     if (clear && clear <= today) continue;
-    const start = plantOut ?? (planting.plan.plantOut ? undefined : sowDirect);
+    const start = wentInOn(planting);
     // Nobody logs everything: a crop with no end date is gone by the summer after its season.
     const isGone =
       to === null &&
@@ -151,14 +154,14 @@ function bedUses(
       today >= `${growingSeason({ from }, planting.seasonYear) + 1}-06-01`;
     if (isGone) continue;
     if (start) {
-      if (start <= today) growing.push({ region, to });
+      if (start <= today) growing.push({ crop, region, to });
       else coming.push({ planting, crop, from: start, to });
     } else if (from) {
       const late = daysBetween(from, today);
       if (late <= LATE_DAYS) coming.push({ planting, crop, from: later(from, today), to });
-      else if (!to || to >= today) growing.push({ region, to });
+      else if (!to || to >= today) growing.push({ crop, region, to });
     } else if (isUndatedGrowing(planting, crop, today)) {
-      growing.push({ region, to });
+      growing.push({ crop, region, to });
     }
   }
   coming.sort((a, b) => a.from.localeCompare(b.from));
@@ -226,31 +229,30 @@ function digInJob(job: Job): Task[] {
   ];
 }
 
-/** RHS: a summer one stands two or three months, and a winter one goes in the following spring. */
-function beforeItFlowers(sown: ISODate): DateWindow {
-  if (monthOf(sown) < 8) return { from: addDays(sown, 60), to: addDays(sown, 90) };
-  const year = yearOf(sown) + 1;
-  return { from: onYear('03-01', year), to: onYear('04-15', year) };
-}
-
 // ── Lime and feed ────────────────────────────────────────────────────────────
 
 /**
  * When a bed is empty before a crop goes in, ending far enough ahead of whatever is next. Stops at
  * the first crop with no known end.
  */
-function gapsBefore(job: Job, use: Coming, leadDays: number): DateWindow[] {
-  // What grows in the other half of the bed is not in the way.
-  const isClear = (region: Shape | undefined) => apart(region, use.planting.region);
+function gapsBefore(
+  job: Job,
+  use: Coming,
+  leadDays: number,
+  bothers: (crop: Crop) => boolean = () => false,
+): DateWindow[] {
+  // What grows in the other half of the bed is not in the way, unless the job would harm it.
+  const isClear = (crop: Crop, region: Shape | undefined) =>
+    apart(region, use.planting.region) && !bothers(crop);
   let free = job.workable;
-  for (const { region, to } of job.growing) {
-    if (isClear(region)) continue;
+  for (const { crop, region, to } of job.growing) {
+    if (isClear(crop, region)) continue;
     if (!to) return [];
     free = later(free, to);
   }
   const gaps: DateWindow[] = [];
   for (const u of job.coming) {
-    if (isClear(u.planting.region)) continue;
+    if (isClear(u.crop, u.planting.region)) continue;
     const isLast = u === use;
     gaps.push({ from: free, to: addDays(u.from, isLast ? -leadDays : -FEED_LEAD_DAYS) });
     if (isLast || !u.to) break;
@@ -297,7 +299,7 @@ function limeJob(job: Job): Task[] {
     const gaps = (lead: number) =>
       testing
         ? [{ from: wait, to: addDays(use.from, -lead) }]
-        : gapsBefore(job, use, lead)
+        : gapsBefore(job, use, lead, isPotato)
             .filter((g) => !bringsScab(g))
             .map((g) => ({ ...g, from: later(wait, g.from) }));
     const inTime = season(use, ['11-01', '02-28'], gaps(LIME_LEAD_DAYS), today);

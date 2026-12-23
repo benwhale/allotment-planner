@@ -1,6 +1,6 @@
 /** Reading a bed's ledger of what was done to its soil. */
-import { addDays, daysBetween } from '../dates';
-import type { Amendment, Bed, Cover, Crop, ISODate, Mulch, Planting } from '../types';
+import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
+import type { Amendment, Bed, Cover, Crop, DateWindow, ISODate, Mulch, Planting } from '../types';
 
 /** A bed's live lines dated up to a day, oldest first. */
 export function ledgerFor(
@@ -16,35 +16,70 @@ export function ledgerFor(
     );
 }
 
+/** The day a planting was logged as going in the ground. Pricking out does not count. */
+export const wentInOn = ({ plan, actual }: Planting): ISODate | undefined =>
+  actual.plantOut ?? (plan.plantOut ? undefined : actual.sowDirect);
+
 /**
- * Green manures that were added as plantings, as ledger lines: sown, and dug in when cleared. Add
- * them to the amendments so that both ways of recording one count the same.
+ * The ledger with what the plantings say about the soil, which is what the rest of this folder
+ * needs. A green manure can be added as a planting, and then counts as sown, and as dug in when it
+ * is cleared. A crop that has gone in shows that the green manure before it is gone, whether or not
+ * anyone logged digging it in.
  */
-export function greenManureLines(
+export function fullLedger(
+  amendments: readonly Amendment[],
   plantings: readonly Planting[],
   crops: (cropId: string) => Crop | undefined,
 ): Amendment[] {
-  return plantings.flatMap((p) => {
-    const crop = crops(p.cropId);
-    if (!p.bedId || p.deletedAt !== null || p.failed) return [];
-    if (crop?.rotationGroup !== 'green-manure') return [];
-    const line = (kind: Amendment['kind'], date: ISODate): Amendment => ({
-      id: `${p.id}:${kind}`,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-      deletedAt: null,
-      rev: p.rev,
-      bedId: p.bedId ?? '',
-      date,
-      kind,
-      material: crop.name,
-    });
+  const live = plantings.filter((p) => p.bedId && p.deletedAt === null);
+  const isGreen = (p: Planting) => crops(p.cropId)?.rotationGroup === 'green-manure';
+  const line = (
+    { id, createdAt, updatedAt, rev, bedId }: Amendment | Planting,
+    kind: Amendment['kind'],
+    date: ISODate,
+    material?: string,
+  ): Amendment => ({
+    id: `${id}:${kind}`,
+    createdAt,
+    updatedAt,
+    deletedAt: null,
+    rev,
+    bedId: bedId ?? '',
+    date,
+    kind,
+    ...(material ? { material } : {}),
+  });
+
+  const planted = live.flatMap((p) => {
     const { sowDirect, clear } = p.actual;
+    if (!isGreen(p) || p.failed || !sowDirect) return [];
+    const name = crops(p.cropId)?.name;
     return [
-      ...(sowDirect ? [line('green-manure-sown', sowDirect)] : []),
-      ...(clear ? [line('green-manure-dug-in', clear)] : []),
+      line(p, 'green-manure-sown', sowDirect, name),
+      ...(clear ? [line(p, 'green-manure-dug-in', clear, name)] : []),
     ];
   });
+  const lines = [...amendments, ...planted].filter((a) => a.deletedAt === null);
+
+  const overtaken = lines.flatMap((sown) => {
+    if (sown.kind !== 'green-manure-sown') return [];
+    const here = lines.filter((a) => a.bedId === sown.bedId);
+    if (turnedInOn(sown, here)) return [];
+    // One in part of the bed may stand beside it, until it is time for the green manure to go.
+    const due = beforeItFlowers(sown.date).from;
+    const days = live.flatMap((p) => {
+      const day = wentInOn(p);
+      const isNext = day && !isGreen(p) && p.bedId === sown.bedId;
+      return isNext && day > sown.date && (!p.region || day >= due) ? [day] : [];
+    });
+    const next = days.sort()[0];
+    if (!next) return [];
+    // Nobody knows the day, so it gets the benefit of the doubt.
+    const inTime = addDays(next, -GREEN_MANURE_RESTS_DAYS);
+    const date = inTime > sown.date ? inTime : addDays(sown.date, 1);
+    return [line(sown, 'green-manure-dug-in', date, sown.material)];
+  });
+  return [...lines, ...overtaken];
 }
 
 /** The latest line of some kinds, if it is less than `withinDays` old on a day. */
@@ -180,6 +215,16 @@ export function phFor(
 export const GREEN_MANURE_RESTS_DAYS = 28;
 
 const endsGreenManure: Amendment['kind'][] = ['green-manure-dug-in', 'dug', 'forked'];
+
+/**
+ * When a green manure has to go, so that it does not flower. RHS: a summer one stands two or three
+ * months, and a winter one goes in the following spring.
+ */
+export function beforeItFlowers(sown: ISODate): DateWindow {
+  if (monthOf(sown) < 8) return { from: addDays(sown, 60), to: addDays(sown, 90) };
+  const year = yearOf(sown) + 1;
+  return { from: onYear('03-01', year), to: onYear('04-15', year) };
+}
 
 /** The line that ended a green manure. Digging or forking the bed over ends it too. */
 export function turnedInOn(sown: Amendment, ledger: readonly Amendment[]): Amendment | undefined {
