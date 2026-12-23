@@ -417,7 +417,8 @@ export const VarietySchema = z.strictObject({
 export type Variety = z.infer<typeof VarietySchema>;
 
 /**
- * The harvest rule. First match wins:
+ * The harvest rule. Perennials crop in the variety's `harvestDates`, or else in every one of
+ * `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, first match wins:
  * 1. the variety's `harvestDates`, if the method has `harvestDates` too
  * 2. the method's `harvestDates`
  * 3. the method's `daysToMaturity`

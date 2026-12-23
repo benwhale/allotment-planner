@@ -320,7 +320,7 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
 
-**Harvest rule.** The first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* after the planting's first stage, so broccoli sown in April crops next spring. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
+**Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* after the planting's first stage, so broccoli sown in April crops next spring. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
 
 ### 4.6 Rules that go with the model
 
