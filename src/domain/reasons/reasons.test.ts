@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { Reason } from '../types';
+import {
+  describeReason,
+  describeReasons,
+  formatAbout,
+  formatDay,
+  formatMonth,
+  formatRange,
+  formatRelative,
+  type ReasonNames,
+} from '.';
+
+const names: ReasonNames = {
+  crop: (id) => ({ 'broad-bean': 'Broad beans' })[id],
+  planting: (id) => ({ p1: 'Leeks in Bed 8' })[id],
+  tree: (id) => ({ t1: 'Apple tree' })[id],
+  area: (id) => ({ h1: 'East hedge' })[id],
+  problem: (id) => ({ clubroot: 'Clubroot' })[id],
+};
+
+describe('describeReason', () => {
+  // One of every kind: adding a kind to `Reason` without a line here fails the type check.
+  const examples: { [K in Reason['kind']]: [Extract<Reason, { kind: K }>, string][] } = {
+    rain: [
+      [{ kind: 'rain', mm: 3.4, days: 9 }, '3 mm of rain in the last 9 days'],
+      [{ kind: 'rain', mm: 0.4, days: 2 }, '0.4 mm of rain in the last 2 days'],
+      [{ kind: 'rain', mm: 0.02, days: 1 }, 'No rain in the last day'],
+    ],
+    et: [
+      [
+        { kind: 'et', mm: 24.6, days: 7 },
+        'About 25 mm used by sun, wind and plants in the last 7 days',
+      ],
+    ],
+    watered: [
+      [
+        { kind: 'watered', litres: 39.7, date: '2027-05-13' },
+        'Watered on Thu 13 May, about 40 litres',
+      ],
+    ],
+    'forecast-rain': [
+      [
+        { kind: 'forecast-rain', mm: 9, date: '2027-05-13', probPct: 80 },
+        'About 9 mm of rain expected on Thu 13 May (80% likely)',
+      ],
+    ],
+    tree: [
+      [{ kind: 'tree', treeId: 't1', sharePct: 19.6 }, 'Apple tree takes about 20% of the water'],
+      [{ kind: 'tree', treeId: 'gone', sharePct: 5 }, 'A nearby tree takes about 5% of the water'],
+    ],
+    hedge: [
+      [{ kind: 'hedge', areaId: 'h1', sharePct: 10 }, 'East hedge takes about 10% of the water'],
+    ],
+    cover: [
+      [{ kind: 'cover', cover: 'cloche' }, 'Under a cloche, so no rain reaches it'],
+      [{ kind: 'cover', cover: 'mesh' }, 'Covered with mesh, which lets rain through'],
+    ],
+    mulch: [[{ kind: 'mulch' }, 'Mulch is holding water in']],
+    'soil-check': [
+      [{ kind: 'soil-check', state: 'dry', date: '2027-05-13' }, 'You found it dry on Thu 13 May'],
+    ],
+    'critical-stage': [
+      [
+        { kind: 'critical-stage', cropId: 'broad-bean', stage: 'flowering' },
+        'Broad beans: needs steady water at this stage (flowering)',
+      ],
+    ],
+    'model-reset': [
+      [
+        { kind: 'model-reset' },
+        'This estimate restarted after a long gap, so check the soil to set it right',
+      ],
+    ],
+    rotation: [
+      [
+        { kind: 'rotation', group: 'brassica', lastYear: 2026, minGapYears: 3 },
+        'Brassicas last grew here in 2026. Leave 2 years in between',
+      ],
+      [
+        { kind: 'rotation', group: 'legume', lastYear: 2026, minGapYears: 2 },
+        'Legumes last grew here in 2026. Leave 1 year in between',
+      ],
+    ],
+    'soil-disease': [
+      [
+        { kind: 'soil-disease', problemId: 'clubroot', untilYear: 2046 },
+        'Clubroot was found here and can stay in the soil until 2046',
+      ],
+    ],
+    amendment: [
+      [{ kind: 'amendment', amendment: 'manure', date: '2026-11-08' }, "Manured in Nov '26"],
+    ],
+    season: [[{ kind: 'season', note: 'Good month to sow' }, 'Good month to sow']],
+    'soil-temp': [[{ kind: 'soil-temp', c: 8.3, needC: 12 }, 'Soil is 8 °C and needs to be 12 °C']],
+    'frost-risk': [
+      [
+        { kind: 'frost-risk', date: '2027-05-13', tMinC: -1.2 },
+        'Frost risk on Thu 13 May, down to −1 °C',
+      ],
+      [
+        { kind: 'frost-risk', date: '2027-05-13', tMinC: -0.3 },
+        'Frost risk on Thu 13 May, down to 0 °C',
+      ],
+    ],
+    observation: [
+      [
+        { kind: 'observation', milestone: 'first-flower', date: '2027-05-13' },
+        'First flowers, seen on Thu 13 May',
+      ],
+    ],
+    height: [
+      [
+        { kind: 'height', cm: 35, expectedCm: 60, date: '2027-05-13' },
+        '35 cm tall on Thu 13 May, about 60 cm expected',
+      ],
+    ],
+    'thermal-time': [
+      [{ kind: 'thermal-time', pct: 61.7 }, 'Has had about 62% of the warmth it needs'],
+    ],
+    drift: [
+      [{ kind: 'drift', days: 9, plantingId: 'p1' }, 'Leeks in Bed 8: running about 9 days late'],
+      [{ kind: 'drift', days: -1, plantingId: 'gone' }, 'Running about 1 day early'],
+      [{ kind: 'drift', days: 0, plantingId: 'gone' }, 'Running on time'],
+    ],
+    'harvest-rate': [
+      [
+        { kind: 'harvest-rate', lastDate: '2027-05-13', trend: 'falling' },
+        'Last picked on Thu 13 May, and the crop is slowing down',
+      ],
+    ],
+    text: [[{ kind: 'text', text: 'Anything else' }, 'Anything else']],
+  };
+
+  it.each(Object.values(examples).flat())('words %o', (reason, sentence) => {
+    expect(describeReason(reason, names)).toBe(sentence);
+  });
+
+  it('says a long enough gap is fine when it knows the year being planned', () => {
+    const reason: Reason = { kind: 'rotation', group: 'brassica', lastYear: 2024, minGapYears: 3 };
+    expect(describeReason(reason, { year: 2027 })).toBe('Brassicas last grew here 3 years before');
+    expect(describeReason(reason, { year: 2026 })).toMatch(/2024. Leave 2 years in between$/);
+    expect(describeReason(reason, { year: 2024 })).toBe('Brassicas already grew here in 2024');
+  });
+
+  it('joins reasons into sentences', () => {
+    expect(
+      describeReasons(
+        [
+          { kind: 'rain', mm: 0, days: 9 },
+          { kind: 'text', text: 'Check it.' },
+          { kind: 'text', text: '' },
+          { kind: 'tree', treeId: 't1', sharePct: 20 },
+        ],
+        names,
+      ),
+    ).toBe('No rain in the last 9 days. Check it. Apple tree takes about 20% of the water.');
+    expect(describeReasons([])).toBe('');
+  });
+});
+
+describe('dates in words', () => {
+  it('names the day', () => {
+    expect(formatDay('2027-05-13')).toBe('Thu 13 May');
+    expect(formatDay('2023-12-31')).toBe('Sun 31 Dec');
+    expect(formatDay('2024-01-01')).toBe('Mon 1 Jan');
+  });
+
+  it('names the month with a short year', () => {
+    expect(formatMonth('2026-11-08')).toBe("Nov '26");
+  });
+
+  it('is vague about estimates', () => {
+    expect([
+      formatAbout('2027-07-10'),
+      formatAbout('2027-07-11'),
+      formatAbout('2027-07-21'),
+    ]).toEqual(['early Jul', 'mid Jul', 'late Jul']);
+  });
+
+  it('shortens ranges', () => {
+    expect(formatRange({ from: '2027-03-12', to: '2027-03-26' })).toBe('12 to 26 Mar');
+    expect(formatRange({ from: '2027-03-28', to: '2027-04-04' })).toBe('28 Mar to 4 Apr');
+    expect(formatRange({ from: '2027-03-12', to: '2027-03-12' })).toBe('12 Mar');
+    expect(formatRange({ from: '2027-12-28', to: '2028-01-04' })).toBe('28 Dec to 4 Jan');
+    expect(formatRange({ from: '2027-07-22', to: '2027-10-04' }, { about: true })).toBe(
+      'late Jul to early Oct',
+    );
+    expect(formatRange({ from: '2027-07-22', to: '2027-07-30' }, { about: true })).toBe('late Jul');
+  });
+
+  it('counts days from today', () => {
+    const today = '2027-05-13';
+    expect(formatRelative(today, today)).toBe('today');
+    expect(formatRelative('2027-05-14', today)).toBe('tomorrow');
+    expect(formatRelative('2027-05-12', today)).toBe('yesterday');
+    expect(formatRelative('2027-05-22', today)).toBe('in 9 days');
+    expect(formatRelative('2027-05-10', today)).toBe('3 days ago');
+  });
+});
