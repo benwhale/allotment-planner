@@ -58,7 +58,7 @@ src/
   domain/           pure TS, one folder per module, each with index.ts + *.test.ts
     types.ts        entity types and Zod schemas (THE contract, §4)
     geometry/  schedule/  spacing/  water/  influences/  frost/  rotation/
-    condition/  problems/  suggest/  tasks/
+    condition/  problems/  suggest/  tasks/  reasons/
   db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
   data/
     crops/          one file per crop (carrot.ts …), auto-registered
@@ -379,6 +379,7 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Perennial and tree yearly care tasks | `domain/schedule` (D4), from `Crop.perennial.yearlyCare` |
 | Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
+| Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
 
 ## 5. Domain modules
 
@@ -386,6 +387,9 @@ Each is a folder in `src/domain/` exposing pure functions. Signatures are indica
 
 ### 5.0 `dates`
 `src/domain/dates.ts` has the arithmetic on `YYYY-MM-DD` and `MM-DD` strings that every module needs (`addDays`, `daysBetween`, `dateInZone`, `inYearlyWindow` and so on). Use it instead of `Date`.
+
+### 5.0a `reasons`
+`describeReason(reason, names)` and `describeReasons(reasons, names)` turn structured reasons into plain sentences; `names` looks up what the user calls a crop, tree or problem. A new `Reason` kind must be worded here (the type check fails until it is). The same folder words dates: `formatDay` ("Thu 14 May"), `formatMonth` ("Nov '26"), `formatAbout` ("late Jul"), `formatRange` and `formatRelative`. `rotation/groups` has each rotation group's letter, its name, and `cropsOf(group)` for use inside a sentence.
 
 ### 5.1 `geometry`
 Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled grid is fine), distance from point to shape, rotate, snap, camera maths (`screenToWorld`, `worldToScreen`, `applyPinch`), free-space finding inside a bed.
