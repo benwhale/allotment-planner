@@ -9,7 +9,9 @@
  * shows how dry the rest is. FAO's later model, AquaCrop, makes a like allowance (reference manual
  * 7.3, section 3.2.2): stress eases once the topsoil has filled up, though the subsoil has not.
  *
- * Both parts are kept as shares gone, so they carry over when roots deepen or crops change.
+ * Both parts are kept as shares gone, so they carry over when roots deepen or crops change. The line
+ * between them moves with the weather (FAO-56: stress starts sooner when a crop is drinking fast),
+ * but the water stays where it is.
  */
 import type { Bed, Cover, SoilCheck, WateringMethod } from '../types';
 import type { Demand } from './crop-demand';
@@ -149,6 +151,8 @@ export interface ColumnDay extends Gone {
   supply: number;
   /** How much of the bed this column stands for. Changes when plantings come and go. */
   areaM2: number;
+  /** Watering so far that day. */
+  pouredMm: number;
   /** Millimetres gone from within reach of the roots. */
   depletionMm: number;
   /** 0 = plenty, 1 = the easy water has gone, 2 = nothing left. */
@@ -166,6 +170,20 @@ export interface Column extends Gone {
 export function newColumn(patch: Patch | null, from?: Column): Column {
   const { easy = 0, rest = 0, top = 0 } = from ?? {};
   return { patch, easy, rest, top, recentUseMm: null, days: [] };
+}
+
+/** Moves the line between the easy water and the rest, to a share of all the water in reach. */
+function moveLine(column: Column, easyShare: number): void {
+  const before = column.days.at(-1);
+  if (!before) return;
+  const was = before.rawMm / before.tawMm;
+  const goneEasy = column.easy * was;
+  const goneRest = column.rest * (1 - was);
+  // A slice of the rest that becomes easy brings along what is gone from it, and the other way round.
+  const moved =
+    easyShare > was ? Math.min(easyShare - was, goneRest) : Math.min(0, easyShare - goneEasy);
+  column.easy = clamp((goneEasy + moved) / easyShare, 0, 1);
+  column.rest = clamp((goneRest - moved) / (1 - easyShare), 0, 1);
 }
 
 /** Starts a day: what crop, trees and sun take out. Rain, watering and checks come after. */
@@ -186,9 +204,9 @@ export function startDay(
   const cropMm = open * demand.kc;
   const recentUseMm = column.recentUseMm ?? cropMm;
   column.recentUseMm = recentUseMm + (cropMm - recentUseMm) / 7;
-  // FAO-56: stress starts sooner when the crop is drinking fast.
-  const p = clamp(demand.depletionP + 0.04 * (5 - column.recentUseMm), 0.1, 0.8);
-  const rawMm = p * tawMm;
+  const easyShare = clamp(demand.depletionP + 0.04 * (5 - column.recentUseMm), 0.1, 0.8);
+  moveLine(column, easyShare);
+  const rawMm = easyShare * tawMm;
 
   // The easy water first. What is still wanted after that comes ever more slowly (FAO-56 eq. 84).
   const wanted = cropMm + day.treeMm;
@@ -212,6 +230,7 @@ export function startDay(
     cropMm: cropMm * supply,
     supply,
     areaM2,
+    pouredMm: 0,
     // Filled in by `endDay`.
     ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0 },
   });
@@ -244,30 +263,37 @@ export function soakMm(day: ColumnDay): number {
 /**
  * Shares poured water out over columns. It goes where it is needed, as it does when someone waters
  * plants: first to what each planting is waiting for, then to a good soak for each, and then to
- * the subsoil. Anything more runs through, wetting the top on its way.
+ * the subsoil. Anything more runs through, wetting the top on its way. Ten cans logged one by one
+ * come to the same as ten logged together.
  */
 export function pour(columns: Column[], usefulLitres: number): void {
-  const spots = columns
-    .map((column) => ({ column, day: latest(column), mm: 0 }))
-    .filter(({ day }) => day.areaM2 > 0);
-  const areaM2 = spots.reduce((sum, { day }) => sum + day.areaM2, 0);
+  const spots = columns.filter((column) => latest(column).areaM2 > 0);
+  const areaM2 = spots.reduce((sum, column) => sum + latest(column).areaM2, 0);
+  if (areaM2 === 0) return;
+  const mm = spots.map(() => 0);
   let left = usefulLitres;
-  const rounds: ((gap: ReturnType<typeof gaps>) => number)[] = [
-    (gap) => Math.min(MAX_SOAK_MM, gap.urgent),
-    (gap) => Math.min(MAX_SOAK_MM, gap.all),
-    (gap) => gap.all,
+  /** What a column still lacks of a session's worth, on top of what it had earlier in the day. */
+  const upToSoak = (gap: number, had: number) => Math.min(MAX_SOAK_MM, gap + had) - had;
+  const rounds: ((column: Column, had: number) => number)[] = [
+    (column, had) => upToSoak(gaps(column, latest(column)).urgent, had),
+    (column, had) => upToSoak(gaps(column, latest(column)).all, had),
+    (column) => gaps(column, latest(column)).all,
   ];
-  for (const wanted of rounds) {
-    const asked = spots.map(({ column, day, mm }) => Math.max(0, wanted(gaps(column, day)) - mm));
-    const litres = spots.reduce((sum, { day }, i) => sum + (asked[i] ?? 0) * day.areaM2, 0);
-    if (litres <= 0 || left <= 0) continue;
+  for (const lacks of rounds) {
+    const asked = spots.map((column, i) => {
+      const given = mm[i] ?? 0;
+      return Math.max(0, lacks(column, latest(column).pouredMm) - given);
+    });
+    const litres = spots.reduce((sum, c, i) => sum + (asked[i] ?? 0) * latest(c).areaM2, 0);
+    if (litres <= 0) continue;
     const share = Math.min(1, left / litres);
-    for (const [i, spot] of spots.entries()) spot.mm += (asked[i] ?? 0) * share;
-    left -= litres * share;
+    for (const [i, more] of asked.entries()) mm[i] = (mm[i] ?? 0) + more * share;
+    left = Math.max(0, left - litres * share);
   }
-  for (const { column, mm } of spots) {
-    const all = mm + left / areaM2;
+  for (const [i, column] of spots.entries()) {
+    const all = (mm[i] ?? 0) + left / areaM2;
     soakIn(column, { soilMm: all, rootsMm: all });
+    latest(column).pouredMm += all;
   }
 }
 

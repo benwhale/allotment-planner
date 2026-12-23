@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kcFallback } from '../../data/tables/kc-fallback';
-import { addDays } from '../dates';
+import { addDays, daysBetween } from '../dates';
 import { influencesOnBed } from '../influences';
 import type { Planting, Tree } from '../types';
 import {
@@ -65,6 +65,25 @@ describe('a dry spell', () => {
     expect(water.depletionMm).toBeLessThanOrEqual(water.tawMm);
     expect(water.dryness).toBeGreaterThan(1.5);
     expect(water.dryness).toBeLessThanOrEqual(2);
+  });
+
+  it('dries out as a plain FAO-56 bucket does, through a heatwave and out again', () => {
+    // Full grown for the whole time: 1.15 × ET0 from 70 cm of loam.
+    const tomatoes = makePlanting({ cropId: 'tomato', actual: { plantOut: ago(112) } });
+    const et0 = (daysAgo: number) => (daysAgo > 20 ? 2.5 : daysAgo > 10 ? 6.5 : 1.5);
+    const weather = dryFor(28).map((d) => ({ ...d, et0Mm: et0(daysBetween(d.date, TODAY)) }));
+    const water = run({ plantings: [tomatoes], weather });
+
+    const taw = 70 * 1.55;
+    let [gone, usual] = [0, et0(27) * 1.15];
+    for (let day = 27; day >= 0; day--) {
+      const wanted = et0(day) * 1.15;
+      usual += (wanted - usual) / 7;
+      const easy = (0.4 + 0.04 * (5 - usual)) * taw;
+      gone += wanted * Math.min(1, (taw - gone) / (taw - easy));
+    }
+    expect(gone).toBeGreaterThan(65);
+    expect(Math.abs(water.depletionMm - gone)).toBeLessThan(0.5);
   });
 
   it('says how many days are left, and what a good soak would take', () => {
@@ -195,6 +214,25 @@ describe('watering', () => {
     const drizzle = Object.fromEntries(Array.from({ length: 14 }, (_, d) => [ago(d), 2]));
     const damp = steady({ ...MONTH, rain: { [ago(29)]: 80, ...drizzle } });
     expect(run({ weather: damp }).state).toBe('today');
+  });
+
+  it('comes to the same can by can as all at once', () => {
+    const plantings = [
+      makePlanting({ cropId: 'tomato', actual: { plantOut: ago(75) } }),
+      makePlanting({
+        cropId: 'lettuce',
+        methodId: 'plants',
+        actual: { plantOut: ago(3) },
+        region: { type: 'rect', x: 0, y: 0, w: 100, h: 120 },
+      }),
+    ];
+    const weather = dryFor(20);
+    const cans = Array.from({ length: 10 }, () => pouring(TODAY, 10));
+    const each = run({ plantings, weather, waterings: cans });
+    const together = run({ plantings, weather, waterings: [pouring(TODAY, 100)] });
+    for (const [i, planting] of each.plantings.entries()) {
+      expect(planting.dryness).toBeCloseTo(together.plantings[i]?.dryness ?? 9, 5);
+    }
   });
 
   it('new plants beside deep roots get their share of a soak', () => {
