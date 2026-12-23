@@ -716,10 +716,19 @@ export const WeatherDaySchema = z.strictObject({
   humidHours90: z.number().optional(), // hours at 90% humidity or more
   weatherCode: z.int().optional(), // WMO code of the day's most significant weather
   sunHours: z.number().optional(),
-  /** 24 values from midnight. Only for today and the next two days. */
+  /** Value h is the rain that falls from h:00 to h+1:00. Only for today and the next two days. */
   rainByHourMm: z.array(z.number()).length(24).optional(),
-  /** The night that ends on this date's morning, 18:00 to 09:00. Frost warnings use this. */
-  night: z.strictObject({ minC: z.number(), cloudPct: z.number(), windKmh: z.number() }).optional(),
+  /**
+   * The night that ends on this date's morning, 18:00 to 09:00: its lowest temperature, and its
+   * mean cloud and wind where known. Frost warnings use this.
+   */
+  night: z
+    .strictObject({
+      minC: z.number(),
+      cloudPct: z.number().optional(),
+      windKmh: z.number().optional(),
+    })
+    .optional(),
   fetchedAt: z.number(),
 });
 export type WeatherDay = z.infer<typeof WeatherDaySchema>;
@@ -735,7 +744,10 @@ export const ClimateStatsSchema = z.strictObject({
   lastFrostDoy: DayOfYear,
   firstFrostDoy: DayOfYear,
   lastGrassFrostDoy: DayOfYear,
-  /** Usual weather over the same years. Rain and ET0 are totals for the month. */
+  /**
+   * Usual weather over the same years: the mean daily minimum and maximum temperature of each
+   * month, and its mean total of rain and ET0.
+   */
   normals: z
     .strictObject({ tMinC: Monthly, tMaxC: Monthly, rainMm: Monthly, et0Mm: Monthly })
     .optional(),
