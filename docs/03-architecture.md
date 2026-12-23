@@ -275,7 +275,8 @@ interface Crop {
   glyph: GlyphKey; colour: string;  // art archetype and accent
   methods: CropMethod[];            // at least one
   daysToMaturity: [number, number]; maturityFrom: 'sow' | 'transplant';
-  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number };
+  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number;
+             readyWhen?: string };          // the signs to look for
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
   water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
@@ -294,23 +295,28 @@ interface Crop {
   notes: string; sources: string[]; quality: 'reviewed' | 'unreviewed';
 }
 interface CropMethod {
-  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants';
+  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants'
+    | 'autumn-indoor-sow' | 'autumn-direct-sow' | 'autumn-sets';   // unique within a crop; autumn methods crop the following year
   label: string;
-  anchor: 'last-frost' | 'first-frost' | 'fixed';
-  sowWeeks?: [number, number];        // relative to anchor (negative = before); for 'fixed' use sowDates
-  sowDates?: [string, string];        // 'MM-DD' pairs for day-length-driven crops (garlic, overwintering onions)
+  anchor: 'last-frost' | 'first-frost' | 'fixed';   // FrostDates.lastSafe | FrostDates.firstMedian | calendar dates
+  sowWeeks?: [number, number];        // window for the method's FIRST STAGE (types.ts firstStageOf: sowing for seed, planting for the rest), relative to anchor (negative = before)
+  sowDates?: [string, string];        // the same window as 'MM-DD' for 'fixed', used by day-length-driven crops (garlic, overwintering onions)
+  depthCm?: number; germinationDays?: [number, number];
   weeksToTransplant?: number; hardenOffDays?: number;
-  plantOutWeeks?: [number, number];
+  plantOutWeeks?: [number, number];   // only for crops sown indoors
   minSoilTempC?: number;
   lastSowWeeks?: number;              // latest viable sowing, weeks relative to FIRST autumn frost (negative = before); or use lastSowDate
   lastSowDate?: string;               // 'MM-DD'
-  frostShift: 'with-frost' | 'against-frost' | 'none';   // spring sowings move later with a later frost; post-solstice ones move earlier
+  frostShift: 'with-frost' | 'against-frost' | 'none';   // spring sowings move later with a later frost; post-solstice ones move earlier. Built-in crops pair last-frost with with-frost, first-frost with against-frost and fixed with none, so anchor + weeks already gives the right date
+  daysToMaturity?: [number, number];  // when this method differs from the crop's own (autumn-sown broad beans)
+  harvestDates?: [string, string];    // 'MM-DD': the season sets the harvest whenever it was sown (garlic, purple sprouting broccoli); the first such window after the crop is in
 }
 interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number];
   overrides?: Partial<Pick<Crop, 'spacing' | 'hardiness' | 'height'>>; resistances?: string[]; agm?: boolean; notes?: string }
 interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disorder';
   affects: string[];                  // rotation groups or crop ids
-  activeMonths: number[]; trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
+  activeMonths: number[]; riskWindows?: [string, string][];   // 'MM-DD' pairs: when to cover (carrot fly flights)
+  trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
 
