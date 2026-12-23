@@ -56,7 +56,13 @@ export function regionToWorld(bed: Shape, region: Shape): Shape {
 export function clipRegion(region: Shape, localBed: Shape): Shape | null {
   if (localBed.type !== 'rect') {
     if (overlapFraction(region, localBed, FIT_CELLS) > 0.995) return region;
-    return largestRectWhere(bounds(region), (p) => contains(region, p) && contains(localBed, p));
+    const box = bounds(region);
+    // A single row can be narrow, so what counts as useful depends on the region's own width.
+    const minCm = Math.max(1, Math.min(15, box.w / 2, box.h / 2));
+    return largestRectWhere(box, (p) => contains(region, p) && contains(localBed, p), {
+      cellCm: Math.max(1, Math.min(5, Math.floor(Math.min(box.w, box.h) / 4))),
+      minCm,
+    });
   }
 
   const size = { w: localBed.w, h: localBed.h };
@@ -106,6 +112,10 @@ const FIT_CELLS = 40;
  * when the bed still holds as much of it as before, otherwise the region trimmed to the new bed.
  */
 export function refitRegion(region: Shape, before: Shape, after: Shape): Shape | null {
+  // Exact for the usual case: an upright box in a rectangular bed that got shorter by a little.
+  if (before.type === 'rect' && after.type === 'rect' && clipRegion(region, before) === region) {
+    return clipRegion(region, after);
+  }
   const held = overlapFraction(region, before, FIT_CELLS);
   if (overlapFraction(region, after, FIT_CELLS) >= held - 0.002) return region;
   return clipRegion(region, after);
