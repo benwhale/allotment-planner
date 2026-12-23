@@ -1,0 +1,93 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig } from 'vitest/config';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+
+/** PR previews set VITE_PREVIEW=1: isolated database, no service worker. */
+const isPreview = process.env.VITE_PREVIEW === '1';
+const outDir = process.env.BUILD_OUT_DIR ?? 'dist';
+
+/** Publishes docs/design/concept.html at design/concept.html beside the app. */
+function designConcept(): Plugin {
+  return {
+    name: 'design-concept',
+    apply: 'build',
+    closeBundle() {
+      mkdirSync(resolve(root, outDir, 'design'), { recursive: true });
+      copyFileSync(
+        resolve(root, 'docs/design/concept.html'),
+        resolve(root, outDir, 'design/concept.html'),
+      );
+    },
+  };
+}
+
+/** Marks the page with the kind of build it came from, for tests and bug reports. */
+function buildMarker(): Plugin {
+  return {
+    name: 'build-marker',
+    transformIndexHtml: (html) =>
+      html.replace('<html ', `<html data-build="${isPreview ? 'preview' : 'production'}" `),
+  };
+}
+
+export default defineConfig({
+  // Relative URLs, so the same build works under any sub-path.
+  base: './',
+  resolve: { alias: { '@': resolve(root, 'src') } },
+  build: { outDir, target: 'es2022' },
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      disable: isPreview,
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['icons/*.png', 'icons/*.svg'],
+      manifest: {
+        name: 'Allotment Planner',
+        short_name: 'Allotment',
+        description: 'Plan and run your allotment plot.',
+        lang: 'en-GB',
+        id: './',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#F6F1E7',
+        theme_color: '#F6F1E7',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Only Latin subsets are needed offline; the rest load on demand.
+        globIgnores: ['design/**', '**/*-{vietnamese,cyrillic,cyrillic-ext,greek}-*.woff2'],
+        navigateFallback: 'index.html',
+        // Previews and the concept page live under our scope but are not this app.
+        navigateFallbackDenylist: [/\/pr-preview\//, /\/design\//],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+    designConcept(),
+    buildMarker(),
+  ],
+  test: {
+    environment: 'happy-dom',
+    setupFiles: ['src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+  },
+});

@@ -1,0 +1,51 @@
+# Publishes each PR to gh-pages/pr-preview/pr-<n>/ with its own database and no service worker.
+name: preview
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: false
+jobs:
+  preview:
+    # Forks get a read-only token, so they have no preview.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PR: ${{ github.event.number }}
+      GH_TOKEN: ${{ github.token }}
+      PAGES_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v7
+      - name: Remove
+        if: github.event.action == 'closed'
+        run: .github/scripts/publish.sh remove "$PR"
+      - uses: actions/setup-node@v7
+        if: github.event.action != 'closed'
+        with: { node-version: 24, cache: npm }
+      - name: Build
+        if: github.event.action != 'closed'
+        run: npm ci && npm run build
+        env:
+          VITE_PREVIEW: "1"
+          VITE_DB_NAMESPACE: pr-${{ github.event.number }}
+      - name: Publish
+        if: github.event.action != 'closed'
+        run: .github/scripts/publish.sh preview "$PR" dist
+      - name: Comment with the addresses
+        if: github.event.action == 'opened' || github.event.action == 'reopened'
+        run: |
+          owner=${GITHUB_REPOSITORY%%/*}
+          repo=${GITHUB_REPOSITORY#*/}
+          {
+            echo "Preview of this PR (separate database, no service worker):"
+            echo
+            echo "- Works now, look only: https://raw.githack.com/$GITHUB_REPOSITORY/gh-pages/pr-preview/pr-$PR/index.html"
+            echo "- Once GitHub Pages is on: https://$owner.github.io/$repo/pr-preview/pr-$PR/"
+            echo
+            echo "Both can take a few minutes to show the latest push."
+          } | gh pr comment "$PR" --body-file -

@@ -1,0 +1,66 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const workerCount = (page: Page) =>
+  page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+
+test('opens under a sub-path with every asset resolving', async ({ page }) => {
+  const failed: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 400) failed.push(r.url());
+  });
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('16px "Figtree Variable"'))).toBe(true);
+  expect(failed).toEqual([]);
+});
+
+test('keeps the design concept page reachable', async ({ page }) => {
+  await page.goto('./design/concept.html');
+  await expect(page).toHaveTitle(/design concept/);
+});
+
+test('manifest and icons load', async ({ page, request }) => {
+  await page.goto('./');
+  const href = await page.locator('link[rel=manifest]').getAttribute('href');
+  const url = new URL(href ?? '', page.url());
+  const manifest = await (await request.get(url.href)).json();
+  for (const icon of manifest.icons) {
+    expect((await request.get(new URL(icon.src, url).href)).ok()).toBe(true);
+  }
+});
+
+test('production build registers a worker that works offline and leaves previews alone', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload(); // the first load is never controlled when updates wait for a prompt
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
+
+  await page.goto('./pr-preview/pr-0/');
+  await expect(page.locator('html')).toHaveAttribute('data-build', 'preview');
+
+  await page.goto('./design/concept.html');
+  await expect(page).toHaveTitle(/design concept/);
+
+  // Playwright's WebKit cannot load pages from a worker while offline.
+  if (browserName === 'chromium') {
+    await context.setOffline(true);
+    await page.goto('./');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-build', 'production');
+  }
+});
+
+test('preview build registers no service worker', async ({ page }) => {
+  await page.goto('./pr-preview/pr-0/');
+  await expect(page.locator('html')).toHaveAttribute('data-build', 'preview');
+  await page.waitForLoadState('networkidle');
+  expect(await workerCount(page)).toBe(0);
+  expect((await page.request.get('./pr-preview/pr-0/sw.js')).status()).toBe(404);
+});
