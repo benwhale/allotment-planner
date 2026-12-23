@@ -705,21 +705,38 @@ export type CustomTask = z.infer<typeof CustomTaskSchema>;
 export const WeatherDaySchema = z.strictObject({
   key: z.string(), // `${lat2},${lon2}:${date}`
   date: ISODateSchema,
-  kind: z.enum(['observed', 'forecast']),
+  kind: z.enum(['observed', 'forecast']), // today counts as forecast
   rainMm: z.number(),
   et0Mm: z.number(),
   tMinC: z.number(),
   tMaxC: z.number(),
-  rainProb: z.number().optional(),
+  rainProb: z.number().optional(), // 0 to 100
   gustKmh: z.number().optional(),
-  soilTemp6cmC: z.number().optional(),
-  humidHours90: z.number().optional(),
+  soilTemp6cmC: z.number().optional(), // at 09:00, as weather stations read it
+  humidHours90: z.number().optional(), // hours at 90% humidity or more
+  weatherCode: z.int().optional(), // WMO code of the day's most significant weather
+  sunHours: z.number().optional(),
+  /** Value h is the rain that falls from h:00 to h+1:00. Only for today and the next two days. */
+  rainByHourMm: z.array(z.number()).length(24).optional(),
+  /**
+   * The night that ends on this date's morning, 18:00 to 09:00: its lowest temperature, and its
+   * mean cloud and wind where known. Frost warnings use this.
+   */
+  night: z
+    .strictObject({
+      minC: z.number(),
+      cloudPct: z.number().optional(),
+      windKmh: z.number().optional(),
+    })
+    .optional(),
   fetchedAt: z.number(),
 });
 export type WeatherDay = z.infer<typeof WeatherDaySchema>;
 
 /** One entry per year; null = no frost that year. */
 const DayOfYear = z.array(z.number().nullable());
+/** One value per month, January first. */
+const Monthly = z.array(z.number()).length(12);
 export const ClimateStatsSchema = z.strictObject({
   key: z.string(),
   computedAt: z.number(),
@@ -727,6 +744,13 @@ export const ClimateStatsSchema = z.strictObject({
   lastFrostDoy: DayOfYear,
   firstFrostDoy: DayOfYear,
   lastGrassFrostDoy: DayOfYear,
+  /**
+   * Usual weather over the same years: the mean daily minimum and maximum temperature of each
+   * month, and its mean total of rain and ET0.
+   */
+  normals: z
+    .strictObject({ tMinC: Monthly, tMaxC: Monthly, rainMm: Monthly, et0Mm: Monthly })
+    .optional(),
 });
 export type ClimateStats = z.infer<typeof ClimateStatsSchema>;
 

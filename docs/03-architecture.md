@@ -251,9 +251,13 @@ interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: st
 ```ts
 interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODate; kind: 'observed' | 'forecast';
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
-  soilTemp6cmC?: number; humidHours90?: number; fetchedAt: number }
+  soilTemp6cmC?: number /* at 09:00 */; humidHours90?: number; weatherCode?: number /* WMO */; sunHours?: number;
+  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; today and the next two days only */;
+  night?: { minC: number; cloudPct?: number; windKmh?: number } /* 18:00 the evening before to 09:00 on this date; mean cloud and wind */;
+  fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
-  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[] }   // one entry per year; null = no frost that year
+  lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[];   // one entry per year; null = no frost that year
+  normals?: { tMinC: number[]; tMaxC: number[]; rainMm: number[]; et0Mm: number[] } }   // 12 monthly values each: mean daily minimum and maximum, mean monthly total of rain and ET0
 interface Setting { key: string; value: unknown }
 ```
 
@@ -387,8 +391,8 @@ Each is a folder in `src/domain/` exposing pure functions. Signatures are indica
 Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled grid is fine), distance from point to shape, rotate, snap, camera maths (`screenToWorld`, `worldToScreen`, `applyPinch`), free-space finding inside a bed.
 
 ### 5.2 `frost` and the weather service
-- `services/weather` fetches one Open-Meteo forecast call (`past_days=92`, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts; hourly temperature, humidity and 6 cm soil temperature) and stores `WeatherDay` rows. Refetch at most every three hours; handle 429 with backoff; work offline from cache and show "weather updated 5 h ago". A provider interface allows another source later. Coordinates are rounded to two decimals before sending.
-- Once per year (and on location change) it fetches 30 years of daily minimum temperature from the archive API and stores per-year frost days in `ClimateStats`.
+- `services/weather` fetches one Open-Meteo forecast call (`past_days=92`, `forecast_days=16`, daily rain, ET0, min and max temperature, rain probability, gusts, weather code and sunshine; hourly temperature, humidity, cloud, wind, rain and 6 cm soil temperature) and stores `WeatherDay` rows. Open-Meteo's hourly rain is the sum of the hour before its time stamp, so it is shifted by one hour to fit `rainByHourMm`. Refetch at most every three hours; handle 429 with backoff; work offline from cache and show "weather updated 5 h ago". A provider interface allows another source later. Coordinates are rounded to two decimals before sending.
+- Once per year (and on location change) it fetches 30 years of daily minimum and maximum temperature, rain and ET0 from the archive API, and stores per-year frost days and monthly normals in `ClimateStats`.
 - `frostDates(stats, microclimate)` returns the median and 90%-safe last frost, median first autumn frost, and a grass-frost (2 °C) safe date. `microclimate` is a user nudge (frost pocket, average, sheltered or urban) of a few days either way. The user may override any date.
 - `frostOutlook(forecast, today)` gives short-range warnings (air frost at 0 °C or below, ground frost risk at 2 °C or below with light wind).
 - `rollingLastFrost(stats, forecast, today)` narrows the estimate as spring progresses: once the 16-day forecast is frost-free and the date is past the 90% date, it says "probably over".
