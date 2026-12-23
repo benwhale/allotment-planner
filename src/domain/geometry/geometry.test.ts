@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import type { Rect, Shape } from '../types';
+import {
+  applyPinch,
+  area,
+  areaM2,
+  bounds,
+  type Camera,
+  centroid,
+  clipRegion,
+  contains,
+  distanceToShape,
+  fitBounds,
+  freeArea,
+  intersectionArea,
+  largestFreeRect,
+  localBedShape,
+  overlapFraction,
+  regionToWorld,
+  rotateShape,
+  screenToWorld,
+  snapAngle,
+  snapBounds,
+  toBedLocal,
+  toWorld,
+  translate,
+  worldToScreen,
+  zoomAt,
+} from '.';
+
+const rect = (x: number, y: number, w: number, h: number, rotationDeg?: number): Rect => ({
+  type: 'rect',
+  x,
+  y,
+  w,
+  h,
+  ...(rotationDeg === undefined ? {} : { rotationDeg }),
+});
+const lShape: Shape = {
+  type: 'polygon',
+  points: [
+    [0, 0],
+    [200, 0],
+    [200, 100],
+    [100, 100],
+    [100, 200],
+    [0, 200],
+  ],
+};
+const circle: Shape = { type: 'circle', cx: 50, cy: 50, r: 50 };
+
+describe('shapes', () => {
+  it('measures area', () => {
+    expect(areaM2(rect(0, 0, 300, 120))).toBeCloseTo(3.6);
+    expect(area(lShape)).toBe(30_000);
+    expect(area(circle)).toBeCloseTo(Math.PI * 2500);
+  });
+
+  it('finds bounds after rotation', () => {
+    const b = bounds(rect(0, 0, 300, 100, 90));
+    expect(b.x).toBeCloseTo(100);
+    expect(b.y).toBeCloseTo(-100);
+    expect(b.w).toBeCloseTo(100);
+    expect(b.h).toBeCloseTo(300);
+  });
+
+  it('finds the centroid of an L', () => {
+    const c = centroid(lShape);
+    expect(c.x).toBeCloseTo(83.33, 1);
+    expect(c.y).toBeCloseTo(83.33, 1);
+  });
+
+  it('tests points against each kind of shape', () => {
+    expect(contains(lShape, { x: 150, y: 150 })).toBe(false);
+    expect(contains(lShape, { x: 50, y: 150 })).toBe(true);
+    expect(contains(circle, { x: 2, y: 2 })).toBe(false);
+    expect(contains(rect(0, 0, 300, 100, 90), { x: 150, y: 190 })).toBe(true);
+    expect(contains(rect(0, 0, 300, 100, 90), { x: 10, y: 50 })).toBe(false);
+  });
+
+  it('measures the gap to a shape', () => {
+    expect(distanceToShape(rect(0, 0, 100, 100), { x: 130, y: 140 })).toBeCloseTo(50);
+    expect(distanceToShape(rect(0, 0, 100, 100), { x: 50, y: 50 })).toBe(0);
+    expect(distanceToShape(circle, { x: 200, y: 50 })).toBeCloseTo(100);
+  });
+
+  it('estimates overlap', () => {
+    expect(overlapFraction(rect(0, 0, 100, 100), rect(50, 0, 100, 100))).toBeCloseTo(0.5);
+    expect(intersectionArea(rect(0, 0, 100, 100), rect(50, 50, 400, 400))).toBeCloseTo(2500);
+    expect(intersectionArea(rect(0, 0, 10, 10), rect(50, 50, 10, 10))).toBe(0);
+  });
+
+  it('keeps whole centimetres when moving and turning', () => {
+    expect(translate(rect(1, 2, 30, 40), 0.6, 1.2)).toEqual(rect(2, 3, 30, 40));
+    expect(rotateShape(rect(0, 0, 10, 20, 350), 20)).toEqual(rect(0, 0, 10, 20, 10));
+    expect(rotateShape(circle, 45)).toEqual(circle);
+  });
+});
+
+describe('bed-local coordinates', () => {
+  it.each<[string, Shape]>([
+    ['upright', rect(100, 200, 300, 120)],
+    ['turned', rect(100, 200, 300, 120, 35)],
+    ['L-shaped', translate(lShape, 500, 40)],
+  ])('round-trips a point in a bed that is %s', (_, bed) => {
+    const p = { x: 40, y: 70 };
+    const back = toBedLocal(bed, toWorld(bed, p));
+    expect(back.x).toBeCloseTo(p.x);
+    expect(back.y).toBeCloseTo(p.y);
+  });
+
+  it('carries a region with the bed when it moves and turns', () => {
+    const region = rect(0, 0, 100, 120);
+    expect(regionToWorld(rect(100, 200, 300, 120), region)).toEqual(rect(100, 200, 100, 120));
+    const turned = regionToWorld(rect(0, 0, 300, 100, 90), rect(0, 0, 100, 100));
+    // The left end of a bed turned a quarter clockwise is now its top.
+    expect(turned).toEqual(rect(100, -100, 100, 100, 90));
+  });
+
+  it('gives the bed outline from 0,0', () => {
+    expect(localBedShape(rect(100, 200, 300, 120, 35))).toEqual(rect(0, 0, 300, 120));
+    expect(localBedShape(translate(lShape, 500, 40))).toEqual(lShape);
+  });
+
+  it('clips regions to a smaller bed', () => {
+    const size = { w: 200, h: 100 };
+    const inside = rect(0, 0, 100, 100);
+    expect(clipRegion(inside, size)).toBe(inside);
+    expect(clipRegion(rect(150, 0, 100, 120), size)).toEqual(rect(150, 0, 50, 100));
+    expect(clipRegion(rect(250, 0, 50, 50), size)).toBeNull();
+    const cut = clipRegion({ type: 'circle', cx: 200, cy: 50, r: 40 }, size);
+    expect(cut?.type).toBe('polygon');
+    expect(area(cut as Shape)).toBeCloseTo((Math.PI * 1600) / 2, -2);
+    expect(clipRegion({ type: 'circle', cx: 400, cy: 50, r: 40 }, size)).toBeNull();
+  });
+});
+
+describe('free space', () => {
+  it('finds the largest free rectangle', () => {
+    const bed = rect(0, 0, 300, 120);
+    expect(largestFreeRect(bed, [])).toEqual(bed);
+    expect(largestFreeRect(bed, [rect(0, 0, 100, 120)])).toEqual(rect(100, 0, 200, 120));
+    expect(largestFreeRect(bed, [rect(0, 0, 295, 120)])).toBeNull();
+    expect(largestFreeRect(bed, [bed])).toBeNull();
+  });
+
+  it('stays inside an L-shaped bed', () => {
+    const free = largestFreeRect(lShape, []) as Rect;
+    expect(free.w * free.h).toBe(20_000);
+  });
+
+  it('measures free area', () => {
+    expect(freeArea(rect(0, 0, 300, 120), [rect(0, 0, 150, 120)])).toBeCloseTo(18_000);
+  });
+});
+
+describe('snapping', () => {
+  it('pulls angles to right angles first', () => {
+    expect(snapAngle(5)).toBe(0);
+    expect(snapAngle(96)).toBe(90);
+    expect(snapAngle(38)).toBe(45);
+    expect(snapAngle(358)).toBe(0);
+  });
+
+  it('prefers a neighbour over the grid', () => {
+    const snap = snapBounds({ x: 103, y: 47, w: 50, h: 20 }, [{ x: 0, y: 200, w: 100, h: 50 }], {
+      toleranceCm: 5,
+      gridCm: 10,
+    });
+    expect(snap).toEqual({ dx: -3, dy: 3, guides: [{ axis: 'x', at: 100 }] });
+  });
+});
+
+describe('camera', () => {
+  const camera: Camera = { x: 100, y: 50, zoom: 0.5 };
+  const limits = { min: 0.1, max: 4 };
+
+  it('converts both ways', () => {
+    const p = { x: 33, y: 77 };
+    expect(worldToScreen(camera, screenToWorld(camera, p))).toEqual(p);
+  });
+
+  it('keeps the point under the finger when zooming, also at the limit', () => {
+    const at = { x: 120, y: 200 };
+    const before = screenToWorld(camera, at);
+    for (const factor of [2, 100, 0.001]) {
+      const after = screenToWorld(zoomAt(camera, at, factor, limits), at);
+      expect(after.x).toBeCloseTo(before.x);
+      expect(after.y).toBeCloseTo(before.y);
+    }
+  });
+
+  it('follows the midpoint of a pinch', () => {
+    const from = [
+      { x: 100, y: 100 },
+      { x: 200, y: 100 },
+    ] as const;
+    const to = [
+      { x: 80, y: 150 },
+      { x: 280, y: 150 },
+    ] as const;
+    const world = screenToWorld(camera, { x: 150, y: 100 });
+    const next = applyPinch(camera, from, to, limits);
+    expect(next.zoom).toBeCloseTo(1);
+    const under = screenToWorld(next, { x: 180, y: 150 });
+    expect(under.x).toBeCloseTo(world.x);
+    expect(under.y).toBeCloseTo(world.y);
+  });
+
+  it('fits the plot on a phone', () => {
+    const fit = fitBounds({ x: 0, y: 0, w: 1520, h: 850 }, { width: 390, height: 600 }, 16, limits);
+    const left = worldToScreen(fit, { x: 0, y: 425 });
+    const right = worldToScreen(fit, { x: 1520, y: 425 });
+    expect(left.x).toBeCloseTo(16);
+    expect(right.x).toBeCloseTo(374);
+    expect(left.y).toBeCloseTo(300);
+  });
+});

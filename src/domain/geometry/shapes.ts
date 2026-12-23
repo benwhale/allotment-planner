@@ -1,0 +1,209 @@
+/** Shapes in integer world centimetres: x to the right, y down, angles clockwise in degrees. */
+import type { Shape } from '../types';
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export interface Bounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const CIRCLE_SIDES = 48;
+
+export function rotatePoint(p: Vec, about: Vec, deg: number): Vec {
+  if (deg % 360 === 0) return { ...p };
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = p.x - about.x;
+  const dy = p.y - about.y;
+  return { x: about.x + dx * cos - dy * sin, y: about.y + dx * sin + dy * cos };
+}
+
+/** The outline as points. A circle becomes a 48-sided polygon. */
+export function outline(shape: Shape): Vec[] {
+  switch (shape.type) {
+    case 'rect': {
+      const { x, y, w, h } = shape;
+      const centre = { x: x + w / 2, y: y + h / 2 };
+      return [
+        { x, y },
+        { x: x + w, y },
+        { x: x + w, y: y + h },
+        { x, y: y + h },
+      ].map((p) => rotatePoint(p, centre, shape.rotationDeg ?? 0));
+    }
+    case 'polygon':
+      return shape.points.map(([x, y]) => ({ x, y }));
+    case 'circle':
+      return Array.from({ length: CIRCLE_SIDES }, (_, i) => {
+        const a = (i / CIRCLE_SIDES) * Math.PI * 2;
+        return { x: shape.cx + shape.r * Math.cos(a), y: shape.cy + shape.r * Math.sin(a) };
+      });
+  }
+}
+
+/** Twice the signed area and the area-weighted centroid sums of a ring. */
+function ringSums(points: Vec[]): { doubleArea: number; sx: number; sy: number } {
+  let doubleArea = 0;
+  let sx = 0;
+  let sy = 0;
+  for (const [i, p] of points.entries()) {
+    const q = points[(i + 1) % points.length] as Vec;
+    const cross = p.x * q.y - q.x * p.y;
+    doubleArea += cross;
+    sx += (p.x + q.x) * cross;
+    sy += (p.y + q.y) * cross;
+  }
+  return { doubleArea, sx, sy };
+}
+
+/** Square centimetres. */
+export function area(shape: Shape): number {
+  if (shape.type === 'rect') return shape.w * shape.h;
+  if (shape.type === 'circle') return Math.PI * shape.r ** 2;
+  return Math.abs(ringSums(outline(shape)).doubleArea) / 2;
+}
+
+export function areaM2(shape: Shape): number {
+  return area(shape) / 10_000;
+}
+
+/** The smallest upright box around the shape, after rotation. */
+export function bounds(shape: Shape): Bounds {
+  if (shape.type === 'circle') {
+    return { x: shape.cx - shape.r, y: shape.cy - shape.r, w: shape.r * 2, h: shape.r * 2 };
+  }
+  return boundsOfPoints(outline(shape));
+}
+
+export function boundsOfPoints(points: Vec[]): Bounds {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+export function centroid(shape: Shape): Vec {
+  if (shape.type === 'rect') return { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 };
+  if (shape.type === 'circle') return { x: shape.cx, y: shape.cy };
+  const { doubleArea, sx, sy } = ringSums(outline(shape));
+  if (doubleArea === 0) {
+    const b = bounds(shape);
+    return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  }
+  return { x: sx / (3 * doubleArea), y: sy / (3 * doubleArea) };
+}
+
+/** Points on the edge count as inside for rectangles and circles. */
+export function contains(shape: Shape, p: Vec): boolean {
+  if (shape.type === 'circle') return Math.hypot(p.x - shape.cx, p.y - shape.cy) <= shape.r;
+  if (shape.type === 'rect') {
+    const q = rotatePoint(p, centroid(shape), -(shape.rotationDeg ?? 0));
+    const e = 1e-6;
+    return (
+      q.x >= shape.x - e &&
+      q.x <= shape.x + shape.w + e &&
+      q.y >= shape.y - e &&
+      q.y <= shape.y + shape.h + e
+    );
+  }
+  let inside = false;
+  const points = outline(shape);
+  for (const [i, a] of points.entries()) {
+    const b = points[(i + 1) % points.length] as Vec;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSq = dx * dx + dy * dy;
+  const t =
+    lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** Zero inside the shape, otherwise the gap to its nearest edge. */
+export function distanceToShape(shape: Shape, p: Vec): number {
+  if (shape.type === 'circle') {
+    return Math.max(0, Math.hypot(p.x - shape.cx, p.y - shape.cy) - shape.r);
+  }
+  if (contains(shape, p)) return 0;
+  const points = outline(shape);
+  return Math.min(
+    ...points.map((a, i) => distanceToSegment(p, a, points[(i + 1) % points.length] as Vec)),
+  );
+}
+
+/** Centres of an even grid of cells that fall inside the shape. */
+export function samplePoints(shape: Shape, cells = 24): Vec[] {
+  const b = bounds(shape);
+  const points: Vec[] = [];
+  for (let row = 0; row < cells; row++) {
+    for (let col = 0; col < cells; col++) {
+      const p = { x: b.x + ((col + 0.5) / cells) * b.w, y: b.y + ((row + 0.5) / cells) * b.h };
+      if (contains(shape, p)) points.push(p);
+    }
+  }
+  return points;
+}
+
+/** The share of `shape` that lies under `other`, from 0 to 1, by sampling. */
+export function overlapFraction(shape: Shape, other: Shape, cells = 24): number {
+  const points = samplePoints(shape, cells);
+  if (points.length === 0) return 0;
+  return points.filter((p) => contains(other, p)).length / points.length;
+}
+
+/** Square centimetres shared by two shapes, by sampling the smaller one. */
+export function intersectionArea(a: Shape, b: Shape, cells = 48): number {
+  const [small, large] = area(a) <= area(b) ? [a, b] : [b, a];
+  return overlapFraction(small, large, cells) * area(small);
+}
+
+/** Moves a shape and keeps whole centimetres. */
+export function translate<S extends Shape>(shape: S, dx: number, dy: number): S;
+export function translate(shape: Shape, dx: number, dy: number): Shape {
+  const x = (n: number) => Math.round(n + dx);
+  const y = (n: number) => Math.round(n + dy);
+  switch (shape.type) {
+    case 'rect':
+      return { ...shape, x: x(shape.x), y: y(shape.y) };
+    case 'circle':
+      return { ...shape, cx: x(shape.cx), cy: y(shape.cy) };
+    case 'polygon':
+      return { ...shape, points: shape.points.map(([px, py]) => [x(px), y(py)]) };
+  }
+}
+
+/** Turns a shape about its own centre. A circle is unchanged. */
+export function rotateShape(shape: Shape, deg: number): Shape {
+  if (shape.type === 'circle') return shape;
+  if (shape.type === 'rect') {
+    return { ...shape, rotationDeg: normaliseDeg((shape.rotationDeg ?? 0) + deg) };
+  }
+  const centre = centroid(shape);
+  return {
+    ...shape,
+    points: outline(shape).map((p) => {
+      const q = rotatePoint(p, centre, deg);
+      return [Math.round(q.x), Math.round(q.y)];
+    }),
+  };
+}
+
+/** 0 up to, but not including, 360. */
+export function normaliseDeg(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}

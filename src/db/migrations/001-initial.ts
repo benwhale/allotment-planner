@@ -1,0 +1,30 @@
+import type { Migration } from '.';
+
+export const initial: Migration = {
+  version: 1,
+  stores: {
+    plots: 'id, updatedAt',
+    beds: 'id, plotId, updatedAt',
+    areas: 'id, plotId, updatedAt',
+    trees: 'id, plotId, updatedAt',
+    structures: 'id, plotId, updatedAt',
+    plantings: 'id, plotId, bedId, cropId, seasonYear, updatedAt',
+    customCrops: 'id, updatedAt',
+    customVarieties: 'id, cropId, updatedAt',
+    seedPackets: 'id, cropId, updatedAt',
+    wateringEvents: 'id, bedId, date, [bedId+date], updatedAt',
+    soilChecks: 'id, bedId, date, [bedId+date], updatedAt',
+    rainReadings: 'id, plotId, date, [plotId+date], updatedAt',
+    amendments: 'id, bedId, date, [bedId+date], updatedAt',
+    harvests: 'id, plantingId, treeId, bedId, date, updatedAt',
+    problemLogs: 'id, bedId, plantingId, date, updatedAt',
+    notes: 'id, bedId, plantingId, date, updatedAt',
+    photos: 'id, updatedAt',
+    taskStates: 'id, taskKey, updatedAt',
+    customTasks: 'id, bedId, due, updatedAt',
+    weatherDays: 'key, date',
+    climateStats: 'key',
+    settings: 'key',
+    editHistory: '++id, scope',
+  },
+};

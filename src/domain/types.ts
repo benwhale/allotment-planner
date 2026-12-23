@@ -1,0 +1,787 @@
+/**
+ * The data model contract (docs/03-architecture.md §4). Field names are normative.
+ * Stored and imported data has a Zod schema; values that are only ever computed are plain types.
+ * Change this file only in its own small PR, with a migration if a stored shape changes.
+ */
+import { z } from 'zod';
+
+// ── Primitives ───────────────────────────────────────────────────────────────
+
+/** 'YYYY-MM-DD' in the plot's time zone. */
+export type ISODate = string;
+export const ISODateSchema = z.iso.date();
+
+/** 'MM-DD', a day in any year. */
+export type MonthDay = string;
+export const MonthDaySchema = z
+  .string()
+  .regex(
+    /^(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|02-(?:0[1-9]|1\d|2[0-9]))$/,
+  );
+
+const Id = z.string().min(1);
+const Kebab = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+/** World units are integer centimetres. */
+const Cm = z.int();
+const PositiveCm = z.int().positive();
+
+export const SyncMetaSchema = z.strictObject({
+  id: Id, // UUIDv7
+  createdAt: z.number(), // epoch ms
+  updatedAt: z.number(), // epoch ms, bumped on every write
+  deletedAt: z.number().nullable(), // tombstone
+  rev: z.int().nonnegative(), // local write counter
+});
+export type SyncMeta = z.infer<typeof SyncMetaSchema>;
+
+/** A stored row as a feature supplies it, before the repository stamps it. */
+export type New<T extends SyncMeta> = Omit<T, keyof SyncMeta>;
+
+const stored = <S extends z.ZodRawShape>(shape: S) =>
+  z.strictObject({ ...SyncMetaSchema.shape, ...shape });
+
+// ── Shapes ───────────────────────────────────────────────────────────────────
+
+const Point = z.tuple([Cm, Cm]);
+
+/** x, y is the top-left corner before rotation; rotation is clockwise about the centre. */
+export const RectSchema = z.strictObject({
+  type: z.literal('rect'),
+  x: Cm,
+  y: Cm,
+  w: PositiveCm,
+  h: PositiveCm,
+  rotationDeg: z.number().optional(),
+});
+export const PolygonSchema = z.strictObject({
+  type: z.literal('polygon'),
+  points: z.array(Point).min(3),
+});
+export const CircleSchema = z.strictObject({
+  type: z.literal('circle'),
+  cx: Cm,
+  cy: Cm,
+  r: PositiveCm,
+});
+export const ShapeSchema = z.discriminatedUnion('type', [RectSchema, PolygonSchema, CircleSchema]);
+export type Rect = z.infer<typeof RectSchema>;
+export type Polygon = z.infer<typeof PolygonSchema>;
+export type Circle = z.infer<typeof CircleSchema>;
+export type Shape = z.infer<typeof ShapeSchema>;
+
+// ── Shared enums ─────────────────────────────────────────────────────────────
+
+export const SoilTypeSchema = z.enum([
+  'sand',
+  'sandy-loam',
+  'loam',
+  'clay-loam',
+  'clay',
+  'silt',
+  'compost-mix',
+]);
+export type SoilType = z.infer<typeof SoilTypeSchema>;
+
+export const SurfaceSchema = z.enum(['grass', 'woodchip', 'gravel', 'paving', 'soil']);
+export type Surface = z.infer<typeof SurfaceSchema>;
+
+export const CoverSchema = z.enum([
+  'open',
+  'fleece',
+  'mesh',
+  'cloche',
+  'coldframe',
+  'polytunnel',
+  'greenhouse',
+]);
+export type Cover = z.infer<typeof CoverSchema>;
+
+export const MulchSchema = z.enum(['none', 'compost', 'straw', 'woodchip', 'membrane']);
+export type Mulch = z.infer<typeof MulchSchema>;
+
+export const WateringMethodSchema = z.enum(['can', 'hose', 'drip']);
+export type WateringMethod = z.infer<typeof WateringMethodSchema>;
+
+export const StageKeySchema = z.enum([
+  'sowIndoors',
+  'prickOut',
+  'hardenOff',
+  'plantOut',
+  'sowDirect',
+  'firstHarvest',
+  'lastHarvest',
+  'clear',
+]);
+export type StageKey = z.infer<typeof StageKeySchema>;
+
+export const FamilySchema = z.enum([
+  'brassicaceae',
+  'fabaceae',
+  'amaryllidaceae',
+  'solanaceae',
+  'apiaceae',
+  'amaranthaceae',
+  'cucurbitaceae',
+  'asteraceae',
+  'poaceae',
+  'rosaceae',
+  'lamiaceae',
+  'polygonaceae',
+  'grossulariaceae',
+  'ericaceae',
+  'boraginaceae',
+  'other',
+]);
+export type Family = z.infer<typeof FamilySchema>;
+
+export const RotationGroupSchema = z.enum([
+  'brassica',
+  'legume',
+  'allium',
+  'solanaceae',
+  'umbellifer',
+  'chenopod',
+  'cucurbit',
+  'flexible',
+  'perennial',
+  'green-manure',
+]);
+export type RotationGroup = z.infer<typeof RotationGroupSchema>;
+
+export const GlyphKeySchema = z.enum([
+  'brassica',
+  'allium',
+  'leek',
+  'legume-bush',
+  'legume-climbing',
+  'potato',
+  'tomato',
+  'root',
+  'beet',
+  'cucurbit',
+  'salad',
+  'sweetcorn',
+  'herb',
+  'strawberry',
+  'rhubarb',
+  'asparagus',
+  'artichoke',
+  'soft-fruit',
+  'cane-fruit',
+  'tree',
+  'flower',
+  'green-manure',
+]);
+export type GlyphKey = z.infer<typeof GlyphKeySchema>;
+
+export const FrostSettingsSchema = z.strictObject({
+  microclimate: z.enum(['frost-pocket', 'average', 'sheltered']),
+  override: z
+    .strictObject({
+      lastFrost: MonthDaySchema.optional(),
+      firstFrost: MonthDaySchema.optional(),
+    })
+    .optional(),
+});
+export type FrostSettings = z.infer<typeof FrostSettingsSchema>;
+
+// ── 4.1 Place ────────────────────────────────────────────────────────────────
+
+export const PlotLocationSchema = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  elevationM: z.number().optional(),
+  label: z.string().optional(),
+  timezone: z.string().min(1),
+});
+export type PlotLocation = z.infer<typeof PlotLocationSchema>;
+
+export const PlotSchema = stored({
+  name: z.string().min(1),
+  widthCm: PositiveCm,
+  heightCm: PositiveCm,
+  boundary: PolygonSchema.optional(), // defaults to the rectangle
+  northBearingDeg: z.number(), // 0 = north is up
+  ground: SurfaceSchema,
+  location: PlotLocationSchema.optional(),
+  frost: FrostSettingsSchema.optional(),
+  rotationScheme: z
+    .strictObject({
+      years: z.union([z.literal(3), z.literal(4)]),
+      startYear: z.int(),
+      groups: z.array(z.array(z.string())),
+    })
+    .optional(),
+  defaults: z.strictObject({
+    soil: SoilTypeSchema,
+    wateringMethod: WateringMethodSchema,
+    canLitres: z.number().positive(),
+    hoseLitresPerMin: z.number().positive(),
+  }),
+});
+export type Plot = z.infer<typeof PlotSchema>;
+
+export const BedSchema = stored({
+  plotId: Id,
+  name: z.string().min(1),
+  shape: ShapeSchema,
+  z: z.number(),
+  use: z.enum(['annual', 'perennial', 'nursery', 'fallow']),
+  soil: SoilTypeSchema,
+  soilDepthCm: PositiveCm.nullable(), // null = open ground
+  raised: z.boolean(),
+  edging: z.enum(['timber', 'none', 'brick']).optional(),
+  rotationSlot: z.int().optional(), // position in the plot's rotation scheme
+  cover: CoverSchema,
+  mulch: MulchSchema,
+  exposure: z.enum(['sheltered', 'normal', 'exposed']),
+  slope: z.boolean(),
+  needsConfirm: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  notes: z.string().optional(),
+});
+export type Bed = z.infer<typeof BedSchema>;
+
+/** Non-growing ground and linear features. */
+export const AreaSchema = stored({
+  plotId: Id,
+  name: z.string().optional(),
+  shape: ShapeSchema,
+  z: z.number(),
+  kind: z.enum(['path', 'grass', 'hedge', 'fence', 'pond', 'other']),
+  surface: SurfaceSchema.optional(),
+  heightCm: PositiveCm.optional(), // hedges and fences: shade, rain shadow, root strip
+  evergreen: z.boolean().optional(),
+  needsConfirm: z.boolean().optional(),
+});
+export type Area = z.infer<typeof AreaSchema>;
+
+/** Trees and large shrubs. */
+export const TreeSchema = stored({
+  plotId: Id,
+  name: z.string().min(1),
+  cropId: Kebab.optional(),
+  x: Cm,
+  y: Cm,
+  canopyRadiusCm: PositiveCm,
+  heightCm: PositiveCm,
+  rootstock: z.string().optional(), // 'M27' | 'M9' | 'M26' | 'MM106' | 'MM111' | 'M25' | free text
+  rootFactor: z.number().positive().optional(), // default from data/tables/trees.ts
+  evergreen: z.boolean(),
+  plantedYear: z.int().optional(),
+  needsConfirm: z.boolean().optional(),
+});
+export type Tree = z.infer<typeof TreeSchema>;
+
+export const StructureSchema = stored({
+  plotId: Id,
+  name: z.string().min(1),
+  shape: ShapeSchema,
+  z: z.number(),
+  kind: z.enum([
+    'shed',
+    'greenhouse',
+    'polytunnel',
+    'coldframe',
+    'compost',
+    'waterbutt',
+    'tap',
+    'fruitcage',
+    'bench',
+    'gate',
+    'stump',
+    'other',
+  ]),
+  heightCm: PositiveCm.optional(),
+  butt: z
+    .strictObject({
+      capacityL: z.number().positive(),
+      roofStructureId: Id.optional(),
+      roofAreaM2: z.number().positive().optional(),
+      levelL: z.number().nonnegative(),
+      levelAt: ISODateSchema,
+    })
+    .optional(),
+  needsConfirm: z.boolean().optional(),
+});
+export type Structure = z.infer<typeof StructureSchema>;
+
+// ── 4.5 Reference data (in the bundle, not the database) ─────────────────────
+
+const Range = z.tuple([z.number(), z.number()]);
+
+export const CropMethodSchema = z.strictObject({
+  id: z.enum(['indoor-sow', 'direct-sow', 'sets', 'tubers', 'crowns', 'bare-root', 'plants']),
+  label: z.string().min(1),
+  anchor: z.enum(['last-frost', 'first-frost', 'fixed']),
+  sowWeeks: Range.optional(), // relative to anchor (negative = before); for 'fixed' use sowDates
+  sowDates: z.tuple([MonthDaySchema, MonthDaySchema]).optional(),
+  weeksToTransplant: z.number().optional(),
+  hardenOffDays: z.number().optional(),
+  plantOutWeeks: Range.optional(),
+  minSoilTempC: z.number().optional(),
+  lastSowWeeks: z.number().optional(), // relative to FIRST autumn frost (negative = before)
+  lastSowDate: MonthDaySchema.optional(),
+  /** Spring sowings move later with a later frost; post-solstice ones move earlier. */
+  frostShift: z.enum(['with-frost', 'against-frost', 'none']),
+});
+export type CropMethod = z.infer<typeof CropMethodSchema>;
+
+const SpacingSchema = z.strictObject({
+  inRowCm: z.number().positive(),
+  betweenRowCm: z.number().positive(),
+  blockCm: z.number().positive().optional(),
+  perStation: z.number().positive().optional(),
+});
+const HardinessSchema = z.enum(['hardy', 'half-hardy', 'tender']);
+const HeightSchema = z.strictObject({ cm: z.number().positive(), needsSupport: z.boolean() });
+
+export const VarietySchema = z.strictObject({
+  id: Kebab,
+  name: z.string().min(1),
+  type: z.string().optional(),
+  daysToMaturity: Range.optional(),
+  overrides: z
+    .strictObject({
+      spacing: SpacingSchema.optional(),
+      hardiness: HardinessSchema.optional(),
+      height: HeightSchema.optional(),
+    })
+    .optional(),
+  resistances: z.array(z.string()).optional(),
+  agm: z.boolean().optional(),
+  notes: z.string().optional(),
+});
+export type Variety = z.infer<typeof VarietySchema>;
+
+export const CropSchema = z.strictObject({
+  id: Kebab, // stable: 'purple-sprouting-broccoli'
+  name: z.string().min(1),
+  aliases: z.array(z.string()),
+  binomial: z.string().optional(),
+  family: FamilySchema,
+  rotationGroup: RotationGroupSchema,
+  category: z.enum(['veg', 'herb', 'fruit', 'green-manure', 'flower']),
+  lifecycle: z.enum(['annual', 'biennial', 'perennial']),
+  hardiness: HardinessSchema,
+  glyph: GlyphKeySchema,
+  colour: z.string(), // art accent
+  methods: z.array(CropMethodSchema).min(1),
+  daysToMaturity: Range,
+  maturityFrom: z.enum(['sow', 'transplant']),
+  harvest: z.strictObject({
+    style: z.enum(['once', 'pick-over', 'cut-and-come-again', 'store']),
+    durationDays: z.number().nonnegative(),
+  }),
+  spacing: SpacingSchema,
+  height: HeightSchema,
+  spreadCm: z.number().positive(),
+  water: z.strictObject({
+    need: z.enum(['low', 'medium', 'high']),
+    kc: z.tuple([z.number(), z.number(), z.number()]),
+    stageDays: z.tuple([z.number(), z.number(), z.number(), z.number()]), // initial, development, mid, late
+    rootDepthCm: z.number().positive(),
+    depletionP: z.number().min(0).max(1),
+    criticalStages: z.array(z.string()),
+  }),
+  perennial: z
+    .strictObject({
+      harvestWindows: z.array(z.tuple([MonthDaySchema, MonthDaySchema])),
+      yearsToFirstHarvest: z.number().nonnegative(),
+      yearlyCare: z.array(
+        z.strictObject({
+          name: z.string(),
+          window: z.tuple([MonthDaySchema, MonthDaySchema]),
+          note: z.string().optional(),
+        }),
+      ),
+    })
+    .optional(),
+  feed: z.enum(['light', 'moderate', 'heavy']),
+  manure: z.enum(['wants', 'ok', 'avoid-fresh']),
+  ph: Range.optional(),
+  limeBefore: z.boolean().optional(),
+  sun: z.enum(['full', 'part']),
+  succession: z
+    .strictObject({ intervalDays: z.number().positive(), maxSowings: z.int().positive() })
+    .optional(),
+  goodAfter: z.array(z.string()), // crop ids or rotation groups
+  goodBefore: z.array(z.string()),
+  problems: z.array(
+    z.strictObject({
+      problemId: Kebab,
+      severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    }),
+  ),
+  protection: z.array(
+    z.strictObject({
+      type: z.enum(['fleece', 'mesh', 'netting', 'collar', 'cloche']),
+      why: z.string(),
+      fromStage: StageKeySchema.optional(),
+    }),
+  ),
+  care: z.array(
+    z.strictObject({
+      name: z.string(),
+      afterStage: StageKeySchema,
+      offsetDays: z.number(),
+      note: z.string().optional(),
+    }),
+  ),
+  varieties: z.array(VarietySchema),
+  notes: z.string(),
+  sources: z.array(z.string()),
+  quality: z.enum(['reviewed', 'unreviewed']),
+});
+export type Crop = z.infer<typeof CropSchema>;
+
+export const ProblemSchema = z.strictObject({
+  id: Kebab,
+  name: z.string().min(1),
+  kind: z.enum(['pest', 'disease', 'disorder']),
+  affects: z.array(z.string()), // rotation groups or crop ids
+  activeMonths: z.array(z.int().min(1).max(12)),
+  trigger: z.enum(['hutton', 'frost', 'heat', 'wet-mild', 'dry-spell', 'wind']).optional(),
+  prevention: z.array(z.string()),
+  signs: z.string(),
+  whatToDo: z.string(),
+  soilPersistenceYears: z.number().positive().optional(),
+  sources: z.array(z.string()),
+});
+export type Problem = z.infer<typeof ProblemSchema>;
+
+// ── 4.2 Growing ──────────────────────────────────────────────────────────────
+
+export const PlantingSchema = stored({
+  plotId: Id,
+  bedId: Id.nullable(), // null = planned but unplaced, or in pots at home
+  cropId: Kebab,
+  varietyId: Kebab.optional(),
+  varietyName: z.string().optional(),
+  methodId: CropMethodSchema.shape.id,
+  /**
+   * Part of the bed in BED-LOCAL centimetres: 0,0 is the top-left of the bed's bounding box
+   * before rotation (geometry's toBedLocal and toWorld convert). Absent = the whole bed.
+   */
+  region: ShapeSchema.optional(),
+  layout: z.enum(['rows', 'block', 'single', 'broadcast']),
+  spacing: z
+    .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
+    .optional(),
+  rowDirectionDeg: z.number().optional(),
+  plantCount: z.int().nonnegative().optional(),
+  seasonYear: z.int(), // the harvest year it belongs to for rotation
+  successionGroupId: Id.optional(),
+  successionIndex: z.int().nonnegative().optional(),
+  plan: z.partialRecord(StageKeySchema, z.strictObject({ from: ISODateSchema, to: ISODateSchema })),
+  actual: z.partialRecord(StageKeySchema, ISODateSchema),
+  failed: z.boolean().optional(), // status is derived: schedule.statusOf(planting, today)
+  seed: z.int(), // for stable glyph variation
+  needsConfirm: z.boolean().optional(), // set when a smaller bed clipped its region
+  notes: z.string().optional(),
+});
+export type Planting = z.infer<typeof PlantingSchema>;
+
+export const CustomCropSchema = stored({ crop: CropSchema });
+export type CustomCrop = z.infer<typeof CustomCropSchema>;
+
+export const CustomVarietySchema = stored({ cropId: Kebab, variety: VarietySchema });
+export type CustomVariety = z.infer<typeof CustomVarietySchema>;
+
+/** The seed box. */
+export const SeedPacketSchema = stored({
+  cropId: Kebab,
+  varietyName: z.string(),
+  supplier: z.string().optional(),
+  sowBy: ISODateSchema.optional(),
+  quantity: z.string().optional(),
+  notes: z.string().optional(),
+});
+export type SeedPacket = z.infer<typeof SeedPacketSchema>;
+
+// ── 4.3 Events (append-only facts) ───────────────────────────────────────────
+
+export const WateringEventSchema = stored({
+  bedId: Id,
+  date: ISODateSchema,
+  kind: z.enum(['soak', 'light', 'cans', 'litres', 'minutes']), // what the user tapped
+  litres: z.number().nonnegative(), // always stored, resolved at log time
+  method: WateringMethodSchema,
+  sourceButtId: Id.optional(),
+});
+export type WateringEvent = z.infer<typeof WateringEventSchema>;
+
+export const SoilCheckSchema = stored({
+  bedId: Id,
+  date: ISODateSchema,
+  state: z.enum(['wet', 'moist', 'dry']),
+});
+export type SoilCheck = z.infer<typeof SoilCheckSchema>;
+
+/** The user's rain gauge. */
+export const RainReadingSchema = stored({
+  plotId: Id,
+  date: ISODateSchema,
+  mm: z.number().nonnegative(),
+});
+export type RainReading = z.infer<typeof RainReadingSchema>;
+
+/** The bed condition ledger. */
+export const AmendmentSchema = stored({
+  bedId: Id,
+  date: ISODateSchema,
+  kind: z.enum([
+    'manure',
+    'compost',
+    'leafmould',
+    'lime',
+    'fertiliser',
+    'mulch',
+    'mulch-removed',
+    'green-manure-sown',
+    'green-manure-dug-in',
+    'dug',
+    'forked',
+    'weeded',
+    'covered',
+    'uncovered',
+    'ph-test',
+  ]),
+  cover: CoverSchema.exclude(['open']).optional(), // required for 'covered'
+  mulch: MulchSchema.exclude(['none']).optional(), // required for 'mulch'
+  material: z.string().optional(), // 'well-rotted horse manure', 'Growmore' …
+  fresh: z.boolean().optional(),
+  amount: z.string().optional(),
+  ph: z.number().min(0).max(14).optional(),
+  notes: z.string().optional(),
+})
+  .refine((a) => a.kind !== 'covered' || a.cover !== undefined, {
+    error: 'Say what the bed was covered with',
+    path: ['cover'],
+  })
+  .refine((a) => a.kind !== 'mulch' || a.mulch !== undefined, {
+    error: 'Say what the bed was mulched with',
+    path: ['mulch'],
+  });
+export type Amendment = z.infer<typeof AmendmentSchema>;
+
+export const HarvestSchema = stored({
+  plantingId: Id.optional(), // one of plantingId or treeId
+  treeId: Id.optional(),
+  bedId: Id.optional(),
+  date: ISODateSchema,
+  quantity: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('g'), g: z.number().nonnegative() }),
+    z.strictObject({ kind: z.literal('count'), n: z.number().nonnegative() }),
+    z.strictObject({ kind: z.literal('rough'), size: z.enum(['handful', 'bowl', 'trug']) }),
+  ]),
+  notes: z.string().optional(),
+}).refine((h) => (h.plantingId === undefined) !== (h.treeId === undefined), {
+  error: 'A harvest belongs to one planting or one tree',
+});
+export type Harvest = z.infer<typeof HarvestSchema>;
+
+export const ProblemLogSchema = stored({
+  bedId: Id.optional(),
+  plantingId: Id.optional(),
+  date: ISODateSchema,
+  problemId: Kebab.optional(),
+  title: z.string().min(1),
+  severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  photoIds: z.array(Id).optional(),
+  notes: z.string().optional(),
+  resolvedAt: ISODateSchema.optional(),
+});
+export type ProblemLog = z.infer<typeof ProblemLogSchema>;
+
+export const NoteSchema = stored({
+  date: ISODateSchema,
+  text: z.string(),
+  bedId: Id.optional(),
+  plantingId: Id.optional(),
+  photoIds: z.array(Id).optional(),
+});
+export type Note = z.infer<typeof NoteSchema>;
+
+/** Resized to at most 1600 px before storage. */
+export const PhotoSchema = stored({
+  blob: z.instanceof(Blob),
+  width: z.int().positive(),
+  height: z.int().positive(),
+  takenAt: z.number(),
+});
+export type Photo = z.infer<typeof PhotoSchema>;
+
+/** User decisions about generated tasks. */
+export const TaskStateSchema = stored({
+  taskKey: z.string().min(1), // e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
+  state: z.enum(['done', 'snoozed', 'dismissed']),
+  until: ISODateSchema.optional(),
+  doneAt: ISODateSchema.optional(),
+});
+export type TaskState = z.infer<typeof TaskStateSchema>;
+
+export const CustomTaskSchema = stored({
+  title: z.string().min(1),
+  due: ISODateSchema.optional(),
+  bedId: Id.optional(),
+  doneAt: ISODateSchema.optional(),
+  repeat: z.enum(['weekly', 'monthly', 'yearly']).optional(),
+});
+export type CustomTask = z.infer<typeof CustomTaskSchema>;
+
+// ── 4.4 Caches and settings (not synced) ─────────────────────────────────────
+
+export const WeatherDaySchema = z.strictObject({
+  key: z.string(), // `${lat2},${lon2}:${date}`
+  date: ISODateSchema,
+  kind: z.enum(['observed', 'forecast']),
+  rainMm: z.number(),
+  et0Mm: z.number(),
+  tMinC: z.number(),
+  tMaxC: z.number(),
+  rainProb: z.number().optional(),
+  gustKmh: z.number().optional(),
+  soilTemp6cmC: z.number().optional(),
+  humidHours90: z.number().optional(),
+  fetchedAt: z.number(),
+});
+export type WeatherDay = z.infer<typeof WeatherDaySchema>;
+
+/** One entry per year; null = no frost that year. */
+const DayOfYear = z.array(z.number().nullable());
+export const ClimateStatsSchema = z.strictObject({
+  key: z.string(),
+  computedAt: z.number(),
+  years: z.number(),
+  lastFrostDoy: DayOfYear,
+  firstFrostDoy: DayOfYear,
+  lastGrassFrostDoy: DayOfYear,
+});
+export type ClimateStats = z.infer<typeof ClimateStatsSchema>;
+
+/** Per device, not synced and not exported. Read and written by key through the repository. */
+export const SettingsSchema = z.strictObject({
+  theme: z.enum(['system', 'light', 'dark', 'sun']),
+  pinnedTab: z.enum(['auto', 'today', 'plot', 'plan', 'journal']),
+  lengthUnit: z.enum(['m', 'cm', 'ft']),
+  textures: z.boolean(),
+  calm: z.boolean(),
+  keepAwake: z.boolean(),
+  lastBackupAt: z.number().nullable(),
+  onboardingChecklist: z.record(z.string(), z.boolean()),
+  syncCursor: z.record(z.string(), z.number()),
+  demoMode: z.boolean(),
+});
+export type Settings = z.infer<typeof SettingsSchema>;
+export type SettingKey = keyof Settings;
+
+export const defaultSettings: Settings = {
+  theme: 'system',
+  pinnedTab: 'auto',
+  lengthUnit: 'm',
+  textures: true,
+  calm: false,
+  keepAwake: false,
+  lastBackupAt: null,
+  onboardingChecklist: {},
+  syncCursor: {},
+  demoMode: false,
+};
+
+// ── 4.7 Computed values (never stored) ───────────────────────────────────────
+
+export interface FrostDates {
+  lastMedian: ISODate;
+  lastSafe: ISODate;
+  lastGrassSafe: ISODate;
+  firstMedian: ISODate;
+  source: 'computed' | 'override' | 'default'; // 'default' = UK-wide fallback until history loads
+  years?: number;
+}
+
+export type PlantingStatus =
+  | 'planned'
+  | 'sown'
+  | 'pricked-out'
+  | 'hardening'
+  | 'planted-out'
+  | 'harvesting'
+  | 'cleared'
+  | 'failed';
+
+/** Structured facts; the UI writes the sentence. */
+export type Reason =
+  | { kind: 'rain'; mm: number; days: number }
+  | { kind: 'et'; mm: number; days: number }
+  | { kind: 'watered'; litres: number; date: ISODate }
+  | { kind: 'forecast-rain'; mm: number; date: ISODate; probPct: number }
+  | { kind: 'tree'; treeId: string; sharePct: number }
+  | { kind: 'hedge'; areaId: string; sharePct: number }
+  | { kind: 'cover'; cover: Cover }
+  | { kind: 'mulch' }
+  | { kind: 'soil-check'; state: SoilCheck['state']; date: ISODate }
+  | { kind: 'critical-stage'; cropId: string; stage: string }
+  | { kind: 'model-reset' }
+  | { kind: 'rotation'; group: string; lastYear: number; minGapYears: number }
+  | { kind: 'soil-disease'; problemId: string; untilYear: number }
+  | { kind: 'amendment'; amendment: Amendment['kind']; date: ISODate }
+  | { kind: 'season'; note: string }
+  | { kind: 'soil-temp'; c: number; needC: number }
+  | { kind: 'frost-risk'; date: ISODate; tMinC: number }
+  | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
+
+export interface DateWindow {
+  from: ISODate;
+  to: ISODate;
+}
+
+export interface Task {
+  key: string; // stable; matches TaskState.taskKey
+  kind:
+    | 'sow-indoors'
+    | 'prick-out'
+    | 'harden-off'
+    | 'plant-out'
+    | 'sow-direct'
+    | 'harvest'
+    | 'clear'
+    | 'care'
+    | 'water'
+    | 'protect'
+    | 'condition'
+    | 'tree-care'
+    | 'custom'
+    | 'wait';
+  title: string;
+  window: DateWindow;
+  bedId?: string;
+  plantingId?: string;
+  treeId?: string;
+  reasons: Reason[];
+  action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true };
+}
+
+export interface Alert {
+  key: string;
+  kind: 'frost' | 'blight' | 'pest-window' | 'wind' | 'heat' | 'dry-spell';
+  severity: 1 | 2 | 3;
+  title: string;
+  problemId?: string;
+  affects: { plantingId: string }[];
+  from: ISODate;
+  to: ISODate;
+  whatToDo: string;
+  reasons: Reason[];
+}
+
+export interface Suggestion {
+  key: string;
+  cropId: string;
+  methodId: CropMethod['id'];
+  bedId: string;
+  window: DateWindow;
+  score: number;
+  reasons: Reason[];
+  cautions: Reason[];
+}
