@@ -761,7 +761,10 @@ export const WeatherDaySchema = z.strictObject({
   humidHours90: z.number().optional(), // hours at 90% humidity or more
   weatherCode: z.int().optional(), // WMO code of the day's most significant weather
   sunHours: z.number().optional(),
-  /** Value h is the rain that falls from h:00 to h+1:00. Only for today and the next two days. */
+  /**
+   * Value h is the rain that falls from h:00 to h+1:00. For past days that a forecast request
+   * covered, today and the next two days.
+   */
   rainByHourMm: z.array(z.number()).length(24).optional(),
   /**
    * The night that ends on this date's morning, 18:00 to 09:00: its lowest temperature, and its

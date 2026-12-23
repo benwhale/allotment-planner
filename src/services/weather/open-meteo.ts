@@ -247,7 +247,7 @@ export function parseForecast(
       const humidity = hours.readings.map((r) => r.humidity).filter(isNumber);
       if (humidity.length >= 23) day.humidHours90 = humidity.filter((h) => h >= 90).length;
       // 23 hours is a whole day when the clocks go forward.
-      if (date >= today && date <= addDays(today, 2) && hours.rainHours >= 23) {
+      if (date <= addDays(today, 2) && hours.rainHours >= 23) {
         day.rainByHourMm = hours.rain;
       }
     }

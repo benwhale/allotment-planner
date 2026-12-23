@@ -252,7 +252,7 @@ interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: st
 interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODate; kind: 'observed' | 'forecast';
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
   soilTemp6cmC?: number /* at 09:00 */; humidHours90?: number; weatherCode?: number /* WMO */; sunHours?: number;
-  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; today and the next two days only */;
+  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; past days that a forecast request covered, today and the next two days */;
   night?: { minC: number; cloudPct?: number; windKmh?: number } /* 18:00 the evening before to 09:00 on this date; mean cloud and wind */;
   fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
