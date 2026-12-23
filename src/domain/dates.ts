@@ -1,0 +1,66 @@
+/** Arithmetic on 'YYYY-MM-DD' strings. Works in UTC, so clock changes never shift a day. */
+import type { ISODate, MonthDay } from './types';
+
+const DAY_MS = 86_400_000;
+
+export const DEFAULT_TIME_ZONE = 'Europe/London';
+
+function toUtc(date: ISODate): number {
+  return Date.parse(`${date}T00:00:00Z`);
+}
+
+function fromUtc(ms: number): ISODate {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** The calendar date in a time zone at a moment. The caller supplies the clock. */
+export function dateInZone(epochMs: number, timeZone: string = DEFAULT_TIME_ZONE): ISODate {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(epochMs);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function addDays(date: ISODate, days: number): ISODate {
+  return fromUtc(toUtc(date) + Math.round(days) * DAY_MS);
+}
+
+export function addWeeks(date: ISODate, weeks: number): ISODate {
+  return addDays(date, weeks * 7);
+}
+
+/** Days from a to b; positive when b is later. */
+export function daysBetween(a: ISODate, b: ISODate): number {
+  return Math.round((toUtc(b) - toUtc(a)) / DAY_MS);
+}
+
+export function yearOf(date: ISODate): number {
+  return Number(date.slice(0, 4));
+}
+
+/** 1 to 12. */
+export function monthOf(date: ISODate): number {
+  return Number(date.slice(5, 7));
+}
+
+/** 1 for 1 January. */
+export function dayOfYear(date: ISODate): number {
+  return daysBetween(`${date.slice(0, 4)}-01-01`, date) + 1;
+}
+
+/** 29 February becomes 28 February outside leap years. */
+export function onYear(monthDay: MonthDay, year: number): ISODate {
+  const y = String(year).padStart(4, '0');
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return monthDay === '02-29' && !isLeap ? `${y}-02-28` : `${y}-${monthDay}`;
+}
+
+/** Whether a date falls in a yearly window, which may run over new year ('11-01' to '02-28'). */
+export function inYearlyWindow(date: ISODate, [from, to]: readonly [MonthDay, MonthDay]): boolean {
+  const day = date.slice(5);
+  return from <= to ? day >= from && day <= to : day >= from || day <= to;
+}

@@ -1,0 +1,72 @@
+import Dexie from 'dexie';
+import { expect, it, onTestFinished } from 'vitest';
+import { aBed } from '../../test/db';
+import { createDb, databaseName, recordTables } from '../schema';
+import { type Migration, migrations } from '.';
+
+it('numbers versions 1, 2, 3 …', () => {
+  expect(migrations.map((m) => m.version)).toEqual(migrations.map((_, i) => i + 1));
+});
+
+it('opens with a table for every kind of record', async () => {
+  const db = createDb('migrations-open');
+  onTestFinished(() => db.delete());
+  await db.open();
+  const names = db.tables.map((t) => t.name);
+  expect(names).toEqual(expect.arrayContaining(recordTables));
+  expect(names).toEqual(
+    expect.arrayContaining(['weatherDays', 'climateStats', 'settings', 'editHistory']),
+  );
+});
+
+it('upgrades stored rows with upgradeRow and drops the old undo history', async () => {
+  const name = 'migrations-upgrade';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(name);
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  await old.beds.put({ ...aBed('plot'), ...meta });
+  await old.editHistory.add({
+    at: 0,
+    label: 'x',
+    scope: 'x',
+    undoneSeq: null,
+    before: [],
+    after: [],
+  });
+  old.close();
+
+  const next: Migration = {
+    version: migrations.length + 1,
+    stores: { beds: 'id, plotId, name, updatedAt' },
+    upgradeRow: (table, row) => (table === 'beds' ? { ...row, name: `${row.name}!` } : row),
+  };
+  const upgraded = createDb(name, [...migrations, next]);
+  expect(await upgraded.beds.where('name').equals('Bed 1!').count()).toBe(1);
+  expect(await upgraded.editHistory.count()).toBe(0);
+  upgraded.close();
+});
+
+it('lets a device skip versions, including one before a table existed', async () => {
+  const name = 'migrations-skip';
+  onTestFinished(() => Dexie.delete(name));
+  const { observations: _, ...older } = migrations[0]?.stores ?? {};
+  const first: Migration = { version: 1, stores: older };
+  const old = createDb(name, [first]);
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  await old.beds.put({ ...aBed('plot'), ...meta });
+  old.close();
+
+  const upgraded = createDb(name, [
+    first,
+    { version: 2, stores: {}, upgradeRow: (_table, row) => ({ ...row, name: 'Two' }) },
+    { version: 3, stores: { observations: 'id, date' } },
+  ]);
+  expect((await upgraded.beds.get('a'))?.name).toBe('Two');
+  expect(await upgraded.observations.count()).toBe(0);
+  upgraded.close();
+});
+
+it('gives previews their own database', () => {
+  expect(databaseName()).toBe('allotment');
+  expect(databaseName('pr-12')).toBe('allotment-pr-12');
+});
