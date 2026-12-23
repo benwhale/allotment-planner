@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Allotment Planner: design concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@700&family=Fira+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: the same names and values as src/ui/tokens.css (docs/02-design.md §5.1). A test keeps them equal. */
+.phone,
+.phone[data-theme="light"] {
+  --ground: #ffffff;
+  --ink: #0e1a14;
+  --ink-muted: #3b4a41;
+  --leaf: #1f5a3a;
+  --on-leaf: #ffffff;
+  --water: #1259b5;
+  --on-water: #ffffff;
+  --caution: #f2a100;
+  --on-caution: #0e1a14;
+  --alert: #c0221a;
+  --on-alert: #ffffff;
+  --rule: #0e1a14;
+  --line: #8a958e;
+  --stroke: 2px;
+  --weight-text: 400;
+  --map-soil: #6b4a33;
+  --map-soil-wet: #4a3223;
+  --map-soil-dry: #a07d5e;
+  --map-grass: #9dbf7a;
+  --map-grass-shade: #86ac66;
+  --map-woodchip: #c9a46b;
+  --map-timber: #8a6a45;
+  --map-hedge: #3e6b3a;
+  --map-canopy: #5e9a55;
+  --map-shadow: rgb(31 20 10 / 0.28);
+  --map-key: #0e1a14;
+  --map-plate: #ffffff;
+  --map-plate-ink: #0e1a14;
+  --moist-wet: #0a2e63;
+  --moist-fine: #3f86bb;
+  --moist-soon: #f2a100;
+  --moist-today: #c0221a;
+}
+.phone[data-theme="sun"] {
+  --ground: #ffffff;
+  --ink: #000000;
+  --ink-muted: #1c2420;
+  --leaf: #0f3d26;
+  --on-leaf: #ffffff;
+  --water: #0a3f8a;
+  --on-water: #ffffff;
+  --caution: #ffb300;
+  --on-caution: #000000;
+  --alert: #8f1510;
+  --on-alert: #ffffff;
+  --rule: #000000;
+  --line: #4c5650;
+  --stroke: 3px;
+  --weight-text: 500;
+  --map-soil: #5c3d28;
+  --map-soil-wet: #38241a;
+  --map-soil-dry: #a98260;
+  --map-grass: #b4d98c;
+  --map-grass-shade: #98c072;
+  --map-woodchip: #dcb573;
+  --map-timber: #6f5130;
+  --map-hedge: #2a5526;
+  --map-canopy: #4a8a40;
+  --map-shadow: rgb(0 0 0 / 0.35);
+  --map-key: #000000;
+  --map-plate: #ffffff;
+  --map-plate-ink: #000000;
+  --moist-wet: #06224d;
+  --moist-fine: #1f6fa8;
+  --moist-soon: #ffb300;
+  --moist-today: #a01208;
+}
+.phone[data-theme="dark"] {
+  --ground: #0f1512;
+  --ink: #eef3ee;
+  --ink-muted: #bcc9c0;
+  --leaf: #8fd9a8;
+  --on-leaf: #07140d;
+  --water: #8fbcff;
+  --on-water: #061a3a;
+  --caution: #ffc24a;
+  --on-caution: #1a1200;
+  --alert: #ff8f80;
+  --on-alert: #2a0906;
+  --rule: #eef3ee;
+  --line: #66756c;
+  --stroke: 2px;
+  --weight-text: 400;
+  --map-soil: #553b29;
+  --map-soil-wet: #38261a;
+  --map-soil-dry: #80644b;
+  --map-grass: #4e6b42;
+  --map-grass-shade: #415b37;
+  --map-woodchip: #86704b;
+  --map-timber: #6b5236;
+  --map-hedge: #2a4a29;
+  --map-canopy: #47783f;
+  --map-shadow: rgb(0 0 0 / 0.4);
+  --map-key: #0b0f0d;
+  --map-plate: #eef3ee;
+  --map-plate-ink: #0f1512;
+  --moist-wet: #1b4f96;
+  --moist-fine: #5fa8dc;
+  --moist-soon: #ffc24a;
+  --moist-today: #f0665c;
+}
+:root,[data-theme="light"],[data-theme="sun"]{--art-leaf-deep:#3a7746;--art-leaf:#4c9150;--art-leaf-bright:#72b358;--art-leaf-lime:#abd273;--art-leaf-pale:#d6e8aa;--art-sage-deep:#3f7566;--art-sage:#629b88;--art-sage-light:#a3ccb8;--art-silver:#cfe0d2;--art-olive-deep:#5c6e31;--art-olive:#8b9c46;--art-straw:#dcc079;--art-straw-light:#efe0a9;--art-cream:#f4e9c8;--art-yellow:#ecc640;--art-orange:#e0842c;--art-rust:#b3592a;--art-red:#cb3f37;--art-red-deep:#8e2a2d;--art-rhubarb:#b8334b;--art-pink:#efb3c1;--art-blossom:#fbeaec;--art-beet:#a23a5a;--art-purple:#7b4b94;--art-purple-deep:#4d2e62;--art-berry:#3f416e;--art-blue:#6a7fc4;--art-earth-deep:#3b2618;--art-earth:#7a563b;--art-earth-light:#a98563;--art-wood-deep:#5e4529;--art-wood-light:#bf9b67;--art-stone-light:#dcd7ca;--art-stone-deep:#8a8678;--art-slate:#5f6c6f;--art-slate-deep:#3a4448;--art-pitch:#232b27;--art-white:#fffdf8;--art-water-deep:#1f5f8f;--art-water:#3f86bb;--art-water-light:#9ccae6;--art-glass:#cfe6ea;--art-shadow:#1f140a}[data-theme="dark"]{--art-leaf-deep:#30603a;--art-leaf:#3e7441;--art-leaf-bright:#5a8e47;--art-leaf-lime:#86a55c;--art-leaf-pale:#a6b686;--art-sage-deep:#345f52;--art-sage:#4e7c6c;--art-sage-light:#80a190;--art-silver:#a1b0a4;--art-olive-deep:#4a592a;--art-olive:#6d7c3a;--art-straw:#ab9860;--art-straw-light:#b9b085;--art-cream:#bdb79c;--art-yellow:#b79c35;--art-orange:#ae6a26;--art-rust:#8c4924;--art-red:#9e362e;--art-red-deep:#702627;--art-rhubarb:#902d3d;--art-pink:#b98e97;--art-blossom:#c3b8b8;--art-beet:#7f3249;--art-purple:#613f75;--art-purple-deep:#3e294f;--art-berry:#343758;--art-blue:#546699;--art-earth-deep:#312317;--art-earth:#614731;--art-earth-light:#846b50;--art-wood-deep:#4b3a23;--art-wood-light:#957c53;--art-stone-light:#aba99e;--art-stone-deep:#6d6c60;--art-slate:#4c5859;--art-slate-deep:#30393b;--art-pitch:#1e2622;--art-white:#c6c6c1;--art-water-deep:#1b4e71;--art-water:#346c92;--art-water-light:#7a9fb3;--art-glass:#a1b5b6;--art-shadow:#1b150c}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #d9ded7; --text: "Fira Sans", system-ui, sans-serif; --display: Besley, Georgia, serif; font: 400 17px/24px var(--text); }
+.phone { max-width: 430px; margin: 0 auto; min-height: 100vh; background: var(--ground); color: var(--ink); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; }
+h1, h2, h3, .num { font-family: var(--display); font-weight: 700; font-variant-numeric: normal; margin: 0; }
+h1 { font-size: 30px; line-height: 36px; }
+h2 { font-size: 24px; line-height: 30px; }
+h3 { font-size: 20px; line-height: 26px; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ground); }
+svg.ic { width: 24px; height: 24px; flex: none; }
+
+/* The note about the concept itself, and the theme switch. */
+.note { background: var(--ink); color: var(--ground); font-size: 15px; line-height: 21px; padding: 10px 16px; }
+.note a { color: inherit; }
+.themes { display: flex; margin-top: 8px; border: 2px solid var(--ground); }
+.themes button { flex: 1; min-height: 44px; border: 0; background: none; color: var(--ground); font-weight: 700; font-size: 15px; }
+.themes button + button { border-left: 2px solid var(--ground); }
+.themes button[aria-pressed="true"] { background: var(--ground); color: var(--ink); }
+
+/* Screen head: a title set in Besley, then plain facts in one ink. */
+.head { padding: 16px 16px 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.head .sub { font-size: 15px; line-height: 21px; }
+.wx { text-align: right; font-size: 15px; line-height: 21px; }
+.wx .num { font-size: 24px; line-height: 26px; display: block; }
+
+/* Layer tabs: joined blocks. The chosen one is reversed out, so it shows without colour. */
+.layers { display: flex; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none; }
+.layers button { flex: none; min-height: 48px; padding: 0 14px; border: var(--stroke) solid var(--rule); background: var(--ground); font-weight: 700; font-size: 15px; }
+.layers button:first-child { border-radius: 6px 0 0 6px; }
+.layers button:last-child { border-radius: 0 6px 6px 0; }
+.layers button + button { margin-left: calc(var(--stroke) * -1); }
+.layers button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+.layers button:disabled { color: var(--ink-muted); font-weight: 400; }
+
+.legend { display: none; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
+.moist .legend { display: flex; }
+
+.mapwrap { overflow-x: auto; border-block: var(--stroke) solid var(--rule); background: var(--ground); }
+.mapwrap svg { display: block; height: 400px; width: auto; }
+
+/* The year as a seed packet prints it: twelve boxes. Hatched boxes are months with frost risk. */
+.year { padding: 12px 16px 6px; }
+.strip { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); border: var(--stroke) solid var(--rule); }
+.strip span { height: 44px; padding-bottom: 10px; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.strip span + span { border-left: 1px solid var(--rule); }
+.strip .frost, .strip .half { background: repeating-linear-gradient(135deg, var(--water) 0 2.5px, transparent 2.5px 6px) left bottom / 100% 10px no-repeat; }
+.strip .half { background-size: var(--cut) 10px; }
+.strip b { position: absolute; top: -6px; bottom: -6px; left: 53%; width: 4px; background: var(--ink); }
+.strip b::after { content: "12 Jul"; position: absolute; bottom: 100%; left: 50%; translate: -50% 0; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 22px; padding: 0 6px; white-space: nowrap; }
+.year p { font-size: 15px; line-height: 21px; margin-top: 8px; }
+
+/* The sheet: a card that slides up, ruled along the top. No shadow, no blur. */
+.sheet { border-top: 3px solid var(--rule); margin-top: 14px; padding: 8px 16px 20px; }
+.grab { width: 44px; height: 5px; background: var(--ink); margin: 0 auto 12px; }
+.row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.facts { font-size: 15px; line-height: 21px; margin-top: 2px; }
+.reason { margin: 12px 0; }
+.reason b { font-weight: 700; }
+
+/* A state is a stamp: word, drop and form. Quiet states are outlined; calls to act are solid. */
+.stamp { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px 0 7px; font-weight: 700; font-size: 15px; white-space: nowrap; border: var(--stroke) solid var(--rule); background: var(--ground); color: var(--ink); }
+.stamp svg { width: 20px; height: 20px; }
+.stamp.soon { background: var(--caution); color: var(--on-caution); }
+.stamp.today { background: var(--alert); color: var(--on-alert); border-color: var(--alert); }
+.stamp.wet svg, .stamp.fine svg { color: var(--water); }
+
+/* A name or a fact about a bed is written on a plant label, pointed at one end. */
+.labels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.label { position: relative; isolation: isolate; padding: 5px 22px 5px 9px; font-size: 15px; line-height: 21px; font-weight: 700; }
+.label::before, .label::after { content: ""; position: absolute; z-index: -1; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%); }
+.label::before { inset: 0; background: var(--rule); }
+.label::after { inset: 2px 3.5px 2px 2px; background: var(--ground); }
+
+/* Actions are blocks. Colour says which kind: green to do, blue to water. */
+.acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.act { min-height: 64px; border: var(--stroke) solid var(--rule); border-radius: 6px; background: var(--ground); font-weight: 700; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.act.water { background: var(--water); border-color: var(--water); color: var(--on-water); }
+.btn { min-height: 48px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--leaf); color: var(--on-leaf); font-weight: 700; font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
+.btn.water { background: var(--water); color: var(--on-water); }
+
+/* Today: a ruled sheet, not a stack of cards. */
+.day { padding: 28px 16px 8px; border-top: 3px solid var(--rule); margin-top: 8px; }
+.day > .sub { font-size: 15px; line-height: 21px; margin-bottom: 4px; }
+.block { border-top: var(--stroke) solid var(--rule); margin-top: 20px; padding-top: 12px; }
+.block > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.line { display: flex; gap: 12px; align-items: flex-start; }
+.line svg { margin-top: 1px; }
+
+/* One picture of the water balance: what fell against what was lost, on one scale. */
+.balance { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
+.balance .num { font-size: 26px; line-height: 28px; text-align: right; white-space: nowrap; }
+.balance .num small { font: 700 15px/1 var(--text); }
+.bar { height: 22px; background: var(--water); }
+.bar.lost { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, transparent 3px 7px); border: var(--stroke) solid var(--rule); }
+.bar-label { font-size: 15px; line-height: 20px; margin-top: 3px; }
+.balance + p { margin-top: 12px; }
+
+.beds { list-style: none; margin: 4px 0 0; padding: 0; }
+.beds li { display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid var(--line); }
+.beds li:first-child { border-top: 0; }
+.beds .name { font-weight: 700; flex: 1; }
+.beds .num { font-size: 24px; line-height: 28px; }
+.beds .num small { font: var(--weight-text) 15px/1 var(--text); }
+
+.jobs { list-style: none; margin: 4px 0 0; padding: 0; }
+.jobs li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line); }
+.jobs li:first-child { border-top: 0; }
+.tick { flex: none; width: 48px; height: 48px; margin: 0 -8px 0 -10px; border: 0; background: none; display: grid; place-items: center; }
+.tick::before { content: ""; width: 28px; height: 28px; border: 2.5px solid var(--rule); border-radius: 3px; }
+.jobs b { display: block; font-weight: 700; }
+.jobs small { display: block; font-size: 15px; line-height: 21px; }
+.jobs .txt { flex: 1; min-width: 0; }
+/* Every crop is shown as a square of soil with the plant on it, the same drawing as on the map. */
+.tile { flex: none; width: 44px; height: 44px; background: var(--map-soil); border: 1px solid var(--rule); }
+.tile svg { width: 100%; height: 100%; display: block; }
+
+.tabs { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ground); border-top: 3px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); margin-top: 24px; }
+.tabs span { min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; font-size: 14px; }
+.tabs span + span { border-left: 1px solid var(--rule); }
+.tabs .on { background: var(--leaf); color: var(--on-leaf); }
+.tabs svg { width: 26px; height: 26px; }
+
+/* Map */
+.bed { cursor: pointer; }
+.plate-text { font-family: var(--text); font-weight: 700; fill: var(--map-plate-ink); }
+.scale-text { font-family: var(--text); font-weight: 700; fill: var(--map-key); }
+.zone, .string { display: none; }
+.moist .zone, .zones .zone { display: block; }
+.sel .string { display: block; }
+.moist .glyphs { opacity: 0.22; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone" data-theme="light">
+  <div class="note">Design concept, not the app. Your layout with made-up July data. Tap a bed, a tree or Moisture. <a href="https://github.com/benwhale/allotment-planner/blob/main/docs/02-design.md">Read the design</a>
+    <div class="themes" role="group" aria-label="Theme">
+      <button data-theme="light" aria-pressed="true">Light</button><button data-theme="sun" aria-pressed="false">Bright sun</button><button data-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+
+  <header class="head">
+    <div><h1>Plot</h1><p class="sub">Saturday 12 July, sample data</p></div>
+    <p class="wx" aria-label="Weather"><span class="num">23°</span>3 mm in 9 days</p>
+  </header>
+
+  <div class="layers" role="group" aria-label="Map layer">
+    <button data-layer="" aria-pressed="true">Natural</button><button data-layer="moist" aria-pressed="false">Moisture</button><button disabled>Rotation</button><button disabled>Soil</button><button disabled>Sun</button><button disabled>Gaps</button>
+  </div>
+  <div class="legend" aria-label="Moisture key" id="legend"></div>
+
+  <div class="mapwrap"><svg id="map" viewBox="-30 -30 1580 910" role="img" aria-label="Plan of the plot from above"></svg></div>
+
+  <div class="year" aria-label="The year (concept)">
+    <div class="strip"><span class="frost">J</span><span class="frost">F</span><span class="frost">M</span><span class="half" style="--cut:70%">A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span class="frost">N</span><span class="frost">D</span><b></b></div>
+    <p>Drag through the year to watch beds fill and empty. Hatched months carry a risk of frost.</p>
+  </div>
+
+  <section class="sheet" id="sheet" aria-live="polite"></section>
+
+  <section class="day">
+    <p class="sub">What the Today tab would say for the same day</p>
+    <h1>Saturday 12 July</h1>
+    <p class="line" style="margin-top:10px"><svg class="ic" viewBox="0 0 24 24"><use href="#i-frost"/></svg><span>No frost in sight. The last was on 21 April, and the first of autumn is usually about 2 November here.</span></p>
+
+    <div class="block">
+      <header><h2>Water, last 9 days</h2></header>
+      <div class="balance">
+        <span class="num">3 <small>mm</small></span><div><div class="bar" style="width:9.7%"></div><p class="bar-label">Rain</p></div>
+        <span class="num">31 <small>mm</small></span><div><div class="bar lost" style="width:100%"></div><p class="bar-label">Lost to sun and wind</p></div>
+      </div>
+      <p>The plot is about 28 mm short. Only 1 mm is forecast in the next two days.</p>
+    </div>
+
+    <div class="block">
+      <header><h2>Needs water</h2><button class="btn water"><svg class="ic" viewBox="0 0 24 24"><use href="#i-can"/></svg>Water all 3</button></header>
+      <ul class="beds">
+        <li><span class="name">Bed 1</span><span class="num">4 <small>cans</small></span><span class="stamp today"><svg class="ic" viewBox="0 0 24 24"><use href="#i-drop-0"/></svg>Water today</span></li>
+        <li><span class="name">Bed 5</span><span class="num">3 <small>cans</small></span><span class="stamp today"><svg class="ic" viewBox="0 0 24 24"><use href="#i-drop-0"/></svg>Water today</span></li>
+        <li><span class="name">Bed 2</span><span class="num">2 <small>cans</small></span><span class="stamp soon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-drop-1"/></svg>Water soon</span></li>
+      </ul>
+      <p style="margin-top:8px">Beds 1 and 2 sit inside the apple tree’s root zone, so they dry about a fifth faster.</p>
+    </div>
+
+    <div class="block">
+      <header><h2>Jobs</h2></header>
+      <ul class="jobs">
+        <li><button class="tick" aria-label="Done"></button><div class="txt"><b>Sow lettuce, third sowing</b><small>Every 2 weeks. The last was on 28 June, in Bed 3.</small></div><span class="tile"><svg viewBox="-50 -50 100 100"><use href="#g-i-lettuce-0" x="-42" y="-42" width="84" height="84"/></svg></span></li>
+        <li><button class="tick" aria-label="Done"></button><div class="txt"><b>Plant out leeks into Bed 9</b><small>Bed 9 was cleared of early potatoes on Tuesday.</small></div><span class="tile"><svg viewBox="-50 -50 100 100"><use href="#g-i-leek-0" x="-42" y="-42" width="84" height="84"/></svg></span></li>
+        <li><button class="tick" aria-label="Done"></button><div class="txt"><b>Net the purple sprouting broccoli</b><small>Cabbage white butterflies are flying now.</small></div><span class="tile"><svg viewBox="-50 -50 100 100"><use href="#g-i-psb-0" x="-42" y="-42" width="84" height="84"/></svg></span></li>
+        <li><button class="tick" aria-label="Done"></button><div class="txt"><b>Pick French beans</b><small>Ready since 6 July, in Bed 5.</small></div><span class="tile"><svg viewBox="-50 -50 100 100"><use href="#g-i-bean-0" x="-42" y="-42" width="84" height="84"/></svg></span></li>
+      </ul>
+    </div>
+  </section>
+
+  <nav class="tabs" aria-label="Main">
+    <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-today"/></svg>Today</span>
+    <span class="on"><svg class="ic" viewBox="0 0 24 24"><use href="#i-plot"/></svg>Plot</span>
+    <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-plan"/></svg>Plan</span>
+    <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-journal"/></svg>Journal</span>
+  </nav>
+</div>
+
+<!-- Icons drawn for this app: solid shapes and 2.4 px lines, so they hold up in sun. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-frost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></symbol>
+    <symbol id="i-can" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M5 10h9v10H5z"/><path d="M14 13l6-6M18.5 5.5l3 3M5 12.5c-3.5 0-3.5 5.5 0 5.5"/></symbol>
+    <symbol id="i-plant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-9"/><path fill="currentColor" d="M12 12C12 7.5 9 5 4.5 5c0 4.5 3 7 7.5 7zM12 15c0-3.5 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.500z"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.500l5 5L20 6.5" stroke-width="3"/></symbol>
+    <symbol id="i-soil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9M7 12v5a5 5 0 0 0 10 0v-5M7 12h10M12 12v9"/></symbol>
+    <symbol id="i-today" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle fill="currentColor" cx="12" cy="12" r="4.5"/><path d="M12 2.500v2.500M12 19v2.500M2.5 12H5M19 12h2.500M5.3 5.3 7 7M17 17l1.7 1.700M5.3 18.7 7 17M17 7l1.7-1.7"/></symbol>
+    <symbol id="i-plot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3z"/><path d="M14.2 14.200h5.600v4.600h-5.600z"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16M3 7h9M3 12h17M3 17h12" stroke-width="3.4"/></symbol>
+    <symbol id="i-journal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M6 3h12a1 1 0 0 1 1 1v17H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M9.5 8.500h6M9.5 12.500h6" stroke="var(--ground)"/></symbol>
+    <!-- The drop fills with the soil's water: empty, a third, two thirds, full. -->
+    <symbol id="i-drop-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C12 3 5 11 5 15.500a7 7 0 0 0 14 0C19 11 12 3 12 3z"/></symbol>
+    <symbol id="i-drop-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C12 3 5 11 5 15.500a7 7 0 0 0 14 0C19 11 12 3 12 3z"/><path fill="currentColor" stroke="none" d="M5.3 17.500h13.400A7 7 0 0 1 5.3 17.500z"/></symbol>
+    <symbol id="i-drop-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C12 3 5 11 5 15.500a7 7 0 0 0 14 0C19 11 12 3 12 3z"/><path fill="currentColor" stroke="none" d="M5.6 13h12.800c.4 1 .6 1.8.6 2.500a7 7 0 0 1-14 0c0-.7.2-1.5.6-2.500z"/></symbol>
+    <symbol id="i-drop-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M12 3C12 3 5 11 5 15.500a7 7 0 0 0 14 0C19 11 12 3 12 3z"/></symbol>
+  </defs>
+</svg>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg', map = document.getElementById('map'), phone = document.getElementById('phone');
+// One map unit is one centimetre. PX turns screen pixels into map units at the concept's fixed zoom.
+const PX = 910 / 400;
+const SOIL = { wet: 'var(--map-soil-wet)', fine: 'var(--map-soil)', soon: 'color-mix(in srgb, var(--map-soil) 45%, var(--map-soil-dry))', today: 'var(--map-soil-dry)' };
+const MOIST = { wet: 'var(--moist-wet)', fine: 'var(--moist-fine)', soon: 'var(--moist-soon)', today: 'var(--moist-today)' };
+const WORD = { wet: 'Wet', fine: 'Fine', soon: 'Water soon', today: 'Water today' };
+const DROP = { wet: 3, fine: 2, soon: 1, today: 0 };
+// Layout from docs/starter-plot.json. Crops marked * are sample data.
+const beds = [
+  { n: 'Fruit bed', poly: [[0,0],[800,0],[800,250],[300,250],[300,340],[0,340]], size: 'About 23 m²', crop: 'Apple and two plum or gage trees', st: 'fine', days: 4, why: 'Mulched with woodchip in spring, which is holding the moisture. The trees take about 55 litres a day between them in this weather.', tags: ['Mulched in April', 'Perennial'] },
+  { n: 'Bed 1', x: 0, y: 370, crop: 'Parsnip ‘Gladiator’', st: 'today', g: 'parsnip', plant: 30, rows: 3, gap: 15, days: 0, why: '3 mm of rain in 9 days against 31 mm lost. The bed is inside the apple tree’s root zone, which adds about a fifth. It needs about 40 litres, or 4 cans.', tags: ['No manure, good for parsnips', 'Second year since carrots'] },
+  { n: 'Bed 2', x: 340, y: 370, crop: 'Onions*', st: 'soon', g: 'onion', plant: 22, rows: 4, gap: 12, drill: ['var(--art-sage-deep)', 'var(--art-sage-light)'], days: 1, why: 'It will reach the stress point tomorrow. The edge of the apple tree’s roots reaches this bed. Onions are bulbing, so keep them steady.', tags: ['Composted in February', 'Onion family'] },
+  { n: 'Bed 3', x: 680, y: 370, crop: 'Lettuce*, two sowings', st: 'fine', g: 'lettuce', g2: 'lettuce-young', plant: 28, rows: 3, gap: 28, days: 2, why: 'Watered on Thursday with 2 cans. Lettuce roots are shallow, so check again in 2 days.', tags: ['Composted in February', 'Next sowing due today'] },
+  { n: 'Bed 4', x: 0, y: 550, crop: 'Beetroot*', st: 'fine', g: 'beet', plant: 22, rows: 4, gap: 12, drill: ['var(--art-leaf-deep)', 'var(--art-beet)'], days: 3, why: 'A good soak on Wednesday. About 3 days until it needs water.', tags: ['Composted in February'] },
+  { n: 'Bed 5', x: 340, y: 550, crop: 'French beans*', st: 'today', g: 'bean', plant: 36, rows: 2, gap: 20, days: 0, why: 'Beans are flowering and setting pods, the stage when water matters most. It needs about 30 litres, or 3 cans.', tags: ['Pea and bean family', 'Picking since 6 July'] },
+  { n: 'Bed 6', x: 680, y: 550, crop: 'Purple sprouting broccoli ‘Claret’', st: 'fine', g: 'psb', plant: 66, rows: 2, gap: 60, days: 3, why: 'Deep roots and a compost mulch. About 3 days until it needs water.', tags: ['Limed in February', 'Cabbage family, net against butterflies'] },
+  { n: 'Bed 7', x: 0, y: 730, crop: 'Carrots*', st: 'fine', g: 'carrot', plant: 16, rows: 5, gap: 8, drill: ['var(--art-leaf-deep)', 'var(--art-leaf-lime)'], mesh: 1, days: 3, why: 'Under mesh against carrot fly. Watered on Wednesday.', tags: ['Covered with mesh', 'No manure'] },
+  { n: 'Bed 8', x: 340, y: 730, crop: 'Leek ‘Musselburgh’', st: 'wet', g: 'leek', plant: 22, rows: 4, gap: 18, drill: ['var(--art-sage-deep)', 'var(--art-silver)'], days: 5, why: 'Planted deep in June and watered in yesterday. About 5 days until it needs water.', tags: ['Manured in November', 'Onion family'] },
+  { n: 'Bed 9', x: 680, y: 730, crop: 'Empty, free until spring', st: 'fine', empty: 1, days: 6, why: 'Early potatoes came out on Tuesday. Leeks, kale or a green manure would follow well here.', tags: ['Manured in November', 'Potato family this year'] },
+  { n: 'Rhubarb', x: 1030, y: 0, w: 200, h: 410, crop: 'Rhubarb', st: 'fine', g: 'rhubarb', plant: 96, cols: 2, grid: [100, 100], days: 5, why: 'Big leaves shade the soil. Stop pulling stalks by the end of July.', tags: ['Manured in December', 'Perennial'] },
+  { n: 'Strawberries', x: 1030, y: 490, w: 200, h: 360, crop: 'Strawberries', st: 'soon', g: 'strawberry', plant: 40, grid: [45, 42], days: 1, why: 'Fruiting has finished. Water tomorrow, then cut back the old leaves and peg down runners.', tags: ['Straw mulch', 'Perennial, third year'] },
+];
+const trees = [
+  { n: 'Apple tree', g: 'apple', x: 120, y: 125, r: 200, k: 2.5, why: 'The canopy is about 4 m across. Roots reach about 5 m and take roughly 50 litres a day in this weather. Beds 1, 2 and 4 are inside the root zone.' },
+  { n: 'Plum or gage tree', g: 'plum', x: 460, y: 125, r: 150, k: 2.5, why: 'Roots reach about 3.75 m. Beds 2 and 3 sit at the edge of the root zone.' },
+  { n: 'Plum or gage tree', g: 'plum', x: 690, y: 125, r: 150, k: 2.5, why: 'Roots reach about 3.75 m. Bed 3 sits at the edge of the root zone.' },
+];
+
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || map).appendChild(e); return e; }
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const KEY = { stroke: 'var(--map-key)', 'stroke-width': 1.2 * PX, 'stroke-linejoin': 'miter' };
+
+// Ground marks are printed marks, not noise: a few tufts, flecks and scallops in a second ink.
+const defs = el('defs', {});
+defs.innerHTML = `
+<pattern id="grass" width="90" height="90" patternUnits="userSpaceOnUse"><rect width="90" height="90" fill="var(--map-grass)"/><path d="M12 22l4-11 3 11M58 64l4-11 3 11M70 20l3-8M26 62l3-9" stroke="var(--map-grass-shade)" stroke-width="3.2" fill="none" stroke-linecap="round"/></pattern>
+<pattern id="chip" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="var(--map-woodchip)"/><path d="M8 10l11 4M38 8l9 7M14 40l10-4M40 46l12 3M26 24l8 5M54 28l5-7M6 56l8 3" stroke="color-mix(in srgb, var(--map-woodchip) 55%, var(--map-timber))" stroke-width="4" stroke-linecap="round"/></pattern>
+<pattern id="hedge" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="var(--map-hedge)"/><path d="M4 20a13 13 0 0 1 26 0M34 50a13 13 0 0 1 26 0M-26 50a13 13 0 0 1 26 0" stroke="color-mix(in srgb, var(--map-hedge) 72%, var(--map-grass))" stroke-width="5" fill="none" stroke-linecap="round"/></pattern>
+<pattern id="mesh" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 18L18 0M0 0l18 18" stroke="var(--map-plate)" stroke-width="1.3" opacity="0.38"/></pattern>
+<pattern id="twine" width="${10 * PX}" height="${10 * PX}" patternUnits="userSpaceOnUse"><rect width="${5 * PX}" height="${10 * PX}" fill="var(--map-key)"/><rect x="${5 * PX}" width="${5 * PX}" height="${10 * PX}" fill="var(--map-plate)"/></pattern>
+<symbol id="g-parsnip-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-31.2 23.6L0 0L-32.6 -21.1M4.3 -38.6L0 0L30.3 -24M33.6 19.7L0 0L3.1 39.3" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20.7 25L-16.3 12.3L-29.7 13M-31.3 -10.4L-16.5 -10.7L-22.3 -24.3M-3.4 -33.8L2.5 -22.6L10.7 -32.3M21.5 -26.5L17.5 -13.9L30.7 -14.9M32 9.1L17.1 10L23.5 23.5M11.4 32.9L1.6 20.5L-6.2 34.2M0 0L-22.1 -0.5M0 0L27.5 7.7" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-parsnip-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-43.8 -10L0 0L-4.2 -39.6M33.7 -28.5L0 0L43.5 9.7M7.9 45.9L0 0L-25.8 28.7" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-41.5 0L-26.2 -6L-37.4 -17.9M-10.4 -32L-2.4 -22.4L3.5 -33.5M21.7 -29.9L17.4 -14.7L33.1 -16.4M37.3 -0.9L22.3 5L33.4 16.7M17.3 40.1L4.6 26.8L-3 43.6M-16.6 29.2L-14.8 16.5L-27.2 19.6M0 0L-11 -18.8M0 0L15.6 16" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-parsnip-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-33.7 -24L0 0L-0.6 -43.6M41.3 -16.9L0 0L35 14.1M-2.6 43.7L0 0L-38.8 15.3" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-31.9 -12.4L-17 -12.1L-22.2 -26M-9.1 -37.6L-0.4 -25L8 -37.8M33.3 -24.2L23.7 -9.7L40.7 -6.1M35 5.4L20.9 8.4L29 20.3M5.8 37.7L-1.5 25.3L-10.2 36.8M-28.7 20.2L-20.2 8L-34.8 4.7M0 0L-5.8 -22.7M0 0L10.3 25" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-onion-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M2 2.8Q-18.7 3.7 -39.4 5M2 2.8Q-7.4 -15.1 -21.9 -29.2M2 2.8Q11.9 -12.6 20.3 -28.8M2 2.8Q16.6 16.3 34.9 24M2 2.8Q0 21.5 -4.1 40" fill="none" stroke="var(--art-shadow)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/><path d="M0 0Q5.7 16.8 36.6 23.6Q14 4 0 0Q-8.7 12.2 -6.8 41.3Q6.3 14.6 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-15.1 -7 -46 2.5Q-14.3 8.1 0 0Q0.1 -17.8 -26.5 -35.5Q-12 -8.7 0 0Q13.8 -7 20.3 -35.2Q0.7 -14.6 0 0" fill="var(--art-sage-light)"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="#c98a3c"/></symbol>
+<symbol id="g-onion-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M2 2.8Q-14.1 14.8 -29 28.3M2 2.8Q-14.9 -7.7 -34.1 -12.9M2 2.8Q-0.3 -16.1 -1.3 -35.1M2 2.8Q19.4 0.3 34.8 -8.2M2 2.8Q11.3 20.7 15.5 40.4" fill="none" stroke="var(--art-shadow)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/><path d="M0 0Q15.1 6.3 36.4 -12.2Q10.3 -8.1 0 0Q0.2 15 15 41.8Q14.5 9.9 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-16.5 2.4 -34.4 28.3Q-6.8 14.2 0 0Q-8.6 -15.2 -40.1 -17.5Q-14.7 -1.2 0 0Q5.8 -14.1 -3.6 -42.1Q-9.4 -12.8 0 0" fill="var(--art-sage-light)"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="#c98a3c"/></symbol>
+<symbol id="g-onion-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M2 2.8Q21.4 5.3 40.3 10.5M2 2.8Q7.2 20.2 13.8 37.2M2 2.8Q-12.5 14.1 -28.5 23.3M2 2.8Q-11.6 -9.3 -26.2 -20M2 2.8Q10.1 -14.9 18.7 -32.4" fill="none" stroke="var(--art-shadow)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/><path d="M0 0Q12.4 8.8 42.6 8.5Q15.4 -6.1 0 0Q-3.7 14.9 13.1 38.2Q10.7 10 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-14.4 2 -33.9 22.8Q-5.9 14.6 0 0Q-4.7 -14.7 -31.3 -25.4Q-14.3 -2.9 0 0Q12.5 -9.4 18.5 -39.1Q-1.2 -15.9 0 0" fill="var(--art-sage-light)"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="#c98a3c"/></symbol>
+<symbol id="g-lettuce-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M32.6 -17.5Q54.5 -9.9 36.7 5Q48.7 23.4 26.8 25.6Q26.9 50 6.6 36.4Q-8.4 61.9 -16 33.3Q-39 40.9 -32.6 17.5Q-56.5 10.3 -36.7 -5Q-50.7 -24.4 -26.8 -25.6Q-28.6 -53.2 -6.6 -36.4Q7.8 -58 16 -33.3Q36.9 -38.6 32.6 -17.5" fill="#8fbf5a"/><path d="M25.5 -5.1Q44.5 8.8 21.6 14.4Q24.1 36 5.1 25.5Q-9.1 46.2 -14.4 21.6Q-36.3 24.3 -25.5 5.1Q-44.7 -8.8 -21.6 -14.4Q-23.2 -34.7 -5.1 -25.5Q9.5 -48.2 14.4 -21.6Q41.7 -27.9 25.5 -5.1" fill="var(--art-leaf-bright)"/><path d="M15.7 3.2Q23.3 20.8 5 15.2Q-6.6 31.7 -10.6 11.9Q-33.1 10.9 -15.7 -3.2Q-24.3 -21.7 -5 -15.2Q6.5 -31.2 10.6 -11.9Q28.5 -9.4 15.7 3.2" fill="var(--art-leaf-lime)"/><path d="M6.4 -2.8Q15.2 6 2.8 6.4Q-6 15 -6.4 2.8Q-14.4 -5.7 -2.8 -6.4Q6.6 -16.6 6.4 -2.8" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-lettuce-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M32.2 18.3Q36.2 39.7 15.2 33.7Q6.2 56 -7.5 36.2Q-29.5 51.8 -27.4 24.9Q-51.3 23.2 -36.8 4.1Q-59.3 -12.2 -32.2 -18.3Q-36.1 -39.6 -15.2 -33.7Q-6.5 -58.8 7.5 -36.2Q27.3 -48 27.4 -24.9Q50.8 -23 36.8 -4.1Q58.1 12 32.2 18.3" fill="#8fbf5a"/><path d="M17.8 18.9Q14.8 38.8 -0.8 26Q-19.9 44.3 -18.9 17.8Q-46.6 17.7 -26 -0.8Q-41.2 -18.5 -17.8 -18.9Q-15.4 -40.4 0.8 -26Q20.5 -45.6 18.9 -17.8Q47.1 -17.9 26 0.8Q45.8 20.6 17.8 18.9" fill="var(--art-leaf-bright)"/><path d="M5.6 15Q-5.6 33.1 -10.2 12.3Q-28.3 10.5 -15.8 -2.7Q-22.8 -18.9 -5.6 -15Q5 -29.1 10.2 -12.3Q33 -12.2 15.8 2.7Q23.7 19.6 5.6 15" fill="var(--art-leaf-lime)"/><path d="M5.8 4Q3.2 17.7 -4 5.8Q-16.2 2.9 -5.8 -4Q-3.2 -17.4 4 -5.8Q16 -2.9 5.8 4" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-lettuce-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M7.7 -36.2Q26.9 -46.6 27.5 -24.8Q55.6 -24.8 36.8 -3.9Q56.6 12 32.1 18.5Q39.3 43.6 15.1 33.8Q5.8 54.7 -7.7 36.2Q-30.9 53.7 -27.5 24.8Q-56 25 -36.8 3.9Q-58.1 -12.3 -32.1 -18.5Q-41.4 -45.9 -15.1 -33.8Q-6.6 -62.3 7.7 -36.2" fill="#8fbf5a"/><path d="M12.6 -22.7Q38.4 -30.6 25 -7.2Q48.6 5.5 22.7 12.6Q27.5 34.5 7.2 25Q-5.1 44.9 -12.6 22.7Q-34.6 27.5 -25 7.2Q-44.9 -5.1 -22.7 -12.6Q-31.4 -39.5 -7.2 -25Q4.8 -42.6 12.6 -22.7" fill="var(--art-leaf-bright)"/><path d="M12.6 -9.9Q34.4 -4.9 14.8 6Q19.8 25.4 2.2 15.8Q-12.4 30.7 -12.6 9.9Q-31.6 4.5 -14.8 -6Q-20.6 -26.4 -2.2 -15.8Q11.5 -28.4 12.6 -9.9" fill="var(--art-leaf-lime)"/><path d="M2 -6.7Q15.3 -8.1 6.7 2Q7.6 14.2 -2 6.7Q-16.4 8.7 -6.7 -2Q-7.8 -14.6 2 -6.7" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-lettuce-young-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-2.4 -3.2A7 7 53.1 1 0 6 8A7 7 53.1 1 0 -2.4 -3.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C-14.6 -18.2 -19.6 12.6 0 0C14.6 18.2 19.6 -12.6 0 0" fill="var(--art-leaf-lime)"/></symbol>
+<symbol id="g-lettuce-young-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-2.4 -3.2A7 7 53.1 1 0 6 8A7 7 53.1 1 0 -2.4 -3.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C-5.6 22.6 21.9 7.9 0 0C5.6 -22.6 -21.9 -7.9 0 0" fill="var(--art-leaf-lime)"/></symbol>
+<symbol id="g-lettuce-young-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-2.4 -3.2A7 7 53.1 1 0 6 8A7 7 53.1 1 0 -2.4 -3.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C7.3 22.2 22.8 -4.9 0 0C-7.3 -22.2 -22.8 4.9 0 0" fill="var(--art-leaf-lime)"/></symbol>
+<symbol id="g-beet-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.3 -24.4A35.9 35.9 53.1 1 0 24.8 33A35.9 35.9 53.1 1 0 -18.3 -24.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C55.6 36.5 61.3 -27 0 0C-9 59.9 49.3 34.1 0 0" fill="var(--art-leaf-deep)"/><path d="M0 0C-69.2 -4.1 -39.8 52.5 0 0C-32.4 -57.7 -66.4 -3.8 0 0C54.7 -39 -3.1 -65.9 0 0" fill="var(--art-leaf)"/><path d="M0 0Q-12.5 6.4 -22.3 16.5M0 0Q-12.5 -5.1 -24.9 -10.7M0 0Q4.5 -12.8 7.5 -26.1" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 0Q17.6 1.1 35.1 3.2M0 0Q5.8 14.2 12.4 28.1M0 0Q-17.4 5.3 -31.7 16.5M0 0Q-14.9 -9 -29.5 -18.6M0 0Q8.4 -15.4 14.8 -31.8" fill="none" stroke="#a23a5a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-beet-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.3 -24.4A35.9 35.9 53.1 1 0 24.8 33A35.9 35.9 53.1 1 0 -18.3 -24.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C44 40.6 55.1 -22.2 0 0C-28.7 61.6 35 60.7 0 0" fill="var(--art-leaf-deep)"/><path d="M0 0C-11.8 -63 -60.1 -21.5 0 0C60 -24.8 11.5 -66.2 0 0C-60 -8.7 -37 50.8 0 0" fill="var(--art-leaf)"/><path d="M0 0Q-9.7 -8.5 -19.7 -16.7M0 0Q5.8 -12.2 14 -22.9M0 0Q-10 7.3 -21.2 12.4" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 0Q-10.7 -12.8 -21.7 -25.3M0 0Q9.6 -14.6 22.5 -26.4M0 0Q14.8 3 29.7 5.3M0 0Q2.3 18.3 0.5 36.7M0 0Q-14.1 7.5 -29.6 11.5" fill="none" stroke="#a23a5a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-beet-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.3 -24.4A35.9 35.9 53.1 1 0 24.8 33A35.9 35.9 53.1 1 0 -18.3 -24.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C41.5 45.1 58.4 -16.4 0 0C-30.9 52.6 32.8 54.6 0 0" fill="var(--art-leaf-deep)"/><path d="M0 0C60 -29.8 9 -67.9 0 0C-61.9 -10.1 -37.7 48.9 0 0C-2.2 -60.9 -57.2 -28.7 0 0" fill="var(--art-leaf)"/><path d="M0 0Q5.6 -12.8 13 -24.6M0 0Q-10.9 6 -21.2 12.9M0 0Q-9.3 -8.5 -15.8 -19.3" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 0Q9.6 -15.2 21.5 -28.7M0 0Q14.9 4.7 30.1 8.3M0 0Q1.8 16.1 -1 32.1M0 0Q-15.2 5.3 -29.6 12.2M0 0Q-10.4 -12.5 -16.3 -27.8" fill="none" stroke="#a23a5a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-bean-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M11 8.8C42.4 39.9 52.1 -7.2 11 8.8C4.3 52.5 48.1 32.7 11 8.8M-1.9 14C-13.4 61.5 36.9 43.8 -1.9 14C-47.1 32.6 -3.3 62.9 -1.9 14" fill="var(--art-leaf)"/><path d="M-14.1 -0.9C-57.2 -8.3 -38.4 35.5 -14.1 -0.9C-33.4 -40.2 -57.8 0.8 -14.1 -0.9M-3.9 -13.5C-12.7 -63 -52.6 -25.6 -3.9 -13.5C30.9 -49.7 -22.8 -60 -3.9 -13.5M11.8 -7.6C54.2 -29 9.5 -55 11.8 -7.6C54 14 48.8 -37.4 11.8 -7.6M0.9 2.8C8.2 36.1 34.3 9.7 0.9 2.8C-21.7 28.3 15 33.9 0.9 2.8" fill="var(--art-leaf-bright)"/><path d="M-0.7 -2.9C-5.6 -36.5 -33.4 -12.1 -0.7 -2.9C23.5 -26.6 -12.5 -34.7 -0.7 -2.9" fill="var(--art-leaf-lime)"/><path d="M-20.5 21.9Q-30.1 17.7 -37.2 25.3M12.3 -27.4Q22.7 -26.5 26.9 -36" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10.6 2.9h0.1M11 -0.9h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-bean-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M13.5 3.9C58.1 22 48.2 -29.5 13.5 3.9C25.1 50.6 60.9 12.4 13.5 3.9M-1 14.1C-8.7 57.4 35.4 38.7 -1 14.1C-40.6 33.3 0.4 58 -1 14.1" fill="var(--art-leaf)"/><path d="M-13.8 2.8C-60.4 7.3 -28.6 47.2 -13.8 2.8C-44.8 -32.2 -58.4 16.9 -13.8 2.8M-7.3 -12.1C-29.3 -58.9 -59 -11 -7.3 -12.1C17.6 -57.4 -38.6 -53.3 -7.3 -12.1M10.1 -9.8C49.6 -40.6 -2 -58.4 10.1 -9.8C58.3 4 42.3 -48.2 10.1 -9.8M2.9 0.6C30.9 9.1 22.1 -21.5 2.9 0.6C12.5 28.2 32 3.1 2.9 0.6" fill="var(--art-leaf-bright)"/><path d="M-2.9 -0.9C-31.1 -12.8 -25.3 20.1 -2.9 -0.9C-9.8 -30.7 -33 -6.7 -2.9 -0.9" fill="var(--art-leaf-lime)"/><path d="M-23.3 -18.9Q-19.9 -28.7 -28 -35.2M21.5 20.9Q17.2 30.4 24.7 37.6" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 -8h0.1M-11 0.3h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-bean-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M0.8 14.1C-1.7 63.7 45.1 36.5 0.8 14.1C-40.8 41.3 8.7 63.1 0.8 14.1M14.1 1.1C58.4 9.1 39.4 -36.2 14.1 1.1C33.6 41.6 59.1 -0.3 14.1 1.1" fill="var(--art-leaf)"/><path d="M-12.6 6.3C-60 23.9 -15.7 56.7 -12.6 6.3C-54.7 -21.6 -55.3 33.4 -12.6 6.3M-11.5 -8.2C-49.8 -42.1 -58 13 -11.5 -8.2C-6.6 -59.1 -56 -33.4 -11.5 -8.2M7.8 -11.7C39.2 -49.7 -14.1 -55.9 7.8 -11.7C57 -8.6 30.6 -55.4 7.8 -11.7M-1.4 2.6C-20.3 30.4 16.3 31.2 -1.4 2.6C-35 3.7 -14.1 33.7 -1.4 2.6" fill="var(--art-leaf-bright)"/><path d="M1.1 -2.8C15.8 -30.3 -18.1 -27.4 1.1 -2.8C32.1 -7.1 9.8 -32.8 1.1 -2.8" fill="var(--art-leaf-lime)"/><path d="M-19.9 22.4Q-29.6 18.6 -36.5 26.4M15.9 -25.4Q26.1 -23.2 31.5 -32.1" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8.3 -7.2h0.1M9.5 5.5h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-psb-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C-12 83 77.1 20.9 0 0C-65.6 39.5 29.8 71.6 0 0C66.6 50.7 55.5 -61 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C-78.2 -29.3 -41.2 75.8 0 0C-23.6 -77.5 -81.4 14.4 0 0C43 -67.9 -63.8 -51.6 0 0C80.5 -20.2 -10.4 -86.3 0 0C-32.5 37.3 36.3 37.4 0 0C27.9 46.6 49.6 -26.5 0 0" fill="var(--art-sage)"/><path d="M0 0C-48.3 -21.6 -27.7 45.7 0 0C12.9 -53.3 -51.5 -16.3 0 0C51.3 -4.5 -2.4 -54.2 0 0M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0" fill="var(--art-sage-light)"/><path d="M4.6 6.6Q9.8 18.2 18.9 27.1M-2.6 7.6Q-5.7 18.9 -10.1 29.9M-7.5 2.7Q-19.5 8.6 -32.6 11.5M-6.8 -4.3Q-17.9 -10.1 -28 -17.6M-1.2 -7.9Q-4.1 -20 -4.9 -32.4M4.7 -6.5Q10.6 -18.5 20.2 -27.8M8 -0.8Q20.5 -1.3 32.9 -3.3" fill="none" stroke="var(--art-silver)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-psb-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C71.5 24 34.9 -70.3 0 0C24.5 76.3 77.2 -14.1 0 0C-45.8 70.4 62.7 53.4 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C-82.7 6.6 -8.6 83.1 0 0C-50.3 -66.7 -70.9 37.5 0 0C13.6 -81 -78.6 -22.4 0 0C70.4 -45.2 -34.2 -75.5 0 0C17.2 47.6 52.5 -11.2 0 0C-43.4 29 25 47.9 0 0" fill="var(--art-sage)"/><path d="M0 0C-37.2 -35.3 -39 37.7 0 0C20.4 -46.4 -50.6 -21.5 0 0C52.9 0.1 5.4 -50.8 0 0M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0" fill="var(--art-sage-light)"/><path d="M-5.7 5.6Q-15 15.1 -24.8 24M-7.8 -1.6Q-20 -6 -33 -6.5M-4.3 -6.7Q-10.8 -17.4 -17.7 -27.8M2.2 -7.7Q6.3 -20.1 9.5 -32.7M7.5 -2.9Q17.6 -8.8 29.2 -11.3M6.9 4Q16.9 11 27.8 16.2M1.2 7.9Q2.3 20.8 5.2 33.3" fill="none" stroke="var(--art-silver)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-psb-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C35.7 70.9 74.5 -23.4 0 0C-27.6 76.6 74.2 36.7 0 0C-79.9 23.7 8.3 80.6 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C-7.9 -83.7 -82.4 -1.1 0 0C60.7 -53.9 -38.4 -69.8 0 0C81.1 -2.4 14.1 -83 0 0C-66.3 -47.6 -58.8 61.5 0 0C47.4 23.7 25.2 -48.5 0 0C-2.9 53.8 54.3 6.5 0 0C-47.4 14.7 10.9 51.8 0 0" fill="var(--art-sage)"/><path d="M0 0C26.1 -41.2 -43.3 -29.9 0 0C-28.6 -45.2 -44.9 22.6 0 0M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0" fill="var(--art-sage-light)"/><path d="M-5.9 -5.4Q-14.7 -14.6 -24.8 -22.4M1.3 -7.9Q4.3 -20.5 5.4 -33.5M6.2 -5.1Q15.1 -15.1 26.5 -22.1M7.4 3Q18.4 8.4 30 12.3M2.9 7.4Q8.2 18.8 12.1 30.8M-4.3 6.7Q-12.6 16.9 -18.5 28.7M-8 0.5Q-20.8 3.6 -33.9 2.3" fill="none" stroke="var(--art-silver)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-carrot-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-38.8 -1.6L0 0L1.8 -42.4M39.1 -20.3L0 0L29.9 33.5M-23.6 30.6L0 0" fill="none" stroke="var(--art-leaf-deep)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-33.3 5.5L-22.8 -1L-32.7 -8.3M-5.8 -33.4L1 -22.4L8.6 -32.8M28.5 -23.5L21.9 -11.4L35.6 -9.8M34.6 24.2L17.8 19.9L20.1 37.1M-12.7 28.4L-11.9 15.4L-24.2 19.5M0 0L-14.7 -21.9M0 0L14.1 -20.3M0 0L11.7 17.6M0 0L-15.4 19.9" fill="none" stroke="var(--art-leaf-lime)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#e0842c"/></symbol>
+<symbol id="g-carrot-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-41.3 -19.2L0 0L4.3 -42M44.8 -3.5L0 0L10.7 44.8M-36.8 25.7L0 0" fill="none" stroke="var(--art-leaf-deep)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-38.8 -8.7L-23.8 -11.1L-31.6 -24.1M-5 -33.4L2.1 -20.2L11.7 -31.7M38.2 -12.4L25.1 -2L39.7 6.3M17.7 36.2L6.1 25.6L0.6 40.3M-27.1 29.3L-21.7 15.2L-36.8 15.4M0 0L-6.6 -25.6M0 0L26.6 -9M0 0L10.1 20.7M0 0L-26.2 3.9" fill="none" stroke="var(--art-leaf-lime)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#e0842c"/></symbol>
+<symbol id="g-carrot-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-33.7 -21L0 0L6.5 -40M46.8 3.1L0 0L7.8 40.4M-28.7 29.7L0 0" fill="none" stroke="var(--art-leaf-deep)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30.4 -10.3L-17.3 -10.8L-22.6 -22.8M-2.9 -34.3L3.4 -20.6L13.7 -31.5M39.1 -6.4L25.2 1.7L37.9 11.5M13.9 31.5L4.2 21.8L-1.1 34.4M-16.6 28.2L-14.2 14.7L-27.7 17.5M0 0L-4.2 -27.5M0 0L23.6 -7.5M0 0L6.5 22.6M0 0L-20.3 12.4" fill="none" stroke="var(--art-leaf-lime)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#e0842c"/></symbol>
+<symbol id="g-leek-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M25.1 -13A27.9 10.5 143.5 1 0 -19.7 20.2A27.9 10.5 143.5 1 0 25.1 -13" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q-11 5.6 -17.4 24.8Q4.6 16.5 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-13.1 -5.1 -29.1 9.1Q-7.4 13.1 0 0Q14.4 -2.4 19 -23.6Q-0.4 -14.3 0 0Q14.8 8.4 26.1 -11.3Q7.3 -9 0 0" fill="#629b88"/><path d="M0 0Q-10 3.8 -20.4 6.4M0 0Q6.7 -8.2 13.3 -16.5M0 0Q10.4 -0.9 18.3 -7.9" fill="none" stroke="var(--art-sage-light)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.5 0A4.5 4.5 0 1 0 4.5 0A4.5 4.5 0 1 0 -4.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-leek-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-8.8 -21.8A27.9 10.5 65.8 1 0 14.2 29A27.9 10.5 65.8 1 0 -8.8 -21.8" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q3.8 10.8 20.1 20.5Q17.3 -2.6 0 0Q-9.7 11.1 2.6 28.2Q9.2 9.4 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-3 -11.3 -19 -22.6Q-17.6 0.9 0 0Q6.5 -11.6 -5.5 -27.5Q-12.1 -7.9 0 0" fill="#629b88"/><path d="M0 0Q-9.4 -5.6 -13.3 -15.8M0 0Q-2.6 -9.5 -3.9 -19.3" fill="none" stroke="var(--art-sage-light)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.5 0A4.5 4.5 0 1 0 4.5 0A4.5 4.5 0 1 0 -4.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-leek-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-7.2 -22.5A27.9 10.5 69.2 1 0 12.6 29.7A27.9 10.5 69.2 1 0 -7.2 -22.5" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q2 11.8 18.5 22.2Q16.6 -0.3 0 0Q-11.7 12.6 3.8 30.5Q7.2 10.3 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-2 -12 -19.2 -20.8Q-15.9 0.9 0 0Q13 -10.6 -0.9 -28.3Q-6 -10 0 0" fill="#629b88"/><path d="M0 0Q-8.4 -5.8 -13.5 -14.6M0 0Q2.8 -10 -0.6 -19.8" fill="none" stroke="var(--art-sage-light)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.5 0A4.5 4.5 0 1 0 4.5 0A4.5 4.5 0 1 0 -4.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-rhubarb-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-21.2 -28.3A41.2 41.2 53.1 1 0 28.2 37.6A41.2 41.2 53.1 1 0 -21.2 -28.3" fill="var(--art-shadow)" opacity="0.22"/><path d="M49.3 8.8C12.5 -57.9 -7.7 54.9 49.3 8.8M16.5 44C47.8 -15.2 -51.9 22.1 16.5 44" fill="var(--art-leaf-deep)"/><path d="M-41.1 25.3C28.1 49.5 -29.9 -44.8 -41.1 25.3M-39.6 -28.6C-36 42 26.2 -43.8 -39.6 -28.6M8.6 -46.8C-49.5 -12.7 54 6.3 8.6 -46.8" fill="var(--art-leaf)"/><path d="M29.6 -8.7L15.8 2.8L24.8 18.4M21.2 20.2L5.5 14.6L-2.7 29.2M-15.8 25.3L-13.2 8.1L-29.7 2.7M-30.4 -6.3L-14.2 -10.3L-15.4 -26.9M-7.5 -29L3 -16.3L17.3 -24.5" fill="none" stroke="var(--art-leaf-bright)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M31.6 5.6L0 0L10.6 28.4M-26.3 16.2L0 0L-26.1 -18.9M5.6 -30.6L0 0" fill="none" stroke="#b8334b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-rhubarb-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-21.2 -28.3A41.2 41.2 53.1 1 0 28.2 37.6A41.2 41.2 53.1 1 0 -21.2 -28.3" fill="var(--art-shadow)" opacity="0.22"/><path d="M12.3 45.4C49.8 -11 -53.1 16.9 12.3 45.4M47.5 -6.8C-4.2 -52.4 10.9 53.5 47.5 -6.8" fill="var(--art-leaf-deep)"/><path d="M-35.8 33.9C37.4 42.1 -40.6 -40.2 -35.8 33.9M-37.7 -30.5C-34.5 40.9 37 -47.2 -37.7 -30.5M7.1 -46.7C-52.1 -10.6 53.5 5.5 7.1 -46.7" fill="var(--art-leaf)"/><path d="M19.3 22L4.1 15L-5.5 28.7M-10.3 28.6L-11.4 10.8L-29.1 8.8M-29 -6L-11.6 -9.4L-11.9 -27.2M-8.7 -28.1L2.4 -15.6L16.7 -24.3M25.2 -16.6L16.3 -2.3L28.8 8.9" fill="none" stroke="var(--art-leaf-bright)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.9 29.2L0 0L-22.8 21.7M-23.8 -19.3L0 0L4.6 -30.1M30.9 -4.4L0 0" fill="none" stroke="#b8334b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-rhubarb-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-21.2 -28.3A41.2 41.2 53.1 1 0 28.2 37.6A41.2 41.2 53.1 1 0 -21.2 -28.3" fill="var(--art-shadow)" opacity="0.22"/><path d="M12.2 45.1C51.3 -11.5 -51.1 16.3 12.2 45.1M47.4 2.8C4.8 -51.7 -1.7 57.5 47.4 2.8" fill="var(--art-leaf-deep)"/><path d="M-42.1 22.3C25 51.2 -26.2 -45.6 -42.1 22.3M-31 -35.4C-43.5 33.9 35.5 -35.3 -31 -35.4M27.2 -37.5C-38.8 -31.8 45.1 29.1 27.2 -37.5" fill="var(--art-leaf)"/><path d="M19.1 21.9L4 14.9L-5.5 28.5M-17.1 24L-13.5 7.2L-29.4 0.7M-27.1 -11.8L-10.6 -12.1L-8.1 -28.4M5.3 -28.5L9.3 -12.8L25.5 -13.9M27 -11.6L15.1 0.9L25.4 14.7" fill="none" stroke="var(--art-leaf-bright)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.9 29L0 0L-26.9 14.3M-20.2 -23L0 0L17.6 -24.3M30.3 1.8L0 0" fill="none" stroke="#b8334b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-strawberry-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.9 -25.2A37 37 53.1 1 0 25.5 33.9A37 37 53.1 1 0 -18.9 -25.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M13.6 6.5C42 2.4 20.4 -21.3 13.6 6.5C33.2 40 52 0.9 13.6 6.5C-3.9 29.2 28.1 31.3 13.6 6.5" fill="var(--art-leaf-deep)"/><path d="M-11.3 13.7C-14.3 44.9 16.5 28.2 -11.3 13.7C-52 25.7 -15.4 55.9 -11.3 13.7C-30.8 -10.8 -41.3 22.6 -11.3 13.7M-13.1 -9.9C-46.8 -11.6 -27.3 20.7 -13.1 -9.9C-28 -53 -58.7 -12.1 -13.1 -9.9C12.3 -32 -24.1 -41.7 -13.1 -9.9M12 -15.4C14.2 -48.8 -18.2 -30 12 -15.4C55.1 -29.6 14.9 -60.7 12 -15.4C33.6 10.2 43.8 -25.9 12 -15.4" fill="var(--art-leaf)"/><path d="M0 0C13.6 18.6 22.3 -5.7 0 0C-16.4 26.5 18.4 25.1 0 0C-22.7 -3.9 -12.1 19.6 0 0C-13.3 -18.8 -22.4 5.3 0 0C16.9 -26.2 -18 -25.4 0 0C22.6 4.3 12.4 -19.4 0 0" fill="var(--art-leaf-bright)"/><path d="M0.8 15.2h0.1M-20.7 -2.9h0.1M10.8 -10h0.1" fill="none" stroke="var(--art-white)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.8 15.2h0.1M-20.7 -2.9h0.1M10.8 -10h0.1" fill="none" stroke="var(--art-yellow)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-strawberry-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.9 -25.2A37 37 53.1 1 0 25.5 33.9A37 37 53.1 1 0 -18.9 -25.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M12.3 15.1C42.3 24.2 31.9 -9.4 12.3 15.1C16.2 57.4 53 27.3 12.3 15.1C-15.6 29.4 15.2 46.3 12.3 15.1" fill="var(--art-leaf-deep)"/><path d="M-12.3 -10.2C-40.7 -13.2 -25.6 15 -12.3 -10.2C-23 -47.4 -50.8 -14.2 -12.3 -10.2C10.2 -27.9 -20.2 -37.7 -12.3 -10.2M13 -9.5C23.3 -38 -9.6 -29.7 13 -9.5C54 -11 26.9 -48.1 13 -9.5C25.3 18.2 43.3 -10.6 13 -9.5M-10.3 11.2C-14.9 41.5 16.1 26.8 -10.3 11.2C-50.6 20.8 -16.5 52.2 -10.3 11.2C-28 -13.8 -40.1 18.3 -10.3 11.2" fill="var(--art-leaf)"/><path d="M0 0C-12.3 -19.4 -22.6 4.2 0 0C18.1 -25.3 -16.7 -26.3 0 0C22.4 5.4 13.4 -18.7 0 0C7.1 21.9 23 1.6 0 0C-23.8 20 9.7 29.6 0 0C-20.3 -10.8 -17.6 14.8 0 0" fill="var(--art-leaf-bright)"/><path d="M14 -21.6h0.1M10.8 20h0.1M-14.1 5.5h0.1" fill="none" stroke="var(--art-white)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 -21.6h0.1M10.8 20h0.1M-14.1 5.5h0.1" fill="none" stroke="var(--art-yellow)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-strawberry-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-18.9 -25.2A37 37 53.1 1 0 25.5 33.9A37 37 53.1 1 0 -18.9 -25.2" fill="var(--art-shadow)" opacity="0.22"/><path d="M17.9 4.6C48.9 -6.4 19.2 -28.3 17.9 4.6C47.5 38 59.9 -10.4 17.9 4.6C3.2 34.1 39.8 29.2 17.9 4.6M-2.9 18.4C9.9 46 27.4 16.8 -2.9 18.4C-31.1 48.4 14.4 55.7 -2.9 18.4C-31.3 7.4 -23.7 40.6 -2.9 18.4" fill="var(--art-leaf-deep)"/><path d="M-16.9 -4.4C-45.6 5.6 -18.3 25.9 -16.9 -4.4C-44 -35.4 -55.7 9.2 -16.9 -4.4C-3.2 -31.6 -36.9 -27.3 -16.9 -4.4M3.5 -15C-7.1 -43.2 -26.5 -15.7 3.5 -15C33.5 -42.7 -10.9 -53.1 3.5 -15C30.8 -2.2 25.6 -35.5 3.5 -15" fill="var(--art-leaf)"/><path d="M0 0C-23 -0.9 -9.4 21 0 0C-10.5 -29.3 -31.1 -1.2 0 0C17.2 -15.3 -7.8 -21.6 0 0C20.2 11 17.7 -14.6 0 0C-3.5 30.9 27.4 14.8 0 0C-22.2 6.1 -2.6 22.9 0 0" fill="var(--art-leaf-bright)"/><path d="M-10.3 -18.7h0.1M15.2 -0.6h0.1M-21 15.5h0.1" fill="none" stroke="var(--art-white)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10.3 -18.7h0.1M15.2 -0.6h0.1M-21 15.5h0.1" fill="none" stroke="var(--art-yellow)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-apple-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M-31.9 19.8Q-57.8 6.2 -35.4 -12.6Q-41.7 -42.1 -12.2 -35.6Q7.2 -61 20.2 -31.7Q53.4 -33.2 37.4 -4Q56.9 20.2 26.5 26.7Q21.1 61.3 -4.4 37.3Q-31.1 48.9 -31.9 19.8" fill="var(--art-leaf-deep)"/><path d="M-30.8 -3Q-44 -28 -15.8 -30Q5.4 -57.5 14.6 -24Q42.6 -11.8 18.3 6.7Q16.5 39.7 -9.8 19.7Q-39.2 25.9 -30.8 -3" fill="var(--map-canopy)"/><path d="M-21.2 -19.4Q-18.7 -38.6 -6 -24Q13.1 -21.5 -1.3 -8.8Q-3.1 13 -16.6 -4.2Q-38.4 -5.9 -21.2 -19.4" fill="var(--art-leaf-bright)"/><path d="M-12.1 9.4h0.1M-12 -16.8h0.1M9.6 -30.3h0.1M37 -12.2h0.1M7.5 15.3h0.1M5.5 35.7h0.1" fill="none" stroke="#cb3f37" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-apple-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M-37.6 -0.2Q-56.1 -27.4 -23.3 -29.5Q-12.1 -54.5 8.6 -36.6Q38.8 -48 34 -16.1Q60.7 0.3 33.8 16.5Q39.8 50.5 8.2 36.7Q-13.1 56 -23.6 29.3Q-59.2 28.1 -37.6 -0.2" fill="var(--art-leaf-deep)"/><path d="M-28.5 -17.4Q-28.8 -50.2 -1.3 -32.2Q29.4 -42.2 21.2 -11Q38.8 14.5 7.9 17Q-11.3 45.5 -22.8 13Q-49.7 2.4 -28.5 -17.4" fill="var(--map-canopy)"/><path d="M-16.9 -23.9Q-4.3 -39.6 -1.5 -19.7Q11.7 -7.8 -5.7 -4.3Q-18.5 12.3 -21.1 -8.5Q-37.7 -21.3 -16.9 -23.9" fill="var(--art-leaf-bright)"/><path d="M-34.4 -16.2h0.1M-18.8 -27.4h0.1M22.6 -14.3h0.1M20.4 16.1h0.1M7.2 17.7h0.1M-18.6 34h0.1" fill="none" stroke="#cb3f37" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-apple-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M2.1 -37.5Q29.5 -53.3 30.7 -21.7Q61.6 -10.4 36.1 10.4Q48.2 43.1 14.4 34.7Q-3.4 60.7 -18.2 32.9Q-48 34 -37.1 6.3Q-54.1 -15.6 -28 -25.1Q-22 -53.3 2.1 -37.5" fill="var(--art-leaf-deep)"/><path d="M7.8 -29.3Q40.7 -28 21.2 -1.4Q29.4 29.5 -1.2 20Q-25.6 32.7 -28.4 5.3Q-50 -14.3 -22.9 -25.1Q-11.2 -54.2 7.8 -29.3" fill="var(--map-canopy)"/><path d="M-1.2 -19.2Q12.1 -6.4 -6.2 -4Q-19.9 11.9 -21.4 -9Q-36.9 -22.5 -16.4 -24.2Q-3.5 -37.8 -1.2 -19.2" fill="var(--art-leaf-bright)"/><path d="M12.9 -14.7h0.1M30.8 4.1h0.1M10 13.1h0.1M-8.6 22.8h0.1M-18.2 9.2h0.1M-11.5 -23h0.1" fill="none" stroke="#cb3f37" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-plum-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M-37.4 -3.9Q-53.7 -33.1 -20.3 -31.7Q-7.7 -63.3 12.1 -35.6Q38.1 -38.7 35.4 -12.7Q60.8 6.3 32 19.7Q31.6 49.4 4.5 37.3Q-18.9 55.4 -26.4 26.8Q-57.8 20.7 -37.4 -3.9" fill="var(--art-leaf-deep)"/><path d="M-27.3 -19.7Q-22.2 -47.2 1.2 -31.8Q32.4 -38.4 21.5 -8.4Q37.6 19.3 5.6 18.1Q-15.9 42.6 -24.6 11.2Q-56.3 -1.6 -27.3 -19.7" fill="var(--map-canopy)"/><path d="M-15.9 -24.4Q-2.5 -37.1 -1 -18.7Q15.2 -4 -6.7 -3.8Q-20.3 9.5 -21.6 -9.5Q-34 -22.8 -15.9 -24.4" fill="var(--art-leaf-bright)"/><path d="M-15.4 -15.1h0.1M-13 -20.8h0.1M24 -14.5h0.1M20.3 0.9h0.1M-2.7 18.5h0.1M-11.9 18.6h0.1" fill="none" stroke="#7b4b94" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-plum-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M-28.1 25Q-59 16.8 -37.1 -6.4Q-51.9 -37 -18.1 -33Q-3.2 -60 14.5 -34.7Q45.2 -40.2 36.2 -10.3Q64.2 11.1 30.6 21.8Q26.4 48 2 37.5Q-24.4 58.5 -28.1 25" fill="var(--art-leaf-deep)"/><path d="M-29.9 1.4Q-50.7 -22.3 -19.7 -27.8Q-3.6 -54.3 11.3 -27Q39.6 -19.4 20.1 2.6Q24.2 35.7 -5.3 20.2Q-34.6 33 -29.9 1.4" fill="var(--map-canopy)"/><path d="M-22 -17.7Q-23.4 -38.2 -7.7 -24.8Q11.5 -25.5 -0.6 -10.5Q-0.8 6.9 -14.8 -3.4Q-34.1 -2.7 -22 -17.7" fill="var(--art-leaf-bright)"/><path d="M-25.3 15.2h0.1M-20.5 -10.6h0.1M4.5 -29.9h0.1M25.5 -19.9h0.1M17.6 12.6h0.1M9.9 33.1h0.1" fill="none" stroke="#7b4b94" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-plum-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-24.7 -32.9A54.1 43.2 53.1 1 0 40.2 53.6A54.1 43.2 53.1 1 0 -24.7 -32.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M26.7 -26.5Q54.3 -18.8 37.3 4.3Q46.4 29.4 19.9 31.9Q6.2 56.5 -12.5 35.4Q-45.9 45.5 -35.5 12.3Q-64 -7.4 -31.8 -20.1Q-33.4 -53.6 -4.1 -37.4Q19.7 -55.6 26.7 -26.5" fill="var(--art-leaf-deep)"/><path d="M20.1 -15Q40.3 7 11.4 14.7Q-3.2 41.5 -19.5 15.7Q-48.1 9.5 -30 -13.5Q-35.1 -45.3 -5.5 -32.4Q21.2 -44.2 20.1 -15" fill="var(--map-canopy)"/><path d="M-0.4 -11.1Q2.3 9.7 -14.2 -3.2Q-35.1 -0.5 -22.2 -17.1Q-23.6 -35.6 -8.3 -25Q13.2 -28.1 -0.4 -11.1" fill="var(--art-leaf-bright)"/><path d="M17.2 -21.6h0.1M19.9 21.6h0.1M-12.7 28.3h0.1M-25.9 2.9h0.1M-34.9 -6.1h0.1M4.3 -38.2h0.1" fill="none" stroke="#7b4b94" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-i-parsnip-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M43.3 -12.9L0 0L19.7 32.2M-20.1 41.1L0 0L-46.7 0M-27.8 -34.7L0 0L12.1 -36.7" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.7 -18.2L20.9 -6.2L35.7 -1.6M23.4 24.3L11.5 18.8L10.9 31.9M-7.5 37.5L-9.9 20.3L-25 29M-38.7 9.9L-23.9 0L-38.7 -10M-32.6 -25.7L-16.6 -20.8L-18 -37.4M2.7 -33.7L6.6 -19.8L18 -28.6M0 0L21.4 4.8M0 0L-20.5 -12" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-i-parsnip-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M-25.7 -31.3L0 0L6.9 -39.6M43.9 -14.7L0 0L30.5 31.3M-7.3 45.5L0 0L-38.4 11.4" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-27.9 -20.1L-12.8 -15.6L-14.3 -31.3M-2.4 -31.9L3.3 -19.2L13 -29.2M33.9 -20.6L24.3 -8.1L39.4 -3.9M29.4 18.4L15.1 15.5L17.7 29.8M3.2 38.8L-3.8 23.6L-15.3 35.8M-31 18.3L-21 6.2L-36 1.5M0 0L0.8 -23.7M0 0L3.3 23.7" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-i-parsnip-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-15.1 -20.1A30.1 30.1 53.1 1 0 21 28A30.1 30.1 53.1 1 0 -15.1 -20.1" fill="var(--art-shadow)" opacity="0.12"/><path d="M1.8 -40.7L0 0L36.7 -19.8M35.5 26.4L0 0L2.7 42.4M-38 17.1L0 0L-38.9 -20.4" fill="none" stroke="var(--art-leaf-deep)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-7.3 -37.9L1.1 -24.2L10.6 -37.1M29.2 -26.4L21.5 -11.6L38.1 -10M31.8 13.9L17.7 13.2L22.4 26.5M10.8 33L1.3 20.7L-6.6 34.1M-28.1 20.3L-21.5 9.7L-33.9 7.5M-36.7 -9.5L-21.4 -11.2L-28.7 -24.7M0 0L16.4 -21.2M0 0L-18.2 19.8" fill="none" stroke="var(--art-leaf-lime)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0" fill="#f4e9c8"/></symbol>
+<symbol id="g-i-bean-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M3 13.8C8.4 62.2 49.4 28.5 3 13.8C-32.9 46.6 18.4 60 3 13.8M13.3 4.7C59.8 27 52.6 -28.7 13.3 4.7C22.6 55.5 63.4 16.9 13.3 4.7" fill="var(--art-leaf)"/><path d="M-12 7.4C-51.4 26.1 -10.9 51 -12 7.4C-50.4 -13.5 -46.7 33.9 -12 7.4M-8.7 -11.1C-35.8 -54.5 -59.4 -4 -8.7 -11.1C10.5 -58.6 -44.2 -47.9 -8.7 -11.1M5.4 -13C27.3 -53.6 -22.7 -49.6 5.4 -13C51.1 -19.1 18.4 -57.2 5.4 -13" fill="var(--art-leaf-bright)"/><path d="M-1.9 2.3C-25.5 25.3 9.5 33.2 -1.9 2.3C-34.4 -3.2 -20.2 29.8 -1.9 2.3M1.7 -2.5C21.2 -25.9 -11.8 -29.9 1.7 -2.5C32.1 -0.5 15.9 -29.5 1.7 -2.5" fill="var(--art-leaf-lime)"/><path d="M-28.5 9.3Q-34.9 1.1 -44.8 4.4M26.6 -13.8Q34.3 -6.7 43.5 -11.6" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 -10.8h0.1M4.7 9.9h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-i-bean-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M13.2 4.8C56.6 26.1 50.3 -26.1 13.2 4.8C21.5 52.4 60 16.6 13.2 4.8M2.9 13.8C8 61.3 48.4 28.5 2.9 13.8C-32.5 45.8 17.8 59.2 2.9 13.8" fill="var(--art-leaf)"/><path d="M-12.4 6.7C-59 25.9 -13.9 57.1 -12.4 6.7C-55.3 -19.8 -54 35.1 -12.4 6.7M-9.3 -10.6C-38.4 -51.6 -58.6 -0.7 -9.3 -10.6C6.8 -58.2 -46.2 -44.6 -9.3 -10.6M8.6 -11.2C40.5 -44.8 -9.1 -54 8.6 -11.2C54.5 -5.1 32.9 -50.7 8.6 -11.2M2.9 0.7C31.3 10.5 23.4 -21.3 2.9 0.7C11.7 29.4 32.7 4.4 2.9 0.7" fill="var(--art-leaf-bright)"/><path d="M-2.9 -0.9C-29.9 -13 -24.9 18.8 -2.9 -0.9C-8.9 -29.9 -31.8 -7.1 -2.9 -0.9" fill="var(--art-leaf-lime)"/><path d="M-25.8 -15.4Q-23.8 -25.6 -32.7 -30.9M28.9 7.9Q29.8 18.3 39.8 21" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 -10.6h0.1M-10.9 1.6h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-i-bean-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-19.8 -26.4A38.5 38.5 53.1 1 0 26.5 35.3A38.5 38.5 53.1 1 0 -19.8 -26.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M5.5 13C18.8 55.8 50.1 18.3 5.5 13C-21.4 48.8 27.4 52.1 5.5 13M13.9 -2.4C59.5 -5.3 29.7 -45.2 13.9 -2.4C43.1 32.8 57.9 -14.8 13.9 -2.4" fill="var(--art-leaf)"/><path d="M-11.3 8.5C-51.7 32.8 -5.5 55.3 -11.3 8.5C-54.7 -9.9 -45.7 40.7 -11.3 8.5M-11.6 -8.1C-47.8 -39.6 -55.1 12.2 -11.6 -8.1C-7.4 -55.9 -53.6 -31.4 -11.6 -8.1M2.6 -13.9C16.7 -61.6 -35.3 -46.2 2.6 -13.9C49.5 -30.5 6.4 -63.5 2.6 -13.9M-0.8 2.9C-13.4 33.5 22 26.8 -0.8 2.9C-33 10.7 -6.8 35.5 -0.8 2.9" fill="var(--art-leaf-bright)"/><path d="M0.8 -2.9C12.8 -33.6 -22.4 -26.4 0.8 -2.9C32.7 -11.2 6.2 -35.4 0.8 -2.9" fill="var(--art-leaf-lime)"/><path d="M-19.5 22.8Q-29.2 19.1 -36 27M19.5 -22.8Q29.2 -19.2 35.9 -27.1" fill="none" stroke="#7fae52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-11 -1h0.1M10.8 2.1h0.1" fill="none" stroke="var(--art-cream)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-i-lettuce-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M-19.9 -31.2Q-14.1 -54.7 2.3 -36.9Q21.7 -54.9 23.6 -28.5Q45.5 -29 35.8 -9.2Q54 3.3 34.4 13.6Q45.6 37.7 19.9 31.2Q14.2 54.9 -2.3 36.9Q-21.7 54.9 -23.6 28.5Q-45.4 28.9 -35.8 9.2Q-64.3 -4 -34.4 -13.6Q-47.3 -39 -19.9 -31.2" fill="#8fbf5a"/><path d="M-6.9 -25.1Q5.5 -44.9 12.8 -22.6Q38.9 -30.3 25.1 -6.9Q47.2 5.8 22.6 12.8Q30 38.4 6.9 25.1Q-5.7 46.2 -12.8 22.6Q-34.6 27 -25.1 6.9Q-46.3 -5.7 -22.6 -12.8Q-30.8 -39.5 -6.9 -25.1" fill="var(--art-leaf-bright)"/><path d="M2.1 -15.9Q21.3 -27.7 14.8 -6.1Q30.8 4.1 12.7 9.7Q12.4 30 -2.1 15.9Q-21.3 27.7 -14.8 6.1Q-33.2 -4.4 -12.7 -9.7Q-11.7 -28.4 2.1 -15.9" fill="var(--art-leaf-lime)"/><path d="M-3.2 -6.2Q5.1 -16.1 6.2 -3.2Q16.5 5.2 3.2 6.2Q-4.9 15.5 -6.2 3.2Q-17.8 -5.6 -3.2 -6.2" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-i-lettuce-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M22.4 29.5Q18.1 52 0.8 37Q-16.6 55 -21.1 30.4Q-50.5 38.3 -34.9 12.2Q-54.8 1.1 -35.4 -10.7Q-45.9 -31.9 -22.4 -29.5Q-19.8 -57 -0.8 -37Q17.4 -57.6 21.1 -30.4Q51 -38.7 34.9 -12.2Q59.1 -1.2 35.4 10.7Q51.3 35.7 22.4 29.5" fill="#8fbf5a"/><path d="M9 24.4Q-2 50.4 -10.9 23.6Q-32.4 29.9 -24.4 9Q-42.4 -1.7 -23.6 -10.9Q-30.5 -33.1 -9 -24.4Q1.9 -46.8 10.9 -23.6Q35.9 -33.1 24.4 -9Q47.6 1.9 23.6 10.9Q30.6 33.2 9 24.4" fill="var(--art-leaf-bright)"/><path d="M-0.8 16Q-17.8 27.6 -14.2 7.3Q-32.4 -1.6 -13.4 -8.7Q-15 -29.2 0.8 -16Q16.8 -26 14.2 -7.3Q34.5 1.7 13.4 8.7Q13.5 26.3 -0.8 16" fill="var(--art-leaf-lime)"/><path d="M3.7 5.9Q-3.8 16.8 -5.9 3.7Q-16.3 -3.7 -3.7 -5.9Q3.7 -16.2 5.9 -3.7Q15.5 3.5 3.7 5.9" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-i-lettuce-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.6 -27.4A40 40 53.1 1 0 27.4 36.6A40 40 53.1 1 0 -20.6 -27.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M34.6 -13.2Q56.9 -2.9 35.7 9.7Q51.1 33.4 23.2 28.8Q19.9 52.1 1.9 37Q-15.6 57.7 -20.2 31Q-43.6 35.1 -34.6 13.2Q-63.8 3.2 -35.7 -9.7Q-47.2 -30.8 -23.2 -28.8Q-22.1 -57.9 -1.9 -37Q16 -59 20.2 -31Q50.3 -40.6 34.6 -13.2" fill="#8fbf5a"/><path d="M25.9 -1.8Q40.5 13.7 19.6 17.1Q20.6 41.5 1.8 25.9Q-13.6 40.3 -17.1 19.6Q-44.6 22.1 -25.9 1.8Q-42.6 -14.4 -19.6 -17.1Q-21.4 -43.1 -1.8 -25.9Q13.3 -39.4 17.1 -19.6Q40 -19.8 25.9 -1.8" fill="var(--art-leaf-bright)"/><path d="M15.1 5.2Q22.1 25.6 3 15.7Q-10.5 30.3 -12.1 10.5Q-34 6.5 -15.1 -5.2Q-20.5 -23.6 -3 -15.7Q10.7 -30.8 12.1 -10.5Q29.3 -5.6 15.1 5.2" fill="var(--art-leaf-lime)"/><path d="M6.7 -1.9Q15.1 8.4 1.9 6.7Q-9 16.2 -6.7 1.9Q-16.3 -9.1 -1.9 -6.7Q8.3 -15 6.7 -1.9" fill="var(--art-leaf-pale)"/></symbol>
+<symbol id="g-i-leek-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M22.6 40.9A42.3 16 242 1 0 -17.2 -33.7A42.3 16 242 1 0 22.6 40.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q9.3 10.9 32.7 17.1Q16.7 -3.3 0 0Q-1.3 18.6 18 42.3Q13.4 12.3 0 0Q-15.2 11.8 -2.7 35.7Q0.8 13 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-10.5 -10 -34.3 -18.2Q-18 4.1 0 0Q-1.5 -17 -22.2 -36.3Q-15.2 -8.7 0 0Q14.2 -11.8 3.4 -36.2Q-1.8 -13.3 0 0" fill="#629b88"/><path d="M0 0Q-13.5 -3.5 -24 -12.8M0 0Q-8.1 -12.5 -15.6 -25.4M0 0Q5.2 -12.3 2.4 -25.4" fill="none" stroke="var(--art-sage-light)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-i-leek-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-38.6 -5.4A42.3 16 12.2 1 0 44 12.6A42.3 16 12.2 1 0 -38.6 -5.4" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q15.1 0.7 37.4 -12.2Q10.1 -14.6 0 0Q13.9 8.9 42.2 10.6Q17.8 -6.6 0 0Q2 16.1 24.9 26.6Q13.6 5.2 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q-13.8 1 -36.1 10.7Q-9.3 16.4 0 0Q-14.3 -10.9 -44.4 -10.2Q-17.9 4.7 0 0Q-1.9 -17.6 -27.2 -25.9Q-12.9 -6 0 0" fill="#629b88"/><path d="M0 0Q-11.5 7.6 -25.2 7.5M0 0Q-15.6 -3.1 -31.1 -7.2M0 0Q-7.6 -11.1 -19 -18.1" fill="none" stroke="var(--art-sage-light)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-i-leek-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-31.2 28.9A42.3 16 323.3 1 0 36.6 -21.7A42.3 16 323.3 1 0 -31.2 28.9" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0Q15.2 6.4 38.1 -6.5Q12.5 -9.4 0 0Q-8.3 11.1 -17.2 33.7Q6 18.3 0 0" fill="var(--art-sage-deep)"/><path d="M0 0Q10.1 -10.7 12.9 -35.2Q-4.9 -16.1 0 0Q18.3 -1.7 33.1 -26.8Q8.3 -14.2 0 0Q-19 -0.2 -35.5 24.5Q-9.9 13 0 0Q-15.5 -9.2 -38.1 5.9Q-13 6.6 0 0" fill="#629b88"/><path d="M0 0Q2.9 -12.9 9 -24.7M0 0Q12.7 -8 23.2 -18.8M0 0Q-13.8 6.6 -24.8 17.1M0 0Q-13.8 -0.6 -26.7 4.2" fill="none" stroke="var(--art-sage-light)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6.5 0A6.5 6.5 0 1 0 6.5 0A6.5 6.5 0 1 0 -6.5 0" fill="var(--art-cream)"/></symbol>
+<symbol id="g-i-psb-0" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C67.1 51.2 59 -57.4 0 0C-22.2 72.3 71.2 33.9 0 0C-80.6 12.4 8.3 81.4 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C-55.3 -60.1 -65.6 47.1 0 0C25.7 -81.3 -72.6 -37.2 0 0C74.9 -16.1 -4.5 -77.9 0 0C10.1 51.2 52.8 -3.4 0 0" fill="var(--art-sage)"/><path d="M0 0C-2.4 -53.6 -51.9 3.1 0 0C52.2 -6.5 -2 -50.3 0 0C-51 5.2 3.3 49.6 0 0" fill="var(--art-sage-light)"/><path d="M-12 -0.4Q-21.1 -13.1 -5.7 -10.6Q0.7 -22.3 6.3 -10.2Q19.8 -10.6 12 0.4Q18.6 11.5 5.7 10.6Q-0.7 21.5 -6.3 10.2Q-21 11.2 -12 -0.4" fill="#7b4b94"/><path d="M-8 -2.6h0.1M2 -7.5h0.1M2.5 0.9h0.1" fill="none" stroke="var(--art-white)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/></symbol>
+<symbol id="g-i-psb-1" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C42 64.1 70.2 -36.2 0 0C-30.1 76.6 68.5 40.2 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C79.6 -2.9 10 -80.4 0 0C-80 14.8 -2.1 82.5 0 0C-35.9 -74.3 -73.5 30.8 0 0C35.7 -70.3 -64.4 -49.7 0 0C42 31.2 31.7 -44.7 0 0C-33.9 40.1 35.2 37.8 0 0" fill="var(--art-sage)"/><path d="M0 0C-40.3 -32.8 -32.4 37.8 0 0C31.7 -43.9 -41 -30.7 0 0" fill="var(--art-sage-light)"/><path d="M8.6 -8.4Q22.7 -5.8 11.5 3.3Q18.1 18.6 2.9 11.6Q-6.9 24.5 -8.6 8.4Q-21.9 5.5 -11.5 -3.3Q-16.8 -17.2 -2.9 -11.6Q6.7 -23.7 8.6 -8.4" fill="#7b4b94"/><path d="M2.1 -7.3h0.1M1 2.2h0.1M-8 -2.7h0.1" fill="none" stroke="var(--art-white)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/></symbol>
+<symbol id="g-i-psb-2" viewBox="-50 -50 100 100" overflow="visible"><path d="M-20.8 -27.7A40.3 40.3 53.1 1 0 27.6 36.8A40.3 40.3 53.1 1 0 -20.8 -27.7" fill="var(--art-shadow)" opacity="0.22"/><path d="M0 0C-66.4 54.8 44.1 71.2 0 0C72.9 32.5 44.3 -67 0 0C10.3 79.6 76.9 -3 0 0" fill="var(--art-sage-deep)"/><path d="M0 0C-73.5 -33.3 -40.3 72.4 0 0C-11.9 -77.1 -79.2 6 0 0C69.6 -44.8 -38.7 -74.6 0 0C-3.2 54.2 52.7 8 0 0" fill="var(--art-sage)"/><path d="M0 0C-53.3 -10 -12.9 50.4 0 0C8.2 -55.5 -51.7 -11.6 0 0C51.7 7.9 10.9 -49.8 0 0" fill="var(--art-sage-light)"/><path d="M-2.7 11.7Q-16.1 17.3 -11.5 3.5Q-21.3 -4.9 -8.8 -8.2Q-7.5 -24.3 2.7 -11.7Q17.6 -18.9 11.5 -3.5Q23.9 5.5 8.8 8.2Q7.5 24.2 -2.7 11.7" fill="#7b4b94"/><path d="M-3.3 2.9h0.1M-7.4 -5.6h0.1M3.9 -3.8h0.1" fill="none" stroke="var(--art-white)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/></symbol>
+`;
+
+// The plot, on white like a printed plan, with a ruled boundary.
+el('rect', { x: 0, y: 0, width: 1520, height: 850, fill: 'url(#grass)', ...KEY, 'stroke-width': 2 * PX });
+el('rect', { x: 0, y: 356, width: 996, height: 494, fill: 'url(#chip)' });
+for (const [x, y, w, h] of [[1480, 0, 40, 850], [1320, 0, 160, 200], [1380, 690, 100, 160]]) {
+  el('rect', { x: x + 14, y: y + 18, width: w, height: h, fill: 'var(--map-shadow)' });
+  el('rect', { x, y, width: w, height: h, fill: 'url(#hedge)' });
+}
+el('circle', { cx: 1400, cy: 300, r: 30, fill: 'var(--map-timber)', ...KEY });
+el('circle', { cx: 1400, cy: 300, r: 17, fill: 'none', ...KEY });
+el('circle', { cx: 1400, cy: 300, r: 6, fill: 'var(--map-key)' });
+
+// A bed's name is on a plant label. Its water state is the block at the label's end.
+function plate(g, x, y, text, st) {
+  const h = 20 * PX, w = (text.length * 6.6 + 12) * PX;
+  el('rect', { x, y, width: w + (st ? h : 0), height: h, fill: 'var(--map-plate)', ...KEY }, g);
+  const t = el('text', { class: 'plate-text', x: x + 6 * PX, y: y + 14.4 * PX, 'font-size': 12.5 * PX }, g); t.textContent = text;
+  if (!st) return;
+  const solid = st === 'today' || st === 'soon';
+  el('rect', { x: x + w, y, width: h, height: h, fill: solid ? MOIST[st] : 'var(--map-plate)', ...KEY }, g);
+  const s = 15 * PX, u = el('use', { href: '#i-drop-' + DROP[st], x: x + w + (h - s) / 2, y: y + (h - s) / 2, width: s, height: s, fill: 'none', 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, g);
+  u.style.stroke = u.style.color = st === 'today' ? 'var(--on-alert)' : st === 'soon' ? 'var(--on-caution)' : 'var(--water)';
+}
+
+const gBeds = el('g', {}), plates = [];
+for (const b of beds) {
+  const w = b.w || 300, h = b.h || 120, T = 5;
+  const g = el('g', { class: 'bed', tabindex: 0, role: 'button', 'aria-label': `${b.n}, ${b.crop}, ${WORD[b.st]}` }, gBeds);
+  const outline = (grow, extra) => b.poly
+    ? el('polygon', { points: b.poly.map(([px, py]) => [px + (px ? grow : -grow), py + (py ? grow : -grow)].join(',')).join(' '), ...extra }, g)
+    : el('rect', { x: b.x - grow, y: b.y - grow, width: w + grow * 2, height: h + grow * 2, ...extra }, g);
+  outline(0, { fill: 'var(--map-shadow)', transform: 'translate(7 9)' });
+  // Built things have square corners and a ruled edge: boards, then soil.
+  outline(0, { fill: 'var(--map-timber)', ...KEY });
+  b.soilEl = outline(-T, { fill: SOIL[b.st] });
+  const gg = el('g', { class: 'glyphs', 'pointer-events': 'none' }, g);
+  const put = (id, cx, cy, size) => el('use', { href: `#g-${id}-${Math.floor(rnd() * 3)}`, x: cx - size / 2, y: cy - size / 2, width: size, height: size }, gg);
+  if (b.grid) {
+    const [dx, dy] = b.grid, nx = Math.floor((w - 20) / dx), ny = Math.floor((h - 20) / dy);
+    for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) put(b.g, b.x + (w - (nx - 1) * dx) / 2 + c * dx + rnd() * 6 - 3, b.y + (h - (ny - 1) * dy) / 2 + r * dy + rnd() * 6 - 3, b.plant * (0.9 + rnd() * 0.2));
+  } else if (b.g && b.plant / PX < 11.5) {
+    // Too small to draw each plant: draw the drills, as a cropping plan does.
+    const rs = (h - 2 * T) / b.rows, [deep, pale] = b.drill;
+    for (let r = 0; r < b.rows; r++) {
+      const y = b.y + T + rs * (r + 0.5), ends = { x1: b.x + T + 12, x2: b.x + w - T - 12, y1: y, y2: y };
+      el('line', { ...ends, stroke: deep, 'stroke-width': b.plant * 0.6, 'stroke-linecap': 'round' }, gg);
+      el('line', { ...ends, stroke: pale, 'stroke-width': b.plant * 0.2, 'stroke-dasharray': `${b.gap * 0.5} ${b.gap * 0.5}` }, gg);
+    }
+  } else if (b.g) {
+    const rs = (h - 2 * T) / b.rows;
+    for (let r = 0; r < b.rows; r++) for (let x = b.x + T + b.gap / 2 + (r % 2 && b.gap > 40 ? b.gap / 2 : 0), i = 0; x < b.x + w - T - b.gap / 3; x += b.gap, i++)
+      put(b.g2 && x > b.x + w * 0.55 ? b.g2 : b.g, x + rnd() * 2 - 1, b.y + T + rs * (r + 0.5) + rnd() * 2 - 1, b.plant * (0.9 + rnd() * 0.2));
+  }
+  if (b.mesh) el('rect', { x: b.x + T, y: b.y + T, width: w - 2 * T, height: h - 2 * T, fill: 'url(#mesh)', 'pointer-events': 'none' }, g);
+  if (b.empty) el('rect', { x: b.x + 16, y: b.y + 16, width: w - 32, height: h - 32, fill: 'none', stroke: 'var(--map-plate)', 'stroke-width': 1.6 * PX, 'stroke-dasharray': `${6 * PX} ${5 * PX}`, 'pointer-events': 'none' }, g);
+  // Selection is a string line pegged at the corners, the way a bed is marked out.
+  const s = el('g', { class: 'string', 'pointer-events': 'none' }, g), o = 9;
+  const line = (extra) => b.poly
+    ? el('polygon', { points: b.poly.map(([px, py]) => [px + (px ? o : -o), py + (py ? o : -o)].join(',')).join(' '), fill: 'none', ...extra }, s)
+    : el('rect', { x: b.x - o, y: b.y - o, width: w + 2 * o, height: h + 2 * o, fill: 'none', ...extra }, s);
+  line({ stroke: 'var(--map-plate)', 'stroke-width': 4 * PX });
+  line({ stroke: 'var(--map-key)', 'stroke-width': 2 * PX, 'stroke-dasharray': `${5 * PX} ${4 * PX}` });
+  for (const [px, py] of b.poly ? b.poly.map(([px, py]) => [px + (px ? o : -o), py + (py ? o : -o)]) : [[b.x - o, b.y - o], [b.x + w + o, b.y - o], [b.x + w + o, b.y + h + o], [b.x - o, b.y + h + o]])
+    el('rect', { x: px - 4 * PX, y: py - 4 * PX, width: 8 * PX, height: 8 * PX, fill: 'var(--map-key)', stroke: 'var(--map-plate)', 'stroke-width': 1.5 * PX }, s);
+  plates.push([(b.poly ? 0 : b.x) + T + 3 * PX, (b.poly ? 255 : b.y) + T + 3 * PX, b.n, b.st]);
+  g.addEventListener('click', () => pick(b, g));
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(b, g); });
+  b.g_ = g;
+}
+
+// Root zones show when a tree is chosen, and always on the Moisture layer.
+for (const t of trees) el('circle', { class: 'zone', cx: t.x, cy: t.y, r: t.r * t.k, fill: 'none', stroke: 'var(--water)', 'stroke-width': 2 * PX, 'stroke-dasharray': `${7 * PX} ${5 * PX}`, 'pointer-events': 'none' });
+for (const t of trees) {
+  const g = el('g', { class: 'bed', tabindex: 0, role: 'button', 'aria-label': t.n });
+  el('use', { href: `#g-${t.g}-${t.x % 3}`, x: t.x - t.r, y: t.y - t.r, width: t.r * 2, height: t.r * 2 }, g);
+  el('circle', { cx: t.x, cy: t.y, r: t.r, fill: 'transparent' }, g);
+  g.addEventListener('click', () => pickTree(t));
+}
+
+// Names go on last, so a canopy never hides one.
+const gPlates = el('g', { 'pointer-events': 'none' });
+for (const p of plates) plate(gPlates, ...p);
+
+// North point and scale bar, as on a printed plan.
+const north = el('g', { transform: 'translate(1290 760)' });
+el('path', { d: 'M0-40L15 22L0 10L-15 22z', fill: 'var(--map-key)', stroke: 'var(--map-plate)', 'stroke-width': 1.2 * PX, 'stroke-linejoin': 'round' }, north);
+const nt = el('text', { class: 'scale-text', x: 0, y: 58, 'text-anchor': 'middle', 'font-size': 12 * PX, stroke: 'var(--map-plate)', 'stroke-width': 3 * PX, 'paint-order': 'stroke' }, north); nt.textContent = 'N';
+const bar = el('g', { transform: 'translate(1040 440)' });
+el('rect', { x: 0, y: 0, width: 200, height: 6 * PX, fill: 'var(--map-plate)', ...KEY }, bar);
+el('rect', { x: 0, y: 0, width: 100, height: 6 * PX, fill: 'var(--map-key)' }, bar);
+for (const [x, s] of [[0, '0'], [100, '1'], [200, '2 m']]) { const t = el('text', { class: 'scale-text', x, y: 19 * PX, 'text-anchor': x ? (x === 200 ? 'end' : 'middle') : 'start', 'font-size': 12 * PX, stroke: 'var(--map-plate)', 'stroke-width': 3 * PX, 'paint-order': 'stroke' }, bar); t.textContent = s; }
+
+const sheet = document.getElementById('sheet');
+const ic = (id) => `<svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg>`;
+const stamp = (st) => `<span class="stamp ${st}">${ic('drop-' + DROP[st])}${WORD[st]}</span>`;
+function clear() { document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel')); phone.classList.remove('zones'); }
+function pick(b, g) {
+  clear(); g.classList.add('sel');
+  const until = b.days === 0 ? 'Water today.' : b.days === 1 ? 'Water tomorrow.' : `About ${b.days} days until it needs water.`;
+  sheet.innerHTML = `<div class="grab"></div><div class="row"><div><h2>${b.n}</h2><p class="facts">${b.size || ((b.w || 300) / 100).toFixed(1) + ' m × ' + ((b.h || 120) / 100).toFixed(1) + ' m'}. ${b.crop}.</p></div>${stamp(b.st)}</div>
+  <p class="reason"><b>${until}</b> ${b.why}</p><ul class="labels">${b.tags.map((t) => `<li class="label">${t}</li>`).join('')}</ul>
+  <div class="acts"><button class="act water">${ic('can')}Watered</button><button class="act">${ic('plant')}Plant</button><button class="act">${ic('log')}Log</button><button class="act">${ic('soil')}Condition</button></div>`;
+}
+function pickTree(t) {
+  clear(); phone.classList.add('zones');
+  sheet.innerHTML = `<div class="grab"></div><div class="row"><div><h2>${t.n}</h2><p class="facts">Canopy ${(t.r / 50).toFixed(0)} m across. Drag its edge to resize.</p></div><span class="stamp">In leaf</span></div><p class="reason">${t.why}</p><ul class="labels"><li class="label">Summer prune in August</li><li class="label">Dashed ring shows the root zone</li></ul>`;
+}
+document.getElementById('legend').innerHTML = ['wet', 'fine', 'soon', 'today'].map(stamp).join('');
+for (const c of document.querySelectorAll('.layers button[data-layer]')) c.addEventListener('click', () => {
+  for (const x of document.querySelectorAll('.layers button[data-layer]')) x.setAttribute('aria-pressed', x === c);
+  const m = c.dataset.layer === 'moist'; phone.classList.toggle('moist', m);
+  for (const b of beds) b.soilEl.setAttribute('fill', m ? MOIST[b.st] : SOIL[b.st]);
+});
+for (const c of document.querySelectorAll('.themes button')) c.addEventListener('click', () => {
+  for (const x of document.querySelectorAll('.themes button')) x.setAttribute('aria-pressed', x === c);
+  phone.dataset.theme = c.dataset.theme;
+});
+pick(beds[1], beds[1].g_);
+</script>
+</body>
+</html>
