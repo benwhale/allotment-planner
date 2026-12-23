@@ -1,14 +1,14 @@
 import { Sprout } from 'lucide-react';
 import { Screen, useExtensions, useToday } from '@/app/shell';
+import { formatDay } from '@/domain/reasons';
 import { EmptyState } from '@/ui/EmptyState';
-import { formatDate } from '@/ui/format';
 
 /** The frame of Today. Package U4 fills it; other features add cards through `todayCards`. */
 export function TodayScreen() {
   const today = useToday();
   const cards = useExtensions('todayCards');
   return (
-    <Screen title="Today" subtitle={formatDate(today)}>
+    <Screen title="Today" subtitle={formatDay(today)}>
       {cards.map(({ id, Component }) => (
         <Component key={id} />
       ))}

@@ -511,3 +511,49 @@ describe('settings', () => {
     await expect(repo.setSetting('theme', 'pink' as never)).rejects.toThrow();
   });
 });
+
+describe('weather cache', () => {
+  const day = {
+    key: '1.50,2.50:2027-04-10',
+    date: '2027-04-10',
+    kind: 'forecast' as const,
+    rainMm: 3,
+    et0Mm: 2.1,
+    tMinC: 1.2,
+    tMaxC: 11,
+    fetchedAt: 1,
+  };
+
+  it('keeps the hourly rain and the night, and replaces a day by its key', async () => {
+    const { db, repo } = testDb();
+    await repo.putWeatherDays([day]);
+    const fuller = {
+      ...day,
+      weatherCode: 61,
+      sunHours: 4.5,
+      rainByHourMm: Array.from({ length: 24 }, (_, h) => (h < 3 ? 1 : 0)),
+      night: { minC: 0.4, cloudPct: 20, windKmh: 5 },
+    };
+    await repo.putWeatherDays([fuller]);
+    expect(await db.weatherDays.toArray()).toEqual([fuller]);
+  });
+
+  it('rejects a part day of hourly rain and a part year of normals', async () => {
+    const { repo } = testDb();
+    await expect(repo.putWeatherDays([{ ...day, rainByHourMm: [1, 2] }])).rejects.toThrow();
+    const months = Array.from({ length: 12 }, () => 1);
+    const stats = {
+      key: '1.50,2.50',
+      computedAt: 1,
+      years: 1,
+      lastFrostDoy: [100],
+      firstFrostDoy: [null],
+      lastGrassFrostDoy: [120],
+    };
+    const normals = { tMinC: months, tMaxC: months, rainMm: months, et0Mm: months };
+    await repo.putClimateStats({ ...stats, normals });
+    await expect(
+      repo.putClimateStats({ ...stats, normals: { ...normals, rainMm: [1] } }),
+    ).rejects.toThrow();
+  });
+});

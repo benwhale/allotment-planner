@@ -208,7 +208,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** rotation checks and bed-condition rules. Delivers engines for R2 and R15.
 
-**Owns:** `src/domain/rotation/`, `src/domain/condition/`. **Needs:** F0.
+**Owns:** `src/domain/rotation/`, `src/domain/condition/`, and `src/domain/reasons/` (the shared wording of reasons and dates, which lands first in its own PR so that U3, U4 and U6 can use it). **Needs:** F0.
 
 **Acceptance**
 - History by bed and year from plantings, with multi-crop years handled.

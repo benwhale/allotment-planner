@@ -52,6 +52,18 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
   await expect(page).toHaveURL(/#\/plot$/);
 });
 
+test('on a wide screen the sheet is a panel beside the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/plot');
+  await beds(page).first().click();
+  const panel = page.getByRole('complementary', { name: 'Fruit bed' });
+  const left = (await panel.boundingBox())?.x ?? 0;
+  const row = await beds(page).first().boundingBox();
+  expect((row?.x ?? 0) + (row?.width ?? 0)).toBeLessThan(left);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});
+
 test('an address for something deleted closes the sheet', async ({ page }) => {
   await page.goto('./#/plot/bed/nothing');
   await expect(page).toHaveURL(/#\/plot$/);

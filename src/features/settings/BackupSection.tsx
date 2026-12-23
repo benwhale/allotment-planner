@@ -11,9 +11,11 @@ import {
   repo,
   useSetting,
 } from '@/db';
+import { yearOf } from '@/domain/dates';
+import { formatDay } from '@/domain/reasons';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/Dialog';
-import { formatAgo, formatDate, plural } from '@/ui/format';
+import { formatAgo, plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
 
 async function makeFile(): Promise<File> {
@@ -88,7 +90,9 @@ export function BackupSection() {
     }
   };
 
-  const exported = chosen && formatDate(chosen.exportedAt.slice(0, 10), today);
+  const date = chosen?.exportedAt.slice(0, 10) ?? today;
+  const exported =
+    yearOf(date) === yearOf(today) ? formatDay(date) : `${formatDay(date)} ${yearOf(date)}`;
 
   return (
     <div className="flex flex-col gap-3">

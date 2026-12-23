@@ -621,7 +621,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       await db.weatherDays.bulkPut(days.map((d) => withoutUndefined(WeatherDaySchema.parse(d))));
     },
     async putClimateStats(stats: ClimateStats): Promise<void> {
-      await db.climateStats.put(ClimateStatsSchema.parse(stats));
+      await db.climateStats.put(withoutUndefined(ClimateStatsSchema.parse(stats)));
     },
   };
 }

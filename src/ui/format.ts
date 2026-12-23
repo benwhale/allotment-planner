@@ -1,7 +1,9 @@
-/** Turns stored values into plain UK English (docs/02-design.md §5.4). */
-import { daysBetween, yearOf } from '../domain/dates';
+/**
+ * Lengths, sizes and counts in plain UK English (docs/02-design.md §5.4). Dates and reasons are
+ * worded by `domain/reasons`.
+ */
 import { areaM2, unrotatedBounds } from '../domain/geometry';
-import type { ISODate, Settings, Shape } from '../domain/types';
+import type { Settings, Shape } from '../domain/types';
 
 export type LengthUnit = Settings['lengthUnit'];
 
@@ -29,44 +31,6 @@ export function formatSize(shape: Shape, unit: LengthUnit = 'm'): string {
 
 export function formatArea(shape: Shape): string {
   return `${number(areaM2(shape), 1)} m²`;
-}
-
-const at = (date: ISODate) => new Date(`${date}T12:00:00Z`);
-const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-const weekday = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short' });
-const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short' });
-
-/** "Thu 14 May", with the year when it is not this one. */
-export function formatDate(date: ISODate, today?: ISODate): string {
-  const year = today && yearOf(date) !== yearOf(today) ? ` ${yearOf(date)}` : '';
-  return `${weekday.format(at(date))} ${day.format(at(date))}${year}`;
-}
-
-/** "Today", "Yesterday", "Tomorrow", then "Thu 14 May". */
-export function formatDay(date: ISODate, today: ISODate): string {
-  const days = daysBetween(today, date);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  if (days === -1) return 'Yesterday';
-  return formatDate(date, today);
-}
-
-/** For exact windows: "12 to 26 Mar", "28 Mar to 9 Apr". */
-export function formatRange(from: ISODate, to: ISODate): string {
-  if (from === to) return day.format(at(from));
-  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  return `${sameMonth ? Number(from.slice(8)) : day.format(at(from))} to ${day.format(at(to))}`;
-}
-
-/** For estimates: "late Jul to early Oct". */
-export function formatRoughRange(from: ISODate, to: ISODate): string {
-  const [a, b] = [roughly(from), roughly(to)];
-  return a === b ? a : `${a} to ${b}`;
-}
-
-function roughly(date: ISODate): string {
-  const d = Number(date.slice(8));
-  return `${d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late'} ${month.format(at(date))}`;
 }
 
 /** "3 days", "1 day". */

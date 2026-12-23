@@ -1,0 +1,51 @@
+/** Dates as people write them. Done by hand so that every device words them the same way. */
+import { daysBetween, monthOf, yearOf } from '../dates';
+import type { ISODate } from '../types';
+
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const WEEKDAYS = 'Mon Tue Wed Thu Fri Sat Sun'.split(' ');
+
+const month = (date: ISODate) => MONTHS[monthOf(date) - 1] ?? '';
+const day = (date: ISODate) => Number(date.slice(8));
+
+/** 'Thu 14 May' */
+export function formatDay(date: ISODate): string {
+  // 1 January 2024 was a Monday.
+  const weekday = ((daysBetween('2024-01-01', date) % 7) + 7) % 7;
+  return `${WEEKDAYS[weekday]} ${day(date)} ${month(date)}`;
+}
+
+/** 'Nov '26' */
+export function formatMonth(date: ISODate): string {
+  return `${month(date)} '${date.slice(2, 4)}`;
+}
+
+/** 'early Jul', 'mid Jul' or 'late Jul': as exact as an estimate deserves. */
+export function formatAbout(date: ISODate): string {
+  const part = day(date) <= 10 ? 'early' : day(date) <= 20 ? 'mid' : 'late';
+  return `${part} ${month(date)}`;
+}
+
+/** '12 to 26 Mar', '28 Mar to 4 Apr', or 'late Jul to early Oct' when `about` is set. */
+export function formatRange(
+  { from, to }: { from: ISODate; to: ISODate },
+  { about = false } = {},
+): string {
+  if (about) {
+    const [a, b] = [formatAbout(from), formatAbout(to)];
+    return a === b && yearOf(from) === yearOf(to) ? a : `${a} to ${b}`;
+  }
+  const end = `${day(to)} ${month(to)}`;
+  if (from === to) return end;
+  const sameMonth = yearOf(from) === yearOf(to) && monthOf(from) === monthOf(to);
+  return `${day(from)}${sameMonth ? '' : ` ${month(from)}`} to ${end}`;
+}
+
+/** 'today', 'tomorrow', 'in 9 days', 'yesterday', '3 days ago' */
+export function formatRelative(date: ISODate, today: ISODate): string {
+  const days = daysBetween(today, date);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}

@@ -168,7 +168,7 @@ Rotation groups use the Okabe–Ito set, each with a letter and a token:
 | chenopod | O | `--rot-chenopod` | `#56B4E9` |
 | perennial | P | `--rot-perennial` | `#555555` |
 | flexible | F | `--rot-flexible` | `#8A8F87` (hatched) |
-| green-manure | G | `--rot-green-manure` | `#7A9A3A` (stippled; mustard counts as brassica) |
+| green-manure | G | `--rot-green-manure` | `#7A9A3A` (stippled; mustard counts as brassica, clover and tares as legume) |
 
 Type: **Fraunces** (headings, large numerals) and **Figtree** (interface text, tabular numerals), both open-licence and self-hosted. Body text is 16 px minimum, labels 13 px minimum.
 
