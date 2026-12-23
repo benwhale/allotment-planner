@@ -78,7 +78,7 @@ const amount = (n: number) => (n < 1 ? Math.round(n * 10) / 10 : Math.round(n));
 const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
 /** Never rounds a reading up to a limit it has not reached. */
 const degreesBelow = (c: number, limit: number) =>
-  Math.round(c) < limit ? degrees(c) : `${Math.floor(c * 10) / 10} °C`;
+  Math.round(c) < Math.floor(limit) ? degrees(c) : `${Math.floor(c * 10) / 10} °C`;
 const inDays = (days: number) => (days <= 1 ? 'in the last day' : `in the last ${days} days`);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const on = (date: ISODate) => `on ${formatDay(date)}`;
@@ -93,7 +93,9 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'et':
       return `About ${amount(reason.mm)} mm used by sun, wind and plants ${inDays(reason.days)}`;
     case 'watered':
-      return `Watered ${on(reason.date)}, about ${plural(amount(reason.litres), 'litre')}`;
+      return amount(reason.litres) === 0
+        ? `Watered ${on(reason.date)}, less than a litre`
+        : `Watered ${on(reason.date)}, about ${plural(amount(reason.litres), 'litre')}`;
     case 'forecast-rain':
       return `About ${amount(reason.mm)} mm of rain expected ${on(reason.date)} (${Math.round(reason.probPct)}% likely)`;
     case 'tree':
@@ -131,7 +133,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return reason.note;
     case 'soil-temp':
       return reason.c < reason.needC
-        ? `Soil is ${degreesBelow(reason.c, reason.needC)} and needs to be at least ${degrees(reason.needC)}`
+        ? `Soil is ${degreesBelow(reason.c, reason.needC)} and needs to be at least ${Math.round(reason.needC * 10) / 10} °C`
         : `Soil is warm enough at ${degrees(reason.c)}`;
     case 'frost-risk':
       return reason.tMinC <= 0
@@ -165,7 +167,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
   }
 }
 
-/** Several reasons as one line: 'No rain in the last 9 days. Apple tree takes about 20% …' */
+/** Several reasons as one line: "No rain in the last 9 days. Mulch is holding water in." */
 export function describeReasons(reasons: readonly Reason[], names?: ReasonNames): string {
   return reasons
     .map((r) => describeReason(r, names).trim())

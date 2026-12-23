@@ -95,6 +95,7 @@ Rules that keep parallel threads from colliding:
    | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
 5. **World units are integer centimetres.** Display converts to metres.
+6. **Read crops through the catalogue.** `useCatalogue()` from `@/db` gives the built-in crops together with the user's own crops and varieties, with `crop(id)` and `variety(cropId, varietyId)`. Pure code takes the crops it needs as arguments. `searchCrops(catalogue.crops, text)` from `@/data/crops` is the one crop search: it knows other names, varieties, plurals and typing slips. Reading `builtInCrops` directly would miss what the user added.
 
 ## 4. Data model (the contract)
 
@@ -196,7 +197,7 @@ interface Planting extends SyncMeta {
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
   failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
   seed: number;                               // for stable glyph variation
-  needsConfirm?: boolean;                     // set when a smaller bed clipped its region
+  needsConfirm?: boolean;                     // "Check me": a smaller bed clipped its region, or its dates are a guess
   notes?: string;
 }
 type StageKey = 'sowIndoors' | 'prickOut' | 'hardenOff' | 'plantOut' | 'sowDirect'
@@ -252,7 +253,7 @@ interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: st
 interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODate; kind: 'observed' | 'forecast';
   rainMm: number; et0Mm: number; tMinC: number; tMaxC: number; rainProb?: number; gustKmh?: number;
   soilTemp6cmC?: number /* at 09:00 */; humidHours90?: number; weatherCode?: number /* WMO */; sunHours?: number;
-  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; today and the next two days only */;
+  rainByHourMm?: number[] /* 24 values, value h = rain from h:00 to h+1:00; past days that a forecast request covered, today and the next two days */;
   night?: { minC: number; cloudPct?: number; windKmh?: number } /* 18:00 the evening before to 09:00 on this date; mean cloud and wind */;
   fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
@@ -325,14 +326,16 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
 
-**Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* after the planting's first stage, so broccoli sown in April crops next spring. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
+**Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`, made shorter or longer by as much as the variety's own differs from the crop's; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* at least 60 days after the planting's first stage, so broccoli sown in late March for picking from 1 April crops next spring, not next week. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
+
+**Care jobs** count from the stage they name. A `sowDirect` job, such as thinning, is left out for plants raised indoors. A `plantOut` job on a crop sown where it grows counts from sowing. Jobs that depend on how far the crop has got, such as pinching out beans or drying off onions, count back from `firstHarvest` with a negative offset, so that they suit spring and autumn sowings alike.
 
 ### 4.6 Rules that go with the model
 
 - **Cover and mulch have history.** `Bed.cover` and `Bed.mulch` hold the current value for drawing. Whenever they change, `repo` also writes a dated `Amendment` (`covered` with `cover`, `uncovered`, `mulch` with `mulch`, `mulch-removed`). The water model reads the history from amendments, so changing a cover today does not rewrite the past. It works the other way too: adding, changing or removing a cover or mulch amendment sets the bed's current value from the latest line dated today or earlier. `repo.settleLedger()` runs when the app opens, so a line dated in the future takes effect when its day comes. Only `cloche`, `coldframe`, `polytunnel` and `greenhouse` block rain; `fleece` and `mesh` let it through.
 - **Plantings follow their bed.** Regions are bed-local, so moving, rotating or resizing a bed carries its plantings. Resizing a bed smaller than a region clips the region and sets `needsConfirm` on the planting; `repo` does this for every change to a bed's shape, including undo. In a bed that is not a rectangle the region becomes the largest rectangle still on the bed. A planting that lost all its ground becomes unplaced (`bedId: null`). The same trimming happens when a planting is brought back, or moved back, to a bed that has since changed. Each growth observation belongs to exactly one planting or tree.
 - **Status is derived.** `schedule.statusOf(planting, today)` returns `planned | sown | pricked-out | hardening | planted-out | harvesting | cleared | failed` from `actual` and `failed`.
-- **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method, the current season year and no actual dates.
+- **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method. `seasonYear` is the year each is first picked, and the current season for perennials. The starter crops are already in the ground, so each gets a rough planting date from the file and `needsConfirm`, which shows the "Check me" dot. Without a date they would read as jobs still to do.
 - **Time zone** defaults to `Europe/London` until a location is set.
 - **Deleting** marks a row with `deletedAt`. Deleting a bed also deletes its plantings, and undo brings both back. Events that pointed at them stay.
 - **Undo history** lives in `editHistory` (`{ id, at, label, scope, undoneSeq, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn, { scope })`. `repo.undo({ historyId })` takes back one step for a toast; `repo.undo({ scope })` and `repo.redo({ scope })` walk one screen's own steps, so undoing a layout edit never undoes a watering. Undo applies the same rules as any other write, and refuses with `changed-since` when a later change touched the same rows.
@@ -387,6 +390,7 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Perennial and tree yearly care tasks | `domain/schedule` (D4), from `Crop.perennial.yearlyCare` |
 | Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
+| Soil jobs (manure, lime, pH test, green manure, winter cover) | `domain/condition` (D5): `conditionTasks`. U4 groups and shows them. |
 | Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
 
 ## 5. Domain modules
@@ -425,16 +429,38 @@ The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings
 `influencesOnBed(bed, trees, areas, structures, plot) → { extraUptakeMmPerEt0, interceptionFrac, shadeFrac, sources[] }` using the root-disc model in research 03 §3.2: root radius = factor × canopy radius, full uptake under the canopy with linear decay to the root edge, 60% of it taken from the vegetable root zone, leaf season only for deciduous trees. Hedges use a strip. Rain shadow applies within half a metre of the lee side of tall structures. Shade is a simple estimate from height, distance and bearing for the growing season and reduces evapotranspiration. The same geometry is drawn on the map as the influence zones.
 
 ### 5.5 `schedule` and `spacing`
-- `resolveMethod(crop, variety, method, frostDates, year) → plan windows` turns relative weeks into dates, honouring `frostShift`.
+- `resolveMethod(crop, variety, method, frostDates, year) → plan windows` turns relative weeks into dates from the method's anchor (§4.5). The harvest of a tender crop ends at the first autumn frost.
 - `reflow(planting, crop, today)` recomputes later windows from actual dates (sown late means harvest late).
 - `successionPlan(crop, method, firstSow, frostDates, n, intervalDays)` generates repeat sowings and stops at the crop's last viable sowing date.
 - `tasksForPlanting(planting, crop, weather, today) → Task[]` with soil-temperature and frost gates ("soil 8 °C, wait") and hardening-off started the right number of days before plant-out.
 - `spacing.fit(regionShape, crop spacing, layout, rowDirection) → { positions[], count }` gives true plant positions for drawing and counts; `bedOccupancy(bed, plantings, date)` gives free space and gaps over time.
 
 ### 5.6 `rotation` and `condition`
-- `bedHistory(bedId, plantings) → { year → groups[] }` and `rotationCheck(bed, candidateCrop, history, problemLogs, year) → { level: 'ok' | 'caution' | 'avoid', reasons[] }` using per-group minimum gaps (default 3 years; 4 or more for alliums after white rot, 7 for brassicas after clubroot, and so on from research 02 §3). Perennial and flexible groups are exempt.
-- Optional template: assign beds to a 3 or 4 year scheme and show next year's suggestion.
-- `conditionOf(bed, amendments, today) → badges[]` and `conditionRules(bed, amendments, candidateCrop, today) → advice[]` (no fresh manure before carrots and parsnips; lime before brassicas; do not lime within three months of manure; cover or sow green manure on beds empty over winter; feed heavy feeders).
+Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationContext` is `{ plantings, crops, amendments?, problemLogs?, problems? }`. "Avoid" means do not suggest it, "caution" means allow it and say why. The app warns but never blocks.
+
+**Rotation**
+- Rotation counts by **growing season**: the year whose March to October a crop mostly used. That is `seasonYear`, the harvest year, for nearly everything, garlic included. Broccoli planted in June and picked next April counts for the year it was planted, so that potatoes can follow it and brassicas can return three years after it, as in the RHS plans. `growingSeason({ from, to }, seasonYear)` works it out from the dates, where they are known.
+- `bedHistory(bedId, ctx, throughYear)` lists the seasons with their crops and groups, newest first. A perennial counts in every season it stands. A crop that failed as seed does not count. A green manure, from the ledger or a planting, counts under its family, so mustard is a brassica, and in the year it was sown, so that it always comes before the crop it makes way for.
+- `rotationCheck({ crop, variety?, year, from?, to?, region? }, history, diseases) → { level, reasons, lastYear, season }` for a crop someone is about to choose, and `checkPlanting(planting, ctx)` for one that exists. Pass `season` on as `names.year` when wording the reasons. Default gaps:
+
+| Group | May return after | The very next year | Sooner than the gap |
+|---|---|---|---|
+| Brassica, allium, potato family, carrot family | 3 years (2024, then 2027) | avoid | caution |
+| Legume, beet family | 2 years | caution | |
+| Salads, sweetcorn, squash family | no fixed gap | | caution in the third year running |
+| Perennial | exempt | | |
+
+- A repeat within one season is a caution, or counts as the very next year if the first crop stood for four months or more, such as leeks straight after garlic. A crop in the other half of the same bed is one level milder, because soil still moves about.
+- `soilDiseases(bedId, ctx)` lists what was logged and how long it lasts. Hosts are "avoid" for 7 years after clubroot, 6 after potato cyst nematode and 3 after blight, then "caution" for as long as the disease can survive. For anything else, such as onion white rot, they are "avoid" for the whole of `soilPersistenceYears`. A variety that resists the disease turns "avoid" into "caution". When only one crop of a group is a host, the group as a whole is a "caution".
+- Templates are the two RHS plans (`rotationTemplates[3 | 4]`). `schemeFrom(years, startYear)` is what to store on the plot, `assignSlots(beds, scheme, ctx, year)` what to store on the beds, and `courseFor(scheme, slot, year)` reads them back. The share-out keeps groups off ground they were just on, follows what is already planned, gives each part a fair share of the ground and keeps its beds together so that they can share nets.
+- `rotationOutlook(beds, scheme | undefined, ctx, year)` gives each bed's suggestion for a year, with or without a template. `planNextYear(beds, ctx, fromYear, scheme?)` moves this year's crops on to next year's beds, keeping together what shared a bed, and finds the best match overall. It never proposes a bed to avoid, and says so when the new bed will not be free in time (`freeFrom`).
+
+**Condition**
+- `conditionOf(bed, amendments, today) → { badges, cover, mulch, manured, weedy, ph }` is a bed at a glance: "Manured Nov '26", "Covered".
+- Pass every line, for all beds and dates, and let the functions pick. A pH test in one bed does for the others, as long as neither has been limed (`phFor`), and a cover logged later says that the bed was open before it.
+- `conditionRules(bed, amendments, crop, date) → ConditionAdvice[]` is advice for growing a crop from a date, and `amendmentRules(kind, bed, amendments, date, nextCrops)` advice for doing something to the soil. Each has a level (`avoid`, `caution` or `tip`), a short title, reasons, and where it helps the `action` that puts it right and the date `until` which it applies. They cover fresh manure (before roots, under salads and as a scorch risk), lime (before brassicas, away from potatoes, 90 days from manure, not above pH 6.5), pH out of the crop's range, green manure that is still growing or breaking down, and feeding hungry crops.
+- Both take the ledger as `fullLedger(amendments, plantings, crops)` gives it. That adds what the plantings say about the soil: a green manure that was added as a planting, and the end of one that a crop has since gone into, for when nobody logged digging it in.
+- `conditionTasks({ beds, plantings, amendments, crops }, today) → Task[]` lists the soil jobs with their windows: test the pH (once for the plot) or lime, manure or compost, dig in a green manure, and sow one or cover ground that would stand empty all winter. The jobs of one bed agree with each other: lime goes on after potatoes and never before or beside them, and compost takes the place of manure within three months of lime or six months of roots. It gives one job per bed, so the screen groups those of one kind ("Cover 6 beds").
 
 ### 5.7 `problems`
 `alerts(plantings, crops, problems, weather, frost, today) → Alert[]`, always gated on what is actually planted: Hutton blight periods (two consecutive days with minimum 10 °C or more and at least six hours of 90% humidity) for potatoes and tomatoes; frost for tender plants that are out; carrot fly, allium leaf miner, leek moth and cabbage white flight windows ("cover now", "safe to uncover"); wind for staking and netting; heat and dry spells for bolting and blossom end rot.

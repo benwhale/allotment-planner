@@ -1,0 +1,127 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'rhubarb',
+  name: 'Rhubarb',
+  aliases: ['rhubarb crown', 'forced rhubarb'],
+  binomial: 'Rheum × hybridum',
+  family: 'polygonaceae',
+  rotationGroup: 'perennial',
+  category: 'fruit',
+  lifecycle: 'perennial',
+  hardiness: 'hardy',
+  glyph: 'rhubarb',
+  colour: '#C2405A',
+  methods: [
+    {
+      id: 'crowns',
+      label: 'Plant crowns',
+      anchor: 'fixed',
+      sowDates: ['11-01', '03-10'],
+      depthCm: 3,
+      frostShift: 'none',
+    },
+    {
+      id: 'plants',
+      label: 'Plant from pots',
+      anchor: 'fixed',
+      sowDates: ['09-15', '04-30'],
+      frostShift: 'none',
+    },
+  ],
+  daysToMaturity: [365, 540],
+  maturityFrom: 'transplant',
+  harvest: {
+    style: 'pick-over',
+    durationDays: 110,
+    readyWhen:
+      'Stalks are 23 to 30 cm long. Hold low down, pull and twist, and always leave at least half the stalks.',
+  },
+  spacing: { inRowCm: 100, betweenRowCm: 120 },
+  height: { cm: 75, needsSupport: false },
+  spreadCm: 100,
+  water: {
+    need: 'medium',
+    kc: [0.5, 1, 0.7],
+    stageDays: [25, 40, 110, 60],
+    rootDepthCm: 60,
+    depletionP: 0.45,
+    criticalStages: ['long dry spells in summer'],
+  },
+  perennial: {
+    harvestWindows: [['04-15', '07-31']],
+    yearsToFirstHarvest: 1,
+    yearlyCare: [
+      {
+        name: 'Cover a crown for early stalks',
+        window: ['12-15', '01-31'],
+        note: 'A bin or bucket over straw gives pink stalks two to three weeks early. Rest that crown the next year.',
+      },
+      {
+        name: 'Mulch round the crowns',
+        window: ['02-01', '03-31'],
+        note: 'About 7 cm of rotted manure or compost, clear of the buds.',
+      },
+      {
+        name: 'Cut out flower stalks',
+        window: ['04-15', '07-15'],
+        note: 'As soon as you see them, at the base.',
+      },
+      {
+        name: 'Stop pulling',
+        window: ['07-20', '08-10'],
+        note: 'So the plant can build up for next year.',
+      },
+      {
+        name: 'Clear away dead leaves',
+        window: ['11-01', '12-10'],
+        note: 'The crown needs winter cold to wake up well. Divide it now if it is over five years old.',
+      },
+    ],
+  },
+  feed: 'heavy',
+  manure: 'wants',
+  ph: [5.5, 7],
+  sun: 'full',
+  goodAfter: [],
+  goodBefore: [],
+  problems: [
+    { problemId: 'crown-rot', severity: 2 },
+    { problemId: 'slugs-and-snails', severity: 1 },
+    { problemId: 'bolting', severity: 1 },
+  ],
+  protection: [],
+  care: [],
+  milestones: [
+    { key: 'established', label: 'Buds breaking', daysToFirstHarvest: [30, 45] },
+    {
+      key: 'bolting',
+      label: 'A flower stalk forming',
+      daysToFirstHarvest: [0, 0],
+      note: 'Cut it out at the base. The stalks are still fine to eat.',
+    },
+    { key: 'cropping-slowing', label: 'New stalks thin and few', daysToFirstHarvest: [0, 0] },
+  ],
+  varieties: [
+    {
+      id: 'timperley-early',
+      name: 'Timperley Early',
+      type: 'Early',
+      agm: true,
+      harvestDates: ['03-15', '07-15'],
+      notes: 'The earliest, and good for forcing.',
+    },
+    {
+      id: 'fultons-strawberry-surprise',
+      name: "Fulton's Strawberry Surprise",
+      type: 'Maincrop',
+      agm: true,
+    },
+    { id: 'raspberry-red', name: 'Raspberry Red', type: 'Maincrop', agm: true },
+    { id: 'victoria', name: 'Victoria', type: 'Late maincrop' },
+  ],
+  notes:
+    'Leave a new crown alone in its first year and pull lightly in its second. Only the stalks are edible: the leaves are poisonous, though safe to compost.',
+  sources: ['https://www.rhs.org.uk/fruit/rhubarb/grow-your-own'],
+  quality: 'reviewed',
+} satisfies Crop;

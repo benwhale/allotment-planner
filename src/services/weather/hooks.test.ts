@@ -47,6 +47,31 @@ describe('useWeather', () => {
   });
 });
 
+describe('the weather service of the app', () => {
+  it('keeps the weather on the device, but not on an address shared with other sites', async () => {
+    for (const [hostname, kept] of [
+      ['someone.github.io', 19],
+      ['raw.githack.com', 0],
+    ] as const) {
+      vi.stubGlobal('location', { hostname });
+      vi.resetModules();
+      const { weatherService } = await import('./instance');
+      const saved = (await import('@/db')).db.weatherDays;
+      await saved.clear();
+      const close = weatherService.connect();
+      weatherService.setLocation(location);
+      await waitFor(() =>
+        expect(weatherService.store.getState()).toMatchObject({
+          status: 'ready',
+          refreshing: false,
+        }),
+      );
+      expect(await saved.count()).toBe(kept);
+      close();
+    }
+  });
+});
+
 describe('useFrostDates', () => {
   it("uses UK dates until history loads, and the user's own dates always", async () => {
     const { result: plot } = await repo.add('plots', aPlot());
