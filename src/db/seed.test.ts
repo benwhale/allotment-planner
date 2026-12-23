@@ -15,7 +15,7 @@ describe('starter plot', () => {
     expect(await db.areas.count()).toBe(starter.areas.length);
     expect(await db.trees.count()).toBe(starter.trees.length);
     expect(await db.structures.count()).toBe(starter.structures.length);
-    expect(await db.plantings.count()).toBe(0);
+    expect(await db.plantings.count()).toBe(starter.plantings.length);
     expect(await db.editHistory.count()).toBe(0);
 
     const plot = await db.plots.toCollection().first();
@@ -32,6 +32,36 @@ describe('starter plot', () => {
       slope: false,
       z: 5,
     });
+  });
+
+  it('adds what was already growing, with dates marked as guesses', async () => {
+    const { db, repo } = testDb();
+    await seedIfEmpty(db, repo, starterPlot(), '2026-12-28');
+    const beds = new Map((await db.beds.toArray()).map((b) => [b.id, b.name]));
+    const plantings = await db.plantings.orderBy('id').toArray();
+    const summary = plantings.map((p) => [
+      beds.get(p.bedId ?? ''),
+      p.cropId,
+      p.varietyId,
+      p.methodId,
+      p.seasonYear,
+      p.actual,
+    ]);
+    expect(summary).toEqual([
+      ['Bed 1', 'parsnip', 'gladiator', 'direct-sow', 2026, { sowDirect: '2026-04-15' }],
+      ['Bed 8', 'leek', 'musselburgh', 'plants', 2026, { plantOut: '2026-06-25' }],
+      ['Bed 6', 'purple-sprouting-broccoli', 'claret', 'plants', 2026, { plantOut: '2026-06-25' }],
+      ['Rhubarb bed', 'rhubarb', undefined, 'plants', 2026, { plantOut: '2023-11-15' }],
+      ['Strawberry bed', 'strawberry', undefined, 'plants', 2026, { plantOut: '2024-08-20' }],
+    ]);
+    expect(plantings.every((p) => p.needsConfirm)).toBe(true);
+  });
+
+  it('counts crops standing in early spring as last season', async () => {
+    const { db, repo } = testDb();
+    await seedIfEmpty(db, repo, starterPlot(), '2027-02-10');
+    const leeks = await db.plantings.filter((p) => p.cropId === 'leek').first();
+    expect(leeks).toMatchObject({ seasonYear: 2026, actual: { plantOut: '2026-06-25' } });
   });
 
   it('seeds once when two calls race', async () => {
