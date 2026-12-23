@@ -20,8 +20,9 @@ const routes = collectRoutes();
 async function start(): Promise<void> {
   await seedIfEmpty(db, repo);
   await repo.settleLedger();
-  // Asks the browser not to clear our data. Settings shows the answer.
-  await navigator.storage?.persist?.().catch(() => false);
+  // Asks the browser not to clear our data. Settings shows the answer. Not awaited: some browsers
+  // put the question to the user, and the app must open meanwhile.
+  void navigator.storage?.persist?.().catch(() => false);
 }
 
 let started: Promise<void> | undefined;

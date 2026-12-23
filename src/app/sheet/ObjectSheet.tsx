@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
 import type { MapTargetKind } from '../../map/types';
@@ -9,7 +9,7 @@ import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction } from '../extensions';
-import { toastUndo, useExtensions, useSheet, useShellStore } from '../shell';
+import { toastUndo, useExtensions, useSheet, useShellStore, useToday } from '../shell';
 import { describeTarget, parseTarget, type TargetRecord, useTargetRecord } from './records';
 
 export const applies = (
@@ -24,18 +24,20 @@ export function ObjectSheet() {
   const target = parseTarget(match?.params.kind, match?.params.id);
   const record = useTargetRecord(target);
   const unit = useSetting('lengthUnit') ?? 'm';
-  const { close } = useSheet();
+  const { close, openAction, closeAction } = useSheet();
   const setSheetHeight = useShellStore((s) => s.setSheetHeight);
-  const [size, setSize] = useState<SheetSize>('peek');
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const actionId = params.get('do');
+  const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const sections = useExtensions('sheetSections').filter((s) => target && applies(s, target.kind));
   const targetKey = target && `${target.kind}:${target.id}`;
 
   // An address left over from something deleted.
+  const isGone = Boolean(match) && record === null;
+  const leave = useEffectEvent(close);
   useEffect(() => {
-    if (match && record === null) close();
-  }, [match, record, close]);
+    if (isGone) leave();
+  }, [isGone]);
 
   // Choices need room.
   useEffect(() => {
@@ -60,7 +62,8 @@ export function ObjectSheet() {
   const open = Boolean(target && record);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-panel', open);
-    if (!open) setSize('peek');
+    // The next one starts low again.
+    if (open) return () => setSize('peek');
   }, [open]);
 
   const { name, size: dimensions } = shown
@@ -96,7 +99,7 @@ export function ObjectSheet() {
           key={`${shown.target.kind}:${shown.target.id}`}
           {...shown}
           actionId={actionId}
-          onAction={(id) => setParams(id ? { do: id } : {}, { replace: true })}
+          onAction={(id) => (id ? openAction(shown.target, id) : closeAction(shown.target))}
         />
       )}
     </BottomSheet>
@@ -117,6 +120,7 @@ function SheetBody({
   const sections = useExtensions('sheetSections').filter((s) => applies(s, target.kind));
   const actions = useExtensions('sheetActions').filter((a) => applies(a, target.kind));
   const chosen = actions.find((a) => a.id === actionId);
+  const today = useToday();
 
   if (chosen?.Component) {
     const { Component } = chosen;
@@ -146,7 +150,9 @@ function SheetBody({
             <ActionButton
               key={action.id}
               action={action}
-              onPress={() => (action.run ? void action.run({ target }) : onAction(action.id))}
+              onPress={() =>
+                action.run ? void action.run({ target, today }) : onAction(action.id)
+              }
             />
           ))}
         </div>

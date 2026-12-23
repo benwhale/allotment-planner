@@ -1,13 +1,14 @@
 import { LocateFixed, MapPin } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
-import { toastUndo } from '@/app/shell';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { repo, usePlot } from '@/db';
 import type { PlotLocation } from '@/domain/types';
+import { isDemoHost } from '@/env';
 import { type Place, searchPlaces } from '@/services/geocoding';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { SearchField, TextField } from '@/ui/Fields';
 import { Section } from '@/ui/Section';
+import { showToast } from '@/ui/Toast';
 import { parseCoordinates, unnamedLocation } from './coordinates';
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -17,19 +18,25 @@ export function LocationSection() {
   const [changing, setChanging] = useState(false);
   if (!plot) return null;
 
-  const save = async (location: PlotLocation | undefined) => {
-    const { historyId } = await repo.update('plots', plot.id, { location }, 'Location');
+  const { location } = plot;
+  // Kept out of the undo history, so that a removed location is really gone.
+  const store = (next: PlotLocation | undefined) =>
+    repo.update('plots', plot.id, { location: next }, 'Location', { undoable: false });
+  const save = async (next: PlotLocation | undefined) => {
+    await store(next);
     setChanging(false);
-    toastUndo(location ? 'Location saved' : 'Location removed', historyId);
+    showToast({
+      title: next ? 'Location saved' : 'Location removed',
+      action: { label: 'Undo', run: () => void store(location) },
+    });
   };
 
-  const { location } = plot;
   if (location && !changing) {
     return (
       <div className="flex flex-col gap-3">
         <p className="flex items-center gap-2">
           <MapPin aria-hidden className="size-5 shrink-0 text-leaf" />
-          <span>
+          <span className="min-w-0">
             <span className="block font-semibold">{location.label ?? 'Your plot'}</span>
             <span className="block text-small text-ink-muted">
               {location.lat.toFixed(2)}, {location.lon.toFixed(2)}
@@ -65,8 +72,10 @@ function LocationPicker({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-ink-muted">
-        Used for local weather and frost dates. It is kept on this device; a rough position goes to
-        Open-Meteo to fetch the weather.
+        Used for local weather and frost dates.{' '}
+        {isDemoHost(window.location.hostname)
+          ? 'This demo forgets it when you close the page.'
+          : 'It is kept on this device; a rough position goes to Open-Meteo to fetch the weather.'}
       </p>
       <PlaceSearch onPick={onPick} />
       <DeviceLocation onPick={onPick} />
@@ -141,6 +150,14 @@ function PlaceSearch({ onPick }: { onPick: (location: PlotLocation) => void }) {
 
 function DeviceLocation({ onPick }: { onPick: (location: PlotLocation) => void }) {
   const [state, setState] = useState<'idle' | 'finding' | 'denied' | 'failed'>('idle');
+  // Finding a position can take a while, and must not overrule a town picked in the meantime.
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
   const find = () => {
     if (!('geolocation' in navigator)) {
       setState('failed');
@@ -148,7 +165,10 @@ function DeviceLocation({ onPick }: { onPick: (location: PlotLocation) => void }
     }
     setState('finding');
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => onPick(unnamedLocation(coords.latitude, coords.longitude, deviceZone())),
+      ({ coords }) => {
+        if (!isShown.current) return;
+        onPick(unnamedLocation(coords.latitude, coords.longitude, deviceZone()));
+      },
       (e) => setState(e.code === e.PERMISSION_DENIED ? 'denied' : 'failed'),
       { timeout: 15_000, maximumAge: 600_000 },
     );

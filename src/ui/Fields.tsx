@@ -217,15 +217,22 @@ export function SwitchRow({
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control
     <label className="flex min-h-14 items-center justify-between gap-4 py-2">
-      <span id={id}>
-        <span className="block font-semibold">{label}</span>
-        {detail && <span className="block text-small text-ink-muted">{detail}</span>}
+      <span>
+        <span id={id} className="block font-semibold">
+          {label}
+        </span>
+        {detail && (
+          <span id={`${id}-note`} className="block text-small text-ink-muted">
+            {detail}
+          </span>
+        )}
       </span>
       <BaseSwitch.Root
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
         aria-labelledby={id}
+        aria-describedby={detail ? `${id}-note` : undefined}
         className="flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-control-line bg-surface p-0.5 transition-colors duration-150 data-checked:border-leaf data-checked:bg-leaf data-disabled:opacity-50"
       >
         <BaseSwitch.Thumb className="size-6 rounded-full bg-control-line transition-[translate,background-color] duration-150 data-checked:translate-x-6 data-checked:bg-on-leaf" />

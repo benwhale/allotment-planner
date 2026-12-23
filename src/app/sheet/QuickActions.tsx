@@ -1,6 +1,8 @@
 import { Menu } from '@base-ui/react/menu';
+import { useEffect } from 'react';
+import { useLocation } from 'react-router';
 import { useSetting } from '../../db';
-import { useExtensions, useSheet, useShellStore } from '../shell';
+import { useExtensions, useSheet, useShellStore, useToday } from '../shell';
 import { applies } from './ObjectSheet';
 import { describeTarget, useTargetRecord } from './records';
 
@@ -12,6 +14,10 @@ export function QuickActions() {
   const record = useTargetRecord(menu?.target ?? null);
   const unit = useSetting('lengthUnit') ?? 'm';
   const all = useExtensions('sheetActions');
+  const today = useToday();
+  const { key } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Back, or any other move, closes it
+  useEffect(() => setMenu(null), [key, setMenu]);
   if (!menu || !record) return null;
 
   const { target, at } = menu;
@@ -37,7 +43,7 @@ export function QuickActions() {
                 <Menu.Item
                   key={id}
                   className={item}
-                  onClick={() => (run ? void run({ target }) : open(target, { action: id }))}
+                  onClick={() => (run ? void run({ target, today }) : open(target, { action: id }))}
                 >
                   <Icon aria-hidden className="size-5 text-leaf" />
                   {label}
