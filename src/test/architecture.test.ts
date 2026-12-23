@@ -66,9 +66,14 @@ describe('architecture', () => {
     ).toEqual([]);
   });
 
-  it('shared layers never import features', () => {
+  it('features use only the public part of the shell', () => {
+    const open = ['app/shell', 'app/extensions'];
+    expect(offenders('features/', (i) => i.startsWith('app/') && !open.includes(i))).toEqual([]);
+  });
+
+  it('shared layers never import features or the shell', () => {
     for (const layer of ['domain/', 'data/', 'db/', 'services/', 'art/', 'ui/', 'map/']) {
-      expect(offenders(layer, (i) => i.startsWith('features/'))).toEqual([]);
+      expect(offenders(layer, (i) => /^(features|app)\//.test(i))).toEqual([]);
     }
   });
 

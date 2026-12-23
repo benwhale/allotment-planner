@@ -394,6 +394,21 @@ describe('undo and redo', () => {
     });
   });
 
+  it('trims a planting that moves back to a smaller bed', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const { result: other } = await repo.add('beds', aBed(plot.id, { name: 'Other' }));
+    const region = { type: 'rect', x: 100, y: 0, w: 200, h: 120 } as const;
+    const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region));
+    const moved = await repo.update('plantings', result.id, { bedId: other.id });
+    await repo.update('beds', bed.id, { shape: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } });
+    expect((await repo.undo({ historyId: moved.historyId ?? -1 })).ok).toBe(true);
+    expect(await db.plantings.get(result.id)).toMatchObject({
+      bedId: bed.id,
+      region: { x: 100, w: 50 },
+      needsConfirm: true,
+    });
+  });
+
   it('brings a bed back exactly, with a planting that overhangs its round edge', async () => {
     const { db, repo, plot } = await plotAndBed();
     const shape = { type: 'circle', cx: 100, cy: 100, r: 100 } as const;

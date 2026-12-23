@@ -487,7 +487,12 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
         bedsToRefresh.add(t.id);
         if (was && is) await work.refitPlantings(is as Bed, was as Bed, new Set(inStep.keys()));
       }
-      if (t.table === 'plantings' && !was && is) await work.refitRestored(is as Planting);
+      // A planting that comes back to a bed may find it changed, unless the bed came back with it.
+      if (t.table === 'plantings' && is) {
+        const { bedId } = is as Planting;
+        const moved = (was as Planting | null)?.bedId !== bedId;
+        if (moved && !inStep.has(`beds:${bedId}`)) await work.refitRestored(is as Planting);
+      }
       if (t.table === 'harvests') {
         await work.refreshLastHarvest(
           (was as Harvest | null) ?? undefined,

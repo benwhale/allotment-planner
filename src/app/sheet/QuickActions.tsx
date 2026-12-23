@@ -1,0 +1,55 @@
+import { Menu } from '@base-ui/react/menu';
+import { useSetting } from '../../db';
+import { useExtensions, useSheet, useShellStore } from '../shell';
+import { applies } from './ObjectSheet';
+import { describeTarget, useTargetRecord } from './records';
+
+/** The long-press menu of a bed, tree or structure: the same actions as its sheet. */
+export function QuickActions() {
+  const menu = useShellStore((s) => s.menu);
+  const setMenu = useShellStore((s) => s.setMenu);
+  const { open } = useSheet();
+  const record = useTargetRecord(menu?.target ?? null);
+  const unit = useSetting('lengthUnit') ?? 'm';
+  const all = useExtensions('sheetActions');
+  if (!menu || !record) return null;
+
+  const { target, at } = menu;
+  const actions = all.filter((a) => applies(a, target.kind));
+  const item =
+    'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-leaf-soft';
+
+  return (
+    <Menu.Root open onOpenChange={(next) => !next && setMenu(null)}>
+      <Menu.Portal>
+        <Menu.Positioner
+          anchor={{ getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }}
+          sideOffset={12}
+          collisionPadding={16}
+          className="z-50"
+        >
+          <Menu.Popup className="min-w-56 rounded-card border-(length:--stroke) border-line bg-surface p-2 text-ink shadow-card outline-none">
+            <Menu.Group>
+              <Menu.GroupLabel className="px-3 py-1 text-small text-ink-muted">
+                {describeTarget(record, unit).name}
+              </Menu.GroupLabel>
+              {actions.map(({ id, label, icon: Icon, run }) => (
+                <Menu.Item
+                  key={id}
+                  className={item}
+                  onClick={() => (run ? void run({ target }) : open(target, { action: id }))}
+                >
+                  <Icon aria-hidden className="size-5 text-leaf" />
+                  {label}
+                </Menu.Item>
+              ))}
+              <Menu.Item className={item} onClick={() => open(target)}>
+                Open
+              </Menu.Item>
+            </Menu.Group>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
