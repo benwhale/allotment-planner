@@ -42,6 +42,10 @@ describe('describeReason', () => {
         { kind: 'watered', litres: 0.4, date: '2027-05-13' },
         'Watered on Thu 13 May, about 0.4 litres',
       ],
+      [
+        { kind: 'watered', litres: 0.04, date: '2027-05-13' },
+        'Watered on Thu 13 May, less than a litre',
+      ],
     ],
     'forecast-rain': [
       [
@@ -50,11 +54,20 @@ describe('describeReason', () => {
       ],
     ],
     tree: [
-      [{ kind: 'tree', treeId: 't1', sharePct: 19.6 }, 'Apple tree takes about 20% of the water'],
-      [{ kind: 'tree', treeId: 'gone', sharePct: 5 }, 'A nearby tree takes about 5% of the water'],
+      [
+        { kind: 'tree', treeId: 't1', sharePct: 19.6 },
+        "Apple tree's roots add about 20% to what this bed uses",
+      ],
+      [
+        { kind: 'tree', treeId: 'gone', sharePct: 5 },
+        "A nearby tree's roots add about 5% to what this bed uses",
+      ],
     ],
     hedge: [
-      [{ kind: 'hedge', areaId: 'h1', sharePct: 10 }, 'East hedge takes about 10% of the water'],
+      [
+        { kind: 'hedge', areaId: 'h1', sharePct: 10 },
+        "East hedge's roots add about 10% to what this bed uses",
+      ],
     ],
     cover: [
       [{ kind: 'cover', cover: 'cloche' }, 'Under a cloche, so no rain reaches it'],
@@ -108,6 +121,7 @@ describe('describeReason', () => {
       [{ kind: 'soil-temp', c: 8.3, needC: 12 }, 'Soil is 8 °C and needs to be at least 12 °C'],
       [{ kind: 'soil-temp', c: 6.6, needC: 7 }, 'Soil is 6.6 °C and needs to be at least 7 °C'],
       [{ kind: 'soil-temp', c: 6.98, needC: 7 }, 'Soil is 6.9 °C and needs to be at least 7 °C'],
+      [{ kind: 'soil-temp', c: 7.2, needC: 7.4 }, 'Soil is 7.2 °C and needs to be at least 7.4 °C'],
       [{ kind: 'soil-temp', c: 9, needC: 7 }, 'Soil is warm enough at 9 °C'],
     ],
     'frost-risk': [
@@ -193,7 +207,9 @@ describe('describeReason', () => {
         ],
         names,
       ),
-    ).toBe('No rain in the last 9 days. Check it. Apple tree takes about 20% of the water.');
+    ).toBe(
+      "No rain in the last 9 days. Check it. Apple tree's roots add about 20% to what this bed uses.",
+    );
     expect(describeReasons([])).toBe('');
   });
 });

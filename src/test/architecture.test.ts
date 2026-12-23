@@ -51,7 +51,9 @@ describe('architecture', () => {
   });
 
   it('domain never reads the clock or the page', () => {
-    const impure = /Date\.now\(|new Date\(\)|\bwindow\.|\bdocument\.|\blocalStorage\b|Math\.random/;
+    // `task.window.from` is a date range from the contract, not the browser's window.
+    const impure =
+      /Date\.now\(|new Date\(\)|(?<!\.)\bwindow\.|\bdocument\.|\blocalStorage\b|Math\.random/;
     const bad = files.filter((f) => f.path.startsWith('domain/') && impure.test(f.text));
     expect(bad.map((f) => f.path)).toEqual([]);
   });
