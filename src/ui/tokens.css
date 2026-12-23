@@ -1,0 +1,187 @@
+/*
+ * Design tokens: the single home of colour, type, radius and motion values (docs/02-design.md §5.1).
+ * This file is part of the shared contract: change it only in its own small PR.
+ * Every theme defines the same names. tokens.test.ts checks completeness and contrast.
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --parchment: #f6f1e7;
+  --surface: #fffdf8;
+  --ink: #1f2a22;
+  --ink-muted: #5a6b5e;
+  --leaf: #2f6b3c;
+  --leaf-soft: #ddebd9;
+  --on-leaf: #ffffff;
+  --water: #1f6fa8;
+  --water-soft: #d6e8f5;
+  --water-deep: #0b3c5d;
+  --on-water: #ffffff;
+  --amber: #9a4b00;
+  --amber-soft: #fbe9cf;
+  --alert: #b3261e;
+  --alert-soft: #f9dedc;
+  --on-alert: #ffffff;
+  --line: #e3dccb;
+  --control-line: #7b8a7e;
+  --scrim: rgb(31 42 34 / 0.4);
+  --shadow-card: 0 1px 2px rgb(31 42 34 / 0.06), 0 4px 16px rgb(31 42 34 / 0.05);
+  --shadow-sheet: 0 -6px 24px rgb(31 42 34 / 0.12);
+  --stroke: 1px;
+
+  --map-soil: #6b4a33;
+  --map-soil-wet: #4a3223;
+  --map-soil-dry: #a07d5e;
+  --map-soil-manured: #553726;
+  --map-grass: #9dbf7a;
+  --map-grass-shade: #86ac66;
+  --map-woodchip: #c9a46b;
+  --map-gravel: #b9b5a9;
+  --map-paving: #c8c2b4;
+  --map-timber: #8a6a45;
+  --map-hedge: #3e6b3a;
+  --map-canopy: #5e9a55;
+  --map-shadow: rgb(31 20 10 / 0.28);
+  --map-label: #ffffff;
+  --map-label-halo: rgb(31 20 10 / 0.6);
+  --map-selection: #ffffff;
+
+  --moist-wet: #0b3c5d;
+  --moist-fine: #3f86bb;
+  --moist-soon: #d08a2e;
+  --moist-today: #b3261e;
+
+  --rot-brassica: #0072b2;
+  --rot-legume: #009e73;
+  --rot-allium: #cc79a7;
+  --rot-solanaceae: #d55e00;
+  --rot-umbellifer: #e69f00;
+  --rot-cucurbit: #f0e442;
+  --rot-chenopod: #56b4e9;
+  --rot-perennial: #555555;
+  --rot-flexible: #8a8f87;
+  --rot-green-manure: #7a9a3a;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --parchment: #121a15;
+  --surface: #1b2620;
+  --ink: #e8efe6;
+  --ink-muted: #a6b5a8;
+  --leaf: #7fcb8b;
+  --leaf-soft: #25402c;
+  --on-leaf: #0f1a12;
+  --water: #6db7e8;
+  --water-soft: #17354a;
+  --water-deep: #c2e2f8;
+  --on-water: #0a1a26;
+  --amber: #f0b354;
+  --amber-soft: #42300f;
+  --alert: #ff8a80;
+  --alert-soft: #4a201d;
+  --on-alert: #2a0a08;
+  --line: #2f3d34;
+  --control-line: #7d8f81;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sheet: 0 -6px 24px rgb(0 0 0 / 0.5);
+  --stroke: 1px;
+
+  --map-soil: #553b29;
+  --map-soil-wet: #38261a;
+  --map-soil-dry: #80644b;
+  --map-soil-manured: #432b1e;
+  --map-grass: #4e6b42;
+  --map-grass-shade: #415b37;
+  --map-woodchip: #86704b;
+  --map-gravel: #76746c;
+  --map-paving: #7f7b72;
+  --map-timber: #6b5236;
+  --map-hedge: #2a4a29;
+  --map-canopy: #47783f;
+  --map-shadow: rgb(0 0 0 / 0.4);
+  --map-label: #ffffff;
+  --map-label-halo: rgb(0 0 0 / 0.7);
+  --map-selection: #ffffff;
+
+  --moist-wet: #1b5f8f;
+  --moist-fine: #5fa8dc;
+  --moist-soon: #e0a048;
+  --moist-today: #f0665c;
+
+  --rot-brassica: #0072b2;
+  --rot-legume: #009e73;
+  --rot-allium: #cc79a7;
+  --rot-solanaceae: #d55e00;
+  --rot-umbellifer: #e69f00;
+  --rot-cucurbit: #f0e442;
+  --rot-chenopod: #56b4e9;
+  --rot-perennial: #8c8c8c;
+  --rot-flexible: #a3a8a0;
+  --rot-green-manure: #8fb046;
+}
+
+/* Bright sun: pure white, near-black text, heavier strokes, 7:1 text contrast. */
+[data-theme="sun"] {
+  color-scheme: light;
+
+  --parchment: #ffffff;
+  --surface: #ffffff;
+  --ink: #0a0f0b;
+  --ink-muted: #38443b;
+  --leaf: #174d24;
+  --leaf-soft: #d3ebcf;
+  --on-leaf: #ffffff;
+  --water: #0b4a78;
+  --water-soft: #cfe6f7;
+  --water-deep: #06283f;
+  --on-water: #ffffff;
+  --amber: #6b3300;
+  --amber-soft: #ffe6bf;
+  --alert: #8a120c;
+  --alert-soft: #ffe0dd;
+  --on-alert: #ffffff;
+  --line: #6b756d;
+  --control-line: #2b352e;
+  --scrim: rgb(0 0 0 / 0.5);
+  --shadow-card: none;
+  --shadow-sheet: 0 -2px 0 rgb(10 15 11 / 1);
+  --stroke: 2px;
+
+  --map-soil: #5c3d28;
+  --map-soil-wet: #38241a;
+  --map-soil-dry: #a98260;
+  --map-soil-manured: #452a1b;
+  --map-grass: #b4d98c;
+  --map-grass-shade: #98c072;
+  --map-woodchip: #dcb573;
+  --map-gravel: #cfcbc0;
+  --map-paving: #dcd7ca;
+  --map-timber: #6f5130;
+  --map-hedge: #2a5526;
+  --map-canopy: #4a8a40;
+  --map-shadow: rgb(0 0 0 / 0.35);
+  --map-label: #ffffff;
+  --map-label-halo: rgb(0 0 0 / 0.85);
+  --map-selection: #ffffff;
+
+  --moist-wet: #06283f;
+  --moist-fine: #1f6fa8;
+  --moist-soon: #c06a00;
+  --moist-today: #a01208;
+
+  --rot-brassica: #0072b2;
+  --rot-legume: #009e73;
+  --rot-allium: #cc79a7;
+  --rot-solanaceae: #d55e00;
+  --rot-umbellifer: #e69f00;
+  --rot-cucurbit: #f0e442;
+  --rot-chenopod: #56b4e9;
+  --rot-perennial: #444444;
+  --rot-flexible: #777c74;
+  --rot-green-manure: #64822a;
+}

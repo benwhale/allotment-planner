@@ -1,0 +1,31 @@
+import { existsSync } from 'node:fs';
+import { defineConfig, devices } from '@playwright/test';
+
+// Cloud sandboxes ship a Chromium of a different revision; CI and laptops use Playwright's own.
+const sandboxChromium = '/opt/pw-browsers/chromium';
+const executablePath = !process.env.CI && existsSync(sandboxChromium) ? sandboxChromium : undefined;
+const port = 4173;
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://localhost:${port}/allotment-planner/`,
+    locale: 'en-GB',
+    timezoneId: 'Europe/London',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'iPhone', use: { ...devices['iPhone 15'] } },
+    { name: 'Pixel', use: { ...devices['Pixel 7'], launchOptions: { executablePath } } },
+  ],
+  webServer: {
+    command: 'npm run build && npm run build:preview && npm run preview',
+    url: `http://localhost:${port}/allotment-planner/`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
+});

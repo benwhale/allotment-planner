@@ -9,12 +9,15 @@ This is a personal, phone-first allotment planner built by several AI threads in
 
 `docs/research/` holds the evidence. Look there for formulas, parameter tables and sources before inventing numbers.
 
-## Commands (available once the Foundations package has merged)
+## Commands
 
 - `npm run dev`: local dev server
 - `npm run check`: Biome, `tsc --noEmit`, Vitest. Must pass before opening a PR.
 - `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging.
 - `npm run build`: production build into `dist/`
+- `npm run preview`: serves the build under `/allotment-planner/`, as GitHub Pages does
+- `npm run format`: fixes formatting and import order
+- `npm run privacy`: looks for coordinates, postcodes and denylisted terms (CI runs it on every PR)
 
 ## Hard rules
 
