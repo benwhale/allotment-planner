@@ -1,18 +1,28 @@
 /** The painted picture: the scene's nodes in order, then what can be focused, then text. */
-import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useMemo, useState } from 'react';
-import type { Rect } from '../domain/types';
+import {
+  type KeyboardEvent,
+  memo,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import type { Rect, Shape } from '../domain/types';
 import { canopyOf, shapeOf } from './hit-test';
-import { layoutLabels, type MeasureText, roughWidth } from './labels';
+import { createLabelLayout, type MeasureText, roughWidth } from './labels';
 import { LabelView, MarkView, WorldNodeView, zoomKey } from './NodeView';
 import { shapePath } from './scene';
-import type {
-  BedLook,
-  LabelNode,
-  MapLayout,
-  MapTarget,
-  MapTurn,
-  MarkNode,
-  SceneNode,
+import {
+  type Band,
+  type BedLook,
+  bands,
+  type LabelNode,
+  type MapLayout,
+  type MapTarget,
+  type MapTurn,
+  type MarkNode,
+  type SceneNode,
 } from './types';
 import { toTurned, turnMatrix, turnShape } from './view';
 
@@ -46,37 +56,28 @@ export function SceneView(props: SceneViewProps) {
   const measure = useTextMeasure();
   const matrix = turnMatrix(layout.plot, turn);
 
-  const plot = useMemo(
-    () => nodes.filter((n) => n.band !== 'zones' && n.band !== 'overlay' && isWorldNode(n)),
-    [nodes],
-  );
-  const data = useMemo(
-    () => nodes.filter((n) => (n.band === 'zones' || n.band === 'overlay') && isWorldNode(n)),
-    [nodes],
+  const layoutLabels = useMemo(
+    () => createLabelLayout(zoom, (room) => turnShape(room, layout.plot, turn) as Rect, measure),
+    [zoom, layout.plot, turn, measure],
   );
   const labels = useMemo(
-    () =>
-      layoutLabels(
-        nodes.filter((n): n is LabelNode => n.type === 'label'),
-        zoom,
-        (room) => turnShape(room, layout.plot, turn) as Rect,
-        measure,
-      ),
-    [nodes, zoom, layout.plot, turn, measure],
+    () => layoutLabels(nodes.filter((n): n is LabelNode => n.type === 'label')),
+    [layoutLabels, nodes],
   );
   const marks = useMemo(
     () => nodes.filter((n): n is MarkNode => n.type === 'mark' && zoom >= (n.minZoom ?? 0)),
     [nodes, zoom],
   );
   const selected = selection && shapeOf(layout, selection);
+  const nodesIn = (band: Band) => nodes.filter((n) => n.band === band).filter(isWorldNode);
 
   return (
     <svg width={props.width} height={props.height} role="presentation">
       <g ref={props.ref}>
         <g transform={matrix} {...drawing}>
-          {plot.map(
-            (n) => isWorldNode(n) && <WorldNodeView key={n.key} node={n} zoom={zoomKey(n, zoom)} />,
-          )}
+          {plotBands.map((band) => (
+            <BandView key={band} nodes={nodesIn(band)} zoom={zoom} />
+          ))}
         </g>
         {props.isFaded && (
           // Far past every edge, because the same colour on the page around the plot does not show.
@@ -91,9 +92,9 @@ export function SceneView(props: SceneViewProps) {
           />
         )}
         <g transform={matrix} {...drawing}>
-          {data.map(
-            (n) => isWorldNode(n) && <WorldNodeView key={n.key} node={n} zoom={zoomKey(n, zoom)} />,
-          )}
+          {dataBands.map((band) => (
+            <BandView key={band} nodes={nodesIn(band)} zoom={zoom} />
+          ))}
           {selected && (
             <g fill="none" strokeLinejoin="round" data-testid="map-selection">
               <path
@@ -129,59 +130,103 @@ export function SceneView(props: SceneViewProps) {
 type WorldNode = Exclude<SceneNode, LabelNode | MarkNode>;
 const isWorldNode = (n: SceneNode): n is WorldNode => n.type !== 'label' && n.type !== 'mark';
 
+const dataBands: readonly Band[] = ['zones', 'overlay'];
+const plotBands = bands.filter((b) => !dataBands.includes(b));
+
+interface BandViewProps {
+  nodes: readonly WorldNode[];
+  zoom: number;
+}
+
+/** Drawn again only when one of its own nodes changed. */
+const BandView = memo(
+  function BandView({ nodes, zoom }: BandViewProps) {
+    return nodes.map((n) => <WorldNodeView key={n.key} node={n} zoom={zoomKey(n, zoom)} />);
+  },
+  (before, after) => before.zoom === after.zoom && isSameList(before.nodes, after.nodes),
+);
+
+const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
+
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
 function Targets({ layout, bedLooks, selection, zoom, onSelect, onFocus }: SceneViewProps) {
-  const items: { target: MapTarget; name: string; d: string }[] = [
-    ...layout.beds.map((bed) => ({
-      target: { kind: 'bed' as const, id: bed.id },
-      name: [bed.name, ...(bedLooks[bed.id]?.spoken ?? [])].join(', '),
-      d: shapePath(bed.shape, 10),
+  const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
+    ...layout.beds.map(({ id, name, shape }) => ({
+      kind: 'bed' as const,
+      id,
+      name: [name, ...(bedLooks[id]?.spoken ?? [])].join(', '),
+      shape,
     })),
     ...layout.trees.map((tree) => ({
-      target: { kind: 'tree' as const, id: tree.id },
+      kind: 'tree' as const,
+      id: tree.id,
       name: tree.name,
-      d: shapePath(canopyOf(tree)),
+      shape: canopyOf(tree),
     })),
-    ...layout.structures.map((s) => ({
-      target: { kind: 'structure' as const, id: s.id },
-      name: s.name,
-      d: shapePath(s.shape),
+    ...layout.structures.map(({ id, name, shape }) => ({
+      kind: 'structure' as const,
+      id,
+      name,
+      shape,
     })),
-    ...layout.areas.map((area) => ({
-      target: { kind: 'area' as const, id: area.id },
-      name: area.name ?? area.kind,
-      d: shapePath(area.shape),
+    ...layout.areas.map(({ id, name, kind, shape }) => ({
+      kind: 'area' as const,
+      id,
+      name: name ?? kind,
+      shape,
     })),
   ];
-  return items.map(({ target, name, d }) => {
-    const select = () => onSelect(target);
-    return (
-      // biome-ignore lint/a11y/useSemanticElements: an SVG shape cannot be a <button>
-      <g
-        key={`${target.kind}:${target.id}`}
-        className="map-target"
-        role="button"
-        tabIndex={0}
-        aria-label={name}
-        aria-pressed={selection?.kind === target.kind && selection.id === target.id}
-        data-target={target.kind}
-        // Fingers are handled by the map itself; this is for keys and assistive technology.
-        onClick={select}
-        onFocus={(e) => e.currentTarget.matches(':focus-visible') && onFocus(target)}
-        onKeyDown={(e: KeyboardEvent) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          e.preventDefault();
-          e.stopPropagation();
-          select();
-        }}
-      >
-        <path className="map-focus-halo" d={d} strokeWidth={8 / zoom} />
-        <path className="map-focus" d={d} strokeWidth={4 / zoom} />
-      </g>
-    );
-  });
+  return items.map((item) => (
+    <Target
+      key={`${item.kind}:${item.id}`}
+      {...item}
+      isSelected={selection?.kind === item.kind && selection.id === item.id}
+      zoom={zoom}
+      onSelect={onSelect}
+      onFocus={onFocus}
+    />
+  ));
 }
+
+interface TargetProps extends MapTarget {
+  name: string;
+  shape: Shape;
+  isSelected: boolean;
+  zoom: number;
+  onSelect(target: MapTarget): void;
+  onFocus(target: MapTarget): void;
+}
+
+const Target = memo(function Target(props: TargetProps) {
+  const { kind, id, name, shape, isSelected, zoom, onSelect, onFocus } = props;
+  const d = shapePath(shape, kind === 'bed' ? 10 : 0);
+  const select = () => onSelect({ kind, id });
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an SVG shape cannot be a <button>
+    <g
+      className="map-target"
+      role="button"
+      tabIndex={0}
+      aria-label={name}
+      aria-pressed={isSelected}
+      data-target={kind}
+      // Fingers are handled by the map itself; this is for keys and assistive technology.
+      onClick={select}
+      onFocus={(e) => e.currentTarget.matches(':focus-visible') && onFocus({ kind, id })}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        select();
+      }}
+    >
+      <path className="map-focus-halo" d={d} strokeWidth={8 / zoom} />
+      <path className="map-focus" d={d} strokeWidth={4 / zoom} />
+    </g>
+  );
+});
 
 // ── Measuring text ───────────────────────────────────────────────────────────
 

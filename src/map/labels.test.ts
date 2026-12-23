@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contains, type Vec } from '../domain/geometry';
 import type { Rect, Shape } from '../domain/types';
 import {
+  createLabelLayout,
   LABEL_PX,
   labelRoom,
-  layoutLabels,
   type PlacedLabel,
   placeLabel,
   roughWidth,
@@ -128,7 +128,7 @@ describe('placeLabel', () => {
   });
 });
 
-describe('layoutLabels', () => {
+describe('createLabelLayout', () => {
   const label = (key: string, within: Shape): LabelNode => ({
     key,
     band: 'labels',
@@ -143,12 +143,27 @@ describe('layoutLabels', () => {
       label('tree', { type: 'circle', cx: 200, cy: 100, r: 120 }),
       label('other', rect(500, 0, 400, 200)),
     ];
-    expect(layoutLabels(nodes, 0.5).map((l) => l.key)).toEqual(['bed', 'other']);
+    expect(createLabelLayout(0.5)(nodes).map((l) => l.key)).toEqual(['bed', 'other']);
   });
 
   it('measures with whatever it is given', () => {
     const nodes = [label('bed', rect(0, 0, 400, 100))];
-    expect(layoutLabels(nodes, 0.5, undefined, roughWidth)).toHaveLength(1);
-    expect(layoutLabels(nodes, 0.5, undefined, () => 1000)).toHaveLength(0);
+    expect(createLabelLayout(0.5, undefined, roughWidth)(nodes)).toHaveLength(1);
+    expect(createLabelLayout(0.5, undefined, () => 1000)(nodes)).toHaveLength(0);
+  });
+
+  it('works out again only the label of a shape that moved', () => {
+    const [bed, other] = [label('bed', rect(0, 0, 400, 200)), label('b', rect(0, 300, 400, 200))];
+    const measure = vi.fn(roughWidth);
+    const layout = createLabelLayout(0.5, undefined, measure);
+    const before = layout([bed, other]);
+    measure.mockClear();
+    const after = layout([label('bed', rect(10, 0, 400, 200)), other]);
+    expect(after[0]?.placed.at.x).toBe(210);
+    expect(after[1]?.placed).toBe(before[1]?.placed);
+    expect(new Set(measure.mock.calls.map(([text]) => text)).size).toBe(1);
+    const calls = measure.mock.calls.length;
+    layout([bed, other]);
+    expect(measure).toHaveBeenCalledTimes(calls);
   });
 });

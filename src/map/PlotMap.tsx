@@ -17,7 +17,7 @@ import type { ISODate } from '../domain/types';
 import { isDeepEqual } from './equal';
 import { hitTest, nextSelection, selectable, shapeOf } from './hit-test';
 import { SceneView } from './SceneView';
-import { buildScene, mergeLooks, reuseNodes, withDrafts, withExtraNodes } from './scene';
+import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './scene';
 import { type MapStore, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
@@ -95,14 +95,11 @@ export function PlotMap({
     [layers, layerId],
   );
 
-  const lastNodes = useRef<ReadonlyMap<string, SceneNode>>(new Map());
-  const scene = useMemo(() => {
-    const next = buildScene({ layout, plants: merged.plants, bedLooks: merged.bedLooks, date });
-    return { ...next, nodes: reuseNodes(lastNodes.current, next.nodes) };
-  }, [layout, merged, date]);
-  useEffect(() => {
-    lastNodes.current = new Map(scene.nodes.map((n) => [n.key, n]));
-  }, [scene]);
+  const [buildScene] = useState(createSceneBuilder);
+  const scene = useMemo(
+    () => buildScene({ layout, plants: merged.plants, bedLooks: merged.bedLooks, date }),
+    [buildScene, layout, merged, date],
+  );
   const nodes = useMemo(
     () =>
       withExtraNodes(

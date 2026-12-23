@@ -11,7 +11,7 @@ import {
   toWorld,
   type Vec,
 } from '../domain/geometry';
-import type { Area, Bed, ISODate, Shape, Structure, Surface, Tree } from '../domain/types';
+import type { Area, Bed, ISODate, Plot, Shape, Structure, Surface, Tree } from '../domain/types';
 import { isDeepEqual } from './equal';
 import { canopyOf } from './hit-test';
 import {
@@ -20,7 +20,6 @@ import {
   bands,
   type MapLayout,
   type PlantLook,
-  type PlantsNode,
   type Scene,
   type SceneNode,
 } from './types';
@@ -44,7 +43,7 @@ const SHADOW: Vec = { x: 7, y: 9 };
 
 // ── One builder per kind of record ───────────────────────────────────────────
 
-function groundNodes({ plot }: MapLayout): SceneNode[] {
+function groundNodes(plot: Plot): SceneNode[] {
   const shape: Shape = plot.boundary ?? {
     type: 'rect',
     x: 0,
@@ -210,49 +209,79 @@ export function jitter(seed: number, n: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 0x1_0000_0000;
 }
 
-function plantsNode(look: PlantLook, bed: Bed): PlantsNode {
-  const turn = rotationOf(bed.shape);
-  return {
-    key: `plants:${look.plantingId}`,
-    band: 'plants',
-    type: 'plants',
-    look,
-    ground: look.region ? regionToWorld(bed.shape, look.region) : bed.shape,
-    items: look.positions.map((p, n) => ({
-      ...toWorld(bed.shape, p),
-      sizeCm: look.plantCm * (0.88 + jitter(look.seed, n * 2) * 0.24),
-      turnDeg: Math.round(turn + jitter(look.seed, n * 2 + 1) * 360) % 360,
-    })),
-  };
+function plantNodes(look: PlantLook, bed: Shape): SceneNode[] {
+  const turn = rotationOf(bed);
+  return [
+    {
+      key: `plants:${look.plantingId}`,
+      band: 'plants',
+      type: 'plants',
+      look,
+      ground: look.region ? regionToWorld(bed, look.region) : bed,
+      items: look.positions.map((p, n) => ({
+        ...toWorld(bed, p),
+        sizeCm: look.plantCm * (0.88 + jitter(look.seed, n * 2) * 0.24),
+        turnDeg: Math.round(turn + jitter(look.seed, n * 2 + 1) * 360) % 360,
+      })),
+    },
+  ];
 }
 
 // ── The whole scene ──────────────────────────────────────────────────────────
 
 const noLook: BedLook = {};
 
-export function buildScene(input: SceneInput): Scene {
-  const { layout, plants = [], bedLooks = {}, date } = input;
-  const beds = new Map(layout.beds.map((b) => [b.id, b]));
-  const cropsIn = (bedId: string) => [
-    ...new Set(plants.filter((p) => p.bedId === bedId).map((p) => p.cropName)),
-  ];
-  const nodes: SceneNode[] = [
-    ...groundNodes(layout),
-    ...layout.areas.flatMap(areaNodes),
-    ...layout.beds.flatMap((b) => bedNodes(b, bedLooks[b.id] ?? noLook, cropsIn(b.id))),
-    ...layout.structures.flatMap(structureNodes),
-    ...plants.flatMap((look) => {
-      const bed = beds.get(look.bedId);
-      return bed ? [plantsNode(look, bed)] : [];
-    }),
-    ...layout.trees.flatMap(treeNodes),
-  ];
-  return { layout, plants, bedLooks, date, nodes: inBandOrder(nodes) };
+/** Builds one scene. A map that keeps changing uses `createSceneBuilder`. */
+export const buildScene = (input: SceneInput): Scene => createSceneBuilder()(input);
+
+/**
+ * Builds scenes one after another. Whatever a record's nodes are made from is compared with last
+ * time, and the same node objects are given back when nothing changed, so that React draws again
+ * only what did. The comparison is by value because rows read from the database are new objects
+ * every time.
+ */
+export function createSceneBuilder(): (input: SceneInput) => Scene {
+  let known: ReadonlyMap<string, { from: readonly unknown[]; nodes: SceneNode[] }> = new Map();
+
+  return ({ layout, plants = [], bedLooks = {}, date }) => {
+    const now = new Map<string, { from: readonly unknown[]; nodes: SceneNode[] }>();
+    const reuse = <T extends readonly unknown[]>(
+      key: string,
+      build: (...from: T) => SceneNode[],
+      ...from: T
+    ): SceneNode[] => {
+      const old = known.get(key);
+      const nodes = old && isDeepEqual(old.from, from) ? old.nodes : build(...from);
+      now.set(key, { from, nodes });
+      return nodes;
+    };
+
+    const beds = new Map(layout.beds.map((b) => [b.id, b]));
+    const crops = new Map<string, Set<string>>();
+    for (const { bedId, cropName } of plants) {
+      crops.set(bedId, (crops.get(bedId) ?? new Set()).add(cropName));
+    }
+    const nodes: SceneNode[] = [
+      ...reuse('plot', groundNodes, layout.plot),
+      ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a)),
+      ...layout.beds.flatMap((b) =>
+        reuse(b.id, bedNodes, b, bedLooks[b.id] ?? noLook, [...(crops.get(b.id) ?? [])]),
+      ),
+      ...layout.structures.flatMap((s) => reuse(s.id, structureNodes, s)),
+      ...plants.flatMap((look) => {
+        const bed = beds.get(look.bedId);
+        return bed ? reuse(look.plantingId, plantNodes, look, bed.shape) : [];
+      }),
+      ...layout.trees.flatMap((t) => reuse(t.id, treeNodes, t)),
+    ];
+    known = now;
+    return { layout, plants, bedLooks, date, nodes: inBandOrder(nodes) };
+  };
 }
 
 /** Bottom band first; within a band, the order they were given. */
 export function inBandOrder(nodes: readonly SceneNode[]): SceneNode[] {
-  return [...nodes].sort((a, b) => bands.indexOf(a.band) - bands.indexOf(b.band));
+  return bands.flatMap((band) => nodes.filter((n) => n.band === band));
 }
 
 /** Adds a layer's nodes. One with the key of a base node takes its place. */
@@ -303,20 +332,6 @@ export function mergeLooks(
     }
   }
   return { plants: results.flatMap((r) => r.plants ?? []), bedLooks };
-}
-
-/**
- * Reuses last time's node wherever nothing about it changed, so that React redraws only what did.
- * Rows read from the database are new objects every time, even when equal.
- */
-export function reuseNodes(
-  before: ReadonlyMap<string, SceneNode>,
-  nodes: readonly SceneNode[],
-): readonly SceneNode[] {
-  return nodes.map((node) => {
-    const old = before.get(node.key);
-    return old && isDeepEqual(old, node) ? old : node;
-  });
 }
 
 // ── SVG path data ────────────────────────────────────────────────────────────

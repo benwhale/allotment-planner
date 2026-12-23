@@ -4,14 +4,14 @@ import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
 import {
   buildScene,
+  createSceneBuilder,
   jitter,
   mergeLooks,
-  reuseNodes,
   shapePath,
   withDrafts,
   withExtraNodes,
 } from './scene';
-import { bands, type PlantsNode, type SceneNode } from './types';
+import { bands, type PlantsNode, type Scene, type SceneNode } from './types';
 
 const date = '2027-07-12';
 const layout = layoutWith({
@@ -151,15 +151,29 @@ describe('drafts', () => {
 
 describe('reuse', () => {
   it('keeps nodes that did not change, so React skips them', () => {
-    const before = buildScene({ layout, date });
-    const known = new Map(before.nodes.map((n) => [n.key, n]));
+    const build = createSceneBuilder();
+    const plants = [plantsOf({ bedId: 'bed-0' })];
+    const before = build({ layout, plants, date });
     // The same rows read again from the database are new objects.
-    const again = buildScene({ layout: structuredClone(layout), date });
-    expect(reuseNodes(known, again.nodes).every((n, i) => n === before.nodes[i])).toBe(true);
+    const again = build({ layout: structuredClone(layout), plants: structuredClone(plants), date });
+    expect(again.nodes.every((n, i) => n === before.nodes[i])).toBe(true);
 
-    const wet = buildScene({ layout, date, bedLooks: { 'bed-1': { moisture: 'wet' } } });
-    const changed = reuseNodes(known, wet.nodes).filter((n) => known.get(n.key) !== n);
-    expect(changed.map((n) => n.key)).toEqual(['bed:bed-1']);
+    const madeAgain = (scene: Scene, last: Scene) =>
+      scene.nodes.filter((n) => !last.nodes.includes(n)).map((n) => n.key);
+    const wet = build({ layout, plants, date, bedLooks: { 'bed-1': { moisture: 'wet' } } });
+    expect(madeAgain(wet, before)).toEqual(['bed:bed-1:shadow', 'bed:bed-1', 'bed:bed-1:label']);
+
+    // Dragging a bed takes its plants with it, and leaves everything else alone.
+    const shape = { type: 'rect', x: 0, y: 0, w: 300, h: 120 } as const;
+    const drafts = { 'bed-0': shape };
+    const still = build({ layout, plants, date });
+    const moved = build({ layout: withDrafts(layout, drafts), plants, date });
+    expect(madeAgain(moved, still)).toEqual([
+      'bed:bed-0:shadow',
+      'bed:bed-0',
+      'plants:planting',
+      'bed:bed-0:label',
+    ]);
   });
 
   it('compares React elements by type and props', () => {

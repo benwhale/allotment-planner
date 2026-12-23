@@ -39,6 +39,10 @@ export const WorldNodeView = memo(function WorldNodeView({
     case 'shape':
     case 'path': {
       const strokeWidth = node.strokePx !== undefined ? node.strokePx / zoom : node.strokeCm;
+      // `opacity` makes the browser composite the shape on its own, so it is kept for shapes whose
+      // stroke would otherwise show through their fill.
+      const opacity =
+        node.stroke === undefined ? { fillOpacity: node.opacity } : { opacity: node.opacity };
       return (
         <path
           className={node.className}
@@ -49,7 +53,7 @@ export const WorldNodeView = memo(function WorldNodeView({
           strokeLinejoin="round"
           strokeLinecap="round"
           strokeDasharray={node.dashPx?.map((d) => d / zoom).join(' ')}
-          opacity={node.opacity}
+          {...opacity}
           transform={
             node.type === 'shape' && node.offset
               ? `translate(${node.offset.x} ${node.offset.y})`
@@ -68,7 +72,7 @@ function Plants({ node, isDetailed }: { node: PlantsNode; isDetailed: boolean })
       <path
         d={shapePath(ground, 8)}
         fill={look.colour}
-        opacity={look.planned ? 0.3 : 0.6}
+        fillOpacity={look.planned ? 0.3 : 0.6}
         data-plants="swatch"
       />
     );

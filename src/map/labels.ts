@@ -146,23 +146,35 @@ const overlaps = (a: Bounds, b: Bounds) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
- * Places every label that fits, in order: one that would cover an earlier label is left out.
- * `toView` turns a room into the space the labels are drawn in.
+ * Lays labels out for one view of the map. Each label's place is remembered, so that dragging a
+ * shape works out one label and not all of them. `toView` turns a room into the space the labels
+ * are drawn in.
  */
-export function layoutLabels(
-  nodes: readonly LabelNode[],
+export function createLabelLayout(
   zoom: number,
   toView: (room: Rect) => Rect = (room) => room,
   measure: MeasureText = roughWidth,
-): { key: string; placed: PlacedLabel }[] {
-  const taken: Bounds[] = [];
-  return nodes.flatMap((node) => {
-    const room = toView(labelRoom(node.within));
-    const placed = placeLabel(room, node, zoom, measure);
-    if (!placed) return [];
-    const box = coveredBox(placed, zoom);
-    if (taken.some((t) => overlaps(t, box))) return [];
-    taken.push(box);
-    return [{ key: node.key, placed }];
-  });
+): (nodes: readonly LabelNode[]) => { key: string; placed: PlacedLabel }[] {
+  type Place = { placed: PlacedLabel; box: Bounds } | null;
+  const known = new WeakMap<LabelNode, Place>();
+
+  const placeOf = (node: LabelNode): Place => {
+    const before = known.get(node);
+    if (before !== undefined) return before;
+    const placed = placeLabel(toView(labelRoom(node.within)), node, zoom, measure);
+    const place = placed && { placed, box: coveredBox(placed, zoom) };
+    known.set(node, place);
+    return place;
+  };
+
+  /** Every label that fits, in order: one that would cover an earlier label is left out. */
+  return (nodes) => {
+    const taken: Bounds[] = [];
+    return nodes.flatMap((node) => {
+      const place = placeOf(node);
+      if (!place || taken.some((t) => overlaps(t, place.box))) return [];
+      taken.push(place.box);
+      return [{ key: node.key, placed: place.placed }];
+    });
+  };
 }
