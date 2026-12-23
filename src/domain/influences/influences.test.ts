@@ -159,6 +159,22 @@ describe('walls and roofs', () => {
     expect(lost(2)).toBeCloseTo(lost(10), 5);
   });
 
+  it('are taken to be fence height when nobody has said', () => {
+    const { heightCm: _, ...unmeasured } = hedge;
+    const inJuly = (measured: { heightCm?: number }) =>
+      influencesOnBed(
+        { shape: rect(0, 0, 300, 100) },
+        around({
+          areas: [
+            // To the south.
+            { ...unmeasured, ...measured, kind: 'fence', shape: rect(-100, 110, 500, 5) },
+          ],
+        }),
+      ).shadeByMonth[6] ?? 0;
+    expect(inJuly({})).toBe(inJuly({ heightCm: 180 }));
+    expect(inJuly({})).toBeGreaterThan(inJuly({ heightCm: 90 }) + 0.1);
+  });
+
   it('turn with the plot', () => {
     // North points to the right of the map, so north-east is now below and to the right.
     const place = around({ structures: [shed], plot: { northBearingDeg: 90 } });

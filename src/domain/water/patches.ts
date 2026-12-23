@@ -20,6 +20,8 @@ export interface Patch {
 }
 
 const GRID = 24;
+/** The roots of a single plant reach at least this far, about a spade's width each way. */
+const LEAST_GROUND_CM2 = 20 * 20;
 
 /** Plantings that are, were or will be in this bed's ground. */
 export function patchesOf(bed: Bed, plantings: Planting[], cropOf: CropLookup): Patch[] {
@@ -31,7 +33,7 @@ export function patchesOf(bed: Bed, plantings: Planting[], cropOf: CropLookup): 
     const spell = groundSpell(planting, crop);
     if (!spell) return [];
     const { region } = planting;
-    const share = region ? Math.min(1, area(region) / whole) : 1;
+    const share = region ? Math.min(1, Math.max(LEAST_GROUND_CM2, area(region)) / whole) : 1;
     const cells = points.flatMap((p, i) => (!region || contains(region, p) ? [i] : []));
     return [{ planting, crop, spell, share, cells }];
   });

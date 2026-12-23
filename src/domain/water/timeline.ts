@@ -1,15 +1,20 @@
 /** One tidy run of days from the weather cache and the rain gauge, with gaps filled honestly. */
-import { addDays, daysBetween } from '../dates';
+import { addDays, DEFAULT_TIME_ZONE, daysBetween } from '../dates';
 import type { ISODate, RainReading, WeatherDay } from '../types';
+import { hourOn } from './clock';
 
 export interface DayWeather {
   date: ISODate;
-  /** Rain to count on. Unlikely rain in a forecast counts for less than its headline amount. */
+  /** Rain to count on by the end of the day: what has fallen, and what is likely to follow. */
   rainMm: number;
+  /** The part of it that is on the ground already. Nothing yet for days to come. */
+  fallenMm: number;
+  /** `fallenMm` hour by hour, where that is known: value h fell between h:00 and h+1:00. */
+  fallenByHourMm?: number[];
   et0Mm: number;
   /** `filled` = no data for the day: average drying and no rain. */
   source: 'gauge' | 'observed' | 'forecast' | 'filled';
-  /** Rain still to come, as the forecast has it before it is weighed. */
+  /** Rain still to come, whether or not it is likely enough to count on. */
   forecast?: { rainMm: number; probPct: number };
 }
 
@@ -20,6 +25,8 @@ export interface Timeline {
   todayIndex: number;
   /** The run starts after a gap too long to bridge, so earlier history was dropped. */
   afterGap: boolean;
+  /** The plot's, for telling what time of day something was logged. */
+  timeZone: string;
 }
 
 /** Longer gaps than this restart the estimate. */
@@ -28,7 +35,7 @@ const MAX_GAP_DAYS = 7;
 const MAX_STALE_DAYS = 14;
 const MAX_HISTORY_DAYS = 400;
 export const HORIZON_DAYS = 14;
-/** Rain this likely counts in full. A forecast with no probability is taken to be this likely. */
+/** Rain this likely is counted on. A forecast with no probability is taken to be this likely. */
 export const LIKELY_PCT = 70;
 
 /** Null when there is no recent weather, for example before a location is set. */
@@ -37,10 +44,12 @@ export function buildTimeline(input: {
   rainReadings?: RainReading[];
   today: ISODate;
   /** The hour at the plot, 0 to 23, to tell rain that has fallen today from rain to come. */
-  hour?: number;
+  hour?: number | undefined;
+  timeZone?: string | undefined;
   horizonDays?: number;
 }): Timeline | null {
-  const { weather, rainReadings = [], today, hour, horizonDays = HORIZON_DAYS } = input;
+  const { weather, rainReadings = [], today, hour = 0, horizonDays = HORIZON_DAYS } = input;
+  const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE;
   const known = new Map<ISODate, WeatherDay>();
   for (const day of weather) {
     const other = known.get(day.date);
@@ -61,30 +70,24 @@ export function buildTimeline(input: {
     start = date;
   }
 
-  const gauge = new Map<ISODate, number>();
+  const gauge = new Map<ISODate, RainReading>();
   for (const r of [...rainReadings].sort((a, b) => a.updatedAt - b.updatedAt)) {
-    gauge.set(r.date, r.mm);
+    if (r.date <= today) gauge.set(r.date, r);
   }
 
   const days: DayWeather[] = [];
   const end = addDays(today, horizonDays);
   for (let date = start; date <= end; date = addDays(date, 1)) {
     const cached = known.get(date);
+    const hoursGone = date < today ? 24 : date === today ? hour : 0;
     const day: DayWeather = cached
-      ? fromCache(cached, date === today ? hour : undefined)
-      : { date, rainMm: 0, et0Mm: Number.NaN, source: 'filled' };
-    const measured = date <= today ? gauge.get(date) : undefined;
-    if (measured !== undefined) {
-      day.source = 'gauge';
-      // The gauge knows what has fallen. Only an hourly forecast can add what is still to come.
-      const isPartWay = date === today && hour !== undefined && cached?.rainByHourMm;
-      day.rainMm = measured + (isPartWay && day.forecast ? weighed(day.forecast) : 0);
-      if (!isPartWay) delete day.forecast;
-    }
-    days.push(day);
+      ? fromCache(cached, hoursGone, timeZone)
+      : { date, rainMm: 0, fallenMm: 0, et0Mm: Number.NaN, source: 'filled' };
+    const reading = gauge.get(date);
+    days.push(reading ? withGauge(day, reading, timeZone) : day);
   }
   fillDrying(days);
-  return { days, today, todayIndex: daysBetween(start, today), afterGap };
+  return { days, today, todayIndex: daysBetween(start, today), afterGap, timeZone };
 }
 
 /** What was measured beats a forecast; otherwise the newest wins. */
@@ -93,23 +96,77 @@ function isBetter(a: WeatherDay, b: WeatherDay): boolean {
   return a.fetchedAt > b.fetchedAt;
 }
 
-function fromCache(day: WeatherDay, hour?: number): DayWeather {
-  const { date, et0Mm, rainMm, rainByHourMm } = day;
-  const probPct = day.rainProb ?? LIKELY_PCT;
-  if (hour !== undefined && rainByHourMm) {
-    const sum = (hours: number[]) => hours.reduce((a, b) => a + b, 0);
-    const forecast = { rainMm: sum(rainByHourMm.slice(hour)), probPct };
-    const fallen = sum(rainByHourMm.slice(0, hour));
-    return { date, et0Mm, rainMm: fallen + weighed(forecast), source: 'observed', forecast };
+const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Rain that is likely counts, and rain that is only possible does not. */
+const counted = (rainMm: number, probPct: number) => (probPct >= LIKELY_PCT ? rainMm : 0);
+
+function fromCache(cached: WeatherDay, hoursGone: number, timeZone: string): DayWeather {
+  const { date, et0Mm, rainMm, rainByHourMm: hours } = cached;
+  if (cached.kind === 'observed') {
+    const day: DayWeather = { date, et0Mm, rainMm, fallenMm: rainMm, source: 'observed' };
+    return hours ? { ...day, fallenByHourMm: hours } : day;
   }
-  if (day.kind === 'observed') return { date, et0Mm, rainMm, source: 'observed' };
-  const forecast = { rainMm, probPct };
-  return { date, et0Mm, rainMm: weighed(forecast), source: 'forecast', forecast };
+
+  const probPct = cached.rainProb ?? LIKELY_PCT;
+  const isOver = hoursGone === 24;
+  if (!hours) {
+    const day: DayWeather = {
+      date,
+      et0Mm,
+      rainMm: counted(rainMm, probPct),
+      fallenMm: 0,
+      source: 'forecast',
+    };
+    // A day that is over but was never looked up again: its forecast is all there is to go on.
+    return isOver ? { ...day, fallenMm: day.rainMm } : { ...day, forecast: { rainMm, probPct } };
+  }
+  // The hours before the last update are known. The hours since then are still only a forecast.
+  const hoursKnown = hourOn(date, cached.fetchedAt, timeZone) ?? 0;
+  const fallenByHourMm = hours.map((mm, h) => {
+    if (h >= hoursGone) return 0;
+    return h < hoursKnown ? mm : counted(mm, probPct);
+  });
+  const fallenMm = total(fallenByHourMm);
+  const forecast = { rainMm: total(hours.slice(hoursGone)), probPct };
+  const day: DayWeather = {
+    date,
+    et0Mm,
+    rainMm: fallenMm + counted(forecast.rainMm, probPct),
+    fallenMm,
+    fallenByHourMm,
+    source: hoursKnown > 0 ? 'observed' : 'forecast',
+  };
+  return isOver ? day : { ...day, forecast };
 }
 
-/** Likely rain counts in full, less likely rain in proportion. */
-function weighed({ rainMm, probPct }: { rainMm: number; probPct: number }): number {
-  return rainMm * Math.min(1, probPct / LIKELY_PCT);
+/** The gauge knows what fell until it was read. After that the weather service has the word. */
+function withGauge(day: DayWeather, reading: RainReading, timeZone: string): DayWeather {
+  const { date, et0Mm, fallenByHourMm: hours, forecast } = day;
+  const measured: DayWeather = {
+    date,
+    et0Mm,
+    rainMm: reading.mm,
+    fallenMm: reading.mm,
+    source: 'gauge',
+  };
+  // Without the hours there is no telling how much of a day's forecast is still to come.
+  if (!hours) return measured;
+  const readAt = hourOn(date, reading.updatedAt, timeZone) ?? 24;
+  const [before, after] = [hours.slice(0, readAt), hours.slice(readAt)];
+  measured.fallenMm = reading.mm + total(after);
+  measured.rainMm = measured.fallenMm;
+  if (forecast) {
+    measured.forecast = forecast;
+    measured.rainMm += counted(forecast.rainMm, forecast.probPct);
+  }
+  // A gauge has no clock, so its rain takes the pattern that the weather service saw.
+  const seen = total(before);
+  if (seen > 0 || reading.mm === 0) {
+    const scale = seen > 0 ? reading.mm / seen : 0;
+    measured.fallenByHourMm = [...before.map((mm) => mm * scale), ...after];
+  }
+  return measured;
 }
 
 /** Days with no data dry at the average rate of the nearest known days. */
@@ -131,23 +188,17 @@ export function spreadGaugeTotal(input: {
   /** First and last day the gauge was collecting. */
   from: ISODate;
   to: ISODate;
-  weather: WeatherDay[];
+  /** From a timeline made without the gauge. Only rain that has fallen counts. */
+  days: readonly Pick<DayWeather, 'date' | 'fallenMm'>[];
 }): { date: ISODate; mm: number }[] {
-  const { totalMm, from, to, weather } = input;
+  const { totalMm, from, to, days } = input;
+  const fallen = new Map(days.map((d) => [d.date, d.fallenMm]));
   const count = Math.max(1, daysBetween(from, to) + 1);
   const dates = Array.from({ length: count }, (_, i) => addDays(from, i));
-  const model = dates.map((date) => {
-    const found = weather.filter((w) => w.date === date);
-    return (
-      found.reduce<WeatherDay | null>((best, w) => (!best || isBetter(w, best) ? w : best), null)
-        ?.rainMm ?? 0
-    );
+  const seen = total(dates.map((date) => fallen.get(date) ?? 0));
+  return dates.map((date) => {
+    // Rain the service missed altogether goes on the last day, when the user saw it.
+    const share = seen > 0 ? (fallen.get(date) ?? 0) / seen : Number(date === dates.at(-1));
+    return { date, mm: Math.round(totalMm * share * 10) / 10 };
   });
-  const sum = model.reduce((a, b) => a + b, 0);
-  // Rain the model missed altogether: put it on the last day, when the user saw it.
-  const shares =
-    sum > 0 ? model.map((mm) => mm / sum) : dates.map((_, i) => (i === count - 1 ? 1 : 0));
-  return dates.map((date, i) => ({ date, mm: round1(totalMm * (shares[i] ?? 0)) }));
 }
-
-const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SoilTypeSchema } from '../../domain/types';
+import { kcFallback } from './kc-fallback';
+import { areaShade, structureShade } from './shade';
 import { soils } from './soil';
 import { fruitTree, hedgeDefaults, rootstocks, treeDefaults } from './trees';
 
@@ -31,5 +33,53 @@ describe('tree table', () => {
     expect(hedgeDefaults({ evergreen: true }).rootStripFactor).toBeGreaterThan(
       hedgeDefaults({}).rootStripFactor,
     );
+  });
+});
+
+describe('water needs for crops without figures', () => {
+  // The spread of the vegetables in docs/research/03-weather-water-and-frost.md §2.5.
+  it.each(Object.entries(kcFallback))('%s stays within the spread of its crops', (_, water) => {
+    const [initial, mid, end] = water.kc;
+    expect(initial).toBeGreaterThanOrEqual(0.4);
+    expect(initial).toBeLessThanOrEqual(0.7);
+    expect(mid).toBeGreaterThanOrEqual(0.95);
+    expect(mid).toBeLessThanOrEqual(1.15);
+    expect(end).toBeLessThanOrEqual(mid);
+    expect(end).toBeGreaterThan(initial);
+    expect(water.rootDepthCm).toBeGreaterThanOrEqual(30);
+    expect(water.rootDepthCm).toBeLessThanOrEqual(60);
+    expect(water.depletionP).toBeGreaterThanOrEqual(0.3);
+    expect(water.depletionP).toBeLessThanOrEqual(0.5);
+    const season = water.stageDays.reduce((a, b) => a + b, 0);
+    expect(season).toBeGreaterThanOrEqual(75);
+    expect(season).toBeLessThanOrEqual(210);
+  });
+
+  it('knows who minds a dry spell most', () => {
+    const wait = (group: keyof typeof kcFallback) =>
+      (kcFallback[group].rootDepthCm * kcFallback[group].depletionP) / kcFallback[group].kc[1];
+    expect(wait('allium')).toBeLessThan(wait('brassica'));
+    expect(wait('flexible')).toBeLessThan(wait('umbellifer'));
+    expect(wait('solanaceae')).toBeLessThan(wait('cucurbit'));
+  });
+});
+
+describe('shade table', () => {
+  it('has walls, fences and hedges above head height, and glass that lets light through', () => {
+    for (const tall of [structureShade.shed, areaShade.fence, areaShade.hedge]) {
+      expect(tall?.heightCm).toBeGreaterThanOrEqual(170);
+      expect(tall?.heightCm).toBeLessThanOrEqual(250);
+      expect(tall?.opacity).toBeGreaterThan(0.9);
+    }
+    for (const kind of ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'] as const) {
+      expect(structureShade[kind].opacity).toBeLessThan(0.3);
+    }
+  });
+
+  it('has nothing standing where things are flat', () => {
+    for (const kind of ['tap', 'gate', 'stump'] as const) {
+      expect(structureShade[kind].heightCm).toBe(0);
+    }
+    expect(areaShade.path).toBeUndefined();
   });
 });

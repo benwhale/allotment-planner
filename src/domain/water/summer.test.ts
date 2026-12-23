@@ -141,11 +141,16 @@ describe('the starter plot through a recorded summer', () => {
   });
 
   it('keeps grown crops out of trouble for someone who does as it says', () => {
-    const grownBeds = ['Bed 1', 'Bed 5', 'Rhubarb bed'];
-    for (const states of kept.values()) {
-      for (const bed of grownBeds) expect(states.get(bed)?.dryness).toBeLessThan(1.25);
-    }
-    for (const bed of grownBeds) {
+    /** The share of its water that a bed went without, over the main season. */
+    const wentWithout = (states: ReturnType<typeof waterOn> | undefined, bed: string) => {
+      const days = (states?.get(bed)?.series ?? []).filter(
+        (d) => d.date >= '2023-05-15' && d.date <= '2023-09-01',
+      );
+      return days.reduce((sum, d) => sum + Math.max(0, d.dryness - 1), 0) / days.length;
+    };
+    for (const bed of ['Bed 1', 'Bed 5', 'Rhubarb bed']) {
+      expect(wentWithout(dry.get('2023-10-23'), bed)).toBeGreaterThan(0.2);
+      expect(wentWithout(kept.get('2023-10-23'), bed)).toBeLessThan(0.02);
       const soaks = waterings.filter((w) => w.bedId === bed).length;
       expect(soaks).toBeGreaterThanOrEqual(4);
       expect(soaks).toBeLessThanOrEqual(14); // about weekly in dry spells, not daily

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cansFor, resolveWatering, spreadGaugeTotal, surfaceHistory } from '.';
-import { amend, makeBed, steady } from './fixtures/build';
+import { cansFor, resolveWatering, surfaceHistory } from '.';
+import { amend, makeBed } from './fixtures/build';
 
 const defaults = {
   soil: 'loam',
@@ -40,34 +40,6 @@ describe('cansFor', () => {
     [26, 3],
   ])('%i litres is %i cans', (litres, cans) => {
     expect(cansFor(litres, 10)).toBe(cans);
-  });
-});
-
-describe('spreadGaugeTotal', () => {
-  const weather = steady({
-    from: '2026-06-01',
-    to: '2026-06-05',
-    rain: { '2026-06-02': 6, '2026-06-04': 2 },
-  });
-
-  it('shares a total out as the rain fell', () => {
-    const spread = spreadGaugeTotal({
-      totalMm: 12,
-      from: '2026-06-01',
-      to: '2026-06-05',
-      weather,
-    });
-    expect(spread.map((d) => d.mm)).toEqual([0, 9, 0, 3, 0]);
-  });
-
-  it('puts rain that no model saw on the last day', () => {
-    const spread = spreadGaugeTotal({
-      totalMm: 5,
-      from: '2026-06-05',
-      to: '2026-06-07',
-      weather,
-    });
-    expect(spread.map((d) => d.mm)).toEqual([0, 0, 5]);
   });
 });
 

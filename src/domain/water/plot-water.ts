@@ -29,9 +29,9 @@ export function plotInfluences(beds: Bed[], around: Surroundings): Map<string, B
 
 /** By bed id. Null when there is no recent weather to work from. */
 export function computePlotWater(input: PlotWaterInput): Map<string, AdvisedBedWater> | null {
-  const timeline = buildTimeline(input);
-  if (!timeline) return null;
   const { plot, beds, influences, ...records } = input;
+  const timeline = buildTimeline({ ...input, timeZone: plot.location?.timezone });
+  if (!timeline) return null;
   return new Map(
     beds.map((bed) => {
       const around = influences.get(bed.id);
@@ -41,7 +41,7 @@ export function computePlotWater(input: PlotWaterInput): Map<string, AdvisedBedW
         method: plot.defaults.wateringMethod,
         ...(around ? { influences: around } : {}),
       });
-      return [bed.id, { ...water, advice: wateringAdvice(water, timeline) }];
+      return [bed.id, { ...water, advice: wateringAdvice(water) }];
     }),
   );
 }

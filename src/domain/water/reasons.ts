@@ -42,7 +42,7 @@ export function waterReasons(input: {
 
   const now = conditions[todayIndex] as Conditions;
   if (now.shelter) reasons.push({ kind: 'cover', cover: now.shelter });
-  else reasons.push({ kind: 'rain', mm: round1(total((i) => days[i]?.rainMm ?? 0)), days: span });
+  else reasons.push({ kind: 'rain', mm: round1(total((i) => days[i]?.fallenMm ?? 0)), days: span });
 
   const cropMm = total((i) => dayAt(i).cropMm);
   reasons.push({ kind: 'et', mm: round1(cropMm), days: span });

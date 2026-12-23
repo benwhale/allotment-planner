@@ -143,6 +143,30 @@ export function steady(input: {
   return days;
 }
 
+/** Epoch ms of a whole hour, for plots that keep UTC. */
+export const at = (date: ISODate, hour: number) =>
+  Date.parse(`${date}T00:00:00Z`) + hour * 3_600_000;
+
+/** One value for each hour of a day, from the few that are not zero. */
+export const byHour = (mm: Record<number, number>) =>
+  Array.from({ length: 24 }, (_, hour) => mm[hour] ?? 0);
+
+/** Makes one day of a run the forecast that the app holds on the day itself, hour by hour. */
+export function hourly(
+  weather: WeatherDay[],
+  date: ISODate,
+  mm: Record<number, number>,
+  { probPct = 90, fetchedAt = at(date, 6) } = {},
+): WeatherDay[] {
+  const rainByHourMm = byHour(mm);
+  const rainMm = rainByHourMm.reduce((a, b) => a + b, 0);
+  return weather.map((d) =>
+    d.date === date
+      ? { ...d, kind: 'forecast', rainMm, rainProb: probPct, rainByHourMm, fetchedAt }
+      : d,
+  );
+}
+
 /** The recorded season as it looked on a day: observed up to then, a perfect forecast after. */
 export function recordedSummer(today: ISODate): WeatherDay[] {
   return (summer.days as [string, number, number, number, number][])
