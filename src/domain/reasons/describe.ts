@@ -2,7 +2,7 @@
  * Turns structured reasons into sentences. The one place that words them, so that the bed sheet,
  * Today, the Plan tab and suggestions all explain the same fact in the same way.
  */
-import { groupName } from '../rotation/groups';
+import { cropsOf } from '../rotation/groups';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason } from '../types';
 import { formatDay, formatMonth } from './format';
 
@@ -14,6 +14,8 @@ export interface ReasonNames {
   tree?: (treeId: string) => string | undefined;
   area?: (areaId: string) => string | undefined;
   problem?: (problemId: string) => string | undefined;
+  /** The crop's own words for a milestone, from `Crop.milestones`. */
+  milestone?: (key: MilestoneKey) => string | undefined;
   /** The year being planned. Lets a rotation reason say whether the gap is long enough. */
   year?: number;
 }
@@ -58,7 +60,7 @@ const milestones: Record<MilestoneKey, string> = {
   'fruit-set': 'Fruit set',
   'pods-filling': 'Pods filling',
   bulbing: 'Bulbs swelling',
-  heading: 'Hearts forming',
+  heading: 'Heads forming',
   tasselling: 'Tassels out',
   'tops-falling': 'Tops falling over',
   'dying-back': 'Leaves dying back',
@@ -72,22 +74,26 @@ export const milestoneName = (key: MilestoneKey): string => milestones[key];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Whole numbers, with one decimal place only where a small amount needs it. */
-const amount = (n: number) => String(n < 1 ? Math.round(n * 10) / 10 : Math.round(n));
+const amount = (n: number) => (n < 1 ? Math.round(n * 10) / 10 : Math.round(n));
 const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
-const inDays = (days: number) => (days === 1 ? 'in the last day' : `in the last ${days} days`);
+/** Never rounds a reading up to a limit it has not reached. */
+const degreesBelow = (c: number, limit: number) =>
+  Math.round(c) < limit ? degrees(c) : `${Math.floor(c * 10) / 10} °C`;
+const inDays = (days: number) => (days <= 1 ? 'in the last day' : `in the last ${days} days`);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const on = (date: ISODate) => `on ${formatDay(date)}`;
 
 /** One reason as a sentence, starting with a capital and without a full stop. */
 export function describeReason(reason: Reason, names: ReasonNames = {}): string {
   switch (reason.kind) {
     case 'rain':
-      return amount(reason.mm) === '0'
+      return amount(reason.mm) === 0
         ? `No rain ${inDays(reason.days)}`
         : `${amount(reason.mm)} mm of rain ${inDays(reason.days)}`;
     case 'et':
       return `About ${amount(reason.mm)} mm used by sun, wind and plants ${inDays(reason.days)}`;
     case 'watered':
-      return `Watered ${on(reason.date)}, about ${plural(Math.round(reason.litres), 'litre')}`;
+      return `Watered ${on(reason.date)}, about ${plural(amount(reason.litres), 'litre')}`;
     case 'forecast-rain':
       return `About ${amount(reason.mm)} mm of rain expected ${on(reason.date)} (${Math.round(reason.probPct)}% likely)`;
     case 'tree':
@@ -101,20 +107,21 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'soil-check':
       return `You found it ${reason.state} ${on(reason.date)}`;
     case 'critical-stage': {
-      const crop = names.crop?.(reason.cropId);
-      return `${crop ? `${crop}: needs` : 'Needs'} steady water at this stage (${reason.stage})`;
+      const what = [names.crop?.(reason.cropId), reason.stage].filter(Boolean).join(', ');
+      return `Steady water matters most now (${what})`;
     }
     case 'model-reset':
       return 'This estimate restarted after a long gap, so check the soil to set it right';
     case 'rotation': {
       const { lastYear, minGapYears } = reason;
-      const group = groupName(reason.group);
+      const crops = cropsOf(reason.group);
       const gap = names.year === undefined ? undefined : names.year - lastYear;
-      if (gap === 0) return `${group} already grew here in ${lastYear}`;
-      if (gap !== undefined && gap >= minGapYears) {
-        return `${group} last grew here ${plural(gap, 'year')} before`;
-      }
-      return `${group} last grew here in ${lastYear}. Leave ${plural(minGapYears - 1, 'year')} in between`;
+      if (gap === 0) return `${capital(crops)} already grew here in ${lastYear}`;
+      if (gap !== undefined && gap >= minGapYears) return `${plural(gap, 'year')} since ${crops}`;
+      const last = `${capital(crops)} last grew here in ${lastYear}`;
+      return minGapYears < 2
+        ? last
+        : `${last}. Leave ${plural(minGapYears - 1, 'year')} in between`;
     }
     case 'soil-disease':
       return `${names.problem?.(reason.problemId) ?? 'A soil disease'} was found here and can stay in the soil until ${reason.untilYear}`;
@@ -123,15 +130,21 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'season':
       return reason.note;
     case 'soil-temp':
-      return `Soil is ${degrees(reason.c)} and needs to be ${degrees(reason.needC)}`;
+      return reason.c < reason.needC
+        ? `Soil is ${degreesBelow(reason.c, reason.needC)} and needs to be at least ${degrees(reason.needC)}`
+        : `Soil is warm enough at ${degrees(reason.c)}`;
     case 'frost-risk':
-      return `Frost risk ${on(reason.date)}, down to ${degrees(reason.tMinC)}`;
+      return reason.tMinC <= 0
+        ? `Frost risk ${on(reason.date)}, down to ${degrees(reason.tMinC)}`
+        : `Ground frost risk ${on(reason.date)}, with the air down to about ${degrees(reason.tMinC)}`;
     case 'observation':
-      return `${milestones[reason.milestone]}, seen ${on(reason.date)}`;
+      return `${names.milestone?.(reason.milestone) ?? milestones[reason.milestone]}, seen ${on(reason.date)}`;
     case 'height':
       return `${Math.round(reason.cm)} cm tall ${on(reason.date)}, about ${Math.round(reason.expectedCm)} cm expected`;
     case 'thermal-time':
-      return `Has had about ${Math.round(reason.pct)}% of the warmth it needs`;
+      return reason.pct >= 100
+        ? 'Has had all the warmth it needs'
+        : `Has had about ${Math.round(reason.pct)}% of the warmth it needs`;
     case 'drift': {
       const days = Math.round(reason.days);
       const who = names.planting?.(reason.plantingId);
@@ -157,6 +170,6 @@ export function describeReasons(reasons: readonly Reason[], names?: ReasonNames)
   return reasons
     .map((r) => describeReason(r, names).trim())
     .filter(Boolean)
-    .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
+    .map((s) => (/[.!?…]["'’”)]*$/.test(s) ? s : `${s}.`))
     .join(' ');
 }

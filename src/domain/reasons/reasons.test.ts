@@ -38,6 +38,10 @@ describe('describeReason', () => {
         { kind: 'watered', litres: 39.7, date: '2027-05-13' },
         'Watered on Thu 13 May, about 40 litres',
       ],
+      [
+        { kind: 'watered', litres: 0.4, date: '2027-05-13' },
+        'Watered on Thu 13 May, about 0.4 litres',
+      ],
     ],
     'forecast-rain': [
       [
@@ -63,7 +67,7 @@ describe('describeReason', () => {
     'critical-stage': [
       [
         { kind: 'critical-stage', cropId: 'broad-bean', stage: 'flowering' },
-        'Broad beans: needs steady water at this stage (flowering)',
+        'Steady water matters most now (Broad beans, flowering)',
       ],
     ],
     'model-reset': [
@@ -79,7 +83,15 @@ describe('describeReason', () => {
       ],
       [
         { kind: 'rotation', group: 'legume', lastYear: 2026, minGapYears: 2 },
-        'Legumes last grew here in 2026. Leave 1 year in between',
+        'Peas and beans last grew here in 2026. Leave 1 year in between',
+      ],
+      [
+        { kind: 'rotation', group: 'solanaceae', lastYear: 2026, minGapYears: 3 },
+        'The potato family last grew here in 2026. Leave 2 years in between',
+      ],
+      [
+        { kind: 'rotation', group: 'asteraceae', lastYear: 2026, minGapYears: 1 },
+        'The lettuce family last grew here in 2026',
       ],
     ],
     'soil-disease': [
@@ -92,7 +104,12 @@ describe('describeReason', () => {
       [{ kind: 'amendment', amendment: 'manure', date: '2026-11-08' }, "Manured in Nov '26"],
     ],
     season: [[{ kind: 'season', note: 'Good month to sow' }, 'Good month to sow']],
-    'soil-temp': [[{ kind: 'soil-temp', c: 8.3, needC: 12 }, 'Soil is 8 °C and needs to be 12 °C']],
+    'soil-temp': [
+      [{ kind: 'soil-temp', c: 8.3, needC: 12 }, 'Soil is 8 °C and needs to be at least 12 °C'],
+      [{ kind: 'soil-temp', c: 6.6, needC: 7 }, 'Soil is 6.6 °C and needs to be at least 7 °C'],
+      [{ kind: 'soil-temp', c: 6.98, needC: 7 }, 'Soil is 6.9 °C and needs to be at least 7 °C'],
+      [{ kind: 'soil-temp', c: 9, needC: 7 }, 'Soil is warm enough at 9 °C'],
+    ],
     'frost-risk': [
       [
         { kind: 'frost-risk', date: '2027-05-13', tMinC: -1.2 },
@@ -101,6 +118,10 @@ describe('describeReason', () => {
       [
         { kind: 'frost-risk', date: '2027-05-13', tMinC: -0.3 },
         'Frost risk on Thu 13 May, down to 0 °C',
+      ],
+      [
+        { kind: 'frost-risk', date: '2027-05-13', tMinC: 1.8 },
+        'Ground frost risk on Thu 13 May, with the air down to about 2 °C',
       ],
     ],
     observation: [
@@ -117,6 +138,7 @@ describe('describeReason', () => {
     ],
     'thermal-time': [
       [{ kind: 'thermal-time', pct: 61.7 }, 'Has had about 62% of the warmth it needs'],
+      [{ kind: 'thermal-time', pct: 140 }, 'Has had all the warmth it needs'],
     ],
     drift: [
       [{ kind: 'drift', days: 9, plantingId: 'p1' }, 'Leeks in Bed 8: running about 9 days late'],
@@ -138,9 +160,26 @@ describe('describeReason', () => {
 
   it('says a long enough gap is fine when it knows the year being planned', () => {
     const reason: Reason = { kind: 'rotation', group: 'brassica', lastYear: 2024, minGapYears: 3 };
-    expect(describeReason(reason, { year: 2027 })).toBe('Brassicas last grew here 3 years before');
+    expect(describeReason(reason, { year: 2027 })).toBe('3 years since brassicas');
     expect(describeReason(reason, { year: 2026 })).toMatch(/2024. Leave 2 years in between$/);
     expect(describeReason(reason, { year: 2024 })).toBe('Brassicas already grew here in 2024');
+  });
+
+  it("uses the crop's own words for a milestone", () => {
+    const milestone = () => 'Curds showing';
+    expect(
+      describeReason(
+        { kind: 'observation', milestone: 'heading', date: '2027-05-13' },
+        { milestone },
+      ),
+    ).toBe('Curds showing, seen on Thu 13 May');
+  });
+
+  it('adds a full stop only where there is none', () => {
+    const texts = ['Wait…', 'He said "now."', 'Plain'].map(
+      (text) => ({ kind: 'text', text }) as const,
+    );
+    expect(describeReasons(texts)).toBe('Wait… He said "now." Plain.');
   });
 
   it('joins reasons into sentences', () => {

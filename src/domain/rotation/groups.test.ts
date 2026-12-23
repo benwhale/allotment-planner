@@ -1,17 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { RotationGroupSchema } from '../types';
-import { countsAs, greenManureCountsAs, groupName, rotationGroups } from '.';
+import { countsAs, cropsOf, greenManureCountsAs, rotationGroups } from '.';
 
 describe('rotation groups', () => {
-  it('gives every group its own letter', () => {
-    const letters = RotationGroupSchema.options.map((g) => rotationGroups[g].letter);
-    expect(new Set(letters).size).toBe(RotationGroupSchema.options.length);
+  it('uses the letters in docs/02-design.md §5.1', () => {
+    const letters = RotationGroupSchema.options.map((g) => `${g} ${rotationGroups[g].letter}`);
+    expect(letters).toEqual([
+      'brassica B',
+      'legume L',
+      'allium A',
+      'solanaceae S',
+      'umbellifer R',
+      'chenopod O',
+      'cucurbit C',
+      'flexible F',
+      'perennial P',
+      'green-manure G',
+    ]);
   });
 
-  it('names groups and families', () => {
-    expect(groupName('solanaceae')).toBe('Potato family');
-    expect(groupName('asteraceae')).toBe('Lettuce family');
-    expect(groupName('something-new')).toBe('something-new');
+  it('names groups and families inside a sentence', () => {
+    expect(cropsOf('solanaceae')).toBe('the potato family');
+    expect(cropsOf('asteraceae')).toBe('the lettuce family');
+    expect(cropsOf('something-new')).toBe('something-new');
   });
 
   it('counts a green manure as the vegetables it shares diseases with', () => {
@@ -28,6 +39,14 @@ describe('rotation groups', () => {
     ['crimson clover', 'legume'],
     ['winter tares', 'legume'],
     ['Field beans', 'legume'],
+    ['Winter beans', 'legume'],
+    ['Lucerne', 'legume'],
+    ['Alfalfa', 'legume'],
+    ['Oil radish', 'brassica'],
+    ['Daikon radish', 'brassica'],
+    ['rapeseed', 'brassica'],
+    ['Clover and mustard mix', 'brassica'],
+    ['Phacelia', 'green-manure'],
     ['Grazing rye', 'green-manure'],
     [undefined, 'green-manure'],
   ])('reads %s in the ledger as %s', (material, group) => {
