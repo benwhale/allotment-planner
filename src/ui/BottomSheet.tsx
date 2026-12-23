@@ -1,7 +1,9 @@
 import { Drawer } from '@base-ui/react/drawer';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
+  type CSSProperties,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,8 +12,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { IconButton } from './Button';
+import { type SheetSize, sizeAfterPull, sizeAfterTap } from './sheet-size';
 
-export type SheetSize = 'peek' | 'half' | 'full';
+export type { SheetSize };
 
 /** The space left above a full sheet, so that the page behind can still be seen. */
 const TOP_GAP_PX = 24;
@@ -44,6 +47,8 @@ export interface BottomSheetProps {
   title: string;
   /** Under the title, and in view at every height: the one-line answers. */
   peek?: ReactNode;
+  /** Says what the content is about. When it changes, the content scrolls back to its top. */
+  about?: string;
   size: SheetSize;
   onSizeChange: (size: SheetSize) => void;
   /** How many pixels at the bottom of the screen are covered. 0 on wide screens and when closed. */
@@ -61,19 +66,45 @@ export function BottomSheet(props: BottomSheetProps) {
   return wide ? <SidePanel {...props} /> : <PhoneSheet {...props} />;
 }
 
-function SidePanel({ open, onClose, title, peek, onHeightChange, children }: BottomSheetProps) {
+/** Fields that bring up the keyboard, which covers the lower half of the screen. */
+const TYPED_INTO =
+  'textarea, input:not([type=button], [type=checkbox], [type=color], [type=date], [type=file], [type=radio], [type=range], [type=submit], [type=time])';
+
+/**
+ * Remembers what had the focus when the sheet opened. The function it returns gives the focus back
+ * if closing has lost it.
+ */
+function useOpener(open: boolean): () => void {
+  const opener = useRef<HTMLElement | SVGElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement as HTMLElement | SVGElement | null;
+  }, [open]);
+  return useCallback(() => {
+    const isLost = !document.activeElement || document.activeElement === document.body;
+    if (isLost && opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+  }, []);
+}
+
+/** Back to the top when the content changes to something else. */
+function useScrollToTop(element: RefObject<HTMLElement | null>, about: string | undefined): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
+  useEffect(() => {
+    if (element.current) element.current.scrollTop = 0;
+  }, [about, element]);
+}
+
+function SidePanel(props: BottomSheetProps) {
+  const { open, onClose, title, peek, about, onHeightChange, children } = props;
   const panel = useRef<HTMLElement>(null);
+  const giveFocusBack = useOpener(open);
+  useScrollToTop(panel, about);
   useEffect(() => onHeightChange?.(0), [onHeightChange]);
   // The panel takes the focus and gives it back, as the sheet on a phone does.
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | SVGElement | null;
     panel.current?.focus({ preventScroll: true });
-    return () => {
-      const isLost = !document.activeElement || document.activeElement === document.body;
-      if (isLost && opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, [open]);
+    return giveFocusBack;
+  }, [open, giveFocusBack]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -101,12 +132,16 @@ function PhoneSheet({
   onClose,
   title,
   peek,
+  about,
   size,
   onSizeChange,
   onHeightChange,
   children,
 }: BottomSheetProps) {
   const viewport = useViewportHeight();
+  const giveFocusBack = useOpener(open);
+  const content = useRef<HTMLDivElement>(null);
+  useScrollToTop(content, about);
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
 
@@ -131,75 +166,99 @@ function PhoneSheet({
   }, [covered, onHeightChange]);
   useEffect(() => () => onHeightChange?.(0), [onHeightChange]);
 
-  const next: Record<SheetSize, SheetSize> = { peek: 'half', half: 'full', full: 'peek' };
-  /** Where a press on the header began, unless it was on one of its buttons. */
-  const headerPress = useRef<number | null>(null);
+  /** Where and when the last press began, and whether it was on the header but not on a button. */
+  const press = useRef({ y: 0, at: 0, isOnHeader: false });
 
   return (
     <Drawer.Root
       open={open}
       onOpenChange={(isOpen) => !isOpen && onClose()}
+      // The drawer gives the focus back itself, but not to a shape on the map. It is still on the
+      // page at this point, and gone by the next frame.
+      onOpenChangeComplete={(isOpen) => !isOpen && requestAnimationFrame(giveFocusBack)}
       modal={false}
       disablePointerDismissal
       snapToSequentialPoints // a flick moves one height, rather than closing a full sheet
       snapPoints={[points.peek, points.half, points.full]}
       snapPoint={points[size]}
-      onSnapPointChange={(point) => {
+      onSnapPointChange={(point, { reason, event }) => {
         const found = (Object.keys(points) as SheetSize[]).find((s) => points[s] === point);
-        if (found) onSizeChange(found);
+        if (!found) return;
+        let next = found;
+        if (found === size && reason === 'swipe') {
+          // Let go before half way, and not as fast as a flick. Taps come through here too.
+          const { y, at } = press.current;
+          const end = 'changedTouches' in event ? event.changedTouches[0] : event;
+          next = sizeAfterPull(size, (end?.clientY ?? y) - y, event.timeStamp - at);
+        }
+        if (next !== size) onSizeChange(next);
       }}
     >
-      <Drawer.Portal>
-        <Drawer.Viewport className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center">
-          <Drawer.Popup
-            style={{ height: points.full }}
-            onPointerDownCapture={() => {
-              headerPress.current = null;
-            }}
-            onClick={(e) => {
-              // Listens here because the drawer captures the mouse, which sends the click to the
-              // popup. A drag ends in a click too, but far from where it began.
-              const from = headerPress.current;
-              headerPress.current = null;
-              if (e.detail > 0 && from !== null && Math.abs(e.clientY - from) <= 8) {
-                onSizeChange(next[size]);
+      <Drawer.VirtualKeyboardProvider>
+        <Drawer.Portal>
+          <Drawer.Viewport className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center">
+            <Drawer.Popup
+              // No padding here: the drawer measures this element, and only hears of changes to the
+              // room inside its padding.
+              style={
+                {
+                  height: points.full,
+                  '--sheet-hidden': `${points.full - points[size]}px`,
+                } as CSSProperties
               }
-            }}
-            className="pointer-events-auto flex w-full max-w-2xl touch-none flex-col rounded-t-sheet bg-surface pb-[max(0px,calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] text-ink shadow-sheet outline-none transition-transform duration-250 ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none"
-          >
-            <div
-              ref={measureHeader}
-              onPointerDown={(e) => {
-                const onControl = (e.target as Element).closest('a, button, input, select');
-                headerPress.current = onControl ? null : e.clientY;
+              onPointerDownCapture={(e) => {
+                const pressed = e.target as Element;
+                const isOnHeader =
+                  pressed.closest('[data-header]') && !pressed.closest('a, button, input, select');
+                press.current = { y: e.clientY, at: e.timeStamp, isOnHeader: Boolean(isOnHeader) };
               }}
-              className="shrink-0 px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              onClick={(e) => {
+                // Listens here because the drawer captures the mouse, which sends the click to the
+                // popup. A drag ends in a click too, but far from where it began.
+                const { y, isOnHeader } = press.current;
+                press.current.isOnHeader = false;
+                if (e.detail > 0 && isOnHeader && Math.abs(e.clientY - y) <= 8) {
+                  onSizeChange(sizeAfterTap[size]);
+                }
+              }}
+              className="pointer-events-auto flex w-full max-w-2xl touch-none flex-col rounded-t-sheet bg-surface text-ink shadow-sheet outline-none transition-transform duration-250 ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none"
             >
-              <span
-                aria-hidden
-                className="absolute inset-x-0 top-2.5 mx-auto h-1 w-10 rounded-full bg-control-line opacity-60"
-              />
-              <Heading
-                title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
-                peek={peek}
-                onClose={onClose}
+              <div
+                ref={measureHeader}
+                data-header
+                className="shrink-0 px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
               >
-                <IconButton
-                  icon={size === 'full' ? ChevronDown : ChevronUp}
-                  label={size === 'full' ? 'Make smaller' : 'Show more'}
-                  onClick={() => onSizeChange(next[size])}
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 top-2.5 mx-auto h-1 w-10 rounded-full bg-control-line opacity-60"
                 />
-              </Heading>
-            </div>
-            <Drawer.Content
-              inert={size === 'peek'}
-              className="min-h-0 flex-1 touch-auto overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
-            >
-              {children}
-            </Drawer.Content>
-          </Drawer.Popup>
-        </Drawer.Viewport>
-      </Drawer.Portal>
+                <Heading
+                  title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
+                  peek={peek}
+                  onClose={onClose}
+                >
+                  <IconButton
+                    icon={size === 'full' ? ChevronDown : ChevronUp}
+                    label={size === 'full' ? 'Make smaller' : 'Show more'}
+                    onClick={() => onSizeChange(sizeAfterTap[size])}
+                  />
+                </Heading>
+              </div>
+              {/* Reaches below the screen, and has that much room after its end to scroll clear. */}
+              <Drawer.Content
+                ref={content}
+                inert={size === 'peek'}
+                onFocus={(e) => {
+                  if (size !== 'full' && e.target.matches(TYPED_INTO)) onSizeChange('full');
+                }}
+                className="min-h-0 flex-1 touch-auto scroll-pb-(--sheet-hidden) overflow-y-auto overscroll-contain px-4 pb-[calc(var(--sheet-hidden)+env(safe-area-inset-bottom)+1.5rem)]"
+              >
+                {children}
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.VirtualKeyboardProvider>
     </Drawer.Root>
   );
 }
@@ -219,7 +278,7 @@ function Heading({
   return (
     <>
       <div className="flex items-start">
-        <div className="min-w-0 flex-1 pt-2">{title}</div>
+        <div className="min-w-0 flex-1 py-2">{title}</div>
         {children}
         <IconButton icon={X} label="Close" onClick={onClose} className="-mr-2" />
       </div>

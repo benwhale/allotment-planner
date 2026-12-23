@@ -14,7 +14,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
-import type { ISODate } from '../domain/types';
+import type { Area, Bed, ISODate, Structure, Tree } from '../domain/types';
 import type { MapLayer, MapSource, MapTarget, MapTargetKind, MapTool } from '../map/types';
 
 export type { MapLayer, MapSource, MapTarget, MapTool };
@@ -41,17 +41,23 @@ export interface SheetProps {
   target: MapTarget;
 }
 
-/** A block in the sheet of a bed, tree, structure or area. */
-export interface SheetSection extends Ordered {
+export type TargetRecord = Bed | Tree | Structure | Area;
+
+interface ForTargets extends Ordered {
   appliesTo: MapTargetKind | readonly MapTargetKind[];
+  /** Leaves some of those out: `(r) => 'kind' in r && r.kind === 'waterbutt'`. */
+  onlyIf?: (record: TargetRecord) => boolean;
+}
+
+/** A block in the sheet of a bed, tree, structure or area. */
+export interface SheetSection extends ForTargets {
   title: string;
   Component: ComponentType<SheetProps>;
   /** One line that also shows while the sheet is at its lowest height. */
   Peek?: ComponentType<SheetProps>;
 }
 
-interface SheetActionBase extends Ordered {
-  appliesTo: MapTargetKind | readonly MapTargetKind[];
+interface SheetActionBase extends ForTargets {
   /** A verb or a done thing: "Plant", "Watered". */
   label: string;
   icon: LucideIcon;
@@ -61,7 +67,8 @@ interface SheetActionBase extends Ordered {
 
 /**
  * A large button in the sheet, also listed in the long-press menu. It either acts at once with
- * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot.
+ * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot. When `run`
+ * throws or rejects, the shell tells the user that it did not work.
  */
 export type SheetAction = SheetActionBase &
   (
