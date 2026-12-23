@@ -1,0 +1,199 @@
+# 02. Experience and visual design
+
+Read with [`research/04-ux-and-visual-design.md`](research/04-ux-and-visual-design.md), which holds the evidence and the sources. This document is the decision. A living visual reference is in [`design/concept.html`](design/concept.html), drawn with the owner's real layout.
+
+## 1. Design goals
+
+1. A grower standing at the plot can answer "what needs doing today?" in five seconds and record having done it in two taps.
+2. A grower on the sofa in January can lay out the year without reading a manual.
+3. The plot on screen looks like their plot, and looks lovely.
+
+## 2. Information architecture
+
+Four tabs in a bottom bar. Settings sit behind a cog on every tab.
+
+| Tab | Job | Key content |
+|---|---|---|
+| **Today** | Operate | Weather strip, frost banner, "Needs water" card, jobs (overdue, today, this week), ready to harvest, suggestions |
+| **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
+| **Plan** | Plan the year | Crop timeline by bed or crop, sowing calendar, rotation table, seed box |
+| **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
+
+- Default tab: Plan from November to February, Today from March to October. The user can pin either.
+- Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`.
+
+## 3. The Plot tab
+
+### 3.1 View mode (default)
+
+- One-finger drag pans, pinch zooms about the midpoint, double-tap zooms to the bed or back to fit. Zoom and fit buttons are always present for one-handed use.
+- **Beds never move in View mode.**
+- Tap a bed, tree or structure: it is highlighted and the bottom sheet opens at its peek height. The map pans so the selection stays visible above the sheet.
+- Long-press a bed: quick actions (Watered, Log harvest, Add note, Report problem).
+- Labels: one short label per bed, placed inside the bed, hidden when it would not fit at the current zoom. Labels must never cover neighbouring beds. (The owner's previous tool fails at exactly this.)
+- Level of detail: individual plant glyphs when a plant is at least about 12 px across; otherwise a tinted crop swatch with the crop name.
+
+### 3.2 Edit mode
+
+Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "Done" button replaces the tab bar.
+
+- Select first, then drag. Dragging an unselected object pans the map.
+- Handles have a hit area of at least 44 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
+- Snapping: 10 cm grid (5 cm when zoomed in), neighbour edges and centres, the plot boundary, and equal gaps between beds. Guide lines show while snapping. Rotation snaps to 15° with a strong detent at 0° and 90°.
+- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape.
+- Add palette: bed (rectangle, L-shape, polygon, circle), path, tree, hedge, and structures (§3.4). New objects appear in the centre of the view.
+- Duplicate, "repeat as grid" (for runs of identical beds), lock, delete.
+- Undo and redo buttons are always visible; history persists for at least 50 steps. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
+- Every gesture has a button equivalent (nudge arrows, rotate 90°, zoom).
+- Objects marked `needsConfirm` in the starter layout show a small "Check me" dot until the user edits or confirms them.
+
+### 3.3 Layers and time
+
+- **Layer chips** (one at a time): Natural, Moisture, Rotation, Soil, Sun, Harvest, Gaps. Turning a layer on desaturates the base art so the data reads. A legend strip is always visible while a layer is on.
+- Nothing is encoded by colour alone. Moisture pairs a blue ramp with a droplet gauge and a word. Rotation pairs colour-blind-safe colours with a family letter and pattern.
+- Influence zones (tree canopy, root zone, hedge strip, rain shadow) are drawn faintly when a tree or an affected bed is selected, and always in the Moisture and Sun layers.
+- **Season scrubber** above the tab bar: a twelve-month ruler with week snapping, frost-risk bands and a "Today" pill. Dragging redraws every bed for that date with crops at the right growth stage. Past dates show what was logged; future dates show the plan, drawn slightly lighter. A year switcher sits at its left end, and "ghost last year" prints last year's family letter faintly in each bed.
+
+### 3.4 Structures
+
+Shed, greenhouse, polytunnel, cold frame, cloche or tunnel (attached to a bed as a cover), compost bay, water butt, tap or trough, fruit cage, fence, gate, bench, pond, stump. Each has a footprint, an optional height (for shade) and type-specific properties. A water butt has capacity, the roof it collects from and a current level.
+
+### 3.5 The bottom sheet
+
+Three heights: peek (about 96 px), half and full. Never stacked. It has a visible close button and responds to Back.
+
+**Bed sheet**
+
+- Peek: name, size, crop chips, water state badge with "days until water needed", condition badges.
+- Half: primary actions as large buttons (Watered, Plant, Log, Condition), then what is growing with the next job for each.
+- Full: sections, collapsed by default except the first.
+  - **Growing now and next**: plantings with their mini timelines; add planting.
+  - **Water**: 14-day chart of rain, watering and soil water; the reason line; soil check ("I checked: wet / moist / dry"); rain-gauge entry.
+  - **Condition**: the ledger (§4.3) and current badges.
+  - **Rotation**: the last five years of families with any warnings.
+  - **Problems and notes**: per-bed log.
+  - **Bed settings**: name, soil type and depth, raised or open, cover, mulch, slope, exposure.
+
+**Tree sheet**: type, rootstock or size, canopy radius (also draggable on the map), height, the beds it affects and by how much, pruning and feeding jobs.
+
+## 4. Key flows
+
+### 4.1 Watering (two taps)
+
+- Today → "Needs water" card lists thirsty beds as chips with litres or cans needed. Tap **Water all** or one bed's chip, and it is logged as a good soak. A toast offers "Undo" and "Change amount" (light, good soak, number of cans).
+- If rain is forecast: "Hold off: about 9 mm expected Thursday (80% likely)". Seedlings, new transplants and covered beds ignore the hold-off and are listed separately.
+- The same action is on the bed sheet and on long-press.
+
+### 4.2 Adding a planting
+
+1. From a bed ("Plant") or from the Plan tab ("Add crop").
+2. Pick a crop: search, recents, "good here now" suggestions first (rotation- and season-aware), families as filters.
+3. The app proposes everything else on one summary card: variety (optional), method (for example "sow indoors, plant out"), where in the bed (the free part is highlighted; the user drags a rectangle or accepts "fill free space"), rows or block with plant count, and the dated chain: "Sow indoors 12 to 26 Mar → harden off from 8 May → plant out 22 May → harvest late Jul to Oct".
+4. Optional: "Repeat sowings" (every N days, how many, automatic last date).
+5. Save. Tasks appear on Today when due.
+
+Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared, and each step is one tap ("Done today", or pick a date). Each actual date re-flows the later ones.
+
+### 4.3 Bed condition
+
+"Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today; a second line allows amount, material and date. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
+
+### 4.4 Logging at the plot
+
+- Harvest: tap the crop on Today or the bed sheet → preset amounts (handful, bowl, trug, or count, or grams by stepper) → done.
+- Problem: camera or pick from likely problems for that crop and season → bed is pre-filled → optional note. Logged problems with soil persistence (clubroot, white rot) create a long rotation exclusion for that bed.
+- Note: free text or dictation via the keyboard, optional photo.
+
+### 4.5 First run
+
+1. "Where is your plot?" Search a place or postcode, or use device location. Skippable. This sets weather and frost dates.
+2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
+3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
+4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup.
+
+## 5. Visual design: "Living Plot"
+
+A soft, top-down, hand-painted miniature of the plot. Flat shapes, subtle grain, soft shadows from a single sun direction. The interface chrome is quiet (parchment, ink, one green) so the map carries the colour.
+
+### 5.1 Tokens
+
+Colours (light theme; contrast ratios against parchment are in the research doc).
+
+| Token | Hex | Use |
+|---|---|---|
+| `--parchment` | `#F6F1E7` | App background |
+| `--surface` | `#FFFDF8` | Cards and sheets |
+| `--ink` | `#1F2A22` | Text |
+| `--ink-muted` | `#5A6B5E` | Secondary text |
+| `--leaf` | `#2F6B3C` | Primary actions, "done" |
+| `--leaf-soft` | `#DDEBD9` | Selected chips, tints |
+| `--water` | `#1F6FA8` | Water state, watering actions |
+| `--water-deep` | `#0B3C5D` | Water text |
+| `--amber` | `#9A4B00` | Warnings ("water soon", frost watch) |
+| `--alert` | `#B3261E` | Problems, "water today", frost tonight |
+| `--line` | `#E3DCCB` | Hairlines |
+
+Map-only fills: soil `#6B4A33`, wet soil `#4A3223`, dry soil `#A07D5E`, manured soil `#553726`, grass `#9DBF7A`, grass shade `#86AC66`, woodchip `#C9A46B`, timber `#8A6A45`, hedge `#3E6B3A`, canopy `#5E9A55` at 70% opacity.
+
+Dark theme: night `#121A15`, surface `#1B2620`, text `#E8EFE6`, leaf `#7FCB8B`, water `#6DB7E8`, amber `#F0B354`, alert `#FF8A80`. A separate "Bright sun" theme uses pure white, near-black text and heavier strokes.
+
+Rotation families use the Okabe–Ito set with a letter each: Brassicas B `#0072B2`, Legumes L `#009E73`, Alliums A `#CC79A7`, Potato family S `#D55E00`, Roots and umbellifers R `#E69F00`, Cucurbits C `#F0E442` (with dark outline), Beet family and others O `#56B4E9`, Perennial P `#555555`.
+
+Type: **Fraunces** (headings, large numerals) and **Figtree** (interface text, tabular numerals), both open-licence and self-hosted. Body text is 16 px minimum, labels 13 px minimum.
+
+Shape and motion: 16 px card radius, 12 px control radius, 4 px spacing grid. Interface transitions 150 to 250 ms ease-out, growth morphs 400 ms. Everything respects `prefers-reduced-motion` and an in-app "Calm" switch.
+
+Icons: Lucide for the interface. Plants and map objects are our own procedural art (§5.2).
+
+### 5.2 Map art
+
+- **Beds**: rounded soil shapes. Raised beds have a timber edge. Soil tone carries moisture (darker when wet, paler with fine cracks when dry) and texture carries condition (manured is darker with flecks, mulched has straw dashes, covered has a fabric weave, weedy has scattered tufts). A droplet badge repeats the moisture state so tone is never the only signal.
+- **Plants**: a glyph grammar per family, drawn top-down at true spacing, in five growth stages (seed dot, seedling, juvenile, mature, fruiting or bolting). Variation comes from a random seed fixed per planting so rows look organic but never flicker.
+
+| Family | Glyph archetype |
+|---|---|
+| Brassicas | Overlapping rounded rosette; purple flecks for sprouting broccoli, tight white centre for cauliflower |
+| Alliums | Thin radiating strokes; leeks as a fan |
+| Legumes | Paired leaflets around a cane dot; wigwam or row of canes for climbers |
+| Potato family | Compound leaf cluster; potatoes as a ridged mound with tufts; fruit dots for tomatoes |
+| Roots and umbellifers | Feathery top with a coloured shoulder ring (orange, cream, purple) |
+| Beet family | Upright glossy leaves with coloured midribs |
+| Cucurbits | Large lobed leaves on a trailing vine with fruit |
+| Salads | Frilly rosette |
+| Sweetcorn | Starburst of strap leaves |
+| Strawberries, rhubarb | Trifoliate clump with red dots; large crinkled leaves on red stalks |
+| Soft fruit | Scalloped bush with berry dots |
+| Trees | Translucent seasonal canopy (bare, blossom, leaf, fruit, autumn) with trunk dot and a dashed root-zone ring |
+| Green manure | Even fine stipple across the area |
+
+- **Ground**: grass with tuft marks, woodchip paths with flecks, slabs with joints. Textures are small pre-rendered tiles scaled in world units. There is a "textures off" setting.
+- **Structures**: roofs seen from above with a ridge line and shadow; water butts as lidded circles with a level arc; compost bays as slatted squares.
+- **Ambience** (Release 2): time-of-day tint, drifting cloud shadows, rain streaks, frost sparkle, lit shed window at night, seasonal trees. Limited to one lightweight layer and paused when the tab is hidden.
+
+### 5.3 Components
+
+Buttons (primary, secondary, quiet, destructive), chips (filter, choice, status), cards, list rows (56 px on Today), bottom sheet, dialog, toast with undo, stepper, segmented control, date picker (native), search field, tabs, legend strip, timeline bar, droplet gauge, state badge, empty state. Each component lives in `src/ui/` with its states documented in a single gallery route (`#/dev/gallery`) used for visual checks.
+
+### 5.4 Words
+
+Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log harvest"). States as words people use: Wet, Fine, Water soon, Water today. Dates as "Thu 14 May" and ranges as "late Jul to Oct". Say "about" for estimates. Empty states do a job: "Nothing to do today. Next: sow broad beans in 9 days."
+
+## 6. Accessibility and outdoor use
+
+- WCAG 2.2 AA as the floor. Text contrast at least 4.5:1, 7:1 in the Bright sun theme.
+- Targets at least 48 px; 56 px rows on Today; at least 12 px between adjacent targets.
+- Every drag and multi-finger gesture has a single-tap alternative.
+- Each bed on the map is focusable with a spoken label ("Bed 4, onions, water soon"), and every map view has an equivalent list ("Beds by dryness").
+- Optional "Keep screen on" switch using the Wake Lock API.
+- Safe-area insets respected; no reliance on hover; no pull-to-refresh on the map.
+
+## 7. What "amazing" is judged by
+
+A reviewer checking a UI package should ask:
+
+1. Does it look right at 390 px wide, in light and dark themes, with real data and with none?
+2. Can the main action be reached with a thumb and done in two taps?
+3. Is every number explained, and every state shown by more than colour?
+4. Does it match the tokens and components here, with no one-off colours or font sizes?
+5. Does it still feel fast with 60 beds and 400 plants?

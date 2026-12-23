@@ -1,0 +1,45 @@
+{
+  "$comment": "Starter layout read from the owner's screenshot of their previous planner. Units are integer centimetres, origin top-left, x right, y down. Everything here is approximate and must stay editable. No site name or location belongs in this file.",
+  "plot": {
+    "name": "My plot",
+    "widthCm": 1520,
+    "heightCm": 850,
+    "northBearingDeg": 0,
+    "ground": "grass"
+  },
+  "areas": [
+    { "kind": "path", "surface": "woodchip", "name": "Bark paths", "shape": { "type": "rect", "x": 0, "y": 370, "w": 990, "h": 480 } },
+    { "kind": "hedge", "name": "East hedge", "heightCm": 180, "evergreen": false, "shape": { "type": "rect", "x": 1480, "y": 0, "w": 40, "h": 850 } },
+    { "kind": "hedge", "name": "Hedge (north-east corner)", "heightCm": 180, "evergreen": false, "needsConfirm": true, "shape": { "type": "rect", "x": 1320, "y": 0, "w": 160, "h": 200 } },
+    { "kind": "hedge", "name": "Hedge (south-east corner)", "heightCm": 180, "evergreen": false, "needsConfirm": true, "shape": { "type": "rect", "x": 1380, "y": 690, "w": 100, "h": 160 } }
+  ],
+  "beds": [
+    { "name": "Fruit bed", "use": "perennial", "shape": { "type": "polygon", "points": [[0, 0], [800, 0], [800, 250], [300, 250], [300, 340], [0, 340]] }, "needsConfirm": true },
+    { "name": "Bed 1", "shape": { "type": "rect", "x": 0, "y": 370, "w": 300, "h": 120 } },
+    { "name": "Bed 2", "shape": { "type": "rect", "x": 340, "y": 370, "w": 300, "h": 120 } },
+    { "name": "Bed 3", "shape": { "type": "rect", "x": 680, "y": 370, "w": 300, "h": 120 } },
+    { "name": "Bed 4", "shape": { "type": "rect", "x": 0, "y": 550, "w": 300, "h": 120 } },
+    { "name": "Bed 5", "shape": { "type": "rect", "x": 340, "y": 550, "w": 300, "h": 120 } },
+    { "name": "Bed 6", "shape": { "type": "rect", "x": 680, "y": 550, "w": 300, "h": 120 } },
+    { "name": "Bed 7", "shape": { "type": "rect", "x": 0, "y": 730, "w": 300, "h": 120 } },
+    { "name": "Bed 8", "shape": { "type": "rect", "x": 340, "y": 730, "w": 300, "h": 120 } },
+    { "name": "Bed 9", "shape": { "type": "rect", "x": 680, "y": 730, "w": 300, "h": 120 } },
+    { "name": "Rhubarb bed", "use": "perennial", "shape": { "type": "rect", "x": 1030, "y": 0, "w": 200, "h": 410 } },
+    { "name": "Strawberry bed", "use": "perennial", "shape": { "type": "rect", "x": 1030, "y": 490, "w": 200, "h": 360 } }
+  ],
+  "trees": [
+    { "name": "Apple tree", "cropId": "apple", "x": 120, "y": 125, "canopyRadiusCm": 200, "heightCm": 350, "needsConfirm": true },
+    { "name": "Plum/gage tree", "cropId": "plum", "x": 460, "y": 125, "canopyRadiusCm": 150, "heightCm": 300, "needsConfirm": true },
+    { "name": "Plum/gage tree", "cropId": "plum", "x": 690, "y": 125, "canopyRadiusCm": 150, "heightCm": 300, "needsConfirm": true }
+  ],
+  "structures": [
+    { "kind": "stump", "name": "Tree stump", "shape": { "type": "circle", "cx": 1400, "cy": 100, "r": 30 }, "needsConfirm": true }
+  ],
+  "plantings": [
+    { "bed": "Bed 1", "cropId": "parsnip", "variety": "Gladiator", "status": "growing", "layout": "rows" },
+    { "bed": "Bed 8", "cropId": "leek", "variety": "Musselburgh", "status": "growing", "layout": "rows" },
+    { "bed": "Bed 6", "cropId": "purple-sprouting-broccoli", "variety": "Claret", "status": "growing", "layout": "rows" },
+    { "bed": "Rhubarb bed", "cropId": "rhubarb", "status": "growing", "layout": "block" },
+    { "bed": "Strawberry bed", "cropId": "strawberry", "status": "growing", "layout": "rows" }
+  ]
+}

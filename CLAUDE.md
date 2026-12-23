@@ -1,0 +1,41 @@
+# Working rules for this repository
+
+This is a personal, phone-first allotment planner built by several AI threads in parallel. Read these before writing code:
+
+1. `docs/01-product-scope.md`: what we are building, principles, and the requirement ids (R1 to R24).
+2. `docs/02-design.md`: screens, flows, tokens, art direction.
+3. `docs/03-architecture.md`: stack, folder layout, **the data model contract**, domain modules.
+4. `docs/04-build-plan.md`: your package, its folders, its acceptance criteria, and the review and merge protocol.
+
+`docs/research/` holds the evidence. Look there for formulas, parameter tables and sources before inventing numbers.
+
+## Commands (available once the Foundations package has merged)
+
+- `npm run dev`: local dev server
+- `npm run check`: Biome, `tsc --noEmit`, Vitest. Must pass before opening a PR.
+- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging.
+- `npm run build`: production build into `dist/`
+
+## Hard rules
+
+- **Privacy.** This repository is public. Never commit the owner's site name, town, postcode, coordinates or photos. Location lives only in the app's storage. Test fixtures use made-up places.
+- **Stay in your package's folders.** Features never import each other. Shared needs move down into `domain`, `ui` or `art` in their own PR.
+- **Contract changes first.** `src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css` and `package.json` change only in small dedicated PRs, with a migration and migration test for any schema change.
+- **Domain code is pure.** No DOM, no database, no `Date.now()`; take `today` and data as arguments. Every domain function has unit tests.
+- **All writes go through `src/db/repo.ts`.** Derived state (water, tasks, warnings) is computed, never stored.
+- **World units are integer centimetres.** Dates are `YYYY-MM-DD` strings in the plot's time zone.
+- **Works under any sub-path.** Relative asset URLs and hash routes only.
+- **Tokens only.** No raw colour values or one-off font sizes in features. No SVG `<filter>` in the map scene.
+- **Phone first.** Every flow works one-handed at 390 px wide, offline, in light and dark themes, with targets of at least 48 px. Every drag has a button alternative. Nothing is shown by colour alone.
+- **Explain everything.** Recommendations and warnings carry structured reasons that the UI turns into a sentence.
+- **Versions are newer than your training data.** Read the installed package's types or docs instead of guessing an API. Do not add a dependency outside a dedicated PR.
+- **Crop data is our own wording**, checked against a named source whose URL goes in `sources`. Unchecked values are marked `quality: 'unreviewed'`. Never copy text from the RHS or other copyrighted sources.
+- **Copy** is plain UK English in sentence case, metric units, and says "about" for estimates.
+
+## Pull requests
+
+- Small PRs, rebased on `main`, squash-merged.
+- The description lists the requirement ids delivered, the package's acceptance criteria with evidence, phone-size screenshots for anything visible, and the preview link.
+- The author never reviews or merges their own PR. An independent reviewer agent with fresh context does (see `docs/04-build-plan.md` section 2.2).
+- Never skip or disable a test to get a green check.
+- If these docs are wrong, fix them in the same PR.

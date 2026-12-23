@@ -1,0 +1,119 @@
+# 01. Product scope
+
+Status: agreed starting point for the build, 23 Dec 2026. Research behind every choice is in [`research/`](research/README.md).
+
+## 1. What we are building
+
+A personal, phone-first web app for planning and running one UK allotment plot. It joins three things that no existing tool joins (see research 01):
+
+1. **An accurate, beautiful, to-scale map** of the plot that is pleasant to edit with a thumb.
+2. **Live operating state per bed**: how wet it is (from local weather, manual watering and nearby tree roots), what condition the soil is in, what is growing, what is due.
+3. **A planning engine that understands UK growing**: frost-anchored sowing and planting dates, succession, rotation, spacing, problems, and suggestions that use all of the above.
+
+One user, one plot (the model allows more plots later). No account, no subscription, no cap on anything. The data belongs to the user and can be exported at any time.
+
+### The user and the plot
+
+- One experienced-enough hobby grower with a half plot of about 125 m² (roughly 15.2 m by 8.5 m).
+- Existing layout: a fruit bed with one apple and two plum/gage trees along the north edge, nine 3 m by 1.2 m beds in a 3 by 3 grid with bark paths, a rhubarb bed, a strawberry bed, grass, and hedge on the east side. This ships as the editable starter layout in [`starter-plot.json`](starter-plot.json).
+- The exact site and location are personal and are **never committed to this public repository**. Location is entered in the app's settings and stored only on the device.
+- Uses the app in two settings: at home in winter (planning, on a sofa, later on a laptop) and at the plot in season (muddy hands, bright sun, patchy signal, one hand).
+
+## 2. Product principles
+
+These settle arguments during the build. When two conflict, the earlier one wins.
+
+1. **Phone at the plot first.** Every operating action is at most two taps with no typing. Targets are at least 48 px, 56 px on the Today screen. Everything works offline.
+2. **Never lose the user's data.** Local-first storage, persistent-storage request, one-tap full export, visible "last backup" age, and later self-hosted sync.
+3. **Always show the reason.** Every recommendation, warning and state shows its inputs in plain words: "Dry: 3 mm of rain in 9 days, and the apple tree takes about a fifth".
+4. **The user's observation beats the model.** A soil check, a rain-gauge reading or an edited date always overrides a computed value, and the model carries on from the correction.
+5. **Plans re-flow from what actually happened.** Logging "sown today" moves every later date. The app never leaves the user "behind".
+6. **Short lists.** Today shows a handful of jobs that matter, each with a reason, each can be done, snoozed or dismissed. No "100 things this month".
+7. **Defaults everywhere, all editable.** Adding a crop asks only "what" and "where". Everything else is pre-filled and overridable.
+8. **The map is the reward.** The plot should look like a hand-painted miniature of the real place, reflecting season, weather and time of day, without ever sacrificing accuracy or speed.
+9. **UK by default.** Metric units, UK crop names and varieties, UK pests, UK frost behaviour.
+10. **Honest about uncertainty.** Say "about". Show ranges for frost dates. Mark crop data that has not been reviewed.
+
+## 3. Requirements traceability
+
+Every item in the owner's brief, where it is designed, and which work package builds it (packages are defined in [`04-build-plan.md`](04-build-plan.md)). Nothing on this list may be dropped; a build thread that cannot deliver an item must say so in its PR.
+
+| # | From the brief | What it means here | Design | Package |
+|---|---|---|---|---|
+| R1 | Visually map out the plot and the beds | To-scale map; rectangles, rotated rectangles, polygons and circles; paths, grass, boundary, north bearing | 02 §3, 03 §4 | P1, P2 |
+| R2 | Condition of the beds, manured etc. | Dated bed condition ledger: manure, compost, lime, mulch, green manure, dug/no-dig, covered, weeded, pH test; derived condition badges and rules | 02 §4.3, 03 §5.6 | D5, U3 |
+| R3 | Track watering state | Per-bed daily soil-water balance, four plain states, "days until water needed" | 03 §5.3 | D3, U3, U4 |
+| R4 | Use local weather for natural watering | Open-Meteo rain, ET0 and forecast for the plot's location; cached offline; rain-gauge override | 03 §5.2 | D2 |
+| R5 | Mark beds as watered | One-tap "watered" per bed or for all thirsty beds; light, soak or number of cans | 02 §4.1, §4.3 | U4, U3 |
+| R6 | Apple tree roots taking water etc. | Trees and hedges as map objects with canopy and root-influence zones that add water demand, rain interception and shade to overlapping beds | 03 §5.4 | D3, P1, P2 |
+| R7 | Add plants | Plantings: crop, variety, bed, area or rows, method, dates; drawn at true spacing | 02 §4.2, 03 §4 | U1 |
+| R8 | Succession sowing | Repeat sowings every N days with automatic cut-off; follow-on crops; gap finder | 03 §5.5 | D4, U1, U6 |
+| R9 | The space they need | Spacing engine: rows or blocks, plants per area, mature-spread drawing, per-planting override | 03 §5.5 | D4, U1 |
+| R10 | When to sow and when to harvest | Event chain per planting resolved to real dates from frost dates, with harvest window | 03 §5.5 | D4, U5 |
+| R11 | Varieties | Variety records override crop defaults (earliness, type, resistance); unlimited custom varieties; seed box | 03 §4 | C1, U1 |
+| R12 | Problems | Pest, disease and disorder catalogue; weather- and calendar-driven alerts gated on what is planted; problem log per bed that feeds rotation | 03 §5.7 | C1, D6, U7 |
+| R13 | Suggestions | "What could go here now", gap fillers, follow-on crops, rotation-aware and condition-aware, each with reasons | 03 §5.8 | D7, U6 |
+| R14 | Structures and water butt placement | Shed, greenhouse, polytunnel, cold frame, compost bays, water butts, fruit cage, fences, taps; butts fill from a roof and track level; placement advice | 02 §3.4, 03 §5.9 | P2, D3, U8 |
+| R15 | Rotation | Per-bed family history, years-since warnings with disease-specific gaps, optional 3 or 4 year template, year-on-year ghost overlay | 03 §5.6 | D5, U5 |
+| R16 | Sow indoors, plant out, harden off | Separate tasks in the chain with correct lead times; hardening-off start prompted 10 to 14 days before plant-out | 03 §5.5 | D4, U4 |
+| R17 | When to sow directly | Direct-sow windows gated on soil temperature and frost | 03 §5.5 | D4, D2 |
+| R18 | Last frost predicted | Median and "safe" last frost and first autumn frost computed from 30 years of local history, microclimate nudge, manual override, short-range frost alerts | 03 §5.2 | D2, U4 |
+| R19 | Graphics should be amazing | "Living Plot" art direction: procedural top-down diorama with growth stages, textures, shadows, weather and time-of-day ambience | 02 §5 | A1, P1, X2 |
+| R20 | Usability superb, best in class | Phone-first IA, View and Edit modes, bottom sheets, quick-log, time scrubber, accessibility and outdoor mode | 02 | all U and P packages, X3 |
+| R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
+| R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
+| R23 | Run on Tailscale in about a week | Same static build served from a home machine, plus an optional small sync server | 03 §8 | S1 |
+| R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every PR, CI gates, squash merge | 04 §2 | process |
+
+## 4. Scope by release
+
+### Release 1: "Usable at Christmas" (target: within days)
+
+Everything needed to map the plot, plant it, and see correct state on a phone.
+
+- App shell, four tabs, settings, export and import, PWA install.
+- Plot map in View mode with the starter layout, Living Plot rendering, bed sheet.
+- Edit mode: add, move, resize, rotate and delete beds, paths, trees and structures; numeric entry; undo.
+- Crop library (about 100 crops, key varieties, problems) and custom crops and varieties.
+- Plantings with spacing, succession and the full task chain.
+- Weather, frost dates, per-bed water state with tree competition, mark-as-watered.
+- Bed condition ledger and rotation warnings.
+- Today screen and a first Plan timeline.
+
+### Release 2: "Best in class"
+
+- Time scrubber, map overlays (moisture, rotation, condition, sun, days to harvest, gaps).
+- Suggestions engine and gap finder.
+- Problem alerts (blight, frost, carrot fly windows and so on) and problem logging with photos.
+- Journal: harvest log with totals, notes, photos.
+- Water butts with level tracking and placement advice; sun and shade estimate.
+- Ambience (weather, time of day, seasons), onboarding, outdoor "bright sun" theme, accessibility pass.
+
+### Release 3: "Lives at home"
+
+- Self-hosting over Tailscale with a small sync and backup server so phone and laptop share data.
+- Desktop layout refinements, printable plan and sowing calendar.
+- Notifications for frost and watering once installed.
+
+### Not in scope (for now)
+
+- Multiple users, sharing, social features, accounts.
+- A marketplace or seed ordering.
+- Photo-based plant identification or AI chat. (The architecture leaves room; nothing depends on it.)
+- Native apps. The PWA is the app.
+- Copying text from the RHS or other copyrighted sources. Crop data is hand-curated in our own words, with source links.
+
+## 5. Assumptions made while the owner was away
+
+All are reversible and editable in the app.
+
+| Assumption | Why | How to change |
+|---|---|---|
+| Plot is about 15.2 m by 8.5 m with the layout read from the owner's screenshot | Owner said the screenshot is "roughly" right | Edit mode on the Plot tab |
+| North is up on the starter layout | Owner thinks so | Plot settings, north bearing |
+| The dark strip on the east side and both east corner blocks are hedge; a stump sits in the north-east block | Owner said "hedge and a tree stump" without saying which is which | Select the object, change its type or delete it |
+| Soil is a loam improved with compost; beds are open ground, not raised | Typical for a long-worked allotment | Per-bed soil setting |
+| Apple tree is semi-vigorous (canopy radius 2 m); plum trees 1.5 m | Not stated | Drag the canopy or pick a rootstock |
+| Watering is by can from a trough | Typical allotment rule | Settings, watering method |
+| No shed, greenhouse or water butt yet | None in the screenshot | Add in Edit mode |
+| Location is set by the user on first run; no location is baked in | Privacy in a public repository | Settings, location |
