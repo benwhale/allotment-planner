@@ -6,6 +6,7 @@ import { areaShade, structureShade } from '../../data/tables/shade';
 import { monthOf } from '../dates';
 import { bounds, contains, distanceToShape, samplePoints, type Vec } from '../geometry';
 import type { Area, Bed, Cover, ISODate, MonthDay, Plot, Structure, Tree } from '../types';
+import { outlined, stretchesOver } from './ray';
 import { leafFactor, type RootZone, rootZones, uptakePerEt0 } from './roots';
 import { near, obstacles, sunDay, towards } from './sun';
 
@@ -119,7 +120,10 @@ export function influenceOn(influences: BedInfluences, date: ISODate): Influence
   };
 }
 
-/** Beds a tree or hedge drinks from, thirstiest first, as a share of a full crop's own use. */
+/**
+ * Beds a tree or hedge drinks from, most affected first: its share of all the water that goes when
+ * the bed is full of growing crops and the tree is in full leaf.
+ */
 export function bedsDrawnOnBy(
   sourceId: string,
   beds: Bed[],
@@ -132,8 +136,9 @@ export function bedsDrawnOnBy(
     .map((bed) => {
       const points = samplePoints(bed.shape, ROOT_CELLS);
       const total = points.reduce((sum, p) => sum + uptakePerEt0(zone, p), 0);
-      // A full crop uses about as much as the reference grass, so mm per ET0 is already a share.
-      return { bedId: bed.id, sharePct: (100 * total) / Math.max(1, points.length) };
+      const uptake = total / Math.max(1, points.length);
+      // A full crop uses about as much as the reference grass: 1 mm per mm of ET0.
+      return { bedId: bed.id, sharePct: (100 * uptake) / (1 + uptake) };
     })
     .filter((b) => b.sharePct >= 1)
     .sort((a, b) => b.sharePct - a.sharePct);
@@ -166,16 +171,17 @@ function rainShadow(points: Vec[], { plot, areas, structures }: Surroundings): n
     ...structures
       .filter((s) => s.kind === 'shed' || s.kind === 'greenhouse' || s.kind === 'polytunnel')
       .map((s) => ({ shape: s.shape, height: s.heightCm ?? structureShade[s.kind].heightCm })),
-  ].filter((w) => w.height >= RAIN_SHADOW_MIN_HEIGHT_CM);
+  ]
+    .filter((w) => w.height >= RAIN_SHADOW_MIN_HEIGHT_CM)
+    .map((w) => outlined(w.shape));
   if (walls.length === 0) return 0;
 
-  const steps = [10, 20, 30, 40, RAIN_SHADOW_CM];
   const sheltered = points.filter((p) =>
-    walls.some(
-      (w) =>
-        !contains(w.shape, p) && // inside a tunnel is a roof, not a shadow
-        steps.some((d) => contains(w.shape, { x: p.x + upwind.x * d, y: p.y + upwind.y * d })),
-    ),
+    walls.some((wall) => {
+      const [gap] = stretchesOver(wall, p, upwind)[0] ?? [];
+      // A gap of nothing is inside a tunnel, which is a roof and not a shadow.
+      return gap !== undefined && gap > 0 && gap <= RAIN_SHADOW_CM;
+    }),
   );
   return (RAIN_SHADOW_LOSS * sheltered.length) / points.length;
 }

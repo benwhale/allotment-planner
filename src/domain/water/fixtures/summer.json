@@ -1,5 +1,5 @@
 {
-  "$comment": "A real growing season (March to October 2023) from one 50 km cell of lowland England. Daily rain and temperatures: NASA POWER (MERRA-2, public domain). Reference evapotranspiration worked out from the same source with FAO-56 Penman-Monteith. Rows are date, rain mm, ET0 mm, minimum C, maximum C.",
+  "$comment": "A real growing season, March to October 2023, for the NASA POWER grid cell at 52 N on the Greenwich meridian: a round number picked for these tests, with no link to anyone's plot. Rain and temperatures: NASA POWER daily API (MERRA-2, public domain; PRECTOTCORR, T2M_MIN, T2M_MAX). Reference evapotranspiration: FAO-56 Penman-Monteith from the same source (with RH2M, WS2M, ALLSKY_SFC_SW_DWN). Rows are date, rain mm, ET0 mm, minimum C, maximum C.",
   "days": [
     ["2023-03-01", 0.9, 0.7, 1.8, 8.1],
     ["2023-03-02", 0.1, 0.8, -0.8, 8.6],

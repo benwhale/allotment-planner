@@ -8,7 +8,7 @@ import type { DayWeather, Timeline } from './timeline';
 const NOTABLE_RAIN_MM = 2;
 const NOTABLE_PROB_PCT = 40;
 const LOOK_AHEAD_DAYS = 3;
-/** Tree roots that add less than this are not worth a mention. */
+/** Tree roots that take less than this are not worth a mention. */
 const NOTABLE_SHARE_PCT = 5;
 
 export function waterReasons(input: {
@@ -50,13 +50,14 @@ export function waterReasons(input: {
   const byTree = new Map<string, { kind: 'tree' | 'hedge'; mm: number }>();
   for (const i of indexes) {
     for (const t of conditions[i]?.trees ?? []) {
-      const mm = (byTree.get(t.id)?.mm ?? 0) + t.mm * dayAt(i).treeShare;
+      const mm = (byTree.get(t.id)?.mm ?? 0) + t.mm * dayAt(i).supply;
       byTree.set(t.id, { kind: t.kind, mm });
     }
   }
+  const allMm = [...byTree.values()].reduce((sum, t) => sum + t.mm, cropMm);
   for (const [id, { kind, mm }] of [...byTree].sort((a, b) => b[1].mm - a[1].mm)) {
-    // How much the roots add on top of the bed's own use.
-    const sharePct = Math.round((100 * mm) / Math.max(0.1, cropMm));
+    // The tree's part of all the water that went.
+    const sharePct = Math.round((100 * mm) / Math.max(0.1, allMm));
     if (sharePct < NOTABLE_SHARE_PCT) continue;
     reasons.push(kind === 'tree' ? { kind, treeId: id, sharePct } : { kind, areaId: id, sharePct });
   }
@@ -85,12 +86,12 @@ export function waterReasons(input: {
 }
 
 /**
- * Looks back to when the soil was last full, but always over at least a week, so that the rain that
+ * Looks back to when there was last plenty, but always over at least a week, so that the rain that
  * filled it is in view, and never over more than a fortnight.
  */
 function windowStart(dayAt: (index: number) => ColumnDay, todayIndex: number): number {
   let full = todayIndex;
-  while (full > 0 && dayAt(full).deep > 0.03) full--;
+  while (full > 0 && dayAt(full).dryness > 0.05) full--;
   return Math.max(0, Math.min(todayIndex - 6, Math.max(full + 1, todayIndex - 13)));
 }
 

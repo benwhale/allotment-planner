@@ -52,6 +52,14 @@ export interface Demand {
 export const FIRST_ROOTS_CM = 10;
 const YOUNG_DAYS = 14;
 const FULL_CANOPY = 0.9;
+/** These go in with their own reserves, or deep enough not to mind a dry crust. */
+const SET_DEEP: ReadonlySet<Planting['methodId']> = new Set([
+  'sets',
+  'autumn-sets',
+  'tubers',
+  'crowns',
+  'bare-root',
+]);
 /** Perennials wake up about now. */
 const SPRING = '03-15';
 
@@ -63,36 +71,37 @@ export function cropDemand(
 ): Demand {
   const water = crop?.water ?? kcFallback.flexible;
   const age = spell.from === null ? Number.POSITIVE_INFINITY : daysBetween(spell.from, date);
-  const stages = stageDays(planting, water.stageDays, spell);
-  const [initial, development, mid] = stages;
+  const isPerennial = crop?.lifecycle === 'perennial';
+  const stages = isPerennial ? water.stageDays : stageDays(planting, water.stageDays, spell);
+  const fullGrown = stages[0] + stages[1];
 
-  // An annual that was here before the app is taken to be full grown.
-  const grown = age === Number.POSITIVE_INFINITY ? initial + development : age;
-  let { kc, canopy, stage } = along(grown, stages, water.kc);
-  if (crop?.lifecycle === 'perennial') {
-    const season = along(daysSinceSpring(date), water.stageDays, water.kc);
-    const total = water.stageDays.reduce((a, b) => a + b, 0);
-    const dormant = daysSinceSpring(date) >= total;
-    const now = dormant
-      ? { kc: Math.min(...water.kc), canopy: 0.2, stage: 'late' as const }
-      : season;
-    if (age === Number.POSITIVE_INFINITY || now.kc < kc) ({ kc, canopy, stage } = now);
+  // An annual that was here before the app is taken to be full grown. So is an old perennial.
+  let now = along(
+    isPerennial || spell.from === null ? Math.min(age, fullGrown) : age,
+    stages,
+    water.kc,
+  );
+  if (isPerennial) {
+    // The season sets the pace. A new plant is held back by its size as well.
+    const season = inSeason(date, water);
+    if (season.kc <= now.kc) now = season;
   }
 
-  const rooted = Math.min(1, age / Math.max(1, initial + development));
-  const fromSurface =
-    planting.methodId === 'direct-sow' ||
-    planting.methodId === 'indoor-sow' ||
-    planting.methodId === 'plants';
-  const isMid = stage === 'mid' && age < initial + development + mid;
+  const fromSurface = !SET_DEEP.has(planting.methodId);
   return {
-    kc,
-    canopy,
+    kc: now.kc,
+    canopy: now.canopy,
     rootCm:
-      FIRST_ROOTS_CM + (Math.max(FIRST_ROOTS_CM, water.rootDepthCm) - FIRST_ROOTS_CM) * rooted,
+      FIRST_ROOTS_CM +
+      (Math.max(FIRST_ROOTS_CM, water.rootDepthCm) - FIRST_ROOTS_CM) *
+        Math.min(1, age / Math.max(1, fullGrown)),
     depletionP: water.depletionP,
     young: age < YOUNG_DAYS && fromSurface ? (planting.actual.plantOut ? 'planted' : 'sown') : null,
-    criticalStage: isMid ? (water.criticalStages[0] ?? null) : null,
+    // Nobody knows how far along a crop with no dates is.
+    criticalStage:
+      now.stage === 'mid' && (isPerennial || spell.from !== null)
+        ? (water.criticalStages[0] ?? null)
+        : null,
   };
 }
 
@@ -111,21 +120,37 @@ function stageDays(planting: Planting, usual: StageDays, spell: GroundSpell): St
   return [usual[0] * squeeze, usual[1] * squeeze, usual[2] * squeeze, usual[3] * squeeze];
 }
 
-function along(age: number, [initial, development, mid, late]: StageDays, kc: Crop['water']['kc']) {
-  if (age < initial) return { kc: kc[0], canopy: 0.1, stage: 'initial' as const };
+interface Growth {
+  kc: number;
+  canopy: number;
+  stage: 'initial' | 'development' | 'mid' | 'late';
+}
+
+function along(
+  age: number,
+  [initial, development, mid, late]: StageDays,
+  kc: Crop['water']['kc'],
+): Growth {
+  if (age < initial) return { kc: kc[0], canopy: 0.1, stage: 'initial' };
   if (age < initial + development) {
     const t = (age - initial) / development;
     return {
       kc: kc[0] + (kc[1] - kc[0]) * t,
       canopy: 0.1 + (FULL_CANOPY - 0.1) * t,
-      stage: 'development' as const,
+      stage: 'development',
     };
   }
-  if (age < initial + development + mid || age === Number.POSITIVE_INFINITY) {
-    return { kc: kc[1], canopy: FULL_CANOPY, stage: 'mid' as const };
-  }
+  if (age < initial + development + mid) return { kc: kc[1], canopy: FULL_CANOPY, stage: 'mid' };
   const t = Math.min(1, (age - initial - development - mid) / Math.max(1, late));
-  return { kc: kc[1] + (kc[2] - kc[1]) * t, canopy: FULL_CANOPY - 0.2 * t, stage: 'late' as const };
+  return { kc: kc[1] + (kc[2] - kc[1]) * t, canopy: FULL_CANOPY - 0.2 * t, stage: 'late' };
+}
+
+/** A perennial's year: waking in spring, full leaf in summer, resting in winter. */
+function inSeason(date: ISODate, water: Crop['water']): Growth {
+  const day = daysSinceSpring(date);
+  if (day < water.stageDays.reduce((a, b) => a + b, 0))
+    return along(day, water.stageDays, water.kc);
+  return { kc: Math.min(...water.kc), canopy: 0.2, stage: 'late' };
 }
 
 function daysSinceSpring(date: ISODate): number {

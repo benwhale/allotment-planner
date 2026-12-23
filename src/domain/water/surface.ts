@@ -13,12 +13,16 @@ export function blocksRain(cover: Cover): boolean {
   );
 }
 
+/** The repository writes a new bed and its first cover in one go. */
+const TOGETHER_MS = 1000;
+
 /**
  * A lookup of cover and mulch by date. A bed whose ledger never mentions a cover (or a mulch) has
- * always had its current one; before the first line it lay open.
+ * always had its current one. Otherwise it lay open before the first line, unless the bed was added
+ * to the app with that cover on: then the cover was there all along.
  */
 export function surfaceHistory(
-  bed: Pick<Bed, 'id' | 'cover' | 'mulch'>,
+  bed: Pick<Bed, 'id' | 'cover' | 'mulch' | 'createdAt'>,
   amendments: Amendment[],
 ): (date: ISODate) => BedSurface {
   const ledger = amendments
@@ -29,7 +33,11 @@ export function surfaceHistory(
     );
   const covering = ledger.filter((a) => a.kind === 'covered' || a.kind === 'uncovered');
   const mulching = ledger.filter((a) => a.kind === 'mulch' || a.kind === 'mulch-removed');
-  const latest = (lines: Amendment[], date: ISODate) => lines.findLast((a) => a.date <= date);
+  const latest = (lines: Amendment[], date: ISODate) => {
+    const first = lines[0];
+    const cameWithBed = first && Math.abs(first.createdAt - bed.createdAt) < TOGETHER_MS;
+    return lines.findLast((a) => a.date <= date) ?? (cameWithBed ? first : undefined);
+  };
 
   return (date) => ({
     cover: covering.length === 0 ? bed.cover : (latest(covering, date)?.cover ?? 'open'),

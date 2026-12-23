@@ -14,11 +14,12 @@ import type {
 import summer from './summer.json';
 
 let serial = 0;
-/** Ids and times count up, so that records keep the order they were made in. */
+/** Ids count up and times go up by an hour, so that records keep the order they were made in. */
 export function meta() {
   serial += 1;
   const id = `row-${String(serial).padStart(5, '0')}`;
-  return { id, createdAt: serial, updatedAt: serial, deletedAt: null, rev: 1 };
+  const at = serial * 3_600_000;
+  return { id, createdAt: at, updatedAt: at, deletedAt: null, rev: 1 };
 }
 
 export function makeBed(over: Partial<Bed> = {}): Bed {

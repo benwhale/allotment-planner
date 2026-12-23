@@ -15,6 +15,8 @@ export interface PlotWaterInput extends BedRecords {
   weather: WeatherDay[];
   rainReadings?: RainReading[];
   today: ISODate;
+  /** The hour at the plot, 0 to 23, to tell rain that has fallen today from rain to come. */
+  hour?: number;
 }
 
 export interface AdvisedBedWater extends BedWater {

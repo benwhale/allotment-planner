@@ -116,7 +116,8 @@ describe('the starter plot through a recorded summer', () => {
     const text = [
       'The starter plot through a recorded summer (written by summer.test.ts).',
       '',
-      'Dryness runs from 0 (soil full) to 1 (water needed) and beyond. Brackets: nothing growing.',
+      'Dryness runs from 0 (plenty) through 1 (water needed) to 2 (nothing left). Brackets: nothing',
+      'growing.',
       'Trees draw on the Fruit bed and Bed 1. Bed 4 is lettuce to 10 July, Bed 5 potatoes to',
       '1 September. Leeks (Bed 8) and broccoli (Bed 6) go in at the end of June.',
       '',
@@ -134,7 +135,7 @@ describe('the starter plot through a recorded summer', () => {
 
   it('asks for water in the June drought and never in a soaking October', () => {
     for (const bed of ['Bed 1', 'Bed 5', 'Rhubarb bed', 'Strawberry bed']) {
-      expect(dry.get('2023-06-12')?.get(bed)?.state).toBe('today');
+      expect(dry.get('2023-06-05')?.get(bed)?.state).toBe('today');
       expect(dry.get('2023-10-23')?.get(bed)?.state).toBe('wet');
     }
   });
@@ -142,7 +143,7 @@ describe('the starter plot through a recorded summer', () => {
   it('keeps grown crops out of trouble for someone who does as it says', () => {
     const grownBeds = ['Bed 1', 'Bed 5', 'Rhubarb bed'];
     for (const states of kept.values()) {
-      for (const bed of grownBeds) expect(states.get(bed)?.dryness).toBeLessThan(1.35);
+      for (const bed of grownBeds) expect(states.get(bed)?.dryness).toBeLessThan(1.25);
     }
     for (const bed of grownBeds) {
       const soaks = waterings.filter((w) => w.bedId === bed).length;

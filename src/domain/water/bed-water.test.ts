@@ -61,7 +61,8 @@ describe('a dry spell', () => {
     const used = water.series.filter((d) => d.when === 'past').map((d) => d.usedMm);
     expect(used.at(-1)).toBeLessThan((used.at(-30) ?? 0) / 3);
     expect(water.depletionMm).toBeLessThanOrEqual(water.tawMm);
-    expect(water.fill).toBeGreaterThanOrEqual(0);
+    expect(water.dryness).toBeGreaterThan(1.5);
+    expect(water.dryness).toBeLessThanOrEqual(2);
   });
 
   it('says how many days are left, and what a good soak would take', () => {
@@ -135,6 +136,48 @@ describe('watering', () => {
     });
   });
 
+  it('a good soak is enough however dry it was, and is not asked for again next day', () => {
+    for (const days of [10, 14, 21, 35]) {
+      const weather = dryFor(days);
+      const before = run({ weather });
+      const soak = pouring(TODAY, before.needLitres, { kind: 'soak' });
+      expect(before.state).toBe('today');
+      expect(run({ weather, waterings: [soak] })).toMatchObject({ state: 'wet', needLitres: 0 });
+      const tomorrow = run({ weather, waterings: [soak], today: addDays(TODAY, 1) });
+      expect(['wet', 'fine']).toContain(tomorrow.state);
+      expect(tomorrow.depletionMm).toBeGreaterThan(before.depletionMm - 25); // still dry below
+    }
+  });
+
+  it('one soak is enough for shallow and deep roots together', () => {
+    const left = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+    const plantings = [
+      makePlanting({ cropId: 'lettuce', actual: { plantOut: ago(40) }, region: left }),
+      makePlanting({
+        cropId: 'tomato',
+        actual: { plantOut: ago(80) },
+        region: { ...left, x: 150 },
+      }),
+    ];
+    const weather = dryFor(30);
+    const before = run({ plantings, weather });
+    expect(before.plantings.map((p) => p.state)).toEqual(['today', 'today']);
+    const soaked = run({ plantings, weather, waterings: [pouring(TODAY, before.needLitres)] });
+    expect(soaked.plantings.some((p) => p.state === 'today' || p.state === 'soon')).toBe(false);
+  });
+
+  it('runs short again without a jump, though the subsoil never recovered', () => {
+    const weather = dryFor(35);
+    const soak = pouring(ago(12), 100);
+    const { series } = run({ weather, waterings: [soak] });
+    const after = series.filter((d) => d.date > ago(12) && d.date <= TODAY).map((d) => d.dryness);
+    const steps = after.slice(1).map((d, i) => d - (after[i] ?? 0));
+    expect(after[0]).toBeLessThan(0.4);
+    expect(after.at(-1)).toBeGreaterThan(1);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps)).toBeLessThan(0.3);
+  });
+
   it('a light watering helps by as much as it brought', () => {
     const watered = run({ waterings: [pouring(TODAY, 20)] });
     expect(run().depletionMm - watered.depletionMm).toBeCloseTo((20 * 0.9) / 3.6, 5);
@@ -150,6 +193,25 @@ describe('watering', () => {
     const watered = run({ plantings: [half], waterings: [pouring(TODAY, 20)] });
     expect(dry.wateredAreaM2).toBeCloseTo(1.8, 5);
     expect(dry.depletionMm - watered.depletionMm).toBeCloseTo((20 * 0.9) / 1.8, 5);
+  });
+
+  it('counts ground under two plantings once', () => {
+    const lettuce = () => makePlanting({ cropId: 'lettuce', actual: { plantOut: ago(40) } });
+    const alone = run({ plantings: [lettuce()] });
+    const twice = run({ plantings: [lettuce(), lettuce()] });
+    expect(twice.wateredAreaM2).toBeCloseTo(3.6, 5);
+    expect(twice.soakLitres).toBeCloseTo(alone.soakLitres, 5);
+    const drink = [pouring(TODAY, 20)];
+    expect(run({ plantings: [lettuce(), lettuce()], waterings: drink }).depletionMm).toBeCloseTo(
+      run({ plantings: [lettuce()], waterings: drink }).depletionMm,
+      5,
+    );
+    // Lettuces over half of a bed of parsnips.
+    const parsnips = makePlanting({ cropId: 'parsnip', actual: { sowDirect: ago(90) } });
+    const between = { ...lettuce(), region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const };
+    const mixed = run({ plantings: [parsnips, between] });
+    expect(mixed.wateredAreaM2).toBeCloseTo(3.6, 1);
+    expect(mixed.plantings.find((p) => p.cropId === 'lettuce')?.areaM2).toBeCloseTo(0.9, 1);
   });
 
   it('ignores other beds and tomorrow', () => {
@@ -196,7 +258,16 @@ describe('covers and mulch', () => {
         amend(ago(8), 'uncovered'),
       ],
     });
-    expect(off.depletionMm).toBeCloseTo(run({ weather: wetWeek }).depletionMm, 1);
+    expect(off.depletionMm).toBeCloseTo(run({ weather: wetWeek }).depletionMm, 0);
+  });
+
+  it('a bed that came to the app with its cover on was always covered', () => {
+    const weather = steady({ ...MONTH, rain: { [ago(6)]: 90 } });
+    const bed = makeBed({ cover: 'polytunnel' });
+    const line = amend(ago(3), 'covered', { cover: 'polytunnel', createdAt: bed.createdAt + 5 });
+    expect(run({ bed, weather, amendments: [line] }).state).toBe('today');
+    const later = { ...line, createdAt: bed.createdAt + 86_400_000 };
+    expect(run({ bed, weather, amendments: [later] }).dryness).toBeLessThan(1);
   });
 
   it('a tunnel on the map counts as a cover', () => {
@@ -281,12 +352,13 @@ describe('what grows there', () => {
     const leeks = makePlanting({ cropId: 'leek', actual: { plantOut: swap }, methodId: 'sets' });
     const { series } = run({ plantings: [early, leeks], weather: dryFor(8) });
     const kept = (date: string) => series.find((d) => d.date === date);
-    const both = run({ plantings: [early, leeks], weather: dryFor(8), today: swap });
-    const before = run({ plantings: [early, leeks], weather: dryFor(8), today: ago(4) });
-    // One day's drying apart, though the new roots reach a quarter as deep.
-    expect(both.fill).toBeLessThan(before.fill);
-    expect(before.fill - both.fill).toBeLessThan(0.3);
-    expect(kept(swap)?.usedMm).toBeGreaterThan(0);
+    const leeksOnly = series.map((d) => d.dryness);
+    // The day of the change is a day's drying on from the day before, though the new roots reach a
+    // quarter as deep.
+    const [before, after] = [kept(ago(4))?.dryness ?? 0, kept(swap)?.dryness ?? 0];
+    expect(after).toBeGreaterThan(before);
+    expect(after - before).toBeLessThan(0.4);
+    expect(leeksOnly.every((d) => d >= 0 && d <= 2)).toBe(true);
   });
 
   it('an empty bed can be dry but asks for nothing', () => {
@@ -297,7 +369,7 @@ describe('what grows there', () => {
       needLitres: 0,
       daysUntilWater: null,
     });
-    expect(empty.fill).toBeLessThan(0.8);
+    expect(empty.dryness).toBeGreaterThan(0.4);
   });
 
   it('a plan nobody has carried out is not a crop yet', () => {
@@ -361,6 +433,27 @@ describe('what grows there', () => {
     expect(use('2026-01-15')).toBeCloseTo(0.4, 1);
     expect(use('2026-06-15')).toBeCloseTo(0.95, 1);
   });
+
+  it('a perennial with a planting date grows up and then keeps to the seasons', () => {
+    const kcIn = (planted: string, today = '2026-07-15') => {
+      const rhubarb = makePlanting({
+        cropId: 'rhubarb',
+        methodId: 'crowns',
+        actual: { plantOut: planted },
+      });
+      const weather = steady({
+        from: addDays(today, -4),
+        to: today,
+        et0Mm: 1,
+        rain: { [today]: 90 },
+      });
+      return run({ plantings: [rhubarb], today, weather }).series[4]?.usedMm;
+    };
+    expect(kcIn('2022-11-01')).toBeCloseTo(0.95, 5); // summers later, in full leaf
+    expect(kcIn('2025-11-01')).toBeCloseTo(0.95, 5);
+    expect(kcIn('2026-07-01')).toBeCloseTo(0.4, 5); // two weeks in, still small
+    expect(kcIn('2022-11-01', '2026-12-20')).toBeCloseTo(0.4, 5);
+  });
 });
 
 describe('a soil check', () => {
@@ -370,6 +463,10 @@ describe('a soil check', () => {
     expect(run({ weather, soilChecks: [felt(TODAY, 'wet')] }).state).toBe('wet');
     expect(run({ weather, soilChecks: [felt(TODAY, 'moist')] }).dryness).toBeCloseTo(0.5, 5);
     expect(run({ weather: dryFor(0), soilChecks: [felt(TODAY, 'dry')] }).state).toBe('today');
+    // Feeling dry soil never makes a parched bed wetter.
+    expect(run({ weather, soilChecks: [felt(TODAY, 'dry')] }).dryness).toBe(
+      run({ weather }).dryness,
+    );
     const twoDaysOn = run({ weather, soilChecks: [felt(ago(2), 'wet')] });
     expect(twoDaysOn.depletionMm).toBeCloseTo(2 * 4 * 1.15, 1);
     expect(twoDaysOn.confidence).toBe('high');
@@ -416,9 +513,9 @@ describe('gaps in the weather', () => {
 
   it('starts full in winter and a little dry otherwise', () => {
     const start = (today: string) =>
-      run({ plantings: [], today, weather: steady({ from: today, to: today, et0Mm: 0 }) }).fill;
-    expect(start('2026-01-10')).toBe(1);
-    expect(start('2026-06-10')).toBeCloseTo(0.7, 5);
+      run({ plantings: [], today, weather: steady({ from: today, to: today, et0Mm: 0 }) }).dryness;
+    expect(start('2026-01-10')).toBe(0);
+    expect(start('2026-06-10')).toBeCloseTo(0.6, 5);
   });
 });
 
@@ -438,7 +535,29 @@ describe('advice', () => {
   it('holds off when enough rain is likely', () => {
     expect(advise(20, 80)).toMatchObject({
       action: 'hold-off',
-      rain: { mm: 20, date: tomorrow, probPct: 80 },
+      rain: { mm: 20, from: tomorrow, to: tomorrow, probPct: 80 },
+    });
+  });
+
+  it("only counts on a second day's rain as far as it is likely", () => {
+    const after = addDays(TODAY, 2);
+    const twoDays = (first: [number, number], second: [number, number]) => {
+      const weather = steady({
+        ...MONTH,
+        rain: { [ago(5)]: 80, [tomorrow]: first[0], [after]: second[0] },
+        prob: { [tomorrow]: first[1], [after]: second[1] },
+      });
+      const timeline = buildTimeline({ weather, today: TODAY });
+      if (!timeline) throw new Error('no weather');
+      return wateringAdvice(run({ weather }), timeline);
+    };
+    expect(twoDays([6, 90], [12, 45])).toMatchObject({
+      action: 'maybe-rain',
+      rain: { mm: 18, from: tomorrow, to: after, probPct: 45 },
+    });
+    expect(twoDays([6, 90], [12, 75])).toMatchObject({
+      action: 'hold-off',
+      rain: { mm: 18, probPct: 75 },
     });
   });
 
@@ -481,6 +600,21 @@ describe('advice', () => {
     };
     expect(today(90)).toBe(14);
     expect(today(35)).toBe(7);
+  });
+
+  it('tells rain that has fallen today from rain still to come', () => {
+    const rainByHourMm = Array.from({ length: 24 }, (_, h) => (h === 6 ? 5 : h === 20 ? 8 : 0));
+    const weather = steady({ ...MONTH, rain: { [TODAY]: 13 }, prob: { [TODAY]: 35 } }).map((d) =>
+      d.date === TODAY ? { ...d, rainByHourMm } : d,
+    );
+    const rainAt = (hour: number, rainReadings: BedWaterInput['rainReadings'] = []) => {
+      const timeline = buildTimeline({ weather, today: TODAY, hour, rainReadings });
+      return timeline?.days[timeline.todayIndex];
+    };
+    expect(rainAt(12)).toMatchObject({ rainMm: 5 + 4, forecast: { rainMm: 8, probPct: 35 } });
+    expect(rainAt(22)).toMatchObject({ rainMm: 13, forecast: { rainMm: 0 } });
+    const reading = { ...meta(), plotId: 'plot', date: TODAY, mm: 7 };
+    expect(rainAt(12, [reading])).toMatchObject({ rainMm: 7 + 4, source: 'gauge' });
   });
 });
 

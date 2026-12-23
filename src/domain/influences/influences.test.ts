@@ -145,6 +145,20 @@ describe('walls and roofs', () => {
     expect(lost(rect(340, 20, 100, 100))).toBe(0); // a metre away
   });
 
+  it('count however thin they are', () => {
+    const lost = (thick: number) =>
+      influencesOnBed(
+        { shape: rect(0, 0, 40, 300) },
+        around({
+          areas: [
+            { ...hedge, kind: 'fence', heightCm: 180, shape: rect(-3 - thick, -100, thick, 500) },
+          ],
+        }),
+      ).rainShadowFrac;
+    expect(lost(2)).toBeGreaterThan(0.3);
+    expect(lost(2)).toBeCloseTo(lost(10), 5);
+  });
+
   it('turn with the plot', () => {
     // North points to the right of the map, so north-east is now below and to the right.
     const place = around({ structures: [shed], plot: { northBearingDeg: 90 } });

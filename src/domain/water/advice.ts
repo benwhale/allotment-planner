@@ -9,8 +9,8 @@ export interface WateringAdvice {
    * plants that cannot wait. `none`: nothing to do.
    */
   action: 'none' | 'water' | 'hold-off' | 'maybe-rain';
-  /** The rain that the advice rests on. */
-  rain?: { mm: number; date: ISODate; probPct: number };
+  /** The rain that the advice rests on: how much in all, when, and how likely all of it is. */
+  rain?: { mm: number; from: ISODate; to: ISODate; probPct: number };
   /** Why rain is ignored for this bed, when it is. */
   cannotWait?: 'young' | 'covered';
   reasons: Reason[];
@@ -20,8 +20,8 @@ const LIKELY = 70;
 const POSSIBLE = 40;
 /** Rain has to bring at least this share of what the bed is short of. */
 const ENOUGH_SHARE = 0.6;
-/** Past this the crop is suffering, and a forecast is not a drink. */
-const TOO_DRY_TO_WAIT = 1.3;
+/** Past this the crop is suffering, and a forecast is not a drink. On the dryness scale of 0 to 2. */
+const TOO_DRY_TO_WAIT = 1.15;
 /** Rain is waited for over the next two days. */
 const WAIT_DAYS = 2;
 const MIN_USEFUL_MM = 2;
@@ -37,24 +37,26 @@ export function wateringAdvice(water: BedWater, timeline: Timeline): WateringAdv
     return { action: 'water', cannotWait: isCovered ? 'covered' : 'young', reasons };
   }
 
-  // Back to comfortable, not to full: a bed that rain half fills is not in need any more.
-  const shortMm = Math.max(MIN_USEFUL_MM, water.depletionMm - 0.25 * water.rawMm);
+  // Back to comfortable, not to full. Rain is a drink at once, however dry the subsoil is.
+  const shortMm = Math.max(MIN_USEFUL_MM, (Math.min(1, water.dryness) - 0.25) * water.rawMm);
   const coming = timeline.days
     .slice(timeline.todayIndex + 1, timeline.todayIndex + 1 + WAIT_DAYS)
     .flatMap((d) => (d.forecast ? [{ date: d.date, ...d.forecast }] : []))
     .filter((d) => d.rainMm >= MIN_USEFUL_MM);
-  const wettest = coming.reduce<(typeof coming)[number] | null>(
-    (best, d) => (!best || d.rainMm * d.probPct > best.rainMm * best.probPct ? d : best),
-    null,
-  );
-  if (!wettest) return { action: 'water', reasons };
+  /** The rain from days at least this likely, when together they bring enough. */
+  const enough = (likely: number) => {
+    const days = coming.filter((d) => d.probPct >= likely);
+    const mm = days.reduce((sum, d) => sum + d.rainMm, 0);
+    const [first, last] = [days[0], days.at(-1)];
+    if (!first || !last || mm < ENOUGH_SHARE * shortMm) return null;
+    // Two days' rain is only as likely as the less likely of them.
+    const probPct = Math.min(first.probPct, last.probPct);
+    return { mm: Math.round(mm), from: first.date, to: last.date, probPct };
+  };
 
-  const mm = coming.reduce((sum, d) => sum + d.rainMm, 0);
-  const rain = { mm: Math.round(mm), date: wettest.date, probPct: wettest.probPct };
-  const isEnough = mm >= ENOUGH_SHARE * shortMm;
-  if (isEnough && wettest.probPct >= LIKELY && water.dryness < TOO_DRY_TO_WAIT) {
-    return { action: 'hold-off', rain, reasons };
-  }
-  if (isEnough && wettest.probPct >= POSSIBLE) return { action: 'maybe-rain', rain, reasons };
+  const sure = water.dryness < TOO_DRY_TO_WAIT ? enough(LIKELY) : null;
+  if (sure) return { action: 'hold-off', rain: sure, reasons };
+  const perhaps = enough(POSSIBLE);
+  if (perhaps) return { action: 'maybe-rain', rain: perhaps, reasons };
   return { action: 'water', reasons };
 }

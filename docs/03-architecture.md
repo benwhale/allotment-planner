@@ -215,7 +215,7 @@ interface SeedPacket extends SyncMeta {                     // the seed box
 interface WateringEvent extends SyncMeta {
   bedId: string; date: ISODate;
   kind: 'soak' | 'light' | 'cans' | 'litres' | 'minutes';   // what the user tapped
-  litres: number;                                            // always stored, resolved at log time (a soak = litres to refill the bed then)
+  litres: number;                                            // always stored, resolved at log time (a soak = the litres of one good soak then, §5.3)
   method: 'can' | 'hose' | 'drip'; sourceButtId?: string;
 }
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
@@ -337,7 +337,7 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
 - **Deleting** marks a row with `deletedAt`. Deleting a bed also deletes its plantings, and undo brings both back. Events that pointed at them stay.
 - **Undo history** lives in `editHistory` (`{ id, at, label, scope, undoneSeq, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn, { scope })`. `repo.undo({ historyId })` takes back one step for a toast; `repo.undo({ scope })` and `repo.redo({ scope })` walk one screen's own steps, so undoing a layout edit never undoes a watering. Undo applies the same rules as any other write, and refuses with `changed-since` when a later change touched the same rows.
 - **Export** is one JSON file of all synced tables except photos, including deleted rows, plus an optional separate zip of photos, so a phone never has to hold every photo in memory as text.
-- **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise 30% depleted, or less for crops that would already be thirsty at that. Gaps of up to 7 days in the weather are bridged with average drying and no rain. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
+- **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise with 60% of its easy water gone (about 30% of all of it for bare soil). Gaps of up to 7 days in the weather are bridged with average drying and no rain. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
 
 ### 4.7 Shared value types
 
@@ -411,17 +411,18 @@ Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled g
 
 ### 5.3 `water`
 The per-bed daily bucket from research 03 §2.2. `computeBedWater(input) → BedWater | null` works out one bed; `computePlotWater(input)` works out every bed and adds `advice`. Null means there is no recent weather (no location yet, or nothing newer than 14 days).
-- **One bucket per planting.** The bed as a whole has a bucket, and so does each planting on its own part of the bed, because lettuces beside parsnips run dry long before the parsnips do. The bed's `state` is that of its neediest planting; `plantings[]` holds them all. Buckets keep the *share* of water gone, so nothing jumps when roots deepen or one crop follows another.
+- **Easy water first.** Roots draw freely on the first part of the water in reach (FAO-56's readily available water) and with growing difficulty on the rest. Drying out follows FAO-56 exactly. Rain and watering come in from the top, where most roots are, so they fill the easy part first and the subsoil after. A single bucket would have to refill the parched subsoil before a crop counted as watered, and would say "Water today" straight after a good soak. FAO's AquaCrop makes the same allowance (reference manual 7.3, §3.2.2): the wetter of topsoil and root zone decides.
+- **One bucket per planting.** The bed as a whole has a bucket, and so does each planting on its own part of the bed, because lettuces beside parsnips run dry long before the parsnips do. The bed's `state` is that of its neediest planting; `plantings[]` holds them all. Ground under two plantings is split between them, so litres are never counted twice. Buckets keep the *share* of water gone, so nothing jumps when roots deepen or one crop follows another.
 - **Only what was logged is in the ground.** A planting counts from its actual sowing or planting-out date to its clearing (or last harvest). A plan nobody has carried out asks for no water. A planting with neither plan nor dates was there before the app and counts as growing.
 - Inputs in: rain (user gauge reading beats the API), watering events (1 litre on 1 m² is 1 mm, less 10% spilt from a can, 20% from a hose, 5% from drip), no rain for beds under a rain-blocking cover (§4.6) or a tunnel, greenhouse or frame drawn over them. Showers under 2 mm do not count for the roots. Watering goes on the planted part, most to what is driest.
 - Out: reference evapotranspiration × crop coefficient by stage × stress factor × mulch factor, plus tree and hedge uptake.
-- **`dryness`** is the one scale for charts and tone: 0 = the soil holds all it can, 1 = growth is about to suffer. Wet is below 0.25, Water today from 1. Water soon is due by tomorrow, or past 0.7 and due within five days. An empty bed is only ever Wet or Fine, with `planted: false`.
-- **"Now" is the end of today**, so a bed that will run short this afternoon says so in the morning. Forecast rain of 70% or more counts in full, less likely rain in proportion.
-- A `SoilCheck` resets the state: "wet" to full, "moist" to half way, "dry" to just past the point of needing water. It counts in order with watering on the same day.
+- **`dryness`** is the one scale for charts and tone: 0 = plenty, 1 = the easy water has gone and growth is about to suffer, 2 = nothing left. Wet is below 0.25, Water today from 1. Water soon is due by tomorrow, or past 0.7 and due within five days. An empty bed is only ever Wet or Fine, with `planted: false`.
+- **"Now" is the end of today**, so a bed that will run short this afternoon says so in the morning. Forecast rain of 70% or more counts in full, less likely rain in proportion. Pass the `hour` at the plot and `rainByHourMm` tells what has fallen today from what is to come.
+- A `SoilCheck` resets the state: "wet" to full, "moist" to half of the easy water, "dry" to at least just past the point of needing water. It counts in order with watering on the same day.
 - New sowings and transplants also have a surface bucket for their first fortnight (5 cm for seed, 10 cm for young plants). Tubers, sets, crowns and bare roots do not.
-- `needLitres` is one good soak: enough to fill the soil, up to 25 mm. `resolveWatering(choice, water, plot.defaults)` turns a tap into the litres to store, and `cansFor` into cans.
-- `wateringAdvice(bedWater, timeline)` returns `water`, `hold-off`, `maybe-rain` or `none`. Young plants and covered beds never hold off.
-- `reasons[]` are structured facts (`{ kind: 'rain', mm, days }`, `{ kind: 'tree', treeId, sharePct }`) over the time since the soil was last full, at least a week and at most a fortnight. `sharePct` is what the roots add on top of the bed's own use.
+- `needLitres` is one good soak: enough to fill the soil, up to 25 mm (25 litres on each square metre, a long job with cans). That always takes a bed out of "Water today". `resolveWatering(choice, water, plot.defaults)` turns a tap into the litres to store, and `cansFor` into cans.
+- `wateringAdvice(bedWater, timeline)` returns `water`, `hold-off`, `maybe-rain` or `none`, with the rain it rests on (`{ mm, from, to, probPct }`, where the chance is that of the less likely day). Young plants and covered beds never hold off.
+- `reasons[]` are structured facts (`{ kind: 'rain', mm, days }`, `{ kind: 'tree', treeId, sharePct }`) over the time since there was last plenty, at least a week and at most a fortnight. `sharePct` is the tree's part of all the water that went.
 - `RainReading.mm` is what fell on that date. When a gauge was emptied after several days, the entry form stores one reading per day, shared out by `spreadGaugeTotal`.
 - `src/domain/water/fixtures/summer.txt` shows the starter plot through a recorded summer. Read it when changing the model.
 

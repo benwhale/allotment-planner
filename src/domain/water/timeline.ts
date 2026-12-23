@@ -9,7 +9,7 @@ export interface DayWeather {
   et0Mm: number;
   /** `filled` = no data for the day: average drying and no rain. */
   source: 'gauge' | 'observed' | 'forecast' | 'filled';
-  /** What the forecast says before it is weighed. Only on forecast days. */
+  /** Rain still to come, as the forecast has it before it is weighed. */
   forecast?: { rainMm: number; probPct: number };
 }
 
@@ -36,9 +36,11 @@ export function buildTimeline(input: {
   weather: WeatherDay[];
   rainReadings?: RainReading[];
   today: ISODate;
+  /** The hour at the plot, 0 to 23, to tell rain that has fallen today from rain to come. */
+  hour?: number;
   horizonDays?: number;
 }): Timeline | null {
-  const { weather, rainReadings = [], today, horizonDays = HORIZON_DAYS } = input;
+  const { weather, rainReadings = [], today, hour, horizonDays = HORIZON_DAYS } = input;
   const known = new Map<ISODate, WeatherDay>();
   for (const day of weather) {
     const other = known.get(day.date);
@@ -67,17 +69,19 @@ export function buildTimeline(input: {
   const days: DayWeather[] = [];
   const end = addDays(today, horizonDays);
   for (let date = start; date <= end; date = addDays(date, 1)) {
-    const measured = gauge.get(date);
-    const day = known.get(date);
-    const base = day ? fromCache(day) : { rainMm: 0, et0Mm: 0, source: 'filled' as const };
-    days.push({
-      date,
-      ...base,
-      ...(measured === undefined || date > today
-        ? {}
-        : { rainMm: measured, source: 'gauge' as const }),
-    });
-    if (!day) (days.at(-1) as DayWeather).et0Mm = Number.NaN;
+    const cached = known.get(date);
+    const day: DayWeather = cached
+      ? fromCache(cached, date === today ? hour : undefined)
+      : { date, rainMm: 0, et0Mm: Number.NaN, source: 'filled' };
+    const measured = date <= today ? gauge.get(date) : undefined;
+    if (measured !== undefined) {
+      day.source = 'gauge';
+      // The gauge knows what has fallen. Only an hourly forecast can add what is still to come.
+      const isPartWay = date === today && hour !== undefined && cached?.rainByHourMm;
+      day.rainMm = measured + (isPartWay && day.forecast ? weighed(day.forecast) : 0);
+      if (!isPartWay) delete day.forecast;
+    }
+    days.push(day);
   }
   fillDrying(days);
   return { days, today, todayIndex: daysBetween(start, today), afterGap };
@@ -89,17 +93,23 @@ function isBetter(a: WeatherDay, b: WeatherDay): boolean {
   return a.fetchedAt > b.fetchedAt;
 }
 
-function fromCache(day: WeatherDay): Omit<DayWeather, 'date'> {
-  if (day.kind === 'observed') {
-    return { rainMm: day.rainMm, et0Mm: day.et0Mm, source: 'observed' };
-  }
+function fromCache(day: WeatherDay, hour?: number): DayWeather {
+  const { date, et0Mm, rainMm, rainByHourMm } = day;
   const probPct = day.rainProb ?? LIKELY_PCT;
-  return {
-    rainMm: day.rainMm * Math.min(1, probPct / LIKELY_PCT),
-    et0Mm: day.et0Mm,
-    source: 'forecast',
-    forecast: { rainMm: day.rainMm, probPct },
-  };
+  if (hour !== undefined && rainByHourMm) {
+    const sum = (hours: number[]) => hours.reduce((a, b) => a + b, 0);
+    const forecast = { rainMm: sum(rainByHourMm.slice(hour)), probPct };
+    const fallen = sum(rainByHourMm.slice(0, hour));
+    return { date, et0Mm, rainMm: fallen + weighed(forecast), source: 'observed', forecast };
+  }
+  if (day.kind === 'observed') return { date, et0Mm, rainMm, source: 'observed' };
+  const forecast = { rainMm, probPct };
+  return { date, et0Mm, rainMm: weighed(forecast), source: 'forecast', forecast };
+}
+
+/** Likely rain counts in full, less likely rain in proportion. */
+function weighed({ rainMm, probPct }: { rainMm: number; probPct: number }): number {
+  return rainMm * Math.min(1, probPct / LIKELY_PCT);
 }
 
 /** Days with no data dry at the average rate of the nearest known days. */

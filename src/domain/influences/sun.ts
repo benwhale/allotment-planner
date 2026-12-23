@@ -5,8 +5,9 @@
 import { areaShade, CROWN_BASE_SHARE, foliage, structureShade } from '../../data/tables/shade';
 import { hedgeDefaults, treeDefaults } from '../../data/tables/trees';
 import { dayOfYear } from '../dates';
-import { bounds, contains, outline, type Vec } from '../geometry';
+import { bounds, type Vec } from '../geometry';
 import type { Area, ISODate, Plot, Shape, Structure, Tree } from '../types';
+import { type Outlined, outlined, stretchesOver } from './ray';
 import { leafFactor } from './roots';
 
 /** The middle of England, for a plot with no location yet. */
@@ -46,17 +47,15 @@ export function towards(bearingDeg: number, northBearingDeg: number): Vec {
   return { x: Math.sin(a), y: -Math.cos(a) };
 }
 
-export interface Obstacle {
+export interface Obstacle extends Outlined {
   kind: 'tree' | 'area' | 'structure';
   id: string;
   name: string;
-  shape: Shape;
   topCm: number;
   /** Sun can pass below this, as it does under a tree's crown. */
   baseCm: number;
   /** Share of direct sun stopped on a date. */
   opacity: (date: ISODate) => number;
-  outline: Vec[];
 }
 
 export function obstacles(place: {
@@ -67,7 +66,7 @@ export function obstacles(place: {
   const leafy = (evergreen: boolean, leafSeason: readonly [string, string]) => (date: ISODate) =>
     foliage.bare + (foliage.inLeaf - foliage.bare) * leafFactor({ evergreen, leafSeason }, date);
 
-  const found: Omit<Obstacle, 'outline'>[] = [];
+  const found: Omit<Obstacle, 'corners'>[] = [];
   for (const t of place.trees) {
     found.push({
       kind: 'tree',
@@ -107,37 +106,7 @@ export function obstacles(place: {
       opacity: () => d.opacity,
     });
   }
-  return found
-    .filter((o) => o.topCm > 0)
-    .map((o) => ({ ...o, outline: o.shape.type === 'circle' ? [] : outline(o.shape) }));
-}
-
-/** The stretches of a ray from `p` that lie over a shape, as distances from `p`. */
-function crossings(o: Obstacle, p: Vec, dir: Vec): [number, number][] {
-  if (o.shape.type === 'circle') {
-    const { cx, cy, r } = o.shape;
-    const along = (cx - p.x) * dir.x + (cy - p.y) * dir.y;
-    const off = (cx - p.x) * dir.y - (cy - p.y) * dir.x;
-    if (Math.abs(off) >= r) return [];
-    const half = Math.sqrt(r * r - off * off);
-    return along + half <= 0 ? [] : [[Math.max(0, along - half), along + half]];
-  }
-  const hits: number[] = contains(o.shape, p) ? [0] : [];
-  for (const [i, a] of o.outline.entries()) {
-    const b = o.outline[(i + 1) % o.outline.length] as Vec;
-    const ex = b.x - a.x;
-    const ey = b.y - a.y;
-    const cross = dir.x * ey - dir.y * ex;
-    if (Math.abs(cross) < 1e-9) continue;
-    const t = ((a.x - p.x) * ey - (a.y - p.y) * ex) / cross;
-    const u = ((a.x - p.x) * dir.y - (a.y - p.y) * dir.x) / cross;
-    if (t > 1e-6 && u >= 0 && u < 1) hits.push(t);
-  }
-  hits.sort((a, b) => a - b);
-  const spans: [number, number][] = [];
-  for (let i = 0; i + 1 < hits.length; i += 2)
-    spans.push([hits[i] as number, hits[i + 1] as number]);
-  return spans;
+  return found.filter((o) => o.topCm > 0).map((o) => ({ ...o, ...outlined(o.shape) }));
 }
 
 /** Share of direct sun that reaches a point on the ground, 0 to 1. */
@@ -146,7 +115,7 @@ export function sunReaching(p: Vec, sun: SunPosition, dir: Vec, things: Obstacle
   const rise = Math.tan(sun.altitudeDeg * RAD);
   let light = 1;
   for (const o of things) {
-    const blocked = crossings(o, p, dir).some(
+    const blocked = stretchesOver(o, p, dir).some(
       ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
     );
     if (blocked) light *= 1 - o.opacity(date);
