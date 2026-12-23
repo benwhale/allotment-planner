@@ -65,7 +65,8 @@ src/
     problems/       one file per problem
     tables/         soil.ts, kc.ts, trees.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface), sync/ (later)
-  art/              glyphs/ (one file per family archetype), textures/, structures/
+  art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
+                    family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, gallery
   map/              shared map core: scene builder, camera, map store, pointer routing,
                     <PlotMap> component, layer and tool interfaces (§6). Not a feature.
@@ -451,7 +452,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - A pure function `buildScene({ layout, plants, bedLooks, date }, options) → SceneNode[]` turns records into a flat, ordered list of drawables. SVG components only draw that list. If profiling on a real iPhone shows trouble, a canvas renderer can consume the same list.
 - Layers bottom to top: ground, areas (paths, grass), beds, structures, plantings, trees and hedges, influence zones, overlays, selection and handles, then a screen-space HUD.
 - Camera `{ x, y, zoom }` lives in Zustand. During a gesture the transform is written straight to the camera group in a `requestAnimationFrame` callback; the store is updated when the gesture ends.
-- No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. Below a zoom threshold glyphs collapse to swatches.
+- No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. A glyph is never rotated, because its shadow and lit side would turn with it and the map has one sun: each planting gets a few symbol variants instead, shared out among its plants (`GlyphSymbols` and `glyphVariant` in `src/art`). Below a zoom threshold glyphs collapse to swatches.
 - The editor surface sets `touch-action: none`; the rest of the page scrolls normally.
 - **Early risk check:** the first map PR must be opened on the owner's phone through its preview link with a stress scene (60 beds, 400 glyphs, textures on).
 
