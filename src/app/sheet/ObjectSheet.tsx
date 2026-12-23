@@ -1,22 +1,16 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
-import type { MapTargetKind } from '../../map/types';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
 import { ErrorBoundary } from '../ErrorBoundary';
-import type { MapTarget, SheetAction } from '../extensions';
+import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 import { toastUndo, useExtensions, useSheet, useShellStore, useToday } from '../shell';
-import { describeTarget, parseTarget, type TargetRecord, useTargetRecord } from './records';
-
-export const applies = (
-  item: { appliesTo: MapTargetKind | readonly MapTargetKind[] },
-  kind: MapTargetKind,
-): boolean =>
-  typeof item.appliesTo === 'string' ? item.appliesTo === kind : item.appliesTo.includes(kind);
+import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
+import { runAction } from './run-action';
 
 /** The sheet for whatever the address names, such as `#/plot/bed/123`. */
 export function ObjectSheet() {
@@ -29,8 +23,7 @@ export function ObjectSheet() {
   const [params] = useSearchParams();
   const actionId = params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
-  const sections = useExtensions('sheetSections').filter((s) => target && applies(s, target.kind));
-  const targetKey = target && `${target.kind}:${target.id}`;
+  const allSections = useExtensions('sheetSections');
 
   // An address left over from something deleted.
   const isGone = Boolean(match) && record === null;
@@ -39,10 +32,18 @@ export function ObjectSheet() {
     if (isGone) leave();
   }, [isGone]);
 
-  // Choices need room.
-  useEffect(() => {
-    if (actionId) setSize((s) => (s === 'peek' ? 'half' : s));
-  }, [actionId]);
+  // Choices need room. Afterwards the sheet goes back to the height it had.
+  const sizeBefore = useRef<SheetSize | null>(null);
+  const onActionChange = useEffectEvent((isOpen: boolean) => {
+    if (isOpen) {
+      sizeBefore.current = size === 'full' ? 'full' : 'half';
+      setSize(sizeBefore.current);
+    } else {
+      if (sizeBefore.current && target) setSize(sizeBefore.current);
+      sizeBefore.current = null;
+    }
+  });
+  useEffect(() => onActionChange(actionId !== null), [actionId]);
 
   const onHeightChange = useCallback(
     (px: number) => {
@@ -54,18 +55,22 @@ export function ObjectSheet() {
     [setSheetHeight],
   );
 
-  // The last record stays while the sheet slides away.
+  // The last record stays while the sheet slides away, and until the next one has loaded.
   const [shown, setShown] = useState<{ target: MapTarget; record: TargetRecord } | null>(null);
   if (target && record && (shown?.record !== record || shown.target.id !== target.id)) {
     setShown({ target, record });
   }
-  const open = Boolean(target && record);
+  const [open, setOpen] = useState(false);
+  const isLoading = record === undefined;
+  const shouldOpen = Boolean(target) && (isLoading ? open : record !== null);
+  if (shouldOpen !== open) setOpen(shouldOpen);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-panel', open);
     // The next one starts low again.
     if (open) return () => setSize('peek');
   }, [open]);
 
+  const shownKey = shown && `${shown.target.kind}:${shown.target.id}`;
   const { name, size: dimensions } = shown
     ? describeTarget(shown.record, unit)
     : { name: '', size: '' };
@@ -78,15 +83,17 @@ export function ObjectSheet() {
       size={size}
       onSizeChange={setSize}
       onHeightChange={onHeightChange}
+      about={shownKey ?? undefined}
       peek={
         shown && (
           <div className="flex flex-col gap-1">
             <p className="text-small text-ink-muted">{dimensions}</p>
-            {sections.map(
-              ({ id, Peek }) =>
-                Peek && (
-                  <ErrorBoundary key={`${id}:${targetKey}`} inline>
-                    <Peek target={shown.target} />
+            {allSections.map(
+              (section) =>
+                section.Peek &&
+                applies(section, shown.target.kind, shown.record) && (
+                  <ErrorBoundary key={`${section.id}:${shownKey}`} inline>
+                    <section.Peek target={shown.target} />
                   </ErrorBoundary>
                 ),
             )}
@@ -96,7 +103,7 @@ export function ObjectSheet() {
     >
       {shown && (
         <SheetBody
-          key={`${shown.target.kind}:${shown.target.id}`}
+          key={shownKey}
           {...shown}
           actionId={actionId}
           onAction={(id) => (id ? openAction(shown.target, id) : closeAction(shown.target))}
@@ -117,17 +124,32 @@ function SheetBody({
   actionId: string | null;
   onAction: (id: string | null) => void;
 }) {
-  const sections = useExtensions('sheetSections').filter((s) => applies(s, target.kind));
-  const actions = useExtensions('sheetActions').filter((a) => applies(a, target.kind));
+  const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record);
+  const sections = useExtensions('sheetSections').filter(isMeant);
+  const actions = useExtensions('sheetActions').filter(isMeant);
   const chosen = actions.find((a) => a.id === actionId);
   const today = useToday();
+  const body = useRef<HTMLDivElement>(null);
+
+  // Opening or leaving an action takes away the button that was pressed, and the focus with it.
+  // It goes to that action's button here, unless the action's own fields have taken it.
+  const lastAction = useRef(actionId);
+  useEffect(() => {
+    const id = actionId ?? lastAction.current;
+    const isMove = lastAction.current !== actionId;
+    lastAction.current = actionId;
+    if (!isMove || !id || document.activeElement !== document.body) return;
+    const button = body.current?.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
+    button?.focus({ preventScroll: true });
+  }, [actionId]);
 
   if (chosen?.Component) {
     const { Component } = chosen;
     return (
-      <div className="flex flex-col gap-3">
+      <div ref={body} className="flex flex-col gap-3">
         <button
           type="button"
+          data-action={chosen.id}
           onClick={() => onAction(null)}
           className="flex min-h-12 items-center gap-2 text-lead font-semibold"
         >
@@ -142,7 +164,7 @@ function SheetBody({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={body} className="flex flex-col gap-4">
       {record.needsConfirm && <CheckMe target={target} />}
       {actions.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3">
@@ -151,7 +173,7 @@ function SheetBody({
               key={action.id}
               action={action}
               onPress={() =>
-                action.run ? void action.run({ target, today }) : onAction(action.id)
+                action.run ? void runAction(action, target, today) : onAction(action.id)
               }
             />
           ))}
@@ -171,10 +193,11 @@ function SheetBody({
 }
 
 function ActionButton({ action, onPress }: { action: SheetAction; onPress: () => void }) {
-  const { icon: Icon, label, primary } = action;
+  const { id, icon: Icon, label, primary } = action;
   return (
     <button
       type="button"
+      data-action={id}
       onClick={onPress}
       className={cn(
         'flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-2 text-small font-semibold',

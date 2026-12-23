@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { db, repo, seedIfEmpty, useSetting } from '../db';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
-import { Toaster } from '../ui/Toast';
+import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
@@ -54,7 +54,24 @@ export function App() {
   );
 }
 
+/** The last resort for a save or an action that failed without anything saying so. */
+function useFailureToast() {
+  useEffect(() => {
+    const onRejection = ({ reason }: PromiseRejectionEvent) => {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return;
+      showToast({
+        id: 'failure',
+        title: 'That didn’t work',
+        detail: 'Your last change may not have been saved. Please try again.',
+      });
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, []);
+}
+
 function Shell() {
+  useFailureToast();
   useAppearance();
   useKeepAwake();
   useAppUpdates();

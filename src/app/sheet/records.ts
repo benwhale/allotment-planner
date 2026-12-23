@@ -1,7 +1,7 @@
 import { useRow } from '../../db';
-import type { Area, Bed, Structure, Tree } from '../../domain/types';
+import type { Area } from '../../domain/types';
 import { formatLength, formatSize, type LengthUnit } from '../../ui/format';
-import type { MapTarget } from '../extensions';
+import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 
 const tables = {
   bed: 'beds',
@@ -17,11 +17,19 @@ export function parseTarget(kind?: string, id?: string): MapTarget | null {
   return isKind(kind) && id ? { kind, id } : null;
 }
 
-export type TargetRecord = Bed | Tree | Structure | Area;
-
 /** The record behind a target; null when there is none (any more). */
 export function useTargetRecord(target: MapTarget | null): TargetRecord | null | undefined {
   return useRow(tables[target?.kind ?? 'bed'], target?.id);
+}
+
+/** Whether a section or an action belongs in the sheet of this thing. */
+export function applies(
+  { appliesTo, onlyIf }: Pick<SheetSection | SheetAction, 'appliesTo' | 'onlyIf'>,
+  kind: MapTarget['kind'],
+  record: TargetRecord,
+): boolean {
+  const kinds = typeof appliesTo === 'string' ? [appliesTo] : appliesTo;
+  return kinds.includes(kind) && (onlyIf?.(record) ?? true);
 }
 
 const areaWords: Record<Area['kind'], string> = {

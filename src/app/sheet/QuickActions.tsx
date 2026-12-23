@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { useSetting } from '../../db';
 import { useExtensions, useSheet, useShellStore, useToday } from '../shell';
-import { applies } from './ObjectSheet';
-import { describeTarget, useTargetRecord } from './records';
+import { applies, describeTarget, useTargetRecord } from './records';
+import { runAction } from './run-action';
 
 /** The long-press menu of a bed, tree or structure: the same actions as its sheet. */
 export function QuickActions() {
@@ -21,7 +21,7 @@ export function QuickActions() {
   if (!menu || !record) return null;
 
   const { target, at } = menu;
-  const actions = all.filter((a) => applies(a, target.kind));
+  const actions = all.filter((a) => applies(a, target.kind, record));
   const item =
     'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-leaf-soft';
 
@@ -39,14 +39,18 @@ export function QuickActions() {
               <Menu.GroupLabel className="px-3 py-1 text-small text-ink-muted">
                 {describeTarget(record, unit).name}
               </Menu.GroupLabel>
-              {actions.map(({ id, label, icon: Icon, run }) => (
+              {actions.map((action) => (
                 <Menu.Item
-                  key={id}
+                  key={action.id}
                   className={item}
-                  onClick={() => (run ? void run({ target, today }) : open(target, { action: id }))}
+                  onClick={() =>
+                    action.run
+                      ? void runAction(action, target, today)
+                      : open(target, { action: action.id })
+                  }
                 >
-                  <Icon aria-hidden className="size-5 text-leaf" />
-                  {label}
+                  <action.icon aria-hidden className="size-5 text-leaf" />
+                  {action.label}
                 </Menu.Item>
               ))}
               <Menu.Item className={item} onClick={() => open(target)}>

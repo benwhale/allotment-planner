@@ -105,10 +105,14 @@ export function useSheet() {
   const here = state as SheetEntry | null;
   const isOpen = /^\/plot\/(bed|tree|structure|area)\//.test(pathname);
   // Going back takes a moment. A second tap in the meantime must not go back twice.
-  const left = useRef<string | null>(null);
+  const leaving = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key means that the page has moved
+  useEffect(() => {
+    leaving.current = false;
+  }, [key]);
   const goBack = (steps: number) => {
-    if (left.current === key) return;
-    left.current = key;
+    if (leaving.current) return;
+    leaving.current = true;
     navigate(-steps);
   };
 

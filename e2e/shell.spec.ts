@@ -79,9 +79,11 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
   await sheet(page).getByRole('heading', { name: 'Fruit bed' }).click();
   await expect.poll(() => top(page)).toBeLessThan(peek - 50);
 
-  // The page behind stays usable: another bed takes over the sheet.
+  // The page behind stays usable: another bed takes over the sheet, at the same height.
+  const half = await restingTop(page);
   await beds(page).nth(1).click();
   await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
+  expect(await restingTop(page)).toBe(half);
   await page.goBack();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/plot$/);
@@ -90,6 +92,7 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
 test('a flick or a drag moves the sheet one height at a time', async ({ page }) => {
   await openList(page);
   await beds(page).first().click();
+  await expect(sheet(page)).toBeVisible();
   const peek = await restingTop(page);
   const { height } = page.viewportSize() ?? { height: 0 };
   const isHalf = () =>
@@ -121,6 +124,11 @@ test('closing sheets with the cross leaves nothing to go back through', async ({
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(sheet(page)).toBeHidden();
   }
+  // Going forward to a sheet that was closed brings it back, and it closes again.
+  await page.goForward();
+  await expect(sheet(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
   await page.goBack();
   await expect(heading(page, 'Today')).toBeVisible();
 });
@@ -169,7 +177,10 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(page.getByText('No example notes.')).toBeVisible();
 });
 
-test('the choices of an action survive a reload, and Back leads to the sheet', async ({ page }) => {
+test('the choices of an action survive a reload, and Back leads to the sheet', async ({
+  page,
+  hasTouch,
+}) => {
   await page.goto('./#/dev/gallery');
   await page.getByRole('switch', { name: 'Show the example feature' }).click();
   await expect(page.getByRole('switch', { name: 'Show the example feature' })).toBeChecked();
@@ -180,15 +191,55 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await page.reload();
   const field = page.getByRole('textbox', { name: 'Example note' });
   await expect(field).toBeInViewport();
+  const half = await restingTop(page);
+  // Typing needs the room above the keyboard. Afterwards the plot comes back into view.
+  if (hasTouch) await field.tap();
+  else await field.click();
+  await expect.poll(() => top(page)).toBeLessThan(60);
   await field.fill('Still here');
 
   await page.goBack();
   await expect(field).toBeHidden();
   await expect(sheet(page).getByRole('heading', { name: 'Fruit bed' })).toBeVisible();
-  await page.getByRole('button', { name: 'Example note', exact: true }).click();
+  await expect.poll(() => top(page)).toBe(half);
+
+  // With a keyboard, the focus stays on the action both ways.
+  const button = page.getByRole('button', { name: 'Example note', exact: true });
+  await button.press('Enter');
+  await expect(field).toBeVisible();
+  await expect(button).toBeFocused();
+  await button.press('Enter');
+  await expect(field).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/plot$/);
+});
+
+test('the sheet stays on the screen when the phone is turned', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openList(page);
+  await beds(page).first().click();
+  await expect(sheet(page)).toBeVisible();
+  const cross = sheet(page).getByRole('button', { name: 'Close' });
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [390, 640],
+    [390, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(cross).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => height - (await top(page))).toBeLessThan(200);
+  }
+});
+
+test('a failure that nothing handled is not silent', async ({ page }) => {
+  await page.goto('./#/today');
+  await expect(heading(page, 'Today')).toBeVisible();
+  await page.evaluate(() => void Promise.reject(new Error('Disk full')));
+  await expect(page.getByText('That didn’t work')).toBeVisible();
 });
 
 test('opens even when the browser never answers about storage', async ({ page }) => {
