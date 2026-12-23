@@ -664,14 +664,18 @@ export const ObservationSchema = stored({
   vigour: z.enum(['behind', 'on-track', 'ahead']).optional(),
   photoIds: z.array(Id).optional(),
   notes: z.string().optional(),
-}).refine(
-  (o) =>
-    o.milestone !== undefined ||
-    o.heightCm !== undefined ||
-    o.vigour !== undefined ||
-    Boolean(o.notes),
-  { error: 'An observation needs a milestone, a height, a vigour or a note' },
-);
+})
+  .refine(
+    (o) =>
+      o.milestone !== undefined ||
+      o.heightCm !== undefined ||
+      o.vigour !== undefined ||
+      Boolean(o.notes),
+    { error: 'An observation needs a milestone, a height, a vigour or a note' },
+  )
+  .refine((o) => (o.plantingId === undefined) !== (o.treeId === undefined), {
+    error: 'An observation belongs to one planting or one tree',
+  });
 export type Observation = z.infer<typeof ObservationSchema>;
 
 export const ProblemLogSchema = stored({
@@ -914,6 +918,6 @@ export interface PlanAdjustment {
     | 'extend-harvest';
   title: string;
   changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
-  create?: { cropId: string; methodId: CropMethod['id']; bedId: string }[];
+  create?: { cropId: string; methodId: CropMethod['id']; bedId: string; window?: DateWindow }[];
   reasons: Reason[];
 }

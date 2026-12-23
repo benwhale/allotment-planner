@@ -7,7 +7,7 @@
 import { v7 as uuidv7 } from 'uuid';
 import { type ZodError, z } from 'zod';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
-import { localBedShape, refitRegion } from '../domain/geometry';
+import { clipRegion, localBedShape, overlapFraction, refitRegion } from '../domain/geometry';
 import {
   type Amendment,
   type Bed,
@@ -256,11 +256,12 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
      * Plantings are trimmed to a bed that lost ground under them, and flagged for the user to
      * check. One that lost all its ground becomes unplaced.
      */
-    const refitPlantings = async (bed: Bed, previous: Bed) => {
+    const refitPlantings = async (bed: Bed, previous: Bed, except?: Set<string>) => {
       const [was, is] = [localBedShape(previous.shape), localBedShape(bed.shape)];
       if (sameContent(was, is)) return;
       for (const planting of await db.plantings.where('bedId').equals(bed.id).toArray()) {
         if (planting.deletedAt !== null || !planting.region) continue;
+        if (except?.has(`plantings:${planting.id}`)) continue;
         const region = refitRegion(planting.region, was, is);
         if (region === planting.region) continue;
         await change('plantings', planting.id, {
@@ -268,6 +269,21 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
           needsConfirm: true,
         });
       }
+    };
+
+    /** A planting that undo brings back may find its bed smaller than it was. */
+    const refitRestored = async (planting: Planting) => {
+      const bed = planting.bedId ? await db.beds.get(planting.bedId) : undefined;
+      if (!bed || !planting.region) return;
+      const ground = localBedShape(bed.shape);
+      // Regions may overhang a bed that is not a rectangle, so only a real loss counts.
+      if (overlapFraction(planting.region, ground, 40) > 0.5 && ground.type !== 'rect') return;
+      const region = clipRegion(planting.region, ground);
+      if (region === planting.region) return;
+      await change('plantings', planting.id, {
+        ...(region ? { region } : { region: undefined, bedId: null }),
+        needsConfirm: true,
+      });
     };
 
     /** "That was the last of it" on a harvest is also the planting's actual last harvest. */
@@ -300,6 +316,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       logBedSurface,
       refreshBedSurface,
       refitPlantings,
+      refitRestored,
       refreshLastHarvest,
     };
   }
@@ -466,7 +483,11 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       if (t.table === 'amendments') {
         for (const line of [was, is]) if (line) bedsToRefresh.add((line as Amendment).bedId);
       }
-      if (t.table === 'beds' && was && is) await work.refitPlantings(is as Bed, was as Bed);
+      if (t.table === 'beds') {
+        bedsToRefresh.add(t.id);
+        if (was && is) await work.refitPlantings(is as Bed, was as Bed, new Set(inStep.keys()));
+      }
+      if (t.table === 'plantings' && !was && is) await work.refitRestored(is as Planting);
       if (t.table === 'harvests') {
         await work.refreshLastHarvest(
           (was as Harvest | null) ?? undefined,

@@ -166,6 +166,29 @@ describe('beds that are not rectangles', () => {
     expect(refitRegion(rect(110, 60, 80, 40), lShape, deeper)).toBeNull();
   });
 
+  it('keeps what is left of a single narrow row', () => {
+    const shorter: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [150, 0],
+        [150, 100],
+        [100, 100],
+        [100, 200],
+        [0, 200],
+      ],
+    };
+    const row = refitRegion(rect(0, 20, 200, 10), lShape, shorter) as Rect;
+    expect(row.w).toBeGreaterThanOrEqual(146);
+    expect(row.w).toBeLessThanOrEqual(150);
+    expect(row.h).toBeGreaterThanOrEqual(8);
+  });
+
+  it('notices a small loss of ground', () => {
+    const long = rect(0, 0, 400, 120);
+    expect(refitRegion(long, long, rect(0, 0, 395, 120))).toEqual(rect(0, 0, 395, 120));
+  });
+
   it('leaves a region alone when it already overhung the bed by as much', () => {
     const region = rect(0, 0, 100, 100); // its corners are off this round bed
     expect(refitRegion(region, circle, circle)).toBe(region);

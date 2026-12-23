@@ -240,6 +240,10 @@ describe('observations', () => {
     await repo.add('observations', { plantingId: 'p', date, milestone: 'first-flower' });
     await repo.add('observations', { plantingId: 'p', date, heightCm: 45 });
     await expect(repo.add('observations', { plantingId: 'p', date })).rejects.toThrow(/needs/);
+    await expect(repo.add('observations', { date, heightCm: 4 })).rejects.toThrow(/belongs/);
+    await expect(
+      repo.add('observations', { plantingId: 'p', treeId: 't', date, heightCm: 4 }),
+    ).rejects.toThrow(/belongs/);
   });
 });
 
@@ -375,6 +379,30 @@ describe('undo and redo', () => {
     expect(back?.region).toEqual(region);
     expect(back).not.toHaveProperty('needsConfirm');
     expect((await db.beds.get(bed.id))?.shape).toEqual(wide);
+  });
+
+  it('trims a planting that comes back to a smaller bed', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const region = { type: 'rect', x: 100, y: 0, w: 200, h: 120 } as const;
+    const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region));
+    const removed = await repo.remove('plantings', result.id);
+    await repo.update('beds', bed.id, { shape: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } });
+    expect((await repo.undo({ historyId: removed.historyId ?? -1 })).ok).toBe(true);
+    expect(await db.plantings.get(result.id)).toMatchObject({
+      region: { x: 100, w: 50 },
+      needsConfirm: true,
+    });
+  });
+
+  it('brings a bed back exactly, with a planting that overhangs its round edge', async () => {
+    const { db, repo, plot } = await plotAndBed();
+    const shape = { type: 'circle', cx: 100, cy: 100, r: 100 } as const;
+    const { result: round } = await repo.add('beds', aBed(plot.id, { shape }));
+    const square = { type: 'rect', x: 0, y: 0, w: 200, h: 200 } as const;
+    const { result } = await repo.add('plantings', aPlanting(plot.id, round.id, square));
+    const { historyId } = await repo.remove('beds', round.id);
+    expect((await repo.undo({ historyId: historyId ?? -1 })).ok).toBe(true);
+    expect((await db.plantings.get(result.id))?.region).toEqual(square);
   });
 
   it('keeps the cover that a later ledger line still says', async () => {
