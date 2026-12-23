@@ -340,21 +340,51 @@ export type Structure = z.infer<typeof StructureSchema>;
 // ── 4.5 Reference data (in the bundle, not the database) ─────────────────────
 
 const Range = z.tuple([z.number(), z.number()]);
+/** For harvests set by the season and not by the sowing date. May run over new year. */
+const HarvestDates = z.tuple([MonthDaySchema, MonthDaySchema]);
+
+/**
+ * The stage each way of growing starts with, whose window is `sowWeeks` or `sowDates`: sowing for
+ * seed, and planting for everything else. The autumn methods crop the following year.
+ */
+export const firstStageOf = {
+  'indoor-sow': 'sowIndoors',
+  'direct-sow': 'sowDirect',
+  sets: 'plantOut',
+  tubers: 'plantOut',
+  crowns: 'plantOut',
+  'bare-root': 'plantOut',
+  plants: 'plantOut',
+  'autumn-indoor-sow': 'sowIndoors',
+  'autumn-direct-sow': 'sowDirect',
+  'autumn-sets': 'plantOut',
+  'autumn-plants': 'plantOut',
+} as const satisfies Record<string, StageKey>;
 
 export const CropMethodSchema = z.strictObject({
-  id: z.enum(['indoor-sow', 'direct-sow', 'sets', 'tubers', 'crowns', 'bare-root', 'plants']),
+  /** Unique within a crop, because a planting points at its method by this id. */
+  id: z.enum(Object.keys(firstStageOf) as (keyof typeof firstStageOf)[]),
   label: z.string().min(1),
-  anchor: z.enum(['last-frost', 'first-frost', 'fixed']),
-  sowWeeks: Range.optional(), // relative to anchor (negative = before); for 'fixed' use sowDates
-  sowDates: z.tuple([MonthDaySchema, MonthDaySchema]).optional(),
+  anchor: z.enum(['last-frost', 'first-frost', 'fixed']), // the SAFE last frost, the MEDIAN first
+  /** Window for the first stage (see firstStageOf), relative to the anchor (negative = before). */
+  sowWeeks: Range.optional(),
+  sowDates: z.tuple([MonthDaySchema, MonthDaySchema]).optional(), // instead, for 'fixed'
+  depthCm: z.number().nonnegative().optional(), // how deep the seed, set, clove or tuber goes
+  germinationDays: Range.optional(), // sowing to seedlings showing; later than this, resow
   weeksToTransplant: z.number().optional(),
   hardenOffDays: z.number().optional(),
-  plantOutWeeks: Range.optional(),
+  plantOutWeeks: Range.optional(), // only when plants are moved, from indoors or from a seedbed
   minSoilTempC: z.number().optional(),
   lastSowWeeks: z.number().optional(), // relative to FIRST autumn frost (negative = before)
   lastSowDate: MonthDaySchema.optional(),
-  /** Spring sowings move later with a later frost; post-solstice ones move earlier. */
+  /**
+   * A label, not an extra shift, because the anchor already does it. A later last frost moves
+   * 'last-frost' windows later (with-frost), an earlier first frost moves 'first-frost' windows
+   * earlier (against-frost), and 'fixed' windows stay put (none).
+   */
   frostShift: z.enum(['with-frost', 'against-frost', 'none']),
+  daysToMaturity: Range.optional(), // see the harvest rule on CropSchema
+  harvestDates: HarvestDates.optional(),
 });
 export type CropMethod = z.infer<typeof CropMethodSchema>;
 
@@ -371,7 +401,8 @@ export const VarietySchema = z.strictObject({
   id: Kebab,
   name: z.string().min(1),
   type: z.string().optional(),
-  daysToMaturity: Range.optional(),
+  daysToMaturity: Range.optional(), // see the harvest rule on CropSchema
+  harvestDates: HarvestDates.optional(),
   overrides: z
     .strictObject({
       spacing: SpacingSchema.optional(),
@@ -385,6 +416,17 @@ export const VarietySchema = z.strictObject({
 });
 export type Variety = z.infer<typeof VarietySchema>;
 
+/**
+ * The harvest rule. Perennials crop in the variety's `harvestDates`, or else in every one of
+ * `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, first match wins:
+ * 1. the variety's `harvestDates`, if the method has `harvestDates` too
+ * 2. the method's `harvestDates`
+ * 3. the method's `daysToMaturity`
+ * 4. the variety's `daysToMaturity`
+ * 5. the crop's `daysToMaturity`
+ * Dates mean the first such window that starts after the planting's first stage. Days count from
+ * the stage in `maturityFrom`, or from the first stage when the method has no such stage.
+ */
 export const CropSchema = z.strictObject({
   id: Kebab, // stable: 'purple-sprouting-broccoli'
   name: z.string().min(1),
@@ -403,6 +445,7 @@ export const CropSchema = z.strictObject({
   harvest: z.strictObject({
     style: z.enum(['once', 'pick-over', 'cut-and-come-again', 'store']),
     durationDays: z.number().nonnegative(),
+    readyWhen: z.string().optional(), // the signs to look for, for the harvest job
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
@@ -485,6 +528,8 @@ export const ProblemSchema = z.strictObject({
   kind: z.enum(['pest', 'disease', 'disorder']),
   affects: z.array(z.string()), // rotation groups or crop ids
   activeMonths: z.array(z.int().min(1).max(12)),
+  /** When to keep the crop covered. Absent = no dated risk, so go by `activeMonths`. */
+  riskWindows: z.array(z.tuple([MonthDaySchema, MonthDaySchema])).optional(),
   trigger: z.enum(['hutton', 'frost', 'heat', 'wet-mild', 'dry-spell', 'wind']).optional(),
   prevention: z.array(z.string()),
   signs: z.string(),

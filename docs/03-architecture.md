@@ -280,7 +280,8 @@ interface Crop {
   glyph: GlyphKey; colour: string;  // art archetype and accent
   methods: CropMethod[];            // at least one
   daysToMaturity: [number, number]; maturityFrom: 'sow' | 'transplant';
-  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number };
+  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number;
+             readyWhen?: string };          // the signs to look for
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
   water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
@@ -299,25 +300,32 @@ interface Crop {
   notes: string; sources: string[]; quality: 'reviewed' | 'unreviewed';
 }
 interface CropMethod {
-  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants';
+  id: 'indoor-sow' | 'direct-sow' | 'sets' | 'tubers' | 'crowns' | 'bare-root' | 'plants'
+    | 'autumn-indoor-sow' | 'autumn-direct-sow' | 'autumn-sets' | 'autumn-plants';   // unique within a crop; autumn methods crop the following year
   label: string;
-  anchor: 'last-frost' | 'first-frost' | 'fixed';
-  sowWeeks?: [number, number];        // relative to anchor (negative = before); for 'fixed' use sowDates
-  sowDates?: [string, string];        // 'MM-DD' pairs for day-length-driven crops (garlic, overwintering onions)
+  anchor: 'last-frost' | 'first-frost' | 'fixed';   // FrostDates.lastSafe | FrostDates.firstMedian | calendar dates
+  sowWeeks?: [number, number];        // window for the method's FIRST STAGE (types.ts firstStageOf: sowing for seed, planting for the rest), relative to anchor (negative = before)
+  sowDates?: [string, string];        // the same window as 'MM-DD' for 'fixed', used by day-length-driven crops (garlic, overwintering onions)
+  depthCm?: number; germinationDays?: [number, number];
   weeksToTransplant?: number; hardenOffDays?: number;
-  plantOutWeeks?: [number, number];
+  plantOutWeeks?: [number, number];   // only when plants are moved, from indoors or from a seedbed (leeks)
   minSoilTempC?: number;
   lastSowWeeks?: number;              // latest viable sowing, weeks relative to FIRST autumn frost (negative = before); or use lastSowDate
   lastSowDate?: string;               // 'MM-DD'
-  frostShift: 'with-frost' | 'against-frost' | 'none';   // spring sowings move later with a later frost; post-solstice ones move earlier
+  frostShift: 'with-frost' | 'against-frost' | 'none';   // a label, not an extra shift: last-frost goes with with-frost, first-frost with against-frost, fixed with none, for custom crops too
+  daysToMaturity?: [number, number];  // for a method that is slower or faster than the crop's own (autumn-sown broad beans)
+  harvestDates?: [string, string];    // 'MM-DD', may run over new year: the season sets the harvest (garlic, purple sprouting broccoli)
 }
-interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number];
+interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number]; harvestDates?: [string, string];
   overrides?: Partial<Pick<Crop, 'spacing' | 'hardiness' | 'height'>>; resistances?: string[]; agm?: boolean; notes?: string }
 interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disorder';
   affects: string[];                  // rotation groups or crop ids
-  activeMonths: number[]; trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
+  activeMonths: number[]; riskWindows?: [string, string][];   // 'MM-DD' pairs: when to keep it covered (carrot fly flights); absent = go by activeMonths
+  trigger?: 'hutton' | 'frost' | 'heat' | 'wet-mild' | 'dry-spell' | 'wind';
   prevention: string[]; signs: string; whatToDo: string; soilPersistenceYears?: number; sources: string[] }
 ```
+
+**Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* after the planting's first stage, so broccoli sown in April crops next spring. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
 
 ### 4.6 Rules that go with the model
 
