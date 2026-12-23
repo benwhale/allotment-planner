@@ -1,0 +1,201 @@
+/**
+ * What the things around a bed do to its water: roots that drink, leaves and walls that keep rain
+ * off, roofs that keep it all off, and shade that slows drying.
+ */
+import { areaShade, structureShade } from '../../data/tables/shade';
+import { monthOf } from '../dates';
+import { bounds, contains, distanceToShape, samplePoints, type Vec } from '../geometry';
+import type { Area, Bed, Cover, ISODate, MonthDay, Plot, Structure, Tree } from '../types';
+import { leafFactor, type RootZone, rootZones, uptakePerEt0 } from './roots';
+import { near, obstacles, sunDay, towards } from './sun';
+
+export { leafFactor, type RootZone, rootWeight, rootZones, uptakePerEt0 } from './roots';
+export {
+  DEFAULT_LATITUDE,
+  type Obstacle,
+  obstacles,
+  type SunDay,
+  type SunPosition,
+  sunDay,
+  sunPosition,
+  sunReaching,
+  towards,
+} from './sun';
+
+/** Everything on the plot that is not a bed. */
+export interface Surroundings {
+  plot: Pick<Plot, 'northBearingDeg' | 'location'>;
+  trees: Tree[];
+  areas: Area[];
+  structures: Structure[];
+}
+
+export interface RootSource {
+  kind: 'tree' | 'hedge';
+  id: string;
+  name: string;
+  /** Millimetres a day taken from the bed, per mm of reference evapotranspiration, in full leaf. */
+  uptakePerEt0: number;
+  /** Share of rain caught before it reaches the bed, in full leaf. */
+  interceptionFrac: number;
+  leafSeason: readonly [MonthDay, MonthDay];
+  evergreen: boolean;
+}
+
+export interface BedInfluences {
+  roots: RootSource[];
+  /** Share of rain kept off by the lee side of walls and fences. */
+  rainShadowFrac: number;
+  /** A tunnel, greenhouse or frame on the map that stands over the bed, and how much of it. */
+  roof: { cover: Extract<Cover, 'polytunnel' | 'greenhouse' | 'coldframe'>; frac: number } | null;
+  /** Share of the sun's energy lost to shade in each month, January first. */
+  shadeByMonth: number[];
+}
+
+export const NO_INFLUENCES: BedInfluences = {
+  roots: [],
+  rainShadowFrac: 0,
+  roof: null,
+  shadeByMonth: new Array<number>(12).fill(0),
+};
+
+/** Points across a bed. Fine enough to see the edge of a canopy, coarse enough for a phone. */
+const ROOT_CELLS = 9;
+const SHADE_CELLS = 4;
+
+export function influencesOnBed(bed: Pick<Bed, 'shape'>, around: Surroundings): BedInfluences {
+  const points = samplePoints(bed.shape, ROOT_CELLS);
+  if (points.length === 0) return NO_INFLUENCES;
+  const mean = (value: (p: Vec) => number) =>
+    points.reduce((sum, p) => sum + value(p), 0) / points.length;
+
+  const roots = rootZones(around)
+    .filter((zone) => reaches(zone, bed))
+    .map((zone) => ({
+      kind: zone.kind,
+      id: zone.id,
+      name: zone.name,
+      uptakePerEt0: mean((p) => uptakePerEt0(zone, p)),
+      interceptionFrac: zone.interceptionFrac * mean((p) => Number(isUnderLeaves(zone, p))),
+      leafSeason: zone.leafSeason,
+      evergreen: zone.evergreen,
+    }))
+    .filter((source) => source.uptakePerEt0 > 0.001 || source.interceptionFrac > 0.001);
+
+  return {
+    roots,
+    rainShadowFrac: rainShadow(points, around),
+    roof: roofOver(points, around.structures),
+    shadeByMonth: shadeByMonth(bed, around),
+  };
+}
+
+export interface InfluenceOnDate {
+  /** Summed over all sources, mm a day per mm of reference evapotranspiration. */
+  uptakePerEt0: number;
+  /** Share of rain that never reaches the bed. A roof on the map is separate. */
+  rainLostFrac: number;
+  shadeFrac: number;
+  bySource: { kind: 'tree' | 'hedge'; id: string; uptakePerEt0: number }[];
+}
+
+/** The influences on one day: bare trees in winter neither drink nor catch rain. */
+export function influenceOn(influences: BedInfluences, date: ISODate): InfluenceOnDate {
+  let rainKept = 1 - influences.rainShadowFrac;
+  let total = 0;
+  const bySource: InfluenceOnDate['bySource'] = [];
+  for (const source of influences.roots) {
+    const leaf = leafFactor(source, date);
+    if (leaf === 0) continue;
+    rainKept *= 1 - source.interceptionFrac * leaf;
+    total += source.uptakePerEt0 * leaf;
+    bySource.push({ kind: source.kind, id: source.id, uptakePerEt0: source.uptakePerEt0 * leaf });
+  }
+  return {
+    uptakePerEt0: total,
+    rainLostFrac: 1 - rainKept,
+    shadeFrac: influences.shadeByMonth[monthOf(date) - 1] ?? 0,
+    bySource,
+  };
+}
+
+/** Beds a tree or hedge drinks from, thirstiest first, as a share of a full crop's own use. */
+export function bedsDrawnOnBy(
+  sourceId: string,
+  beds: Bed[],
+  around: Surroundings,
+): { bedId: string; sharePct: number }[] {
+  const zone = rootZones(around).find((z) => z.id === sourceId);
+  if (!zone) return [];
+  return beds
+    .filter((bed) => reaches(zone, bed))
+    .map((bed) => {
+      const points = samplePoints(bed.shape, ROOT_CELLS);
+      const total = points.reduce((sum, p) => sum + uptakePerEt0(zone, p), 0);
+      // A full crop uses about as much as the reference grass, so mm per ET0 is already a share.
+      return { bedId: bed.id, sharePct: (100 * total) / Math.max(1, points.length) };
+    })
+    .filter((b) => b.sharePct >= 1)
+    .sort((a, b) => b.sharePct - a.sharePct);
+}
+
+function reaches(zone: RootZone, bed: Pick<Bed, 'shape'>): boolean {
+  const a = bounds(zone.shape);
+  const b = bounds(bed.shape);
+  const s = Math.max(zone.spreadCm, zone.interceptionCm);
+  return a.x - s < b.x + b.w && a.x + a.w + s > b.x && a.y - s < b.y + b.h && a.y + a.h + s > b.y;
+}
+
+function isUnderLeaves(zone: RootZone, p: Vec): boolean {
+  return distanceToShape(zone.shape, p) <= zone.interceptionCm;
+}
+
+/** Rain comes with the south-westerly wind, so walls keep it off the ground to their north-east. */
+const WET_WIND_BEARING = 225;
+const RAIN_SHADOW_CM = 50;
+const RAIN_SHADOW_LOSS = 0.5;
+/** Lower things than this do not throw a rain shadow worth counting. */
+const RAIN_SHADOW_MIN_HEIGHT_CM = 120;
+
+function rainShadow(points: Vec[], { plot, areas, structures }: Surroundings): number {
+  const upwind = towards(WET_WIND_BEARING, plot.northBearingDeg);
+  const walls = [
+    ...areas
+      .filter((a) => a.kind === 'fence')
+      .map((a) => ({ shape: a.shape, height: a.heightCm ?? areaShade.fence?.heightCm ?? 0 })),
+    ...structures
+      .filter((s) => s.kind === 'shed' || s.kind === 'greenhouse' || s.kind === 'polytunnel')
+      .map((s) => ({ shape: s.shape, height: s.heightCm ?? structureShade[s.kind].heightCm })),
+  ].filter((w) => w.height >= RAIN_SHADOW_MIN_HEIGHT_CM);
+  if (walls.length === 0) return 0;
+
+  const steps = [10, 20, 30, 40, RAIN_SHADOW_CM];
+  const sheltered = points.filter((p) =>
+    walls.some(
+      (w) =>
+        !contains(w.shape, p) && // inside a tunnel is a roof, not a shadow
+        steps.some((d) => contains(w.shape, { x: p.x + upwind.x * d, y: p.y + upwind.y * d })),
+    ),
+  );
+  return (RAIN_SHADOW_LOSS * sheltered.length) / points.length;
+}
+
+function roofOver(points: Vec[], structures: Structure[]): BedInfluences['roof'] {
+  let best: BedInfluences['roof'] = null;
+  for (const s of structures) {
+    if (s.kind !== 'polytunnel' && s.kind !== 'greenhouse' && s.kind !== 'coldframe') continue;
+    const frac = points.filter((p) => contains(s.shape, p)).length / points.length;
+    if (frac > (best?.frac ?? 0.05)) best = { cover: s.kind, frac };
+  }
+  return best;
+}
+
+function shadeByMonth(bed: Pick<Bed, 'shape'>, around: Surroundings): number[] {
+  const things = near(obstacles(around), bed.shape);
+  if (things.length === 0) return NO_INFLUENCES.shadeByMonth;
+  const points = samplePoints(bed.shape, SHADE_CELLS);
+  return Array.from({ length: 12 }, (_, m) => {
+    const middle = `2026-${String(m + 1).padStart(2, '0')}-15`; // any year: only the day matters
+    return sunDay(points, things, around.plot, middle).shadeFrac;
+  });
+}

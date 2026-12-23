@@ -1,0 +1,57 @@
+/** Every bed on the plot at once, for the map and the Today screen. */
+import { type BedInfluences, influencesOnBed, type Surroundings } from '../influences';
+import type { Bed, ISODate, Plot, RainReading, WeatherDay } from '../types';
+import { type WateringAdvice, wateringAdvice } from './advice';
+import { type BedRecords, type BedWater, bedWaterOver } from './bed-water';
+import type { CropLookup } from './crop-demand';
+import { buildTimeline } from './timeline';
+
+export interface PlotWaterInput extends BedRecords {
+  plot: Plot;
+  beds: Bed[];
+  /** From `plotInfluences`. Kept apart because it only changes with the layout, and costs more. */
+  influences: ReadonlyMap<string, BedInfluences>;
+  cropOf: CropLookup;
+  weather: WeatherDay[];
+  rainReadings?: RainReading[];
+  today: ISODate;
+}
+
+export interface AdvisedBedWater extends BedWater {
+  advice: WateringAdvice;
+}
+
+export function plotInfluences(beds: Bed[], around: Surroundings): Map<string, BedInfluences> {
+  return new Map(beds.map((bed) => [bed.id, influencesOnBed(bed, around)]));
+}
+
+/** By bed id. Null when there is no recent weather to work from. */
+export function computePlotWater(input: PlotWaterInput): Map<string, AdvisedBedWater> | null {
+  const timeline = buildTimeline(input);
+  if (!timeline) return null;
+  const { plot, beds, influences, ...records } = input;
+  return new Map(
+    beds.map((bed) => {
+      const around = influences.get(bed.id);
+      const water = bedWaterOver(timeline, {
+        ...records,
+        bed,
+        method: plot.defaults.wateringMethod,
+        ...(around ? { influences: around } : {}),
+      });
+      return [bed.id, { ...water, advice: wateringAdvice(water, timeline) }];
+    }),
+  );
+}
+
+/** Driest first: today, then soon, then by how long there is to go. */
+export function byDryness<W extends BedWater>(beds: Iterable<W>): W[] {
+  const rank = { today: 0, soon: 1, fine: 2, wet: 3 } as const;
+  return [...beds].sort(
+    (a, b) =>
+      Number(b.planted) - Number(a.planted) ||
+      rank[a.state] - rank[b.state] ||
+      (a.daysUntilWater ?? 99) - (b.daysUntilWater ?? 99) ||
+      b.dryness - a.dryness,
+  );
+}

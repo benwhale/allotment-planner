@@ -1,0 +1,97 @@
+/** The facts behind a bed's water state, most telling first. */
+import { daysBetween } from '../dates';
+import type { ISODate, Reason, SoilCheck } from '../types';
+import type { ColumnDay, Conditions } from './column';
+import type { DayWeather, Timeline } from './timeline';
+
+/** Rain worth mentioning in a forecast. */
+const NOTABLE_RAIN_MM = 2;
+const NOTABLE_PROB_PCT = 40;
+const LOOK_AHEAD_DAYS = 3;
+/** Tree roots that add less than this are not worth a mention. */
+const NOTABLE_SHARE_PCT = 5;
+
+export function waterReasons(input: {
+  timeline: Timeline;
+  dayAt: (index: number) => ColumnDay;
+  cropId: string | undefined;
+  conditions: Conditions[];
+  watered: { litres: number; mm: number }[];
+  checks: Map<ISODate, SoilCheck['state']>;
+  isGuess: boolean;
+}): Reason[] {
+  const { timeline, dayAt, conditions, watered, checks } = input;
+  const { days, today, todayIndex } = timeline;
+  const from = windowStart(input.dayAt, todayIndex);
+  const span = todayIndex - from + 1;
+  const indexes = Array.from({ length: span }, (_, i) => from + i);
+  const total = (of: (index: number) => number) => indexes.reduce((sum, i) => sum + of(i), 0);
+  const reasons: Reason[] = [];
+
+  const checked = [...checks].filter(([date]) => daysBetween(date, today) < span).at(-1);
+  if (checked) reasons.push({ kind: 'soil-check', date: checked[0], state: checked[1] });
+
+  const lastWatered = indexes.findLast((i) => (watered[i]?.litres ?? 0) > 0);
+  if (lastWatered !== undefined) {
+    reasons.push({
+      kind: 'watered',
+      litres: Math.round(watered[lastWatered]?.litres ?? 0),
+      date: (days[lastWatered] as DayWeather).date,
+    });
+  }
+
+  const now = conditions[todayIndex] as Conditions;
+  if (now.shelter) reasons.push({ kind: 'cover', cover: now.shelter });
+  else reasons.push({ kind: 'rain', mm: round1(total((i) => days[i]?.rainMm ?? 0)), days: span });
+
+  const cropMm = total((i) => dayAt(i).cropMm);
+  reasons.push({ kind: 'et', mm: round1(cropMm), days: span });
+
+  const byTree = new Map<string, { kind: 'tree' | 'hedge'; mm: number }>();
+  for (const i of indexes) {
+    for (const t of conditions[i]?.trees ?? []) {
+      const mm = (byTree.get(t.id)?.mm ?? 0) + t.mm * dayAt(i).treeShare;
+      byTree.set(t.id, { kind: t.kind, mm });
+    }
+  }
+  for (const [id, { kind, mm }] of [...byTree].sort((a, b) => b[1].mm - a[1].mm)) {
+    // How much the roots add on top of the bed's own use.
+    const sharePct = Math.round((100 * mm) / Math.max(0.1, cropMm));
+    if (sharePct < NOTABLE_SHARE_PCT) continue;
+    reasons.push(kind === 'tree' ? { kind, treeId: id, sharePct } : { kind, areaId: id, sharePct });
+  }
+
+  if (now.surface.mulch !== 'none') reasons.push({ kind: 'mulch' });
+
+  const { young, criticalStage } = dayAt(todayIndex).demand;
+  const stage = young ? `newly ${young}` : criticalStage;
+  if (input.cropId && stage) reasons.push({ kind: 'critical-stage', cropId: input.cropId, stage });
+
+  const rain = days
+    .slice(todayIndex, todayIndex + LOOK_AHEAD_DAYS)
+    .find(
+      (d) =>
+        d.forecast &&
+        d.forecast.rainMm >= NOTABLE_RAIN_MM &&
+        d.forecast.probPct >= NOTABLE_PROB_PCT,
+    );
+  if (rain?.forecast && !now.shelter) {
+    const { rainMm, probPct } = rain.forecast;
+    reasons.push({ kind: 'forecast-rain', mm: round1(rainMm), date: rain.date, probPct });
+  }
+
+  if (input.isGuess) reasons.push({ kind: 'model-reset' });
+  return reasons;
+}
+
+/**
+ * Looks back to when the soil was last full, but always over at least a week, so that the rain that
+ * filled it is in view, and never over more than a fortnight.
+ */
+function windowStart(dayAt: (index: number) => ColumnDay, todayIndex: number): number {
+  let full = todayIndex;
+  while (full > 0 && dayAt(full).deep > 0.03) full--;
+  return Math.max(0, Math.min(todayIndex - 6, Math.max(full + 1, todayIndex - 13)));
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
