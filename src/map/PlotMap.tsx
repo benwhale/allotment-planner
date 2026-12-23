@@ -115,10 +115,10 @@ export function PlotMap({
 
   // ── Touch ────────────────────────────────────────────────────────────────
 
-  /** The latest props and scene, for listeners that are attached once. */
-  const latest = useRef({ scene, orderedTools, onLongPress });
+  /** What was last drawn and passed in, for listeners that are attached once. */
+  const latest = useRef({ scene, zoom, orderedTools, onLongPress });
   useLayoutEffect(() => {
-    latest.current = { scene, orderedTools, onLongPress };
+    latest.current = { scene, zoom, orderedTools, onLongPress };
   });
 
   const context = useCallback((): MapToolContext => {
@@ -216,9 +216,11 @@ export function PlotMap({
         onLongPress(target, { x: at.x + left, y: at.y + top });
         return true;
       },
-      // The picture has just been painted at its new scale with the old sizes of text, which looks
-      // the same as the frame before, so React can take its time over the new ones.
-      painted: (zoom) => startTransition(() => setZoom(zoom)),
+      // Until React is done the picture looks as it did while it moved, so it can take its time.
+      rest(zoom) {
+        startTransition(() => setZoom(zoom));
+        return zoom !== latest.current.zoom;
+      },
     });
     surface.current = made;
     setZoom(store.getState().camera.zoom); // at once, before the first picture is seen
@@ -235,6 +237,8 @@ export function PlotMap({
   // The picture's size follows the screen's, so it has to be placed again once React has drawn it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the size or turn changes
   useLayoutEffect(() => surface.current?.repaint(), [viewport, turn]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when text has its new size
+  useLayoutEffect(() => surface.current?.sharpen(), [zoom]);
 
   const reveal = useCallback(
     (target: MapTarget) => {

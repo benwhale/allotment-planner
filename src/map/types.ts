@@ -133,7 +133,7 @@ interface Painted {
   strokeCm?: number;
   /** … or that stays the same on screen. */
   strokePx?: number;
-  /** Dash pattern in screen pixels. */
+  /** Dash pattern in screen pixels, for a `strokePx`. */
   dashPx?: readonly number[];
   opacity?: number;
 }

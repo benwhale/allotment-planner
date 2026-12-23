@@ -11,7 +11,7 @@ import {
 import type { Rect, Shape } from '../domain/types';
 import { canopyOf, shapeOf } from './hit-test';
 import { createLabelLayout, type MeasureText, roughWidth } from './labels';
-import { LabelView, MarkView, WorldNodeView, zoomKey } from './NodeView';
+import { isDetailedAt, LabelView, MarkView, WorldNodeView } from './NodeView';
 import { shapePath } from './scene';
 import {
   type Band,
@@ -96,17 +96,9 @@ export function SceneView(props: SceneViewProps) {
             <BandView key={band} nodes={nodesIn(band)} zoom={zoom} />
           ))}
           {selected && (
-            <g fill="none" strokeLinejoin="round" data-testid="map-selection">
-              <path
-                d={shapePath(selected, 10)}
-                stroke="var(--map-label-halo)"
-                strokeWidth={6 / zoom}
-              />
-              <path
-                d={shapePath(selected, 10)}
-                stroke="var(--map-selection)"
-                strokeWidth={3 / zoom}
-              />
+            <g data-testid="map-selection">
+              <path className="map-selection-halo" d={shapePath(selected, 10)} />
+              <path className="map-selection" d={shapePath(selected, 10)} />
             </g>
           )}
         </g>
@@ -141,7 +133,9 @@ interface BandViewProps {
 /** Drawn again only when one of its own nodes changed. */
 const BandView = memo(
   function BandView({ nodes, zoom }: BandViewProps) {
-    return nodes.map((n) => <WorldNodeView key={n.key} node={n} zoom={zoomKey(n, zoom)} />);
+    return nodes.map((n) => (
+      <WorldNodeView key={n.key} node={n} isDetailed={isDetailedAt(n, zoom)} />
+    ));
   },
   (before, after) => before.zoom === after.zoom && isSameList(before.nodes, after.nodes),
 );
@@ -151,7 +145,7 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
 
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
-function Targets({ layout, bedLooks, selection, zoom, onSelect, onFocus }: SceneViewProps) {
+function Targets({ layout, bedLooks, selection, onSelect, onFocus }: SceneViewProps) {
   const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
     ...layout.beds.map(({ id, name, shape }) => ({
       kind: 'bed' as const,
@@ -183,7 +177,6 @@ function Targets({ layout, bedLooks, selection, zoom, onSelect, onFocus }: Scene
       key={`${item.kind}:${item.id}`}
       {...item}
       isSelected={selection?.kind === item.kind && selection.id === item.id}
-      zoom={zoom}
       onSelect={onSelect}
       onFocus={onFocus}
     />
@@ -194,13 +187,12 @@ interface TargetProps extends MapTarget {
   name: string;
   shape: Shape;
   isSelected: boolean;
-  zoom: number;
   onSelect(target: MapTarget): void;
   onFocus(target: MapTarget): void;
 }
 
 const Target = memo(function Target(props: TargetProps) {
-  const { kind, id, name, shape, isSelected, zoom, onSelect, onFocus } = props;
+  const { kind, id, name, shape, isSelected, onSelect, onFocus } = props;
   const d = shapePath(shape, kind === 'bed' ? 10 : 0);
   const select = () => onSelect({ kind, id });
   return (
@@ -222,8 +214,8 @@ const Target = memo(function Target(props: TargetProps) {
         select();
       }}
     >
-      <path className="map-focus-halo" d={d} strokeWidth={8 / zoom} />
-      <path className="map-focus" d={d} strokeWidth={4 / zoom} />
+      <path className="map-focus-halo" d={d} />
+      <path className="map-focus" d={d} />
     </g>
   );
 });

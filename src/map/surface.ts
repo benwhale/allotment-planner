@@ -4,10 +4,10 @@
  *
  * The picture is painted a little larger than the screen, on its own compositor layer. While the
  * camera moves only that layer's CSS transform changes, which phones do without repainting. The
- * picture is painted afresh, sharp and at the right scale, when the movement ends or runs past the
- * painted edge.
+ * picture is painted afresh when the movement runs past the painted edge, and once more, sharp and
+ * with text at the right size, when it ends.
  */
-import { boundsOfPoints, type Camera, type Vec, worldToScreen } from '../domain/geometry';
+import { boundsOfPoints, type Camera, type Vec, worldToScreen, zoomAt } from '../domain/geometry';
 import {
   FLING_DECAY,
   FLING_MS,
@@ -41,14 +41,22 @@ export interface SurfaceHandlers {
   doubleTap(at: Vec): void;
   /** `isTaken` when a tool has the finger. True when something came of it. */
   longPress(at: Vec, isTaken: boolean): boolean;
-  /** The picture was painted at a new scale: text and badges need their sizes again. */
-  painted(zoom: number): void;
+  /**
+   * The map has come to rest. When text and badges are not the right size for this zoom yet, draws
+   * them again, calls `sharpen` once they are, and returns true.
+   */
+  rest(zoom: number): boolean;
 }
 
 /** How far the picture extends past each edge of the screen. */
 export function overscan(width: number, height: number): number {
   return Math.round(Math.min(320, Math.max(width, height) * 0.35));
 }
+
+/** A picture stretched further than this is too soft to go on with, even while it moves. */
+const MAX_STRETCH = 3;
+/** Zooming out soon uncovers the edges, so the picture is then painted this much smaller. */
+const AHEAD = 0.55;
 
 const EASE_MS = 260;
 const WHEEL_REST_MS = 140;
@@ -73,6 +81,8 @@ interface TakenFinger {
 export interface Surface {
   /** Paints at the current camera, for example after the element changed size. */
   repaint(): void;
+  /** The same, unless the map is moving, which ends with a sharp picture anyway. */
+  sharpen(): void;
   destroy(): void;
 }
 
@@ -111,20 +121,31 @@ export function createSurface(
 
   function paint(camera: Camera) {
     const p = pad();
-    const zoomChanged = painted.zoom !== camera.zoom;
     painted = camera;
     group.setAttribute(
       'transform',
       `matrix(${camera.zoom} 0 0 ${camera.zoom} ${p - camera.x * camera.zoom} ${p - camera.y * camera.zoom})`,
     );
-    paper.style.transform = 'none';
-    if (zoomChanged) handlers.painted(camera.zoom);
+  }
+
+  /** Moves the painted picture to where the camera is now. */
+  function slide() {
+    if (isSameCamera(painted, live)) {
+      paper.style.transform = 'none';
+      return;
+    }
+    const scale = live.zoom / painted.zoom;
+    const p = pad();
+    // The paper's own corner is `p` outside the root, so scaling about it needs that taken out.
+    const x = (painted.x - live.x) * live.zoom + p - p * scale;
+    const y = (painted.y - live.y) * live.zoom + p - p * scale;
+    paper.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
   }
 
   /** True while the painted picture still covers every part of the plot that is on screen. */
   function isCovered(): boolean {
     const scale = live.zoom / painted.zoom;
-    if (scale > 2.2 || scale < 0.45) return false;
+    if (scale > MAX_STRETCH) return false;
     const { plot, turn, viewport } = frame();
     const box = turnedBox(plot, turn, plot.extent);
     const p = pad();
@@ -148,18 +169,33 @@ export function createSurface(
     );
   }
 
+  /** While the map moves, the picture only moves with it, for as long as it covers the screen. */
   function show() {
     if (!isCovered()) {
-      paint(live);
-      return;
+      const f = frame();
+      const middle = { x: f.viewport.width / 2, y: f.viewport.height / 2 };
+      const isZoomingOut = live.zoom < painted.zoom;
+      paint(isZoomingOut ? zoomAt(live, middle, AHEAD, zoomLimits(f)) : live);
     }
-    const scale = live.zoom / painted.zoom;
-    const p = pad();
-    // The paper's own corner is `p` outside the root, so scaling about it needs that taken out.
-    const x = (painted.x - live.x) * live.zoom + p - p * scale;
-    const y = (painted.y - live.y) * live.zoom + p - p * scale;
-    paper.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    slide();
   }
+
+  function repaint() {
+    paint(live);
+    slide();
+  }
+
+  /** The map has stopped: sharp again, in one go with text at its new size. */
+  function rest() {
+    if (!isCovered()) paint(live);
+    slide();
+    if (!handlers.rest(live.zoom)) repaint();
+  }
+
+  const isMoving = () =>
+    tween !== null ||
+    wheelTimer !== 0 ||
+    ['pan', 'pinch', 'zoom-drag'].includes(gesture.phase.kind);
 
   function requestShow() {
     if (frameRequest === 0) frameRequest = requestAnimationFrame(tick);
@@ -173,7 +209,7 @@ export function createSurface(
       if (t >= 1) {
         live = to;
         tween = null;
-        paint(live);
+        rest();
         return;
       }
       live = between(from, to, isGlide ? glide(t) : easeOut(t));
@@ -188,7 +224,7 @@ export function createSurface(
     if (s.motion === 'jump' || isStill() || isSameCamera(live, to)) {
       tween = null;
       live = to;
-      paint(live);
+      rest();
       return;
     }
     tween = { from: live, to, startedAt: performance.now(), isGlide: s.motion === 'glide' };
@@ -409,10 +445,13 @@ export function createSurface(
   const unsubscribe = store.subscribe((s, before) => {
     if (s.camera !== before.camera || s.viewport !== before.viewport) follow(s);
   });
-  paint(live);
+  repaint();
 
   return {
-    repaint: () => paint(live),
+    repaint,
+    sharpen: () => {
+      if (!isMoving()) repaint();
+    },
     destroy() {
       cancelAnimationFrame(frameRequest);
       stopHold();

@@ -97,27 +97,30 @@ test('buttons zoom and fit, and a drag moves the view but never a bed', async ({
   expect(back.width).toBeCloseTo(whole.width, 0);
 });
 
-test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
-  await page.goto('./#/dev/stress');
-  await expect(page.locator('.map-target')).toHaveCount(66);
-  await page.waitForTimeout(500);
-  const found = await page.evaluate(async () => {
+/**
+ * Moves fingers over the map, one step a frame, and tells what was drawn meanwhile. A step holds
+ * where each finger is; one that was not in the step before is put down there.
+ */
+const drive = (page: Page, steps: { x: number; y: number }[][]) =>
+  page.evaluate(async (steps) => {
     const surface = document.querySelector<HTMLElement>('.map-surface');
-    const drawing = surface?.querySelector('svg');
-    if (!surface || !drawing) throw new Error('There is no map');
-    let redraws = 0;
+    const paper = surface?.querySelector<HTMLElement>('.map-paper');
+    const camera = paper?.querySelector('svg > g');
+    if (!surface || !paper || !camera) throw new Error('There is no map');
+    const drawn = { paints: 0, others: 0 };
     const observer = new MutationObserver((changes) => {
-      redraws += changes.length;
+      for (const { target } of changes) drawn[target === camera ? 'paints' : 'others'] += 1;
     });
-    observer.observe(drawing, { subtree: true, childList: true, attributes: true });
+    observer.observe(camera, { subtree: true, childList: true, attributes: true });
     const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
     let script = 0;
+    let last: { x: number; y: number }[] = [];
     const send = (type: string, id: number, x: number, y: number) => {
       const before = performance.now();
       surface.dispatchEvent(
         new PointerEvent(type, {
           bubbles: true,
-          pointerId: id,
+          pointerId: 101 + id,
           pointerType: 'touch',
           button: type === 'pointermove' ? -1 : 0,
           clientX: x,
@@ -126,25 +129,76 @@ test('moving the busiest map redraws nothing until it comes to rest', async ({ p
       );
       script += performance.now() - before;
     };
-    const moves = 40;
-    send('pointerdown', 101, 200, 300);
-    for (let i = 1; i <= moves; i++) {
-      // One finger for the first half, then a second one joins for a pinch.
-      if (i === moves / 2) send('pointerdown', 102, 260, 360);
-      send('pointermove', 101, 200 - i * 2, 300 - i * 2);
+    for (const step of steps) {
+      step.forEach(({ x, y }, id) => {
+        send(last[id] ? 'pointermove' : 'pointerdown', id, x, y);
+      });
+      last = step;
       await nextFrame();
     }
-    const whileMoving = redraws;
-    send('pointerup', 102, 260, 360);
-    send('pointerup', 101, 120, 220);
-    await nextFrame();
+    const whileMoving = { ...drawn };
+    last.forEach(({ x, y }, id) => {
+      send('pointerup', id, x, y);
+    });
+    // Sharp once the picture is no longer moved or stretched.
+    for (let i = 0; i < 200 && paper.style.transform !== 'none'; i++) await nextFrame();
     await nextFrame();
     observer.disconnect();
-    return { whileMoving, afterwards: redraws, scriptMs: script / moves };
-  });
-  expect(found.whileMoving).toBe(0);
-  expect(found.afterwards).toBeGreaterThan(0); // sharp again at the new scale
+    const zoom = Number(camera.getAttribute('transform')?.match(/matrix\(([\d.]+)/)?.[1]);
+    const text = paper.querySelector('.map-label')?.getAttribute('transform');
+    return {
+      whileMoving,
+      atRest: {
+        paints: drawn.paints - whileMoving.paints,
+        isSharp: paper.style.transform === 'none',
+      },
+      textSize: zoom * Number(text?.match(/scale\(([\d.]+)\)/)?.[1]),
+      scriptMs: script / steps.length,
+    };
+  }, steps);
+
+const range = (length: number) => Array.from({ length }, (_, i) => i + 1);
+
+test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
+  await page.goto('./#/dev/stress');
+  await expect(page.locator('.map-target')).toHaveCount(66);
+  await page.waitForTimeout(500);
+  // One finger for the first half, then a second one joins for a pinch.
+  const found = await drive(
+    page,
+    range(40).map((i) => {
+      const thumb = { x: 200 - i * 2, y: 300 - i * 2 };
+      return i < 20 ? [thumb] : [thumb, { x: 260, y: 360 }];
+    }),
+  );
+  expect(found.whileMoving).toEqual({ paints: 0, others: 0 });
+  expect(found.atRest).toEqual({ paints: 1, isSharp: true });
+  expect(found.textSize).toBeCloseTo(1); // as large on screen as before the pinch
   expect(found.scriptMs).toBeLessThan(4); // of the 16 in a frame
+});
+
+test('a long pinch paints ahead of itself, so that it seldom has to', async ({ page }) => {
+  await page.goto('./#/dev/stress');
+  await expect(page.locator('.map-target')).toHaveCount(66);
+  await page.locator('.map-surface').focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('+');
+  await page.waitForTimeout(500);
+  // Out to three eighths of the scale, which runs past the painted edges at once.
+  const found = await drive(
+    page,
+    range(30).map((i) => {
+      const spread = 80 - (50 * i) / 30;
+      return [
+        { x: 190 - spread, y: 300 },
+        { x: 190 + spread, y: 300 },
+      ];
+    }),
+  );
+  expect(found.whileMoving.paints).toBeGreaterThan(0);
+  expect(found.whileMoving.paints).toBeLessThanOrEqual(2);
+  expect(found.whileMoving.others).toBe(0);
+  expect(found.atRest).toEqual({ paints: 1, isSharp: true });
+  expect(found.textSize).toBeCloseTo(1);
 });
 
 test('tabbing brings each thing into view, and taps still land where they look', async ({

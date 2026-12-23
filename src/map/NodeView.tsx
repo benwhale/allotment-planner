@@ -10,35 +10,25 @@ export const PLANT_MIN_PX = 12;
 
 type WorldNode = ShapeNode | PathNode | PlantsNode | CustomNode;
 
-/** The zoom a node must be redrawn for, so that nodes in plain centimetres ignore zooming. */
-export function zoomKey(node: WorldNode, zoom: number): number {
-  switch (node.type) {
-    case 'shape':
-    case 'path':
-      return node.strokePx !== undefined || node.dashPx !== undefined ? zoom : 1;
-    case 'plants':
-      return node.look.plantCm * zoom >= PLANT_MIN_PX ? 1 : 0;
-    case 'custom':
-      return 1;
-  }
-}
+/** Whether a node is drawn in full at this zoom. */
+export const isDetailedAt = (node: WorldNode, zoom: number): boolean =>
+  node.type !== 'plants' || node.look.plantCm * zoom >= PLANT_MIN_PX;
 
+/** Knows nothing of the zoom, so that zooming does not draw everything again. */
 export const WorldNodeView = memo(function WorldNodeView({
   node,
-  zoom,
+  isDetailed,
 }: {
   node: WorldNode;
-  /** From `zoomKey`. */
-  zoom: number;
+  isDetailed: boolean;
 }) {
   switch (node.type) {
     case 'custom':
       return <g className={node.className}>{node.content}</g>;
     case 'plants':
-      return <Plants node={node} isDetailed={zoom === 1} />;
+      return <Plants node={node} isDetailed={isDetailed} />;
     case 'shape':
     case 'path': {
-      const strokeWidth = node.strokePx !== undefined ? node.strokePx / zoom : node.strokeCm;
       // `opacity` makes the browser composite the shape on its own, so it is kept for shapes whose
       // stroke would otherwise show through their fill.
       const opacity =
@@ -49,10 +39,11 @@ export const WorldNodeView = memo(function WorldNodeView({
           d={node.type === 'path' ? node.d : shapePath(node.shape, node.cornerCm)}
           fill={node.fill ?? 'none'}
           stroke={node.stroke}
-          strokeWidth={strokeWidth}
+          strokeWidth={node.strokePx ?? node.strokeCm}
           strokeLinejoin="round"
           strokeLinecap="round"
-          strokeDasharray={node.dashPx?.map((d) => d / zoom).join(' ')}
+          strokeDasharray={node.dashPx?.join(' ')}
+          vectorEffect={node.strokePx === undefined ? undefined : 'non-scaling-stroke'}
           {...opacity}
           transform={
             node.type === 'shape' && node.offset
