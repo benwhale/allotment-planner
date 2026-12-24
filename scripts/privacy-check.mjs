@@ -1,5 +1,5 @@
 // Fails when personal terms, UK postcodes or coordinate-like numbers appear in tracked files.
-// The repository and its CI logs are public, so findings name the file and line, never the text.
+// The repository and the logs of its workflows are public, so findings name the file and line, never the text.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

@@ -65,6 +65,26 @@ test('the starter plot is drawn to scale, whichever way round it lies', async ({
   expect(larger).toBeGreaterThan(pxPerMetre * 1.15);
 });
 
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 393, height: 659 },
+]) {
+  test(`the ground has its printed marks when the plot opens on a ${size.width} px phone`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto('./#/plot');
+    const marks = page.locator('.map-root path[fill^="url(#art-"]');
+    // Grass, woodchip, a hedge and the soil of every bed: on its side, as it opens, and level.
+    await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
+    await expect.poll(() => marks.count()).toBeGreaterThan(10);
+    const turned = await marks.count();
+    for (let i = 0; i < 3; i++) await northPoint(page).click();
+    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+    await expect.poll(() => marks.count()).toBe(turned);
+  });
+}
+
 test('the map lies the way round that fills the screen, or as it was left', async ({ page }) => {
   await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
   await page.setViewportSize({ width: 844, height: 390 });

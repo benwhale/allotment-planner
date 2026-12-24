@@ -160,6 +160,11 @@ interface Painted {
   /** Dash pattern in screen pixels, for a `strokePx`. */
   dashPx?: readonly number[];
   opacity?: number;
+  /**
+   * Left out while one centimetre is fewer pixels than this: for the marks of a texture, which
+   * are noise when the whole plot is in view.
+   */
+  minZoom?: number;
 }
 
 export interface ShapeNode extends NodeBase, Painted {
@@ -198,11 +203,17 @@ export interface PlantsNode extends NodeBase {
  */
 export interface ArtNode extends NodeBase {
   type: 'art';
-  art: Art;
+  /** The drawing, or one for each way the map can be turned. */
+  art: Art | Readonly<Record<MapTurn, Art>>;
   /** Its middle, in world centimetres. */
   at: Vec;
   /** How wide the drawing's box is, in centimetres. */
   widthCm: number;
+  /**
+   * For a built thing, which turns with its footprint and with the map: how far its shape is
+   * turned. Its drawing is made for the turn, so that its lit side still faces the sun.
+   */
+  turnDeg?: number;
   opacity?: number;
 }
 

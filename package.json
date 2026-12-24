@@ -17,7 +17,8 @@
     "check": "biome ci . && tsc --noEmit && vitest run",
     "e2e": "playwright test",
     "build:preview": "VITE_PREVIEW=1 VITE_DB_NAMESPACE=pr-0 BUILD_OUT_DIR=dist-preview vite build",
-    "privacy": "node scripts/privacy-check.mjs"
+    "privacy": "node scripts/privacy-check.mjs",
+    "validate": "node scripts/validate.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

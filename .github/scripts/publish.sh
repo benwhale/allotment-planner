@@ -4,7 +4,8 @@
 #   publish.sh preview <pr> <dist-dir>    replace pr-preview/pr-<pr>/ only
 #   publish.sh remove <pr>                delete pr-preview/pr-<pr>/
 # Several jobs may publish at once, so a rejected push starts again from the new branch tip.
-# Needs PAGES_REMOTE (a git URL that can push).
+# Needs PAGES_REMOTE (a git URL that can push). In GitHub Actions, `main` publishes GITHUB_SHA only
+# while that is the newest commit on main: a merge that came after it publishes itself.
 set -euo pipefail
 
 mode=$1
@@ -41,6 +42,15 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
   else
     git init -q -b "$branch" "$site"
     git -C "$site" remote add origin "$PAGES_REMOTE"
+  fi
+  # Looked up after the copy of the branch was made: whoever publishes in between makes the push
+  # below fail, and then this is looked up again.
+  if [[ $mode == main && -n ${GITHUB_SHA:-} ]]; then
+    newest=$(git ls-remote "$PAGES_REMOTE" refs/heads/main | cut -f1)
+    if [[ $newest != "$GITHUB_SHA" ]]; then
+      echo "There is a newer version than $GITHUB_SHA, so this one is not published."
+      exit 0
+    fi
   fi
   apply "$site" "${@:2}"
   git -C "$site" add -A
