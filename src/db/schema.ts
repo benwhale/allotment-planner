@@ -60,6 +60,8 @@ export interface HistoryRow {
   table: RecordTable;
   id: string;
   row: unknown;
+  /** For a crop: how far the corner that its region is measured from has moved since the step. */
+  shifted?: { x: number; y: number };
 }
 
 export interface EditHistoryEntry {
