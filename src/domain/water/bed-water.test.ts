@@ -3,13 +3,15 @@ import { builtInCrops } from '../../data/crops';
 import { kcFallback } from '../../data/tables/kc-fallback';
 import { addDays, daysBetween } from '../dates';
 import { influencesOnBed } from '../influences';
-import type { Crop, Planting, Plot, Tree } from '../types';
+import { tasksForPlanting } from '../schedule';
+import type { Crop, ISODate, Planting, Plot, Tree } from '../types';
 import {
   type BedWaterInput,
   byDryness,
   computeBedWater,
   computePlotWater,
   plotInfluences,
+  resolveWatering,
   stateOn,
   wateringAdvice,
 } from '.';
@@ -547,35 +549,79 @@ describe('what grows there', () => {
     expect(empty.dryness).toBeGreaterThan(0.4);
   });
 
-  it('seed potatoes ask for nothing until their shoots are up', () => {
+  it('seed potatoes ask for nothing until their shoots are up, and say when that will be', () => {
     const planted = (daysAgo: number) =>
       run({
         plantings: [makePlanting({ actual: { plantOut: ago(daysAgo) } })],
         weather: dryFor(18),
       });
-    expect(planted(17)).toMatchObject({ state: 'fine', planted: false, needLitres: 0 });
-    expect(planted(25)).toMatchObject({ state: 'today', planted: true });
+    expect(planted(17)).toMatchObject({
+      state: 'fine',
+      planted: false,
+      needLitres: 0,
+      daysUntilWater: 4,
+      plantings: [{ state: 'fine', leaveDry: 'sprouting' }],
+    });
+    expect(planted(20)).toMatchObject({ state: 'fine', daysUntilWater: 1 });
+    expect(planted(21)).toMatchObject({
+      state: 'today',
+      planted: true,
+      daysUntilWater: 0,
+      plantings: [{ state: 'today', leaveDry: null }],
+    });
   });
 
-  it('onions are left dry before they are lifted, as their crop file says', () => {
-    const onions = (firstHarvest: string) =>
-      run({
-        plantings: [
-          makePlanting({
-            cropId: 'onion',
-            methodId: 'sets',
-            actual: { plantOut: ago(110) },
-            plan: { firstHarvest: { from: firstHarvest, to: addDays(firstHarvest, 14) } },
-          }),
-        ],
-        cropOf: (id) => builtInCrops.find((c) => c.id === id),
-        weather: dryFor(18),
+  it('what is left dry does not hide what is thirsty beside it', () => {
+    const half = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+    const tubers = makePlanting({ actual: { plantOut: ago(10) }, region: half });
+    const lettuces = makePlanting({
+      cropId: 'lettuce',
+      methodId: 'plants',
+      actual: { plantOut: ago(40) },
+      region: { ...half, x: 150 },
+    });
+    const water = run({ plantings: [tubers, lettuces], weather: dryFor(18) });
+    expect(water).toMatchObject({ state: 'today', planted: true });
+    expect(water.plantings.map((p) => p.plantingId)).toEqual([lettuces.id, tubers.id]);
+    expect(water.plantings[1]).toMatchObject({ state: 'fine', needLitres: 0 });
+    expect(water.wateredAreaM2).toBeCloseTo(1.8, 5);
+  });
+
+  it('bulbs are left dry from the day of the job that says so', () => {
+    const onion = builtInCrops.find((c) => c.id === 'onion') as Crop;
+    const plan = {
+      plantOut: { from: '2027-02-28', to: '2027-03-14' },
+      firstHarvest: { from: '2027-06-28', to: '2027-08-21' },
+    };
+    const ways: Partial<Planting>[] = [
+      { plan, actual: { plantOut: '2027-02-28' } },
+      { plan, actual: { plantOut: '2027-03-14' } },
+      { plan, actual: { plantOut: '2027-04-04' } }, // three weeks late
+      { actual: { plantOut: '2027-03-20' } }, // growing before the app knew
+      { actual: { plantOut: '2027-03-20' }, varietyId: 'centurion' }, // an early one
+    ];
+    for (const way of ways) {
+      const sets = makePlanting({ cropId: 'onion', methodId: 'sets', ...way });
+      const chosen = onion.varieties.find((v) => v.id === sets.varietyId);
+      const jobs = tasksForPlanting(sets, { crop: onion, variety: chosen, today: '2027-05-01' });
+      const stop = jobs.find((job) => job.title === 'Stop watering')?.window.from as ISODate;
+      const on = (today: ISODate) =>
+        run({
+          plantings: [sets],
+          cropOf: () => onion,
+          weather: steady({ from: addDays(today, -40), to: addDays(today, 14), today }),
+          today,
+        });
+      expect(on(addDays(stop, -1))).toMatchObject({ state: 'today', planted: true });
+      expect(on(stop)).toMatchObject({
+        state: 'fine',
+        planted: false,
+        needLitres: 0,
+        // Nor does it count down to a watering that will never come.
+        daysUntilWater: null,
+        plantings: [{ leaveDry: 'ripening' }],
       });
-    expect(onions(addDays(TODAY, 20))).toMatchObject({ state: 'today', planted: true });
-    expect(onions(addDays(TODAY, 14))).toMatchObject({ planted: false, needLitres: 0 });
-    // Nor does the bed count down to a watering that will never come.
-    expect(onions(addDays(TODAY, 15)).daysUntilWater).toBe(0);
-    expect(onions(addDays(TODAY, 14)).daysUntilWater).toBeNull();
+    }
   });
 
   it('a plan nobody has carried out is not a crop yet', () => {
@@ -976,6 +1022,14 @@ describe('stateOn', () => {
     const empty = run({ plantings: [], weather: dryFor(35) });
     expect(stateOn(empty, addDays(TODAY, 10))).toBe('fine');
   });
+
+  it('goes by what grew there on that day', () => {
+    const actual = { plantOut: ago(60), clear: ago(3) };
+    const cleared = run({ plantings: [makePlanting({ actual })], weather: dryFor(18) });
+    expect(cleared).toMatchObject({ state: 'fine', planted: false });
+    expect(stateOn(cleared, ago(4))).toBe('today');
+    expect(stateOn(cleared, ago(3))).toBe('fine');
+  });
 });
 
 describe('any bed at all', () => {
@@ -1025,10 +1079,37 @@ describe('any bed at all', () => {
         expect(d.dryness).toBeLessThanOrEqual(2.000001);
         expect(Number.isFinite(d.usedMm + d.wateredMm)).toBe(true);
       }
-      const perM2 = water.soakLitres / water.wateredAreaM2;
+      const perM2 = (water.needLitres || water.soakLitres) / water.wateredAreaM2;
       expect(perM2).toBeGreaterThanOrEqual(0);
       expect(perM2).toBeLessThanOrEqual(25 / 0.9 + 0.001);
       expect(water.state === 'today').toBe(water.planted && water.dryness >= 1);
+      expect(stateOn(water, TODAY)).toBe(water.state);
+    }
+  });
+
+  it('looks back on yesterday as it was seen then', () => {
+    const yesterday = ago(1);
+    for (const input of beds) {
+      // The forecast came true.
+      expect(stateOn(run(input), yesterday)).toBe(run({ ...input, today: yesterday }).state);
+    }
+  });
+
+  it('turns a tap into something to pour, and a light watering never beats a soak', () => {
+    const defaults = {
+      soil: 'loam',
+      wateringMethod: 'can',
+      canLitres: 10,
+      hoseLitresPerMin: 12,
+    } as const;
+    for (const input of beds) {
+      const water = run(input);
+      const soak = resolveWatering({ kind: 'soak' }, water, defaults).litres;
+      const light = resolveWatering({ kind: 'light' }, water, defaults).litres;
+      expect(light).toBeGreaterThanOrEqual(1);
+      expect(light).toBeLessThanOrEqual(soak);
+      const soaked = run({ ...input, waterings: [pouring(TODAY, soak)] });
+      if (water.needLitres > 0) expect(['wet', 'fine']).toContain(soaked.state);
     }
   });
 

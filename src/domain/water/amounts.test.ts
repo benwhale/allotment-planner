@@ -30,6 +30,17 @@ describe('resolveWatering', () => {
     );
   });
 
+  it('a light watering is never more than a soak, and neither is ever nothing', () => {
+    const both = (needLitres: number, wateredAreaM2: number) =>
+      (['soak', 'light'] as const).map(
+        (kind) =>
+          resolveWatering({ kind }, { needLitres, soakLitres: 90, wateredAreaM2 }, defaults).litres,
+      );
+    expect(both(12, 0.72)).toEqual([12, 4]);
+    expect(both(3.4, 0.72)).toEqual([4, 3]);
+    expect(both(0.45, 0.18)).toEqual([1, 1]);
+  });
+
   it('a soak on full soil still means something was poured', () => {
     expect(resolveWatering({ kind: 'soak' }, { ...water, soakLitres: 0 }, defaults).litres).toBe(
       20,

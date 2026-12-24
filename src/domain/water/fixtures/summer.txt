@@ -61,10 +61,10 @@ Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6     
 2023-07-10  19 mm  (0.9)      fine 0.5   (0.2)  (0.8)      TODAY 1.3  SOON 0.8   TODAY 1.4  SOON 0.9   fine 0.7     TODAY 1.2
 2023-07-17  29 mm  (0.7)      fine 0.6   (0.1)  (0.2)      fine 0.4   fine 0.3   fine 0.5   wet 0.2    fine 0.6     SOON 0.7
 2023-07-24  18 mm  (0.6)      wet 0.2    (0.0)  (0.0)      fine 0.7   fine 0.3   wet 0.2    fine 0.3   fine 0.6     wet 0.2
-2023-07-31  22 mm  (0.4)      fine 0.4   (0.0)  (0.0)      SOON 1.0   wet 0.2    fine 0.4   fine 0.3   fine 0.6     fine 0.6
+2023-07-31  22 mm  (0.4)      fine 0.3   (0.0)  (0.0)      SOON 1.0   wet 0.2    fine 0.4   fine 0.3   fine 0.6     fine 0.6
 2023-08-07  31 mm  (0.1)      wet 0.1    (0.0)  (0.0)      fine 0.4   wet 0.1    wet 0.2    wet 0.2    fine 0.3     fine 0.3
 2023-08-14  9 mm   (0.3)      fine 0.6   (0.1)  (0.0)      fine 0.3   fine 0.6   fine 0.7   fine 0.5   fine 0.6     fine 0.5
-2023-08-21  8 mm   (0.5)      fine 0.5   (0.1)  (0.1)      fine 0.4   fine 0.3   fine 0.6   fine 0.4   fine 0.3     TODAY 1.4
+2023-08-21  8 mm   (0.5)      fine 0.5   (0.1)  (0.1)      fine 0.4   fine 0.3   fine 0.6   fine 0.4   fine 0.3     TODAY 1.3
 2023-08-28  9 mm   (0.6)      fine 0.3   (0.2)  (0.1)      fine 0.8   SOON 0.8   wet 0.2    fine 0.7   fine 0.6     fine 0.3
 2023-09-04  7 mm   (0.8)      SOON 0.8   (0.3)  (0.1)      (0.7)      fine 0.5   TODAY 1.0  fine 0.6   fine 0.3     fine 0.7
 2023-09-11  3 mm   (1.6)      fine 0.7   (0.4)  (0.2)      (0.8)      fine 0.4   TODAY 1.1  fine 0.6   fine 0.7     fine 0.9
@@ -76,12 +76,12 @@ Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6     
 2023-10-23  47 mm  (0.0)      wet 0.0    (0.0)  (0.0)      (0.0)      wet 0.0    wet 0.1    (0.0)      wet 0.0      wet 0.0
 
 Fruit bed: 0 soaks, 0 litres
-Bed 1: 11 soaks, 998 litres
+Bed 1: 11 soaks, 1001 litres
 Bed 2: 0 soaks, 0 litres
-Bed 4: 7 soaks, 453 litres
+Bed 4: 7 soaks, 455 litres
 Bed 5: 9 soaks, 801 litres
-Bed 6: 7 soaks, 486 litres
-Bed 8: 8 soaks, 531 litres
-Bed 9: 9 soaks, 650 litres
+Bed 6: 7 soaks, 488 litres
+Bed 8: 8 soaks, 535 litres
+Bed 9: 9 soaks, 651 litres
 Rhubarb bed: 6 soaks, 1368 litres
-Strawberry bed: 18 soaks, 1480 litres
+Strawberry bed: 18 soaks, 1487 litres

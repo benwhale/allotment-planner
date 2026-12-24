@@ -11,7 +11,7 @@ export type WateringChoice =
   | { kind: 'litres'; litres: number }
   | { kind: 'minutes'; minutes: number };
 
-/** A quick freshen-up, and the least that a good soak can mean on soil that is nearly full. */
+/** A quick freshen-up, and the least that a good soak can mean where nothing asks for water. */
 export const LIGHT_MM = 5;
 /** Half-way between the 15 and 25 mm that research 03 §2.3 calls a proper soak. */
 const USUAL_SOAK_MM = 20;
@@ -27,8 +27,9 @@ export function usualSoak(bed: Bed, { wateringMethod }: Plot['defaults']): SoakS
 }
 
 /**
- * The fields of a `WateringEvent` that depend on the choice. A soak is what the bed asks for. When
- * it asks for nothing, it is a soak of everything in it.
+ * The fields of a `WateringEvent` that depend on the choice. A soak is what the bed asks for, or a
+ * soak of everything in it when it asks for nothing. A light watering is for the same plants, and
+ * never more than a soak.
  */
 export function resolveWatering(
   choice: WateringChoice,
@@ -36,13 +37,15 @@ export function resolveWatering(
   defaults: Plot['defaults'],
 ): Pick<WateringEvent, 'kind' | 'litres' | 'method'> {
   const method = choice.kind === 'minutes' ? 'hose' : defaults.wateringMethod;
-  const light = (LIGHT_MM * water.wateredAreaM2) / EFFICIENCY[method];
+  const sprinkle = (LIGHT_MM * water.wateredAreaM2) / EFFICIENCY[method];
+  const soak = water.needLitres || Math.max(water.soakLitres, sprinkle);
   const litres = () => {
     switch (choice.kind) {
       case 'soak':
-        return water.needLitres || Math.max(water.soakLitres, light);
+        // Rounded up, so that it is enough, but not for the sake of a few drops.
+        return Math.max(1, Math.ceil(soak - 0.05));
       case 'light':
-        return light;
+        return Math.max(1, Math.min(sprinkle, soak));
       case 'cans':
         return choice.cans * defaults.canLitres;
       case 'litres':

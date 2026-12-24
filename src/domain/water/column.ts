@@ -164,6 +164,8 @@ export interface ColumnDay extends Gone {
   dryness: number;
   /** The same once rain that is likely later that day has fallen. Only for today. */
   drynessIfRain?: number;
+  /** Whole days from this one until it needs water. Null when it does not as far as is known. */
+  daysUntilWater: number | null;
 }
 
 export interface Column extends Gone {
@@ -239,8 +241,8 @@ export function startDay(
     areaM2,
     pouredMm: 0,
     wasThirsty: null,
-    // Filled in by `endDay`.
-    ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0 },
+    // Filled in by `endDay` and `countDown`.
+    ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0, daysUntilWater: null },
   });
 }
 
@@ -268,9 +270,15 @@ export function soakMm(day: ColumnDay): number {
   return Math.min(MAX_SOAK_MM, gaps(day, day).all);
 }
 
-/** Whether plants are dry enough to water along with the neediest. Young ones always are. */
-export function isThirsty({ demand }: ColumnDay, dryness: number): boolean {
-  return !demand.leaveDry && (demand.young !== null || dryness >= WORTH_WATERING);
+/**
+ * Whether plants are dry enough to water along with the neediest: half-way there, or with less than
+ * a day's drink left. Young ones always are.
+ */
+export function isThirsty(gone: Gone, day: ColumnDay): boolean {
+  const { demand, drinkMm, rawMm } = day;
+  if (demand.leaveDry) return false;
+  const isShort = (1 - gone.easy) * rawMm <= drinkMm;
+  return demand.young !== null || isShort || drynessOf(gone, day) >= WORTH_WATERING;
 }
 
 /**
@@ -283,7 +291,7 @@ export function pour(columns: Column[], usefulLitres: number): void {
   const spots = columns.map((column) => ({ column, day: latest(column), mm: 0 }));
   const areaM2 = spots.reduce((sum, { day }) => sum + day.areaM2, 0);
   if (areaM2 === 0) return;
-  for (const { column, day } of spots) day.wasThirsty ??= isThirsty(day, drynessOf(column));
+  for (const { column, day } of spots) day.wasThirsty ??= isThirsty(column, day);
 
   type Spot = (typeof spots)[number];
   /** What is lacking of one session's worth, on top of what it had earlier in the day. */
@@ -337,17 +345,26 @@ export function endDay(column: Column): void {
     rest,
     top,
     depletionMm: easy * day.rawMm + rest * (day.tawMm - day.rawMm),
-    dryness: drynessOf(column),
+    dryness: drynessOf(column, day),
   });
 }
 
 /** Writes down how it will be once the rain that is still likely today, just let in, has fallen. */
 export function noteForecast(column: Column): void {
-  latest(column).drynessIfRain = drynessOf(column);
+  const day = latest(column);
+  day.drynessIfRain = drynessOf(column, day);
 }
 
-function drynessOf({ easy, rest, top, days }: Column): number {
-  const { rawMm, drinkMm, demand } = days.at(-1) as ColumnDay;
+/** Once every day is known, looks back from the last to tell how long each had to go. */
+export function countDown(column: Column): void {
+  let due: number | null = null;
+  for (const day of column.days.toReversed()) {
+    if (day.dryness >= 1 && !day.demand.leaveDry) due = day.index;
+    day.daysUntilWater = due === null ? null : due - day.index;
+  }
+}
+
+function drynessOf({ easy, rest, top }: Gone, { rawMm, drinkMm, demand }: ColumnDay): number {
   // With less than a day's drink in the easy part, plants feel how dry the rest is.
   const daysLeft = easy < 1 ? ((1 - easy) * rawMm) / drinkMm : 0;
   const roots = easy + rest * (1 - Math.min(1, daysLeft));

@@ -31,6 +31,7 @@ import {
   type ColumnDay,
   type Conditions,
   conditionsFor,
+  countDown,
   EFFICIENCY,
   endDay,
   isThirsty,
@@ -42,7 +43,7 @@ import {
   soakMm,
   startDay,
 } from './column';
-import { type CropLookup, cropDemand } from './crop-demand';
+import { type CropLookup, cropDemand, type LeaveDry } from './crop-demand';
 import { ownShares, type Patch, patchesOf, presentOn, wholeBedDemand } from './patches';
 import { waterReasons } from './reasons';
 import { surfaceHistory } from './surface';
@@ -60,6 +61,11 @@ export interface PlantingWater {
   daysUntilWater: number | null;
   /** In its first fortnight, when the top few centimetres matter most. */
   young: 'sown' | 'planted' | null;
+  /**
+   * Why it is best left dry for now, if it is: seed potatoes before their shoots are up, and bulbs
+   * that are ripening. It is then only ever Wet or Fine.
+   */
+  leaveDry: LeaveDry | null;
   /** The ground it has to itself. */
   areaM2: number;
   /** Its part of the bed's `needLitres`. 0 = it can wait, whatever its neighbours want. */
@@ -69,6 +75,8 @@ export interface PlantingWater {
 export interface WaterDay {
   date: ISODate;
   when: 'past' | 'today' | 'forecast';
+  /** The bed's on that day, from whatever grew there then. For days to come: if nobody waters. */
+  state: WaterState;
   /** Rain counted, before trees and covers took their share: for today, what has fallen so far. */
   rainMm: number;
   rainSource: DayWeather['source'];
@@ -78,7 +86,7 @@ export interface WaterDay {
   wateredLitres: number;
   /** Used by the crop, bare soil and tree roots together. */
   usedMm: number;
-  /** At the end of the day, on the same scale as the bed's. */
+  /** At the end of the day, for the planting that is neediest now. The same scale as the bed's. */
   dryness: number;
   /** For today, when rain is likely yet: how dry it will be after that. */
   drynessIfRain?: number;
@@ -91,8 +99,8 @@ export interface BedWater {
   date: ISODate;
   state: WaterState;
   /**
-   * False when nothing here wants water: the bed is empty, or what is in it is best left dry, like
-   * seed potatoes that are not up yet and onions about to be lifted. It then never asks for any.
+   * False when nothing here wants water: the bed is empty, or everything in it is best left dry for
+   * now. It then asks for none.
    */
   planted: boolean;
   /**
@@ -105,7 +113,10 @@ export interface BedWater {
   /** Millimetres the soil holds in reach of the roots, and the part they draw on freely. */
   tawMm: number;
   rawMm: number;
-  /** Whole days until something needs water: 0 = today, null = not within `horizonDays`. */
+  /**
+   * Whole days until something needs water: 0 = today, null = not within `horizonDays`. It counts
+   * what is left dry until then, such as seed potatoes that will be up by next week.
+   */
   daysUntilWater: number | null;
   horizonDays: number;
   /**
@@ -118,9 +129,12 @@ export interface BedWater {
    * session's worth (25 mm).
    */
   soakLitres: number;
-  /** The ground that `soakLitres` is for: the planted part, or all of an empty bed. */
+  /**
+   * The ground to water: that of the plants that `needLitres` is for. When it is 0, the planted part,
+   * or all of an empty bed.
+   */
   wateredAreaM2: number;
-  /** Neediest first. */
+  /** Everything in the ground, neediest first and what is left dry last. */
   plantings: PlantingWater[];
   /** Every computed day, then the forecast. */
   series: WaterDay[];
@@ -178,30 +192,32 @@ export function bedWaterOver(
   const { days, today, todayIndex } = timeline;
   const run = simulate(timeline, input, influences);
 
-  const wants = run.patches
+  const growing = run.patches
     .flatMap((column) => {
       const day = dayAt(column, todayIndex);
-      return day && !day.demand.leaveDry
-        ? [{ column, day, water: plantingWater(column, day) }]
-        : [];
+      return day ? [{ column, day, water: plantingWater(column, day) }] : [];
     })
     .sort(
-      (a, b) =>
-        URGENCY[b.water.state] - URGENCY[a.water.state] || b.water.dryness - a.water.dryness,
+      ({ water: a }, { water: b }) =>
+        Number(a.leaveDry !== null) - Number(b.leaveDry !== null) ||
+        URGENCY[b.state] - URGENCY[a.state] ||
+        b.dryness - a.dryness,
     );
+  const wants = growing.filter((g) => !g.water.leaveDry);
   const neediest = wants[0];
   const lead = neediest?.column ?? run.whole;
   const now = dayAt(lead, todayIndex) as ColumnDay;
-  const state = neediest?.water.state ?? (now.dryness < WET_BELOW ? 'wet' : 'fine');
+  const state = stateAt(run, todayIndex);
 
   const soakOf = (day: ColumnDay) => (soakMm(day) * day.areaM2) / EFFICIENCY[method];
   if (isDue(state)) {
     for (const { day, water } of wants) {
-      if (isDue(water.state) || isThirsty(day, day.dryness)) water.needLitres = soakOf(day);
+      if (isDue(water.state) || isThirsty(day, day)) water.needLitres = soakOf(day);
     }
   }
-  const targets = neediest ? wants.map((w) => w.day) : [now];
-  const waits = wants.flatMap((w) => w.water.daysUntilWater ?? []);
+  const all = neediest ? wants.map((w) => w.day) : [now];
+  const asking = wants.filter((w) => w.water.needLitres > 0).map((w) => w.day);
+  const waits = growing.flatMap((g) => g.water.daysUntilWater ?? []);
 
   const series = days.map((weather, index): WaterDay => {
     // Before the neediest planting went in, the bed as a whole tells the story.
@@ -210,6 +226,7 @@ export function bedWaterOver(
     return {
       date: weather.date,
       when: index < todayIndex ? 'past' : index === todayIndex ? 'today' : 'forecast',
+      state: stateAt(run, index),
       rainMm: index <= todayIndex ? weather.fallenMm : weather.rainMm,
       rainSource: weather.source,
       ...(weather.forecast ? { forecast: weather.forecast } : {}),
@@ -240,9 +257,9 @@ export function bedWaterOver(
     daysUntilWater: waits.length > 0 ? Math.min(...waits) : null,
     horizonDays: days.length - 1 - todayIndex,
     needLitres: wants.reduce((sum, w) => sum + w.water.needLitres, 0),
-    soakLitres: targets.reduce((sum, day) => sum + soakOf(day), 0),
-    wateredAreaM2: targets.reduce((sum, day) => sum + day.areaM2, 0),
-    plantings: wants.map((w) => w.water),
+    soakLitres: all.reduce((sum, day) => sum + soakOf(day), 0),
+    wateredAreaM2: (asking.length > 0 ? asking : all).reduce((sum, day) => sum + day.areaM2, 0),
+    plantings: growing.map((g) => g.water),
     series,
     reasons: waterReasons({
       timeline,
@@ -281,7 +298,7 @@ function simulate(
     depthCm: bed.soilDepthCm ?? Number.POSITIVE_INFINITY,
   };
   const surfaceOn = surfaceHistory(bed, input.amendments ?? []);
-  const patches = patchesOf(bed, input.plantings, input.cropOf);
+  const patches = patchesOf(bed, input.plantings, input.cropOf, today);
   const events = new Map<ISODate, (WateringEvent | SoilCheck)[]>();
   for (const e of [...(input.waterings ?? []), ...(input.soilChecks ?? [])]
     .filter((e) => e.bedId === bed.id && e.date <= today)
@@ -332,8 +349,7 @@ function simulate(
     const growing = present.map((patch, i) => {
       const column = columns.get(patch) ?? newColumn(patch, whole);
       columns.set(patch, column);
-      const demand = cropDemand(patch.planting, patch.crop, patch.spell, weather.date);
-      return { column, demand, share: shares[i] ?? 0 };
+      return { column, demand: cropDemand(patch, weather.date), share: shares[i] ?? 0 };
     });
     const active = [
       { column: whole, demand: wholeBedDemand(growing, index - lastWetting < 3), share: 1 },
@@ -379,6 +395,7 @@ function simulate(
     const isFull = active.every(({ column }) => (column.days.at(-1)?.easy ?? 1) < 0.02);
     if (index <= todayIndex && isFull) run.lastSure = index;
   }
+  for (const column of columns.values()) countDown(column);
   return { ...run, patches: [...columns.values()] };
 }
 
@@ -411,40 +428,41 @@ function dayAt(column: Column, index: number): ColumnDay | undefined {
 }
 
 function plantingWater(column: Column, now: ColumnDay): PlantingWater {
-  const patch = column.patch as Patch;
-  const due = column.days.find((d) => d.index >= now.index && d.dryness >= 1 && !d.demand.leaveDry);
-  const daysUntilWater = due ? due.index - now.index : null;
+  const { id, cropId } = (column.patch as Patch).planting;
   return {
-    plantingId: patch.planting.id,
-    cropId: patch.planting.cropId,
-    state: stateOf(now.dryness, daysUntilWater),
+    plantingId: id,
+    cropId,
+    state: stateOf(now),
     dryness: now.dryness,
-    daysUntilWater,
+    daysUntilWater: now.daysUntilWater,
     young: now.demand.young,
+    leaveDry: now.demand.leaveDry,
     areaM2: now.areaM2,
     needLitres: 0,
   };
 }
 
-function stateOf(dryness: number, daysUntilWater: number | null): WaterState {
-  if (dryness >= 1) return 'today';
+function stateOf({ dryness, daysUntilWater, demand }: ColumnDay): WaterState {
   if (dryness < WET_BELOW) return 'wet';
+  if (demand.leaveDry) return 'fine';
+  if (dryness >= 1) return 'today';
   const wait = daysUntilWater ?? Number.POSITIVE_INFINITY;
   return wait <= 1 || (dryness >= SOON_FROM && wait <= SOON_WITHIN_DAYS) ? 'soon' : 'fine';
 }
 
-/**
- * The state on another day, for looking back and ahead: what it was, or will be if nobody waters.
- * Null for days beyond those worked out.
- */
-export function stateOn(water: BedWater, date: ISODate): WaterState | null {
-  if (date === water.date) return water.state;
-  const day = water.series.find((d) => d.date === date);
-  if (!day) return null;
-  if (day.dryness < WET_BELOW) return 'wet';
-  if (!water.planted || day.dryness < SOON_FROM) return 'fine';
-  return day.dryness < 1 ? 'soon' : 'today';
+/** The state of whatever was neediest on a day. An empty bed is only ever Wet or Fine. */
+function stateAt({ whole, patches }: Run, index: number): WaterState {
+  const states = patches.flatMap((column) => {
+    const day = dayAt(column, index);
+    return day && !day.demand.leaveDry ? [stateOf(day)] : [];
+  });
+  if (states.length > 0) return states.reduce((a, b) => (URGENCY[b] > URGENCY[a] ? b : a));
+  return (dayAt(whole, index) as ColumnDay).dryness < WET_BELOW ? 'wet' : 'fine';
 }
+
+/** The state on another day, for the date scrubber. Null for days beyond those worked out. */
+export const stateOn = (water: BedWater, date: ISODate): WaterState | null =>
+  water.series.find((d) => d.date === date)?.state ?? null;
 
 function confidence(daysSinceSure: number | null, missingDays: number): BedWater['confidence'] {
   const levels = ['low', 'medium', 'high'] as const;

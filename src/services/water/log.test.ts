@@ -24,7 +24,7 @@ describe('logWatering', () => {
     const { on, repo, dry, fine, logged, defaults } = await setUp();
     const { historyId } = await logWatering([dry, fine], { kind: 'soak' }, { date, defaults, on });
     expect(await logged()).toMatchObject([
-      { bedId: dry.bedId, date, kind: 'soak', litres: 62, method: 'can' },
+      { bedId: dry.bedId, date, kind: 'soak', litres: 63, method: 'can' },
       { bedId: fine.bedId, date, kind: 'soak', litres: 30, method: 'can' },
     ]);
     expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });

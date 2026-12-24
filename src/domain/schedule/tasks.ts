@@ -417,12 +417,17 @@ function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
   return (e.get(stage) ?? (other && e.get(other)))?.expected ?? null;
 }
 
+/** The first day for one of the crop's jobs. Null when this way of growing has no need of it. */
+export function careDay(e: Expectation, care: Crop['care'][number]): ISODate | null {
+  const anchor = anchorFor(e, care.afterStage);
+  return anchor && addDays(anchor.from, care.offsetDays);
+}
+
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const names = keyNames(ctx.crop.care.map((c) => c.name));
   const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
-    const anchor = anchorFor(e, care.afterStage);
-    if (!anchor) return [];
-    const from = addDays(anchor.from, care.offsetDays);
+    const from = careDay(e, care);
+    if (!from) return [];
     return [
       {
         key: `${planting.id}:care:${names[i]}`,

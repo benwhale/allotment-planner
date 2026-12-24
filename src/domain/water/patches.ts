@@ -7,12 +7,15 @@ import {
   type GroundSpell,
   groundSpell,
   isInGround,
+  ripeningDay,
 } from './crop-demand';
 
 export interface Patch {
   planting: Planting;
   crop: Crop | undefined;
   spell: GroundSpell;
+  /** The day from which it is left dry to ripen, for crops that want that. */
+  ripensFrom: ISODate | null;
   /** Share of the bed it covers, shared ground included. */
   share: number;
   /** Which points of a grid over the bed it stands on, for telling where plantings overlap. */
@@ -24,7 +27,12 @@ const GRID = 24;
 const LEAST_GROUND_CM2 = 20 * 20;
 
 /** Plantings that are, were or will be in this bed's ground. */
-export function patchesOf(bed: Bed, plantings: Planting[], cropOf: CropLookup): Patch[] {
+export function patchesOf(
+  bed: Bed,
+  plantings: Planting[],
+  cropOf: CropLookup,
+  today: ISODate,
+): Patch[] {
   const whole = area(bed.shape);
   const points = samplePoints(localBedShape(bed.shape), GRID);
   return plantings.flatMap((planting) => {
@@ -35,7 +43,8 @@ export function patchesOf(bed: Bed, plantings: Planting[], cropOf: CropLookup): 
     const { region } = planting;
     const share = region ? Math.min(1, Math.max(LEAST_GROUND_CM2, area(region)) / whole) : 1;
     const cells = points.flatMap((p, i) => (!region || contains(region, p) ? [i] : []));
-    return [{ planting, crop, spell, share, cells }];
+    const ripensFrom = ripeningDay(planting, crop, today);
+    return [{ planting, crop, spell, ripensFrom, share, cells }];
   });
 }
 
@@ -75,6 +84,6 @@ export function wholeBedDemand(
     rootCm: mix((d) => d.rootCm, BARE.rootCm),
     depletionP: mix((d) => d.depletionP, BARE.depletionP),
     young: null,
-    leaveDry: false,
+    leaveDry: null,
   };
 }
