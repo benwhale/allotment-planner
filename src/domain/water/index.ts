@@ -7,11 +7,12 @@ export {
   bedWaterOver,
   computeBedWater,
   type PlantingWater,
+  stateOn,
   type WaterDay,
   type WaterState,
 } from './bed-water';
 export { EFFICIENCY, MAX_SOAK_MM } from './column';
-export { type CropLookup, type GroundSpell, groundSpell } from './crop-demand';
+export { type CropLookup, type GroundSpell, groundSpell, type LeaveDry } from './crop-demand';
 export * from './plot-water';
 export { type BedSurface, blocksRain, surfaceHistory } from './surface';
 export {

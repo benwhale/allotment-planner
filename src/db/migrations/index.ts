@@ -1,4 +1,5 @@
 import { initial } from './001-initial';
+import { pinnedDates } from './002-pinned-dates';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -17,4 +18,4 @@ export interface Migration {
  * field needs a step too, though an empty one (`stores: {}`): an older app then knows a backup that
  * uses it for one from a newer version, instead of calling it damaged.
  */
-export const migrations: readonly Migration[] = [initial];
+export const migrations: readonly Migration[] = [initial, pinnedDates];

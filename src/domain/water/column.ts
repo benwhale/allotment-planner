@@ -58,6 +58,9 @@ const TOP_LAYER = { sownCm: 5, plantedCm: 10, extraWater: 1.3, comfortableShare:
 /** Soil that feels dry is past the point of needing water, by at least this share of the rest. */
 const FELT_DRY = 0.05;
 
+/** Plants this far along the scale of `dryness` get a drink when the can comes round. */
+const WORTH_WATERING = 0.5;
+
 /** Water coming in from above, in millimetres. */
 export interface Arriving {
   /** What lands on the soil. */
@@ -153,10 +156,21 @@ export interface ColumnDay extends Gone {
   areaM2: number;
   /** Watering so far that day. */
   pouredMm: number;
+  /** What it was like just before the first can of the day. Null until there is one. */
+  beforeWatering: {
+    /** Whether it was worth watering. */
+    isThirsty: boolean;
+    /** Whole days that it would have lasted without. */
+    lasts: number;
+  } | null;
   /** Millimetres gone from within reach of the roots. */
   depletionMm: number;
   /** 0 = plenty, 1 = the easy water has gone, 2 = nothing left. */
   dryness: number;
+  /** The same once rain that is likely later that day has fallen. Only for today. */
+  drynessIfRain?: number;
+  /** Whole days from this one until it needs water. Null when it does not as far as is known. */
+  daysUntilWater: number | null;
 }
 
 export interface Column extends Gone {
@@ -231,8 +245,9 @@ export function startDay(
     supply,
     areaM2,
     pouredMm: 0,
-    // Filled in by `endDay`.
-    ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0 },
+    beforeWatering: null,
+    // Filled in by `endDay` and `countDown`.
+    ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0, daysUntilWater: null },
   });
 }
 
@@ -261,39 +276,62 @@ export function soakMm(day: ColumnDay): number {
 }
 
 /**
- * Shares poured water out over columns. It goes where it is needed, as it does when someone waters
- * plants: first to what each planting is waiting for, then to a good soak for each, and then to
- * the subsoil. Anything more runs through, wetting the top on its way. Ten cans logged one by one
- * come to the same as ten logged together.
+ * Whether plants are dry enough to water along with the neediest: half-way there, or with less than
+ * a day's drink left. Young ones always are.
+ */
+export function isThirsty(gone: Gone, day: ColumnDay): boolean {
+  const { demand, drinkMm, rawMm } = day;
+  if (demand.leaveDry) return false;
+  const isShort = (1 - gone.easy) * rawMm <= drinkMm;
+  return demand.young !== null || isShort || drynessOf(gone, day) >= WORTH_WATERING;
+}
+
+/** Whole days until it runs short, at the rate of the past week. 0 when it is short already. */
+function lastsFor(gone: Gone, day: ColumnDay): number {
+  if (drynessOf(gone, day) >= 1) return 0;
+  return Math.max(1, Math.ceil(((1 - gone.easy) * day.rawMm) / day.drinkMm));
+}
+
+/**
+ * Shares poured water out over columns, as someone watering plants does. The thirsty ones get a
+ * good soak first, starting with what they are waiting for, and then the others. What is left goes
+ * to the subsoil, and to plants best left dry, and then runs through, wetting the top on its way.
+ * Ten cans logged one by one come to the same as ten logged together.
  */
 export function pour(columns: Column[], usefulLitres: number): void {
-  const spots = columns.filter((column) => latest(column).areaM2 > 0);
-  const areaM2 = spots.reduce((sum, column) => sum + latest(column).areaM2, 0);
+  const spots = columns.map((column) => ({ column, day: latest(column), mm: 0 }));
+  const areaM2 = spots.reduce((sum, { day }) => sum + day.areaM2, 0);
   if (areaM2 === 0) return;
-  const mm = spots.map(() => 0);
-  let left = usefulLitres;
-  /** What a column still lacks of a session's worth, on top of what it had earlier in the day. */
-  const upToSoak = (gap: number, had: number) => Math.min(MAX_SOAK_MM, gap + had) - had;
-  const rounds: ((column: Column, had: number) => number)[] = [
-    (column, had) => upToSoak(gaps(column, latest(column)).urgent, had),
-    (column, had) => upToSoak(gaps(column, latest(column)).all, had),
-    (column) => gaps(column, latest(column)).all,
+  for (const { column, day } of spots) {
+    day.beforeWatering ??= { isThirsty: isThirsty(column, day), lasts: lastsFor(column, day) };
+  }
+
+  type Spot = (typeof spots)[number];
+  /** What is lacking of one session's worth, on top of what it had earlier in the day. */
+  const soak = ({ day }: Spot, gap: number) =>
+    Math.min(MAX_SOAK_MM, gap + day.pouredMm) - day.pouredMm;
+  const isFirst = ({ day }: Spot) => day.beforeWatering?.isThirsty === true;
+  const isNext = ({ day }: Spot) => !day.demand.leaveDry;
+  const rounds: ((spot: Spot) => number)[] = [
+    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
+    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).all) : 0),
+    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
+    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).all) : 0),
+    (s) => gaps(s.column, s.day).all,
   ];
+  let left = usefulLitres;
   for (const lacks of rounds) {
-    const asked = spots.map((column, i) => {
-      const given = mm[i] ?? 0;
-      return Math.max(0, lacks(column, latest(column).pouredMm) - given);
-    });
-    const litres = spots.reduce((sum, c, i) => sum + (asked[i] ?? 0) * latest(c).areaM2, 0);
+    const asked = spots.map((spot) => Math.max(0, lacks(spot) - spot.mm));
+    const litres = spots.reduce((sum, { day }, i) => sum + (asked[i] ?? 0) * day.areaM2, 0);
     if (litres <= 0) continue;
     const share = Math.min(1, left / litres);
-    for (const [i, more] of asked.entries()) mm[i] = (mm[i] ?? 0) + more * share;
+    for (const [i, spot] of spots.entries()) spot.mm += (asked[i] ?? 0) * share;
     left = Math.max(0, left - litres * share);
   }
-  for (const [i, column] of spots.entries()) {
-    const all = (mm[i] ?? 0) + left / areaM2;
+  for (const { column, day, mm } of spots) {
+    const all = mm + left / areaM2;
     soakIn(column, { soilMm: all, rootsMm: all });
-    latest(column).pouredMm += all;
+    day.pouredMm += all;
   }
 }
 
@@ -317,18 +355,39 @@ export function applyCheck(column: Column, state: SoilCheck['state']): void {
 export function endDay(column: Column): void {
   const day = latest(column);
   const { easy, rest, top } = column;
-  // With less than a day's drink in the easy part, plants feel how dry the rest is.
-  const daysLeft = easy < 1 ? ((1 - easy) * day.rawMm) / day.drinkMm : 0;
-  const roots = easy + rest * (1 - Math.min(1, daysLeft));
-  const spare = TOP_LAYER.comfortableShare;
-  const surface = top <= spare ? top / spare : 1 + (top - spare) / (1 - spare);
   Object.assign(day, {
     easy,
     rest,
     top,
     depletionMm: easy * day.rawMm + rest * (day.tawMm - day.rawMm),
-    dryness: day.demand.young ? Math.max(roots, surface) : roots,
+    dryness: drynessOf(column, day),
   });
+}
+
+/** Writes down how it will be once the rain that is still likely today, just let in, has fallen. */
+export function noteForecast(column: Column): void {
+  const day = latest(column);
+  day.drynessIfRain = drynessOf(column, day);
+}
+
+/** Once every day is known, looks back from the last to tell how long each had to go. */
+export function countDown(column: Column): void {
+  let due: number | null = null;
+  for (const day of column.days.toReversed()) {
+    if (day.dryness >= 1 && !day.demand.leaveDry) due = day.index;
+    day.daysUntilWater = due === null ? null : due - day.index;
+    // On the days before it was watered, nobody knew that it would be.
+    if (day.beforeWatering && !day.demand.leaveDry) due = day.index + day.beforeWatering.lasts;
+  }
+}
+
+function drynessOf({ easy, rest, top }: Gone, { rawMm, drinkMm, demand }: ColumnDay): number {
+  // With less than a day's drink in the easy part, plants feel how dry the rest is.
+  const daysLeft = easy < 1 ? ((1 - easy) * rawMm) / drinkMm : 0;
+  const roots = easy + rest * (1 - Math.min(1, daysLeft));
+  const spare = TOP_LAYER.comfortableShare;
+  const surface = top <= spare ? top / spare : 1 + (top - spare) / (1 - spare);
+  return demand.young ? Math.max(roots, surface) : roots;
 }
 
 function latest(column: Column): ColumnDay {

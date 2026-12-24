@@ -1,7 +1,9 @@
 /** How much water a planting wants on a day, and from how deep (research 03 §2.1 and §2.5). */
 import { kcFallback } from '../../data/tables/kc-fallback';
 import { addDays, daysBetween, onYear, yearOf } from '../dates';
+import { careDay, expectationOf } from '../schedule';
 import type { Crop, ISODate, Planting } from '../types';
+import type { Patch } from './patches';
 
 export type CropLookup = (cropId: string) => Crop | undefined;
 
@@ -45,7 +47,12 @@ export interface Demand {
   depletionP: number;
   /** Newly sown or planted out, and living in the top few centimetres. */
   young: 'sown' | 'planted' | null;
+  /** Set while it is best left dry, however dry that is. */
+  leaveDry: LeaveDry | null;
 }
+
+/** Seed potatoes before their shoots are up, and bulbs that are ripening. */
+export type LeaveDry = 'sprouting' | 'ripening';
 
 export const FIRST_ROOTS_CM = 10;
 const YOUNG_DAYS = 14;
@@ -60,13 +67,12 @@ const SET_DEEP: ReadonlySet<Planting['methodId']> = new Set([
 ]);
 /** Perennials wake up about now. */
 const SPRING = '03-15';
+/** Seed potatoes live on their own reserves until their shoots are up, which takes about this long. */
+const TUBERS_UP_DAYS = 21;
+/** The job in a crop file that says when bulbs are left to ripen off. */
+const STOP_WATERING = 'Stop watering';
 
-export function cropDemand(
-  planting: Planting,
-  crop: Crop | undefined,
-  spell: GroundSpell,
-  date: ISODate,
-): Demand {
+export function cropDemand({ planting, crop, spell, ripensFrom }: Patch, date: ISODate): Demand {
   const water = crop?.water ?? kcFallback.flexible;
   const age = spell.from === null ? Number.POSITIVE_INFINITY : daysBetween(spell.from, date);
   const isPerennial = crop?.lifecycle === 'perennial';
@@ -95,7 +101,28 @@ export function cropDemand(
         Math.min(1, age / Math.max(1, fullGrown)),
     depletionP: water.depletionP,
     young: age < YOUNG_DAYS && fromSurface ? (planting.actual.plantOut ? 'planted' : 'sown') : null,
+    leaveDry:
+      planting.methodId === 'tubers' && age < TUBERS_UP_DAYS
+        ? 'sprouting'
+        : ripensFrom !== null && date >= ripensFrom
+          ? 'ripening'
+          : null,
   };
+}
+
+/**
+ * Onions and the like store better if they are not watered in their last weeks. This is the day on
+ * which the job of that name says so. Null for a crop without one.
+ */
+export function ripeningDay(
+  planting: Planting,
+  crop: Crop | undefined,
+  today: ISODate,
+): ISODate | null {
+  const job = crop?.care.find((c) => c.name === STOP_WATERING);
+  if (!crop || !job) return null;
+  const variety = crop.varieties.find((v) => v.id === planting.varietyId);
+  return careDay(expectationOf(planting, { crop, variety, today }), job);
 }
 
 type StageDays = Crop['water']['stageDays'];

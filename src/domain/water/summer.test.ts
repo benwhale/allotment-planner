@@ -117,7 +117,7 @@ describe('the starter plot through a recorded summer', () => {
       'The starter plot through a recorded summer (written by summer.test.ts).',
       '',
       'Dryness runs from 0 (plenty) through 1 (water needed) to 2 (nothing left). Brackets: nothing',
-      'growing.',
+      'there wants water, such as seed potatoes before their shoots are up.',
       'Trees draw on the Fruit bed and Bed 1. Bed 4 is lettuce to 10 July, Bed 5 potatoes to',
       '1 September. Leeks (Bed 8) and broccoli (Bed 6) go in at the end of June.',
       '',
