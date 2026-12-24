@@ -3,6 +3,7 @@ import { builtInCrops } from '../data/crops';
 import {
   AreaSchema,
   CropSchema,
+  GrowItemSchema,
   ObservationSchema,
   PlantingSchema,
   SeedPacketSchema,
@@ -127,6 +128,46 @@ it('a planting can say what holds it up, and a crop what suits it', () => {
   expect(supports.safeParse(['double-row', 'none']).success).toBe(false);
   const job = { name: 'Put up canes', afterStage: 'plantOut', offsetDays: -7, putsUpSupport: true };
   expect(care.safeParse([job]).success).toBe(true);
+});
+
+describe('a crop on the grow list', () => {
+  const item = { ...row, plotId: 'p', seasonYear: 2027, cropId: 'leek' };
+
+  it('needs no bed, date or amount', () => {
+    expect(problems(GrowItemSchema.safeParse(item))).toEqual([]);
+  });
+
+  it('can say when and how it is started: on a day, or some time in a month', () => {
+    for (const start of [
+      { from: '2027-03-14', to: '2027-03-14' },
+      { from: '2027-04-01', to: '2027-04-30' },
+    ]) {
+      const dated = { ...item, start, methodId: 'plants', amount: 'little' };
+      expect(problems(GrowItemSchema.safeParse(dated))).toEqual([]);
+    }
+    const backwards = { from: '2027-04-30', to: '2027-04-01' };
+    expect(problems(GrowItemSchema.safeParse({ ...item, start: backwards }))).toEqual([
+      'The last day comes before the first',
+    ]);
+    expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
+  });
+
+  it('can carry what the owner decided about the draft, and the plantings it became', () => {
+    const region = { type: 'rect', x: 0, y: 0, w: 150, h: 120 };
+    const decided = {
+      ...item,
+      varietyId: 'musselburgh',
+      varietyName: 'Musselburgh',
+      seedPacketId: 'packet-1',
+      succession: true,
+      mustHave: true,
+      leftOut: false,
+      kept: [{ index: 1, bedId: 'b', region, methodId: 'indoor-sow', startFrom: '2027-04-01' }],
+      planted: [{ index: 0, plantingId: 'leeks-1' }],
+    };
+    expect(problems(GrowItemSchema.safeParse(decided))).toEqual([]);
+    expect(GrowItemSchema.safeParse({ ...item, planted: [{ index: 0 }] }).success).toBe(false);
+  });
 });
 
 it('a planting can say which packet it came from', () => {

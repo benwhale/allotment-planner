@@ -39,7 +39,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI. **Run them before every push, the browser tests on both phone projects:** each red run sends the owner an email. Most red runs so far were iPhone tests that nobody could run before pushing. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute.
-4. The PR description states: which requirement ids (R1 to R31) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
+4. The PR description states: which requirement ids (R1 to R32) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -266,11 +266,11 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U1. Plantings
 
-**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17, R30, R31 in the UI.
+**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17, R30, R31, R32 in the UI.
 
 **Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region, a `mapSources` item that says what grows where). **Needs:** D4, C1 (first PR), M1.
 
-**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; a crop among another, with what goes well there; a choice of supports; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
+**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; a crop among another, with what goes well there; a choice of supports; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged). The simple grow list (R32): a crop goes on it from its own page, with a day or a month and no bed, and from there into a bed, where it stays a plan that can be moved, taken out again or dropped until a first step is logged. Its rows are `growItems` (03 §4.2), the same that U5's draft of the whole plot reads.
 
 **Acceptance**
 - Adding "leek, Musselburgh" to a bed takes at most four taps with defaults and shows the right number of plants.
@@ -278,6 +278,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Marking "sown" late shifts the plan; the map shows seedlings then mature plants as dates pass.
 - The three sisters go into one bed in one step, are listed as three plantings that share their ground, and move, resize and split as one.
 - A planting's support can be picked, and its screen says how many canes that takes.
+- A crop goes on the grow list in one tap from its page, without a bed or a date, and one Undo takes it off. With a month chosen it can be put into a bed from the list: the beds that suit it then come first, with reasons, and the planting keeps that month. Taken out of the bed again, it is back among the crops that have no bed yet.
 
 ---
 
@@ -324,7 +325,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Rotation view flags a repeat and explains it.
 - "What to sow now" matches the schedule engine for the location's frost dates.
 
-**Draft my plan (R29, 02 §4.10).** A second slice, built as soon as D7's `draftPlan` has merged. It lives in `src/features/plan/draft/`, stores the grow list through `repo` (`growLists`, 03 §4.8), shows the proposal on the shared `<PlotMap>` through its own `MapSource` (on the date it chooses with the map store's `setDate`), and writes accepted placements as plantings in one transaction with one undo entry. It imports no other feature. A proposal is drawn dashed (02 §5.2), which `PlantLook` in `src/map/types.ts` cannot say yet: it only knows `planned`, "drawn lighter". So the slice opens with a small PR to the map core, agreed with its owner.
+**Draft my plan (R29, 02 §4.10).** A second slice, built as soon as D7's `draftPlan` has merged. It lives in `src/features/plan/draft/`, reads and writes the grow list through `repo` (`growItems`, 03 §4.2, which U1 gives a first simple screen), shows the proposal on the shared `<PlotMap>` through its own `MapSource` (on the date it chooses with the map store's `setDate`), and writes accepted placements as plantings in one transaction with one undo entry. It imports no other feature. A proposal is drawn dashed (02 §5.2), which `PlantLook` in `src/map/types.ts` cannot say yet: it only knows `planned`, "drawn lighter". So the slice opens with a small PR to the map core, agreed with its owner.
 
 **Acceptance for Draft my plan**
 - Playwright at phone size, with no typing: open Draft my plan, add six crops by tapping chips, set one to "A lot", tap Draft, move one crop to another bed from the Move list, lock another, tap Try another (the locked and moved crops stay put), tap Use this plan. The Timeline then shows the plantings, and one Undo removes them all.
@@ -353,7 +354,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`; until that is on `main`, a packet that is neither empty nor finished counts.
 
-**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for `growLists` and the derived types (03 §4.8).
+**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for the derived types and the setting that says which arrangement is showing (03 §4.8); the grow list itself is already in the contract.
 
 **Acceptance for the draft plan**
 - Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one reason about rotation or condition: in a bed with no history at least `no-history`, and in one whose record has nothing against the crop at least `rotation-clear`.
