@@ -4,7 +4,7 @@
 //   npm run validate -- 52     tests pull request 52, and posts the result on it
 //   npm run validate           tests what is committed here, and posts nothing
 //
-// It takes about five minutes, and leaves pictures of the key screens in screenshots/. It ends with an
+// It takes about six minutes, and leaves pictures of the key screens in screenshots/. It ends with an
 // error unless every test ran and passed at the first try and main is still what it was, so that a
 // merge can follow it with `&&`: docs/04-build-plan.md section 2.2.
 import { execFileSync, spawn } from 'node:child_process';
@@ -30,7 +30,18 @@ const github = (path, ...args) =>
 
 // ── What is tested ───────────────────────────────────────────────────────────
 
-const stepsFor = ({ port, unitReport, browserReport }) => [
+/** It measures time, and any other test beside it would slow it down. */
+const speedTest = 'map-frames.spec.ts';
+
+/** One more try, to tell a real fault from a hiccup. What needed it is listed as shaky. */
+const browserStep = (name, port, report, options) => ({
+  name,
+  command: `npm run e2e -- --trace off --forbid-only --retries 1 --max-failures 10 --reporter line,json ${options}`,
+  env: { PORT: String(port), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
+  report: () => browserTests(readJson(report)),
+});
+
+const stepsFor = ({ port, work }) => [
   { name: 'Packages', command: 'npm ci --prefer-offline --no-audit --no-fund' },
   // Cloud sandboxes come without the browser of the iPhone tests. A laptop gets its own once.
   ...(existsSync('/opt/pw-browsers')
@@ -40,16 +51,21 @@ const stepsFor = ({ port, unitReport, browserReport }) => [
   {
     name: 'Format, types and unit tests',
     // The options go to Vitest, which comes last in `check`.
-    command: `npm run check -- --reporter=default --reporter=json --outputFile.json=${unitReport}`,
-    report: () => unitTests(readJson(unitReport)),
+    command: `npm run check -- --reporter=default --reporter=json --outputFile.json=${join(work, 'unit.json')}`,
+    report: () => unitTests(readJson(join(work, 'unit.json'))),
   },
-  {
-    name: 'Build and browser tests on both phones',
-    // One more try, to tell a real fault from a hiccup. What needed it is listed as shaky.
-    command: `npm run e2e -- --trace off --forbid-only --retries 1 --max-failures 10 --reporter line,json --workers ${Math.min(4, availableParallelism())}`,
-    env: { PORT: String(port), PLAYWRIGHT_JSON_OUTPUT_FILE: browserReport },
-    report: () => browserTests(readJson(browserReport)),
-  },
+  browserStep(
+    'Build and browser tests on both phones',
+    port,
+    join(work, 'browser.json'),
+    `--workers ${Math.min(4, availableParallelism())} --grep-invert ${speedTest}`,
+  ),
+  browserStep(
+    'Speed of the map, on its own',
+    port,
+    join(work, 'speed.json'),
+    `--workers 1 ${speedTest}`,
+  ),
 ];
 
 /** Undefined when the step did not get as far as writing it. */
@@ -271,11 +287,7 @@ async function main() {
     }
     console.log(`${number ? `Pull request ${number}` : 'HEAD'} at ${head}, with main ${mainSha}`);
 
-    const plan = stepsFor({
-      port: await freePort(),
-      unitReport: join(work, 'unit.json'),
-      browserReport: join(work, 'browser.json'),
-    });
+    const plan = stepsFor({ port: await freePort(), work });
     const steps = [];
     for (const [i, { name, report, ...step }] of plan.entries()) {
       const log = join(work, `${i + 1}.log`);

@@ -165,6 +165,7 @@ describe('a run', () => {
     executable(
       at('bin/npm'),
       `echo "$1 $2" >> "$STAND_IN/npm-calls"
+       [ "$2" = e2e ] && echo "$*" >> "$STAND_IN/browser-calls"
        for last; do :; done
        UNIT_REPORT=\${last#--outputFile.json=}
        if [ -f "$STAND_IN/on-$2" ]; then . "$STAND_IN/on-$2"; fi`,
@@ -225,7 +226,17 @@ describe('a run', () => {
     const { code, printed } = await validate(p, '7');
     expect(printed).toContain('Posted: https://example.org/comment');
     expect(code).toBe(0);
-    expect(p.read('npm-calls')).toBe('ci --prefer-offline\nrun privacy\nrun check\nrun e2e\n');
+    expect(p.read('npm-calls').trim().split('\n')).toEqual([
+      'ci --prefer-offline',
+      'run privacy',
+      'run check',
+      'run e2e',
+      'run e2e',
+    ]);
+    // One of the browser tests measures time. It is left for the end, and then runs on its own.
+    const [others, alone] = p.read('browser-calls').split('\n');
+    expect(others).toMatch(/ --grep-invert map-frames\.spec\.ts$/);
+    expect(alone).toMatch(/ --workers 1 map-frames\.spec\.ts$/);
     expect(p.read('files').split('\n')).toEqual(
       expect.arrayContaining(['from-main.txt', 'from-the-pull-request.txt']),
     );
