@@ -62,7 +62,7 @@ export function Screen({
           <Link
             to="/settings"
             aria-label="Settings"
-            className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-full lg:hidden"
+            className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground lg:hidden"
           >
             <Settings aria-hidden className="size-6" />
           </Link>

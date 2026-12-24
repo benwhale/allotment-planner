@@ -1,37 +1,41 @@
 import type { LucideIcon } from 'lucide-react';
-import { Check } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { dashedWhenDisabled, inkWhenPressed } from './Button';
 import { cn } from './cn';
 
 export interface ChipProps extends ComponentProps<'button'> {
-  /** For filters and choices. A tick shows it as well as the colour. */
+  /** For filters and choices. The chosen one is ink reversed to white, so it shows without colour. */
   selected?: boolean;
   icon?: LucideIcon;
   children: ReactNode;
 }
 
-/** A chip that can be tapped: a filter, a choice or a quick action. */
+/**
+ * A small block that can be tapped: a filter, a choice or a quick action. Each one is its own
+ * switch. For one choice out of a few, use `SegmentedControl`.
+ */
 export function Chip({
   selected,
-  icon,
+  icon: Icon,
   className,
   children,
   type = 'button',
   ...props
 }: ChipProps) {
-  const Icon = selected ? Check : icon;
   return (
     <button
       type={type}
       aria-pressed={selected}
       className={cn(
-        'inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full border-(length:--stroke) px-4 text-small font-semibold',
-        selected ? 'border-leaf bg-leaf text-on-leaf' : 'border-control-line bg-surface text-ink',
+        'inline-flex min-h-12 shrink-0 items-center gap-2 rounded-control border-(length:--stroke) border-control-line px-4 text-small font-semibold',
+        selected ? 'bg-ink text-ground' : 'bg-surface text-ink',
+        dashedWhenDisabled,
+        inkWhenPressed,
         className,
       )}
       {...props}
     >
-      {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+      {Icon && <Icon aria-hidden className="size-5 shrink-0" />}
       {children}
     </button>
   );
@@ -39,15 +43,19 @@ export function Chip({
 
 type Tone = 'neutral' | 'leaf' | 'water' | 'amber' | 'alert';
 
-const tones: Record<Tone, string> = {
-  neutral: 'border-line bg-parchment text-ink-muted',
-  leaf: 'border-transparent bg-leaf-soft text-leaf',
-  water: 'border-transparent bg-water-soft text-water-deep',
-  amber: 'border-transparent bg-amber-soft text-amber',
-  alert: 'border-transparent bg-alert-soft text-alert',
+/** The tone colours the icon only. The label itself is always ink on white. */
+const marks: Record<Tone, string> = {
+  neutral: 'text-ink',
+  leaf: 'text-leaf',
+  water: 'text-water',
+  amber: 'text-amber',
+  alert: 'text-alert',
 };
 
-/** A small label that only informs: "Manured Nov '26", "Covered". */
+/**
+ * A fact, written on a plant label with a point at one end: "Manured in November", "Covered".
+ * It only informs. A state that may need action is a `Stamp`.
+ */
 export function Tag({
   tone = 'neutral',
   icon: Icon,
@@ -58,13 +66,8 @@ export function Tag({
   children: ReactNode;
 }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-tag border-(length:--stroke) px-2 py-0.5 text-label font-semibold',
-        tones[tone],
-      )}
-    >
-      {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
+    <span className="plant-label inline-flex items-center gap-1.5 text-small font-semibold text-ink">
+      {Icon && <Icon aria-hidden className={cn('size-5 shrink-0', marks[tone])} />}
       {children}
     </span>
   );

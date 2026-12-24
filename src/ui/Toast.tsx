@@ -54,7 +54,7 @@ function Toasts() {
       key={toast.id}
       toast={toast}
       swipeDirection={['down', 'left', 'right']}
-      className="rounded-control bg-ink text-parchment shadow-card transition-[opacity,translate] duration-200 ease-ui data-ending-style:opacity-0 data-limited:hidden data-starting-style:translate-y-4 data-starting-style:opacity-0"
+      className="rounded-control border-(length:--stroke) border-ground bg-ink text-ground transition-[opacity,translate] duration-200 ease-ui data-ending-style:opacity-0 data-limited:hidden data-starting-style:translate-y-4 data-starting-style:opacity-0"
     >
       <Base.Content className="flex min-h-14 items-center gap-2 py-1 pr-1 pl-4">
         <div className="min-w-0 flex-1 py-2">
@@ -64,7 +64,7 @@ function Toasts() {
         {toast.data?.action && (
           <button
             type="button"
-            className="min-h-12 shrink-0 rounded-tag px-3 font-bold underline underline-offset-4"
+            className="min-h-12 shrink-0 rounded-tag px-3 font-bold underline decoration-(length:--stroke) underline-offset-4 focus-visible:outline-ground"
             onClick={() => {
               toast.data?.action?.run();
               manager.close(toast.id);
@@ -75,7 +75,7 @@ function Toasts() {
         )}
         <Base.Close
           aria-label="Dismiss"
-          className="flex size-12 shrink-0 items-center justify-center rounded-tag"
+          className="flex size-12 shrink-0 items-center justify-center rounded-tag focus-visible:outline-ground"
         >
           <X aria-hidden className="size-5" />
         </Base.Close>
