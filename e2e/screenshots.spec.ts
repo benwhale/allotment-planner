@@ -57,4 +57,13 @@ test('screenshots of the gallery', async ({ page }, info) => {
       .getByRole('region', { name: label, exact: true })
       .screenshot({ path: `screenshots/gallery-${name}-${info.project.name}.png` });
   }
+  // The same with the colour taken out: a stamp, a block and what is chosen must still be told apart.
+  for (const label of ['Light', 'Dark', 'Bright sun']) {
+    const name = label.toLowerCase().replace(' ', '-');
+    const region = page.getByRole('region', { name: label, exact: true });
+    await region.evaluate((el) => {
+      el.style.filter = 'grayscale(1)';
+    });
+    await region.screenshot({ path: `screenshots/gallery-${name}-grey-${info.project.name}.png` });
+  }
 });

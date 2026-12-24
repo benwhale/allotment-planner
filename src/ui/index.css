@@ -114,10 +114,15 @@
     min-height: 100dvh;
     font-size: 1.0625rem;
     line-height: 1.5rem;
-    font-weight: var(--weight-text);
     font-variant-numeric: tabular-nums;
     overflow-wrap: break-word;
     overscroll-behavior-y: none;
+  }
+
+  /* Set again wherever a theme starts: a weight is inherited as a number, not as the token. */
+  body,
+  [data-theme] {
+    font-weight: var(--weight-text);
   }
 
   /*
@@ -135,6 +140,11 @@
 
   button {
     cursor: pointer;
+  }
+
+  /* A control that cannot be pressed is dashed (Button.tsx), and keeps a plain cursor. */
+  button:disabled {
+    cursor: default;
   }
 
   :focus-visible {
@@ -159,5 +169,47 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0s !important;
     }
+  }
+}
+
+/*
+ * Shapes that utilities cannot draw (docs/02-design.md §5.3). Screens use the components, not
+ * these classes.
+ */
+@layer components {
+  /*
+   * A plant label: an ink outline with a point at one end. A clipped box cannot keep a border, so
+   * the outline is one cut shape and the paper inside it is another.
+   */
+  .plant-label {
+    position: relative;
+    isolation: isolate;
+    padding: 5px 22px 5px 10px;
+  }
+
+  .plant-label::before,
+  .plant-label::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%);
+  }
+
+  .plant-label::before {
+    inset: 0;
+    background: var(--rule);
+  }
+
+  /* The inner point has a cut of its own, so that the slanted edges are as thick as the straight ones. */
+  .plant-label::after {
+    inset: var(--stroke) calc(var(--stroke) * 1.305) var(--stroke) var(--stroke);
+    clip-path: polygon(
+      0 0,
+      calc(100% - 13px + var(--stroke) * 0.84) 0,
+      100% 50%,
+      calc(100% - 13px + var(--stroke) * 0.84) 100%,
+      0 100%
+    );
+    background: var(--surface);
   }
 }

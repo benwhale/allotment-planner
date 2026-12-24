@@ -3,6 +3,7 @@ import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import { cn } from './cn';
+import { Tick, tickSquare } from './TickBox';
 
 const box =
   'min-h-12 w-full rounded-control border-(length:--stroke) border-control-line bg-surface px-3 text-body text-ink placeholder:text-ink-muted';
@@ -27,12 +28,12 @@ function Labelled({
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-note`} className="text-label text-ink-muted">
+        <p id={`${id}-note`} className="text-small text-ink-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-note`} role="alert" className="text-label font-semibold text-alert">
+        <p id={`${id}-note`} role="alert" className="text-small font-semibold text-alert">
           {error}
         </p>
       )}
@@ -100,7 +101,7 @@ export function SelectField<T extends string>({
         </select>
         <ChevronDown
           aria-hidden
-          className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-ink-muted"
+          className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2"
         />
       </div>
     </Labelled>
@@ -120,10 +121,7 @@ export function SearchField({
 }) {
   return (
     <div className="relative">
-      <Search
-        aria-hidden
-        className="pointer-events-none absolute top-3.5 left-3 size-5 text-ink-muted"
-      />
+      <Search aria-hidden className="pointer-events-none absolute top-3 left-3 size-6" />
       <input
         type="search"
         enterKeyHint="search"
@@ -132,16 +130,16 @@ export function SearchField({
         placeholder={placeholder ?? label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(box, 'px-11 [&::-webkit-search-cancel-button]:hidden')}
+        className={cn(box, 'px-12 [&::-webkit-search-cancel-button]:hidden')}
       />
       {value && (
         <button
           type="button"
           aria-label="Clear search"
           onClick={() => onChange('')}
-          className="absolute top-0 right-0 flex size-12 items-center justify-center text-ink-muted"
+          className="absolute top-0 right-0 flex size-12 items-center justify-center rounded-control"
         >
-          <X aria-hidden className="size-5" />
+          <X aria-hidden className="size-6" />
         </button>
       )}
     </div>
@@ -167,8 +165,10 @@ export function Stepper({
   unit?: string;
 }) {
   const id = useId();
+  // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
+  // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
-    'flex size-12 shrink-0 items-center justify-center text-leaf disabled:text-ink-muted disabled:opacity-50';
+    'flex size-12 shrink-0 items-center justify-center border-control-line text-ink enabled:active:bg-ink enabled:active:text-ground disabled:border-dashed disabled:text-ink-muted';
   return (
     <NumberField.Root
       id={id}
@@ -187,19 +187,28 @@ export function Stepper({
         {unit && <span className="font-normal text-ink-muted"> ({unit})</span>}
       </label>
       <NumberField.Group className="flex items-center rounded-control border-(length:--stroke) border-control-line bg-surface">
-        <NumberField.Decrement className={button} aria-label={`Less: ${label}`}>
-          <Minus aria-hidden className="size-5" />
+        <NumberField.Decrement
+          className={cn(button, 'rounded-l-tag border-r-(length:--stroke)')}
+          aria-label={`Less: ${label}`}
+        >
+          <Minus aria-hidden className="size-6" />
         </NumberField.Decrement>
         <NumberField.Input className="h-12 w-14 bg-transparent text-center text-body font-semibold" />
-        <NumberField.Increment className={button} aria-label={`More: ${label}`}>
-          <Plus aria-hidden className="size-5" />
+        <NumberField.Increment
+          className={cn(button, 'rounded-r-tag border-l-(length:--stroke)')}
+          aria-label={`More: ${label}`}
+        >
+          <Plus aria-hidden className="size-6" />
         </NumberField.Increment>
       </NumberField.Group>
     </NumberField.Root>
   );
 }
 
-/** An on or off setting. The whole row is the target. */
+/**
+ * An on or off setting, as a tick box that leads its row. The whole row is the target. It is still
+ * a switch to a screen reader.
+ */
 export function SwitchRow({
   label,
   detail,
@@ -216,9 +225,25 @@ export function SwitchRow({
   const id = useId();
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control
-    <label className="flex min-h-14 items-center justify-between gap-4 py-2">
-      <span>
-        <span id={id} className="block font-semibold">
+    <label className="flex min-h-14 items-center gap-3 py-2">
+      <BaseSwitch.Root
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+        aria-labelledby={id}
+        aria-describedby={detail ? `${id}-note` : undefined}
+        className={cn(
+          tickSquare,
+          'data-checked:border-leaf data-checked:bg-leaf',
+          'data-disabled:border-dashed data-disabled:border-control-line data-disabled:bg-surface data-disabled:text-ink',
+        )}
+      >
+        <BaseSwitch.Thumb className="data-unchecked:invisible">
+          <Tick />
+        </BaseSwitch.Thumb>
+      </BaseSwitch.Root>
+      <span className="min-w-0 flex-1">
+        <span id={id} className={cn('block font-semibold', disabled && 'text-ink-muted')}>
           {label}
         </span>
         {detail && (
@@ -227,16 +252,6 @@ export function SwitchRow({
           </span>
         )}
       </span>
-      <BaseSwitch.Root
-        checked={checked}
-        onCheckedChange={onChange}
-        disabled={disabled}
-        aria-labelledby={id}
-        aria-describedby={detail ? `${id}-note` : undefined}
-        className="flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-control-line bg-surface p-0.5 transition-colors duration-150 data-checked:border-leaf data-checked:bg-leaf data-disabled:opacity-50"
-      >
-        <BaseSwitch.Thumb className="size-6 rounded-full bg-control-line transition-[translate,background-color] duration-150 data-checked:translate-x-6 data-checked:bg-on-leaf" />
-      </BaseSwitch.Root>
     </label>
   );
 }
