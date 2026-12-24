@@ -21,6 +21,7 @@ import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './sc
 import { type MapStore, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
+  MapActions,
   MapLayer,
   MapLayout,
   MapPointer,
@@ -270,12 +271,13 @@ export function PlotMap({
   useLayoutEffect(() => surface.current?.sharpen(), [zoom]);
 
   const reveal = useCallback(
-    (target: MapTarget) => {
+    (target: MapTarget, options?: Parameters<MapActions['reveal']>[1]) => {
       const shape = shapeOf(latest.current.scene.layout, target);
-      if (shape) store.getState().reveal(shape);
+      if (shape) store.getState().reveal(shape, options);
     },
     [store],
   );
+  const onFocus = useCallback((target: MapTarget) => reveal(target, { centre: true }), [reveal]);
 
   // Keep the selection in sight when it changes, when a sheet covers part of the map, when the map
   // changes size or is turned, and when a finger lets go of something.
@@ -350,7 +352,7 @@ export function PlotMap({
             hasPegs={mode === 'view'}
             selection={selection}
             onSelect={store.getState().select}
-            onFocus={reveal}
+            onFocus={onFocus}
           >
             {activeTools.map(
               ({ id, WorldOverlay }) =>

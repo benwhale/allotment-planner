@@ -230,6 +230,47 @@ test('a tree gets its real spread, and the stump its real place', async ({ page 
   await expect(sheet(page).getByText(/read from a picture/)).toBeHidden();
 });
 
+test('a bed in the wrong place is moved from its own sheet, on the map or in the list', async ({
+  page,
+}) => {
+  await page.goto('./#/plot');
+  await thing(page, 'Bed 5').press('Enter');
+  await press(page, 'Show more');
+  await press(page, 'Move or resize');
+  await expect(bar(page)).toBeVisible();
+  // The sheet makes way for the map, with the arrows where the thumb is.
+  await sheetAtRest(page);
+  await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeInViewport();
+  const room = await sheet(page).boundingBox();
+  expect(room?.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  await expect(page.getByTestId('edit-handles')).toBeInViewport();
+  await press(page, 'Done');
+
+  await press(page, 'Show as a list');
+  await page.getByRole('button', { name: /^Bed 6\b/ }).click();
+  await press(page, 'Show more');
+  await press(page, 'Move or resize');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 6' })).toBeVisible();
+  await expect(thing(page, 'Bed 6')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Done');
+  await expect(page.getByRole('button', { name: 'Show the map' })).toBeVisible();
+});
+
+test('the map comes close to a bed, until someone moves it themselves', async ({ page }) => {
+  await startEditing(page);
+  const width = async () => (await middleOf(thing(page, 'Bed 5'))).width;
+  const far = await width();
+  await choose(page, 'Bed 5');
+  await expect.poll(width).toBeGreaterThan(far * 1.5);
+  await press(page, 'Show the whole plot');
+  await expect.poll(width).toBeLessThan(far * 1.1);
+  const out = await width();
+  await drag(page, thing(page, 'Bed 5'), 20, 60);
+  await page.mouse.up();
+  await expect(page.getByTestId('edit-handles')).toBeVisible();
+  expect(await width()).toBeCloseTo(out, 0);
+});
+
 test('nothing moves before Edit layout is on, or after Done', async ({ page }) => {
   await page.goto('./#/plot');
   const wayIn = page.getByRole('button', { name: 'Edit layout', exact: true });

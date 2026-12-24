@@ -113,6 +113,24 @@ describe('map store', () => {
     expect(getState().camera).toBe(camera);
   });
 
+  it('stays as close as it came to work on something, and tells that from what people do', () => {
+    const { getState } = ready();
+    const bed: Shape = { type: 'rect', x: 1100, y: 600, w: 300, h: 120 };
+    getState().setInsets('sheet', { bottom: 200 });
+    getState().reveal(bed, { minZoom: 0.8 });
+    const { camera } = getState();
+    expect(camera.zoom).toBeCloseTo(0.8);
+    getState().setInsets('sheet', null);
+    expect(getState().camera).toBe(camera);
+    expect(getState().moves).toBe(0);
+
+    const { zoomBy, panBy, fit, goHome } = getState();
+    for (const [i, move] of [() => zoomBy(2), () => panBy(9, 0), fit, goHome].entries()) {
+      move();
+      expect(getState().moves).toBe(i + 1);
+    }
+  });
+
   it('turns about the middle of what is in view, or fits the plot again if it was fitted', () => {
     const { getState } = ready();
     getState().zoomBy(3);

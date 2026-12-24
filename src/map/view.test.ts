@@ -161,6 +161,7 @@ describe('moving about', () => {
     const path: Shape = { type: 'rect', x: 100, y: 100, w: 900, h: 80 };
     const camera: Camera = { x: 850, y: 50, zoom: 1 }; // 150 px of its end
     expect(revealCamera(camera, path, frame)).toBe(camera);
+    expect(revealCamera(camera, path, frame, { centre: true }).x).toBe(100 + 450 - 195);
     const lost: Camera = { x: 950, y: 50, zoom: 1 };
     expect(revealCamera(lost, path, frame)).toMatchObject({ x: 100 + 450 - 195, y: 50 });
   });

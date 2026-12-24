@@ -33,6 +33,36 @@ it('follows the database', async () => {
   await waitFor(() => expect(theme.result.current).toBe('dark'));
 });
 
+it('gives everybody who asks for the layout the same answer at the same moment', async () => {
+  await act(() => seedIfEmpty(db, repo));
+  const pairs: boolean[] = [];
+  const both = renderHook(() => {
+    const [map, sheet] = [useLayout(), useLayout()];
+    pairs.push(map === sheet);
+    return map;
+  });
+  await waitFor(() => expect(both.result.current).toBeTruthy());
+  const bed = both.result.current?.beds[0];
+  if (!bed) throw new Error('No bed');
+  const nameIn = (layout: ReturnType<typeof useLayout>) =>
+    layout?.beds.find((b) => b.id === bed.id)?.name;
+  await act(() => repo.update('beds', bed.id, { name: 'Long bed' }));
+  await waitFor(() => expect(nameIn(both.result.current)).toBe('Long bed'));
+  expect(new Set(pairs)).toEqual(new Set([true]));
+
+  // Once nobody has asked for a while, an old answer is not kept for the next one.
+  both.unmount();
+  await repo.update('beds', bed.id, { name: 'Short bed' });
+  const names: unknown[] = [];
+  const later = renderHook(() => {
+    const layout = useLayout();
+    names.push(nameIn(layout));
+    return layout;
+  });
+  await waitFor(() => expect(later.result.current).toBeTruthy());
+  expect(new Set(names)).toEqual(new Set([undefined, 'Short bed']));
+});
+
 it('never shows the last record under a new id', async () => {
   await db.open();
   const { result: made } = await repo.transaction('Add', async (tx) => {

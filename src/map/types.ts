@@ -323,8 +323,10 @@ export interface MapActions {
   /**
    * Moves just enough to show a shape clear of the insets. `zoom` also brings it close. `minZoom`
    * shows all of it and brings it only so close, in pixels per centimetre, if it is much further off.
+   * Something too large to be seen whole stays where it is while there is enough of it in view,
+   * unless `centre` is set.
    */
-  reveal(shape: Shape, options?: { zoom?: boolean; minZoom?: number }): void;
+  reveal(shape: Shape, options?: { zoom?: boolean; minZoom?: number; centre?: boolean }): void;
   /** For the camera on screen at this moment, also in the middle of a gesture. */
   toWorld(screen: Vec): Vec;
   toScreen(world: Vec): Vec;

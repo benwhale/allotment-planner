@@ -200,6 +200,8 @@ export interface RevealOptions {
    * off and there is room.
    */
   minZoom?: number;
+  /** Puts something too large to be seen whole in the middle, also when some of it is in view. */
+  centre?: boolean;
 }
 
 /** Further off than this share of `minZoom` is much further off. */
@@ -236,9 +238,10 @@ export function revealCamera(
   const corner = worldToScreen(camera, box);
   const shift = (start: number, size: number, from: number, room: number) => {
     if (size > room - MARGIN_PX * 2 + 0.5) {
-      // Too large to be seen whole. It is only fetched when there is next to nothing of it.
+      // Too large to be seen whole. Somebody who is at work on one end of it is left there.
       const seen = Math.min(start + size, from + room) - Math.max(start, from);
-      return seen >= ENOUGH_PX ? 0 : from + room / 2 - (start + size / 2);
+      const isEnough = seen >= ENOUGH_PX && !options.centre;
+      return isEnough ? 0 : from + room / 2 - (start + size / 2);
     }
     if (start < from + MARGIN_PX) return from + MARGIN_PX - start;
     const overrun = start + size - (from + room - MARGIN_PX);

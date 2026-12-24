@@ -38,17 +38,18 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 ### 3.2 Edit mode
 
-Entered from an "Edit layout" button. The title bar turns to ink and says "Edit layout", a grid appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
+Entered from the "Edit layout" button in the title bar, or from "Move or resize" in the sheet and the long-press menu of the thing that is in the wrong place. The title bar turns to ink and says "Edit layout", a grid of one metre appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
 
-- Select first, then drag. Dragging an unselected object pans the map.
-- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
-- Snapping: 10 cm grid (5 cm when zoomed in), neighbour edges and centres, the plot boundary, and equal gaps between beds. Guide lines show while snapping. Rotation snaps to 15° with a strong detent at 0° and 90°.
-- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape.
+- Select first, then drag. Dragging an unselected object pans the map. A path or grass lies under everything else, so a tap selects it only when nothing is selected, and a drag that starts on a bed standing on it pans.
+- **The map comes closer by itself** when something small is selected, until its handles stand on its corners with room for a thumb between them. From further off they stand 96 px apart, on a dashed frame around it. Once someone moves the map themselves it stays as they left it, because whoever zooms out to carry a bed further has a reason. While a finger holds something, nothing but that finger moves the map, which goes along when it reaches the edge.
+- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box, on the side that is seen at the top. A live label floats above the finger: the size ("1.2 × 3 m"), the angle, or the place ("2.4 m from the left").
+- Snapping: neighbour edges and centres, the plot boundary, equal gaps along a row, and the size or angle of a neighbour of the same kind, within 8 px and never more than 15 cm. Otherwise a 10 cm grid (5 cm when zoomed in). Guides are solid lines, unlike the string line round what is selected, and equal gaps show their length. Rotation snaps to 15° with a strong detent at 0° and 90°.
+- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape. A number that is longer than the plot is read as centimetres, so 282 is 2.82 m. "Across", "down", "left" and "top" are always as seen on the screen, whichever way the plot lies.
 - Add palette: bed (rectangle, L-shape, polygon, circle), path, tree, hedge, and structures (§3.4). New objects appear in the centre of the view.
 - Duplicate, "repeat as grid" (for runs of identical beds), lock, delete.
-- Undo and redo buttons are always visible; history persists for at least 50 steps. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
-- Every gesture has a button equivalent (nudge arrows, rotate 90°, zoom).
-- Objects marked `needsConfirm` in the starter layout show a small "Check me" dot until the user edits or confirms them.
+- Undo and redo buttons are always visible; history persists for at least 50 steps. Presses of an arrow or a stepper that follow each other within about half a second are one step. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
+- Every gesture has a button equivalent. The arrows (10 cm a press) and the quarter turn are at the sheet's lowest height, in reach of the thumb that holds the phone, and the arrow keys do the same.
+- Objects marked `needsConfirm` in the starter layout show a small "Check me" mark, a yellow square with a question mark, until the user edits or confirms them.
 
 ### 3.3 Layers and time
 

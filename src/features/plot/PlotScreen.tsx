@@ -30,6 +30,7 @@ export function PlotScreen() {
   const layout = useLayout();
   const view = useView((s) => s.view);
   const toggle = useView((s) => s.toggle);
+  const isEditing = useMapStore((s) => s.mode === 'edit');
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -43,7 +44,8 @@ export function PlotScreen() {
       </Screen>
     );
   }
-  return view === 'list' ? (
+  // Editing needs the map, also when it was started from the list. Done goes back to that.
+  return view === 'list' && !isEditing ? (
     <PlotList
       layout={layout}
       aside={<IconButton icon={MapIcon} label="Show the map" onClick={toggle} />}
