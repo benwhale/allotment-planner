@@ -66,6 +66,21 @@ it('lets a device skip versions, including one before a table existed', async ()
   upgraded.close();
 });
 
+it('opens the database of a device that stopped at any earlier version', async () => {
+  const name = 'migrations-each';
+  onTestFinished(() => Dexie.delete(name));
+  for (const { version } of migrations) {
+    const old = createDb(name, migrations.slice(0, version));
+    const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+    await old.beds.put({ ...aBed('plot'), ...meta });
+    old.close();
+    const now = createDb(name);
+    expect(await now.beds.get('a'), `from version ${version}`).toMatchObject(aBed('plot'));
+    now.close();
+    await Dexie.delete(name);
+  }
+});
+
 it('gives previews their own database', () => {
   expect(databaseName()).toBe('allotment');
   expect(databaseName('pr-12')).toBe('allotment-pr-12');
