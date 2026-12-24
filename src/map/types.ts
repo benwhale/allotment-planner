@@ -329,7 +329,10 @@ export interface MapActions {
   /** Steps about the middle of what is visible: 1.5 zooms in, 1 / 1.5 zooms out. */
   zoomBy(factor: number): void;
   panBy(dxPx: number, dyPx: number): void;
-  /** Moves just enough to show a shape clear of the insets; `zoom` also brings it close. */
+  /**
+   * Moves just enough to show a shape clear of the insets; `zoom` also brings it close. That is not
+   * a move of the user's own: a plot that was whole is so again once nothing is selected.
+   */
   reveal(shape: Shape, options?: { zoom?: boolean }): void;
   /** For the camera on screen at this moment, also in the middle of a gesture. */
   toWorld(screen: Vec): Vec;

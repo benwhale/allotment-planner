@@ -27,13 +27,15 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     [bed, all, growing],
   );
 
-  // The bed stays in sight above the sheet, which grows to make room for the choices.
+  // The bed stays in sight above the sheet, which grows to make room for the choices. They are still
+  // here while the sheet slides away, when the bed is not selected any more.
   const shape = bed?.shape;
+  const isSelected = useMapStore((s) => s.selection?.id === target.id);
   const covered = useMapStore((s) => s.insets.bottom);
   // biome-ignore lint/correctness/useExhaustiveDependencies: moves the map again as the sheet grows
   useEffect(() => {
-    if (shape) useMapStore.getState().reveal(shape, { zoom: true });
-  }, [shape, covered]);
+    if (shape && isSelected) useMapStore.getState().reveal(shape, { zoom: true });
+  }, [shape, isSelected, covered]);
 
   if (!bed || !place || !growing || !records) return <Loading />;
 
