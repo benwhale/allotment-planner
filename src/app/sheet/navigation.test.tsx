@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { HashRouter, useLocation, useNavigate } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MapTarget } from '../extensions';
 import { sheetPath, useSheetNavigation } from './navigation';
 
@@ -31,9 +31,16 @@ async function start(...addresses: string[]) {
   };
 }
 
+// A browser takes a moment to go back. happy-dom is there before the next line runs.
+beforeEach(() => {
+  const go = window.history.go.bind(window.history);
+  vi.spyOn(window.history, 'go').mockImplementation((steps) => void setTimeout(go, 5, steps));
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 it('closes an open action and its sheet in one go', async () => {

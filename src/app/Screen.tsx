@@ -3,8 +3,12 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { useShellStore } from './store';
 
-/** The frame of a screen: a title, the settings cog, and room for the tab bar. */
+/**
+ * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
+ * on, its title bar belongs to the mode.
+ */
 export function Screen({
   title,
   subtitle,
@@ -25,6 +29,8 @@ export function Screen({
 }) {
   const navigate = useNavigate();
   const { key } = useLocation();
+  const mode = useShellStore((s) => s.mode);
+  const setModeAside = useShellStore((s) => s.setModeAside);
   useEffect(() => {
     document.title = `${title} · Allotment Planner`;
   }, [title]);
@@ -43,29 +49,45 @@ export function Screen({
         className={cn(
           'flex min-h-16 items-center gap-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2',
           fill && 'px-4',
+          mode && 'bg-ink text-ground',
+          mode && !fill && '-mx-4 px-4',
         )}
       >
-        {back && (
-          <IconButton
-            icon={ArrowLeft}
-            label="Back"
-            className="-ml-3"
-            onClick={() => (key === 'default' ? navigate(back, { replace: true }) : navigate(-1))}
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <h1 className="text-title">{title}</h1>
-          {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
-        </div>
-        {aside}
-        {!back && (
-          <Link
-            to="/settings"
-            aria-label="Settings"
-            className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground lg:hidden"
-          >
-            <Settings aria-hidden className="size-6" />
-          </Link>
+        {mode ? (
+          <>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-title">{mode.title}</h1>
+              {mode.detail && <p className="text-small">{mode.detail}</p>}
+            </div>
+            <div ref={setModeAside} className="shrink-0 [&_:focus-visible]:outline-ground" />
+          </>
+        ) : (
+          <>
+            {back && (
+              <IconButton
+                icon={ArrowLeft}
+                label="Back"
+                className="-ml-3"
+                onClick={() =>
+                  key === 'default' ? navigate(back, { replace: true }) : navigate(-1)
+                }
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-title">{title}</h1>
+              {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
+            </div>
+            {aside}
+            {!back && (
+              <Link
+                to="/settings"
+                aria-label="Settings"
+                className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground lg:hidden"
+              >
+                <Settings aria-hidden className="size-6" />
+              </Link>
+            )}
+          </>
         )}
       </header>
       {fill ? (

@@ -1,11 +1,13 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { showExamples } from './helpers';
+import { sheet, sheetAtRest, showExamples } from './helpers';
+
+// How the map moves is part of what this file tests.
+test.use({ reducedMotion: 'no-preference' });
 
 const bed = (page: Page, name: string) =>
   page
     .getByRole('group', { name: /^Map of/ })
     .getByRole('button', { name: new RegExp(`^${name}\\b`) });
-const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
 const boxOf = async (item: Locator) => {
   const box = await item.boundingBox();
   if (!box) throw new Error('Not on the page');
@@ -52,8 +54,9 @@ test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
   await expect(sheet(page).getByRole('heading', { name: 'Bed 8' })).toBeVisible();
   await expect(page).toHaveURL(/#\/plot\/bed\//);
   await expect(bed(page, 'Bed 8')).toHaveAttribute('aria-pressed', 'true');
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Show more' }).click();
-  await page.waitForTimeout(500);
+  await sheetAtRest(page);
   const selected = await settled(bed(page, 'Bed 8'));
   expect(selected.y + selected.height).toBeLessThanOrEqual((await boxOf(sheet(page))).y);
 
@@ -268,21 +271,21 @@ test('press and hold opens the quick actions, which stay when the finger lifts',
 
 test('the selection stays in view when the map changes size', async ({ page }) => {
   const map = page.getByRole('group', { name: /^Map of/ });
-  const isWhole = async (name: string) => {
-    const [at, area] = [await settled(bed(page, name)), await boxOf(map)];
-    expect(at.x).toBeGreaterThanOrEqual(area.x);
-    expect(at.x + at.width).toBeLessThanOrEqual(area.x + area.width);
-    expect(at.y).toBeGreaterThanOrEqual(area.y);
-    const top = (await sheet(page).isVisible()) ? (await boxOf(sheet(page))).y : Infinity;
-    expect(at.y + at.height).toBeLessThanOrEqual(Math.min(area.y + area.height, top));
-  };
+  const isWhole = (name: string) =>
+    expect(async () => {
+      const [at, area] = [await settled(bed(page, name)), await boxOf(map)];
+      expect(at.x).toBeGreaterThanOrEqual(area.x);
+      expect(at.x + at.width).toBeLessThanOrEqual(area.x + area.width);
+      expect(at.y).toBeGreaterThanOrEqual(area.y);
+      const top = (await sheet(page).isVisible()) ? (await boxOf(sheet(page))).y : Infinity;
+      expect(at.y + at.height).toBeLessThanOrEqual(Math.min(area.y + area.height, top));
+    }).toPass({ timeout: 5000 });
   // A phone turned on its side.
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await bed(page, 'Bed 9').press('Enter');
   await expect(sheet(page)).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(500);
   await isWhole('Bed 9');
 
   // A wide screen, where the panel takes some of the map's width.
@@ -294,7 +297,6 @@ test('the selection stays in view when the map changes size', async ({ page }) =
   await settled(bed(page, 'Strawberry bed'));
   await bed(page, 'Strawberry bed').press('Enter');
   await expect(page.getByRole('complementary', { name: 'Strawberry bed' })).toBeVisible();
-  await page.waitForTimeout(500);
   await isWhole('Strawberry bed');
 });
 

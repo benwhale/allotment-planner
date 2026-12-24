@@ -36,7 +36,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 ### 3.2 Edit mode
 
-Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "Done" button replaces the tab bar.
+Entered from an "Edit layout" button. The title bar turns to ink and says "Edit layout", a grid appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
 
 - Select first, then drag. Dragging an unselected object pans the map.
 - Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
