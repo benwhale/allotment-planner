@@ -71,7 +71,7 @@ export function buildTimeline(input: {
   }
 
   const gauge = new Map<ISODate, RainReading>();
-  for (const r of [...rainReadings].sort((a, b) => a.updatedAt - b.updatedAt)) {
+  for (const r of [...rainReadings].sort((a, b) => a.createdAt - b.createdAt)) {
     if (r.date <= today) gauge.set(r.date, r);
   }
 
@@ -152,7 +152,8 @@ function withGauge(day: DayWeather, reading: RainReading, timeZone: string): Day
   };
   // Without the hours there is no telling how much of a day's forecast is still to come.
   if (!hours) return measured;
-  const readAt = hourOn(date, reading.updatedAt, timeZone) ?? 24;
+  // A new reading is a new row, and an undo brings the old one back as it was made.
+  const readAt = hourOn(date, reading.createdAt, timeZone) ?? 24;
   const [before, after] = [hours.slice(0, readAt), hours.slice(readAt)];
   measured.fallenMm = reading.mm + total(after);
   measured.rainMm = measured.fallenMm;
@@ -181,7 +182,8 @@ function fillDrying(days: DayWeather[]): void {
 
 /**
  * A rain gauge emptied every few days holds one total for all of them. This shares it out over the
- * days since the last look, following the weather service's pattern of wet and dry days.
+ * days since the last look, following the weather service's pattern of wet and dry days. The shares
+ * add up to the total, to a tenth of a millimetre.
  */
 export function spreadGaugeTotal(input: {
   totalMm: number;
@@ -196,9 +198,14 @@ export function spreadGaugeTotal(input: {
   const count = Math.max(1, daysBetween(from, to) + 1);
   const dates = Array.from({ length: count }, (_, i) => addDays(from, i));
   const seen = total(dates.map((date) => fallen.get(date) ?? 0));
+  const tenths = (mm: number) => Math.round(mm * 10);
+  let soFar = 0;
+  let given = 0;
   return dates.map((date) => {
     // Rain the service missed altogether goes on the last day, when the user saw it.
-    const share = seen > 0 ? (fallen.get(date) ?? 0) / seen : Number(date === dates.at(-1));
-    return { date, mm: Math.round(totalMm * share * 10) / 10 };
+    soFar += seen > 0 ? (fallen.get(date) ?? 0) / seen : Number(date === dates.at(-1));
+    const share = tenths(totalMm * soFar) - given;
+    given += share;
+    return { date, mm: share / 10 };
   });
 }

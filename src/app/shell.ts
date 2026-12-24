@@ -22,11 +22,10 @@ export function useExtensions<K extends keyof Extensions>(key: K): Extensions[K]
   return extensions()[key];
 }
 
-// ── Today's date ─────────────────────────────────────────────────────────────
+// ── The time ─────────────────────────────────────────────────────────────────
 
-/** The date at the plot. It moves on by itself at midnight and when the app is opened again. */
-export function useToday(): ISODate {
-  const zone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;
+/** The time, to the minute. It moves on by itself and when the app is opened again. */
+export function useNow(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -37,7 +36,13 @@ export function useToday(): ISODate {
       document.removeEventListener('visibilitychange', tick);
     };
   }, []);
-  return dateInZone(now, zone);
+  return now;
+}
+
+/** The date at the plot. It moves on by itself at midnight and when the app is opened again. */
+export function useToday(): ISODate {
+  const zone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;
+  return dateInZone(useNow(), zone);
 }
 
 // ── Undo ─────────────────────────────────────────────────────────────────────

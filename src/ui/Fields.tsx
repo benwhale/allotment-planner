@@ -314,8 +314,8 @@ export function SavedStepper({
       onCommit={(next) => {
         const exact = rounded(next, decimals);
         setHeld(null);
-        if (exact === latest) return;
-        setSaving([...saving, exact]);
+        if (exact !== latest) setSaving([...saving, exact]);
+        // Typing the same number can be news too: so far it may have been the app's own estimate.
         onSave(exact);
       }}
     />

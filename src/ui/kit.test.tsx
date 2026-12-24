@@ -527,10 +527,10 @@ describe('steppers of a number in the records', () => {
     const { onSave, shown, type } = show(12);
     type('12.4');
     expect(shown()).toBe('12');
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenLastCalledWith(12);
     type('13.6');
     expect(shown()).toBe('14');
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(14);
+    expect(onSave).toHaveBeenLastCalledWith(14);
   });
 
   it('can keep decimals', () => {
@@ -682,6 +682,19 @@ describe('the water amount', () => {
     cleanup();
     show({ kind: 'minutes', litres: 60, method: 'drip' }, drip);
     expect(checked()).toEqual(['30']);
+  });
+
+  it('takes the litres it shows for a soak as an answer too, when they are typed', () => {
+    const onChange = show({ kind: 'soak', litres: 100 });
+    fireEvent.click(screen.getByRole('button', { name: 'Measure it another way' }));
+    const litres = screen.getByRole('textbox', { name: 'Litres' });
+    fireEvent.focus(litres);
+    fireEvent.blur(litres);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.focus(litres);
+    for (const value of ['10', '100']) fireEvent.change(litres, { target: { value } });
+    fireEvent.blur(litres);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ kind: 'litres', litres: 100 });
   });
 
   it('takes litres in steps, but never none at all', () => {

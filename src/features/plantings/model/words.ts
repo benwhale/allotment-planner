@@ -7,6 +7,7 @@ import {
   formatRange,
   monthName,
 } from '@/domain/reasons/format';
+import { isOnlyAYear } from '@/domain/rotation';
 import {
   cropCount,
   cropNoun,
@@ -93,6 +94,7 @@ export function progressOf(grown: Grown, today: ISODate): Progress {
 
   if (status === 'failed') return { done: 'It failed.' };
   if (status === 'cleared') {
+    if (isOnlyAYear(row)) return { done: `Grew here in ${row.seasonYear}.` };
     const gone = actual.clear ?? actual.lastHarvest;
     return { done: gone ? `Cleared ${dayWords(gone, today)}.` : 'Cleared.' };
   }

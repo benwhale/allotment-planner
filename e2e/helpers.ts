@@ -35,6 +35,24 @@ export async function openBed(page: Page, n = 0): Promise<void> {
   await sheetAtRest(page);
 }
 
+/** Opens the sheet all the way, with this section and no other. */
+export async function openSection(page: Page, title: string): Promise<void> {
+  await expect(sheet(page)).toBeVisible();
+  const more = page.getByRole('button', { name: 'Show more' });
+  while (await more.isVisible()) {
+    await more.click();
+    await sheetAtRest(page);
+  }
+  const section = sheet(page).getByRole('heading', { level: 3, name: title }).getByRole('button');
+  await expect(section).toBeVisible(); // also after the choices of an action
+  const others = sheet(page)
+    .getByRole('button', { expanded: true })
+    .and(sheet(page).locator('h3 button'))
+    .filter({ hasNotText: title });
+  while ((await others.count()) > 0) await others.first().click();
+  if ((await section.getAttribute('aria-expanded')) === 'false') await section.click();
+}
+
 /** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
 export async function openList(page: Page): Promise<void> {
   await page.goto('./#/plot');
