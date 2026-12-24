@@ -8,6 +8,11 @@ const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name });
 const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
 const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
+/** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
+const openList = async (page: Page) => {
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+};
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');
@@ -17,27 +22,30 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
     await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
   }
   await tab(page, 'Plot').click();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   await expect(beds(page).first()).toBeVisible();
   const count = await beds(page).count();
   expect(count).toBeGreaterThan(5);
 
   await page.reload();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   await expect(beds(page)).toHaveCount(count);
 });
 
 const top = async (page: Page) => Math.round((await sheet(page).boundingBox())?.y ?? 0);
 
-/** Where the sheet's top edge is once it has stopped moving. */
+/** The same once the sheet has come up and stopped moving. */
 async function restingTop(page: Page): Promise<number> {
-  let last = Number.NaN;
+  const { height } = page.viewportSize() ?? { height: 0 };
+  let now = height;
   await expect
     .poll(async () => {
-      const before = last;
-      last = await top(page);
-      return last === before;
+      const before = now;
+      now = await top(page);
+      return now < height - 40 && now === before;
     })
     .toBe(true);
-  return last;
+  return now;
 }
 
 /** Drags the sheet by its header: as fast as it goes for a flick, or over some time. */
@@ -56,7 +64,7 @@ async function pull(page: Page, by: number, ms = 0) {
 }
 
 test('the sheet opens, grows, and closes with Back', async ({ page }) => {
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(sheet(page)).toBeVisible();
   await expect(page).toHaveURL(/#\/plot\/bed\//);
@@ -83,7 +91,7 @@ test('the sheet opens, grows, and closes with Back', async ({ page }) => {
 });
 
 test('a flick or a drag moves the sheet one height at a time', async ({ page }) => {
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(sheet(page)).toBeVisible();
   const peek = await restingTop(page);
@@ -111,6 +119,7 @@ test('a flick or a drag moves the sheet one height at a time', async ({ page }) 
 test('closing sheets with the cross leaves nothing to go back through', async ({ page }) => {
   await page.goto('./#/today');
   await tab(page, 'Plot').click();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   for (const i of [0, 1, 2]) {
     await beds(page).nth(i).click();
     await page.getByRole('button', { name: 'Close' }).click();
@@ -127,7 +136,7 @@ test('closing sheets with the cross leaves nothing to go back through', async ({
 
 test('on a wide screen the sheet is a panel beside the page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Fruit bed' });
   const left = (await panel.boundingBox())?.x ?? 0;
@@ -140,7 +149,7 @@ test('on a wide screen the sheet is a panel beside the page', async ({ page }) =
 test('an address for something deleted closes the sheet', async ({ page }) => {
   await page.goto('./#/plot/bed/nothing');
   await expect(page).toHaveURL(/#\/plot$/);
-  await expect(beds(page).first()).toBeVisible();
+  await expect(sheet(page)).toBeHidden();
 });
 
 test('a feature folder alone adds a route, a card, and parts of the sheet', async ({ page }) => {
@@ -155,7 +164,7 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await page.goto('./#/today');
   await expect(page.getByText('Example card')).toBeVisible();
 
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(page.getByText('Example peek line')).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -174,7 +183,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
 }) => {
   await page.goto('./#/dev/gallery');
   await showExamples(page);
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
@@ -204,6 +213,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
 
   // Another bed takes the place of the sheet and its action, so Back closes that one too.
   await button.click();
+  await page.getByRole('button', { name: 'Show as a list' }).click(); // a map since the reload
   await beds(page).nth(1).click();
   await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
   await page.goBack();
@@ -215,7 +225,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
 
 test('the sheet stays on the screen when the phone is turned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await expect(sheet(page)).toBeVisible();
   const cross = sheet(page).getByRole('button', { name: 'Close' });
@@ -247,7 +257,7 @@ test('opens even when the browser never answers about storage', async ({ page })
 });
 
 test('a backup brings everything back on a new phone', async ({ page, browser, baseURL }) => {
-  await page.goto('./#/plot');
+  await openList(page);
   await beds(page).first().click();
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: 'It’s right' }).click();
@@ -266,7 +276,7 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
 
   const phone = await browser.newContext({ baseURL });
   const fresh = await phone.newPage();
-  await fresh.goto('./#/plot');
+  await openList(fresh);
   await expect(beds(fresh).first()).toContainText('Check me');
   await fresh.goto('./#/settings');
   const choose = async (name: string, buffer: Buffer) =>
@@ -350,8 +360,10 @@ test.describe('location', () => {
 
 test('nothing is wider than a phone, and every control is big enough', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['today', 'plan', 'journal', 'settings', 'dev/gallery', 'plot', 'sheet']) {
-    if (path === 'sheet') await beds(page).first().click();
+  const paths = ['today', 'plan', 'journal', 'settings', 'dev/gallery', 'plot', 'list', 'sheet'];
+  for (const path of paths) {
+    if (path === 'list') await openList(page);
+    else if (path === 'sheet') await beds(page).first().click();
     else await page.goto(`./#/${path}`);
     await expect(
       page.getByRole('heading', { level: path === 'sheet' ? 2 : 1 }).first(),

@@ -1,0 +1,416 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Vec } from '../domain/geometry';
+import { layoutWith, plantsOf } from './dev/fixtures';
+import { LONG_PRESS_MS } from './gestures';
+import { PlotMap, type PlotMapProps } from './PlotMap';
+import { createMapStore, type MapStore } from './store';
+import type { MapLayer, MapSource, MapTool } from './types';
+
+// The test browser has no layout, so the map is given a phone's size.
+beforeEach(() => {
+  document.documentElement.dataset.calm = ''; // the camera arrives at once
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+});
+afterEach(() => {
+  delete document.documentElement.dataset.calm;
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const layout = layoutWith({
+  beds: [
+    { shape: { type: 'rect', x: 0, y: 300, w: 300, h: 120 } },
+    { shape: { type: 'rect', x: 400, y: 300, w: 300, h: 120 } },
+  ],
+  trees: [{ x: 100, y: 100, canopyRadiusCm: 90 }],
+  areas: [
+    { kind: 'path', name: 'Bark path', shape: { type: 'rect', x: 0, y: 600, w: 900, h: 60 } },
+  ],
+});
+
+function show(props: Partial<PlotMapProps> = {}) {
+  const store = createMapStore();
+  const view = render(<PlotMap layout={layout} today="2027-07-12" store={store} {...props} />);
+  const surface = screen.getByRole('group', { name: 'Map of Test plot' });
+  return { store, surface, ...view };
+}
+
+let clock = 0;
+/** Sends a pointer event at a place on the plot, or at a screen point. */
+function point(
+  surface: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  at: Vec,
+  id = 1,
+) {
+  clock += 16;
+  const event = new PointerEvent(type, {
+    bubbles: true,
+    pointerId: id,
+    pointerType: 'touch',
+    clientX: at.x,
+    clientY: at.y,
+    button: type === 'pointermove' ? -1 : 0,
+  });
+  Object.defineProperty(event, 'timeStamp', { value: clock });
+  act(() => {
+    surface.dispatchEvent(event);
+  });
+}
+function tap(store: MapStore, surface: HTMLElement, world: Vec) {
+  clock += 1000; // never a double tap
+  const at = store.getState().toScreen(world);
+  point(surface, 'pointerdown', at);
+  point(surface, 'pointerup', at);
+}
+
+describe('PlotMap', () => {
+  it('starts with the whole plot in view and every bed and tree as a labelled button', () => {
+    const { store, surface } = show();
+    expect(store.getState().viewport).toEqual({ width: 390, height: 600 });
+    const names = within(surface)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Bed 1', 'Bed 2', 'Apple tree']);
+  });
+
+  it('selects what is tapped, and clears on empty ground', () => {
+    const { store, surface } = show();
+    tap(store, surface, { x: 450, y: 350 });
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-1' });
+    expect(screen.getByRole('button', { name: 'Bed 2', pressed: true })).toBeDefined();
+    expect(screen.getByTestId('map-selection')).toBeDefined();
+    tap(store, surface, { x: 1200, y: 600 });
+    expect(store.getState().selection).toBeNull();
+    expect(screen.queryByTestId('map-selection')).toBeNull();
+  });
+
+  it('selects with the keyboard, and moves with keys', () => {
+    const { store, surface } = show();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Bed 1' }), { key: 'Enter' });
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+    fireEvent.keyDown(surface, { key: 'Escape' });
+    expect(store.getState().selection).toBeNull();
+
+    const { camera } = store.getState();
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(store.getState().camera.zoom).toBeGreaterThan(camera.zoom);
+    const { x } = store.getState().camera;
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(store.getState().camera.x).toBeGreaterThan(x);
+    fireEvent.keyDown(surface, { key: '0' });
+    expect(store.getState().camera.zoom).toBeCloseTo(camera.zoom);
+    expect(store.getState().camera.x).toBeCloseTo(camera.x);
+  });
+
+  it('pans with a finger and never moves a bed', () => {
+    const { store, surface } = show();
+    act(() => store.getState().zoomBy(4));
+    const from = { x: 200, y: 300 };
+    const held = store.getState().toWorld({ x: 220, y: 300 });
+    point(surface, 'pointerdown', from);
+    point(surface, 'pointermove', { x: 220, y: 300 });
+    point(surface, 'pointermove', { x: 180, y: 320 });
+    clock += 500; // rests, so there is no fling
+    point(surface, 'pointerup', { x: 180, y: 320 });
+    const now = store.getState().toWorld({ x: 180, y: 320 });
+    expect(now.x).toBeCloseTo(held.x);
+    expect(now.y).toBeCloseTo(held.y);
+    expect(store.getState().selection).toBeNull();
+    expect(store.getState().drafts).toEqual({});
+  });
+
+  it('zooms to a bed on a double tap, and back out on the next', () => {
+    const { store, surface } = show();
+    const whole = store.getState().camera;
+    const twice = () => {
+      const at = store.getState().toScreen({ x: 150, y: 360 });
+      clock += 1000;
+      for (const _ of [1, 2]) {
+        point(surface, 'pointerdown', at);
+        point(surface, 'pointerup', at);
+      }
+    };
+    twice();
+    expect(store.getState().camera.zoom).toBeGreaterThan(whole.zoom * 2);
+    twice();
+    expect(store.getState().camera).toEqual(whole);
+  });
+
+  it('goes in and out again on a tree with a bed under it', () => {
+    const { store, surface } = show({
+      layout: layoutWith({
+        beds: [{ shape: { type: 'rect', x: 0, y: 0, w: 600, h: 200 } }],
+        trees: [{ x: 100, y: 100, canopyRadiusCm: 90 }],
+      }),
+    });
+    const whole = store.getState().camera;
+    const twice = () => {
+      const at = store.getState().toScreen({ x: 100, y: 100 });
+      clock += 1000;
+      for (const _ of [1, 2]) {
+        point(surface, 'pointerdown', at);
+        point(surface, 'pointerup', at);
+      }
+    };
+    twice();
+    expect(store.getState().camera.zoom).toBeGreaterThan(whole.zoom * 2);
+    expect(store.getState().selection?.kind).toBe('tree');
+    twice();
+    expect(store.getState().camera.zoom).toBeCloseTo(whole.zoom);
+    expect(store.getState().selection?.kind).toBe('tree');
+  });
+
+  it('zooms to what the first tap selected, even when a sheet has moved the map since', () => {
+    const { store, surface } = show();
+    act(() => store.getState().zoomBy(3));
+    act(() => store.getState().reveal({ type: 'rect', x: 0, y: 300, w: 300, h: 120 }));
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    clock += 1000;
+    point(surface, 'pointerdown', at);
+    point(surface, 'pointerup', at);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+    act(() => store.getState().panBy(-300 * store.getState().camera.zoom, 0));
+    expect(store.getState().toWorld(at).x).toBeGreaterThan(300); // no longer over the bed
+    point(surface, 'pointerdown', at);
+    point(surface, 'pointerup', at);
+    expect(store.getState().toWorld({ x: 195, y: 300 }).x).toBeCloseTo(150);
+  });
+
+  it('a tap on a moving map does not leave it halfway', () => {
+    delete document.documentElement.dataset.calm;
+    vi.useFakeTimers({
+      toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'],
+    });
+    const { store, surface } = show();
+    const { zoom } = store.getState().camera;
+    const onScreen = () => {
+      const { toScreen } = store.getState();
+      return (toScreen({ x: 100, y: 0 }).x - toScreen({ x: 0, y: 0 }).x) / 100;
+    };
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    act(() => store.getState().zoomBy(3));
+    wait(400);
+    expect(onScreen()).toBeCloseTo(zoom * 3);
+    act(() => store.getState().fit());
+    wait(80);
+    expect(onScreen()).toBeGreaterThan(zoom * 1.05);
+    tap(store, surface, { x: 1200, y: 600 });
+    wait(400);
+    expect(onScreen()).toBeCloseTo(zoom);
+    expect(store.getState().isFitted).toBe(true);
+  });
+
+  it('a click straight after the wheel keeps what the wheel did', () => {
+    const { store, surface } = show();
+    const { zoom } = store.getState().camera;
+    fireEvent.wheel(surface, { deltaY: -400, clientX: 195, clientY: 300 });
+    expect(store.getState().camera.zoom).toBeCloseTo(zoom); // the wheel may not be done yet
+    tap(store, surface, { x: 1200, y: 600 });
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 1.5);
+  });
+
+  it('offers quick actions on a long press', () => {
+    vi.useFakeTimers();
+    const onLongPress = vi.fn();
+    const { store, surface } = show({ onLongPress });
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    point(surface, 'pointerdown', at);
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 10));
+    point(surface, 'pointerup', at);
+    expect(onLongPress).toHaveBeenCalledExactlyOnceWith(
+      { kind: 'bed', id: 'bed-0' },
+      expect.objectContaining({ x: at.x }),
+    );
+    // Selecting would open the sheet as well, and it would take the focus from the menu.
+    expect(store.getState().selection).toBeNull();
+
+    // The browser would turn the lift into a click, which closes the menu again.
+    const lift = new Event('touchend', { cancelable: true });
+    surface.dispatchEvent(lift);
+    expect(lift.defaultPrevented).toBe(true);
+    tap(store, surface, { x: 150, y: 360 });
+    const next = new Event('touchend', { cancelable: true });
+    surface.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  it('a thumb that rests on empty ground can still pan and pinch', () => {
+    vi.useFakeTimers();
+    const { store, surface } = show({ onLongPress: vi.fn() });
+    const { camera } = store.getState();
+    point(surface, 'pointerdown', { x: 200, y: 560 }, 1);
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 100));
+    point(surface, 'pointerdown', { x: 250, y: 560 }, 2);
+    point(surface, 'pointermove', { x: 350, y: 560 }, 2);
+    clock += 500;
+    point(surface, 'pointerup', { x: 350, y: 560 }, 2);
+    point(surface, 'pointerup', { x: 200, y: 560 }, 1);
+    expect(store.getState().camera.zoom).toBeGreaterThan(camera.zoom * 2);
+  });
+
+  it('keeps the selection in view when the map changes size', () => {
+    const { store } = show();
+    act(() => {
+      store.getState().zoomBy(4);
+      store.getState().select({ kind: 'bed', id: 'bed-1' });
+    });
+    const right = () => store.getState().toScreen({ x: 700, y: 360 }).x;
+    expect(right()).toBeLessThan(390);
+    act(() => store.getState().setViewport(330, 600));
+    expect(right()).toBeLessThan(330);
+  });
+
+  it('offers paths to a keyboard only in Edit mode', () => {
+    const { store } = show();
+    expect(screen.queryByRole('button', { name: 'Bark path' })).toBeNull();
+    act(() => store.getState().setMode('edit'));
+    expect(screen.getByRole('button', { name: 'Bark path' })).toBeDefined();
+  });
+
+  it('draws what sources say, joined, and in words', () => {
+    const plants = {
+      plants: [plantsOf({ bedId: 'bed-0' })],
+      beds: { 'bed-0': { spoken: ['leeks'] } },
+    };
+    const water = { beds: { 'bed-0': { moisture: 'soon' as const, spoken: ['water soon'] } } };
+    const sources: MapSource[] = [
+      { id: 'water', order: 20, useLooks: () => water },
+      { id: 'plants', order: 10, useLooks: () => plants },
+    ];
+    const { container } = show({ sources });
+    expect(screen.getByRole('button', { name: 'Bed 1, leeks, water soon' })).toBeDefined();
+    expect(container.querySelector('[data-plants=swatch]')).not.toBeNull();
+  });
+});
+
+const Handle = () => <circle data-testid="handle" r={5} />;
+const Hint = () => <p>Drag a bed</p>;
+
+describe('plug-ins from outside src/map', () => {
+  it('a layer adds to the drawing while it is on', () => {
+    const layer: MapLayer = {
+      id: 'dry',
+      order: 1,
+      label: 'Dry beds',
+      useNodes: (scene) =>
+        scene.layout.beds.map((bed) => ({
+          key: `dry:${bed.id}`,
+          band: 'overlay',
+          type: 'shape',
+          shape: bed.shape,
+          fill: 'var(--amber)',
+          className: 'dry-bed',
+        })),
+    };
+    const { store, container } = show({ layers: [layer] });
+    const drawn = () => container.querySelectorAll('.dry-bed').length;
+    expect(drawn()).toBe(0);
+    act(() => store.getState().setLayer('dry'));
+    expect(drawn()).toBe(2);
+    act(() => store.getState().setLayer(null));
+    expect(drawn()).toBe(0);
+  });
+
+  function tool(over: Partial<MapTool> = {}) {
+    const seen: string[] = [];
+    const drag: MapTool = {
+      id: 'drag',
+      order: 1,
+      isActive: (s) => s.toolId === 'drag',
+      onPointer(event, ctx) {
+        seen.push(event.dragging ? `${event.type} dragging` : event.type);
+        if (event.type === 'down') return ctx.hitTest(event.world).some((h) => h.kind === 'bed');
+        if (event.type === 'move' && event.dragging) {
+          ctx.setDraft('bed-0', { type: 'rect', x: 50, y: 300, w: 300, h: 120 });
+        }
+        return true;
+      },
+      WorldOverlay: Handle,
+      ScreenOverlay: Hint,
+      ...over,
+    };
+    return { seen, tools: [drag] };
+  }
+
+  it('a tool takes a finger, and the map keeps still', () => {
+    const { seen, tools } = tool();
+    const { store, surface } = show({ tools });
+    expect(screen.queryByText('Drag a bed')).toBeNull();
+    act(() => store.getState().setTool('drag'));
+    expect(screen.getByText('Drag a bed')).toBeDefined();
+    expect(screen.getByTestId('handle')).toBeDefined();
+
+    const { camera } = store.getState();
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    point(surface, 'pointerdown', at);
+    point(surface, 'pointermove', { x: at.x + 40, y: at.y });
+    point(surface, 'pointerup', { x: at.x + 40, y: at.y });
+    expect(seen).toEqual(['down', 'move dragging', 'up dragging']);
+    expect(store.getState().camera).toEqual(camera);
+    expect(store.getState().selection).toBeNull();
+    expect(store.getState().drafts['bed-0']).toMatchObject({ x: 50 });
+  });
+
+  it('a taken finger that does not drag is still a tap', () => {
+    const { tools } = tool();
+    const { store, surface } = show({ tools });
+    act(() => store.getState().setTool('drag'));
+    tap(store, surface, { x: 150, y: 360 });
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+  });
+
+  it('a second finger takes the drag back for a pinch', () => {
+    const { seen, tools } = tool();
+    const { store, surface } = show({ tools });
+    act(() => store.getState().setTool('drag'));
+    const { zoom } = store.getState().camera;
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    point(surface, 'pointerdown', at, 1);
+    point(surface, 'pointerdown', { x: at.x + 50, y: at.y }, 2);
+    expect(seen).toEqual(['down', 'cancel']);
+    point(surface, 'pointermove', { x: at.x + 150, y: at.y }, 2);
+    clock += 500;
+    point(surface, 'pointerup', { x: at.x + 150, y: at.y }, 2);
+    point(surface, 'pointerup', at, 1);
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 2);
+  });
+
+  it('a finger that rests before it drags is still a drag, unless the tool wants a long press', () => {
+    vi.useFakeTimers();
+    const rest = (over: Partial<MapTool>) => {
+      const { seen, tools } = tool(over);
+      const { store, surface, unmount } = show({ tools });
+      act(() => store.getState().setTool('drag'));
+      const at = store.getState().toScreen({ x: 150, y: 360 });
+      point(surface, 'pointerdown', at);
+      act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 10));
+      point(surface, 'pointermove', { x: at.x + 40, y: at.y });
+      point(surface, 'pointerup', { x: at.x + 40, y: at.y });
+      unmount();
+      return seen;
+    };
+    expect(rest({})).toEqual(['down', 'move dragging', 'up dragging']);
+    expect(rest({ onLongPress: () => true })).toEqual(['down', 'cancel']);
+  });
+
+  it('a tool can use taps and keys itself, quick ones too', () => {
+    const onTap = vi.fn(() => true);
+    const onKey = vi.fn((e: KeyboardEvent) => e.key === 'ArrowLeft');
+    const { store, surface } = show({
+      tools: [{ id: 't', order: 1, isActive: () => true, onTap, onKey }],
+    });
+    const { camera } = store.getState();
+    tap(store, surface, { x: 150, y: 360 });
+    clock -= 1000; // the second follows at once
+    tap(store, surface, { x: 150, y: 360 });
+    expect(onTap).toHaveBeenCalledTimes(2);
+    expect(store.getState().selection).toBeNull();
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expect(store.getState().camera).toBe(camera);
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(store.getState().camera).not.toBe(camera);
+  });
+});

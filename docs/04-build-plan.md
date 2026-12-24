@@ -97,7 +97,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
 - The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
@@ -239,7 +239,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17 in the UI.
 
-**Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region). **Needs:** D4, C1 (first PR), M1.
+**Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region, a `mapSources` item that says what grows where). **Needs:** D4, C1 (first PR), M1.
 
 **Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
 
@@ -254,7 +254,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** the bed's operating panel. Delivers R2, R3, R5 in the UI.
 
-**Owns:** `src/features/bed/` (sheet peek content; Water, Condition, Rotation and Bed settings sections; the "Watered" and "Condition" sheet actions; the tree sheet's size and influence section). **Needs:** D3, D5, D2, M1. It does not need U1: "Plant" and the growing list arrive through extension points.
+**Owns:** `src/features/bed/` (sheet peek content; Water, Condition, Rotation and Bed settings sections; the "Watered" and "Condition" sheet actions; the tree sheet's size and influence section; a `mapSources` item for each bed's moisture and condition). **Needs:** D3, D5, D2, M1. It does not need U1: "Plant" and the growing list arrive through extension points.
 
 **Scope:** 02 §3.5 and §4.3: Watered with amount options; 14-day water chart with rain, watering and soil water (follow the `dataviz` guidance: one chart, direct labels, not colour alone); the reason sentence built from `reasons`; soil check; rain-gauge entry; condition chips and ledger; rotation strip; bed settings.
 
