@@ -12,13 +12,14 @@ This is a personal, phone-first allotment planner built by several AI threads in
 ## Commands
 
 - `npm run dev`: local dev server
-- `npm run check`: Biome, `tsc --noEmit`, Vitest. Must pass before opening a PR.
-- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Run it before every push, because each red run sends the owner an email.
-- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project.
+- `npm run check`: Biome, `tsc --noEmit`, Vitest. Run it before every push.
+- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Before a push, run the files that the change touches.
+- `npm run validate -- <number of the PR>`: all of it, on the PR merged with the latest `main`, in a clean folder. It takes about five minutes, so allow it ten, and posts the result on the PR. GitHub runs no tests on a PR, so nothing is merged without this (`docs/04-build-plan.md` section 2.2).
+- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project. `validate` does it by itself.
 - `npm run build`: production build into `dist/`
 - `npm run preview`: serves the build under `/allotment-planner/`, as GitHub Pages does
 - `npm run format`: fixes formatting and import order
-- `npm run privacy`: looks for coordinates, postcodes and denylisted terms (CI runs it on every PR)
+- `npm run privacy`: looks for coordinates, postcodes and denylisted terms. Run it before every push, because what is pushed is public.
 
 ## Hard rules
 
@@ -41,6 +42,6 @@ This is a personal, phone-first allotment planner built by several AI threads in
 
 - Small PRs, rebased on `main`, squash-merged.
 - The description lists the requirement ids delivered, the package's acceptance criteria with evidence, phone-size screenshots for anything visible, and the preview link.
-- The author never reviews or merges their own PR. An independent reviewer agent with fresh context does (see `docs/04-build-plan.md` section 2.2).
+- The author never reviews their own PR. A feature gets one full review by an independent agent with fresh context, then a short check of the fixes. A small tweak gets none, only the tests (see `docs/04-build-plan.md` section 2.2).
 - Never skip or disable a test to get a green check.
 - If these docs are wrong, fix them in the same PR.
