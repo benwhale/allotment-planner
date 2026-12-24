@@ -170,6 +170,7 @@ export default {
     baseC: 4.4,
     gddToMaturity: [650, 990],
   },
+  observeHeight: true,
   seedLifeYears: [2, 3],
   varieties: [
     {
@@ -285,6 +286,7 @@ export default {
     'https://www.kingsseeds.com/30321-pea-hurst-green-shaft',
     'https://www.kingsseeds.com/30325-Pea-Alderman-PPP-APisum-sativum-BGB40557-Clot-pkt-DGB',
     'https://www.kingsseeds.com/30360-pea-terrain',
+    'https://www.pgro.org/downloads/TU46-ViningPea-GrowthandHarvest.pdf',
   ],
   quality: 'reviewed',
 } satisfies Crop;

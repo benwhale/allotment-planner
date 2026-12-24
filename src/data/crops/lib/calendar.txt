@@ -232,7 +232,7 @@ apple                      James Grieve               1 Sep'30 to 25 Sep'30   1 
 apple                      Egremont Russet            20 Sep'30 to 15 Oct'30  20 Sep'30 to 15 Oct'30
 apple                      Sunset                     20 Sep'30 to 15 Oct'30  20 Sep'30 to 15 Oct'30
 apple                      Bramley's Seedling         1 Oct'30 to 31 Oct'30   1 Oct'30 to 31 Oct'30
-apple                      Fiesta                     1 Oct'30 to 28 Oct'30   1 Oct'30 to 28 Oct'30
+apple                      Fiesta                     22 Sep'30 to 20 Oct'30  22 Sep'30 to 20 Oct'30
 apple                      Grenadier                  10 Aug'30 to 1 Sep'30   10 Aug'30 to 1 Sep'30
 apple                      Katy                       1 Sep'30 to 20 Sep'30   1 Sep'30 to 20 Sep'30
 apple                      Worcester Pearmain         1 Sep'30 to 25 Sep'30   1 Sep'30 to 25 Sep'30
@@ -400,7 +400,7 @@ plum                       Czar                       28 Jul'31 to 20 Aug'31  28
 plum                       Opal                       25 Jul'31 to 15 Aug'31  25 Jul'31 to 15 Aug'31
 plum                       Marjorie's Seedling        15 Sep'31 to 8 Oct'31   15 Sep'31 to 8 Oct'31
 plum                       Oullins Gage               10 Aug'31 to 31 Aug'31  10 Aug'31 to 31 Aug'31
-plum                       Cambridge Gage             25 Aug'31 to 15 Sep'31  25 Aug'31 to 15 Sep'31
+plum                       Cambridge Gage             18 Aug'31 to 10 Sep'31  18 Aug'31 to 10 Sep'31
 plum                       Blue Tit                   10 Aug'31 to 31 Aug'31  10 Aug'31 to 31 Aug'31
 plum                       Avalon                     20 Aug'31 to 10 Sep'31  20 Aug'31 to 10 Sep'31
 plum                       Jubilee                    20 Aug'31 to 15 Sep'31  20 Aug'31 to 15 Sep'31

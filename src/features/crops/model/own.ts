@@ -1,10 +1,64 @@
 /** Crops and varieties of the user's own, made from what the back of a seed packet says. */
-import { daysBetween, yearOf } from '@/domain/dates';
-import { firstStage, isPerennial, plantingAgeDays, startWindow } from '@/domain/schedule';
+import { addWeeks, daysBetween, onYear, yearOf } from '@/domain/dates';
+import { formatAbout } from '@/domain/reasons';
+import {
+  firstStage,
+  isPerennial,
+  plantingAgeDays,
+  resolveMethod,
+  startWindow,
+} from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, ISODate, Variety } from '@/domain/types';
 import { datesOf, inMonths, monthsIn, monthsOf, spellsOf, yearlyWindow } from './months';
-import { type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
+import { faultsOf, type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
 import { capital } from './words';
+
+/** No crop that is grown afresh takes longer than this from its first day to its first picking. */
+const LONGEST_SEASON_DAYS = 400;
+const A_WEEK_DAYS = 7;
+
+type Notes = Partial<Record<keyof Packet, string>>;
+
+/** What cannot be saved as it is, by field, and what the form says below a field that can. */
+export function checkPacket(
+  packet: Packet,
+  like: Crop,
+  frost: FrostDates,
+): { faults: Notes; hints: Notes } {
+  const faults = faultsOf(packet, like);
+  const hints: Notes = {};
+  const crop = cropFrom(packet, like, 'own', frost);
+  const year = yearOf(frost.lastSafe);
+  const isYearly = !isPerennial(crop);
+  if (packet.picking.length === 0 && crop.methods.length > 0) {
+    hints.picking = isYearly
+      ? 'Left empty, it is worked out from the day it was started.'
+      : 'Left empty, it is picked when the crop that it grows like is.';
+  }
+  for (const method of crop.methods) {
+    const plan = resolveMethod({ crop, method }, frost, year);
+    const start = plan[firstStage(method)];
+    const { plantOut, firstHarvest } = plan;
+    const typed = plantOutTyped(method, frost, year);
+    if (typed && plantOut && daysBetween(typed, plantOut.from) > A_WEEK_DAYS) {
+      hints.planting = `Frost can harm it, so your plan has it out from ${formatAbout(plantOut.from)}.`;
+    } else if (!typed && method.weeksToTransplant) {
+      hints.planting = `Left empty, it is planted out at about ${method.weeksToTransplant} weeks old.`;
+    }
+    const wait = isYearly && start && firstHarvest && daysBetween(start.from, firstHarvest.from);
+    if (wait && wait > LONGEST_SEASON_DAYS) {
+      faults.picking ??= 'It cannot be ready that early in the year. Start with a later month.';
+    }
+  }
+  return { faults, hints };
+}
+
+/** The first day on which the packet has it planted. */
+function plantOutTyped(method: CropMethod, frost: FrostDates, year: number): ISODate | undefined {
+  if (method.plantOutWeeks) return addWeeks(frost.lastSafe, method.plantOutWeeks[0]);
+  const isPlanted = firstStage(method) === 'plantOut';
+  return isPlanted && method.sowDates ? onYear(method.sowDates[0], year) : undefined;
+}
 
 /** A crop of the user's own. What the packet leaves out is taken from the crop that it is like. */
 export function cropFrom(packet: Packet, like: Crop, id: string, frost: FrostDates): Crop {
@@ -101,8 +155,11 @@ function idsFor(
 ): (MethodId | undefined)[] {
   const ids: (MethodId | undefined)[] = ways.map(() => undefined);
   const pairs = kin.flatMap((method) => {
-    const window = startWindow({ crop: like, method }, frost, yearOf(frost.lastSafe));
-    const [spell = [1, 12]] = spellsOf(monthsIn(window));
+    // As it was typed, for a crop that is changed. Its plan can start later, because of frost.
+    const months = method.sowDates
+      ? monthsOf(method.sowDates)
+      : monthsIn(startWindow({ crop: like, method }, frost, yearOf(frost.lastSafe)));
+    const [spell = [1, 12]] = spellsOf(months);
     return ways.map((way, i) => ({
       i,
       id: method.id,
@@ -155,13 +212,13 @@ function movingOut(
 const defined = <T extends object>(record: { [K in keyof T]: T[K] | undefined }): T =>
   Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
 
-/** An id for a name that nothing has yet: 'oca', or 'oca-2'. */
+/** An id for a name that nothing has yet: 'oca', or 'oca-2'. '/crops/new' is the form's address. */
 export function idFor(name: string, isTaken: (id: string) => boolean): string {
   const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const slug = plain.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'own';
   for (let n = 1; ; n++) {
     const id = n === 1 ? slug : `${slug}-${n}`;
-    if (!isTaken(id)) return id;
+    if (id !== 'new' && !isTaken(id)) return id;
   }
 }
 

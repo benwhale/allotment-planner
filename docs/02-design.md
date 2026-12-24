@@ -21,7 +21,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/seeds`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/seeds`, `#/settings`. `#/crops` leads to `#/plan/crops`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -169,7 +169,7 @@ The evidence and the per-crop numbers are in [`research/10-growth-stages-and-har
 - **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap logs it today; the date can be changed.
 - **How much of the crop**, only where it matters: tops fallen (some, about half, most), seedlings up (patchy, most).
 - **"How is it doing?"** Behind, On track, Ahead.
-- **"How tall?"** Offered only for crops where height says something (peas, beans, broad beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
+- **"How tall?"** Offered only for crops where height says something (peas, broad beans, runner beans, climbing French beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
 - Optional photo and note. Photos sit on the planting's timeline so that next year can be compared with this one.
 
 The app also asks at the right moment, as a Today job: "Are the broad beans flowering yet?" with **Yes**, **Not yet** and **Skip**. "Not yet" is recorded and moves the forecast, so the answer is never wasted. Limits: one prompt per planting per week, two prompts a day at most, only inside the window when the milestone is expected, and never a leaf count or a growth-stage code.

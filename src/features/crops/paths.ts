@@ -41,7 +41,7 @@ export function useLeave() {
   return (pages: number, instead: string) => {
     // The router numbers the pages that it has shown, from 0.
     const { idx = 0 } = (window.history.state ?? {}) as { idx?: number };
-    if (idx >= pages) navigate(-pages);
+    if (pages > 0 && idx >= pages) navigate(-pages);
     else navigate(instead, { replace: true });
   };
 }
