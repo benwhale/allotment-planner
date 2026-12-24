@@ -4,7 +4,7 @@
  */
 import { defineTexture } from './tile';
 
-/** A dressing of compost: an even, fine, dark stipple. */
+/** A dressing of compost: an even, fine stipple, dark with paler crumbs. */
 export const mulchCompost = defineTexture({
   key: 'mulchCompost',
   name: 'Compost mulch',
@@ -12,7 +12,7 @@ export const mulchCompost = defineTexture({
   sizeCm: 120,
   paint(t) {
     t.dots('earthDeep', 'light', 8, 0.9);
-    t.dots('earthDeep', 'fine', 8, 0.7);
+    t.dots('earthLight', 'fine', 8, 0.7);
   },
 });
 
@@ -35,12 +35,12 @@ export const mulchWoodchip = defineTexture({
   base: 'soil',
   sizeCm: 120,
   paint(t) {
+    t.dashes('woodDeep', 'light', 5, [3, 6], 0.7);
     t.dashes('woodchip', 'light', 6, [4, 7]);
-    t.dashes('woodLight', 'light', 5, [3, 6], 0.7);
   },
 });
 
-/** Woven weed-control fabric: a close square weave. */
+/** Woven weed-control fabric: a close square weave, with the pale marker lines woven into it. */
 export const membrane = defineTexture({
   key: 'membrane',
   name: 'Membrane',
@@ -49,5 +49,6 @@ export const membrane = defineTexture({
   paint(t) {
     t.ruled('pitch', 'fine', 8, 0);
     t.ruled('pitch', 'fine', 8, 90);
+    t.ruled('stoneDeep', 'hair', 40, 90);
   },
 });

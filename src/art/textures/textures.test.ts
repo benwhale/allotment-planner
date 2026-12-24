@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commandCount } from '../core/art';
-import { isPaint, STROKE } from '../style';
+import { contrast } from '../core/contrast';
+import { isPaint, paintHex, STROKE, THEMES } from '../style';
 import {
   bedGround,
   coverTexture,
@@ -76,6 +77,29 @@ describe('the ground of a bed', () => {
     expect(bedGround({ manured: true, mulch: 'woodchip' }).marks).toEqual(['mulchWoodchip']);
     expect(bedGround({ mulch: 'none' }).marks).toEqual(['soil']);
     expect(bedGround({ mulch: 'compost', weedy: true }).marks).toEqual(['mulchCompost', 'weedy']);
+  });
+
+  it('shows every dressing on every soil: one of its inks is 1.9 to 1 or more', () => {
+    const dressings = [
+      'manured',
+      'weedy',
+      'mulchCompost',
+      'mulchStraw',
+      'mulchWoodchip',
+      'membrane',
+    ];
+    for (const key of dressings as (typeof TEXTURE_KEYS)[number][]) {
+      for (const theme of THEMES) {
+        for (const soil of ['soilWet', 'soil', 'soilDry'] as const) {
+          const best = Math.max(
+            ...textures[key].art.layers.map((l) =>
+              contrast(paintHex(l.stroke ?? 'soil', theme), paintHex(soil, theme)),
+            ),
+          );
+          expect([key, theme, soil, best >= 1.9]).toEqual([key, theme, soil, true]);
+        }
+      }
+    }
   });
 
   it('gives every surface, a hedge and a pond their own colour and marks', () => {

@@ -96,6 +96,7 @@ const polytunnel: Draw = (s) => {
   s.dashed('plate', 'fine', 'stitch', (p) =>
     s.run(p, -long / 2, (sunSide * short) / 6, long / 2, (sunSide * short) / 6),
   );
+  s.stroke('plate', 'light', (p) => s.trace(p, -2));
   s.key((p) => s.trace(p));
 };
 

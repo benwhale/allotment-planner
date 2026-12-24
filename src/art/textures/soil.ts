@@ -91,9 +91,11 @@ function cracks(t: Tile) {
         const x = (t.size / count) * (n + first + t.rand.around(0, 0.22));
         const [top, bottom] = [along(row, x), along(row + 1, x)];
         const lean = t.rand.around(0, 6);
-        // Drawn again one tile up where it runs off the bottom, and one across off the side.
+        // Drawn again one tile up where it runs off the bottom, and one across near a side.
+        const reach = Math.abs(lean) + 2;
+        const shifts = x > t.size - reach ? [0, -t.size] : x < reach ? [0, t.size] : [0];
         for (const lift of bottom > t.size ? [0, -t.size] : [0]) {
-          for (const shift of x > t.size ? [-t.size] : [0]) {
+          for (const shift of shifts) {
             p.polyline([
               [x + shift, top + lift],
               [x + shift + lean, (top + bottom) / 2 + lift],
@@ -110,7 +112,7 @@ function cracks(t: Tile) {
 export const manured = defineTexture({
   key: 'manured',
   name: 'Manured',
-  base: 'soilManured',
+  base: 'soil',
   sizeCm: 140,
   paint(t) {
     t.dots('earthDeep', 'mid', 5, 0.85);

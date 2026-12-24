@@ -12,14 +12,36 @@ export function textureFill(key: TextureKey): string {
   return `url(#${textureId(key)})`;
 }
 
+/** The textures that belong to the plot and not to the eye: these go round with the map. */
+const TURNS_WITH_MAP: readonly TextureKey[] = ['paving'];
+
 /**
  * One texture as a pattern, in world centimetres. The browser draws the tile once and repeats
  * it, however many shapes wear it. Give `image` to use a picture of the tile instead of its paths.
+ *
+ * A tile has an up: grass grows up the screen, and glints and ripples lie level. `turnDeg` is how
+ * far the map is turned, and the tile is turned back by it, as the plants are.
  */
-export function TexturePattern({ texture: key, image }: { texture: TextureKey; image?: string }) {
+export function TexturePattern({
+  texture: key,
+  image,
+  turnDeg = 0,
+}: {
+  texture: TextureKey;
+  image?: string;
+  turnDeg?: number;
+}) {
   const { sizeCm: size, art } = textures[key];
+  // Slabs are laid with the plot and turn with it. Every other tile is turned back.
+  const turn = TURNS_WITH_MAP.includes(key) ? 0 : turnDeg;
   return (
-    <pattern id={textureId(key)} patternUnits="userSpaceOnUse" width={size} height={size}>
+    <pattern
+      id={textureId(key)}
+      patternUnits="userSpaceOnUse"
+      width={size}
+      height={size}
+      patternTransform={turn ? `rotate(${-turn})` : undefined}
+    >
       {image ? (
         <image href={image} width={size} height={size} preserveAspectRatio="none" />
       ) : (
@@ -30,11 +52,17 @@ export function TexturePattern({ texture: key, image }: { texture: TextureKey; i
 }
 
 /** The patterns of every texture, or of the ones named. Render it once inside the map's `<defs>`. */
-export function TextureDefs({ only = TEXTURE_KEYS }: { only?: readonly TextureKey[] }) {
+export function TextureDefs({
+  only = TEXTURE_KEYS,
+  turnDeg = 0,
+}: {
+  only?: readonly TextureKey[];
+  turnDeg?: number;
+}) {
   return (
     <>
       {only.map((key) => (
-        <TexturePattern key={key} texture={key} />
+        <TexturePattern key={key} texture={key} turnDeg={turnDeg} />
       ))}
     </>
   );

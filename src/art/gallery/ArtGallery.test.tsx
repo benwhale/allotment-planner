@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { GlyphKeySchema, StructureSchema } from '@/domain/types';
 import { glyphFor } from '../glyphs';
+import { TextureDefs } from '../react/Textures';
 import { TEXTURE_KEYS } from '../textures';
 import { CANOPY_STATES } from '../trees/canopy';
 import { ArtGallery, BedStrip } from './ArtGallery';
@@ -61,6 +62,25 @@ describe('the art gallery', () => {
     expect(screen.getByRole('img', { name: 'Water butt, a third full' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Under mesh, water today' })).toBeTruthy();
     expect(container.querySelector('filter')).toBeNull();
+  });
+
+  it('turns every tile back when the map is turned, but lets paving go round with the plot', () => {
+    const { container } = render(
+      <svg role="img" aria-label="Patterns">
+        <TextureDefs turnDeg={90} />
+      </svg>,
+    );
+    const turn = (id: string) =>
+      container.querySelector(`#${id}`)?.getAttribute('patternTransform') ?? null;
+    expect(turn('art-grass')).toBe('rotate(-90)');
+    expect(turn('art-soil-wet')).toBe('rotate(-90)');
+    expect(turn('art-paving')).toBeNull();
+    const still = render(
+      <svg role="img" aria-label="Patterns">
+        <TextureDefs only={['water']} />
+      </svg>,
+    );
+    expect(still.container.querySelector('pattern')?.hasAttribute('patternTransform')).toBe(false);
   });
 
   it('never shows chard with the root of a beetroot', () => {

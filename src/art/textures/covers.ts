@@ -4,14 +4,19 @@
  */
 import { defineTexture } from './tile';
 
-/** Horticultural fleece: level rows of stitches. */
+/**
+ * Horticultural fleece: short slanting stitches. Level dashes would run along the rows of a crop
+ * and read as a planting that is not there yet.
+ */
 export const fleece = defineTexture({
   key: 'fleece',
   name: 'Fleece',
   base: 'soil',
   sizeCm: 96,
   paint(t) {
-    t.ruled('plate', 'fine', 12, 0, 'stitch');
+    t.marks('plate', 'fine', t.places(8, 1, 0), 5, (p, at) => {
+      p.line(at.x - 2.5, at.y + 2.5, at.x + 2.5, at.y - 2.5);
+    });
   },
 });
 

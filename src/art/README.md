@@ -178,12 +178,12 @@ can change with its water without another tile, and "textures off" is leaving th
 import { bedGround, coverTexture, paintCss, surfaceGround, TextureDefs, textureFill } from '@/art';
 
 // Once, inside the map's <defs>: one <pattern> for each texture, in world centimetres.
-<TextureDefs />;
+<TextureDefs turnDeg={mapTurnDeg} />;
 
 // A path, a lawn or the plot itself: { base: 'grass', marks: ['grass'] }.
 const ground = surfaceGround(area.surface);
 // A bed, from its look on the day: { base: 'soilWet', marks: ['mulchStraw', 'weedy'] }.
-const bed = bedGround({ moisture, manured, weedy, mulch });
+const soil = bedGround({ moisture, manured, weedy, mulch });
 
 // The flat colour first, then the same outline again for each texture.
 <path d={d} fill={paintCss(bed.base)} />;
@@ -192,7 +192,7 @@ const bed = bedGround({ moisture, manured, weedy, mulch });
 }
 
 // A cover is a hatch in the plate colour, laid over the crops.
-const cover = coverTexture(bed.cover);
+const cover = coverTexture(look.cover ?? bed.cover);
 {
   cover && <path d={d} fill={textureFill(cover)} />;
 }
@@ -204,7 +204,9 @@ const cover = coverTexture(bed.cover);
   manure, or else the soil's own: crumbs, a sheen when wet, cracks when it needs water. Weeds come
   up through all of them.
 - **`hedgeGround` and `pondGround`** are the scallops of a hedge and the ripples of a pond.
-- **A pattern carries no light**, so it may turn with the map.
+- **A tile has an up.** Grass grows up the screen, and glints and ripples lie level. So when the
+  map is turned, give `<TextureDefs turnDeg={mapTurnDeg} />` and each tile is turned back, as the
+  plants are. Paving alone goes round with the plot.
 - **Leave the marks out when the map is zoomed far out.** Under about a third of a pixel to the
   centimetre they are too small to see and only cost time. The flat colour alone is right there.
 - `<TexturePattern image={…}>` takes a picture of the tile in place of its paths, should a browser
@@ -242,7 +244,8 @@ const art = drawStructure(structure, mapTurnDeg);
 `drawCanopy(state, seed, accent)` draws the canopy of a `Tree` on the map in one of
 `CANOPY_STATES`: bare, blossom, leaf, fruit, autumn. It is in the same box as the `tree` glyph and
 has no shadow, because the map shows a canopy see-through. The same seed gives the same outline in
-every state. `canopyStateOn(date, evergreen)` says about which state a fruit tree is in.
+every state. `canopyStateOn(date, { evergreen, bears })` says about which state a tree is in. Give
+`bears: false` for a tree with no `cropId`, which then has neither blossom nor fruit.
 
 ## Adding a glyph
 
