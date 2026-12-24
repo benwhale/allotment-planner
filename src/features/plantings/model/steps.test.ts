@@ -206,6 +206,11 @@ describe('the step to tick next', () => {
 
 describe('moving a step', () => {
   const today = '2027-01-05';
+  const only = (day: string) => ({ from: day, to: day });
+  const problemOf = (grown: Grown, step: Step, day: string, now: string) => {
+    const change = editWindow(grown.planting, step.stage as MovableStage, only(day), grown.ctx);
+    return planProblem(grown, step, day, change, now);
+  };
 
   it('works for what is still to come, but not for what follows from the other steps', () => {
     const sown = aGrown('2027-03-10', leek, { actual: { sowIndoors: '2027-02-20' } });
@@ -220,11 +225,34 @@ describe('moving a step', () => {
 
   it('refuses a day that has gone by, unless that is the plan as it stands', () => {
     const late = '2027-03-20';
-    const step = stepOf(aGrown(late), late, 'sowIndoors');
+    const grown = aGrown(late);
+    const step = stepOf(grown, late, 'sowIndoors');
     expect(step.window.from < late).toBe(true);
-    expect(planProblem(step, step.window.from, late)).toBeUndefined();
-    expect(planProblem(step, '2027-03-19', late)).toContain('gone by');
-    expect(planProblem(step, late, late)).toBeUndefined();
+    expect(problemOf(grown, step, step.window.from, late)).toBeUndefined();
+    expect(problemOf(grown, step, '2027-03-19', late)).toContain('gone by');
+    expect(problemOf(grown, step, late, late)).toBeUndefined();
+  });
+
+  it.each([
+    ['planted', { plantOut: '2025-03-10' }],
+    ['always there', {}],
+  ])('refuses a season that comes after the clearing of what was %s', (_, actual) => {
+    const stays = aGrown(today, rhubarb, { plan: {}, actual });
+    const goes = aGrown(today, rhubarb, toBeCleared('2027-10-01', rhubarb, actual));
+    const says = (grown: Grown, day: string) =>
+      problemOf(grown, stepOf(grown, today, 'firstHarvest'), day, today);
+    // It is pulled until mid July, so these are for the season of 2028.
+    for (const day of ['2027-09-01', '2028-06-10']) {
+      expect(says(stays, day)).toBeUndefined();
+      expect(says(goes, day)).toBe(
+        'The ground is cleared on Fri 1 Oct, before that season. Change that day first.',
+      );
+    }
+    for (const day of ['2027-04-20', '2027-07-01']) expect(says(goes, day)).toBeUndefined();
+    // The other way round it is up to the user: the season gives way to the day for clearing.
+    const put = editWindow(goes.planting, 'firstHarvest', only('2027-07-01'), goes.ctx);
+    const late = aGrown(today, rhubarb, { ...put, actual });
+    expect(problemOf(late, stepOf(late, today, 'clear'), '2027-02-01', today)).toBeUndefined();
   });
 
   it('offers the suggested date again for a step that follows from others', () => {
@@ -276,14 +304,15 @@ describe('moving a step', () => {
   it('says what a date does to the season of what is picked every year', () => {
     const grown = aGrown(today, rhubarb, { plan: {}, actual: { plantOut: '2024-03-10' } });
     const says = (stage: MovableStage, day: string) => {
-      const change = editWindow(grown.planting, stage, { from: day, to: day }, grown.ctx);
-      return effectWords(grown, change, today);
+      return effectWords(grown, editWindow(grown.planting, stage, only(day), grown.ctx), today);
     };
     expect(says('firstHarvest', '2027-05-10')).toBe('The season is then early May to mid Jul.');
     // It cannot start before there is anything to pull.
     expect(says('firstHarvest', '2027-02-10')).toBe('The season is then early Apr to mid Jul.');
     expect(says('clear', '2027-06-10')).toBe('The season is then early Apr to early Jun.');
-    expect(says('clear', '2027-03-01')).toBe('Nothing to pull before then.');
+    expect(says('clear', '2027-03-01')).toBe(
+      'Nothing to pull before the ground is cleared on Mon 1 Mar.',
+    );
   });
 
   it('takes along the later sowings that wait for the same step', () => {

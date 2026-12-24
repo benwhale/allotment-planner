@@ -176,8 +176,9 @@ export function effectWords(grown: Grown, change: Change, today: ISODate): strin
   if (isPerennial(crop)) {
     if (expectation.get('clear')?.state === 'done') return undefined;
     const season = seasonAhead(expectation, { ...ctx, today });
-    if (!season) return `Nothing to ${verb} before then.`;
-    return `The season is then ${windowWords('firstHarvest', season, today)}.`;
+    if (season) return `The season is then ${windowWords('firstHarvest', season, today)}.`;
+    const gone = expectation.get('clear')?.due.from;
+    return gone && `Nothing to ${verb} before the ground is cleared ${onWords(gone, today)}.`;
   }
   const first = expectation.get('firstHarvest');
   if (!first || first.state === 'done' || first.expected.from <= today) return undefined;
@@ -185,10 +186,22 @@ export function effectWords(grown: Grown, change: Change, today: ISODate): strin
 }
 
 /** What is wrong with a new date for a step that is still to come, or nothing. */
-export const planProblem = (step: Step, from: ISODate, today: ISODate): string | undefined =>
-  from < today && from !== step.window.from
-    ? 'That day has gone by. If you did it then, tap “It’s done”.'
-    : undefined;
+export function planProblem(
+  grown: Grown,
+  step: Step,
+  from: ISODate,
+  change: Change,
+  today: ISODate,
+): string | undefined {
+  if (from < today && from !== step.window.from) {
+    return 'That day has gone by. If you did it then, tap “It’s done”.';
+  }
+  // What crops every year is not picked again once it is to be cleared before that season, and
+  // then the step would be gone from the list.
+  const gone = grown.expectation.get('clear')?.due.from;
+  if (!gone || startAfter(grown, change, step.stage, today)) return undefined;
+  return `The ground is cleared ${onWords(gone, today)}, before that season. Change that day first.`;
+}
 
 /** What is wrong with a date for something that was done, or nothing. */
 export function dateProblem(

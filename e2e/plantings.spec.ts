@@ -144,11 +144,22 @@ test('what is picked every year stays until it is cleared', async ({ page }) => 
   await expect(page.getByText('Rhubarb planted in Mar 2019')).toBeVisible();
   await expect(page.getByText(/^Planted Mar 2019\. Start pulling from about/)).toBeVisible();
 
-  // Once it is to go before it can be picked again, nobody asks about picking it.
+  // A season that would only come after the clearing is not one to plan for.
+  const from = page.getByRole('textbox', { name: 'From' });
   await step(page, 'Clear the ground Not planned').click();
   await page.getByRole('radio', { name: 'Change the plan' }).check();
-  await page.getByLabel('From').fill('2027-01-04');
-  await expect(page.getByText('Nothing to pull before then.')).toBeVisible();
+  await from.fill('2027-10-01');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await step(page, 'Start pulling').click();
+  await from.fill('2027-09-01');
+  await expect(page.getByText(/^The ground is cleared on Fri 1 Oct, before that/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  // Once it is to go before it can be picked again, nobody asks about picking it.
+  await step(page, 'Clear the ground').click();
+  await from.fill('2027-01-04');
+  await expect(page.getByText(/^Nothing to pull before the ground is cleared/)).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Planted Mar 2019. Clear the ground from Mon 4 Jan.')).toBeVisible();
   await expect(page.getByText('Start pulling')).toHaveCount(0);

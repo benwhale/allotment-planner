@@ -105,14 +105,14 @@ function StepDialog({
 
   const move = isPlan ? movable : null;
   const isBlank = !move && !doneOn;
-  const problem = move
-    ? planProblem(step, from, today)
-    : isBlank
-      ? undefined
-      : dateProblem(grown, step.stage, doneOn, today);
   const change = move
     ? editWindow(planting, move.stage, shifted(step.window, days), ctx)
     : logStage(planting, step.stage, doneOn || null, crop);
+  const problem = move
+    ? planProblem(grown, step, from, change, today)
+    : isBlank
+      ? undefined
+      : dateProblem(grown, step.stage, doneOn, today);
   const effect = problem || isBlank ? undefined : effectWords(grown, change, today);
 
   const save = async () => {
