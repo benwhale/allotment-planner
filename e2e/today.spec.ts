@@ -1,0 +1,391 @@
+import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
+import type { MadeUpDay } from '../src/test/weather';
+import { heading, misfits, serveWeather, setLocation, sheet } from './helpers';
+
+// Requests of a page that has a service worker would not pass the test.
+test.use({ serviceWorkers: 'block' });
+
+const JUNE = '2026-06-18';
+const MAY = '2026-05-12';
+
+const at = (day: string, hour: number) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:30Z`);
+
+/** The hour of the visit, and what is special about the weather of a day. */
+interface Visit {
+  hour?: number;
+  dayOf?: (day: number) => Partial<MadeUpDay>;
+}
+
+/** Starts the app on a day of the year, as from the home screen. It has not rained for months. */
+async function visitToday(page: Page, day: string, { hour = 9, dayOf }: Visit = {}) {
+  await page.goto('about:blank');
+  await page.unrouteAll();
+  await page.clock.setFixedTime(at(day, hour));
+  await serveWeather(page, day, dayOf);
+  await page.goto('./#/today');
+}
+
+/** The first visit, to the plot that the app starts with. */
+async function openToday(page: Page, day: string, visit?: Visit) {
+  await page.clock.setFixedTime(at(day, 9));
+  await serveWeather(page, day, visit?.dayOf);
+  await setLocation(page);
+  await visitToday(page, day, visit);
+}
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const title = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 2, name, exact: true });
+const box = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true });
+/** The box of a job. Its place comes after its title. */
+const jobBox = (page: Page, job: string) =>
+  page.getByRole('checkbox', { name: new RegExp(`^Done: ${job}(,|$)`) });
+const said = (page: Page, words: string) => page.getByText(words, { exact: true });
+const jobs = (page: Page) =>
+  page
+    .getByRole('list', { name: /^(Overdue jobs|Jobs for today|Coming up this week)$/ })
+    .getByRole('listitem');
+const crops = (page: Page) =>
+  page.getByRole('list', { name: 'Ready to harvest' }).getByRole('button');
+
+/** Pulls a row aside with a finger, by so many pixels. */
+async function swipe(page: Page, browserName: string, row: Locator, by: number) {
+  // Clear of the tabs, and of what has just been said above them.
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const area = await row.boundingBox();
+  if (!area) throw new Error('Not on the page');
+  const [x, y] = [area.x + area.width / 2, area.y + area.height / 2];
+  const steps = Array.from({ length: 8 }, (_, n) => x + (by * (n + 1)) / 8);
+  if (browserName === 'chromium') {
+    const devtools = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchX?: number) =>
+      devtools.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: touchX === undefined ? [] : [{ x: touchX, y }],
+      });
+    await touch('touchStart', x);
+    for (const step of steps) await touch('touchMove', step);
+    await touch('touchEnd');
+    return;
+  }
+  // Nobody can give WebKit a touch that moves, so the page gets the events that one would cause.
+  await page.evaluate(
+    ({ x, y, steps }) => {
+      const on = document.elementFromPoint(x, y);
+      const send = (type: string, clientX: number) =>
+        on?.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            isPrimary: true,
+            pointerType: 'touch',
+            pointerId: 7,
+            clientX,
+            clientY: y,
+          }),
+        );
+      send('pointerdown', x);
+      for (const step of steps) send('pointermove', step);
+      send('pointerup', steps.at(-1) ?? x);
+    },
+    { x, y, steps },
+  );
+}
+
+test('every thirsty bed is watered with one tap after opening the app, and that can be undone', async ({
+  page,
+}) => {
+  await openToday(page, JUNE);
+  // The address that the home screen has. In summer it leads here.
+  await page.goto('about:blank');
+  await page.goto('./');
+  await button(page, 'Water all 5').tap();
+  await expect(said(page, 'Watered 5 beds')).toBeVisible();
+  await expect(box(page, 'Watered: Rhubarb bed')).toBeChecked();
+  await button(page, 'Undo').tap();
+  await expect(box(page, 'Watered: Rhubarb bed')).not.toBeChecked();
+
+  await button(page, 'Water all 5').tap();
+  await expect(title(page, 'Needs water')).toBeHidden();
+  await page.reload();
+  await expect(title(page, 'Overdue jobs')).toBeVisible();
+  await expect(title(page, 'Needs water')).toBeHidden();
+});
+
+test('beds are ticked one by one, and a second tap takes a slip back', async ({ page }) => {
+  await openToday(page, JUNE);
+  await box(page, 'Watered: Bed 8').tap();
+  await box(page, 'Watered: Bed 6').tap();
+  await box(page, 'Watered: Bed 8').tap();
+  await expect(box(page, 'Watered: Bed 8')).not.toBeChecked();
+  // What is ticked goes after a moment.
+  await expect(box(page, 'Watered: Bed 6')).toBeHidden();
+  await expect(box(page, 'Watered: Bed 8')).toBeVisible();
+  await expect(button(page, 'Water all 4')).toBeVisible();
+});
+
+test('how much the beds got can be put right', async ({ page }) => {
+  await openToday(page, JUNE);
+  await button(page, 'Water all 5').tap();
+  await button(page, 'Change amount').tap();
+  const dialog = page.getByRole('dialog', { name: 'How much did each bed get?' });
+  const total = dialog.getByRole('status');
+  const soaked = await total.innerText();
+  await dialog.getByText('Light', { exact: true }).tap();
+  await expect(total).not.toHaveText(soaked);
+  await dialog.getByRole('button', { name: 'Close' }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(said(page, 'Watered 5 beds')).toBeVisible();
+  await button(page, 'Undo').tap();
+  await expect(button(page, 'Water all 5')).toBeVisible();
+});
+
+test('a job is ticked off, and Undo brings it back', async ({ page }) => {
+  await openToday(page, JUNE);
+  const job = jobBox(page, 'Clear the purple sprouting broccoli');
+  await job.tap();
+  await expect(said(page, 'Done: clear the purple sprouting broccoli')).toBeVisible();
+  await expect(job).toBeHidden();
+  await button(page, 'Undo').tap();
+  await expect(job).not.toBeChecked();
+});
+
+test('a job can be done on another day, put off or turned down', async ({ page }) => {
+  await openToday(page, JUNE);
+  const open = (name: string) => button(page, new RegExp(`^${name}`)).tap();
+  const dialog = page.getByRole('dialog');
+
+  await open('Cut out flower stalks');
+  await expect(dialog.getByRole('heading', { name: 'Cut out flower stalks' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'On Saturday' }).tap();
+  await expect(said(page, 'Put off until Sat 20 Jun: cut out flower stalks')).toBeVisible();
+  await expect(jobs(page).filter({ hasText: 'Cut out flower stalks' })).toContainText(
+    'from Sat 20 Jun',
+  );
+
+  await open('Prune, summer only');
+  await dialog.getByRole('button', { name: 'Not needed' }).tap();
+  await expect(said(page, 'Not needed: prune, summer only')).toBeVisible();
+  await expect(jobs(page).filter({ hasText: 'Prune, summer only' })).toHaveCount(0);
+
+  await open('Clear the purple sprouting broccoli');
+  await dialog.getByRole('button', { name: 'It was on another day' }).tap();
+  await dialog.getByLabel('Done on').fill('2026-06-14');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(said(page, 'Done: clear the purple sprouting broccoli')).toBeVisible();
+});
+
+test('a handful of jobs shows at first, each with why it is there', async ({ page }) => {
+  // Someone who set the app up at Christmas, and comes back to it in July.
+  await openToday(page, '2026-12-24');
+  await visitToday(page, '2027-07-15');
+  await expect(button(page, /^Show \d+ more jobs$/)).toBeVisible();
+  const first = await jobs(page).allInnerTexts();
+  expect(first.length).toBeLessThanOrEqual(7);
+  // A title, then where and when, and then a sentence about the reason.
+  for (const row of first) expect(row).toMatch(/^.+\n+.+\. .+\.$/);
+
+  await button(page, /^Show \d+ more jobs$/).tap();
+  expect(await jobs(page).count()).toBeGreaterThan(7);
+  await button(page, 'Show fewer').tap();
+  await expect(jobs(page)).toHaveCount(first.length);
+});
+
+test('a job is pulled aside: to the right when it is done, to the left for later', async ({
+  page,
+  browserName,
+}) => {
+  await openToday(page, JUNE);
+  const done = jobs(page).filter({ hasText: 'Thin the seedlings' });
+  await swipe(page, browserName, done, 160);
+  await expect(said(page, 'Done: thin the seedlings')).toBeVisible();
+  await expect(done).toHaveCount(0);
+  const later = jobs(page).filter({ hasText: 'Cut out flower stalks' });
+  await swipe(page, browserName, later, -160);
+  await expect(said(page, 'Put off until tomorrow: cut out flower stalks')).toBeVisible();
+  await expect(later).toContainText('from tomorrow');
+  // Pulling a row is not a tap on it.
+  await expect(
+    page.getByRole('dialog', { name: 'Cut out flower stalks', exact: true }),
+  ).toBeHidden();
+});
+
+test('covering beds for the winter asks for how many, and with what', async ({ page }) => {
+  await openToday(page, '2026-11-09');
+  await jobBox(page, 'Cover 6 beds for the winter').tap();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Bed 9' }).tap();
+  await dialog.getByText('Straw', { exact: true }).tap();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(said(page, 'Done: cover 5 beds for the winter')).toBeVisible();
+  await expect(jobBox(page, 'Cover Bed 9 for the winter')).toBeVisible();
+});
+
+test('a harvest is logged in two taps', async ({ page }) => {
+  await openToday(page, JUNE);
+  await expect(crops(page)).toHaveText([/^Pull rhubarb/, /^Pick strawberries/]);
+  await crops(page).last().tap();
+  await button(page, 'Log harvest').tap();
+  await expect(said(page, 'Harvest logged: strawberries')).toBeVisible();
+  // There is nothing to pick again so soon.
+  await expect(crops(page)).toHaveText([/^Pull rhubarb/]);
+  await button(page, 'Undo').tap();
+  await expect(crops(page)).toHaveCount(2);
+});
+
+test('a job of my own is added, changed and ticked off', async ({ page }) => {
+  await openToday(page, JUNE);
+  await button(page, 'Add a job').tap();
+  await page.getByLabel('What is to be done').fill('Mend the gate');
+  await button(page, 'Save').tap();
+  await expect(jobs(page).filter({ hasText: 'Mend the gate' })).toContainText('Any time.');
+
+  await button(page, /^Mend the gate/).tap();
+  await button(page, 'Change it').tap();
+  await page.getByLabel('By when').fill('2026-06-19');
+  await button(page, 'Save').tap();
+  await expect(jobs(page).filter({ hasText: 'Mend the gate' })).toContainText('By tomorrow.');
+
+  await jobBox(page, 'Mend the gate').tap();
+  await expect(jobBox(page, 'Mend the gate')).toBeHidden();
+});
+
+/** A clear, still night with the air just above freezing, so that the ground freezes. */
+const coldNight = (day: number): Partial<MadeUpDay> =>
+  day === 0 || day === 1 ? { minC: day === 1 ? 0.4 : 5, cloudPct: 5, windKmh: 4 } : {};
+
+/** Writes down that a crop was planted out on a day. */
+async function plantedOut(page: Page, bed: string, crop: string, day: string) {
+  await page.goto('./#/plot');
+  await button(page, new RegExp(`^${bed}\\b`)).press('Enter');
+  await button(page, 'Show more').click();
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await sheet(page)
+    .getByRole('button', { name: new RegExp(`^${crop}`) })
+    .click();
+  await sheet(page).getByText('Growing now', { exact: true }).click();
+  await sheet(page).getByText('Planted out', { exact: true }).click();
+  await sheet(page).getByLabel('Planted on').fill(day);
+  await sheet(page)
+    .getByRole('button', { name: /^Add \d/ })
+    .click();
+  // Its form closes once it is saved, and says so.
+  const added = page.getByText(/ added to /);
+  await expect(added).toBeVisible();
+  await page.getByLabel('Dismiss').tap();
+  await expect(added).toBeHidden();
+  await page.goto('./#/today');
+}
+
+test('a frost is announced when something tender is out there, and only then', async ({ page }) => {
+  await openToday(page, MAY, { hour: 16, dayOf: coldNight });
+  const warning = title(page, 'Ground frost tonight');
+  await expect(title(page, 'Jobs for today')).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await plantedOut(page, 'Bed 3', 'Courgette', '2026-05-11');
+  await expect(warning).toBeVisible();
+  await expect(
+    page.getByText(/Cover the courgettes in Bed 3 with fleece before dark\.$/),
+  ).toBeVisible();
+  await button(page, 'They’re covered').tap();
+  await expect(warning).toBeHidden();
+  await button(page, 'Undo').tap();
+  await expect(warning).toBeVisible();
+});
+
+test('without a location the jobs are there, and it says what is missing', async ({ page }) => {
+  await page.clock.setFixedTime(at(JUNE, 9));
+  await page.goto('./#/today');
+  await expect(title(page, 'Where is your plot?')).toBeVisible();
+  await expect(title(page, 'Overdue jobs')).toBeVisible();
+  await expect(title(page, 'Needs water')).toBeHidden();
+  await button(page, 'Say where it is').tap();
+  await expect(heading(page, 'Settings')).toBeVisible();
+});
+
+test('without a connection it works on, and says how old its forecast is', async ({ page }) => {
+  await openToday(page, JUNE);
+  await expect(button(page, 'Water all 5')).toBeVisible();
+  await page.unrouteAll();
+  await page.route('https://*.open-meteo.com/**', (route) => route.abort());
+  await page.clock.setFixedTime(at('2026-06-19', 11));
+  await page.reload();
+  await expect(page.getByText(/This forecast is from 1 day ago\.$/)).toBeVisible();
+  await button(page, /^Water all/).tap();
+  await expect(said(page, 'Watered 5 beds')).toBeVisible();
+});
+
+test('the week ahead is a tap away', async ({ page }) => {
+  await openToday(page, JUNE, { dayOf: (day) => (day === 2 ? { rainMm: 7, rainProb: 80 } : {}) });
+  await button(page, /up to \d+ °C/).tap();
+  const days = page.getByRole('list', { name: 'The week ahead' }).getByRole('listitem');
+  await expect(days).toHaveCount(7);
+  await expect(days.first()).toContainText('Tomorrow');
+  await expect(days.nth(1)).toContainText(/Sat 20 Jun.*7 mm.*80% likely/s);
+});
+
+/** Everything that opens on top of the page, by what a tap on Today brings up. */
+const dialogs = (page: Page): Record<string, () => Promise<void>> => ({
+  week: () => button(page, /up to \d+ °C/).tap(),
+  job: () => button(page, /^Cut out flower stalks/).tap(),
+  harvest: () => crops(page).first().tap(),
+  'new-job': () => button(page, 'Add a job').tap(),
+});
+const close = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
+
+test('fits narrow phones, with every control big enough', async ({ page }) => {
+  await openToday(page, JUNE);
+  await expect(button(page, 'Water all 5')).toBeVisible();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(await misfits(page)).toEqual({ width, small: [] });
+    for (const [name, open] of Object.entries(dialogs(page))) {
+      await open();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      expect(await misfits(page), name).toEqual({ width, small: [] });
+      await close(page);
+    }
+  }
+});
+
+test.describe('pictures', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const shoot = async (page: Page, info: TestInfo, name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    for (const theme of ['light', 'dark', 'sun']) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      await page.screenshot({
+        path: `screenshots/today-${name}-${theme}-${info.project.name}.png`,
+      });
+    }
+  };
+  /** The whole page at once, with the tabs under it. */
+  const unroll = async (page: Page) => {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 390, height });
+  };
+
+  test('a dry day, and what opens on it', async ({ page }, info) => {
+    await openToday(page, JUNE);
+    await expect(button(page, 'Water all 5')).toBeVisible();
+    for (const [name, open] of Object.entries(dialogs(page))) {
+      await open();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shoot(page, info, name);
+      await close(page);
+    }
+    await unroll(page);
+    await shoot(page, info, 'dry');
+  });
+
+  test('a frost on its way', async ({ page }, info) => {
+    await openToday(page, MAY, { hour: 16, dayOf: coldNight });
+    await plantedOut(page, 'Bed 3', 'Courgette', '2026-05-11');
+    await expect(title(page, 'Ground frost tonight')).toBeVisible();
+    await unroll(page);
+    await shoot(page, info, 'frost');
+  });
+});

@@ -1,0 +1,60 @@
+/** Jobs that the user wrote down. */
+import { addDays, monthOf, yearOf } from '../dates';
+import type { CustomTask, ISODate, Task } from '../types';
+
+type Repeat = NonNullable<CustomTask['repeat']>;
+
+const every: Record<Repeat, string> = {
+  weekly: 'Every week',
+  monthly: 'Every month',
+  yearly: 'Every year',
+};
+
+/** A job without a date can be done at any time. It is given a year, so that it comes last. */
+export const ANY_TIME_DAYS = 365;
+
+export function customJobs(rows: readonly CustomTask[], today: ISODate): Task[] {
+  return rows
+    .filter((row) => row.repeat || !row.doneAt)
+    .map((row) => ({
+      // Each time that a job comes round it has a key of its own.
+      key: `custom:${row.id}${row.due ? `:${row.due}` : ''}`,
+      kind: 'custom',
+      title: row.title,
+      window: row.due
+        ? { from: row.due, to: row.due }
+        : { from: today, to: addDays(today, ANY_TIME_DAYS) },
+      ...(row.bedId && { bedId: row.bedId }),
+      reasons: row.repeat ? [{ kind: 'text', text: every[row.repeat] }] : [],
+    }));
+}
+
+/** The id of the record behind one of these jobs. Null for any other job. */
+export const customIdOf = ({ key }: Pick<Task, 'key'>): string | null =>
+  /^custom:([^:]+)/.exec(key)?.[1] ?? null;
+
+/**
+ * What to store when one is done. A job that repeats keeps to its own days: done late or early, the
+ * next is the first of them after both that day and the one it was due.
+ */
+export function customDone(
+  { due, repeat }: Pick<CustomTask, 'due' | 'repeat'>,
+  doneAt: ISODate,
+): Pick<CustomTask, 'doneAt' | 'due'> {
+  if (!repeat) return { doneAt };
+  const start = due ?? doneAt;
+  let next = start;
+  for (let n = 1; next <= start || next <= doneAt; n++) next = timesLater(start, repeat, n);
+  return { doneAt, due: next };
+}
+
+function timesLater(date: ISODate, repeat: Repeat, times: number): ISODate {
+  if (repeat === 'weekly') return addDays(date, 7 * times);
+  const months = yearOf(date) * 12 + monthOf(date) - 1 + times * (repeat === 'yearly' ? 12 : 1);
+  const firstOf = (month: number) =>
+    `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}-01`;
+  // The 31st becomes the last day of a shorter month.
+  const last = addDays(firstOf(months + 1), -1);
+  const same = `${last.slice(0, 8)}${date.slice(8)}`;
+  return same < last ? same : last;
+}

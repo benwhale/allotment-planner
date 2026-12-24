@@ -37,6 +37,17 @@ export interface OutlookOptions {
   nights?: number;
 }
 
+/**
+ * The lowest temperature of the air on the plot in the night that ends on this day, which is colder
+ * in a frost pocket than the forecast for the area says. When the hours of the night are not known,
+ * the lowest of the day stands in for it.
+ */
+export function nightLow(day: WeatherDay, frost?: FrostSettings): number {
+  const nudge = microclimates[frost?.microclimate ?? 'average'].tempC;
+  // Adding zero turns negative zero into zero, which would otherwise be shown as "-0 °C".
+  return Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10 + 0;
+}
+
 /** The nights ahead with a risk of frost, soonest first. */
 export function frostOutlook(
   days: readonly WeatherDay[],
@@ -52,9 +63,7 @@ export function frostOutlook(
 }
 
 function nightRisk(day: WeatherDay, frost: FrostSettings | undefined): FrostNight | null {
-  const nudge = microclimates[frost?.microclimate ?? 'average'].tempC;
-  // Adding zero turns negative zero into zero, which would otherwise be shown as "-0 °C".
-  const tMinC = Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10 + 0;
+  const tMinC = nightLow(day, frost);
   const { cloudPct, windKmh } = day.night ?? {};
   const clearAndStill =
     cloudPct !== undefined && windKmh !== undefined && cloudPct < CLEAR_PCT && windKmh < STILL_KMH;
