@@ -100,7 +100,7 @@ describe('what to do', () => {
       'Once ready, pick it within about 2 days, before frost comes.',
     );
     expect(pickingWords(crop('garlic'))).toBe(
-      'Once ready, lift it within about 3 weeks, and store what is sound.',
+      'Once ready, lift it within about 2 weeks, and store what is sound.',
     );
     expect(pickingWords(crop('basil'))).toBe(
       'Cut some every 10 days for about 11 weeks, or until frost comes. It grows back.',

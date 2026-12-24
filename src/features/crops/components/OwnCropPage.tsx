@@ -11,8 +11,8 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SearchField, SelectField, Stepper, TextField } from '@/ui/Fields';
 import { type Library, useIsInUse, useLibrary, useOwnCrop, useOwnVarieties } from '../data';
-import { cropFrom, idFor } from '../model/own';
-import { faultsOf, isRaised, isSeedbed, type Packet, packetOf } from '../model/packet';
+import { checkPacket, cropFrom, idFor } from '../model/own';
+import { isRaised, isSeedbed, type Packet, packetOf } from '../model/packet';
 import { CROPS, pathToCrop, pathToNewCrop, useLeave } from '../paths';
 import { deleteCrop, saveCrop } from '../writes';
 import { CropTile } from './CropTile';
@@ -85,12 +85,13 @@ function PacketForm({
   const navigate = useNavigate();
   const { state } = useLocation();
   const [packet, setPacket] = useState<Packet>(() => {
-    const given = packetOf(like, frost);
+    const given = packetOf(like, frost, row !== null);
     return row ? given : { ...given, name, notes: '' };
   });
   const [isTried, setTried] = useState(false);
   const [isSaving, setSaving] = useState(false);
-  const faults = isTried ? faultsOf(packet, like) : {};
+  const { faults, hints } = checkPacket(packet, like, frost);
+  const shown = isTried ? faults : {};
   const set = (change: Partial<Packet>) => setPacket((before) => ({ ...before, ...change }));
 
   const form = useRef<HTMLDivElement>(null);
@@ -101,7 +102,7 @@ function PacketForm({
     );
   };
   const save = async () => {
-    if (Object.keys(faultsOf(packet, like)).length > 0) return showFault();
+    if (Object.keys(faults).length > 0) return showFault();
     setSaving(true);
     const id = row?.crop.id ?? idFor(packet.name, (taken) => catalogue.crop(taken) !== undefined);
     const crop = cropFrom(packet, like, id, frost);
@@ -115,7 +116,8 @@ function PacketForm({
     <MonthsField
       label={label}
       months={packet[field]}
-      error={faults[field]}
+      hint={hints[field]}
+      error={shown[field]}
       onChange={(next) => set({ [field]: next })}
     />
   );
@@ -136,7 +138,7 @@ function PacketForm({
         value={packet.name}
         autoComplete="off"
         onChange={(e) => set({ name: e.target.value })}
-        {...(faults.name && { error: faults.name })}
+        {...(shown.name && { error: shown.name })}
       />
       {months('indoors', 'Sow indoors')}
       {months('outdoors', isSeedbed(like) ? 'Sow in a seedbed' : 'Sow outdoors')}

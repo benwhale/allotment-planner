@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue, builtInCrops } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
-import { faultsOf, isRaised, type Packet, packetOf } from './packet';
+import { faultsOf, isRaised, type Packet, packetOf, waysIn } from './packet';
 
 const frost = referenceFrost(2027);
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
@@ -78,6 +78,16 @@ describe('a packet that cannot be saved', () => {
     }
     // Sown in autumn and planted out in spring is fine.
     expect(faults({ indoors: [10, 11], planting: [3, 4], picking: [6, 7] })).toEqual({});
+  });
+
+  it('can plant out two sowings in one spell', () => {
+    const two = { indoors: [3, 4], outdoors: [5, 6], planting: [4, 5, 6, 7, 8], picking: [9, 10] };
+    const kale = crop('cavolo-nero');
+    expect(faults(two, kale)).toEqual({});
+    expect(waysIn({ ...packet, ...two }, kale).map(({ out }) => out)).toEqual([
+      [4, 8],
+      [5, 8],
+    ]);
   });
 
   it('has months that nothing leads to, which would be lost', () => {

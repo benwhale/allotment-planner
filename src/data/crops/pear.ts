@@ -137,7 +137,7 @@ export default {
       },
       {
         name: 'Cover blossom on frosty nights',
-        window: ['04-01', '05-05'],
+        window: ['04-05', '05-15'],
       },
       {
         name: 'Thin the fruit',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalogue, builtInCatalogue, builtInCrops } from '@/data/crops';
 import { nextPlan, referenceFrost, resolveMethod } from '@/domain/schedule';
 import { type Crop, CropSchema, VarietySchema } from '@/domain/types';
-import { cropFrom, idFor, varietyFaultsOf, varietyFrom, varietyPacketOf } from './own';
+import { checkPacket, cropFrom, idFor, varietyFaultsOf, varietyFrom, varietyPacketOf } from './own';
 import { type Packet, packetOf } from './packet';
 
 const frost = referenceFrost(2027);
@@ -130,9 +130,22 @@ describe('a crop from a packet', () => {
       for (const like of ['carrot', 'tomato', 'leek', 'strawberry', 'broad-bean']) {
         // A leek stands in a seedbed, so its planting out would have to follow the last sowing.
         if (like === 'leek' && packet.outdoors.length > 0) continue;
-        expect(packetOf(own(packet, like), frost), like).toEqual(packet);
+        expect(packetOf(own(packet, like), frost, true), like).toEqual(packet);
       }
     }
+  });
+
+  it('keeps empty what was left empty, and works it out from the age of the plants', () => {
+    const packet = { ...oca, indoors: [3, 4], outdoors: [5, 6], planting: [], picking: [] };
+    const made = own(packet, 'cavolo-nero');
+    expect(made.methods).toHaveLength(2);
+    for (const method of made.methods) {
+      expect(method.plantOutWeeks).toBeUndefined();
+      expect(method.harvestDates).toBeUndefined();
+    }
+    const again = packetOf(made, frost, true);
+    expect(again).toEqual(packet);
+    expect(own(again, made)).toEqual(made);
   });
 
   it('starts from any crop in the library, and is the same after a save', () => {
@@ -158,6 +171,47 @@ describe('a crop from a packet', () => {
   });
 });
 
+describe('what the form says about a packet', () => {
+  const check = (change: Partial<Packet>, like: string) =>
+    checkPacket({ ...oca, planting: [], ...change }, crop(like), frost);
+
+  it('is how the plan works out what is left empty', () => {
+    expect(check({ indoors: [3], picking: [] }, 'kale')).toEqual({
+      faults: {},
+      hints: {
+        planting: 'Left empty, it is planted out at about 6 weeks old.',
+        picking: 'Left empty, it is worked out from the day it was started.',
+      },
+    });
+    expect(check({ indoors: [3], planting: [5], picking: [7] }, 'kale').hints).toEqual({});
+  });
+
+  it('is that frost holds it back', () => {
+    const waits = 'Frost can harm it, so your plan has it out from late May.';
+    const raised = { indoors: [3], planting: [4], picking: [8, 9] };
+    expect(check(raised, 'tomato')).toEqual({ faults: {}, hints: { planting: waits } });
+    expect(check({ planting: [4], picking: [8, 9] }, 'tomato').hints).toEqual({ planting: waits });
+    // Seed potatoes lie safe in the ground.
+    expect(check({ planting: [4], picking: [8, 9] }, 'potato-maincrop').hints).toEqual({});
+  });
+
+  it('is that it cannot be ready so early', () => {
+    const packet = { indoors: [2, 3, 4], planting: [3, 4, 5], picking: [5, 6, 7] };
+    expect(check(packet, 'sweet-pepper').faults).toEqual({
+      picking: 'It cannot be ready that early in the year. Start with a later month.',
+    });
+    // What stands over winter is picked in the next spring.
+    const sprouting = { indoors: [4, 5], planting: [6, 7], picking: [2, 3, 4] };
+    expect(check(sprouting, 'purple-sprouting-broccoli').faults).toEqual({});
+  });
+
+  it('is nothing against what the library starts from', () => {
+    for (const like of builtInCrops) {
+      expect(checkPacket(packetOf(like, frost), like, frost).faults, like.id).toEqual({});
+    }
+  });
+});
+
 describe('an id', () => {
   it('is the name in plain letters, and new', () => {
     const taken = new Set(['leek', 'leek-2']);
@@ -166,6 +220,8 @@ describe('an id', () => {
     expect(idFor('Rosa Bianca (aubergine)', has)).toBe('rosa-bianca-aubergine');
     expect(idFor('Précoce d’Argenteuil', has)).toBe('precoce-d-argenteuil');
     expect(idFor('水菜', has)).toBe('own');
+    // The form has that address.
+    expect(idFor('New', has)).toBe('new-2');
   });
 });
 

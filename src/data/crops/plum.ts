@@ -62,7 +62,7 @@ export default {
       },
       {
         name: 'Protect blossom from frost',
-        window: ['03-15', '04-25'],
+        window: ['03-20', '05-15'],
         note: 'Fleece small trees overnight, and take it off by day for the bees.',
       },
       { name: 'Hang a plum moth trap', window: ['05-05', '05-31'] },
@@ -99,9 +99,14 @@ export default {
   protection: [{ type: 'fleece', why: 'Blossom opens in March and April and frost kills it' }],
   care: [],
   milestones: [
-    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [135, 185] },
-    { key: 'full-flower', label: 'In full blossom', daysToFirstHarvest: [115, 160] },
-    { key: 'fruit-set', label: 'Small green fruits', daysToFirstHarvest: [90, 130] },
+    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [120, 190] },
+    {
+      key: 'full-flower',
+      label: 'In full blossom',
+      daysToFirstHarvest: [100, 165],
+      note: 'Early varieties are nearer 100 days, damsons and late ones nearer 160.',
+    },
+    { key: 'fruit-set', label: 'Small green fruits', daysToFirstHarvest: [75, 140] },
     { key: 'colouring', label: 'Fruit changing colour', daysToFirstHarvest: [7, 21] },
   ],
   varieties: [
@@ -149,7 +154,7 @@ export default {
       name: 'Cambridge Gage',
       type: 'Gage',
       agm: true,
-      harvestDates: ['08-25', '09-15'],
+      harvestDates: ['08-18', '09-10'],
       notes: 'Needs a sunny spot, and crops better with a partner.',
     },
     {

@@ -106,14 +106,14 @@ export default {
   protection: [],
   care: [],
   milestones: [
-    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [135, 185] },
+    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [130, 200] },
     {
       key: 'full-flower',
       label: 'In full blossom',
-      daysToFirstHarvest: [110, 160],
-      note: 'Early varieties are nearer 110 days, late ones nearer 160.',
+      daysToFirstHarvest: [95, 165],
+      note: 'Early varieties are nearer 95 days, late ones nearer 165.',
     },
-    { key: 'fruit-set', label: 'Small fruits after petals fall', daysToFirstHarvest: [95, 145] },
+    { key: 'fruit-set', label: 'Small fruits after petals fall', daysToFirstHarvest: [80, 150] },
     { key: 'colouring', label: 'Fruit colouring up', daysToFirstHarvest: [10, 25] },
   ],
   varieties: [
@@ -161,7 +161,7 @@ export default {
       name: 'Fiesta',
       type: 'Eating, late',
       agm: true,
-      harvestDates: ['10-01', '10-28'],
+      harvestDates: ['09-22', '10-20'],
       notes: 'Stores well.',
     },
     {
