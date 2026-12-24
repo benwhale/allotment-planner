@@ -61,6 +61,7 @@ test('records from a file are checked, added and taken back', async ({ page }) =
   // Also after the message with its Undo has gone, and after the app was closed.
   await page.reload();
   await page.getByRole('button', { name: 'Take back what was added last' }).tap();
+  await page.getByRole('button', { name: 'Take it back' }).tap();
   await expect(page.getByText('Taken back')).toBeVisible();
   await choose(JSON.stringify(contents));
   await expect(page.getByRole('button', { name: 'Add 3 records' })).toBeVisible();

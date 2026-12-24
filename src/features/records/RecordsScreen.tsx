@@ -1,17 +1,19 @@
 import { FileInput, Undo2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { reportUndo, Screen, saved, useToday } from '@/app/shell';
-import { repo, useCatalogue, usePlot, useRows, useSetting, useUndoState } from '@/db';
+import { Screen, toastUndo, useToday } from '@/app/shell';
+import { useCatalogue, usePlot, useRows, useSetting, useUndoState } from '@/db';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
+import { ConfirmDialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
+import { Section } from '@/ui/Section';
 import { TickBox } from '@/ui/TickBox';
 import { showToast } from '@/ui/Toast';
 import { type FileProblem, type RecordsFile, readRecords } from './model/file';
 import { type Item, planRecords } from './model/plan';
 import { itemDetail, itemTitle } from './model/words';
-import { addRecords, SCOPE } from './writes';
+import { addRecords, SCOPE, type TakenBack, takeBackRecords } from './writes';
 
 const problems: Record<FileProblem, string> = {
   'not-records': 'That file has no records for this app.',
@@ -20,9 +22,24 @@ const problems: Record<FileProblem, string> = {
   damaged: 'That file is damaged, so none of it can be added.',
 };
 
+const takenBack: Record<TakenBack, { title: string; detail?: string }> = {
+  done: { title: 'Taken back' },
+  'in-use': {
+    title: 'That can’t be taken back now',
+    detail: 'You have logged something about these crops since. Remove single ones in their bed.',
+  },
+  changed: {
+    title: 'That can’t be taken back now',
+    detail: 'Some of it has changed since. Remove single records in their bed.',
+  },
+};
+
 export function RecordsScreen() {
   const [file, setFile] = useState<RecordsFile>();
+  /** Counts the files, so that each is looked through from the start. */
+  const [reading, setReading] = useState(0);
   const [error, setError] = useState<string>();
+  const [asking, setAsking] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const { canUndo } = useUndoState(SCOPE);
 
@@ -32,16 +49,22 @@ export function RecordsScreen() {
     try {
       const found = readRecords(await chosen.text());
       if (typeof found === 'string') setError(problems[found]);
-      else setFile(found);
+      else {
+        setFile(found);
+        setReading((n) => n + 1);
+      }
     } catch {
       setError('That file could not be read.');
     }
   };
 
   const takeBack = async () => {
-    const result = await repo.undo({ scope: SCOPE });
-    if (result.ok) showToast({ title: 'Taken back' });
-    else reportUndo(result);
+    setAsking(false);
+    try {
+      showToast(takenBack[await takeBackRecords()]);
+    } catch {
+      showToast({ title: 'That could not be saved', detail: 'Nothing was changed. Try again.' });
+    }
   };
 
   return (
@@ -75,11 +98,23 @@ export function RecordsScreen() {
         </p>
       )}
       {canUndo && (
-        <Button icon={Undo2} variant="secondary" onClick={() => void takeBack()}>
+        <Button icon={Undo2} variant="secondary" onClick={() => setAsking(true)}>
           Take back what was added last
         </Button>
       )}
-      {file && <Review file={file} />}
+      {file && <Review key={reading} file={file} />}
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => void takeBack()}
+        title="Take it all back?"
+        confirmLabel="Take it back"
+      >
+        <p>
+          Everything that the last file added goes, and what it took off the map comes back. What
+          you have done elsewhere in the app stays.
+        </p>
+      </ConfirmDialog>
     </Screen>
   );
 }
@@ -97,7 +132,7 @@ function useItems(file: RecordsFile): Item[] | undefined {
     () =>
       plot && beds && plantings && amendments && areas && structures && crops
         ? planRecords(file, {
-            plotId: plot.id,
+            plot,
             beds,
             plantings,
             amendments,
@@ -113,30 +148,39 @@ function useItems(file: RecordsFile): Item[] | undefined {
 function Review({ file }: { file: RecordsFile }) {
   const today = useToday();
   const unit = useSetting('lengthUnit');
+  const crops = useCatalogue()?.crop;
   const items = useItems(file);
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  /** Those that the user ticked or unticked. All are ticked at first, except the doubtful ones. */
+  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  if (!items) return <Loading />;
+  if (!items || !crops) return <Loading />;
 
   const open = items.filter((item) => item.state === 'change');
   const stuck = items.filter((item) => item.state === 'stuck');
-  const known = items.length - open.length - stuck.length;
-  const chosen = open.filter((item) => !left.has(item.key));
+  const known = items.filter((item) => item.state === 'known');
+  const isTicked = (item: (typeof open)[number]) =>
+    turned.has(item.key) === Boolean(item.isDoubtful);
+  const chosen = open.filter(isTicked);
   const groups = [...new Set(open.map((item) => item.bed))].sort((a, b) =>
     (a ?? '').localeCompare(b ?? '', 'en-GB', { numeric: true }),
   );
 
-  const choose = (key: string, isIn: boolean) => {
-    const next = new Set(left);
-    if (isIn) next.delete(key);
-    else next.add(key);
-    setLeft(next);
+  const turn = (key: string) => {
+    const next = new Set(turned);
+    if (!next.delete(key)) next.add(key);
+    setTurned(next);
   };
   const add = async () => {
     setBusy(true);
-    const changes = chosen.map((item) => item.change);
-    await saved(`Added ${plural(changes.length, 'record')}`, addRecords(changes, file.title));
-    setBusy(false);
+    try {
+      const keys = new Set(chosen.map((item) => item.key));
+      const { historyId, count } = await addRecords(file, keys, crops);
+      if (count > 0) toastUndo(`Added ${plural(count, 'record')}`, historyId);
+    } catch {
+      showToast({ title: 'That could not be saved', detail: 'Nothing was changed. Try again.' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -147,7 +191,6 @@ function Review({ file }: { file: RecordsFile }) {
           {open.length > 0
             ? 'Untick anything that is wrong. You can change the rest later in its bed.'
             : 'There is nothing left to add from this file.'}
-          {known > 0 && open.length > 0 && ` ${plural(known, 'record')} of it are there already.`}
         </p>
       </div>
       {stuck.length > 0 && (
@@ -159,7 +202,7 @@ function Review({ file }: { file: RecordsFile }) {
                 title={itemTitle(item)}
                 detail={
                   item.why === 'no-bed'
-                    ? `Your plot has no bed called ${item.bed}.`
+                    ? `Your plot has no bed called ${item.bed}. If you gave it another name, change it back for now and choose the file again.`
                     : 'The crop library does not have this crop, or this way of growing it.'
                 }
               />
@@ -178,8 +221,8 @@ function Review({ file }: { file: RecordsFile }) {
                   lead={
                     <TickBox
                       label={`Add ${itemTitle(item)}`}
-                      checked={!left.has(item.key)}
-                      onChange={(isIn) => choose(item.key, isIn)}
+                      checked={isTicked(item)}
+                      onChange={() => turn(item.key)}
                     />
                   }
                   title={itemTitle(item)}
@@ -193,6 +236,21 @@ function Review({ file }: { file: RecordsFile }) {
         <Button block disabled={busy || chosen.length === 0} onClick={() => void add()}>
           {chosen.length === 0 ? 'Nothing is ticked' : `Add ${plural(chosen.length, 'record')}`}
         </Button>
+      )}
+      {known.length > 0 && (
+        <Section title={`There already (${known.length})`}>
+          <List label="There already">
+            {known.map((item) => (
+              <ListRow
+                key={item.key}
+                title={`${item.bed ? `${item.bed}: ` : ''}${itemTitle(item)}`}
+                detail={
+                  item.table === 'gone' ? 'Not on the map any more.' : itemDetail(item, today, unit)
+                }
+              />
+            ))}
+          </List>
+        </Section>
       )}
     </>
   );

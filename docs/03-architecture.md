@@ -462,7 +462,7 @@ interface PlanAdjustment { key: string;                                // derive
   create?: { cropId: string; methodId: string; bedId: string; window?: DateWindow }[]; reasons: Reason[] }
 ```
 
-A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, only ever adds, and is checked line by line in the app before it is saved: crops, ledger lines, areas and structures, and things on the map that are not there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. All of it is one undo step in the scope `records`. Such files are private: never commit one.
+A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
 
 Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
 

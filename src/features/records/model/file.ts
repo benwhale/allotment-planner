@@ -1,6 +1,6 @@
 /**
  * A file of records to add to the plot, such as what grew in each bed last year. It names beds and
- * holds no ids, so it fits any copy of the plot. Unlike a backup, it only ever adds: see `plan.ts`.
+ * holds no ids, so it fits any copy of the plot. Unlike a backup, it replaces nothing: see `plan.ts`.
  */
 import { z } from 'zod';
 import { AmendmentSchema, AreaSchema, PlantingSchema, StructureSchema } from '@/domain/types';
@@ -62,18 +62,25 @@ const StructureEntrySchema = StructureSchema.pick({
 });
 export type StructureEntry = z.infer<typeof StructureEntrySchema>;
 
-const RecordsFileSchema = z.strictObject({
-  app: z.literal('allotment-planner'),
-  kind: z.literal('records'),
-  version: z.literal(1),
-  title: z.string().min(1),
-  plantings: z.array(PlantingEntrySchema).default([]),
-  ledger: z.array(LedgerEntrySchema).default([]),
-  areas: z.array(AreaEntrySchema).default([]),
-  structures: z.array(StructureEntrySchema).default([]),
-  /** What the map shows that is not there, by name. Never beds: they hold crops. */
-  gone: z.array(z.strictObject({ table: z.enum(['areas', 'structures']), name })).default([]),
-});
+const RecordsFileSchema = z
+  .strictObject({
+    app: z.literal('allotment-planner'),
+    kind: z.literal('records'),
+    version: z.literal(1),
+    title: z.string().min(1),
+    plantings: z.array(PlantingEntrySchema).default([]),
+    ledger: z.array(LedgerEntrySchema).default([]),
+    areas: z.array(AreaEntrySchema).default([]),
+    structures: z.array(StructureEntrySchema).default([]),
+    /** What the map shows that is not there, by name. Never beds: they hold crops. */
+    gone: z.array(z.strictObject({ table: z.enum(['areas', 'structures']), name })).default([]),
+  })
+  .refine(
+    // It would come and go each time that the file is added.
+    ({ gone, ...added }) =>
+      gone.every((g) => added[g.table].every((a) => a.name.toLowerCase() !== g.name.toLowerCase())),
+    { error: 'Something is both there and gone' },
+  );
 export type RecordsFile = z.infer<typeof RecordsFileSchema>;
 
 export type FileProblem = 'not-records' | 'backup' | 'newer' | 'damaged';
