@@ -632,6 +632,7 @@ export const PlantingSchema = stored({
    * domain/spacing whether they still stand together.
    */
   hostId: Id.optional(),
+  growItemId: Id.optional(), // the crop on the grow list that it came from, which may be gone since
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
   spacing: z
     .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
@@ -652,6 +653,37 @@ export const PlantingSchema = stored({
   notes: z.string().optional(),
 });
 export type Planting = z.infer<typeof PlantingSchema>;
+
+/**
+ * A crop on the grow list: what the owner wants to grow in a season, whether or not there is a bed
+ * for it yet. A row for each crop, so that undo and merging two devices go crop by crop. What it
+ * becomes are plantings, which name it in `growItemId`.
+ */
+export const GrowItemSchema = stored({
+  plotId: Id,
+  /**
+   * The growing season it is wanted for, as rotation counts them (docs/03 §5.6). Garlic for 2028 is
+   * planted in October 2027, and sprouting broccoli for 2027 is picked in 2028.
+   */
+  seasonYear: z.int(),
+  cropId: Kebab,
+  varietyId: Kebab.optional(),
+  varietyName: z.string().optional(),
+  seedPacketId: Id.optional(),
+  amount: z.enum(['little', 'some', 'lots']).optional(), // absent = some
+  /**
+   * When the owner wants to start it, in that season: a day, or all of a month for one who only
+   * knows that. It is the first stage of the way it is grown: sowing, or planting what is not sown.
+   * Absent = at the best time.
+   */
+  start: z.strictObject({ from: ISODateSchema, to: ISODateSchema }).optional(),
+  methodId: CropMethodSchema.shape.id.optional(), // absent = the way that suits the time
+  succession: z.boolean().optional(), // sow it again and again, to keep it coming
+}).refine((item) => !item.start || item.start.from <= item.start.to, {
+  error: 'The last day comes before the first',
+  path: ['start'],
+});
+export type GrowItem = z.infer<typeof GrowItemSchema>;
 
 export const CustomCropSchema = stored({ crop: CropSchema });
 export type CustomCrop = z.infer<typeof CustomCropSchema>;
