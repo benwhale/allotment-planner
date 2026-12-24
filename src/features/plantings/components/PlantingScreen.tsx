@@ -1,7 +1,7 @@
 import { CircleHelp, Sprout } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
-import { Screen, useToday } from '@/app/shell';
+import { Screen, saved, useToday } from '@/app/shell';
 import { useRow, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
 import type { Bed } from '@/domain/types';
@@ -18,7 +18,6 @@ import { cropLabel, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
 import { Steps } from './Steps';
 import { pathToBed, usePlantingLinks } from './use-planting-links';
-import { saved } from './use-step';
 import { VarietyDialog } from './VarietyDialog';
 
 /** One planting: how it is doing, its steps to tick off, and everything that can be changed. */
