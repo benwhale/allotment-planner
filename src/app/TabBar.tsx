@@ -2,7 +2,7 @@ import { type LucideIcon, Settings } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { cn } from '../ui/cn';
 import { JournalIcon, PlanIcon, PlotIcon, TodayIcon } from '../ui/icons';
-import { useShellStore } from './shell';
+import { useShellStore } from './store';
 
 const tabs: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/today', label: 'Today', icon: TodayIcon },
@@ -11,19 +11,21 @@ const tabs: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/journal', label: 'Journal', icon: JournalIcon },
 ];
 
-/** A bar along the bottom of a phone; a rail down the left of a wide screen. */
+/**
+ * A bar along the bottom of a phone, under the same hard ink rule as along the top of a sheet; a
+ * rail down the left of a wide screen.
+ */
+export const barFrame = cn(
+  'fixed inset-x-0 bottom-0 flex min-h-(--tab-bar) bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet',
+  'lg:inset-y-0 lg:right-auto lg:w-24 lg:flex-col lg:border-r-(length:--stroke) lg:border-rule lg:pt-6 lg:shadow-none',
+);
+
+/** The four tabs. They give way to the buttons of a `<Mode>`. */
 export function TabBar() {
-  const hidden = useShellStore((s) => s.tabBarHidden);
-  if (hidden) return null;
+  const isHidden = useShellStore((s) => s.tabBarHidden || s.mode !== null);
+  if (isHidden) return null;
   return (
-    <nav
-      aria-label="Main"
-      className={cn(
-        // The same hard ink rule as along the top of a sheet.
-        'fixed inset-x-0 bottom-0 z-20 flex bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet',
-        'lg:inset-y-0 lg:right-auto lg:w-24 lg:flex-col lg:border-r-(length:--stroke) lg:border-rule lg:pt-6 lg:shadow-none',
-      )}
-    >
+    <nav aria-label="Main" className={cn(barFrame, 'z-20')}>
       {tabs.map((tab) => (
         <Tab key={tab.to} {...tab} />
       ))}

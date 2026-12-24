@@ -1,0 +1,37 @@
+/** What the parts of the shell tell each other. Features use what `./shell` makes of it. */
+import { create } from 'zustand';
+import type { MapTarget } from './extensions';
+
+interface ShellState {
+  /** How much of the bottom of the screen the sheet covers, in pixels; 0 when closed or beside. */
+  sheetHeightPx: number;
+  setSheetHeight(px: number): void;
+  menu: { target: MapTarget; at: { x: number; y: number } } | null;
+  setMenu(menu: ShellState['menu']): void;
+  tabBarHidden: boolean;
+  setTabBarHidden(hidden: boolean): void;
+  /** What the title bar says while a `<Mode>` is on the page. */
+  mode: { title: string; detail: string | undefined } | null;
+  setMode(mode: ShellState['mode']): void;
+  /** The place in the title bar for the mode's own controls. */
+  modeAside: HTMLElement | null;
+  setModeAside(element: HTMLElement | null): void;
+  /** How high the mode's buttons stand at the bottom of a phone, in pixels. The sheet rests on them. */
+  modeBarPx: number;
+  setModeBar(px: number): void;
+}
+
+export const useShellStore = create<ShellState>((set) => ({
+  sheetHeightPx: 0,
+  setSheetHeight: (sheetHeightPx) => set({ sheetHeightPx }),
+  menu: null,
+  setMenu: (menu) => set({ menu }),
+  tabBarHidden: false,
+  setTabBarHidden: (tabBarHidden) => set({ tabBarHidden }),
+  mode: null,
+  setMode: (mode) => set({ mode }),
+  modeAside: null,
+  setModeAside: (modeAside) => set({ modeAside }),
+  modeBarPx: 0,
+  setModeBar: (modeBarPx) => set({ modeBarPx }),
+}));

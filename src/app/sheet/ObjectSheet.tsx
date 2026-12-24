@@ -2,13 +2,15 @@ import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
+import { useMapStore } from '../../map';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
-import { toastUndo, useExtensions, useShellStore, useToday } from '../shell';
+import { toastUndo, useExtensions, useToday } from '../shell';
+import { useShellStore } from '../store';
 import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
 import { runAction } from './run-action';
@@ -21,6 +23,8 @@ export function ObjectSheet() {
   const unit = useSetting('lengthUnit') ?? 'm';
   const { close, closeIfAt, openAction, closeAction } = useSheetNavigation();
   const setSheetHeight = useShellStore((s) => s.setSheetHeight);
+  const modeBarPx = useShellStore((s) => s.modeBarPx);
+  const mode = useMapStore((s) => s.mode);
   const { key } = useLocation();
   const [params] = useSearchParams();
   const actionId = params.get('do');
@@ -34,8 +38,17 @@ export function ObjectSheet() {
     if (isGone) leave();
   }, [isGone]);
 
-  // Choices need room. Afterwards the sheet goes back to the height it had.
   const sizeBefore = useRef<SheetSize | null>(null);
+  // Another mode has other things to show, about a map that must be in view. An action that was open
+  // closes with it, and does not bring back the height that the sheet had.
+  const sizedIn = useRef(mode);
+  useEffect(() => {
+    if (sizedIn.current === mode) return;
+    sizedIn.current = mode;
+    sizeBefore.current = null;
+    setSize('peek');
+  }, [mode]);
+  // Choices need room. Afterwards the sheet goes back to the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
       sizeBefore.current = size === 'full' ? 'full' : 'half';
@@ -67,7 +80,6 @@ export function ObjectSheet() {
   const shouldOpen = Boolean(target) && (isLoading ? open : record !== null);
   if (shouldOpen !== open) setOpen(shouldOpen);
   useEffect(() => {
-    document.documentElement.toggleAttribute('data-panel', open);
     // The next one starts low again.
     if (open) return () => setSize('peek');
   }, [open]);
@@ -85,6 +97,7 @@ export function ObjectSheet() {
       size={size}
       onSizeChange={setSize}
       onHeightChange={onHeightChange}
+      floorPx={modeBarPx}
       about={shownKey ?? undefined}
       peek={
         shown && (
@@ -93,7 +106,7 @@ export function ObjectSheet() {
             {allSections.map(
               (section) =>
                 section.Peek &&
-                applies(section, shown.target.kind, shown.record) && (
+                applies(section, shown.target.kind, shown.record, mode) && (
                   <ErrorBoundary key={`${section.id}:${shownKey}`} inline>
                     <section.Peek target={shown.target} />
                   </ErrorBoundary>
@@ -132,7 +145,8 @@ function SheetBody({
   onOpenAction,
   onCloseAction,
 }: Shown & { onOpenAction: (id: string) => void; onCloseAction: () => void }) {
-  const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record);
+  const mode = useMapStore((s) => s.mode);
+  const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record, mode);
   const sections = useExtensions('sheetSections').filter(isMeant);
   const actions = useExtensions('sheetActions').filter(isMeant);
   const chosen = actions.find((a) => a.id === actionId);
@@ -152,11 +166,11 @@ function SheetBody({
   }, [actionId]);
 
   // The address may name an action that is not offered here, or that its own save has ruled out.
-  const isLost = actionId !== null && !chosen?.Component;
+  const lostIn = actionId !== null && !chosen?.Component ? historyKey : null;
   const leaveAction = useEffectEvent(onCloseAction);
   useEffect(() => {
-    if (isLost) leaveAction();
-  }, [isLost]);
+    if (lostIn) leaveAction();
+  }, [lostIn]);
 
   if (chosen?.Component) {
     const { Component } = chosen;
