@@ -199,11 +199,11 @@ export function PlotMap({
         first = null;
         if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
         const { selection, camera, placedBy } = store.getState();
+        const target = tap.hits.find((h) => isDeepEqual(h, selection)) ?? tap.hits[0];
         const last = selection ?? near?.target;
-        const same = tap.hits.find((h) => isDeepEqual(h, last));
         // On a map that is close to one thing already, a double tap on another goes on to that.
-        const isNext = placedBy !== 'nobody' && last !== undefined && !same;
-        first = { target: same ?? tap.hits[0], zoom: camera.zoom, isNext };
+        const isNext = placedBy !== 'nobody' && last !== undefined && !isDeepEqual(target, last);
+        first = { target, zoom: camera.zoom, isNext };
         ctx.select(nextSelection(tap.hits, selection));
       },
       doubleTap(at) {

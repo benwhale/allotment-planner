@@ -210,6 +210,22 @@ describe('PlotMap', () => {
     expect(store.getState().selection?.kind).toBe('tree');
   });
 
+  it('goes to a tree that stands over the bed it brought close before', () => {
+    const { store, surface } = show({
+      layout: layoutWith({
+        beds: [{ shape: { type: 'rect', x: 0, y: 0, w: 600, h: 200 } }],
+        trees: [{ x: 100, y: 100, canopyRadiusCm: 90 }],
+      }),
+    });
+    doubleTap(store, surface, { x: 400, y: 100 });
+    expect(store.getState().selection?.kind).toBe('bed');
+    const { zoom } = store.getState().camera;
+    act(() => store.getState().select(null));
+    doubleTap(store, surface, { x: 100, y: 100 });
+    expect(store.getState().selection?.kind).toBe('tree');
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom);
+  });
+
   it('zooms to what the first tap selected, even when a sheet has moved the map since', () => {
     const { store, surface } = show();
     act(() => store.getState().zoomBy(3));

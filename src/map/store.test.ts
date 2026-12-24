@@ -164,6 +164,8 @@ describe('map store', () => {
 
     plantIn();
     getState().panBy(10, 0);
+    // What an action brings close on a map that the user has moved stays as well.
+    getState().reveal(bed, { zoom: true });
     const { camera } = getState();
     getState().select(null);
     getState().setInsets('sheet', null);
