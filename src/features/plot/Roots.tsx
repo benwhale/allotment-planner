@@ -78,7 +78,8 @@ export function shareWords(sharePct: number): string {
 export function RootsSection({ target }: SheetProps) {
   const drinkers = useDrinkers(target);
   const { open } = useSheet();
-  if (drinkers.length === 0) return <p>No tree or hedge roots reach this bed.</p>;
+  // Roots can reach a bed and take less than is worth a mention.
+  if (drinkers.length === 0) return <p>Trees and hedges take next to no water from this bed.</p>;
   return (
     <>
       <p>
