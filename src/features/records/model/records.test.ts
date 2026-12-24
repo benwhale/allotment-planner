@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
+import type { AllotmentDb, Repo } from '@/db';
+import { seedIfEmpty } from '@/db/seed';
+import { testDb } from '@/test/db';
+import { apply } from '../writes';
+import { type RecordsFile, readRecords } from './file';
+import { type Change, type Item, planRecords } from './plan';
+import { itemDetail, itemTitle } from './words';
+
+const TODAY = '2027-01-10';
+
+/** A made-up year on the starter plot. */
+const contents = {
+  app: 'allotment-planner',
+  kind: 'records',
+  version: 1,
+  title: 'A test year',
+  plantings: [
+    {
+      bed: 'Bed 1',
+      cropId: 'parsnip',
+      methodId: 'direct-sow',
+      layout: 'rows',
+      seasonYear: 2026,
+      actual: { sowDirect: '2026-03-20', firstHarvest: '2026-11-10' },
+      region: { type: 'rect', x: 0, y: 40, w: 300, h: 30 },
+      notes: 'One row.',
+    },
+    ...['Romanesco', 'Defender'].map((varietyName) => ({
+      bed: 'bed 5',
+      cropId: 'courgette',
+      varietyName,
+      methodId: 'plants',
+      layout: 'rows',
+      seasonYear: 2026,
+      actual: { plantOut: '2026-06-10', clear: '2026-10-10' },
+    })),
+  ],
+  ledger: [
+    { bed: 'Bed 5', date: '2026-11-01', kind: 'manure' },
+    { bed: 'Bed 6', date: '2026-07-01', kind: 'covered', cover: 'mesh' },
+  ],
+  gone: [{ table: 'areas', name: 'Hedge (south-east corner)' }],
+  structures: [
+    { name: 'Compost', kind: 'compost', shape: { type: 'rect', x: 1360, y: 730, w: 120, h: 120 } },
+  ],
+};
+
+function fileOf(over: object = {}): RecordsFile {
+  const file = readRecords(JSON.stringify({ ...contents, ...over }));
+  if (typeof file === 'string') throw new Error(file);
+  return file;
+}
+
+async function starter() {
+  const t = testDb();
+  t.clock.now = Date.UTC(2027, 0, 10, 12);
+  await seedIfEmpty(t.db, t.repo, undefined, TODAY);
+  return t;
+}
+
+async function plan(db: AllotmentDb, file = fileOf()): Promise<Item[]> {
+  const live = <T extends { deletedAt: number | null }>(rows: T[]) =>
+    rows.filter((r) => r.deletedAt === null);
+  const [plot] = await db.plots.toArray();
+  return planRecords(file, {
+    plotId: plot?.id ?? '',
+    beds: live(await db.beds.toArray()),
+    plantings: live(await db.plantings.toArray()),
+    amendments: live(await db.amendments.toArray()),
+    areas: live(await db.areas.toArray()),
+    structures: live(await db.structures.toArray()),
+    crops: builtInCatalogue.crop,
+  });
+}
+
+const changesOf = (items: Item[]): Change[] =>
+  items.flatMap((item) => (item.state === 'change' ? [item.change] : []));
+
+const save = (repo: Repo, changes: Change[]) =>
+  repo.transaction('Test', (tx) => apply(tx, changes));
+
+const parsnips = async (db: AllotmentDb) =>
+  (await db.plantings.toArray()).filter((p) => p.cropId === 'parsnip' && p.deletedAt === null);
+
+describe('a file of records', () => {
+  it('is told apart from other files', () => {
+    expect(readRecords('hello')).toBe('not-records');
+    expect(readRecords('{"a":1}')).toBe('not-records');
+    expect(readRecords('{"app":"allotment-planner","schemaVersion":1}')).toBe('backup');
+    expect(readRecords(JSON.stringify({ ...contents, version: 2 }))).toBe('newer');
+  });
+
+  it('is refused whole when one record in it is wrong', () => {
+    const [first] = contents.plantings;
+    const bad = { ...first, actual: { sowDirect: 'in spring' } };
+    expect(readRecords(JSON.stringify({ ...contents, plantings: [bad] }))).toBe('damaged');
+    const line = { bed: 'Bed 1', date: '2026-07-01', kind: 'covered' };
+    expect(readRecords(JSON.stringify({ ...contents, ledger: [line] }))).toBe('damaged');
+  });
+});
+
+describe('adding records', () => {
+  it('fills in what a crop on the plot lacks, and keeps what was entered', async () => {
+    const { db, repo } = await starter();
+    await save(repo, changesOf(await plan(db)));
+    const rows = await parsnips(db);
+    expect(rows).toHaveLength(1);
+    // Its own sowing date stays. The guess that it is keeps its mark.
+    expect(rows[0]).toMatchObject({
+      actual: { sowDirect: '2026-04-15', firstHarvest: '2026-11-10' },
+      region: { y: 40, h: 30 },
+      varietyName: 'Gladiator',
+      needsConfirm: true,
+    });
+    expect(rows[0]?.notes).toMatch(/^Already growing.* One row\.$/);
+  });
+
+  it('leaves a place and dates that the user gave', async () => {
+    const { db, repo } = await starter();
+    const [row] = await parsnips(db);
+    const region = { type: 'rect' as const, x: 0, y: 0, w: 100, h: 100 };
+    const actual = { sowDirect: '2026-05-01', firstHarvest: '2026-12-01' };
+    await repo.update('plantings', row?.id ?? '', { region, actual, needsConfirm: undefined });
+    await save(repo, changesOf(await plan(db)));
+    expect((await parsnips(db))[0]).toMatchObject({ region, actual });
+  });
+
+  it('does not bring back to life what the user has cleared', async () => {
+    const { db, repo } = await starter();
+    const [row] = await parsnips(db);
+    const actual = { sowDirect: '2026-04-15', clear: '2026-12-01' };
+    await repo.update('plantings', row?.id ?? '', { actual });
+    await save(repo, changesOf(await plan(db)));
+    expect((await parsnips(db))[0]?.actual).toEqual(actual);
+  });
+
+  it('finds nothing left to do the second time', async () => {
+    const { db, repo } = await starter();
+    await save(repo, changesOf(await plan(db)));
+    expect((await plan(db)).map((item) => item.state)).toEqual(Array(7).fill('known'));
+  });
+
+  it('puts dates to a crop of which only the year was known', async () => {
+    const { db, repo } = await starter();
+    const bed = (await db.beds.toArray()).find((b) => b.name === 'Bed 5');
+    await repo.add('plantings', {
+      plotId: bed?.plotId ?? '',
+      bedId: bed?.id ?? null,
+      cropId: 'courgette',
+      methodId: 'indoor-sow',
+      layout: 'block',
+      seasonYear: 2026,
+      plan: {},
+      actual: { clear: '2026-10-31' },
+      seed: 1,
+    });
+    await save(repo, changesOf(await plan(db)));
+    const courgettes = (await db.plantings.toArray()).filter((p) => p.cropId === 'courgette');
+    expect(courgettes.map((p) => [p.varietyName, p.actual.clear])).toEqual([
+      ['Romanesco', '2026-10-10'],
+      ['Defender', '2026-10-10'],
+    ]);
+  });
+
+  it('sets the cover of a bed, and changes the map', async () => {
+    const { db, repo } = await starter();
+    await save(repo, changesOf(await plan(db)));
+    expect((await db.beds.toArray()).find((b) => b.name === 'Bed 6')?.cover).toBe('mesh');
+    const hedges = (await db.areas.toArray()).filter((a) => a.deletedAt === null);
+    expect(hedges.map((a) => a.name)).not.toContain('Hedge (south-east corner)');
+    expect((await db.structures.toArray()).map((s) => s.name)).toContain('Compost');
+  });
+
+  it('is taken back in one step', async () => {
+    const { db, repo } = await starter();
+    const stateOf = async () =>
+      Promise.all(
+        (['beds', 'plantings', 'amendments', 'areas', 'structures'] as const).map(async (table) =>
+          (await db.table(table).toArray())
+            .filter((r) => r.deletedAt === null)
+            .map(({ updatedAt, rev, ...row }) => row),
+        ),
+      );
+    const before = await stateOf();
+    const { historyId } = await save(repo, changesOf(await plan(db)));
+    expect(await stateOf()).not.toEqual(before);
+    expect(await repo.undo({ historyId: historyId ?? 0 })).toMatchObject({ ok: true });
+    expect(await stateOf()).toEqual(before);
+  });
+
+  it('says which beds and crops it cannot place', async () => {
+    const { db } = await starter();
+    const [first] = contents.plantings;
+    const plantings = [
+      { ...first, bed: 'Bed 77' },
+      { ...first, cropId: 'triffid' },
+    ];
+    const items = await plan(db, fileOf({ plantings, ledger: [], gone: [], structures: [] }));
+    expect(items).toMatchObject([
+      { state: 'stuck', why: 'no-bed' },
+      { state: 'stuck', why: 'no-crop' },
+    ]);
+  });
+
+  it('trims a place to a bed that is smaller by now', async () => {
+    const { db, repo } = await starter();
+    const bed = (await db.beds.toArray()).find((b) => b.name === 'Bed 1');
+    const shape = { type: 'rect' as const, x: 0, y: 370, w: 200, h: 120 };
+    await repo.update('beds', bed?.id ?? '', { shape });
+    await save(repo, changesOf(await plan(db)));
+    expect((await parsnips(db))[0]?.region).toMatchObject({ w: 200 });
+  });
+
+  it('is put in words to check', async () => {
+    const { db } = await starter();
+    const items = await plan(db);
+    const words = items.map((item) => `${itemTitle(item)}: ${itemDetail(item, TODAY)}`);
+    expect(words).toEqual([
+      'Hedge (south-east corner): Taken off the map.',
+      'Compost: New on the map, about 1.2 × 1.2 m.',
+      'Parsnip: In the app already. This adds its place in the bed, dates and a note. Sown about mid Mar 2026, picked from about early Nov 2026. One row.',
+      'Courgette ‘Romanesco’: Planted about early Jun 2026, cleared about early Oct 2026.',
+      'Courgette ‘Defender’: Planted about early Jun 2026, cleared about early Oct 2026.',
+      expect.stringContaining('About early Nov 2026.'),
+      expect.stringContaining('About early Jul 2026.'),
+    ]);
+  });
+});
