@@ -28,6 +28,7 @@ type WorldNode = ShapeNode | PathNode | PlantsNode | ArtNode | CustomNode;
 
 /** Whether a node is drawn in full at this zoom. */
 export function isDetailedAt(node: WorldNode, zoom: number): boolean {
+  if (node.type === 'shape' || node.type === 'path') return zoom >= (node.minZoom ?? 0);
   if (node.type !== 'plants') return true;
   const { look, isPlain } = node;
   if (isPlain) return false;
@@ -52,18 +53,23 @@ export const WorldNodeView = memo(function WorldNodeView({
       return <g className={node.className}>{node.content}</g>;
     case 'plants':
       return <Plants node={node} isDetailed={isDetailed} turn={turn} />;
-    case 'art':
+    case 'art': {
+      const art = 'layers' in node.art ? node.art : node.art[turn];
+      // A plant or a tree stays upright as it is seen. A built thing lies as its footprint does.
+      const spin = node.turnDeg ?? -turn;
       return (
         <g
           className={node.className}
           opacity={node.opacity}
-          transform={`translate(${node.at.x} ${node.at.y}) rotate(${-turn}) scale(${node.widthCm / node.art.box[2]})`}
+          transform={`translate(${node.at.x} ${node.at.y}) rotate(${spin}) scale(${node.widthCm / art.box[2]})`}
         >
-          <ArtLayers art={node.art} />
+          <ArtLayers art={art} />
         </g>
       );
+    }
     case 'shape':
     case 'path': {
+      if (!isDetailed) return null;
       const hasLine = node.keyLine || node.stroke !== undefined;
       // `opacity` makes the browser composite the shape on its own, so it is kept for shapes whose
       // stroke would otherwise show through their fill.
