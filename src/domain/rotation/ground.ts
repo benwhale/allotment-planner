@@ -106,3 +106,19 @@ function isUndatedGrowing({ seasonYear }: Planting, crop: Crop, day: ISODate): b
   if (crop.lifecycle === 'perennial') return seasonYear <= year;
   return seasonYear === year || (seasonYear === year - 1 && monthOf(day) <= 4);
 }
+
+/** When a season is over for a crop of which nobody knows the day it went. */
+export const seasonEnd = (season: number): ISODate => `${season}-10-31`;
+
+/**
+ * Whether nothing is known of a crop but the year it grew in. Those that were there before the app
+ * are kept like that, as cleared at the end of their season, so that the rotation counts them.
+ */
+export function isOnlyAYear({
+  plan,
+  actual,
+  seasonYear,
+}: Pick<Planting, 'plan' | 'actual' | 'seasonYear'>): boolean {
+  const known = [...Object.keys(plan), ...Object.keys(actual)];
+  return known.join() === 'clear' && actual.clear === seasonEnd(seasonYear);
+}

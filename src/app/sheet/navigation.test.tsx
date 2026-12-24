@@ -81,6 +81,8 @@ it('puts the choices of an action on top of their own sheet, so that Back return
   expect(now()).toEqual(['/plot/bed/1?do=plant', 3]);
   await go(() => window.history.back());
   expect(now()).toEqual(['/plot/bed/1', 2]);
+  // Closing takes away both.
+  await go(() => screen().open(one, 'water'));
   await go(() => screen().close());
   expect(now()).toEqual(['/plot', 1]);
 });

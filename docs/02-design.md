@@ -71,11 +71,11 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
   - **Growing now and next**: plantings with their mini timelines; add planting.
   - **Water**: 14-day chart of rain, watering and soil water; the reason line; soil check ("I checked: wet / moist / dry"); rain-gauge entry.
   - **Condition**: the ledger (§4.3) and current badges.
-  - **Rotation**: the last five years of families with any warnings.
+  - **Rotation**: the last five years of families with any warnings, and what to leave out for now, with the year each can be back. That goes by the season something planted today would be for: this year's until August, then the next. "Add what grew here before" fills in the years before the app: a tap for each crop, no dates. Diseases that stay in the soil join the warnings once the problem library is in.
   - **Problems and notes**: per-bed log.
-  - **Bed settings**: name, soil type and depth, raised or open, cover, mulch, slope, exposure.
+  - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once.
 
-**Tree sheet**: type, rootstock or size, canopy radius (also draggable on the map), height, the beds it affects and by how much, pruning and feeding jobs.
+**Tree sheet**: type, rootstock or size, canopy radius (also draggable on the map), height, the beds it affects and by how much, pruning and feeding jobs. A hedge has the same section, "Size and roots", with its height.
 
 ## 4. Key flows
 
@@ -114,7 +114,7 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 
 ### 4.3 Bed condition
 
-"Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today; a second line allows amount, material and date. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
+"Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today and inks the block, and the list stays open, because several in a row is usual. A tap on an inked one opens what it was, how much, and the day. "Covered", "Mulched" and "pH tested" ask one thing first, such as what the bed was covered with. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
 
 ### 4.4 Logging at the plot
 
@@ -411,8 +411,8 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | **Balance bars** | Amounts that only mean something together, such as rain against loss | Bars on one shared scale, each with its figure and its word. What came is solid blue, what was lost is hatched ink, and what is still to come is dashed. Used in place of a row of big-number tiles |
 | **Year chart** | When a crop is sown, planted and picked, on its page | One line of twelve months for each thing to do, with its name and its dates in words above it. Under cover is hatched, outdoors is solid `--leaf`, picking is solid ink, and frost is a hatched band along the foot. The months stand once, under the last line, with this month reversed to ink. Today is an ink tick through every line |
 | **Water chart** | A bed's water over the past week and the coming days, in its sheet | Bars on two ink lines, one column a day. Rain (solid blue) and watering (hatched) stand on the upper line, which is the ground, on one scale with their millimetres above them. Under it, the water to spare in the soil is one joined level, which drains down to the line "Water needed". A day that asked for water hangs below that line in solid `--alert`. What is still to come is dashed, rain later today included, and today's letter is ink reversed. Each line is named at its end, and the days are listed in words beside the chart |
-| **Water amount** | How much water one bed got, or each bed of a round | Strips to pick from in one tap: light or a good soak, then cans from 1 to 12, or minutes where the plot is watered with a hose or a drip line. "Measure it another way" opens the other one and a stepper for litres. Each tap is a whole answer and is saved at once |
 | **Date dots** | When something happened in each year on record, such as the last frost. It shows how sure a date is, which a date alone does not | One ink dot a year on a ruled line of dates, stacked where they would touch. The dates that matter are ink flags on poles, each with its word and its day |
+| **Water amount** | How much water one bed got, or each bed of a round | Strips to pick from in one tap: light or a good soak, then cans from 1 to 12, or minutes where the plot is watered with a hose or a drip line. "Measure it another way" opens the other one and a stepper for litres. Each tap is a whole answer and is saved at once |
 | **Crop tile** | The picture of a crop wherever one is needed | A square of soil with the crop's own glyph on it. It needs no outline |
 | **Notice** | Something to know: frost tonight, blight weather | Urgent: a full-width solid `--alert` block. Otherwise a section with an icon. Never a card with a coloured stripe down one side |
 | **Toast** | A confirmation with Undo, and now and then a second action ("Change amount") | Ink reversed to white, with the actions in bold. Two of them take a line of their own |
