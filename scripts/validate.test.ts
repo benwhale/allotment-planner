@@ -185,7 +185,7 @@ describe('a run', () => {
       `ls > "$STAND_IN/files"; echo "CI=$CI" > "$STAND_IN/env"\n${check}`,
     );
     writeFileSync(at('on-e2e'), e2e);
-    const here = { repo: { full_name: 'somebody/app' } };
+    const here = { ref: 'feature', repo: { full_name: 'somebody/app' } };
     writeFileSync(at('pull.json'), JSON.stringify({ head: here, base: here }));
     writeFileSync(at('comments.json'), '[]');
 
@@ -196,7 +196,9 @@ describe('a run', () => {
     const first = commit('shared.txt', 'one');
     git('switch', '-q', '-c', 'feature');
     const head = commit('from-the-pull-request.txt', 'new');
-    git('push', '-q', 'origin', 'feature:refs/pull/7/head');
+    git('push', '-q', 'origin', 'feature');
+    // GitHub's own copy of the branch lags behind it for a moment after a push.
+    git('push', '-q', 'origin', `${first}:refs/pull/7/head`);
     git('switch', '-q', 'main');
     const main = commit('from-main.txt', 'newer');
     git('push', '-q', 'origin', 'main');
@@ -312,7 +314,7 @@ describe('a run', () => {
     const p = project();
     p.git('switch', '-q', 'feature');
     p.commit('from-main.txt', 'something else');
-    p.git('push', '-q', '-f', 'origin', 'feature:refs/pull/7/head');
+    p.git('push', '-q', 'origin', 'feature');
     const { code, printed } = await validate(p, '7');
     expect(printed).toContain('This clashes with main in:\nfrom-main.txt\n');
     expect(code).toBe(1);
