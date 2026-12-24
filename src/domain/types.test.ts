@@ -97,6 +97,25 @@ it('a crop can carry what harvest forecasts and the seed box need', () => {
   expect(problems(CropSchema.safeParse(fuller))).toEqual([]);
 });
 
+it('a planting can grow among another one, on the same ground', () => {
+  const planting = {
+    ...row,
+    plotId: 'p',
+    bedId: 'b',
+    cropId: 'climbing-french-bean',
+    methodId: 'direct-sow',
+    region: { type: 'rect', x: 0, y: 0, w: 240, h: 120 },
+    layout: 'rows',
+    seasonYear: 2027,
+    plan: { sowDirect: { from: '2027-06-10', to: '2027-06-24' } },
+    actual: {},
+    seed: 1,
+  };
+  expect(problems(PlantingSchema.safeParse(planting))).toEqual([]);
+  expect(problems(PlantingSchema.safeParse({ ...planting, hostId: 'sweetcorn-1' }))).toEqual([]);
+  expect(PlantingSchema.safeParse({ ...planting, hostId: '' }).success).toBe(false);
+});
+
 it('a planting can say which packet it came from', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
 });

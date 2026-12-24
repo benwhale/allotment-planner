@@ -851,6 +851,7 @@ describe('undo where a bed and its crops both changed', () => {
     };
     await refuses('plantings', near, { cropId: 'carrot' }, { varietyId: 'nantes-2' });
     await refuses('plantings', near, { region: strip(0, 100) }, { bedId: other.id });
+    await refuses('plantings', near, { hostId: 'sweetcorn' }, { region: strip(0, 90) });
     const pinned: Pin[] = [{ stage: 'sowDirect', sooner: 0 }];
     await refuses('plantings', near, { plan: sown }, { pinned });
     await refuses('structures', barrel.id, { kind: 'waterbutt' }, { butt });

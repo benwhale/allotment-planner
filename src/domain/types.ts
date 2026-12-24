@@ -601,6 +601,11 @@ export const PlantingSchema = stored({
    * before rotation (geometry's toBedLocal and toWorld convert). Absent = the whole bed.
    */
   region: ShapeSchema.optional(),
+  /**
+   * The planting that this one grows among, such as the sweetcorn for beans that climb it. Both
+   * have the same region. That one has no `hostId` of its own.
+   */
+  hostId: Id.optional(),
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
   spacing: z
     .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
@@ -924,6 +929,17 @@ export type PlantingStatus =
   | 'cleared'
   | 'failed';
 
+/** How a crop gets on among the plants of another, its host, whose ground it shares. */
+export type SharingFact =
+  | 'climbs' // up the host's stems, so it needs no canes
+  | 'covers' // the soil below a tall host, with big leaves
+  | 'undersown' // scattered below a host that is up, and still there after it
+  | 'in-time' // picked before the host needs the room
+  | 'too-soon' // the host has to be further on first
+  | 'crowded' // the host needs the room while it is still there
+  | 'shaded' // by the host
+  | 'swamps'; // too strong for the host
+
 /** Structured facts; the UI writes the sentence. */
 export type Reason =
   | { kind: 'rain'; mm: number; days: number }
@@ -948,6 +964,11 @@ export type Reason =
   | { kind: 'thermal-time'; pct: number }
   | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
+  /**
+   * About a planting with a `hostId`. `cropId` is the host's crop, `date` the day on which that can
+   * take company, needs the room or shades the ground, and `cm` how tall it has to be first.
+   */
+  | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {

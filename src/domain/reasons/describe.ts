@@ -5,11 +5,13 @@
 import { daysBetween } from '../dates';
 import { cropsOf } from '../rotation/groups';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason } from '../types';
-import { formatDay, formatMonth, formatRelative, plural } from './format';
+import { formatAbout, formatDay, formatMonth, formatRelative, plural } from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
 export interface ReasonNames {
   crop?: (cropId: string) => string | undefined;
+  /** As many of them, in the middle of a sentence: 'parsnips', 'Brussels sprouts'. */
+  crops?: (cropId: string) => string | undefined;
   /** For `drift`, when the sentence stands on its own rather than beside the planting. */
   planting?: (plantingId: string) => string | undefined;
   tree?: (treeId: string) => string | undefined;
@@ -169,8 +171,40 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       ];
       return `Last picked ${on(reason.lastDate)}, and the crop is ${trend}`;
     }
+    case 'sharing':
+      return describeSharing(reason, names.crops?.(reason.cropId) ?? 'main crop');
     case 'text':
       return reason.text;
+  }
+}
+
+/** 'They' are the plants of the crop that goes among the others. */
+function describeSharing(
+  { fact, date, cm }: Extract<Reason, { kind: 'sharing' }>,
+  host: string,
+): string {
+  const day = date && formatAbout(date);
+  const fromDay = day ? ` from about ${day}` : '';
+  // The host can be one plant or many ('sweetcorn', 'parsnips'), so no verb goes by it.
+  switch (fact) {
+    case 'climbs':
+      return `They climb the ${host}, so they need no canes`;
+    case 'covers':
+      return `Their leaves cover the soil below the ${host}, which keeps it moist and the weeds down`;
+    case 'undersown':
+      return `They cover the soil below the ${host}, and stay on after the harvest`;
+    case 'in-time':
+      return `Picked${day ? ` by about ${day},` : ''} before they are in the way of the ${host}`;
+    case 'too-soon':
+      return cm
+        ? `Wait for the ${host} to be about ${cm} cm tall${day ? `, around ${day}` : ''}`
+        : `Give the ${host} a head start${day ? `, until about ${day}` : ''}`;
+    case 'crowded':
+      return `In the way of the ${host}${fromDay}`;
+    case 'shaded':
+      return `In the shade of the ${host}${fromDay}`;
+    case 'swamps':
+      return `They tend to swamp the ${host}`;
   }
 }
 
