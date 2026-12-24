@@ -93,7 +93,14 @@ export default {
       why: 'Wet cold kills the crown in a hard winter',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Take off the first buds',
+      afterStage: 'plantOut',
+      offsetDays: 60,
+      note: 'In the first summer only, so the plant builds up its strength.',
+    },
+  ],
   milestones: [
     {
       key: 'heading',
@@ -119,11 +126,6 @@ export default {
         name: 'Mulch round the plants',
         window: ['04-01', '05-10'],
         note: 'About 5 cm of compost, clear of the crown.',
-      },
-      {
-        name: 'Take off the first buds',
-        window: ['06-01', '07-31'],
-        note: 'In the first summer only, so the plant builds up its strength.',
       },
       {
         name: 'Cut back and cover the crown',

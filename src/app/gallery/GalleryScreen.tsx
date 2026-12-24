@@ -368,6 +368,10 @@ function Specimens() {
       <Specimen name="Stepper">
         <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
         <Stepper label="Rows" min={1} max={9} value={rows} onChange={setRows} />
+        <div className="grid grid-cols-2 gap-3">
+          <Stepper stacked label="Across" unit="m" min={1} value={rows} onChange={setRows} />
+          <Stepper stacked label="Down" unit="m" min={0} value={litres} onChange={setLitres} />
+        </div>
       </Specimen>
       <Specimen name="Harvest amount">
         <HarvestAmount value={picked} onChange={setPicked} />

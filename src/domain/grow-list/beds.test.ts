@@ -1,0 +1,308 @@
+import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
+import { nextPlan, referenceFrost } from '@/domain/schedule';
+import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
+import { testBed } from '@/test/growing';
+import { type BedChoice, bedsFor, type PlotRecords } from './beds';
+
+const frost = referenceFrost(2027);
+const today = '2027-02-20';
+const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
+
+let count = 0;
+const meta = () => ({ id: `row-${++count}`, createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 });
+const bed = (name: string): Bed => testBed(name.toLowerCase().replace(' ', '-'), { name });
+
+/** Planted a while ago, or planned for a year. */
+function planting(
+  cropId: string,
+  bedId: string,
+  seasonYear: number,
+  over: Partial<Planting> = {},
+): Planting {
+  const [method] = crop(cropId).methods;
+  if (!method) throw new Error(cropId);
+  const plan = nextPlan({ crop: crop(cropId), method }, frost, `${seasonYear}-01-01`);
+  return {
+    ...meta(),
+    plotId: 'plot',
+    bedId,
+    cropId,
+    methodId: method.id,
+    layout: 'rows',
+    seasonYear,
+    plan,
+    actual: {},
+    seed: 1,
+    ...over,
+  };
+}
+
+const records = (
+  beds: Bed[],
+  plantings: Planting[],
+  amendments: Amendment[] = [],
+): PlotRecords => ({
+  plot: { northBearingDeg: 0 },
+  trees: [],
+  areas: [],
+  structures: [],
+  beds,
+  plantings,
+  harvests: [],
+  amendments,
+  problemLogs: [],
+  crop: builtInCatalogue.crop,
+  variety: builtInCatalogue.variety,
+});
+const manured = (bedId: string, date: string): Amendment => ({
+  ...meta(),
+  bedId,
+  date,
+  kind: 'manure',
+});
+const choices = (
+  cropId: string,
+  r: PlotRecords,
+  asked: Partial<Pick<GrowItem, 'start' | 'methodId'>> = {},
+) =>
+  bedsFor({ crop: crop(cropId), variety: undefined, seasonYear: 2027, ...asked }, r, frost, today);
+const names = (found: BedChoice[], suits: BedChoice['suits']) =>
+  found.filter((c) => c.suits === suits).map((c) => c.bed.name);
+
+const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
+  ...meta(),
+  plotId: 'plot',
+  name,
+  cropId: 'apple',
+  x,
+  y: 60,
+  canopyRadiusCm: 150,
+  heightCm: 300,
+  evergreen: false,
+  ...over,
+});
+
+describe('the beds for a crop', () => {
+  it('are all there, by number, when nothing is in them', () => {
+    const beds = [bed('Bed 10'), bed('Bed 2'), bed('Bed 1')];
+    const found = choices('courgette', records(beds, []));
+    expect(found.map((c) => c.bed.name)).toEqual(['Bed 1', 'Bed 2', 'Bed 10']);
+    expect(found[0]).toMatchObject({
+      suits: 'good',
+      room: 'free',
+      roomWords: 'Nothing in it.',
+      goodWords: [],
+      warnings: [],
+    });
+  });
+
+  it('come last when the same family grew there a year ago', () => {
+    const beds = [bed('Bed 1'), bed('Bed 2')];
+    const before = planting('kale', 'bed-1', 2026, {
+      actual: { sowDirect: '2026-04-20', clear: '2026-12-01' },
+    });
+    const [first, second] = choices('calabrese', records(beds, [before]));
+    expect(first?.bed.name).toBe('Bed 2');
+    expect(second).toMatchObject({ suits: 'poor', room: 'free' });
+    expect(second?.warnings).toMatchObject([{ id: 'rotation', level: 'avoid', title: 'Too soon' }]);
+    expect(second?.warnings[0]?.detail).toMatch(/brassicas/i);
+  });
+
+  it('say when they are full, and with what', () => {
+    const beds = [bed('Bed 1'), bed('Bed 2')];
+    const rhubarb = planting('rhubarb', 'bed-1', 2026, { plan: {}, actual: {} });
+    const [free, full] = choices('courgette', records(beds, [rhubarb]));
+    expect(free?.bed.name).toBe('Bed 2');
+    expect(full).toMatchObject({
+      suits: 'poor',
+      room: 'full',
+      roomWords: 'Taken by the rhubarb.',
+    });
+  });
+
+  it('say when what is there will be gone in time', () => {
+    const early = planting('radish', 'bed-1', 2027);
+    const [only] = choices('winter-cabbage', records([bed('Bed 1')], [early]));
+    expect(only).toMatchObject({ room: 'free', roomWords: 'Free by then, after the radishes.' });
+  });
+
+  it('can be waited for, until what is there is out', () => {
+    const potatoes = planting('potato-first-early', 'bed-1', 2027);
+    const [only] = choices('leek', records([bed('Bed 1')], [potatoes]));
+    expect(only).toMatchObject({ suits: 'possible', room: 'later' });
+    expect(only?.roomWords).toMatch(
+      /^Free from about (early|mid|late) (Jul|Aug), after the first early potatoes\.$/,
+    );
+    // On a day that somebody chose, it cannot wait.
+    const start = { from: '2027-03-10', to: '2027-03-10' };
+    const [then] = choices('leek', records([bed('Bed 1')], [potatoes]), {
+      start,
+      methodId: 'direct-sow',
+    });
+    expect(then).toMatchObject({ suits: 'poor', room: 'full' });
+    expect(then?.roomWords).toMatch(/^Taken by the first early potatoes until about /);
+  });
+
+  it('cannot be waited for when that takes until after the season', () => {
+    // It is picked in the spring after next, which is no use to a crop for this summer.
+    const broccoli = planting('purple-sprouting-broccoli', 'bed-1', 2027);
+    const taken = /^Taken by the purple sprouting broccoli until about \w+ (Apr|May) 2028\.$/;
+    for (const id of ['lettuce-loose-leaf', 'carrot', 'beetroot']) {
+      const [only] = choices(id, records([bed('Bed 1')], [broccoli]));
+      expect(only).toMatchObject({ suits: 'poor', room: 'full' });
+      expect(only?.roomWords).toMatch(taken);
+    }
+    const start = { from: '2027-07-01', to: '2027-07-31' };
+    const [july] = choices('carrot', records([bed('Bed 1')], [broccoli]), { start });
+    expect(july?.roomWords).toMatch(taken);
+  });
+
+  it('are judged for the time that was asked for', () => {
+    // Early beans are over by then, and in spring they were in the way.
+    const beans = planting('broad-bean', 'bed-1', 2027);
+    const asked = (from: string) =>
+      choices('lettuce-loose-leaf', records([bed('Bed 1')], [beans]), {
+        start: { from, to: from },
+        methodId: 'direct-sow',
+      })[0]?.room;
+    expect(asked('2027-04-10')).toBe('full');
+    expect(asked('2027-08-20')).toBe('free');
+  });
+
+  it('can be shared when only part is taken', () => {
+    const half = planting('garlic', 'bed-1', 2027, {
+      plan: {},
+      actual: {},
+      region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 },
+    });
+    const [only] = choices('beetroot', records([bed('Bed 1')], [half]));
+    expect(only).toMatchObject({
+      room: 'part',
+      roomWords: 'Part of it is free, beside the garlic.',
+    });
+  });
+
+  it('come first when they were manured for a hungry crop', () => {
+    const beds = [bed('Bed 1'), bed('Bed 2')];
+    const r = records(beds, [], [manured('bed-2', '2026-11-10')]);
+    const [first] = choices('courgette', r);
+    expect(first?.bed.name).toBe('Bed 2');
+    expect(first?.goodWords).toEqual(["Manured in Nov '26, which this hungry crop likes."]);
+    // Roots fork in it.
+    const found = choices('carrot', r);
+    expect(found.map((c) => c.bed.name)).toEqual(['Bed 1', 'Bed 2']);
+    expect(found[1]?.warnings.map((w) => w.id)).not.toEqual([]);
+    expect(names(found, 'good')).toEqual(['Bed 1']);
+  });
+
+  it('come first when the crop does well after the last one', () => {
+    const beds = [bed('Bed 1'), bed('Bed 2')];
+    const beans = planting('broad-bean', 'bed-2', 2026, {
+      actual: { sowDirect: '2026-03-20', clear: '2026-08-10' },
+    });
+    const [first, second] = choices('kale', records(beds, [beans]));
+    expect(first).toMatchObject({ suits: 'good', goodWords: ['Good after the broad beans.'] });
+    expect(first?.bed.name).toBe('Bed 2');
+    expect(second?.goodWords).toEqual([]);
+  });
+});
+
+describe('trees and the beds for a crop', () => {
+  const far = bed('Bed 2');
+  const beds = [
+    bed('Bed 1'),
+    { ...far, shape: { type: 'rect' as const, x: 3000, y: 0, w: 300, h: 120 } },
+  ];
+  const among = (trees: Tree[], plantings: Planting[] = []) =>
+    choices('courgette', { ...records(beds, plantings), trees });
+
+  it('put one that they stand in behind the others, and never call it empty', () => {
+    const found = among([tree('Apple tree', 60), tree('Plum tree', 240)]);
+    expect(names(found, 'good')).toEqual(['Bed 2']);
+    expect(names(found, 'possible')).toEqual(['Bed 1']);
+    const [warning] = found[1]?.warnings ?? [];
+    expect(warning).toMatchObject({ id: 'trees', level: 'caution', title: 'Trees stand in it' });
+    expect(warning?.detail).toMatch(
+      /^(Apple tree and Plum tree|Plum tree and Apple tree) take about \d+% of its water in summer\.$/,
+    );
+    expect(found[1]).toMatchObject({ room: 'free', roomWords: '' });
+  });
+
+  it('still say what grows there with them', () => {
+    const garlic = planting('garlic', 'bed-1', 2027, {
+      plan: {},
+      region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 },
+    });
+    const choice = among([tree('Apple tree', 60)], [garlic]).find((c) => c.bed.name === 'Bed 1');
+    expect(choice?.roomWords).toBe('Part of it is free, beside the garlic.');
+    expect(choice?.warnings[0]?.title).toBe('A tree stands in it');
+  });
+
+  it('count from outside the bed too, when their roots take much of its water', () => {
+    // The trunk is a metre from the end of the bed, and most of the leaves are over it.
+    const near = tree('Walnut tree', -100, { canopyRadiusCm: 400, heightCm: 700 });
+    const [, second] = among([near]);
+    expect(second).toMatchObject({
+      suits: 'possible',
+      roomWords: 'Nothing in it.',
+      warnings: [{ id: 'trees', title: 'Thirsty roots' }],
+    });
+    expect(second?.warnings[0]?.detail).toMatch(/^Walnut tree takes about \d+% of its water/);
+    // A small one takes too little to matter.
+    expect(names(among([tree('Pear tree', -250)]), 'good')).toEqual(['Bed 1', 'Bed 2']);
+  });
+
+  it('ask for room round a young one', () => {
+    const [, second] = among([tree('Apple tree', 60, { canopyRadiusCm: 5, heightCm: 40 })]);
+    expect(second?.warnings).toMatchObject([
+      { title: 'A tree stands in it', detail: 'Leave room for it to grow.' },
+    ]);
+  });
+});
+
+describe('what a bed is kept for', () => {
+  const kept = (use: Bed['use'], trees: Tree[] = []) => {
+    const r = { ...records([{ ...bed('Bed 1'), use }], []), trees };
+    return (cropId: string, start?: string) =>
+      choices(cropId, r, start ? { start: { from: start, to: start } } : {})[0];
+  };
+
+  it('leaves one for crops that stay to them', () => {
+    const forCrop = kept('perennial');
+    expect(forCrop('rhubarb')).toMatchObject({ suits: 'good', warnings: [] });
+    expect(forCrop('courgette')).toMatchObject({
+      suits: 'poor',
+      warnings: [
+        {
+          id: 'kept',
+          level: 'avoid',
+          title: 'Kept for crops that stay',
+          detail: 'You can change what it is for in its settings.',
+        },
+      ],
+    });
+  });
+
+  it('leaves it to its trees, if any stand there', () => {
+    const forCrop = kept('perennial', [tree('Apple tree', 60), tree('Plum tree', 240)]);
+    for (const cropId of ['courgette', 'rhubarb']) {
+      const choice = forCrop(cropId);
+      expect(choice).toMatchObject({ suits: 'poor', roomWords: '' });
+      expect(choice?.warnings.map((w) => w.title)).toEqual(['Kept for its trees']);
+      expect(choice?.warnings[0]?.detail).toMatch(
+        /tree take about \d+% of its water in summer\. You can change what it is for in its settings\.$/,
+      );
+    }
+  });
+
+  it('leaves out one for seedlings, and one that rests, for as long as it does', () => {
+    expect(kept('nursery')('courgette')?.warnings).toMatchObject([{ title: 'Kept for seedlings' }]);
+    const resting = kept('fallow');
+    expect(resting('courgette')).toMatchObject({
+      suits: 'poor',
+      warnings: [{ title: 'Resting this year' }],
+    });
+    expect(resting('courgette', '2028-04-20')?.warnings).toEqual([]);
+  });
+});

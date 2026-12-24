@@ -247,6 +247,17 @@ describe('conditionRules', () => {
     expect(brief('potato', '2027-04-01', alkaline)).toEqual(['caution too-alkaline']);
   });
 
+  it('asks for a pH test before a crop that needs acid soil', () => {
+    const blueberry = { ...mustCrop('tomato'), ph: [4, 5.5] as [number, number] };
+    const [advice] = conditionRules(bed, [], blueberry, '2027-04-01');
+    expect(advice).toMatchObject({ level: 'caution', action: 'ph-test' });
+    expect(describeReasons(advice?.reasons ?? [])).toBe(
+      'It needs a pH of 5.5 or less, and there is no recent test on record.',
+    );
+    const acid = [line('ph-test', '2027-01-05', { ph: 5.2 })];
+    expect(conditionRules(bed, acid, blueberry, '2027-04-01').map((a) => a.level)).toEqual(['tip']);
+  });
+
   it('waits for a green manure', () => {
     const sown = line('green-manure-sown', '2026-09-10', { material: 'Rye' });
     expect(rules('beetroot', '2027-04-20', [sown])[0]).toMatchObject({

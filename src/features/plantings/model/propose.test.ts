@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { firstStage } from '@/domain/schedule';
 import {
   firstEarlyPotato,
   frost,
@@ -10,8 +11,9 @@ import {
   runnerBean,
   tomato,
 } from '@/domain/schedule/test-crops';
-import type { Crop, Shape } from '@/domain/types';
+import type { Crop, DateWindow, Pin, Shape } from '@/domain/types';
 import {
+  asMuchAs,
   guessStarted,
   mostTimes,
   type Neighbour,
@@ -24,7 +26,6 @@ import {
   usualRepeat,
   usualWish,
   type Wish,
-  wishProblem,
 } from './propose';
 
 const bed = { shape: { type: 'rect', x: 40, y: 60, w: 300, h: 120 } } as const;
@@ -46,7 +47,7 @@ const there = (over: Partial<Neighbour> = {}): Neighbour => ({
 const proposed = (crop: Crop, at: Place, wish: Partial<Wish> = {}): Proposal =>
   propose(
     { crop, variety: undefined },
-    { ...usualWish({ crop, variety: undefined }, at, wish.started), ...wish },
+    { ...usualWish({ crop, variety: undefined }, at, wish), ...wish },
     at,
   );
 const regions = ({ sowings }: Proposal) => sowings.map((s) => s.region);
@@ -238,8 +239,31 @@ describe('what the user can change', () => {
   });
 
   it('sows from a chosen day', () => {
-    const p = proposed(leek, place(), { from: '2027-03-20' });
+    const p = proposed(leek, place(), { start: { from: '2027-03-20', to: '2027-03-20' } });
     expect(p.sowings[0]?.plan.sowIndoors).toEqual({ from: '2027-03-20', to: '2027-03-26' });
+  });
+
+  it('sows some time in a chosen month, or in what is left of it, in the way that suits it', () => {
+    const april = { from: '2027-04-01', to: '2027-04-30' };
+    const [ahead, begun] = ['2027-01-05', '2027-04-21'].map((today) => {
+      const p = proposed(leek, place({ today }), { start: april });
+      return p.sowings[0]?.plan[firstStage(p.wish.method)];
+    });
+    expect(ahead).toEqual(april);
+    expect(begun).toEqual({ from: '2027-04-21', to: '2027-04-30' });
+    const way = (start: DateWindow) => proposed(garlic, place(), { start }).wish.method.id;
+    expect(way({ from: '2027-02-01', to: '2027-02-28' })).toBe('sets');
+    expect(way({ from: '2027-10-01', to: '2027-10-31' })).toBe('autumn-sets');
+  });
+
+  it('waits for the season that a crop is wanted for', () => {
+    const p = proposed(leek, place(), { notBefore: '2028-01-01' });
+    expect(p.sowings[0]?.plan.sowIndoors?.from).toBe('2028-02-14');
+    // Also when the ground comes free long before that.
+    const potatoes = there({ until: '2027-07-10' });
+    const after = proposed(leek, place({ neighbours: [potatoes] }), { notBefore: '2028-01-01' });
+    expect(after.sowings[0]?.plan.sowIndoors?.from).toBe('2028-02-14');
+    expect(after.follows).toBeNull();
   });
 
   it('takes a crop that is growing already', () => {
@@ -265,6 +289,92 @@ describe('what the user can change', () => {
     expect(s?.actual).toEqual({ sowIndoors: '2027-03-20' });
     expect(s?.from).toBe(s?.plan.plantOut?.from);
     expect(s && s.from > '2027-05-01').toBe(true);
+  });
+});
+
+describe('a plan that is changed', () => {
+  const kept = (crop: Crop, wish: Partial<Wish> = {}) =>
+    proposed(crop, place(), wish).sowings.map(({ plan, pinned }) => ({ plan, pinned }));
+
+  it('keeps its dates and its place, whatever is best by now', () => {
+    const start = { from: '2027-04-01', to: '2027-04-30' };
+    const region: Shape = { type: 'rect', x: 100, y: 0, w: 60, h: 120 };
+    const wish = { kept: kept(leek, { start }), amount: { spots: [{ region, plantCount: 12 }] } };
+    const p = proposed(leek, place({ today: '2027-02-20' }), wish);
+    expect(p.sowings).toHaveLength(1);
+    expect(p.sowings[0]).toMatchObject({ region, fit: { count: 12 }, plan: wish.kept[0]?.plan });
+    // There is room for more than that in the rest of the bed.
+    expect(p.mostPlants).toBe(80);
+  });
+
+  it('keeps a day that was set, and moves what follows from the bed’s own frost dates', () => {
+    const [dates] = kept(leek);
+    const plantOut = { from: '2027-07-20', to: '2027-07-27' };
+    const pinned: Pin[] = [{ stage: 'plantOut', sooner: 0, start: dates?.plan.sowIndoors?.from }];
+    const set = [{ plan: { ...dates?.plan, plantOut }, pinned }];
+    const [sowing] = proposed(leek, place(), { kept: set }).sowings;
+    expect(sowing).toMatchObject({ pinned, plan: { plantOut } });
+    // Under cover the last frost comes sooner, so the same seedlings can go out sooner.
+    const under = place({ frost: { ...frost, lastSafe: '2027-04-10' } });
+    const [open, covered] = [place(), under].map(
+      (at) => proposed(leek, at, { kept: kept(leek) }).sowings[0]?.plan,
+    );
+    expect(covered?.sowIndoors).toEqual(open?.sowIndoors);
+    expect((covered?.plantOut?.from ?? '') < (open?.plantOut?.from ?? '')).toBe(true);
+  });
+
+  it('gives way to another time', () => {
+    const start = { from: '2027-03-20', to: '2027-03-20' };
+    const p = proposed(leek, place(), { kept: kept(leek), start });
+    expect(p.sowings[0]?.plan.sowIndoors).toEqual({ from: '2027-03-20', to: '2027-03-26' });
+  });
+
+  it('keeps the dates of its repeat sowings, and adds or leaves out the last', () => {
+    const repeat = { everyDays: 14, times: 3 };
+    const dates = kept(lettuce, { repeat });
+    // One of them was moved by hand.
+    dates[1] = { plan: { sowDirect: { from: '2027-04-12', to: '2027-04-18' } }, pinned: [] };
+    const starts = (times: number) =>
+      proposed(lettuce, place(), { kept: dates, repeat: { ...repeat, times } }).sowings.map(
+        ({ plan }) => plan.sowDirect?.from,
+      );
+    expect(starts(3)).toEqual(['2027-03-27', '2027-04-12', '2027-04-24']);
+    expect(starts(2)).toEqual(['2027-03-27', '2027-04-12']);
+    expect(starts(4)).toEqual(['2027-03-27', '2027-04-12', '2027-04-24', '2027-05-08']);
+  });
+
+  it('sows again after as many days as it is asked to, from the first on', () => {
+    const dates = kept(lettuce, { repeat: { everyDays: 24, times: 3 } });
+    const starts = (everyDays: number, times: number) =>
+      proposed(lettuce, place(), { kept: dates, repeat: { everyDays, times } }).sowings.map(
+        ({ plan }) => plan.sowDirect?.from,
+      );
+    const [first, second, third] = ['2027-03-27', '2027-04-20', '2027-05-14'];
+    expect(starts(24, 3)).toEqual([first, second, third]);
+    expect(starts(14, 3)).toEqual([first, '2027-04-10', '2027-04-24']);
+    // One more comes after the others, and not between them.
+    expect(starts(14, 5).at(-1)).toBe('2027-05-22');
+    expect(starts(14, 5)).toEqual([...starts(14, 5)].sort());
+    expect(starts(24, 4)).toEqual([first, second, third, '2027-06-07']);
+  });
+
+  it('finds its sowings new places when there are more of them', () => {
+    const repeat = { everyDays: 14, times: 3 };
+    const three = proposed(lettuce, place(), { repeat, amount: { plants: 6 } });
+    const spots = three.sowings.map(({ region, fit }) => ({ region, plantCount: fit.count }));
+    const again = (times: number) =>
+      proposed(lettuce, place(), { repeat: { ...repeat, times }, amount: { spots } });
+    expect(regions(again(3))).toEqual(regions(three));
+    expect(again(4).sowings.map(({ fit }) => fit.count)).toEqual([6, 6, 6, 6]);
+  });
+
+  it('is as large in another bed, or takes all of it when it had all of this one', () => {
+    const region: Shape = { type: 'rect', x: 0, y: 0, w: 150, h: 120 };
+    expect(asMuchAs({ region, plantCount: 12 }, bed)).toEqual({ plants: 12 });
+    expect(asMuchAs({ region: undefined, plantCount: 80 }, bed)).toEqual({ share: 1 });
+    // What is scattered is not counted, and what has lost its bed only has its number.
+    expect(asMuchAs({ region }, bed)).toEqual({ share: 0.5 });
+    expect(asMuchAs({ region: undefined, plantCount: 12 }, undefined)).toEqual({ plants: 12 });
   });
 });
 
@@ -335,26 +445,6 @@ describe('a crop that is growing already', () => {
       until: null,
       harvest: { from: '2027-04-01', to: '2027-07-15' },
     });
-  });
-});
-
-describe('a day that cannot be right', () => {
-  const today = '2027-06-01';
-  const problem = (wish: Partial<Wish>) =>
-    wishProblem(
-      { ...usualWish({ crop: leek, variety: undefined }, place({ today })), ...wish },
-      today,
-    );
-
-  it('is one that has gone by, for something that is still to be done', () => {
-    expect(problem({ from: '2027-05-31' })).toContain('gone by');
-    expect(problem({ from: today })).toBeUndefined();
-    expect(problem({})).toBeUndefined();
-  });
-
-  it('is one that is still to come, for something that has been done', () => {
-    expect(problem({ started: { as: 'sown', date: '2027-06-02' } })).toContain('still to come');
-    expect(problem({ started: { as: 'sown', date: today } })).toBeUndefined();
   });
 });
 

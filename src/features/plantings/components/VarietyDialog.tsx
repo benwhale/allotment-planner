@@ -5,7 +5,8 @@ import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Grown, nameOf, type Series } from '../model/grown';
-import { setVariety, type VarietyChoice } from '../writes';
+import type { VarietyChoice } from '../model/known';
+import { setVariety } from '../writes';
 import { VarietyPicker } from './VarietyPicker';
 
 /** Says which variety it is, for one sowing or for all of them. */
@@ -26,9 +27,11 @@ export function VarietyDialog({
   const [isAll, setAll] = useState(true);
   const save = async () => {
     const title = `Now ${titleOf(crop, choice.name)}`;
-    if (await saved(title, setVariety(series && isAll ? series.all : [grown], choice, title))) {
-      onClose();
-    }
+    const write =
+      series && !isAll
+        ? setVariety([grown], choice, title)
+        : setVariety(series?.all ?? [grown], choice, title, row.growItemId);
+    if (await saved(title, write)) onClose();
   };
   return (
     <Dialog

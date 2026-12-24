@@ -1,75 +1,110 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { saved } from '@/app/shell';
 import { useSetting } from '@/db';
-import { cropNoun, firstStage } from '@/domain/schedule';
-import type { Bed, Crop, CropMethod } from '@/domain/types';
+import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
-import { SelectField, Stepper, SwitchRow, TextField } from '@/ui/Fields';
+import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize, plural } from '@/ui/format';
+import { SaveBar } from '@/ui/SaveBar';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
+import type { Grown } from '../model/grown';
+import {
+  askedOn,
+  type Filled,
+  listedAs,
+  listedFor,
+  plannedAs,
+  type VarietyChoice,
+} from '../model/known';
 import {
   type Amount,
-  guessStarted,
+  LEAST_DAYS,
   mostTimes,
   type Place,
   type Proposal,
   propose,
-  startsAs,
   usualRepeat,
   usualWish,
-  type Wish,
-  wishProblem,
 } from '../model/propose';
+import { type Own, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, fitWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
-import { savePlantings, type VarietyChoice } from '../writes';
+import { replan, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
 import { DateChain } from './DateChain';
-import { SaveBar } from './SaveBar';
 import { VarietyPicker } from './VarietyPicker';
+import { MethodField, WhenFields } from './WhenFields';
 
-/** What the user has set. All else stays as it is proposed. */
-type Own = Partial<Omit<Wish, 'method'>> & { method?: CropMethod | undefined };
+/** What the form starts from. */
+export interface Subject {
+  crop: Crop;
+  /** For a new planting, unless the grow list names another. */
+  varietyId?: string | undefined;
+  /** What the grow list says about it. */
+  item?: GrowItem | undefined;
+  /** A planting that is only planned so far, with its repeat sowings, to change or to move. */
+  plan?: { plantings: readonly Grown[]; bed: Bed | null } | undefined;
+}
 
-/** Everything about a new planting, filled in already. The user changes what they like and saves. */
+/**
+ * Everything about a planting, filled in already: a new one, one from the grow list, or a plan that
+ * is changed. It opens with the date, which is what people want to settle first. The user changes
+ * what they like and saves, and until it is ticked off as done it stays a plan.
+ */
 export function PlantForm({
   bed,
-  crop,
-  varietyId,
+  subject: { crop, varietyId, item, plan },
   place,
   records,
+  items,
   onChangeCrop,
   onSaved,
 }: {
   bed: Bed;
-  crop: Crop;
-  varietyId: string | undefined;
+  subject: Subject;
   place: Place;
   records: Records;
+  /** The grow list, for a crop that is on it but was not picked from it. */
+  items: readonly GrowItem[];
   onChangeCrop: () => void;
   onSaved: () => void;
 }) {
   const { today } = place;
   const unit = useSetting('lengthUnit') ?? 'm';
-  const [choice, setChoice] = useState<VarietyChoice>(() => {
-    const named = crop.varieties.find((v) => v.id === varietyId);
-    return named ? { id: named.id, name: named.name } : {};
+  const varietyIn = (id: string | undefined) => crop.varieties.find((v) => v.id === id);
+  // What was known about it before.
+  const [opened] = useState<Filled>(() => {
+    const said = plan?.plantings[0]?.row ?? item;
+    const found = varietyIn(said?.varietyId);
+    return {
+      variety: { id: found?.id, name: found?.name ?? said?.varietyName },
+      own: plan
+        ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
+        : item
+          ? listedAs(item, { crop, variety: found ?? varietyIn(varietyId) }, place)
+          : {},
+    };
   });
-  const variety = crop.varieties.find((v) => v.id === choice.id);
-  const [own, setOwn] = useState<Own>({});
+  const [choice, setChoice] = useState<VarietyChoice>(() => {
+    const picked = varietyIn(varietyId);
+    return opened.variety.name || !picked ? opened.variety : { id: picked.id, name: picked.name };
+  });
+  const variety = varietyIn(choice.id);
+  const [own, setOwn] = useState<Own>(opened.own);
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
 
-  const { started } = own;
+  const { start, started, notBefore } = own;
   const usual = useMemo(
-    () => usualWish({ crop, variety }, place, started),
-    [crop, variety, place, started],
+    () => usualWish({ crop, variety }, place, { start, started, notBefore }),
+    [crop, variety, place, start, started, notBefore],
   );
   const proposal = useMemo(() => {
-    const wish = { ...usual, ...own, method: own.method ?? usual.method };
+    const method = own.method ?? usual.method;
+    const wish = { ...usual, ...own, method, isMethodChosen: own.method !== undefined };
     return propose({ crop, variety }, wish, place);
   }, [crop, variety, usual, own, place]);
-  const problem = wishProblem(proposal.wish, today);
+  const problem = whenProblem(proposal.wish, today);
   const advice = useMemo(
     // There is no point in advice on a day that has to change.
     () => (problem ? [] : adviceFor(proposal, bed, place, records)),
@@ -77,62 +112,131 @@ export function PlantForm({
   );
 
   const showOnMap = usePreview((s) => s.show);
-  useEffect(() => showOnMap(previewOf(proposal, bed)), [showOnMap, proposal, bed]);
+  const replaced = plan?.plantings;
+  useEffect(
+    () => showOnMap(previewOf(proposal, bed, replaced)),
+    [showOnMap, proposal, bed, replaced],
+  );
   useEffect(() => () => showOnMap(null), [showOnMap]);
 
+  // It begins with its first question, however far down the list the crop was. A sheet at half the
+  // height of the screen has no room for more above it.
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' });
+  }, []);
+
   const [isSaving, setSaving] = useState(false);
+  const { sowings, wish, follows } = proposal;
+  const [first] = sowings;
   const amount = amountWords(proposal);
+  const listed = () => {
+    const { id: varietyId, name: varietyName } = choice;
+    const row = first && { ...first, methodId: wish.method.id, varietyId, varietyName };
+    return row && listedFor(crop, row, items, records.plantings, today);
+  };
   const save = async () => {
     setSaving(true);
-    const title = `${capital(amount)} added to ${bed.name}`;
-    if (await saved(title, savePlantings(proposal, bed, choice, title))) onSaved();
+    const asked = askedOn({ own, variety: choice }, opened);
+    const chosen = { proposal, bed, variety: choice, asked };
+    const title = doneWords(proposal, bed, plan);
+    const write = plan
+      ? replan(plan.plantings, chosen, title)
+      : savePlantings(chosen, (item ?? listed())?.id, title);
+    if (await saved(title, write)) onSaved();
     else setSaving(false);
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <header className="flex items-center justify-between gap-3">
+      <section className="flex flex-col gap-3">
+        <header ref={top} className="flex items-center justify-between gap-3">
           <h3 className="text-heading">{crop.name}</h3>
-          <Button variant="quiet" className="-mr-4 shrink-0" onClick={onChangeCrop}>
-            Change crop
-          </Button>
+          {!plan && (
+            <Button variant="quiet" className="-mr-4 shrink-0" onClick={onChangeCrop}>
+              Change crop
+            </Button>
+          )}
         </header>
-        <VarietyPicker crop={crop} choice={choice} onChange={setChoice} />
-      </div>
-      <p className="text-lead">{proposalWords(proposal, today)}</p>
-      {proposal.follows && !proposal.follows.isHurried && (
-        <p>
-          They go in after {nounsOf(proposal.follows.neighbours)}, which should be out by about{' '}
-          {aboutWords(proposal.follows.by, today)}.
-        </p>
-      )}
-      <AdviceList advice={advice} />
-
-      <Part title="When">
-        <WhenFields proposal={proposal} place={place} problem={problem} onChange={change} />
+        <WhenFields
+          proposal={proposal}
+          place={place}
+          known={opened.own}
+          ways={waysToSay(opened.own, plan)}
+          problem={problem}
+          onChange={change}
+        />
+        <p className="text-lead">{proposalWords(proposal, today)}</p>
+        {follows && !follows.isHurried && (
+          <p>
+            They go in after {nounsOf(follows.neighbours)}, which should be out by about{' '}
+            {aboutWords(follows.by, today)}.
+          </p>
+        )}
+        <AdviceList advice={advice} />
+        <MethodField proposal={proposal} onChange={change} />
         <DateChain proposal={proposal} today={today} />
+      </section>
+
+      <Part title="Variety">
+        <VarietyPicker crop={crop} choice={choice} onChange={setChoice} />
       </Part>
 
       <Part title="How much">
         <AmountFields proposal={proposal} onChange={change} />
         <p className="text-ink-muted">
-          {proposal.sowings[0]?.region
-            ? `${proposal.sowings.length > 1 ? 'Each takes' : 'They take'} ${formatSize(proposal.sowings[0].region, unit)}. `
+          {first?.region
+            ? `${sowings.length > 1 ? 'Each takes' : 'They take'} ${formatSize(first.region, unit)}. `
             : 'They fill the whole bed. '}
-          {proposal.sowings[0] && `${fitWords(proposal.sowings[0].fit, unit)}.`}
+          {first && `${fitWords(first.fit, unit)}.`}
         </p>
       </Part>
 
-      <RepeatFields proposal={proposal} place={place} onChange={change} />
+      <RepeatFields
+        proposal={proposal}
+        place={place}
+        dropped={plan?.plantings.slice(sowings.length) ?? []}
+        onChange={change}
+      />
 
       <SaveBar>
         <Button block disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
-          Add {proposal.sowings.length > 1 ? plural(proposal.sowings.length, 'sowing') : amount}
+          {saveWords(
+            sowings.length > 1 ? plural(sowings.length, 'sowing') : amount,
+            wish,
+            bed,
+            plan,
+          )}
         </Button>
       </SaveBar>
     </div>
   );
+}
+
+type Plan = Subject['plan'];
+
+const isIn = (bed: Bed, plan: NonNullable<Plan>) => plan.bed?.id === bed.id;
+
+/** A plan that is changed can stay as it is, and one that is new can be for what grows already. */
+const waysToSay = ({ kept }: Own, plan: Plan): When[] => [
+  ...(kept ? (['kept'] as const) : []),
+  'best',
+  'month',
+  'day',
+  ...(plan ? [] : (['started'] as const)),
+];
+
+/** 'Plan 80 leeks', because that is all it does until they are ticked off as sown. */
+function saveWords(what: string, { started }: Proposal['wish'], bed: Bed, plan: Plan): string {
+  if (plan) return isIn(bed, plan) ? 'Save the plan' : `Move ${what} here`;
+  return `${started ? 'Add' : 'Plan'} ${what}`;
+}
+
+/** '80 leeks planned in Bed 5' */
+function doneWords(proposal: Proposal, bed: Bed, plan: Plan): string {
+  const amount = capital(amountWords(proposal));
+  if (!plan) return `${amount} ${proposal.wish.started ? 'added to' : 'planned in'} ${bed.name}`;
+  return isIn(bed, plan) ? `${amount}: plan changed` : `${amount} moved to ${bed.name}`;
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -143,100 +247,6 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <h4 className="font-display text-lead">{title}</h4>
       {children}
     </section>
-  );
-}
-
-// ── When ─────────────────────────────────────────────────────────────────────
-
-type Mode = 'next' | 'from' | 'started';
-
-function WhenFields({
-  proposal: { crop, variety, wish, sowings },
-  place,
-  problem,
-  onChange,
-}: {
-  proposal: Proposal;
-  place: Place;
-  problem: string | undefined;
-  onChange: (part: Own) => void;
-}) {
-  const { today } = place;
-  const { method, from, started } = wish;
-  const mode: Mode = started ? 'started' : from ? 'from' : 'next';
-  const root = firstStage(method);
-  const guess = (as?: 'sown' | 'planted') => guessStarted({ crop, variety }, place, as);
-  const setMode = (next: Mode) => {
-    const first = started ? today : sowings[0]?.plan[root]?.from;
-    // What was done in the past says nothing about how to do it next, nor the other way round.
-    const anew = next === 'started' || started ? { method: undefined } : {};
-    if (next === 'next') onChange({ ...anew, from: undefined, started: undefined });
-    if (next === 'from') onChange({ ...anew, from: first ?? today, started: undefined });
-    if (next === 'started') {
-      onChange({ ...anew, from: undefined, started: guess(), repeat: undefined });
-    }
-  };
-  const setMethod = (id: string) => {
-    const next = crop.methods.find((m) => m.id === id);
-    if (!next) return;
-    const [as = 'planted'] = startsAs(next).filter((a) => a === started?.as);
-    onChange({ method: next, ...(started && { started: { ...started, as } }) });
-  };
-  return (
-    <>
-      <SegmentedControl
-        label="When"
-        value={mode}
-        options={[
-          { value: 'next', label: 'Best time' },
-          { value: 'from', label: 'Pick a date' },
-          { value: 'started', label: 'Growing now' },
-        ]}
-        onChange={setMode}
-      />
-      {from && (
-        <TextField
-          type="date"
-          label={root === 'plantOut' ? 'Plant from' : 'Sow from'}
-          error={problem}
-          min={today}
-          value={from}
-          onChange={(e) => e.target.value && onChange({ from: e.target.value })}
-        />
-      )}
-      {started && new Set(crop.methods.flatMap(startsAs)).size > 1 && (
-        <SegmentedControl
-          label="How far it has got"
-          value={started.as}
-          options={[
-            { value: 'sown', label: 'Sown' },
-            { value: 'planted', label: 'Planted out' },
-          ]}
-          onChange={(as) => onChange({ started: guess(as), method: undefined })}
-        />
-      )}
-      {started && (
-        <TextField
-          type="date"
-          label={started.as === 'planted' ? 'Planted on' : 'Sown on'}
-          hint={`A guess is fine. It sets when the ${cropNoun(crop)} should be ready.`}
-          error={problem}
-          max={today}
-          value={started.date}
-          onChange={(e) =>
-            e.target.value && onChange({ started: { ...started, date: e.target.value } })
-          }
-        />
-      )}
-      {crop.methods.length > 1 && (
-        <SelectField
-          label={started ? 'How it was started' : 'How to start it'}
-          value={method.id}
-          options={crop.methods.map((m) => ({ value: m.id, label: m.label }))}
-          onChange={setMethod}
-        />
-      )}
-    </>
   );
 }
 
@@ -305,10 +315,13 @@ function AmountFields({
 function RepeatFields({
   proposal,
   place,
+  dropped,
   onChange,
 }: {
   proposal: Proposal;
   place: Place;
+  /** Sowings of the plan that are left out by now. */
+  dropped: readonly Grown[];
   onChange: (part: Own) => void;
 }) {
   const { crop, wish } = proposal;
@@ -341,7 +354,7 @@ function RepeatFields({
           <Stepper
             label="Days between them"
             value={everyDays}
-            min={3}
+            min={LEAST_DAYS}
             max={90}
             onChange={(n) => onChange({ repeat: { times, everyDays: n } })}
           />
@@ -353,6 +366,9 @@ function RepeatFields({
             </p>
           )}
         </>
+      )}
+      {dropped.some(({ row }) => row.notes) && (
+        <p>A sowing that is left out has a note, which is not kept.</p>
       )}
     </Part>
   );

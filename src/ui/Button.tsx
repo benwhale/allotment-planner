@@ -49,8 +49,11 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center rounded-control border-(length:--stroke) font-semibold',
-        tall ? 'min-h-16 flex-col gap-1 px-2 text-small' : 'min-h-12 gap-2 px-4 text-body',
+        'inline-flex items-center rounded-control border-(length:--stroke) font-semibold',
+        // From the top, so that the icons of a row stand in line when one of its labels wraps.
+        tall
+          ? 'min-h-16 flex-col gap-1 px-2 py-1.5 text-small'
+          : 'min-h-12 justify-center gap-2 px-4 text-body',
         looks[variant],
         inkWhenPressed,
         block && 'w-full',

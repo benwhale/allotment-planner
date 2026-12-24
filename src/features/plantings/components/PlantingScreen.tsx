@@ -2,7 +2,7 @@ import { CircleHelp, Sprout } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
 import { Screen, saved, useToday } from '@/app/shell';
-import { useRow, useSetting } from '@/db';
+import { useRow, useRows, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -16,6 +16,7 @@ import { usePlantings } from '../data';
 import { fitOf, type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { cropLabel, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
+import { ChangePlan, GiveUpPlan } from './PlanParts';
 import { Steps } from './Steps';
 import { pathToBed, usePlantingLinks } from './use-planting-links';
 import { VarietyDialog } from './VarietyDialog';
@@ -44,7 +45,7 @@ export function PlantingScreen() {
     );
   }
   const series = seriesOf(grown, all);
-  return <Planting key={grown.row.id} grown={grown} bed={bed ?? null} series={series} />;
+  return <Planting key={grown.row.id} grown={grown} bed={bed ?? null} series={series} all={all} />;
 }
 
 interface PartProps {
@@ -53,9 +54,10 @@ interface PartProps {
   series: Series | null;
 }
 
-function Planting({ grown, bed, series }: PartProps) {
+function Planting({ grown, bed, series, all }: PartProps & { all: readonly Grown[] }) {
   const today = useToday();
-  const { row, crop } = grown;
+  const { row, crop, status } = grown;
+  const isPlan = status === 'planned';
   const fit = bed && row.layout !== 'broadcast' ? fitOf(grown, bed) : null;
   const amount = fit ? cropCount(crop, fit.count) : cropLabel(crop);
   const where = bed ? `in ${bed.name}` : 'not in a bed yet';
@@ -67,7 +69,8 @@ function Planting({ grown, bed, series }: PartProps) {
       back={pathToBed(row.bedId)}
     >
       <p className="text-lead">{statusWords(grown, today)}</p>
-      <ToDecide grown={grown} />
+      <ToDecide grown={grown} all={all} />
+      {isPlan && <ChangePlan grown={grown} bed={bed} series={series} />}
       <Card title="Steps">
         <Steps grown={grown} series={series} />
       </Card>
@@ -75,19 +78,26 @@ function Planting({ grown, bed, series }: PartProps) {
       <Space grown={grown} bed={bed} />
       <VarietyPart grown={grown} series={series} />
       <Notes grown={grown} />
-      <Removal grown={grown} series={series} />
+      {isPlan ? (
+        <GiveUpPlan grown={grown} bed={bed} series={series} all={all} />
+      ) : (
+        <Removal grown={grown} series={series} />
+      )}
     </Screen>
   );
 }
 
 /** What only the user can say: whether a guess is right, and what to do about a missed season. */
-function ToDecide({ grown }: { grown: Grown }) {
+function ToDecide({ grown, all }: { grown: Grown; all: readonly Grown[] }) {
+  const items = useRows('growItems') ?? [];
   if (grown.expectation.lapsed) {
     return (
       <Notice title="Too late this season." detail="It can be planned again for the next one.">
         <Button
           variant="secondary"
-          onClick={() => void saved('Planned again', planAgain(grown, 'Plan again'))}
+          onClick={() => {
+            void saved('Planned again', planAgain(grown, { items, plantings: all }, 'Plan again'));
+          }}
         >
           Plan it again
         </Button>

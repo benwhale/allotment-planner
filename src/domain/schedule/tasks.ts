@@ -131,14 +131,40 @@ export function tasksForTree(
   today: ISODate,
   { picked = null, ended = null }: Partial<Pick<Stay, 'picked' | 'ended'>> = {},
 ): Task[] {
-  const planted = tree.plantedYear ? onYear('01-01', tree.plantedYear) : null;
-  const years = crop.perennial?.yearsToFirstHarvest ?? 0; // not always a whole number
-  const firstHarvest = planted && addDays(planted, Math.round(years * 365));
   const owner = { id: tree.id, treeId: tree.id };
-  const times = { planted, firstHarvest, gone: null, picked, ended };
+  const times = { ...ageOf(tree, crop), gone: null, picked, ended };
   return yearlyTasks(owner, crop, times, { today }).sort((a, b) =>
     a.window.from.localeCompare(b.window.from),
   );
+}
+
+/** When a tree was planted, if anyone knows, and from when it is old enough to be picked. */
+function ageOf(
+  { plantedYear }: Pick<Tree, 'plantedYear'>,
+  crop: Crop,
+): Pick<Stay, 'planted' | 'firstHarvest'> {
+  const planted = plantedYear ? onYear('01-01', plantedYear) : null;
+  const years = crop.perennial?.yearsToFirstHarvest ?? 0; // not always a whole number
+  return { planted, firstHarvest: planted && addDays(planted, Math.round(years * 365)) };
+}
+
+/**
+ * The season in which a tree is picked next, or now while that is open, but not before it is old
+ * enough. `ended` is the day of the latest harvest that was the last of a season. Null for a crop
+ * that has no season every year.
+ */
+export function treeSeason(
+  tree: Pick<Tree, 'plantedYear'>,
+  crop: Crop,
+  today: ISODate,
+  { ended = null }: Partial<Pick<Stay, 'ended'>> = {},
+): DateWindow | null {
+  const { firstHarvest } = ageOf(tree, crop);
+  const next = seasonFrom(later(today, firstHarvest ?? today), { crop, variety: undefined });
+  if (!next) return null;
+  const isOver = ended !== null && ended >= next.from;
+  if (isOver) return seasonFrom(addDays(next.to, 1), { crop, variety: undefined });
+  return { from: later(next.from, firstHarvest ?? next.from), to: next.to };
 }
 
 const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
@@ -539,12 +565,21 @@ export function seasonAhead(
 ): DateWindow | null {
   if (!isPerennial(crop)) return null;
   const settled = firstHarvestDay(e);
-  const [next] = perennialSeasons(crop, variety)
-    .map((w) => nextOccurrence(w, later(today, settled ?? today)))
-    .sort((a, b) => a.from.localeCompare(b.from));
+  const next = seasonFrom(later(today, settled ?? today), { crop, variety });
   if (!next) return null;
   const season = { from: later(next.from, settled ?? next.from), to: next.to };
   return whileThere(season, clearingDay(e), today);
+}
+
+/** The season of a perennial that is open on a day, or else the next one. */
+function seasonFrom(
+  day: ISODate,
+  { crop, variety }: Pick<ScheduleContext, 'crop' | 'variety'>,
+): DateWindow | null {
+  const [next] = perennialSeasons(crop, variety)
+    .map((w) => nextOccurrence(w, day))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return next ?? null;
 }
 
 /** The part of a window that comes before a clearing. Null when nothing is left of it from today. */

@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
+import { referenceFrost } from '@/domain/schedule';
+import type { Crop } from '@/domain/types';
+import {
+  amountWords,
+  answerTo,
+  type Draft,
+  draftOf,
+  type Item,
+  listedWords,
+  namedAs,
+  TYPED,
+  whenWords,
+} from './want';
+
+const now = { frost: referenceFrost(2027), today: '2026-12-24' };
+const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
+const growing = (id: string) => ({ crop: crop(id), variety: undefined });
+const item = (over: Partial<Item> = {}): Item => ({ seasonYear: 2027, ...over });
+const draft = (id: string, over: Partial<Draft> = {}, from = item()): Draft => ({
+  ...draftOf(from, growing(id), now),
+  ...over,
+});
+const answer = (id: string, over: Partial<Draft>, from = item()) =>
+  answerTo(draft(id, over, from), from, crop(id), now);
+
+describe('the form for a crop on the list', () => {
+  it('opens at the best time, with a month and a day to go on from', () => {
+    expect(draft('leek')).toEqual({
+      when: 'best',
+      month: 3,
+      day: '2027-03-06',
+      methodId: '',
+      varietyId: '',
+      amount: 'some',
+      succession: false,
+    });
+  });
+
+  it('opens as it was saved', () => {
+    const may = { from: '2027-05-01', to: '2027-05-31' };
+    expect(draft('leek', {}, item({ start: may }))).toMatchObject({ when: 'month', month: 5 });
+    const day = { from: '2027-04-14', to: '2027-04-14' };
+    const rest = { methodId: 'indoor-sow', amount: 'lots', succession: true } as const;
+    expect(draft('leek', {}, item({ start: day, ...rest }))).toMatchObject({
+      when: 'day',
+      month: 4,
+      day: '2027-04-14',
+      ...rest,
+    });
+    expect(draft('leek', {}, item({ varietyId: 'oarsman', varietyName: 'Oarsman' }))).toMatchObject(
+      { varietyId: 'oarsman' },
+    );
+    // Somebody typed it, so the library does not know it.
+    expect(draft('leek', {}, item({ varietyName: 'Grandad’s' })).varietyId).toBe(TYPED);
+  });
+
+  it('makes a crop one for the season that its variety is for', () => {
+    const leeks = crop('leek');
+    const seasonOf = (id: string, month: string) => {
+      const start = { from: `2027-${month}-01`, to: `2027-${month}-30` };
+      const variety = leeks.varieties.find((v) => v.id === id);
+      return namedAs(item({ start }), { crop: leeks, variety }, now);
+    };
+    expect(seasonOf('musselburgh', '04')).toEqual({
+      varietyId: 'musselburgh',
+      varietyName: 'Musselburgh',
+      seasonYear: 2027,
+    });
+    // Sown this late, it stands into the next spring.
+    expect(seasonOf('bandit', '08').seasonYear).toBe(2028);
+  });
+
+  it('stores nothing for what is left as it is', () => {
+    expect(answer('leek', {}).fields).toEqual({ seasonYear: 2027 });
+  });
+
+  it('stores what was chosen, and the season that it is for', () => {
+    const { fields, problem, caution } = answer('garlic', {
+      when: 'month',
+      month: 10,
+      amount: 'little',
+      varietyId: crop('garlic').varieties[0]?.id ?? '',
+    });
+    expect(fields).toMatchObject({
+      // Garlic that goes in next October is for the year after.
+      seasonYear: 2028,
+      start: { from: '2027-10-01', to: '2027-10-31' },
+      amount: 'little',
+      varietyId: crop('garlic').varieties[0]?.id,
+      varietyName: crop('garlic').varieties[0]?.name,
+    });
+    expect(problem).toBeUndefined();
+    expect(caution).toBeNull();
+  });
+
+  it('goes back to the next season with the best time', () => {
+    const put = item({ seasonYear: 2028, start: { from: '2027-10-01', to: '2027-10-31' } });
+    expect(answer('garlic', { when: 'best' }, put).fields).toEqual({ seasonYear: 2027 });
+    // One that was for 2028 from the start stays there.
+    expect(answer('garlic', {}, item({ seasonYear: 2028 })).fields.seasonYear).toBe(2028);
+  });
+
+  it('keeps a name that the library does not know', () => {
+    const typed = item({ varietyName: 'Grandad’s' });
+    expect(answer('leek', {}, typed).fields.varietyName).toBe('Grandad’s');
+    expect(answer('leek', { varietyId: '' }, typed).fields.varietyName).toBeUndefined();
+  });
+
+  it('refuses a day that has gone by, and none at all', () => {
+    expect(answer('leek', { when: 'day', day: '2026-12-23' }).problem).toBe(
+      'That day has gone by.',
+    );
+    expect(answer('leek', { when: 'day', day: '' }).problem).toBe('Pick a day.');
+    expect(answer('leek', { when: 'day', day: '2026-12-24' }).problem).toBeUndefined();
+    // It is not what counts.
+    expect(answer('leek', { when: 'best', day: '' }).problem).toBeUndefined();
+  });
+
+  it('keeps a time that does not suit the crop, and says so', () => {
+    const { fields, caution } = answer('courgette', { when: 'month', month: 9 });
+    expect(fields.start).toEqual({ from: '2027-09-01', to: '2027-09-30' });
+    expect(caution).toMatchObject({ title: 'That is late to start' });
+    expect(answer('courgette', { when: 'month', month: 4 }).caution).toBeNull();
+  });
+});
+
+describe('the words', () => {
+  const words = (id: string, over: Partial<Draft> = {}) =>
+    whenWords(crop(id), answer(id, over).outlook, now.today);
+
+  it('say when it is started and when it is ready', () => {
+    expect(words('leek')).toBe('Sow in a seedbed from early Mar, and lift from about late Aug.');
+    expect(words('sweetcorn', { when: 'month', month: 4 })).toMatch(
+      /^Sow indoors in April, and pick from about (early|mid|late) (Jul|Aug|Sep)\.$/,
+    );
+    expect(words('phacelia', { when: 'month', month: 4 })).toMatch(
+      /^Sow outdoors in April, and dig in from about /,
+    );
+    expect(words('rhubarb')).toMatch(/\. The first crop is in about .* 2\d{3}\.$/);
+  });
+
+  it('say how much of a bed it takes', () => {
+    expect(amountWords(crop('leek'), {})).toBe('About half a bed.');
+    expect(amountWords(crop('radish'), { succession: true, amount: 'lots' })).toBe(
+      'About half a bed at a time, every 2 weeks.',
+    );
+  });
+
+  it('say which season’s list it is on', () => {
+    expect(listedWords('Leeks', true, 2027)).toBe('Leeks are on your grow list for 2027');
+    expect(listedWords('Garlic', false, 2028)).toBe('Garlic is on your grow list for 2028');
+  });
+});

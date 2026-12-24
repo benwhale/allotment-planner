@@ -23,6 +23,7 @@ import type { Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
+import { type StandingTree, treeNoun } from './trees';
 
 export { monthName };
 
@@ -183,12 +184,19 @@ const seasonWords = ({ from, to }: DateWindow, crop: Crop, today: ISODate): stri
     ? `In season, until ${roughly(to, today)}.`
     : `Start ${harvestWords(crop).doing} from ${roughly(from, today)}.`;
 
+/** 'Start picking from about mid Aug.', or nothing for a tree that is not picked. */
+export const treeWords = ({ crop, season }: StandingTree, today: ISODate): string =>
+  crop && season ? seasonWords(season, crop, today) : '';
+
 /** How many crops are named before the rest are only counted. */
 const NAMED = 3;
 
-/** A bed in a line: 'Growing leeks. Garlic comes next, in October.' */
-export function peekWords({ now, next }: Pick<ReturnType<typeof byPhase>, 'now' | 'next'>): string {
-  const growing = [...new Set(now.map((g) => cropNoun(g.crop)))];
+/** A bed in a line, with its trees: 'Growing leeks and apples. Garlic comes next, in October.' */
+export function peekWords(
+  { now, next }: Pick<ReturnType<typeof byPhase>, 'now' | 'next'>,
+  trees: readonly StandingTree[] = [],
+): string {
+  const growing = [...new Set([...now.map((g) => cropNoun(g.crop)), ...trees.map(treeNoun)])];
   const named =
     growing.length > NAMED + 1
       ? [...growing.slice(0, NAMED), `${growing.length - NAMED} more`]

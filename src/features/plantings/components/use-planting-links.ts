@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router';
+import type { Planting } from '@/domain/types';
 import type { Grown } from '../model/grown';
 
 /** Kept with a page of a planting that was opened from the sheet of its bed. */
@@ -8,6 +9,12 @@ interface FromBed {
 
 export const pathToBed = (bedId: string | null) =>
   bedId ? `/plot/bed/${encodeURIComponent(bedId)}` : '/plot';
+
+/** The view of Plan that belongs to the crop library. */
+const GROW_LIST = '/plan/list';
+
+const about = ({ id, cropId }: Pick<Planting, 'id' | 'cropId'>) =>
+  new URLSearchParams({ do: 'plant', crop: cropId, planting: id });
 
 /** Ways between a bed and the plantings in it. Back always leads to somewhere in the app. */
 export function usePlantingLinks() {
@@ -22,6 +29,12 @@ export function usePlantingLinks() {
     openInstead: (grown: Grown) =>
       navigate(pathTo(grown), { state: { isFromBed }, replace: key !== 'default' }),
     showBed: (bedId: string) => (isFromBed ? navigate(-1) : navigate(pathToBed(bedId))),
+    showList: (season: number) => navigate(`${GROW_LIST}?season=${season}`),
+    /** The form that it was planned with, over its bed. */
+    changePlan: ({ row }: Grown) => navigate(`${pathToBed(row.bedId)}?${about(row)}`),
+    /** The choice of a bed belongs to the crop library as well. */
+    chooseBed: ({ row }: Grown) =>
+      navigate(`/crops/${encodeURIComponent(row.cropId)}?${about(row)}`),
     /** When the planting is not there any more. */
     leave: (bedId: string | null) =>
       isFromBed ? navigate(-1) : navigate(pathToBed(bedId), { replace: true }),

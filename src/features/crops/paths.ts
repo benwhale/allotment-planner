@@ -9,14 +9,19 @@ const within = (path: string, params: Record<string, string | undefined>) => {
 
 export const CROPS = '/plan/crops';
 
-/** What is open on the page of a crop: a variety, or the choice of a bed, or the form of a variety. */
+/**
+ * What is open on the page of a crop: a variety or its form (`variety`), the choice of a bed
+ * (`plant`), or when and how much of it to grow (`want`).
+ */
 export interface CropDialog {
   variety?: string | undefined;
-  do?: 'plant' | 'variety';
+  do?: 'plant' | 'variety' | 'want';
+  /** The entry of the grow list that it is about. */
+  item?: string | undefined;
 }
 
-export const pathToCrop = (cropId: string, { variety, do: action }: CropDialog = {}) =>
-  within(`/crops/${encodeURIComponent(cropId)}`, { variety, do: action });
+export const pathToCrop = (cropId: string, { variety, do: action, item }: CropDialog = {}) =>
+  within(`/crops/${encodeURIComponent(cropId)}`, { variety, do: action, item });
 
 /** The form for a crop of the user's own, with what is known about it so far. */
 export const pathToNewCrop = (name = '', like?: string) => within('/crops/new', { name, like });
@@ -27,13 +32,23 @@ export const pathToProblem = (problemId: string) => `/problems/${encodeURICompon
 
 export const pathToBed = (bedId: string) => `/plot/bed/${encodeURIComponent(bedId)}`;
 
-/** The sheet of a bed with its planting form filled in. */
-export const pathToPlant = (bedId: string, cropId: string, varietyId?: string) =>
-  within(pathToBed(bedId), {
-    do: 'plant',
-    crop: cropId,
-    variety: varietyId,
-  });
+export const pathToPlanting = (plantingId: string) => `/planting/${encodeURIComponent(plantingId)}`;
+
+export const pathToTree = (treeId: string) => `/plot/tree/${encodeURIComponent(treeId)}`;
+
+/**
+ * The sheet of a bed with its planting form filled in: for a crop, with what the grow list knows
+ * about it (`item`), or to move a planting that is only planned (`planting`).
+ */
+export const pathToPlant = (
+  bedId: string,
+  cropId: string,
+  {
+    variety,
+    item,
+    planting,
+  }: { variety?: string | undefined; item?: string | undefined; planting?: string | undefined },
+) => within(pathToBed(bedId), { do: 'plant', crop: cropId, variety, item, planting });
 
 /** Goes back past pages about something that is gone. Where there are none before them, to `instead`. */
 export function useLeave() {

@@ -18,6 +18,7 @@ export const plants: MapSource = {
       if (!preview) return { plants: looks };
       // What is there now would be gone by the time that the new crop goes in.
       const isInTheWay = (look: (typeof looks)[number]) =>
+        preview.instead.has(look.plantingId) ||
         preview.looks.some((p) => p.bedId === look.bedId && !apart(p.region, look.region));
       return { plants: [...looks.filter((look) => !isInTheWay(look)), ...preview.looks] };
     }, [looks, preview]);

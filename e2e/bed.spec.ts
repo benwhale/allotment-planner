@@ -45,7 +45,7 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await open(page, 'Bed 1');
   await expect(sheet(page).getByText('Water today')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await block(page, 'Watered').click();
   await expect(toast(page, 'Watered Bed 1')).toBeVisible();
   await expect(toast(page, /^A good soak, about \d+ litres/)).toBeVisible();
@@ -147,7 +147,7 @@ test('what was done to a bed is one tap, a label and a line that can be changed'
 }) => {
   await dryPlot(page);
   await open(page, 'Bed 3');
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await block(page, 'Condition').click();
   await block(page, 'Manured').click();
   await expect(block(page, 'Manured')).toHaveAttribute('aria-pressed', 'true');

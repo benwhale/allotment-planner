@@ -4,10 +4,11 @@ import { allCrops, aPlanting, frost, leek } from '@/domain/schedule/test-crops';
 import type { Bed, Crop, ISODate, Planting } from '@/domain/types';
 import { type Growing, type Grown, grownFrom } from './grown';
 
-export const aBed: Pick<Bed, 'id' | 'shape' | 'cover'> = {
+export const aBed: Pick<Bed, 'id' | 'shape' | 'cover' | 'use'> = {
   id: 'bed',
   shape: { type: 'rect', x: 40, y: 60, w: 300, h: 120 },
   cover: 'open',
+  use: 'annual',
 };
 
 /** Leeks that take the whole bed, planned from the crop's calendar, unless told otherwise. */
@@ -39,6 +40,9 @@ export const aGrown = (
   over: Partial<Planting> = {},
   more: Partial<Growing> = {},
 ): Grown => grownFrom(aRow(crop, over), growing(today, more)) as Grown;
+
+/** A single day, as the time for something. */
+export const day = (date: ISODate) => ({ from: date, to: date });
 
 /** What is stored of plants that the user means to clear on a day. */
 export function toBeCleared(

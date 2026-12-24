@@ -4,6 +4,7 @@ import { regionToWorld } from '@/domain/geometry';
 import { withVariety } from '@/domain/schedule';
 import type { Bed, Shape } from '@/domain/types';
 import type { PlantLook } from '@/map/types';
+import type { Grown } from './model/grown';
 import { lookOf, toCome } from './model/looks';
 import type { Proposal } from './model/propose';
 import { cropLabel } from './model/words';
@@ -12,6 +13,8 @@ export interface Preview {
   looks: readonly PlantLook[];
   /** Outlines, in world centimetres. */
   outlines: readonly Shape[];
+  /** The plantings that it stands for, when a plan is changed or moved. */
+  instead: ReadonlySet<string>;
 }
 
 interface PreviewState {
@@ -24,13 +27,15 @@ export const usePreview = create<PreviewState>((set) => ({
   show: (preview) => set({ preview }),
 }));
 
-/** The proposal as it would stand in the bed, half grown. */
+/** The proposal as it would stand in the bed, half grown, in place of what it changes. */
 export function previewOf(
   { crop, variety, wish, sowings }: Proposal,
   bed: Pick<Bed, 'id' | 'shape'>,
+  instead: readonly Pick<Grown, 'row'>[] = [],
 ): Preview {
   const grown = withVariety(crop, variety);
   return {
+    instead: new Set(instead.map(({ row }) => row.id)),
     looks: sowings.map(({ region, fit }, i) => {
       const placed = {
         id: `preview-${i}`,

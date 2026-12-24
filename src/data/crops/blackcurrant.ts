@@ -98,7 +98,14 @@ export default {
       why: 'Flowers open early and frost kills them',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Cut new bushes right down',
+      afterStage: 'plantOut',
+      offsetDays: 0,
+      note: 'To one or two buds above the soil. It makes a strong bush from below, and is only for new ones.',
+    },
+  ],
   milestones: [
     {
       key: 'bud-burst',
@@ -121,11 +128,6 @@ export default {
     harvestWindows: [['07-01', '08-10']],
     yearsToFirstHarvest: 1.5,
     yearlyCare: [
-      {
-        name: 'Cut new bushes right down',
-        window: ['11-01', '03-15'],
-        note: 'To one or two buds above the soil, straight after planting. It makes a strong bush from below.',
-      },
       {
         name: 'Cut out a third of the oldest stems',
         window: ['11-15', '02-28'],

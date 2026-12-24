@@ -7,10 +7,11 @@ import {
   parsnip,
   tomato,
 } from '@/domain/schedule/test-crops';
-import type { Amendment, Crop } from '@/domain/types';
+import { aTree } from '@/domain/tasks/test-plot';
+import type { Amendment, Bed, Crop } from '@/domain/types';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
-import { aBed, aRow } from './test-grown';
+import { aBed, aRow, day } from './test-grown';
 
 const today = '2027-01-05';
 const records = (over: Partial<Records> = {}): Records => ({
@@ -18,6 +19,7 @@ const records = (over: Partial<Records> = {}): Records => ({
   amendments: [],
   problemLogs: [],
   crops: (id) => allCrops.find((c) => c.id === id),
+  around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
   ...over,
 });
 const place = (over: Partial<Place> = {}): Place => ({
@@ -33,11 +35,12 @@ function advised(
     at = place(),
     wish = {},
     on = records(),
-  }: { at?: Place; wish?: Partial<Wish>; on?: Records } = {},
+    use = 'annual',
+  }: { at?: Place; wish?: Partial<Wish>; on?: Records; use?: Bed['use'] } = {},
 ) {
   const growing = { crop, variety: undefined };
-  const proposal = propose(growing, { ...usualWish(growing, at), ...wish }, at);
-  return adviceFor(proposal, aBed, at, on);
+  const proposal = propose(growing, { ...usualWish(growing, at, wish), ...wish }, at);
+  return adviceFor(proposal, { ...aBed, use }, at, on);
 }
 const there = (over: Partial<Neighbour> = {}): Neighbour => ({
   id: 'a',
@@ -96,6 +99,20 @@ describe('what to know before planting', () => {
     );
   });
 
+  it('is what the bed is for, and what trees take from it, until something grows there', () => {
+    const around = { ...records().around, trees: [aTree('t', { x: 100, y: 100 })] };
+    const on = records({ around });
+    expect(advised(leek, { on })).toMatchObject([
+      { id: 'trees', level: 'caution', title: 'A tree stands in it' },
+    ]);
+    expect(advised(leek, { on, use: 'perennial' })).toMatchObject([
+      { id: 'kept', level: 'avoid', title: 'Kept for its trees' },
+    ]);
+    const started = { as: 'planted', date: '2027-06-01' } as const;
+    const at = place({ today: '2027-07-01' });
+    expect(advised(leek, { on, use: 'perennial', at, wish: { started } })).toEqual([]);
+  });
+
   it('is what the crop would share the ground with', () => {
     expect(advised(leek, { at: place({ neighbours: [there()] }) })).toMatchObject([
       {
@@ -106,7 +123,7 @@ describe('what to know before planting', () => {
     ]);
     const until = there({ noun: 'kale', until: '2027-10-02' });
     const region = { type: 'rect', x: 0, y: 0, w: 100, h: 120 } as const;
-    const wish = { amount: { region }, from: '2027-02-20' };
+    const wish = { amount: { region }, start: day('2027-02-20') };
     expect(advised(leek, { at: place({ neighbours: [until] }), wish })).toMatchObject([
       { id: 'room', detail: 'This ground has the kale in it until about early Oct.' },
     ]);
@@ -140,22 +157,22 @@ describe('what to know before planting', () => {
   });
 
   it('is that a chosen day is out of season', () => {
-    const late = advised(leek, { wish: { from: '2027-08-20' } });
+    const late = advised(leek, { wish: { start: day('2027-08-20') } });
     expect(late.map((a) => a.id)).toContain('season');
     expect(late.find((a) => a.id === 'season')?.title).toBe('That is late to start');
-    const early = advised(firstEarlyPotato, { wish: { from: '2027-01-20' } });
+    const early = advised(firstEarlyPotato, { wish: { start: day('2027-01-20') } });
     expect(early.find((a) => a.id === 'season')).toMatchObject({
       title: 'That is early to start',
-      detail: 'The next good time here is from late Mar.',
+      detail: 'The next good chance is to plant from late Mar.',
     });
-    expect(advised(firstEarlyPotato, { wish: { from: '2027-03-20' } })).toEqual([]);
+    expect(advised(firstEarlyPotato, { wish: { start: day('2027-03-20') } })).toEqual([]);
     // Before the turn of the year it is early for the next season, not late for the last.
     const december = place({ today: '2026-12-24' });
-    const seedlings = advised(leek, { at: december, wish: { from: '2026-12-28' } });
+    const seedlings = advised(leek, { at: december, wish: { start: day('2026-12-28') } });
     expect(seedlings).toMatchObject([
       {
         title: 'That is early to start',
-        detail: 'The next good time here is from mid Feb.',
+        detail: 'The next good chance is to sow indoors from mid Feb.',
       },
     ]);
   });
