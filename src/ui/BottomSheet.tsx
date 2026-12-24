@@ -112,7 +112,10 @@ function SidePanel(props: BottomSheetProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
+      const latest = [...document.querySelectorAll('[data-side-panel]')].at(-1);
+      if (e.key !== 'Escape' || e.defaultPrevented || panel.current !== latest) return;
+      e.preventDefault(); // one key closes one panel
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

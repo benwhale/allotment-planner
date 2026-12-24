@@ -169,8 +169,8 @@ export function Stepper({
   unit?: string;
 }) {
   const id = useId();
-  /** The number to go back to when the field is left empty. */
-  const settled = useRef(value);
+  /** The number from before the typing began, to go back to when the field is left empty. */
+  const earlier = useRef<number | null>(null);
   // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
   // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
@@ -184,12 +184,13 @@ export function Stepper({
       step={step}
       locale="en-GB"
       onValueChange={(next) => {
+        earlier.current ??= value;
         if (next !== null) onChange(next);
       }}
       onValueCommitted={(next) => {
-        if (next === null) return onChange(settled.current);
-        settled.current = next;
-        onCommit?.(next);
+        if (next !== null) onCommit?.(next);
+        else if (earlier.current !== null) onChange(earlier.current);
+        earlier.current = null;
       }}
       className="flex min-h-12 items-center justify-between gap-3"
     >
@@ -205,9 +206,6 @@ export function Stepper({
           <Minus aria-hidden className="size-6" />
         </NumberField.Decrement>
         <NumberField.Input
-          onFocus={() => {
-            settled.current = value;
-          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
           }}

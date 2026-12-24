@@ -143,11 +143,18 @@ describe('steppers', () => {
     const onCommit = vi.fn();
     render(<Width onCommit={onCommit} />);
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
-    fireEvent.focus(field);
-    for (const value of ['30', '3', '']) fireEvent.change(field, { target: { value } });
-    fireEvent.blur(field);
+    const type = (...figures: string[]) => {
+      fireEvent.focus(field);
+      for (const value of figures) fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    type('30', '3', '');
     expect(field.value).toBe('300');
     expect(onCommit).not.toHaveBeenCalled();
+    type('30', '3', '', '9', '95');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(95);
+    type('');
+    expect(field.value).toBe('95');
   });
 
   it('Enter ends the typing', () => {
@@ -164,8 +171,15 @@ describe('steppers', () => {
 
 describe('sheets', () => {
   it('beside each other on a wide screen, the one opened last is on top', () => {
+    const onClose = vi.fn();
     const panel = (title: string, open: boolean) => (
-      <BottomSheet open={open} title={title} size="half" onSizeChange={vi.fn()} onClose={vi.fn()}>
+      <BottomSheet
+        open={open}
+        title={title}
+        size="half"
+        onSizeChange={vi.fn()}
+        onClose={() => onClose(title)}
+      >
         {null}
       </BottomSheet>
     );
@@ -179,6 +193,9 @@ describe('sheets', () => {
     rerender(page(true));
     const panels = screen.getAllByRole('complementary');
     expect(panels.map((p) => p.getAttribute('aria-label'))).toEqual(['Bed 4', 'Add']);
+    // One Escape closes one of them.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('Add');
   });
 });
 

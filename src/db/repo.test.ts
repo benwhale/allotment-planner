@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { toWorld } from '../domain/geometry';
+import { clipRegion, localBedShape, toWorld, translate } from '../domain/geometry';
 import type { New, Planting, Rect, Shape } from '../domain/types';
 import { aBed, aPlot, testDb } from '../test/db';
-import { InvalidRecordError } from './repo';
+import { InvalidRecordError, type Tx } from './repo';
 
 async function plotAndBed(options?: Parameters<typeof testDb>[0]) {
   const t = testDb(options);
@@ -612,6 +612,87 @@ describe('undo where a bed and its crops both changed', () => {
     }
   });
 
+  /** An L with a wide foot, whose inner corner is at the given height. */
+  const ell = (y: number): Shape => ({
+    type: 'polygon',
+    points: [
+      [0, 0],
+      [300, 0],
+      [300, y],
+      [120, y],
+      [120, 200],
+      [0, 200],
+    ],
+  });
+  const round = (r: number): Shape => ({ type: 'circle', cx: 100, cy: 100, r });
+
+  it.each([
+    ['round', round(100), round(120), { type: 'rect', x: 0, y: 0, w: 100, h: 200 }],
+    ['L-shaped', ell(60), ell(120), { type: 'rect', x: 60, y: 20, w: 120, h: 120 }],
+  ] as [string, Shape, Shape, Rect][])(
+    'puts a crop over the edge of a %s bed back as it was',
+    async (_, small, large, region) => {
+      const { db, repo, plot } = await plotAndBed();
+      const { result: bed } = await repo.add('beds', aBed(plot.id, { shape: small }));
+      const { result: crop } = await repo.add('plantings', aPlanting(plot.id, bed.id, region));
+      await repo.update('beds', bed.id, { shape: large }, 'Resize', { scope });
+      const grown = (await db.plantings.get(crop.id))?.region;
+      expect((await repo.undo({ scope })).ok).toBe(true);
+      const back = await db.plantings.get(crop.id);
+      expect(back?.region).toEqual(region);
+      expect(back?.needsConfirm).toBeUndefined();
+      expect((await repo.redo({ scope })).ok).toBe(true);
+      expect((await db.plantings.get(crop.id))?.region).toEqual(grown);
+    },
+  );
+
+  it('takes back a bed that changed its shape twice in one step', async () => {
+    const { db, repo, bed, near, far } = await twoCrops();
+    const moveAndResize = async (tx: Tx) => {
+      await tx.update('beds', bed.id, { shape: strip(500, 300) });
+      await tx.update('beds', bed.id, { shape: strip(450, 350) });
+    };
+    await repo.transaction('Move and resize', moveAndResize, { scope });
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    expect((await db.plantings.get(near))?.region).toEqual(strip(0, 150));
+    expect((await db.plantings.get(far))?.region).toEqual(strip(150, 150));
+  });
+
+  it('trims a crop that gets its old place back in a bed that is smaller now', async () => {
+    const { db, repo, near, reshape } = await twoCrops();
+    const { historyId } = await repo.update('plantings', near, { region: strip(200, 100) });
+    await reshape(100, 200);
+    expect((await repo.undo({ historyId: historyId ?? -1 })).ok).toBe(true);
+    expect(await db.plantings.get(near)).toMatchObject({
+      region: strip(0, 50),
+      needsConfirm: true,
+    });
+  });
+
+  it('trims a crop that was moved after a step that changed it and its bed', async () => {
+    const { db, repo, bed, near } = await twoCrops();
+    const growAndSow = async (tx: Tx) => {
+      await tx.update('beds', bed.id, { shape: strip(0, 500) });
+      await tx.update('plantings', near, { actual: { sowDirect: '2027-04-10' } });
+    };
+    await repo.transaction('Grow and sow', growAndSow, { scope });
+    await repo.update('plantings', near, { region: strip(250, 100) });
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    expect(await db.plantings.get(near)).toMatchObject({
+      region: strip(250, 50),
+      needsConfirm: true,
+      actual: {},
+    });
+  });
+
+  it('does not take back half of what belongs together', async () => {
+    const { db, repo, near } = await twoCrops();
+    const { historyId } = await repo.update('plantings', near, { cropId: 'carrot' });
+    await repo.update('plantings', near, { varietyId: 'nantes-2' });
+    expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: false });
+    expect(await db.plantings.get(near)).toMatchObject({ cropId: 'carrot', varietyId: 'nantes-2' });
+  });
+
   /** One side moved and the opposite one kept in place, as in the map editor. */
   function stretched(bed: Rect, side: 'left' | 'right' | 'top' | 'bottom', by: number): Rect {
     const w = bed.w + (side === 'left' || side === 'right' ? by : 0);
@@ -623,66 +704,92 @@ describe('undo where a bed and its crops both changed', () => {
     return { ...bed, x: Math.round(centre.x - w / 2), y: Math.round(centre.y - h / 2), w, h };
   }
 
-  it.each([0, 30, 90, 215])(
-    'is exact for any run of edits, in a bed turned %i degrees',
-    async (deg) => {
-      let seed = deg + 1;
-      const pick = <T>(from: readonly T[]) => {
-        seed = (seed * 48271) % 2147483647;
-        return from[seed % from.length] as T;
-      };
-      for (let run = 0; run < 12; run++) {
-        const { db, repo, bed, near, far } = await twoCrops();
-        const crops = [near, far];
-        await repo.update('beds', bed.id, { shape: { ...strip(500, 300), rotationDeg: deg } });
-        const read = async () => ({
-          shape: (await db.beds.get(bed.id))?.shape as Rect,
-          crops: (await db.plantings.bulkGet(crops)).map(
-            (p) => p && { ...p, updatedAt: 0, rev: 0, actual: p.deletedAt ? {} : p.actual },
-          ),
-        });
-        const first = await read();
-        const edits: (number | null)[] = [];
-        for (let i = 0; i < 8; i++) {
-          const { shape } = await read();
-          const crop = await db.plantings.get(pick(crops));
-          const isSmall = Math.min(shape.w, shape.h) < 60;
-          const kind = pick(['stretch', 'stretch', 'stretch', 'move', 'log', 'delete'] as const);
-          if (kind === 'stretch' || kind === 'move') {
-            const side = pick(['left', 'right', 'top', 'bottom'] as const);
-            const next =
-              kind === 'move'
-                ? { ...shape, x: shape.x + 35 }
-                : stretched(shape, side, pick(isSmall ? [25, 60] : [-45, -20, -1, 1, 25, 60]));
-            const done = await repo.update('beds', bed.id, { shape: next }, kind, { scope });
-            edits.push(done.historyId);
-          } else if (crop?.deletedAt === null) {
-            const date = `2027-05-1${i}`;
-            const done =
-              kind === 'log'
-                ? await repo.update('plantings', crop.id, { actual: { sowDirect: date } })
-                : await repo.remove('plantings', crop.id);
-            edits.push(done.historyId);
-          }
-        }
-        if (run % 2) {
-          // Everything in turn puts everything back.
-          for (const historyId of edits.reverse()) {
-            expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
-          }
-          expect(await read()).toEqual(first);
-        } else {
-          // The layout alone goes back past the logs, and crops that are still there with it.
-          while ((await repo.undo({ scope })).ok);
-          const last = await read();
-          expect(last.shape).toEqual(first.shape);
-          for (const [i, crop] of last.crops.entries()) {
-            if (crop?.deletedAt === null) expect(crop.region).toEqual(first.crops[i]?.region);
-          }
+  it.each([
+    ['upright', strip(500, 300)],
+    ['turned 30 degrees', { ...strip(500, 300), rotationDeg: 30 }],
+    ['turned 90 degrees', { ...strip(500, 300), rotationDeg: 90 }],
+    ['round', round(100)],
+    ['L-shaped', ell(80)],
+    ['L-shaped, turned 90 degrees', { ...ell(80), rotationDeg: 90 }],
+  ] as [string, Shape][])('is exact for any run of edits: %s', async (name, start) => {
+    let seed = name.length;
+    const pick = <T>(from: readonly T[]) => {
+      seed = (seed * 48271) % 2147483647;
+      return from[seed % from.length] as T;
+    };
+    const reshaped = (shape: Shape): Shape => {
+      const by = pick([-45, -20, -1, 1, 25, 60]);
+      if (shape.type === 'circle') return { ...shape, r: Math.max(40, shape.r + by) };
+      if (shape.type === 'rect') {
+        const isSmall = Math.min(shape.w, shape.h) < 60;
+        return stretched(shape, pick(['left', 'right', 'top', 'bottom']), isSmall ? 25 : by);
+      }
+      // One side of the L goes in or out. Both of its corners are on the same line.
+      const [axis, line] = pick([
+        [0, 0],
+        [0, 120],
+        [1, 0],
+        [1, 200],
+      ] as const);
+      const points = shape.points.map(([x, y]): [number, number] => {
+        const isOn = Math.abs((axis === 0 ? x : y) - line) < 50;
+        return axis === 0 ? [isOn ? x + by : x, y] : [x, isOn ? y + by : y];
+      });
+      return { ...shape, points };
+    };
+
+    for (let run = 0; run < 10; run++) {
+      const { db, repo, bed, near, far } = await twoCrops();
+      const crops = [near, far];
+      await repo.update('beds', bed.id, { shape: start });
+      const read = async () => ({
+        shape: (await db.beds.get(bed.id))?.shape as Shape,
+        crops: (await db.plantings.bulkGet(crops)).map(
+          (p) => p && { ...p, updatedAt: 0, rev: 0, actual: p.deletedAt ? {} : p.actual },
+        ),
+      });
+      const first = await read();
+      const isLayoutOnly = run % 2 === 0;
+      const edits: (number | null)[] = [];
+      for (let i = 0; i < 8; i++) {
+        const { shape } = await read();
+        const crop = await db.plantings.get(pick(crops));
+        const kind = pick(['reshape', 'reshape', 'reshape', 'move', 'log', 'delete', 'replant']);
+        if (kind === 'reshape' || kind === 'move') {
+          const next = kind === 'move' ? translate(shape, 35, 10) : reshaped(shape);
+          const done = await repo.update('beds', bed.id, { shape: next }, kind, { scope });
+          edits.push(done.historyId);
+        } else if (crop?.deletedAt === null) {
+          const spot = clipRegion(strip(pick([0, 60, 150]), 90), localBedShape(shape));
+          const patch =
+            kind === 'log' || isLayoutOnly || !spot
+              ? { actual: { sowDirect: `2027-05-1${i}` } }
+              : { region: spot };
+          const done =
+            kind === 'delete'
+              ? await repo.remove('plantings', crop.id)
+              : await repo.update('plantings', crop.id, patch);
+          edits.push(done.historyId);
         }
       }
-    },
-  );
+      if (!isLayoutOnly) {
+        // Everything in turn puts everything back.
+        for (const historyId of edits.reverse()) {
+          if (historyId === null) continue;
+          expect(await repo.undo({ historyId })).toMatchObject({ ok: true });
+        }
+        expect(await read()).toEqual(first);
+      } else {
+        // The layout alone goes back past the logs, and crops that are still there with it.
+        while ((await repo.undo({ scope })).ok);
+        const last = await read();
+        expect(last.shape).toEqual(first.shape);
+        for (const [i, crop] of last.crops.entries()) {
+          if (crop?.deletedAt === null) expect(crop.region).toEqual(first.crops[i]?.region);
+        }
+      }
+    }
+  });
 });
 
 describe('demo mode', () => {
