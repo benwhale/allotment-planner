@@ -63,3 +63,9 @@ export function resolveWatering(
 export function cansFor(litres: number, canLitres: number): number {
   return litres <= 0 ? 0 : Math.max(1, Math.ceil(litres / canLitres - 0.25));
 }
+
+/** How many of something an amount was, such as cans of 10 litres. Null when it was not a round number. */
+export function howMany(litres: number, each: number): number | null {
+  const n = Math.round(litres / each);
+  return n > 0 && Math.round(n * each) === Math.round(litres) ? n : null;
+}

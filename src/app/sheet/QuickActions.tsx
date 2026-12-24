@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { useSetting } from '../../db';
 import { useMapStore } from '../../map';
-import { useExtensions, useSheet, useToday } from '../shell';
+import { useExtensions, useSheet } from '../shell';
 import { useShellStore } from '../store';
 import { applies, describeTarget, useTargetRecord } from './records';
-import { runAction } from './run-action';
+import { useRunAction } from './run-action';
 
 /** The long-press menu of a bed, tree or structure: the same actions as its sheet. */
 export function QuickActions() {
@@ -17,7 +17,7 @@ export function QuickActions() {
   const unit = useSetting('lengthUnit') ?? 'm';
   const all = useExtensions('sheetActions');
   const mode = useMapStore((s) => s.mode);
-  const today = useToday();
+  const runAction = useRunAction();
   const { key } = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Back, or any other move, closes it
   useEffect(() => setMenu(null), [key, setMenu]);
@@ -66,7 +66,7 @@ export function QuickActions() {
                   className={item}
                   onClick={() =>
                     action.run
-                      ? void runAction(action, target, today)
+                      ? void runAction(action, target)
                       : open(target, { action: action.id })
                   }
                 >

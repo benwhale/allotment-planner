@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Glyph } from '../../art';
 import type { Harvest } from '../../domain/types';
+import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
 import { BalanceBars } from '../../ui/BalanceBars';
 import type { SheetSize } from '../../ui/BottomSheet';
@@ -41,6 +42,7 @@ import { Stamp } from '../../ui/Stamp';
 import { TickBox } from '../../ui/TickBox';
 import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
+import { WaterAmount } from '../../ui/WaterAmount';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
 import { WeatherIcon } from '../../ui/WeatherIcon';
 import { type YearBar, YearChart } from '../../ui/YearChart';
@@ -54,6 +56,15 @@ const themes: { name: ThemeName; label: string }[] = [
   { name: 'dark', label: 'Dark' },
   { name: 'sun', label: 'Bright sun' },
 ];
+
+const watering = {
+  soil: 'loam',
+  wateringMethod: 'can',
+  canLitres: 10,
+  hoseLitresPerMin: 12,
+} as const;
+/** What a bed of 3.6 square metres asks for. */
+const thirsty = { needLitres: 45, soakLitres: 45, wateredAreaM2: 3.6 };
 
 /**
  * A dry week with a shower and a can in it, then a forecast, which starts with rain later today. As
@@ -180,6 +191,7 @@ function Specimens() {
   const [sown, setSown] = useState(false);
   const [picked, setPicked] = useState<Harvest['quantity']>({ kind: 'rough', size: 'bowl' });
   const [lifted, setLifted] = useState<Harvest['quantity']>({ kind: 'count', n: 3 });
+  const [choice, setChoice] = useState<WateringChoice>({ kind: 'cans', cans: 3 });
   return (
     <>
       <Specimen name="Type">
@@ -320,6 +332,13 @@ function Specimens() {
       </Specimen>
       <Specimen name="Year chart">
         <YearChart bars={year} today="2026-05-14" />
+      </Specimen>
+      <Specimen name="Water amount">
+        <WaterAmount
+          value={resolveWatering(choice, thirsty, watering)}
+          defaults={watering}
+          onChange={setChoice}
+        />
       </Specimen>
       <Specimen name="Stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">

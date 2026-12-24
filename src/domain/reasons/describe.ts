@@ -2,9 +2,10 @@
  * Turns structured reasons into sentences. The one place that words them, so that the bed sheet,
  * Today, the Plan tab and suggestions all explain the same fact in the same way.
  */
+import { daysBetween } from '../dates';
 import { cropsOf } from '../rotation/groups';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason } from '../types';
-import { formatDay, formatMonth, plural } from './format';
+import { formatDay, formatMonth, formatRelative, plural } from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
 export interface ReasonNames {
@@ -18,6 +19,8 @@ export interface ReasonNames {
   milestone?: (key: MilestoneKey) => string | undefined;
   /** The year being planned. Lets a rotation reason say whether the gap is long enough. */
   year?: number;
+  /** Lets a watering, a soil check or rain to come be 'yesterday', 'today' or 'tomorrow'. */
+  today?: ISODate;
 }
 
 const covers: Record<Cover, string> = {
@@ -82,7 +85,10 @@ const degreesBelow = (c: number, limit: number) =>
   Math.round(c) < Math.floor(limit) ? degrees(c) : `${Math.floor(c * 10) / 10} °C`;
 const inDays = (days: number) => (days <= 1 ? 'in the last day' : `in the last ${days} days`);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const on = (date: ISODate) => `on ${formatDay(date)}`;
+const on = (date: ISODate, today?: ISODate) => {
+  const isNear = today !== undefined && Math.abs(daysBetween(today, date)) <= 1;
+  return isNear ? formatRelative(date, today) : `on ${formatDay(date)}`;
+};
 
 /** One reason as a sentence, starting with a capital and without a full stop. */
 export function describeReason(reason: Reason, names: ReasonNames = {}): string {
@@ -95,10 +101,10 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return `About ${amount(reason.mm)} mm used by sun, wind and plants ${inDays(reason.days)}`;
     case 'watered':
       return amount(reason.litres) === 0
-        ? `Watered ${on(reason.date)}, less than a litre`
-        : `Watered ${on(reason.date)}, about ${plural(amount(reason.litres), 'litre')}`;
+        ? `Watered ${on(reason.date, names.today)}, less than a litre`
+        : `Watered ${on(reason.date, names.today)}, about ${plural(amount(reason.litres), 'litre')}`;
     case 'forecast-rain':
-      return `About ${amount(reason.mm)} mm of rain expected ${on(reason.date)} (${Math.round(reason.probPct)}% likely)`;
+      return `About ${amount(reason.mm)} mm of rain expected ${on(reason.date, names.today)} (${Math.round(reason.probPct)}% likely)`;
     case 'tree':
       return `${names.tree?.(reason.treeId) ?? 'A nearby tree'} takes about ${Math.round(reason.sharePct)}% of the water`;
     case 'hedge':
@@ -108,7 +114,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'mulch':
       return 'Mulch is holding water in';
     case 'soil-check':
-      return `You found it ${reason.state} ${on(reason.date)}`;
+      return `You found it ${reason.state} ${on(reason.date, names.today)}`;
     case 'critical-stage': {
       const what = [names.crop?.(reason.cropId), reason.stage].filter(Boolean).join(', ');
       return `Steady water matters most now (${what})`;

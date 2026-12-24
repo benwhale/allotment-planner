@@ -102,7 +102,7 @@ describe('adviceWords', () => {
   });
 
   it('says why rain on its way is no reason to wait', () => {
-    expect(say({ cannotWait: 'dry' })).toMatch(/too dry to wait/);
+    expect(say({ cannotWait: 'dry' })).toMatch(/too dry here to wait/);
     const young = say({ cannotWait: 'young', reasons: [coming(70)] });
     expect(young).toBe('Rain is on its way, but young plants can’t wait for it.');
   });
@@ -166,9 +166,8 @@ describe('wateringWords', () => {
     expect(say('cans', 30)).toBe('3 cans, 30 litres');
     expect(say('litres', 38)).toBe('38 litres');
     expect(say('minutes', 36, { method: 'hose' })).toBe('3 minutes with the hose, about 35 litres');
-    expect(say('minutes', 60, { method: 'drip', hoseLitresPerMin: 2 })).toBe(
-      '30 minutes of the drip line, about 60 litres',
-    );
+    const drip = { method: 'drip', wateringMethod: 'drip', hoseLitresPerMin: 2 } as const;
+    expect(say('minutes', 60, drip)).toBe('30 minutes of the drip line, about 60 litres');
   });
 
   it('counts cans that do not hold a whole number of litres', () => {
@@ -181,8 +180,11 @@ describe('wateringWords', () => {
     expect(say('cans', 5, { canLitres: 12 })).toBe('5 litres');
     const changed = { hoseLitresPerMin: 14 };
     expect(say('minutes', 36, { method: 'hose', ...changed })).toBe('The hose, about 35 litres');
-    expect(say('minutes', 36, { method: 'drip', ...changed })).toBe(
-      'The drip line, about 35 litres',
+    // The flow in Settings is that of whichever the user has now.
+    const drip = { wateringMethod: 'drip', hoseLitresPerMin: 2 } as const;
+    expect(say('minutes', 36, { method: 'hose', ...drip })).toBe('The hose, about 35 litres');
+    expect(say('minutes', 60, { method: 'drip', hoseLitresPerMin: 12 })).toBe(
+      'The drip line, about 60 litres',
     );
   });
 });
@@ -213,6 +215,14 @@ describe('dayWords', () => {
     expect(day({ rainSource: 'filled', wateredLitres: 38 })).toBe(
       'No weather data for this day. Watered, about 40 litres.',
     );
+  });
+
+  it('says that no rain gets in under cover, and never that none fell', () => {
+    expect(day({ isCovered: true, wateredLitres: 38 })).toBe(
+      'Under cover, so no rain. Watered, about 40 litres.',
+    );
+    const ahead = { when: 'forecast', rainSource: 'forecast' } as const;
+    expect(day({ ...ahead, isCovered: true })).toBe('Under cover, so no rain.');
   });
 
   it('tells today, with what is still to come', () => {

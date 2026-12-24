@@ -18,6 +18,7 @@ import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
 import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
+import { WaterAmount } from './WaterAmount';
 import { WaterChart, type WaterChartDay } from './WaterChart';
 import { WeatherIcon } from './WeatherIcon';
 import { YearChart, yearSpans } from './YearChart';
@@ -506,6 +507,54 @@ describe('our own icons', () => {
   });
 });
 
+describe('the water amount', () => {
+  const defaults = {
+    soil: 'loam',
+    wateringMethod: 'can',
+    canLitres: 10,
+    hoseLitresPerMin: 12,
+  } as const;
+  const show = (value?: { kind: 'cans' | 'minutes' | 'soak'; litres: number }, over = {}) => {
+    const onChange = vi.fn();
+    render(<WaterAmount value={value} defaults={{ ...defaults, ...over }} onChange={onChange} />);
+    return onChange;
+  };
+  const checked = () =>
+    screen
+      .getAllByRole<HTMLInputElement>('radio')
+      .filter((r) => r.checked)
+      .map((r) => r.value);
+
+  it('takes each tap as a whole answer', () => {
+    const onChange = show();
+    expect(checked()).toEqual([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Good soak' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'soak' });
+    fireEvent.click(screen.getByRole('radio', { name: '3' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'cans', cans: 3 });
+  });
+
+  it('shows what was written down, and the way it was measured', () => {
+    show({ kind: 'cans', litres: 40 });
+    expect(checked()).toEqual(['4']);
+    expect(screen.queryByText('Minutes with the hose')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Measure it another way' })).toBeTruthy();
+  });
+
+  it('opens the other way to measure when that is how it was measured', () => {
+    show({ kind: 'minutes', litres: 60 });
+    expect(checked()).toEqual(['5']);
+    expect(screen.getByText('Minutes with the hose')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Measure it another way' })).toBeNull();
+  });
+
+  it('puts minutes first where nobody carries a can', () => {
+    show(undefined, { wateringMethod: 'drip' });
+    expect(screen.getByText('Minutes of the drip line')).toBeTruthy();
+    expect(screen.queryByText('Cans of 10 litres')).toBeNull();
+  });
+});
+
 describe('the water chart', () => {
   const day = (
     date: string,
@@ -599,6 +648,20 @@ describe('the water chart', () => {
     // Only what has not fallen yet is dashed.
     const dashed = [...container.querySelectorAll('.border-dashed')];
     expect(dashed.map((bar) => bar.getAttribute('data-bar'))).toEqual(['rain-later']);
+  });
+
+  it('joins the dashed level up wherever it steps', () => {
+    const ahead = [0.5, 0.2, 0.2, 0.8].map((dryness, i) =>
+      day(`2026-06-1${i}`, { when: 'forecast', dryness }),
+    );
+    const { container } = render(
+      <WaterChart label="Water" days={[day('2026-06-09', { dryness: 0.4 }), ...ahead]} />,
+    );
+    const sides = [...container.querySelectorAll('[data-bar="spare"]')].map(({ className }) =>
+      ['l', 'r'].filter((side) => className.includes(`border-${side}-`)).join(''),
+    );
+    // Today is solid. After it, the higher of two neighbours draws the side between them.
+    expect(sides).toEqual(['', '', 'l', 'r', '']);
   });
 
   it('names only what is in it', () => {

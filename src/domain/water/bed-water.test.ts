@@ -111,6 +111,18 @@ describe('a dry spell', () => {
     expect(reasons).toContainEqual({ kind: 'rain', mm: 0, days: 9 });
     expect(reasons.map((r) => r.kind)).toEqual(['rain', 'et']);
   });
+
+  it('goes back to when the bed was last comfortable, once it has long been short', () => {
+    const weather = dryFor(35).map((d) => (d.date === ago(5) ? { ...d, rainMm: 6 } : d));
+    const { reasons, series } = run({ weather });
+    const rain = reasons.find((r) => r.kind === 'rain');
+    expect(rain?.mm).toBe(6);
+    expect(rain?.days).toBeGreaterThan(25);
+    const before = series.find((d) => d.date === ago(rain?.days ?? 0));
+    expect(before?.dryness).toBeLessThanOrEqual(0.5);
+    // In the last fortnight it could only use what fell, which would explain nothing.
+    expect(reasons.find((r) => r.kind === 'et')?.mm).toBeGreaterThan(30);
+  });
 });
 
 describe('rain', () => {
@@ -1039,6 +1051,25 @@ describe('rain still to come today', () => {
     expect(today(20, 60)).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 60 } });
     expect(today(20, 60)).not.toHaveProperty('rainLaterMm');
     expect(today(0, 90)).not.toHaveProperty('rainLaterMm');
+  });
+
+  it('is not shown for a bed that is under cover', () => {
+    const weather = hourly(dryFor(3), TODAY, { 16: 14 }, { probPct: 90, fetchedAt: at(TODAY, 8) });
+    const over = { weather, timeZone: 'UTC', hour: 9 };
+    const on = (water: BedWater, date: ISODate) => water.series.find((d) => d.date === date);
+    const open = run(over);
+    expect(on(open, ago(3))?.rainMm).toBe(80);
+    // The cloche went on yesterday, so the rain before that did get in.
+    const cloche = amend(ago(1), 'covered', { cover: 'cloche' });
+    const covered = run({ ...over, bed: makeBed({ cover: 'cloche' }), amendments: [cloche] });
+    expect(on(covered, ago(3))).toMatchObject({ rainMm: 80 });
+    expect(on(covered, ago(3))).not.toHaveProperty('isCovered');
+    const today = on(covered, TODAY);
+    expect(today).toMatchObject({ rainMm: 0, isCovered: true });
+    for (const key of ['forecast', 'rainLaterMm', 'drynessIfRain']) {
+      expect(on(open, TODAY)).toHaveProperty(key);
+      expect(today).not.toHaveProperty(key);
+    }
   });
 });
 

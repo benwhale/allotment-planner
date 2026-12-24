@@ -2,11 +2,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { addDays } from '@/domain/dates';
-import type { ISODate, WeatherDay } from '@/domain/types';
+import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
+import { usualSoak, type WateringChoice } from '@/domain/water';
 import { steady } from '@/domain/water/fixtures/build';
 import { aBed, aPlot } from '@/test/db';
 import { readBedWater, useBedWater, usePlotWater } from './hooks';
-import { logWatering } from './log';
+import { changeWatering, logWatering } from './log';
 
 /** Midday on a summer's day in the UK. */
 const NOW = Date.UTC(2027, 6, 20, 11);
@@ -108,6 +109,87 @@ describe('usePlotWater', () => {
       await repo.add('soilChecks', { bedId: bed.id, date: TODAY, state: felt });
       expect((await readBedWater(bed.id))?.state).toBe(state);
     }
+  });
+
+  it('can say what a bed asked for before a watering that is written down already', async () => {
+    await db.weatherDays.bulkPut(kept());
+    const { plot, bed } = await aPlotWithABed();
+    const { result } = renderHook(() => useBedWater(bed.id));
+    await waitFor(() => expect(result.current.water?.planted).toBe(true));
+    const dry = result.current.water;
+    if (!dry) throw new Error('No water');
+    const soak = async (date: ISODate) => {
+      const options = { date, defaults: plot.defaults };
+      const [event] = (await logWatering([dry], { kind: 'soak' }, options)).result;
+      return event?.id ?? '';
+    };
+
+    const before = await soak(addDays(TODAY, -3));
+    const today = await soak(TODAY);
+    expect(await readBedWater(bed.id)).toMatchObject({ state: 'wet', needLitres: 0 });
+    const without = await readBedWater(bed.id, { without: today });
+    expect(without).toMatchObject({ date: TODAY, state: 'fine', needLitres: 0 });
+
+    const then = await readBedWater(bed.id, { on: addDays(TODAY, -3), without: before });
+    expect(then).toMatchObject({ date: addDays(TODAY, -3), state: 'today' });
+    expect(then?.needLitres).toBeGreaterThan(0);
+    // Neither has a later watering anything to do with it, nor does a day to come make sense.
+    expect(await readBedWater(bed.id, { on: addDays(TODAY, 3) })).toEqual(
+      await readBedWater(bed.id),
+    );
+  });
+
+  it('measures a watering again by the bed as it was before it', async () => {
+    await db.weatherDays.bulkPut(kept());
+    const { plot, bed } = await aPlotWithABed();
+    const { defaults } = plot;
+    const { result } = renderHook(() => useBedWater(bed.id));
+    await waitFor(() => expect(result.current.water?.planted).toBe(true));
+    const dry = result.current.water;
+    if (!dry) throw new Error('No water');
+    const { result: events } = await logWatering(
+      [dry],
+      { kind: 'soak' },
+      { date: TODAY, defaults },
+    );
+    const soak = events[0] as WateringEvent;
+    const change = async (choice: WateringChoice) =>
+      (await changeWatering([{ event: soak, bed }], choice, defaults)).result[0];
+
+    expect(await change({ kind: 'cans', cans: 2 })).toMatchObject({ kind: 'cans', litres: 20 });
+    expect((await change({ kind: 'light' }))?.litres).toBeLessThan(soak.litres);
+    // The bed is wet by now, but a good soak is still what it was.
+    expect(await change({ kind: 'soak' })).toMatchObject({ kind: 'soak', litres: soak.litres });
+    expect(await db.wateringEvents.count()).toBe(1);
+  });
+
+  it('measures by the size of the bed while there is no weather', async () => {
+    const { plot, bed } = await aPlotWithABed({});
+    const { result: water } = renderHook(() => usePlotWater());
+    await waitFor(() => expect(water.current.status).toBe('no-location'));
+    const { defaults } = plot;
+    const poured = [usualSoak(bed, defaults)];
+    const { result } = await logWatering(poured, { kind: 'light' }, { date: TODAY, defaults });
+    const event = result[0] as WateringEvent;
+    const changed = await changeWatering([{ event, bed }], { kind: 'soak' }, defaults);
+    expect(changed.result[0]?.litres).toBe(Math.ceil(poured[0]?.soakLitres ?? 0));
+  });
+
+  it('changes a round of beds in one step', async () => {
+    const { plot, bed } = await aPlotWithABed({});
+    const { id: _, ...sameAgain } = bed;
+    const other = (await repo.add('beds', { ...sameAgain, name: 'Other' })).result;
+    const { defaults } = plot;
+    const beds = [bed, other];
+    const sizes = beds.map((b) => usualSoak(b, defaults));
+    const { result } = await logWatering(sizes, { kind: 'soak' }, { date: TODAY, defaults });
+    const round = result.map((event, i) => ({ event, bed: beds[i] as typeof bed }));
+
+    const { historyId } = await changeWatering(round, { kind: 'cans', cans: 3 }, defaults);
+    const litres = async () => (await db.wateringEvents.toArray()).map((e) => e.litres);
+    expect(await litres()).toEqual([30, 30]);
+    await repo.undo({ historyId: historyId ?? -1 });
+    expect(await litres()).toEqual(result.map((e) => e.litres));
   });
 
   it('says what is missing', async () => {

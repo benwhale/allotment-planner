@@ -38,7 +38,7 @@ export function Stamp({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 text-small text-ink',
+        'inline-flex items-start gap-2 text-small text-ink',
         inColumn && 'w-31 shrink-0',
       )}
     >
@@ -50,7 +50,8 @@ export function Stamp({
       >
         {Icon ? <Icon aria-hidden className="size-4" /> : mark}
       </span>
-      <span>
+      {/* The first line stands level with the square, however many follow it. */}
+      <span className="py-[1.5px]">
         <span className="font-semibold whitespace-nowrap">{children}</span>
         {detail && <> {detail}</>}
       </span>

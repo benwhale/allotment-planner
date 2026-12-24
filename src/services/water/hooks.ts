@@ -4,7 +4,7 @@
  */
 import { buildCatalogue } from '@/data/crops';
 import { db, type Layout, type RecordOf, type RecordTable, readLayout } from '@/db';
-import type { ISODate, WeatherDay } from '@/domain/types';
+import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
 import { type AdvisedBedWater, computePlotWater, plotInfluences } from '@/domain/water';
 import { plotTimeAt, usePlotTime, useWeather, type WeatherState, weatherService } from '../weather';
 import { shared } from './live';
@@ -38,11 +38,22 @@ export function useBedWater(
 /**
  * One bed's water at this moment, for an action that has nothing to draw. Undefined where the hooks
  * would have no answer either, such as while no screen has asked for the weather yet.
+ *
+ * For a watering that is already written down, `without` leaves it out, and `on` takes the day it
+ * was for. That is what the bed asked for just before it.
  */
-export async function readBedWater(bedId: string): Promise<AdvisedBedWater | undefined> {
-  const [layout, records] = await Promise.all([readLayout(), readRecords()]);
+export async function readBedWater(
+  bedId: string,
+  { on, without }: { on?: ISODate; without?: WateringEvent['id'] } = {},
+): Promise<AdvisedBedWater | undefined> {
+  const [layout, all] = await Promise.all([readLayout(), readRecords()]);
+  const records = without
+    ? { ...all, waterings: all.waterings.filter((w) => w.id !== without) }
+    : all;
   const { status, days } = weatherService.store.getState();
-  const { date, hour } = plotTimeAt(Date.now(), layout?.plot.location?.timezone);
+  const now = plotTimeAt(Date.now(), layout?.plot.location?.timezone);
+  const isPast = on !== undefined && on < now.date;
+  const { date, hour } = isPast ? { date: on, hour: 23 } : now;
   return workOut(layout, records, status, days, date, hour).beds.get(bedId);
 }
 

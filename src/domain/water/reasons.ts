@@ -88,14 +88,29 @@ export function waterReasons(input: {
   return reasons;
 }
 
+/** On the scale of `BedWater.dryness`: as good as full, and half-way to needing water. */
+const PLENTY = 0.05;
+const COMFORTABLE = 0.5;
+
 /**
  * Looks back to when there was last plenty, but always over at least a week, so that the rain that
- * filled it is in view, and never over more than a fortnight.
+ * filled it is in view, and over no more than a fortnight. A bed that was short of water by then
+ * already can use no more than falls on it. Rain and use would come out the same, which explains
+ * nothing, so there it goes back to when the bed was last comfortable.
  */
 function windowStart(dayAt: (index: number) => ColumnDay, todayIndex: number): number {
-  let full = todayIndex;
-  while (full > 0 && dayAt(full).dryness > 0.05) full--;
-  return Math.max(0, Math.min(todayIndex - 6, Math.max(full + 1, todayIndex - 13)));
+  const lastDayWith = (isMoist: (dryness: number) => boolean) => {
+    let index = todayIndex;
+    while (index >= 0 && !isMoist(dayAt(index).dryness)) index--;
+    return index;
+  };
+  const fortnight = Math.max(0, todayIndex - 13);
+  let start = lastDayWith((dryness) => dryness <= PLENTY) + 1;
+  if (start < fortnight) {
+    const wasShort = dayAt(fortnight).dryness > 1;
+    start = wasShort ? lastDayWith((dryness) => dryness <= COMFORTABLE) + 1 : fortnight;
+  }
+  return Math.max(0, Math.min(todayIndex - 6, start));
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -172,6 +172,22 @@ describe('describeReason', () => {
     expect(describeReason(reason, { year: 2024 })).toBe('Brassicas already grew here in 2024');
   });
 
+  it('calls the days around today by name when it knows the date', () => {
+    const say = (reason: Reason) => describeReason(reason, { today: '2027-05-13' });
+    expect(say({ kind: 'watered', litres: 40, date: '2027-05-13' })).toBe(
+      'Watered today, about 40 litres',
+    );
+    expect(say({ kind: 'soil-check', state: 'dry', date: '2027-05-12' })).toBe(
+      'You found it dry yesterday',
+    );
+    expect(say({ kind: 'forecast-rain', mm: 9, date: '2027-05-14', probPct: 80 })).toBe(
+      'About 9 mm of rain expected tomorrow (80% likely)',
+    );
+    expect(say({ kind: 'soil-check', state: 'dry', date: '2027-05-11' })).toBe(
+      'You found it dry on Tue 11 May',
+    );
+  });
+
   it("uses the crop's own words for a milestone", () => {
     const milestone = () => 'Curds showing';
     expect(

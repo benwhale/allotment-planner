@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cansFor, resolveWatering, surfaceHistory, usualSoak } from '.';
+import { cansFor, howMany, resolveWatering, surfaceHistory, usualSoak } from '.';
 import { amend, makeBed } from './fixtures/build';
 
 const defaults = {
@@ -85,5 +85,15 @@ describe('surfaceHistory', () => {
     expect(on('2026-03-31')).toEqual({ cover: 'open', mulch: 'straw' });
     expect(on('2026-04-01').cover).toBe('fleece');
     expect(on('2026-05-20').cover).toBe('open');
+  });
+});
+
+describe('howMany', () => {
+  it('counts back from litres, when that comes out as it was poured', () => {
+    expect(howMany(30, 10)).toBe(3);
+    // Litres are stored whole: 3 minutes at 12.5 litres are kept as 38.
+    expect(howMany(38, 12.5)).toBe(3);
+    expect(howMany(45, 10)).toBeNull();
+    expect(howMany(0, 10)).toBeNull();
   });
 });
