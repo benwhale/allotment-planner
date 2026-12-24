@@ -139,6 +139,51 @@ describe('backup', () => {
     expect(readBackup(JSON.stringify(old)).rows.plantings).toEqual([older]);
   });
 
+  it('keeps who shares ground and what holds a crop up, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const planting = {
+      plotId: plot.id,
+      bedId: null,
+      methodId: 'direct-sow' as const,
+      layout: 'block' as const,
+      seasonYear: 2027,
+      plan: {},
+      actual: { sowDirect: '2027-05-20' },
+      seed: 1,
+    };
+    const { result: host } = await repo.add('plantings', { ...planting, cropId: 'sweetcorn' });
+    const guest = {
+      ...planting,
+      cropId: 'winter-squash',
+      hostId: host.id,
+      support: 'arch' as const,
+    };
+    const { result: squash } = await repo.add('plantings', guest);
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    const { plantings } = readBackup(backup).rows;
+    const { hostId, support } = guest;
+    expect(plantings?.find((p) => p.id === squash.id)).toMatchObject({ hostId, support });
+    expect(problem(backup, migrations.slice(0, 3))).toBe('newer-version');
+  });
+
+  it('keeps the grow list, and reads a backup from before there was one', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const start = { from: '2027-04-01', to: '2027-04-30' };
+    const leeks = { plotId: plot.id, seasonYear: 2027, cropId: 'leek', start };
+    const { result: item } = await repo.add('growItems', leeks);
+    const backup = await exportBackup(db, 0);
+    expect(readBackup(JSON.stringify(backup)).rows.growItems).toEqual([item]);
+    expect(problem(JSON.stringify(backup), migrations.slice(0, 4))).toBe('newer-version');
+    // From this version on, a file without the list has lost it.
+    const { growItems: _, ...tables } = backup.tables;
+    expect(problem(JSON.stringify({ ...backup, tables }))).toBe('damaged');
+    const { rows } = readBackup(JSON.stringify({ ...backup, schemaVersion: 4, tables }));
+    expect(rows.growItems ?? []).toEqual([]);
+    expect(rows.plots).toHaveLength(1);
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);

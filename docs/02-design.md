@@ -16,12 +16,12 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 |---|---|---|
 | **Today** | Operate | Weather strip, frost banner, "Needs water" card, jobs (overdue, today, this week), ready to harvest, suggestions |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
-| **Plan** | Plan the year | Crop timeline by bed or crop, sowing calendar, rotation table, seed box |
+| **Plan** | Plan the year | Draft my plan, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/seeds`, `#/settings`. `#/crops` leads to `#/plan/crops`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -29,33 +29,30 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 - One-finger drag pans, pinch zooms about the midpoint, double-tap zooms to the bed or back to fit. Zoom and fit buttons are always present for one-handed use.
 - **Beds never move in View mode.**
-- **The plot lies the way round that fills the screen.** On a phone held upright, a plot that is wider than it is tall is turned a quarter, if that draws it at least 15% larger. It lies level again when the phone is held sideways. The north point says how it lies, and pressing it turns the map a quarter, which is remembered on that phone. Names, plants, shadows and drops stay upright whichever way the plot lies.
-- The controls (north point, scale bar, whole plot, out, in) stand in a row under the plot on a phone held upright, and at its left and right on a wide screen. At rest they cover nothing, and they ride on the sheet when it opens.
-- Tap a bed, tree or structure: it is marked out with a string line and the bottom sheet opens at its peek height. The map pans so the selection stays visible above the sheet. The plot keeps its size: one that shrank and grew with every tap would never sit still.
+- Tap a bed, tree or structure: it is highlighted and the bottom sheet opens at its peek height. The map pans so the selection stays visible above the sheet.
 - Long-press a bed: quick actions (Watered, Log harvest, Add note, Report problem).
-- Labels: each bed's name on a plate inside the bed (§5.2). A name that does not fit across its bed is turned to run along it, then shortened (Bed 12 to 12, Rhubarb bed to Rhubarb), and one that fits no way is hidden until the map is zoomed in, leaving the bed's state square. A plate never covers a neighbouring bed. (The owner's previous tool fails at exactly this.)
+- Labels: each bed's name on a plate inside the bed (§5.2). A name that does not fit across its bed is turned to run along it, then shortened to the number it ends in, and one that fits no way is hidden until the map is zoomed in, leaving the bed's state square. A plate never covers a neighbouring bed. (The owner's previous tool fails at exactly this.)
 - Level of detail: individual plant glyphs when a plant is at least about 12 px across; otherwise the bed's rows are drawn as drills (§5.2).
 
 ### 3.2 Edit mode
 
-Entered from the "Edit layout" button in the title bar, or from "Move or resize" in the sheet and the long-press menu of the thing that is in the wrong place. The title bar turns to ink and says "Edit layout", a grid of one metre appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
+Entered from an "Edit layout" button. The title bar turns to ink and says "Edit layout", a grid appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
 
-- Select first, then drag. Dragging an unselected object pans the map. A path or grass lies under everything else, so a tap selects it only when nothing is selected, and a drag that starts on a bed standing on it pans.
-- **The map comes closer by itself** when something small is selected, until its handles stand on its corners with room for a thumb between them. From further off they stand 96 px apart, on a dashed frame around it. Once someone moves the map themselves it stays as they left it, because whoever zooms out to carry a bed further has a reason. While a finger holds something, nothing but that finger moves the map, which goes along when it reaches the edge.
-- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box, on the side that is seen at the top. A live label floats above the finger: the size ("1.2 × 3 m"), the angle, or the place ("2.4 m from the left").
-- Snapping: neighbour edges and centres, the plot boundary, equal gaps along a row, and the size or angle of a neighbour of the same kind, within 8 px and never more than 15 cm. Otherwise a 10 cm grid (5 cm when zoomed in). Guides are solid lines, unlike the string line round what is selected, and equal gaps show their length. Rotation snaps to 15° with a strong detent at 0° and 90°.
-- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape. A number that is longer than the plot is read as centimetres, so 282 is 2.82 m. "Across", "down", "left" and "top" are always as seen on the screen, whichever way the plot lies.
+- Select first, then drag. Dragging an unselected object pans the map.
+- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
+- Snapping: 10 cm grid (5 cm when zoomed in), neighbour edges and centres, the plot boundary, and equal gaps between beds. Guide lines show while snapping. Rotation snaps to 15° with a strong detent at 0° and 90°.
+- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape.
 - Add palette: bed (rectangle, L-shape, polygon, circle), path, tree, hedge, and structures (§3.4). New objects appear in the centre of the view.
 - Duplicate, "repeat as grid" (for runs of identical beds), lock, delete.
-- Undo and redo buttons are always visible; history persists for at least 50 steps. Presses of an arrow or a stepper that follow each other within about half a second are one step. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
-- Every gesture has a button equivalent. The arrows (10 cm a press) and the quarter turn are at the sheet's lowest height, in reach of the thumb that holds the phone, and the arrow keys do the same.
-- Objects marked `needsConfirm` in the starter layout show a small "Check me" mark, a yellow square with a question mark, until the user edits or confirms them.
+- Undo and redo buttons are always visible; history persists for at least 50 steps. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
+- Every gesture has a button equivalent (nudge arrows, rotate 90°, zoom).
+- Objects marked `needsConfirm` in the starter layout show a small "Check me" dot until the user edits or confirms them.
 
 ### 3.3 Layers and time
 
-- **Layer strip** (one at a time): Natural, Moisture, Rotation, Soil, Sun, Harvest, Gaps. Turning a layer on replaces each bed's soil with one flat colour for its state. Crops are left out, or drawn as plain drills on a layer that is about the crops themselves, and nothing is faded (§5.2). A legend strip is always visible while a layer is on.
+- **Layer chips** (one at a time): Natural, Moisture, Rotation, Soil, Sun, Harvest, Gaps. Turning a layer on replaces each bed's soil with one flat colour for its state. Crops are left out, or drawn as plain drills on a layer that is about the crops themselves, and nothing is faded (§5.2). A legend strip is always visible while a layer is on.
 - Nothing is encoded by colour alone. Moisture pairs a blue ramp with a droplet gauge and a word. Rotation pairs colour-blind-safe colours with a family letter and pattern.
-- Influence zones (root zone, hedge strip, rain shadow) are drawn as dashed lines or open hatches (§5.2) when a tree or an affected bed is selected, and always in the Moisture and Sun layers. A tree or a hedge shows how far its own roots reach. A bed shows the reach of everything that drinks from it. The sheet has the same dashed line beside the words, and lists the beds or the trees with their share of the water, so that the map is never the only place that says it. The rain shadow behind a wall comes with the shade of the Sun layer (package U8).
+- Influence zones (tree canopy, root zone, hedge strip, rain shadow) are drawn as dashed rings or open hatches (§5.2) when a tree or an affected bed is selected, and always in the Moisture and Sun layers.
 - **Season scrubber** above the tab bar: a twelve-month ruler with week snapping, frost-risk bands and a flag for the date. Dragging redraws every bed for that date with crops at the right growth stage. Past dates show what was logged; future dates show the plan, and the flag says so ("Plan, 12 Sep"). A year switcher sits at its left end, and "ghost last year" prints last year's family letter faintly in each bed.
 
 ### 3.4 Structures
@@ -103,6 +100,18 @@ In the bed's sheet, "Growing now and next" lists the same plantings, each with t
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
+**The grow list: before there is a bed (R32).** The owner asked for "some way to draft a plan without the commitment", and for a list: "will grow this, not sure where yet". So a crop needs neither a bed nor a date to be in the plan.
+
+- *On the list in one tap*, from the page of a crop or with the plus beside it in the Crops view. The message that offers Undo names the season: "Leeks are on your grow list for 2027".
+- *Everything else is optional.* Its page then shows what the list knows, to be changed there: when to start it (at the best time, some time in a month, or on a day), how, which variety, a rough amount, and whether to keep it coming. A month or a day that does not suit the crop is kept, with a line that says when a better time is.
+- *The Grow list view* of the Plan tab shows the season's list: first what has no bed yet, then what is in one, with its bed and what comes next. From October it opens with the list for next year. A crop opens its page.
+- *Where to put it.* "Choose a bed" lists the beds for this crop at that time, the best first, in three groups: good places, those that could work, and those that are better left. Each says why: what is free then, what grew there before, and what is on record about manure and lime.
+- *A plan until something is done.* The form of the chosen bed opens with what the list knows, and with the date in sight. Its button says "Plan 80 leeks", and it is only a plan until a first step is ticked. Until then the screen of the planting offers to move it to another bed, to take it out of the bed, which puts it back on the list, or to drop it altogether.
+
+**From the crop.** The Crops view of the Plan tab is the library. One search finds crops, their other names and their varieties. A strip picks the kind of crop, or what can be started now, and vegetables stand under a heading for each family. Each row has the crop's picture and when it can be started next. What the search does not find can be added there and then. The search and the strip are kept in the address, so Back returns to the same place in the list.
+
+The page of a crop opens with one sentence: when to start it and when to pick it. Under it are two ways into the plan, and neither commits the owner to anything: "Add to grow list", and "Choose a bed". Below them are the year chart, what the crop needs, and when it is ready. Everything that is looked up now and then is folded under its own heading: other ways to grow it, signs to watch for, jobs, varieties, what can go wrong, and the sources. A crop of the user's own starts from the crop that it grows most like, so that only what its packet says has to be filled in: its months are kept as they are typed, and the form says so when they do not add up. From then on it is a crop like any other, marked as your own. It can be changed at any time, and deleted while nothing is planted from it.
+
 ### 4.3 Bed condition
 
 "Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today; a second line allows amount, material and date. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
@@ -118,7 +127,7 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 1. "Where is your plot?" Search a place name, use device location, or type coordinates. Skippable. This sets weather and frost dates.
 2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
 3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
-4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup.
+4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup, draft a plan for the season (4.10).
 
 ### 4.6 Suggestions and gaps
 
@@ -130,12 +139,137 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 - **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, and when it stops applying, with Done, Snooze and Dismiss. Frost tonight is the only alert promoted to a banner.
 - **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
-- Each catalogue problem has a page: signs, what to do, prevention, which of your beds have had it.
+- Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
 
 ### 4.8 Crops and the seed box
 
-The Plan tab has a segmented control: Timeline, Calendar, Rotation, Gaps, Crops. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" is the same catalogue component.
+The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
+
+**Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
+
+1. **In the box: what do I have?** Every packet, grouped by crop: the variety, the year on the packet, how much is left (Full, Most, Some or Empty) and its state in words: Good, Use this year, Test first or Replace. Tapping a packet opens its sheet, which gives the reason for the state and the actions Sow from this, Change amount, Edit and Remove.
+2. **Sow now: what could I sow from it?** Packets with seed left, sorted by when they can be sown on this plot: "Sow now" (with "indoors" or "direct" and the closing date, "until about 20 Mar"), "In the next four weeks", "Later this year" and "Too late this year". Each row says whether the plan already uses the packet ("In plan: Bed 4, about 12 Mar") or not ("Not in the plan"), and "Plan it" asks for the bed and opens the planting form (4.2) filled in from the packet. In midwinter the segment says when the first sowing opens: "Nothing to sow from your box until about 14 Feb. First: broad beans, indoors."
+3. **Replace: what should I buy?** One list for the seed order, each line with its reason:
+   - an empty packet: "Leek 'Musselburgh': empty";
+   - seed too old for the crop: "Parsnip 'Gladiator', 2026: parsnip seed rarely keeps beyond a year. Buy fresh";
+   - sets, tubers or cloves left from an earlier season, which do not keep as seed does: "Potato 'Charlotte', 2026: seed potatoes don't keep until the next spring. Buy fresh";
+   - seed past the sow-by date on the packet, or at the end of the crop's usual seed life: "Carrot 'Nantes 2', 2024: carrot seed keeps about three years. Test a few on damp paper, or replace";
+   - too little left for what the plan sows from it: "About 60 leeks planned, about 40 seeds left" when the seeds were counted, or "Three sowings of lettuce planned, only some seed left";
+   - a crop in the plan with no packet at all: "In the plan, not in the box: French beans".
+
+   Each line offers Bought it (adds a fresh packet in one tap, dated for the crop's next sowing) and Not growing it, and a line about a packet offers Still fine as well (hides the line for this season and, for old seed, records that a test passed). "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
+
+Rules for the seed box:
+
+- **Adding a packet** needs a crop and a variety (picked from the catalogue, or typed) and nothing else, except one tap on "Seed" or "Sets" for a crop that is grown from both, such as onions. The year defaults to this year and the amount to Full; both are set with steppers and chips, never typed. For sets, tubers, cloves and plants the app fills in the year of their next planting instead, and the last day to plant them by. "Add another" keeps the sheet open, for emptying a whole box of packets into the app. The sow-by date, supplier, a seed count and notes are optional.
+- **Using a packet.** In the planting flow (4.2), varieties with seed in the box are listed first, with their state. Choosing one ties the sowing to the packet. When that sowing is logged as done, one question follows: "How much is left? Most, Some, Empty". It can be skipped, and the answer can be undone.
+- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. Sets, tubers, cloves and plants are good for one planting season. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good and asks for its year once.
+- **Today** shows at most one seed card at a time, and only when it helps: "3 packets to replace before you order" between November and January, and "From your box: sow broad beans this week" when a window opens for a packet that the plan does not use.
+- Left out on purpose: prices, suppliers' catalogues, barcode scanning and ordering.
+
+### 4.9 Watching growth, forecasting harvest and adjusting the plan
+
+The evidence and the per-crop numbers are in [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The idea in one line: **the forecast counts from the latest thing the grower has seen**, so it gets firmer as the season goes on, and the final call is a ten-second readiness test, not a date.
+
+**Observing.** Every planting (and every fruit tree and bush) has an "Observe" action, on its row in the bed sheet and under "Log". It opens one screen of large chips, with the most likely one for that crop and week first:
+
+- **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap logs it today; the date can be changed.
+- **How much of the crop**, only where it matters: tops fallen (some, about half, most), seedlings up (patchy, most).
+- **"How is it doing?"** Behind, On track, Ahead.
+- **"How tall?"** Offered only for crops where height says something (peas, broad beans, runner beans, climbing French beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
+- Optional photo and note. Photos sit on the planting's timeline so that next year can be compared with this one.
+
+The app also asks at the right moment, as a Today job: "Are the broad beans flowering yet?" with **Yes**, **Not yet** and **Skip**. "Not yet" is recorded and moves the forecast, so the answer is never wasted. Limits: one prompt per planting per week, two prompts a day at most, only inside the window when the milestone is expected, and never a leaf count or a growth-stage code.
+
+**Sowings that have not come up.** Each direct sowing gets an expected emergence date from the crop and the soil temperature. If it has passed with no "Up", Today asks "Any sign of the carrots in Bed 7?" with Up, Patchy, Nothing yet. After about one and a half times the expected wait it offers "Re-sow?" and says whether a re-sow is still worth it ("still worth re-sowing until about 5 Jul").
+
+**Forecast.** Each planting row shows its forecast in words, never as a single date:
+
+> **Picking from about 10 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
+> Counted from first flowers on 6 May; pods usually follow 5 to 7 weeks later. A cool April put it about 8 days behind plan.
+> *Tell me when the pods start to fill and I can narrow this to about a week.*
+
+- Three confidence words set by the width of the window, shown with a bar of matching length: **Firm** (10 days or less), **Rough** (up to three weeks), **Early guess** (wider).
+- Crops driven by warmth (sweetcorn, beans, tomatoes, courgettes, peas) are counted in warmth since the milestone, so a cold spell visibly moves them. Crops driven by day length or by winter (onions, garlic, overwintered beans and brassicas, fruit) are counted on the calendar and say so.
+- After a season or two the forecast uses the plot's own record: "On your plot peas have run about a week slower than the book."
+- On the timeline the planned harvest bar is an outline and the forecast is solid, so drift is visible at a glance.
+
+**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower) say so: "Pick within about 5 days."
+
+**While it crops.** Pick-over crops remind at their own rhythm only while they are cropping ("Runner beans: pick every 2 to 3 days, or they stop flowering"). The end of cropping is forecast from the crop's usual run, cut short by first frost, blight or bolting, and stretched while pickings are still being logged ("Still cropping: extended a week"). After about ten quiet days it asks "Finished?". "That was the last of it" on a harvest log closes the planting and frees the bed.
+
+**Late or early, and why.** When a milestone has not appeared by its cautious date, or arrives well off the likely date, the app says so once and names the most likely cause from what it already knows, in this order: temperature ("the last three weeks ran 2 °C cool"), water (the bed was dry at a critical stage), light (the bed is shaded by the apple tree), a check at planting out (plants were held too long in pots), day length (the date will not move), then logged pests and disease.
+
+**Adjusting.** When a forecast moves a bed's free date by more than about a week and something depends on it, one card appears on Today and on the bed sheet:
+
+> **Broad beans in Bed 4 are running about 10 days late.**
+> The leeks were due to follow on 1 Jul. Leeks are happy to wait: **pot them on and plant on 11 Jul**.
+> [Accept] [Other options] [Dismiss]
+
+The proposal depends on how long the follow-on can wait and its latest worthwhile planting date:
+
+1. It can wait: hold it, with a "pot on" job ("Kale can wait about two weeks in a bigger pot").
+2. It cannot wait (courgettes, squash, sweetcorn, cauliflower and fennel dislike holding), or the latest date would be missed: "Other options" ranks what an experienced grower would do, each with its consequence: plant between the rows now (leeks or brassicas between early potatoes as they are dug); clear part of the bed and plant there; use another bed that is free; switch to a crop that still fits ("too late for calabrese; kale, chard or lettuce still fit"); or sow a green manure.
+3. The first crop is early: bring the follow-on forward, or fit a 4 to 6 week catch crop (radish, salad leaves, turnips).
+4. A crop has failed or bolted: clear it and offer what fits now.
+
+Later sowings in a succession are nudged the same way so that pickings stay evenly spaced. Accepting changes the plan and can be undone. A dismissed proposal does not come back unless the forecast moves by another week. **The app never changes the plan by itself.**
+
+**Fruit and perennials.** A tree or bush gets a yearly diary of up to seven taps (bud burst, full blossom, fruit set, June drop over, colouring, first pick, last pick). Blossom date forecasts picking for apples, plums and strawberries, and a blossom frost warning appears only for plants logged as in bloom or inside their usual bloom window. Young plants follow establishment rules ("No rhubarb pulled in year one"; "Asparagus: cut for six weeks this year").
+
+**Short-season guard rails** for tender crops, worked out from the first autumn frost: "Stop the outdoor tomatoes at four trusses", "A squash that sets after about 10 Aug will not ripen", "Sweetcorn needs silks by about 20 Aug".
+
+### 4.10 Draft my plan: a starter plan for the whole plot
+
+The owner asked for "some form of automatic planting suggestion if I give you a list of what I'm interested in growing": "easily tweakable, but a starter for ten based on previous crops and manure and stuff as well" (R29). The result is a proposal and never a decision: nothing becomes a planting until the owner accepts it.
+
+**Where it starts.** "Draft my plan" is a button at the top of the Plan tab's Timeline whenever the coming season has free beds, an entry in the Plan tab's Add menu at any time, and the last step of first run (4.5). From October it offers next year as well as this one.
+
+**Step 1: what do you want to grow?** One screen, and no typing is needed.
+
+- Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew last year" and "Popular on allotments". Search finds anything else in the catalogue.
+- Each chosen crop takes a rough amount in one tap: A little, Some or A lot. The row then says what that means for this crop on this plot: "Some: about half a bed, 10 plants". Crops with a natural unit use it (courgettes: 1, 2 or 4 plants).
+- Two optional switches per crop: "Keep it coming" (succession sowings, offered only for crops that suit them) and a star for "must have", which is placed first when space is short.
+- A running line compares what is asked for with what there is: "About 31 m² wanted, 32 m² free across 9 beds". When the list is too long it reads "About 6 m² more than you have". Asking for too much is allowed, because the draft says what did not fit and why.
+- The list is kept for the season, so the owner can come back to it, and next year's list starts from this year's.
+
+**Step 2: the draft.** "Draft" answers at once, because it is worked out on the phone.
+
+- The map shows the proposal as it would stand at midsummer. Proposed crops are drawn in their beds as dashed drills with a dashed plate (5.2), and what is already there (overwintering crops, perennials) is drawn as normal. Spring, Summer and Autumn change the date that the map shows, so that follow-on crops can be seen. (The season scrubber of 3.3 comes later, and is not needed for this.)
+- Under the map come a summary line ("18 of 20 crops placed. 2 did not fit.") and one card per bed in map order. A card says what goes there and when ("Bed 4: early potatoes, Mar to Jul, then leeks, Jul to Feb") and shows its two strongest reasons as chips ("Manured in November", "No potatoes here for 3 years"). Cautions are worded and marked as cautions: "Thirsty crop near the apple tree: expect to water more".
+- Tapping a card, or a bed on the map, opens the placement sheet: every reason as a sentence, then the actions in the table below.
+- "Did not fit" lists the crops left over, each with the reason and one-tap ways out: "Halve the potatoes", "Follow the broad beans in July", "Grow in pots at home", "Leave it out".
+- Where the app knows too little, the draft says so and offers the fix: "No record of what grew in Beds 2, 3 and 5 before 2026, so rotation is not checked there. Add last year's crops (about a minute)."
+
+**Tweaking.** Every change redraws the draft at once and can be undone. Anything the owner moves or resizes stays where they put it.
+
+| Action | What it does |
+|---|---|
+| Move | Lists the other beds ranked for this crop, each with its consequence ("Bed 7: fine, but brassicas were here 2 years ago", "Bed 2: swaps with the onions"). Tapping one moves the crop. Dragging the crop to another bed on the map does the same. |
+| More or less | Steps the amount. Neighbours in the bed make room, or the crop moves to the next best bed that fits. |
+| Earlier or later | Shifts the dates within the crop's window and shows the knock-on for whatever follows in that bed. |
+| Remove | Takes the crop out of the draft. It stays on the list, marked "left out". |
+| Lock | Keeps a placement that the app chose exactly as it is. |
+| Redraft | Works everything else out again around what is locked or moved. |
+| Try another | Shows a different arrangement that scores nearly as well, keeping what is locked or moved. "Back to the first" returns. |
+
+**Accepting.** "Use this plan" turns the draft into planned plantings with their dates and jobs, in one step that a single Undo reverses. "Use for some beds" accepts only the beds that are ticked. Accepted plantings are ordinary plantings: they can be edited, moved and deleted like any other. The list stays, so the draft can be reopened later to fill what is left. What was accepted is marked "In your plan" on it and is not proposed again, unless its planting is deleted.
+
+**What it weighs.** Reasons are shown in this order:
+
+1. The season: whether the crop can be sown or planted on this plot in a window when the ground is free, from the frost dates.
+2. What grew there before: the family, the years since, and soil-borne problems that were logged.
+3. The bed's condition, from the ledger: hungry crops on manured or composted ground, roots away from fresh manure, brassicas after lime.
+4. Water: thirsty crops away from tree and hedge roots, and nearer the tap or butt where there is a choice.
+5. Sun and shelter: shade from the trees and the hedge, tall crops where they will not shade their neighbours, low crops in exposed beds.
+6. Keeping a family together, so that next year's rotation stays simple and one net or mesh covers the lot.
+7. Crops that follow each other well in the same bed.
+8. Seed that is already in the box.
+
+Every placement carries its reasons. A caution is always shown, never hidden behind a good score.
+
+**Limits, said plainly in the app.** It is a starter. It places crops in whole, half, third or quarter beds, it does not interplant, and it leaves perennials and anything already planted where they are.
 
 ## 5. Visual design: "Living Plot"
 
@@ -179,7 +313,7 @@ The app is used in full sun, in one hand. Sunlight squeezes every pair of colour
 
 Dark theme: ground `#0F1512`, ink `#EEF3EE`, leaf `#8FD9A8`, water `#8FBCFF`, caution `#FFC24A`, alert `#FF8F80`, with dark text on the solid colours. **Bright sun**: pure white and pure black, a darker green, blue and red, `--stroke` at 3 px and running text at weight 500. Bright sun is a light theme and stays one, because light grounds read better in glare.
 
-Map fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `gravel` `#B9B5A9`, `paving` `#C8C2B4`, `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity, and `shadow`, one flat tone. New with this design: `key` `#0E1A14`, the line round built things; `plate` `#FFFFFF` with `plate-ink` `#0E1A14`, for names on the map; `plate-water` `#1259B5`, the blue of a drop or a root-zone ring drawn on the plate colour; and `selection` `#0E1A14`, the ink of the line round what is chosen, which is drawn over a casing in the plate colour. A plate is light in every theme, so in the dark theme `plate-water` is a dark blue where `--water` is a pale one, and a test holds it, the key line and the selection line to 4.5 to 1 on the plate. Nothing is drawn with `label` and `label-halo` since names have plates, and they go in the next pull request for the tokens. Moisture: `--moist-wet` `#0A2E63`, `--moist-fine` `#3F86BB`, `--moist-soon` `#F2A100`, `--moist-today` `#C0221A`.
+Map fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `gravel` `#B9B5A9`, `paving` `#C8C2B4`, `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity, and `shadow`, one flat tone. New with this design: `key` `#0E1A14`, the line round built things; `plate` `#FFFFFF` with `plate-ink` `#0E1A14`, for names on the map; `plate-water` `#1259B5`, the blue of a drop or a root-zone ring drawn on the plate colour; and `selection` `#0E1A14`, the ink of the line round what is chosen, which is drawn over a casing in the plate colour. A plate is light in every theme, so in the dark theme `plate-water` is a dark blue where `--water` is a pale one, and a test holds it, the key line and the selection line to 4.5 to 1 on the plate. `label` and `label-halo` now give dark text with a white edge, and go when the map draws plates. Moisture: `--moist-wet` `#0A2E63`, `--moist-fine` `#3F86BB`, `--moist-soon` `#F2A100`, `--moist-today` `#C0221A`.
 
 Rotation groups use the Okabe–Ito set, each with a letter and a token:
 
@@ -225,10 +359,10 @@ The map is drawn as a printed plan that happens to be alive.
 
 - **Two kinds of thing, drawn two ways.** Built things (the boards of a bed, a shed, a butt, a paved path) have square corners and an ink key line in `--map-key`, about 1.2 px on screen at any zoom and half as thick again in Bright sun. Living things (plants, trees, hedges, grass) are flat cut shapes in two or three tones with no outline.
 - **Flat.** No gradients, grain, blur or filters. Texture is a few printed marks in a second tone (tufts on grass, flecks on woodchip, scallops on a hedge, joints in slabs), sparse enough to stay quiet at fit zoom. Textures are small pre-rendered tiles scaled in world units. There is a "textures off" setting.
-- **Shadows** are flat, hard-edged and offset to a single sun direction. Everything that stands on the plot casts one tone, `--map-shadow`, except the plants. They cast a lighter one, the art's own shadow colour at 22%, or 12% under an open plant such as sweetcorn or a carrot (`src/art/style.ts`). Plants stand close together on dark soil, and in the full tone a young plant stands on a dark disc and a full bed turns muddy. A canopy casts none: it is already see-through, and a shadow seen through it only muddies the picture. Things of about one height, such as two beds, never shade each other, and a shadow stops where the plot does.
+- **Shadows** are flat, hard-edged and offset to a single sun direction. Everything that stands on the plot casts one tone, `--map-shadow`, except the plants. They cast a lighter one, the art's own shadow colour at 22%, or 12% under an open plant such as sweetcorn or a carrot (`src/art/style.ts`). Plants stand close together on dark soil, and in the full tone a young plant stands on a dark disc and a full bed turns muddy. A canopy casts none: it is already see-through, and a shadow seen through it only muddies the picture.
 - **Beds**: a timber edge with the key line, then soil. Soil tone carries moisture (darker when wet, paler when dry) and texture carries condition (manured has darker flecks, mulched has straw dashes, covered has an open mesh hatch in the plate colour, weedy has scattered tufts). Tone is never the only signal, because the bed's plate carries the state. A bed's edge always comes from its boards and key line, never from its fill: dry soil and woodchip are close in lightness.
 - **Names sit on plates.** A bed's name is on a white plate (`--map-plate` with the key line, text in `--map-plate-ink` at `text-label`, 20 px high at any zoom) at the top left of the bed, like a label pushed into the soil. There is never text on soil, grass or leaves, and never a halo. Plates draw above canopies.
-- **A plate never leaves its bed.** It is one line, and it is fitted in the order the map core uses for names: across the bed; if the name is too long for that and the bed is taller than it is wide, turned to read up the bed; then the bed's short name, if it has one, which is the number its name ends in or the name without the word "bed"; and if nothing fits, the state square alone at the top left. The name is still in the sheet and in the spoken label, and returns as the map is zoomed in. At the zoom that fits a whole plot on a phone, many beds will show a short name or the square alone. That is intended: the picture and the squares are the overview.
+- **A plate never leaves its bed.** It is one line, and it is fitted in the order the map core uses for names: across the bed; if the name is too long for that and the bed is taller than it is wide, turned to read up the bed; then the bed's short name, which is the number its name ends in, if it has one; and if nothing fits, the state square alone at the top left. The name is still in the sheet and in the spoken label, and returns as the map is zoomed in. At the zoom that fits a whole plot on a phone, many beds will show a short name or the square alone. That is intended: the picture and the squares are the overview.
 - **The state square.** A square joined to the end of the plate carries the bed's water state as a drop that empties: full for Wet, two thirds for Fine, one third for Water soon, empty for Water today. Wet and Fine are a blue drop (`--map-plate-water`) on the plate colour. Water soon is a drop in `--on-caution` on solid `--caution`. Water today is a drop in `--on-alert` on solid `--alert`. Fill, level and colour all change, so the state reads without colour. It is the stamp of §5.3, the same square as in the lists, and it stays upright when its plate is turned. It is always drawn whole, with its drop: on a bed smaller than the square it is centred on the bed, and where two squares would overlap, the one that asks for water sooner is drawn on top. A bed's state is therefore never told by soil tone alone at any zoom.
 - **Plants**: a glyph grammar per family, drawn top-down at true spacing, in five growth stages (seed dot, seedling, juvenile, mature, fruiting or bolting). Variation comes from a random seed fixed per planting so rows look organic but never flicker.
 
@@ -245,15 +379,15 @@ The map is drawn as a printed plan that happens to be alive.
 | Sweetcorn | Starburst of strap leaves |
 | Strawberries, rhubarb | Trifoliate clump with red dots; large crinkled leaves on red stalks |
 | Soft fruit | Scalloped bush with berry dots |
-| Trees | Seasonal canopy (bare, blossom, leaf, fruit, autumn) drawn at 70% so that the beds under it show; a solid trunk dot in the key colour, ringed in the plate colour, so the tree can be found under its own leaves; a dashed root-zone ring. Until the second part of the artwork (A1) brings the seasons, every tree is in leaf all year |
+| Trees | Seasonal canopy (bare, blossom, leaf, fruit, autumn) drawn at 70% so that the beds under it show; a solid trunk dot in the key colour, ringed in the plate colour, so the tree can be found under its own leaves; a dashed root-zone ring |
 | Green manure | Even fine stipple across the area |
 
-- **Level of detail.** Plants are drawn one by one when a plant is about 12 px or more across. Below that the bed shows its **drills**, as a cropping plan does: a line along each row in the crop's deep tone, with dashes in its pale tone, at the true row spacing. Plants that stand 30 cm apart or more are dots along their row instead of a line, because each of them counts. A bed never falls back to a tinted swatch.
+- **Level of detail.** Plants are drawn one by one when a plant is about 12 px or more across. Below that the bed shows its **drills**, as a cropping plan does: a line along each row in the crop's deep tone, with dashes in its pale tone, at the true row spacing. A bed never falls back to a tinted swatch. (03 §6 and package M1 still speak of crop swatches below a zoom threshold. That is the map core's stopgap until the drawings arrive, and P1 replaces it with drills.)
 - **Not yet real is dashed.** An empty bed shows a dashed outline in the plate colour. A proposed planting (Draft my plan) is drawn as dashed drills with a dashed plate, and accepting it inks it in. The plan for a future date is drawn exactly like the record of a past one, and the scrubber's flag says which it is ("Plan, 12 Sep").
-- **Selection** is a string line: `--map-selection` dashes over a casing in the plate colour, with a peg at each corner. Never a glow.
+- **Selection** is a string line: `--map-selection` dashes over a casing in the plate colour, with a peg at each corner. Never a glow. (The map core draws it today as a solid line in `--map-selection` over a casing in `--map-label-halo`, and a test holds that pair too.)
 - **Influence zones** (root zones, shade, rain shadow) are dashed rings or open hatches, never fills: dashes in `--map-plate-water` or `--map-key`, edged with the plate colour so that they read on soil, grass and every layer colour.
 - **Layers.** Turning on a layer replaces each bed's soil with one flat colour for its state. Nothing is faded to make room for it: crops are left out, and a tree is drawn as an outline with its trunk dot, so nothing tints the colour that carries the state. A layer that is about the crops themselves (Gaps, Harvest) may keep them as drills. The plate still tells the state, and the key above the map shows each colour as a small bed beside its word.
-- **Plan furniture**: a north point, and a scale bar in alternating ink and plate, as on a printed plan. Each sits on a plate of its own, never lettered straight onto the grass. In the app they belong to the screen-space layer (03 §6), with the map's other controls (§3.1). The north point is a button that turns the map, and the bar's figure changes with the zoom.
+- **Plan furniture**: a north point, and a scale bar in alternating ink and plate, as on a printed plan. Each sits on a plate of its own, never lettered straight onto the grass. In the app they belong to the screen-space layer (03 §6), in a corner of the map view, and the bar's figure changes with the zoom.
 - **Structures**: roofs seen from above with a ridge line and a flat shadow; water butts as lidded circles with a level arc; compost bays as slatted squares. All key-lined.
 - **Ambience** (Release 2): seasonal trees, rain as short flat strokes, frost as pale marks on the beds, a lit shed window at night, cloud shadows as flat shapes. Any tint is flat, and all of it is off in Bright sun. Limited to one lightweight layer and paused when the tab is hidden.
 
@@ -277,6 +411,7 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | **Balance bars** | Amounts that only mean something together, such as rain against loss | Bars on one shared scale, each with its figure and its word. What came is solid blue, what was lost is hatched ink, and what is still to come is dashed. Used in place of a row of big-number tiles |
 | **Year chart** | When a crop is sown, planted and picked, on its page | One line of twelve months for each thing to do, with its name and its dates in words above it. Under cover is hatched, outdoors is solid `--leaf`, picking is solid ink, and frost is a hatched band along the foot. The months stand once, under the last line, with this month reversed to ink. Today is an ink tick through every line |
 | **Water chart** | A bed's water over the past week and the coming days, in its sheet | Bars on two ink lines, one column a day. Rain (solid blue) and watering (hatched) stand on the upper line, which is the ground, on one scale with their millimetres above them. Under it, the water to spare in the soil is one joined level, which drains down to the line "Water needed". A day that asked for water hangs below that line in solid `--alert`. What is still to come is dashed, rain later today included, and today's letter is ink reversed. Each line is named at its end, and the days are listed in words beside the chart |
+| **Water amount** | How much water one bed got, or each bed of a round | Strips to pick from in one tap: light or a good soak, then cans from 1 to 12, or minutes where the plot is watered with a hose or a drip line. "Measure it another way" opens the other one and a stepper for litres. Each tap is a whole answer and is saved at once |
 | **Date dots** | When something happened in each year on record, such as the last frost. It shows how sure a date is, which a date alone does not | One ink dot a year on a ruled line of dates, stacked where they would touch. The dates that matter are ink flags on poles, each with its word and its day |
 | **Crop tile** | The picture of a crop wherever one is needed | A square of soil with the crop's own glyph on it. It needs no outline |
 | **Notice** | Something to know: frost tonight, blight weather | Urgent: a full-width solid `--alert` block. Otherwise a section with an icon. Never a card with a coloured stripe down one side |
@@ -287,7 +422,7 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 
 Buttons also come as quiet (text only, underlined) and destructive (outlined in `--alert`). The stepper, date picker (native), search field and timeline bar are built from the same parts. A stepper is three joined cells, and the cell that has reached the end of its range is dashed off from the number. The droplet gauge is the stamp's mark for water: a drop that empties.
 
-**The kit's names.** F0 named the components before this vocabulary, and package K1 (04 §3) redrew them without renaming them, so no screen had to change. `Button` and `IconButton` are blocks; `Button` takes `tall` for the row of main actions. `SegmentedControl` is the choice strip. A `Chip` is a small block that is its own switch, reversed to ink when chosen, and `ChipRow` sets several in a row that scrolls; for one choice out of a few, use `SegmentedControl`. `Tag` is a label, and its tone colours only its icon. `Stamp` is a stamp, and `StateBadge` is the water stamp, with `DropletGauge` as its mark; `inColumn` stands the squares of a list in one column. `Card` is a section, and `List` and `ListRow` are its rows; `lead` is for the tick box of a job and `swipe` for its two pulls. `HarvestAmount` is an amount, and `More` is the quiet button that uncovers what few people need. `TickBox` is a tick box, and `SwitchRow` is a setting with a tick box that is still a switch to a screen reader. A screen is judged on what it draws for itself (§7).
+**The kit's names.** F0 named the components before this vocabulary, and package K1 (04 §3) redrew them without renaming them, so no screen had to change. `Button` and `IconButton` are blocks; `Button` takes `tall` for the row of main actions. `SegmentedControl` is the choice strip. A `Chip` is a small block that is its own switch, reversed to ink when chosen, and `ChipRow` sets several in a row that scrolls; for one choice out of a few, use `SegmentedControl`. `Tag` is a label, and its tone colours only its icon. `Stamp` is a stamp, and `StateBadge` is the water stamp, with `DropletGauge` as its mark; `inColumn` stands the squares of a list in one column. `Card` is a section, and `List` and `ListRow` are its rows; `lead` is for the tick box of a job and `swipe` for its two pulls. `HarvestAmount` is an amount, and `More` is the quiet button that uncovers what few people need. `Stepper` is a stepper, and `SavedStepper` is one for a number in the user's records: it saves when the button is let go, and follows an undo. `TickBox` is a tick box, and `SwitchRow` is a setting with a tick box that is still a switch to a screen reader. A screen is judged on what it draws for itself (§7).
 
 Sections 3 and 4, and parts of 03 and 04, were written before this vocabulary. Read their words as follows.
 
@@ -299,7 +434,7 @@ Sections 3 and 4, and parts of 03 and 04, were written before this vocabulary. R
 | A card | A section, or a notice |
 | "Tinted", "faintly", "slightly lighter" | Outlined, dashed or hatched. A state is never told by a tint |
 | A red corner flag on a bed | A solid `--alert` square on the bed's plate |
-| A crop swatch, or glyphs that "collapse to swatches" | Drills (§5.2) |
+| A crop swatch, or glyphs that "collapse to swatches" (03 §6, package M1) | Drills (§5.2). Flat swatches are the map core's stopgap only |
 | The kit as listed for F0 in 04: chip, card, state badge, droplet gauge | The same components, as K1 redrew them (above) |
 
 The four seed states, when they arrive: Good and Use this year are outlined stamps, and Test first and Replace are solid yellow ones, each with its own word and mark. Red is kept for today and for problems, so that it stays rare.

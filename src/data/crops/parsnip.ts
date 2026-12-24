@@ -43,7 +43,7 @@ export default {
     stageDays: [30, 40, 70, 30],
     rootDepthCm: 50,
     depletionP: 0.4,
-    criticalStages: ['until seedlings show', 'long dry spells, which split the roots'],
+    criticalStages: ['until the seedlings show', 'long dry spells, which split the roots'],
   },
   feed: 'light',
   manure: 'avoid-fresh',

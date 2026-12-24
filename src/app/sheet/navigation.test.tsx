@@ -71,6 +71,20 @@ it('shows something else in place of an open action', async () => {
   expect(now()).toEqual(['/plot', 0]);
 });
 
+it('puts the choices of an action on top of their own sheet, so that Back returns to it', async () => {
+  const { screen, go, now } = await start('/today', '/plot');
+  await go(() => screen().open(one));
+  await go(() => screen().open(one, 'water'));
+  expect(now()).toEqual(['/plot/bed/1?do=water', 3]);
+  // Those of another action take their place.
+  await go(() => screen().open(one, 'plant'));
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 3]);
+  await go(() => window.history.back());
+  expect(now()).toEqual(['/plot/bed/1', 2]);
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 1]);
+});
+
 it('counts taps that come faster than the screen once', async () => {
   const { screen, go, now } = await start('/today', '/plot');
   const plot = screen();

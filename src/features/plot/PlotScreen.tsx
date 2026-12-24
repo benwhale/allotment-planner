@@ -1,8 +1,8 @@
-import { List, Map as MapIcon } from 'lucide-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { List, Map as MapIcon, Maximize, Minus, Plus } from 'lucide-react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { useMatch } from 'react-router';
 import { create } from 'zustand';
-import type { MapTarget, MapTool } from '@/app/extensions';
+import type { MapTarget } from '@/app/extensions';
 import {
   openQuickActions,
   Screen,
@@ -14,11 +14,10 @@ import {
 import { type Layout, useLayout, useSetting } from '@/db';
 import { PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
+import { cn } from '@/ui/cn';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { LayerStrip } from './LayerStrip';
-import { MapControls } from './MapControls';
+import { formatLength } from '@/ui/format';
 import { PlotList } from './PlotList';
-import { useTurnThatFits } from './use-turn';
 
 /** Kept while the app is open, so that the tab comes back as it was left. */
 const useView = create<{ view: 'map' | 'list'; toggle(): void }>((set) => ({
@@ -30,7 +29,6 @@ export function PlotScreen() {
   const layout = useLayout();
   const view = useView((s) => s.view);
   const toggle = useView((s) => s.toggle);
-  const isEditing = useMapStore((s) => s.mode === 'edit');
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -44,8 +42,7 @@ export function PlotScreen() {
       </Screen>
     );
   }
-  // Editing needs the map, also when it was started from the list. Done goes back to that.
-  return view === 'list' && !isEditing ? (
+  return view === 'list' ? (
     <PlotList
       layout={layout}
       aside={<IconButton icon={MapIcon} label="Show the map" onClick={toggle} />}
@@ -61,79 +58,57 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
   const sources = useExtensions('mapSources');
   const layers = useExtensions('mapLayers');
   const tools = useExtensions('mapTools');
-  const isEditing = useMapStore((s) => s.mode === 'edit');
-  const lastPressed = useRef<string>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const coveredPx = useCoveredBySheet(frame);
   useSelectionInAddress();
-  useTurnThatFits();
+  useSheetInset(frame);
   const { plot } = layout;
 
   return (
     <Screen
       title={plot.name}
-      aside={
-        <>
-          {tools.map(
-            ({ id, entry }) =>
-              entry && <ToolButton key={id} id={id} entry={entry} lastPressed={lastPressed} />,
-          )}
-          <IconButton icon={List} label="Show as a list" onClick={onShowList} />
-        </>
-      }
+      subtitle={`${formatLength(plot.widthCm, unit)} by ${formatLength(plot.heightCm, unit)}`}
+      aside={<IconButton icon={List} label="Show as a list" onClick={onShowList} />}
       fill
     >
-      <div className="absolute inset-0 flex flex-col">
-        {!isEditing && <LayerStrip layers={layers} />}
-        <div ref={frame} className="relative min-h-0 flex-1">
-          <PlotMap
-            className="h-full"
-            layout={layout}
-            today={today}
-            sources={sources}
-            layers={layers}
-            tools={tools}
-            onLongPress={openQuickActions}
-          >
-            <MapControls northBearingDeg={plot.northBearingDeg} unit={unit} coveredPx={coveredPx} />
-          </PlotMap>
-        </div>
+      <div ref={frame} className="absolute inset-0">
+        <PlotMap
+          className="h-full"
+          layout={layout}
+          today={today}
+          sources={sources}
+          layers={layers}
+          tools={tools}
+          onLongPress={openQuickActions}
+        >
+          <ZoomButtons />
+        </PlotMap>
       </div>
     </Screen>
   );
 }
 
-/**
- * Switches a tool on. If that starts a mode, the title bar goes to the mode, and this button goes
- * with the old one. When the mode ends the button comes back, and takes the focus that the mode's
- * own buttons have left behind.
- */
-export function ToolButton({
-  id,
-  entry,
-  lastPressed,
-}: {
-  id: string;
-  entry: NonNullable<MapTool['entry']>;
-  /** Outlives the button. */
-  lastPressed: RefObject<string | null>;
-}) {
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (lastPressed.current !== id) return;
-    lastPressed.current = null;
-    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
-  }, [id, lastPressed]);
+const ZOOM_STEP = 1.5;
+
+/** Three buttons, the gaps between them and a margin at both ends. */
+const ZOOM_COLUMN_PX = 3 * 48 + 2 * 12 + 2 * 16;
+
+/** Everything a pinch does, for one thumb. They ride above the sheet, side by side if it is high. */
+function ZoomButtons() {
+  const { zoomBy, fit } = useMapStore.getState();
+  const bottom = useMapStore((s) => s.insets.bottom);
+  const isShort = useMapStore((s) => s.viewport.height - s.insets.bottom < ZOOM_COLUMN_PX);
   return (
-    <IconButton
-      ref={button}
-      icon={entry.icon}
-      label={entry.label}
-      onClick={() => {
-        lastPressed.current = id;
-        entry.onPress();
-      }}
-    />
+    <div
+      className={cn(
+        'absolute right-4 flex gap-3 transition-[bottom] duration-250 ease-ui',
+        isShort ? 'flex-row-reverse' : 'flex-col',
+      )}
+      style={{ bottom: bottom + 16 }}
+    >
+      <IconButton raised icon={Plus} label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} />
+      <IconButton raised icon={Minus} label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)} />
+      <IconButton raised icon={Maximize} label="Show the whole plot" onClick={fit} />
+    </div>
   );
 }
 
@@ -170,14 +145,12 @@ function useSelectionInAddress(): void {
   );
 }
 
-/** How much of the map the sheet covers, in pixels. */
-function useCoveredBySheet(frame: RefObject<HTMLElement | null>): number {
+/** Tells the map how much of it the sheet covers. The sheet starts at the bottom of the window. */
+function useSheetInset(frame: RefObject<HTMLElement | null>): void {
   const sheetHeight = useSheetHeight();
-  const [coveredPx, setCoveredPx] = useState(0);
   useEffect(() => {
-    // The sheet starts at the bottom of the window, and the map ends above the tab bar.
     const below = window.innerHeight - (frame.current?.getBoundingClientRect().bottom ?? 0);
-    setCoveredPx(Math.max(0, sheetHeight - below));
+    useMapStore.getState().setInsets('sheet', { bottom: Math.max(0, sheetHeight - below) });
   }, [frame, sheetHeight]);
-  return coveredPx;
+  useEffect(() => () => useMapStore.getState().setInsets('sheet', null), []);
 }

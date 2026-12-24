@@ -176,6 +176,23 @@ export const GlyphKeySchema = z.enum([
 ]);
 export type GlyphKey = z.infer<typeof GlyphKeySchema>;
 
+/** What holds a crop up. */
+export const SupportSchema = z.enum([
+  'wigwam', // a ring of canes, tied together at the top
+  'double-row', // two rows of canes that lean against a cane along the top
+  'canes', // a cane or stake for each plant
+  'net', // a net or trellis on posts
+  'sticks', // twiggy pea sticks
+  'arch', // an arch or A-frame, with plants up both sides
+  'strings', // from a wire or bar overhead, one for each plant
+  'cage', // a cage or ring round each plant
+  'stakes-and-string', // round the outside of the whole planting
+  'wires', // posts and wires
+  'existing', // something that stays when the crop goes, such as a fence
+  'none',
+]);
+export type Support = z.infer<typeof SupportSchema>;
+
 /** Things a grower can see that say how far along a crop is. */
 export const MilestoneKeySchema = z.enum([
   'bud-burst', // the start of a fruit tree's year
@@ -469,6 +486,11 @@ export const CropSchema = z.strictObject({
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
+  /**
+   * What suits it, the usual one first. `height.needsSupport` says whether it has to have one. Any
+   * crop can go up something that is there already, or do without, so those are not in the list.
+   */
+  supports: z.array(SupportSchema.exclude(['existing', 'none'])).optional(),
   spreadCm: z.number().positive(),
   water: z.strictObject({
     need: z.enum(['low', 'medium', 'high']),
@@ -487,6 +509,7 @@ export const CropSchema = z.strictObject({
           name: z.string(),
           window: z.tuple([MonthDaySchema, MonthDaySchema]),
           note: z.string().optional(),
+          putsUpSupport: z.boolean().optional(), // as for `care`
         }),
       ),
     })
@@ -520,6 +543,8 @@ export const CropSchema = z.strictObject({
       afterStage: StageKeySchema,
       offsetDays: z.number(),
       note: z.string().optional(),
+      /** The job of putting up what holds the crop up. It makes way when that is another support. */
+      putsUpSupport: z.boolean().optional(),
     }),
   ),
   /** What to look for, and how long after it the first harvest usually comes. */
@@ -601,12 +626,21 @@ export const PlantingSchema = stored({
    * before rotation (geometry's toBedLocal and toWorld convert). Absent = the whole bed.
    */
   region: ShapeSchema.optional(),
+  /**
+   * The planting that this one grows among, such as the sweetcorn for beans that climb it. It gets
+   * the same bed and region as that one, which has no `hostId` of its own. Ask `growTogether` in
+   * domain/spacing whether they still stand together.
+   */
+  hostId: Id.optional(),
+  growItemId: Id.optional(), // the crop on the grow list that it came from, which may be gone since
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
   spacing: z
     .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
     .optional(),
   rowDirectionDeg: z.number().optional(),
   plantCount: z.int().nonnegative().optional(),
+  /** Absent = the usual one, which `supportOf` in domain/spacing works out. */
+  support: SupportSchema.optional(),
   seasonYear: z.int(), // the harvest year it belongs to for rotation
   successionGroupId: Id.optional(),
   successionIndex: z.int().nonnegative().optional(),
@@ -619,6 +653,37 @@ export const PlantingSchema = stored({
   notes: z.string().optional(),
 });
 export type Planting = z.infer<typeof PlantingSchema>;
+
+/**
+ * A crop on the grow list: what the owner wants to grow in a season, whether or not there is a bed
+ * for it yet. A row for each crop, so that undo and merging two devices go crop by crop. What it
+ * becomes are plantings, which name it in `growItemId`.
+ */
+export const GrowItemSchema = stored({
+  plotId: Id,
+  /**
+   * The growing season it is wanted for, as rotation counts them (docs/03 §5.6). Garlic for 2028 is
+   * planted in October 2027, and sprouting broccoli for 2027 is picked in 2028.
+   */
+  seasonYear: z.int(),
+  cropId: Kebab,
+  varietyId: Kebab.optional(),
+  varietyName: z.string().optional(),
+  seedPacketId: Id.optional(),
+  amount: z.enum(['little', 'some', 'lots']).optional(), // absent = some
+  /**
+   * When the owner wants to start it, in that season: a day, or all of a month for one who only
+   * knows that. It is the first stage of the way it is grown: sowing, or planting what is not sown.
+   * Absent = at the best time.
+   */
+  start: z.strictObject({ from: ISODateSchema, to: ISODateSchema }).optional(),
+  methodId: CropMethodSchema.shape.id.optional(), // absent = the way that suits the time
+  succession: z.boolean().optional(), // sow it again and again, to keep it coming
+}).refine((item) => !item.start || item.start.from <= item.start.to, {
+  error: 'The last day comes before the first',
+  path: ['start'],
+});
+export type GrowItem = z.infer<typeof GrowItemSchema>;
 
 export const CustomCropSchema = stored({ crop: CropSchema });
 export type CustomCrop = z.infer<typeof CustomCropSchema>;
@@ -924,6 +989,18 @@ export type PlantingStatus =
   | 'cleared'
   | 'failed';
 
+/** How a crop gets on among the plants of another, its host, whose ground it shares. */
+export type SharingFact =
+  | 'climbs' // up the host's stems, so it needs no canes
+  | 'covers' // the soil below a tall host, with big leaves
+  | 'undersown' // scattered below a host that is up, and still there after it
+  | 'in-time' // picked before the host needs the room
+  | 'cooler' // does well in the shade that the host gives in summer
+  | 'too-soon' // the host has to be further on first
+  | 'crowded' // the host needs the room while it is still there
+  | 'shaded' // by the host
+  | 'swamps'; // too strong for the host
+
 /** Structured facts; the UI writes the sentence. */
 export type Reason =
   | { kind: 'rain'; mm: number; days: number }
@@ -948,6 +1025,12 @@ export type Reason =
   | { kind: 'thermal-time'; pct: number }
   | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
+  /**
+   * About a planting with a `hostId`. `cropId` is the host's crop. `date` is the day from which the
+   * host can take company, needs the room or shades the ground, but for `in-time` the day by which
+   * this one is picked. `cm` is how tall the host has to be first.
+   */
+  | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {

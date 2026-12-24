@@ -36,7 +36,7 @@ These settle arguments during the build. When two conflict, the earlier one wins
 
 ## 3. Requirements traceability
 
-Every item in the owner's brief, where it is designed, and which work package builds it (packages are defined in [`04-build-plan.md`](04-build-plan.md)). Nothing on this list may be dropped; a build thread that cannot deliver an item must say so in its PR.
+Every item in the owner's brief (R1 to R24) and later additions from the owner (R25 onwards), where it is designed, and which work package builds it (packages are defined in [`04-build-plan.md`](04-build-plan.md)). Nothing on this list may be dropped; a build thread that cannot deliver an item must say so in its PR.
 
 | # | From the brief | What it means here | Design | Package |
 |---|---|---|---|---|
@@ -63,7 +63,15 @@ Every item in the owner's brief, where it is designed, and which work package bu
 | R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
 | R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
 | R23 | Run on Tailscale in about a week | Same static build served from a home machine (H1, Release 1), then an optional small sync server (S1) | 03 §8 | H1, S1 |
-| R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every PR, CI gates, squash merge | 04 §2 | process |
+| R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every PR, all tests before every merge, squash merge | 04 §2 | process |
+| R25 | Observe growth: when flowers start, how tall plants are | One-tap growth observations per planting (milestones such as first flower, pods filling, tops falling; height; "behind / on track / ahead"), prompted at the right time, with photos | 02 §4.9, 03 §4.3 | C1, D8, U9 |
+| R26 | Predict when harvest starts and how long it lasts | A live harvest forecast per planting, refined by observations, warmth so far and actual pickings; cropping period ends are forecast and confirmed by "that was the last of it" | 02 §4.9, 03 §5.10 | D8, U9 |
+| R27 | Suggest adjustments to the plan when something runs late (or early) | When a forecast drifts enough to collide with what follows, the app proposes concrete changes (shift the follow-on, hold a sowing, re-sow, swap crop, clear early), each with reasons, accepted or dismissed in one tap | 02 §4.9, 03 §5.10 | D8, U9 |
+| R28 | Seed stock: manage what seed I have, what could be sown from it and what should be replaced | A seed box of packets with the year, sow-by date and how much is left; "Sow now" lists what can be sown from seed in stock, now and in the coming weeks, for this plot's frost dates; "Replace" lists packets that are empty, too small for the plan, past their date or older than that crop's seed keeps, each with its reason; after a sowing from a packet the app asks how much is left | 02 §4.8, 03 §4.2, §5.11 | C1, U10 |
+| R29 | A starter plan for the whole plot from a list of what I want to grow, based on previous crops, manure and the rest, and easy to tweak | "Draft my plan": pick crops and rough amounts; the app proposes which bed each goes in and when, from what grew where before, the manure, compost and lime ledger, soil problems, sun, tree and hedge competition, frost dates and the seed box, with reasons for every placement; anything can be moved, resized, removed or locked; nothing becomes a planting until it is accepted, and accepting is one undo | 02 §4.10, 03 §4.8, §5.8 | D7, U5 |
+| R30 | Parts of a bed with different crops, and crops that share the same ground, such as the three sisters | Side by side, each planting has its own part of the bed. Crops that grow among each other are plantings of their own too, each with its dates, spacing and harvest, set out round one another, and they move, resize and split as one | 02 §4.2, 03 §4.6 | D4, U1 |
+| R31 | A choice of canes and other plant supports | Each planting has a support, by default the usual one for its crop, with how many canes it takes, a job to put it up in time and one to take it down, and its drawing on the map | 03 §4.6 | D4, U1, A1 |
+| R32 | Draft a plan without the commitment of planting it: on a list ("will grow this, not sure where yet"), with a date, and sketched into the plot | A crop goes on the grow list in one tap and needs no bed. It can have a day, or a month if that is all the owner knows. From there it is sketched into a bed, with the beds that suit it at that time first and the reasons beside them. As long as nothing has been done it is only a plan: it can be moved, taken out of its bed again, or dropped | 02 §4.2, 03 §4.2, §4.6 | U1 |
 
 ## 4. Scope by release
 
@@ -81,11 +89,13 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 - Today screen and a first Plan timeline.
 - Update prompt, storage-persistence status and "last backup" age.
 - A script and instructions to serve the same build at home over Tailscale (data moves by export and import until sync exists).
+- Added on 23 Dec at the owner's request, built straight after the core packages they depend on: **seed stock** (R28: what is in the seed box, what can be sown from it, what to replace) and **Draft my plan** (R29: a starter plan for the whole plot from a list of crops, with reasons, easy to change).
 
 ### Release 2: "Best in class"
 
 - Time scrubber, map overlays (moisture, rotation, condition, sun, days to harvest, gaps).
-- Suggestions engine and gap finder.
+- Suggestions for a single bed and the gap finder (the scoring they share with Draft my plan arrives in Release 1).
+- Growth observations, live harvest forecasts and suggested plan adjustments.
 - Problem alerts (blight, frost, carrot fly windows and so on) and problem logging with photos.
 - Journal: harvest log with totals, notes, photos.
 - Water butts with level tracking and placement advice; sun and shade estimate.

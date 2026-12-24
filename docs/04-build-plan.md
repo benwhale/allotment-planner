@@ -16,9 +16,11 @@ Wave 1   (parallel; start when F0's contract PR has merged)
 Wave 2   (parallel; each lists what it needs)
          P1 Plot tab + Living Plot finish    P2 Map editor      U1 Plantings
          U3 Bed sheet: water + condition     U4 Today           U5 Plan tab
+         U10 Seed box + seed stock           D7 Draft plan engine (first slice of D7), then Draft my plan in U5
 
 Wave 3   (parallel)
-         D6 Problem alerts    D7 Suggestions engine    U2 Layers + season scrubber
+         D6 Problem alerts    D7 Suggestions engine (the rest)    D8 Forecast + adjustments engine
+         U2 Layers + season scrubber    U9 Observations + adjustments UI
          U6 Suggestions + gaps UI    U7 Journal + problems UI
          U8 Structures + water butts    X1 Onboarding + install coach
 
@@ -36,8 +38,8 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
-3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI. **Run them before every push, the browser tests on both phone projects:** each red run sends the owner an email. Most red runs so far were iPhone tests that nobody could run before pushing. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute.
-4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
+3. Before every push, run `npm run check` (Biome, `tsc`, Vitest), `npm run privacy` and the browser tests of whatever the change touches, on both phone projects. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute. GitHub runs no tests on a pull request: `npm run validate` runs all of them before the merge (section 2.2).
+4. The PR description states: which requirement ids (R1 to R32) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -45,15 +47,18 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 The owner asked for independent agents to review and merge autonomously.
 
 1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
-2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
+2. The reviewer checks, in order: `validate` has passed at the head sha; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
 3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
    - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
    - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
-   - After an approval for the current head sha and a green `ci` check, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`. A new commit invalidates the approval.
-   - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time; the author rebases and re-runs CI immediately before merging so migration numbers never collide.
+   - **`npm run validate -- <n>` runs every test, and nothing is merged without it.** It takes the PR as it is on GitHub, merges it with the latest `main` in a clean folder, and runs the privacy scan, Biome, `tsc`, all unit tests, the build and all browser tests on both phones there. It takes about four minutes, so allow it ten. The result goes on the PR as a comment whose first line is `Validate: PASSED at <head sha> with main <sha of main>`, or `FAILED`. The author runs it before asking for the review.
+   - After an approval for the current head sha, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`, provided that `validate` has passed at that sha with `main` as it is now. If `main` has moved on since, run it again first. That needs no new commit, unless the PR clashes with `main`. The command ends with an error if anything failed, needed a second try, or `main` moved on meanwhile, so the merge can follow it with `&&`.
+   - A new commit invalidates the approval and the result of `validate`.
+   - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time, so that migration numbers never collide.
 3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
-4. When the reviewer approves and CI is green, the PR is squash-merged. Whoever merges looks at the annotations of the `e2e` job first: a test that is newly listed as flaky there is a finding, and the PR waits until its cause is known. Never merge with failing or skipped checks, and never disable a test to get green.
-4a. CI gives a browser test that fails one more try. If it then passes, the run is green and its summary lists the test as flaky. The author finds out why, from the trace in the run's `playwright` artifact, and fixes it in that PR or the next one.
+4. When the reviewer has approved and `validate` has passed with the latest `main`, the PR is squash-merged. Never merge with failing or skipped tests, and never disable a test to get there.
+4a. `validate` gives a browser test that fails one more try. If it then passes, the result lists it, and that is a finding: the PR waits until the cause is known, and the author fixes it in that PR or the next one. `npx playwright test <file> --project=<phone> --repeat-each=20 --trace on` shows what goes wrong in it.
+4b. After a merge, GitHub checks the types, the unit tests, the privacy scan and the build, and then publishes the app. If one of them fails, the live app stays as it was and the owner gets an email. That comes first then, for whoever merged.
 5. If author and reviewer disagree after two rounds, the reviewer's reading of these docs wins for correctness and rules; for taste, the design doc wins; if the docs are silent, pick the option that is easier to change later and note it in the PR.
 6. Anything that cannot be undone or that changes the product's goal (deleting user data on migration, adding a hosted service or account, publishing anything personal) is not merged autonomously; it is raised with the owner.
 
@@ -78,14 +83,14 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **Owns:** everything at the root, `src/app/`, `src/ui/`, `src/db/`, `src/domain/types.ts`, `src/domain/geometry/`, `src/data/tables/` (soil and tree defaults), `src/features/settings/`, `.github/`.
 
 **PR cuts**
-1. Scaffold: Vite, React, TypeScript, router with hash routes, Tailwind with `tokens.css` from 02 §5.1, fonts self-hosted, Biome, Vitest, Playwright (iPhone and Pixel projects, served under a sub-path), `ci.yml`, `deploy.yml`, `preview.yml`, PWA manifest and icons, `.nojekyll`. Replace the placeholder site with the app, keeping `design/concept.html` reachable.
+1. Scaffold: Vite, React, TypeScript, router with hash routes, Tailwind with `tokens.css` from 02 §5.1, fonts self-hosted, Biome, Vitest, Playwright (iPhone and Pixel projects, served under a sub-path), `deploy.yml`, `preview.yml`, PWA manifest and icons, `.nojekyll`. Replace the placeholder site with the app, keeping `design/concept.html` reachable.
 2. Contract: `domain/types.ts` exactly as 03 §4; Dexie schema and `repo.ts` (stamps `SyncMeta`, tombstones, `transaction(label, fn)` with `editHistory` for undo, `useLiveQuery` helpers); export and import with Zod validation; `seed.ts` that loads the layout from `docs/starter-plot.json` on first run using the defaulting rules in 03 §4.6 (plantings are added by C1); `domain/geometry` with tests; default tables (soil, tree defaults) from research 03.
 3. Shell and kit: four tabs and settings route with placeholder screens; every extension point in 03 §3 rule 3 defined in `src/app/extensions.ts` with one working example of each; the sheet container (three heights) that collects `sheetSections` and `sheetActions`; "Update available" toast; demo mode on raw.githack; no service worker in preview builds; UI kit (button, chip, card, list row, bottom sheet with three heights, dialog, toast with undo, stepper, segmented control, state badge, droplet gauge, empty state) and the `#/dev/gallery` route; light, dark and bright-sun themes; safe-area handling; Settings with location by place-name search (Open-Meteo geocoding; do not promise postcodes), device location or typed coordinates, units, theme, export, import, storage persistence status, About with data attributions.
 
 **Acceptance**
 - `main` deploys automatically and the deploy keeps `pr-preview/`; `curl` of the raw.githack address returns the app's HTML and its relative assets resolve; a PR gets a preview folder on `gh-pages` with an isolated database and no service worker, and its comment gives both addresses. (The github.io address depends on the owner's Pages setting and is not a merge gate.)
 - A Playwright test builds with the preview flag and asserts no service worker registers; another asserts the production worker's navigation fallback excludes `/pr-preview/`.
-- A CI step fails the build if a denylist of personal terms (held in the repository secret `PRIVACY_DENYLIST`, skipped when the secret is absent) or coordinate-like literals outside test fixtures appear in the tree.
+- Nothing is published if a denylist of personal terms (held in the repository secret `PRIVACY_DENYLIST`, skipped when the secret is absent) or coordinate-like literals outside test fixtures appear in the tree.
 - First run seeds the starter plot; export then import on a fresh profile restores it exactly.
 - The gallery shows every component in all three themes; a Playwright screenshot of it is attached.
 - A stub feature can add a route, a Today card and a bed-sheet section without touching files outside its folder.
@@ -118,7 +123,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
 - The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
@@ -134,9 +139,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
 
-**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it. What waits for the second pull request of A1 (printed soil marks, hedge marks, structures and trees by season) goes into the map in a small pull request once that has landed.
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
 
-**From the print design (02 §5.2).** The map core drew names as haloed text, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
+**From the print design (02 §5.2).** The map core draws names as haloed text from 13 px, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
 
 **Acceptance**
 - A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (printed soil marks, timber edges with their key line, flat shadows, see-through canopies with trunk dots, hedge marks, glyphs at true spacing and drills below that, names on plates with state squares, a north point and a scale bar). It is attached in the three themes and once in greyscale, in which every bed's state can still be told.
@@ -147,11 +152,11 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### A1. Plant and object art
 
-**Goal:** the glyph grammar and textures of 02 §5.2 as a reusable library. Delivers R19.
+**Goal:** the glyph grammar and textures of 02 §5.2 as a reusable library. Delivers R19, and the drawings for R31.
 
 **Owns:** `src/art/`. **Needs:** F0.
 
-**Scope:** one module per `GlyphKey` (03 §4.7) exporting a pure `draw(stage 0..4, sizeCm, seed, accent, weight?)` that returns the drawing as data (a short list of painted paths), which `src/art` turns into a `<symbol>`, an icon, markup or an image (`src/art/README.md`); texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; a gallery page `#/dev/art` showing every glyph at every stage.
+**Scope:** one module per `GlyphKey` (03 §4.7) exporting a pure `draw(stage 0..4, sizeCm, seed, accent, weight?)` that returns the drawing as data (a short list of painted paths), which `src/art` turns into a `<symbol>`, an icon, markup or an image (`src/art/README.md`); texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; plant supports (each `Support` of 03 §4.2 that goes up for a crop), drawn from where D4 says that their canes and posts stand; a gallery page `#/dev/art` showing every glyph at every stage.
 
 **Acceptance**
 - Every `GlyphKey` used by the crop data has a glyph with five distinct stages that reads at 16 px and at 120 px.
@@ -169,7 +174,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **PR cuts**
 1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
-3. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms; seed box.
+3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date, and `observeHeight` for the crops that 02 §4.9 names (fields in 03 §4.5). Numbers marked ‡ in the research are `unreviewed`.
+3a. Seed life for every crop that is grown from seed (`seedLifeYears`, 03 §4.5), from the seed-life table in research 09 §3.1 and the sources named in each crop file. A crop without a sourced figure leaves it out. U10 depends on it.
+4. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms. The seed box is package U10; the catalogue only has its "Seed box" filter and the "Add to seed box" action (02 §4.8).
 
 **Rules:** our own wording and numbers checked against at least one named source per crop, with the URL in `sources`. Anything from general knowledge only is `quality: 'unreviewed'` and shows a small "unreviewed" mark in the app. Use web research; do not copy text.
 
@@ -214,7 +221,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### D4. Schedule and spacing engine
 
-**Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17.
+**Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17, R30, R31.
 
 **Owns:** `src/domain/schedule/` (including `tasksForPlanting`, `statusOf` and yearly care tasks for perennials and trees), `src/domain/spacing/`. **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
 
@@ -224,6 +231,8 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Succession for lettuce at a 14-day interval stops at the last viable sowing date; follow-on back-scheduling works for "leeks after first early potatoes".
 - Soil-temperature and frost gates produce "wait" tasks with reasons.
 - `fitPlants` gives correct counts for rows and blocks in rectangles, rotated rectangles and polygons, and `bedOccupancy` reports free space in a partly planted bed.
+- For the three sisters in one bed, each crop gets places round the others and a count of its own. The beans wait until the sweetcorn is about 30 cm tall and get no jobs about canes.
+- Each kind of support says where its canes or posts stand and how many it takes, and gives a job to put it up in time and one to take it down.
 
 ---
 
@@ -260,16 +269,19 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U1. Plantings
 
-**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17 in the UI.
+**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17, R30, R31, R32 in the UI.
 
 **Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region, a `mapSources` item that says what grows where). **Needs:** D4, C1 (first PR), M1.
 
-**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
+**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; a crop among another, with what goes well there; a choice of supports; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged). The simple grow list (R32): a crop goes on it from its own page, with a day or a month and no bed, and from there into a bed, where it stays a plan that can be moved, taken out again or dropped until a first step is logged. Its rows are `growItems` (03 §4.2), the same that U5's draft of the whole plot reads.
 
 **Acceptance**
 - Adding "leek, Musselburgh" to a bed takes at most four taps with defaults and shows the right number of plants.
 - A succession of four lettuce sowings appears as four linked plantings and can be edited together or singly.
 - Marking "sown" late shifts the plan; the map shows seedlings then mature plants as dates pass.
+- The three sisters go into one bed in one step, are listed as three plantings that share their ground, and move, resize and split as one.
+- A planting's support can be picked, and its screen says how many canes that takes.
+- A crop goes on the grow list in one tap from its page, without a bed or a date, and one Undo takes it off. With a month chosen it can be put into a bed from the list: the beds that suit it then come first, with reasons, and the planting keeps that month. Taken out of the bed again, it is back among the crops that have no bed yet.
 
 ---
 
@@ -305,7 +317,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U5. Plan tab
 
-**Goal:** plan the year. Delivers R15, R10, R21 (plan) in the UI.
+**Goal:** plan the year. Delivers R15, R10, R21 (plan) and R29 (Draft my plan) in the UI.
 
 **Owns:** `src/features/plan/`. **Needs:** D4, D5, C1.
 
@@ -315,6 +327,17 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - The timeline is readable at 390 px wide with nine beds and twenty plantings.
 - Rotation view flags a repeat and explains it.
 - "What to sow now" matches the schedule engine for the location's frost dates.
+
+**Draft my plan (R29, 02 §4.10).** A second slice, built as soon as D7's `draftPlan` has merged. It lives in `src/features/plan/draft/`, reads and writes the grow list through `repo` (`growItems`, 03 §4.2, which U1 gives a first simple screen), shows the proposal on the shared `<PlotMap>` through its own `MapSource` (on the date it chooses with the map store's `setDate`), and writes accepted placements as plantings in one transaction with one undo entry. It imports no other feature. A proposal is drawn dashed (02 §5.2), which `PlantLook` in `src/map/types.ts` cannot say yet: it only knows `planned`, "drawn lighter". So the slice opens with a small PR to the map core, agreed with its owner.
+
+**Acceptance for Draft my plan**
+- Playwright at phone size, with no typing: open Draft my plan, add six crops by tapping chips, set one to "A lot", tap Draft, move one crop to another bed from the Move list, lock another, tap Try another (the locked and moved crops stay put), tap Use this plan. The Timeline then shows the plantings, and one Undo removes them all.
+- The draft is on screen within 1 second of tapping Draft on the Pixel profile with the CPU slowed four times. Measured for the PR and reported there, because the browser tests do not depend on speed (03 §9).
+- Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
+- With a bed that has no history, the draft shows the note and the link to add last year's crops.
+- Reloading the page keeps the list, the locks and the arrangement that was showing.
+- After "Use for some beds", opening the draft again shows the accepted crops as in the plan and proposes only the rest. Deleting an accepted planting brings its crop back into the draft, as long as it can still be sown.
+- Screenshots at 390 px: the list, the draft (map and cards), the placement sheet with Move open, and "Did not fit".
 
 ---
 
@@ -330,11 +353,93 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### D7. Suggestions engine
 
-**Goal:** useful ideas with reasons. Delivers R13 (engine), part of R8.
+**Goal:** useful ideas with reasons, for one bed and for the whole plot. Delivers R13 (engine), R29 (engine), part of R8.
 
-**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3.
+**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`; until that is on `main`, a packet that is neither empty nor finished counts.
 
-**Acceptance:** for an empty bed and date, returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; it never duplicates butt advice, which belongs to D3.
+**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for the derived types and for what the draft adds to the grow list (03 §4.8). The list itself is in the contract already.
+
+**Acceptance for the draft plan**
+- Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one reason about rotation or condition: in a bed with no history at least `no-history`, and in one whose record has nothing against the crop at least `rotation-clear`.
+- A list that asks for more ground than is free returns the overflow in `unplaced`, each with a `no-room` reason and at least one fix, and must-haves are placed before the rest.
+- A bed with no history gets a `no-history` note and is still used.
+- A rotation "avoid" is never placed by the engine. What the owner locked, moved or resized is always honoured, and carries the caution when it breaks a rule.
+- Thirsty crops (`water.need: 'high'`) score lower in a bed that shares water with a tree, and the placement says so.
+- Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps whatever the owner locked, moved or resized.
+- The same input gives the same output. Nine beds and 25 items finish within the evaluation budget. The test counts evaluations and not time; the PR reports the time, which should be under 300 ms.
+- Every planting from `acceptDraft` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned.
+- Drafting again after some placements were accepted, with their plantings in the input, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again while it can still be sown. Both hold for a succession that is drafted in January and again in May.
+- A crop with `succession` that is added late still gets its sowings for as long as it can be sown, such as spinach outdoors on 10 July. Without such a day left it is in `unplaced`.
+
+**Acceptance for single-bed suggestions and gaps**
+
+- For an empty bed and date, `suggestForBed` returns ranked crops with reasons covering season, rotation, condition, water and sun; never suggests an "avoid" rotation; prefers crops in the seed box; `gaps` finds windows of three weeks or more across the year and proposes fillers and follow-ons; it never duplicates butt advice, which belongs to D3.
+
+---
+
+### D8. Forecast and plan adjustment engine
+
+**Goal:** harvest forecasts that learn from what the grower sees, and concrete suggested changes when the plan drifts. Delivers R25 (prompts), R26, R27.
+
+**Owns:** `src/domain/forecast/`. **Needs:** D4, D5 (is another bed clear for the crop?), D2, C1 (crops with `milestones`). Uses D3's bed water results and influences for `lateCause` when they are present. The "switch to another crop" option asks D7's `suggestForBed`, which belongs to D7's second slice, so it can follow in a PR of its own.
+
+**Scope:** 03 §5.10 in full, following research 10 §5 (method), §6 (adjustment playbook, hold times, latest planting dates, what still fits) and §8 (which observations are worth asking for). Its first PR is a contract PR for what 03 §4.8 lists under D8.
+
+**Acceptance**
+- **Anchoring:** worked-season tests for broad beans (autumn- and spring-sown), peas, French beans, tomatoes, courgettes, winter squash, sweetcorn, onions, garlic, potatoes, calabrese, purple sprouting broccoli, strawberries and an apple tree. In each, the window narrows when a milestone is logged and again at first harvest, and a later milestone makes earlier evidence irrelevant (changing the sowing date no longer moves the forecast).
+- **Pace:** a cool-spring fixture moves `'warmth'` crops later and says by how many days in `basis`; `'calendar'` and `'daylength'` crops do not move with temperature.
+- **Negative evidence:** a "not yet" answer moves the early end of the window; an overdue milestone gives `status: 'check'` and a prompt, not a silently later date.
+- **Readiness:** `nearly` and `ready` answers override the model.
+- **Own record:** two past seasons that ran 10% slow shift this season's forecast and produce an own-record reason; one odd season barely moves it.
+- **End of cropping:** falls back to the usual run; is cut by frost for tender crops, by a bolting observation and by logged blight; is extended by late pickings; is fixed by a `final` harvest.
+- **Late cause:** fixtures for a cold spell, a dry bed at flowering, a shaded bed and an over-held transplant each produce the matching first reason.
+- **Adjustments:** late crop with leeks to follow gives "hold and pot on"; with courgettes to follow gives ranked alternatives and never "hold"; a follow-on past its latest date gives "switch" with crops that still fit; an early crop gives "bring forward" or a catch crop; a failed sowing gives "re-sow" with a last worthwhile date; drift under a week gives nothing; succession spacing stays even; nothing is ever applied without acceptance.
+- **Prompts:** never more than one per planting per week or two a day; they stop once answered or skipped.
+
+---
+
+### U9. Observations, forecasts and adjustments UI
+
+**Goal:** 02 §4.9 in the app. Delivers R25, R26, R27.
+
+**Owns:** `src/features/observe/` (the "Observe" sheet action and screen, the forecast lines on a planting's row and on its own screen, Today cards for prompts, readiness tests and adjustments, the forecast bars on the Plan timeline, the yearly diary on the tree sheet). **Needs:** D8, U1, U4, U5.
+
+**First, two extension points.** Nothing lets a feature add to a planting's row or screen, or draw on the timeline: `sheetSections` adds whole sections to a sheet, and a `planViews` item is a whole view. So U9 opens with a small PR for `src/app/extensions.ts` that adds one for each, agreed with the owners of U1 and U5, who place them in their screens.
+
+**Acceptance**
+- Logging "first flowers" on broad beans takes two taps from the bed sheet and changes the forecast sentence and its reason at once, offline.
+- "Not yet" on a prompt is stored and changes the forecast.
+- Height is logged without the keyboard and is only offered on crops that set `observeHeight`.
+- The forecast always shows a window, a likely week, a confidence word with a bar, and the one observation that would sharpen it.
+- The readiness test replaces the date when the window opens; "Ready" starts the harvest log.
+- An adjustment card shows what, why and the consequence; "Other options" lists alternatives; Accept changes the plan and can be undone; Dismiss does not return for the same drift.
+- The timeline shows plan (outline) against forecast (solid).
+- A tree's bloom, set and picking dates for past years can be seen side by side.
+
+---
+
+### U10. Seed box and seed stock
+
+**Goal:** know what seed there is, what can be sown from it, and what to replace. Delivers R28 (02 §4.8, 03 §5.11).
+
+**Owns:** `src/domain/seeds/`, `src/features/seeds/`. **Needs:** C1 (the catalogue and `seedLifeYears`), D4 (sowing windows), U1 (the planting form and the planting's screen). **Plugs into:** `planViews` ("Seeds"), `routes` (`#/seeds`), `todayCards`.
+
+**Scope**
+1. `packetState`, `sowableFromBox`, `replaceList` and `stepDown` as in 03 §5.11, with the `Reason` kinds for seed states added in a small contract PR.
+2. The Seeds view with its three segments and counts; the packet sheet; adding a packet with "Add another"; Bought it, Still fine and Not growing it; Copy list.
+3. The link between plantings and packets, which U1 was built without. In a PR of its own in `src/features/plantings/`, agreed with that folder's owner: the form lists varieties with seed in the box first, with their state, and stores `seedPacketId`; its address takes the packet (`#/plot/bed/:id?do=plant&packet=…`), so that "Sow from this" and "Plan it" can fill it in; and logging a sowing that used a packet asks how much is left. States come from `src/domain/seeds/`, so no feature imports another.
+4. The two Today cards, at most one showing at a time.
+
+Later (Release 2): quantities to buy worked out from plant counts and seeds per gram, buying-window prompts, germination results kept per packet, and last season's verdict beside each line.
+
+**Acceptance**
+- With today set in December, a parsnip packet from this year is "Replace", with the reason that parsnip seed rarely keeps beyond a year, and a tomato packet of the same year is "Good". No state or sentence says "dead" or "expired", and every estimate says "about".
+- Sets, tubers and cloves are good for one planting season. In December, seed potatoes from this year are "Replace" and never "Test first", and new ones are "Good". Garlic that was new in September or in January is "Good" in February and "Replace" in late April. It makes no difference whether a packet was added by hand or with "Bought it". Onion sets that were planned with no packet in the box are added as sets.
+- With the fixture location's frost dates and today set to 1 March, broad beans and leeks in the box appear under "Sow now" with a method and a closing date, and French beans under "Later this year". A packet marked Empty appears in neither.
+- A planned crop with no packet, an empty packet, an over-age packet and a packet past its sow-by date each appear once in Replace with the right reason. "Bought it" removes the line and adds a packet dated for the crop's next sowing (in December, parsnips for next year), and Undo reverses both.
+- Logging a sowing that used a packet asks the amount question once. An answer updates the packet. Skipping changes nothing.
+- "Copy list" produces plain text with one line per item.
+- Playwright at phone size: add two packets, typing nothing but a variety name; see one under Sow now; plan it; log the sowing; step the packet down; open Replace. Screenshots of the three segments at 390 px.
 
 ---
 
@@ -395,11 +500,11 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 | 1 | F0, then P2, then X1 |
 | 2 | M1, then P1, then U2 |
 | 3 | A1, then H1, then X2 |
-| 4 | C1 (three PRs), then D6, then U7 |
-| 5 | D2, then U4 |
+| 4 | C1 (three PRs), then U10, then D6, then U7 |
+| 5 | D2, then U4, then D8, then U9 |
 | 6 | D3, then U3, then U8 |
 | 7 | D4, then U1, then U6 |
-| 8 | D5, then U5, then D7 |
+| 8 | D5, then U5, then D7 (draft plan slice first), then Draft my plan in U5, then the rest of D7 |
 | last | X3, by a thread that built none of the UI |
 
 F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every PR, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
@@ -416,6 +521,7 @@ F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 
 | Tree sheet: size and influence | U3. Tree care jobs come from D4 through U4. |
 | Structure sheet, covers, butts | U8 |
 | "What could go here?" section and action | U6 |
+| Observe action; forecast and adjustment lines on plantings; a tree's yearly diary | U9 |
 
 ## 5. What needs the owner
 

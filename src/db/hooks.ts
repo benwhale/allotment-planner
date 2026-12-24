@@ -1,7 +1,5 @@
 /** Live reads. Each hook returns undefined while loading and leaves out deleted rows. */
-import { liveQuery, type Subscription } from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useSyncExternalStore } from 'react';
 import type { Area, Bed, Plot, SettingKey, Settings, Structure, Tree } from '../domain/types';
 import { db, repo } from '.';
 import type { RecordOf, RecordTable } from './schema';
@@ -92,40 +90,9 @@ export const readLayout = (): Promise<Layout | null> =>
     };
   });
 
-/**
- * One live query for everybody who asks. Two queries for the same thing answer a moment apart, so
- * that for one frame the map and the sheet over it could disagree about where a bed is.
- */
-function sharedQuery<T>(query: () => Promise<T>): () => T | undefined {
-  let answer: { value?: T; error?: unknown } = {};
-  let subscription: Subscription | null = null;
-  const listeners = new Set<() => void>();
-  const settle = (next: typeof answer) => {
-    answer = next;
-    for (const listener of [...listeners]) listener();
-  };
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    subscription ??= liveQuery(query).subscribe(
-      (value) => settle({ value }),
-      (error: unknown) => settle({ error }),
-    );
-    return () => {
-      listeners.delete(listener);
-      if (listeners.size > 0) return;
-      subscription?.unsubscribe();
-      subscription = null;
-      answer = {};
-    };
-  };
-  return () => {
-    const { value, error } = useSyncExternalStore(subscribe, () => answer);
-    if (error) throw error; // for the nearest error boundary, as `useLiveQuery` does
-    return value;
-  };
+export function useLayout(): Layout | null | undefined {
+  return useLiveQuery(readLayout, []);
 }
-
-export const useLayout: () => Layout | null | undefined = sharedQuery(readLayout);
 
 /** A device setting with its default, or undefined while loading. */
 export function useSetting<K extends SettingKey>(key: K): Settings[K] | undefined {

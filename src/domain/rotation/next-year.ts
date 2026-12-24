@@ -3,15 +3,9 @@ import { addDays, daysBetween } from '../dates';
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Crop, ISODate, Planting } from '../types';
 import { type RotationCheck, type RotationLevel, rotationCheck, worstLevel } from './check';
+import { groundSpan, growingSeason } from './ground';
 import { countsAs } from './groups';
-import {
-  bedHistory,
-  groundSpan,
-  growingSeason,
-  type HistoryCrop,
-  type RotationContext,
-  soilDiseases,
-} from './history';
+import { bedHistory, type HistoryCrop, type RotationContext, soilDiseases } from './history';
 import { courseFor, type RotationScheme, rotatingBeds, rotatingGroups } from './scheme';
 
 export interface CropMove {
@@ -57,8 +51,10 @@ export function planNextYear(
   const year = fromYear + 1;
   const open = rotatingBeds(beds, ctx, year);
   const histories = new Map(open.map((bed) => [bed.id, bedHistory(bed.id, ctx, year)]));
-  // A green manure that is dug in by summer leaves the bed free for the year's crop.
-  const holds = (c: HistoryCrop) => !c.failed && (!c.greenManure || (c.to ?? '') > `${year}-06-30`);
+  // A green manure dug in by summer, or sown after it, leaves the bed free for the year's crop.
+  const summer = `${year}-06-30`;
+  const holds = ({ failed, greenManure, from, to }: HistoryCrop) =>
+    !failed && (!greenManure || ((from ?? '') <= summer && (to ?? '') > summer));
   const isPlanned = (bed: Bed) =>
     histories.get(bed.id)?.some((h) => {
       return h.crops.some((c) => (h.year === year || c.greenManure) && holds(c));
@@ -115,9 +111,10 @@ export function planNextYear(
       const level = worstLevel(Object.values(checks).map((c) => c.level));
       cost += COST[level];
 
-      const ends = history.filter((h) => h.year >= fromYear).flatMap((h) => h.crops);
-      const free = ends
-        .flatMap((c) => c.to ?? [])
+      const free = history
+        .filter((h) => h.year >= fromYear)
+        .flatMap((h) => h.crops)
+        .flatMap((c) => (c.to && (c.from ?? '') <= (goesIn ?? '') ? c.to : []))
         .toSorted()
         .at(-1);
       const wait = goesIn && free ? daysBetween(goesIn, free) : 0;

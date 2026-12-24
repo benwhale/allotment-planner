@@ -15,7 +15,6 @@ import {
   type Viewport,
   worldToScreen,
   type ZoomLimits,
-  zoomAt,
 } from '../domain/geometry';
 import type { Shape } from '../domain/types';
 import type { Insets, MapLayout, MapTurn } from './types';
@@ -192,57 +191,24 @@ export function keepOnPlot(camera: Camera, frame: Frame): Camera {
   return { zoom: camera.zoom, x: x - at.x / camera.zoom, y: y - at.y / camera.zoom };
 }
 
-export interface RevealOptions {
-  /** Brings it as close as it goes. */
-  zoom?: boolean;
-  /**
-   * Shows all of it, and brings it this close, in pixels per centimetre, when it is much further
-   * off and there is room.
-   */
-  minZoom?: number;
-  /** Puts something too large to be seen whole in the middle, also when some of it is in view. */
-  centre?: boolean;
-}
-
-/** Further off than this share of `minZoom` is much further off. */
-const FAR_OFF = 0.8;
-
-/** As much of the map, or of something large on it, as it takes to see it and take hold of it. */
-const ENOUGH_PX = 96;
-
-/** Moves just enough to show a shape in the clear area. */
+/** Moves just enough to show a shape in the clear area; `zoom` also brings it close. */
 export function revealCamera(
-  from: Camera,
+  camera: Camera,
   shape: Shape,
   frame: Frame,
-  options: RevealOptions = {},
+  options: { zoom?: boolean } = {},
 ): Camera {
   const box = bounds(turnShape(shape, frame.plot, frame.turn));
-  const clear = clearArea(frame);
-  // Behind a sheet at its full height nothing can be shown, and the map is better left alone.
-  if (Math.min(clear.w, clear.h) < ENOUGH_PX) return from;
   if (options.zoom) {
     const limits = zoomLimits(frame);
     // Leave some of the neighbours in view, and stop short of single plants for a small bed.
     const close = frameBox(box, frame, MARGIN_PX * 2.5, { min: limits.min, max: 1.6 });
     return keepOnPlot(close, frame);
   }
-  let camera = from;
-  if (options.minZoom) {
-    const isFarOff = camera.zoom < options.minZoom * FAR_OFF;
-    const largest = frameBox(box, frame, MARGIN_PX, zoomLimits(frame)).zoom;
-    const zoom = Math.min(isFarOff ? Math.max(options.minZoom, camera.zoom) : camera.zoom, largest);
-    const middle = worldToScreen(camera, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
-    camera = zoomAt(camera, middle, zoom / camera.zoom, zoomLimits(frame));
-  }
+  const clear = clearArea(frame);
   const corner = worldToScreen(camera, box);
   const shift = (start: number, size: number, from: number, room: number) => {
-    if (size > room - MARGIN_PX * 2 + 0.5) {
-      // Too large to be seen whole. Somebody who is at work on one end of it is left there.
-      const seen = Math.min(start + size, from + room) - Math.max(start, from);
-      const isEnough = seen >= ENOUGH_PX && !options.centre;
-      return isEnough ? 0 : from + room / 2 - (start + size / 2);
-    }
+    if (size > room - MARGIN_PX * 2) return from + room / 2 - (start + size / 2);
     if (start < from + MARGIN_PX) return from + MARGIN_PX - start;
     const overrun = start + size - (from + room - MARGIN_PX);
     return overrun > 0 ? -overrun : 0;
@@ -250,7 +216,7 @@ export function revealCamera(
   const dx = shift(corner.x, box.w * camera.zoom, clear.x, clear.w);
   const dy = shift(corner.y, box.h * camera.zoom, clear.y, clear.h);
   // Rounding alone must not count as a move: the map would stop refitting itself.
-  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return camera.zoom === from.zoom ? from : camera;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return camera;
   return { ...camera, x: camera.x - dx / camera.zoom, y: camera.y - dy / camera.zoom };
 }
 

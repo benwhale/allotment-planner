@@ -2,7 +2,7 @@
 
 This is a personal, phone-first allotment planner built by several AI threads in parallel. Read these before writing code:
 
-1. `docs/01-product-scope.md`: what we are building, principles, and the requirement ids (R1 to R24).
+1. `docs/01-product-scope.md`: what we are building, principles, and the requirement ids (R1 to R32).
 2. `docs/02-design.md`: screens, flows, tokens, art direction. For any screen work read §5 first: the seven rules, the components and the defaults we refuse.
 3. `docs/03-architecture.md`: stack, folder layout, **the data model contract**, domain modules.
 4. `docs/04-build-plan.md`: your package, its folders, its acceptance criteria, and the review and merge protocol.
@@ -12,13 +12,14 @@ This is a personal, phone-first allotment planner built by several AI threads in
 ## Commands
 
 - `npm run dev`: local dev server
-- `npm run check`: Biome, `tsc --noEmit`, Vitest. Must pass before opening a PR.
-- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Run it before every push, because each red run sends the owner an email.
-- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project.
+- `npm run check`: Biome, `tsc --noEmit`, Vitest. Run it before every push.
+- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Before a push, run the files that the change touches.
+- `npm run validate -- <number of the PR>`: all of it, on the PR merged with the latest `main`, in a clean folder. It takes about four minutes, so allow it ten, and posts the result on the PR. GitHub runs no tests on a PR, so nothing is merged without this (`docs/04-build-plan.md` section 2.2).
+- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project. `validate` does it by itself.
 - `npm run build`: production build into `dist/`
 - `npm run preview`: serves the build under `/allotment-planner/`, as GitHub Pages does
 - `npm run format`: fixes formatting and import order
-- `npm run privacy`: looks for coordinates, postcodes and denylisted terms (CI runs it on every PR)
+- `npm run privacy`: looks for coordinates, postcodes and denylisted terms. Run it before every push, because what is pushed is public.
 
 ## Hard rules
 

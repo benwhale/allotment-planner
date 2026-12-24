@@ -123,8 +123,11 @@ describe('the art style', () => {
 
   it('defines every art colour as a custom property for the light and dark themes', () => {
     const css = artCss();
-    const blocks = [...css.matchAll(/\{([^}]*)\}/g)].map((m) => m[1] ?? '');
-    expect(blocks).toHaveLength(2);
+    const [light = '', dark = '', key] = [...css.matchAll(/\{([^}]*)\}/g)].map((m) => m[1] ?? '');
+    const blocks = [light, dark];
+    // The key line follows `--stroke`, which Bright sun makes half as thick again.
+    expect(key).toBe('stroke-width:calc(var(--stroke,2px)*0.6)');
+    expect(css).toContain('.art-key{');
     for (const block of blocks) {
       for (const name of Object.keys(ART) as ArtColour[]) {
         expect(block).toMatch(new RegExp(`${paintVar(name)}:#[0-9a-f]{6}(;|$)`));

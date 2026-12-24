@@ -1,11 +1,5 @@
-export { isDeepEqual } from './equal';
-export { NorthPoint, RootsKey, ScaleBar } from './Furniture';
-export { hitTest, isBackground, nextSelection, shapeOf } from './hit-test';
-export { MapPicture } from './MapPicture';
-export { grow, shapePath } from './outline';
+export { hitTest, shapeOf } from './hit-test';
 export { PlotMap, type PlotMapProps } from './PlotMap';
-export { STRING_GAP_PX } from './SceneView';
-export { buildScene, cased, paintBed } from './scene';
-export { createMapStore, homeFrame, type MapStore, useMapStore } from './store';
-export { nextTurn, roomiestTurn } from './turn';
+export { buildScene, shapePath } from './scene';
+export { createMapStore, type MapStore, useMapStore } from './store';
 export * from './types';

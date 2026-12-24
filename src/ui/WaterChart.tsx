@@ -47,6 +47,8 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
   const tall = (mm: number) => rem((mm / most) * RAIN);
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
   const firstAhead = days.findIndex((d) => d.when === 'forecast') + 1;
+  const spare = days.map((d) => Math.min(1, Math.max(0, 1 - d.dryness)) * SPARE);
+  const short = days.map((d) => (isShort(d) ? Math.min(1, d.dryness - 1) * SHORT : 0));
 
   return (
     <div role="img" aria-label={label} className="grid grid-cols-[1fr_auto] gap-x-2 text-label">
@@ -93,17 +95,17 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
         </div>
         <Line />
         <div className="grid" style={columns}>
-          {days.map(({ date, when, dryness }) => (
+          {days.map(({ date, when, dryness }, i) => (
             <Day key={date} className="h-15 items-end">
               {dryness < 1 && (
                 <Bar
                   of="spare"
                   className={
                     when === 'forecast'
-                      ? 'border-t-(length:--stroke) border-l-(length:--stroke) border-dashed border-water'
+                      ? cn('border-t-(length:--stroke) border-dashed border-water', sides(spare, i))
                       : 'bg-water'
                   }
-                  style={rem((1 - Math.max(0, dryness)) * SPARE)}
+                  style={rem(spare[i] ?? 0)}
                 />
               )}
             </Day>
@@ -111,17 +113,17 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
         </div>
         <Line />
         <div className="grid" style={columns}>
-          {days.map(({ date, when, state, dryness }) => (
-            <Day key={date} className="h-6 items-start">
-              {dryness >= 1 && state === 'today' && (
+          {days.map((day, i) => (
+            <Day key={day.date} className="h-6 items-start">
+              {isShort(day) && (
                 <Bar
                   of="short"
                   className={
-                    when === 'forecast'
-                      ? 'border-b-(length:--stroke) border-l-(length:--stroke) border-dashed border-alert'
+                    day.when === 'forecast'
+                      ? cn('border-b-(length:--stroke) border-dashed border-alert', sides(short, i))
                       : 'bg-alert'
                   }
-                  style={rem(Math.min(1, dryness - 1) * SHORT)}
+                  style={rem(short[i] ?? 0)}
                 />
               )}
             </Day>
@@ -155,6 +157,17 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
         </div>
       </div>
     </div>
+  );
+}
+
+const isShort = ({ dryness, state }: WaterChartDay) => dryness >= 1 && state === 'today';
+
+/** Joins the dashed level up where it steps: the taller of two days draws the side between them. */
+function sides(heights: readonly number[], i: number): string {
+  const [before = 0, own = 0, after = own] = [heights[i - 1], heights[i], heights[i + 1]];
+  return cn(
+    before < own && 'border-l-(length:--stroke)',
+    after < own && 'border-r-(length:--stroke)',
   );
 }
 

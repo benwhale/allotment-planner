@@ -358,18 +358,24 @@ describe('when requests fail', () => {
   });
 
   it('does not ask for the long history on every return after a server error', async () => {
+    const longPause = () =>
+      memoryCache(stretch('2026-12-01', 5, { fetchedAt: Date.UTC(2027, 0, 1) }), aClimate());
     for (const [kind, times] of [
       ['failed', 1],
+      ['busy', 1],
       ['offline', 2],
     ] as const) {
-      vi.setSystemTime(START);
-      const { provider, open } = setUp();
-      provider.history.mockRejectedValue(new WeatherError(kind, 'No history'));
-      const close = await open();
-      document.dispatchEvent(new Event('visibilitychange'));
-      await vi.advanceTimersByTimeAsync(1);
-      expect(provider.history).toHaveBeenCalledTimes(times);
-      close();
+      // The first cache lacks 30 years of climate, and the second a month of weather.
+      for (const cache of [memoryCache(), longPause()]) {
+        vi.setSystemTime(START);
+        const { provider, open } = setUp(cache);
+        provider.history.mockRejectedValue(new WeatherError(kind, 'No history'));
+        const close = await open();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(provider.history).toHaveBeenCalledTimes(times);
+        close();
+      }
     }
   });
 
@@ -379,6 +385,15 @@ describe('when requests fail', () => {
     await open();
     await service.refresh({ force: true });
     expect(state().problem).toBeNull();
+  });
+
+  it('does not wait longer because the user pressed the button', async () => {
+    const { provider, service, state, open } = setUp(freshCache(5 * HOUR));
+    provider.forecast.mockRejectedValue(offline);
+    await open();
+    for (let n = 0; n < 8; n++) await service.refresh({ force: true });
+    expect(provider.forecast).toHaveBeenCalledTimes(9);
+    expect((state().problem?.retryAt ?? 0) - Date.now()).toBe(MINUTE);
   });
 
   it('makes good a failed press on the button, even if the weather was not old yet', async () => {

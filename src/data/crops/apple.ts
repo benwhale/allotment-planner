@@ -36,7 +36,7 @@ export default {
     style: 'store',
     durationDays: 21,
     pickEveryDays: 7,
-    keepsDays: 60,
+    keepsDays: 14,
     readyWhen:
       'Cup the apple, lift and twist gently: a ripe one comes away with its stalk. Windfalls are a hint too.',
   },
@@ -49,7 +49,7 @@ export default {
     stageDays: [20, 50, 110, 40],
     rootDepthCm: 100,
     depletionP: 0.5,
-    criticalStages: ['first two summers', 'fruit swelling'],
+    criticalStages: ['the first two summers', 'while the fruit swells'],
   },
   perennial: {
     harvestWindows: [['08-15', '10-31']],
@@ -106,14 +106,14 @@ export default {
   protection: [],
   care: [],
   milestones: [
-    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [135, 185] },
+    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [120, 190] },
     {
       key: 'full-flower',
       label: 'In full blossom',
-      daysToFirstHarvest: [110, 160],
-      note: 'Early varieties are nearer 110 days, late ones nearer 160.',
+      daysToFirstHarvest: [95, 165],
+      note: 'Early varieties are nearer 95 days, late ones nearer 165.',
     },
-    { key: 'fruit-set', label: 'Small fruits after petals fall', daysToFirstHarvest: [95, 145] },
+    { key: 'fruit-set', label: 'Small fruits after petals fall', daysToFirstHarvest: [80, 150] },
     { key: 'colouring', label: 'Fruit colouring up', daysToFirstHarvest: [10, 25] },
   ],
   varieties: [
@@ -161,7 +161,7 @@ export default {
       name: 'Fiesta',
       type: 'Eating, late',
       agm: true,
-      harvestDates: ['10-01', '10-28'],
+      harvestDates: ['09-22', '10-20'],
       notes: 'Stores well.',
     },
     {

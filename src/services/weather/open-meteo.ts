@@ -242,14 +242,16 @@ export function parseForecast(
 
     const hours = byDate.get(date);
     if (hours) {
+      // 23 hours is a whole day when the clocks go forward.
+      if (hours.rainHours >= 23) {
+        // The source's own total runs from 23:00 to 23:00, so the hours of the day itself are added.
+        day.rainMm = tidy(hours.rain.reduce((sum, mm) => sum + mm, 0));
+        if (date <= addDays(today, 2)) day.rainByHourMm = hours.rain;
+      }
       const soil = hours.readings.find((r) => r.hour === 9)?.soil;
       if (isNumber(soil)) day.soilTemp6cmC = tidy(soil);
       const humidity = hours.readings.map((r) => r.humidity).filter(isNumber);
       if (humidity.length >= 23) day.humidHours90 = humidity.filter((h) => h >= 90).length;
-      // 23 hours is a whole day when the clocks go forward.
-      if (date <= addDays(today, 2) && hours.rainHours >= 23) {
-        day.rainByHourMm = hours.rain;
-      }
     }
     const night = nightEnding(byDate, date);
     if (night) day.night = night;

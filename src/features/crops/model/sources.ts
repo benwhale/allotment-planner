@@ -1,0 +1,39 @@
+/** Who the figures and the advice were checked against. */
+
+const NAMES: Record<string, string> = {
+  'rhs.org.uk': 'Royal Horticultural Society',
+  'rhsplants.co.uk': 'RHS Plants',
+  'kingsseeds.com': 'Kings Seeds',
+  'charlesdowding.co.uk': 'Charles Dowding',
+  'gardenorganic.org.uk': 'Garden Organic',
+  'gardenfocused.co.uk': 'Garden Focused',
+  'nationalfruitcollection.org.uk': 'National Fruit Collection',
+  'orangepippin.com': 'Orange Pippin',
+  'chrisbowers.co.uk': 'Chris Bowers',
+  'unwins.co.uk': 'Unwins',
+  'fruitdisease.hutton.ac.uk': 'James Hutton Institute',
+  'hse.gov.uk': 'Health and Safety Executive',
+  'ipm.ucanr.edu': 'University of California',
+  'extension.usu.edu': 'Utah State University',
+  'extension.umd.edu': 'University of Maryland',
+  'hgic.clemson.edu': 'Clemson University',
+  'extension.umaine.edu': 'University of Maine',
+  'pgro.org': 'Processors and Growers Research Organisation',
+  'doi.org': 'Published research',
+};
+
+export interface Source {
+  name: string;
+  pages: string[];
+}
+
+/** The pages by who wrote them, in the order they are first named. */
+export function sourcesOf(pages: readonly string[]): Source[] {
+  const found = new Map<string, string[]>();
+  for (const page of pages) {
+    const host = new URL(page).host.replace(/^www\./, '');
+    const name = NAMES[host] ?? host;
+    found.set(name, [...(found.get(name) ?? []), page]);
+  }
+  return [...found].map(([name, those]) => ({ name, pages: those }));
+}

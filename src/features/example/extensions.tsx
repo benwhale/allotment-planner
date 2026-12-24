@@ -17,7 +17,6 @@ import type {
 } from '@/app/extensions';
 import { toastUndo, useToday } from '@/app/shell';
 import { repo, useRowsWhere } from '@/db';
-import { paintBed, useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { TextField } from '@/ui/Fields';
@@ -123,22 +122,15 @@ export const sheetActions: SheetAction[] = [
   },
 ];
 
-const moistures = ['fine', 'today', 'wet', 'soon'] as const;
-
 export const mapSources: MapSource[] = [
   {
     id: 'example',
     order: 900,
-    // What the map should show and say about each bed: here the four water states in turn.
+    // What the map should show and say about each bed.
     useLooks: (layout) =>
       useMemo(
         () => ({
-          beds: Object.fromEntries(
-            layout.beds.map((b, i) => [
-              b.id,
-              { moisture: moistures[i % 4], spoken: ['example words'] },
-            ]),
-          ),
+          beds: Object.fromEntries(layout.beds.map((b) => [b.id, { spoken: ['example words'] }])),
         }),
         [layout.beds],
       ),
@@ -150,22 +142,21 @@ export const mapLayers: MapLayer[] = [
     id: 'example',
     order: 900,
     label: 'Example',
-    useNodes: (scene) => scene.layout.beds.map((bed) => paintBed(bed, 'var(--leaf-soft)')),
+    useNodes: (scene) =>
+      scene.layout.beds.map((bed) => ({
+        key: `example-${bed.id}`,
+        band: 'overlay',
+        type: 'shape',
+        shape: bed.shape,
+        fill: 'var(--leaf)',
+        opacity: 0.3,
+      })),
     Legend: () => <span>Green: every bed</span>,
   },
 ];
 
 export const mapTools: MapTool[] = [
-  {
-    id: 'example',
-    order: 900,
-    isActive: (state) => state.toolId === 'example',
-    entry: {
-      label: 'Example tool',
-      icon: FlaskConical,
-      onPress: () => useMapStore.getState().setTool('example'),
-    },
-  },
+  { id: 'example', order: 900, isActive: (state) => state.toolId === 'example' },
 ];
 
 export const settingsSections: SettingsSection[] = [

@@ -84,7 +84,7 @@ export default {
     stageDays: [25, 30, 35, 15],
     rootDepthCm: 60,
     depletionP: 0.35,
-    criticalStages: ['start of flowering', 'while the pods fill'],
+    criticalStages: ['the start of flowering', 'while the pods fill'],
   },
   feed: 'light',
   manure: 'ok',
@@ -170,6 +170,7 @@ export default {
     baseC: 4.4,
     gddToMaturity: [650, 990],
   },
+  observeHeight: true,
   seedLifeYears: [2, 3],
   varieties: [
     {
@@ -285,6 +286,7 @@ export default {
     'https://www.kingsseeds.com/30321-pea-hurst-green-shaft',
     'https://www.kingsseeds.com/30325-Pea-Alderman-PPP-APisum-sativum-BGB40557-Clot-pkt-DGB',
     'https://www.kingsseeds.com/30360-pea-terrain',
+    'https://www.pgro.org/downloads/TU46-ViningPea-GrowthandHarvest.pdf',
   ],
   quality: 'reviewed',
 } satisfies Crop;

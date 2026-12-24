@@ -99,7 +99,6 @@ export function createSurface(
   let frameRequest = 0;
   let holdTimer = 0;
   let wheelTimer = 0;
-  let lastWheelAt = Number.NEGATIVE_INFINITY;
   let isMouseWheel = false;
   /** The finger that is down has been used as a long press. */
   let isLongPress = false;
@@ -340,7 +339,6 @@ export function createSurface(
   }
 
   function onUp(e: PointerEvent) {
-    endWheel(); // it may have gone on while the button was down
     const at = place(e);
     const type = e.type === 'pointerup' ? 'up' : 'cancel';
     stopHold();
@@ -402,12 +400,10 @@ export function createSurface(
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     pause();
-    // The first step of a run tells a mouse from a trackpad, whose swipes also reach big steps. A
-    // click in the middle settles the map, but it is still the same run.
-    if (e.timeStamp - lastWheelAt > WHEEL_REST_MS) {
+    // The first step of a run tells a mouse from a trackpad, whose swipes also reach big steps.
+    if (wheelTimer === 0) {
       isMouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= WHEEL_NOTCH_PX);
     }
-    lastWheelAt = e.timeStamp;
     const unit = e.deltaMode === 0 ? 1 : 33;
     const isPinch = e.ctrlKey || e.metaKey; // how trackpads report one
     if (isPinch || isMouseWheel) {

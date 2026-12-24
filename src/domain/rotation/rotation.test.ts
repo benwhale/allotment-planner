@@ -16,6 +16,7 @@ import {
   checkGroup,
   checkPlanting,
   courseFor,
+  groundUseOn,
   growingSeason,
   planNextYear,
   type RotationContext,
@@ -27,6 +28,7 @@ import {
   slotScorer,
   soilDiseases,
 } from '.';
+import { dueInOn } from './ground';
 
 const problem = (id: string, soilPersistenceYears: number, affects: string[]): Problem => ({
   id,
@@ -62,6 +64,78 @@ const check = (cropId: string, year: number, ctx: RotationContext, from?: string
     bedHistory('bed', ctx, year),
     soilDiseases('bed', ctx),
   );
+
+describe('dueInOn', () => {
+  const kale = (plan: Planting['plan'], actual: Planting['actual'] = {}) =>
+    dueInOn(testPlanting('bed', 'cabbage', 2027, { plan, actual }));
+  const plantOut = { from: '2027-06-01', to: '2027-06-15' };
+
+  it('is the day a crop was due, or the day it went in if that was sooner', () => {
+    expect(kale({ plantOut })).toBe('2027-06-01');
+    expect(kale({ plantOut }, { plantOut: '2027-06-20' })).toBe('2027-06-01');
+    expect(kale({ plantOut }, { plantOut: '2027-05-20' })).toBe('2027-05-20');
+    expect(kale({}, { sowDirect: '2027-04-03' })).toBe('2027-04-03');
+    expect(kale({})).toBeNull();
+  });
+
+  it('does not count a seedbed elsewhere', () => {
+    const sowDirect = { from: '2027-04-01', to: '2027-04-15' };
+    expect(kale({ sowDirect, plantOut }, { sowDirect: '2027-04-03' })).toBe('2027-06-01');
+    expect(kale({ sowDirect })).toBe('2027-04-01');
+  });
+});
+
+describe('groundUseOn', () => {
+  const potatoes = (over: Partial<Planting> = {}) =>
+    testPlanting('bed', 'potato', 2027, {
+      plan: {
+        plantOut: { from: '2027-04-10', to: '2027-04-24' },
+        clear: { from: '2027-07-06', to: '2027-07-20' },
+      },
+      ...over,
+    });
+  const on = (day: string, planting: Planting) =>
+    Object.values(groundUseOn(day, planting, mustCrop(planting.cropId)));
+
+  it('takes a crop that nobody logged as late for two months, and then as planted', () => {
+    expect(on('2027-03-01', potatoes())).toEqual(['coming', '2027-04-10', '2027-07-20']);
+    expect(on('2027-04-30', potatoes())).toEqual(['coming', '2027-04-30', '2027-07-20']);
+    expect(on('2027-06-09', potatoes())).toEqual(['coming', '2027-06-09', '2027-07-20']);
+    expect(on('2027-06-10', potatoes())).toEqual(['in', '2027-04-10', '2027-07-20']);
+    expect(on('2027-07-20', potatoes())).toEqual(['in', '2027-04-10', '2027-07-20']);
+    expect(on('2027-07-21', potatoes())).toEqual(['gone']);
+  });
+
+  it('goes by what was logged', () => {
+    const planted = potatoes({ actual: { plantOut: '2027-04-20' } });
+    expect(on('2027-04-19', planted)).toEqual(['coming', '2027-04-20', '2027-07-20']);
+    expect(on('2027-04-20', planted)).toEqual(['in', '2027-04-20', '2027-07-20']);
+    // It should be over by now, but it is there until somebody says that it is not.
+    expect(on('2027-08-20', planted)).toEqual(['in', '2027-04-20', '2027-07-20']);
+    const cleared = potatoes({ actual: { plantOut: '2027-04-20', clear: '2027-08-01' } });
+    expect(on('2027-07-31', cleared)).toEqual(['in', '2027-04-20', '2027-08-01']);
+    expect(on('2027-08-01', cleared)).toEqual(['gone']);
+  });
+
+  it('takes one with no end as gone by the summer after its season', () => {
+    const leeks = testPlanting('bed', 'leek', 2027, { actual: { plantOut: '2027-06-20' } });
+    expect(on('2028-05-31', leeks)).toEqual(['in', '2027-06-20', null]);
+    expect(on('2028-06-01', leeks)).toEqual(['gone']);
+    const garlic = testPlanting('bed', 'garlic', 2027, { actual: { plantOut: '2026-10-20' } });
+    expect(on('2027-09-30', garlic)).toEqual(['in', '2026-10-20', null]);
+    expect(on('2027-10-01', garlic)).toEqual(['gone']);
+    const rhubarb = testPlanting('bed', 'rhubarb', 2021, { actual: { plantOut: '2020-11-01' } });
+    expect(on('2027-06-01', rhubarb)).toEqual(['in', '2020-11-01', null]);
+  });
+
+  it('takes one with no dates as there for its season, and the winter after', () => {
+    const parsnips = testPlanting('bed', 'parsnip', 2026);
+    expect(on('2026-12-24', parsnips)).toEqual(['in', null, null]);
+    expect(on('2027-04-30', parsnips)).toEqual(['in', null, null]);
+    expect(on('2027-05-01', parsnips)).toEqual(['gone']);
+    expect(on('2027-06-01', testPlanting('bed', 'rhubarb', 2021))).toEqual(['in', null, null]);
+  });
+});
 
 describe('growingSeason', () => {
   it.each([
@@ -136,6 +210,58 @@ describe('bedHistory', () => {
       [2026, ['solanaceae']],
       [2025, ['allium']],
     ]);
+  });
+
+  it('leaves out crops lost in a seedbed, and slow seed that was given up on', () => {
+    const years = (cropId: string, over: Partial<Planting>) =>
+      bedHistory(
+        'bed',
+        context([testPlanting('bed', cropId, 2027, { failed: true, ...over })]),
+        2028,
+      ).map((h) => h.year);
+    // Raised in a seedbed elsewhere, and dead before they were moved to this bed.
+    expect(
+      years('leek', {
+        plan: { plantOut: { from: '2027-06-10', to: '2027-06-24' } },
+        actual: { sowDirect: '2027-03-20', clear: '2027-06-01' },
+      }),
+    ).toEqual([]);
+    // Seven weeks is not long for parsnips to come up in and grow, and four months is.
+    const sowDirect = '2027-03-01';
+    expect(years('parsnip', { actual: { sowDirect, clear: '2027-04-20' } })).toEqual([]);
+    expect(years('parsnip', { actual: { sowDirect, clear: '2027-07-01' } })).toEqual([2027]);
+  });
+
+  it('allows for how long the seed takes, where the crop says', () => {
+    const parsnip = mustCrop('parsnip');
+    const years = (germinationDays?: [number, number]) => {
+      const methods = parsnip.methods.map((m) => ({
+        ...m,
+        ...(germinationDays && { germinationDays }),
+      }));
+      const actual = { sowDirect: '2027-03-01', clear: '2027-05-01' };
+      const lost = testPlanting('bed', 'parsnip', 2027, { failed: true, actual });
+      return bedHistory('bed', context([lost], { crops: () => ({ ...parsnip, methods }) }), 2028);
+    };
+    expect(years()).toHaveLength(1);
+    expect(years([14, 28])).toHaveLength(0);
+  });
+
+  it('counts a clover ley in every summer it stood', () => {
+    const clover = (dugIn: string) =>
+      context([], {
+        amendments: [
+          testAmendment('bed', 'green-manure-sown', '2025-04-20', { material: 'Red clover' }),
+          testAmendment('bed', 'green-manure-dug-in', dugIn),
+        ],
+      });
+    const years = (dugIn: string) => bedHistory('bed', clover(dugIn), 2028).map((h) => h.year);
+    expect(years('2027-03-20')).toEqual([2026, 2025]);
+    expect(years('2027-07-15')).toEqual([2027, 2026, 2025]);
+    expect(check('broad-bean', 2027, clover('2027-03-20'), '2027-04-20')).toMatchObject({
+      level: 'caution',
+      lastYear: 2026,
+    });
   });
 
   it('includes a green manure from the ledger', () => {
@@ -529,6 +655,17 @@ describe('the starter plot', () => {
     }
   });
 
+  it('does not follow this spring’s mustard with brassicas', () => {
+    const scheme = schemeFrom(4, 2027);
+    for (const { id } of beds) {
+      const amendments = [
+        testAmendment(id, 'green-manure-sown', '2027-03-15', { material: 'Mustard' }),
+      ];
+      const slot = assignSlots(beds, scheme, context(now, { amendments }), 2027)[id] ?? -1;
+      expect(courseFor(scheme, slot, 2027)).not.toContain('brassica');
+    }
+  });
+
   it('respects a crop that is already planned', () => {
     const planned = context([...now, testPlanting('Bed 2', 'cabbage', 2027)]);
     const scheme = schemeFrom(4, 2027);
@@ -646,6 +783,17 @@ describe('planNextYear, crops that stand over winter', () => {
       plan: { clear: { from: '2027-08-20', to: '2027-09-01' } },
     });
     expect(moves([cabbages, onions, ley]).alreadyPlanned).toEqual(['b']);
+    // One for the winter after leaves the summer free, and is not in the way either.
+    const later = testPlanting('b', 'phacelia', 2028, {
+      plan: {
+        sowDirect: { from: '2027-09-10', to: '2027-09-20' },
+        clear: { from: '2028-04-15', to: '2028-04-25' },
+      },
+    });
+    const dated = { ...cabbages, actual: { plantOut: '2026-06-10', clear: '2026-10-10' } };
+    expect(moves([dated, onions, later]).moves).toEqual(swapped);
+    const plan = planNextYear(beds, context([dated, onions, later]), 2026);
+    expect(plan.moves.map((m) => m.freeFrom)).toEqual([undefined, undefined]);
   });
 
   it('moves broccoli that is still standing, and leaves garlic for next year where it is', () => {

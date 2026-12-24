@@ -24,6 +24,6 @@ export default {
   signs:
     'Cobs, squashes and roots gnawed, in the ground or in store. Burrows 3 to 4 cm wide near the shed or the compost heap.',
   whatToDo:
-    'Throw away anything gnawed or fouled, and lift and pick the rest. Wear gloves and wash your hands afterwards, because rat urine carries an infection that gets in through cuts.',
+    'Throw away anything gnawed or fouled, and lift and pick the rest. Wear gloves and wash your hands afterwards, because rat urine carries an infection that gets in through cuts and the mouth.',
   sources: ['https://www.rhs.org.uk/biodiversity/rats'],
 } satisfies Problem;

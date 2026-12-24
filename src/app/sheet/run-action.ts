@@ -1,11 +1,12 @@
-import type { ISODate } from '../../domain/types';
 import type { MapTarget, SheetAction } from '../extensions';
+import { useToday } from '../shell';
+import { useSheetNavigation } from './navigation';
 
 /** Runs an action. If it fails, even before its first await, `useFailureToast` says so. */
-export async function runAction(
-  action: SheetAction,
-  target: MapTarget,
-  today: ISODate,
-): Promise<void> {
-  await action.run?.({ target, today });
+export function useRunAction() {
+  const { open } = useSheetNavigation();
+  const today = useToday();
+  return async (action: SheetAction, target: MapTarget): Promise<void> => {
+    await action.run?.({ target, today, choose: () => open(target, action.id) });
+  };
 }

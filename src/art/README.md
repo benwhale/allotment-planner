@@ -1,6 +1,6 @@
 # Art
 
-Every picture of a plant in the app is drawn here, by code, in one style (`docs/02-design.md` §5.2,
+Every picture of a plant, and of the ground and the things that stand on the plot, is drawn here, by code, in one style (`docs/02-design.md` §5.2,
 "Living Plot"): seen from above, flat shapes, flat shadows, one sun. Open `#/dev/art` to see all of
 it.
 
@@ -36,10 +36,8 @@ import { Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } fro
 // Where there is soil behind it already, or the picture stands without a name beside it.
 <Glyph glyph={crop.glyph} accent={crop.colour} size={28} ground="none" label={crop.name} />;
 
-// A few plants in an SVG: a few symbols for each planting, then two <use>s for each plant, with the
-// ground under every plant before any plant. The map draws a thousand plants, so it goes one step
-// further and joins the drawings of a planting into one path for each paint (`src/map/plants.ts`).
-// `grownCm` is how wide a plant is when it is grown, the same
+// On the map: a few symbols for each planting, then two <use>s for each plant, with the ground
+// under every plant before any plant. `grownCm` is how wide a plant is when it is grown, the same
 // at every stage (see "The box is the grown plant"), and `stage` comes from `stageToDraw` (see
 // "The last stage").
 const symbol = (item) => variantId(id, glyphVariant(item.turnDeg));
@@ -81,8 +79,9 @@ Things to know:
   reads as growth, and nothing jumps. The symbol lets its shadow fall outside the box.
 - **So `sizeCm` is not `PlantLook.plantCm`.** That is how wide the plant is on the day, which the
   map needs to know when a plant is too small to draw. Given as `sizeCm` it would shrink a seedling
-  twice. The size to give is `PlantLook.spreadCm`: for an annual the crop's `spreadCm`, and for a
-  perennial the `sizeCm` of `growthOn`, which is its grown width at the age it has reached.
+  twice. For an annual the size to give is the crop's `spreadCm`, and for a perennial the
+  `sizeCm` of `growthOn`, which is its grown width at the age it has reached. `PlantLook` has no
+  field for it yet: the map's P1 package adds `spreadCm` when it draws these glyphs.
 - **Ground first.** Plants often stand closer than they spread: potatoes are 30 cm apart and
   50 cm across. `GlyphSymbols` therefore makes two symbols for each variant. `groundId(id)` holds
   what lies on the soil (the shadow, a potato's ridge, a patch of disturbed earth, the carpet of a
@@ -168,6 +167,85 @@ The source stops at 240 patches, which on a large bed leaves them further apart.
 sowing `sizeCm` is therefore the crop's spread, or the gap between patches divided by 0.7,
 whichever is larger. One texture across the sown area may take their place once the ground
 textures are drawn.
+
+## Ground
+
+A texture is a tile of a few printed marks in a second tone, in centimetres, which repeats without
+a join (`textures/`). It holds the marks only. The colour beneath is one flat fill, so a bed's tone
+can change with its water without another tile, and "textures off" is leaving the marks out.
+
+```tsx
+import { bedGround, coverTexture, paintCss, surfaceGround, TextureDefs, textureFill } from '@/art';
+
+// Once, inside the map's <defs>: one <pattern> for each texture, in world centimetres.
+<TextureDefs turnDeg={mapTurnDeg} />;
+
+// A path, a lawn or the plot itself: { base: 'grass', marks: ['grass'] }.
+const ground = surfaceGround(area.surface);
+// A bed, from its look on the day: { base: 'soilWet', marks: ['mulchStraw', 'weedy'] }.
+const soil = bedGround({ moisture, manured, weedy, mulch });
+
+// The flat colour first, then the same outline again for each texture.
+<path d={d} fill={paintCss(bed.base)} />;
+{
+  bed.marks.map((key) => <path key={key} d={d} fill={textureFill(key)} />);
+}
+
+// A cover is a hatch in the plate colour, laid over the crops.
+const cover = coverTexture(look.cover ?? bed.cover);
+{
+  cover && <path d={d} fill={textureFill(cover)} />;
+}
+```
+
+- **Tone is water, marks are condition.** `bedGround` gives one of three tones (`soilWet`, `soil`,
+  `soilDry`) from the moisture and from nothing else, so a dark bed is always a wet one. The map
+  may mix a fourth of its own for "water soon". The marks are the mulch if there is one, or else
+  manure, or else the soil's own: crumbs, a sheen when wet, cracks when it needs water. Weeds come
+  up through all of them.
+- **`hedgeGround` and `pondGround`** are the scallops of a hedge and the ripples of a pond.
+- **A tile has an up.** Grass grows up the screen, and glints and ripples lie level. So when the
+  map is turned, give `<TextureDefs turnDeg={mapTurnDeg} />` and each tile is turned back, as the
+  plants are. Paving alone goes round with the plot.
+- **Leave the marks out when the map is zoomed far out.** Under about a third of a pixel to the
+  centimetre they are too small to see and only cost time. The flat colour alone is right there.
+- `<TexturePattern image={…}>` takes a picture of the tile in place of its paths, should a browser
+  prove slow with them. `artDataUrl(textures.soil.art, theme)` makes one.
+
+## Structures
+
+```tsx
+import { ArtLayers, drawStructure, placingOf } from '@/art';
+
+const { x, y, rotationDeg } = placingOf(structure.shape);
+const art = drawStructure(structure, mapTurnDeg);
+<g transform={`translate(${x} ${y}) rotate(${rotationDeg})`}>
+  <ArtLayers art={art} />
+</g>;
+```
+
+- **Centred on the footprint, in centimetres, and it turns with it.** This is the one kind of
+  drawing that is rotated. `mapTurnDeg` is how far the map itself is turned; with the shape's own
+  rotation it decides which pitch of a roof is the lit one, and it keeps a butt's gauge starting at
+  the top of the screen. Draw again when the map is turned.
+- **No shadow.** The map casts one flat shadow for everything that stands on the plot.
+- **The key line** is a layer with `key: true`. It has no width in centimetres: `ArtLayers` draws
+  it 1.2 px wide at every zoom with the class `art-key`, which makes it half as thick again in
+  Bright sun. `<ArtStyle />` must be on the page for that.
+- **Walk-in structures** (`WALK_IN_KINDS`: greenhouse, polytunnel, fruit cage) are frames and nets
+  in the plate colour with nothing filled in, to be drawn above the beds and plants inside them.
+- **A water butt** shows its level as a ring that fills clockwise, so the level is read from how
+  far the blue goes. Without a `butt` record it has no gauge.
+- A kind drawn on a footprint that it has no drawing for, such as a shed that is a polygon, gets a
+  plain fill and the key line.
+
+## Trees through the year
+
+`drawCanopy(state, seed, accent)` draws the canopy of a `Tree` on the map in one of
+`CANOPY_STATES`: bare, blossom, leaf, fruit, autumn. It is in the same box as the `tree` glyph and
+has no shadow, because the map shows a canopy see-through. The same seed gives the same outline in
+every state. `canopyStateOn(date, { evergreen, bears })` says about which state a tree is in. Give
+`bears: false` for a tree with no `cropId`, which then has neither blossom nor fruit.
 
 ## Adding a glyph
 

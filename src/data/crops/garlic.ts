@@ -43,6 +43,7 @@ export default {
     durationDays: 21,
     readyWhen:
       'The lower leaves have yellowed and about half are still green. Leave it longer and the bulbs start to split.',
+    keepsDays: 14,
   },
   spacing: { inRowCm: 15, betweenRowCm: 30 },
   height: { cm: 60, needsSupport: false },
@@ -53,7 +54,7 @@ export default {
     stageDays: [60, 60, 60, 30],
     rootDepthCm: 30,
     depletionP: 0.3,
-    criticalStages: ['bulbs swelling in late spring'],
+    criticalStages: ['late spring, while the bulbs swell'],
   },
   feed: 'moderate',
   manure: 'avoid-fresh',
@@ -138,6 +139,7 @@ export default {
     'https://www.rhs.org.uk/vegetables/garlic/grow-your-own',
     'https://www.rhs.org.uk/plants/333796/allium-sativum-var-ophioscorodon-lautrec-wight/details',
     'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
+    'https://extension.umaine.edu/publications/2063e/',
   ],
   quality: 'reviewed',
 } satisfies Crop;

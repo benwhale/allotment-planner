@@ -78,7 +78,7 @@ export default {
     stageDays: [20, 25, 30, 10],
     rootDepthCm: 50,
     depletionP: 0.45,
-    criticalStages: ['start of flowering', 'while you are picking'],
+    criticalStages: ['the start of flowering', 'while you are picking'],
   },
   feed: 'light',
   manure: 'ok',
@@ -209,13 +209,14 @@ export default {
     },
   ],
   notes:
-    'Compact and quick, so it fills gaps after early crops and needs no canes. Each sowing gives one main flush, so sow a short row every three weeks until early July.',
+    'Compact and quick, so it fills gaps after early crops and needs no canes. Each sowing gives one main flush, so sow a short row every three weeks until early July. In the north it needs a warm, sheltered spot and soil that holds water.',
   sources: [
     'https://www.rhs.org.uk/vegetables/french-beans/grow-your-own',
     'https://www.kingsseeds.com/30227-Dwarf-French-Bean-Safari-AGM-PPP-APhaseolus-vulgaris-BGB40557-Clot-pkt-DGB',
     'https://www.kingsseeds.com/30240-dwarf-french-bean-stanley',
     'https://www.kingsseeds.com/30217-dwarf-french-bean-tendergreen',
     'https://www.kingsseeds.com/30219-dwarf-french-bean-the-prince',
+    'https://www.pgro.org/downloads/TU29-NotesonGrowingGreenBeans6.pdf',
   ],
   quality: 'reviewed',
 } satisfies Crop;

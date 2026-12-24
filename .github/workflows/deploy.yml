@@ -1,4 +1,8 @@
 # Publishes main to the root of gh-pages, leaving pr-preview/ in place.
+#
+# These are the only checks that run on GitHub, and quick ones. Everything is tested before a merge,
+# with `npm run validate`. If something fails here all the same, nothing is published, and the app
+# stays as it was.
 name: deploy
 on:
   push:
@@ -6,9 +10,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: deploy-main
-  cancel-in-progress: false
+# There is no concurrency group: GitHub would cancel a run that waits when the next merge comes, and
+# report that to the owner by email. Instead, publish.sh leaves out a version that has been overtaken.
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -18,6 +21,12 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - name: Privacy scan
+        run: npm run privacy
+        env:
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
       - name: Publish
         env:

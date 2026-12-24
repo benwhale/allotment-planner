@@ -106,13 +106,16 @@ const LASTING: readonly RecordTable[] = [
   'trees',
   'structures',
   'plantings',
+  'growItems',
 ];
 
 /** Fields that make sense only together, so undo takes back both or neither. */
 const TOGETHER = [
-  ['bedId', 'region'], // measured from that bed
+  ['bedId', 'region', 'hostId'], // measured from that bed, and shared with that planting
   ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
   ['plan', 'pinned'],
+  ['start', 'methodId'], // the day on which that way of growing begins
+  ['start', 'seasonYear'], // and the season in which that is
   ['kind', 'butt'],
 ];
 
@@ -714,9 +717,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
 
   async function step(entry: EditHistoryEntry | undefined, undo: boolean): Promise<UndoResult> {
     if (!entry || (entry.undoneSeq !== null) === undo) return { ok: false, reason: 'nothing' };
-    const { before, after } = entry;
-    // A step from before this was kept may have changed any of them itself.
-    const touched = entry.touched ?? before.map((row) => row.id);
+    const { before, after, touched = [] } = entry;
     const done = undo
       ? await restore(after, before, touched)
       : await restore(before, after, touched);

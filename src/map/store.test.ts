@@ -41,7 +41,6 @@ describe('map store', () => {
 
   it('zooms about the middle of what can be seen, and adds up quick presses', () => {
     const store = ready();
-    store.getState().setTurn(90);
     store.getState().setInsets('sheet', { bottom: 300 });
     const middle = store.getState().centre();
     const before = store.getState().camera.zoom;
@@ -77,75 +76,6 @@ describe('map store', () => {
     expect(getState().toScreen(at).y).toBeLessThan(300);
   });
 
-  it('keeps the plot at its size while the sheet is open, and puts it back when it closes', () => {
-    const { getState } = ready();
-    getState().setTurn(90); // now its height fills the screen
-    getState().setInsets('controls', { bottom: 60 });
-    const home = getState().camera;
-    getState().setInsets('sheet', { bottom: 300 });
-    expect(getState().camera).toEqual(home);
-
-    // What is chosen is under the sheet, so the map moves aside for it, but no further.
-    const chosen: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
-    getState().reveal(chosen);
-    expect(getState().camera.zoom).toBe(home.zoom);
-    expect(getState().camera.y).toBeGreaterThan(home.y);
-    expect(getState().toScreen({ x: 1400, y: 60 }).y).toBeLessThanOrEqual(300);
-
-    getState().setInsets('sheet', { bottom: 0 });
-    expect(getState().camera).toEqual(home);
-  });
-
-  it('shows the whole plot above the sheet when that is asked for', () => {
-    const { getState } = ready();
-    getState().setTurn(90);
-    const home = getState().camera;
-    getState().setInsets('sheet', { bottom: 300 });
-    getState().fit();
-    expect(getState().camera.zoom).toBeLessThan(home.zoom * 0.7);
-    expect(getState().toScreen({ x: 1500, y: 0 }).y).toBeLessThanOrEqual(300);
-    getState().goHome();
-    expect(getState().camera).toEqual(home);
-    // Close to a bed is where the user went, so a sheet that closes changes nothing.
-    getState().reveal({ type: 'rect', x: 1100, y: 0, w: 300, h: 120 }, { zoom: true });
-    const { camera } = getState();
-    getState().setInsets('sheet', null);
-    expect(getState().camera).toBe(camera);
-  });
-
-  it('stays as close as it came to work on something, and tells that from what people do', () => {
-    const { getState } = ready();
-    const bed: Shape = { type: 'rect', x: 1100, y: 600, w: 300, h: 120 };
-    getState().setInsets('sheet', { bottom: 200 });
-    getState().reveal(bed, { minZoom: 0.8 });
-    const { camera } = getState();
-    expect(camera.zoom).toBeCloseTo(0.8);
-    getState().setInsets('sheet', null);
-    expect(getState().camera).toBe(camera);
-    expect(getState().moves).toBe(0);
-
-    const { zoomBy, panBy, fit, goHome } = getState();
-    for (const [i, move] of [() => zoomBy(2), () => panBy(9, 0), fit, goHome].entries()) {
-      move();
-      expect(getState().moves).toBe(i + 1);
-    }
-  });
-
-  it('turns about the middle of what is in view, or fits the plot again if it was fitted', () => {
-    const { getState } = ready();
-    getState().zoomBy(3);
-    const [{ zoom }, middle] = [getState().camera, getState().centre()];
-    for (const turn of [90, 180, 270, 0] as const) {
-      getState().setTurn(turn);
-      expect(getState().camera.zoom).toBe(zoom);
-      expect(getState().centre().x).toBeCloseTo(middle.x);
-      expect(getState().centre().y).toBeCloseTo(middle.y);
-    }
-    getState().fit();
-    getState().setTurn(90);
-    expect(getState().camera).toEqual(fitCamera({ ...getState() }));
-  });
-
   it('converts between screen and plot on a turned map', () => {
     const { getState } = ready();
     getState().setTurn(90);
@@ -166,22 +96,6 @@ describe('map store', () => {
     expect(getState().toWorld({ x: 4, y: 6 })).toEqual({ x: 12, y: 23 });
     getState().setLiveCamera(null);
     expect(getState().toWorld({ x: 4, y: 6 })).not.toEqual({ x: 12, y: 23 });
-  });
-
-  it('knows which drafts only wait for the stored layout', () => {
-    const shape: Shape = { type: 'rect', x: 0, y: 0, w: 300, h: 120 };
-    const { getState } = ready();
-    getState().settleDraft('bed'); // nothing to wait for
-    expect(getState().settling).toEqual([]);
-    getState().setDraft('bed', shape);
-    getState().settleDraft('bed');
-    getState().settleDraft('bed');
-    expect(getState().settling).toEqual(['bed']);
-    getState().setDraft('bed', { ...shape, x: 10 }); // changed again meanwhile
-    expect(getState().settling).toEqual([]);
-    getState().settleDraft('bed');
-    getState().clearDrafts();
-    expect(getState()).toMatchObject({ drafts: {}, settling: [] });
   });
 
   it('holds shapes that are being dragged', () => {

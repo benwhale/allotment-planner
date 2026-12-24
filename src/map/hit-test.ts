@@ -4,8 +4,8 @@ import type { Area, Shape, Structure, Tree } from '../domain/types';
 import type { MapLayout, MapState, MapTarget, MapTargetKind } from './types';
 
 /** Paths and grass are background in View mode: tapping them clears the selection. */
-export const isBackground = ({ kind }: Pick<Area, 'kind'>): boolean =>
-  kind === 'path' || kind === 'grass' || kind === 'other';
+export const isBackground = (area: Area): boolean =>
+  area.kind === 'path' || area.kind === 'grass' || area.kind === 'other';
 
 const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
 
@@ -44,15 +44,6 @@ export function shapeOf(layout: MapLayout, target: MapTarget): Shape | null {
       return tree ? canopyOf(tree) : null;
     }
   }
-}
-
-/** The same for whatever has an id, as drafts are kept. */
-export function shapeById(layout: MapLayout, id: string): Shape | null {
-  for (const kind of ['bed', 'tree', 'structure', 'area'] as const) {
-    const shape = shapeOf(layout, { kind, id });
-    if (shape) return shape;
-  }
-  return null;
 }
 
 /**
