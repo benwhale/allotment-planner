@@ -351,7 +351,7 @@ test('the crop screens fit a phone', async ({ page }) => {
   expect(await misfits(page), 'nothing found').toEqual(fits);
 
   await page.goto('./#/crops/apple');
-  await expect(heading(page, 'Apple')).toBeVisible();
+  await expect(section(page, /varieties$/)).toBeVisible();
   for (const closed of (await section(page, /./).all()).reverse()) await closed.click();
   expect(await misfits(page), 'a crop').toEqual(fits);
   await press(page, /^Fiesta/);
