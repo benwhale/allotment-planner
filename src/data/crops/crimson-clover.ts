@@ -1,0 +1,95 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'crimson-clover',
+  name: 'Crimson clover',
+  aliases: ['italian clover', 'clover'],
+  binomial: 'Trifolium incarnatum',
+  family: 'fabaceae',
+  rotationGroup: 'green-manure',
+  category: 'green-manure',
+  lifecycle: 'annual',
+  hardiness: 'hardy',
+  glyph: 'green-manure',
+  colour: '#B3203A',
+  methods: [
+    {
+      id: 'direct-sow',
+      label: 'Sow in a gap',
+      anchor: 'last-frost',
+      sowWeeks: [-10, 14],
+      depthCm: 1,
+      germinationDays: [5, 14],
+      lastSowDate: '08-31',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'autumn-direct-sow',
+      label: 'Sow in late summer to stand over winter',
+      anchor: 'fixed',
+      sowDates: ['08-01', '09-10'],
+      depthCm: 1,
+      germinationDays: [7, 18],
+      pace: 'calendar',
+      frostShift: 'none',
+      harvestDates: ['04-01', '05-20'],
+    },
+  ],
+  daysToMaturity: [70, 95],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'once',
+    durationDays: 28,
+    readyWhen: 'The first red flowers are opening. That is when it holds the most nitrogen.',
+  },
+  spacing: {
+    inRowCm: 3,
+    betweenRowCm: 15,
+  },
+  height: {
+    cm: 40,
+    needsSupport: false,
+  },
+  spreadCm: 15,
+  water: {
+    need: 'low',
+    kc: [0.5, 1, 0.9],
+    stageDays: [20, 25, 30, 5],
+    rootDepthCm: 40,
+    depletionP: 0.5,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: ['brassica', 'solanaceae'],
+  goodBefore: ['brassica', 'cucurbit', 'sweetcorn'],
+  problems: [
+    {
+      problemId: 'pea-and-bean-weevil',
+      severity: 1,
+    },
+    {
+      problemId: 'slugs-and-snails',
+      severity: 1,
+    },
+  ],
+  protection: [],
+  care: [
+    {
+      name: 'Cut down and dig in',
+      afterStage: 'firstHarvest',
+      offsetDays: 0,
+      note: 'At least two weeks before you sow or plant. Its roots feed the soil with nitrogen.',
+    },
+  ],
+  varieties: [],
+  notes:
+    'Takes nitrogen from the air, so it suits a bed that cabbages, squash or sweetcorn will follow. Prefers lighter soils. Count it with the peas and beans in your rotation.',
+  sources: [
+    'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.kingsseeds.com/80508-Crimson-Clover-pack-for-30-sqm',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

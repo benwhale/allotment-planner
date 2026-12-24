@@ -122,10 +122,10 @@ test('a crop that is in the ground already is dated from the day it was sown', a
 
 test('a few plants are counted one by one', async ({ page }) => {
   await goToDate(page, '2027-05-10');
-  await choose(page, 'Bed 5', 'Tomato');
-  await expect(add(page)).toHaveText('Add 6 tomato plants');
+  await choose(page, 'Bed 5', 'Tomato, outdoor');
+  await expect(add(page)).toHaveText('Add 6 outdoor tomato plants');
   await sheet(page).getByRole('button', { name: 'Less: Plants' }).click();
-  await expect(add(page)).toHaveText('Add 5 tomato plants');
+  await expect(add(page)).toHaveText('Add 5 outdoor tomato plants');
 });
 
 test('what is picked every year stays until it is cleared', async ({ page }) => {

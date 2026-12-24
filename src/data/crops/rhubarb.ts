@@ -19,6 +19,7 @@ export default {
       anchor: 'fixed',
       sowDates: ['11-01', '03-10'],
       depthCm: 3,
+      pace: 'calendar',
       frostShift: 'none',
     },
     {
@@ -26,6 +27,7 @@ export default {
       label: 'Plant from pots',
       anchor: 'fixed',
       sowDates: ['09-15', '04-30'],
+      pace: 'calendar',
       frostShift: 'none',
     },
   ],
@@ -34,6 +36,8 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 110,
+    pickEveryDays: 10,
+    keepsDays: 7,
     readyWhen:
       'Stalks are 23 to 30 cm long. Hold low down, pull and twist, and always leave at least half the stalks.',
   },
@@ -93,7 +97,7 @@ export default {
   protection: [],
   care: [],
   milestones: [
-    { key: 'established', label: 'Buds breaking', daysToFirstHarvest: [30, 45] },
+    { key: 'bud-burst', label: 'Pink buds breaking', daysToFirstHarvest: [30, 45] },
     {
       key: 'bolting',
       label: 'A flower stalk forming',

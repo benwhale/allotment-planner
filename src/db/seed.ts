@@ -2,7 +2,8 @@
 import { z } from 'zod';
 import starterFile from '../../docs/starter-plot.json';
 import { builtInCatalogue } from '../data/crops';
-import { addDays, DEFAULT_TIME_ZONE, dateInZone, monthOf, onYear, yearOf } from '../domain/dates';
+import { DEFAULT_TIME_ZONE, dateInZone, monthOf, onYear, yearOf } from '../domain/dates';
+import { expectationOf } from '../domain/schedule';
 import {
   AreaSchema,
   BedSchema,
@@ -134,10 +135,13 @@ function startedOn({ startedAround: around }: StarterPlanting, today: ISODate): 
 
 /** The year a crop is first picked, which is the season it counts towards. */
 function harvestYear(crop: Crop, method: CropMethod, started: ISODate): number {
-  const days = method.harvestDates ? 60 : (method.daysToMaturity ?? crop.daysToMaturity)[0];
-  const ready = addDays(started, days);
-  const opens = method.harvestDates && onYear(method.harvestDates[0], yearOf(ready));
-  return opens && opens < ready ? yearOf(ready) + 1 : yearOf(ready);
+  const planting = {
+    methodId: method.id,
+    plan: {},
+    actual: { [firstStageOf[method.id]]: started },
+  };
+  const first = expectationOf(planting, { crop, today: started }).get('firstHarvest');
+  return yearOf(first?.expected.from ?? started);
 }
 
 /** The crop, and how it was grown: from plants where that is usual. */
