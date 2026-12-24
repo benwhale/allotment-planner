@@ -50,7 +50,7 @@ export function adviceFor(
 ): Advice[] {
   const { crop, sowings } = proposal;
   const from = sowings.map((s) => s.from).sort()[0] ?? place.today;
-  const ledger = fullLedger(records.amendments, records.plantings, records.crops);
+  const ledger = fullLedger({ ...records, beds: [bed] });
   // What was there when a crop went in is no help once it is growing.
   const condition = proposal.wish.started ? [] : conditionRules(bed, ledger, crop, from);
   const advice = [

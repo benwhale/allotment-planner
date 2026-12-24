@@ -27,9 +27,9 @@ export function ledgerFor(
     );
 }
 
-/** What the soil of the whole plot is worked out from. Rows may cover every bed. */
-export interface SoilContext {
-  beds: readonly Bed[];
+/** What the soil is worked out from. Rows may cover beds that are not listed. */
+export interface SoilContext<B = Pick<Bed, 'id' | 'shape'>> {
+  beds: readonly B[];
   plantings: readonly Planting[];
   amendments: readonly Amendment[];
   crops: (cropId: string) => Crop | undefined;
@@ -100,12 +100,11 @@ export function fullLedger({ beds, plantings, amendments, crops }: SoilContext):
     const counted: Shape[] = [];
     let share = 0;
     for (const { day, region } of since) {
-      if (region) {
-        // Two crops in turn on the same ground count once.
-        if (counted.some((c) => overlapFraction(c, region) >= 0.1)) continue;
-        counted.push(region);
-      }
-      share += ground && region ? overlapFraction(ground, region) : shareOf(bed, region);
+      const own = ground && region ? overlapFraction(ground, region) : shareOf(bed, region);
+      // Two crops in turn on the same ground count once.
+      const isRepeat = region && counted.some((c) => overlapFraction(c, region) >= 0.1);
+      share = Math.max(own, isRepeat ? share : share + own);
+      if (region) counted.push(region);
       if (share < MOST_OF_BED) continue;
       // Nobody knows the day it was dug in, so it gets the benefit of the doubt.
       const inTime = addDays(day, -GREEN_MANURE_RESTS_DAYS);

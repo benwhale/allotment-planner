@@ -81,7 +81,7 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
  * that would stand empty over winter. A job is listed before its window opens, and goes away once it
  * is logged. Keys stay the same from day to day. Sorted by when each can start.
  */
-export function conditionTasks(ctx: SoilContext, today: ISODate): Task[] {
+export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
   const { beds, plantings, crops } = ctx;
   const amendments = fullLedger(ctx);
   const tasks = beds

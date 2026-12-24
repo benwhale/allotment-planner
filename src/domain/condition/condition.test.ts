@@ -364,7 +364,10 @@ describe('fullLedger', () => {
     const beside = potatoes('2027-06-01', { region: strip(150, 150) });
     expect(ends([first, again])).toEqual([]);
     expect(ends([first, beside])).toEqual(['2027-05-04']);
-    expect(ends([potatoes('2026-10-15', { region: strip(0, 270) })])).toEqual(['2026-09-17']);
+    // One that needs most of the bed is enough by itself, wherever the others were.
+    const most = potatoes('2027-10-15', { region: strip(0, 270) });
+    expect(ends([most])).toEqual(['2027-09-17']);
+    expect(ends([first, most])).toEqual(['2027-09-17']);
 
     // One that was added as a planting has ground of its own.
     const mustard = testPlanting('bed', 'mustard', 2027, {
