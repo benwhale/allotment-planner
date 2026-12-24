@@ -75,9 +75,13 @@ export function toastUndo(
 }
 
 /** Waits for something to be saved and offers to undo it, or says that it did not work. */
-export async function saved(title: string, save: Promise<number | null>): Promise<boolean> {
+export async function saved(
+  title: string,
+  save: Promise<number | null>,
+  options?: Parameters<typeof toastUndo>[2],
+): Promise<boolean> {
   try {
-    toastUndo(title, await save);
+    toastUndo(title, await save, options);
     return true;
   } catch {
     showToast({ title: 'That could not be saved', detail: 'Nothing was changed. Try again.' });

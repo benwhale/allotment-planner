@@ -91,5 +91,5 @@ export function startWords(
 }
 
 /** Nearly a year ahead, a month without its year would be taken for the one just gone. */
-const withYear = (words: string, date: ISODate, today: ISODate) =>
+export const withYear = (words: string, date: ISODate, today: ISODate) =>
   daysBetween(today, date) > 330 ? `${words} ${yearOf(date)}` : words;

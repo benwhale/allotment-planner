@@ -1,11 +1,9 @@
 /** Months as they are printed on the back of a seed packet, and as dates. */
 import { addDays, daysBetween, monthOf, onYear } from '@/domain/dates';
+import { MONTH_NAMES } from '@/domain/reasons';
 import type { DateWindow, MonthDay } from '@/domain/types';
 
-export const MONTHS =
-  'January February March April May June July August September October November December'.split(
-    ' ',
-  );
+export const MONTHS = MONTH_NAMES;
 
 const after = (month: number) => (month % 12) + 1;
 

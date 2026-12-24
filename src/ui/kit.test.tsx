@@ -1,5 +1,6 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WateringEvent } from '../domain/types';
@@ -10,9 +11,11 @@ import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
 import { DateDots, flyFlags, stackDots } from './DateDots';
+import { Dialog } from './Dialog';
 import { SavedStepper, Stepper, SwitchRow } from './Fields';
 import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
+import { MonthField } from './MonthField';
 import { More } from './More';
 import { Notice } from './Notice';
 import { Stamp } from './Stamp';
@@ -90,6 +93,29 @@ describe('blocks', () => {
   });
 });
 
+describe('a choice of one month', () => {
+  it('names every month, and says which are marked', () => {
+    const choose = vi.fn();
+    render(<MonthField label="Sow in" value={3} usual={[3, 4]} onChange={choose} />);
+    expect(screen.getByRole('group', { name: 'Sow in' })).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(12);
+    expect(screen.getByRole('radio', { name: 'March, usual time', checked: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'May' }));
+    expect(choose).toHaveBeenCalledWith(5);
+  });
+});
+
+describe('a dialog', () => {
+  it('opens at its title, however far down its first control is', async () => {
+    render(
+      <Dialog open onClose={vi.fn()} title="Where will they go?">
+        <p>A long list, still to come.</p>
+      </Dialog>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+  });
+});
+
 describe('rows', () => {
   it('a row that opens something is all one target, with the stamp at its end', () => {
     const open = vi.fn();
@@ -118,6 +144,27 @@ describe('rows', () => {
     expect(button.firstElementChild?.contains(screen.getByTestId('tile'))).toBe(true);
     fireEvent.click(screen.getByTestId('tile'));
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('a control at the end of a row has a target of its own', () => {
+    const [open, add] = [vi.fn(), vi.fn()];
+    const { container } = render(
+      <List label="Crops">
+        <ListRow
+          title="Leek"
+          onSelect={open}
+          action={<IconButton icon={Plus} label="Leek on the list" pressed onClick={add} />}
+        />
+      </List>,
+    );
+    const control = screen.getByRole('button', { name: 'Leek on the list', pressed: true });
+    fireEvent.click(control);
+    expect(add).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Leek' }));
+    expect(open).toHaveBeenCalledOnce();
+    // It stands where the arrow would be.
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('a row that opens something has an arrow, unless something else is at its end', () => {

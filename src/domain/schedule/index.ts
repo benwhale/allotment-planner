@@ -53,4 +53,5 @@ export {
 export * from './start';
 export * from './succession';
 export * from './tasks';
+export * from './wanted';
 export * from './words';
