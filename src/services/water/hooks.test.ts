@@ -1,0 +1,99 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db, repo } from '@/db';
+import { addDays } from '@/domain/dates';
+import type { ISODate, WeatherDay } from '@/domain/types';
+import { steady } from '@/domain/water/fixtures/build';
+import { aBed, aPlot } from '@/test/db';
+import { useBedWater, usePlotWater } from './hooks';
+import { logWatering } from './log';
+
+/** Midday on a summer's day in the UK. */
+const NOW = Date.UTC(2027, 6, 20, 11);
+const TODAY = '2027-07-20';
+const location = { lat: 1.234, lon: 2.345, timezone: 'Europe/London' };
+
+/** Weather already on the phone. A hot month without a drop, unless told otherwise. */
+const kept = (rain: Record<ISODate, number> = {}): WeatherDay[] =>
+  steady({ from: addDays(TODAY, -30), to: addDays(TODAY, 14), today: TODAY, rain }).map((d) => ({
+    ...d,
+    key: `1.23,2.35:${d.date}`,
+    fetchedAt: NOW,
+  }));
+
+beforeEach(async () => {
+  // Only the clock is held still: the database needs real timers.
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  // Offline throughout.
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+  await act(() => Promise.all(db.tables.map((t) => t.clear())));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function aPlotWithABed(over: Parameters<typeof aPlot>[0] = { location }) {
+  const { result: plot } = await repo.add('plots', aPlot(over));
+  const { result: bed } = await repo.add('beds', aBed(plot.id));
+  await repo.add('plantings', {
+    plotId: plot.id,
+    bedId: bed.id,
+    cropId: 'carrot',
+    methodId: 'direct-sow',
+    layout: 'rows',
+    seasonYear: 2027,
+    plan: {},
+    actual: { sowDirect: addDays(TODAY, -60) },
+    seed: 1,
+  });
+  return { plot, bed };
+}
+
+describe('usePlotWater', () => {
+  it('works offline from what is on the phone, and follows what the user logs', async () => {
+    await db.weatherDays.bulkPut(kept());
+    const { plot, bed } = await aPlotWithABed();
+    const { result } = renderHook(() => usePlotWater());
+    expect(result.current).toEqual({ status: 'loading', beds: new Map() });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const dry = result.current.beds.get(bed.id);
+    expect(dry).toMatchObject({ state: 'today', advice: { action: 'water' } });
+
+    const { historyId } = await logWatering(
+      dry ? [dry] : [],
+      { kind: 'soak' },
+      { date: TODAY, defaults: plot.defaults },
+    );
+    await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('wet'));
+    await repo.undo({ historyId: historyId ?? -1 });
+    await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('today'));
+
+    await repo.add('soilChecks', { bedId: bed.id, date: TODAY, state: 'moist' });
+    await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('fine'));
+    await repo.update('beds', bed.id, { soil: 'clay' });
+    await waitFor(() =>
+      expect(result.current.beds.get(bed.id)?.tawMm).toBeGreaterThan(dry?.tawMm ?? 99),
+    );
+  });
+
+  it('is worked out once, however many places show it', async () => {
+    await db.weatherDays.bulkPut(kept({ [TODAY]: 30 }));
+    const { bed } = await aPlotWithABed();
+    const map = renderHook(() => usePlotWater());
+    const sheet = renderHook(() => useBedWater(bed.id));
+    await waitFor(() => expect(sheet.result.current.status).toBe('ready'));
+    await waitFor(() => expect(map.result.current.status).toBe('ready'));
+    expect(sheet.result.current.water).toBe(map.result.current.beds.get(bed.id));
+    expect(renderHook(() => useBedWater('another')).result.current).toEqual({ status: 'ready' });
+  });
+
+  it('says what is missing', async () => {
+    const { plot } = await aPlotWithABed({});
+    const { result } = renderHook(() => usePlotWater());
+    await waitFor(() => expect(result.current.status).toBe('no-location'));
+    await repo.update('plots', plot.id, { location });
+    await waitFor(() => expect(result.current.status).toBe('no-weather'));
+    expect(result.current.beds.size).toBe(0);
+  });
+});

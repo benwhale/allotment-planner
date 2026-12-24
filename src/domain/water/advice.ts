@@ -42,9 +42,11 @@ export function wateringAdvice(water: BedWater): WateringAdvice {
   const ahead = water.series.filter((d) => d.when !== 'past').slice(0, 1 + WAIT_DAYS);
   const wet = ahead.flatMap(({ date, forecast }, i) => {
     if (!forecast || forecast.rainMm < MIN_USEFUL_MM) return [];
-    // Later today is soon enough for anyone. For a later day, it matters how dry the eve of it is.
+    // Later today is soon enough for anyone. For a later day, it matters how dry the eve of it is,
+    // after any rain that is likely by then.
     const eve = ahead[i - 1];
-    return [{ date, ...forecast, isInTime: !eve || eve.dryness < TOO_DRY_TO_WAIT }];
+    const isInTime = !eve || (eve.drynessIfRain ?? eve.dryness) < TOO_DRY_TO_WAIT;
+    return [{ date, ...forecast, isInTime }];
   });
 
   // Back to comfortable, not to full. Rain is a drink at once, however dry the subsoil is.
