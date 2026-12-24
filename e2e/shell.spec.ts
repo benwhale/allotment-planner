@@ -33,6 +33,34 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
   await expect(beds(page)).toHaveCount(count);
 });
 
+test('the title and the buttons beside it stay in one place from page to page', async ({
+  page,
+}) => {
+  await page.goto('./#/today');
+  await expect(heading(page, 'Today')).toBeVisible();
+  const cog = page.getByRole('link', { name: 'Settings' });
+  const places = async () => ({
+    cog: await cog.boundingBox(),
+    title: (await heading(page, /./).boundingBox())?.y,
+  });
+  const first = await places();
+  for (const name of ['Plot', 'Plan', 'Journal']) {
+    await tab(page, name).click();
+    await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(places).toEqual(first);
+  }
+
+  // One button switches between the map and the list. Only the list has a second line in its title.
+  await tab(page, 'Plot').click();
+  const button = page.getByRole('button', { name: /^Show (as a list|the map)$/ });
+  await expect(button).toBeVisible();
+  const before = await button.boundingBox();
+  await button.click();
+  await expect(page.locator('header p')).toHaveText(/ by /);
+  expect(await places()).toEqual(first);
+  expect(await button.boundingBox()).toEqual(before);
+});
+
 const top = async (page: Page) => Math.round((await sheet(page).boundingBox())?.y ?? 0);
 
 /** The same once the sheet has stopped moving. */
