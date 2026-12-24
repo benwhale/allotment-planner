@@ -71,8 +71,7 @@ export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect, swip
   );
   const row = (
     <>
-      {/* A tick box has room round it already. */}
-      {lead && <span className="-mr-2 shrink-0">{lead}</span>}
+      {lead}
       {onSelect ? (
         <button
           type="button"

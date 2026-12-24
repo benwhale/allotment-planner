@@ -32,6 +32,8 @@ interface Touch {
   y: number;
   /** Null until it is clear that the finger moves sideways, and is not scrolling the page. */
   px: number | null;
+  /** Set together with `px`: where the row was picked up, so that it does not jump. */
+  startX: number;
 }
 
 /**
@@ -55,18 +57,21 @@ export function Swipeable({ right, left, children }: Swipe & { children: ReactNo
     later(SLIDE_MS, () => setPull(null));
   };
 
+  // Only the first finger counts. Any other that comes down on the row is let be.
   const onPointerDown = (e: PointerEvent) => {
+    if (!e.isPrimary) return;
     wasPulled.current = false;
-    const isAtEdge = Math.min(e.clientX, window.innerWidth - e.clientX) < EDGE_PX;
-    const isFinger = e.pointerType !== 'mouse' && e.isPrimary;
-    touch.current = isFinger && !isAtEdge ? { x: e.clientX, y: e.clientY, px: null } : null;
+    const { clientX: x, clientY: y } = e;
+    const isAtEdge = Math.min(x, window.innerWidth - x) < EDGE_PX;
+    const isFinger = e.pointerType !== 'mouse';
+    touch.current = isFinger && !isAtEdge ? { x, y, px: null, startX: x } : null;
   };
 
   const onPointerMove = (e: PointerEvent) => {
     const from = touch.current;
-    if (!from) return;
-    const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+    if (!from || !e.isPrimary) return;
     if (from.px === null) {
+      const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
       if (Math.hypot(dx, dy) < SLOP_PX) return;
       if (Math.abs(dy) >= Math.abs(dx)) {
         touch.current = null;
@@ -74,13 +79,15 @@ export function Swipeable({ right, left, children }: Swipe & { children: ReactNo
       }
       wasPulled.current = true;
       clearTimeout(timer.current);
+      from.startX = from.x + Math.sign(dx) * SLOP_PX;
     }
-    const by = dx - Math.sign(dx) * SLOP_PX;
+    const by = e.clientX - from.startX;
     from.px = Math.max(left ? -PULL_PX : 0, Math.min(right ? PULL_PX : 0, by));
     setPull({ side: by > 0 ? 'right' : 'left', px: from.px, isHeld: true });
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: PointerEvent) => {
+    if (!e.isPrimary) return;
     const px = touch.current?.px ?? null;
     touch.current = null;
     if (px === null) return;
@@ -90,7 +97,8 @@ export function Swipeable({ right, left, children }: Swipe & { children: ReactNo
     (px > 0 ? right : left)?.run();
   };
 
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: PointerEvent) => {
+    if (!e.isPrimary) return;
     if (touch.current?.px != null) slideBack();
     touch.current = null;
   };
@@ -124,9 +132,10 @@ export function Swipeable({ right, left, children }: Swipe & { children: ReactNo
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        // Letting go of a row that was pulled is not a tap on it.
+        // Letting go of a row that was pulled is not a tap on it. A key press on it still is, and
+        // has no count of clicks.
         onClickCapture={(e) => {
-          if (!wasPulled.current) return;
+          if (!wasPulled.current || e.detail === 0) return;
           wasPulled.current = false;
           e.preventDefault();
           e.stopPropagation();

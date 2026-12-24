@@ -26,7 +26,7 @@ export function Notice({
       className={cn(
         'flex gap-3',
         urgent
-          ? '-mx-4 bg-alert px-4 py-4 text-on-alert'
+          ? '-mx-4 bg-alert px-4 py-4 text-on-alert **:focus-visible:outline-on-alert'
           : 'border-t-(length:--stroke) border-rule pt-3',
       )}
     >

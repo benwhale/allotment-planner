@@ -8,10 +8,11 @@ import { BottomSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
-import { DateDots, stackDots } from './DateDots';
+import { DateDots, flyFlags, stackDots } from './DateDots';
 import { Stepper, SwitchRow } from './Fields';
-import { HarvestAmount } from './HarvestAmount';
+import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
+import { More } from './More';
 import { Notice } from './Notice';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
@@ -155,15 +156,22 @@ describe('a row that can be swiped', () => {
       </List>,
     );
     const row = screen.getByRole('button', { name: 'Sow radishes' });
-    const at = (x: number, y: number, pointerType = 'touch') => ({
+    const at = (x: number, y: number, pointerType = 'touch', isPrimary = true) => ({
       clientX: x,
       clientY: y,
       pointerType,
-      isPrimary: true,
+      isPrimary,
     });
+    /** How far the row stands aside. */
+    const aside = () => (row.parentElement as HTMLElement).style.translate || '0px';
+    /** A finger has clicked once. A key has not. */
+    const tap = () => fireEvent.click(row, { detail: 1 });
     return {
       ...did,
       row,
+      at,
+      aside,
+      tap,
       /** A finger that goes down, moves and is lifted, with the click that some browsers add. */
       drag(from: [number, number], to: [number, number], pointerType?: string) {
         const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
@@ -173,7 +181,7 @@ describe('a row that can be swiped', () => {
           fireEvent.pointerMove(row, at(x, y, pointerType));
         }
         fireEvent.pointerUp(row, at(...to, pointerType));
-        fireEvent.click(row);
+        tap();
       },
     };
   }
@@ -190,23 +198,53 @@ describe('a row that can be swiped', () => {
   });
 
   it('names what letting go would do, once the row is on its way', () => {
-    const { row } = setUp();
-    const at = { clientY: 200, pointerType: 'touch', isPrimary: true };
-    fireEvent.pointerDown(row, { ...at, clientX: 100 });
+    const { row, at } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
     expect(screen.queryByText('Done')).toBeNull();
-    fireEvent.pointerMove(row, { ...at, clientX: 150 });
+    fireEvent.pointerMove(row, at(150, 200));
     expect(screen.getByText('Done')).toBeTruthy();
   });
 
+  it('follows the finger without a jump, also back past where it started', () => {
+    const { row, at, aside } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
+    const places = [115, 105, 95].map((x) => {
+      fireEvent.pointerMove(row, at(x, 200));
+      return aside();
+    });
+    expect(places).toEqual(['5px', '-5px', '-15px']);
+  });
+
   it('goes back when it is let go half-way', () => {
-    const { drag, done, open, row } = setUp();
+    const { drag, done, open, row, at, tap } = setUp();
     drag([100, 200], [180, 200]);
     expect(done).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 200, pointerType: 'touch' });
-    fireEvent.pointerUp(row);
-    fireEvent.click(row);
+    fireEvent.pointerDown(row, at(100, 200));
+    fireEvent.pointerUp(row, at(100, 200));
+    tap();
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('still opens with a key after a pull', () => {
+    const { drag, open, row } = setUp();
+    drag([100, 200], [180, 200]);
+    fireEvent.click(row, { detail: 0 });
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('takes no notice of a second finger', () => {
+    const { row, at, aside, done } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
+    fireEvent.pointerMove(row, at(170, 200));
+    fireEvent.pointerDown(row, at(300, 205, 'touch', false));
+    fireEvent.pointerMove(row, at(380, 205, 'touch', false));
+    expect(aside()).toBe('60px');
+    fireEvent.pointerUp(row, at(380, 205, 'touch', false));
+    expect(aside()).toBe('60px');
+    fireEvent.pointerUp(row, at(170, 200));
+    expect(aside()).toBe('0px');
+    expect(done).not.toHaveBeenCalled();
   });
 
   it('lets the page scroll, and leaves the edges of the screen to the phone', () => {
@@ -250,6 +288,56 @@ describe('harvest amounts', () => {
     expect(screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' }).value).toBe(
       '750',
     );
+  });
+
+  it('takes any number, and shows one that is not on the strip', () => {
+    const change = vi.fn();
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 37 }} onChange={change} />);
+    const any = screen.getByLabelText<HTMLInputElement>('Another number', { selector: 'input' });
+    expect(any.value).toBe('37');
+    fireEvent.click(screen.getByRole('button', { name: 'More: Another number' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'count', n: 38 });
+  });
+
+  it('keeps the answer when a field that is not in use is left empty', () => {
+    const change = vi.fn();
+    render(<HarvestAmount value={bowl} onChange={change} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Count or weigh it' }));
+    const weight = screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' });
+    fireEvent.focus(weight);
+    fireEvent.change(weight, { target: { value: '' } });
+    fireEvent.blur(weight);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('comes to nothing at zero', () => {
+    expect(isNoAmount({ kind: 'count', n: 0 })).toBe(true);
+    expect(isNoAmount({ kind: 'g', g: 0 })).toBe(true);
+    expect(isNoAmount({ kind: 'g', g: 50 })).toBe(false);
+    expect(isNoAmount(bowl)).toBe(false);
+  });
+});
+
+describe('what few people need', () => {
+  it('waits behind a button, and a key goes on from there', () => {
+    render(<More label="Weigh it">A scale</More>);
+    expect(screen.queryByText('A scale')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Weigh it' }));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('A scale'));
+  });
+
+  it('stays open once it was, and does not take the focus for that', () => {
+    const { rerender } = render(<More label="Weigh it">A scale</More>);
+    for (const isOpen of [true, false]) {
+      rerender(
+        <More label="Weigh it" isOpen={isOpen}>
+          A scale
+        </More>,
+      );
+      expect(screen.getByText('A scale')).toBeTruthy();
+    }
+    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -543,6 +631,12 @@ describe('balance bars', () => {
     expect(widths(container)).toEqual(['25%', '100%', '0%']);
   });
 
+  it('do not pretend to be more exact than a rain gauge', () => {
+    const rain = [{ label: 'Rain', value: 0.1 + 0.2, look: 'water' }] as const;
+    render(<BalanceBars label="Last 7 days" unit="mm" bars={rain} />);
+    expect(screen.getByRole('listitem').textContent).toBe('0.3 mmRain');
+  });
+
   it('stand when there is nothing to show', () => {
     const nothing = [{ label: 'Rain', value: 0, look: 'water' }] as const;
     const { container } = render(<BalanceBars label="Last 7 days" unit="mm" bars={nothing} />);
@@ -575,9 +669,43 @@ describe('date dots', () => {
     );
   });
 
+  it('do not count a date that matters among the years', () => {
+    const marks = [{ date: '2026-05-20', label: 'Yours' }];
+    const words = (dates: string[]) => {
+      const { unmount } = render(<DateDots label="Last frost" dates={dates} marks={marks} />);
+      const said = screen.getByRole('img').getAttribute('aria-label');
+      unmount();
+      return said;
+    };
+    expect(words(['2026-04-02', '2026-04-20'])).toBe(
+      'Last frost in 2 past years, from 2 to 20 Apr. Yours 20 May.',
+    );
+    expect(words(['2026-04-02'])).toBe('Last frost in 1 past year, on 2 Apr. Yours 20 May.');
+    expect(words([])).toBe('Last frost: no years on record. Yours 20 May.');
+  });
+
   it('draw nothing without a date', () => {
     const { container } = render(<DateDots label="Last frost" dates={[]} marks={[]} />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('fly their flags away from the poles of the flags above', () => {
+    // Spring: there is room on the left of all, so the latest is on top.
+    expect(flyFlags([0.5, 0.8])).toEqual([
+      { n: 1, isLeft: true },
+      { n: 0, isLeft: true },
+    ]);
+    // Autumn: the first is close to the edge.
+    expect(flyFlags([0.55, 0.1])).toEqual([
+      { n: 1, isLeft: false },
+      { n: 0, isLeft: false },
+    ]);
+    // Far apart, each one flies towards the middle.
+    expect(flyFlags([0.1, 0.9])).toEqual([
+      { n: 1, isLeft: true },
+      { n: 0, isLeft: false },
+    ]);
+    expect(flyFlags([])).toEqual([]);
   });
 });
 

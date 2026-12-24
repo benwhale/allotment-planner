@@ -36,7 +36,9 @@ export function BalanceBars({
       {bars.map(({ label: name, value, look }) => (
         <li key={name} className="col-span-2 grid grid-cols-subgrid items-start">
           <span className="text-right whitespace-nowrap">
-            <span className="font-display text-heading">{value}</span>{' '}
+            <span className="font-display text-heading">
+              {value.toLocaleString('en-GB', { maximumFractionDigits: 1 })}
+            </span>{' '}
             <span className="text-small font-semibold">{unit}</span>
           </span>
           <span>

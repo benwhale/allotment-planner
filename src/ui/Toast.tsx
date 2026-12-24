@@ -77,7 +77,7 @@ function Toasts() {
             <Base.Title className="font-sans text-body font-semibold" />
             <Base.Description className="text-small" />
           </div>
-          <div className="-ml-3 flex">
+          <div className="-ml-3 flex gap-3">
             {toast.data?.actions.map(({ label, run }) => (
               <button
                 key={label}
