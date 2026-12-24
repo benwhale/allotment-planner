@@ -104,7 +104,7 @@ The frontend-design skill's advice is to take the look from the subject's own ma
 
 | Artefact | What it is | What the app takes from it |
 |---|---|---|
-| **The cropping plan** | The Ministry of Agriculture's "Dig for Victory" Leaflet No. 1 showed how to set out a ten-rod plot, with a planting table, periods of use and a simple rotation `[V]` <https://foodmuseum.org.uk/ehive/834012>, <https://www.bhaf.org.uk/content/advice/gardening-advice-a-z/dig-for-victory>. A separate coloured cropping chart was also issued `[P]` (a parliamentary answer of 1941, read only as a search summary). This app is that plan made live | The map as a ruled plan: square beds with a key line, rows drawn as drills, a north point and a scale bar, a key above it |
+| **The cropping plan** | The Ministry of Agriculture's "Dig for Victory" Leaflet No. 1 set out how to lay out an allotment or garden over two pages, with a table of what to plant and each crop's period of use `[V]` <https://foodmuseum.org.uk/ehive/834012>. That its plot was ten rods and that a separate coloured cropping chart was issued are from search summaries only `[U]`. This app is that plan made live | The map as a ruled plan: square beds with a key line, rows drawn as drills, a north point and a scale bar, a key above it |
 | **The seed packet** | A picture of the crop, a sturdy name, and the year as twelve boxes marked for sowing and harvest | The month strip; a crop always shown as its own drawing; slab-serif names |
 | **The plant label** | A pointed tag pushed into the soil with a name written on it | Facts about a bed or crop are written on pointed labels; names on the map sit on label plates |
 | **The job list** | A ruled sheet in the shed with boxes to tick | Ruled rows and square tick boxes in place of cards |
@@ -117,7 +117,7 @@ Not verified: the history of the twelve-box sowing calendar on seed packets `[U]
 
 ## 6. What sunlight allows
 
-The evidence was gathered by the requirements thread (research 11, §5.1, to be merged). In brief, with its sources:
+In brief, with the sources:
 
 | Finding | Source |
 |---|---|
@@ -130,10 +130,10 @@ In direct sun every pair of colours is squeezed towards the same small ratio. Wh
 Rules taken from it:
 
 1. White ground and one dark ink. No grey text: a second, softer ink is allowed only above 7 to 1.
-2. Anything that must be seen is at least 2 px thick (3 px in Bright sun).
+2. Anything that must be seen is at least 2 px thick, and rules and outlines go to 3 px in Bright sun.
 3. A state is told by a word, an icon and a shape, and still reads with all colour removed.
 4. No text on a texture, a picture or a pattern. Names on the map sit on a plate.
-5. Facts read at a glance are bold and at least 15 px on a solid or outlined stamp, or 24 px as figures.
+5. Facts read at a glance are bold and at least 15 px beside a solid or outlined stamp, or 24 px as figures.
 6. Yellow has no edge against white (measured: 2.1 to 1), so a yellow block always keeps an ink outline.
 
 ## 7. Typeface tests
@@ -164,12 +164,12 @@ What it takes to get outside the default, in the order it was done here, and wha
 4. **Decide by looking.** Faces were chosen from rendered specimens with real strings, and the concept was drawn, screenshotted at 390 px and corrected from the screenshots several times. Some faults were visible only there: a zero that read as a letter, a bed name hidden by a tree, month letters printed over hatching.
 5. **Put the look where screens cannot avoid it.** Tokens and the UI kit carry it: Tailwind's stock palette, type scale, radii and shadows are cleared, so a screen built from the kit has the look without its author choosing it.
 6. **Test what can be tested.** `tokens.test.ts` holds the inks above 7 to 1, forbids a soft shadow and a hairline stroke, and keeps the concept page's values equal to the tokens. A check of screen code for the refused defaults (emoji, pill shapes, raw colours, capitals) follows with the kit restyle.
-7. **Review by screenshot against a list.** The independent reviewer looks at phone-size screenshots in the three themes and answers the questions in 02 §7, which now include the refused defaults and a colour-removed check.
+7. **Review by screenshot against a list.** The independent reviewer looks at phone-size screenshots in the three themes and answers the questions in 02 §7, which now include the refused defaults and a colour-removed check. It earned its place on this design's own pull request. The first redraw set a state's word inside a solid box, and the reviewer saw that a solid "Water today" then read as a button once colour was removed, so a stamp became a square mark with its word beside it. The same review found the dark theme's blue drop invisible on its light plate (1.7 to 1), which is now a named colour with a test.
 8. **Spend boldness in one place.** The map is the picture. Everything around it is plain, sturdy and quiet.
 
 ## 9. Not verified, and open
 
-- No test here reproduces sunlight. The owner's check outdoors (research 11, QA-36) is the real one, and the Bright sun theme may need its weights and strokes adjusted after it.
+- No test here reproduces sunlight. The owner's check outdoors is the real one, and the Bright sun theme may need its weights and strokes adjusted after it.
 - The lineage of Fira Sans and the glance-legibility studies comparing humanist with grotesque faces are from memory `[U]` and were not used to decide; the tests in §7 were.
 - Whether the moisture colours should run in one direction of lightness (wet darkest to dry palest) is left for the water screens. Today the drop that empties and the outlined or solid stamp carry the order without colour.
 - The map's ground colours (grass, woodchip) are unchanged in this pass. Dry soil and woodchip are close in lightness (measured 1.6 to 1 in the light theme), so a bed's edge must come from its boards and key line, never from its fill.
@@ -177,7 +177,7 @@ What it takes to get outside the default, in the order it was done here, and wha
 
 ## Implications for our design
 
-1. `02-design.md` §5 is rewritten as "Printed Plot": seven rules, new tokens, Besley with Fira Sans, a vocabulary of labels, stamps, blocks and ruled rows, the map direction, and a list of refused defaults with their replacements.
-2. `tokens.css` keeps its names, so that code in flight compiles, and changes its values. New names: `ground`, `wash`, `rule`, `caution`, `on-caution`, `weight-text`, `map-key`, `map-plate`, `map-plate-ink`.
-3. The UI kit is restyled to the vocabulary in its own PR once the shell has merged.
+1. `02-design.md` §5, "Living Plot", is rewritten as print: seven rules, new tokens, Besley with Fira Sans, a vocabulary of labels, stamps, blocks and ruled rows, the map direction, and a list of refused defaults with their replacements.
+2. `tokens.css` keeps its names, so that code in flight compiles, and changes its values. New names: `ground`, `wash`, `rule`, `caution`, `on-caution`, `weight-text`, `map-key`, `map-plate`, `map-plate-ink`, `map-plate-water`.
+3. The UI kit is restyled to the vocabulary as package K1 in `04-build-plan.md`, keeping its component names and props. Until then a screen is judged on what it draws for itself (02 §7).
 4. The reviewer's questions in §7 of the design document gain three: the refused defaults, the colour-removed check and the sun check.

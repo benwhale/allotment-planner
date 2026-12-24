@@ -48,6 +48,17 @@ const textPairs: [string, string][] = [
   ['map-plate-ink', 'map-plate'],
 ];
 
+/**
+ * Marks drawn on a map plate or on its colour: the drop of a quiet state, a root-zone ring on its casing,
+ * the north point, the scale bar and the string line round a chosen bed. A plate is light in every theme,
+ * so the interface's own blue cannot be used on it in the dark theme.
+ */
+const platePairs: [string, string][] = [
+  ['map-plate-water', 'map-plate'],
+  ['map-key', 'map-plate'],
+  ['map-key', 'map-selection'],
+];
+
 /** Words are one ink: there is no grey text, so the secondary ink is held well above the minimum. */
 const inkPairs: [string, string][] = [
   ['ink', 'ground'],
@@ -85,6 +96,18 @@ describe('design tokens', () => {
   ] as const)('%s has no grey text: both inks reach %f:1', (name, minimum) => {
     const t = theme(name);
     const failures = inkPairs
+      .map(([fg, bg]) => ({ fg, bg, ratio: contrast(t[fg] ?? '', t[bg] ?? '') }))
+      .filter((p) => !(p.ratio >= minimum));
+    expect(failures).toEqual([]);
+  });
+
+  it.each([
+    ['light', 4.5],
+    ['dark', 4.5],
+    ['sun', 7],
+  ] as const)('%s marks on a map plate reach %f:1', (name, minimum) => {
+    const t = theme(name);
+    const failures = platePairs
       .map(([fg, bg]) => ({ fg, bg, ratio: contrast(t[fg] ?? '', t[bg] ?? '') }))
       .filter((p) => !(p.ratio >= minimum));
     expect(failures).toEqual([]);

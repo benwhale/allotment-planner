@@ -22,7 +22,7 @@ export function AboutSection() {
         </a>
         .
       </p>
-      <p>Lettering: Fraunces and Figtree (SIL Open Font Licence). Icons: Lucide (ISC).</p>
+      <p>Lettering: Besley and Fira Sans (SIL Open Font Licence). Icons: Lucide (ISC).</p>
       <p className="text-ink-muted">Version {__APP_VERSION__}</p>
     </div>
   );

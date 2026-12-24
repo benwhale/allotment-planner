@@ -29,7 +29,7 @@ This is a personal, phone-first allotment planner built by several AI threads in
 - **World units are integer centimetres.** Dates are `YYYY-MM-DD` strings in the plot's time zone.
 - **Works under any sub-path.** Relative asset URLs and hash routes only.
 - **Tokens only.** No raw colour values or one-off font sizes in features. No SVG `<filter>` in the map scene.
-- **Print, not glass.** The look is flat ink on white (`docs/02-design.md` §5). Build screens from the kit's labels, stamps, blocks, sections and rows. No pills, cards, soft shadows, gradients, grey text, tints as states, emoji, or text on a texture. Before a screen goes up for review, look at its screenshots beside §5.5.
+- **Print, not glass.** The look is flat ink on white (`docs/02-design.md` §5). Build screens from the kit in `src/ui/` and from nothing else. The kit carries the look, and package K1 is redrawing it as labels, stamps, blocks, ruled sections and rows without changing its component names. A screen never draws its own pills, cards, soft shadows, gradients, grey text, tints as states, emoji, or text on a texture. Before a screen goes up for review, look at its screenshots beside §5.5.
 - **Phone first.** Every flow works one-handed at 390 px wide, offline, in light and dark themes, with targets of at least 48 px. Every drag has a button alternative. Nothing is shown by colour alone.
 - **Explain everything.** Recommendations and warnings carry structured reasons that the UI turns into a sentence.
 - **Versions are newer than your training data.** Read the installed package's types or docs instead of guessing an API. Do not add a dependency outside a dedicated PR.

@@ -67,10 +67,12 @@
   --map-hedge: #3e6b3a;
   --map-canopy: #5e9a55;
   --map-shadow: rgb(31 20 10 / 0.28);
-  /* Names on the map sit on a plate, never on soil or grass. The key line edges built things. */
+  /* Names on the map sit on a plate, never on soil or grass. The key line edges built things.
+     `plate-water` is the blue of a drop or a root-zone ring drawn on the plate colour. */
   --map-key: #0e1a14;
   --map-plate: #ffffff;
   --map-plate-ink: #0e1a14;
+  --map-plate-water: #1259b5;
   --map-label: #0e1a14;
   --map-label-halo: #ffffff;
   --map-selection: #ffffff;
@@ -147,6 +149,7 @@
   --map-key: #0b0f0d;
   --map-plate: #eef3ee;
   --map-plate-ink: #0f1512;
+  --map-plate-water: #1b4f96;
   --map-label: #0f1512;
   --map-label-halo: #eef3ee;
   --map-selection: #eef3ee;
@@ -224,6 +227,7 @@
   --map-key: #000000;
   --map-plate: #ffffff;
   --map-plate-ink: #000000;
+  --map-plate-water: #0a3f8a;
   --map-label: #000000;
   --map-label-halo: #ffffff;
   --map-selection: #ffffff;

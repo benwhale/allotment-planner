@@ -41,6 +41,8 @@
   --font-*: initial;
   --font-display: "Besley Variable", Rockwell, Georgia, serif;
   --font-sans: "Fira Sans", system-ui, sans-serif;
+  /* Fira Sans has no 600 and Besley is drawn at 700, so "semibold" is the bold of both faces. */
+  --font-weight-semibold: 700;
 
   --text-*: initial;
   --text-label: 0.875rem;
@@ -100,7 +102,7 @@
 
 @layer base {
   html {
-    background: var(--parchment);
+    background: var(--ground);
     color: var(--ink);
     font-family: "Fira Sans", system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;

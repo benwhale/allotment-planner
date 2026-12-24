@@ -6,6 +6,7 @@ How the work is cut so that independent threads can build in parallel, review ea
 
 ```
 Wave 0   F0 Foundations (three PRs: scaffold, contract, shell and kit)
+         K1 Kit in print (after F0's shell and kit, alongside wave 1)
 
 Wave 1   (parallel; start when F0's contract PR has merged)
          M1 Map core      A1 Plant art      C1 Crop data     D2 Weather + frost
@@ -36,7 +37,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI.
-4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in light and dark for anything visible, and the preview link.
+4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -44,7 +45,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 The owner asked for independent agents to review and merge autonomously.
 
 1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
-2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the five questions in 02 §7 for anything visible; no personal data (site name, coordinates) committed.
+2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
 3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
    - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
    - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
@@ -59,7 +60,7 @@ The owner asked for independent agents to review and merge autonomously.
 
 - Acceptance criteria met and demonstrated.
 - Unit tests for all domain logic; one Playwright path per user-facing flow, on both phone projects.
-- Works offline after first load. Works at 390 px wide, one-handed. Light and dark themes.
+- Works offline after first load. Works at 390 px wide, one-handed. Light, dark and Bright sun themes.
 - Empty, loading and error states exist and say something useful.
 - No new lint or type errors; no `any` without a comment explaining why.
 
@@ -88,6 +89,23 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - The gallery shows every component in all three themes; a Playwright screenshot of it is attached.
 - A stub feature can add a route, a Today card and a bed-sheet section without touching files outside its folder.
 - `CLAUDE.md` commands all work.
+
+### K1. Kit in print (as soon as this design has merged; one thread, the one that owns the look)
+
+**Goal:** the kit draws the look in 02 §5, so that a screen built from it has the look without its author choosing it. Delivers R19 and R20 for everything that is not the map.
+
+**Owns:** how `src/ui/` and `src/app/TabBar.tsx` are drawn. **Needs:** F0 PR 3 and the design in 02 §5, both merged. Component names and props stay as F0 made them, so that no screen has to change to take the new look. A prop is added only where the vocabulary needs one.
+
+**Scope:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks. `SegmentedControl`, and a `Chip` that picks, as the choice strip. `Tag`, and a `Chip` that states a fact, as labels. `StateBadge` with `DropletGauge` as the stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost, the drop that empties) drawn properly in `src/ui/icons/`. `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own once nothing uses them. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to M1 or P1, whichever is open, and K1 supplies the stamp's square as a drawing both can share.
+
+**Acceptance**
+- The gallery at 390 px in the light, dark and Bright sun themes, attached as screenshots and checked by the reviewer against 02 §5.5 line by line.
+- A greyscale screenshot of the gallery in which every stamp can be told from every block, and every chosen item from the ones not chosen.
+- No component in `src/ui/` uses `rounded-full` for anything that is not round, a soft tint as the only sign of a state, or a shadow.
+- A test over `src/features/` and `src/app/` that fails on emoji, raw colour values, capital-letter and letter-spacing utilities, and `rounded-full`.
+- Every screen already on `main` passes its Playwright tests unchanged, with its screenshots attached before and after.
+
+**Until K1 merges**, screens are built from the kit as it stands, and a reviewer judges a screen on what it draws for itself (02 §7). A pill-shaped `Chip`, a tinted `StateBadge` or a rounded `Card` that comes straight from the kit is K1's to fix, in one place. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is a finding.
 
 ---
 

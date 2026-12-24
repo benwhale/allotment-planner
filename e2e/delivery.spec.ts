@@ -12,14 +12,29 @@ test('opens under a sub-path with every asset resolving', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('17px "Fira Sans"'))).toBe(true);
-  expect(await page.evaluate(() => document.fonts.check('700 30px "Besley Variable"'))).toBe(true);
+  // `fonts.check` is true for a family that nobody declared, so look at the faces that loaded.
+  const loaded = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((face) => face.status === 'loaded')
+      .map((face) => face.family.replaceAll('"', '')),
+  );
+  expect(loaded).toContain('Fira Sans');
+  expect(loaded).toContain('Besley Variable');
   expect(failed).toEqual([]);
 });
 
-test('keeps the design concept page reachable', async ({ page }) => {
+test('keeps the design concept page reachable, and it loads nothing from elsewhere', async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(r.url()));
   await page.goto('./design/concept.html');
   await expect(page).toHaveTitle(/design concept/);
+  await page.evaluate(() => document.fonts.ready);
+  const { origin } = new URL(page.url());
+  expect(requested.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual(
+    [],
+  );
 });
 
 test('manifest and icons load', async ({ page, request }) => {
