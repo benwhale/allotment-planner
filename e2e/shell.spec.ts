@@ -36,8 +36,19 @@ async function restingTop(page: Page): Promise<number> {
   return now;
 }
 
+/**
+ * Waits until the sheet has stopped. For the last frame of a movement, WebKit takes the sheet to be
+ * where the movement began, so that a press then lands on the page behind it.
+ */
+const settled = (page: Page) =>
+  sheet(page).evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    await new Promise(requestAnimationFrame);
+  });
+
 /** Drags the sheet by its header: as fast as it goes for a flick, or over some time. */
 async function pull(page: Page, by: number, ms = 0) {
+  await settled(page);
   const box = await sheet(page).boundingBox();
   if (!box) throw new Error('No sheet');
   const [x, y] = [box.x + 120, box.y + 30];
