@@ -105,7 +105,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Scope, first PR:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks, with `tall` on `Button` for the row of main actions. `SegmentedControl` as the choice strip. `Chip` as a small block that is its own switch, and `Tag` as a label. `Stamp`, new, with `StateBadge` and `DropletGauge` as the water stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `TickBox`, new, and `SwitchRow` as a tick box. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState`, `Loading` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost) in `src/ui/icons`, with the drop that empties as plain numbers and a path in `src/ui/icons/drop.ts`, so that the map can draw the same drop on its plates. The line of every icon, ours and Lucide's, set once in `main.tsx`.
 
-**Scope, second PR:** what the shell still draws for itself moves onto the kit: the row of main actions and the "check me" notice in the sheet, the long-press menu, the demo line and the error box. `Notice`, the month strip and the balance bars join the kit when the first screen needs them. Then `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own, and the look test also fails on a soft tint in a screen. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1.
+**Scope, second PR (merged on 24 December):** what the shell still drew for itself moved onto the kit: the row of main actions and the "check me" notice in the sheet, the long-press menu, the demo line and the error box. `Notice`, the month strip and the balance bars join the kit when the first screen needs them. Then `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own, and the look test also fails on a soft tint in a screen. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1.
 
 **Acceptance**
 - The gallery at 390 px in the light, dark and Bright sun themes, attached as screenshots and checked by the reviewer against 02 §5.5 line by line.
@@ -114,7 +114,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - A test over `src/features/` and `src/app/` that fails on emoji, raw colour values, capital-letter and letter-spacing utilities, and `rounded-full`: `src/test/look.test.ts`.
 - Every screen already on `main` passes its Playwright tests unchanged, with its screenshots attached before and after.
 
-**Until the second PR merges**, a tinted box or a grey-outlined button that comes from the shell in `src/app/` is K1's to fix, and is not a finding against a screen. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is.
+A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is a finding against that screen.
 
 ---
 

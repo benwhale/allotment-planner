@@ -36,7 +36,7 @@ export function useAppearance(): void {
     if (!setting) return;
     const root = document.documentElement;
     root.dataset.theme = resolveTheme(setting, systemDark);
-    const colour = getComputedStyle(root).getPropertyValue('--parchment').trim();
+    const colour = getComputedStyle(root).getPropertyValue('--ground').trim();
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', colour);
     try {
       localStorage.setItem(THEME_KEY, setting);

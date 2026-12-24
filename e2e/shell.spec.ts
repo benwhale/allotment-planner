@@ -273,7 +273,7 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await openList(page);
   await openBed(page);
   await expect(page.getByText('Example peek line')).toBeVisible();
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   // Only the first section starts open, and the example's comes after those of the app itself.
   const notes = page.getByRole('button', { name: 'Example notes' });
   await notes.click();
@@ -295,7 +295,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await showExamples(page);
   await openList(page);
   await openBed(page);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.reload();
@@ -370,7 +370,7 @@ test('opens even when the browser never answers about storage', async ({ page })
 test('a backup brings everything back on a new phone', async ({ page, browser, baseURL }) => {
   await openList(page);
   await openBed(page);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await page.getByRole('button', { name: 'It’s right' }).click();
   await expect(page.getByText('Marked as right')).toBeVisible();
   await page.goto('./#/plot');

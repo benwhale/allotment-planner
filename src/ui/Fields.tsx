@@ -159,6 +159,7 @@ export function Stepper({
   max,
   step = 1,
   unit,
+  stacked,
 }: {
   label: string;
   value: number;
@@ -170,6 +171,8 @@ export function Stepper({
   max?: number;
   step?: number;
   unit?: string;
+  /** The label above, and the cells as wide as the column, so that two stand side by side. */
+  stacked?: boolean;
 }) {
   const id = useId();
   /** The number from before the typing began, to go back to when the field is left empty. */
@@ -196,9 +199,11 @@ export function Stepper({
         else if (earlier.current !== null) onChange(earlier.current);
         earlier.current = null;
       }}
-      className="flex min-h-12 items-center justify-between gap-3"
+      className={
+        stacked ? 'flex min-w-0 flex-col gap-1' : 'flex min-h-12 items-center justify-between gap-3'
+      }
     >
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className={cn('font-semibold', stacked && 'text-small')}>
         {label}
         {unit && <span className="font-normal text-ink-muted"> ({unit})</span>}
       </label>
@@ -214,7 +219,10 @@ export function Stepper({
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
           enterKeyHint="done"
-          className="h-12 w-14 bg-transparent text-center text-body font-semibold"
+          className={cn(
+            'h-12 bg-transparent text-center text-body font-semibold',
+            stacked ? 'min-w-0 flex-1' : 'w-14',
+          )}
         />
         <NumberField.Increment
           className={cn(button, 'rounded-r-tag border-l-(length:--stroke)')}

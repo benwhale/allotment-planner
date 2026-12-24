@@ -5,6 +5,7 @@ import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize, plural } from '@/ui/format';
+import { SaveBar } from '@/ui/SaveBar';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
 import type { Grown } from '../model/grown';
@@ -32,7 +33,6 @@ import { previewOf, usePreview } from '../preview';
 import { replan, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
 import { DateChain } from './DateChain';
-import { SaveBar } from './SaveBar';
 import { VarietyPicker } from './VarietyPicker';
 import { MethodField, WhenFields } from './WhenFields';
 

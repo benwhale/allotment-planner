@@ -66,24 +66,25 @@ describe('screens draw nothing of their own', () => {
   });
 });
 
-describe('the kit is print, not glass', () => {
+describe('it is print, not glass, in the kit and wherever it is used', () => {
   const kit = ['ui/'];
+  const drawn = files.filter(
+    (f) => /\.tsx$/.test(f.path) && [...kit, ...screens].some((dir) => f.path.startsWith(dir)),
+  );
 
   it('nothing pill-shaped', () => {
     expect(lines(kit, /\brounded(?:-[a-z]{1,2})?-full\b/)).toEqual([]);
   });
 
   it('no tint stands for a state', () => {
-    const tsx = files.filter((f) => f.path.startsWith('ui/') && f.path.endsWith('.tsx'));
-    const tinted = tsx.filter((f) => /\b(?:leaf|water|amber|alert)-soft\b/.test(f.text));
+    const tinted = drawn.filter((f) => /\b(?:leaf|water|amber|alert)-soft\b/.test(f.text));
     expect(tinted.map((f) => f.path)).toEqual([]);
   });
 
   it('no shadow but the hard rule along the top of a sheet', () => {
-    const tsx = files.filter((f) => f.path.startsWith('ui/') && f.path.endsWith('.tsx'));
     // `shadow-card`, and values made on the spot: `shadow-[…]` and `shadow-(…)`.
     const shadow = /(?<=["'`\s:])(?:drop-)?shadow-(?:\[[^\]]*\]|\([^)]*\)|[\w-]+)/g;
-    const shadows = tsx.flatMap((f) => [...f.text.matchAll(shadow)].map(([found]) => found));
+    const shadows = drawn.flatMap((f) => [...f.text.matchAll(shadow)].map(([found]) => found));
     expect(
       [...new Set(shadows)].filter((s) => s !== 'shadow-sheet' && s !== 'shadow-none'),
     ).toEqual([]);

@@ -218,7 +218,7 @@ test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
   await expect(page).toHaveURL(/#\/plot\/bed\//);
   await expect(bed(page, 'Bed 8')).toHaveAttribute('aria-pressed', 'true');
   await sheetAtRest(page);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   const selected = await settled(bed(page, 'Bed 8'));
   expect(selected.y + selected.height).toBeLessThanOrEqual((await boxOf(sheet(page))).y);
@@ -539,7 +539,7 @@ test('the map shows how far the roots of a tree reach, and so does a bed they dr
   await bed(page, 'Apple tree').press('Enter');
   await expect(sheet(page).getByText(/^Drinks from /)).toBeVisible();
   expect(await rings()).toBe(1);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   await expect(sheet(page).getByRole('heading', { level: 3, name: /roots/i })).toHaveCount(1);
   await sheet(page)

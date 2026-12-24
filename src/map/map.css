@@ -8,7 +8,7 @@
   .map-root {
     position: relative;
     overflow: clip;
-    background: var(--parchment);
+    background: var(--ground);
     isolation: isolate;
   }
 
