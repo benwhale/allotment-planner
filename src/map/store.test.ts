@@ -41,6 +41,7 @@ describe('map store', () => {
 
   it('zooms about the middle of what can be seen, and adds up quick presses', () => {
     const store = ready();
+    store.getState().setTurn(90);
     store.getState().setInsets('sheet', { bottom: 300 });
     const middle = store.getState().centre();
     const before = store.getState().camera.zoom;
@@ -74,6 +75,87 @@ describe('map store', () => {
     getState().reveal(bed);
     expect(getState().camera).not.toBe(camera);
     expect(getState().toScreen(at).y).toBeLessThan(300);
+  });
+
+  it('keeps the plot at its size while the sheet is open, and puts it back when it closes', () => {
+    const { getState } = ready();
+    getState().setTurn(90); // now its height fills the screen
+    getState().setInsets('controls', { bottom: 60 });
+    const home = getState().camera;
+    getState().setInsets('sheet', { bottom: 300 });
+    expect(getState().camera).toEqual(home);
+
+    // What is chosen is under the sheet, so the map moves aside for it, but no further.
+    const chosen: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
+    getState().reveal(chosen);
+    expect(getState().camera.zoom).toBe(home.zoom);
+    expect(getState().camera.y).toBeGreaterThan(home.y);
+    expect(getState().toScreen({ x: 1400, y: 60 }).y).toBeLessThanOrEqual(300);
+
+    getState().setInsets('sheet', { bottom: 0 });
+    expect(getState().camera).toEqual(home);
+  });
+
+  it('does the same for a panel that takes some of the width beside the map', () => {
+    const { getState } = ready();
+    getState().setViewport(1100, 700);
+    const home = getState().camera;
+    getState().setViewport(716, 700, 384);
+    expect(getState().camera).toEqual(home);
+    // What is chosen is where the panel is now, so the map moves aside for it, at the same size.
+    const bed: Shape = { type: 'rect', x: 1300, y: 300, w: 120, h: 200 };
+    getState().reveal(bed);
+    expect(getState().camera.zoom).toBe(home.zoom);
+    expect(getState().toScreen({ x: 1420, y: 500 }).x).toBeLessThanOrEqual(716);
+    getState().setViewport(1100, 700, 0);
+    expect(getState().camera).toEqual(home);
+    // The button shows all of it in the part that is left.
+    getState().setViewport(716, 700, 384);
+    getState().fit();
+    expect(getState().camera).toEqual(fitOf({ getState } as ReturnType<typeof ready>));
+  });
+
+  it('leaves a map that the user has placed where it is when a panel opens or closes', () => {
+    const { getState } = ready();
+    getState().setViewport(1100, 700);
+    getState().zoomBy(2);
+    const placed = getState().camera;
+    getState().setViewport(716, 700, 384);
+    expect(getState().camera).toBe(placed);
+    getState().setViewport(1100, 700);
+    expect(getState().camera).toBe(placed);
+  });
+
+  it('shows the whole plot above the sheet when that is asked for', () => {
+    const { getState } = ready();
+    getState().setTurn(90);
+    const home = getState().camera;
+    getState().setInsets('sheet', { bottom: 300 });
+    getState().fit();
+    expect(getState().camera.zoom).toBeLessThan(home.zoom * 0.7);
+    expect(getState().toScreen({ x: 1500, y: 0 }).y).toBeLessThanOrEqual(300);
+    getState().goHome();
+    expect(getState().camera).toEqual(home);
+    // Close to a bed is where the user went, so a sheet that closes changes nothing.
+    getState().reveal({ type: 'rect', x: 1100, y: 0, w: 300, h: 120 }, { zoom: true });
+    const { camera } = getState();
+    getState().setInsets('sheet', null);
+    expect(getState().camera).toBe(camera);
+  });
+
+  it('turns about the middle of what is in view, or fits the plot again if it was fitted', () => {
+    const { getState } = ready();
+    getState().zoomBy(3);
+    const [{ zoom }, middle] = [getState().camera, getState().centre()];
+    for (const turn of [90, 180, 270, 0] as const) {
+      getState().setTurn(turn);
+      expect(getState().camera.zoom).toBe(zoom);
+      expect(getState().centre().x).toBeCloseTo(middle.x);
+      expect(getState().centre().y).toBeCloseTo(middle.y);
+    }
+    getState().fit();
+    getState().setTurn(90);
+    expect(getState().camera).toEqual(fitCamera({ ...getState() }));
   });
 
   it('converts between screen and plot on a turned map', () => {

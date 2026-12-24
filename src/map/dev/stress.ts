@@ -66,8 +66,10 @@ export function stressScene(): {
       positions: Array.from({ length: count }, (_, n) => ({
         x: 28 + (n % 3) * 37,
         y: 26 + Math.floor(n / 3) * 48,
+        row: Math.floor(n / 3),
       })),
       plantCm: 36,
+      spreadCm: 36,
       stage: 3,
       seed: i,
     };

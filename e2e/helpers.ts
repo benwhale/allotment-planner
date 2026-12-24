@@ -29,6 +29,29 @@ export const sheetAtRest = (page: Page) =>
     }
   });
 
+/**
+ * Waits until the map stands still, at a zoom if one is given, and its names and plants have been
+ * drawn for that zoom, however long that takes: React does it bit by bit once the map has come to
+ * rest. Tells the zoom.
+ */
+export async function mapAtRest(page: Page, zoom?: number): Promise<number> {
+  // Names are measured and placed again when the font of the app has come.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  });
+  const found = await page.waitForFunction((wanted) => {
+    const paper = document.querySelector<HTMLElement>('.map-paper');
+    const read = (selector: string, value: RegExp) =>
+      Number(paper?.querySelector(selector)?.getAttribute('transform')?.match(value)?.[1]);
+    const zoom = read('svg > g', /matrix\(([\d.]+)/);
+    const isDrawn = Math.abs(zoom * read('.map-label', /scale\(([\d.]+)\)/) - 1) < 0.01;
+    const isThere = wanted === undefined || Math.abs(zoom / wanted - 1) < 0.01;
+    return paper?.style.transform === 'none' && isDrawn && isThere && zoom;
+  }, zoom);
+  return Number(await found.jsonValue());
+}
+
 /** Opens a bed from the list, and waits for its sheet to come up. */
 export async function openBed(page: Page, n = 0): Promise<void> {
   await beds(page).nth(n).click();

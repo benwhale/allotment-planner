@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mapAtRest } from './helpers';
 
 test.use({ reducedMotion: 'no-preference' });
 
@@ -94,8 +95,9 @@ for (const gesture of ['pan', 'pinch'] as const) {
     await expect(page.getByRole('button', { name: /^Bed 1\b/ })).toBeAttached();
     // Close enough for the plants to be drawn as plants.
     await page.locator('.map-surface').focus();
+    const whole = await mapAtRest(page);
     for (let i = 0; i < 4; i++) await page.keyboard.press('+');
-    await page.waitForTimeout(500);
+    await mapAtRest(page, whole * 1.4 ** 4);
     const devtools = await page.context().newCDPSession(page);
     await devtools.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 

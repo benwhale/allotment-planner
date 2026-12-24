@@ -30,7 +30,6 @@ export const outlines: MapLayer = {
   order: 10,
   label: 'New planting',
   kind: 'always',
-  fadesPlot: false,
   useNodes: () => {
     const preview = usePreview((s) => s.preview);
     return useMemo(
