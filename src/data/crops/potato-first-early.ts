@@ -103,7 +103,7 @@ export default {
     { id: 'foremost', name: 'Foremost', type: 'White, waxy', agm: true },
   ],
   notes:
-    'Lifted before blight usually arrives, which frees the bed in time for leeks, winter brassicas or French beans.',
+    'Lifted before blight usually arrives, which frees the bed in time for leeks, winter brassicas or French beans. Throw away any tubers that have turned green, because they are poisonous.',
   sources: ['https://www.rhs.org.uk/vegetables/potatoes/grow-your-own'],
   quality: 'reviewed',
 } satisfies Crop;

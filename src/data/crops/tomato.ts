@@ -2,7 +2,7 @@ import type { Crop } from '../../domain/types';
 
 export default {
   id: 'tomato',
-  name: 'Tomato',
+  name: 'Tomato, outdoor',
   aliases: ['tomatoes', 'outdoor tomato', 'cherry tomato', 'beefsteak'],
   binomial: 'Solanum lycopersicum',
   family: 'solanaceae',

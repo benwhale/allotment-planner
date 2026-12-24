@@ -20,7 +20,7 @@ export default {
       sowWeeks: [1, 14],
       depthCm: 2,
       germinationDays: [5, 14],
-      lastSowDate: '08-25',
+      lastSowDate: '07-31',
       frostShift: 'with-frost',
     },
   ],

@@ -2,7 +2,7 @@ import type { Crop } from '../../domain/types';
 
 export default {
   id: 'outdoor-cucumber',
-  name: 'Outdoor cucumber',
+  name: 'Cucumber, outdoor',
   aliases: ['cucumber', 'cucumbers', 'ridge cucumber', 'gherkin', 'gherkins', 'cornichon'],
   binomial: 'Cucumis sativus',
   family: 'cucurbitaceae',

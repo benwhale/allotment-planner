@@ -221,7 +221,7 @@ export default {
     },
   ],
   notes:
-    'These take the most room and are the ones to store. Keep them in paper or hessian sacks somewhere dark, cool and frost-free. Blight is the main risk, so choose a resistant variety if it comes to your site every year.',
+    'These take the most room and are the ones to store. Keep them in paper or hessian sacks somewhere dark, cool and frost-free. Blight is the main risk, so choose a resistant variety if it comes to your site every year. Light turns tubers green and poisonous, so throw those away.',
   sources: [
     'https://www.rhs.org.uk/vegetables/potatoes/grow-your-own',
     'https://www.rhs.org.uk/disease/potato-blight',

@@ -2,7 +2,7 @@ import type { Crop } from '../../domain/types';
 
 export default {
   id: 'greenhouse-cucumber',
-  name: 'Cucumber, under glass',
+  name: 'Cucumber, greenhouse',
   aliases: [
     'greenhouse cucumber',
     'indoor cucumber',

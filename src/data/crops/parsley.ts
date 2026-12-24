@@ -57,7 +57,7 @@ export default {
   maturityFrom: 'sow',
   harvest: {
     style: 'cut-and-come-again',
-    durationDays: 240,
+    durationDays: 195,
     pickEveryDays: 14,
     keepsDays: 21,
     endsWith: ['bolting'],

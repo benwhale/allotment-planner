@@ -190,7 +190,7 @@ export default {
     },
   ],
   notes:
-    'Bigger crops than first earlies, and most years they are up before blight takes hold. Lift only what you need for a week or so, because they do not store like maincrops.',
+    'Bigger crops than first earlies, and most years they are up before blight takes hold. Lift only what you need for a week or so, because they do not store like maincrops. Throw away any that have turned green, because they are poisonous.',
   sources: [
     'https://www.rhs.org.uk/vegetables/potatoes/grow-your-own',
     'https://www.kingsseeds.com/35006-potatoes-charlotte-salad-2-5kg',

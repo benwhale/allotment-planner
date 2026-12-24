@@ -158,7 +158,7 @@ export default {
     },
   ],
   notes:
-    'It runs to seed if it gets cold, dry, crowded or moved roughly, or when it is sown before the longest day. Sowings made around midsummer are the safest. A good second crop after early potatoes, peas or garlic.',
+    'It runs to seed if it gets cold, dry, crowded or moved roughly. Sowings from midsummer on are the safest, so choose a bolt-resistant variety for May and early June. A good second crop after early potatoes, peas or garlic.',
   sources: [
     'https://www.rhs.org.uk/vegetables/florence-fennel/grow-your-own',
     'https://www.kingsseeds.com/12206-Fennel-Rondo-F1',
