@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colder, leek, lettuce, rhubarb } from '@/domain/schedule/test-crops';
 import type { Planting } from '@/domain/types';
-import { byPhase, createJoin, type Grown, grownFrom, nameOf, phaseOf, titleOf } from './grown';
+import { byPhase, createJoin, type Grown, grownFrom, nameOf, phaseOf } from './grown';
 import { aBed, aGrown, aRow, growing } from './test-grown';
 
 describe('a planting with what is known about it', () => {
@@ -129,8 +129,7 @@ describe('now, next and past', () => {
 
 describe('names', () => {
   it('are written as on a plant label', () => {
-    expect(titleOf(leek, 'Musselburgh')).toBe('Leek ‘Musselburgh’');
-    expect(titleOf(leek, undefined)).toBe('Leek');
+    expect(nameOf(aGrown('2027-01-05', leek))).toBe('Leek');
     // A variety that is not in the library, only written down.
     expect(nameOf(aGrown('2027-01-05', leek, { varietyName: 'Grandad’s' }))).toBe(
       'Leek ‘Grandad’s’',

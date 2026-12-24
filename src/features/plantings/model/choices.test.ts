@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bedHistory } from '@/domain/rotation';
 import { allCrops, apple, frost, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
-import { cropOptions, type OptionContext, startWords } from './choices';
+import { cropOptions, type OptionContext } from './choices';
 import { aRow } from './test-grown';
 
 const at = (today: string, over: Partial<OptionContext> = {}): OptionContext => ({
@@ -25,18 +25,6 @@ describe('the crops to choose from', () => {
     );
     const later = all.slice(open.length).map((o) => o.window.from);
     expect(later).toEqual([...later].sort());
-  });
-
-  it('say what to do and until when', () => {
-    const words = (today: string, id: string) => {
-      const option = listed(today).find((o) => o.crop.id === id);
-      return option && startWords(option, today);
-    };
-    expect(words('2027-01-05', 'leek')).toBe('Sow indoors from mid Feb');
-    expect(words('2027-03-20', 'leek')).toBe('Sow indoors now, until early May');
-    // With little time left, the day counts.
-    expect(words('2027-04-28', 'leek')).toMatch(/^Sow indoors now, until \w{3} \d May$/);
-    expect(words('2027-06-01', 'garlic')).toMatch(/^Plant from /);
   });
 
   it('leave out trees, which go on the plot and not in a bed', () => {

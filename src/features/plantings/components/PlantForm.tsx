@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { saved } from '@/app/shell';
 import { useSetting } from '@/db';
 import { cropNoun, firstStage } from '@/domain/schedule';
 import type { Bed, Crop, CropMethod } from '@/domain/types';
@@ -26,7 +27,6 @@ import { savePlantings, type VarietyChoice } from '../writes';
 import { AdviceList } from './AdviceList';
 import { DateChain } from './DateChain';
 import { SaveBar } from './SaveBar';
-import { saved } from './use-step';
 import { VarietyPicker } from './VarietyPicker';
 
 /** What the user has set. All else stays as it is proposed. */
