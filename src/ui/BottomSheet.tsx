@@ -119,7 +119,7 @@ function SidePanel(props: BottomSheetProps) {
       ref={panel}
       tabIndex={-1}
       aria-label={title}
-      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-line bg-surface px-5 pt-4 pb-8 outline-none"
+      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface px-5 pt-4 pb-8 outline-none"
     >
       <Heading title={<h2 className="text-heading">{title}</h2>} peek={peek} onClose={onClose} />
       <div className="mt-4">{children}</div>
@@ -228,10 +228,7 @@ function PhoneSheet({
                 data-header
                 className="shrink-0 px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
               >
-                <span
-                  aria-hidden
-                  className="absolute inset-x-0 top-2.5 mx-auto h-1 w-10 rounded-full bg-control-line opacity-60"
-                />
+                <span aria-hidden className="absolute inset-x-0 top-2 mx-auto h-1.5 w-11 bg-ink" />
                 <Heading
                   title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
                   peek={peek}

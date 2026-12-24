@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** An empty screen still does a job: say what will be here and offer the next step. */
+/** An empty screen still does a job: one sentence on what will be here, and one block to start. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -14,24 +14,22 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <span className="flex size-16 items-center justify-center rounded-full bg-leaf-soft text-leaf">
-        <Icon aria-hidden className="size-8" />
-      </span>
+    <div className="flex flex-col items-start gap-3 py-8">
+      <Icon aria-hidden className="size-8" />
       <h2 className="text-heading">{title}</h2>
-      {children && <div className="max-w-sm text-ink-muted">{children}</div>}
+      {children && <div className="max-w-sm">{children}</div>}
       {action}
     </div>
   );
 }
 
-/** Holds the place of content that is still loading. */
+/** Holds the place of content that is still loading. Dashed, as everything not yet real is. */
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" className="flex flex-col gap-3 py-2">
       <span className="sr-only">{label}</span>
-      <span className="h-20 animate-pulse rounded-card bg-line opacity-60" />
-      <span className="h-20 animate-pulse rounded-card bg-line opacity-40" />
+      <span className="h-14 border-(length:--stroke) border-dashed border-line" />
+      <span className="h-14 border-(length:--stroke) border-dashed border-line" />
     </div>
   );
 }

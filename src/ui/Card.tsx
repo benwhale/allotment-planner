@@ -3,6 +3,10 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
 
+/**
+ * A group on a screen. It starts under an ink rule with its heading, and has no box, no fill and
+ * no shadow: ruled, not boxed.
+ */
 export function Card({
   title,
   aside,
@@ -10,21 +14,16 @@ export function Card({
   className,
 }: {
   title?: ReactNode;
-  /** Sits opposite the title: a count, a badge or a small button. */
+  /** Sits opposite the title: a count, a stamp or a small button. */
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        'rounded-card border-(length:--stroke) border-line bg-surface p-4 shadow-card',
-        className,
-      )}
-    >
+    <section className={cn('border-t-(length:--stroke) border-rule pt-3', className)}>
       {(title || aside) && (
         <header className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-lead">{title}</h2>
+          <h2 className="text-heading">{title}</h2>
           {aside}
         </header>
       )}
@@ -33,7 +32,7 @@ export function Card({
   );
 }
 
-/** A list of rows with hairlines between them. */
+/** A list of rows with a line between them. */
 export function List({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <ul aria-label={label} className="divide-y divide-line">
@@ -46,7 +45,7 @@ export interface ListRowProps {
   title: ReactNode;
   detail?: ReactNode;
   icon?: LucideIcon;
-  /** Shown at the end of the row, outside its tap area. */
+  /** Shown at the end of the row, outside its tap area: a figure, or a stamp. */
   aside?: ReactNode;
   onSelect?: () => void;
 }
@@ -55,7 +54,7 @@ export interface ListRowProps {
 export function ListRow({ title, detail, icon: Icon, aside, onSelect }: ListRowProps) {
   const body = (
     <>
-      {Icon && <Icon aria-hidden className="size-6 shrink-0 text-leaf" />}
+      {Icon && <Icon aria-hidden className="size-6 shrink-0" />}
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {detail && <span className="block text-small text-ink-muted">{detail}</span>}
@@ -68,10 +67,10 @@ export function ListRow({ title, detail, icon: Icon, aside, onSelect }: ListRowP
         <button
           type="button"
           onClick={onSelect}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left active:bg-wash"
         >
           {body}
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-muted" />
+          <ChevronRight aria-hidden className="size-5 shrink-0" />
         </button>
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-3 py-2">{body}</div>

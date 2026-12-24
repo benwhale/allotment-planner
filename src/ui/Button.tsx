@@ -4,12 +4,21 @@ import { cn } from './cn';
 
 type Variant = 'primary' | 'water' | 'secondary' | 'quiet' | 'destructive';
 
+/** Pressing a block inks it, the same reversal that marks a choice. */
+export const inkWhenPressed =
+  'enabled:active:border-ink enabled:active:bg-ink enabled:active:text-ground';
+
+/** What cannot be pressed yet is dashed and empty. Nothing is faded. */
+const dashedWhenDisabled =
+  'disabled:border-dashed disabled:border-control-line disabled:bg-surface disabled:text-ink-muted';
+
 const looks: Record<Variant, string> = {
-  primary: 'bg-leaf text-on-leaf',
-  water: 'bg-water text-on-water',
-  secondary: 'border-(length:--stroke) border-control-line bg-surface text-ink',
-  quiet: 'text-leaf',
-  destructive: 'bg-alert text-on-alert',
+  primary: cn('border-leaf bg-leaf text-on-leaf', dashedWhenDisabled),
+  water: cn('border-water bg-water text-on-water', dashedWhenDisabled),
+  secondary: cn('border-control-line bg-surface text-ink', dashedWhenDisabled),
+  quiet:
+    'border-transparent text-ink underline decoration-(length:--stroke) underline-offset-4 disabled:text-ink-muted disabled:no-underline',
+  destructive: cn('border-alert bg-surface text-alert', dashedWhenDisabled),
 };
 
 export interface ButtonProps extends ComponentProps<'button'> {
@@ -17,14 +26,20 @@ export interface ButtonProps extends ComponentProps<'button'> {
   icon?: LucideIcon;
   /** Fills the width of its container. */
   block?: boolean;
+  /** 64 px high with the icon above the word: the row of main actions on a sheet. */
+  tall?: boolean;
   children: ReactNode;
 }
 
-/** Labels are verbs: "Water all", "Save a backup". */
+/**
+ * An action is a block, with its word inside it. Green is "do this", blue is water, and the rest
+ * are outlined. Labels are verbs: "Water all", "Save a backup".
+ */
 export function Button({
   variant = 'primary',
   icon: Icon,
   block,
+  tall,
   className,
   children,
   type = 'button',
@@ -34,15 +49,16 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-4 text-body font-semibold',
-        'transition-[opacity,scale] duration-150 ease-ui active:scale-[0.98] disabled:opacity-50',
+        'inline-flex items-center justify-center rounded-control border-(length:--stroke) font-semibold',
+        tall ? 'min-h-16 flex-col gap-1 px-2 text-small' : 'min-h-12 gap-2 px-4 text-body',
         looks[variant],
+        inkWhenPressed,
         block && 'w-full',
         className,
       )}
       {...props}
     >
-      {Icon && <Icon aria-hidden className="size-5 shrink-0" />}
+      {Icon && <Icon aria-hidden className="size-6 shrink-0" />}
       {children}
     </button>
   );
@@ -52,7 +68,7 @@ export interface IconButtonProps extends Omit<ComponentProps<'button'>, 'childre
   icon: LucideIcon;
   /** Read aloud, and shown as a tooltip by desktop browsers. */
   label: string;
-  /** A filled background, for buttons that float over the map. */
+  /** A white block with an outline, for buttons that sit over the map. */
   raised?: boolean;
 }
 
@@ -70,8 +86,10 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-12 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-40',
-        raised && 'border-(length:--stroke) border-line bg-surface shadow-card',
+        'inline-flex size-12 shrink-0 items-center justify-center rounded-control border-(length:--stroke) text-ink',
+        raised ? 'border-control-line bg-surface' : 'border-transparent',
+        dashedWhenDisabled,
+        inkWhenPressed,
         className,
       )}
       {...props}
