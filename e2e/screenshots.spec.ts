@@ -6,6 +6,9 @@ const screens = [
   { name: 'plot', path: './#/plot' },
   { name: 'plot-list', path: './#/plot', list: true },
   { name: 'sheet', path: './#/plot', sheet: true },
+  // What is chosen must show on every ground: a tree over soil and grass, a hedge at the plot's edge.
+  { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
+  { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
   { name: 'plan', path: './#/plan' },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
@@ -15,12 +18,16 @@ test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
 const themes = ['light', 'dark', 'sun'];
 
-for (const { name, path, list, sheet, fullPage } of screens) {
+for (const { name, path, list, sheet, select, fullPage } of screens) {
   test(`screenshots of ${name}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     if (list) await page.getByRole('button', { name: 'Show as a list' }).click();
+    if (select) {
+      await page.getByRole('button', { name: select }).press('Enter');
+      await page.waitForTimeout(400);
+    }
     if (sheet) {
       await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
       await page.getByRole('button', { name: 'Show more' }).click();

@@ -1,5 +1,8 @@
-import '@fontsource-variable/figtree/wght.css';
-import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/besley/wght.css';
+import '@fontsource/fira-sans/400.css';
+import '@fontsource/fira-sans/400-italic.css';
+import '@fontsource/fira-sans/500.css';
+import '@fontsource/fira-sans/700.css';
 import './ui/index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

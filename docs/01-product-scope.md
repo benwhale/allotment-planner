@@ -30,7 +30,7 @@ These settle arguments during the build. When two conflict, the earlier one wins
 5. **Plans re-flow from what actually happened.** Logging "sown today" moves every later date. The app never leaves the user "behind".
 6. **Short lists.** Today shows a handful of jobs that matter, each with a reason, each can be done, snoozed or dismissed. No "100 things this month".
 7. **Defaults everywhere, all editable.** Adding a crop asks only "what" and "where". Everything else is pre-filled and overridable.
-8. **The map is the reward.** The plot should look like a hand-painted miniature of the real place, reflecting season, weather and time of day, without ever sacrificing accuracy or speed.
+8. **The map is the reward.** The plot should look like a finely printed plan of the real place that happens to be alive, reflecting season, weather and time of day, without ever sacrificing accuracy or speed.
 9. **UK by default.** Metric units, UK crop names and varieties, UK pests, UK frost behaviour.
 10. **Honest about uncertainty.** Say "about". Show ranges for frost dates. Mark crop data that has not been reviewed.
 
@@ -58,7 +58,7 @@ Every item in the owner's brief, where it is designed, and which work package bu
 | R16 | Sow indoors, plant out, harden off | Separate tasks in the chain with correct lead times; hardening-off start prompted 10 to 14 days before plant-out | 03 §5.5 | D4, U4 |
 | R17 | When to sow directly | Direct-sow windows gated on soil temperature and frost | 03 §5.5 | D4, D2 |
 | R18 | Last frost predicted | Median and "safe" last frost and first autumn frost computed from 30 years of local history, microclimate nudge, manual override, short-range frost alerts | 03 §5.2 | D2, U4 |
-| R19 | Graphics should be amazing | "Living Plot" art direction: procedural top-down diorama with growth stages, textures, shadows, weather and time-of-day ambience | 02 §5 | A1, P1, X2 |
+| R19 | Graphics should be amazing | "Living Plot" art direction: the plot drawn from above as a printed plan that is alive, in flat inks, with growth stages, printed textures, flat shadows, and weather and time-of-day ambience | 02 §5 | A1, K1, P1, X2 |
 | R20 | Usability superb, best in class | Phone-first IA, View and Edit modes, bottom sheets, quick-log, time scrubber, accessibility and outdoor mode | 02 | all U and P packages, X3 |
 | R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
 | R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
