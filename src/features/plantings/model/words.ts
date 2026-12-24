@@ -1,0 +1,272 @@
+/** Plantings in plain sentences. */
+import { daysBetween, monthOf, yearOf } from '@/domain/dates';
+import { formatAbout, formatDay, formatMonth, formatRange } from '@/domain/reasons/format';
+import {
+  cropCount,
+  cropNoun,
+  harvestWords,
+  isPerennial,
+  methodOf,
+  nextOccurrence,
+  STAGES,
+  stageWords,
+} from '@/domain/schedule';
+import type { Fit } from '@/domain/spacing';
+import type { DateWindow, ISODate, StageKey } from '@/domain/types';
+import { formatLength, type LengthUnit, plural } from '@/ui/format';
+import type { byPhase, Grown } from './grown';
+import type { Neighbour, Proposal, Sowing } from './propose';
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** 'leeks', 'leeks and lettuce', 'leeks, peas and lettuce'. */
+export function listOf(words: readonly string[]): string {
+  const last = words.at(-1) ?? '';
+  return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} and ${last}`;
+}
+
+// ── Dates ────────────────────────────────────────────────────────────────────
+
+/** Without a year, a date is taken to be the nearest one. */
+const needsYear = (date: ISODate, today: ISODate) =>
+  daysBetween(today, date) > 330 || daysBetween(date, today) > 300;
+
+/** 'Thu 14 May', or 'May 2023' when that is long ago or far ahead. */
+export const dayWords = (date: ISODate, today: ISODate): string =>
+  needsYear(date, today) ? `${formatMonth(date).split(' ')[0]} ${yearOf(date)}` : formatDay(date);
+
+/** 'mid Apr', 'mid Apr 2029' */
+export const aboutWords = (date: ISODate, today: ISODate): string =>
+  `${formatAbout(date)}${needsYear(date, today) ? ` ${yearOf(date)}` : ''}`;
+
+/** This close, people think in days. */
+const NEAR_DAYS = 14;
+
+/** For a job: 'Thu 14 May' when that is near, and otherwise 'about mid May'. */
+const jobWords = (date: ISODate, today: ISODate): string =>
+  Math.abs(daysBetween(today, date)) <= NEAR_DAYS ? formatDay(date) : roughly(date, today);
+
+const roughly = (date: ISODate, today: ISODate) => `about ${aboutWords(date, today)}`;
+
+const MONTHS =
+  'January February March April May June July August September October November December'.split(
+    ' ',
+  );
+
+/** 'May' */
+export const monthName = (date: ISODate): string => MONTHS[monthOf(date) - 1] ?? '';
+
+const HARVESTING: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
+
+/** '13 to 27 Feb' for a job, and 'late Jul to mid Sep' for what only the crop decides. */
+export function windowWords(stage: StageKey, when: DateWindow, today: ISODate): string {
+  const words = formatRange(when, { about: HARVESTING.includes(stage) });
+  return needsYear(when.from, today) ? `${words} ${yearOf(when.to)}` : words;
+}
+
+// ── How it is doing ──────────────────────────────────────────────────────────
+
+export interface Progress {
+  /** What has been done: 'Planted out Fri 25 Jun.' */
+  done?: string;
+  /** What comes next: 'Ready to lift from about mid Oct.' */
+  next?: string;
+}
+
+/** How a planting is doing, in two short sentences at most. */
+export function progressOf(grown: Grown, today: ISODate): Progress {
+  const { status, expectation, planting, crop, row } = grown;
+  const { actual } = planting;
+  const say = (stage: StageKey) => stageWords(stage, crop, methodOf(crop, row.methodId));
+
+  if (status === 'failed') return { done: 'It failed.' };
+  if (status === 'cleared') {
+    const gone = actual.clear ?? actual.lastHarvest;
+    return { done: gone ? `Cleared ${dayWords(gone, today)}.` : 'Cleared.' };
+  }
+  if (expectation.lapsed) return { done: 'It was not started in time for this season.' };
+
+  if (status === 'planned') {
+    const { next } = expectation;
+    if (!next) return {};
+    const { stage, due } = next;
+    const job = say(stage).todo;
+    const when = windowWords(stage, due, today);
+    if (due.to < today) return { next: `${job} soon. It was planned for ${when}.` };
+    return {
+      next: due.from <= today ? `${job} now, until ${dayWords(due.to, today)}.` : `${job} ${when}.`,
+    };
+  }
+
+  const start = expectation.get('plantOut') ?? expectation.get('sowDirect');
+  const raised = (['hardenOff', 'prickOut', 'sowIndoors', 'sowDirect'] as const).find(
+    (stage) => actual[stage],
+  );
+  if (start && raised && start.stage === 'plantOut' && start.state !== 'done') {
+    const { from, to } = start.expected;
+    return {
+      done: `${say(raised).done} ${dayWords(actual[raised] as ISODate, today)}.`,
+      next:
+        from <= today
+          ? `Ready to plant out, until ${jobWords(to, today)}.`
+          : `Plant out from ${jobWords(from, today)}.`,
+    };
+  }
+
+  const harvest = isPerennial(crop) ? seasonProgress(grown, today) : harvestProgress(grown, today);
+  if (harvest.done || start?.state !== 'done') return harvest;
+  return { done: `${say(start.stage).done} ${dayWords(start.expected.from, today)}.`, ...harvest };
+}
+
+/** The same in one piece: 'Planted out Fri 25 Jun. Ready to lift from about mid Oct.' */
+export function statusWords(grown: Grown, today: ISODate): string {
+  const { done, next } = progressOf(grown, today);
+  return [done, next].filter(Boolean).join(' ') || 'Growing.';
+}
+
+function harvestProgress({ crop, expectation, row }: Grown, today: ISODate): Progress {
+  const { verb, doing } = harvestWords(crop);
+  const job = verb.toLowerCase();
+  const first = expectation.get('firstHarvest');
+  const last = expectation.get('lastHarvest') ?? expectation.get('clear');
+  if (!first) {
+    // A green manure is only dug in.
+    const end = expectation.get('clear');
+    if (!end) return {};
+    const { todo } = stageWords('clear', crop, methodOf(crop, row.methodId));
+    return end.expected.from <= today
+      ? { next: `${todo} now.` }
+      : { next: `${todo} from ${roughly(end.expected.from, today)}.` };
+  }
+  if (first.state !== 'done') {
+    const { from } = first.expected;
+    return from <= today
+      ? { next: `Should be ready to ${job} by now.` }
+      : { next: `Ready to ${job} from ${roughly(from, today)}.` };
+  }
+  const done = `${capital(doing)} since ${dayWords(first.expected.from, today)}.`;
+  if (!last || last.expected.to < today) return { done };
+  const until = roughly(last.expected.to, today);
+  const { style } = crop.harvest;
+  if (style === 'once' || style === 'store') return { done, next: `${verb} the rest by ${until}.` };
+  if (style === 'stand') return { done, next: `The rest keep in the ground until ${until}.` };
+  return { done, next: `Expect more until ${until}.` };
+}
+
+/** Something that crops every year, once it is old enough. */
+function seasonProgress(grown: Grown, today: ISODate): Progress {
+  const { crop, variety, expectation } = grown;
+  const windows = variety?.harvestDates
+    ? [variety.harvestDates]
+    : (crop.perennial?.harvestWindows ?? []);
+  const first = expectation.get('firstHarvest');
+  const settled = first && first.state !== 'done' ? first.expected.from : today;
+  const from = settled > today ? settled : today;
+  const [season] = windows.map((w) => nextOccurrence(w, from)).sort(byStart);
+  if (!season) return {};
+  const { doing } = harvestWords(crop);
+  return season.from <= today
+    ? { next: `In season, until ${roughly(season.to, today)}.` }
+    : { next: `Start ${doing} from ${roughly(season.from, today)}.` };
+}
+
+const byStart = (a: DateWindow, b: DateWindow) => a.from.localeCompare(b.from);
+
+/** How many crops are named before the rest are only counted. */
+const NAMED = 3;
+
+/** A bed in a line: 'Growing leeks. Garlic comes next, in October.' */
+export function peekWords({ now, next }: Pick<ReturnType<typeof byPhase>, 'now' | 'next'>): string {
+  const growing = [...new Set(now.map((g) => cropNoun(g.crop)))];
+  const named =
+    growing.length > NAMED + 1
+      ? [...growing.slice(0, NAMED), `${growing.length - NAMED} more`]
+      : growing;
+  const first = next.find((g) => g.ground?.from);
+  const start = growing.length > 0 ? `Growing ${listOf(named)}.` : 'Nothing growing.';
+  if (!first?.ground?.from) return start;
+  const noun = cropLabel(first.crop);
+  const comes = noun.toLowerCase().endsWith('s') ? 'come' : 'comes';
+  return `${start} ${noun} ${comes} next, in ${monthName(first.ground.from)}.`;
+}
+
+/** What a crop is waiting for: 'the first early potatoes and the peas'. */
+export const nounsOf = (neighbours: readonly Pick<Neighbour, 'noun'>[]): string =>
+  listOf([...new Set(neighbours.map((n) => `the ${n.noun}`))]);
+
+// ── A proposal ───────────────────────────────────────────────────────────────
+
+/** '80 leeks. Sow indoors from 13 to 27 Feb, and lift from about mid Nov.' */
+export function proposalWords(proposal: Proposal, today: ISODate): string {
+  const { crop, wish, sowings } = proposal;
+  const [first] = sowings;
+  const root = first && STAGES.find((stage) => first.plan[stage]);
+  const start = root && first.plan[root];
+  const amount = capital(amountWords(proposal));
+  if (!start) return `${amount}.`;
+
+  const words = (stage: StageKey) => stageWords(stage, crop, wish.method);
+  const { firstHarvest, clear } = first.plan;
+  const ready = (firstHarvest ?? clear)?.from;
+  const job = firstHarvest ? harvestWords(crop).verb : words('clear').todo;
+
+  if (wish.started) {
+    const { stage, date } = wish.started;
+    const since = `${amount}, ${words(stage).done.toLowerCase()} ${dayWords(date, today)}.`;
+    if (!ready) return since;
+    if (!firstHarvest) return `${since} ${job} from ${roughly(ready, today)}.`;
+    return ready <= today
+      ? `${since} Should be ready to ${job.toLowerCase()} by now.`
+      : `${since} Ready to ${job.toLowerCase()} from ${roughly(ready, today)}.`;
+  }
+
+  if (sowings.length > 1) {
+    const every = plural(wish.repeat?.everyDays ?? 0, 'day');
+    const from = formatRange({ from: start.from, to: start.from });
+    const { lastHarvest, ...last } = (sowings.at(-1) as Sowing).plan;
+    const until = (lastHarvest ?? last.firstHarvest ?? last.clear)?.to;
+    const season =
+      ready && until ? ` ${job} from ${roughly(ready, today)} to ${aboutWords(until, today)}.` : '';
+    return `${amount}, every ${every} from ${from}.${season}`;
+  }
+
+  const when =
+    start.from <= today
+      ? 'now'
+      : `${start.from === start.to ? '' : 'from '}${windowWords(root, start, today)}`;
+  const then = ready ? `, and ${job.toLowerCase()} from ${roughly(ready, today)}` : '';
+  return `${amount}. ${words(root).todo} ${when}${then}.`;
+}
+
+/** '80 leeks' or '4 sowings of 12 beetroot plants' */
+export function amountWords({ crop, sowings }: Pick<Proposal, 'crop' | 'sowings'>): string {
+  const [first] = sowings;
+  const isScattered = first?.fit.pattern === 'scatter';
+  const plants = isScattered || !first ? cropNoun(crop) : cropCount(crop, first.fit.count);
+  return sowings.length > 1 ? `${sowings.length} sowings of ${plants}` : plants;
+}
+
+// ── How many ─────────────────────────────────────────────────────────────────
+
+/** Gaps between plants are small, so they are in centimetres or inches whatever the plot is in. */
+export const gapWords = (cm: number, unit: LengthUnit): string =>
+  formatLength(cm, unit === 'ft' ? 'ft' : 'cm');
+
+/** '4 rows of 20, 15 cm apart with 30 cm between the rows' */
+export function fitWords(fit: Fit, unit: LengthUnit): string {
+  const { pattern, rows, positions, inRowCm, betweenRowCm } = fit;
+  if (pattern === 'scatter') return 'Scattered over the ground and raked in';
+  if (pattern === 'single' || positions.length === 1) return 'One, in the middle';
+  const apart = gapWords(inRowCm, unit);
+  const inRow = new Map<number, number>();
+  for (const p of positions) inRow.set(p.row, (inRow.get(p.row) ?? 0) + 1);
+  const most = Math.max(...inRow.values());
+  const isEven = [...inRow.values()].every((n) => n === most);
+  if (rows === 1) return `One row of ${most}, ${apart} apart`;
+  const across = isEven ? `${rows} rows of ${most}` : `${rows} rows of up to ${most}`;
+  if (pattern !== 'rows') return `${across}, ${apart} apart each way`;
+  return `${across}, ${apart} apart with ${gapWords(betweenRowCm, unit)} between the rows`;
+}
+
+/** 'Leeks' at the start of a label. */
+export const cropLabel = (crop: Parameters<typeof cropNoun>[0]): string => capital(cropNoun(crop));
