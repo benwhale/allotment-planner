@@ -48,8 +48,8 @@ const waters: Record<string, Crop['water'] & { lifecycle?: Crop['lifecycle'] }> 
   leek: water([0.7, 1, 1], [30, 45, 90, 30], 30, 0.3),
   'purple-sprouting-broccoli': water([0.7, 1.05, 0.95], [30, 35, 35, 10], 40, 0.45),
   lettuce: water([0.7, 1, 0.95], [20, 25, 20, 5], 30, 0.3),
-  potato: water([0.5, 1.15, 0.75], [25, 30, 40, 25], 40, 0.35, ['tubers forming']),
-  tomato: water([0.6, 1.15, 0.8], [30, 40, 45, 30], 70, 0.4, ['flowering']),
+  potato: water([0.5, 1.15, 0.75], [25, 30, 40, 25], 40, 0.35),
+  tomato: water([0.6, 1.15, 0.8], [30, 40, 45, 30], 70, 0.4),
   strawberry: { ...water([0.4, 0.85, 0.75], [30, 40, 90, 45], 20, 0.2), lifecycle: 'perennial' },
   rhubarb: { ...water([0.4, 0.95, 0.75], [30, 40, 90, 45], 50, 0.4), lifecycle: 'perennial' },
 };
@@ -59,9 +59,8 @@ function water(
   stageDays: Crop['water']['stageDays'],
   rootDepthCm: number,
   depletionP: number,
-  criticalStages: string[] = [],
 ): Crop['water'] {
-  return { need: 'medium', kc, stageDays, rootDepthCm, depletionP, criticalStages };
+  return { need: 'medium', kc, stageDays, rootDepthCm, depletionP, criticalStages: [] };
 }
 
 export function cropOf(id: string): Crop | undefined {

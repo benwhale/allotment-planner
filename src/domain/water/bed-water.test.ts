@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCrops } from '../../data/crops';
 import { kcFallback } from '../../data/tables/kc-fallback';
 import { addDays, daysBetween } from '../dates';
 import { influencesOnBed } from '../influences';
-import type { Planting, Tree } from '../types';
+import type { Crop, Planting, Plot, Tree } from '../types';
 import {
   type BedWaterInput,
   byDryness,
@@ -103,7 +104,7 @@ describe('a dry spell', () => {
   it('explains itself', () => {
     const { reasons } = run({ weather: dryFor(9) });
     expect(reasons).toContainEqual({ kind: 'rain', mm: 0, days: 9 });
-    expect(reasons.map((r) => r.kind)).toEqual(['rain', 'et', 'critical-stage']);
+    expect(reasons.map((r) => r.kind)).toEqual(['rain', 'et']);
   });
 });
 
@@ -574,6 +575,22 @@ describe('what grows there', () => {
     expect(run({ plantings: [carrots], weather: dryFor(3), waterings: drink }).state).toBe('wet');
   });
 
+  it('only names a stage of growth that is happening now', () => {
+    const stageAt = (crop: Crop, age: number) => {
+      const planting = makePlanting({
+        cropId: crop.id,
+        methodId: 'plants',
+        actual: { plantOut: ago(age) },
+      });
+      const { reasons } = run({ plantings: [planting], cropOf: () => crop });
+      return reasons.flatMap((r) => (r.kind === 'critical-stage' ? [r.stage] : []));
+    };
+    for (const crop of builtInCrops) {
+      expect(stageAt(crop, 5)).toEqual(['newly planted']);
+      for (const age of [20, 60, 100, 400]) expect(stageAt(crop, age)).toEqual([]);
+    }
+  });
+
   it('perennials rest in winter', () => {
     const rhubarb = makePlanting({ cropId: 'rhubarb', methodId: 'crowns' });
     const use = (today: string) =>
@@ -930,22 +947,18 @@ describe('any bed at all', () => {
 });
 
 describe('the whole plot', () => {
+  const plot: Plot = {
+    ...meta(),
+    name: 'Plot',
+    widthCm: 1000,
+    heightCm: 1000,
+    northBearingDeg: 0,
+    ground: 'grass',
+    defaults: { soil: 'loam', wateringMethod: 'hose', canLitres: 10, hoseLitresPerMin: 12 },
+  };
+
   it('works out every bed and puts the driest first', () => {
     const beds = [makeBed({ id: 'wet' }), makeBed({ id: 'dry' }), makeBed({ id: 'empty' })];
-    const plot = {
-      ...meta(),
-      name: 'Plot',
-      widthCm: 1000,
-      heightCm: 1000,
-      northBearingDeg: 0,
-      ground: 'grass' as const,
-      defaults: {
-        soil: 'loam' as const,
-        wateringMethod: 'hose' as const,
-        canLitres: 10,
-        hoseLitresPerMin: 12,
-      },
-    };
     const all = computePlotWater({
       plot,
       beds,
@@ -961,5 +974,25 @@ describe('the whole plot', () => {
     expect(byDryness(all?.values() ?? []).map((w) => w.bedId)).toEqual(['dry', 'wet', 'empty']);
     expect(all?.get('dry')?.advice.action).toBe('water');
     expect(all?.get('dry')?.needLitres).toBeCloseTo((25 * 3.6) / 0.8, 5); // hoses waste more
+  });
+
+  it("puts a soil check before or after the rain by the plot's own clock", () => {
+    // It rained at noon by the clock of the plot, and the soil was felt at 23:00 UTC the day before.
+    const wetNoon = hourly(dryFor(12), TODAY, { 12: 20 }, { fetchedAt: at(TODAY, 12) });
+    const check = { ...felt(TODAY, 'dry'), createdAt: at(ago(1), 23) };
+    const stateIn = (timezone: string) =>
+      computePlotWater({
+        plot: { ...plot, location: { lat: 0, lon: 0, timezone } },
+        beds: [makeBed()],
+        influences: new Map(),
+        plantings: [potatoes],
+        cropOf,
+        weather: wetNoon,
+        soilChecks: [check],
+        today: TODAY,
+        hour: 23,
+      })?.get('bed')?.state;
+    expect(stateIn('Etc/GMT-2')).toBe('wet'); // felt at 01:00, before the rain
+    expect(stateIn('Etc/GMT-14')).toBe('today'); // felt at 13:00, after it
   });
 });

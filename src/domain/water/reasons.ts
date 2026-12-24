@@ -64,9 +64,12 @@ export function waterReasons(input: {
 
   if (now.surface.mulch !== 'none') reasons.push({ kind: 'mulch' });
 
-  const { young, criticalStage } = dayAt(todayIndex).demand;
-  const stage = young ? `newly ${young}` : criticalStage;
-  if (input.cropId && stage) reasons.push({ kind: 'critical-stage', cropId: input.cropId, stage });
+  // The crop files name later critical stages too, but in words with no dates, so there is no
+  // telling when one of those has come.
+  const { young } = dayAt(todayIndex).demand;
+  if (input.cropId && young) {
+    reasons.push({ kind: 'critical-stage', cropId: input.cropId, stage: `newly ${young}` });
+  }
 
   const rain = days
     .slice(todayIndex, todayIndex + LOOK_AHEAD_DAYS)
