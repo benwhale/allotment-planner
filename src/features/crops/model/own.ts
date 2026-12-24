@@ -30,8 +30,10 @@ export function checkPacket(
   const crop = cropFrom(packet, like, 'own', frost);
   const year = yearOf(frost.lastSafe);
   const isYearly = !isPerennial(crop);
-  if (isYearly && packet.picking.length === 0 && crop.methods.length > 0) {
-    hints.picking = 'Left empty, it is worked out from the day it was started.';
+  if (packet.picking.length === 0 && crop.methods.length > 0) {
+    hints.picking = isYearly
+      ? 'Left empty, it is worked out from the day it was started.'
+      : 'Left empty, it is picked when the crop that it grows like is.';
   }
   for (const method of crop.methods) {
     const plan = resolveMethod({ crop, method }, frost, year);
@@ -153,8 +155,11 @@ function idsFor(
 ): (MethodId | undefined)[] {
   const ids: (MethodId | undefined)[] = ways.map(() => undefined);
   const pairs = kin.flatMap((method) => {
-    const window = startWindow({ crop: like, method }, frost, yearOf(frost.lastSafe));
-    const [spell = [1, 12]] = spellsOf(monthsIn(window));
+    // As it was typed, for a crop that is changed. Its plan can start later, because of frost.
+    const months = method.sowDates
+      ? monthsOf(method.sowDates)
+      : monthsIn(startWindow({ crop: like, method }, frost, yearOf(frost.lastSafe)));
+    const [spell = [1, 12]] = spellsOf(months);
     return ways.map((way, i) => ({
       i,
       id: method.id,

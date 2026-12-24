@@ -76,6 +76,13 @@ describe('a packet that cannot be saved', () => {
     for (const planting of [[2, 3, 4, 5], [2], [1, 2]]) {
       expect(faults({ planting }).planting).toBe('It cannot be planted out before it is sown.');
     }
+    // The start of a spell would be lost, however soon after the last sowing it comes.
+    const before = 'It cannot be planted out before it is sown.';
+    const kale = crop('cavolo-nero');
+    expect(faults({ indoors: [4], planting: [1, 2, 3, 4, 5, 6] }, kale).planting).toBe(before);
+    expect(faults({ indoors: [3], planting: [12, 1, 2, 3, 4, 5, 6] }).planting).toBe(before);
+    const two = { indoors: [2], outdoors: [6], planting: [1, 2, 3, 4, 5, 6, 7, 8] };
+    expect(faults(two, kale).planting).toBe(before);
     // Sown in autumn and planted out in spring is fine.
     expect(faults({ indoors: [10, 11], planting: [3, 4], picking: [6, 7] })).toEqual({});
   });

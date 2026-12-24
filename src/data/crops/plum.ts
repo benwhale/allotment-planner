@@ -106,7 +106,7 @@ export default {
       daysToFirstHarvest: [100, 165],
       note: 'Early varieties are nearer 100 days, damsons and late ones nearer 160.',
     },
-    { key: 'fruit-set', label: 'Small green fruits', daysToFirstHarvest: [75, 140] },
+    { key: 'fruit-set', label: 'Small green fruits', daysToFirstHarvest: [75, 135] },
     { key: 'colouring', label: 'Fruit changing colour', daysToFirstHarvest: [7, 21] },
   ],
   varieties: [

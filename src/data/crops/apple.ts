@@ -106,7 +106,7 @@ export default {
   protection: [],
   care: [],
   milestones: [
-    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [130, 200] },
+    { key: 'bud-burst', label: 'Buds showing green', daysToFirstHarvest: [120, 190] },
     {
       key: 'full-flower',
       label: 'In full blossom',

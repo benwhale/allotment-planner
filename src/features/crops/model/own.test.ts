@@ -117,6 +117,9 @@ describe('a crop from a packet', () => {
     const both = own(packet, 'spinach');
     const autumn = own({ ...packet, outdoors: [9, 10], picking: [4, 5] }, both);
     expect(autumn.methods.map((m) => m.id)).toEqual(['autumn-direct-sow']);
+    // Frost holds the first of these back until the second, but they are not taken for each other.
+    const tender = own({ ...oca, planting: [3, 5] }, 'buckwheat');
+    expect(own(packetOf(tender, frost, true), tender)).toEqual(tender);
   });
 
   it('comes back as it was typed when it is changed later', () => {
@@ -146,6 +149,18 @@ describe('a crop from a packet', () => {
     const again = packetOf(made, frost, true);
     expect(again).toEqual(packet);
     expect(own(again, made)).toEqual(made);
+  });
+
+  it('keeps the season of the perennial that it grows like, to the day, when it says none', () => {
+    for (const like of ['apple', 'asparagus', 'strawberry']) {
+      const packet = { ...packetOf(crop(like), frost), name: 'Mine', picking: [] };
+      const made = own(packet, like);
+      expect(made.perennial).toEqual(crop(like).perennial);
+      expect(packetOf(made, frost, true).picking, like).toEqual([]);
+      expect(own(packetOf(made, frost, true), made)).toEqual(made);
+    }
+    const typed = own({ ...packetOf(crop('apple'), frost), picking: [8, 9] }, 'apple');
+    expect(packetOf(typed, frost, true).picking).toEqual([8, 9]);
   });
 
   it('starts from any crop in the library, and is the same after a save', () => {
