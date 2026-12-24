@@ -1,0 +1,219 @@
+import { expect, type Page, test } from '@playwright/test';
+import { heading, misfits, sheet } from './helpers';
+
+/** The app takes the date from the clock, so a test can visit any season. */
+const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
+
+const search = (page: Page) => page.getByRole('searchbox', { name: 'Find a crop or variety' });
+const found = (page: Page) => page.getByRole('list', { name: 'Crops found' }).getByRole('button');
+const section = (page: Page, title: string | RegExp) =>
+  page.getByRole('button', { name: title, expanded: false });
+const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click();
+const months = (page: Page, field: string) => page.getByRole('group', { name: field });
+const growing = (page: Page) =>
+  sheet(page).getByRole('list', { name: 'Growing now and next' }).getByRole('button');
+
+test('a crop is found by any name it goes by, and by its varieties', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/plan/crops');
+  await search(page).fill('zucchini');
+  await expect(found(page)).toHaveText([/^Courgette/]);
+  await search(page).fill('rutabaga');
+  await expect(found(page)).toHaveText([/^Swede/]);
+
+  // A variety opens on the page of its crop.
+  await search(page).fill('oarsman');
+  await expect(found(page)).toHaveText([/^Leek ‘Oarsman’/]);
+  await found(page).click();
+  const variety = page.getByRole('dialog', { name: 'Oarsman' });
+  await expect(variety).toContainText('Resists leek rust.');
+  await variety.getByRole('button', { name: 'Close' }).click();
+  await expect(variety).toBeHidden();
+  await expect(heading(page, 'Leek')).toBeVisible();
+
+  await press(page, 'Back');
+  await expect(search(page)).toHaveValue('oarsman');
+  await expect(found(page)).toHaveText([/^Leek ‘Oarsman’/]);
+});
+
+test('Back returns to the same kind of crop and the same place in the list', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/plan/crops');
+  await page.getByText('Vegetables', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Brassicas' })).toBeVisible();
+  const parsnip = page.getByRole('button', { name: /^Parsnip/ });
+  await parsnip.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+  const place = () => page.evaluate(() => Math.round(window.scrollY));
+  const before = await place();
+  expect(before).toBeGreaterThan(500);
+
+  await parsnip.click();
+  await expect(heading(page, 'Parsnip')).toBeVisible();
+  expect(await place()).toBe(0);
+  await page.goBack();
+  await expect(page.getByRole('radio', { name: 'Vegetables' })).toBeChecked();
+  await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThan(40);
+});
+
+test('the page of a crop has its year, its needs, its troubles and its sources', async ({
+  page,
+}) => {
+  await goToDate(page, '2027-03-20');
+  await page.goto('./#/crops/leek');
+  await expect(page.getByText('Sow in a seedbed now, until early May. Lift')).toBeVisible();
+  await expect(page.getByText('15 cm apart, with 30 cm between rows')).toBeVisible();
+  await expect(page.getByText('Needs some water')).toBeVisible();
+  await expect(page.getByText('It needs some feeding.')).toBeVisible();
+  await expect(page.getByText('Wait 3 years before growing the onion family')).toBeVisible();
+
+  await section(page, 'Or: sow indoors, plant out').click();
+  await expect(page.getByText('Sow indoors', { exact: true })).toBeVisible();
+  await section(page, /^\d+ varieties$/).click();
+  await expect(page.getByRole('list', { name: 'Varieties' })).toContainText('Musselburgh');
+  await section(page, 'More about it').click();
+  await expect(page.getByRole('link', { name: 'Royal Horticultural Society' })).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.rhs\.org\.uk\//,
+  );
+
+  // From a problem to another crop that gets it, and all the way back.
+  await section(page, 'What can go wrong').click();
+  await press(page, /^Allium leaf miner/);
+  await expect(heading(page, 'Allium leaf miner')).toBeVisible();
+  await expect(page.getByText('What to do')).toBeVisible();
+  await section(page, 'What gets it').click();
+  await press(page, /^Garlic/);
+  await expect(heading(page, 'Garlic')).toBeVisible();
+  await press(page, 'Back');
+  await expect(heading(page, 'Allium leaf miner')).toBeVisible();
+  await press(page, 'Back');
+  await expect(heading(page, 'Leek')).toBeVisible();
+});
+
+test('a crop goes into a bed from its own page', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await page.goto('./#/crops/leek?variety=musselburgh');
+  await page.getByRole('dialog').getByRole('button', { name: 'Plant it' }).click();
+  const beds = page.getByRole('dialog', { name: 'Where will the leeks go?' });
+  await expect(beds.getByRole('button', { name: /^Bed 5/ })).toContainText('Nothing in it.');
+  await beds.getByRole('button', { name: /^Bed 5/ }).click();
+
+  // The form is filled in, down to the variety.
+  await sheet(page).getByRole('button', { name: 'Add 80 leeks' }).click();
+  await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow /]);
+});
+
+test('a crop of the user’s own works like any other', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/plan/crops');
+  await search(page).fill('oca');
+  await press(page, 'Add it as your own crop');
+  await expect(page.getByText('What does “oca” grow like?')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Find a crop' }).fill('maincrop');
+  await press(page, /^Potato, maincrop/);
+
+  // It starts from the potato, and says what the packet says instead.
+  await expect(page.getByLabel('Name')).toHaveValue('oca');
+  await expect(months(page, 'Plant')).toContainText('April to May');
+  await months(page, 'Plant').getByRole('button', { name: 'April' }).click();
+  await page.getByLabel('Name').fill('');
+  await press(page, 'Save');
+  await expect(page.getByText('Give it a name.')).toBeVisible();
+  await page.getByLabel('Name').fill('oca');
+  await press(page, 'Save');
+  await expect(heading(page, 'Oca')).toBeVisible();
+  await expect(page.getByText('Oca added')).toBeVisible();
+  await expect(page.getByText('Plant from early May.')).toBeVisible();
+
+  // It is in the list, and Back does not go through the form again.
+  await press(page, 'Back');
+  await expect(found(page)).toHaveText([/^Oca/]);
+  await search(page).fill('');
+  await page.getByText('Yours', { exact: true }).click();
+  await page.getByRole('list', { name: 'Yours' }).getByRole('button', { name: /^Oca/ }).click();
+
+  await press(page, 'Plant it');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Bed 5/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Add \d+ oca plants$/ })
+    .click();
+  await expect(growing(page)).toHaveText([/^OcaPlant /]);
+
+  // What is planted keeps its crop.
+  await page.goto('./#/crops/oca');
+  await press(page, 'Change or delete it');
+  await expect(page.getByText('It has to stay while it is planted')).toBeVisible();
+});
+
+test('a variety of the user’s own can be changed, deleted and planted', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/crops/leek');
+  await section(page, /^\d+ varieties$/).click();
+  await press(page, 'Add a variety');
+  const form = page.getByRole('dialog', { name: 'Add a variety' });
+  await form.getByLabel('Name of the variety').fill('Grandad’s');
+  await form.getByRole('button', { name: 'Save' }).click();
+  const row = page
+    .getByRole('list', { name: 'Varieties' })
+    .getByRole('button', { name: /^Grandad/ });
+  await row.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Change or delete it' }).click();
+  const change = page.getByRole('dialog', { name: 'Change Grandad’s' });
+  await change.getByLabel('Notes').fill('Saved from last year.');
+  await change.getByRole('button', { name: 'Save' }).click();
+  const variety = page.getByRole('dialog', { name: 'Grandad’s', exact: true });
+  await expect(variety).toContainText('Saved from last year.');
+
+  // It can go, and come back.
+  await variety.getByRole('button', { name: 'Change or delete it' }).click();
+  await change.getByRole('button', { name: 'Delete it' }).click();
+  await expect(page.getByText('Grandad’s deleted')).toBeVisible();
+  await expect(row).toBeHidden();
+  // The latest step stands first.
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await row.click();
+
+  // It is planted like the others, and then it has to stay.
+  await variety.getByRole('button', { name: 'Plant it' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Bed 5/ })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Add 80 leeks' }).click();
+  await expect(growing(page)).toHaveText([/^Leek ‘Grandad’s’Sow /]);
+  await page.goto('./#/crops/leek?variety=grandad-s&do=variety');
+  await expect(change).toContainText('It has to stay while it is planted');
+  await expect(change.getByRole('button', { name: 'Delete it' })).toBeHidden();
+});
+
+test('the crop screens fit a phone', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  const width = page.viewportSize()?.width;
+  const fits = { width, small: [] };
+  await page.goto('./#/plan/crops');
+  await expect(page.getByRole('heading', { name: 'All crops' })).toBeVisible();
+  expect(await misfits(page), 'the list').toEqual(fits);
+  await search(page).fill('nothing like it');
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+  expect(await misfits(page), 'nothing found').toEqual(fits);
+
+  await page.goto('./#/crops/apple');
+  await expect(heading(page, 'Apple')).toBeVisible();
+  for (const closed of (await section(page, /./).all()).reverse()) await closed.click();
+  expect(await misfits(page), 'a crop').toEqual(fits);
+  await press(page, /^Fiesta/);
+  expect(await misfits(page), 'a variety').toEqual(fits);
+  await page.getByRole('dialog').getByRole('button', { name: 'Plant it' }).click();
+  await expect(page.getByRole('dialog', { name: 'Where will the apples go?' })).toBeVisible();
+  expect(await misfits(page), 'the beds').toEqual(fits);
+
+  await page.goto('./#/crops/new?name=oca&like=potato-maincrop');
+  await expect(page.getByLabel('Name')).toHaveValue('oca');
+  expect(await misfits(page), 'the form').toEqual(fits);
+  await page.goto('./#/problems/leek-rust');
+  await expect(heading(page, 'Leek rust')).toBeVisible();
+  expect(await misfits(page), 'a problem').toEqual(fits);
+});
