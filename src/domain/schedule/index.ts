@@ -7,6 +7,7 @@ export {
   isTransplanted,
   maturityDays,
   methodOf,
+  perennialSeasons,
   STAGES,
   withVariety,
 } from './crop';

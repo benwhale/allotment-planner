@@ -105,6 +105,19 @@ describe('rows', () => {
     expect(screen.getByText('Fine')).toBeTruthy();
   });
 
+  it('a picture leads the row and is part of what is pressed', () => {
+    const open = vi.fn();
+    render(
+      <List label="Crops">
+        <ListRow title="Leek" picture={<svg data-testid="tile" />} onSelect={open} />
+      </List>,
+    );
+    const button = screen.getByRole('button', { name: 'Leek' });
+    expect(button.firstElementChild?.contains(screen.getByTestId('tile'))).toBe(true);
+    fireEvent.click(screen.getByTestId('tile'));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('a row that opens something has an arrow, unless something else is at its end', () => {
     const isDry = false;
     const { container } = render(

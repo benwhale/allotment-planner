@@ -10,6 +10,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Glyph } from '../../art';
 import type { Harvest } from '../../domain/types';
 import { type Conditions, conditionLabels } from '../../domain/weather';
 import { BalanceBars } from '../../ui/BalanceBars';
@@ -316,8 +317,7 @@ function Specimens() {
         <Notice icon={FrostIcon} title="Frost on Saturday">
           About 1 °C on the ground. The French beans in Bed 6 would need a cover.
         </Notice>
-];
-
+      </Specimen>
       <Specimen name="Year chart">
         <YearChart bars={year} today="2026-05-14" />
       </Specimen>
@@ -375,6 +375,12 @@ function Specimens() {
               icon={PlantIcon}
               title="Sow broad beans"
               detail="Bean bed, 3 rows"
+              onSelect={() => showToast({ title: 'Row pressed' })}
+            />
+            <ListRow
+              picture={<Glyph glyph="leek" size={48} />}
+              title="Leek"
+              detail="Sow indoors from mid Feb"
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
             <ListRow title="A row that only tells" detail="It has no action" />
