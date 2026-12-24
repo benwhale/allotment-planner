@@ -141,17 +141,18 @@ The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and S
 3. **Replace: what should I buy?** One list for the seed order, each line with its reason:
    - an empty packet: "Leek 'Musselburgh': empty";
    - seed too old for the crop: "Parsnip 'Gladiator', 2026: parsnip seed rarely keeps beyond a year. Buy fresh";
+   - sets, tubers or cloves left from an earlier season, which do not keep as seed does: "Potato 'Charlotte', 2026: seed potatoes don't keep until the next spring. Buy fresh";
    - seed past the sow-by date on the packet, or at the end of the crop's usual seed life: "Carrot 'Nantes 2', 2024: carrot seed keeps about three years. Test a few on damp paper, or replace";
-   - too little left for what the plan sows from it, when the plan gives a number: "About 60 leeks planned, packet nearly empty";
+   - too little left for what the plan sows from it: "About 60 leeks planned, about 40 seeds left" when the seeds were counted, or "Three sowings of lettuce planned, only some seed left";
    - a crop in the plan with no packet at all: "In the plan, not in the box: French beans".
 
    Each line offers Bought it (adds a fresh packet in one tap, dated for the crop's next sowing) and Not growing it, and a line about a packet offers Still fine as well (hides the line for this season and, for old seed, records that a test passed). "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
 
 Rules for the seed box:
 
-- **Adding a packet** needs a crop and a variety (picked from the catalogue, or typed) and nothing else. The year defaults to this year and the amount to Full; both are set with steppers and chips, never typed. "Add another" keeps the sheet open, for emptying a whole box of packets into the app. The sow-by date, supplier, a seed count and notes are optional.
+- **Adding a packet** needs a crop and a variety (picked from the catalogue, or typed) and nothing else. The year defaults to this year, or for sets, tubers, cloves and plants to the year of their next planting, and the amount to Full; both are set with steppers and chips, never typed. "Add another" keeps the sheet open, for emptying a whole box of packets into the app. The sow-by date, supplier, a seed count and notes are optional.
 - **Using a packet.** In the planting flow (4.2), varieties with seed in the box are listed first, with their state. Choosing one ties the sowing to the packet. When that sowing is logged as done, one question follows: "How much is left? Most, Some, Empty". It can be skipped, and the answer can be undone.
-- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good and asks for its year once.
+- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. Sets, tubers, cloves and plants are good for one planting season. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good and asks for its year once.
 - **Today** shows at most one seed card at a time, and only when it helps: "3 packets to replace before you order" between November and January, and "From your box: sow broad beans this week" when a window opens for a packet that the plan does not use.
 - Left out on purpose: prices, suppliers' catalogues, barcode scanning and ordering.
 
@@ -241,7 +242,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Redraft | Works everything else out again around what is locked or moved. |
 | Try another | Shows a different arrangement that scores nearly as well, keeping what is locked or moved. "Back to the first" returns. |
 
-**Accepting.** "Use this plan" turns the draft into planned plantings with their dates and jobs, in one step that a single Undo reverses. "Use for some beds" accepts only the beds that are ticked. Accepted plantings are ordinary plantings: they can be edited, moved and deleted like any other. The list stays, so the draft can be reopened later to fill what is left.
+**Accepting.** "Use this plan" turns the draft into planned plantings with their dates and jobs, in one step that a single Undo reverses. "Use for some beds" accepts only the beds that are ticked. Accepted plantings are ordinary plantings: they can be edited, moved and deleted like any other. The list stays, so the draft can be reopened later to fill what is left. What was accepted is marked "In your plan" on it and is not proposed again, unless its planting is deleted.
 
 **What it weighs.** Reasons are shown in this order:
 

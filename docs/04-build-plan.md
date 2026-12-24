@@ -328,6 +328,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
 - With a bed that has no history, the draft shows the note and the link to add last year's crops.
 - Reloading the page keeps the list, the locks and the arrangement that was showing.
+- After "Use for some beds", opening the draft again shows the accepted crops as in the plan and proposes only the rest. Deleting an accepted planting brings its crop back into the draft.
 - Screenshots at 390 px: the list, the draft (map and cards), the placement sheet with Move open, and "Did not fit".
 
 ---
@@ -346,19 +347,20 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** useful ideas with reasons, for one bed and for the whole plot. Delivers R13 (engine), R29 (engine), part of R8.
 
-**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3.
+**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`; until that is on `main`, a packet that is neither empty nor finished counts.
 
 **Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for `growLists` and the derived types (03 §4.8).
 
 **Acceptance for the draft plan**
-- Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one rotation or condition reason, and in a bed with no history `no-history` is that reason.
+- Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one reason about rotation or condition: in a bed with no history at least `no-history`, and in one whose record has nothing against the crop at least `rotation-clear`.
 - A list that asks for more ground than is free returns the overflow in `unplaced`, each with a `no-room` reason and at least one fix, and must-haves are placed before the rest.
 - A bed with no history gets a `no-history` note and is still used.
 - A rotation "avoid" is never placed by the engine. What the owner locked, moved or resized is always honoured, and carries the caution when it breaks a rule.
 - Thirsty crops (`water.need: 'high'`) score lower in a bed that shares water with a tree, and the placement says so.
 - Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps whatever the owner locked, moved or resized.
 - The same input gives the same output. Nine beds and 25 items finish within the evaluation budget. The test counts evaluations and not time; the PR reports the time, which should be under 300 ms.
-- `acceptDraft` output validates against `PlantingSchema`, and `schedule.statusOf` reads each as planned.
+- Every planting from `acceptDraft` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned.
+- Drafting again after some placements were accepted, with their plantings in the input and their ids in `planted`, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again. Both hold for a succession that is drafted in January and again in May.
 
 **Acceptance for single-bed suggestions and gaps**
 
@@ -370,7 +372,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** harvest forecasts that learn from what the grower sees, and concrete suggested changes when the plan drifts. Delivers R25 (prompts), R26, R27.
 
-**Owns:** `src/domain/forecast/`. **Needs:** D4, D2, C1 (crops with `milestones`). Uses D3's bed water results and influences for `lateCause` when they are present.
+**Owns:** `src/domain/forecast/`. **Needs:** D4, D5 (is another bed clear for the crop?), D2, C1 (crops with `milestones`). Uses D3's bed water results and influences for `lateCause` when they are present. The "switch to another crop" option asks D7's `suggestForBed`, which belongs to D7's second slice, so it can follow in a PR of its own.
 
 **Scope:** 03 §5.10 in full, following research 10 §5 (method), §6 (adjustment playbook, hold times, latest planting dates, what still fits) and §8 (which observations are worth asking for). Its first PR is a contract PR for what 03 §4.8 lists under D8.
 
@@ -423,6 +425,7 @@ Later (Release 2): quantities to buy worked out from plant counts and seeds per 
 
 **Acceptance**
 - With today set in December, a parsnip packet from this year is "Replace", with the reason that parsnip seed rarely keeps beyond a year, and a tomato packet of the same year is "Good". No state or sentence says "dead" or "expired", and every estimate says "about".
+- Sets, tubers and cloves are good for one planting season. In December, seed potatoes from this year are "Replace" and never "Test first", and those that "Bought it" adds are "Good". Garlic that "Bought it" added in September or in January is "Good" in February and "Replace" in April.
 - With the fixture location's frost dates and today set to 1 March, broad beans and leeks in the box appear under "Sow now" with a method and a closing date, and French beans under "Later this year". A packet marked Empty appears in neither.
 - A planned crop with no packet, an empty packet, an over-age packet and a packet past its sow-by date each appear once in Replace with the right reason. "Bought it" removes the line and adds a packet dated for the crop's next sowing (in December, parsnips for next year), and Undo reverses both.
 - Logging a sowing that used a packet asks the amount question once. An answer updates the packet. Skipping changes nothing.

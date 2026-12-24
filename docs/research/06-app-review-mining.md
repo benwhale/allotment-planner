@@ -27,8 +27,8 @@ Reviews were de-duplicated by store review id. Dates run from June 2009 to 20 De
 - **Review mirrors** (JustUseApp, AppBrain): HTTP 403. AppFollow and Sensor Tower public pages were not attempted after that.
 - **Candide, GardenTags, Vera (Bloomscape), Tend, Waterbug, Moon & Garden, Hortisketch / Garden Manager**: no current store listing found under those names (several are discontinued or web-only). Lunar apps are covered instead by Moon Gardening Deluxe, Biodynamic Gardening Calendar and Gardener's Lunar Calendar; watering reminders by Planta, Gardenia, Plant Daddy and two "Plant Watering Reminder" apps.
 - **Seed to Spoon and Burpee Garden Time Planner on Android**: package not found from a UK or US Play search, so both are App Store only here. **Smart Gardener on iOS** has a listing but no review text.
-- **Small UK apps have very few reviews**: VegPlotter 23, Vercro 4, VegLog 13, myPatch 0, Fork Handles 0, SeedTin 5, GrowMore CookMore 13. Their evidence is thin by nature.
-- Reddit and the UK allotment forums remain uncovered (see document 01).
+- **Small UK apps have very few reviews**: VegPlotter 26, Vercro 4, VegLog 13, myPatch 0, Fork Handles 0, SeedTin 5, GrowMore CookMore 13. Their evidence is thin by nature.
+- Reddit and most of the UK allotment forums remain uncovered (see document 01). Document 07 read one forum.
 
 ### 1.4 Reviews fetched per app
 

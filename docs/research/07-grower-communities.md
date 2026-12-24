@@ -253,7 +253,7 @@ Notes on the table:
 
 ## 5. Sources
 
-Allotments 4 All threads (all read in full text):
+Allotments 4 All threads (read on the forum's own pages; §1.1 says how much of each):
 
 [A4A-2215]: https://www.allotments4all.co.uk/smf/index.php?topic=2215.0
 [A4A-3247]: https://www.allotments4all.co.uk/smf/index.php?topic=3247.0
