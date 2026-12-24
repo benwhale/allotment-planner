@@ -354,8 +354,8 @@ export const StructureSchema = stored({
       levelL: z.number().nonnegative(),
       levelAt: ISODateSchema,
       /**
-       * The hour at the plot in which the level was seen, so that rain later that day counts.
-       * Without it the level is that of the end of the day.
+       * The hour at the plot in which the level was seen. Rain from that hour on is added to it.
+       * Without it, all the rain of that day is taken to be in it.
        */
       levelHour: z.number().int().min(0).max(23).optional(),
     })
