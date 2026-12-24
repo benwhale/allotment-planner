@@ -36,8 +36,10 @@ import { Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } fro
 // Where there is soil behind it already, or the picture stands without a name beside it.
 <Glyph glyph={crop.glyph} accent={crop.colour} size={28} ground="none" label={crop.name} />;
 
-// On the map: a few symbols for each planting, then two <use>s for each plant, with the ground
-// under every plant before any plant. `grownCm` is how wide a plant is when it is grown, the same
+// A few plants in an SVG: a few symbols for each planting, then two <use>s for each plant, with the
+// ground under every plant before any plant. The map draws a thousand plants, so it goes one step
+// further and joins the drawings of a planting into one path for each paint (`src/map/plants.ts`).
+// `grownCm` is how wide a plant is when it is grown, the same
 // at every stage (see "The box is the grown plant"), and `stage` comes from `stageToDraw` (see
 // "The last stage").
 const symbol = (item) => variantId(id, glyphVariant(item.turnDeg));
@@ -79,9 +81,8 @@ Things to know:
   reads as growth, and nothing jumps. The symbol lets its shadow fall outside the box.
 - **So `sizeCm` is not `PlantLook.plantCm`.** That is how wide the plant is on the day, which the
   map needs to know when a plant is too small to draw. Given as `sizeCm` it would shrink a seedling
-  twice. For an annual the size to give is the crop's `spreadCm`, and for a perennial the
-  `sizeCm` of `growthOn`, which is its grown width at the age it has reached. `PlantLook` has no
-  field for it yet: the map's P1 package adds `spreadCm` when it draws these glyphs.
+  twice. The size to give is `PlantLook.spreadCm`: for an annual the crop's `spreadCm`, and for a
+  perennial the `sizeCm` of `growthOn`, which is its grown width at the age it has reached.
 - **Ground first.** Plants often stand closer than they spread: potatoes are 30 cm apart and
   50 cm across. `GlyphSymbols` therefore makes two symbols for each variant. `groundId(id)` holds
   what lies on the soil (the shadow, a potato's ridge, a patch of disturbed earth, the carpet of a

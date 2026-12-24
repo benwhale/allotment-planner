@@ -1,5 +1,8 @@
+export { NorthPoint, RootsKey, ScaleBar } from './Furniture';
 export { hitTest, shapeOf } from './hit-test';
+export { grow, shapePath } from './outline';
 export { PlotMap, type PlotMapProps } from './PlotMap';
-export { buildScene, shapePath } from './scene';
-export { createMapStore, type MapStore, useMapStore } from './store';
+export { buildScene, cased, paintBed } from './scene';
+export { createMapStore, homeFrame, type MapStore, useMapStore } from './store';
+export { nextTurn, roomiestTurn } from './turn';
 export * from './types';

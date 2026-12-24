@@ -42,16 +42,69 @@
     display: block;
   }
 
-  .map-label {
-    fill: var(--map-label);
-    stroke: var(--map-label-halo);
-    stroke-width: 3.5px;
-    stroke-linejoin: round;
-    paint-order: stroke;
-    text-anchor: middle;
-    dominant-baseline: central;
+  /* The ink line round built things. It is as fine on screen at every zoom, and stronger in Bright
+     sun, as every line is. */
+  .map-key {
+    stroke: var(--map-key);
+    stroke-width: calc(var(--stroke) * 0.6);
+    stroke-linejoin: miter;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The room that each plant will need, before it is there. */
+  .map-planned {
+    fill: none;
+    stroke: var(--map-plate);
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .map-plate {
+    fill: var(--map-plate);
+  }
+
+  .map-name {
+    fill: var(--map-plate-ink);
+    font-weight: 700;
     /* Otherwise every change of scale makes the browser lay out all the text again. */
     text-rendering: geometricPrecision;
+  }
+
+  /* The four states of a bed differ in the level of the drop, in its colour and in its ground. */
+  .map-water {
+    fill: var(--map-plate);
+  }
+
+  .map-drop {
+    color: var(--map-plate-water);
+  }
+
+  [data-water="soon"] .map-water {
+    fill: var(--caution);
+  }
+
+  [data-water="soon"] .map-drop {
+    color: var(--on-caution);
+  }
+
+  [data-water="today"] .map-water {
+    fill: var(--alert);
+  }
+
+  [data-water="today"] .map-drop {
+    color: var(--on-alert);
+  }
+
+  .map-drop-water {
+    fill: currentColor;
+  }
+
+  .map-drop-edge {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4px;
+    stroke-linejoin: round;
   }
 
   /* Every thing on the map has a shape here for screen readers, which cannot be seen. */
@@ -60,24 +113,42 @@
     outline: none;
   }
 
-  /* What is selected or has the keyboard's focus gets a line around another one, so that it shows
-     on every ground. The lines are as wide on screen at every zoom. */
-  .map-selection,
-  .map-selection-halo,
+  /* These lines are as wide on screen at every zoom, and lie on a wider one in another colour, so
+     that they show on every ground. */
+  .map-string,
+  .map-string-casing,
+  .map-peg,
+  .map-peg-casing,
   .map-target:focus-visible > * {
     fill: none;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
 
-  .map-selection-halo {
-    stroke: var(--map-label-halo);
-    stroke-width: 6px;
+  .map-string-casing {
+    stroke: var(--map-plate);
+    stroke-width: calc(var(--stroke) * 2);
   }
 
-  .map-selection {
+  .map-string {
     stroke: var(--map-selection);
-    stroke-width: 3px;
+    stroke-width: var(--stroke);
+    stroke-dasharray: 5 4;
+  }
+
+  .map-peg-casing,
+  .map-peg {
+    stroke-linecap: square;
+  }
+
+  .map-peg-casing {
+    stroke: var(--map-plate);
+    stroke-width: 11px;
+  }
+
+  .map-peg {
+    stroke: var(--map-selection);
+    stroke-width: 8px;
   }
 
   .map-target:focus-visible .map-focus-halo {
@@ -94,5 +165,86 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+  }
+
+  /* The north point and the scale bar are plates, like the names, and not part of the app's own
+     controls: they stay plate and ink in every theme. */
+  .map-north,
+  .map-scale {
+    flex-shrink: 0;
+    border: var(--stroke) solid var(--map-key);
+    background: var(--map-plate);
+    color: var(--map-plate-ink);
+  }
+
+  .map-north {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-control);
+  }
+
+  .map-north:active {
+    background: var(--map-plate-ink);
+    color: var(--map-plate);
+  }
+
+  .map-north-ink {
+    fill: currentColor;
+  }
+
+  .map-north-ink,
+  .map-north-lit {
+    stroke: currentColor;
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+  }
+
+  .map-north-lit {
+    fill: none;
+  }
+
+  .map-north-letter {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .map-scale {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 7px 6px;
+    font-size: var(--text-label);
+    font-weight: 700;
+    line-height: 1.15;
+    pointer-events: none;
+  }
+
+  .map-scale-bar {
+    fill: var(--map-plate);
+    stroke: var(--map-key);
+    stroke-width: 3px;
+  }
+
+  .map-scale-ink {
+    fill: var(--map-key);
+  }
+
+  /* As `cased` draws it on the map. */
+  .map-line-key {
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--map-plate);
+    stroke-width: 4.4px;
+    stroke-dasharray: 8 6;
+  }
+
+  .map-line-key :last-child {
+    stroke: var(--map-plate-water);
+    stroke-width: 2px;
   }
 }
