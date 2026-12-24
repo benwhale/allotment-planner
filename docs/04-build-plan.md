@@ -354,7 +354,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`; until that is on `main`, a packet that is neither empty nor finished counts.
 
-**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for the derived types and the setting that says which arrangement is showing (03 §4.8); the grow list itself is already in the contract.
+**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for the derived types and for what the draft adds to the grow list (03 §4.8). The list itself is in the contract already.
 
 **Acceptance for the draft plan**
 - Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one reason about rotation or condition: in a bed with no history at least `no-history`, and in one whose record has nothing against the crop at least `rotation-clear`.
@@ -365,7 +365,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps whatever the owner locked, moved or resized.
 - The same input gives the same output. Nine beds and 25 items finish within the evaluation budget. The test counts evaluations and not time; the PR reports the time, which should be under 300 ms.
 - Every planting from `acceptDraft` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned.
-- Drafting again after some placements were accepted, with their plantings in the input and their ids in `planted`, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again while it can still be sown. Both hold for a succession that is drafted in January and again in May.
+- Drafting again after some placements were accepted, with their plantings in the input, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again while it can still be sown. Both hold for a succession that is drafted in January and again in May.
 - A crop with `succession` that is added late still gets its sowings for as long as it can be sown, such as spinach outdoors on 10 July. Without such a day left it is in `unplaced`.
 
 **Acceptance for single-bed suggestions and gaps**

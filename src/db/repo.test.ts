@@ -863,22 +863,24 @@ describe('undo where a bed and its crops both changed', () => {
     });
     const start = { from: '2027-03-01', to: '2027-03-31' };
     await refuses('growItems', item.id, { start }, { methodId: 'plants' });
+    const later = { from: '2028-03-01', to: '2028-03-31' };
+    await refuses('growItems', item.id, { seasonYear: 2028 }, { start: later });
   });
 
   it('takes back one crop of the grow list, or one decision about it, and leaves the rest', async () => {
-    const { db, repo, plot, near } = await twoCrops();
+    const { db, repo, plot } = await plotAndBed();
     const wanted = { plotId: plot.id, seasonYear: 2027 };
     const { result: leek, historyId: added } = await repo.add('growItems', {
       ...wanted,
       cropId: 'leek',
     });
     const { result: garlic } = await repo.add('growItems', { ...wanted, cropId: 'garlic' });
-    const planted = [{ index: 0, plantingId: near }];
-    const { historyId } = await repo.update('growItems', garlic.id, { planted });
+    const start = { from: '2026-10-01', to: '2026-10-31' };
+    const { historyId } = await repo.update('growItems', garlic.id, { start });
     await repo.update('growItems', garlic.id, { amount: 'lots' });
     expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
     expect(await db.growItems.get(garlic.id)).toMatchObject({ amount: 'lots' });
-    expect(await db.growItems.get(garlic.id)).not.toHaveProperty('planted');
+    expect(await db.growItems.get(garlic.id)).not.toHaveProperty('start');
 
     expect(await repo.undo({ historyId: added ?? -1 })).toMatchObject({ ok: true });
     expect((await db.growItems.get(leek.id))?.deletedAt).not.toBeNull();

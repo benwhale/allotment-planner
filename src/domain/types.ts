@@ -632,6 +632,7 @@ export const PlantingSchema = stored({
    * domain/spacing whether they still stand together.
    */
   hostId: Id.optional(),
+  growItemId: Id.optional(), // the crop on the grow list that it came from, which may be gone since
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
   spacing: z
     .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
@@ -654,42 +655,30 @@ export const PlantingSchema = stored({
 export type Planting = z.infer<typeof PlantingSchema>;
 
 /**
- * A crop on the grow list: what the owner wants to grow in a year, whether or not there is a bed
- * for it yet. A row for each crop, so that undo and merging two devices go crop by crop.
+ * A crop on the grow list: what the owner wants to grow in a season, whether or not there is a bed
+ * for it yet. A row for each crop, so that undo and merging two devices go crop by crop. What it
+ * becomes are plantings, which name it in `growItemId`.
  */
 export const GrowItemSchema = stored({
   plotId: Id,
-  seasonYear: z.int(), // which year's list it is on
+  /**
+   * The growing season it is wanted for, as rotation counts them (docs/03 §5.6). Garlic for 2028 is
+   * planted in October 2027, and sprouting broccoli for 2027 is picked in 2028.
+   */
+  seasonYear: z.int(),
   cropId: Kebab,
   varietyId: Kebab.optional(),
   varietyName: z.string().optional(),
   seedPacketId: Id.optional(),
   amount: z.enum(['little', 'some', 'lots']).optional(), // absent = some
   /**
-   * When the owner wants to start it: a day, or all of a month for one who only knows that. It is
-   * the first stage of the way it is grown: sowing, or planting what is not sown. Absent = at the
-   * best time.
+   * When the owner wants to start it, in that season: a day, or all of a month for one who only
+   * knows that. It is the first stage of the way it is grown: sowing, or planting what is not sown.
+   * Absent = at the best time.
    */
   start: z.strictObject({ from: ISODateSchema, to: ISODateSchema }).optional(),
   methodId: CropMethodSchema.shape.id.optional(), // absent = the way that suits the time
   succession: z.boolean().optional(), // sow it again and again, to keep it coming
-  mustHave: z.boolean().optional(), // finds a place first when space is short
-  /** Removed from the draft of the whole plot, and still on the list. */
-  leftOut: z.boolean().optional(),
-  /** Places in that draft which the owner locked, moved or resized. */
-  kept: z
-    .array(
-      z.strictObject({
-        index: z.int().nonnegative(), // which sowing of the crop, from 0
-        bedId: Id,
-        region: ShapeSchema.optional(), // bed-local, as Planting.region
-        methodId: CropMethodSchema.shape.id.optional(),
-        startFrom: ISODateSchema.optional(),
-      }),
-    )
-    .optional(),
-  /** The plantings it has become, noted in the step that adds them. One can be deleted since. */
-  planted: z.array(z.strictObject({ index: z.int().nonnegative(), plantingId: Id })).optional(),
 }).refine((item) => !item.start || item.start.from <= item.start.to, {
   error: 'The last day comes before the first',
   path: ['start'],

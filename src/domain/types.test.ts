@@ -142,7 +142,7 @@ describe('a crop on the grow list', () => {
       { from: '2027-03-14', to: '2027-03-14' },
       { from: '2027-04-01', to: '2027-04-30' },
     ]) {
-      const dated = { ...item, start, methodId: 'plants', amount: 'little' };
+      const dated = { ...item, start, methodId: 'plants', amount: 'little', succession: true };
       expect(problems(GrowItemSchema.safeParse(dated))).toEqual([]);
     }
     const backwards = { from: '2027-04-30', to: '2027-04-01' };
@@ -151,27 +151,11 @@ describe('a crop on the grow list', () => {
     ]);
     expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
   });
-
-  it('can carry what the owner decided about the draft, and the plantings it became', () => {
-    const region = { type: 'rect', x: 0, y: 0, w: 150, h: 120 };
-    const decided = {
-      ...item,
-      varietyId: 'musselburgh',
-      varietyName: 'Musselburgh',
-      seedPacketId: 'packet-1',
-      succession: true,
-      mustHave: true,
-      leftOut: false,
-      kept: [{ index: 1, bedId: 'b', region, methodId: 'indoor-sow', startFrom: '2027-04-01' }],
-      planted: [{ index: 0, plantingId: 'leeks-1' }],
-    };
-    expect(problems(GrowItemSchema.safeParse(decided))).toEqual([]);
-    expect(GrowItemSchema.safeParse({ ...item, planted: [{ index: 0 }] }).success).toBe(false);
-  });
 });
 
-it('a planting can say which packet it came from', () => {
+it('a planting can say which packet it came from, and which crop on the grow list', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
+  expect(PlantingSchema.shape.growItemId.safeParse('leeks-2027').success).toBe(true);
 });
 
 it("a planting can say which of its dates are the user's own", () => {

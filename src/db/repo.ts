@@ -115,6 +115,7 @@ const TOGETHER = [
   ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
   ['plan', 'pinned'],
   ['start', 'methodId'], // the day on which that way of growing begins
+  ['start', 'seasonYear'], // and the season in which that is
   ['kind', 'butt'],
 ];
 
