@@ -35,6 +35,24 @@ describe('saveRainReadings', () => {
     expect(await readings()).toEqual([['2027-06-01', 4]]);
   });
 
+  it('takes the place of the reading it puts right, on every day that had a share of it', async () => {
+    const { save, readings, repo, on } = await setUp();
+    await save([{ date: '2027-06-01', mm: 9 }], { on });
+    const days = ['2027-06-02', '2027-06-03', '2027-06-04'];
+    await save(
+      days.map((date) => ({ date, mm: 2 })),
+      { on },
+    );
+    const instead = (await on.db.rainReadings.toArray()).filter((r) => days.includes(r.date));
+    const { historyId } = await save([{ date: '2027-06-04', mm: 15 }], { instead, on });
+    expect(await readings()).toEqual([
+      ['2027-06-01', 9],
+      ['2027-06-04', 15],
+    ]);
+    await repo.undo({ historyId: historyId ?? -1 });
+    expect((await readings()).map(([, mm]) => mm)).toEqual([9, 2, 2, 2]);
+  });
+
   it('leaves other plots alone', async () => {
     const { save, readings, repo, on } = await setUp();
     const { result: other } = await repo.add('plots', aPlot());

@@ -1,13 +1,13 @@
-import { useState } from 'react';
 import { toastUndo, useToday } from '@/app/shell';
 import { type RecordPatch, repo } from '@/db';
 import { isFresh } from '@/domain/condition';
 import { amendmentName } from '@/domain/reasons';
 import type { Amendment } from '@/domain/types';
 import { Button } from '@/ui/Button';
-import { SavedStepper, TextField } from '@/ui/Fields';
+import { SavedStepper } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { DayChoice } from '../DayChoice';
+import { SavedText } from '../fields/SavedText';
 import { coverNames, hasAmount, hasMaterial, mulchNames, usuals } from './kinds';
 
 const entries = <K extends string>(names: Record<K, string>) =>
@@ -87,18 +87,18 @@ export function EntryForm({ entry, onRemoved }: { entry: Amendment; onRemoved: (
         />
       )}
       {hasMaterial(kind) && (
-        <Words
+        <SavedText
           label={usual ? 'Or in your own words' : 'What was it?'}
           value={material}
-          onSave={(words) => save({ material: words })}
+          onSave={(words) => save({ material: words || undefined })}
         />
       )}
       {hasAmount(kind) && (
-        <Words
+        <SavedText
           label="How much?"
           placeholder="Such as 3 barrows"
           value={amount}
-          onSave={(words) => save({ amount: words })}
+          onSave={(words) => save({ amount: words || undefined })}
         />
       )}
       <DayChoice date={date} today={today} onChange={(next) => save({ date: next })} />
@@ -106,42 +106,5 @@ export function EntryForm({ entry, onRemoved }: { entry: Amendment; onRemoved: (
         Remove this
       </Button>
     </div>
-  );
-}
-
-/** A line of text that is saved when the user is done with it. */
-function Words({
-  label,
-  placeholder,
-  value = '',
-  onSave,
-}: {
-  label: string;
-  placeholder?: string;
-  value: string | undefined;
-  onSave: (words: string | undefined) => void;
-}) {
-  const [text, setText] = useState(value);
-  const [saved, setSaved] = useState(value);
-  // Another answer can change it: 'Horse' fills in 'Horse manure'.
-  if (saved !== value) {
-    setSaved(value);
-    setText(value);
-  }
-  return (
-    <TextField
-      label={label}
-      placeholder={placeholder}
-      value={text}
-      enterKeyHint="done"
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-      }}
-      onBlur={() => {
-        const words = text.trim();
-        if (words !== value) onSave(words || undefined);
-      }}
-    />
   );
 }

@@ -7,7 +7,7 @@ import { SelectField, SwitchRow } from '@/ui/Fields';
 import { formatLength } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { coverNames, mulchNames } from '../condition/kinds';
-import { NameField } from '../fields/NameField';
+import { SavedText } from '../fields/SavedText';
 
 const uses: Record<Bed['use'], string> = {
   annual: 'Vegetables, in rotation',
@@ -37,7 +37,7 @@ export function BedSettings({ target }: SheetProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <NameField key={bed.name} name={bed.name} onSave={(name) => save({ name })} />
+      <SavedText label="Name" value={bed.name} isNeeded onSave={(name) => save({ name })} />
       <SelectField
         label="What it is for"
         value={bed.use}

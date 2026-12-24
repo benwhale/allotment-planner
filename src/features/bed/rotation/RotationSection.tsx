@@ -12,14 +12,13 @@ import {
   type HistoryCrop,
   type RotationContext,
   rotationGroups,
-  wentInOn,
 } from '@/domain/rotation';
-import type { Planting } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { Stamp } from '@/ui/Stamp';
 import { useReasonNames } from '../names';
+import { isToCome } from '../plantings';
 import { BeforeDialog } from './BeforeDialog';
 import { useRotationContext } from './data';
 import { nounList } from './words';
@@ -39,7 +38,7 @@ export function RotationSection({ target }: SheetProps) {
   if (!bed || !ctx || !history) return <Loading />;
 
   const rows = yearRows(history, season);
-  const waiting = groupsToWait(history, season);
+  const waiting = groupsToWait(history, today);
   return (
     <div className="flex flex-col gap-4">
       {rows.length === 0 && (
@@ -51,7 +50,7 @@ export function RotationSection({ target }: SheetProps) {
       <TooSoon ctx={ctx} />
       {waiting.length > 0 && (
         <p>
-          Leave out next year:{' '}
+          Leave these out for now:{' '}
           {waiting.map(({ group, backIn }) => `${cropsOf(group)} until ${backIn}`).join(', ')}.
         </p>
       )}
@@ -90,7 +89,7 @@ export function RotationSection({ target }: SheetProps) {
 /** Crops that are planned here before their family should be back. */
 function TooSoon({ ctx }: { ctx: RotationContext }) {
   const names = useReasonNames();
-  const found = ctx.plantings.filter(canStillMove).flatMap((planting) => {
+  const found = ctx.plantings.filter(isToCome).flatMap((planting) => {
     const check = checkPlanting(planting, ctx);
     return check && check.level !== 'ok' ? { planting, ...check } : [];
   });
@@ -111,12 +110,6 @@ function TooSoon({ ctx }: { ctx: RotationContext }) {
     </ul>
   );
 }
-
-/** It has a day to go in, and has not gone in. */
-const canStillMove = (planting: Planting): boolean => {
-  const { plan, actual } = planting;
-  return Boolean(plan.plantOut ?? plan.sowDirect) && !wentInOn(planting) && !actual.clear;
-};
 
 const cropList = (crops: readonly HistoryCrop[], ctx: RotationContext): string =>
   nounList(crops.map(({ cropId }) => (cropId && ctx.crops(cropId)) || { name: 'Green manure' }));

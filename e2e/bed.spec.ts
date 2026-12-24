@@ -93,6 +93,22 @@ test('what is logged moves the bed at once with no signal', async ({ page, conte
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/covered/);
 });
 
+test('a soil check in the evening overrules rain that missed the plot', async ({ page }) => {
+  await dryPlot(page, { 0: 12 });
+  await open(page, 'Bed 1');
+  await openSection(page, 'Water');
+  const dry = sheet(page).getByRole('radio', { name: 'Dry' });
+  await dry.click();
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
+
+  await page.clock.fastForward('10:00:00');
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  // It has rained since the last look, or so they say.
+  await expect(dry).not.toBeChecked();
+  await dry.click();
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
+});
+
 test('the reason names the rain, what was used and the tree, and a gauge counts for more', async ({
   page,
 }) => {
@@ -116,6 +132,14 @@ test('the reason names the rain, what was used and the tree, and a gauge counts 
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
   // It rained on the bed next door as well.
   await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/fine|wet/);
+
+  // Put right, it takes the place of what was there and does not come on top.
+  await sheet(page).getByRole('button', { name: 'Change today’s rain gauge reading' }).click();
+  await expect(gauge.getByRole('textbox', { name: 'Rain in it' })).toHaveValue('30');
+  await gauge.getByRole('textbox', { name: 'Rain in it' }).fill('0');
+  await gauge.getByRole('button', { name: 'Save the reading' }).click();
+  await expect(gauge).toBeHidden();
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
 });
 
 test('what was done to a bed is one tap, a label and a line that can be changed', async ({
@@ -174,8 +198,8 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
   await garlic.click();
   await expect(garlic).toHaveAttribute('aria-pressed', 'false');
   await before.getByRole('button', { name: 'Close' }).click();
-  await expect(sheet(page).getByText(/^Leave out next year:/)).toHaveText(
-    'Leave out next year: the carrot family until 2029, the potato family until 2028.',
+  await expect(sheet(page).getByText(/^Leave these out for now:/)).toHaveText(
+    'Leave these out for now: the carrot family until 2029, the potato family until 2028.',
   );
   await expect(sheet(page).getByRole('list', { name: 'What grew here' })).toContainText(
     'Potato family first early potatoes',
@@ -185,10 +209,16 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
   await expect(sheet(page).getByText('Grew here in 2025.')).toBeVisible();
 
   await openSection(page, 'Bed settings');
-  await sheet(page).getByRole('textbox', { name: 'Name' }).fill('Parsnips');
-  await sheet(page).getByRole('textbox', { name: 'Name' }).press('Enter');
+  const name = sheet(page).getByRole('textbox', { name: 'Name' });
+  await name.fill('Parsnips');
+  await name.press('Enter');
   await expect(sheet(page).getByRole('heading', { name: 'Parsnips' })).toBeVisible();
   await expect(onMap(page, 'Parsnips')).toBeVisible();
+  // The phone's Back takes the field away while the cursor is in it.
+  await name.fill('Roots');
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(onMap(page, 'Roots')).toBeVisible();
 });
 
 test('soil and cover change how long the water lasts', async ({ page }) => {

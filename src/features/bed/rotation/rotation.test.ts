@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bedHistory, checkPlanting, type RotationContext } from '@/domain/rotation';
+import { bedHistory, checkPlanting, isOnlyAYear, type RotationContext } from '@/domain/rotation';
 import type { Planting } from '@/domain/types';
 import { mustCrop, testBed, testCrops, testPlanting } from '@/test/growing';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
@@ -7,7 +7,6 @@ import { nounList } from './words';
 import { groupsToWait, yearRows } from './years';
 
 const bed = testBed('Bed 3');
-const TODAY = '2026-12-24';
 const context = (...plantings: Planting[]): RotationContext => ({ plantings, crops: testCrops });
 const inYear = (cropId: string, year: number) =>
   testPlanting(bed.id, cropId, year, {
@@ -42,34 +41,51 @@ describe('the years of a bed', () => {
   });
 });
 
-describe('what to leave out next year', () => {
+describe('what to leave out for now', () => {
+  const history = historyOf(
+    inYear('carrot', 2026),
+    inYear('potato', 2025),
+    inYear('broad-bean', 2025),
+    inYear('leek', 2024),
+    inYear('lettuce', 2026),
+  );
+  const [carrots, potatoes, leeks, beans] = [
+    { group: 'umbellifer', backIn: 2029 },
+    { group: 'solanaceae', backIn: 2028 },
+    { group: 'allium', backIn: 2027 },
+    { group: 'legume', backIn: 2027 },
+  ];
+
   it('is every family that has not been away for long enough', () => {
-    const history = historyOf(
-      inYear('carrot', 2026),
-      inYear('potato', 2025),
-      inYear('broad-bean', 2025),
-      inYear('leek', 2024),
-      inYear('lettuce', 2026),
-    );
-    expect(groupsToWait(history, 2026)).toEqual([
-      { group: 'umbellifer', backIn: 2029 },
-      { group: 'solanaceae', backIn: 2028 },
-    ]);
+    expect(groupsToWait(history, '2026-06-15')).toEqual([carrots, potatoes, leeks, beans]);
+  });
+
+  it('goes by the next season once it is too late to plant for this one', () => {
+    expect(groupsToWait(history, '2026-08-31')).toHaveLength(4);
+    expect(groupsToWait(history, '2026-09-01')).toEqual([carrots, potatoes]);
+  });
+
+  it('is the same after New Year, while that season is planned and sown', () => {
+    for (const day of ['2026-12-31', '2027-01-01', '2027-03-15', '2027-08-31']) {
+      expect(groupsToWait(history, day), day).toEqual([carrots, potatoes]);
+    }
   });
 
   it('does not count what is only planned', () => {
-    expect(groupsToWait(historyOf(inYear('carrot', 2027)), 2026)).toEqual([]);
+    const planned = historyOf(inYear('carrot', 2027));
+    expect(groupsToWait(planned, '2027-01-10')).toEqual([]);
+    expect(groupsToWait(planned, '2027-04-10')).toEqual([{ group: 'umbellifer', backIn: 2030 }]);
   });
 });
 
 describe('what grew before the app', () => {
   it('can be added for the last four seasons that are over', () => {
-    expect(pastSeasons('2026-09-30')).toEqual([2025, 2024, 2023, 2022]);
-    expect(pastSeasons('2026-10-01')).toEqual([2026, 2025, 2024, 2023]);
+    expect(pastSeasons('2026-10-30')).toEqual([2025, 2024, 2023, 2022]);
+    expect(pastSeasons('2026-10-31')).toEqual([2026, 2025, 2024, 2023]);
   });
 
   it('counts in the rotation for the year it was, and for no other', () => {
-    const potatoes = rememberedCrop(bed, mustCrop('potato'), 2025, TODAY);
+    const potatoes = rememberedCrop(bed, mustCrop('potato'), 2025);
     const row = { ...testPlanting(bed.id, 'potato', 2025), ...potatoes };
     expect(historyOf(row).map((h) => [h.year, h.groups])).toEqual([[2025, ['solanaceae']]]);
 
@@ -82,16 +98,17 @@ describe('what grew before the app', () => {
     });
   });
 
-  it('is over by today, however late in the year', () => {
-    const { actual } = rememberedCrop(bed, mustCrop('onion'), 2026, '2026-10-05');
-    expect(actual.clear).toBe('2026-10-05');
-    expect(rememberedCrop(bed, mustCrop('onion'), 2025, '2026-10-05').actual.clear).toBe(
-      '2025-10-31',
-    );
+  it('has no day that anyone gave, as soon as its season can be chosen', () => {
+    for (const today of ['2026-10-05', '2026-10-31', '2027-01-01']) {
+      const [latest = 0] = pastSeasons(today);
+      const onions = rememberedCrop(bed, mustCrop('onion'), latest);
+      expect(isOnlyAYear(onions), today).toBe(true);
+      expect(onions.actual.clear && onions.actual.clear <= today, today).toBe(true);
+    }
   });
 
   it('is told apart from a crop with a story of its own', () => {
-    expect(isRemembered(rememberedCrop(bed, mustCrop('onion'), 2025, TODAY))).toBe(true);
+    expect(isRemembered(rememberedCrop(bed, mustCrop('onion'), 2025))).toBe(true);
     expect(isRemembered(inYear('onion', 2025))).toBe(false);
     expect(isRemembered(testPlanting(bed.id, 'onion', 2027))).toBe(false);
   });

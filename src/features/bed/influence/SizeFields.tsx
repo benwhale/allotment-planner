@@ -5,7 +5,7 @@ import { Button } from '@/ui/Button';
 import { SelectField, SwitchRow } from '@/ui/Fields';
 import { formatLength } from '@/ui/format';
 import { LengthField } from '../fields/LengthField';
-import { NameField } from '../fields/NameField';
+import { SavedText } from '../fields/SavedText';
 
 /** What a tree is and how big. Each answer is saved at once, and the beds around it follow. */
 export function TreeFields({ tree }: { tree: Tree }) {
@@ -17,7 +17,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
   const isApple = tree.cropId === 'apple';
   return (
     <>
-      <NameField key={tree.name} name={tree.name} onSave={(name) => void save({ name })} />
+      <SavedText label="Name" value={tree.name} isNeeded onSave={(name) => void save({ name })} />
       <SelectField
         label="Kind"
         value={tree.cropId ?? ''}
@@ -25,7 +25,10 @@ export function TreeFields({ tree }: { tree: Tree }) {
           ...kinds.map(({ id, name }) => ({ value: id, label: name })),
           { value: '', label: 'Another tree' },
         ]}
-        onChange={(cropId) => void save({ cropId: cropId || undefined })}
+        // The rootstock and the leaves in winter were those of the old kind, and are not asked again.
+        onChange={(cropId) =>
+          void save({ cropId: cropId || undefined, rootstock: undefined, evergreen: false })
+        }
       />
       {isApple && (
         <SelectField
@@ -73,9 +76,10 @@ export function HedgeFields({ hedge }: { hedge: Area }) {
   const save = (patch: RecordPatch<'areas'>) => repo.update('areas', hedge.id, patch, 'Hedge');
   return (
     <>
-      <NameField
-        key={hedge.name}
-        name={hedge.name ?? 'Hedge'}
+      <SavedText
+        label="Name"
+        value={hedge.name ?? 'Hedge'}
+        isNeeded
         onSave={(name) => void save({ name })}
       />
       <LengthField

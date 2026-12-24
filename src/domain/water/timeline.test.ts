@@ -132,6 +132,22 @@ describe('spreadGaugeTotal', () => {
     expect(mm(12, '2026-06-01', '2026-06-05')).toEqual([0, 9, 0, 3, 0]);
   });
 
+  it('gives shares that add up to the total', () => {
+    const even = steady({
+      from: '2026-06-01',
+      to: '2026-06-03',
+      rain: { '2026-06-01': 4, '2026-06-02': 4, '2026-06-03': 4 },
+    });
+    const { days: wet = [] } = buildTimeline({ weather: even, today: '2026-06-04' }) ?? {};
+    const shares = spreadGaugeTotal({
+      totalMm: 5,
+      from: '2026-06-01',
+      to: '2026-06-03',
+      days: wet,
+    });
+    expect(shares.map((d) => d.mm)).toEqual([1.7, 1.6, 1.7]);
+  });
+
   it('puts rain that no model saw on the last day', () => {
     expect(mm(5, '2026-06-05', '2026-06-07')).toEqual([0, 0, 5]);
   });

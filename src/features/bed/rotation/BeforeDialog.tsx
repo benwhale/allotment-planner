@@ -42,7 +42,7 @@ export function BeforeDialog({
     const plantingId = remembered.get(crop.id);
     await (plantingId
       ? repo.remove('plantings', plantingId, 'Past crop')
-      : repo.add('plantings', rememberedCrop(bed, crop, season, today), 'Past crop'));
+      : repo.add('plantings', rememberedCrop(bed, crop, season), 'Past crop'));
   };
 
   const chips = (crops: readonly Crop[]) => (

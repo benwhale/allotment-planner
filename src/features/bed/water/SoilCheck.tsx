@@ -1,18 +1,19 @@
-import { toastUndo, useToday } from '@/app/shell';
+import { toastUndo, useNow, useToday } from '@/app/shell';
 import { repo, useRowsWhere } from '@/db';
 import type { SoilCheck } from '@/domain/types';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { checkOn } from './checks';
+import { justFound } from './checks';
 
 type Feel = SoilCheck['state'];
 
 /** What a finger in the soil says. It sets the estimate right from today on. */
 export function SoilCheckChoice({ bedId }: { bedId: string }) {
   const today = useToday();
+  const now = useNow();
   const checks = useRowsWhere('soilChecks', 'bedId', bedId);
   const waterings = useRowsWhere('wateringEvents', 'bedId', bedId);
   if (!checks || !waterings) return null;
-  const current = checkOn(today, checks, waterings);
+  const current = justFound(now, checks, waterings);
 
   const save = async (state: Feel) => {
     const { historyId } = current

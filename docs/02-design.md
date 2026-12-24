@@ -71,7 +71,7 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
   - **Growing now and next**: plantings with their mini timelines; add planting.
   - **Water**: 14-day chart of rain, watering and soil water; the reason line; soil check ("I checked: wet / moist / dry"); rain-gauge entry.
   - **Condition**: the ledger (§4.3) and current badges.
-  - **Rotation**: the last five years of families with any warnings, and what to leave out next year. "Add what grew here before" fills in the years before the app: a tap for each crop, no dates. Diseases that stay in the soil join the warnings once the problem library is in.
+  - **Rotation**: the last five years of families with any warnings, and what to leave out for now, with the year each can be back. That goes by the season something planted today would be for: this year's until August, then the next. "Add what grew here before" fills in the years before the app: a tap for each crop, no dates. Diseases that stay in the soil join the warnings once the problem library is in.
   - **Problems and notes**: per-bed log.
   - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once.
 

@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import type { MapSource } from '@/app/extensions';
-import { useRows } from '@/db';
-import { conditionOf } from '@/domain/condition';
+import { useCatalogue, useRows } from '@/db';
+import { conditionOf, fullLedger } from '@/domain/condition';
 import type { Amendment, Bed, ISODate } from '@/domain/types';
 import { type BedWater, stateOn } from '@/domain/water';
 import { usePlotWater } from '@/services/water';
 import { waterWords } from '@/ui/Water';
+import { usePlantings } from './plantings';
 
 type Looks = ReturnType<MapSource['useLooks']>;
 type BedLook = NonNullable<Looks['beds']>[string];
@@ -14,10 +15,10 @@ type BedLook = NonNullable<Looks['beds']>[string];
 export function bedLook(
   bed: Bed,
   water: BedWater | undefined,
-  amendments: readonly Amendment[],
+  ledger: readonly Amendment[],
   date: ISODate,
 ): BedLook {
-  const { cover, mulch, manured, weedy } = conditionOf(bed, amendments, date);
+  const { cover, mulch, manured, weedy } = conditionOf(bed, ledger, date);
   const moisture = water && stateOn(water, date);
   const spoken = [
     // Nobody waters an empty bed, so how wet it is can be seen but need not be said.
@@ -30,16 +31,22 @@ export function bedLook(
 export const useBedLooks: MapSource['useLooks'] = (layout, date) => {
   const { beds: water } = usePlotWater();
   const amendments = useRows('amendments');
+  const plantings = usePlantings();
+  const crops = useCatalogue()?.crop;
   const { beds } = layout;
+  const ledger = useMemo(
+    () => amendments && plantings && crops && fullLedger({ beds, plantings, amendments, crops }),
+    [beds, plantings, amendments, crops],
+  );
   return useMemo(
     () =>
-      amendments
+      ledger
         ? {
             beds: Object.fromEntries(
-              beds.map((bed) => [bed.id, bedLook(bed, water.get(bed.id), amendments, date)]),
+              beds.map((bed) => [bed.id, bedLook(bed, water.get(bed.id), ledger, date)]),
             ),
           }
         : {},
-    [beds, water, amendments, date],
+    [beds, water, ledger, date],
   );
 };
