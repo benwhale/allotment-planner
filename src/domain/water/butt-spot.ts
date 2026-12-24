@@ -96,17 +96,21 @@ interface Place {
   againstId: string;
 }
 
-/** The best place at the foot of a downpipe, which is at one end or the other of a wall. */
+/**
+ * The best place at the foot of a downpipe, which is at one end or the other of a wall. With
+ * `mustPass`, the best of those that leave room to get past.
+ */
 export function spotByRoof(
   roof: Structure,
   radiusCm: number,
   grounds: Grounds,
   thirst: Thirst,
+  { mustPass = false } = {},
 ): Spot | undefined {
   const places = along(roof, radiusCm, (length) =>
     length < radiusCm * 2 ? [] : [radiusCm, length - radiusCm],
   );
-  return best(places, radiusCm, grounds, thirst, true);
+  return best(places, radiusCm, grounds, thirst, { hasShade: true, mustPass });
 }
 
 /** The best place of all, beside one of the beds, where a butt is out of the way. */
@@ -116,7 +120,7 @@ export function spotByBeds(radiusCm: number, grounds: Grounds, thirst: Thirst): 
     return Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * length);
   };
   const places = grounds.beds.flatMap((bed) => along(bed, radiusCm, everyHalfMetre));
-  return best(places, radiusCm, grounds, thirst, false);
+  return best(places, radiusCm, grounds, thirst, { hasShade: false, mustPass: false });
 }
 
 /** Places just outside each side of a shape, at the given distances from its corner. */
@@ -152,7 +156,7 @@ function best(
   radiusCm: number,
   { plot, beds, structures, areas, trees }: Grounds,
   thirst: Thirst,
-  hasShade: boolean,
+  { hasShade, mustPass }: { hasShade: boolean; mustPass: boolean },
 ): Spot | undefined {
   const { widthCm: w, heightCm: h, boundary } = plot;
   const ground: Shape = boundary ?? { type: 'rect', x: 0, y: 0, w, h };
@@ -169,7 +173,7 @@ function best(
   let found: { spot: Spot; score: number } | undefined;
   for (const { at, facing, againstId } of places) {
     const gaps = inTheWay
-      .map(({ id, shape }) => ({ id, cm: distanceToShape(shape, at) - radiusCm }))
+      .map(({ id, shape }) => ({ id, shape, cm: distanceToShape(shape, at) - radiusCm }))
       .sort((a, b) => a.cm - b.cm);
     if (gaps[0] && gaps[0].cm < 0) continue;
     if (!rim(at, radiusCm).every((p) => contains(ground, p))) continue;
@@ -183,8 +187,14 @@ function best(
       isShaded: hasShade && facing.x * north.x + facing.y * north.y > 0.7,
     };
     let score = spot.walkM - (spot.isShaded ? WORTH_M.shade : 0);
-    const across = gaps.find(({ id }) => id !== againstId);
+    // What lies behind the wall, such as a bed inside a tunnel, is not across from it.
+    const isBehind = (p: Vec) =>
+      (at.x - p.x) * facing.x + (at.y - p.y) * facing.y > radiusCm + GAP_CM - 1;
+    const across = gaps.find(
+      ({ id, shape }) => id !== againstId && !outline(shape).every(isBehind),
+    );
     if (across && across.cm < PASSAGE_CM) {
+      if (mustPass) continue;
       spot.narrows = { toCm: Math.round(across.cm), pastId: across.id };
       score += WORTH_M.passage * (1 - across.cm / PASSAGE_CM);
     }

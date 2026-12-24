@@ -166,6 +166,9 @@ describe('buttLevels', () => {
     // Looking at it does not change when it came.
     const seen = { ...added, butt: { ...added.butt, levelL: 15.2, levelAt: TODAY } };
     expect(pair(one, seen, rain)).toEqual([76, 15.2]);
+    // The same goes for one with half of the roof to itself.
+    const half = { ...added, butt: { ...added.butt, roofAreaM2: 2 } };
+    expect(pair(one, half, rain)).toEqual([76, 15.2]);
   });
 
   it('lets a butt have a part of a roof to itself, and the others share the rest', () => {

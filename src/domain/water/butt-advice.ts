@@ -101,7 +101,7 @@ export function buttAdvice(
 
   const roofs = structures.filter(hasRoof);
   if (roofs.length === 0) {
-    if (structures.some(isButt)) return [];
+    if (structures.some(({ kind }) => kind === 'waterbutt')) return [];
     const { litres, radiusCm } = sizeFor(wantedL(SMALL_SHED_M2));
     const spot = spotByBeds(radiusCm, grounds, thirst);
     const shed = figures(SMALL_SHED_M2, litres);
@@ -145,8 +145,9 @@ export function buttAdvice(
       const now = walkFrom(centroid(butt.shape), thirst);
       // The best place may be the one where it stands. It is not worth moving into the way.
       const others = { ...grounds, structures: structures.filter((s) => s !== butt) };
-      const spot = spotByRoof(roof, sizeFor(capacityL).radiusCm, others, thirst);
-      if (!now || !spot || spot.narrows) continue;
+      const { radiusCm } = sizeFor(capacityL);
+      const spot = spotByRoof(roof, radiusCm, others, thirst, { mustPass: true });
+      if (!now || !spot) continue;
       const least = Math.max(WORTH_MOVING.metres, now.walkM * WORTH_MOVING.share);
       if (now.walkM - spot.walkM < least) continue;
       const size = figures(roofM2, capacityL);

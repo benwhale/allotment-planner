@@ -538,7 +538,7 @@ level  = min(capacity, level + caught)               // the rain of a day comes 
 level  = max(0, level − litres of the waterings with this sourceButtId)
 ```
 
-- The roof area is the footprint of `roofStructureId`. `roofAreaM2` is for a butt with a part of a roof to itself, or a roof that is not on the map. The other butts that name the same roof share the rest of it, each from the day after it was added, and a full one passes its share on. So a look at one butt leaves the figure for the next as it was, unless the first had been full and passing its share on. A butt with neither is filled by hand and only goes down.
+- The roof area is the footprint of `roofStructureId`. `roofAreaM2` is for a butt with a part of a roof to itself, or a roof that is not on the map. The other butts that name the same roof share the rest of it, and a full one passes its share on. Each counts from the day after it was added. So a look at one butt leaves the figure for the next as it was, unless the first had been full and passing its share on. A butt with neither is filled by hand and only goes down.
 - The level that the user saw stands for that whole day, rain still to come included. After that, rain to come counts when it is likely, as it does for the beds (§5.3).
 - Each level carries the litres a day drawn over the last fortnight, the days until it is empty at that rate (0 when it is empty now, null beyond the forecast), the next likely rain with what the series has it add, and the series for a chart. There, `laterL` is what the rest of today should bring, as `rainLaterMm` is for the beds.
 
@@ -549,11 +549,11 @@ level  = max(0, level − litres of the waterings with this sourceButtId)
 | `link` | A butt stands within a metre of a roof, from edge to edge, and nobody has said that the roof fills it |
 | `add` | A roof with no butt |
 | `add-capacity` | Its butts hold less than 60% of what the roof calls for, before that is rounded up to a size on sale |
-| `move` | The best place by the same roof saves at least 2 m and 30% of the walk, and leaves room to get past |
+| `move` | Of the places by the same roof that leave room to get past, the best saves at least 2 m and 30% of the walk |
 | `no-roof` | The plot has no roof and no butt yet. The figures are those of a 1.8 by 2.4 m shed, and the spot is the best one for a butt that is filled by hand |
 
 - **Size:** 5% of what the roof sheds in a year (the rule of British Standard 8515), rounded up to a size on sale, and smaller when only that fits.
-- **Spot:** at either end of a wall, where a downpipe goes. It is inside the plot's boundary, clear of the beds, hedges and trunks. The shortest walk wins. One on the shaded side counts as half a metre nearer. One that leaves less than 60 cm to get past, which is what a wheelbarrow needs, counts as up to 3 m further, the narrower the more, and the spot says in `narrows` what is across from it and how much room is left. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
+- **Spot:** at either end of a wall, where a downpipe goes. It is inside the plot's boundary, clear of the beds, hedges and trunks. The shortest walk wins. One on the shaded side counts as half a metre nearer. One that leaves less than 60 cm to get past, which is what a wheelbarrow needs, counts as up to 3 m further, the narrower the more, and the spot says in `narrows` what is across from it and how much room is left. What lies behind the wall, such as a bed inside a tunnel, is not across from it. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
 
 ## 6. Map rendering
 

@@ -36,15 +36,18 @@ export interface ButtLevel {
   levelL: number;
   capacityL: number;
   /**
-   * The roof that feeds it, or 0 when it is filled by hand. The butts that share a roof all have
-   * the same figure, which leaves out what others have to themselves.
+   * The roof that feeds it from now on, or 0 when it is filled by hand. The butts that share a roof
+   * all have the same figure, which leaves out what others have to themselves.
    */
   roofM2: number;
   /** Litres a day drawn over the last fortnight. */
   useLPerDay: number;
   /** At that rate, with the rain that is likely. 0 when it is empty now, null beyond the forecast. */
   daysUntilEmpty: number | null;
-  /** The next rain that is likely and worth having, and what the series has it add. */
+  /**
+   * The next rain that is likely and worth having, and what the series has it add. That of the day
+   * on which the level was seen is left out, so null does not always mean that no rain is coming.
+   */
   nextRain: { date: ISODate; mm: number; probPct: number; addsL: number } | null;
   /** From the day the level was last seen, or the first with weather, through the forecast. */
   series: ButtDay[];
@@ -71,25 +74,31 @@ export function buttLevels(input: {
 }): Map<string, ButtLevel> {
   const { structures, waterings, timeline } = input;
   const butts = structures.filter(isButt);
-  const onRoof = (roofM2: number, sharing: Butt[]) =>
-    levelsOnRoof(roofM2, sharing, waterings, timeline);
+  const addedOn = new Map(butts.map((b) => [b, dateInZone(b.createdAt, timeline.timeZone)]));
+  /** Whether it was there to take its part of a day's rain: from the day after it was added. */
+  const isThere = (b: Butt, date: ISODate) =>
+    date > (addedOn.get(b) ?? '') || date > b.butt.levelAt;
+  const run = (sharing: Butt[], roofM2On: (date: ISODate) => number) =>
+    levelsOnRoof({ butts: sharing, roofM2On, isThere, waterings, timeline });
 
   // Butts share the roof they stand by, but for the parts of it that some have to themselves.
   const shared = structures.flatMap((roof) => {
     const own = butts.filter(({ butt }) => butt.roofStructureId === roof.id);
-    const parts = sum(own.map(({ butt }) => butt.roofAreaM2 ?? 0));
     const sharing = own.filter(({ butt }) => butt.roofAreaM2 === undefined);
-    return onRoof(Math.max(0, roofM2Of(roof) - parts), sharing);
+    const wholeM2 = roofM2Of(roof);
+    return run(sharing, (date) => {
+      const parts = own.map((b) => (isThere(b, date) ? (b.butt.roofAreaM2 ?? 0) : 0));
+      return Math.max(0, wholeM2 - sum(parts));
+    });
   });
   const alone = butts
     .filter((b) => b.butt.roofAreaM2 !== undefined || !roofOf(b, structures))
-    .flatMap((b) => onRoof(b.butt.roofAreaM2 ?? 0, [b]));
+    .flatMap((b) => run([b], () => b.butt.roofAreaM2 ?? 0));
   return new Map([...shared, ...alone].map((level) => [level.structureId, level]));
 }
 
 interface Run {
   butt: Butt;
-  addedOn: ISODate;
   levelL: number;
   drawnOn: ReadonlyMap<ISODate, number>;
   useLPerDay: number;
@@ -97,7 +106,7 @@ interface Run {
 }
 
 function startOf(butt: Butt, waterings: WateringEvent[], timeline: Timeline): Run {
-  const { days, today, timeZone } = timeline;
+  const { days, today } = timeline;
   const drawnOn = new Map<ISODate, number>();
   for (const { sourceButtId, date, litres } of waterings) {
     if (sourceButtId === butt.id && date <= today) {
@@ -109,7 +118,6 @@ function startOf(butt: Butt, waterings: WateringEvent[], timeline: Timeline): Ru
   const { levelL, levelAt } = butt.butt;
   return {
     butt,
-    addedOn: dateInZone(butt.createdAt, timeZone),
     // What fell before the first day with weather is not known, but what was drawn is written down.
     levelL: Math.max(0, levelL - drawn(levelAt, days[0]?.date ?? today)),
     drawnOn,
@@ -119,13 +127,21 @@ function startOf(butt: Butt, waterings: WateringEvent[], timeline: Timeline): Ru
 }
 
 /** Butts on one roof fill evenly, and one that is full passes its share on. */
-function levelsOnRoof(
-  roofM2: number,
-  butts: Butt[],
-  waterings: WateringEvent[],
-  timeline: Timeline,
-): ButtLevel[] {
-  const { days, todayIndex } = timeline;
+function levelsOnRoof({
+  butts,
+  roofM2On,
+  isThere,
+  waterings,
+  timeline,
+}: {
+  butts: Butt[];
+  /** What they share of it on a day. */
+  roofM2On: (date: ISODate) => number;
+  isThere: (butt: Butt, date: ISODate) => boolean;
+  waterings: WateringEvent[];
+  timeline: Timeline;
+}): ButtLevel[] {
+  const { days, today, todayIndex } = timeline;
   const runs = butts.map((butt) => startOf(butt, waterings, timeline));
 
   /** Shares out what the roof sheds on a day, and returns what went into each butt. */
@@ -133,7 +149,7 @@ function levelsOnRoof(
     // The level that the user saw holds the rain of that day already.
     let open = runs.filter(({ butt }) => date > butt.butt.levelAt);
     // How full a butt was before that is not known, but it has taken its share since it came.
-    const others = runs.filter((run) => date > run.addedOn && !open.includes(run)).length;
+    const others = runs.filter((run) => isThere(run.butt, date) && !open.includes(run)).length;
     let left = litres;
     const caught = new Map<Run, number>();
     while (left > 0.01 && open.length > 0) {
@@ -152,6 +168,7 @@ function levelsOnRoof(
 
   for (const [index, day] of days.entries()) {
     const when = index < todayIndex ? 'past' : index === todayIndex ? 'today' : 'forecast';
+    const roofM2 = roofM2On(day.date);
     const soFarL = roofYieldL(roofM2, when === 'forecast' ? day.rainMm : day.fallenMm);
     const caught = fill(soFarL, day.date);
     for (const run of runs) {
@@ -171,6 +188,7 @@ function levelsOnRoof(
     }
   }
 
+  const roofM2 = roofM2On(addDays(today, 1));
   return runs.map((run) => {
     const { butt, useLPerDay, series } = run;
     const ahead = series.filter((d) => d.when !== 'past');
