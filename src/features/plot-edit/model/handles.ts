@@ -1,0 +1,175 @@
+/** What a finger can take hold of on the thing that is selected, and which of it a touch means. */
+import {
+  bounds,
+  contains,
+  pivot,
+  rotatePoint,
+  rotationOf,
+  unrotatedBounds,
+  type Vec,
+} from '@/domain/geometry';
+import type { Shape } from '@/domain/types';
+import type { MapTurn } from '@/map';
+import { edgeOf, type Sides } from './shape';
+
+/** `at` is in world centimetres. */
+export type Handle = { at: Vec } & (
+  | { type: 'size'; sides: Sides }
+  /** One side of a polygon, between a corner and the next. */
+  | { type: 'edge'; edge: number }
+  | { type: 'corner'; corner: number }
+  /** `from` is where its stem leaves the shape. */
+  | { type: 'turn'; from: Vec }
+);
+
+export type Grip = Handle | { type: 'move' };
+
+/** How large the shape is on the screen, and which way up. */
+export interface View {
+  /** Pixels per centimetre. */
+  zoom: number;
+  turn: MapTurn;
+}
+
+/** A finger needs 48 pixels, so a handle reaches half of that to every side. */
+const REACH_PX = 24;
+/** Outside the shape there is nothing else to take hold of, so a near miss counts. */
+const OUTER_REACH_PX = 32;
+/** The handles of a small thing stand this far apart, which leaves room to take the thing itself. */
+const APART_PX = 96;
+/** Room for a handle at both ends of a side and one in its middle. */
+const LONG_PX = 120;
+/** Closer than this, too little of what is around a small thing can be seen. */
+const CLOSEST = 1.6;
+/** How far outside the shape the turn handle stands. */
+export const TURN_PX = 52;
+
+const across: readonly Sides[] = [
+  { x: -1, y: 0 },
+  { x: 1, y: 0 },
+];
+const down: readonly Sides[] = [
+  { x: 0, y: -1 },
+  { x: 0, y: 1 },
+];
+const corners: readonly Sides[] = [
+  { x: -1, y: -1 },
+  { x: 1, y: -1 },
+  { x: 1, y: 1 },
+  { x: -1, y: 1 },
+];
+
+/** How much further out than the shape itself its handles stand, along each of its own axes. */
+export function spreadOf(shape: Shape, zoom: number): Vec {
+  const { w, h } = unrotatedBounds(shape);
+  const spread = (size: number) => Math.max(1, APART_PX / (size * zoom));
+  return { x: spread(w), y: spread(h) };
+}
+
+/**
+ * How close the map should be, in pixels per centimetre, for the handles to stand on the corners of
+ * a thing and not beside them.
+ */
+export function workingZoom(shape: Shape): number {
+  const { w, h } = unrotatedBounds(shape);
+  return Math.min(CLOSEST, APART_PX / Math.min(w, h));
+}
+
+/** The shape with room for its turn handle, on the side that is seen at the top. */
+export function withHandles(shape: Shape, { zoom, turn }: View): Shape {
+  const box = bounds(shape);
+  const room = (shape.type === 'circle' ? REACH_PX : TURN_PX + REACH_PX) / zoom;
+  const grown = {
+    0: { ...box, y: box.y - room, h: box.h + room },
+    90: { ...box, x: box.x - room, w: box.w + room },
+    180: { ...box, h: box.h + room },
+    270: { ...box, w: box.w + room },
+  }[turn];
+  return { type: 'rect', ...grown };
+}
+
+export function handlesOf(shape: Shape, { zoom, turn }: View): Handle[] {
+  const box = unrotatedBounds(shape);
+  const middle = pivot(shape);
+  const spread = spreadOf(shape, zoom);
+  const half = { x: (box.w / 2) * spread.x, y: (box.h / 2) * spread.y };
+  /** A point from its place beside the middle, before the turn. */
+  const at = (x: number, y: number) =>
+    rotatePoint({ x: middle.x + x, y: middle.y + y }, middle, rotationOf(shape));
+  const sized = (sides: Sides): Handle => ({
+    type: 'size',
+    sides,
+    at: at(sides.x * half.x, sides.y * half.y),
+  });
+
+  if (shape.type === 'circle') return [...across, ...down].map(sized);
+
+  const turnHandle = (): Handle => {
+    const out = upwards(shape, turn);
+    const from = { x: out.x * half.x, y: out.y * half.y };
+    const px = TURN_PX / zoom;
+    return {
+      type: 'turn',
+      from: at(from.x, from.y),
+      at: at(from.x + out.x * px, from.y + out.y * px),
+    };
+  };
+  if (shape.type === 'rect') {
+    return [
+      ...corners.map(sized),
+      ...(half.y * 2 * zoom >= LONG_PX ? across.map(sized) : []),
+      ...(half.x * 2 * zoom >= LONG_PX ? down.map(sized) : []),
+      turnHandle(),
+    ];
+  }
+  const spreadOut = ({ x, y }: Vec) => at((x - middle.x) * spread.x, (y - middle.y) * spread.y);
+  return [
+    ...shape.points.map(
+      ([x, y], corner): Handle => ({ type: 'corner', corner, at: spreadOut({ x, y }) }),
+    ),
+    ...shape.points.flatMap((_, edge): Handle[] => {
+      const [a, b] = edgeOf(shape, edge).map(spreadOut) as [Vec, Vec];
+      if (Math.hypot(b.x - a.x, b.y - a.y) * zoom < LONG_PX) return [];
+      return [{ type: 'edge', edge, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }];
+    }),
+    turnHandle(),
+  ];
+}
+
+/** The side of the shape that is seen at the top, as a direction of its own. */
+function upwards(shape: Shape, turn: MapTurn): Vec {
+  const sides: Vec[] = [
+    { x: 0, y: -1 },
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+    { x: -1, y: 0 },
+  ];
+  const height = (own: Vec) => rotatePoint(own, { x: 0, y: 0 }, rotationOf(shape) + turn).y;
+  // A little in favour of the first, so that rounding does not decide between two.
+  return sides.reduce((best, side) => (height(side) < height(best) - 1e-6 ? side : best));
+}
+
+/** What a finger at a point on the plot takes hold of. */
+export function gripAt(shape: Shape, point: Vec, view: View): Grip | null {
+  const px = (to: Vec) => Math.hypot(to.x - point.x, to.y - point.y) * view.zoom;
+  const isInside = contains(shape, point);
+  const reach = isInside ? REACH_PX : OUTER_REACH_PX;
+  let nearest: Handle | null = null;
+  for (const handle of handlesOf(shape, view)) {
+    if (px(handle.at) <= reach && (!nearest || px(handle.at) < px(nearest.at))) nearest = handle;
+  }
+  if (nearest) return nearest;
+  if (isInside) return { type: 'move' };
+  // Something small can be taken from beside it.
+  const box = bounds(shape);
+  const beside = (from: number, size: number, at: number) =>
+    Math.abs(at - (from + size / 2)) * view.zoom <= REACH_PX;
+  return beside(box.x, box.w, point.x) && beside(box.y, box.h, point.y) ? { type: 'move' } : null;
+}
+
+/** The cursor of a mouse over a handle that moves these sides, for a shape at some angle. */
+export function cursorOf(sides: Sides, deg: number): string {
+  const angle = (Math.atan2(sides.y, sides.x) * 180) / Math.PI + deg;
+  const eighth = (((Math.round(angle / 45) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+  return (['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'] as const)[eighth];
+}

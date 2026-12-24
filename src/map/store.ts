@@ -30,6 +30,12 @@ interface MapInternals {
   /** True until the user moves the map: it then refits itself when the screen changes size. */
   isFitted: boolean;
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
+  /** Drafts that are saved, and wait for the stored layout to catch up. */
+  settling: readonly string[];
+  /** A tool has the finger. The map then keeps still for everything but that tool. */
+  isHeld: boolean;
+  /** How often a finger has let go of something that a tool had. */
+  drops: number;
   setPlot(plot: PlotExtent): void;
   setViewport(width: number, height: number): void;
   /** Moves the camera after a gesture. */
@@ -92,6 +98,9 @@ export function createMapStore(): MapStore {
       motion: 'jump',
       isFitted: true,
       insetsByOwner: {},
+      settling: [],
+      isHeld: false,
+      drops: 0,
 
       select: (selection) => set({ selection }),
       setMode: (mode) => set({ mode }),
@@ -124,9 +133,16 @@ export function createMapStore(): MapStore {
       },
       setDraft: (id, shape) => {
         const { [id]: _, ...drafts } = get().drafts;
-        set({ drafts: shape ? { ...drafts, [id]: shape } : drafts });
+        set({
+          drafts: shape ? { ...drafts, [id]: shape } : drafts,
+          settling: get().settling.filter((other) => other !== id),
+        });
       },
-      clearDrafts: () => set({ drafts: {} }),
+      settleDraft: (id) => {
+        const { drafts, settling } = get();
+        if (drafts[id] && !settling.includes(id)) set({ settling: [...settling, id] });
+      },
+      clearDrafts: () => set({ drafts: {}, settling: [] }),
 
       fit: () => set({ camera: fitCamera(frameOf(get())), motion: 'ease', isFitted: true }),
       zoomBy: (factor) => {
@@ -139,6 +155,7 @@ export function createMapStore(): MapStore {
       panBy: (dx, dy) => get().moveTo(panBy(get().camera, dx, dy), 'ease'),
       reveal: (shape, options) => {
         const s = get();
+        if (s.isHeld) return;
         const next = revealCamera(s.camera, shape, frameOf(s), options);
         if (next !== s.camera) set({ camera: next, motion: 'ease', isFitted: false });
       },

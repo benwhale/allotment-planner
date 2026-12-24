@@ -104,7 +104,6 @@ export function SceneView(props: SceneViewProps) {
         </g>
         <g transform={matrix}>
           <Targets {...props} />
-          <g {...drawing}>{props.children}</g>
         </g>
         <g {...drawing}>
           {labels.map(({ key, placed }) => (
@@ -113,6 +112,9 @@ export function SceneView(props: SceneViewProps) {
           {marks.map((n) => (
             <MarkView key={n.key} node={n} at={toTurned(n.at, layout.plot, turn)} zoom={zoom} />
           ))}
+        </g>
+        <g transform={matrix} {...drawing}>
+          {props.children}
         </g>
       </g>
     </svg>
