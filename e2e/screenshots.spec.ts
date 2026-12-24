@@ -22,7 +22,7 @@ interface Picture {
   steps?: (page: Page) => Promise<void>;
 }
 
-// Pictures of key screens for reviewers. CI uploads screenshots/ in the "playwright" artifact.
+// Pictures of key screens for reviewers. `npm run validate` leaves them in screenshots/.
 const screens: Picture[] = [
   { name: 'today', path: './#/today' },
   { name: 'plot', path: './#/plot' },
