@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
 import {
+  asPlanned,
   cropCount,
   cropNoun,
+  editWindow,
   expectationOf,
   logStage,
   methodOf,
   nextPlan,
+  reflow,
   STAGES,
   stageWords,
   tasksForPlanting,
@@ -47,6 +50,19 @@ const summary = (tasks: ReturnType<typeof tasksForPlanting>) =>
   tasks.map((t) => [t.kind, t.title, t.window.from]);
 
 describe('jobs for a planting', () => {
+  it('hands out windows of its own, which a caller may change', () => {
+    const planting = aPlanting(tomato, { actual: { plantOut: '2027-05-25' } });
+    const ctx = { crop: tomato, frost, today: '2027-06-01' };
+    const kept = structuredClone(expectationOf(planting, ctx).stages);
+    const all = [
+      ...tasksForPlanting(planting, ctx).map((t) => t.window),
+      ...Object.values(reflow(planting, ctx)),
+      ...Object.values(asPlanned(planting, ctx)),
+    ];
+    for (const window of all) window.from = window.to = '1999-01-01';
+    expect(expectationOf(planting, ctx).stages).toEqual(kept);
+  });
+
   it('lists the whole chain for a tomato, in order', () => {
     const tasks = tasksForPlanting(aPlanting(tomato), {
       crop: tomato,
@@ -504,6 +520,29 @@ describe('every year', () => {
       expect(season('2027-06-01', picked)).toBe(next);
     });
 
+    it('starts with the first picking, in the year that this is noted', () => {
+      const picked = { plantOut: '2023-11-15', firstHarvest: '2027-04-20' };
+      expect(season('2027-06-01', picked)).toBe('2027-04-20 to 2027-07-15');
+      expect(season('2027-07-16', picked)).toBe('2028-04-01 to 2028-07-15');
+    });
+
+    it('is only for as long as the plants are to stay', () => {
+      const until = (from: string, today: string) => {
+        const ctx = { crop: rhubarb, frost, today };
+        const planting = aPlanting(rhubarb, { plan: {}, actual: { plantOut: '2023-11-15' } });
+        const clear = { from, to: addDays(from, 14) };
+        const moved = { ...planting, ...editWindow(planting, 'clear', clear, ctx) };
+        const when = seasonAhead(expectationOf(moved, ctx), ctx);
+        return when && `${when.from} to ${when.to}`;
+      };
+      expect(until('2027-06-10', '2026-12-23')).toBe('2027-04-01 to 2027-06-09');
+      expect(until('2027-10-01', '2026-12-23')).toBe(next);
+      // Gone before it begins, on the day it begins, or already overdue.
+      expect(until('2027-03-01', '2026-12-23')).toBeNull();
+      expect(until('2027-04-01', '2026-12-23')).toBeNull();
+      expect(until('2027-05-01', '2027-05-20')).toBeNull();
+    });
+
     it('waits until new plants have settled in', () => {
       // A crown is left alone in its first spring.
       const planted = { plantOut: '2026-11-15' };
@@ -545,6 +584,27 @@ describe('every year', () => {
       ['p1:yearly:mulch-the-rhubarb:2026', 'Mulch the rhubarb'],
       ['p1:harvest:2027-04-01', 'Pull rhubarb'],
     ]);
+  });
+
+  it('has no jobs for the time after an established plant is to be cleared', () => {
+    const jobs = (from: string, today: string) => {
+      const ctx = { crop: rhubarb, frost, today };
+      const old = aPlanting(rhubarb, { plan: { clear: { from, to: addDays(from, 14) } } });
+      return tasksForPlanting(old, ctx).map((t) => [t.title, t.window.from, t.window.to]);
+    };
+    const mulch = ['Mulch the rhubarb', '2026-11-15', '2027-02-28'];
+    const clear = ['Clear the rhubarb', '2027-06-10', '2027-06-24'];
+    expect(jobs('2027-06-10', '2026-12-23')).toEqual([
+      mulch,
+      ['Pull rhubarb', '2027-04-01', '2027-06-09'],
+      clear,
+    ]);
+    expect(jobs('2027-01-10', '2026-12-23')).toEqual([
+      ['Mulch the rhubarb', '2026-11-15', '2027-01-09'],
+      ['Clear the rhubarb', '2027-01-10', '2027-01-24'],
+    ]);
+    // It is late, and still the only thing to do.
+    expect(jobs('2027-06-10', '2027-08-01')).toEqual([clear]);
   });
 
   it('does not offer a harvest in the year a crown goes in', () => {
