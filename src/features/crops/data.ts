@@ -4,9 +4,9 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import type { PlotRecords } from '@/domain/grow-list/beds';
 import type { CustomCrop, CustomVariety, FrostDates, ISODate } from '@/domain/types';
 import { useFrostDates } from '@/services/weather';
-import type { PlotRecords } from './model/beds';
 import { type InPlan, type PlanRows, planLookup } from './model/in-plan';
 
 /** Every crop, and what decides when each of them can be started. */
@@ -54,7 +54,12 @@ export function usePlanLookup(
   today: ISODate,
 ): ((cropId: string, season: number) => InPlan) | undefined {
   const rows = usePlanRows();
-  return useMemo(() => rows && planLookup(rows, catalogue.crop, today), [rows, catalogue, today]);
+  const layout = useLayout();
+  return useMemo(() => {
+    if (!rows || !layout) return undefined;
+    const { beds, trees } = layout;
+    return planLookup({ ...rows, beds, trees }, catalogue.crop, today);
+  }, [rows, layout, catalogue, today]);
 }
 
 /** The user's own crop with this id: null when it is one of the app's. */

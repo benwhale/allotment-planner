@@ -16,6 +16,7 @@ import {
   tasksForPlanting,
   tasksForTree,
   titleOf,
+  treeSeason,
 } from '.';
 import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
@@ -793,6 +794,17 @@ describe('every year', () => {
     expect(pick(next, { picked: '2027-09-04' })).toBe(next);
     expect(pick('2027-09-20', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
     expect(pick('2028-09-02', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
+  });
+
+  it('says when a tree is picked next: this year, next year, or once it is old enough', () => {
+    const season = (today: string, plantedYear?: number, ended?: string) =>
+      treeSeason({ plantedYear }, apple, today, { ended })?.from;
+    expect(season('2026-12-23')).toBe('2027-09-01');
+    expect(season('2027-09-20')).toBe('2027-09-01');
+    expect(season('2027-09-20', undefined, '2027-09-18')).toBe('2028-09-01');
+    expect(season('2028-08-20', undefined, '2027-09-18')).toBe('2028-09-01');
+    expect(season('2026-12-23', 2026)).toBe('2028-09-01');
+    expect(treeSeason({}, leek, '2026-12-23')).toBeNull();
   });
 
   it('knows a tree that takes two years and a quarter to crop', () => {

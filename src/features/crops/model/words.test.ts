@@ -7,7 +7,6 @@ import {
   firstCropWords,
   howWords,
   jobsOf,
-  listOf,
   milestoneFact,
   pickingWords,
   placeFact,
@@ -208,13 +207,6 @@ describe('a variety', () => {
 });
 
 describe('small words', () => {
-  it('joins a list', () => {
-    expect(listOf([], 'or')).toBe('');
-    expect(listOf(['leeks'], 'or')).toBe('leeks');
-    expect(listOf(['garlic', 'peas', 'leeks'], 'and')).toBe('garlic, peas and leeks');
-    expect(listOf(['peas and beans', 'leeks'], 'or')).toBe('peas and beans, or leeks');
-  });
-
   it('gives dates that come round every year, over the new year too', () => {
     expect(seasonWords(['08-15', '09-25'])).toBe('mid Aug to late Sep');
     expect(seasonWords(['11-01', '03-15'])).toBe('early Nov to mid Mar');

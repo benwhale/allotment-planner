@@ -70,12 +70,12 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
 - Peek: name, size, crop chips, water state badge with "days until water needed", condition badges.
 - Half: primary actions as large buttons (Watered, Plant, Log, Condition), then what is growing with the next job for each.
 - Full: sections, collapsed by default except the first.
-  - **Growing now and next**: plantings with their mini timelines; add planting.
+  - **Growing now and next**: plantings with their mini timelines; add planting. The trees that stand in the bed are in it too, with when they are picked, so a bed that holds nothing else is not called empty.
   - **Water**: 14-day chart of rain, watering and soil water; the reason line; soil check ("I checked: wet / moist / dry"); rain-gauge entry.
   - **Condition**: the ledger (§4.3) and current badges.
   - **Rotation**: the last five years of families with any warnings, and what to leave out for now, with the year each can be back. That goes by the season something planted today would be for: this year's until August, then the next. "Add what grew here before" fills in the years before the app: a tap for each crop, no dates. Diseases that stay in the soil join the warnings once the problem library is in.
   - **Problems and notes**: per-bed log.
-  - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once.
+  - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once. What it is for decides what the app suggests for it, and the field says so: any crop, only those that stay for years, or none, for a bed of seedlings and one that rests this year. A bed for crops that stay is left to its trees, if any stand in it.
 
 **Tree sheet**: type, rootstock or size, canopy radius (also draggable on the map), height, the beds it affects and by how much, pruning and feeding jobs. A hedge has the same section, "Size and roots", with its height.
 
@@ -104,7 +104,7 @@ What is ticked stays where it is for two seconds, so that nothing moves under a 
 
 **A planting has a screen of its own.** It says how the crop is doing in a sentence, then lists its steps from sowing to clearing. A tick means "done today", and a tap on the date opens it: to say on which day it was done, or to move the plan. The dialog says what the change does to the harvest before it is saved. Each date that is logged re-flows the later ones. A step that nobody noted, before one that was done, has no box to tick, since it was not done today: a tap says when it was. A crop that is picked every year shows its next season, is never late for one that is over, and stays until the user clears it or plans to. Once no season is left before that day, clearing it is the only step that is left. Repeat sowings are linked: a new date can be for this one or for this and the later ones, the variety for one or for all, and any one of them or all can be deleted.
 
-In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. What is over is folded away.
+In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. The trees that stand in the bed come between what grows now and what comes next, and a tap opens the sheet of the tree. What is over is folded away.
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
@@ -113,7 +113,7 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 - *On the list in one tap*, from the page of a crop or with the plus beside it in the Crops view. The message that offers Undo names the season: "Leeks are on your grow list for 2027".
 - *Everything else is optional.* Its page then shows what the list knows, to be changed there: when to start it (at the best time, some time in a month, or on a day), how, which variety, a rough amount, and whether to keep it coming. A month or a day that does not suit the crop is kept, with a line that says when a better time is.
 - *The Grow list view* of the Plan tab shows the season's list: first what has no bed yet, then what is in one, with its bed and what comes next. From September it opens with the list for next year, which is when autumn sowing for it begins. A crop opens its page.
-- *Where to put it.* "Choose a bed" lists the beds for this crop at that time, the best first, in three groups: good places, those that could work, and those that are better left. Each says why: what is free then, what grew there before, what is on record about manure and lime, and trees that stand in it or take much of its water.
+- *Where to put it.* "Choose a bed" lists the beds for this crop at that time, the best first, in three groups: good places, those that could work, and those that are better left. Each says why: what is free then, what grew there before, what is on record about manure and lime, trees that stand in it or take much of its water, and whether its settings keep it for something else. A bed that is kept for its trees is among those that are better left, whatever the crop.
 - *A plan until something is done.* The form of the chosen bed opens with what the list knows, and with the date in sight. Its button says "Plan 80 leeks", and it is only a plan until a first step is ticked. Until then the screen of the planting starts with "Change the plan" and "Move to another bed". Both open the same form, for that bed or another, with its dates as they are. It ends with "Take it out of the bed", which puts the crop back on the list with what was asked for last, and "Drop it", which takes it off the list as well. Repeat sowings that nobody has started on go along, and the buttons say how many.
 
 **From the crop.** The Crops view of the Plan tab is the library. One search finds crops, their other names and their varieties. A strip picks the kind of crop, or what can be started now, and vegetables stand under a heading for each family. Each row has the crop's picture and when it can be started next. What the search does not find can be added there and then. The search and the strip are kept in the address, so Back returns to the same place in the list.

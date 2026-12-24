@@ -1,12 +1,10 @@
 /** Which beds a crop could go in at a time, the best of them first, and why. */
-import { problemById } from '@/data/problems';
-import { conditionRules, fullLedger, isOrganic, ledgerFor } from '@/domain/condition';
-import { addDays, daysBetween, yearOf } from '@/domain/dates';
-import { contains } from '@/domain/geometry';
-import { outlookFor } from '@/domain/grow-list';
-import { bedsDrawnOnBy, rootZones, type Surroundings } from '@/domain/influences';
-import { describeReason, describeReasons, formatAbout } from '@/domain/reasons';
-import { bedHistory, countsAs, rotationCheck, soilDiseases } from '@/domain/rotation';
+import { problemById } from '../../data/problems';
+import { conditionRules, fullLedger, isOrganic, ledgerFor } from '../condition';
+import { addDays, daysBetween, yearOf } from '../dates';
+import { bedsDrawnOnBy, rootZones, type Surroundings, treesIn } from '../influences';
+import { describeReason, describeReasons, formatAbout, listOf } from '../reasons';
+import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
 import {
   type CropChoice,
   cropNoun,
@@ -17,8 +15,8 @@ import {
   planForGap,
   seasonYearOf,
   withHarvests,
-} from '@/domain/schedule';
-import { freeDuring, type Occupant } from '@/domain/spacing';
+} from '../schedule';
+import { freeDuring, type Occupant } from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -29,9 +27,10 @@ import type {
   ISODate,
   Planting,
   ProblemLog,
+  Tree,
   Variety,
-} from '@/domain/types';
-import { listOf } from './words';
+} from '../types';
+import { outlookFor } from './index';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -125,7 +124,7 @@ interface Question {
 /** What is in a bed and around it, whenever the crop goes in. */
 interface Place {
   neighbours: readonly Neighbour[];
-  trees: Trees;
+  site: Site;
 }
 
 function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): BedChoice {
@@ -133,7 +132,7 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Be
   const frost = frostUnderCover(openFrost, bed.cover);
   const question: Question = { bed, wanted, records, frost, today };
   const neighbours = neighboursIn(question);
-  const place: Place = { neighbours, trees: treesAt(bed, records) };
+  const place: Place = { neighbours, site: siteOf(bed, records) };
   const { method, plan } = outlookFor(wanted, wanted, frost, today);
   const first = judged(plan, place, question);
   // Without a day of its own, the crop can wait until the ground comes free.
@@ -156,7 +155,7 @@ const LEAST_FREE = 0.1;
 const MOST_FREE = 0.95;
 
 /** How well a bed suits a crop that goes by these dates. */
-function judged(plan: Plan, { neighbours, trees }: Place, question: Question): BedChoice {
+function judged(plan: Plan, { neighbours, site }: Place, question: Question): BedChoice {
   const { bed, wanted, records, today } = question;
   const { crop, variety } = wanted;
   const period = periodOf(crop, plan, today);
@@ -187,13 +186,13 @@ function judged(plan: Plan, { neighbours, trees }: Place, question: Question): B
     ...soil.flatMap(({ rule, level, title, reasons }) =>
       level === 'tip' ? [] : [{ id: rule, level, title, detail: describeReasons(reasons) }],
     ),
-    ...trees.warnings,
+    ...siteWarnings(site, { crop, from, today }),
   ].sort((a, b) => Number(b.level === 'avoid') - Number(a.level === 'avoid'));
   return {
     bed,
     suits: suitsFrom(room, warnings),
     room,
-    roomWords: trees.areInIt && neighbours.length === 0 ? '' : roomWords(room, neighbours, period),
+    roomWords: site.trees > 0 && neighbours.length === 0 ? '' : roomWords(room, neighbours, period),
     goodWords: [
       ...feedWords(bed, crop, records.amendments, from),
       ...followWords(crop, history, from, records),
@@ -258,41 +257,110 @@ function followWords(
   return nouns.length > 0 ? [`Good after ${theNouns(nouns)}.`] : [];
 }
 
-// ── Trees and hedges ─────────────────────────────────────────────────────────
+// ── What it is kept for ──────────────────────────────────────────────────────
 
-interface Trees {
-  /** Whether any of them stands in the bed itself. */
-  areInIt: boolean;
-  warnings: Warning[];
+/** Which crops a bed is for, by its settings: any of them, those that stay, or none. */
+export type KeptFor = 'any' | 'staying' | 'trees' | 'seedlings' | 'rest';
+
+/** A bed for crops that stay belongs to the trees that stand in it, if there are any. */
+export function keptFor(
+  bed: Pick<Bed, 'use' | 'shape'>,
+  trees: readonly Pick<Tree, 'x' | 'y'>[],
+): KeptFor {
+  switch (bed.use) {
+    case 'annual':
+      return 'any';
+    case 'perennial':
+      return treesIn(bed, trees).length > 0 ? 'trees' : 'staying';
+    case 'nursery':
+      return 'seedlings';
+    case 'fallow':
+      return 'rest';
+  }
 }
 
-/** Roots that take less than this of the water in a bed are no reason to look for another. */
-const THIRSTY_PCT = 20;
+const KEPT: Record<Exclude<KeptFor, 'any'>, string> = {
+  staying: 'Kept for crops that stay',
+  trees: 'Kept for its trees',
+  seedlings: 'Kept for seedlings',
+  rest: 'Resting this year',
+};
 
-/** The trees that stand in a bed, and the roots that take much of its water, wherever they are from. */
-function treesAt(bed: Bed, around: Surroundings): Trees {
-  const standing = around.trees.filter((tree) => contains(bed.shape, tree));
+/** What is settled about a bed, whichever crop is to go in and whenever. */
+interface Site {
+  kept: KeptFor;
+  /** How many trees stand in it. */
+  trees: number;
+  /** The trees and hedges, wherever they stand, that take some of its water. The thirstiest first. */
+  drinkers: string[];
+  /** The share of its water that they take together in summer. */
+  thirstPct: number;
+}
+
+function siteOf(bed: Pick<Bed, 'id' | 'shape' | 'use'>, around: Surroundings): Site {
   const drinkers = rootZones(around)
     .map(({ id, name }) => ({ name, pct: bedsDrawnOnBy(id, [bed], around)[0]?.sharePct ?? 0 }))
     .filter(({ pct }) => pct > 0)
     .sort((a, b) => b.pct - a.pct);
   // Each share is of what the crops and that one plant use, so they do not just add up.
   const uptake = drinkers.reduce((sum, { pct }) => sum + pct / (100 - pct), 0);
-  const pct = (100 * uptake) / (1 + uptake);
-  const areInIt = standing.length > 0;
-  if (!areInIt && pct < THIRSTY_PCT) return { areInIt, warnings: [] };
+  return {
+    kept: keptFor(bed, around.trees),
+    trees: treesIn(bed, around.trees).length,
+    drinkers: [...new Set(drinkers.map(({ name }) => name))],
+    thirstPct: (100 * uptake) / (1 + uptake),
+  };
+}
 
-  const title = !areInIt
-    ? 'Thirsty roots'
-    : standing.length === 1
-      ? 'A tree stands in it'
-      : 'Trees stand in it';
-  const names = [...new Set((drinkers.length > 0 ? drinkers : standing).map(({ name }) => name))];
+/** Roots that take less than this of the water in a bed are no reason to look for another. */
+const THIRSTY_PCT = 20;
+
+/** A crop that is to go in on a day. */
+interface Newcomer {
+  crop: Crop;
+  from: ISODate;
+  today: ISODate;
+}
+
+/** What speaks against a bed, by its settings and by the trees and hedges in it and around it. */
+export const warningsAt = (
+  bed: Pick<Bed, 'id' | 'shape' | 'use'>,
+  around: Surroundings,
+  newcomer: Newcomer,
+): Warning[] => siteWarnings(siteOf(bed, around), newcomer);
+
+function siteWarnings(site: Site, { crop, from, today }: Newcomer): Warning[] {
+  const { kept, trees, thirstPct } = site;
+  const takesIt =
+    kept === 'any' ||
+    (kept === 'staying' && isPerennial(crop)) ||
+    // Next year it is there for crops again.
+    (kept === 'rest' && yearOf(from) > yearOf(today));
+  const warnings: Warning[] = [];
+  if (!takesIt) {
+    const detail = [
+      ...(kept === 'trees' ? [treeWords(site)] : []),
+      'You can change what it is for in its settings.',
+    ].join(' ');
+    warnings.push({ id: 'kept', level: 'avoid', title: KEPT[kept], detail });
+  }
+  if (kept !== 'trees' && (trees > 0 || thirstPct >= THIRSTY_PCT)) {
+    const standing = trees === 1 ? 'A tree stands in it' : 'Trees stand in it';
+    const title = trees > 0 ? standing : 'Thirsty roots';
+    warnings.push({ id: 'trees', level: 'caution', title, detail: treeWords(site) });
+  }
+  return warnings;
+}
+
+/** 'Apple tree and Plum tree take about 30% of its water in summer.' */
+function treeWords({ trees, drinkers, thirstPct }: Site): string {
+  // Too small yet to take any.
+  if (drinkers.length === 0) return `Leave room for ${trees === 1 ? 'it' : 'them'} to grow.`;
   // To the nearest 5%, because it is an estimate.
-  const about = Math.round(pct / 5) * 5;
+  const about = Math.round(thirstPct / 5) * 5;
   const share = about > 0 ? `about ${about}%` : 'a little';
-  const detail = `${listOf(names, 'and')} ${names.length > 1 ? 'take' : 'takes'} ${share} of its water in summer.`;
-  return { areInIt, warnings: [{ id: 'trees', level: 'caution', title, detail }] };
+  const verb = drinkers.length > 1 ? 'take' : 'takes';
+  return `${listOf(drinkers, 'and')} ${verb} ${share} of its water in summer.`;
 }
 
 // ── What is there ────────────────────────────────────────────────────────────
@@ -314,7 +382,7 @@ function neighboursIn({ bed, records, frost, today }: Question): Neighbour[] {
 }
 
 /** Nobody knows since when the oldest crops have been there. */
-const isThere = (n: Pick<Neighbour, 'from' | 'until'>, { from, until }: Period) =>
+const isThere = (n: Neighbour, { from, until }: Period) =>
   (n.until === null || n.until > from) && (until === null || n.from === null || n.from < until);
 
 /** The last of some days, or null when one of them never comes. */

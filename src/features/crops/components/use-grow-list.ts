@@ -19,12 +19,14 @@ export interface GrowList {
   takeOff: (crop: Crop, items: readonly GrowItem[]) => Promise<boolean>;
 }
 
-/** The grow list as the crop screens see it. Undefined while it is being read. */
-export function useGrowList({ catalogue, frost, today }: Library): GrowList | undefined {
-  const plotId = usePlot()?.id;
+/** The grow list as the crop screens see it. Undefined while it is being read, null without a plot. */
+export function useGrowList({ catalogue, frost, today }: Library): GrowList | null | undefined {
+  const plot = usePlot();
   const lookup = usePlanLookup(catalogue, today);
   return useMemo(() => {
-    if (!plotId || !lookup) return undefined;
+    if (!plot) return plot;
+    if (!lookup) return undefined;
+    const { id: plotId } = plot;
     const seasons = new Map<string, number>();
     const inPlan = (crop: Crop) => {
       const next = seasons.get(crop.id) ?? nextSeason({ crop, variety: undefined }, frost, today);
@@ -49,5 +51,5 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | un
         return saved(title, unlistCrops(items, title));
       },
     };
-  }, [plotId, lookup, frost, today]);
+  }, [plot, lookup, frost, today]);
 }

@@ -40,7 +40,7 @@ function CropList({ library }: { library: Library }) {
     [catalogue, show, shown, frost, today],
   );
   const name = shown.trim();
-  if (!growList) return <Loading />;
+  if (growList === undefined) return <Loading />;
   return (
     <div className="flex flex-col gap-4">
       <SearchField label="Find a crop or variety" value={search} onChange={type} />
@@ -78,7 +78,7 @@ function CropList({ library }: { library: Library }) {
                     title={titleOf(crop, variety?.name)}
                     detail={startWords(crop, start, today)}
                     onSelect={() => navigate(pathToCrop(crop.id, { variety: variety?.id }))}
-                    action={<InPlan growList={growList} entry={{ crop, variety }} />}
+                    action={growList && <InPlan growList={growList} entry={{ crop, variety }} />}
                   />
                 ))}
               </List>
@@ -105,9 +105,9 @@ function InPlan({
   growList: GrowList;
   entry: Pick<Entry, 'crop' | 'variety'>;
 }) {
-  const { items, placed } = inPlan(crop);
+  const { items, placed, trees } = inPlan(crop);
   const listed = items.filter((item) => !variety || item.varietyId === variety.id);
-  const beds = bedsWords(placed);
+  const beds = bedsWords([...placed, ...trees]);
   if (listed.length === 0 && beds) return <Tag>{beds}</Tag>;
   const isListed = listed.length > 0;
   return (

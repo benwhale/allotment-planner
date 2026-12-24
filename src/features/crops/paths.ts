@@ -34,6 +34,8 @@ export const pathToBed = (bedId: string) => `/plot/bed/${encodeURIComponent(bedI
 
 export const pathToPlanting = (plantingId: string) => `/planting/${encodeURIComponent(plantingId)}`;
 
+export const pathToTree = (treeId: string) => `/plot/tree/${encodeURIComponent(treeId)}`;
+
 /**
  * The sheet of a bed with its planting form filled in: for a crop, with what the grow list knows
  * about it (`item`), or to move a planting that is only planned (`planting`).

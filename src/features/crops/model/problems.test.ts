@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue, builtInCrops } from '@/data/crops';
 import { builtInProblems, problemById, problemsOf } from '@/data/problems';
+import type { Records } from '@/domain/grow-list/beds';
 import type { Crop, Planting, Problem, ProblemLog } from '@/domain/types';
 import { testBed } from '@/test/growing';
 import { yearSpans } from '@/ui/YearChart';
-import type { Records } from './beds';
 import { harmWords, outbreaksOf, outbreakWords, problemBars, victimsOf } from './problems';
 
 const today = '2027-02-20';

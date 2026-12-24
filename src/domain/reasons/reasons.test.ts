@@ -9,6 +9,7 @@ import {
   formatMonth,
   formatRange,
   formatRelative,
+  listOf,
   plural,
   type ReasonNames,
 } from '.';
@@ -306,6 +307,15 @@ describe('describeReason', () => {
     expect(describeReasons([tree('t1', 20), hedge])).toBe(
       'Nearby trees and hedges take about 28% of the water.',
     );
+  });
+});
+
+describe('listOf', () => {
+  it('joins a list', () => {
+    expect(listOf([], 'or')).toBe('');
+    expect(listOf(['leeks'], 'or')).toBe('leeks');
+    expect(listOf(['garlic', 'peas', 'leeks'], 'and')).toBe('garlic, peas and leeks');
+    expect(listOf(['peas and beans', 'leeks'], 'or')).toBe('peas and beans, or leeks');
   });
 });
 

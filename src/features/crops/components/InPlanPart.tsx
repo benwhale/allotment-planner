@@ -5,11 +5,11 @@ import type { Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import type { Library } from '../data';
-import { type Placed, placedWords, varietyNameOf } from '../model/in-plan';
+import { type InPlan, placedWords, varietyNameOf } from '../model/in-plan';
 import { amountWords, saidOf, whenWords } from '../model/want';
-import { type CropDialog, pathToPlanting } from '../paths';
+import { type CropDialog, pathToPlanting, pathToTree } from '../paths';
 import { CautionStamp } from './CautionStamp';
-import { useGrowList } from './use-grow-list';
+import type { GrowList } from './use-grow-list';
 
 /**
  * What the plan has of a crop, and the ways into it: on the grow list, or straight into a bed.
@@ -18,15 +18,17 @@ import { useGrowList } from './use-grow-list';
 export function InPlanPart({
   library,
   crop,
+  growList,
   onOpen,
 }: {
   library: Library;
   crop: Crop;
+  growList: GrowList;
   onOpen: (what: CropDialog) => void;
 }) {
-  const growList = useGrowList(library);
-  if (!growList) return null;
-  const { items, placed } = growList.inPlan(crop);
+  const inPlan = growList.inPlan(crop);
+  const { items, placed, trees } = inPlan;
+  const isGrown = placed.length + trees.length > 0;
   return (
     <>
       {items.map((item) => (
@@ -39,12 +41,12 @@ export function InPlanPart({
           onTakeOff={() => void growList.takeOff(crop, [item])}
         />
       ))}
-      {placed.length > 0 && <InBeds library={library} crop={crop} placed={placed} />}
+      {isGrown && <OnPlot library={library} crop={crop} inPlan={inPlan} />}
       {items.length === 0 && (
         <div className="flex flex-col gap-3">
           <Button
             block
-            variant={placed.length > 0 ? 'secondary' : 'primary'}
+            variant={isGrown ? 'secondary' : 'primary'}
             onClick={() => void growList.add(crop)}
           >
             Add to grow list
@@ -105,14 +107,14 @@ function Listed({
   );
 }
 
-function InBeds({
+function OnPlot({
   library: { catalogue, frost, today },
   crop,
-  placed,
+  inPlan: { placed, trees },
 }: {
   library: Library;
   crop: Crop;
-  placed: readonly Placed[];
+  inPlan: InPlan;
 }) {
   const navigate = useNavigate();
   return (
@@ -129,6 +131,14 @@ function InBeds({
             />
           );
         })}
+        {trees.map(({ tree, bedName }) => (
+          <ListRow
+            key={tree.id}
+            title={tree.name}
+            detail={bedName ? `Growing now, in ${bedName}.` : 'Growing now.'}
+            onSelect={() => navigate(pathToTree(tree.id))}
+          />
+        ))}
       </List>
     </Card>
   );

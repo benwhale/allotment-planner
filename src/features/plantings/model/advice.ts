@@ -1,5 +1,7 @@
 /** What to know before planting something in a bed. It advises and never stops anyone. */
 import { type ConditionAdvice, conditionRules, fullLedger } from '@/domain/condition';
+import { warningsAt } from '@/domain/grow-list/beds';
+import type { Surroundings } from '@/domain/influences';
 import { describeReasons } from '@/domain/reasons';
 import { bedHistory, type RotationCheck, rotationCheck, soilDiseases } from '@/domain/rotation';
 import {
@@ -30,6 +32,8 @@ export interface Records {
   amendments: readonly Amendment[];
   problemLogs: readonly ProblemLog[];
   crops: (cropId: string) => Crop | undefined;
+  /** What stands around the beds, and in them. */
+  around: Surroundings;
 }
 
 export const historyOf = (bedId: string, records: Records, through: number) => ({
@@ -42,16 +46,19 @@ const levels: readonly Advice['level'][] = ['avoid', 'caution', 'tip'];
 /** Everything worth saying about a proposal, most serious first. */
 export function adviceFor(
   proposal: Proposal,
-  bed: Pick<Bed, 'id' | 'shape'>,
+  bed: Pick<Bed, 'id' | 'shape' | 'use'>,
   place: Place,
   records: Records,
 ): Advice[] {
   const { crop, sowings } = proposal;
-  const from = sowings.map((s) => s.from).sort()[0] ?? place.today;
+  const { today } = place;
+  const from = sowings.map((s) => s.from).sort()[0] ?? today;
   const ledger = fullLedger({ ...records, beds: [bed] });
-  // What was there when a crop went in is no help once it is growing.
-  const condition = proposal.wish.started ? [] : conditionRules(bed, ledger, crop, from);
+  // Whether a crop should go in is no help once it is growing, nor is what was there before it.
+  const isGrowing = proposal.wish.started !== undefined;
+  const condition = isGrowing ? [] : conditionRules(bed, ledger, crop, from);
   const advice = [
+    ...(isGrowing ? [] : warningsAt(bed, records.around, { crop, from, today })),
     ...roomAdvice(proposal, place),
     ...rotationAdvice(checkRotation(proposal, bed.id, records)),
     ...condition.map(({ rule, level, title, reasons }) => ({

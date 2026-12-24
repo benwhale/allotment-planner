@@ -57,6 +57,14 @@ export function formatRelative(date: ISODate, today: ISODate): string {
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
 }
 
+/** 'garlic, broad beans or leeks'. A comma sets apart what has an 'and' of its own. */
+export function listOf(words: readonly string[], joint: 'and' | 'or'): string {
+  const last = words.at(-1) ?? '';
+  if (words.length < 2) return last;
+  const comma = words.some((word) => word.includes(' and ')) ? ',' : '';
+  return `${words.slice(0, -1).join(', ')}${comma} ${joint} ${last}`;
+}
+
 /** '1 day', '3 days', '1,200 litres' */
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${String(count).replace(/\B(?=(\d{3})+$)/g, ',')} ${count === 1 ? one : many}`;

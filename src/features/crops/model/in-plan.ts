@@ -1,5 +1,6 @@
-/** What the plan has of a crop by now: on the grow list, and in the beds. */
+/** What the plan has of a crop by now: on the grow list, in the beds, and on the trees. */
 import { plantedItems, seasonFor } from '@/domain/grow-list';
+import { treesIn } from '@/domain/influences';
 import { formatRange } from '@/domain/reasons';
 import {
   expectationOf,
@@ -9,13 +10,19 @@ import {
   stageWords,
   statusOf,
 } from '@/domain/schedule';
-import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '@/domain/types';
+import type { Bed, Crop, GrowItem, ISODate, Planting, Tree, Variety } from '@/domain/types';
 import { small } from './words';
 
 export interface PlanRows {
   items: readonly GrowItem[];
   plantings: readonly Planting[];
   beds: readonly Pick<Bed, 'id' | 'name'>[];
+}
+
+/** The same with the trees, and where the beds are, to know which of them stand in one. */
+export interface PlotRows extends PlanRows {
+  beds: readonly Pick<Bed, 'id' | 'name' | 'shape'>[];
+  trees: readonly Tree[];
 }
 
 type CropLookup = (id: string) => Crop | undefined;
@@ -26,10 +33,17 @@ export interface Placed {
   bedName: string | null;
 }
 
+/** A tree that bears the crop, with the name of the bed that it stands in, if it is in one. */
+export interface Standing {
+  tree: Tree;
+  bedName: string | null;
+}
+
 export interface InPlan {
   /** On the list, with nothing planted for them yet. */
   items: GrowItem[];
   placed: Placed[];
+  trees: Standing[];
 }
 
 /** One that is not over, with the growing season that it is for, or the first of them. */
@@ -62,12 +76,19 @@ export function currentPlan(
  * as long as it stands.
  */
 export function planLookup(
-  rows: PlanRows,
+  rows: PlotRows,
   cropOf: CropLookup,
   today: ISODate,
 ): (cropId: string, season: number) => InPlan {
   const { items, placed } = currentPlan(rows, cropOf, today);
+  const { beds, trees } = rows;
   return (cropId, season) => ({
+    trees: trees
+      .filter((tree) => tree.cropId === cropId)
+      .map((tree) => {
+        const bed = beds.find(({ shape }) => treesIn({ shape }, [tree]).length > 0);
+        return { tree, bedName: bed?.name ?? null };
+      }),
     items: items.filter((item) => item.cropId === cropId && item.seasonYear >= season),
     placed: placed.filter(
       (p) => p.crop.id === cropId && (isPerennial(p.crop) || p.season >= season),
@@ -76,7 +97,7 @@ export function planLookup(
 }
 
 /** 'Bed 5', '3 beds', or nothing for a crop that is in none. */
-export function bedsWords(placed: readonly Placed[]): string {
+export function bedsWords(placed: readonly Pick<Placed, 'bedName'>[]): string {
   const names = [...new Set(placed.flatMap(({ bedName }) => bedName ?? []))];
   return names.length > 1 ? `${names.length} beds` : (names[0] ?? '');
 }

@@ -1,6 +1,7 @@
 import type { SheetProps } from '@/app/extensions';
 import { soils } from '@/data/tables/soil';
-import { type RecordPatch, repo, useRow, useSetting } from '@/db';
+import { type RecordPatch, repo, useRow, useRows, useSetting } from '@/db';
+import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import type { Bed } from '@/domain/types';
 import { Loading } from '@/ui/EmptyState';
 import { SelectField, SwitchRow } from '@/ui/Fields';
@@ -16,6 +17,15 @@ const uses: Record<Bed['use'], string> = {
   fallow: 'Resting this year',
 };
 
+/** What that means for which crops the app suggests for it. */
+const suggested: Record<KeptFor, string> = {
+  any: 'Any crop can be suggested for it.',
+  staying: 'Only crops that come back every year are suggested for it.',
+  trees: 'It is left to the trees in it. No other crop is suggested for it.',
+  seedlings: 'No crop is suggested for it.',
+  rest: 'No crop is suggested for it this year.',
+};
+
 const exposures: Record<Bed['exposure'], string> = {
   sheltered: 'Sheltered',
   normal: 'Average',
@@ -28,8 +38,9 @@ const depths = [15, 20, 30, 45, 60];
 /** What the bed is like. Each answer is saved at once and moves its water and its advice. */
 export function BedSettings({ target }: SheetProps) {
   const bed = useRow('beds', target.id);
+  const trees = useRows('trees');
   const unit = useSetting('lengthUnit') ?? 'm';
-  if (!bed) return <Loading />;
+  if (!bed || !trees) return <Loading />;
 
   const save = (patch: RecordPatch<'beds'>) =>
     void repo.update('beds', bed.id, patch, 'Bed settings');
@@ -40,6 +51,7 @@ export function BedSettings({ target }: SheetProps) {
       <SavedText label="Name" value={bed.name} isNeeded onSave={(name) => save({ name })} />
       <SelectField
         label="What it is for"
+        hint={suggested[keptFor(bed, trees)]}
         value={bed.use}
         options={choices(uses)}
         onChange={(use) => save({ use })}

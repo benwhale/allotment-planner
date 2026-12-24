@@ -2,11 +2,12 @@
 import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
-import { useCatalogue, useRows } from '@/db';
+import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
 import { useFrostDates } from '@/services/weather';
 import type { Records } from './model/advice';
 import { createJoin, type Growing, type Grown } from './model/grown';
+import { type StandingTree, standingIn } from './model/trees';
 
 /** What a planting is judged by. Undefined while loading, as with every hook here. */
 export function useGrowing(): (Growing & { catalogue: Catalogue }) | undefined {
@@ -36,6 +37,20 @@ export function useBedPlantings(bedId: string): Grown[] | undefined {
   return useMemo(() => all?.filter((g) => g.row.bedId === bedId), [all, bedId]);
 }
 
+/** The trees that stand in a bed. */
+export function useStandingTrees(bedId: string): StandingTree[] | undefined {
+  const today = useToday();
+  const catalogue = useCatalogue();
+  const layout = useLayout();
+  const harvests = useRows('harvests');
+  return useMemo(() => {
+    if (!layout || !catalogue || !harvests) return undefined;
+    const bed = layout.beds.find(({ id }) => id === bedId);
+    const orchard = { trees: layout.trees, harvests, cropOf: catalogue.crop, today };
+    return bed ? standingIn(bed, orchard) : [];
+  }, [bedId, layout, catalogue, harvests, today]);
+}
+
 /** How many plantings in a bed are of a crop that the library does not have, so nothing is known. */
 export function useUnknownCrops(bedId: string): number {
   const catalogue = useCatalogue();
@@ -44,18 +59,20 @@ export function useUnknownCrops(bedId: string): number {
   return rows?.filter((p) => p.bedId === bedId && isUnknown(p.cropId)).length ?? 0;
 }
 
-/** What rotation and the condition of the beds go by. */
+/** What the advice about a bed goes by. */
 export function useRecords(): Records | undefined {
   const catalogue = useCatalogue();
   const plantings = useRows('plantings');
   const amendments = useRows('amendments');
   const problemLogs = useRows('problemLogs');
+  const around = useLayout() ?? undefined;
   return useMemo(
     () =>
       catalogue &&
       plantings &&
       amendments &&
-      problemLogs && { plantings, amendments, problemLogs, crops: catalogue.crop },
-    [catalogue, plantings, amendments, problemLogs],
+      problemLogs &&
+      around && { plantings, amendments, problemLogs, crops: catalogue.crop, around },
+    [catalogue, plantings, amendments, problemLogs, around],
   );
 }

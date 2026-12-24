@@ -1,5 +1,5 @@
 /** What a crop needs, in plain sentences. For dates see `ways.ts`. */
-import { formatRange } from '@/domain/reasons';
+import { formatRange, listOf } from '@/domain/reasons';
 import { countsAs, cropsOf, rotationGroups, rotationRules } from '@/domain/rotation';
 import { cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
 import type { Crop, CropMethod, MonthDay, RotationGroup, StageKey, Variety } from '@/domain/types';
@@ -15,14 +15,6 @@ export interface Fact {
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** The same the other way round, to go on in the middle of a sentence. */
 export const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-
-/** 'garlic, broad beans or leeks'. A comma sets apart what has an 'and' of its own. */
-export function listOf(words: readonly string[], joint: 'and' | 'or'): string {
-  const last = words.at(-1) ?? '';
-  if (words.length < 2) return last;
-  const comma = words.some((word) => word.includes(' and ')) ? ',' : '';
-  return `${words.slice(0, -1).join(', ')}${comma} ${joint} ${last}`;
-}
 
 const anyOf = (words: readonly string[]) => listOf(words, 'or');
 

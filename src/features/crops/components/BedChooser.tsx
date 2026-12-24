@@ -2,6 +2,7 @@ import { RotateCcw, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
+import { type BedChoice, bedsFor, type Suits, type Wanted } from '@/domain/grow-list/beds';
 import { cropNoun, firstStage, methodOf } from '@/domain/schedule';
 import type { Crop, GrowItem, Planting, Variety } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -11,7 +12,6 @@ import { Loading } from '@/ui/EmptyState';
 import { More } from '@/ui/More';
 import { Stamp } from '@/ui/Stamp';
 import { type Library, useRecords } from '../data';
-import { type BedChoice, bedsFor, type Suits, type Wanted } from '../model/beds';
 import { groundWords } from '../model/want';
 import { pathToPlant } from '../paths';
 

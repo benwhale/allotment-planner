@@ -242,6 +242,20 @@ test('what is picked every year stays until it is cleared', async ({ page }) => 
   await expect(sheet(page).getByText('Nothing is growing here')).toBeVisible();
 });
 
+test('trees grow in a bed as much as crops do', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await openBed(page, 'Fruit bed');
+  await expect(sheet(page).getByText('Growing apples and plums.')).toBeVisible();
+  const plum = 'Plum/gage treeStart picking from about early Aug.';
+  await expect(growing(page)).toHaveText([
+    'Apple treeStart picking from about mid Aug.',
+    plum,
+    plum,
+  ]);
+  await growing(page).first().click();
+  await expect(sheet(page).getByRole('heading', { name: 'Apple tree' })).toBeVisible();
+});
+
 test('deleting a planting leads to its bed, also when nothing was open before', async ({
   page,
   context,

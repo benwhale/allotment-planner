@@ -7,7 +7,8 @@ import {
   parsnip,
   tomato,
 } from '@/domain/schedule/test-crops';
-import type { Amendment, Crop } from '@/domain/types';
+import { aTree } from '@/domain/tasks/test-plot';
+import type { Amendment, Bed, Crop } from '@/domain/types';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
 import { aBed, aRow, day } from './test-grown';
@@ -18,6 +19,7 @@ const records = (over: Partial<Records> = {}): Records => ({
   amendments: [],
   problemLogs: [],
   crops: (id) => allCrops.find((c) => c.id === id),
+  around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
   ...over,
 });
 const place = (over: Partial<Place> = {}): Place => ({
@@ -33,11 +35,12 @@ function advised(
     at = place(),
     wish = {},
     on = records(),
-  }: { at?: Place; wish?: Partial<Wish>; on?: Records } = {},
+    use = 'annual',
+  }: { at?: Place; wish?: Partial<Wish>; on?: Records; use?: Bed['use'] } = {},
 ) {
   const growing = { crop, variety: undefined };
   const proposal = propose(growing, { ...usualWish(growing, at, wish), ...wish }, at);
-  return adviceFor(proposal, aBed, at, on);
+  return adviceFor(proposal, { ...aBed, use }, at, on);
 }
 const there = (over: Partial<Neighbour> = {}): Neighbour => ({
   id: 'a',
@@ -94,6 +97,20 @@ describe('what to know before planting', () => {
     expect(advised(forking, { on, at: place({ today: '2027-05-01' }), wish: { started } })).toEqual(
       [],
     );
+  });
+
+  it('is what the bed is for, and what trees take from it, until something grows there', () => {
+    const around = { ...records().around, trees: [aTree('t', { x: 100, y: 100 })] };
+    const on = records({ around });
+    expect(advised(leek, { on })).toMatchObject([
+      { id: 'trees', level: 'caution', title: 'A tree stands in it' },
+    ]);
+    expect(advised(leek, { on, use: 'perennial' })).toMatchObject([
+      { id: 'kept', level: 'avoid', title: 'Kept for its trees' },
+    ]);
+    const started = { as: 'planted', date: '2027-06-01' } as const;
+    const at = place({ today: '2027-07-01' });
+    expect(advised(leek, { on, use: 'perennial', at, wish: { started } })).toEqual([]);
   });
 
   it('is what the crop would share the ground with', () => {

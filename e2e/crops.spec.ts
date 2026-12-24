@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, sheet } from './helpers';
+import { heading, misfits, openBed, openList, openSection, sheet } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -173,6 +173,31 @@ test('a crop is planned for a month, goes into a bed, and comes out of it again'
   await expect(sheet(page).getByText('Nothing has been planted here yet.')).toBeAttached();
   await press(page, 'Show the list');
   await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\./]);
+});
+
+test('a bed of trees is left to them, unless its settings say otherwise', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/crops/courgette?do=plant');
+  const where = dialog(page, 'Where will the courgettes go?');
+  await where.getByRole('button', { name: 'Show 3 that are better left' }).click();
+  const fruitBed = where.getByRole('button', { name: /^Fruit bed/ });
+  await expect(where.getByRole('list', { name: 'Better not' }).getByRole('button')).toHaveCount(3);
+  await expect(fruitBed).toContainText('Kept for its trees. Apple tree and Plum/gage tree take');
+
+  // What it is for is one of its settings, which say what that does.
+  await openList(page);
+  await openBed(page);
+  await openSection(page, 'Bed settings');
+  await expect(sheet(page).getByText('It is left to the trees in it.')).toBeVisible();
+  await sheet(page).getByLabel('What it is for').selectOption('Vegetables, in rotation');
+  await expect(sheet(page).getByText('Any crop can be suggested for it.')).toBeVisible();
+  await page.goto('./#/crops/courgette?do=plant');
+  await expect(where.getByRole('list', { name: 'Could work' })).toContainText('Trees stand in it.');
+  await expect(fruitBed).toBeVisible();
+
+  // The page of a crop knows the trees that bear it.
+  await page.goto('./#/crops/plum');
+  await expect(rows(page, 'On your plot')).toHaveText([/in Fruit bed\.$/, /in Fruit bed\.$/]);
 });
 
 test('a crop of the user’s own works like any other', async ({ page }) => {

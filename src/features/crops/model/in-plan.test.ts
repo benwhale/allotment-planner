@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { nextPlan, referenceFrost } from '@/domain/schedule';
-import type { Crop, GrowItem, Planting } from '@/domain/types';
+import type { Crop, GrowItem, Planting, Tree } from '@/domain/types';
+import { testBed } from '@/test/growing';
 import { bedsWords, placedWords, planLookup } from './in-plan';
 
 const frost = referenceFrost(2027);
 const today = '2026-12-24';
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
-const beds = [
-  { id: 'bed-1', name: 'Bed 1' },
-  { id: 'bed-2', name: 'Bed 2' },
-];
+const beds = [testBed('bed-1', { name: 'Bed 1' }), testBed('bed-2', { name: 'Bed 2' })];
 
 let count = 0;
 const meta = () => ({ id: `row-${++count}`, createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 });
@@ -39,8 +37,8 @@ function planting(over: Partial<Planting> = {}): Planting {
     ...over,
   };
 }
-const lookup = (items: GrowItem[], plantings: Planting[]) =>
-  planLookup({ items, plantings, beds }, builtInCatalogue.crop, today);
+const lookup = (items: GrowItem[], plantings: Planting[], trees: Tree[] = []) =>
+  planLookup({ items, plantings, beds, trees }, builtInCatalogue.crop, today);
 
 describe('what the plan has of a crop', () => {
   it('is on the list until a planting names it, and then in its bed', () => {
@@ -66,6 +64,26 @@ describe('what the plan has of a crop', () => {
     expect(lookup([], [planting({ failed: true })])('leek', 2027).placed).toHaveLength(0);
   });
 
+  it('is on the trees that bear it, in a bed or not', () => {
+    const tree = (cropId: string, x: number): Tree => ({
+      ...meta(),
+      plotId: 'plot',
+      name: `The ${cropId}`,
+      cropId,
+      x,
+      y: 60,
+      canopyRadiusCm: 150,
+      heightCm: 300,
+      evergreen: false,
+    });
+    const inPlan = lookup([], [], [tree('apple', 60), tree('apple', -90), tree('plum', 60)]);
+    expect(inPlan('apple', 2027).trees).toMatchObject([
+      { tree: { x: 60 }, bedName: 'Bed 1' },
+      { tree: { x: -90 }, bedName: null },
+    ]);
+    expect(inPlan('pear', 2027).trees).toEqual([]);
+  });
+
   it('is in no bed when that is gone', () => {
     const [placed] = lookup([], [planting({ bedId: null })])('leek', 2027).placed;
     expect(placed?.bedName).toBeNull();
@@ -73,7 +91,7 @@ describe('what the plan has of a crop', () => {
 });
 
 it('names one bed, and counts more', () => {
-  const at = (bedName: string | null) => ({ row: planting(), bedName });
+  const at = (bedName: string | null) => ({ bedName });
   expect(bedsWords([])).toBe('');
   expect(bedsWords([at(null)])).toBe('');
   expect(bedsWords([at('Bed 1'), at('Bed 1')])).toBe('Bed 1');

@@ -70,6 +70,19 @@ const choices = (
 const names = (found: BedChoice[], suits: BedChoice['suits']) =>
   found.filter((c) => c.suits === suits).map((c) => c.bed.name);
 
+const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
+  ...meta(),
+  plotId: 'plot',
+  name,
+  cropId: 'apple',
+  x,
+  y: 60,
+  canopyRadiusCm: 150,
+  heightCm: 300,
+  evergreen: false,
+  ...over,
+});
+
 describe('the beds for a crop', () => {
   it('are all there, by number, when nothing is in them', () => {
     const beds = [bed('Bed 10'), bed('Bed 2'), bed('Bed 1')];
@@ -182,18 +195,6 @@ describe('the beds for a crop', () => {
 });
 
 describe('trees and the beds for a crop', () => {
-  const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
-    ...meta(),
-    plotId: 'plot',
-    name,
-    cropId: 'apple',
-    x,
-    y: 60,
-    canopyRadiusCm: 150,
-    heightCm: 300,
-    evergreen: false,
-    ...over,
-  });
   const far = bed('Bed 2');
   const beds = [
     bed('Bed 1'),
@@ -236,5 +237,58 @@ describe('trees and the beds for a crop', () => {
     expect(second?.warnings[0]?.detail).toMatch(/^Walnut tree takes about \d+% of its water/);
     // A small one takes too little to matter.
     expect(names(among([tree('Pear tree', -250)]), 'good')).toEqual(['Bed 1', 'Bed 2']);
+  });
+
+  it('ask for room round a young one', () => {
+    const [, second] = among([tree('Apple tree', 60, { canopyRadiusCm: 5, heightCm: 40 })]);
+    expect(second?.warnings).toMatchObject([
+      { title: 'A tree stands in it', detail: 'Leave room for it to grow.' },
+    ]);
+  });
+});
+
+describe('what a bed is kept for', () => {
+  const kept = (use: Bed['use'], trees: Tree[] = []) => {
+    const r = { ...records([{ ...bed('Bed 1'), use }], []), trees };
+    return (cropId: string, start?: string) =>
+      choices(cropId, r, start ? { start: { from: start, to: start } } : {})[0];
+  };
+
+  it('leaves one for crops that stay to them', () => {
+    const forCrop = kept('perennial');
+    expect(forCrop('rhubarb')).toMatchObject({ suits: 'good', warnings: [] });
+    expect(forCrop('courgette')).toMatchObject({
+      suits: 'poor',
+      warnings: [
+        {
+          id: 'kept',
+          level: 'avoid',
+          title: 'Kept for crops that stay',
+          detail: 'You can change what it is for in its settings.',
+        },
+      ],
+    });
+  });
+
+  it('leaves it to its trees, if any stand there', () => {
+    const forCrop = kept('perennial', [tree('Apple tree', 60), tree('Plum tree', 240)]);
+    for (const cropId of ['courgette', 'rhubarb']) {
+      const choice = forCrop(cropId);
+      expect(choice).toMatchObject({ suits: 'poor', roomWords: '' });
+      expect(choice?.warnings.map((w) => w.title)).toEqual(['Kept for its trees']);
+      expect(choice?.warnings[0]?.detail).toMatch(
+        /tree take about \d+% of its water in summer\. You can change what it is for in its settings\.$/,
+      );
+    }
+  });
+
+  it('leaves out one for seedlings, and one that rests, for as long as it does', () => {
+    expect(kept('nursery')('courgette')?.warnings).toMatchObject([{ title: 'Kept for seedlings' }]);
+    const resting = kept('fallow');
+    expect(resting('courgette')).toMatchObject({
+      suits: 'poor',
+      warnings: [{ title: 'Resting this year' }],
+    });
+    expect(resting('courgette', '2028-04-20')?.warnings).toEqual([]);
   });
 });
