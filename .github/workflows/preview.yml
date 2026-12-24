@@ -1,11 +1,12 @@
-# Publishes each PR to gh-pages/pr-preview/pr-<n>/ with its own database and no service worker.
+# Publishes each PR to gh-pages/pr-preview/pr-<n>/ with its own database and no service worker. It
+# says so nowhere: GitHub would email a comment to the owner. docs/03-architecture.md, section 7, has
+# the address.
 name: preview
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
 permissions:
   contents: write
-  pull-requests: write
 concurrency:
   group: preview-${{ github.event.number }}
   cancel-in-progress: false
@@ -38,18 +39,3 @@ jobs:
         run: .github/scripts/publish.sh preview "$PR" dist
         env:
           PAGES_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
-      - name: Comment with the addresses
-        if: github.event.action == 'opened' || github.event.action == 'reopened'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          owner=${GITHUB_REPOSITORY%%/*}
-          repo=${GITHUB_REPOSITORY#*/}
-          {
-            echo "Preview of this PR (separate database, no service worker):"
-            echo
-            echo "- Works now, look only: https://raw.githack.com/$GITHUB_REPOSITORY/gh-pages/pr-preview/pr-$PR/index.html"
-            echo "- Once GitHub Pages is on: https://$owner.github.io/$repo/pr-preview/pr-$PR/"
-            echo
-            echo "The github.io address updates within a few minutes. The raw.githack one can lag by up to an hour."
-          } | gh pr comment "$PR" --body-file -
