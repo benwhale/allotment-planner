@@ -29,6 +29,12 @@ function useNow(stepMs: number): number {
   return now;
 }
 
+/** The date and the hour on the plot at a moment, for code that is not a component. */
+export function plotTimeAt(epochMs: number, timezone = DEFAULT_TIME_ZONE): PlotTime {
+  const { date, hour } = localTimeIn(timezone)(epochMs);
+  return { date, hour };
+}
+
 /** Today's date and the hour on the plot. Changes on the hour. */
 export function usePlotTime(): PlotTime {
   const timezone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;

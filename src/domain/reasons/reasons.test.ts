@@ -8,6 +8,7 @@ import {
   formatMonth,
   formatRange,
   formatRelative,
+  plural,
   type ReasonNames,
 } from '.';
 
@@ -200,6 +201,65 @@ describe('describeReason', () => {
       ),
     ).toBe('No rain in the last 9 days. Check it. Apple tree takes about 20% of the water.');
     expect(describeReasons([])).toBe('');
+  });
+
+  it('sets rain against what was used up over the same days', () => {
+    const say = (rainMm: number, usedMm: number, days = 9) =>
+      describeReasons([
+        { kind: 'rain', mm: rainMm, days: 9 },
+        { kind: 'et', mm: usedMm, days },
+      ]);
+    expect(say(3.4, 31.2)).toBe(
+      '3 mm of rain in the last 9 days, against about 31 mm used by sun, wind and plants.',
+    );
+    expect(say(0, 31.2)).toBe(
+      'No rain in the last 9 days, and about 31 mm used by sun, wind and plants.',
+    );
+    expect(say(12, 0.02)).toBe('12 mm of rain in the last 9 days.');
+    // Different days cannot be set against each other.
+    expect(say(3.4, 31.2, 7)).toMatch(/9 days\. About 31 mm used .* 7 days\.$/);
+    // Under a cover, no rain is there to set it against.
+    expect(
+      describeReasons([
+        { kind: 'cover', cover: 'cloche' },
+        { kind: 'et', mm: 31, days: 9 },
+      ]),
+    ).toMatch(/^Under a cloche, .* it\. About 31 mm used/);
+  });
+
+  it('counts trees and hedges together, and names the thirstiest', () => {
+    const tree = (treeId: string, sharePct: number) =>
+      ({ kind: 'tree', treeId, sharePct }) as const;
+    const hedge = { kind: 'hedge', areaId: 'h1', sharePct: 8 } as const;
+    const say = (...reasons: Reason[]) =>
+      describeReasons(reasons, { ...names, tree: (id) => (id === 't1' ? 'Apple tree' : 'Plum') });
+    expect(say(tree('t1', 31), hedge)).toBe(
+      'Apple tree and East hedge take about 39% of the water.',
+    );
+    expect(say(tree('t1', 31), tree('t2', 14), tree('t3', 12))).toBe(
+      'Apple tree and 2 others take about 57% of the water.',
+    );
+    expect(say(tree('t2', 14), tree('t3', 12))).toBe(
+      'Plum and 1 other take about 26% of the water.',
+    );
+    expect(describeReasons([tree('t1', 20), hedge])).toBe(
+      'Nearby trees and hedges take about 28% of the water.',
+    );
+  });
+});
+
+describe('plural', () => {
+  it('counts things', () => {
+    expect([plural(1, 'day'), plural(0, 'day'), plural(3, 'day')]).toEqual([
+      '1 day',
+      '0 days',
+      '3 days',
+    ]);
+    expect(plural(2, 'box', 'boxes')).toBe('2 boxes');
+    expect([plural(1234567, 'litre'), plural(999, 'litre')]).toEqual([
+      '1,234,567 litres',
+      '999 litres',
+    ]);
   });
 });
 

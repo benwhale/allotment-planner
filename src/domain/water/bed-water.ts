@@ -91,7 +91,9 @@ export interface WaterDay {
   usedMm: number;
   /** At the end of the day, for the planting that is neediest now. The same scale as the bed's. */
   dryness: number;
-  /** For today, when rain is likely yet: how dry it will be after that. */
+  /** For today, when more rain is likely: how much, on top of `rainMm`… */
+  rainLaterMm?: number;
+  /** …and how dry it will be after that. */
   drynessIfRain?: number;
   /** Set on days when the user felt the soil. */
   soilCheck?: SoilCheck['state'];
@@ -239,7 +241,10 @@ export function bedWaterOver(
       usedMm: day.cropMm + (run.conditions[index]?.treeMm ?? 0) * day.supply,
       dryness: day.dryness,
       ...(index === todayIndex && weather.rainMm > weather.fallenMm
-        ? { drynessIfRain: day.drynessIfRain ?? day.dryness }
+        ? {
+            rainLaterMm: weather.rainMm - weather.fallenMm,
+            drynessIfRain: day.drynessIfRain ?? day.dryness,
+          }
         : {}),
       ...(soilCheck ? { soilCheck } : {}),
     };
