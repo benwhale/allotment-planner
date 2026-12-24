@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import type { Plot, WateringEvent } from '../domain/types';
-import { howMany, type WateringChoice } from '../domain/water';
-import { Stepper } from './Fields';
+import { howMany, minutesOf, type WateringChoice } from '../domain/water';
+import { SavedStepper } from './Fields';
 import { plural } from './format';
 import { More } from './More';
 import { SegmentedControl } from './SegmentedControl';
@@ -21,26 +20,20 @@ export function WaterAmount({
   onChange,
 }: {
   /** What was written down. For a round of beds, any one of them. */
-  value: Pick<WateringEvent, 'kind' | 'litres'> | undefined;
+  value: Pick<WateringEvent, 'kind' | 'litres' | 'method'> | undefined;
   /** How the plot is watered: it decides whether cans or minutes come first. */
   defaults: Plot['defaults'];
   onChange: (choice: WateringChoice) => void;
 }) {
-  const { wateringMethod, canLitres, hoseLitresPerMin } = defaults;
+  const { wateringMethod, canLitres } = defaults;
   const { kind, litres = 0 } = value ?? {};
-  /** Ahead of the record until the button is let go. */
-  const [litresToBe, setLitresToBe] = useState<number | null>(null);
-  const say = (choice: WateringChoice) => {
-    setLitresToBe(choice.kind === 'litres' ? choice.litres : null);
-    onChange(choice);
-  };
 
   const cans = (
     <Numbers
       label={`Cans of ${plural(canLitres, 'litre')}`}
       numbers={CANS}
       value={kind === 'cans' ? howMany(litres, canLitres) : null}
-      onChange={(n) => say({ kind: 'cans', cans: n })}
+      onChange={(n) => onChange({ kind: 'cans', cans: n })}
     />
   );
   const isDrip = wateringMethod === 'drip';
@@ -48,8 +41,8 @@ export function WaterAmount({
     <Numbers
       label={isDrip ? 'Minutes of the drip line' : 'Minutes with the hose'}
       numbers={isDrip ? DRIP_MINUTES : HOSE_MINUTES}
-      value={kind === 'minutes' ? howMany(litres, hoseLitresPerMin) : null}
-      onChange={(n) => say({ kind: 'minutes', minutes: n })}
+      value={value?.kind === 'minutes' ? minutesOf(value, defaults) : null}
+      onChange={(n) => onChange({ kind: 'minutes', minutes: n })}
     />
   );
   const usesCan = wateringMethod === 'can';
@@ -64,19 +57,18 @@ export function WaterAmount({
           { value: 'light', label: 'Light' },
           { value: 'soak', label: 'Good soak' },
         ]}
-        onChange={(size) => size && say({ kind: size })}
+        onChange={(size) => size && onChange({ kind: size })}
       />
       {usesCan ? cans : minutes}
       <More isOpen={isUnusual} label="Measure it another way">
         {usesCan ? minutes : cans}
-        <Stepper
+        <SavedStepper
           label="Litres"
-          value={litresToBe ?? litres}
-          min={0}
+          value={litres}
+          min={1}
           max={5000}
           step={5}
-          onChange={setLitresToBe}
-          onCommit={(next) => next > 0 && say({ kind: 'litres', litres: next })}
+          onSave={(next) => onChange({ kind: 'litres', litres: next })}
         />
       </More>
     </div>

@@ -123,6 +123,12 @@ describe('a dry spell', () => {
     // In the last fortnight it could only use what fell, which would explain nothing.
     expect(reasons.find((r) => r.kind === 'et')?.mm).toBeGreaterThan(30);
   });
+
+  it('still names a watering that made a dry bed comfortable for a while', () => {
+    const { reasons } = run({ weather: dryFor(35), waterings: [pouring(ago(9), 60)] });
+    expect(reasons).toContainEqual({ kind: 'rain', mm: 0, days: 14 });
+    expect(reasons).toContainEqual({ kind: 'watered', litres: 60, date: ago(9) });
+  });
 });
 
 describe('rain', () => {
@@ -1054,11 +1060,13 @@ describe('rain still to come today', () => {
   });
 
   it('is not shown for a bed that is under cover', () => {
-    const weather = hourly(dryFor(3), TODAY, { 16: 14 }, { probPct: 90, fetchedAt: at(TODAY, 8) });
+    const hours = { 7: 3, 16: 14 };
+    const weather = hourly(dryFor(3), TODAY, hours, { probPct: 90, fetchedAt: at(TODAY, 8) });
     const over = { weather, timeZone: 'UTC', hour: 9 };
     const on = (water: BedWater, date: ISODate) => water.series.find((d) => d.date === date);
     const open = run(over);
     expect(on(open, ago(3))?.rainMm).toBe(80);
+    expect(on(open, TODAY)?.rainMm).toBe(3);
     // The cloche went on yesterday, so the rain before that did get in.
     const cloche = amend(ago(1), 'covered', { cover: 'cloche' });
     const covered = run({ ...over, bed: makeBed({ cover: 'cloche' }), amendments: [cloche] });

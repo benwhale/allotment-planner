@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import type { ISODate } from '../domain/types';
-import { showToast } from '../ui/Toast';
+import { showToast, type ToastOptions } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
 import { useSheetNavigation } from './sheet/navigation';
@@ -55,18 +55,18 @@ export function reportUndo(result: UndoResult): void {
  *   const { historyId } = await repo.transaction('Water', …);
  *   toastUndo('Watered 3 beds', historyId);
  *
- * When the app chose something for the user, `detail` says what, and `onChange` offers to choose
+ * When the app chose something for the user, `detail` says what, and `otherAction` offers to choose
  * again.
  */
 export function toastUndo(
   title: string,
   historyId: number | null,
-  { detail, onChange }: { detail?: string; onChange?: () => void } = {},
+  { detail, otherAction }: Pick<ToastOptions, 'detail' | 'otherAction'> = {},
 ): void {
   showToast({
     title,
     detail,
-    otherAction: onChange && { label: 'Change', run: onChange },
+    otherAction,
     action:
       historyId === null
         ? undefined

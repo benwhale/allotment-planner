@@ -36,25 +36,34 @@ export function useBedWater(
 }
 
 /**
- * One bed's water at this moment, for an action that has nothing to draw. Undefined where the hooks
+ * Every bed's water at this moment, for an action that has nothing to draw. Empty where the hooks
  * would have no answer either, such as while no screen has asked for the weather yet.
  *
- * For a watering that is already written down, `without` leaves it out, and `on` takes the day it
- * was for. That is what the bed asked for just before it.
+ * For waterings that are already written down, `without` leaves them out, and `on` takes the day
+ * they were for. That is what the beds asked for just before them.
  */
-export async function readBedWater(
-  bedId: string,
-  { on, without }: { on?: ISODate; without?: WateringEvent['id'] } = {},
-): Promise<AdvisedBedWater | undefined> {
+export async function readPlotWater({
+  on,
+  without = [],
+}: {
+  on?: ISODate;
+  without?: readonly WateringEvent['id'][];
+} = {}): Promise<PlotWater['beds']> {
   const [layout, all] = await Promise.all([readLayout(), readRecords()]);
-  const records = without
-    ? { ...all, waterings: all.waterings.filter((w) => w.id !== without) }
-    : all;
+  const waterings = all.waterings.filter((w) => !without.includes(w.id));
   const { status, days } = weatherService.store.getState();
   const now = plotTimeAt(Date.now(), layout?.plot.location?.timezone);
   const isPast = on !== undefined && on < now.date;
   const { date, hour } = isPast ? { date: on, hour: 23 } : now;
-  return workOut(layout, records, status, days, date, hour).beds.get(bedId);
+  return workOut(layout, { ...all, waterings }, status, days, date, hour).beds;
+}
+
+/** The same for one bed. Undefined when there is no answer. */
+export async function readBedWater(
+  bedId: string,
+  options?: Parameters<typeof readPlotWater>[0],
+): Promise<AdvisedBedWater | undefined> {
+  return (await readPlotWater(options)).get(bedId);
 }
 
 const useLayoutRows = shared(readLayout);

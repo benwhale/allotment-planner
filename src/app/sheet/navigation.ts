@@ -75,11 +75,16 @@ function goBack(navigate: NavigateFunction, steps: number, then: () => void): vo
 export function useSheetNavigation() {
   const navigate = useNavigate();
 
+  /**
+   * In place of what the sheet shows now. Only the choices of an action go on top of their own
+   * sheet, so that Back returns to it.
+   */
   const show = (target: MapTarget, action?: string) => {
-    const { sheet, onPlot } = whereNow();
+    const { sheet, action: isChoosing, depth, onPlot } = whereNow();
+    const isOnTop = action !== undefined && !isChoosing && sheet === sheetPath(target);
     navigate(sheetPath(target, action), {
-      replace: sheet !== null,
-      state: { depth: 1, onPlot } satisfies SheetEntry,
+      replace: sheet !== null && !isOnTop,
+      state: { depth: isOnTop ? depth + 1 : 1, onPlot } satisfies SheetEntry,
     });
   };
   const close = () => {

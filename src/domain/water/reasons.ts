@@ -108,7 +108,8 @@ function windowStart(dayAt: (index: number) => ColumnDay, todayIndex: number): n
   let start = lastDayWith((dryness) => dryness <= PLENTY) + 1;
   if (start < fortnight) {
     const wasShort = dayAt(fortnight).dryness > 1;
-    start = wasShort ? lastDayWith((dryness) => dryness <= COMFORTABLE) + 1 : fortnight;
+    const comfortable = lastDayWith((dryness) => dryness <= COMFORTABLE) + 1;
+    start = wasShort ? Math.min(fortnight, comfortable) : fortnight;
   }
   return Math.max(0, Math.min(todayIndex - 6, start));
 }

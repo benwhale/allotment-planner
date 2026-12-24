@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { addDays } from '@/domain/dates';
 import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
-import { usualSoak, type WateringChoice } from '@/domain/water';
+import { resolveWatering, usualSoak, type WateringChoice } from '@/domain/water';
 import { steady } from '@/domain/water/fixtures/build';
 import { aBed, aPlot } from '@/test/db';
 import { readBedWater, useBedWater, usePlotWater } from './hooks';
@@ -127,10 +127,10 @@ describe('usePlotWater', () => {
     const before = await soak(addDays(TODAY, -3));
     const today = await soak(TODAY);
     expect(await readBedWater(bed.id)).toMatchObject({ state: 'wet', needLitres: 0 });
-    const without = await readBedWater(bed.id, { without: today });
+    const without = await readBedWater(bed.id, { without: [today] });
     expect(without).toMatchObject({ date: TODAY, state: 'fine', needLitres: 0 });
 
-    const then = await readBedWater(bed.id, { on: addDays(TODAY, -3), without: before });
+    const then = await readBedWater(bed.id, { on: addDays(TODAY, -3), without: [before] });
     expect(then).toMatchObject({ date: addDays(TODAY, -3), state: 'today' });
     expect(then?.needLitres).toBeGreaterThan(0);
     // Neither has a later watering anything to do with it, nor does a day to come make sense.
@@ -139,27 +139,35 @@ describe('usePlotWater', () => {
     );
   });
 
-  it('measures a watering again by the bed as it was before it', async () => {
+  it.each([
+    ['today', TODAY],
+    ['three days ago', addDays(TODAY, -3)],
+  ])('measures a soak of %s again by the bed as it was before it', async (_when, date) => {
     await db.weatherDays.bulkPut(kept());
     const { plot, bed } = await aPlotWithABed();
     const { defaults } = plot;
+    await repo.add('soilChecks', { bedId: bed.id, date: addDays(TODAY, -4), state: 'wet' });
     const { result } = renderHook(() => useBedWater(bed.id));
-    await waitFor(() => expect(result.current.water?.planted).toBe(true));
-    const dry = result.current.water;
-    if (!dry) throw new Error('No water');
-    const { result: events } = await logWatering(
-      [dry],
-      { kind: 'soak' },
-      { date: TODAY, defaults },
-    );
-    const soak = events[0] as WateringEvent;
-    const change = async (choice: WateringChoice) =>
-      (await changeWatering([{ event: soak, bed }], choice, defaults)).result[0];
+    await waitFor(() => expect(result.current.water?.state).toBe('fine'));
+    const waterOn = async (on: ISODate) => {
+      const water = await readBedWater(bed.id, { on });
+      if (!water) throw new Error('No water');
+      return water;
+    };
 
+    const { result: events } = await logWatering(
+      [await waterOn(date)],
+      { kind: 'soak' },
+      { date, defaults },
+    );
+    const event = events[0] as WateringEvent;
+    const change = async (choice: WateringChoice) =>
+      (await changeWatering([{ event, bed }], choice, defaults)).result[0];
     expect(await change({ kind: 'cans', cans: 2 })).toMatchObject({ kind: 'cans', litres: 20 });
-    expect((await change({ kind: 'light' }))?.litres).toBeLessThan(soak.litres);
-    // The bed is wet by now, but a good soak is still what it was.
-    expect(await change({ kind: 'soak' })).toMatchObject({ kind: 'soak', litres: soak.litres });
+    // By now the bed asks for another amount.
+    const now = resolveWatering({ kind: 'soak' }, await waterOn(TODAY), defaults);
+    expect(now.litres).not.toBe(event.litres);
+    expect(await change({ kind: 'soak' })).toMatchObject({ kind: 'soak', litres: event.litres });
     expect(await db.wateringEvents.count()).toBe(1);
   });
 
@@ -176,7 +184,10 @@ describe('usePlotWater', () => {
   });
 
   it('changes a round of beds in one step', async () => {
-    const { plot, bed } = await aPlotWithABed({});
+    await db.weatherDays.bulkPut(kept());
+    const { plot, bed } = await aPlotWithABed();
+    const { result: water } = renderHook(() => usePlotWater());
+    await waitFor(() => expect(water.current.status).toBe('ready'));
     const { id: _, ...sameAgain } = bed;
     const other = (await repo.add('beds', { ...sameAgain, name: 'Other' })).result;
     const { defaults } = plot;
@@ -190,6 +201,13 @@ describe('usePlotWater', () => {
     expect(await litres()).toEqual([30, 30]);
     await repo.undo({ historyId: historyId ?? -1 });
     expect(await litres()).toEqual(result.map((e) => e.litres));
+
+    // A soak takes longer to work out than a number of cans, but the last of two taps counts.
+    await Promise.all([
+      changeWatering(round, { kind: 'soak' }, defaults),
+      changeWatering(round, { kind: 'cans', cans: 4 }, defaults),
+    ]);
+    expect(await litres()).toEqual([40, 40]);
   });
 
   it('says what is missing', async () => {

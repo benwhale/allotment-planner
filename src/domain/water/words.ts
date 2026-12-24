@@ -3,7 +3,7 @@ import { addDays } from '../dates';
 import { describeReasons, formatDay, plural, type ReasonNames } from '../reasons';
 import type { ISODate, Plot, WateringEvent, WateringMethod } from '../types';
 import type { WateringAdvice } from './advice';
-import { cansFor, howMany } from './amounts';
+import { cansFor, howMany, minutesOf } from './amounts';
 import type { BedWater, WaterDay } from './bed-water';
 import type { LeaveDry } from './crop-demand';
 import { LIKELY_PCT } from './timeline';
@@ -100,7 +100,7 @@ export const leaveDryWords = (why: LeaveDry): string => leaveDry[why];
 /** What was poured, as the user put it: '4 cans, 40 litres', 'A good soak, about 40 litres'. */
 export function wateringWords(
   { kind, litres, method }: Pick<WateringEvent, 'kind' | 'litres' | 'method'>,
-  { wateringMethod, canLitres, hoseLitresPerMin }: Defaults,
+  defaults: Defaults,
 ): string {
   const exactly = plural(Math.round(litres), 'litre');
   switch (kind) {
@@ -111,13 +111,11 @@ export function wateringWords(
     case 'litres':
       return exactly;
     case 'cans': {
-      const cans = howMany(litres, canLitres); // unless the user has another can by now
+      const cans = howMany(litres, defaults.canLitres); // unless the user has another can by now
       return cans === null ? exactly : `${plural(cans, 'can')}, ${exactly}`;
     }
     case 'minutes': {
-      // The flow is that of the user's hose or drip line, whichever they use now.
-      const isItsFlow = method === (wateringMethod === 'drip' ? 'drip' : 'hose');
-      const minutes = isItsFlow ? howMany(litres, hoseLitresPerMin) : null;
+      const minutes = minutesOf({ litres, method }, defaults);
       const what = method === 'drip' ? 'The drip line' : 'The hose';
       return `${minutes === null ? what : minutesWords(minutes, method)}, ${aboutLitres(litres)}`;
     }

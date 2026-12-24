@@ -81,7 +81,7 @@ type RunAction = (
   props: SheetProps & {
     /** The date at the plot. */
     today: ISODate;
-    /** Opens `Component`: `toastUndo('Watered Bed 3', historyId, { onChange: choose })`. */
+    /** Opens `Component`, for `otherAction: { label: 'Change amount', run: choose }` in a toast. */
     choose: () => void;
   },
 ) => void | Promise<void>;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cansFor, howMany, resolveWatering, surfaceHistory, usualSoak } from '.';
+import type { Plot } from '../types';
+import { cansFor, howMany, minutesOf, resolveWatering, surfaceHistory, usualSoak } from '.';
 import { amend, makeBed } from './fixtures/build';
 
 const defaults = {
@@ -95,5 +96,15 @@ describe('howMany', () => {
     expect(howMany(38, 12.5)).toBe(3);
     expect(howMany(45, 10)).toBeNull();
     expect(howMany(0, 10)).toBeNull();
+  });
+});
+
+describe('minutesOf', () => {
+  it('goes by the flow in Settings, which is that of the hose or of the drip line', () => {
+    const [hose, drip] = (['hose', 'drip'] as const).map((method) => ({ litres: 60, method }));
+    const minutes = (over: Partial<Plot['defaults']> = {}) =>
+      [hose, drip].map((poured) => poured && minutesOf(poured, { ...defaults, ...over }));
+    expect(minutes()).toEqual([5, null]);
+    expect(minutes({ wateringMethod: 'drip', hoseLitresPerMin: 2 })).toEqual([null, 30]);
   });
 });
