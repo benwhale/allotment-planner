@@ -1,0 +1,194 @@
+import { Fragment, useState } from 'react';
+import { useSheet } from '@/app/shell';
+import { repo } from '@/db';
+import { describeReasons } from '@/domain/reasons';
+import { nameList, pourFigure, soakWords } from '@/domain/tasks';
+import type { ISODate, WateringEvent } from '@/domain/types';
+import { type AdvisedBedWater, adviceWords } from '@/domain/water';
+import { logWatering } from '@/services/water';
+import { Button } from '@/ui/Button';
+import { Card, List, ListRow } from '@/ui/Card';
+import { plural } from '@/ui/format';
+import { WaterIcon } from '@/ui/icons';
+import { RainIcon } from '@/ui/icons/weather';
+import { TickBox } from '@/ui/TickBox';
+import { StateBadge } from '@/ui/Water';
+import { AmountDialog } from './AmountDialog';
+import { useDay } from './day';
+import { save } from './save';
+
+/** The driest beds stand here. The others are a tap away, and "Water all" is for every one. */
+const LISTED = 6;
+
+/** Which beds to water, how much each one wants, and which can wait for the rain. */
+export function WaterCard() {
+  const { today, plot, names, thirsty, waiting, ticks } = useDay();
+  const [round, setRound] = useState<WateringEvent[] | null>(null);
+  const [isAll, setIsAll] = useState(false);
+
+  const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
+
+  const water = (...beds: AdvisedBedWater[]) => {
+    const [first] = beds;
+    if (!first) return;
+    let events: WateringEvent[] = [];
+    const saving = save(
+      `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`,
+      async () => {
+        const options = { date: today, defaults: plot.defaults };
+        const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
+        events = result;
+        return historyId;
+      },
+      {
+        detail: () => soakWords(events),
+        otherAction: { label: 'Change amount', run: () => setRound(events) },
+        onUndone: ticks.letGo,
+      },
+    );
+    const takeBack = async (bedId: string) => {
+      const undo = await saving;
+      const event = events.find((e) => e.bedId === bedId);
+      if (beds.length === 1 || !event) return undo();
+      // All of them, but not this one.
+      await save(`Not watered: ${nameOf(bedId)}`, async (label) => {
+        const { historyId } = await repo.remove('wateringEvents', event.id, label);
+        return historyId;
+      });
+    };
+    ticks.tick(
+      beds.map((bed) => bed.bedId),
+      saving.then(() => takeBack),
+    );
+  };
+
+  const rest = thirsty.filter((bed) => !ticks.isTicked(bed.bedId));
+  const groups = byAdvice(thirsty, today);
+  const isLong = thirsty.length > LISTED + 1;
+  const listed = new Set(
+    groups.flatMap((group) => group.beds).slice(0, isLong && !isAll ? LISTED : undefined),
+  );
+  return (
+    <>
+      {(thirsty.length > 0 || waiting.length > 0) && (
+        <Card
+          title={thirsty.length > 0 ? 'Needs water' : 'No need to water'}
+          aside={
+            thirsty.length > 0 && (
+              <Button
+                variant="water"
+                icon={WaterIcon}
+                disabled={rest.length === 0}
+                onClick={() => water(...rest)}
+              >
+                {waterWords(rest.length || thirsty.length)}
+              </Button>
+            )
+          }
+        >
+          {groups.map(({ words, beds }) => {
+            const shown = beds.filter((bed) => listed.has(bed));
+            return (
+              shown.length > 0 && (
+                <Fragment key={words}>
+                  {words && <p className="py-1 text-small">{words}</p>}
+                  <List label={words ? `Beds to water. ${words}` : 'Beds to water'}>
+                    {shown.map((bed) => (
+                      <BedRow
+                        key={bed.bedId}
+                        bed={bed}
+                        name={nameOf(bed.bedId)}
+                        onWater={() => water(bed)}
+                      />
+                    ))}
+                  </List>
+                </Fragment>
+              )
+            );
+          })}
+          {isLong && (
+            <Button variant="quiet" className="-ml-4" onClick={() => setIsAll(!isAll)}>
+              {isAll ? 'Show fewer' : `Show ${thirsty.length - LISTED} more beds`}
+            </Button>
+          )}
+          {waiting.length > 0 && (
+            <List label="Beds that can wait for rain">
+              {byAdvice(waiting, today).map(({ words, beds }) => (
+                <ListRow
+                  key={words}
+                  icon={RainIcon}
+                  title={nameList(beds.map((bed) => nameOf(bed.bedId)))}
+                  detail={words}
+                />
+              ))}
+            </List>
+          )}
+        </Card>
+      )}
+      {round && <AmountDialog round={round} onClose={() => setRound(null)} />}
+    </>
+  );
+}
+
+const waterWords = (beds: number): string => (beds === 1 ? 'Water it' : `Water all ${beds}`);
+
+interface Group {
+  /** What the rain ahead means for them, or null when it changes nothing. */
+  words: string | null;
+  beds: AdvisedBedWater[];
+}
+
+/** Beds of which the same is to be said stand together, so that it is said once. */
+function byAdvice(beds: readonly AdvisedBedWater[], today: ISODate): Group[] {
+  const groups = new Map<string | null, AdvisedBedWater[]>();
+  for (const bed of beds) {
+    const words = adviceWords(bed.advice, today);
+    groups.set(words, [...(groups.get(words) ?? []), bed]);
+  }
+  return [...groups].map(([words, beds]) => ({ words, beds }));
+}
+
+/** A bed with how much it wants, how soon, and whose roots are drinking with it. */
+function BedRow({
+  bed: { bedId, state, reasons, needLitres, soakLitres },
+  name,
+  onWater,
+}: {
+  bed: AdvisedBedWater;
+  name: string;
+  onWater: () => void;
+}) {
+  const { plot, reasonNames, ticks } = useDay();
+  const { open } = useSheet();
+  const isTicked = ticks.isTicked(bedId);
+  const [figure, unit] = pourFigure(needLitres || soakLitres, plot.defaults);
+  const drinkers = reasons.filter((r) => r.kind === 'tree' || r.kind === 'hedge');
+  return (
+    <ListRow
+      lead={
+        <TickBox
+          label={`Watered: ${name}`}
+          checked={isTicked}
+          onChange={(on) => (on ? onWater() : ticks.untick(bedId))}
+        />
+      }
+      title={
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">{name}</span>
+          <span className="shrink-0">
+            <span className="font-display text-heading">{figure}</span>{' '}
+            <span className="text-small">{unit}</span>
+          </span>
+          <StateBadge level={state === 'today' ? 'today' : 'soon'} inColumn />
+        </span>
+      }
+      detail={describeReasons(drinkers, reasonNames)}
+      // The figure and the stamp stand at the end of the first line, and leave no room for an arrow.
+      aside=""
+      onSelect={() => open({ kind: 'bed', id: bedId })}
+      swipe={{
+        right: { label: 'Watered', icon: WaterIcon, run: () => !isTicked && onWater() },
+      }}
+    />
+  );
+}

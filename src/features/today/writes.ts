@@ -1,0 +1,140 @@
+/** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
+import { type Repo, repo, type Tx } from '@/db';
+import { logStage } from '@/domain/schedule';
+import { customDone, customIdOf } from '@/domain/tasks';
+import type { Amendment, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
+import type { Records } from './records';
+
+type Saved = Promise<number | null>;
+type On = { repo: Repo };
+/** What has been decided about jobs so far, and the library. */
+type Known = Pick<Records, 'taskStates' | 'library'>;
+
+/** What some soil jobs have to be asked before they can be written down. */
+export type Answers = Pick<Amendment, 'mulch' | 'ph'>;
+
+export function questionOf({ action }: Task): keyof Answers | null {
+  if (!action || !('amendment' in action)) return null;
+  if (action.amendment === 'mulch') return 'mulch';
+  return action.amendment === 'ph-test' ? 'ph' : null;
+}
+
+/**
+ * Writes down that jobs were done, all as one step: a stage in the life of a planting, something
+ * done to a bed, the user's own job, or else only that it needs no more thought.
+ */
+export async function finish(
+  label: string,
+  tasks: readonly Task[],
+  date: ISODate,
+  known: Known,
+  answers: Answers = {},
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const task of tasks) await finishOne(tx, task, date, known, answers);
+  });
+  return historyId;
+}
+
+async function finishOne(
+  tx: Tx,
+  task: Task,
+  date: ISODate,
+  known: Known,
+  answers: Answers,
+): Promise<void> {
+  const { action, plantingId, bedId } = task;
+  const customId = customIdOf(task);
+  if (customId) {
+    const row = await tx.get('customTasks', customId);
+    if (row) await tx.update('customTasks', row.id, customDone(row, date));
+  } else if (action && 'stage' in action && plantingId) {
+    const row = await tx.get('plantings', plantingId);
+    const crop = row && known.library.crop(row.cropId);
+    if (crop) await tx.update('plantings', row.id, logStage(row, action.stage, date, crop));
+  } else if (action && 'amendment' in action && bedId) {
+    const question = questionOf(task);
+    const answer = question ? { [question]: answers[question] } : {};
+    await tx.add('amendments', { bedId, date, kind: action.amendment, ...answer });
+  } else {
+    await decide(tx, known, task.key, { state: 'done', doneAt: date });
+  }
+}
+
+type Decision = Pick<TaskState, 'state' | 'until' | 'doneAt'>;
+
+/** There is one record for each job, with the latest word on it. */
+async function decide(
+  tx: Tx,
+  { taskStates }: Pick<Known, 'taskStates'>,
+  taskKey: string,
+  { state, until, doneAt }: Decision,
+): Promise<void> {
+  const known = taskStates.find((row) => row.taskKey === taskKey);
+  const row = known && (await tx.get('taskStates', known.id));
+  if (row) await tx.update('taskStates', row.id, { state, until, doneAt });
+  else await tx.add('taskStates', { taskKey, state, until, doneAt });
+}
+
+/** Says nothing more of jobs until a day. */
+export async function putOff(
+  label: string,
+  tasks: readonly Task[],
+  until: ISODate,
+  known: Known,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const { key } of tasks) await decide(tx, known, key, { state: 'snoozed', until });
+  });
+  return historyId;
+}
+
+/** Says nothing more of jobs at all. One that the user wrote down is deleted. */
+export async function drop(
+  label: string,
+  tasks: readonly Task[],
+  known: Known,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const task of tasks) {
+      const customId = customIdOf(task);
+      if (!customId) await decide(tx, known, task.key, { state: 'dismissed' });
+      else if (await tx.get('customTasks', customId)) await tx.remove('customTasks', customId);
+    }
+  });
+  return historyId;
+}
+
+/** Marks a warning as dealt with. */
+export async function settle(
+  label: string,
+  key: string,
+  date: ISODate,
+  known: Known,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, (tx) =>
+    decide(tx, known, key, { state: 'done', doneAt: date }),
+  );
+  return historyId;
+}
+
+type CustomFields = Pick<New<CustomTask>, 'title' | 'due' | 'repeat' | 'bedId'>;
+
+/** Adds a job of the user's own, or changes one. */
+export async function saveCustomJob(
+  label: string,
+  fields: CustomFields,
+  id: string | undefined,
+  on: On = { repo },
+): Saved {
+  const { title, due, repeat, bedId } = fields;
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    if (id) await tx.update('customTasks', id, { title, due, repeat, bedId });
+    else await tx.add('customTasks', { title, due, repeat, bedId });
+  });
+  return historyId;
+}

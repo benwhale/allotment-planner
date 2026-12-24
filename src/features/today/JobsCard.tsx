@@ -1,0 +1,128 @@
+import { Clock, Hourglass, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { addDays } from '@/domain/dates';
+import { type Job, jobTitle, jobWords, shortList } from '@/domain/tasks';
+import { Button } from '@/ui/Button';
+import { Card, List, ListRow } from '@/ui/Card';
+import { LogIcon } from '@/ui/icons';
+import { TickBox } from '@/ui/TickBox';
+import { CustomJobDialog } from './CustomJobDialog';
+import { useDay } from './day';
+import { HarvestDialog } from './HarvestDialog';
+import { JobDialog } from './JobDialog';
+import { doneWords, laterWords } from './said';
+import { save } from './save';
+import { Words } from './Words';
+import { finish, putOff, questionOf } from './writes';
+
+/** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
+export function JobsCard() {
+  const { agenda, today, records, names, ticks } = useDay();
+  const [isAll, setIsAll] = useState(false);
+  const [open, setOpen] = useState<Job | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const short = shortList(agenda);
+  const { overdue, today: now, week } = isAll ? agenda : short;
+
+  const onDone = (job: Job) => {
+    // A few have to be asked something first.
+    if (job.tasks.some(questionOf)) return setOpen(job);
+    const saving = save(
+      doneWords(jobTitle(job, names)),
+      (label) => finish(label, job.tasks, today, records),
+      { onUndone: ticks.letGo },
+    );
+    ticks.tick([job.id], saving);
+  };
+  const onLater = (job: Job) => {
+    const until = addDays(today, 1);
+    void save(laterWords(jobTitle(job, names), until, today), (label) =>
+      putOff(label, job.tasks, until, records),
+    );
+  };
+
+  const list = (title: string, jobs: readonly Job[]) =>
+    jobs.length > 0 && (
+      <Card title={title}>
+        <List label={title}>
+          {jobs.map((job) => (
+            <JobRow
+              key={job.id}
+              job={job}
+              isTicked={ticks.isTicked(job.id)}
+              onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
+              onLater={() => onLater(job)}
+              onOpen={() => setOpen(job)}
+            />
+          ))}
+        </List>
+      </Card>
+    );
+  return (
+    <>
+      {list('Overdue jobs', overdue)}
+      {list('Jobs for today', now)}
+      {list('Coming up this week', week)}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="secondary" icon={Plus} onClick={() => setIsAdding(true)}>
+          Add a job
+        </Button>
+        {short.more > 0 && (
+          <Button variant="quiet" className="-mr-4" onClick={() => setIsAll(!isAll)}>
+            {isAll ? 'Show fewer' : `Show ${short.more} more jobs`}
+          </Button>
+        )}
+      </div>
+      {open &&
+        (open.tasks[0].kind === 'harvest' ? (
+          <HarvestDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
+        ) : (
+          <JobDialog key={open.id} job={open} onClose={() => setOpen(null)} />
+        ))}
+      {isAdding && <CustomJobDialog onClose={() => setIsAdding(false)} />}
+    </>
+  );
+}
+
+function JobRow({
+  job,
+  isTicked,
+  onTick,
+  onLater,
+  onOpen,
+}: {
+  job: Job;
+  isTicked: boolean;
+  onTick: (on: boolean) => void;
+  onLater: () => void;
+  onOpen: () => void;
+}) {
+  const { today, names } = useDay();
+  const title = jobTitle(job, names);
+  // There is nothing to tick off while the weather says to wait, or before a crop is ready.
+  const [{ kind, window }] = job.tasks;
+  const isWaiting = kind === 'wait' || (kind === 'harvest' && window.from > today);
+  return (
+    <ListRow
+      lead={
+        isWaiting ? (
+          <span className="-ml-2.5 flex size-12 shrink-0 items-center justify-center">
+            <Hourglass aria-hidden className="size-6" />
+          </span>
+        ) : (
+          <TickBox label={`Done: ${title}`} checked={isTicked} onChange={onTick} />
+        )
+      }
+      title={title}
+      detail={<Words {...jobWords(job, today, names)} />}
+      // Nothing more is to be said of one that is ticked off, until it goes.
+      onSelect={() => !isTicked && onOpen()}
+      swipe={{
+        ...(!isWaiting && {
+          right: { label: 'Done', icon: LogIcon, run: () => !isTicked && onTick(true) },
+        }),
+        left: { label: 'Later', icon: Clock, run: () => !isTicked && onLater() },
+      }}
+    />
+  );
+}

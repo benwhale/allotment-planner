@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import type { RecordOf, RecordTable } from '@/db';
+import { aPlanting, leek, tomato } from '@/domain/schedule/test-crops';
+import { customJobs } from '@/domain/tasks';
+import type { Task } from '@/domain/types';
+import { aBed, aPlot, testDb } from '@/test/db';
+import { drop, finish, putOff, questionOf, saveCustomJob, settle } from './writes';
+
+const date = '2027-04-10';
+
+const aTask = (over: Partial<Task>): Task => ({
+  key: 'a:job',
+  kind: 'care',
+  title: 'Thin the seedlings',
+  window: { from: '2027-04-01', to: '2027-04-14' },
+  reasons: [],
+  ...over,
+});
+
+async function setUp() {
+  const on = testDb();
+  const rows = async <T extends RecordTable>(table: T) =>
+    (await on.db.table<RecordOf<T>, string>(table).toArray()).filter((r) => r.deletedAt === null);
+  const { result: plot } = await on.repo.add('plots', aPlot());
+  const { result: bed } = await on.repo.add('beds', aBed(plot.id));
+  const plant = async (crop: typeof leek) => {
+    const { id: _, ...fields } = aPlanting(crop, { plotId: plot.id, bedId: bed.id, actual: {} });
+    return (await on.repo.add('plantings', fields)).result;
+  };
+  const crops = [leek, tomato];
+  /** What the screen knows at this moment. */
+  const known = async () => ({
+    taskStates: await rows('taskStates'),
+    library: { crop: (id: string) => crops.find((c) => c.id === id) } as never,
+  });
+  const undo = (historyId: number | null) => on.repo.undo({ historyId: historyId ?? -1 });
+  return { on, rows, bed, plant, known, undo };
+}
+
+describe('a job that is done', () => {
+  it('becomes a stage in the life of the planting', async () => {
+    const { on, rows, plant, known, undo } = await setUp();
+    const planting = await plant(tomato);
+    const sow = aTask({ plantingId: planting.id, action: { stage: 'sowIndoors' } });
+    const step = await finish('Done', [sow], date, await known(), {}, on);
+    expect((await rows('plantings'))[0]?.actual).toEqual({ sowIndoors: date });
+    expect(await rows('taskStates')).toEqual([]);
+    expect(await undo(step)).toMatchObject({ ok: true });
+    expect((await rows('plantings'))[0]?.actual).toEqual({});
+  });
+
+  it('is written down as done to the bed, with the answer it asked for and no other', async () => {
+    const { on, rows, bed, known } = await setUp();
+    const answers = { mulch: 'straw', ph: 6.4 } as const;
+    const soil = (amendment: 'mulch' | 'ph-test' | 'manure') =>
+      aTask({ key: amendment, kind: 'condition', bedId: bed.id, action: { amendment } });
+    const jobs = [soil('mulch'), soil('ph-test'), soil('manure')];
+    await finish('Done', jobs, date, await known(), answers, on);
+    const made = (await rows('amendments')).map(({ kind, mulch, ph }) => ({ kind, mulch, ph }));
+    expect(made).toHaveLength(3);
+    expect(made).toEqual(
+      expect.arrayContaining([
+        { kind: 'mulch', mulch: 'straw', ph: undefined },
+        { kind: 'ph-test', mulch: undefined, ph: 6.4 },
+        { kind: 'manure', mulch: undefined, ph: undefined },
+      ]),
+    );
+    expect(jobs.map(questionOf)).toEqual(['mulch', 'ph', null]);
+  });
+
+  it('is only ticked off when there is nothing else to write down', async () => {
+    const { on, rows, known } = await setUp();
+    await finish('Done', [aTask({})], date, await known(), {}, on);
+    expect(await rows('taskStates')).toMatchObject([
+      { taskKey: 'a:job', state: 'done', doneAt: date },
+    ]);
+  });
+
+  it('is one step for all the places it was done in', async () => {
+    const { on, rows, known, undo } = await setUp();
+    const jobs = [aTask({ key: 'a' }), aTask({ key: 'b' }), aTask({ key: 'c' })];
+    const step = await finish('Done', jobs, date, await known(), {}, on);
+    expect(await rows('taskStates')).toHaveLength(3);
+    await undo(step);
+    expect(await rows('taskStates')).toEqual([]);
+  });
+});
+
+describe('a job that is not done', () => {
+  it('has one record, with the latest word on it', async () => {
+    const { on, rows, known } = await setUp();
+    await putOff('Later', [aTask({})], '2027-04-17', await known(), on);
+    expect(await rows('taskStates')).toMatchObject([{ state: 'snoozed', until: '2027-04-17' }]);
+    await drop('Not needed', [aTask({})], await known(), on);
+    const [row, ...others] = await rows('taskStates');
+    expect(row).toMatchObject({ taskKey: 'a:job', state: 'dismissed' });
+    expect(row?.until).toBeUndefined();
+    expect(others).toEqual([]);
+  });
+
+  it('is a warning that has been dealt with', async () => {
+    const { on, rows, known } = await setUp();
+    await settle('Covered', 'alert:frost:2027-05-13', date, await known(), on);
+    expect(await rows('taskStates')).toMatchObject([
+      { taskKey: 'alert:frost:2027-05-13', state: 'done', doneAt: date },
+    ]);
+  });
+});
+
+describe('jobs of my own', () => {
+  it('are written down, changed and done, and those that repeat come round again', async () => {
+    const { on, rows, known } = await setUp();
+    const fields = { title: 'Pay the rent', due: '2027-04-08', repeat: 'yearly' } as const;
+    await saveCustomJob('Added', fields, undefined, on);
+    const [row] = await rows('customTasks');
+    await saveCustomJob('Changed', { ...fields, title: 'Pay the allotment rent' }, row?.id, on);
+
+    const jobs = customJobs(await rows('customTasks'), date);
+    expect(jobs.map((job) => job.title)).toEqual(['Pay the allotment rent']);
+    await finish('Done', jobs, date, await known(), {}, on);
+    expect(await rows('customTasks')).toMatchObject([{ due: '2028-04-08', doneAt: date }]);
+    expect(await rows('taskStates')).toEqual([]);
+  });
+
+  it('are deleted when they are not needed, and come back with undo', async () => {
+    const { on, rows, known, undo } = await setUp();
+    await saveCustomJob('Added', { title: 'Mend the gate' }, undefined, on);
+    const jobs = customJobs(await rows('customTasks'), date);
+    const step = await drop('Deleted', jobs, await known(), on);
+    expect(await rows('customTasks')).toEqual([]);
+    await undo(step);
+    expect(await rows('customTasks')).toMatchObject([{ title: 'Mend the gate' }]);
+  });
+
+  it('lose a field that was emptied', async () => {
+    const { on, rows, bed } = await setUp();
+    const full = { title: 'Weed', due: date, repeat: 'weekly', bedId: bed.id } as const;
+    await saveCustomJob('Added', full, undefined, on);
+    const [row] = await rows('customTasks');
+    const changed = { title: 'Weed', due: undefined, repeat: undefined, bedId: undefined };
+    await saveCustomJob('Changed', changed, row?.id, on);
+    const [now] = await rows('customTasks');
+    expect([now?.due, now?.repeat, now?.bedId]).toEqual([undefined, undefined, undefined]);
+  });
+});
