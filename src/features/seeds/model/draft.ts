@@ -109,7 +109,7 @@ export function draftOf(packet: SeedPacket, crop: Crop): Draft {
     sowBy: packet.sowBy ?? '',
     amount: packet.finishedOn || packet.count === 0 ? 'empty' : (packet.amount ?? 'full'),
     supplier: packet.supplier ?? '',
-    count: packet.count?.toString() ?? '',
+    count: packet.count ? `${packet.count}` : '',
     notes: packet.notes ?? '',
   };
 }
@@ -127,8 +127,10 @@ export function packetFrom(
   today: ISODate,
   before?: SeedPacket,
 ): New<SeedPacket> {
-  const { stock, amount } = draft;
+  const { stock } = draft;
   const isWeighed = before?.unit === 'g' && stock === 'seeds';
+  const count = countOf(draft.count);
+  const amount = count === 0 ? 'empty' : draft.amount;
   return {
     cropId: crop.id,
     varietyId: varietyNamed(crop, draft.varietyName)?.id,
@@ -137,7 +139,7 @@ export function packetFrom(
     packedYear: draft.year ?? undefined,
     sowBy: draft.sowBy || undefined,
     ...leftAs(amount, today, before),
-    count: amount === 'empty' ? undefined : countOf(draft.count),
+    count: amount === 'empty' ? undefined : count,
     supplier: draft.supplier.trim() || undefined,
     notes: draft.notes.trim() || undefined,
   };

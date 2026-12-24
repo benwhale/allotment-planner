@@ -3,6 +3,7 @@ import type { ReplaceLine, Wish } from '@/domain/seeds';
 import type { New, SeedPacket } from '@/domain/types';
 import { aPacket, cropOf, DECEMBER, judged, meta } from './test-packets';
 import {
+  countWord,
   listText,
   orderWords,
   packetTitle,
@@ -34,6 +35,12 @@ describe('a packet in the list', () => {
     expect(wordsFor('leek', { ...counted, unit: 'seeds' })).toBe('2026, 40 seeds left');
     expect(wordsFor('leek', { ...counted, count: 1, unit: 'seeds' })).toBe('2026, 1 seed left');
     expect(wordsFor('phacelia', { ...counted, unit: 'g' })).toBe('2026, 40 g left');
+  });
+
+  it('counts what is in it, or weighs it', () => {
+    expect(countWord('seeds')).toBe('seeds');
+    expect(countWord('sets', { unit: 'sets' })).toBe('sets');
+    expect(countWord('seeds', { unit: 'g' })).toBe('grams');
   });
 
   it('says for which season sets, tubers, cloves and plants are', () => {
@@ -71,17 +78,26 @@ describe('what the plan has for it', () => {
   const wish = (over: object) => ({ start: '2027-03-12', ...over }) as unknown as Wish;
   const inBed = wish({ planting: { bedId: 'bed-4' } });
 
+  const words = (inPlan: Wish[], underWay: Wish[] = []) => planWords({ inPlan, underWay }, beds);
+
   it('names the bed and about when', () => {
-    expect(planWords([], beds)).toBe('Not in your plan yet.');
-    expect(planWords([inBed], beds)).toBe('In your plan: Bed 4, mid Mar.');
-    expect(planWords([inBed, inBed], beds)).toBe('In your plan: Bed 4, mid Mar, and once more.');
-    expect(planWords([inBed, inBed, inBed], beds)).toBe(
-      'In your plan: Bed 4, mid Mar, and 2 times more.',
-    );
+    expect(words([])).toBe('Not in your plan yet.');
+    expect(words([inBed])).toBe('In your plan: Bed 4, mid Mar.');
+    expect(words([inBed, inBed])).toBe('In your plan: Bed 4, mid Mar, and once more.');
+    expect(words([inBed, inBed, inBed])).toBe('In your plan: Bed 4, mid Mar, and 2 times more.');
   });
 
   it('says when it has no bed yet', () => {
-    expect(planWords([wish({ item: meta() })], beds)).toBe('In your plan: no bed yet, mid Mar.');
+    expect(words([wish({ item: meta() })])).toBe('In your plan: no bed yet, mid Mar.');
+  });
+
+  it('says what has been sown, unless more of it waits', () => {
+    const sown = wish({ ...inBed, stock: 'seeds' });
+    expect(words([], [sown])).toBe('In your plan: Bed 4, sown 12 Mar.');
+    expect(words([], [wish({ ...inBed, stock: 'sets' }), sown])).toBe(
+      'In your plan: Bed 4, planted 12 Mar, and once more.',
+    );
+    expect(words([inBed], [sown])).toBe('In your plan: Bed 4, mid Mar.');
   });
 });
 

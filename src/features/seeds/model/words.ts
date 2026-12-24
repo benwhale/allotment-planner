@@ -1,10 +1,11 @@
 /** How the seed box says things: what is in a packet, how good it is, and what the plan has for it. */
 import { yearOf } from '@/domain/dates';
-import { describeReasons, formatAbout, plural } from '@/domain/reasons';
+import { describeReasons, formatAbout, formatRange, plural } from '@/domain/reasons';
 import { cropNoun, titleOf } from '@/domain/schedule';
 import {
   type Judgement,
   type PacketState,
+  type Planned,
   type ReplaceLine,
   type Sowable,
   type Stock,
@@ -42,6 +43,10 @@ const STOCKS: Record<Stock, string> = {
 
 /** 'Seed', 'Sets' */
 export const stockWord = (stock: Stock): string => STOCKS[stock];
+
+/** What a number says of a packet: 'seeds', 'sets', 'grams' */
+export const countWord = (stock: Stock, { unit }: Pick<SeedPacket, 'unit'> = {}): string =>
+  unit === 'g' && stock === 'seeds' ? 'grams' : stock;
 
 /** Leek ‘Musselburgh’ */
 export const packetTitle = (crop: Crop, { varietyName }: Pick<SeedPacket, 'varietyName'>): string =>
@@ -106,14 +111,20 @@ export const wishWords = (wish: Wish, beds: Beds): string =>
   `${bedOf(wish, beds) ?? 'No bed yet'}, ${formatAbout(wish.start)}`;
 
 /** Whether the plan already uses a packet: 'In your plan: Bed 4, mid Mar, and once more.' */
-export function planWords(wishes: readonly Wish[], beds: Beds): string {
-  const [first, ...others] = wishes;
+export function planWords({ inPlan, underWay }: Planned, beds: Beds): string {
+  const isWaiting = inPlan.length > 0;
+  const [first, ...others] = isWaiting ? inPlan : underWay;
   if (!first) return 'Not in your plan yet.';
   const place = bedOf(first, beds) ?? 'no bed yet';
+  const when = isWaiting ? formatAbout(first.start) : doneWords(first);
   const more =
     { 0: '', 1: ', and once more' }[others.length] ?? `, and ${others.length} times more`;
-  return `In your plan: ${place}, ${formatAbout(first.start)}${more}.`;
+  return `In your plan: ${place}, ${when}${more}.`;
 }
+
+/** 'sown 2 Mar', 'planted 14 Oct' */
+const doneWords = ({ stock, start }: Wish): string =>
+  `${stock === 'seeds' ? 'sown' : 'planted'} ${formatRange({ from: start, to: start })}`;
 
 /** While nothing can be started: 'Nothing to sow from your box until mid Feb.' */
 export const waitWords = ({ start }: Pick<Sowable, 'start'>): string =>

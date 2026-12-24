@@ -115,15 +115,42 @@ const AHEAD_DAYS = 365;
 /** What waits to be started in the next twelve months, the first of it first. */
 export function wishesIn(box: SeedBox): Wish[] {
   const last = addDays(box.today, AHEAD_DAYS);
-  return [...bedsWait(box), ...listWaits(box)]
+  return [...plantingsIn(box).filter(({ isStarted }) => !isStarted), ...listWaits(box)]
     .filter(({ start }) => start <= last)
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-/** The plantings that nothing has been done for yet. */
-function bedsWait(box: SeedBox): Wish[] {
+/** What the plan has from a packet for the season that it would be started for now. */
+export interface Planned {
+  /** What waits to be started, the first of it first. */
+  inPlan: readonly Wish[];
+  /** What has been sown or planted and is still growing, the latest of it first. */
+  underWay: readonly Wish[];
+}
+
+/** Looks a packet up in the plan. */
+export function plannedIn(box: SeedBox): (from: Packet) => Planned {
+  const waiting = wishesIn(box);
+  const started = plantingsIn(box)
+    .filter(({ isStarted }) => isStarted)
+    .sort((a, b) => b.start.localeCompare(a.start));
+  return (from) => {
+    const season = seasonOfNext(from, box.frost, box.today);
+    return {
+      inPlan: waiting.filter((wish) => comesFrom(wish, from)),
+      underWay: started.filter(
+        (wish) => wish.planting.seasonYear === season && comesFrom(wish, from),
+      ),
+    };
+  };
+}
+
+type Placed = Wish & { planting: Planting; isStarted: boolean };
+
+/** The plantings that are not over, and whether anything has been done for them yet. */
+function plantingsIn(box: SeedBox): Placed[] {
   const { plantings, beds, crops, frost, today } = box;
-  return plantings.flatMap((planting): Wish[] => {
+  return plantings.flatMap((planting): Placed[] => {
     const crop = crops(planting.cropId);
     if (!crop) return [];
     const variety = varietyOf(crop, planting);
@@ -131,9 +158,10 @@ function bedsWait(box: SeedBox): Wish[] {
     const ctx = { crop, variety, frost: frostUnderCover(frost, cover), today };
     const { stages, next, established } = expectationOf(planting, ctx);
     const [first] = stages;
-    if (!first || next !== first || established) return [];
+    if (!first || !next || established) return [];
     const stock = stockFor(crop, methodOf(crop, planting.methodId));
-    return [{ planting, ...wanted(planting, crop, box), stock, start: first.expected.from }];
+    const start = first.expected.from;
+    return [{ planting, ...wanted(planting, crop, box), stock, start, isStarted: next !== first }];
   });
 }
 

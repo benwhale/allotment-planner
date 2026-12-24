@@ -159,15 +159,15 @@ function shortage(packets: readonly Packet[], wishes: readonly Wish[]): Reason[]
   const [first] = packets;
   if (!first || wishes.length === 0) return null;
   const { stock } = first;
-  const need = needOf(wishes);
   const counts = packets.flatMap(({ packet: { count, unit } }) =>
     count === undefined || unit === 'g' ? [] : count,
   );
-  if (need !== undefined && counts.length === packets.length) {
+  if (counts.length === packets.length) {
     const left = counts.reduce((sum, count) => sum + count, 0);
-    return left < need
-      ? [needReason(wishes, true), { kind: 'seed-stock', unit: stock, left }]
-      : null;
+    if (left < leastOf(wishes)) {
+      return [needReason(wishes, true), { kind: 'seed-stock', unit: stock, left }];
+    }
+    if (needOf(wishes) !== undefined) return null;
   }
   // Some is enough for one more sowing.
   const isLow = packets.every(({ packet }) => packet.amount === 'some');
@@ -179,16 +179,17 @@ function shortage(packets: readonly Packet[], wishes: readonly Wish[]): Reason[]
 /** Not every seed comes up, and not every seedling is kept. */
 const SPARE_SEED = 1.25;
 
-/** How many seeds, sets, tubers or cloves the plan takes at least, when all of it is counted. */
-function needOf(wishes: readonly Wish[]): number | undefined {
-  let plants = 0;
-  for (const { planting } of wishes) {
-    if (!planting?.plantCount) return undefined;
-    plants += planting.plantCount;
-  }
-  if (plants === 0) return undefined;
+/** How many seeds, sets, tubers or cloves it takes for as much of the plan as is counted. */
+function leastOf(wishes: readonly Wish[]): number {
+  const plants = wishes.reduce((sum, { planting }) => sum + (planting?.plantCount ?? 0), 0);
   return wishes[0]?.stock === 'seeds' ? Math.ceil(plants * SPARE_SEED) : plants;
 }
+
+/** The same when all of it is counted. A part would be taken for the whole. */
+const needOf = (wishes: readonly Wish[]): number | undefined =>
+  wishes.length > 0 && wishes.every(({ planting }) => planting?.plantCount)
+    ? leastOf(wishes)
+    : undefined;
 
 function needReason(wishes: readonly Wish[], inBox: boolean): Reason {
   const count = needOf(wishes);

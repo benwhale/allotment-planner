@@ -28,7 +28,8 @@ export function seedNews(box: SeedBox): SeedNews | null {
     const { from } = row.start.window;
     const key = `seed:sow:${row.packet.id}:${yearOf(from)}`;
     const isNews = daysBetween(from, today) <= NEWS_DAYS;
-    if (isNews && row.inPlan.length === 0 && row.state !== 'replace' && !isDismissed(box, key)) {
+    const isUsed = row.inPlan.length > 0 || row.underWay.length > 0;
+    if (isNews && !isUsed && row.state !== 'replace' && !isDismissed(box, key)) {
       return { kind: 'sow', key, row };
     }
   }

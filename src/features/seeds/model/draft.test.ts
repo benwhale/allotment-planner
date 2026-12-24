@@ -113,6 +113,18 @@ describe('a packet that is changed', () => {
     expect(same).toMatchObject({ unit: 'g', finishedOn: '2026-08-01' });
   });
 
+  it('is used up when none are left, and is not counted any more once there is more', () => {
+    const none = packetFrom({ ...newDraft(crop, '', clock), count: '0' }, crop, DECEMBER);
+    expect(none).toMatchObject({ amount: 'empty', count: undefined, finishedOn: DECEMBER });
+    const draft = draftOf(aPacket('leek', { count: 0 }), crop);
+    expect(draft).toMatchObject({ amount: 'empty', count: '' });
+    expect(packetFrom({ ...draft, amount: 'full' }, crop, DECEMBER)).toMatchObject({
+      amount: 'full',
+      count: undefined,
+      finishedOn: undefined,
+    });
+  });
+
   it('forgets a number that was counted before some was used, and the day of an empty one', () => {
     expect(leftAs('some', DECEMBER)).toEqual({
       amount: 'some',

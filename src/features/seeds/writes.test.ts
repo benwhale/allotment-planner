@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordOf, RecordTable } from '@/db';
 import { testDb } from '@/test/db';
-import { dismiss, removePacket, saveAmount, savePacket, saveTested } from './writes';
+import { dismiss, removePacket, saveAmount, saveCount, savePacket, saveTested } from './writes';
 
 const today = '2027-04-10';
 
@@ -43,6 +43,16 @@ describe('a packet', () => {
     await saveAmount('Some', await packet(), 'some', today, on);
     expect(await packet()).toMatchObject({ amount: 'some' });
     expect(await packet()).not.toHaveProperty('finishedOn');
+  });
+
+  it('goes down by the number when it was counted, and Undo puts the number back', async () => {
+    const { on, packet, undo } = await setUp();
+    await saveCount('Fewer', await packet(), 32, on);
+    expect(await packet()).toMatchObject({ count: 32 });
+    const step = await saveAmount('None left', await packet(), 'empty', today, on);
+    expect(await packet()).not.toHaveProperty('count');
+    expect(await undo(step)).toMatchObject({ ok: true });
+    expect(await packet()).toMatchObject({ count: 32 });
   });
 
   it('is found fine on a day, and can be removed', async () => {

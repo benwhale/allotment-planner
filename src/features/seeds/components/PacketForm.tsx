@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { packetState, type Stock, stocksOf } from '@/domain/seeds';
+import { packetState, stocksOf } from '@/domain/seeds';
 import type { Crop, New, SeedPacket } from '@/domain/types';
 import { Chip, ChipRow } from '@/ui/Chip';
 import { TextField } from '@/ui/Fields';
@@ -15,17 +15,9 @@ import {
   withYear,
   yearsFor,
 } from '../model/draft';
-import { AMOUNTS, stockWord, whyWords } from '../model/words';
+import { AMOUNTS, countWord, stockWord, whyWords } from '../model/words';
 import { CropTile } from './CropTile';
 import { StateStamp } from './StateStamp';
-
-const HOW_MANY: Record<Stock, string> = {
-  seeds: 'How many seeds',
-  sets: 'How many sets',
-  tubers: 'How many tubers',
-  cloves: 'How many cloves',
-  plants: 'How many plants',
-};
 
 /** What is on a packet. Everything but its variety is filled in already, and most of it is hidden. */
 export function PacketForm({
@@ -91,7 +83,11 @@ export function PacketForm({
           label="What is in it"
           value={stock}
           options={stocks.map((value) => ({ value, label: stockWord(value) }))}
-          onChange={(next) => change(withStock(crop, varietyName, next, box))}
+          onChange={(next) =>
+            change(
+              next === initial.stock ? datesOf(initial) : withStock(crop, varietyName, next, box),
+            )
+          }
         />
       )}
       <div className="flex flex-col gap-1">
@@ -130,7 +126,7 @@ export function PacketForm({
           onChange={(e) => change({ sowBy: e.target.value })}
         />
         <TextField
-          label={before?.unit === 'g' && isSeed ? 'How many grams' : HOW_MANY[stock]}
+          label={`How many ${countWord(stock, before)}`}
           hint="Only if you have counted. Then the list can say when it is too little for your plan."
           error={badCount ? 'Use a whole number, such as 40.' : undefined}
           inputMode="numeric"
@@ -155,6 +151,9 @@ export function PacketForm({
     </>
   );
 }
+
+/** A tap on the other kind and back leaves the dates as they were. */
+const datesOf = ({ stock, year, sowBy }: Draft) => ({ stock, year, sowBy });
 
 /** The one that was chosen in the search leads the row, where it can be seen. */
 function chosenFirst({ varieties, ...crop }: Crop, varietyName: string) {

@@ -1,15 +1,17 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { startWords } from '@/domain/schedule';
-import { comesFrom, isUsable, isUsedUp, type Packet, startOf, wishesIn } from '@/domain/seeds';
+import { isUsable, isUsedUp, type Packet, plannedIn, startOf } from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
+import { Stepper } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Box } from '../data';
 import { draftOf } from '../model/draft';
-import { AMOUNTS, HOW_TO_TEST, packetTitle, planWords, whyWords } from '../model/words';
+import { AMOUNTS, countWord, HOW_TO_TEST, packetTitle, planWords, whyWords } from '../model/words';
 import { pathToCrop, pathToEditPacket, pathToPlant } from '../paths';
 import { say } from '../say';
-import { removePacket, saveAmount, saveTested } from '../writes';
+import { removePacket, saveAmount, saveCount, saveTested } from '../writes';
 import { StateStamp } from './StateStamp';
 
 /** Everything about one packet: how good it is and why, when to sow it, and how much is left. */
@@ -27,12 +29,16 @@ export function PacketDialog({
   const { crop, packet, stock, state, reasons } = kept;
   const title = packetTitle(crop, packet);
   const isGone = isUsedUp(packet);
-  const inPlan = wishesIn(box).filter((wish) => comesFrom(wish, kept));
 
   const test = async () => {
     const said = `${title} is still fine`;
     onClose();
     say(said, await saveTested(said, packet, today));
+  };
+  const finish = async () => {
+    const said = `${title} is used up`;
+    onClose();
+    say(said, await saveAmount(said, packet, 'empty', today));
   };
   const remove = async () => {
     const said = `${title} removed from the box`;
@@ -78,18 +84,28 @@ export function PacketDialog({
             </div>
             {state === 'test-first' && <p>{HOW_TO_TEST}</p>}
             <p>
-              {startWords(crop, startOf(kept, frost, today), today)}. {planWords(inPlan, beds)}
+              {startWords(crop, startOf(kept, frost, today), today)}.{' '}
+              {planWords(plannedIn(box)(kept), beds)}
             </p>
           </>
         )}
-        <div className="self-stretch">
-          <SegmentedControl
-            showLabel
-            label="How much is left"
-            value={draftOf(packet, crop).amount}
-            options={AMOUNTS}
-            onChange={(amount) => void saveAmount(title, packet, amount, today)}
-          />
+        <div className="flex flex-col items-stretch self-stretch">
+          {packet.count !== undefined && !isGone ? (
+            <CountLeft
+              label={`How many ${countWord(stock, packet)} are left`}
+              count={packet.count}
+              onChange={(count) => void saveCount(title, packet, count)}
+              onNone={() => void finish()}
+            />
+          ) : (
+            <SegmentedControl
+              showLabel
+              label="How much is left"
+              value={draftOf(packet, crop).amount}
+              options={AMOUNTS}
+              onChange={(amount) => void saveAmount(title, packet, amount, today)}
+            />
+          )}
         </div>
         {packet.quantity && <p>{packet.quantity}</p>}
         {packet.supplier && <p>From {packet.supplier}.</p>}
@@ -99,5 +115,29 @@ export function PacketDialog({
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/** What was counted goes down by the number, so that no stray tap can lose it. */
+function CountLeft({
+  label,
+  count,
+  onChange,
+  onNone,
+}: {
+  label: string;
+  count: number;
+  onChange: (count: number) => void;
+  onNone: () => void;
+}) {
+  // While a button is held down, the number runs ahead of what is saved.
+  const [left, setLeft] = useState(count);
+  return (
+    <>
+      <Stepper label={label} value={left} min={1} onChange={setLeft} onCommit={onChange} />
+      <Button variant="quiet" className="-ml-4 self-start" onClick={onNone}>
+        None left
+      </Button>
+    </>
   );
 }

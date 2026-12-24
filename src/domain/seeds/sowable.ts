@@ -1,22 +1,12 @@
 /** What could be sown or planted from the box, and when. */
 import { daysBetween, yearOf } from '../dates';
 import type { Start } from '../schedule';
-import {
-  comesFrom,
-  type Packet,
-  packetsIn,
-  type SeedBox,
-  startOf,
-  type Wish,
-  wishesIn,
-} from './box';
+import { type Packet, type Planned, packetsIn, plannedIn, type SeedBox, startOf } from './box';
 import { isUsedUp } from './stock';
 
-export interface Sowable extends Packet {
+export interface Sowable extends Packet, Planned {
   /** How it is best started from now on, and when. */
   start: Start;
-  /** What the plan already has for it, the first of it first. */
-  inPlan: readonly Wish[];
 }
 
 export interface Sowables {
@@ -37,14 +27,14 @@ const SOON_DAYS = 28;
  */
 export function sowableFromBox(box: SeedBox): Sowables {
   const { frost, today } = box;
-  const wishes = wishesIn(box);
+  const plannedFrom = plannedIn(box);
   const rows = packetsIn(box)
     .filter((p) => !isUsedUp(p.packet) && (p.stock === 'seeds' || p.state !== 'replace'))
     .map(
       (p): Sowable => ({
         ...p,
         start: startOf(p, frost, today),
-        inPlan: wishes.filter((wish) => comesFrom(wish, p)),
+        ...plannedFrom(p),
       }),
     );
   const when = ({ start }: Sowable): keyof Sowables => {

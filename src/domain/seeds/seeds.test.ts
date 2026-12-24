@@ -69,6 +69,12 @@ const planted = (
   };
 };
 
+/** The same, once it has been sown or planted. */
+const started = (planting: Planting, on: ISODate): Planting => {
+  const first = (['sowIndoors', 'sowDirect'] as const).find((stage) => planting.plan[stage]);
+  return { ...planting, actual: { [first ?? 'plantOut']: on } };
+};
+
 /** A crop on the grow list, which has no bed yet. */
 const listed = (cropId: string, over: Partial<GrowItem> = {}): GrowItem => ({
   ...meta(),
@@ -354,6 +360,29 @@ describe('sowableFromBox', () => {
     expect(inPlan('carrot')).toEqual([]);
   });
 
+  it('says what has been sown for this season already, as long as it grows', () => {
+    const packets = [packet('leek', { varietyName: 'Musselburgh' })];
+    const sown = started(planted('leek', '2027-03-02'), '2027-03-02');
+    const underWay = (planting: Planting, on: ISODate) => {
+      const [row] = rowsOf({ packets, plantings: [planting], today: on });
+      expect(row?.inPlan).toEqual([]);
+      return row?.underWay.map(({ start }) => start);
+    };
+    expect(underWay(sown, '2027-03-05')).toEqual(['2027-03-02']);
+    // Nothing came up, so it can be sown again.
+    expect(underWay({ ...sown, failed: true }, '2027-03-25')).toEqual([]);
+    // In autumn the packet is for next year, and the leeks in the ground are this year's.
+    expect(underWay(sown, '2027-10-01')).toEqual([]);
+  });
+
+  it('counts what was sown in autumn for the spring that it is picked in', () => {
+    const packets = [packet('broad-bean')];
+    const autumn = planted('broad-bean', '2026-11-05', { methodId: 'autumn-direct-sow' });
+    const plantings = [started(autumn, '2026-11-05')];
+    const [row] = rowsOf({ packets, plantings, today });
+    expect(row?.underWay).toMatchObject([{ start: '2026-11-05' }]);
+  });
+
   it('counts a crop on the grow list as planned, and only once', () => {
     const packets = [packet('leek'), packet('carrot')];
     const leek = listed('leek');
@@ -458,6 +487,17 @@ describe('replaceList', () => {
     expect(linesOf({ packets: [{ ...counted, count: 2, unit: 'g' }], plantings })).toEqual([]);
   });
 
+  it('knows that it is too little when only a part of the plan is counted', () => {
+    const plantings = [planted('leek', '2027-03-10', { plantCount: 20 })];
+    const growItems = [listed('leek')];
+    const packets = [packet('leek', { packedYear: 2027, count: 3, unit: 'seeds' })];
+    expect(linesOf({ packets, plantings, growItems })).toEqual([
+      ['leek', '', 'low', '2 sowings planned from it. About 3 seeds left.'],
+    ]);
+    const enough = [packet('leek', { packedYear: 2027, count: 25, unit: 'seeds' })];
+    expect(linesOf({ packets: enough, plantings, growItems })).toEqual([]);
+  });
+
   it('takes some seed for enough for one sowing', () => {
     const some = packet('radish', { packedYear: 2027, amount: 'some' });
     const sowings = ['2027-03-10', '2027-04-10', '2027-05-10'].map((from) =>
@@ -549,8 +589,10 @@ describe('seedNews', () => {
     const today = addDays(start.window.from, 3);
     const news = seedNews(boxOf({ packets: [beans], today }));
     expect(news).toMatchObject({ kind: 'sow', row: { packet: { id: beans.id } } });
-    const plantings = [planted('broad-bean', today)];
-    expect(seedNews(boxOf({ packets: [beans], plantings, today }))).toBeNull();
+    const waiting = planted('broad-bean', today);
+    for (const planting of [waiting, started(waiting, today)]) {
+      expect(seedNews(boxOf({ packets: [beans], plantings: [planting], today }))).toBeNull();
+    }
     expect(seedNews(boxOf({ packets: [beans], today: addDays(today, 20) }))).toBeNull();
     const taskStates = [dismissed(news?.key ?? '')];
     expect(seedNews(boxOf({ packets: [beans], taskStates, today }))).toBeNull();

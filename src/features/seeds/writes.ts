@@ -44,6 +44,10 @@ export const saveAmount = (
   on: On = { repo },
 ) => change(label, on, (tx) => tx.update('seedPackets', packet.id, leftAs(amount, today, packet)));
 
+/** Says how many are left in one that was counted. */
+export const saveCount = (label: string, { id }: SeedPacket, count: number, on: On = { repo }) =>
+  change(label, on, (tx) => tx.update('seedPackets', id, { count }));
+
 /** The user has tried it, or looked it over, and it is still fine. */
 export const saveTested = (label: string, { id }: SeedPacket, today: ISODate, on: On = { repo }) =>
   change(label, on, (tx) => tx.update('seedPackets', id, { testedOn: today }));

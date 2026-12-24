@@ -139,6 +139,24 @@ test('what runs out is bought again with a tick, and the list can be copied', as
   ]);
 });
 
+test('seeds that were counted go down by the number, and Undo puts it back', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/seeds/new?crop=courgette&variety=Defender');
+  await press(page, 'Sow-by date, count, supplier or notes');
+  await page.getByLabel('How many seeds').fill('8');
+  await press(page, 'Add to the box');
+  await press(page, /^Courgette ‘Defender’/);
+  const packet = page.getByRole('dialog', { name: 'Courgette ‘Defender’', exact: true });
+  await packet.getByRole('button', { name: 'Less: How many seeds are left' }).click();
+  await packet.getByRole('button', { name: 'Close' }).click();
+  await expect(rows(page, 'In the box')).toHaveText([/^Courgette ‘Defender’2026, 7 seeds left/]);
+  await press(page, /^Courgette ‘Defender’/);
+  await packet.getByRole('button', { name: 'None left' }).click();
+  await expect(rows(page, 'Used up')).toHaveText([/^Courgette ‘Defender’2026, used up$/]);
+  await press(page, 'Undo');
+  await expect(rows(page, 'In the box')).toHaveText([/^Courgette ‘Defender’2026, 7 seeds left/]);
+});
+
 test('a line can be settled without buying anything', async ({ page }) => {
   await goToDate(page, '2027-03-01');
   await page.goto('./#/seeds/new?crop=carrot&variety=Nantes 2');

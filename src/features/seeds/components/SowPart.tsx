@@ -70,15 +70,19 @@ function SowRow({
   onOpen: (packetId: string) => void;
 }) {
   const navigate = useNavigate();
-  const { crop, packet, start, inPlan, state } = row;
-  const needsBed = inPlan.every(({ planting }) => !planting);
+  const { crop, packet, start, inPlan, underWay, state } = row;
+  const isPlanned = inPlan.length > 0 || underWay.length > 0;
+  // What is sown in turns can be sown again. The rest is done for the year.
+  const needsBed =
+    inPlan.every(({ planting }) => !planting) &&
+    (underWay.length === 0 || crop.succession !== undefined);
   return (
     <ListRow
       picture={<CropTile crop={crop} />}
       title={packetTitle(crop, packet)}
       detail={
         <>
-          {startWords(crop, start, today)}.{inPlan.length > 0 && ` ${planWords(inPlan, beds)}`}
+          {startWords(crop, start, today)}.{isPlanned && ` ${planWords(row, beds)}`}
           {state !== 'good' && (
             <span className="mt-1 block">
               <StateStamp judged={row} today={today} />
