@@ -33,8 +33,15 @@ export function useScrollPlace(page: string): void {
   const { key } = useLocation();
   const isBack = useNavigationType() === 'POP';
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
+    return scrollBackTo((isBack && places.get(key)) || 0);
+  }, [page]);
+
+  useEffect(() => {
+    // A page that keeps a choice in its address has a new key for each choice, without moving.
+    if (!places.has(key)) places.set(key, window.scrollY);
     const note = () => {
       // The address changes a moment before the page does. What moves in between is neither's.
       const current: unknown = window.history.state?.key ?? 'default';
@@ -43,7 +50,4 @@ export function useScrollPlace(page: string): void {
     window.addEventListener('scroll', note, { passive: true });
     return () => window.removeEventListener('scroll', note);
   }, [key]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
-  useEffect(() => scrollBackTo((isBack && places.get(key)) || 0), [page]);
 }

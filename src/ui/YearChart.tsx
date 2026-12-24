@@ -71,7 +71,7 @@ export function YearChart({ bars, today }: { bars: readonly YearBar[]; today?: I
               </div>
               {windows.flatMap(yearSpans).map(([start, end]) => (
                 <span
-                  key={start}
+                  key={`${start}-${end}`}
                   className={cn('absolute min-w-1', looks[look])}
                   style={{ left: percent(start), width: percent(end - start) }}
                 />
