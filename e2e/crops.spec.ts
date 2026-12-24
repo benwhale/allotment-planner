@@ -249,6 +249,8 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await goToDate(page, '2027-03-01');
   await page.goto('./#/plan/crops');
   await press(page, 'Add your own crop');
+  // The list that it comes from has a tomato too, and stays until this page is ready.
+  await expect(page.getByText('What does it grow like?')).toBeVisible();
   await press(page, /^Tomato, outdoor/);
   await page.getByLabel('Name').fill('tomatillo');
   await press(page, 'Save');

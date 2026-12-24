@@ -10,7 +10,7 @@ Read with [`research/04-ux-and-visual-design.md`](research/04-ux-and-visual-desi
 
 ## 2. Information architecture
 
-Four tabs in a bottom bar. Settings sit behind a cog on every tab.
+Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and the buttons beside it stay in one place from page to page, whatever stands under the title.
 
 | Tab | Job | Key content |
 |---|---|---|
