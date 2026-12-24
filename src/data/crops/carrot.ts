@@ -54,6 +54,7 @@ export default {
     { problemId: 'carrot-fly', severity: 3 },
     { problemId: 'forked-roots', severity: 2 },
     { problemId: 'slugs-and-snails', severity: 1 },
+    { problemId: 'cats', severity: 1 },
   ],
   protection: [
     {

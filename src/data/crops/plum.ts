@@ -92,6 +92,7 @@ export default {
     { problemId: 'aphids', severity: 1 },
     { problemId: 'wasps', severity: 1 },
     { problemId: 'frost-damage', severity: 2 },
+    { problemId: 'winter-moth', severity: 1 },
   ],
   protection: [{ type: 'fleece', why: 'Blossom opens in March and April and frost kills it' }],
   care: [],

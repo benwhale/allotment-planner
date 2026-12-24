@@ -91,6 +91,9 @@ export default {
       problemId: 'frost-damage',
       severity: 2,
     },
+    { problemId: 'fireblight', severity: 3 },
+    { problemId: 'winter-moth', severity: 1 },
+    { problemId: 'pear-slugworm', severity: 1 },
   ],
   protection: [
     {

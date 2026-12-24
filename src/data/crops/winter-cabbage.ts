@@ -121,6 +121,7 @@ export default {
       problemId: 'cabbage-whitefly',
       severity: 2,
     },
+    { problemId: 'mealy-cabbage-aphid', severity: 1 },
   ],
   protection: [
     {

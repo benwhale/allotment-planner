@@ -88,6 +88,8 @@ export default {
       problemId: 'aphids',
       severity: 1,
     },
+    { problemId: 'reversion', severity: 3 },
+    { problemId: 'currant-blister-aphid', severity: 1 },
   ],
   protection: [
     {

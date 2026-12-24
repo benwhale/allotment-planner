@@ -98,6 +98,7 @@ export default {
       problemId: 'verticillium-wilt',
       severity: 1,
     },
+    { problemId: 'damping-off', severity: 1 },
   ],
   protection: [
     {

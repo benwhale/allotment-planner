@@ -57,6 +57,8 @@ export default {
     { problemId: 'common-scab', severity: 1 },
     { problemId: 'potato-cyst-nematode', severity: 2 },
     { problemId: 'wireworm', severity: 1 },
+    { problemId: 'green-potatoes', severity: 1 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [{ type: 'fleece', why: 'Frost blackens the young shoots', fromStage: 'plantOut' }],
   care: [

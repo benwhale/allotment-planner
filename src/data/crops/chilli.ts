@@ -107,6 +107,7 @@ export default {
       problemId: 'slugs-and-snails',
       severity: 1,
     },
+    { problemId: 'damping-off', severity: 1 },
   ],
   protection: [
     {

@@ -72,6 +72,7 @@ export default {
     { problemId: 'bolting', severity: 2 },
     { problemId: 'beet-leaf-miner', severity: 1 },
     { problemId: 'birds', severity: 2 },
+    { problemId: 'rats', severity: 1 },
   ],
   protection: [
     {

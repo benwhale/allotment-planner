@@ -117,6 +117,7 @@ export default {
       problemId: 'allium-leaf-miner',
       severity: 2,
     },
+    { problemId: 'onion-fly', severity: 1 },
   ],
   protection: [
     {

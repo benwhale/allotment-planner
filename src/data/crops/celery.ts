@@ -95,6 +95,7 @@ export default {
       problemId: 'carrot-fly',
       severity: 1,
     },
+    { problemId: 'cutworms', severity: 1 },
   ],
   protection: [
     {
