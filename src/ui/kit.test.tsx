@@ -461,6 +461,18 @@ describe('steppers', () => {
     expect(field.value).toBe('95');
   });
 
+  it('a field that is rubbed out figure by figure does not stand for the last one', () => {
+    const onCommit = vi.fn();
+    render(<Width onCommit={onCommit} />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    for (const value of ['30', '3', '']) fireEvent.change(field, { target: { value } });
+    expect(field.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'More: Width' }));
+    expect(field.value).toBe('301');
+    expect(onCommit).toHaveBeenLastCalledWith(301);
+  });
+
   it('Enter ends the typing', () => {
     const onCommit = vi.fn();
     render(<Stepper label="Width" value={90} onChange={vi.fn()} onCommit={onCommit} />);

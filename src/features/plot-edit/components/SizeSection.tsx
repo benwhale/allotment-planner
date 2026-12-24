@@ -7,7 +7,7 @@ import { useMapStore } from '@/map';
 import { Button, IconButton } from '@/ui/Button';
 import { Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
-import { adjust, flush } from '../edits';
+import { adjust, endTyping } from '../edits';
 import {
   farSides,
   isSideways,
@@ -176,7 +176,7 @@ function TypedNumber({
       onBlur={() => {
         // An emptied field takes its number back without a commit, but typing has ended there too.
         setTyped(null);
-        void flush();
+        endTyping();
       }}
     >
       <Stepper

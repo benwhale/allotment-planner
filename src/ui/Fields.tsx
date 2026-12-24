@@ -188,7 +188,8 @@ export function Stepper({
       locale="en-GB"
       onValueChange={(next) => {
         earlier.current ??= value;
-        if (next !== null) onChange(next);
+        // "1.2" is rubbed out by way of "1", which must not be what an empty field stands for.
+        onChange(next ?? earlier.current);
       }}
       onValueCommitted={(next) => {
         if (next !== null) onCommit?.(next);
