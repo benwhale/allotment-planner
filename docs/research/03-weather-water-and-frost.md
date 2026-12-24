@@ -296,11 +296,34 @@ Each +1% organic matter adds very roughly 10–15 mm/m ⚠️ — a "well manure
 
 ### 3.1 Evidence
 
-- **Root spread.** University of Florida extension states roots are commonly found out to **2–3 times the dripline radius**; a UC ANR-hosted deck (Kourik) gives 1.5–3×, occasionally 5×. East Malling observations reported apple root spread around double the crown spread. Most feeder roots are in the top 30–45 cm — the same layer vegetables use.
-- **Water use.** An Australian lysimeter-type study found mature apple trees using about **70 L/day in midsummer**, falling to ~20 L/day in autumn. Young (4-year) dwarf Braeburn trees used 1.8–5 L/day in a German sap-flow study. A South African trial showed seasonal transpiration scaling with rootstock vigour (995 mm on the most vigorous down to 375 mm on the least).
+Read on 24 December 2026, unless marked ⚠️.
+
+**How far roots go**
+
+- **Against the crown.** Excavated roots reached 1.7 times the crown's radius in green ash and more than 3 times in poplar and red maple ([Forestry Commission Information Note 78](https://cdn.forestresearch.gov.uk/2005/11/fcin078.pdf)). A review of open-grown trees found 2.9 times on average, between 1.7 and 3.8 by species ([Day and others 2010](https://auf.isa-arbor.com/content/36/4/149)). It also found that height is a poor guide to root spread and that trunk diameter is the best one: about 38 cm of root for each centimetre, levelling off at 25 to 30 cm.
+- **Dwarf apples stay closer.** On M9, 80% of the roots were within 1.2 m of the trunk ([ISHS Acta Horticulturae 1261](https://ishs.org/ishs-article/1261_16/), abstract, from the horticulture notes and not read again).
+
+**How deep they are**
+
+- 80 to 90% of a tree's roots are in the top 60 cm, and 90 to 99% in the top metre (Information Note 78). That is where vegetables root too.
+- [Jackson and others 1996](https://jacksonlab.stanford.edu/sites/g/files/sbiybj20871/files/media/file/oecol96c.pdf), table 1, fits one curve to the roots of temperate broadleaved woods: the share above a depth of `d` cm is `1 − 0.966^d`. That gives 65% above 30 cm, 82% above 50 cm, 87% above 60 cm and 97% above a metre, which agrees with the Forestry Commission's ranges.
+- On a farm near Exeter, soil 2 m from apple trees on MM111 and MM106 held 18.6% water in May, against 20.5% in the middle of the alley. Most of the difference was at 20 to 50 cm and little in the top 20 ([Judson and others 2025](https://doi.org/10.1016/j.catena.2025.109439)). So a deep-rooted crop loses more to a tree than a lettuce does.
+
+**How much they drink**
+
 - **FAO-56 Kc** for apples (✅ Table 12): 0.95 mid-season with bare ground, 1.20 with grass underneath; 0.45–0.50 at leaf-out; root depth 1–2 m, p = 0.5.
+- An Australian lysimeter-type study found mature apple trees using about **70 L/day in midsummer**, falling to ~20 L/day in autumn. Young (4-year) dwarf Braeburn trees used 1.8–5 L/day in a German sap-flow study. A South African trial showed seasonal transpiration scaling with rootstock vigour (995 mm on the most vigorous down to 375 mm on the least).
 - **Cross-check.** A tree with a 4 m canopy (12.6 m²) on a 4 mm ET0 day at Kc 1.0 uses about 50 L; a 6 m canopy about 113 L. That is consistent with the measured 70 L/day.
-- **Interception.** Measured canopy interception loss in apple orchards is roughly **8–15% of rainfall** in leaf (a 1986 Journal of Hydrology hedgerow-orchard study: ~15%; Loess Plateau orchards: 8–10%). Dense evergreens and hedges intercept more (general forest range 10–35%).
+- **Hedges.** A hawthorn hedge in southern England used about 3.5 mm a day over its canopy, and 8 mm at most. That was equal to potential evaporation in the hot summer of 2003 and above it in 2004, because a narrow hedge also takes energy from the wind ([Herbst and others 2007](https://nora.nerc.ac.uk/id/eprint/1961), abstract). So Kc 1.0 is no overestimate, and a tall hedge that is never clipped may use a fifth more.
+
+**What grows beside a hedge**
+
+- Over 60 studies in north-west Europe, crops yielded 29% less from the hedge out to twice its height, and 6% more from there to 20 heights ([Van Vooren and others 2017](https://biblio.ugent.be/publication/8530704), abstract). In Germany, wheat within 1 to 3 m of a hedge yielded 38% less ([Raatz and others 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6635954/)). Shade and roots both have a part in that, and nobody has told them apart.
+
+**Rain that never arrives**
+
+- **Trees.** Measured canopy interception loss in apple orchards is roughly **8–15% of rainfall** in leaf (a 1986 Journal of Hydrology hedgerow-orchard study: ~15%; Loess Plateau orchards: 8–10%).
+- **Hedges.** Two hedges in southern England kept off rain over a strip about two hedge heights wide in all. What was lost came to 57% of the rain on the ground under the canopy, **or** 24% of the rain on that whole strip. Without leaves it was 49% and 19% ([Herbst and others 2006](https://nora.nerc.ac.uk/id/eprint/2866), abstract). These are one amount of water, given over two areas, and not two losses in two places. It follows that the canopies were about 0.84 of a height wide.
 - **Walls and fences.** RHS wall-side border advice notes these strips are drier because the structure casts a "rain shadow". I found no RHS figure for the width.
 
 ### 3.2 Proposed model
@@ -315,30 +338,48 @@ weight(r)        = 1                      if r <= Rc
 # normalise so all of the tree's demand is drawn from the root disc:
 uptake_mm(r, d)  = treeDemand_L(d) * weight(r) / integral_of_weight_over_disc
 # for linear decay: integral = pi * (Rc^2 + Rc*Rr + Rr^2) / 3
-bed.extra(d)     = mean of uptake_mm over the bed's area (sample a 3x3 grid of points)
-                   * 0.6     # share taken from the vegetable root zone; rest from deeper soil
+bed.extra(d)     = mean of uptake_mm over the bed's area (sample a grid of points)
+                   * (1 - 0.966 ^ rootDepth_cm)     # what comes from within reach of the crop
 bed.interception = 0.15 * (fraction of bed under canopy), in leaf only
 ```
 
-Worked example: Rc = 2 m, Rr = 5 m, ET0 = 4 mm, Kc = 1.0. Demand ≈ 50 L/day. Integral = π × (4 + 10 + 25)/3 = 40.8 m², so uptake under the canopy ≈ 1.2 mm/day, × 0.6 ≈ **0.75 mm/day extra** — about a 20–25% increase on a vegetable bed's own use, tapering to nothing at 5 m. This matches the practical experience that beds beside a tree dry noticeably faster without being impossible.
+Worked example: Rc = 2 m, Rr = 5 m, ET0 = 4 mm, Kc = 1.0. Demand ≈ 50 L/day. Integral = π × (4 + 10 + 25)/3 = 40.8 m², so uptake under the canopy ≈ 1.2 mm/day from every depth. A crop that roots to 50 cm loses 82% of that, **1.0 mm/day**, and a lettuce that roots to 30 cm 65%, 0.8 mm/day. That is about a quarter on top of a vegetable bed's own use, tapering to nothing at 5 m. This matches the practical experience that beds beside a tree dry noticeably faster without being impossible.
 
 **Defaults**
 
 | Object | Canopy radius Rc | Root factor k | Kc (in leaf) | Leaf season | Interception |
 |---|---|---|---|---|---|
-| Apple on M27 / M9 (dwarf) ⚠️ | 0.8–1.2 m | 2.0 | 0.95 | mid-Apr → early Nov | 10% |
-| Apple on M26 ⚠️ | 1.5 m | 2.0 | 0.95 | " | 12% |
-| Apple on MM106 ⚠️ | 2.0 m | 2.5 | 1.0 | " | 15% |
-| Apple on MM111 / M25 (vigorous) ⚠️ | 2.5–3.5 m | 2.5 | 1.0 | " | 15% |
-| Pear, plum, cherry ⚠️ | by size as above | 2.5 | 1.0 | " | 15% |
-| Soft fruit bush | 0.6 m | 1.5 | 0.9 | Apr → Oct | 5% |
-| Deciduous hedge (hawthorn, etc.) ⚠️ | half its width | root strip = 1.0–1.5 × height each side | 1.0 | Apr → Nov | 20% within 0.5 m |
-| Evergreen hedge / conifer / privet ⚠️ | half its width | root strip = 1.5 × height | 1.0 all year (ET0-driven) | all year | 30% within 1 m |
+| Apple and other trees | by rootstock, below | 2.0 on M27 and M9, else 2.5 | 0.95 under 2 m, else 1.0 ⚠️ | mid-Apr → early Nov | 10% under 1.5 m, 12% under 2 m, else 15% |
+| Soft fruit bush ⚠️ | 0.6 m | 1.5 | 0.9 | Apr → Oct | 5% |
+| Hedge | half its width | root strip = 2 × height each side | 1.0 | Apr → Nov, or all year when evergreen | below |
 | Fence / shed wall | — | — | — | — | rain × 0.5 within 0.3–0.5 m on the lee (default NE) side ⚠️ |
 
-Rootstock canopy sizes are standard nursery guidance from memory, not fetched this session. Let the user drag the canopy circle on the map to match reality; the rootstock only sets the starting size and the expected mature size.
+**Sizes by rootstock**, for a tree that is grown and stands free. The [RHS](https://www.rhs.org.uk/fruit/fruit-trees/rootstocks) gives a width for apples, and half of that is the radius. For M116, which it does not list, [Frank P Matthews](https://www.frankpmatthews.com/advice/fruit_rootstocks/) says that it is 10% less vigorous than MM106. No source gives a width for the other fruits, so theirs is half the usual distance between trees, which is the middle of what the RHS and [Orange Pippin Trees](https://www.orangepippintrees.co.uk/articles/how-to-choose-fruit-trees/fruit-tree-rootstock-tree-sizes) say. For apples that comes to about the same as the width.
 
-For hedges use a linear strip rather than a disc: demand per metre = `Kc × ET0 × width`, spread over the root strip with the same linear decay.
+| Crop | Rootstock | RHS width, or distance | Orange Pippin distance | Canopy radius Rc |
+|---|---|---|---|---|
+| Apple | M27 | 1.5 m wide | 1.2 m | 0.75 m |
+| | M9 | 2.7 m wide | 2.5 m | 1.35 m |
+| | M26 | 3.6 m wide | 3 m | 1.8 m |
+| | M116 | | 3.5 m | 1.8 m |
+| | MM106 | 4 m wide | 3.5 to 4 m | 2.0 m |
+| | MM111 | 4.5 m wide | 4 to 5 m | 2.25 m |
+| | M25 | 6 m wide | 6 to 7 m | 3.0 m |
+| Pear | Quince C | 3 m apart | 2.5 m | 1.4 m |
+| | Quince A | 3 to 4.5 m apart | 3.5 m | 1.8 m |
+| Plum, gage, damson | Pixy | 4 m apart | 3 m | 1.75 m |
+| | VVA-1 (Krymsk 1), as big as Pixy | | 3 m | 1.75 m |
+| | Wavit | | 3.5 m | 1.75 m |
+| | St Julien A, the usual one in the UK | 5 m apart | 3.5 to 4 m | 2.2 m |
+| | Brompton | | 7 m | 3.5 m |
+| Cherry | Gisela 5 | 2.7 m apart | 3 m | 1.45 m |
+| | Colt | 6 m apart | 4 to 5 m | 2.6 m |
+
+A tree with no rootstock given counts as MM106: 2 m, and roots to 5 m. Let the user drag the canopy circle on the map to match reality; the rootstock only sets the starting size and the expected mature size.
+
+For hedges use a linear strip rather than a disc: demand per metre = `Kc × ET0 × width`, spread over the root strip with the same linear decay. With a strip of twice the height on each side, three quarters of the water comes from within one height, which fits the yields above.
+
+**Rain beside a hedge** falls short by 34% at its foot in leaf and 29% without, fading in a straight line to nothing at one hedge height from the middle. On a hedge of the measured shape that adds up to 24% over the strip in leaf, as measured, and 21% without, against 19%. How the loss is spread over the strip is our own inference, because the abstract does not say. Evergreen hedges have no measurement of their own and keep the figure for leaves all year.
 
 **Shade** shares the same geometry: a bed's sun-hours can be estimated from tree height and bearing (a separate topic), and shaded beds should get an ET0 reduction of 20–40% ⚠️. Under a canopy the two effects partly cancel — less evaporation, but less rain and root competition — which the model reproduces.
 

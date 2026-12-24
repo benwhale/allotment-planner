@@ -1,4 +1,4 @@
-import { hedgeDefaults, rootstocks, treeDefaults } from '@/data/tables/trees';
+import { hedgeDefaults, rootstocksOf, treeDefaults } from '@/data/tables/trees';
 import { type RecordPatch, repo, useCatalogue, useSetting } from '@/db';
 import type { Area, Tree } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -14,7 +14,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
   const save = (patch: RecordPatch<'trees'>) => repo.update('trees', tree.id, patch, 'Tree');
   const kinds = catalogue?.crops.filter((crop) => crop.glyph === 'tree') ?? [];
   const usualCm = treeDefaults(tree).canopyRadiusCm;
-  const isApple = tree.cropId === 'apple';
+  const rootstocks = rootstocksOf(tree.cropId);
   return (
     <>
       <SavedText label="Name" value={tree.name} isNeeded onSave={(name) => void save({ name })} />
@@ -30,14 +30,14 @@ export function TreeFields({ tree }: { tree: Tree }) {
           void save({ cropId: cropId || undefined, rootstock: undefined, evergreen: false })
         }
       />
-      {isApple && (
+      {rootstocks.length > 0 && (
         <SelectField
           label="Rootstock"
-          hint="On the nursery’s label. It settles how big an apple tree grows."
+          hint="On the nursery’s label. It settles how big the tree grows."
           value={tree.rootstock ?? ''}
           options={[
             { value: '', label: 'Not known' },
-            ...withOwn(Object.keys(rootstocks), tree.rootstock).map((name) => ({
+            ...withOwn(rootstocks, tree.rootstock).map((name) => ({
               value: name,
               label: name,
             })),
@@ -50,7 +50,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
         cm={tree.canopyRadiusCm * 2}
         onSave={(cm) => void save({ canopyRadiusCm: Math.round(cm / 2) })}
       />
-      {isApple && tree.rootstock && usualCm !== tree.canopyRadiusCm && (
+      {rootstocks.includes(tree.rootstock ?? '') && usualCm !== tree.canopyRadiusCm && (
         <Button variant="secondary" onClick={() => void save({ canopyRadiusCm: usualCm })}>
           Use {formatLength(usualCm * 2, unit)}, the usual width on {tree.rootstock}
         </Button>

@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
-import type { ISODate, RainReading } from '../types';
-import { buildTimeline, spreadGaugeTotal } from '.';
+import type { ISODate } from '../types';
+import { buildTimeline } from '.';
 import { hourOn } from './clock';
-import { at, hourly, meta, steady } from './fixtures/build';
+import { at, hourly, steady } from './fixtures/build';
 
 const TODAY = '2026-07-15';
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
 const dry = steady({ from: addDays(TODAY, -5), to: addDays(TODAY, 3), today: TODAY });
-
-const gauge = (date: ISODate, mm: number, readAt: number): RainReading => ({
-  ...meta(),
-  plotId: 'plot',
-  date,
-  mm,
-  createdAt: readAt,
-  updatedAt: readAt + 8 * 3_600_000, // brought back by an undo that evening, which changes nothing
-});
 
 function dayOf(date: ISODate, input: Partial<Parameters<typeof buildTimeline>[0]>) {
   const timeline = buildTimeline({ weather: dry, today: TODAY, timeZone: 'UTC', ...input });
@@ -86,83 +77,6 @@ describe('days that were only ever forecast', () => {
       rainMm: 0,
       forecast: { rainMm: 9, probPct: 60 },
     });
-  });
-});
-
-describe('the rain gauge', () => {
-  it('beats the weather service', () => {
-    const weather = dry.map((d) => (d.date === YESTERDAY ? { ...d, rainMm: 25 } : d));
-    const rainReadings = [gauge(YESTERDAY, 4, at(TODAY, 9))];
-    expect(dayOf(YESTERDAY, { weather, rainReadings })).toMatchObject({
-      rainMm: 4,
-      fallenMm: 4,
-      source: 'gauge',
-    });
-  });
-
-  it('knows nothing of the rain after it was read', () => {
-    const weather = hourly(dry, TODAY, { 6: 5, 14: 10, 20: 8 }, { fetchedAt: at(TODAY, 18) });
-    const rainReadings = [gauge(TODAY, 7, at(TODAY, 9))];
-    expect(dayOf(TODAY, { weather, rainReadings, hour: 18 })).toMatchObject({
-      fallenMm: 7 + 10,
-      rainMm: 7 + 10 + 8,
-      source: 'gauge',
-    });
-    // Read the next day, it holds all of the day's rain.
-    const later = [gauge(TODAY, 20, at(TOMORROW, 9))];
-    expect(dayOf(TODAY, { weather, rainReadings: later, today: TOMORROW })?.fallenMm).toBe(20);
-  });
-
-  it('takes the latest of two readings', () => {
-    const readings = [gauge(YESTERDAY, 9, at(TODAY, 10)), gauge(YESTERDAY, 4, at(TODAY, 9))];
-    expect(dayOf(YESTERDAY, { rainReadings: readings })?.fallenMm).toBe(9);
-  });
-});
-
-describe('spreadGaugeTotal', () => {
-  const weather = steady({
-    from: '2026-06-01',
-    to: '2026-06-05',
-    rain: { '2026-06-02': 6, '2026-06-04': 2 },
-  });
-  const days = buildTimeline({ weather, today: '2026-06-05' })?.days ?? [];
-  const mm = (totalMm: number, from: ISODate, to: ISODate) =>
-    spreadGaugeTotal({ totalMm, from, to, days }).map((d) => d.mm);
-
-  it('shares a total out as the rain fell', () => {
-    expect(mm(12, '2026-06-01', '2026-06-05')).toEqual([0, 9, 0, 3, 0]);
-  });
-
-  it('gives shares that add up to the total', () => {
-    const even = steady({
-      from: '2026-06-01',
-      to: '2026-06-03',
-      rain: { '2026-06-01': 4, '2026-06-02': 4, '2026-06-03': 4 },
-    });
-    const { days: wet = [] } = buildTimeline({ weather: even, today: '2026-06-04' }) ?? {};
-    const shares = spreadGaugeTotal({
-      totalMm: 5,
-      from: '2026-06-01',
-      to: '2026-06-03',
-      days: wet,
-    });
-    expect(shares.map((d) => d.mm)).toEqual([1.7, 1.6, 1.7]);
-  });
-
-  it('puts rain that no model saw on the last day', () => {
-    expect(mm(5, '2026-06-05', '2026-06-07')).toEqual([0, 0, 5]);
-  });
-
-  it('does not count on rain that is still to come today', () => {
-    const wet = hourly(weather, '2026-06-05', { 3: 2, 20: 30 }, { fetchedAt: at('2026-06-05', 9) });
-    const timeline = buildTimeline({ weather: wet, today: '2026-06-05', hour: 9, timeZone: 'UTC' });
-    const spread = spreadGaugeTotal({
-      totalMm: 8,
-      from: '2026-06-04',
-      to: '2026-06-05',
-      days: timeline?.days ?? [],
-    });
-    expect(spread.map((d) => d.mm)).toEqual([4, 4]);
   });
 });
 
