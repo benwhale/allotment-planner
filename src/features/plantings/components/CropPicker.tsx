@@ -3,7 +3,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import type { Catalogue } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
-import { startWords } from '@/domain/schedule';
+import { startWords, titleOf } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SearchField } from '@/ui/Fields';
@@ -11,7 +11,6 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { historyOf, type Records } from '../model/advice';
 import { type CropOption, cropOptions } from '../model/choices';
-import { titleOf } from '../model/grown';
 import type { Place } from '../model/propose';
 
 type Kind = 'all' | Crop['category'];

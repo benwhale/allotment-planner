@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useToday } from '@/app/shell';
+import { saved, useToday } from '@/app/shell';
 import { daysBetween } from '@/domain/dates';
 import { editWindow, logStage } from '@/domain/schedule';
 import type { ISODate } from '@/domain/types';
@@ -23,7 +23,7 @@ import {
 } from '../model/steps';
 import { cropLabel, dayWords } from '../model/words';
 import { moveStage, resetStage } from '../writes';
-import { saved, useStep } from './use-step';
+import { useStep } from './use-step';
 
 /** The steps from sowing to clearing. A tick says it was done today, and a tap opens its date. */
 export function Steps({ grown, series }: { grown: Grown; series: Series | null }) {

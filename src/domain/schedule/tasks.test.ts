@@ -15,6 +15,7 @@ import {
   stageWords,
   tasksForPlanting,
   tasksForTree,
+  titleOf,
 } from '.';
 import { nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
@@ -747,6 +748,11 @@ describe('words', () => {
     ['Plum', apple, 2, '2 plum trees'],
   ])('counts %s', (name, like, count, words) => {
     expect(cropCount(aCrop({ ...like, name }), count)).toBe(words);
+  });
+
+  it('writes a crop with its variety as on a plant label', () => {
+    expect(titleOf(leek, 'Musselburgh')).toBe('Leek ‘Musselburgh’');
+    expect(titleOf(leek, undefined)).toBe('Leek');
   });
 
   it('names a stage for what is done to that crop, before and after', () => {

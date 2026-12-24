@@ -27,6 +27,11 @@ const inPlural = (word: string) =>
 export const cropNoun = (crop: Pick<Crop, 'name'>): string =>
   worded(crop, (words) => words.split(' and ').map(inPlural).join(' and '));
 
+/** A crop's name with that of its variety, as on a plant label: Leek ‘Musselburgh’. */
+export function titleOf(crop: Pick<Crop, 'name'>, varietyName: string | undefined): string {
+  return varietyName ? `${crop.name} ‘${varietyName}’` : crop.name;
+}
+
 /** Families in which one plant gives one of what the crop is called. */
 const ONE_EACH = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'brassica', 'salad']);
 
