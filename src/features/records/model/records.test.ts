@@ -354,6 +354,66 @@ describe('telling records apart', () => {
     expect(item?.state === 'change' && item.change.op).not.toBe('add');
   });
 
+  const berries = (actual: Dates, over: object = {}) => ({
+    bed: 'Strawberry bed',
+    cropId: 'strawberry',
+    methodId: 'plants',
+    layout: 'rows',
+    seasonYear: 2026,
+    actual,
+    ...over,
+  });
+
+  it('does not put an end to a crop that has been there since nobody knows when', async () => {
+    const { db } = await starter();
+    const old = { plantOut: '2020-03-10', clear: '2024-11-01' };
+    const clump = berries(old, { bed: 'Rhubarb bed', cropId: 'rhubarb' });
+    expect(await plan(db, only({ plantings: [clump] }))).toMatchObject([
+      { isDoubtful: true, change: { op: 'add' } },
+    ]);
+  });
+
+  it('keeps a new patch apart from the old one that made way for it', async () => {
+    const store = await starter();
+    const { db, repo } = store;
+    const rows = async () =>
+      (await db.plantings.toArray()).filter((p) => p.cropId === 'strawberry' && !p.deletedAt);
+    const [old] = await rows();
+    const over = { plantOut: '2022-04-01', clear: '2025-09-01' };
+    await repo.update('plantings', old?.id ?? '', { actual: over });
+    const file = only({
+      plantings: [berries(over), berries({ plantOut: '2026-04-01' }, { plantCount: 20 })],
+    });
+    expect((await plan(db, file)).map((i) => i.state)).toEqual(['known', 'change']);
+    await save(store, file, ['planting-1']);
+    expect((await rows()).map((p) => [p.actual, p.plantCount])).toEqual([
+      [over, undefined],
+      [{ plantOut: '2026-04-01' }, 20],
+    ]);
+  });
+
+  it('adds the new patch once when the old one is left out', async () => {
+    const store = await starter();
+    const [standing] = (await store.db.plantings.toArray()).filter(
+      (p) => p.cropId === 'strawberry',
+    );
+    await store.repo.remove('plantings', standing?.id ?? '');
+    const old = berries({ plantOut: '2022-04-01', clear: '2025-09-01' });
+    const file = only({ plantings: [old, berries({ plantOut: '2026-04-01' })] });
+    await save(store, file, ['planting-1']);
+    expect((await plan(store.db, file)).map((i) => i.state)).toEqual(['change', 'known']);
+  });
+
+  it('tells two patches of one crop apart by where they are', async () => {
+    const store = await starter();
+    const at = (x: number) => ({ region: { type: 'rect', x, y: 0, w: 140, h: 120 } });
+    const file = only({ plantings: [courgette(late, at(0)), courgette(late, at(160))] });
+    await save(store, file, ['planting-1']);
+    expect((await plan(store.db, file)).map((i) => i.state)).toEqual(['change', 'known']);
+    await save(store, file, ['planting-0']);
+    expect((await courgettes(store)).map((p) => p.region)).toMatchObject([{ x: 160 }, { x: 0 }]);
+  });
+
   it('leaves the place of crops that grow among each other', async () => {
     const store = await starter();
     const host = await plant(store, late);
@@ -377,7 +437,9 @@ describe('telling records apart', () => {
   });
 
   it('refuses a file in which a thing is both there and gone', () => {
-    const areas = [{ ...contents.structures[0], name: contents.gone[0]?.name, kind: 'hedge' }];
+    const areas = [
+      { ...contents.structures[0], name: `${contents.gone[0]?.name} `, kind: 'hedge' },
+    ];
     expect(readRecords(JSON.stringify({ ...contents, areas }))).toBe('damaged');
   });
 

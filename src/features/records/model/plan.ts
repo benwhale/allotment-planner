@@ -274,24 +274,46 @@ const areOtherVarieties = (
   b: Pick<Planting, 'varietyName'>,
 ): boolean => Boolean(a.varietyName && b.varietyName) && !sameName(a.varietyName, b.varietyName);
 
+const STARTS = ['plantOut', 'sowDirect', 'sowIndoors'] as const;
+
+/** One was over before the other began, or may have been. */
+function areInTurn(entry: PlantingEntry, row: Planting): boolean {
+  const startOf = ({ actual }: { actual: Dates }) =>
+    STARTS.flatMap((stage) => actual[stage] ?? []).sort()[0];
+  const [ours, theirs] = [startOf(entry), startOf(row)];
+  const isStanding = !row.actual.clear && !row.failed;
+  // Nobody knows since when it has been there, so an end must not be put to it.
+  if (entry.actual.clear && isStanding && !theirs && !row.plan.sowDirect && !row.plan.plantOut) {
+    return true;
+  }
+  if (entry.actual.clear && theirs && entry.actual.clear <= theirs) return true;
+  return Boolean(ours && row.actual.clear && !isOnlyAYear(row) && row.actual.clear <= ours);
+}
+
+const areSideBySide = (a: Shape | undefined, b: Shape | undefined): boolean =>
+  a !== undefined &&
+  b !== undefined &&
+  Math.max(overlapFraction(a, b), overlapFraction(b, a)) < 0.1;
+
+/** More than any number of days counts for. */
+const OTHER_NAME = 100_000;
+
 /**
  * How unlike an entry and a planting of the same crop, bed and season are: by variety first, and
- * then by the days between their starts. Null when they are two sowings.
+ * then by the days between their starts. Null when they are two plantings.
  */
 function sowingsApart(entry: PlantingEntry, row: Planting, crop: Crop | undefined): number | null {
-  if (areOtherVarieties(entry, row)) return null;
-  const variety = sameName(entry.varietyName, row.varietyName) ? 0 : 1000;
-  // One that stays for years is the same one, whatever day anybody thinks it went in.
-  if (crop?.lifecycle === 'perennial') return variety;
-  const stage = (['plantOut', 'sowDirect', 'sowIndoors'] as const).find(
-    (s) => entry.actual[s] && (row.actual[s] ?? row.plan[s]),
-  );
+  if (areOtherVarieties(entry, row) || areSideBySide(entry.region, row.region)) return null;
+  if (areInTurn(entry, row)) return null;
+  if (!isOnlyAYear(row) && !isInOrder({ ...entry.actual, ...row.actual })) return null;
+  const variety = sameName(entry.varietyName, row.varietyName) ? 0 : OTHER_NAME;
+  const stage = STARTS.find((s) => entry.actual[s] && (row.actual[s] ?? row.plan[s]));
   const [ours, theirs] = stage
     ? [entry.actual[stage], row.actual[stage] ?? row.plan[stage]?.from]
     : [];
   const days = ours && theirs ? Math.abs(daysBetween(ours, theirs)) : SAME_SOWING_DAYS;
-  if (days > SAME_SOWING_DAYS) return null;
-  return isOnlyAYear(row) || isInOrder({ ...entry.actual, ...row.actual }) ? variety + days : null;
+  // Of one that stays for years, people know the day less well.
+  return days <= SAME_SOWING_DAYS || crop?.lifecycle === 'perennial' ? variety + days : null;
 }
 
 function plantingRow(

@@ -78,7 +78,9 @@ const RecordsFileSchema = z
   .refine(
     // It would come and go each time that the file is added.
     ({ gone, ...added }) =>
-      gone.every((g) => added[g.table].every((a) => a.name.toLowerCase() !== g.name.toLowerCase())),
+      gone.every((g) =>
+        added[g.table].every((a) => a.name.trim().toLowerCase() !== g.name.trim().toLowerCase()),
+      ),
     { error: 'Something is both there and gone' },
   );
 export type RecordsFile = z.infer<typeof RecordsFileSchema>;
