@@ -177,7 +177,8 @@ interface Structure extends SyncMeta {
   kind: 'shed' | 'greenhouse' | 'polytunnel' | 'coldframe' | 'compost' | 'waterbutt' | 'tap'
       | 'fruitcage' | 'bench' | 'gate' | 'stump' | 'other';
   heightCm?: number;
-  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number; levelAt: ISODate };
+  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number;
+           levelAt: ISODate; levelHour?: number };      // seen in this hour (0 to 23) at the plot; without it, at the end of the day
   needsConfirm?: boolean; locked?: boolean;
 }
 ```

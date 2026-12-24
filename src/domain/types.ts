@@ -352,6 +352,11 @@ export const StructureSchema = stored({
       roofAreaM2: z.number().positive().optional(),
       levelL: z.number().nonnegative(),
       levelAt: ISODateSchema,
+      /**
+       * The hour at the plot in which the level was seen, so that rain later that day counts.
+       * Without it the level is that of the end of the day.
+       */
+      levelHour: z.number().int().min(0).max(23).optional(),
     })
     .optional(),
   needsConfirm: z.boolean().optional(),

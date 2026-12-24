@@ -3,6 +3,7 @@ import { pinnedDates } from './002-pinned-dates';
 import { locks } from './003-locks';
 import { sharedGround } from './004-shared-ground';
 import { growList } from './005-grow-list';
+import { levelHour } from './006-level-hour';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -27,4 +28,5 @@ export const migrations: readonly Migration[] = [
   locks,
   sharedGround,
   growList,
+  levelHour,
 ];
