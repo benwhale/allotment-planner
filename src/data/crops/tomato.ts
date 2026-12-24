@@ -72,6 +72,9 @@ export default {
     { problemId: 'fruit-splitting', severity: 1 },
     { problemId: 'aphids', severity: 1 },
     { problemId: 'potato-cyst-nematode', severity: 1 },
+    { problemId: 'tomato-leaf-curl', severity: 1 },
+    { problemId: 'magnesium-shortage', severity: 1 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [{ type: 'fleece', why: 'A late frost kills the plants', fromStage: 'plantOut' }],
   care: [

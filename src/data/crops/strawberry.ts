@@ -90,6 +90,9 @@ export default {
     { problemId: 'frost-damage', severity: 2 },
     { problemId: 'vine-weevil', severity: 2 },
     { problemId: 'verticillium-wilt', severity: 1 },
+    { problemId: 'strawberry-viruses', severity: 2 },
+    { problemId: 'squirrels', severity: 1 },
+    { problemId: 'spotted-wing-drosophila', severity: 1 },
   ],
   protection: [
     { type: 'fleece', why: 'Frost kills open flowers' },

@@ -104,6 +104,7 @@ export default {
       problemId: 'frost-damage',
       severity: 1,
     },
+    { problemId: 'rats', severity: 1 },
   ],
   protection: [
     {

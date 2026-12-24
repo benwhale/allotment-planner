@@ -1,6 +1,7 @@
 /** Plantings of the schedule engine's made-up crops, as this feature's tests need them. */
+import { editWindow } from '@/domain/schedule';
 import { allCrops, aPlanting, frost, leek } from '@/domain/schedule/test-crops';
-import type { Bed, Crop, Planting } from '@/domain/types';
+import type { Bed, Crop, ISODate, Planting } from '@/domain/types';
 import { type Growing, type Grown, grownFrom } from './grown';
 
 export const aBed: Pick<Bed, 'id' | 'shape' | 'cover'> = {
@@ -38,3 +39,13 @@ export const aGrown = (
   over: Partial<Planting> = {},
   more: Partial<Growing> = {},
 ): Grown => grownFrom(aRow(crop, over), growing(today, more)) as Grown;
+
+/** What is stored of plants that the user means to clear on a day. */
+export function toBeCleared(
+  day: ISODate,
+  crop: Crop,
+  actual: Planting['actual'],
+): Partial<Planting> {
+  const { planting, ctx } = aGrown('2026-12-24', crop, { plan: {}, actual });
+  return { ...editWindow(planting, 'clear', { from: day, to: day }, ctx), actual };
+}

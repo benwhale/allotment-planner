@@ -83,6 +83,8 @@ export default {
       problemId: 'aphids',
       severity: 2,
     },
+    { problemId: 'currant-blister-aphid', severity: 1 },
+    { problemId: 'spotted-wing-drosophila', severity: 1 },
   ],
   protection: [
     {

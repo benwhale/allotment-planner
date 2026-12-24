@@ -122,6 +122,7 @@ export default {
       problemId: 'flea-beetle',
       severity: 1,
     },
+    { problemId: 'mealy-cabbage-aphid', severity: 1 },
   ],
   protection: [
     {

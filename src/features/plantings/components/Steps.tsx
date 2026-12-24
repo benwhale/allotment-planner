@@ -18,6 +18,7 @@ import {
   planProblem,
   type Step,
   shifted,
+  startAfter,
   stepsOf,
 } from '../model/steps';
 import { cropLabel, dayWords } from '../model/words';
@@ -36,11 +37,16 @@ export function Steps({ grown, series }: { grown: Grown; series: Series | null }
           const isDone = step.state === 'done';
           return (
             <li key={step.stage} className="flex items-center gap-1">
-              <TickBox
-                label={isDone ? step.label : `${step.label}: done today`}
-                checked={isDone}
-                onChange={(is) => void log(step.stage, is ? today : null)}
-              />
+              {step.isUnnoted ? (
+                // It was done before today, so only its date is left to say.
+                <span aria-hidden className="-ml-2.5 size-12 shrink-0" />
+              ) : (
+                <TickBox
+                  label={isDone ? step.label : `${step.label}: done today`}
+                  checked={isDone}
+                  onChange={(is) => void log(step.stage, is ? today : null)}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => setOpen(step)}
@@ -88,26 +94,34 @@ function StepDialog({
   const movable = canMove(step) ? step : null;
   const [isPlan, setPlan] = useState(movable !== null && step.isPlanned);
   const [from, setFrom] = useState<ISODate>(step.window.from);
-  const [doneOn, setDoneOn] = useState<ISODate>(step.state === 'done' ? step.window.from : today);
+  // Today would be wrong for what was done before anybody noted it, so nothing is filled in.
+  const guess = step.isUnnoted ? '' : today;
+  const [doneOn, setDoneOn] = useState<ISODate | ''>(
+    step.state === 'done' ? step.window.from : guess,
+  );
   const [isWithLater, setWithLater] = useState(false);
   const along = series ? movedAlong(series, step.stage) : [];
   const days = daysBetween(step.window.from, from);
 
   const move = isPlan ? movable : null;
-  const problem = move
-    ? planProblem(step, from, today)
-    : dateProblem(grown, step.stage, doneOn, today);
+  const isBlank = !move && !doneOn;
   const change = move
     ? editWindow(planting, move.stage, shifted(step.window, days), ctx)
-    : logStage(planting, step.stage, doneOn, crop);
-  const effect = problem ? undefined : effectWords(grown, change, today);
+    : logStage(planting, step.stage, doneOn || null, crop);
+  const problem = move
+    ? planProblem(grown, step, from, change, today)
+    : isBlank
+      ? undefined
+      : dateProblem(grown, step.stage, doneOn, today);
+  const effect = problem || isBlank ? undefined : effectWords(grown, change, today);
 
   const save = async () => {
     const those = isWithLater ? along : [grown];
+    const start = startAfter(grown, change, step.stage, today) ?? from;
     const title =
       those.length > 1
         ? `${cropLabel(crop)}: ${plural(those.length, 'sowing')} moved`
-        : `${cropLabel(crop)}: ${step.label.toLowerCase()} from ${dayWords(from, today)}`;
+        : `${cropLabel(crop)}: ${step.label.toLowerCase()} from ${dayWords(start, today)}`;
     const isSaved = !move
       ? await log(step.stage, doneOn)
       : (days === 0 && step.isPlanned) ||
@@ -125,7 +139,7 @@ function StepDialog({
       title={step.label}
       actions={
         <>
-          <Button disabled={Boolean(problem)} onClick={() => void save()}>
+          <Button disabled={isBlank || Boolean(problem)} onClick={() => void save()}>
             Save
           </Button>
           {move && step.reset && (

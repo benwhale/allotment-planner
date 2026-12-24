@@ -93,6 +93,8 @@ export default {
     { problemId: 'birds', severity: 2 },
     { problemId: 'allium-leaf-miner', severity: 2 },
     { problemId: 'onion-neck-rot', severity: 1 },
+    { problemId: 'onion-fly', severity: 2 },
+    { problemId: 'thrips', severity: 1 },
   ],
   protection: [
     { type: 'netting', why: 'Birds tug new sets out before they root', fromStage: 'plantOut' },

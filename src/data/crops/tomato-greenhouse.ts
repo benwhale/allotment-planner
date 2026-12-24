@@ -113,6 +113,10 @@ export default {
       problemId: 'grey-mould',
       severity: 1,
     },
+    { problemId: 'tomato-leaf-curl', severity: 1 },
+    { problemId: 'magnesium-shortage', severity: 2 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
+    { problemId: 'damping-off', severity: 1 },
   ],
   protection: [],
   care: [

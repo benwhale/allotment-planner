@@ -84,6 +84,7 @@ export default {
     { problemId: 'leek-rust', severity: 2 },
     { problemId: 'onion-white-rot', severity: 2 },
     { problemId: 'bolting', severity: 1 },
+    { problemId: 'thrips', severity: 1 },
   ],
   protection: [
     { type: 'mesh', why: 'Keeps out allium leaf miner and leek moth', fromStage: 'plantOut' },

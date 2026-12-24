@@ -123,6 +123,8 @@ export default {
       problemId: 'powdery-mildew',
       severity: 1,
     },
+    { problemId: 'mealy-cabbage-aphid', severity: 2 },
+    { problemId: 'white-blister', severity: 2 },
   ],
   protection: [
     {

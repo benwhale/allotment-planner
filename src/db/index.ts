@@ -13,4 +13,4 @@ export * from './export';
 export * from './hooks';
 export type { NewRecord, RecordPatch, Repo, TransactionResult, Tx, UndoResult } from './repo';
 export * from './schema';
-export { seedIfEmpty } from './seed';
+export { correctGuesses, seedIfEmpty } from './seed';

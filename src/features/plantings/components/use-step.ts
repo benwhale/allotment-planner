@@ -3,7 +3,7 @@ import { methodOf, stageWords } from '@/domain/schedule';
 import type { ISODate, StageKey } from '@/domain/types';
 import { showToast } from '@/ui/Toast';
 import type { Grown } from '../model/grown';
-import { cropLabel, dayWords } from '../model/words';
+import { cropLabel, onWords } from '../model/words';
 import { markStage } from '../writes';
 
 /** Runs a save and offers to undo it, or says that it did not work. */
@@ -28,7 +28,7 @@ export function useStep(grown: Grown) {
       ? `No longer noted: ${done}`
       : date === today
         ? `${said} today`
-        : `${said} on ${dayWords(date, today)}`;
+        : `${said} ${onWords(date, today)}`;
     return saved(title, markStage(grown, stage, date, title));
   };
 }

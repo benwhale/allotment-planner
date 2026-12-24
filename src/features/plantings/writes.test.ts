@@ -6,6 +6,7 @@ import type { Bed, Crop, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { type Grown, grownFrom, placeIn } from './model/grown';
 import { propose, usualWish, type Wish } from './model/propose';
+import { stepsOf } from './model/steps';
 import { growing } from './model/test-grown';
 import {
   confirmPlanting,
@@ -123,6 +124,19 @@ describe('moving a step', () => {
     ]);
     await repo.undo({ historyId: historyId as number });
     expect((await live()).map((row) => dueOf(grown(row)))).toEqual(all.map(dueOf));
+  });
+
+  it('moves the next season of old plants from the day that is on the screen', async () => {
+    const { all } = await plant(rhubarb, { started: { as: 'planted', date: '2020-03-10' } });
+    const [one] = all as [Grown];
+    const season = (g: Grown) =>
+      stepsOf(g, today).find((s) => s.stage === 'firstHarvest')?.window.from;
+    expect(season(one)).toBe('2027-04-01');
+    await moveStage([one], 'firstHarvest', 30, 'Move');
+    const moved = grown(await stored(one));
+    expect(season(moved)).toBe('2027-05-01');
+    await resetStage(moved, 'firstHarvest', 'Reset');
+    expect(season(grown(await stored(one)))).toBe('2027-04-01');
   });
 
   it('pins the date until it is reset', async () => {

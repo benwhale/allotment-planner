@@ -84,6 +84,9 @@ export default {
     { problemId: 'bolting', severity: 2 },
     { problemId: 'aphids', severity: 1 },
     { problemId: 'downy-mildew', severity: 1 },
+    { problemId: 'lettuce-root-aphid', severity: 2 },
+    { problemId: 'cutworms', severity: 2 },
+    { problemId: 'rabbits', severity: 2 },
   ],
   protection: [{ type: 'fleece', why: 'Speeds up early plantings and keeps birds off' }],
   care: [

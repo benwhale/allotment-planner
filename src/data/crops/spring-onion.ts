@@ -111,6 +111,7 @@ export default {
       problemId: 'slugs-and-snails',
       severity: 1,
     },
+    { problemId: 'onion-fly', severity: 1 },
   ],
   protection: [],
   care: [

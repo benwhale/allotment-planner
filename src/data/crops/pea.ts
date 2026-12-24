@@ -125,6 +125,8 @@ export default {
       problemId: 'downy-mildew',
       severity: 1,
     },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
+    { problemId: 'thrips', severity: 1 },
   ],
   protection: [
     {
