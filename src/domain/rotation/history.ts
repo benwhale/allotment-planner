@@ -1,6 +1,6 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
 import { turnedInOn } from '../condition/ledger';
-import { addDays, daysBetween, monthOf, yearOf } from '../dates';
+import { addDays, daysBetween, yearOf } from '../dates';
 import type {
   Amendment,
   Crop,
@@ -12,6 +12,7 @@ import type {
   RotationGroup,
   Shape,
 } from '../types';
+import { groundSpan, growingSeason, seasonAfter, wentInOn } from './ground';
 import { type CropLookup, countsAs, greenManureCountsAs } from './groups';
 
 /** Everything the rotation rules read. Rows may cover every bed; each function picks its own. */
@@ -51,73 +52,30 @@ export interface BedYear {
 /** Newest year first. Years with nothing in them are left out. */
 export type BedHistory = BedYear[];
 
-/**
- * When a planting takes up ground in its bed: what happened if known, otherwise what is planned.
- * A crop raised elsewhere (indoors, or in a seedbed) starts when it is planted out. A perennial
- * stays until it is cleared, however often it is picked.
- */
-export function groundSpan(
-  { plan, actual }: Pick<Planting, 'plan' | 'actual'>,
-  crop?: Pick<Crop, 'lifecycle'>,
-): { from: ISODate | null; to: ISODate | null } {
-  const picked = crop?.lifecycle !== 'perennial';
-  return {
-    from:
-      actual.plantOut ?? plan.plantOut?.from ?? actual.sowDirect ?? plan.sowDirect?.from ?? null,
-    to:
-      actual.clear ??
-      (picked ? actual.lastHarvest : undefined) ??
-      plan.clear?.to ??
-      (picked ? plan.lastHarvest?.to : undefined) ??
-      null,
-  };
-}
-
-/** Days from March to October of a year that fall within a span. */
-function growingDays(from: ISODate, to: ISODate, year: number): number {
-  const [start, end] = [`${year}-03-01`, `${year}-11-01`];
-  return Math.max(0, daysBetween(from > start ? from : start, to < end ? to : end));
-}
-
-/**
- * The growing season that an annual or biennial mostly used, which is what a rotation counts by.
- * That is the harvest year (`Planting.seasonYear`) for nearly everything, garlic planted in October
- * included. Broccoli planted in June and picked the next April belongs to the year it was planted,
- * so that potatoes can follow it and the next brassicas come three years after it, as in the RHS
- * plans.
- */
-export function growingSeason(
-  { from, to }: { from: ISODate | null; to?: ISODate | null | undefined },
-  seasonYear: number,
-): number {
-  if (!from) return seasonYear;
-  const before = to
-    ? growingDays(from, to, seasonYear - 1) > growingDays(from, to, seasonYear)
-    : seasonAfter(from) < seasonYear;
-  return before ? seasonYear - 1 : seasonYear;
-}
-
-/** The first growing season for something planted on a date. September is too late for this one. */
-const seasonAfter = (date: ISODate) => yearOf(date) + (monthOf(date) > 8 ? 1 : 0);
-
-/** Seed that came up at all has made plants with roots by now. */
+/** This long after coming up, seedlings have grown into plants with roots. */
 const SEEDLING_DAYS = 42;
+/** For a crop that does not say how long its seed takes. */
+const USUAL_GERMINATION_DAYS = 14;
 
 /**
- * A crop that failed as seed never hosted anything. One that failed as a plant did, and so did one
- * that was already growing when it was added, which has no start in its plan or its log.
+ * A crop that failed as seed, or in a seedbed elsewhere, never hosted anything here. One that failed
+ * as a plant did, and so did one that was already growing when it was added, which has no start in
+ * its plan or its log.
  */
-function wasInGround({ failed, plan, actual }: Planting): boolean {
+function wasInGround(planting: Planting, crop: Crop): boolean {
+  const { failed, methodId, plan, actual } = planting;
   if (!failed || actual.plantOut || actual.firstHarvest) return true;
-  const { sowDirect, clear } = actual;
-  if (sowDirect && clear && daysBetween(sowDirect, clear) >= SEEDLING_DAYS) return true;
+  const sown = wentInOn(planting);
+  const method = crop.methods.find((m) => m.id === methodId);
+  const isUp = method?.germinationDays?.[1] ?? USUAL_GERMINATION_DAYS;
+  if (sown && actual.clear && daysBetween(sown, actual.clear) >= isUp + SEEDLING_DAYS) return true;
   const starts = [plan, actual].flatMap((s) => [s.sowIndoors, s.sowDirect, s.plantOut]);
   return !starts.some(Boolean);
 }
 
 /**
  * The bed's past and planned crops by growing season. A perennial counts in every season from its
- * first until it is cleared, or until `through`. A green manure counts in the year it was sown, so
+ * first until it is cleared, or until `through`. A green manure counts from the year it was sown, so
  * that one sown in September comes before the next year's crop however late it is dug in.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
@@ -128,10 +86,17 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
     }
   };
 
+  // Dug in by the end of June, it made way for that year's crop and belongs to the year before.
+  const addGreen = (crop: HistoryCrop, seasonYear: number) => {
+    const first = crop.from ? yearOf(crop.from) : seasonYear;
+    const last = crop.to ? yearOf(addDays(crop.to, -181)) : first;
+    add({ ...crop, greenManure: true }, first, Math.max(first, last));
+  };
+
   for (const planting of ctx.plantings) {
-    if (planting.bedId !== bedId || planting.deletedAt !== null || !wasInGround(planting)) continue;
     const crop = ctx.crops(planting.cropId);
-    if (!crop) continue;
+    if (planting.bedId !== bedId || planting.deletedAt !== null || !crop) continue;
+    if (!wasInGround(planting, crop)) continue;
     const { seasonYear, failed } = planting;
     const { from, to } = groundSpan(planting, crop);
     const entry: HistoryCrop = {
@@ -146,7 +111,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
       ...(planting.region ? { region: planting.region } : {}),
     };
     if (crop.rotationGroup === 'green-manure') {
-      add({ ...entry, greenManure: true }, from ? yearOf(from) : seasonYear);
+      addGreen(entry, seasonYear);
     } else if (crop.lifecycle === 'perennial') {
       const first = from ? Math.min(seasonAfter(from), seasonYear) : seasonYear;
       // Cleared by the end of March, it was not there for that year's season.
@@ -161,8 +126,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
   for (const line of lines) {
     if (line.kind !== 'green-manure-sown') continue;
     const to = turnedInOn(line, lines)?.date ?? null;
-    const entry = { ...greenManureCountsAs(line.material), from: line.date, to };
-    add({ ...entry, greenManure: true }, yearOf(line.date));
+    addGreen({ ...greenManureCountsAs(line.material), from: line.date, to }, yearOf(line.date));
   }
 
   return [...years]

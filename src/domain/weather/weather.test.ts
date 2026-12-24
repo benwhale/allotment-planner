@@ -3,7 +3,6 @@ import { addDays } from '../dates';
 import type { ClimateStats, WeatherDay } from '../types';
 import {
   conditionsOf,
-  formatAge,
   lastUsefulRain,
   rainAhead,
   rainBetween,
@@ -23,24 +22,6 @@ const aDay = (date: string, over: Partial<WeatherDay> = {}): WeatherDay => ({
   ...over,
 });
 const hours = (rain: Record<number, number>) => Array.from({ length: 24 }, (_, h) => rain[h] ?? 0);
-
-describe('formatAge', () => {
-  it('counts whole minutes, hours and days', () => {
-    const [minute, hour, day] = [60_000, 3_600_000, 86_400_000];
-    const ages: [number, string][] = [
-      [-5 * minute, 'just now'],
-      [2 * minute - 1, 'just now'],
-      [2 * minute, '2 min ago'],
-      [hour - 1, '59 min ago'],
-      [hour, '1 h ago'],
-      [day - 1, '23 h ago'],
-      [day, '1 day ago'],
-      [2 * day - 1, '1 day ago'],
-      [2 * day, '2 days ago'],
-    ];
-    expect(ages.map(([ms]) => formatAge(1000, 1000 + ms))).toEqual(ages.map(([, text]) => text));
-  });
-});
 
 describe('rain so far', () => {
   const days = [
