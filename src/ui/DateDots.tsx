@@ -4,11 +4,11 @@ import type { ISODate } from '../domain/types';
 import { cn } from './cn';
 
 const DOT_PX = 10;
+/** A letter in a flag, on average. */
+const LETTER_PX = 7;
 /** The narrowest the chart gets, on a 360 px phone. Dots that fit there fit everywhere. */
 const NARROWEST_PX = 320;
 const MARGIN_DAYS = 3;
-/** The widest flag, as a share of the narrowest chart. */
-const FLAG_SHARE = 0.36;
 
 /** How high each dot sits, so that none covers its neighbours. `days` must be in order. */
 export function stackDots(days: readonly number[], gap: number): number[] {
@@ -21,18 +21,38 @@ export function stackDots(days: readonly number[], gap: number): number[] {
   });
 }
 
+/** Where a flag stands on the line and how wide it is, both as a share of the chart's width. */
+interface Flag {
+  at: number;
+  width: number;
+}
+
 /**
- * The rows of the flags, from the top down, and the side to which each one flies. `places` are where
- * they stand, from 0 to 1. A pole runs down through the rows under its flag, so the flags all fly
- * away from the poles of those above them, if there is room for it.
+ * The rows of the flags, from the top down, and the side to which each one flies. A pole runs down
+ * through the rows under its flag, and no flag there may hide it. So the lowest row is filled first,
+ * each time with the flag that has room beside the poles that are left.
  */
-export function flyFlags(places: readonly number[]): { n: number; isLeft: boolean }[] {
-  const order = places.map((place, n) => ({ n, place })).sort((a, b) => a.place - b.place);
-  const [first = 0, last = 0] = [order[0]?.place, order.at(-1)?.place];
-  const allLeft = first >= FLAG_SHARE;
-  const allRight = !allLeft && last <= 1 - FLAG_SHARE;
-  const rows = allRight ? order : order.reverse();
-  return rows.map(({ n, place }) => ({ n, isLeft: allLeft || (!allRight && place > 0.5) }));
+export function flyFlags(flags: readonly Flag[]): { n: number; isLeft: boolean }[] {
+  const rows: { n: number; isLeft: boolean }[] = [];
+  const left = flags.map((flag, n) => ({ ...flag, n }));
+  while (left.length > 0) {
+    const [best] = left
+      .flatMap((flag) =>
+        [true, false].map((isLeft) => ({ flag, isLeft, excess: excessOf(flag, isLeft, left) })),
+      )
+      .sort((a, b) => a.excess - b.excess);
+    if (!best) break;
+    rows.unshift({ n: best.flag.n, isLeft: best.isLeft });
+    left.splice(left.indexOf(best.flag), 1);
+  }
+  return rows;
+}
+
+/** By how much a flag is too long for its side: past the end of the chart, or past a pole. */
+function excessOf({ at, width }: Flag, isLeft: boolean, all: readonly Flag[]): number {
+  const roomTo = (place: number) => (isLeft ? at - place : place - at);
+  const poles = all.map((flag) => roomTo(flag.at)).filter((room) => room > 0);
+  return Math.max(0, width - Math.min(roomTo(isLeft ? 0 : 1), ...poles));
 }
 
 export interface DateMark {
@@ -74,7 +94,12 @@ export function DateDots({
   );
   const day = (date: ISODate) => formatRange({ from: date, to: date });
   const flags = marks.map((m) => ({ ...m, words: `${m.label} ${day(m.date)}` }));
-  const rows = flyFlags(marks.map((m) => daysBetween(from, m.date) / span));
+  const rows = flyFlags(
+    flags.map(({ date, words }) => ({
+      at: daysBetween(from, date) / span,
+      width: (words.length * LETTER_PX + 12) / NARROWEST_PX,
+    })),
+  );
   const [earliest, latest] = [dates[0], dates.at(-1)];
   const spread =
     earliest && latest

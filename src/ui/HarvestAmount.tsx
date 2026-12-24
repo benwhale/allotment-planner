@@ -69,7 +69,7 @@ export function HarvestAmount({
   );
 
   if (counted) {
-    const isOnStrip = value.kind === 'count' && COUNTS.includes(number);
+    const isOnStrip = value.kind === 'count' && (number === 0 || COUNTS.includes(number));
     return (
       <div className="flex flex-col gap-5">
         <SegmentedControl

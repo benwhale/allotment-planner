@@ -70,7 +70,7 @@ function Toasts() {
       swipeDirection={['down', 'left', 'right']}
       className="rounded-control border-(length:--stroke) border-ground bg-ink text-ground transition-[opacity,translate] duration-200 ease-ui data-ending-style:opacity-0 data-limited:hidden data-starting-style:translate-y-4 data-starting-style:opacity-0"
     >
-      <Base.Content className="flex min-h-14 items-start gap-2 py-1 pr-1 pl-4">
+      <Base.Content className="flex min-h-14 items-start gap-3 py-1 pr-1 pl-4">
         {/* Two actions do not fit beside the words on a phone, so together they take a line. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
           <div className="min-w-0 flex-1 basis-36 py-3">

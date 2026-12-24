@@ -166,21 +166,26 @@ describe('a row that can be swiped', () => {
     const aside = () => (row.parentElement as HTMLElement).style.translate || '0px';
     /** A finger has clicked once. A key has not. */
     const tap = () => fireEvent.click(row, { detail: 1 });
+    /** A finger that goes down, moves and is lifted. */
+    const pull = (from: [number, number], to: [number, number], pointerType?: string) => {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      fireEvent.pointerDown(row, at(...from, pointerType));
+      for (const part of [0.1, 0.5, 1]) {
+        const [x, y] = [from[0] + dx * part, from[1] + dy * part];
+        fireEvent.pointerMove(row, at(x, y, pointerType));
+      }
+      fireEvent.pointerUp(row, at(...to, pointerType));
+    };
     return {
       ...did,
       row,
       at,
       aside,
       tap,
-      /** A finger that goes down, moves and is lifted, with the click that some browsers add. */
-      drag(from: [number, number], to: [number, number], pointerType?: string) {
-        const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-        fireEvent.pointerDown(row, at(...from, pointerType));
-        for (const part of [0.1, 0.5, 1]) {
-          const [x, y] = [from[0] + dx * part, from[1] + dy * part];
-          fireEvent.pointerMove(row, at(x, y, pointerType));
-        }
-        fireEvent.pointerUp(row, at(...to, pointerType));
+      pull,
+      /** The same, with the click that some browsers add. */
+      drag(...finger: Parameters<typeof pull>) {
+        pull(...finger);
         tap();
       },
     };
@@ -227,8 +232,8 @@ describe('a row that can be swiped', () => {
   });
 
   it('still opens with a key after a pull', () => {
-    const { drag, open, row } = setUp();
-    drag([100, 200], [180, 200]);
+    const { pull, open, row } = setUp();
+    pull([100, 200], [180, 200]);
     fireEvent.click(row, { detail: 0 });
     expect(open).toHaveBeenCalledOnce();
   });
@@ -288,6 +293,11 @@ describe('harvest amounts', () => {
     expect(screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' }).value).toBe(
       '750',
     );
+  });
+
+  it('asks for a number and nothing else before there is an answer', () => {
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 0 }} onChange={() => {}} />);
+    expect(screen.queryByLabelText('Another number', { selector: 'input' })).toBeNull();
   });
 
   it('takes any number, and shows one that is not on the strip', () => {
@@ -689,23 +699,35 @@ describe('date dots', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('fly their flags away from the poles of the flags above', () => {
-    // Spring: there is room on the left of all, so the latest is on top.
-    expect(flyFlags([0.5, 0.8])).toEqual([
+  it('fly their flags so that none hides the pole of another', () => {
+    const wide = (...places: number[]) => places.map((at) => ({ at, width: 0.36 }));
+    // Spring: the later one is on top, and both fly to the left.
+    expect(flyFlags(wide(0.5, 0.8))).toEqual([
       { n: 1, isLeft: true },
       { n: 0, isLeft: true },
     ]);
-    // Autumn: the first is close to the edge.
-    expect(flyFlags([0.55, 0.1])).toEqual([
+    // The first one is close to the edge, so it can only fly to the right.
+    expect(flyFlags(wide(0.55, 0.1))).toEqual([
       { n: 1, isLeft: false },
-      { n: 0, isLeft: false },
+      { n: 0, isLeft: true },
     ]);
-    // Far apart, each one flies towards the middle.
-    expect(flyFlags([0.1, 0.9])).toEqual([
+    // With dates of my own there are three, and just enough room for the short one on the left.
+    const [usually, safe, yours] = [
+      { at: 0.48, width: 0.34 },
+      { at: 0.78, width: 0.37 },
+      { at: 0.29, width: 0.28 },
+    ];
+    expect(flyFlags([usually, safe, yours])).toEqual([
       { n: 1, isLeft: true },
-      { n: 0, isLeft: false },
+      { n: 0, isLeft: true },
+      { n: 2, isLeft: true },
     ]);
     expect(flyFlags([])).toEqual([]);
+  });
+
+  it('let the flag stick out that does so least, when there is no room for all', () => {
+    expect(flyFlags([{ at: 0.3, width: 0.9 }])).toEqual([{ n: 0, isLeft: false }]);
+    expect(flyFlags([{ at: 0, width: 1.1 }])).toEqual([{ n: 0, isLeft: false }]);
   });
 });
 
