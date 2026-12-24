@@ -9,12 +9,25 @@ const edit = async (page: Page, name: RegExp) => {
 };
 const openBed = async (page: Page, name: RegExp) => {
   await page.getByRole('button', { name }).press('Enter');
-  await page.getByRole('button', { name: 'Show more' }).click();
+  // With a key: the button still moves down a line when the sheet hears whose roots are in the bed.
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await page.waitForTimeout(400);
 };
 const choose = async (page: Page, name: string | RegExp) => {
   await page.getByRole('dialog').getByRole('button', { name }).click();
   await page.waitForTimeout(400);
+};
+
+/** Takes the notice off the picture. Its button has a role only while the notice is hovered or focused. */
+const dismiss = async (page: Page) => {
+  await page.getByLabel('Dismiss').click();
+  await expect(page.getByLabel('Dismiss')).toHaveCount(0);
+};
+/** Puts a crop on the grow list from its page. */
+const list = async (page: Page, crop: string) => {
+  await page.goto(`./#/crops/${crop}`);
+  await page.getByRole('button', { name: 'Add to grow list' }).click();
+  await dismiss(page);
 };
 
 /** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
@@ -121,6 +134,30 @@ const screens: Picture[] = [
     },
   },
   {
+    name: 'plant-month',
+    path: './#/plot',
+    steps: async (page) => {
+      await openBed(page, /^Bed 5\b/);
+      await choose(page, 'Plant');
+      await choose(page, /^Leek/);
+      await page.getByRole('radio', { name: 'A month' }).check();
+    },
+  },
+  {
+    // Only planned so far, so it can still be changed, moved, taken out of its bed or dropped.
+    name: 'planting-plan',
+    path: './#/plot',
+    fullPage: true,
+    steps: async (page) => {
+      await openBed(page, /^Bed 5\b/);
+      await choose(page, 'Plant');
+      await choose(page, /^Leek/);
+      await choose(page, /^Plan \d/);
+      await dismiss(page);
+      await choose(page, /^Leek/);
+    },
+  },
+  {
     name: 'planting',
     path: './#/plot',
     fullPage: true,
@@ -156,8 +193,31 @@ const screens: Picture[] = [
     name: 'crop-beds',
     path: './#/crops/leek',
     steps: async (page) => {
-      await page.getByRole('button', { name: 'Plant it' }).click();
+      await page.getByRole('button', { name: 'Choose a bed' }).click();
       await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'crop-listed',
+    path: './#/crops/leek',
+    steps: (page) => list(page, 'leek'),
+  },
+  {
+    name: 'crop-want',
+    path: './#/crops/leek',
+    steps: async (page) => {
+      await list(page, 'leek');
+      await page.getByRole('button', { name: 'When and how much' }).click();
+      await page.getByRole('radio', { name: 'A month' }).check();
+    },
+  },
+  {
+    name: 'grow-list',
+    path: './#/plan/list',
+    steps: async (page) => {
+      for (const crop of ['leek', 'garlic', 'courgette']) await list(page, crop);
+      await page.goto('./#/plan/list');
+      await expect(page.getByRole('list', { name: 'No bed yet' })).toBeVisible();
     },
   },
   { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },

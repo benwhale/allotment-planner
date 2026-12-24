@@ -248,6 +248,18 @@ describe('crop library', () => {
     ).toEqual([]);
   });
 
+  it('does not bring a job for new plants round every year', () => {
+    expect(
+      problemsIn((c) =>
+        (c.perennial?.yearlyCare ?? []).map(
+          ({ name, note = '' }) =>
+            /\bfirst (year|spring|summer|autumn|winter)\b|after planting/i.test(note) &&
+            `"${name}" belongs in care, counted from planting`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it('offers repeat sowings only where they can work', () => {
     expect(
       problemsIn((c) => {

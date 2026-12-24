@@ -13,7 +13,7 @@ import {
 import { fitPlants } from '@/domain/spacing';
 import type { Crop, Planting, Shape } from '@/domain/types';
 import { propose, usualWish, type Wish } from './propose';
-import { aBed, aGrown, toBeCleared } from './test-grown';
+import { aBed, aGrown, day, toBeCleared } from './test-grown';
 import {
   aboutWords,
   cropLabel,
@@ -132,7 +132,7 @@ describe('a proposal in a sentence or two', () => {
   const words = (today: string, crop: Crop, wish: Partial<Wish> = {}) => {
     const place = { bed: aBed, neighbours: [], frost, today };
     const growing = { crop, variety: undefined };
-    const usual = usualWish(growing, place, wish.started);
+    const usual = usualWish(growing, place, wish);
     return proposalWords(propose(growing, { ...usual, ...wish }, place), today);
   };
 
@@ -147,10 +147,14 @@ describe('a proposal in a sentence or two', () => {
   });
 
   it('says “now” only when the days that it gives are not over', () => {
-    expect(words('2027-06-01', parsnip, { from: '2027-03-01' })).toMatch(
-      /^80 parsnips\. Sow outdoors from 1 to 7 Mar, /,
+    // A plan that nobody got round to, as it is when it is opened to change it.
+    const kept = [{ plan: { sowDirect: { from: '2027-03-01', to: '2027-03-07' } }, pinned: [] }];
+    expect(words('2027-06-01', parsnip, { kept })).toMatch(
+      /^80 parsnips\. Sow outdoors from 1 to 7 Mar\b/,
     );
-    expect(words('2027-06-01', parsnip, { from: '2027-06-01' })).toContain('Sow outdoors now');
+    expect(words('2027-06-01', parsnip, { start: day('2027-06-01') })).toContain(
+      'Sow outdoors now',
+    );
   });
 
   it('counts repeat sowings', () => {

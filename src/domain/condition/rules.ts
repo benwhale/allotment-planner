@@ -54,6 +54,8 @@ export const LIME_BEFORE_POTATOES_DAYS = 365;
 const FED_DAYS = 365;
 /** RHS: "pH 6.5 is the best all-round", and above it no lime is needed. */
 const NEUTRAL_ENOUGH = 6.5;
+/** What needs it more acid than this, such as blueberries, does not do in any ordinary bed. */
+const ORDINARY_PH = 6;
 /** A home test kit is no closer than this, so a smaller miss is not worth a word. */
 const PH_ERROR = 0.3;
 
@@ -174,6 +176,18 @@ export function conditionRules(
       level: 'caution',
       title: 'The soil may be too alkaline',
       reasons: [test, text(`${found}, and it likes ${ph(high)} or less`)],
+    });
+  }
+
+  if (!reading && high !== undefined && high < ORDINARY_PH) {
+    advice.push({
+      rule: 'too-alkaline',
+      level: 'caution',
+      title: 'Test the soil pH first',
+      reasons: [
+        text(`It needs a pH of ${ph(high)} or less, and there is no recent test on record`),
+      ],
+      action: 'ph-test',
     });
   }
 

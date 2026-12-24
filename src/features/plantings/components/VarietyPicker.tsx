@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Crop } from '@/domain/types';
 import { Chip, ChipRow } from '@/ui/Chip';
 import { TextField } from '@/ui/Fields';
-import type { VarietyChoice } from '../writes';
+import type { VarietyChoice } from '../model/known';
 
 /** The varieties in the library, or the name of any other. */
 export function VarietyPicker({

@@ -1,10 +1,10 @@
 /** What a problem does, when and to what: for its row under a crop, and for its own page. */
 import { affectsCrop, type CropProblem } from '@/data/problems';
 import { monthOf, yearOf } from '@/domain/dates';
+import { type Records, rotationContext } from '@/domain/grow-list/beds';
 import { soilDiseases } from '@/domain/rotation';
 import type { Bed, Crop, ISODate, Problem } from '@/domain/types';
 import type { YearBar } from '@/ui/YearChart';
-import { type Records, rotationContext } from './beds';
 import { datesOf, MONTHS, monthWords, spellsOf, yearlyWindow } from './months';
 import { capital, seasonWords } from './words';
 

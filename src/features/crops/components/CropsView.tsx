@@ -1,16 +1,20 @@
-import { Search } from 'lucide-react';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Check, Plus, Search } from 'lucide-react';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { startWords, titleOf } from '@/domain/schedule';
-import { Button } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
+import { Tag } from '@/ui/Chip';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary } from '../data';
-import { cropGroups, type Show, showFrom, showsOf } from '../model/list';
+import { bedsWords } from '../model/in-plan';
+import { cropGroups, type Entry, type Show, showFrom, showsOf } from '../model/list';
 import { pathToCrop, pathToNewCrop } from '../paths';
 import { CropTile } from './CropTile';
+import { type GrowList, useGrowList } from './use-grow-list';
+import { useKept } from './use-kept';
 
 /** The crop library, as a view of Plan. What it shows is kept in the address, for the way back. */
 export function CropsView() {
@@ -21,6 +25,7 @@ export function CropsView() {
 function CropList({ library }: { library: Library }) {
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
+  const growList = useGrowList(library);
   const { kept, keep } = useKept();
   const [search, setSearch] = useState(kept.get('q') ?? '');
   const show = showFrom(kept.get('show'), catalogue);
@@ -35,6 +40,7 @@ function CropList({ library }: { library: Library }) {
     [catalogue, show, shown, frost, today],
   );
   const name = shown.trim();
+  if (growList === undefined) return <Loading />;
   return (
     <div className="flex flex-col gap-4">
       <SearchField label="Find a crop or variety" value={search} onChange={type} />
@@ -72,6 +78,7 @@ function CropList({ library }: { library: Library }) {
                     title={titleOf(crop, variety?.name)}
                     detail={startWords(crop, start, today)}
                     onSelect={() => navigate(pathToCrop(crop.id, { variety: variety?.id }))}
+                    action={growList && <InPlan growList={growList} entry={{ crop, variety }} />}
                   />
                 ))}
               </List>
@@ -90,17 +97,29 @@ function CropList({ library }: { library: Library }) {
   );
 }
 
-/** Choices that are kept in the address, so that the way back finds them again. */
-function useKept() {
-  const [kept, setKept] = useSearchParams();
-  // What is on the screen follows the address a moment later, so the next choice goes by this.
-  const latest = useRef(kept);
-  const keep = (key: 'q' | 'show', value: string) => {
-    const next = new URLSearchParams(latest.current);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    latest.current = next;
-    setKept(next, { replace: true });
-  };
-  return { kept, keep };
+/** Puts a crop on the grow list or takes it off again, or says which bed it is in. */
+function InPlan({
+  growList: { inPlan, add, takeOff },
+  entry: { crop, variety },
+}: {
+  growList: GrowList;
+  entry: Pick<Entry, 'crop' | 'variety'>;
+}) {
+  const { items, placed, trees } = inPlan(crop);
+  const isIt = ({ varietyId }: { varietyId?: string | undefined }) =>
+    !variety || varietyId === variety.id;
+  const listed = items.filter(isIt);
+  // Which variety a tree bears is not on record.
+  const beds = bedsWords([...placed.filter(({ row }) => isIt(row)), ...(variety ? [] : trees)]);
+  if (listed.length === 0 && beds) return <Tag>{beds}</Tag>;
+  const isListed = listed.length > 0;
+  return (
+    <IconButton
+      raised
+      icon={isListed ? Check : Plus}
+      pressed={isListed}
+      label={`${titleOf(crop, variety?.name)} on your grow list`}
+      onClick={() => void (isListed ? takeOff(crop, listed) : add(crop, variety))}
+    />
+  );
 }

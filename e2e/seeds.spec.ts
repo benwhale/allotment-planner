@@ -54,7 +54,7 @@ test('packets go in by the name of their variety, and lead to a bed', async ({ p
     .getByRole('button', { name: /^Bed 5/ })
     .click();
   await sheet(page)
-    .getByRole('button', { name: /^Add \d+ leeks$/ })
+    .getByRole('button', { name: /^Plan \d+ leeks$/ })
     .click();
   await page.goto('./#/plan/seeds?show=sow');
   await expect(rows(page, 'Now')).toHaveText([/In your plan: Bed 5, /]);

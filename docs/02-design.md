@@ -16,12 +16,12 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 |---|---|---|
 | **Today** | Operate | The day in a sentence, frost banner, weather, "Needs water", jobs (overdue, today, this week), ready to harvest, suggestions |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
-| **Plan** | Plan the year | Draft my plan, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
+| **Plan** | Plan the year | Draft my plan, grow list, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/list`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something. `item` in it names a crop on the grow list, and `planting` a plan to change or to move to that bed.
 
 ## 3. The Plot tab
 
@@ -71,12 +71,12 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
 - Peek: name, size, crop chips, water state badge with "days until water needed", condition badges.
 - Half: primary actions as large buttons (Watered, Plant, Log, Condition), then what is growing with the next job for each.
 - Full: sections, collapsed by default except the first.
-  - **Growing now and next**: plantings with their mini timelines; add planting.
+  - **Growing now and next**: plantings with their mini timelines; add planting. The trees that stand in the bed are in it too, with when they are picked, so a bed that holds nothing else is not called empty.
   - **Water**: 14-day chart of rain, watering and soil water; the reason line; soil check ("I checked: wet / moist / dry"); rain-gauge entry.
   - **Condition**: the ledger (§4.3) and current badges.
   - **Rotation**: the last five years of families with any warnings, and what to leave out for now, with the year each can be back. That goes by the season something planted today would be for: this year's until August, then the next. "Add what grew here before" fills in the years before the app: a tap for each crop, no dates. Diseases that stay in the soil join the warnings once the problem library is in.
   - **Problems and notes**: per-bed log.
-  - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once.
+  - **Bed settings**: name, what the bed is for, soil type and depth, raised or open, cover, mulch, slope, exposure. Each answer is saved at once. What it is for decides what the app suggests for it, and the field says so: any crop, only those that stay for years, or none, for a bed of seedlings and one that rests this year. A bed for crops that stay is left to its trees, if any stand in it.
 
 **Tree sheet**: type, rootstock or size, canopy radius (also draggable on the map), height, the beds it affects and by how much, pruning and feeding jobs. A hedge has the same section, "Size and roots", with its height.
 
@@ -96,16 +96,16 @@ What is ticked stays where it is for two seconds, so that nothing moves under a 
 
 ### 4.2 Adding a planting
 
-1. From a bed ("Plant"), or from the Plan tab ("Add crop").
-2. Pick a crop. What is good to start now comes first, then the rest by when their time comes, each with that time ("Sow outdoors now, until mid Jul"). A crop that was in the bed too recently says so with a stamp and the reason. One search finds crops, other names and varieties. Kinds of crop become filters once the library is too long to scroll.
-3. One screen then has everything filled in: variety (optional), how to start it (for example "sow indoors, plant out"), when, where in the bed (the free part, or a rectangle that the user draws), rows or a block, and how many plants. It opens with the plan in a sentence ("80 leeks. Sow in a seedbed from 6 to 20 Mar, and lift from about late Sep."), with the dated chain below it. The map shows the plants in the bed at their true spacing while the user changes things. Warnings on rotation, condition and room stand there as stamps with their reasons, and never stop anyone.
+1. From a bed ("Plant"), or from a crop ("Choose a bed", below).
+2. Pick a crop. What the grow list still has for the season comes first, then what is good to start now, then the rest by when their time comes, each with that time ("Sow outdoors now, until mid Jul"). A crop that was in the bed too recently says so with a stamp and the reason. One search finds crops, other names and varieties, and first those that are on the grow list. Kinds of crop become filters once the library is too long to scroll.
+3. One screen then has everything filled in. It opens with the question that people want to settle first, which is when: at the best time, some time in a month, on a day, or "Growing now". A month or a day decides how the crop is started as well, until the user picks another way: sweetcorn in April is sown indoors, and in June outdoors. Under that stands the plan in a sentence ("80 leeks. Sow in a seedbed from 6 to 20 Mar, and lift from about late Sep."), with the dated chain below it. Then come the variety (optional), where in the bed (the free part, or a rectangle that the user draws), rows or a block, and how many plants. The map shows the plants in the bed at their true spacing while the user changes things. Warnings on the time, rotation, condition and room stand there as stamps with their reasons, and never stop anyone.
 4. If the bed is full, the plan starts when ground comes free, and says what has to be out by when. "Growing now" is for a crop that was there before the app. It opens with a guess, and the day that the user gives decides which way of growing it was: beans sown in November are for early summer. A day that cannot be right is refused at its field.
 5. Optional: "Repeat sowings" (every so many days, how many, and no more than the season has time for).
-6. Save, with undo. Jobs appear on Today when they are due.
+6. Save, with undo. The button says what it does: "Plan 80 leeks", or "Add 80 leeks" for what is growing already. Jobs appear on Today when they are due.
 
 **A planting has a screen of its own.** It says how the crop is doing in a sentence, then lists its steps from sowing to clearing. A tick means "done today", and a tap on the date opens it: to say on which day it was done, or to move the plan. The dialog says what the change does to the harvest before it is saved. Each date that is logged re-flows the later ones. A step that nobody noted, before one that was done, has no box to tick, since it was not done today: a tap says when it was. A crop that is picked every year shows its next season, is never late for one that is over, and stays until the user clears it or plans to. Once no season is left before that day, clearing it is the only step that is left. Repeat sowings are linked: a new date can be for this one or for this and the later ones, the variety for one or for all, and any one of them or all can be deleted.
 
-In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. What is over is folded away.
+In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. The trees that stand in the bed come between what grows now and what comes next, and a tap opens the sheet of the tree. What is over is folded away.
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
@@ -113,13 +113,13 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 - *On the list in one tap*, from the page of a crop or with the plus beside it in the Crops view. The message that offers Undo names the season: "Leeks are on your grow list for 2027".
 - *Everything else is optional.* Its page then shows what the list knows, to be changed there: when to start it (at the best time, some time in a month, or on a day), how, which variety, a rough amount, and whether to keep it coming. A month or a day that does not suit the crop is kept, with a line that says when a better time is.
-- *The Grow list view* of the Plan tab shows the season's list: first what has no bed yet, then what is in one, with its bed and what comes next. From October it opens with the list for next year. A crop opens its page.
-- *Where to put it.* "Choose a bed" lists the beds for this crop at that time, the best first, in three groups: good places, those that could work, and those that are better left. Each says why: what is free then, what grew there before, and what is on record about manure and lime.
-- *A plan until something is done.* The form of the chosen bed opens with what the list knows, and with the date in sight. Its button says "Plan 80 leeks", and it is only a plan until a first step is ticked. Until then the screen of the planting offers to move it to another bed, to take it out of the bed, which puts it back on the list, or to drop it altogether.
+- *The Grow list view* of the Plan tab shows the season's list: first what has no bed yet, then what is in one, with its bed and what comes next. From September it opens with the list for next year, which is when autumn sowing for it begins. A crop opens its page.
+- *Where to put it.* "Choose a bed" lists the beds for this crop at that time, the best first, in three groups: good places, those that could work, and those that are better left. Each says why: what is free then, what grew there before, what is on record about manure and lime, trees that stand in it or take much of its water, and whether its settings keep it for something else. A bed that is kept for its trees is among those that are better left, whatever the crop.
+- *A plan until something is done.* The form of the chosen bed opens with what the list knows, and with the date in sight. Its button says "Plan 80 leeks", and it is only a plan until a first step is ticked. From whichever screen a crop is planted, the list keeps what it knew about it, except for what the user sets on the form. Until then the screen of the planting starts with "Change the plan" and "Move to another bed". Both open the same form, for that bed or another, with its dates as they are. It ends with "Take it out of the bed", which puts the crop back on the list with what was asked for last, and "Drop it", which takes it off the list as well. Repeat sowings that nobody has started on go along, and the buttons say how many.
 
 **From the crop.** The Crops view of the Plan tab is the library. One search finds crops, their other names and their varieties. A strip picks the kind of crop, or what can be started now, and vegetables stand under a heading for each family. Each row has the crop's picture and when it can be started next. What the search does not find can be added there and then. The search and the strip are kept in the address, so Back returns to the same place in the list.
 
-The page of a crop opens with one sentence: when to start it and when to pick it. Under it are two ways into the plan, and neither commits the owner to anything: "Add to grow list", and "Choose a bed". Below them are the year chart, what the crop needs, and when it is ready. Everything that is looked up now and then is folded under its own heading: other ways to grow it, signs to watch for, jobs, varieties, what can go wrong, and the sources. A crop of the user's own starts from the crop that it grows most like, so that only what its packet says has to be filled in: its months are kept as they are typed, and the form says so when they do not add up. From then on it is a crop like any other, marked as your own. It can be changed at any time, and deleted while nothing is planted from it.
+The page of a crop opens with one sentence: when to start it and when to pick it. Under it are two ways into the plan, and neither commits the owner to anything: "Add to grow list", and "Choose a bed". Below them are the year chart, what the crop needs, and when it is ready. Everything that is looked up now and then is folded under its own heading: other ways to grow it, signs to watch for, jobs, varieties, what can go wrong, and the sources. A crop of the user's own starts from the crop that it grows most like, so that only what its packet says has to be filled in: its months are kept as they are typed, and the form says so when they do not add up. From then on it is a crop like any other, marked as your own. It can be changed at any time, and deleted while it is not planted, on the grow list or in the seed box.
 
 ### 4.3 Bed condition
 
@@ -153,7 +153,7 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 
 ### 4.8 Crops and the seed box
 
-The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
+The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Grow list, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
 
 **Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
 

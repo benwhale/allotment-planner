@@ -1,0 +1,69 @@
+import { useMemo } from 'react';
+import { saved } from '@/app/shell';
+import { usePlot } from '@/db';
+import { nextSeason } from '@/domain/grow-list';
+import { seasonAfter } from '@/domain/rotation';
+import { cropNoun, titleOf } from '@/domain/schedule';
+import type { Crop, GrowItem, Variety } from '@/domain/types';
+import { type Library, usePlanLookup } from '../data';
+import type { InPlan } from '../model/in-plan';
+import { listedWords, namedAs } from '../model/want';
+import { capital, isMany } from '../model/words';
+import { changeItem, listCrop, unlistCrops } from '../writes';
+
+export interface GrowList {
+  /** What the plan has of a crop, for the season in which it can next be started and after. */
+  inPlan: (crop: Crop) => InPlan;
+  /** The one on the list that is meant when somebody plants a crop, or a variety of it. */
+  meant: (crop: Crop, variety?: Variety) => GrowItem | undefined;
+  /** Puts a crop on the list, in one step that can be undone. */
+  add: (crop: Crop, variety?: Variety) => Promise<boolean>;
+  takeOff: (crop: Crop, items: readonly GrowItem[]) => Promise<boolean>;
+}
+
+/** The grow list as the crop screens see it. Undefined while it is being read, null without a plot. */
+export function useGrowList({ catalogue, frost, today }: Library): GrowList | null | undefined {
+  const plot = usePlot();
+  const lookup = usePlanLookup(catalogue, today);
+  return useMemo(() => {
+    if (!plot) return plot;
+    if (!lookup) return undefined;
+    const { id: plotId } = plot;
+    const seasons = new Map<string, number>();
+    const seasonOf = (crop: Crop) => {
+      const next = seasons.get(crop.id) ?? nextSeason({ crop, variety: undefined }, frost, today);
+      seasons.set(crop.id, next);
+      return Math.min(next, seasonAfter(today));
+    };
+    const inPlan = (crop: Crop) => lookup(crop.id, seasonOf(crop));
+    // Whoever listed a crop and then finds a variety means that crop.
+    const undecided = (crop: Crop) =>
+      inPlan(crop).items.find(({ varietyId, varietyName }) => !varietyId && !varietyName);
+    return {
+      inPlan,
+      meant(crop, variety) {
+        const { items } = inPlan(crop);
+        const same = items.find(({ varietyId }) => variety && varietyId === variety.id);
+        return same ?? undecided(crop) ?? (variety ? undefined : items[0]);
+      },
+      add(crop, variety) {
+        const growing = { crop, variety };
+        const known = variety && undecided(crop);
+        const fields = namedAs(
+          known ?? { seasonYear: nextSeason(growing, frost, today) },
+          growing,
+          { frost, today },
+        );
+        const title = variety
+          ? listedWords(titleOf(crop, variety.name), false, fields.seasonYear)
+          : listedWords(capital(cropNoun(crop)), isMany(crop), fields.seasonYear);
+        if (known) return saved(title, changeItem(known, fields, title));
+        return saved(title, listCrop({ plotId, cropId: crop.id, ...fields }, title));
+      },
+      takeOff(crop, items) {
+        const title = `${capital(cropNoun(crop))} off your grow list`;
+        return saved(title, unlistCrops(items, title));
+      },
+    };
+  }, [plot, lookup, frost, today]);
+}
