@@ -34,6 +34,7 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-8, -3],
       frostShift: 'with-frost',
+      daysToMaturity: [110, 135],
     },
     {
       id: 'autumn-direct-sow',
@@ -42,6 +43,7 @@ export default {
       sowWeeks: [2, 5],
       depthCm: 6,
       germinationDays: [14, 28],
+      pace: 'calendar',
       frostShift: 'against-frost',
       daysToMaturity: [200, 235],
     },
@@ -51,6 +53,8 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 28,
+    pickEveryDays: 4,
+    keepsDays: 5,
     readyWhen:
       'The beans show as bumps in the pod and the scar on each bean is still green or white, not black.',
   },
@@ -117,6 +121,8 @@ export default {
     },
   ],
   thermal: { baseC: 4, gddToMaturity: [650, 910] },
+  observeHeight: true,
+  seedLifeYears: [2, 3],
   varieties: [
     {
       id: 'aquadulce-claudia',
@@ -148,7 +154,7 @@ export default {
   sources: [
     'https://www.rhs.org.uk/vegetables/broad-beans/grow-your-own',
     'https://gardenorganic.org.uk/expert-advice/how-to-grow/growing-guides/vegetables-herbs-guides/how-to-grow-broad-bean',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

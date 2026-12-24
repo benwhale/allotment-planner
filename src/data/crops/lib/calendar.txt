@@ -1,145 +1,764 @@
 Every crop resolved for a last frost of 2027-05-15 and a first frost of 2027-10-15.
 
-Crop                       Method             Sow or plant         Plant out         First to last harvest
-apple                      bare-root          1 Nov to 15 Mar'28                     15 Aug'30 to 31 Oct'30
-apple                      plants             1 Oct to 15 Apr'28                     15 Aug'30 to 31 Oct'30
-beetroot                   direct-sow         27 Mar to 17 Jul                       31 May to 4 Dec
-beetroot                   indoor-sow         6 Mar to 3 Jul       3 Apr to 31 Jul   25 May to 30 Nov
-broad-bean                 direct-sow         3 Mar to 5 May                         1 Jun to 22 Sep
-broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr  14 May to 7 Aug
-broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                       16 May'28 to 8 Aug'28
-carrot                     direct-sow         31 Mar to 7 Jul                        23 Jun to 26 Dec
-courgette                  indoor-sow         17 Apr to 8 May      22 May to 12 Jun  21 Jun to 15 Oct
-courgette                  direct-sow         26 May to 12 Jun                       20 Jul to 15 Oct
-courgette                  plants             22 May to 19 Jun                       1 Jul to 15 Oct
-garlic                     autumn-sets        1 Oct to 10 Dec                        1 Jun'28 to 15 Jul'28
-garlic                     sets               1 Feb to 20 Mar                        15 Jul to 10 Sep
-leek                       direct-sow         6 Mar to 1 May       22 May to 17 Jul  23 Aug to 31 Mar'28
-leek                       indoor-sow         13 Feb to 17 Apr     17 Apr to 19 Jun  2 Aug to 17 Mar'28
-leek                       plants             15 May to 17 Jul                       2 Sep to 22 Apr'28
-lettuce-hearting           indoor-sow         27 Feb to 24 Jul     27 Mar to 21 Aug  8 May to 13 Nov
-lettuce-hearting           direct-sow         27 Mar to 28 Jul                       5 Jun to 17 Nov
-lettuce-hearting           autumn-indoor-sow  1 Sep to 10 Oct      6 Oct to 14 Nov   1 Apr'28 to 31 May'28
-lettuce-loose-leaf         direct-sow         27 Mar to 31 Jul                       11 May to 18 Nov
-lettuce-loose-leaf         indoor-sow         27 Feb to 31 Jul     27 Mar to 28 Aug  28 Apr to 3 Dec
-onion                      sets               10 Mar to 17 Apr                       8 Jul to 24 Oct
-onion                      autumn-sets        15 Sep to 10 Nov                       1 Jun'28 to 31 Jul'28
-onion                      indoor-sow         16 Jan to 6 Mar      24 Mar to 1 May   22 Jul to 7 Nov
-onion                      direct-sow         13 Mar to 14 Apr                       10 Aug to 15 Nov
-parsnip                    direct-sow         13 Mar to 8 May                        20 Aug to 2 May'28
-plum                       bare-root          1 Nov to 10 Mar'28                     1 Aug'31 to 30 Sep'31
-plum                       plants             15 Oct to 15 Apr'28                    1 Aug'31 to 30 Sep'31
-potato-first-early         tubers             20 Mar to 7 Apr                        12 Jun to 20 Aug
-purple-sprouting-broccoli  indoor-sow         10 Apr to 26 Jun     15 May to 31 Jul  15 Feb'28 to 30 Apr'28
-purple-sprouting-broccoli  direct-sow         3 Apr to 26 Jun      22 May to 14 Aug  15 Feb'28 to 30 Apr'28
-purple-sprouting-broccoli  plants             29 May to 14 Aug                       15 Feb'28 to 30 Apr'28
-rhubarb                    crowns             1 Nov to 10 Mar'28                     15 Apr'29 to 31 Jul'29
-rhubarb                    plants             15 Sep to 30 Apr'28                    15 Apr'29 to 31 Jul'29
-runner-bean                indoor-sow         17 Apr to 22 May     26 May to 26 Jun  6 Jul to 15 Oct
-runner-bean                direct-sow         19 May to 3 Jul                        7 Aug to 15 Oct
-strawberry                 autumn-plants      1 Aug to 30 Sep                        5 Jun'28 to 5 Aug'28
-strawberry                 plants             6 Mar to 1 May                         5 Jun to 5 Aug
-sweetcorn                  indoor-sow         17 Apr to 15 May     22 May to 12 Jun  31 Jul to 15 Oct
-sweetcorn                  direct-sow         22 May to 9 Jun                        25 Aug to 15 Oct
-tomato                     indoor-sow         24 Mar to 7 Apr      22 May to 2 Jun   21 Jul to 15 Oct
-tomato                     plants             22 May to 12 Jun                       21 Jul to 15 Oct
+Crop                       Method             Sow or plant         Plant out               First to last harvest
+apple                      bare-root          1 Nov to 15 Mar'28                           15 Aug'30 to 31 Oct'30
+apple                      plants             1 Oct to 15 Apr'28                           15 Aug'30 to 31 Oct'30
+asparagus                  crowns             1 Mar to 25 Apr                              20 Apr'29 to 15 Jun'29
+aubergine                  indoor-sow         6 Mar to 3 Apr       26 May to 16 Jun        9 Aug to 15 Oct
+aubergine                  plants             26 May to 18 Jun                             9 Aug to 15 Oct
+autumn-raspberry           bare-root          1 Nov to 20 Mar'28                           10 Aug'28 to 15 Oct'28
+autumn-raspberry           plants             1 Oct to 30 Apr'28                           10 Aug'28 to 15 Oct'28
+basil                      indoor-sow         13 Mar to 5 Jun      2 Jun to 17 Jul         28 Jun to 15 Oct
+basil                      plants             2 Jun to 10 Jul                              23 Jun to 15 Oct
+beetroot                   direct-sow         27 Mar to 17 Jul                             31 May to 4 Dec
+beetroot                   indoor-sow         6 Mar to 3 Jul       3 Apr to 31 Jul         25 May to 30 Nov
+blackberry                 bare-root          1 Nov to 20 Mar'28                           20 Jul'29 to 20 Sep'29
+blackberry                 plants             1 Oct to 30 Apr'28                           20 Jul'29 to 20 Sep'29
+blackcurrant               bare-root          1 Nov to 15 Mar'28                           1 Jul'29 to 10 Aug'29
+blackcurrant               plants             1 Oct to 30 Apr'28                           1 Jul'29 to 10 Aug'29
+blueberry                  plants             1 Oct to 15 Apr'28                           10 Jul'28 to 15 Sep'28
+broad-bean                 direct-sow         3 Mar to 5 May                               1 Jun to 22 Sep
+broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr        3 Jun to 30 Aug
+broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                             16 May'28 to 8 Aug'28
+brussels-sprouts           indoor-sow         6 Mar to 24 Apr      1 May to 19 Jun         15 Oct to 28 Feb'28
+brussels-sprouts           direct-sow         20 Mar to 24 Apr     22 May to 26 Jun        15 Oct to 28 Feb'28
+brussels-sprouts           plants             1 May to 19 Jun                              15 Oct to 28 Feb'28
+buckwheat                  direct-sow         22 May to 31 Jul                             17 Jul to 23 Oct
+calabrese                  indoor-sow         27 Feb to 24 Apr     3 Apr to 29 May         28 May to 11 Oct
+calabrese                  direct-sow         24 Apr to 3 Jul                              23 Jul to 20 Dec
+calabrese                  plants             10 Apr to 26 Jun                             9 Jun to 3 Nov
+calendula                  direct-sow         27 Mar to 5 Jun                              31 May to 22 Nov
+calendula                  autumn-direct-sow  3 Sep to 1 Oct                               10 May'28 to 31 Jul'28
+carrot                     direct-sow         31 Mar to 7 Jul                              23 Jun to 26 Dec
+cauliflower                indoor-sow         27 Feb to 15 May     10 Apr to 3 Jul         22 Jun to 18 Nov
+cauliflower                direct-sow         27 Mar to 22 May     8 May to 10 Jul         20 Jul to 25 Nov
+cauliflower                plants             17 Apr to 3 Jul                              1 Jul to 19 Nov
+cavolo-nero                indoor-sow         20 Mar to 26 Jun     1 May to 7 Aug          1 Sep to 28 Feb'28
+cavolo-nero                direct-sow         3 Apr to 26 Jun      22 May to 14 Aug        1 Sep to 28 Feb'28
+cavolo-nero                plants             15 May to 7 Aug                              4 Jul to 3 Apr'28
+celeriac                   indoor-sow         20 Feb to 3 Apr      15 May to 19 Jun        17 Sep to 20 Mar'28
+celeriac                   plants             15 May to 19 Jun                             17 Sep to 20 Mar'28
+celery                     indoor-sow         13 Mar to 10 Apr     19 May to 19 Jun        11 Aug to 23 Nov
+celery                     plants             19 May to 19 Jun                             11 Aug to 23 Nov
+chard                      direct-sow         10 Apr to 17 Jul                             9 Jun to 16 Feb'28
+chard                      indoor-sow         20 Mar to 10 Jul     24 Apr to 14 Aug        30 May to 16 Feb'28
+cherry                     bare-root          1 Nov to 10 Mar'28                           28 Jun'31 to 20 Aug'31
+cherry                     plants             15 Oct to 15 Apr'28                          28 Jun'31 to 20 Aug'31
+chervil                    direct-sow         3 Apr to 21 Aug                              23 May to 24 Nov
+chicory                    direct-sow         29 May to 24 Jul                             21 Aug to 25 Dec
+chicory                    indoor-sow         24 Apr to 17 Jul     22 May to 14 Aug        17 Jul to 18 Dec
+chilli                     indoor-sow         6 Mar to 3 Apr       26 May to 16 Jun        9 Aug to 15 Oct
+chilli                     plants             26 May to 18 Jun                             9 Aug to 15 Oct
+chinese-cabbage            direct-sow         19 Jun to 5 Aug                              28 Aug to 9 Dec
+chinese-cabbage            indoor-sow         29 May to 31 Jul     26 Jun to 28 Aug        7 Aug to 4 Dec
+chives                     indoor-sow         3 Mar to 1 May       24 Apr to 26 Jun        23 Jun to 31 Oct
+chives                     plants             15 Mar to 30 Sep                             14 May to 31 Oct
+climbing-french-bean       indoor-sow         17 Apr to 29 May     26 May to 26 Jun        7 Jul to 15 Oct
+climbing-french-bean       direct-sow         22 May to 26 Jun                             31 Jul to 15 Oct
+coriander                  direct-sow         3 Apr to 14 Aug                              15 May to 6 Nov
+coriander                  indoor-sow         20 Feb to 31 Jul     27 Mar to 28 Aug        24 Apr to 12 Nov
+cornflower                 direct-sow         27 Mar to 22 May                             15 Jun to 24 Oct
+cornflower                 autumn-direct-sow  3 Sep to 1 Oct                               20 May'28 to 20 Jul'28
+cosmos                     indoor-sow         20 Mar to 15 May     22 May to 26 Jun        22 Jun to 15 Oct
+cosmos                     direct-sow         15 May to 12 Jun                             7 Aug to 15 Oct
+courgette                  indoor-sow         17 Apr to 8 May      22 May to 12 Jun        21 Jun to 15 Oct
+courgette                  direct-sow         26 May to 12 Jun                             20 Jul to 15 Oct
+courgette                  plants             22 May to 19 Jun                             23 Jun to 15 Oct
+crimson-clover             direct-sow         6 Mar to 21 Aug                              15 May to 24 Nov
+crimson-clover             autumn-direct-sow  1 Aug to 10 Sep                              1 Apr'28 to 20 May'28
+dahlia                     indoor-sow         13 Mar to 17 Apr     26 May to 19 Jun        15 Jul to 15 Oct
+dahlia                     tubers             17 Apr to 8 May                              16 Jul to 15 Oct
+dahlia                     plants             26 May to 26 Jun                             15 Jul to 15 Oct
+dill                       direct-sow         17 Apr to 17 Jul                             6 Jun to 23 Oct
+dwarf-french-bean          indoor-sow         17 Apr to 19 Jun     26 May to 17 Jul        29 Jun to 5 Oct
+dwarf-french-bean          direct-sow         22 May to 3 Jul                              21 Jul to 15 Oct
+endive                     indoor-sow         8 May to 7 Aug       29 May to 4 Sep         17 Jul to 1 Dec
+endive                     direct-sow         29 May to 14 Aug                             7 Aug to 8 Dec
+florence-fennel            direct-sow         2 Jun to 17 Jul                              25 Aug to 18 Nov
+florence-fennel            indoor-sow         8 May to 10 Jul      2 Jun to 7 Aug          31 Jul to 11 Nov
+french-marigold            indoor-sow         27 Feb to 1 May      22 May to 19 Jun        5 Jun to 15 Oct
+french-marigold            plants             22 May to 3 Jul                              5 Jun to 15 Oct
+garlic                     autumn-sets        1 Oct to 10 Dec                              1 Jun'28 to 15 Jul'28
+garlic                     sets               1 Feb to 20 Mar                              15 Jul to 10 Sep
+globe-artichoke            indoor-sow         13 Feb to 3 Apr      22 May to 26 Jun        10 Jun'28 to 5 Sep'28
+globe-artichoke            plants             10 Apr to 19 Jun                             10 Jun'28 to 5 Sep'28
+gooseberry                 bare-root          1 Nov to 15 Mar'28                           5 Jun'29 to 5 Aug'29
+gooseberry                 plants             1 Oct to 30 Apr'28                           5 Jun'29 to 5 Aug'29
+grazing-rye                autumn-direct-sow  15 Aug to 10 Nov                             1 Mar'28 to 25 Apr'28
+greenhouse-cucumber        indoor-sow         24 Apr to 31 May     29 May to 3 Jul         10 Jul to 15 Oct
+greenhouse-cucumber        plants             29 May to 2 Jul                              10 Jul to 15 Oct
+jerusalem-artichoke        tubers             10 Feb to 30 Apr                             1 Nov to 10 Mar'28
+kale                       indoor-sow         20 Mar to 26 Jun     1 May to 7 Aug          1 Sep to 15 Apr'28
+kale                       direct-sow         3 Apr to 26 Jun      22 May to 14 Aug        1 Sep to 15 Apr'28
+kale                       plants             15 May to 7 Aug                              4 Jul to 13 May'28
+kohlrabi                   direct-sow         17 Apr to 31 Jul                             11 Jun to 14 Nov
+kohlrabi                   indoor-sow         20 Mar to 15 May     17 Apr to 19 Jun        21 May to 6 Sep
+kohlrabi                   plants             24 Apr to 26 Jun                             29 May to 10 Sep
+lambs-lettuce              direct-sow         23 Jul to 24 Sep                             24 Sep to 19 Apr'28
+lambs-lettuce              indoor-sow         30 Jul to 1 Oct      27 Aug to 29 Oct        1 Oct to 26 Apr'28
+leek                       direct-sow         6 Mar to 1 May       22 May to 17 Jul        23 Aug to 1 Mar'28
+leek                       indoor-sow         13 Feb to 17 Apr     17 Apr to 3 Jul         2 Aug to 23 Feb'28
+leek                       plants             15 May to 17 Jul                             2 Sep to 23 Mar'28
+lettuce-hearting           indoor-sow         27 Feb to 18 Jul     27 Mar to 21 Aug        8 May to 10 Nov
+lettuce-hearting           direct-sow         27 Mar to 28 Jul                             5 Jun to 17 Nov
+lettuce-hearting           autumn-indoor-sow  1 Sep to 10 Oct      6 Oct to 21 Nov         1 Apr'28 to 31 May'28
+lettuce-loose-leaf         direct-sow         27 Mar to 31 Jul                             11 May to 18 Nov
+lettuce-loose-leaf         indoor-sow         27 Feb to 31 Jul     27 Mar to 28 Aug        28 Apr to 3 Dec
+mangetout                  direct-sow         17 Mar to 19 Jun                             2 Jun to 23 Oct
+mangetout                  indoor-sow         13 Feb to 27 Mar     17 Mar to 24 Apr        24 May to 14 Aug
+marrow                     indoor-sow         14 Apr to 22 May     26 May to 19 Jun        21 Jul to 15 Oct
+marrow                     direct-sow         22 May to 12 Jun                             7 Aug to 15 Oct
+marrow                     plants             26 May to 19 Jun                             21 Jul to 15 Oct
+mint                       plants             15 Mar to 15 Oct                             14 May to 31 Oct
+mizuna                     direct-sow         17 Apr to 11 Sep                             15 May to 30 Dec
+mizuna                     indoor-sow         20 Mar to 4 Sep      10 Apr to 25 Sep        7 May to 7 Jan'28
+mustard                    direct-sow         15 May to 11 Sep                             14 Jun to 10 Nov
+nasturtium                 direct-sow         15 May to 12 Jun                             10 Jul to 15 Oct
+nasturtium                 indoor-sow         10 Apr to 15 May     22 May to 19 Jun        10 Jun to 15 Oct
+new-zealand-spinach        indoor-sow         10 Apr to 22 May     26 May to 26 Jun        21 Jun to 15 Oct
+new-zealand-spinach        direct-sow         22 May to 19 Jun                             31 Jul to 15 Oct
+onion                      sets               10 Mar to 17 Apr                             8 Jul to 24 Oct
+onion                      autumn-sets        15 Sep to 10 Nov                             1 Jun'28 to 31 Jul'28
+onion                      indoor-sow         16 Jan to 6 Mar      24 Mar to 1 May         22 Jul to 7 Nov
+onion                      direct-sow         13 Mar to 14 Apr                             10 Aug to 15 Nov
+oregano                    indoor-sow         27 Feb to 1 May      15 May to 10 Jul        14 Jul to 15 Oct
+oregano                    plants             15 Apr to 15 Jul                             14 Jun to 15 Oct
+outdoor-cucumber           indoor-sow         17 Apr to 22 May     29 May to 19 Jun        16 Jul to 15 Oct
+outdoor-cucumber           direct-sow         29 May to 12 Jun                             2 Aug to 15 Oct
+outdoor-cucumber           plants             29 May to 26 Jun                             16 Jul to 15 Oct
+pak-choi                   direct-sow         15 May to 20 Aug                             29 Jun to 10 Nov
+pak-choi                   indoor-sow         17 Apr to 7 Aug      15 May to 4 Sep         8 Jun to 2 Nov
+parsley                    indoor-sow         13 Feb to 15 May     10 Apr to 10 Jul        8 May to 10 Mar'28
+parsley                    direct-sow         3 Apr to 31 Jul                              26 Jun to 26 May'28
+parsley                    plants             17 Apr to 7 Aug                              10 Jul to 2 Jun'28
+parsnip                    direct-sow         13 Mar to 8 May                              20 Aug to 2 May'28
+pea                        direct-sow         17 Mar to 19 Jun                             9 Jun to 27 Oct
+pea                        indoor-sow         13 Feb to 27 Mar     17 Mar to 24 Apr        26 May to 14 Aug
+pea                        autumn-direct-sow  22 Oct to 19 Nov                             14 May'28 to 29 Jul'28
+pear                       bare-root          1 Nov to 10 Mar'28                           25 Aug'31 to 20 Oct'31
+pear                       plants             1 Oct to 15 Apr'28                           25 Aug'31 to 20 Oct'31
+perpetual-spinach          direct-sow         27 Mar to 31 Jul                             22 May to 2 Jun'28
+perpetual-spinach          indoor-sow         6 Mar to 17 Jul      10 Apr to 21 Aug        16 May to 2 Jun'28
+phacelia                   direct-sow         3 Apr to 11 Sep                              2 Jun to 10 Dec
+plum                       bare-root          1 Nov to 10 Mar'28                           1 Aug'31 to 30 Sep'31
+plum                       plants             15 Oct to 15 Apr'28                          1 Aug'31 to 30 Sep'31
+potato-first-early         tubers             20 Mar to 7 Apr                              12 Jun to 20 Aug
+potato-maincrop            tubers             14 Apr to 8 May                              18 Aug to 30 Oct
+potato-second-early        tubers             31 Mar to 24 Apr                             30 Jun to 18 Sep
+pumpkin                    indoor-sow         14 Apr to 19 May     26 May to 16 Jun        29 Aug to 15 Oct
+pumpkin                    direct-sow         22 May to 5 Jun                              14 Sep to 15 Oct
+pumpkin                    plants             26 May to 16 Jun                             29 Aug to 15 Oct
+purple-sprouting-broccoli  indoor-sow         10 Apr to 26 Jun     15 May to 7 Aug         15 Feb'28 to 30 Apr'28
+purple-sprouting-broccoli  direct-sow         3 Apr to 19 Jun      22 May to 14 Aug        15 Feb'28 to 30 Apr'28
+purple-sprouting-broccoli  plants             29 May to 7 Aug                              15 Feb'28 to 30 Apr'28
+radish                     direct-sow         13 Mar to 4 Sep                              10 Apr to 29 Oct
+red-cabbage                indoor-sow         13 Mar to 15 May     24 Apr to 26 Jun        31 Jul to 2 Jan'28
+red-cabbage                direct-sow         3 Apr to 15 May      22 May to 3 Jul         21 Aug to 2 Jan'28
+red-cabbage                plants             1 May to 26 Jun                              4 Aug to 20 Dec
+red-clover                 direct-sow         20 Mar to 14 Aug                             12 Jun to 12 Dec
+redcurrant                 bare-root          1 Nov to 15 Mar'28                           5 Jul'29 to 15 Aug'29
+redcurrant                 plants             1 Oct to 30 Apr'28                           5 Jul'29 to 15 Aug'29
+rhubarb                    crowns             1 Nov to 10 Mar'28                           15 Apr'29 to 31 Jul'29
+rhubarb                    plants             15 Sep to 30 Apr'28                          15 Apr'29 to 31 Jul'29
+rocket                     direct-sow         3 Apr to 4 Sep                               1 May to 16 Nov
+rosemary                   plants             1 Apr to 15 Jul                              15 Mar'28 to 15 Nov'28
+rosemary                   indoor-sow         6 Mar to 1 May       12 Jun to 21 Aug        15 Mar'28 to 15 Nov'28
+runner-bean                indoor-sow         17 Apr to 22 May     26 May to 26 Jun        8 Jul to 15 Oct
+runner-bean                direct-sow         19 May to 3 Jul                              7 Aug to 15 Oct
+sage                       indoor-sow         27 Feb to 1 May      22 May to 10 Jul        21 Jul to 15 Nov
+sage                       plants             1 Apr to 15 Jul                              31 May to 15 Nov
+shallot                    sets               13 Feb to 10 Apr                             10 Jul to 31 Aug
+shallot                    autumn-sets        15 Oct to 15 Dec                             20 Jun'28 to 25 Jul'28
+shallot                    indoor-sow         13 Feb to 3 Apr      7 Apr to 8 May          11 Aug to 2 Nov
+shallot                    direct-sow         20 Mar to 17 Apr                             2 Aug to 27 Oct
+spinach                    indoor-sow         13 Feb to 17 Apr     13 Mar to 15 May        17 Apr to 9 Aug
+spinach                    direct-sow         13 Mar to 14 Aug                             24 Apr to 12 Nov
+spinach                    autumn-direct-sow  27 Aug to 24 Sep                             1 Mar'28 to 15 May'28
+spring-cabbage             autumn-indoor-sow  23 Jul to 27 Aug     3 Sep to 22 Oct         1 Apr'28 to 15 Jun'28
+spring-cabbage             autumn-direct-sow  23 Jul to 20 Aug     10 Sep to 22 Oct        1 Apr'28 to 15 Jun'28
+spring-cabbage             autumn-plants      3 Sep to 20 Oct                              1 Apr'28 to 15 Jun'28
+spring-onion               direct-sow         17 Mar to 17 Jul                             22 May to 12 Nov
+spring-onion               indoor-sow         13 Feb to 17 Apr     20 Mar to 22 May        8 May to 28 Aug
+spring-onion               autumn-direct-sow  17 Aug to 17 Sep                             10 Mar'28 to 31 May'28
+strawberry                 autumn-plants      1 Aug to 30 Sep                              5 Jun'28 to 5 Aug'28
+strawberry                 plants             6 Mar to 1 May                               5 Jun to 5 Aug
+summer-cabbage             indoor-sow         20 Feb to 15 May     3 Apr to 3 Jul          10 Jun to 15 Nov
+summer-cabbage             direct-sow         27 Mar to 15 May     8 May to 3 Jul          15 Jul to 15 Nov
+summer-cabbage             plants             10 Apr to 3 Jul                              19 Jun to 6 Nov
+summer-raspberry           bare-root          1 Nov to 20 Mar'28                           22 Jun'29 to 5 Aug'29
+summer-raspberry           plants             1 Oct to 30 Apr'28                           22 Jun'29 to 5 Aug'29
+sunflower                  indoor-sow         10 Apr to 15 May     19 May to 12 Jun        6 Jul to 9 Oct
+sunflower                  direct-sow         15 May to 12 Jun                             7 Aug to 6 Nov
+swede                      direct-sow         1 May to 19 Jun                              8 Sep to 15 Mar'28
+swede                      indoor-sow         1 May to 12 Jun      29 May to 17 Jul        8 Sep to 11 Mar'28
+sweet-pea                  indoor-sow         13 Feb to 10 Apr     3 Apr to 15 May         1 Jun to 13 Oct
+sweet-pea                  direct-sow         3 Apr to 8 May                               26 Jun to 20 Oct
+sweet-pea                  autumn-indoor-sow  5 Oct to 19 Nov      14 Mar'28 to 28 Apr'28  1 Jun'28 to 15 Aug'28
+sweet-pepper               indoor-sow         6 Mar to 3 Apr       26 May to 16 Jun        4 Aug to 15 Oct
+sweet-pepper               plants             26 May to 18 Jun                             4 Aug to 15 Oct
+sweetcorn                  indoor-sow         17 Apr to 15 May     22 May to 12 Jun        1 Aug to 15 Oct
+sweetcorn                  direct-sow         22 May to 9 Jun                              25 Aug to 15 Oct
+thyme                      indoor-sow         6 Mar to 24 Apr      22 May to 10 Jul        21 Jul to 31 Oct
+thyme                      plants             1 Apr to 15 Jul                              31 May to 31 Oct
+tomato                     indoor-sow         24 Mar to 7 Apr      22 May to 5 Jun         21 Jul to 15 Oct
+tomato                     plants             22 May to 12 Jun                             21 Jul to 15 Oct
+tomato-greenhouse          indoor-sow         20 Mar to 14 Apr     22 May to 12 Jun        26 Jul to 15 Oct
+tomato-greenhouse          plants             22 May to 19 Jun                             26 Jul to 15 Oct
+turnip                     direct-sow         13 Mar to 14 Aug                             24 Apr to 13 Nov
+turnip                     indoor-sow         13 Feb to 20 Mar     13 Mar to 17 Apr        29 Apr to 14 Jul
+winter-cabbage             indoor-sow         3 Apr to 12 Jun      15 May to 31 Jul        1 Nov to 15 Mar'28
+winter-cabbage             direct-sow         10 Apr to 5 Jun      29 May to 31 Jul        1 Nov to 15 Mar'28
+winter-cabbage             plants             29 May to 31 Jul                             1 Nov to 15 Mar'28
+winter-cauliflower         indoor-sow         8 May to 19 Jun      19 Jun to 31 Jul        15 Mar'28 to 20 May'28
+winter-cauliflower         direct-sow         1 May to 12 Jun      19 Jun to 31 Jul        15 Mar'28 to 20 May'28
+winter-cauliflower         plants             19 Jun to 31 Jul                             15 Mar'28 to 20 May'28
+winter-field-bean          autumn-direct-sow  10 Sep to 15 Nov                             20 Feb'28 to 20 Apr'28
+winter-purslane            direct-sow         23 Jul to 10 Sep                             17 Sep to 11 May'28
+winter-purslane            indoor-sow         30 Jul to 17 Sep     27 Aug to 22 Oct        24 Sep to 21 May'28
+winter-radish              direct-sow         26 Jun to 14 Aug                             25 Aug to 6 Jan'28
+winter-squash              indoor-sow         14 Apr to 19 May     26 May to 16 Jun        29 Aug to 15 Oct
+winter-squash              direct-sow         22 May to 5 Jun                              14 Sep to 15 Oct
+winter-squash              plants             26 May to 16 Jun                             29 Aug to 15 Oct
+winter-tares               autumn-direct-sow  15 Jul to 25 Sep                             10 Mar'28 to 30 Apr'28
+winter-tares               direct-sow         20 Mar to 31 Jul                             22 May to 29 Oct
+zinnia                     indoor-sow         24 Apr to 22 May     29 May to 26 Jun        13 Jul to 15 Oct
+zinnia                     direct-sow         29 May to 12 Jun                             17 Aug to 15 Oct
 
 Varieties with their own timing, for the first method of each crop.
 
-Crop                       Variety                 Harvest begins          First to last harvest
-apple                      Discovery               15 Aug'30 to 15 Aug'30  15 Aug'30 to 10 Sep'30
-apple                      James Grieve            1 Sep'30 to 1 Sep'30    1 Sep'30 to 25 Sep'30
-apple                      Egremont Russet         20 Sep'30 to 20 Sep'30  20 Sep'30 to 15 Oct'30
-apple                      Sunset                  20 Sep'30 to 20 Sep'30  20 Sep'30 to 15 Oct'30
-apple                      Bramley's Seedling      1 Oct'30 to 1 Oct'30    1 Oct'30 to 31 Oct'30
-apple                      Fiesta                  1 Oct'30 to 1 Oct'30    1 Oct'30 to 28 Oct'30
-broad-bean                 Witkiem Manita          22 May to 13 Aug        22 May to 10 Sep
-carrot                     Adelaide                14 Jun to 10 Oct        14 Jun to 9 Dec
-carrot                     Nantes 2                19 Jun to 15 Oct        19 Jun to 14 Dec
-carrot                     Autumn King 2           19 Jul to 24 Nov        19 Jul to 23 Jan'28
-leek                       Musselburgh             22 Sep to 6 Jan'28      22 Sep to 5 May'28
-leek                       Oarsman                 12 Sep to 27 Dec        12 Sep to 25 Apr'28
-leek                       Stamford                3 Aug to 7 Nov          3 Aug to 6 Mar'28
-leek                       Krypton                 12 Sep to 17 Dec        12 Sep to 15 Apr'28
-leek                       Bandit                  12 Oct to 5 Feb'28      12 Oct to 4 Jun'28
-lettuce-hearting           Little Gem              28 Apr to 12 Oct        28 Apr to 26 Oct
-onion                      Centurion               28 Jun to 9 Sep         28 Jun to 9 Oct
-plum                       Victoria                15 Aug'31 to 15 Aug'31  15 Aug'31 to 10 Sep'31
-plum                       Czar                    28 Jul'31 to 28 Jul'31  28 Jul'31 to 20 Aug'31
-plum                       Opal                    25 Jul'31 to 25 Jul'31  25 Jul'31 to 15 Aug'31
-plum                       Marjorie's Seedling     15 Sep'31 to 15 Sep'31  15 Sep'31 to 8 Oct'31
-plum                       Oullins Gage            10 Aug'31 to 10 Aug'31  10 Aug'31 to 31 Aug'31
-plum                       Cambridge Gage          25 Aug'31 to 25 Aug'31  25 Aug'31 to 15 Sep'31
-purple-sprouting-broccoli  Claret                  1 Apr'28 to 1 Apr'28    1 Apr'28 to 15 May'28
-purple-sprouting-broccoli  Rudolph                 15 Nov to 15 Nov        15 Nov to 28 Feb'28
-purple-sprouting-broccoli  Cardinal                25 Mar'28 to 25 Mar'28  25 Mar'28 to 15 May'28
-purple-sprouting-broccoli  Early Purple Sprouting  1 Mar'28 to 1 Mar'28    1 Mar'28 to 5 May'28
-purple-sprouting-broccoli  White Eye               10 Feb'28 to 10 Feb'28  10 Feb'28 to 10 Apr'28
-rhubarb                    Timperley Early         15 Mar'29 to 15 Mar'29  15 Mar'29 to 15 Jul'29
-strawberry                 Honeoye                 1 Jun'28 to 1 Jun'28    1 Jun'28 to 25 Jun'28
-strawberry                 Cambridge Favourite     12 Jun'28 to 12 Jun'28  12 Jun'28 to 8 Jul'28
-strawberry                 Hapil                   8 Jun'28 to 8 Jun'28    8 Jun'28 to 2 Jul'28
-strawberry                 Florence                25 Jun'28 to 25 Jun'28  25 Jun'28 to 25 Jul'28
-strawberry                 Symphony                22 Jun'28 to 22 Jun'28  22 Jun'28 to 22 Jul'28
-strawberry                 Finesse                 15 Jun'28 to 15 Jun'28  15 Jun'28 to 30 Sep'28
-sweetcorn                  Swift                   26 Jul to 17 Sep        26 Jul to 8 Oct
-sweetcorn                  Earlibird               26 Jul to 20 Sep        26 Jul to 11 Oct
+Crop                       Variety                    Harvest begins          First to last harvest
+apple                      Discovery                  15 Aug'30 to 10 Sep'30  15 Aug'30 to 10 Sep'30
+apple                      James Grieve               1 Sep'30 to 25 Sep'30   1 Sep'30 to 25 Sep'30
+apple                      Egremont Russet            20 Sep'30 to 15 Oct'30  20 Sep'30 to 15 Oct'30
+apple                      Sunset                     20 Sep'30 to 15 Oct'30  20 Sep'30 to 15 Oct'30
+apple                      Bramley's Seedling         1 Oct'30 to 31 Oct'30   1 Oct'30 to 31 Oct'30
+apple                      Fiesta                     1 Oct'30 to 28 Oct'30   1 Oct'30 to 28 Oct'30
+apple                      Grenadier                  10 Aug'30 to 1 Sep'30   10 Aug'30 to 1 Sep'30
+apple                      Katy                       1 Sep'30 to 20 Sep'30   1 Sep'30 to 20 Sep'30
+apple                      Worcester Pearmain         1 Sep'30 to 25 Sep'30   1 Sep'30 to 25 Sep'30
+apple                      Charles Ross               10 Sep'30 to 1 Oct'30   10 Sep'30 to 1 Oct'30
+apple                      Greensleeves               10 Sep'30 to 1 Oct'30   10 Sep'30 to 1 Oct'30
+apple                      Lord Lambourne             10 Sep'30 to 1 Oct'30   10 Sep'30 to 1 Oct'30
+apple                      Cox's Orange Pippin        20 Sep'30 to 10 Oct'30  20 Sep'30 to 10 Oct'30
+apple                      Blenheim Orange            20 Sep'30 to 10 Oct'30  20 Sep'30 to 10 Oct'30
+apple                      Red Windsor                20 Sep'30 to 10 Oct'30  20 Sep'30 to 10 Oct'30
+apple                      Red Falstaff               1 Oct'30 to 20 Oct'30   1 Oct'30 to 20 Oct'30
+apple                      Ashmead's Kernel           1 Oct'30 to 25 Oct'30   1 Oct'30 to 25 Oct'30
+apple                      Spartan                    1 Oct'30 to 20 Oct'30   1 Oct'30 to 20 Oct'30
+apple                      Howgate Wonder             1 Oct'30 to 25 Oct'30   1 Oct'30 to 25 Oct'30
+apple                      Jonagold                   10 Oct'30 to 31 Oct'30  10 Oct'30 to 31 Oct'30
+apple                      Pixie                      10 Oct'30 to 31 Oct'30  10 Oct'30 to 31 Oct'30
+apple                      Braeburn                   20 Oct'30 to 10 Nov'30  20 Oct'30 to 10 Nov'30
+asparagus                  Gijnlim                    15 Apr'29 to 10 Jun'29  15 Apr'29 to 10 Jun'29
+asparagus                  Ariane                     15 Apr'29 to 10 Jun'29  15 Apr'29 to 10 Jun'29
+asparagus                  Backlim                    25 Apr'29 to 21 Jun'29  25 Apr'29 to 21 Jun'29
+asparagus                  Guelph Millennium          28 Apr'29 to 21 Jun'29  28 Apr'29 to 21 Jun'29
+asparagus                  Connover's Colossal        20 Apr'29 to 15 Jun'29  20 Apr'29 to 15 Jun'29
+aubergine                  Moneymaker                 4 Aug to 24 Sep         4 Aug to 15 Oct
+aubergine                  Kaberi                     2 Aug to 22 Sep         2 Aug to 15 Oct
+aubergine                  Clara                      4 Aug to 24 Sep         4 Aug to 15 Oct
+autumn-raspberry           Polka                      1 Aug'28 to 5 Oct'28    1 Aug'28 to 5 Oct'28
+autumn-raspberry           Joan J                     5 Aug'28 to 10 Oct'28   5 Aug'28 to 10 Oct'28
+autumn-raspberry           Autumn Bliss               10 Aug'28 to 10 Oct'28  10 Aug'28 to 10 Oct'28
+autumn-raspberry           Himbo Top                  10 Aug'28 to 15 Oct'28  10 Aug'28 to 15 Oct'28
+autumn-raspberry           Autumn Treasure            18 Aug'28 to 20 Oct'28  18 Aug'28 to 20 Oct'28
+autumn-raspberry           All Gold                   15 Aug'28 to 20 Oct'28  15 Aug'28 to 20 Oct'28
+blackberry                 Loch Tay                   12 Jul'29 to 20 Aug'29  12 Jul'29 to 20 Aug'29
+blackberry                 Karaka Black               12 Jul'29 to 31 Aug'29  12 Jul'29 to 31 Aug'29
+blackberry                 Loch Ness                  5 Aug'29 to 25 Sep'29   5 Aug'29 to 25 Sep'29
+blackberry                 Oregon Thornless           20 Aug'29 to 5 Oct'29   20 Aug'29 to 5 Oct'29
+blackberry                 Loganberry                 5 Jul'29 to 20 Aug'29   5 Jul'29 to 20 Aug'29
+blackberry                 Tayberry                   30 Jun'29 to 10 Aug'29  30 Jun'29 to 10 Aug'29
+blackcurrant               Ben Connan                 28 Jun'29 to 18 Jul'29  28 Jun'29 to 18 Jul'29
+blackcurrant               Big Ben                    1 Jul'29 to 22 Jul'29   1 Jul'29 to 22 Jul'29
+blackcurrant               Ebony                      5 Jul'29 to 28 Jul'29   5 Jul'29 to 28 Jul'29
+blackcurrant               Ben Sarek                  10 Jul'29 to 1 Aug'29   10 Jul'29 to 1 Aug'29
+blackcurrant               Ben Hope                   15 Jul'29 to 8 Aug'29   15 Jul'29 to 8 Aug'29
+blueberry                  Duke                       8 Jul'28 to 5 Aug'28    8 Jul'28 to 5 Aug'28
+blueberry                  Spartan                    15 Jul'28 to 12 Aug'28  15 Jul'28 to 12 Aug'28
+blueberry                  Bluecrop                   20 Jul'28 to 25 Aug'28  20 Jul'28 to 25 Aug'28
+blueberry                  Brigitta                   5 Aug'28 to 10 Sep'28   5 Aug'28 to 10 Sep'28
+blueberry                  Chandler                   5 Aug'28 to 20 Sep'28   5 Aug'28 to 20 Sep'28
+blueberry                  Ozarkblue                  12 Aug'28 to 25 Sep'28  12 Aug'28 to 25 Sep'28
+broad-bean                 Witkiem Manita             22 May to 13 Aug        22 May to 10 Sep
+brussels-sprouts           Crispus                    15 Sep to 22 Sep        15 Sep to 30 Nov
+brussels-sprouts           Maximus                    15 Sep to 22 Sep        15 Sep to 30 Nov
+brussels-sprouts           Brigitte                   1 Oct to 8 Oct          1 Oct to 31 Dec
+brussels-sprouts           Long Island                1 Nov to 8 Nov          1 Nov to 31 Jan'28
+brussels-sprouts           Brendan                    1 Dec to 8 Dec          1 Dec to 28 Feb'28
+brussels-sprouts           Trafalgar                  1 Dec to 8 Dec          1 Dec to 15 Mar'28
+brussels-sprouts           Red Bull                   1 Dec to 8 Dec          1 Dec to 28 Feb'28
+brussels-sprouts           Flower Sprout              15 Oct to 22 Oct        15 Oct to 31 Dec
+calabrese                  Green Magic                28 May to 17 Aug        28 May to 1 Oct
+calabrese                  Ironman                    17 Jun to 27 Aug        17 Jun to 11 Oct
+calabrese                  Marathon                   12 Jun to 1 Sep         12 Jun to 16 Oct
+calabrese                  Monclano                   12 Jun to 22 Aug        12 Jun to 6 Oct
+carrot                     Adelaide                   14 Jun to 10 Oct        14 Jun to 9 Dec
+carrot                     Nantes 2                   19 Jun to 15 Oct        19 Jun to 14 Dec
+carrot                     Autumn King 2              19 Jul to 24 Nov        19 Jul to 23 Jan'28
+cauliflower                All The Year Round         7 Jul to 4 Nov          7 Jul to 18 Nov
+cauliflower                Snowball                   22 Jun to 15 Oct        22 Jun to 29 Oct
+cauliflower                Candid Charm               17 Jun to 10 Oct        17 Jun to 24 Oct
+cauliflower                Clapton                    7 Jul to 9 Nov          7 Jul to 23 Nov
+cauliflower                Graffiti                   27 Jun to 25 Oct        27 Jun to 8 Nov
+cauliflower                Romanesco                  27 Jun to 4 Nov         27 Jun to 18 Nov
+cauliflower                Autumn Giant               16 Aug to 19 Dec        16 Aug to 2 Jan'28
+celeriac                   Prinz                      10 Sep to 11 Nov        10 Sep to 10 Mar'28
+celeriac                   Asterix                    10 Sep to 11 Nov        10 Sep to 10 Mar'28
+celeriac                   Ibis                       10 Sep to 11 Nov        10 Sep to 10 Mar'28
+celeriac                   Giant Prague               22 Sep to 26 Nov        22 Sep to 25 Mar'28
+celery                     Tango                      7 Aug to 2 Oct          7 Aug to 16 Nov
+celery                     Golden Self Blanching      7 Aug to 2 Oct          7 Aug to 16 Nov
+celery                     Tall Utah 52/70            22 Aug to 22 Oct        22 Aug to 6 Dec
+celery                     Mammoth Pink               21 Sep to 26 Nov        21 Sep to 10 Jan'28
+cherry                     Sunburst                   5 Jul'31 to 25 Jul'31   5 Jul'31 to 25 Jul'31
+cherry                     Summer Sun                 8 Jul'31 to 28 Jul'31   8 Jul'31 to 28 Jul'31
+cherry                     Stella                     12 Jul'31 to 1 Aug'31   12 Jul'31 to 1 Aug'31
+cherry                     Kordia                     15 Jul'31 to 5 Aug'31   15 Jul'31 to 5 Aug'31
+cherry                     Lapins                     18 Jul'31 to 8 Aug'31   18 Jul'31 to 8 Aug'31
+cherry                     Sweetheart                 1 Aug'31 to 25 Aug'31   1 Aug'31 to 25 Aug'31
+cherry                     Morello                    25 Jul'31 to 31 Aug'31  25 Jul'31 to 31 Aug'31
+chicory                    Rossa di Verona            27 Aug to 19 Nov        27 Aug to 31 Dec
+chicory                    Rossa di Treviso           27 Aug to 19 Nov        27 Aug to 31 Dec
+chicory                    Variegata di Castelfranco  27 Aug to 19 Nov        27 Aug to 31 Dec
+chicory                    Witloof                    26 Oct to 25 Jan'28     26 Oct to 7 Mar'28
+chilli                     Apache                     4 Aug to 24 Sep         4 Aug to 15 Oct
+chilli                     Hungarian Hot Wax          30 Jul to 19 Sep        30 Jul to 15 Oct
+chilli                     Padron                     25 Jul to 14 Sep        25 Jul to 15 Oct
+chilli                     Scotch Bonnet Red          3 Sep to 15 Oct         3 Sep to 15 Oct
+chinese-cabbage            Yuki                       7 Sep to 18 Nov         7 Sep to 9 Dec
+climbing-french-bean       Cobra                      7 Jul to 30 Aug         7 Jul to 15 Oct
+climbing-french-bean       Blue Lake                  9 Jul to 4 Sep          9 Jul to 15 Oct
+climbing-french-bean       Hunter                     9 Jul to 4 Sep          9 Jul to 15 Oct
+climbing-french-bean       Algarve                    7 Jul to 1 Sep          7 Jul to 15 Oct
+climbing-french-bean       Golden Gate                9 Jul to 4 Sep          9 Jul to 15 Oct
+climbing-french-bean       Cosse Violette             9 Jul to 4 Sep          9 Jul to 15 Oct
+climbing-french-bean       Lingua di Fuoco            17 Jul to 14 Sep        17 Jul to 15 Oct
+dwarf-french-bean          Safari                     2 Jul to 11 Sep         2 Jul to 5 Oct
+dwarf-french-bean          Boston                     29 Jun to 9 Sep         29 Jun to 3 Oct
+dwarf-french-bean          Sprite                     29 Jun to 9 Sep         29 Jun to 3 Oct
+dwarf-french-bean          Stanley                    1 Jul to 11 Sep         1 Jul to 5 Oct
+dwarf-french-bean          Tendergreen                29 Jun to 9 Sep         29 Jun to 3 Oct
+dwarf-french-bean          The Prince                 25 Jun to 5 Sep         25 Jun to 29 Sep
+dwarf-french-bean          Purple Teepee              29 Jun to 11 Sep        29 Jun to 5 Oct
+florence-fennel            Rondo                      19 Aug to 25 Oct        19 Aug to 8 Nov
+florence-fennel            Romanesco                  5 Sep to 14 Nov         5 Sep to 28 Nov
+florence-fennel            Sweet Florence             31 Aug to 9 Nov         31 Aug to 23 Nov
+gooseberry                 Invicta                    1 Jun'29 to 25 Jul'29   1 Jun'29 to 25 Jul'29
+gooseberry                 Careless                   1 Jun'29 to 20 Jul'29   1 Jun'29 to 20 Jul'29
+gooseberry                 Greenfinch                 5 Jun'29 to 20 Jul'29   5 Jun'29 to 20 Jul'29
+gooseberry                 Hinnonmäki Röd             10 Jun'29 to 1 Aug'29   10 Jun'29 to 1 Aug'29
+gooseberry                 Leveller                   10 Jun'29 to 5 Aug'29   10 Jun'29 to 5 Aug'29
+gooseberry                 Captivator                 15 Jun'29 to 10 Aug'29  15 Jun'29 to 10 Aug'29
+kale                       Winterbor                  1 Oct to 8 Oct          1 Oct to 15 Mar'28
+kale                       Cottager's Kale            1 Oct to 13 Oct         1 Oct to 30 Apr'28
+kohlrabi                   Kolibri                    16 Jun to 24 Oct        16 Jun to 14 Nov
+kohlrabi                   Korist                     11 Jun to 14 Oct        11 Jun to 4 Nov
+kohlrabi                   Kossak                     1 Jul to 18 Nov         1 Jul to 9 Dec
+kohlrabi                   Superschmelz               5 Aug to 28 Dec         5 Aug to 18 Jan'28
+kohlrabi                   Purple Delicacy            21 Jun to 29 Oct        21 Jun to 19 Nov
+leek                       Musselburgh                22 Sep to 6 Jan'28      22 Sep to 5 Apr'28
+leek                       Oarsman                    12 Sep to 27 Dec        12 Sep to 26 Mar'28
+leek                       Stamford                   3 Aug to 7 Nov          3 Aug to 5 Feb'28
+leek                       Krypton                    22 Oct to 26 Jan'28     22 Oct to 25 Apr'28
+leek                       Bandit                     12 Oct to 5 Feb'28      12 Oct to 5 May'28
+lettuce-hearting           Little Gem                 28 Apr to 9 Oct         28 Apr to 23 Oct
+mangetout                  Oregon Sugar Pod           2 Jun to 25 Sep         2 Jun to 19 Oct
+mangetout                  Delikata                   2 Jun to 25 Sep         2 Jun to 19 Oct
+mangetout                  Norli                      30 May to 22 Sep        30 May to 16 Oct
+mangetout                  Carouby de Maussane        9 Jun to 2 Oct          9 Jun to 26 Oct
+mangetout                  Sugar Ann                  30 May to 22 Sep        30 May to 16 Oct
+mangetout                  Delikett                   5 Jun to 27 Sep         5 Jun to 21 Oct
+mangetout                  Cascadia                   3 Jun to 25 Sep         3 Jun to 19 Oct
+mangetout                  Nairobi                    5 Jun to 27 Sep         5 Jun to 21 Oct
+marrow                     Long Green Bush            25 Jul to 7 Sep         25 Jul to 15 Oct
+marrow                     Vegetable Spaghetti        18 Aug to 2 Oct         18 Aug to 15 Oct
+onion                      Centurion                  28 Jun to 9 Sep         28 Jun to 9 Oct
+outdoor-cucumber           Crystal Lemon              23 Jul to 2 Sep         23 Jul to 15 Oct
+outdoor-cucumber           Lili                       13 Jul to 22 Aug        13 Jul to 11 Oct
+outdoor-cucumber           National                   13 Jul to 20 Aug        13 Jul to 9 Oct
+pak-choi                   Joi Choi                   29 Jun to 19 Oct        29 Jun to 31 Oct
+pak-choi                   Canton Dwarf               24 Jun to 19 Oct        24 Jun to 31 Oct
+pea                        Kelvedon Wonder            9 Jun to 22 Sep         9 Jun to 10 Oct
+pea                        Meteor                     9 Jun to 22 Sep         9 Jun to 10 Oct
+pea                        Douce Provence             9 Jun to 25 Sep         9 Jun to 13 Oct
+pea                        Early Onward               11 Jun to 27 Sep        11 Jun to 15 Oct
+pea                        Jaguar                     16 Jun to 29 Sep        16 Jun to 17 Oct
+pea                        Hurst Green Shaft          20 Jun to 5 Oct         20 Jun to 23 Oct
+pea                        Ambassador                 23 Jun to 9 Oct         23 Jun to 27 Oct
+pea                        Terrain                    23 Jun to 9 Oct         23 Jun to 27 Oct
+pea                        Alderman                   25 Jun to 13 Oct        25 Jun to 31 Oct
+pear                       Beth                       25 Aug'31 to 12 Sep'31  25 Aug'31 to 12 Sep'31
+pear                       Williams' Bon Chrétien     1 Sep'31 to 18 Sep'31   1 Sep'31 to 18 Sep'31
+pear                       Beurré Hardy               12 Sep'31 to 1 Oct'31   12 Sep'31 to 1 Oct'31
+pear                       Concorde                   20 Sep'31 to 10 Oct'31  20 Sep'31 to 10 Oct'31
+pear                       Conference                 20 Sep'31 to 12 Oct'31  20 Sep'31 to 12 Oct'31
+pear                       Doyenné du Comice          1 Oct'31 to 20 Oct'31   1 Oct'31 to 20 Oct'31
+perpetual-spinach          Erbette                    16 May to 9 Oct         16 May to 26 May'28
+plum                       Victoria                   15 Aug'31 to 10 Sep'31  15 Aug'31 to 10 Sep'31
+plum                       Czar                       28 Jul'31 to 20 Aug'31  28 Jul'31 to 20 Aug'31
+plum                       Opal                       25 Jul'31 to 15 Aug'31  25 Jul'31 to 15 Aug'31
+plum                       Marjorie's Seedling        15 Sep'31 to 8 Oct'31   15 Sep'31 to 8 Oct'31
+plum                       Oullins Gage               10 Aug'31 to 31 Aug'31  10 Aug'31 to 31 Aug'31
+plum                       Cambridge Gage             25 Aug'31 to 15 Sep'31  25 Aug'31 to 15 Sep'31
+plum                       Blue Tit                   10 Aug'31 to 31 Aug'31  10 Aug'31 to 31 Aug'31
+plum                       Avalon                     20 Aug'31 to 10 Sep'31  20 Aug'31 to 10 Sep'31
+plum                       Jubilee                    20 Aug'31 to 15 Sep'31  20 Aug'31 to 15 Sep'31
+plum                       Imperial Gage              20 Aug'31 to 10 Sep'31  20 Aug'31 to 10 Sep'31
+plum                       Old Green Gage             15 Aug'31 to 5 Sep'31   15 Aug'31 to 5 Sep'31
+plum                       Warwickshire Drooper       1 Sep'31 to 25 Sep'31   1 Sep'31 to 25 Sep'31
+plum                       Farleigh Damson            10 Sep'31 to 1 Oct'31   10 Sep'31 to 1 Oct'31
+plum                       Shropshire Prune           10 Sep'31 to 5 Oct'31   10 Sep'31 to 5 Oct'31
+plum                       Merryweather Damson        20 Sep'31 to 10 Oct'31  20 Sep'31 to 10 Oct'31
+potato-maincrop            Cara                       27 Aug to 16 Oct        27 Aug to 6 Nov
+potato-maincrop            Sarpo Mira                 25 Aug to 16 Oct        25 Aug to 6 Nov
+potato-maincrop            Pink Fir Apple             1 Sep to 16 Oct         1 Sep to 6 Nov
+potato-second-early        Lady Christl               23 Jun to 7 Aug         23 Jun to 11 Sep
+pumpkin                    Racer                      22 Aug to 4 Oct         22 Aug to 15 Oct
+pumpkin                    Jack Be Little             22 Aug to 4 Oct         22 Aug to 15 Oct
+pumpkin                    Hundredweight              8 Sep to 15 Oct         8 Sep to 15 Oct
+pumpkin                    Atlantic Giant             15 Sep to 15 Oct        15 Sep to 15 Oct
+purple-sprouting-broccoli  Claret                     1 Apr'28 to 8 Apr'28    1 Apr'28 to 15 May'28
+purple-sprouting-broccoli  Rudolph                    15 Nov to 9 Jan'28      15 Nov to 28 Feb'28
+purple-sprouting-broccoli  Cardinal                   25 Mar'28 to 1 Apr'28   25 Mar'28 to 15 May'28
+purple-sprouting-broccoli  Early Purple Sprouting     1 Mar'28 to 16 Mar'28   1 Mar'28 to 5 May'28
+purple-sprouting-broccoli  White Eye                  10 Feb'28 to 20 Feb'28  10 Feb'28 to 10 Apr'28
+red-cabbage                Red Drumhead               10 Aug to 1 Dec         10 Aug to 12 Jan'28
+red-cabbage                Red Lodero                 31 Jul to 21 Nov        31 Jul to 2 Jan'28
+redcurrant                 Jonkheer van Tets          28 Jun'29 to 18 Jul'29  28 Jun'29 to 18 Jul'29
+redcurrant                 Stanza                     12 Jul'29 to 5 Aug'29   12 Jul'29 to 5 Aug'29
+redcurrant                 Red Lake                   20 Jul'29 to 12 Aug'29  20 Jul'29 to 12 Aug'29
+redcurrant                 Rovada                     22 Jul'29 to 22 Aug'29  22 Jul'29 to 22 Aug'29
+redcurrant                 White Grape                10 Jul'29 to 5 Aug'29   10 Jul'29 to 5 Aug'29
+redcurrant                 Blanka                     20 Jul'29 to 15 Aug'29  20 Jul'29 to 15 Aug'29
+rhubarb                    Timperley Early            15 Mar'29 to 15 Jul'29  15 Mar'29 to 15 Jul'29
+rocket                     Wild Rocket                23 May to 18 Nov        23 May to 16 Dec
+spring-cabbage             April                      20 Mar'28 to 27 Mar'28  20 Mar'28 to 20 May'28
+spring-cabbage             Wheelers Imperial          20 Mar'28 to 1 Apr'28   20 Mar'28 to 31 May'28
+spring-cabbage             Spring Hero                1 May'28 to 8 May'28    1 May'28 to 30 Jun'28
+spring-onion               Ishikura                   26 May to 23 Oct        26 May to 20 Nov
+spring-onion               Photon                     22 May to 15 Oct        22 May to 12 Nov
+spring-onion               Lilia                      22 May to 17 Oct        22 May to 14 Nov
+strawberry                 Honeoye                    1 Jun'28 to 25 Jun'28   1 Jun'28 to 25 Jun'28
+strawberry                 Cambridge Favourite        12 Jun'28 to 8 Jul'28   12 Jun'28 to 8 Jul'28
+strawberry                 Hapil                      8 Jun'28 to 2 Jul'28    8 Jun'28 to 2 Jul'28
+strawberry                 Florence                   25 Jun'28 to 25 Jul'28  25 Jun'28 to 25 Jul'28
+strawberry                 Symphony                   22 Jun'28 to 22 Jul'28  22 Jun'28 to 22 Jul'28
+strawberry                 Finesse                    15 Jun'28 to 30 Sep'28  15 Jun'28 to 30 Sep'28
+summer-cabbage             Hispi                      31 May to 30 Sep        31 May to 21 Oct
+summer-cabbage             Greyhound                  5 Jun to 5 Oct          5 Jun to 26 Oct
+summer-cabbage             Golden Acre                15 Jun to 20 Oct        15 Jun to 10 Nov
+summer-cabbage             Regency                    10 Jun to 10 Oct        10 Jun to 31 Oct
+summer-cabbage             Caraflex                   10 Jun to 10 Oct        10 Jun to 31 Oct
+summer-cabbage             Stonehead                  20 Jun to 20 Oct        20 Jun to 10 Nov
+summer-cabbage             Kilastor                   30 Jul to 14 Dec        30 Jul to 4 Jan'28
+summer-raspberry           Malling Minerva            15 Jun'29 to 12 Jul'29  15 Jun'29 to 12 Jul'29
+summer-raspberry           Glen Ample                 28 Jun'29 to 28 Jul'29  28 Jun'29 to 28 Jul'29
+summer-raspberry           Malling Jewel              25 Jun'29 to 22 Jul'29  25 Jun'29 to 22 Jul'29
+summer-raspberry           Tulameen                   1 Jul'29 to 8 Aug'29    1 Jul'29 to 8 Aug'29
+summer-raspberry           Malling Admiral            5 Jul'29 to 5 Aug'29    5 Jul'29 to 5 Aug'29
+summer-raspberry           Glen Magna                 8 Jul'29 to 10 Aug'29   8 Jul'29 to 10 Aug'29
+summer-raspberry           Octavia                    15 Jul'29 to 15 Aug'29  15 Jul'29 to 15 Aug'29
+summer-raspberry           Glen Coe                   25 Jun'29 to 25 Jul'29  25 Jun'29 to 25 Jul'29
+sweet-pepper               Snackbite                  30 Jul to 19 Sep        30 Jul to 15 Oct
+sweet-pepper               Friggitello                25 Jul to 14 Sep        25 Jul to 15 Oct
+sweetcorn                  Swift                      27 Jul to 17 Sep        27 Jul to 8 Oct
+sweetcorn                  Earlibird                  27 Jul to 20 Sep        27 Jul to 11 Oct
+tomato-greenhouse          Sungold                    19 Jul to 31 Aug        19 Jul to 15 Oct
+tomato-greenhouse          Gardener's Delight         23 Jul to 5 Sep         23 Jul to 15 Oct
+tomato-greenhouse          Moneymaker                 29 Jul to 12 Sep        29 Jul to 15 Oct
+tomato-greenhouse          Ailsa Craig                27 Jul to 10 Sep        27 Jul to 15 Oct
+tomato-greenhouse          Alicante                   27 Jul to 10 Sep        27 Jul to 15 Oct
+tomato-greenhouse          Black Krim                 4 Aug to 18 Sep         4 Aug to 15 Oct
+tomato-greenhouse          Marmande                   4 Aug to 18 Sep         4 Aug to 15 Oct
+tomato-greenhouse          Big Daddy                  6 Aug to 20 Sep         6 Aug to 15 Oct
+turnip                     Tokyo Cross                17 Apr to 3 Oct         17 Apr to 24 Oct
+turnip                     Oasis                      24 Apr to 13 Oct        24 Apr to 3 Nov
+turnip                     Snowball                   24 Apr to 13 Oct        24 Apr to 3 Nov
+turnip                     Milan Purple Top           24 Apr to 13 Oct        24 Apr to 3 Nov
+turnip                     Sweetbell                  27 Apr to 13 Oct        27 Apr to 3 Nov
+turnip                     Golden Ball                17 May to 7 Nov         17 May to 28 Nov
+winter-cabbage             Tundra                     1 Nov to 2 Dec          1 Nov to 31 Mar'28
+winter-cabbage             January King               1 Dec to 8 Dec          1 Dec to 31 Mar'28
+winter-cabbage             Holland Late Winter        15 Oct to 22 Oct        15 Oct to 31 Jan'28
+winter-cauliflower         Triomphant                 10 Dec to 20 Jan'28     10 Dec to 10 Feb'28
+winter-cauliflower         Aalsmeer                   10 Apr'28 to 10 May'28  10 Apr'28 to 31 May'28
+winter-radish              Mooli                      21 Aug to 7 Nov         21 Aug to 22 Dec
+winter-radish              Black Spanish Round        9 Sep to 2 Dec          9 Sep to 16 Jan'28
+winter-radish              China Rose                 4 Sep to 27 Nov         4 Sep to 11 Jan'28
+winter-squash              Uchiki Kuri                22 Aug to 6 Oct         22 Aug to 15 Oct
+winter-squash              Crown Prince               8 Sep to 15 Oct         8 Sep to 15 Oct
+winter-squash              Hunter                     29 Aug to 12 Oct        29 Aug to 15 Oct
+winter-squash              Harrier                    29 Aug to 12 Oct        29 Aug to 15 Oct
+winter-squash              Autumn Crown               29 Aug to 12 Oct        29 Aug to 15 Oct
+winter-squash              Honey Bear                 18 Aug to 29 Sep        18 Aug to 15 Oct
+winter-squash              Sweet Dumpling             24 Aug to 6 Oct         24 Aug to 15 Oct
+winter-squash              Harlequin                  24 Aug to 6 Oct         24 Aug to 15 Oct
+winter-squash              Sunshine                   29 Aug to 12 Oct        29 Aug to 15 Oct
+winter-squash              Turk's Turban              3 Sep to 15 Oct         3 Sep to 15 Oct
 
 Care jobs.
 
-Crop                       Method             Job                                When
-beetroot                   direct-sow         Thin the seedlings                 24 Apr to 14 Aug
-broad-bean                 direct-sow         Stake and string the rows          17 Apr to 11 Jul
-broad-bean                 direct-sow         Pinch out the tips                 12 May to 5 Aug
-broad-bean                 indoor-sow         Stake and string the rows          30 Mar to 26 May
-broad-bean                 indoor-sow         Pinch out the tips                 24 Apr to 20 Jun
-broad-bean                 autumn-direct-sow  Stake and string the rows          1 Apr'28 to 27 May'28
-broad-bean                 autumn-direct-sow  Pinch out the tips                 26 Apr'28 to 21 Jun'28
-carrot                     direct-sow         Thin the seedlings                 5 May to 11 Aug
-courgette                  indoor-sow         Mulch round the plants             5 Jun to 26 Jun
-courgette                  direct-sow         Mulch round the plants             9 Jun to 26 Jun
-courgette                  plants             Mulch round the plants             5 Jun to 3 Jul
-garlic                     autumn-sets        Weed carefully                     3 Mar'28 to 3 Mar'28
-garlic                     autumn-sets        Snap off flower stalks             11 May'28 to 11 May'28
-garlic                     sets               Weed carefully                     16 Apr to 16 Apr
-garlic                     sets               Snap off flower stalks             24 Jun to 24 Jun
-leek                       direct-sow         Draw soil up round the stems       21 Jul to 15 Sep
-leek                       indoor-sow         Draw soil up round the stems       16 Jun to 18 Aug
-leek                       plants             Draw soil up round the stems       14 Jul to 15 Sep
-lettuce-hearting           direct-sow         Thin the seedlings                 20 Apr to 21 Aug
-lettuce-loose-leaf         direct-sow         Thin the seedlings                 17 Apr to 21 Aug
-onion                      sets               Hand weed                          24 Apr to 11 Jul
-onion                      sets               Stop watering                      24 Jun to 10 Sep
-onion                      autumn-sets        Hand weed                          18 Mar'28 to 18 Mar'28
-onion                      autumn-sets        Stop watering                      18 May'28 to 18 May'28
-onion                      indoor-sow         Hand weed                          8 May to 25 Jul
-onion                      indoor-sow         Stop watering                      8 Jul to 24 Sep
-onion                      direct-sow         Hand weed                          27 May to 2 Aug
-onion                      direct-sow         Stop watering                      27 Jul to 2 Oct
-parsnip                    direct-sow         Thin the seedlings                 27 Apr to 22 Jun
-parsnip                    direct-sow         Mark the rows                      29 Sep to 24 Nov
-potato-first-early         tubers             Set tubers out to chit             13 Feb to 3 Mar
-potato-first-early         tubers             Earth up                           29 Apr to 17 May
-potato-first-early         tubers             Earth up again                     19 May to 6 Jun
-purple-sprouting-broccoli  indoor-sow         Feed if growth is slow             29 Jun to 14 Sep
-purple-sprouting-broccoli  indoor-sow         Firm in and stake                  13 Aug to 29 Oct
-purple-sprouting-broccoli  direct-sow         Feed if growth is slow             6 Jul to 28 Sep
-purple-sprouting-broccoli  direct-sow         Firm in and stake                  20 Aug to 12 Nov
-purple-sprouting-broccoli  plants             Feed if growth is slow             13 Jul to 28 Sep
-purple-sprouting-broccoli  plants             Firm in and stake                  27 Aug to 12 Nov
-runner-bean                indoor-sow         Put up canes                       19 May to 19 Jun
-runner-bean                indoor-sow         Tie in the first shoots            5 Jun to 6 Jul
-runner-bean                indoor-sow         Pinch out at the top of the canes  15 Jul to 15 Aug
-runner-bean                direct-sow         Put up canes                       12 May to 26 Jun
-runner-bean                direct-sow         Tie in the first shoots            29 May to 13 Jul
-runner-bean                direct-sow         Pinch out at the top of the canes  8 Jul to 22 Aug
-sweetcorn                  indoor-sow         Draw soil up round the stems       26 Jun to 17 Jul
-sweetcorn                  indoor-sow         Tap the plants on a still day      21 Jul to 11 Aug
-sweetcorn                  direct-sow         Draw soil up round the stems       26 Jun to 14 Jul
-sweetcorn                  direct-sow         Tap the plants on a still day      21 Jul to 8 Aug
-tomato                     indoor-sow         Tie in and pinch out side shoots   5 Jun to 16 Jun
-tomato                     indoor-sow         Start a high-potash feed           26 Jun to 7 Jul
-tomato                     indoor-sow         Pinch out the top                  31 Jul to 11 Aug
-tomato                     plants             Tie in and pinch out side shoots   5 Jun to 26 Jun
-tomato                     plants             Start a high-potash feed           26 Jun to 17 Jul
-tomato                     plants             Pinch out the top                  31 Jul to 21 Aug
+Crop                       Method             Job                                    When
+aubergine                  indoor-sow         Pinch out the growing tip              15 Jun to 6 Jul
+aubergine                  indoor-sow         Start a high-potash feed               30 Jun to 21 Jul
+aubergine                  indoor-sow         Leave five or six fruits               25 Jul to 15 Aug
+aubergine                  plants             Pinch out the growing tip              15 Jun to 8 Jul
+aubergine                  plants             Start a high-potash feed               30 Jun to 23 Jul
+aubergine                  plants             Leave five or six fruits               25 Jul to 17 Aug
+basil                      indoor-sow         Pinch out the tips                     9 Jun to 24 Jul
+basil                      plants             Pinch out the tips                     9 Jun to 17 Jul
+beetroot                   direct-sow         Thin the seedlings                     24 Apr to 14 Aug
+broad-bean                 direct-sow         Stake and string the rows              17 Apr to 11 Jul
+broad-bean                 direct-sow         Pinch out the tips                     12 May to 5 Aug
+broad-bean                 indoor-sow         Stake and string the rows              19 Apr to 18 Jun
+broad-bean                 indoor-sow         Pinch out the tips                     14 May to 13 Jul
+broad-bean                 autumn-direct-sow  Stake and string the rows              1 Apr'28 to 27 May'28
+broad-bean                 autumn-direct-sow  Pinch out the tips                     26 Apr'28 to 21 Jun'28
+brussels-sprouts           indoor-sow         Feed in early summer                   5 Jun to 24 Jul
+brussels-sprouts           indoor-sow         Draw soil up and stake                 30 Jul to 17 Sep
+brussels-sprouts           indoor-sow         Take off yellow leaves                 1 Oct to 6 Nov
+brussels-sprouts           direct-sow         Feed in early summer                   26 Jun to 31 Jul
+brussels-sprouts           direct-sow         Draw soil up and stake                 20 Aug to 24 Sep
+brussels-sprouts           direct-sow         Take off yellow leaves                 1 Oct to 6 Nov
+brussels-sprouts           plants             Feed in early summer                   5 Jun to 24 Jul
+brussels-sprouts           plants             Draw soil up and stake                 30 Jul to 17 Sep
+brussels-sprouts           plants             Take off yellow leaves                 1 Oct to 6 Nov
+buckwheat                  direct-sow         Cut down and dig in                    17 Jul to 23 Oct
+calabrese                  indoor-sow         Feed as the head forms                 7 May to 6 Aug
+calabrese                  direct-sow         Feed as the head forms                 2 Jul to 15 Oct
+calabrese                  plants             Feed as the head forms                 19 May to 29 Aug
+calendula                  direct-sow         Thin the seedlings                     26 Apr to 5 Jul
+calendula                  direct-sow         Take off dead flowers                  14 Jun to 17 Sep
+calendula                  autumn-direct-sow  Thin the seedlings                     3 Oct to 31 Oct
+calendula                  autumn-direct-sow  Take off dead flowers                  24 May'28 to 31 May'28
+carrot                     direct-sow         Thin the seedlings                     5 May to 11 Aug
+cauliflower                indoor-sow         Feed for bigger leaves                 15 May to 7 Aug
+cauliflower                indoor-sow         Fold leaves over the curd              12 Jun to 25 Oct
+cauliflower                direct-sow         Feed for bigger leaves                 12 Jun to 14 Aug
+cauliflower                direct-sow         Fold leaves over the curd              10 Jul to 1 Nov
+cauliflower                plants             Feed for bigger leaves                 22 May to 7 Aug
+cauliflower                plants             Fold leaves over the curd              21 Jun to 26 Oct
+cavolo-nero                indoor-sow         Stake and firm in                      30 Jul to 5 Nov
+cavolo-nero                direct-sow         Stake and firm in                      20 Aug to 12 Nov
+cavolo-nero                plants             Stake and firm in                      13 Aug to 5 Nov
+celeriac                   indoor-sow         Mulch while the soil is wet            5 Jun to 10 Jul
+celeriac                   indoor-sow         Take off lower leaves and side shoots  29 Jul to 2 Oct
+celeriac                   indoor-sow         Cover with straw before hard frost     11 Nov to 15 Jan'28
+celeriac                   plants             Mulch while the soil is wet            5 Jun to 10 Jul
+celeriac                   plants             Take off lower leaves and side shoots  29 Jul to 2 Oct
+celeriac                   plants             Cover with straw before hard frost     11 Nov to 15 Jan'28
+celery                     indoor-sow         Feed with nitrogen                     23 Jun to 24 Jul
+celery                     indoor-sow         Wrap or shade the sticks               21 Jul to 18 Sep
+celery                     plants             Feed with nitrogen                     23 Jun to 24 Jul
+celery                     plants             Wrap or shade the sticks               21 Jul to 18 Sep
+chard                      direct-sow         Thin the row                           8 May to 14 Aug
+chilli                     indoor-sow         Pinch out the growing tip              2 Jun to 23 Jun
+chilli                     indoor-sow         Start a high-potash feed               30 Jun to 21 Jul
+chilli                     plants             Pinch out the growing tip              2 Jun to 25 Jun
+chilli                     plants             Start a high-potash feed               30 Jun to 23 Jul
+chinese-cabbage            direct-sow         Tie the leaves up                      14 Aug to 4 Nov
+chinese-cabbage            indoor-sow         Tie the leaves up                      24 Jul to 30 Oct
+climbing-french-bean       indoor-sow         Help them on to the canes              5 Jun to 3 Aug
+climbing-french-bean       indoor-sow         Pinch out at the top of the canes      7 Jul to 4 Sep
+climbing-french-bean       direct-sow         Help them on to the canes              29 Jun to 28 Aug
+climbing-french-bean       direct-sow         Pinch out at the top of the canes      31 Jul to 29 Sep
+cornflower                 direct-sow         Thin the seedlings                     26 Apr to 21 Jun
+cornflower                 direct-sow         Take off dead flowers                  25 Jun to 14 Sep
+cornflower                 autumn-direct-sow  Thin the seedlings                     3 Oct to 31 Oct
+cornflower                 autumn-direct-sow  Take off dead flowers                  30 May'28 to 10 Jun'28
+cosmos                     indoor-sow         Pinch out the tips                     5 Jun to 10 Jul
+cosmos                     indoor-sow         Take off dead flowers                  22 Jun to 28 Aug
+cosmos                     direct-sow         Pinch out the tips                     29 May to 26 Jun
+cosmos                     direct-sow         Take off dead flowers                  7 Aug to 25 Sep
+courgette                  indoor-sow         Mulch round the plants                 5 Jun to 26 Jun
+courgette                  direct-sow         Mulch round the plants                 9 Jun to 26 Jun
+courgette                  plants             Mulch round the plants                 5 Jun to 3 Jul
+crimson-clover             direct-sow         Cut down and dig in                    15 May to 24 Nov
+crimson-clover             autumn-direct-sow  Cut down and dig in                    1 Apr'28 to 20 May'28
+dahlia                     indoor-sow         Pinch out the main stem                10 Jun to 29 Jul
+dahlia                     indoor-sow         Stake and tie in                       17 Jun to 5 Aug
+dahlia                     indoor-sow         Lift or cover the tubers               22 Oct to 22 Oct
+dahlia                     tubers             Pinch out the main stem                11 Jun to 27 Jul
+dahlia                     tubers             Stake and tie in                       18 Jun to 3 Aug
+dahlia                     tubers             Lift or cover the tubers               22 Oct to 22 Oct
+dahlia                     plants             Pinch out the main stem                10 Jun to 5 Aug
+dahlia                     plants             Stake and tie in                       17 Jun to 12 Aug
+dahlia                     plants             Lift or cover the tubers               22 Oct to 22 Oct
+dwarf-french-bean          indoor-sow         Prop up the plants                     15 Jun to 28 Aug
+dwarf-french-bean          direct-sow         Prop up the plants                     7 Jul to 7 Sep
+endive                     indoor-sow         Blanch the hearts                      7 Jul to 24 Oct
+endive                     direct-sow         Blanch the hearts                      28 Jul to 31 Oct
+florence-fennel            direct-sow         Earth up the bulbs                     4 Aug to 14 Oct
+florence-fennel            indoor-sow         Earth up the bulbs                     10 Jul to 7 Oct
+french-marigold            indoor-sow         Take off dead flowers                  26 Jun to 4 Sep
+french-marigold            plants             Take off dead flowers                  26 Jun to 21 Aug
+garlic                     autumn-sets        Weed carefully                         3 Mar'28 to 26 Mar'28
+garlic                     autumn-sets        Snap off flower stalks                 11 May'28 to 3 Jun'28
+garlic                     autumn-sets        Stop watering                          18 May'28 to 10 Jun'28
+garlic                     sets               Weed carefully                         16 Apr to 22 May
+garlic                     sets               Snap off flower stalks                 24 Jun to 30 Jul
+garlic                     sets               Stop watering                          1 Jul to 6 Aug
+grazing-rye                autumn-direct-sow  Cut down and dig in                    1 Mar'28 to 25 Apr'28
+greenhouse-cucumber        indoor-sow         Train up a string                      8 Jun to 13 Jul
+greenhouse-cucumber        indoor-sow         Start a high-potash feed               26 Jun to 31 Jul
+greenhouse-cucumber        indoor-sow         Damp down the floor                    3 Jul to 7 Aug
+greenhouse-cucumber        plants             Train up a string                      8 Jun to 12 Jul
+greenhouse-cucumber        plants             Start a high-potash feed               26 Jun to 30 Jul
+greenhouse-cucumber        plants             Damp down the floor                    3 Jul to 6 Aug
+kale                       indoor-sow         Firm in before the gales               30 Jul to 5 Nov
+kale                       direct-sow         Firm in before the gales               20 Aug to 12 Nov
+kale                       plants             Firm in before the gales               13 Aug to 5 Nov
+kohlrabi                   direct-sow         Thin to one every 15 cm                12 May to 25 Aug
+leek                       direct-sow         Draw soil up round the stems           21 Jul to 15 Sep
+leek                       indoor-sow         Draw soil up round the stems           16 Jun to 1 Sep
+leek                       plants             Draw soil up round the stems           14 Jul to 15 Sep
+lettuce-hearting           direct-sow         Thin the seedlings                     20 Apr to 21 Aug
+lettuce-loose-leaf         direct-sow         Thin the seedlings                     17 Apr to 21 Aug
+mangetout                  direct-sow         Put in sticks or netting               11 Apr to 8 Aug
+mangetout                  indoor-sow         Put in sticks or netting               2 Apr to 30 May
+marrow                     indoor-sow         Lift the fruit off the soil            7 Jul to 21 Aug
+marrow                     direct-sow         Lift the fruit off the soil            24 Jul to 6 Sep
+marrow                     plants             Lift the fruit off the soil            7 Jul to 21 Aug
+mustard                    direct-sow         Cut down and dig in                    14 Jun to 10 Nov
+nasturtium                 direct-sow         Thin the seedlings                     14 Jun to 12 Jul
+new-zealand-spinach        indoor-sow         Pinch out the tips                     23 Jun to 24 Jul
+new-zealand-spinach        direct-sow         Pinch out the tips                     19 Jun to 17 Jul
+onion                      sets               Hand weed                              24 Apr to 11 Jul
+onion                      sets               Stop watering                          24 Jun to 10 Sep
+onion                      autumn-sets        Hand weed                              18 Mar'28 to 17 Apr'28
+onion                      autumn-sets        Stop watering                          18 May'28 to 17 Jun'28
+onion                      indoor-sow         Hand weed                              8 May to 25 Jul
+onion                      indoor-sow         Stop watering                          8 Jul to 24 Sep
+onion                      direct-sow         Hand weed                              27 May to 2 Aug
+onion                      direct-sow         Stop watering                          27 Jul to 2 Oct
+outdoor-cucumber           indoor-sow         Pinch out the tip                      19 Jun to 10 Jul
+outdoor-cucumber           direct-sow         Pinch out the tip                      19 Jun to 3 Jul
+outdoor-cucumber           plants             Pinch out the tip                      19 Jun to 17 Jul
+pak-choi                   direct-sow         Thin or crop as baby leaves            9 Jun to 14 Sep
+parsnip                    direct-sow         Thin the seedlings                     27 Apr to 22 Jun
+parsnip                    direct-sow         Mark the rows                          29 Sep to 24 Nov
+pea                        direct-sow         Put in sticks or netting               10 Apr to 10 Aug
+pea                        indoor-sow         Put in sticks or netting               27 Mar to 28 May
+pea                        autumn-direct-sow  Put in sticks or netting               15 Mar'28 to 12 May'28
+perpetual-spinach          direct-sow         Thin the row                           24 Apr to 28 Aug
+phacelia                   direct-sow         Cut down and dig in                    2 Jun to 10 Dec
+potato-first-early         tubers             Set tubers out to chit                 13 Feb to 3 Mar
+potato-first-early         tubers             Earth up                               29 Apr to 17 May
+potato-first-early         tubers             Earth up again                         19 May to 6 Jun
+potato-maincrop            tubers             Set tubers out to chit                 10 Mar to 3 Apr
+potato-maincrop            tubers             Earth up                               22 May to 15 Jun
+potato-maincrop            tubers             Earth up again                         11 Jun to 5 Jul
+potato-maincrop            tubers             Cut down the tops                      8 Aug to 29 Sep
+potato-second-early        tubers             Set tubers out to chit                 24 Feb to 20 Mar
+potato-second-early        tubers             Earth up                               8 May to 1 Jun
+potato-second-early        tubers             Earth up again                         28 May to 21 Jun
+pumpkin                    indoor-sow         Guide the stems                        30 Jun to 21 Jul
+pumpkin                    indoor-sow         Pinch out the tips                     4 Aug to 25 Aug
+pumpkin                    indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
+pumpkin                    direct-sow         Guide the stems                        26 Jun to 10 Jul
+pumpkin                    direct-sow         Pinch out the tips                     31 Jul to 14 Aug
+pumpkin                    direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
+pumpkin                    plants             Guide the stems                        30 Jun to 21 Jul
+pumpkin                    plants             Pinch out the tips                     4 Aug to 25 Aug
+pumpkin                    plants             Lift the fruit off the soil            8 Aug to 24 Sep
+purple-sprouting-broccoli  indoor-sow         Feed if growth is slow                 29 Jun to 21 Sep
+purple-sprouting-broccoli  indoor-sow         Firm in and stake                      13 Aug to 5 Nov
+purple-sprouting-broccoli  direct-sow         Feed if growth is slow                 6 Jul to 28 Sep
+purple-sprouting-broccoli  direct-sow         Firm in and stake                      20 Aug to 12 Nov
+purple-sprouting-broccoli  plants             Feed if growth is slow                 13 Jul to 21 Sep
+purple-sprouting-broccoli  plants             Firm in and stake                      27 Aug to 5 Nov
+radish                     direct-sow         Thin to 3 cm apart                     25 Mar to 16 Sep
+red-cabbage                indoor-sow         Feed if growth is slow                 3 Jun to 5 Aug
+red-cabbage                direct-sow         Feed if growth is slow                 1 Jul to 12 Aug
+red-cabbage                plants             Feed if growth is slow                 10 Jun to 5 Aug
+red-clover                 direct-sow         Cut back and leave the clippings       12 Jun to 12 Dec
+runner-bean                indoor-sow         Put up canes                           19 May to 19 Jun
+runner-bean                indoor-sow         Tie in the first shoots                27 May to 19 Jul
+runner-bean                indoor-sow         Pinch out at the top of the canes      8 Jul to 30 Aug
+runner-bean                direct-sow         Put up canes                           12 May to 26 Jun
+runner-bean                direct-sow         Tie in the first shoots                26 Jun to 30 Aug
+runner-bean                direct-sow         Pinch out at the top of the canes      7 Aug to 11 Oct
+shallot                    sets               Hand weed                              26 Apr to 20 May
+shallot                    sets               Stop watering                          26 Jun to 20 Jul
+shallot                    autumn-sets        Hand weed                              6 Apr'28 to 13 Apr'28
+shallot                    autumn-sets        Stop watering                          6 Jun'28 to 13 Jun'28
+shallot                    indoor-sow         Hand weed                              28 May to 22 Jul
+shallot                    indoor-sow         Stop watering                          28 Jul to 21 Sep
+shallot                    direct-sow         Hand weed                              19 May to 16 Jul
+shallot                    direct-sow         Stop watering                          19 Jul to 15 Sep
+spring-cabbage             autumn-indoor-sow  Firm in after frost and wind           17 Jan'28 to 1 Feb'28
+spring-cabbage             autumn-indoor-sow  Feed as growth restarts                26 Feb'28 to 12 Mar'28
+spring-cabbage             autumn-indoor-sow  Cut every other plant as greens        1 Apr'28 to 16 Apr'28
+spring-cabbage             autumn-direct-sow  Firm in after frost and wind           17 Jan'28 to 1 Feb'28
+spring-cabbage             autumn-direct-sow  Feed as growth restarts                26 Feb'28 to 12 Mar'28
+spring-cabbage             autumn-direct-sow  Cut every other plant as greens        1 Apr'28 to 16 Apr'28
+spring-cabbage             autumn-plants      Firm in after frost and wind           17 Jan'28 to 1 Feb'28
+spring-cabbage             autumn-plants      Feed as growth restarts                26 Feb'28 to 12 Mar'28
+spring-cabbage             autumn-plants      Cut every other plant as greens        1 Apr'28 to 16 Apr'28
+spring-onion               direct-sow         Weed between the rows                  14 Apr to 14 Aug
+spring-onion               autumn-direct-sow  Weed between the rows                  14 Sep to 15 Oct
+summer-cabbage             indoor-sow         Feed if growth is slow                 8 May to 7 Aug
+summer-cabbage             direct-sow         Feed if growth is slow                 12 Jun to 7 Aug
+summer-cabbage             plants             Feed if growth is slow                 15 May to 7 Aug
+sunflower                  indoor-sow         Stake tall kinds                       16 Jun to 10 Jul
+sunflower                  direct-sow         Stake tall kinds                       12 Jun to 10 Jul
+swede                      direct-sow         Thin in stages                         29 May to 17 Jul
+swede                      direct-sow         Water in dry spells                    20 Jul to 27 Oct
+swede                      indoor-sow         Water in dry spells                    20 Jul to 23 Oct
+sweet-pea                  indoor-sow         Tie in to the canes                    17 Apr to 29 May
+sweet-pea                  indoor-sow         Cut every flower                       11 Jun to 24 Aug
+sweet-pea                  direct-sow         Tie in to the canes                    17 Apr to 22 May
+sweet-pea                  direct-sow         Cut every flower                       6 Jul to 31 Aug
+sweet-pea                  autumn-indoor-sow  Tie in to the canes                    28 Mar'28 to 12 May'28
+sweet-pea                  autumn-indoor-sow  Cut every flower                       11 Jun'28 to 26 Jun'28
+sweet-pepper               indoor-sow         Stake and tie in                       20 Jun to 11 Jul
+sweet-pepper               indoor-sow         Start a high-potash feed               30 Jun to 21 Jul
+sweet-pepper               plants             Stake and tie in                       20 Jun to 13 Jul
+sweet-pepper               plants             Start a high-potash feed               30 Jun to 23 Jul
+sweetcorn                  indoor-sow         Draw soil up round the stems           26 Jun to 17 Jul
+sweetcorn                  indoor-sow         Tap the plants on a still day          30 Jun to 26 Aug
+sweetcorn                  direct-sow         Draw soil up round the stems           26 Jun to 14 Jul
+sweetcorn                  direct-sow         Tap the plants on a still day          24 Jul to 10 Sep
+tomato                     indoor-sow         Tie in and pinch out side shoots       5 Jun to 19 Jun
+tomato                     indoor-sow         Start a high-potash feed               26 Jun to 10 Jul
+tomato                     indoor-sow         Pinch out the top                      31 Jul to 14 Aug
+tomato                     plants             Tie in and pinch out side shoots       5 Jun to 26 Jun
+tomato                     plants             Start a high-potash feed               26 Jun to 17 Jul
+tomato                     plants             Pinch out the top                      31 Jul to 21 Aug
+tomato-greenhouse          indoor-sow         Tie in and pinch out side shoots       1 Jun to 22 Jun
+tomato-greenhouse          indoor-sow         Start a high-potash feed               26 Jun to 17 Jul
+tomato-greenhouse          indoor-sow         Take off leaves below ripe trusses     26 Jul to 10 Sep
+tomato-greenhouse          indoor-sow         Pinch out the top                      20 Aug to 10 Sep
+tomato-greenhouse          plants             Tie in and pinch out side shoots       1 Jun to 29 Jun
+tomato-greenhouse          plants             Start a high-potash feed               26 Jun to 24 Jul
+tomato-greenhouse          plants             Take off leaves below ripe trusses     26 Jul to 17 Sep
+tomato-greenhouse          plants             Pinch out the top                      20 Aug to 17 Sep
+turnip                     direct-sow         Thin early                             31 Mar to 1 Sep
+winter-cabbage             indoor-sow         Feed in high summer                    24 Jun to 9 Sep
+winter-cabbage             indoor-sow         Firm in and clear yellow leaves        18 Oct to 2 Nov
+winter-cabbage             direct-sow         Feed in high summer                    8 Jul to 9 Sep
+winter-cabbage             direct-sow         Firm in and clear yellow leaves        18 Oct to 2 Nov
+winter-cabbage             plants             Feed in high summer                    8 Jul to 9 Sep
+winter-cabbage             plants             Firm in and clear yellow leaves        18 Oct to 2 Nov
+winter-cauliflower         indoor-sow         Firm in before the gales               17 Sep to 29 Oct
+winter-cauliflower         indoor-sow         Feed in late winter                    4 Feb'28 to 20 Mar'28
+winter-cauliflower         direct-sow         Firm in before the gales               17 Sep to 29 Oct
+winter-cauliflower         direct-sow         Feed in late winter                    4 Feb'28 to 20 Mar'28
+winter-cauliflower         plants             Firm in before the gales               17 Sep to 29 Oct
+winter-cauliflower         plants             Feed in late winter                    4 Feb'28 to 20 Mar'28
+winter-field-bean          autumn-direct-sow  Cut down and dig in                    20 Feb'28 to 20 Apr'28
+winter-radish              direct-sow         Thin while small                       14 Jul to 1 Sep
+winter-squash              indoor-sow         Guide the stems                        30 Jun to 21 Jul
+winter-squash              indoor-sow         Pinch out the tips                     4 Aug to 25 Aug
+winter-squash              indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
+winter-squash              direct-sow         Guide the stems                        26 Jun to 10 Jul
+winter-squash              direct-sow         Pinch out the tips                     31 Jul to 14 Aug
+winter-squash              direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
+winter-squash              plants             Guide the stems                        30 Jun to 21 Jul
+winter-squash              plants             Pinch out the tips                     4 Aug to 25 Aug
+winter-squash              plants             Lift the fruit off the soil            8 Aug to 24 Sep
+winter-tares               autumn-direct-sow  Cut down and dig in                    10 Mar'28 to 30 Apr'28
+winter-tares               direct-sow         Cut down and dig in                    22 May to 29 Oct
+zinnia                     indoor-sow         Pinch out the tips                     12 Jun to 10 Jul
+zinnia                     direct-sow         Pinch out the tips                     12 Jun to 26 Jun

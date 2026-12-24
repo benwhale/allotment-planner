@@ -1,0 +1,288 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'pea',
+  name: 'Pea',
+  aliases: [
+    'peas',
+    'garden pea',
+    'garden peas',
+    'shelling pea',
+    'podding pea',
+    'petit pois',
+    'fresh peas',
+  ],
+  binomial: 'Pisum sativum',
+  family: 'fabaceae',
+  rotationGroup: 'legume',
+  category: 'veg',
+  lifecycle: 'annual',
+  hardiness: 'hardy',
+  glyph: 'legume-climbing',
+  colour: '#8DB255',
+  methods: [
+    {
+      id: 'direct-sow',
+      label: 'Sow in the ground',
+      anchor: 'last-frost',
+      sowWeeks: [-8.5, 5],
+      depthCm: 5,
+      germinationDays: [7, 21],
+      minSoilTempC: 8,
+      lastSowDate: '07-07',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'indoor-sow',
+      label: 'Start in guttering or pots, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-13, -7],
+      depthCm: 3,
+      germinationDays: [6, 12],
+      weeksToTransplant: 4,
+      hardenOffDays: 7,
+      plantOutWeeks: [-8.5, -3],
+      holdDaysMax: 10,
+      frostShift: 'with-frost',
+      daysToMaturity: [100, 122],
+    },
+    {
+      id: 'autumn-direct-sow',
+      label: 'Sow in autumn to overwinter',
+      anchor: 'first-frost',
+      sowWeeks: [1, 5],
+      depthCm: 5,
+      germinationDays: [14, 28],
+      pace: 'calendar',
+      frostShift: 'against-frost',
+      daysToMaturity: [205, 235],
+    },
+  ],
+  daysToMaturity: [84, 112],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'pick-over',
+    durationDays: 18,
+    pickEveryDays: 3,
+    keepsDays: 4,
+    endsWith: ['heat', 'mildew'],
+    readyWhen:
+      'The pods look full and round but are still bright green and smooth. Pick from the bottom of the plant up.',
+  },
+  spacing: {
+    inRowCm: 5,
+    betweenRowCm: 60,
+  },
+  height: {
+    cm: 75,
+    needsSupport: true,
+  },
+  spreadCm: 20,
+  water: {
+    need: 'medium',
+    kc: [0.5, 1.15, 1.1],
+    stageDays: [25, 30, 35, 15],
+    rootDepthCm: 60,
+    depletionP: 0.35,
+    criticalStages: ['start of flowering', 'while the pods fill'],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  succession: {
+    intervalDays: 21,
+    maxSowings: 5,
+  },
+  goodAfter: ['brassica', 'cucurbit', 'solanaceae'],
+  goodBefore: ['brassica', 'leek', 'spinach'],
+  problems: [
+    {
+      problemId: 'pea-moth',
+      severity: 3,
+    },
+    {
+      problemId: 'pigeons',
+      severity: 3,
+    },
+    {
+      problemId: 'mice',
+      severity: 2,
+    },
+    {
+      problemId: 'powdery-mildew',
+      severity: 2,
+    },
+    {
+      problemId: 'pea-and-bean-weevil',
+      severity: 1,
+    },
+    {
+      problemId: 'slugs-and-snails',
+      severity: 2,
+    },
+    {
+      problemId: 'downy-mildew',
+      severity: 1,
+    },
+  ],
+  protection: [
+    {
+      type: 'netting',
+      why: 'Pigeons and sparrows shred the young shoots',
+      fromStage: 'sowDirect',
+    },
+    {
+      type: 'mesh',
+      why: 'Keeps pea moth off flowers that open in June and July',
+      fromStage: 'firstHarvest',
+    },
+  ],
+  care: [
+    {
+      name: 'Put in sticks or netting',
+      afterStage: 'firstHarvest',
+      offsetDays: -60,
+      note: 'Before the shoots reach about 8 cm and start to reach out for something to climb.',
+    },
+  ],
+  milestones: [
+    {
+      key: 'first-flower',
+      label: 'First flowers open',
+      daysToFirstHarvest: [12, 21],
+      note: 'Water well now, and again in two weeks if it stays dry. That does more for the crop than watering earlier.',
+    },
+    {
+      key: 'pods-filling',
+      label: 'Flat pods start to fatten',
+      daysToFirstHarvest: [4, 9],
+    },
+    {
+      key: 'cropping-slowing',
+      label: 'Lower leaves yellow and few new flowers',
+      daysToFirstHarvest: [0, 0],
+    },
+  ],
+  thermal: {
+    baseC: 4.4,
+    gddToMaturity: [650, 990],
+  },
+  seedLifeYears: [2, 3],
+  varieties: [
+    {
+      id: 'kelvedon-wonder',
+      name: 'Kelvedon Wonder',
+      type: 'First early, dwarf',
+      daysToMaturity: [84, 95],
+      overrides: {
+        height: {
+          cm: 45,
+          needsSupport: false,
+        },
+      },
+      agm: true,
+      notes: 'Quick enough for the last sowing in early July.',
+    },
+    {
+      id: 'meteor',
+      name: 'Meteor',
+      type: 'First early, round-seeded',
+      daysToMaturity: [84, 95],
+      overrides: {
+        height: {
+          cm: 40,
+          needsSupport: false,
+        },
+      },
+      notes: 'Very hardy. A good choice for autumn and the earliest spring sowings.',
+    },
+    {
+      id: 'douce-provence',
+      name: 'Douce Provence',
+      type: 'First early, round-seeded',
+      daysToMaturity: [84, 98],
+      overrides: {
+        height: {
+          cm: 60,
+          needsSupport: false,
+        },
+      },
+      notes: 'Sweet, and hardy enough to sow in autumn.',
+    },
+    {
+      id: 'early-onward',
+      name: 'Early Onward',
+      type: 'First early',
+      daysToMaturity: [86, 100],
+      overrides: {
+        height: {
+          cm: 60,
+          needsSupport: true,
+        },
+      },
+    },
+    {
+      id: 'jaguar',
+      name: 'Jaguar',
+      type: 'Second early',
+      daysToMaturity: [91, 102],
+      resistances: ['powdery-mildew'],
+      agm: true,
+    },
+    {
+      id: 'hurst-green-shaft',
+      name: 'Hurst Green Shaft',
+      type: 'Second early',
+      daysToMaturity: [95, 108],
+      agm: true,
+      notes: 'Long pods in pairs near the top of the plant, so it is easy to pick.',
+    },
+    {
+      id: 'ambassador',
+      name: 'Ambassador',
+      type: 'Maincrop, semi-leafless',
+      daysToMaturity: [98, 112],
+      resistances: ['powdery-mildew'],
+      notes: 'The plants hold each other up. A good choice for sowings after May.',
+    },
+    {
+      id: 'terrain',
+      name: 'Terrain',
+      type: 'Maincrop',
+      daysToMaturity: [98, 112],
+      resistances: ['powdery-mildew', 'downy-mildew'],
+      agm: true,
+      notes: 'The safest choice for a late crop, when mildew is worst.',
+    },
+    {
+      id: 'alderman',
+      name: 'Alderman',
+      type: 'Maincrop, tall',
+      daysToMaturity: [100, 116],
+      overrides: {
+        spacing: {
+          inRowCm: 7,
+          betweenRowCm: 100,
+        },
+        height: {
+          cm: 170,
+          needsSupport: true,
+        },
+      },
+      notes: 'An old variety that climbs to eye level and crops for longer than dwarf peas.',
+    },
+  ],
+  notes:
+    'Peas sown before March or after May often miss the pea moth, which lays eggs on flowers in June and July. Eat or freeze them within hours of picking, because the sugar soon turns to starch.',
+  sources: [
+    'https://www.rhs.org.uk/vegetables/peas/grow-your-own',
+    'https://www.kingsseeds.com/30309-pea-kelvedon-wonder',
+    'https://www.kingsseeds.com/30313-pea-meteor',
+    'https://www.kingsseeds.com/30355-pea-douce-provence',
+    'https://www.kingsseeds.com/30321-pea-hurst-green-shaft',
+    'https://www.kingsseeds.com/30325-Pea-Alderman-PPP-APisum-sativum-BGB40557-Clot-pkt-DGB',
+    'https://www.kingsseeds.com/30360-pea-terrain',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

@@ -1,0 +1,123 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'thyme',
+  name: 'Thyme',
+  aliases: ['garden thyme'],
+  binomial: 'Thymus vulgaris',
+  family: 'lamiaceae',
+  rotationGroup: 'perennial',
+  category: 'herb',
+  lifecycle: 'perennial',
+  hardiness: 'hardy',
+  glyph: 'herb',
+  colour: '#8A9B5C',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-10, -3],
+      depthCm: 0.3,
+      germinationDays: [10, 24],
+      weeksToTransplant: 10,
+      hardenOffDays: 10,
+      plantOutWeeks: [1, 8],
+      holdDaysMax: 35,
+      pace: 'warmth',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'plants',
+      label: 'Plant from pots',
+      anchor: 'fixed',
+      sowDates: ['04-01', '07-15'],
+      pace: 'calendar',
+      frostShift: 'none',
+    },
+  ],
+  daysToMaturity: [90, 120],
+  maturityFrom: 'transplant',
+  harvest: {
+    style: 'cut-and-come-again',
+    durationDays: 180,
+    pickEveryDays: 21,
+    keepsDays: 60,
+    readyWhen: 'Sprigs are soft and leafy. Snip the tips, and never cut into bare wood.',
+  },
+  spacing: {
+    inRowCm: 25,
+    betweenRowCm: 30,
+  },
+  height: {
+    cm: 25,
+    needsSupport: false,
+  },
+  spreadCm: 30,
+  water: {
+    need: 'low',
+    kc: [0.4, 0.75, 0.6],
+    stageDays: [30, 40, 120, 40],
+    rootDepthCm: 40,
+    depletionP: 0.55,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6.5, 8],
+  sun: 'full',
+  goodAfter: [],
+  goodBefore: [],
+  problems: [],
+  protection: [],
+  care: [],
+  seedLifeYears: [1, 3],
+  perennial: {
+    harvestWindows: [['04-15', '10-31']],
+    yearsToFirstHarvest: 0,
+    yearlyCare: [
+      {
+        name: 'Replace woody plants',
+        window: ['04-01', '05-31'],
+        note: 'After four or five years, or root a few sprigs from the old one.',
+      },
+      {
+        name: 'Trim after flowering',
+        window: ['06-20', '08-15'],
+        note: 'By about a third, to keep it bushy.',
+      },
+    ],
+  },
+  varieties: [
+    {
+      id: 'common-thyme',
+      name: 'Common thyme',
+      type: 'Bushy',
+      notes: 'The one for cooking.',
+    },
+    {
+      id: 'lemon-thyme',
+      name: 'Lemon thyme',
+      type: 'Bushy',
+      notes: 'Best from a pot, because seed does not come true.',
+    },
+    {
+      id: 'creeping-thyme',
+      name: 'Creeping thyme',
+      type: 'Low',
+      overrides: {
+        height: {
+          cm: 8,
+          needsSupport: false,
+        },
+      },
+    },
+  ],
+  notes:
+    'Loves sun, poor soil and sharp drainage, and hates winter wet. Pick sparingly in its first year. Bees work the flowers all day.',
+  sources: [
+    'https://www.rhs.org.uk/herbs/thyme/grow-your-own',
+    'https://www.kingsseeds.com/80245-Herb-Thyme-Perennial',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;
