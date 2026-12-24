@@ -654,7 +654,30 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
 - `logHarvest` in `@/services/harvest` writes down a picking. With the last of it, it also ends the harvest of the planting, and clears the ground of a crop that is lifted, unless that is a perennial. A job to pick again has the day of the last picking in its key (`lastPickedOf`), so what was decided about it holds until the next one. It can be put off, but is never marked as done: only a harvest does that.
 
 ### 5.9 Water butts
-`buttLevel(butt, roofArea, weatherDays, wateringEvents)`: harvest = roof area × rain × 0.85, minus watering drawn from it, capped at capacity. `buttAdvice(plot, structures, beds)` suggests where to add a butt (roofs with no butt, distance from roofs to the thirstiest beds) and what size is worth having.
+`buttLevels({ structures, waterings, timeline })` says how full each butt is. It starts from the level the user last saw (`levelSeen` gives the fields to store) and runs through the same `Timeline` as the beds.
+
+```
+caught = roof area × max(0, rain − 0.5 mm) × 0.8     // the first rain wets the roof, and a fifth is lost
+level  = min(capacity, level + caught)               // the rain of a day comes first
+level  = max(0, level − litres of the waterings with this sourceButtId)
+```
+
+- The roof area is the footprint of `roofStructureId`. `roofAreaM2` is for a butt with a part of a roof to itself, or a roof that is not on the map. The other butts that name the same roof share the rest of it, and a full one passes its share on. Each counts from the day after it was added. So a look at one butt leaves the figure for the next as it was, unless the first had been full and passing its share on. A butt with neither is filled by hand and only goes down.
+- The level that the user saw stands for that whole day, rain still to come included. After that, rain to come counts when it is likely, as it does for the beds (§5.3).
+- Each level carries the litres a day drawn over the last fortnight, the days until it is empty at that rate (0 when it is empty now, null beyond the forecast), the next likely rain with what the series has it add, and the series for a chart. There, `laterL` is what the rest of today should bring, as `rainLaterMm` is for the beds.
+
+`buttAdvice({ plot, beds, structures, areas, trees }, { influences, normals })` says where a butt would earn its keep. Each tip has its figures (what the roof sheds in an ordinary year and in a 10 mm storm, how many good soaks one filling is) and, where there is room, a spot with the average walk to the beds.
+
+| `kind` | When |
+|---|---|
+| `link` | A butt stands within a metre of a roof, from edge to edge, and nobody has said that the roof fills it |
+| `add` | A roof with no butt |
+| `add-capacity` | Its butts hold less than 60% of what the roof calls for, before that is rounded up to a size on sale. Neither this nor `add` while one stands there whose size nobody has said |
+| `move` | Of the places by the same roof that leave room to get past, the best saves at least 2 m and 30% of the walk |
+| `no-roof` | The plot has no roof and no butt yet. The figures are those of a 1.8 by 2.4 m shed, and the spot is the best one for a butt that is filled by hand |
+
+- **Size:** 5% of what the roof sheds in a year (the rule of British Standard 8515), rounded up to a size on sale, and smaller when only that fits.
+- **Spot:** at either end of a wall, where a downpipe goes. It is inside the plot's boundary, clear of the beds, hedges and trunks. The shortest walk wins. One on the shaded side counts as half a metre nearer. A way past runs between what the butt stands against and another thing, and is as wide as its narrowest place near the butt. Under 30 cm it is no way. Where the butt comes nearer to the other thing than that, and leaves less than the 60 cm that a wheelbarrow needs, the spot counts as up to 3 m further, the more is lost, and says in `narrows` past what, from how much and to how much. A bed beside the butt or inside the roof is no nearer to it than to the wall, so it loses nothing. The edge of the plot is not counted, because people walk along it on the outside. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
 
 ### 5.10 `forecast`: live harvest forecasts and plan adjustments
 

@@ -11,6 +11,18 @@ export {
   type WaterDay,
   type WaterState,
 } from './bed-water';
+export { type ButtAdvice, buttAdvice, hasRoof } from './butt-advice';
+export type { Grounds, Spot } from './butt-spot';
+export {
+  type Butt,
+  type ButtDay,
+  type ButtLevel,
+  buttLevels,
+  isButt,
+  levelSeen,
+  roofM2Of,
+  roofOf,
+} from './butts';
 export { EFFICIENCY, MAX_SOAK_MM } from './column';
 export { type CropLookup, type GroundSpell, groundSpell, type LeaveDry } from './crop-demand';
 export { spreadGaugeTotal } from './gauge';
