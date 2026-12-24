@@ -50,13 +50,17 @@ const textPairs: [string, string][] = [
 
 /**
  * Marks drawn on a map plate or on its colour: the drop of a quiet state, a root-zone ring on its casing,
- * the north point, the scale bar and the string line round a chosen bed. A plate is light in every theme,
- * so the interface's own blue cannot be used on it in the dark theme.
+ * the north point, the scale bar and the line round what is chosen. A plate is light in every theme,
+ * so the interface's own blue cannot be used on it in the dark theme. The selection line is checked
+ * against both casings it is drawn over: the plate colour, and `map-label-halo`, which the map core
+ * uses until names move to plates.
  */
 const platePairs: [string, string][] = [
   ['map-plate-water', 'map-plate'],
   ['map-key', 'map-plate'],
-  ['map-key', 'map-selection'],
+  ['map-selection', 'map-plate'],
+  ['map-selection', 'map-label-halo'],
+  ['map-label', 'map-label-halo'],
 ];
 
 /** Words are one ink: there is no grey text, so the secondary ink is held well above the minimum. */

@@ -96,7 +96,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** how `src/ui/` and `src/app/TabBar.tsx` are drawn. **Needs:** F0 PR 3 and the design in 02 §5, both merged. Component names and props stay as F0 made them, so that no screen has to change to take the new look. A prop is added only where the vocabulary needs one.
 
-**Scope:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks. `SegmentedControl`, and a `Chip` that picks, as the choice strip. `Tag`, and a `Chip` that states a fact, as labels. `StateBadge` with `DropletGauge` as the stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost, the drop that empties) drawn properly in `src/ui/icons/`. `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own once nothing uses them. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to M1 or P1, whichever is open, and K1 supplies the stamp's square as a drawing both can share.
+**Scope:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks. `SegmentedControl`, and a `Chip` that picks, as the choice strip. `Tag`, and a `Chip` that states a fact, as labels. `StateBadge` with `DropletGauge` as the stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost, the drop that empties) drawn properly in `src/ui/icons/`. `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own once nothing uses them. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1, and K1 supplies the stamp's square as a drawing that the map can share.
 
 **Acceptance**
 - The gallery at 390 px in the light, dark and Bright sun themes, attached as screenshots and checked by the reviewer against 02 §5.5 line by line.
@@ -131,10 +131,12 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
 
-**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and droplet badge (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+
+**From the print design (02 §5.2).** The map core draws names as haloed text from 13 px, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
 
 **Acceptance**
-- A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (soil texture, timber edge, shadow, canopies, hedge texture, glyphs at true spacing, droplet badges, compass, scale).
+- A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (printed soil marks, timber edges with their key line, flat shadows, see-through canopies with trunk dots, hedge marks, glyphs at true spacing and drills below that, names on plates with state squares, a north point and a scale bar). It is attached in the three themes and once in greyscale, in which every bed's state can still be told.
 - The M1 frame-time test still passes with textures and glyphs on.
 - A test asserts no label's box intersects another bed.
 
