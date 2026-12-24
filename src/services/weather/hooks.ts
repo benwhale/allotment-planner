@@ -5,7 +5,8 @@ import { usePlot } from '@/db';
 import { DEFAULT_TIME_ZONE } from '@/domain/dates';
 import { frostDates } from '@/domain/frost';
 import type { FrostDates } from '@/domain/types';
-import { formatAge, type PlotTime } from '@/domain/weather';
+import type { PlotTime } from '@/domain/weather';
+import { formatAgo } from '@/ui/format';
 import { weatherService } from './instance';
 import type { WeatherState } from './service';
 import { localTimeIn } from './zone';
@@ -44,7 +45,7 @@ export function usePlotTime(): PlotTime {
 }
 
 export interface Weather extends WeatherState {
-  /** 'just now', '5 h ago'. Null when there is no weather yet. */
+  /** 'just now', '5 hours ago'. Null when there is no weather yet. */
   age: string | null;
   /** For a button: asks now instead of waiting for the next due time. */
   refresh: () => void;
@@ -66,7 +67,7 @@ export function useWeather(): Weather {
 
   const state = useStore(weatherService.store);
   const now = useNow(60_000);
-  const age = state.updatedAt === null ? null : formatAge(state.updatedAt, now);
+  const age = state.updatedAt === null ? null : formatAgo(state.updatedAt, now);
   return useMemo(() => ({ ...state, age, refresh }), [state, age]);
 }
 

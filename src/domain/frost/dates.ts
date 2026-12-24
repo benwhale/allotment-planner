@@ -36,6 +36,8 @@ export interface FrostRange {
   /** One year in ten is later than this. */
   late: ISODate;
   latest: ISODate;
+  /** The date in every year that had one, earliest first. */
+  dates: ISODate[];
 }
 
 export interface FrostRanges {
@@ -66,12 +68,26 @@ function dateOn(day: number, year: number): ISODate {
 const earlier = (a: ISODate, b: ISODate) => (a <= b ? a : b);
 
 /** A spring without frost counts as a very early one, and an autumn without frost as a late one. */
-const springDays = (days: readonly (number | null)[]) => days.map((d) => d ?? 1);
-const autumnDays = (days: readonly (number | null)[]) => days.map((d) => d ?? 365);
+const NO_SPRING_FROST = 1;
+const NO_AUTUMN_FROST = 365;
 
-function rangeOf(days: readonly number[], shift: number, year: number): FrostRange {
-  const at = (share: number) => dateOn(percentile(days, share) + shift, year);
-  return { earliest: at(0), early: at(0.1), median: at(0.5), late: at(0.9), latest: at(1) };
+function rangeOf(
+  days: readonly (number | null)[],
+  whenNone: number,
+  shift: number,
+  year: number,
+): FrostRange {
+  const counted = days.map((day) => day ?? whenNone);
+  const at = (share: number) => dateOn(percentile(counted, share) + shift, year);
+  const had = days.filter((day) => day !== null).sort((a, b) => a - b);
+  return {
+    earliest: at(0),
+    early: at(0.1),
+    median: at(0.5),
+    late: at(0.9),
+    latest: at(1),
+    dates: had.map((day) => dateOn(day + shift, year)),
+  };
 }
 
 const hasHistory = (stats: ClimateStats | null | undefined): stats is ClimateStats =>
@@ -87,9 +103,9 @@ export function frostRanges(
   const shift = microclimates[microclimate];
   return {
     years: stats.years,
-    last: rangeOf(springDays(stats.lastFrostDoy), shift.springDays, year),
-    lastGrass: rangeOf(springDays(stats.lastGrassFrostDoy), shift.springDays, year),
-    first: rangeOf(autumnDays(stats.firstFrostDoy), shift.autumnDays, year),
+    last: rangeOf(stats.lastFrostDoy, NO_SPRING_FROST, shift.springDays, year),
+    lastGrass: rangeOf(stats.lastGrassFrostDoy, NO_SPRING_FROST, shift.springDays, year),
+    first: rangeOf(stats.firstFrostDoy, NO_AUTUMN_FROST, shift.autumnDays, year),
   };
 }
 

@@ -342,8 +342,9 @@ export function createWeatherService({
 
   /**
    * The connection came back, or the user did. A wait for the forecast is over then, because a phone
-   * on a weak signal may never say that it was offline. A busy service still gets its rest, and so
-   * does the long history after anything but a lost connection, because it costs the source a lot.
+   * on a weak signal may never say that it was offline. A busy service still gets its rest. So does
+   * the long history, because it costs the source a lot, unless the phone itself said that it was
+   * offline when the request failed.
    */
   function comeBack(): void {
     if (isHidden()) return;
