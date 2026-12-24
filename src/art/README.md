@@ -79,10 +79,10 @@ Things to know:
   spread, so it is the same for a seedling and for a mature plant: the stage does the growing, and
   a seedling is drawn small in the middle of the same box. Swapping one stage for the next then
   reads as growth, and nothing jumps. The symbol lets its shadow fall outside the box.
-- **So `sizeCm` is not `PlantLook.plantCm`.** That is how wide the plant is on the day, which the
-  map needs to know when a plant is too small to draw. Given as `sizeCm` it would shrink a seedling
-  twice. The size to give is `PlantLook.spreadCm`: for an annual the crop's `spreadCm`, and for a
-  perennial the `sizeCm` of `growthOn`, which is its grown width at the age it has reached.
+- **So `sizeCm` is not `PlantLook.plantCm`.** That is how wide the plant is on the day. Given as
+  `sizeCm` it would shrink a seedling twice. The size to give is `PlantLook.spreadCm`: for an annual
+  the crop's `spreadCm`, and for a perennial the `sizeCm` of `growthOn`, which is its grown width at
+  the age it has reached.
 - **Ground first.** Plants often stand closer than they spread: potatoes are 30 cm apart and
   50 cm across. `GlyphSymbols` therefore makes two symbols for each variant. `groundId(id)` holds
   what lies on the soil (the shadow, a potato's ridge, a patch of disturbed earth, the carpet of a

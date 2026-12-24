@@ -31,6 +31,30 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
+  it('stays as it lies from visit to visit, though there is more room one time than another', () => {
+    const visit = (height: number) => {
+      turnOnScreen(375, height);
+      const { unmount } = renderHook(useTurnThatFits);
+      const { turn } = store();
+      unmount();
+      return turn;
+    };
+    // The bars of a browser fold away on one page and are back on the next.
+    expect([400, 520, 400].map(visit)).toEqual([0, 0, 0]);
+    // Laying it on its side would have been worth it, had it opened like that.
+    useMapStore.setState({ laid: null });
+    expect([520, 400, 520].map(visit)).toEqual([90, 90, 90]);
+  });
+
+  it('is worked out again for a plot of another size', () => {
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+    const tall = { widthCm: 800, heightCm: 1500, extent: { x: 0, y: 0, w: 800, h: 1500 } };
+    act(() => store().setPlot(tall));
+    expect(store().turn).toBe(0);
+  });
+
   it('keeps the place and the zoom when the phone is turned close up', () => {
     turnOnScreen(390, 650);
     renderHook(useTurnThatFits);
@@ -66,6 +90,11 @@ describe('useTurnThatFits', () => {
     act(() => store().setMode('edit'));
     turnOnScreen(390, 650);
     expect(store().turn).toBe(0);
+    act(() => store().setMode('view'));
+    expect(store().turn).toBe(90);
+    // Coming back from it is no reason to turn, whatever room the bars above the map then leave.
+    act(() => store().setMode('edit'));
+    turnOnScreen(390, 400);
     act(() => store().setMode('view'));
     expect(store().turn).toBe(90);
 

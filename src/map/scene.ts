@@ -375,7 +375,9 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
     const before = new Map(stored.beds.map((b) => [b.id, b.shape]));
     const full = bedsInUse(layout, plants);
     // Where the whole bed has been given to a crop, its own dashes say that it is not there yet.
-    const promised = plants.filter((p) => p.planned && !p.region).map((p) => p.bedId);
+    const promised = plants
+      .filter((p) => p.planned && !p.region && p.positions.length > 0)
+      .map((p) => p.bedId);
     const isFree = (bed: Bed) => !full.has(bed.id) && !promised.includes(bed.id);
     const nodes: SceneNode[] = [
       ...reuse('plot', groundNodes, layout.plot),

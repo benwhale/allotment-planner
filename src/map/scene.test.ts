@@ -93,6 +93,8 @@ describe('buildScene', () => {
     expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true })])).toBe(false);
     const region = { type: 'rect', x: 0, y: 0, w: 60, h: 120 } as const;
     expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true, region })])).toBe(true);
+    // A crop of which nothing fits has no dashes to show.
+    expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true, positions: [] })])).toBe(true);
     // A layer that leaves out the crops says nothing about what is empty.
     expect(isEmpty([], { crops: 'none' })).toBe(false);
     // A bed that a tree stands in is in use.

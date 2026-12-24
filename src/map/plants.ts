@@ -115,14 +115,15 @@ const reaches = new Map<string, number>();
 
 /**
  * How wide one plant is as it is drawn on this date, in centimetres. That can be far less than the
- * plant itself: a strawberry keeps its width in winter, and is drawn with a few small leaves.
+ * plant itself: a strawberry keeps its width in winter, and is drawn with a few small leaves. The
+ * earth drawn up over potatoes does not count.
  */
 export function drawnCm({ glyph, stage, spreadCm, plantCm, planned }: PlantLook): number {
   if (planned) return plantCm; // a ring round the room that it will need
   const key = `${glyph} ${stage} ${weightOf(spreadCm)}`;
   let reach = reaches.get(key);
   if (reach === undefined) {
-    reach = reachOf(drawGlyph(glyph, stage, spreadCm, 1).layers);
+    reach = reachOf(splitArt(drawGlyph(glyph, stage, spreadCm, 1)).standing.layers);
     reaches.set(key, reach);
   }
   return (reach / 50) * spreadCm;
@@ -135,9 +136,17 @@ function nearestCm(positions: readonly PlantSpot[]): number {
   let least = nearest.get(positions);
   if (least === undefined) {
     least = Number.POSITIVE_INFINITY;
-    for (const [i, p] of positions.entries()) {
-      for (let j = 0; j < i; j++) {
-        const q = positions[j] as PlantSpot;
+    // In order along the longer way, each plant has to be compared with only a few before it.
+    const lengthOf = (way: 'x' | 'y') => {
+      const at = positions.map((p) => p[way]);
+      return Math.max(...at) - Math.min(...at);
+    };
+    const way = lengthOf('x') > lengthOf('y') ? 'x' : 'y';
+    const inOrder = [...positions].sort((a, b) => a[way] - b[way]);
+    for (const [i, p] of inOrder.entries()) {
+      for (let j = i - 1; j >= 0; j--) {
+        const q = inOrder[j] as PlantSpot;
+        if (p[way] - q[way] >= least) break;
         least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y));
       }
     }

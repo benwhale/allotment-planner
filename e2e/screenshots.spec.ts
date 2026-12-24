@@ -179,7 +179,7 @@ test('screenshots of the plot beside the design concept', async ({ page, context
   // On each picture by itself: WebKit draws nothing at all for a filter on so wide a page.
   await page.addStyleTag({ content: 'img { filter: grayscale(1) }' });
   const grey = await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
-  expect(grey.length).toBeGreaterThan(100_000); // an empty one is a few kilobytes
+  expect(grey.length).toBeGreaterThan(300_000); // an empty one is under 100 kB
 });
 
 test('screenshots of the gallery', async ({ page }, info) => {
@@ -205,6 +205,6 @@ test('screenshots of the gallery', async ({ page }, info) => {
     const grey = await region.screenshot({
       path: `screenshots/gallery-${name}-grey-${info.project.name}.png`,
     });
-    expect(grey.length).toBeGreaterThan(100_000); // an empty one is a few kilobytes
+    expect(grey.length).toBeGreaterThan(300_000); // an empty one is under 100 kB
   }
 });

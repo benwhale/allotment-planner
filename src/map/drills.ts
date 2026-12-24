@@ -42,7 +42,10 @@ export const drillTones = ({ glyph, stage }: Pick<PlantLook, 'glyph' | 'stage'>)
 export interface Drills {
   /** Everything is dots, which are strokes with round ends that go nowhere. */
   isDotted: boolean;
-  /** A line along each row, or dots for plants far apart and for patches of a scattered crop. */
+  /**
+   * A line along each row, or dots for plants far apart and for patches of a scattered crop. A crop
+   * that is only planned has none.
+   */
   lines: string;
   lineCm: number;
   /** Short strokes on the lines, or a smaller dot on each dot. */
@@ -121,20 +124,35 @@ function dotted(positions: readonly Vec[], lineCm: number): Drills {
   return { isDotted: true, lines: dots, lineCm, dashes: dots, dashCm: n(lineCm * 0.4) };
 }
 
-/** The drills of a planting, in the coordinates of its bed. `soil` is what the boards leave of it. */
+/**
+ * The drills of a planting, in the coordinates of its bed. `soil` is what the boards leave of it.
+ * What is only planned is dashes and nothing else, so that it is never taken for a crop.
+ */
 export function drillsOf(
-  { positions, plantCm, spreadCm }: Pick<PlantLook, 'positions' | 'plantCm' | 'spreadCm'>,
+  {
+    positions,
+    plantCm,
+    spreadCm,
+    planned = false,
+  }: Pick<PlantLook, 'positions' | 'plantCm' | 'spreadCm' | 'planned'>,
   soil?: Shape,
 ): Drills {
   const inRows = positions.filter((p) => p.row !== undefined);
   if (inRows.length === 0) {
     // An even stipple for what was scattered: the patches stand 0.7 of their width apart.
-    const lineCm = n(Math.max(THINNEST_CM, Math.min(plantCm, spreadCm * 0.7) * WIDEST_SHARE));
-    return dotted(positions, lineCm);
+    const apartCm = spreadCm * 0.7;
+    const lineCm = n(Math.max(THINNEST_CM, Math.min(plantCm, apartCm) * WIDEST_SHARE));
+    if (!planned) return dotted(positions, lineCm);
+    const half = apartCm / 4;
+    const dashes = positions
+      .map(({ x, y }) => [n(x - half), n(x + half), n(y)] as const)
+      .filter(([x1, x2, y]) => !soil || [x1, x2].every((x) => contains(soil, { x, y })))
+      .map(([x1, x2, y]) => `M${x1} ${y}L${x2} ${y}`);
+    return { isDotted: false, lines: '', lineCm, dashes: dashes.join(''), dashCm: n(lineCm / 3) };
   }
 
   const inRowCm = spacingInRows(inRows) ?? spreadCm;
-  if (inRowCm >= WIDE_CM && plantCm < inRowCm / 2) {
+  if (!planned && inRowCm >= WIDE_CM && plantCm < inRowCm / 2) {
     // Plants with bare soil between them are not a line yet.
     return dotted(inRows, n(Math.max(SMALLEST_DOT_CM, plantCm * 0.8)));
   }
@@ -171,7 +189,7 @@ export function drillsOf(
   }
   return {
     isDotted: false,
-    lines: lines.join(''),
+    lines: planned ? '' : lines.join(''),
     lineCm,
     dashes: dashes.join(''),
     dashCm: n(lineCm / 3),

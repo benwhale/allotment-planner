@@ -77,6 +77,30 @@ test('the map lies the way round that fills the screen, or as it was left', asyn
   await expect(northPoint(page)).toHaveAccessibleName(/North is down/);
 });
 
+test('the map lies as it did at the last visit, whatever room there is', async ({ page }) => {
+  // The bars of a phone's browser fold away on one page and are back on the next.
+  const [low, high] = [
+    { width: 375, height: 547 },
+    { width: 375, height: 629 },
+  ];
+  for (const [first, next, north] of [
+    [low, high, /North is up/],
+    [high, low, /North is to the right/],
+  ] as const) {
+    await page.setViewportSize(first);
+    await page.reload();
+    await expect(northPoint(page)).toHaveAccessibleName(north);
+    for (const size of [next, first]) {
+      await page.getByRole('link', { name: 'Today' }).click();
+      await expect(northPoint(page)).toBeHidden();
+      await page.setViewportSize(size);
+      await page.getByRole('link', { name: 'Plot' }).click();
+      await settled(bed(page, 'Bed 5'));
+      await expect(northPoint(page)).toHaveAccessibleName(north);
+    }
+  }
+});
+
 test('at rest, nothing on the plot is hidden behind the controls', async ({ page }) => {
   for (const [width, height] of [
     [390, 844],

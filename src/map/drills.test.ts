@@ -87,6 +87,34 @@ describe('drillsOf', () => {
     expect(strokes(lines)).toHaveLength(25);
   });
 
+  it('gives what is only planned dashes and nothing else, however it will stand', () => {
+    const scattered = rows(5, 5, 20, 20).map(({ x, y }) => ({ x, y }));
+    for (const [positions, dashes] of [
+      [rows(2, 10, 20, 40), 20],
+      [rows(2, 4, 70, 60), 8], // far enough apart to be dots, once they are in the ground
+      [scattered, 25],
+      [rows(1, 1, 10, 10), 1],
+    ] as const) {
+      const look = { positions, plantCm: 20, spreadCm: 25 };
+      expect(drillsOf(look).lines).not.toBe('');
+      const planned = drillsOf({ ...look, planned: true });
+      expect(planned).toMatchObject({ isDotted: false, lines: '' });
+      const lengths = strokes(planned.dashes).map(([x1 = 0, , x2 = 0]) => x2 - x1);
+      expect(lengths).toHaveLength(dashes);
+      expect(Math.min(...lengths)).toBeGreaterThan(planned.dashCm * 1.5);
+    }
+  });
+
+  it('keeps the dashes of what will be scattered off the boards', () => {
+    const soil: Rect = { type: 'rect', x: 15, y: 5, w: 90, h: 90 };
+    const positions = rows(5, 5, 20, 20).map(({ x, y }) => ({ x, y }));
+    const { dashes } = drillsOf({ positions, plantCm: 20, spreadCm: 25, planned: true }, soil);
+    expect(strokes(dashes)).toHaveLength(20);
+    for (const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] of strokes(dashes)) {
+      expect(contains(soil, { x: x1, y: y1 }) && contains(soil, { x: x2, y: y2 })).toBe(true);
+    }
+  });
+
   it('draws a single plant, and nothing for none', () => {
     const one = drillsOf({ positions: rows(1, 1, 10, 10), plantCm: 40, spreadCm: 40 });
     expect(one.lines).not.toBe('');

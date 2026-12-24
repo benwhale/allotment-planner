@@ -128,10 +128,8 @@ function Plants({
         strokeLinecap="round"
         data-plants={look.planned ? 'planned-drills' : 'drills'}
       >
-        {/* What is only planned has its dashes, and is inked in once it is in the ground. */}
-        {!look.planned && (
-          <path d={lines} stroke={paintCss(deep, look.colour)} strokeWidth={lineCm} />
-        )}
+        {/* What is only planned has none, and is inked in once it is in the ground. */}
+        {lines && <path d={lines} stroke={paintCss(deep, look.colour)} strokeWidth={lineCm} />}
         <path
           d={dashes}
           stroke={paintCss(pale, look.colour)}

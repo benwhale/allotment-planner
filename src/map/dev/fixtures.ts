@@ -76,8 +76,8 @@ export const plantsOf = (over: Partial<PlantLook> = {}): PlantLook => ({
   glyph: 'leek',
   colour: 'var(--leaf)',
   positions: [
-    { x: 30, y: 30 },
-    { x: 60, y: 30 },
+    { x: 30, y: 30, row: 0 },
+    { x: 60, y: 30, row: 0 },
   ],
   plantCm: 20,
   spreadCm: 20,

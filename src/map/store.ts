@@ -5,7 +5,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { type Camera, panBy, zoomAt } from '../domain/geometry';
 import { isDeepEqual } from './equal';
-import type { Insets, MapActions, MapState } from './types';
+import type { Insets, MapActions, MapState, MapTurn } from './types';
 import {
   clearCentre,
   type Frame,
@@ -28,7 +28,7 @@ export const shownLayerId = ({ mode, layerId }: MapState): string | null =>
 /** How the picture gets from where it is to `camera`. */
 export type CameraMotion = 'jump' | 'ease' | 'glide';
 
-/** Used by <PlotMap> only. */
+/** Used by <PlotMap> and the Plot tab only. */
 interface MapInternals {
   plot: PlotExtent;
   motion: CameraMotion;
@@ -37,6 +37,8 @@ interface MapInternals {
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
   /** How much of its width the map has given to a panel beside it. */
   panelPx: number;
+  /** For which screen and plot the way round was last worked out, and what it came to. */
+  laid: { by: string; turn: MapTurn } | null;
   setPlot(plot: PlotExtent): void;
   setViewport(width: number, height: number, panelPx?: number): void;
   /** Moves the camera after a gesture. */
@@ -124,6 +126,7 @@ export function createMapStore(): MapStore {
       isFitted: true,
       insetsByOwner: {},
       panelPx: 0,
+      laid: null,
 
       select: (selection) => set({ selection }),
       setMode: (mode) => set({ mode }),

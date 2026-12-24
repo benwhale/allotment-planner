@@ -66,6 +66,11 @@ describe('drawnCm', () => {
     expect(drawnCm({ ...look, stage: 0, plantCm: 60 })).toBe(wide[0]);
   });
 
+  it('leaves out the earth that is drawn up over potatoes', () => {
+    const shoots = plantsOf({ glyph: 'potato', stage: 1, spreadCm: 50 });
+    expect(drawnCm(shoots)).toBeLessThan(15);
+  });
+
   it('goes by the ring round a plant that is still to come', () => {
     expect(drawnCm(plantsOf({ planned: true, stage: 0, plantCm: 33 }))).toBe(33);
   });
@@ -79,6 +84,27 @@ describe('ringCm', () => {
     expect(ringCm({ positions: inRows(60), plantCm: 40 })).toBe(40);
     expect(ringCm({ positions: inRows(30), plantCm: 40 })).toBeLessThan(30);
     expect(ringCm({ positions: inRows(60).slice(0, 1), plantCm: 40 })).toBe(40);
+  });
+
+  it('finds the nearest neighbour, whichever way the rows run', () => {
+    const slowly = (spots: readonly { x: number; y: number }[]) =>
+      Math.min(
+        ...spots.flatMap((p, i) => spots.slice(0, i).map((q) => Math.hypot(p.x - q.x, p.y - q.y))),
+      );
+    for (const [along, between, shift] of [
+      [30, 26, 15], // each plant stands in the gap of the row before
+      [25, 60, 0],
+      [70, 20, 5],
+    ] as const) {
+      const spots = Array.from({ length: 60 }, (_, i) => {
+        const row = Math.floor(i / 12);
+        return { x: (i % 12) * along + (row % 2) * shift, y: row * between, row };
+      });
+      const turned = spots.map(({ x, y, row }) => ({ x: y, y: x, row }));
+      for (const positions of [spots, turned]) {
+        expect(ringCm({ positions, plantCm: 500 })).toBeCloseTo(slowly(positions) * 0.94);
+      }
+    }
   });
 
   it('is nothing for what will be scattered', () => {
