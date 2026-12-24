@@ -6,14 +6,23 @@ import type { RecordOf, RecordTable } from './schema';
 
 const isLive = (row: { deletedAt: number | null }) => row.deletedAt === null;
 
+/**
+ * A live query for one key. `useLiveQuery` alone goes on returning the answer for the last key until
+ * the new one arrives, which would show one bed's records under another bed's name.
+ */
+function useKeyedQuery<T>(query: () => Promise<T>, key: string): T | undefined {
+  const answer = useLiveQuery(async () => ({ key, value: await query() }), [key]);
+  return answer?.key === key ? answer.value : undefined;
+}
+
 /** Every live row of a table, oldest first. */
 export function useRows<T extends RecordTable>(table: T): RecordOf<T>[] | undefined {
-  return useLiveQuery(async () => {
+  return useKeyedQuery(async () => {
     const rows = await db.table<RecordOf<T>, string>(table).orderBy('id').toArray();
     const live = rows.filter(isLive);
     if (table !== 'plots') return live;
     return live.map((p) => repo.withLocation(p as Plot)) as RecordOf<T>[];
-  }, [table]);
+  }, table);
 }
 
 /** Live rows where an indexed field has a value, such as `useRowsWhere('beds', 'plotId', id)`. */
@@ -22,11 +31,14 @@ export function useRowsWhere<T extends RecordTable>(
   field: 'plotId' | 'bedId' | 'plantingId' | 'treeId' | 'cropId' | 'date' | 'taskKey',
   value: string | undefined,
 ): RecordOf<T>[] | undefined {
-  return useLiveQuery(async () => {
-    if (value === undefined) return [];
-    const rows = await db.table<RecordOf<T>, string>(table).where(field).equals(value).toArray();
-    return rows.filter(isLive);
-  }, [table, field, value]);
+  return useKeyedQuery(
+    async () => {
+      if (value === undefined) return [];
+      const rows = await db.table<RecordOf<T>, string>(table).where(field).equals(value).toArray();
+      return rows.filter(isLive);
+    },
+    JSON.stringify([table, field, value ?? null]),
+  );
 }
 
 /** One row; null when it does not exist or was deleted. */
@@ -34,12 +46,15 @@ export function useRow<T extends RecordTable>(
   table: T,
   id: string | undefined,
 ): RecordOf<T> | null | undefined {
-  return useLiveQuery(async () => {
-    if (!id) return null;
-    const row = await db.table<RecordOf<T>, string>(table).get(id);
-    if (!row || !isLive(row)) return null;
-    return (table === 'plots' ? repo.withLocation(row as Plot) : row) as RecordOf<T>;
-  }, [table, id]);
+  return useKeyedQuery(
+    async () => {
+      if (!id) return null;
+      const row = await db.table<RecordOf<T>, string>(table).get(id);
+      if (!row || !isLive(row)) return null;
+      return (table === 'plots' ? repo.withLocation(row as Plot) : row) as RecordOf<T>;
+    },
+    JSON.stringify([table, id ?? null]),
+  );
 }
 
 /** The plot being worked on. The app has one plot for now; null before first-run set-up. */
