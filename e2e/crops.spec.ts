@@ -215,6 +215,20 @@ test('a variety of the user’s own can be changed, deleted and planted', async 
   await page.getByRole('button', { name: 'Undo' }).first().click();
   await row.click();
 
+  // Found from the list and deleted there, it leaves the page of its crop open.
+  await page.goto('./#/plan/crops');
+  await search(page).fill('grandad');
+  await found(page).click();
+  await variety.getByRole('button', { name: 'Change or delete it' }).click();
+  await change.getByRole('button', { name: 'Delete it' }).click();
+  await expect(page.getByText('Grandad’s deleted').first()).toBeVisible();
+  await expect(change).toBeHidden();
+  await expect(variety).toBeHidden();
+  await expect(heading(page, 'Leek')).toBeVisible();
+  // Undo brings it back with its dialog, as it was.
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await expect(variety).toContainText('Saved from last year.');
+
   // It is planted like the others, and then it has to stay.
   await variety.getByRole('button', { name: 'Plant it' }).click();
   await page

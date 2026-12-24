@@ -39,7 +39,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI. **Run them before every push, the browser tests on both phone projects:** each red run sends the owner an email. Most red runs so far were iPhone tests that nobody could run before pushing. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute.
-4. The PR description states: which requirement ids (R1 to R29) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
+4. The PR description states: which requirement ids (R1 to R31) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -149,11 +149,11 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### A1. Plant and object art
 
-**Goal:** the glyph grammar and textures of 02 §5.2 as a reusable library. Delivers R19.
+**Goal:** the glyph grammar and textures of 02 §5.2 as a reusable library. Delivers R19, and the drawings for R31.
 
 **Owns:** `src/art/`. **Needs:** F0.
 
-**Scope:** one module per `GlyphKey` (03 §4.7) exporting a pure `draw(stage 0..4, sizeCm, seed, accent, weight?)` that returns the drawing as data (a short list of painted paths), which `src/art` turns into a `<symbol>`, an icon, markup or an image (`src/art/README.md`); texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; a gallery page `#/dev/art` showing every glyph at every stage.
+**Scope:** one module per `GlyphKey` (03 §4.7) exporting a pure `draw(stage 0..4, sizeCm, seed, accent, weight?)` that returns the drawing as data (a short list of painted paths), which `src/art` turns into a `<symbol>`, an icon, markup or an image (`src/art/README.md`); texture tiles for soil (plain, wet, dry, manured, mulched, covered, weedy), grass, woodchip, gravel, paving; structure drawings (shed, greenhouse, polytunnel, cold frame, compost bay, water butt with level, fruit cage, stump, tap); tree canopies in five seasonal states; plant supports (each `Support` of 03 §4.2 that goes up for a crop), drawn from where D4 says that their canes and posts stand; a gallery page `#/dev/art` showing every glyph at every stage.
 
 **Acceptance**
 - Every `GlyphKey` used by the crop data has a glyph with five distinct stages that reads at 16 px and at 120 px.
@@ -171,7 +171,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **PR cuts**
 1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
-3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date, and `observeHeight` for the crops that 02 §4.9 names, peas and mangetout included, which do not have it yet (fields in 03 §4.5). Numbers marked ‡ in the research are `unreviewed`.
+3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date, and `observeHeight` for the crops that 02 §4.9 names (fields in 03 §4.5). Numbers marked ‡ in the research are `unreviewed`.
 3a. Seed life for every crop that is grown from seed (`seedLifeYears`, 03 §4.5), from the seed-life table in research 09 §3.1 and the sources named in each crop file. A crop without a sourced figure leaves it out. U10 depends on it.
 4. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms. The seed box is package U10; the catalogue only has its "Seed box" filter and the "Add to seed box" action (02 §4.8).
 
@@ -218,7 +218,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### D4. Schedule and spacing engine
 
-**Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17.
+**Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17, R30, R31.
 
 **Owns:** `src/domain/schedule/` (including `tasksForPlanting`, `statusOf` and yearly care tasks for perennials and trees), `src/domain/spacing/`. **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
 
@@ -228,6 +228,8 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Succession for lettuce at a 14-day interval stops at the last viable sowing date; follow-on back-scheduling works for "leeks after first early potatoes".
 - Soil-temperature and frost gates produce "wait" tasks with reasons.
 - `fitPlants` gives correct counts for rows and blocks in rectangles, rotated rectangles and polygons, and `bedOccupancy` reports free space in a partly planted bed.
+- For the three sisters in one bed, each crop gets places round the others and a count of its own. The beans wait until the sweetcorn is about 30 cm tall and get no jobs about canes.
+- Each kind of support says where its canes or posts stand and how many it takes, and gives a job to put it up in time and one to take it down.
 
 ---
 
@@ -264,16 +266,18 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 ### U1. Plantings
 
-**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17 in the UI.
+**Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17, R30, R31 in the UI.
 
 **Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region, a `mapSources` item that says what grows where). **Needs:** D4, C1 (first PR), M1.
 
-**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
+**Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; a crop among another, with what goes well there; a choice of supports; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
 
 **Acceptance**
 - Adding "leek, Musselburgh" to a bed takes at most four taps with defaults and shows the right number of plants.
 - A succession of four lettuce sowings appears as four linked plantings and can be edited together or singly.
 - Marking "sown" late shifts the plan; the map shows seedlings then mature plants as dates pass.
+- The three sisters go into one bed in one step, are listed as three plantings that share their ground, and move, resize and split as one.
+- A planting's support can be picked, and its screen says how many canes that takes.
 
 ---
 

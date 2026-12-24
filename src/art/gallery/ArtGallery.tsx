@@ -2,11 +2,25 @@ import { type ReactNode, useState } from 'react';
 import { Card } from '@/ui/Card';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Glyph as GlyphInfo, STAGES, type Stage, stageName } from '../core/glyph';
+import { placingOf } from '../core/sketch';
 import { groundId, variantId } from '../core/variants';
 import { glyphFor, glyphs } from '../glyphs';
-import { ArtStyle } from '../react/ArtLayers';
+import { ArtLayers, ArtStyle } from '../react/ArtLayers';
 import { Glyph, GlyphSymbols } from '../react/Glyph';
+import { GroundPaths, TextureDefs, textureFill } from '../react/Textures';
+import { drawStructure, type StructureLook, WALK_IN_KINDS } from '../structures';
 import { paintCss, type Theme, type TokenColour } from '../style';
+import {
+  type BedGround,
+  bedGround,
+  coverTexture,
+  type Ground,
+  surfaceGround,
+  TEXTURE_KEYS,
+  type TextureKey,
+  textures,
+} from '../textures';
+import { CANOPY_STATES, canopyName, drawCanopy } from '../trees/canopy';
 import { bedPlan } from './bed-plan';
 import { grownStages, SAMPLE_CROPS } from './sample-crops';
 
@@ -190,6 +204,208 @@ function CropColours() {
   );
 }
 
+const COVERS: readonly TextureKey[] = ['fleece', 'mesh', 'glass'];
+
+/** A piece of ground `widthCm` across, drawn as the map draws it. */
+function Patch({
+  ground,
+  over,
+  widthCm,
+  label,
+}: {
+  ground: Ground;
+  over?: TextureKey | undefined;
+  widthCm: number;
+  label: string;
+}) {
+  const heightCm = widthCm * 0.6;
+  const d = `M0 0H${widthCm}V${heightCm}H0z`;
+  return (
+    <svg
+      viewBox={`0 0 ${widthCm} ${heightCm}`}
+      className="block w-full"
+      role="img"
+      aria-label={label}
+    >
+      <GroundPaths d={d} ground={ground} />
+      {over && <path d={d} fill={textureFill(over)} />}
+    </svg>
+  );
+}
+
+/** Each texture close to and from further off. A cover is shown over soil, as it is used. */
+function Textures() {
+  return (
+    <div
+      className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-3 gap-y-5"
+      data-art="textures"
+    >
+      {TEXTURE_KEYS.map((key) => {
+        const { name, base } = textures[key];
+        const isCover = COVERS.includes(key);
+        const ground: Ground = isCover ? surfaceGround('soil') : { base, marks: [key] };
+        return (
+          <figure key={key} className="m-0" data-texture={key}>
+            <div className="grid grid-cols-2 gap-1">
+              {[120, 400].map((widthCm) => (
+                <Patch
+                  key={widthCm}
+                  ground={ground}
+                  over={isCover ? key : undefined}
+                  widthCm={widthCm}
+                  label={`${name}, ${widthCm / 100} m across`}
+                />
+              ))}
+            </div>
+            <figcaption className="mt-1 text-small">{name}</figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+const BED_STATES: { name: string; look: BedGround; cover?: 'fleece' | 'mesh' | 'cloche' }[] = [
+  { name: 'Bare', look: {} },
+  { name: 'Manured', look: { manured: true } },
+  { name: 'Weedy', look: { weedy: true } },
+  { name: 'Compost mulch', look: { mulch: 'compost' } },
+  { name: 'Straw mulch, weedy', look: { mulch: 'straw', weedy: true } },
+  { name: 'Woodchip mulch', look: { mulch: 'woodchip' } },
+  { name: 'Membrane', look: { mulch: 'membrane' } },
+  { name: 'Under fleece', look: {}, cover: 'fleece' },
+  { name: 'Under mesh', look: {}, cover: 'mesh' },
+  { name: 'Under a cloche', look: {}, cover: 'cloche' },
+];
+const WATER = [
+  { moisture: 'wet', name: 'wet' },
+  { moisture: 'fine', name: 'fine' },
+  { moisture: 'today', name: 'water today' },
+] as const;
+
+/** What a bed's ground says: its tone is its water and its marks are its condition. */
+function BedStates() {
+  return (
+    <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2" data-art="bed-states">
+      {BED_STATES.map(({ name, look, cover }) => (
+        <li key={name}>
+          <div className="grid grid-cols-3 gap-1">
+            {WATER.map((water) => (
+              <Patch
+                key={water.moisture}
+                ground={bedGround({ ...look, moisture: water.moisture })}
+                over={cover && coverTexture(cover)}
+                widthCm={200}
+                label={`${name}, ${water.name}`}
+              />
+            ))}
+          </div>
+          <p className="mt-1 text-small">{name}: wet, fine, then to water today.</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const rect = (w: number, h: number, rotationDeg = 0) =>
+  ({ type: 'rect', x: 0, y: 0, w, h, rotationDeg }) as const;
+const round = (r: number) => ({ type: 'circle', cx: 0, cy: 0, r }) as const;
+const butt = (levelL: number) => ({ capacityL: 200, levelL });
+
+const STRUCTURES: { name: string; look: StructureLook }[] = [
+  { name: 'Shed', look: { kind: 'shed', shape: rect(240, 180) } },
+  { name: 'Shed, turned', look: { kind: 'shed', shape: rect(180, 240, 20) } },
+  { name: 'Greenhouse', look: { kind: 'greenhouse', shape: rect(250, 190) } },
+  { name: 'Polytunnel', look: { kind: 'polytunnel', shape: rect(300, 500) } },
+  { name: 'Fruit cage', look: { kind: 'fruitcage', shape: rect(300, 400) } },
+  { name: 'Compost bays', look: { kind: 'compost', shape: rect(360, 120) } },
+  { name: 'Cold frame', look: { kind: 'coldframe', shape: rect(130, 65) } },
+  { name: 'Water butt, empty', look: { kind: 'waterbutt', shape: round(30), butt: butt(0) } },
+  {
+    name: 'Water butt, a third full',
+    look: { kind: 'waterbutt', shape: round(30), butt: butt(70) },
+  },
+  { name: 'Water butt, full', look: { kind: 'waterbutt', shape: round(30), butt: butt(200) } },
+  {
+    name: 'Tank, over half full',
+    look: { kind: 'waterbutt', shape: rect(120, 100), butt: butt(120) },
+  },
+  { name: 'Tap', look: { kind: 'tap', shape: round(10) } },
+  { name: 'Stump', look: { kind: 'stump', shape: round(25) } },
+  { name: 'Bench', look: { kind: 'bench', shape: rect(150, 45) } },
+  { name: 'Gate', look: { kind: 'gate', shape: rect(100, 8) } },
+  { name: 'Anything else', look: { kind: 'other', shape: rect(100, 80) } },
+];
+
+/** One pixel to two centimetres, so that the sizes can be compared. */
+const STRUCTURE_ZOOM = 0.5;
+
+/** A structure on the ground it is likely to stand on, with the shadow the map gives it. */
+function StructureFigure({ name, look }: { name: string; look: StructureLook }) {
+  const { form, rotationDeg } = placingOf(look.shape);
+  const size = Math.ceil(Math.hypot(form.w, form.h)) + 50;
+  const isWalkIn = WALK_IN_KINDS.includes(look.kind);
+  const shadow = !isWalkIn && look.kind !== 'stump';
+  return (
+    <figure className="m-0" data-structure={look.kind}>
+      <svg
+        width={size * STRUCTURE_ZOOM}
+        height={size * STRUCTURE_ZOOM}
+        viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
+        className="block max-w-full"
+        role="img"
+        aria-label={name}
+      >
+        <GroundPaths
+          d={`M${-size / 2} ${-size / 2}h${size}v${size}h${-size}z`}
+          ground={surfaceGround(isWalkIn ? 'soil' : 'grass')}
+        />
+        {shadow && (
+          <rect
+            transform={`translate(7 9) rotate(${rotationDeg})`}
+            x={-form.w / 2}
+            y={-form.h / 2}
+            width={form.w}
+            height={form.h}
+            rx={form.kind === 'round' ? form.w / 2 : 0}
+            fill="var(--map-shadow)"
+          />
+        )}
+        <g transform={`rotate(${rotationDeg})`}>
+          <ArtLayers art={drawStructure(look)} />
+        </g>
+      </svg>
+      <figcaption className="mt-1 text-small">{name}</figcaption>
+    </figure>
+  );
+}
+
+/** A tree over a bed and grass in each of its five states, see-through as on the map. */
+function Canopies() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3" data-art="canopies">
+      {CANOPY_STATES.map((state) => (
+        <figure key={state} className="m-0" data-canopy={state}>
+          <svg
+            viewBox="-55 -55 110 110"
+            className="block w-full"
+            role="img"
+            aria-label={canopyName(state)}
+          >
+            <GroundPaths d="M-55 -55h110v110h-110z" ground={surfaceGround('grass')} />
+            <GroundPaths d="M-55 -12h110v44h-110z" ground={bedGround({})} />
+            <g opacity={0.7}>
+              <ArtLayers art={drawCanopy(state, 7, '#c0392b')} />
+            </g>
+            <circle r="4" fill={paintCss('key')} stroke={paintCss('plate')} strokeWidth="1.5" />
+          </svg>
+          <figcaption className="mt-1 text-small">{canopyName(state)}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
 function Part({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
     <>
@@ -210,6 +426,11 @@ export function ArtGallery() {
       className="min-h-dvh bg-ground p-4 pb-[calc(var(--chrome-bottom,0px)+1.5rem)] text-ink"
     >
       <ArtStyle />
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <defs>
+          <TextureDefs />
+        </defs>
+      </svg>
       <h1 className="text-title">Art gallery</h1>
       <p className="mb-3">
         Every drawing the map and the lists are made from, for checking by eye.
@@ -236,6 +457,34 @@ export function ArtGallery() {
         note="Crops that share an archetype are told apart by their own colour, on the fruit, root or leaf. These are the colours real crops have."
       >
         <CropColours />
+      </Part>
+      <Part
+        title="Ground"
+        note="Each texture is a few printed marks over one flat colour, shown 1.2 m and 4 m across. The three covers are a hatch in the plate colour over whatever grows beneath."
+      >
+        <Textures />
+      </Part>
+      <Part
+        title="Beds"
+        note="The tone of the soil says how much water a bed has, and nothing else. The marks say what state it is in."
+      >
+        <BedStates />
+      </Part>
+      <Part
+        title="Structures"
+        note="Built things have flat fills, square corners and the ink key line, all at one scale. The roof pitch towards the sun is the paler one, and the ring on a butt fills as the butt does."
+      >
+        <div className="flex flex-wrap items-end gap-4" data-art="structures">
+          {STRUCTURES.map((s) => (
+            <StructureFigure key={s.name} {...s} />
+          ))}
+        </div>
+      </Part>
+      <Part
+        title="Trees through the year"
+        note="One tree in its five states, drawn see-through as on the map so that the bed under it still shows."
+      >
+        <Canopies />
       </Part>
     </main>
   );

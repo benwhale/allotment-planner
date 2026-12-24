@@ -1,7 +1,8 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { WateringEvent } from '../domain/types';
 import { type Conditions, conditionLabels } from '../domain/weather';
 import { BalanceBars } from './BalanceBars';
 import { BottomSheet } from './BottomSheet';
@@ -9,7 +10,7 @@ import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
 import { DateDots, flyFlags, stackDots } from './DateDots';
-import { Stepper, SwitchRow } from './Fields';
+import { SavedStepper, Stepper, SwitchRow } from './Fields';
 import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
 import { More } from './More';
@@ -18,6 +19,7 @@ import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
 import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
+import { WaterAmount } from './WaterAmount';
 import { WaterChart, type WaterChartDay } from './WaterChart';
 import { WeatherIcon } from './WeatherIcon';
 import { YearChart, yearSpans } from './YearChart';
@@ -423,6 +425,74 @@ describe('steppers', () => {
   });
 });
 
+describe('steppers of a number in the records', () => {
+  const show = (value: number, over: { decimals?: number } = {}) => {
+    const onSave = vi.fn();
+    const at = (recorded: number) => (
+      <SavedStepper label="Litres" value={recorded} step={5} onSave={onSave} {...over} />
+    );
+    const { rerender } = render(at(value));
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Litres' });
+    return {
+      onSave,
+      shown: () => field.value,
+      more: () => fireEvent.click(screen.getByRole('button', { name: 'More: Litres' })),
+      type(figures: string) {
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: figures } });
+        fireEvent.blur(field);
+      },
+      /** What the records say changes, a moment after a tap or for another reason. */
+      record: (recorded: number) => rerender(at(recorded)),
+    };
+  };
+
+  it('show each step at once, and what the records say after an undo', () => {
+    const { onSave, shown, more, record } = show(80);
+    more();
+    expect(onSave).toHaveBeenLastCalledWith(85);
+    expect(shown()).toBe('85');
+    record(85);
+    expect(shown()).toBe('85');
+    record(80);
+    expect(shown()).toBe('80');
+    more();
+    expect(onSave).toHaveBeenLastCalledWith(85);
+  });
+
+  it('count every step, also when the ones before it are still being saved', () => {
+    const { onSave, shown, more, record } = show(80);
+    more();
+    more();
+    record(85);
+    expect(shown()).toBe('90');
+    more();
+    expect(onSave).toHaveBeenLastCalledWith(95);
+    record(90);
+    record(95);
+    expect(shown()).toBe('95');
+    record(30);
+    expect(shown()).toBe('30');
+  });
+
+  it('show a number as exactly as it is saved', () => {
+    const { onSave, shown, type } = show(12);
+    type('12.4');
+    expect(shown()).toBe('12');
+    expect(onSave).not.toHaveBeenCalled();
+    type('13.6');
+    expect(shown()).toBe('14');
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(14);
+  });
+
+  it('can keep decimals', () => {
+    const { onSave, shown, type } = show(6.5, { decimals: 1 });
+    type('6.84');
+    expect(shown()).toBe('6.8');
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(6.8);
+  });
+});
+
 describe('sheets', () => {
   it('beside each other on a wide screen, the one opened last is on top', () => {
     const onClose = vi.fn();
@@ -503,6 +573,77 @@ describe('our own icons', () => {
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
     expect(svg?.children.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the water amount', () => {
+  const defaults = {
+    soil: 'loam',
+    wateringMethod: 'can',
+    canLitres: 10,
+    hoseLitresPerMin: 12,
+  } as const;
+  const show = (
+    value?: Pick<WateringEvent, 'kind' | 'litres'> & Partial<Pick<WateringEvent, 'method'>>,
+    over = {},
+  ) => {
+    const onChange = vi.fn();
+    const event = value && { method: 'can' as const, ...value };
+    render(<WaterAmount value={event} defaults={{ ...defaults, ...over }} onChange={onChange} />);
+    return onChange;
+  };
+  const checked = () =>
+    screen
+      .getAllByRole<HTMLInputElement>('radio')
+      .filter((r) => r.checked)
+      .map((r) => r.value);
+
+  it('takes each tap as a whole answer', () => {
+    const onChange = show();
+    expect(checked()).toEqual([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Good soak' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'soak' });
+    fireEvent.click(screen.getByRole('radio', { name: '3' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'cans', cans: 3 });
+  });
+
+  it('shows what was written down, and the way it was measured', () => {
+    show({ kind: 'cans', litres: 40 });
+    expect(checked()).toEqual(['4']);
+    expect(screen.queryByText('Minutes with the hose')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Measure it another way' })).toBeTruthy();
+  });
+
+  it('opens the other way to measure when that is how it was measured', () => {
+    show({ kind: 'minutes', litres: 60, method: 'hose' });
+    expect(checked()).toEqual(['5']);
+    expect(screen.getByText('Minutes with the hose')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Measure it another way' })).toBeNull();
+  });
+
+  it('puts minutes first where nobody carries a can', () => {
+    show(undefined, { wateringMethod: 'drip' });
+    expect(screen.getByText('Minutes of the drip line')).toBeTruthy();
+    expect(screen.queryByText('Cans of 10 litres')).toBeNull();
+  });
+
+  it('does not count the minutes of a hose by the flow of a drip line', () => {
+    const drip = { wateringMethod: 'drip', hoseLitresPerMin: 2 };
+    show({ kind: 'minutes', litres: 60, method: 'hose' }, drip);
+    expect(checked()).toEqual([]);
+    cleanup();
+    show({ kind: 'minutes', litres: 60, method: 'drip' }, drip);
+    expect(checked()).toEqual(['30']);
+  });
+
+  it('takes litres in steps, but never none at all', () => {
+    const onChange = show({ kind: 'litres', litres: 5 });
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    press('More: Litres');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'litres', litres: 10 });
+    press('Less: Litres');
+    press('Less: Litres');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'litres', litres: 1 });
   });
 });
 
@@ -599,6 +740,20 @@ describe('the water chart', () => {
     // Only what has not fallen yet is dashed.
     const dashed = [...container.querySelectorAll('.border-dashed')];
     expect(dashed.map((bar) => bar.getAttribute('data-bar'))).toEqual(['rain-later']);
+  });
+
+  it('joins the dashed level up wherever it steps', () => {
+    const ahead = [0.5, 0.2, 0.2, 0.8].map((dryness, i) =>
+      day(`2026-06-1${i}`, { when: 'forecast', dryness }),
+    );
+    const { container } = render(
+      <WaterChart label="Water" days={[day('2026-06-09', { dryness: 0.4 }), ...ahead]} />,
+    );
+    const sides = [...container.querySelectorAll('[data-bar="spare"]')].map(({ className }) =>
+      ['l', 'r'].filter((side) => className.includes(`border-${side}-`)).join(''),
+    );
+    // Today is solid. After it, the higher of two neighbours draws the side between them.
+    expect(sides).toEqual(['', '', 'l', 'r', '']);
   });
 
   it('names only what is in it', () => {

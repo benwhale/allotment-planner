@@ -63,3 +63,21 @@ export function resolveWatering(
 export function cansFor(litres: number, canLitres: number): number {
   return litres <= 0 ? 0 : Math.max(1, Math.ceil(litres / canLitres - 0.25));
 }
+
+/** How many of something an amount was, such as cans of 10 litres. Null when it was not a round number. */
+export function howMany(litres: number, each: number): number | null {
+  const n = Math.round(litres / each);
+  return n > 0 && Math.round(n * each) === Math.round(litres) ? n : null;
+}
+
+/**
+ * How many minutes a watering ran. The flow is that of the user's hose or drip line, whichever they
+ * use now, so nobody can tell for the other one.
+ */
+export function minutesOf(
+  { litres, method }: Pick<WateringEvent, 'litres' | 'method'>,
+  { wateringMethod, hoseLitresPerMin }: Plot['defaults'],
+): number | null {
+  const isItsFlow = method === (wateringMethod === 'drip' ? 'drip' : 'hose');
+  return isItsFlow ? howMany(litres, hoseLitresPerMin) : null;
+}

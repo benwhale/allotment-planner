@@ -9,11 +9,11 @@ import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
-import { toastUndo, useExtensions, useToday } from '../shell';
+import { toastUndo, useExtensions } from '../shell';
 import { useShellStore } from '../store';
 import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
-import { runAction } from './run-action';
+import { useRunAction } from './run-action';
 
 /** The sheet for whatever the address names, such as `#/plot/bed/123`. */
 export function ObjectSheet() {
@@ -150,7 +150,7 @@ function SheetBody({
   const sections = useExtensions('sheetSections').filter(isMeant);
   const actions = useExtensions('sheetActions').filter(isMeant);
   const chosen = actions.find((a) => a.id === actionId);
-  const today = useToday();
+  const runAction = useRunAction();
   const body = useRef<HTMLDivElement>(null);
 
   // Opening or leaving an action takes away the button that was pressed, and the focus with it.
@@ -203,7 +203,7 @@ function SheetBody({
               key={action.id}
               action={action}
               onPress={() =>
-                action.run ? void runAction(action, target, today) : onOpenAction(action.id)
+                action.run ? void runAction(action, target) : onOpenAction(action.id)
               }
             />
           ))}

@@ -80,9 +80,14 @@ export interface WaterDay {
    * soon" fades out over the last five days, because what comes after them is not known.
    */
   state: WaterState;
-  /** Rain counted, before trees and covers took their share: for today, what has fallen so far. */
+  /**
+   * Rain counted, before trees took their share: for today, what has fallen so far. None for a bed
+   * that was under cover.
+   */
   rainMm: number;
   rainSource: DayWeather['source'];
+  /** Set on days when a cover or a roof kept the rain off. There is then no `forecast` either. */
+  isCovered?: true;
   /** Rain still to come that day. Unless it is likely, `rainMm` and `dryness` leave it out. */
   forecast?: { rainMm: number; probPct: number };
   wateredMm: number;
@@ -229,22 +234,21 @@ export function bedWaterOver(
     // Before the neediest planting went in, the bed as a whole tells the story.
     const day = dayAt(lead, index) ?? (dayAt(run.whole, index) as ColumnDay);
     const soilCheck = run.checks.get(weather.date);
+    const isCovered = Boolean(run.conditions[index]?.shelter);
+    const laterMm = index === todayIndex && !isCovered ? weather.rainMm - weather.fallenMm : 0;
     return {
       date: weather.date,
       when: index < todayIndex ? 'past' : index === todayIndex ? 'today' : 'forecast',
       state: stateAt(run, index),
-      rainMm: index <= todayIndex ? weather.fallenMm : weather.rainMm,
+      rainMm: isCovered ? 0 : index <= todayIndex ? weather.fallenMm : weather.rainMm,
       rainSource: weather.source,
-      ...(weather.forecast ? { forecast: weather.forecast } : {}),
+      ...(isCovered ? { isCovered } : weather.forecast ? { forecast: weather.forecast } : {}),
       wateredMm: run.watered[index]?.mm ?? 0,
       wateredLitres: run.watered[index]?.litres ?? 0,
       usedMm: day.cropMm + (run.conditions[index]?.treeMm ?? 0) * day.supply,
       dryness: day.dryness,
-      ...(index === todayIndex && weather.rainMm > weather.fallenMm
-        ? {
-            rainLaterMm: weather.rainMm - weather.fallenMm,
-            drynessIfRain: day.drynessIfRain ?? day.dryness,
-          }
+      ...(laterMm > 0
+        ? { rainLaterMm: laterMm, drynessIfRain: day.drynessIfRain ?? day.dryness }
         : {}),
       ...(soilCheck ? { soilCheck } : {}),
     };

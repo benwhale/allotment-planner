@@ -73,14 +73,18 @@ export function CropPage() {
 }
 
 /** Kept with what was opened from the page, so that closing it goes back there. */
-const ON_PAGE = { isOnPage: true };
+interface Opened {
+  isOnPage?: boolean;
+  /** How many dialogs were opened from the page, one from another, up to this one. */
+  dialogs?: number;
+}
 
 function Page({ library, crop }: { library: Library; crop: Crop }) {
   const { frost, today } = library;
   const navigate = useNavigate();
   const leave = useLeave();
   const [params] = useSearchParams();
-  const { isOnPage } = (useLocation().state ?? {}) as { isOnPage?: boolean };
+  const { dialogs = 0 } = (useLocation().state ?? {}) as Opened;
   const ways = useMemo(() => waysToGrow({ crop }, frost, today), [crop, frost, today]);
   const [first, ...others] = ways;
   const variety = library.catalogue.variety(crop.id, params.get('variety') ?? undefined);
@@ -88,8 +92,10 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
   const ownRow = useOwnVarieties(crop.id)?.find((row) => row.variety.id === variety?.id) ?? null;
   // A dialog is in the address, so that Back closes it. One that was opened from the list of crops
   // has no page under it to go back to, so its address gives way to that of the page.
-  const open = (what: CropDialog) => navigate(pathToCrop(crop.id, what), { state: ON_PAGE });
-  const close = () => (isOnPage ? navigate(-1) : navigate(pathToCrop(crop.id), { replace: true }));
+  const open = (what: CropDialog) =>
+    navigate(pathToCrop(crop.id, what), { state: { dialogs: dialogs + 1 } satisfies Opened });
+  const close = () =>
+    dialogs > 0 ? navigate(-1) : navigate(pathToCrop(crop.id), { replace: true });
   return (
     <Screen title={crop.name} back={CROPS}>
       <Head crop={crop} way={first} library={library} />
@@ -99,7 +105,9 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
       {library.catalogue.isCustom(crop.id) && (
         <Button
           variant="secondary"
-          onClick={() => navigate(pathToEditCrop(crop.id), { state: ON_PAGE })}
+          onClick={() =>
+            navigate(pathToEditCrop(crop.id), { state: { isOnPage: true } satisfies Opened })
+          }
         >
           Change or delete it
         </Button>
@@ -139,7 +147,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
           crop={crop}
           row={ownRow}
           onSaved={close}
-          onDeleted={() => leave(isOnPage ? 2 : 1, pathToCrop(crop.id))}
+          onDeleted={() => leave(dialogs, pathToCrop(crop.id))}
           onClose={close}
         />
       ) : (

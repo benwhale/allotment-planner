@@ -17,6 +17,8 @@ const NAMES: Record<string, string> = {
   'extension.usu.edu': 'Utah State University',
   'extension.umd.edu': 'University of Maryland',
   'hgic.clemson.edu': 'Clemson University',
+  'extension.umaine.edu': 'University of Maine',
+  'pgro.org': 'Processors and Growers Research Organisation',
   'doi.org': 'Published research',
 };
 

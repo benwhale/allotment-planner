@@ -8,7 +8,7 @@ import {
   resolveMethod,
 } from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, RotationGroup } from '@/domain/types';
-import { inMonths, monthsIn, monthsOf, spellsOf, spellWords } from './months';
+import { datesOf, inMonths, monthsIn, monthsOf, spellsOf, spellWords } from './months';
 
 /** What a packet says. Months go from 1 to 12. */
 export interface Packet {
@@ -40,24 +40,28 @@ export const isSeedbed = (crop: Pick<Crop, 'methods'>): boolean =>
 export const isRaised = ({ indoors, outdoors }: Packet, like: Pick<Crop, 'methods'>): boolean =>
   indoors.length > 0 || (outdoors.length > 0 && isSeedbed(like));
 
-/** What a crop would say on its packet, to start from. */
-export function packetOf(crop: Crop, frost: FrostDates): Packet {
+/**
+ * What a crop would say on its packet, to start from. For one of the user's own it is what they
+ * typed: what they left out stays empty, and goes on being worked out from the age of the plants.
+ */
+export function packetOf(crop: Crop, frost: FrostDates, isOwn = false): Packet {
   const year = yearOf(frost.lastSafe);
   const planOf = (method: CropMethod) => resolveMethod({ crop, method }, frost, year);
   const startOf = (method: CropMethod) =>
     method.sowDates ? monthsOf(method.sowDates) : monthsIn(planOf(method)[firstStage(method)]);
   const outOf = (method: CropMethod) => {
     const { plantOut } = planOf(method);
-    if (!plantOut) return [];
+    if (!plantOut || (isOwn && !method.plantOutWeeks)) return [];
     // The plan gives the last of them another week, unless the crop says when they go out.
     if (!method.plantOutWeeks) return monthsIn({ ...plantOut, to: addDays(plantOut.to, -7) });
     if (method.anchor !== 'fixed') return monthsIn(plantOut);
-    // As it was typed for a crop of the user's own, even if the plan has to wait for the last frost.
+    // As it was typed, even if the plan has to wait for the last frost.
     const [from, to] = method.plantOutWeeks;
     return monthsIn({ from: addWeeks(frost.lastSafe, from), to: addWeeks(frost.lastSafe, to) });
   };
   const pickingOf = (method: CropMethod) => {
     if (method.harvestDates) return monthsOf(method.harvestDates);
+    if (isOwn) return [];
     const { firstHarvest, lastHarvest, clear } = planOf(method);
     return monthsIn(
       firstHarvest ? { from: firstHarvest.from, to: (lastHarvest ?? firstHarvest).to } : clear,
@@ -77,14 +81,22 @@ export function packetOf(crop: Crop, frost: FrostDates): Packet {
     indoors: months(indoors, startOf),
     outdoors: months(outdoors, startOf),
     planting: raised.length > 0 ? months(raised, outOf) : months(bought, startOf),
-    picking: isPerennial(crop)
-      ? [...new Set(perennialSeasons(crop, undefined).flatMap(monthsOf))].sort((a, b) => a - b)
-      : months(told, pickingOf),
+    picking: isPerennial(crop) ? seasonsOf(crop, isOwn) : months(told, pickingOf),
     inRowCm: crop.spacing.inRowCm,
     betweenRowCm: crop.spacing.betweenRowCm,
     group: crop.rotationGroup,
     notes: crop.notes,
   };
+}
+
+/** The months in which a perennial is picked. What was typed is in whole months. */
+function seasonsOf(crop: Crop, isOwn: boolean): number[] {
+  const seasons = perennialSeasons(crop, undefined);
+  const isTyped = seasons.every(
+    (dates) => spellsOf(monthsOf(dates)).map(datesOf).join() === dates.join(),
+  );
+  if (isOwn && !isTyped) return [];
+  return [...new Set(seasons.flatMap(monthsOf))].sort((a, b) => a - b);
 }
 
 /** One way of growing that a packet tells: a spell of sowing or planting, and what follows it. */
@@ -104,13 +116,18 @@ export function waysIn(packet: Packet, like: Crop): PacketWay[] {
   const starts: Start[] = raised ? ['indoors', 'outdoors'] : ['outdoors', 'planting'];
   const outs = raised ? spellsOf(packet.planting) : [];
   const seasons = isPerennial(like) ? [] : spellsOf(packet.picking);
+  const outAfter = (sown: number): Spell | undefined => {
+    const out = spellAfter(sown, outs);
+    // One spell of planting out can serve an early sowing and a later one.
+    return out && isIn(sown, out) ? [sown, out[1]] : out;
+  };
   return starts.flatMap((start) => {
     const isMoved = start === 'indoors' || (start === 'outdoors' && isSeedbed(like));
     return spellsOf(packet[start]).map((spell) => ({
       start,
       spell,
       isMoved,
-      out: isMoved ? spellAfter(spell[0], outs) : undefined,
+      out: isMoved ? outAfter(spell[0]) : undefined,
       season: spellAfter(spell[0], seasons),
     }));
   });
@@ -145,25 +162,30 @@ export function faultsOf(packet: Packet, like: Crop): Partial<Record<keyof Packe
   }
 
   const ways = waysIn(packet, like);
-  /** Months that no way of growing leads to would be lost. */
-  const unused = (months: readonly number[], key: 'out' | 'season') =>
-    spellsOf(months).find(([first]) => ways.every((way) => way[key]?.[0] !== first));
   if (isRaised(packet, like)) {
-    const lost = unused(planting, 'out');
-    if (lost) faults.planting = `Nothing is sown for planting out ${inMonths(lost)}.`;
-    for (const { spell, out } of ways) {
-      if (!out) continue;
-      const isBefore = isIn(spell[0], out)
-        ? out[0] !== spell[0]
-        : monthsUntil(spell[0], out[0]) > LONGEST_WAIT_MONTHS;
-      if (isBefore) {
+    const tooShort = ways.find(
+      ({ spell, out }) => out && endAfter(spell[0], out) < endAfter(spell[0], spell),
+    );
+    if (tooShort) {
+      faults.planting = `It is sown ${inMonths(tooShort.spell)}, so planting out has to last as long.`;
+    }
+    // Months that no sowing leads to would be lost, whether that is a whole spell or its start.
+    for (const months of spellsOf(planting)) {
+      const those = ways.filter(({ out }) => out?.[1] === months[1]);
+      const isReached = those.some(
+        ({ spell, out }) =>
+          out?.[0] === months[0] && monthsUntil(spell[0], months[0]) <= LONGEST_WAIT_MONTHS,
+      );
+      if (those.length === 0) {
+        faults.planting ??= `Nothing is sown for planting out ${inMonths(months)}.`;
+      } else if (!isReached) {
         faults.planting = 'It cannot be planted out before it is sown.';
-      } else if (endAfter(spell[0], out) < endAfter(spell[0], spell)) {
-        faults.planting = `It is sown ${inMonths(spell)}, so planting out has to last as long.`;
       }
     }
   }
-  const lost = isPerennial(like) ? undefined : unused(picking, 'season');
+  const lost = isPerennial(like)
+    ? undefined
+    : spellsOf(picking).find(([first]) => ways.every(({ season }) => season?.[0] !== first));
   if (lost && ways.length > 0) {
     faults.picking = `Nothing is sown or planted for ${spellWords(lost)}. Join the months up, or say when that is started.`;
   }

@@ -97,6 +97,38 @@ it('a crop can carry what harvest forecasts and the seed box need', () => {
   expect(problems(CropSchema.safeParse(fuller))).toEqual([]);
 });
 
+it('a planting can grow among another one, on the same ground', () => {
+  const planting = {
+    ...row,
+    plotId: 'p',
+    bedId: 'b',
+    cropId: 'climbing-french-bean',
+    methodId: 'direct-sow',
+    region: { type: 'rect', x: 0, y: 0, w: 240, h: 120 },
+    layout: 'rows',
+    seasonYear: 2027,
+    plan: { sowDirect: { from: '2027-06-10', to: '2027-06-24' } },
+    actual: {},
+    seed: 1,
+  };
+  expect(problems(PlantingSchema.safeParse(planting))).toEqual([]);
+  expect(problems(PlantingSchema.safeParse({ ...planting, hostId: 'sweetcorn-1' }))).toEqual([]);
+  expect(PlantingSchema.safeParse({ ...planting, hostId: '' }).success).toBe(false);
+});
+
+it('a planting can say what holds it up, and a crop what suits it', () => {
+  const { support } = PlantingSchema.shape;
+  for (const kind of [undefined, 'wigwam', 'existing', 'none']) {
+    expect(support.safeParse(kind).success).toBe(true);
+  }
+  expect(support.safeParse('scaffolding').success).toBe(false);
+  const { supports, care } = CropSchema.shape;
+  expect(supports.safeParse(['double-row', 'wigwam']).success).toBe(true);
+  expect(supports.safeParse(['double-row', 'none']).success).toBe(false);
+  const job = { name: 'Put up canes', afterStage: 'plantOut', offsetDays: -7, putsUpSupport: true };
+  expect(care.safeParse([job]).success).toBe(true);
+});
+
 it('a planting can say which packet it came from', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
 });

@@ -1,7 +1,8 @@
 /** Writes down that beds were watered. */
 import { type Repo, repo, type TransactionResult } from '@/db';
-import type { ISODate, Plot, WateringEvent } from '@/domain/types';
-import { resolveWatering, type SoakSize, type WateringChoice } from '@/domain/water';
+import type { Bed, ISODate, Plot, WateringEvent } from '@/domain/types';
+import { resolveWatering, type SoakSize, usualSoak, type WateringChoice } from '@/domain/water';
+import { type PlotWater, readPlotWater } from './hooks';
 
 /** One bed, or a round of several, as a single step to undo. */
 export function logWatering(
@@ -26,6 +27,36 @@ export function logWatering(
       const poured = resolveWatering(choice, bed, defaults);
       const from = sourceButtId ? { sourceButtId } : {};
       events.push(await tx.add('wateringEvents', { bedId: bed.bedId, date, ...poured, ...from }));
+    }
+    return events;
+  });
+}
+
+/**
+ * Says again how much a watering was, or each one of a round, as a single step to undo. A soak or a
+ * light watering is measured by what each bed asked for just before it, on the day it was for. That
+ * takes longer than counting cans, so it is worked out inside the transaction: of two quick taps,
+ * the last one counts.
+ */
+export function changeWatering(
+  round: readonly { event: WateringEvent; bed: Bed }[],
+  choice: WateringChoice,
+  defaults: Plot['defaults'],
+): Promise<TransactionResult<WateringEvent[]>> {
+  const isMeasured = choice.kind === 'soak' || choice.kind === 'light';
+  const without = round.map(({ event }) => event.id);
+  return repo.transaction('Watering', async (tx) => {
+    const before = new Map<ISODate, PlotWater['beds']>();
+    if (isMeasured) {
+      for (const on of new Set(round.map(({ event }) => event.date))) {
+        before.set(on, await readPlotWater({ on, without }));
+      }
+    }
+    const events: WateringEvent[] = [];
+    for (const { event, bed } of round) {
+      const size = before.get(event.date)?.get(bed.id) ?? usualSoak(bed, defaults);
+      const poured = resolveWatering(choice, size, defaults);
+      events.push(await tx.update('wateringEvents', event.id, poured));
     }
     return events;
   });

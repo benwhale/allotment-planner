@@ -176,6 +176,23 @@ export const GlyphKeySchema = z.enum([
 ]);
 export type GlyphKey = z.infer<typeof GlyphKeySchema>;
 
+/** What holds a crop up. */
+export const SupportSchema = z.enum([
+  'wigwam', // a ring of canes, tied together at the top
+  'double-row', // two rows of canes that lean against a cane along the top
+  'canes', // a cane or stake for each plant
+  'net', // a net or trellis on posts
+  'sticks', // twiggy pea sticks
+  'arch', // an arch or A-frame, with plants up both sides
+  'strings', // from a wire or bar overhead, one for each plant
+  'cage', // a cage or ring round each plant
+  'stakes-and-string', // round the outside of the whole planting
+  'wires', // posts and wires
+  'existing', // something that stays when the crop goes, such as a fence
+  'none',
+]);
+export type Support = z.infer<typeof SupportSchema>;
+
 /** Things a grower can see that say how far along a crop is. */
 export const MilestoneKeySchema = z.enum([
   'bud-burst', // the start of a fruit tree's year
@@ -469,6 +486,11 @@ export const CropSchema = z.strictObject({
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
+  /**
+   * What suits it, the usual one first. `height.needsSupport` says whether it has to have one. Any
+   * crop can go up something that is there already, or do without, so those are not in the list.
+   */
+  supports: z.array(SupportSchema.exclude(['existing', 'none'])).optional(),
   spreadCm: z.number().positive(),
   water: z.strictObject({
     need: z.enum(['low', 'medium', 'high']),
@@ -487,6 +509,7 @@ export const CropSchema = z.strictObject({
           name: z.string(),
           window: z.tuple([MonthDaySchema, MonthDaySchema]),
           note: z.string().optional(),
+          putsUpSupport: z.boolean().optional(), // as for `care`
         }),
       ),
     })
@@ -520,6 +543,8 @@ export const CropSchema = z.strictObject({
       afterStage: StageKeySchema,
       offsetDays: z.number(),
       note: z.string().optional(),
+      /** The job of putting up what holds the crop up. It makes way when that is another support. */
+      putsUpSupport: z.boolean().optional(),
     }),
   ),
   /** What to look for, and how long after it the first harvest usually comes. */
@@ -601,12 +626,20 @@ export const PlantingSchema = stored({
    * before rotation (geometry's toBedLocal and toWorld convert). Absent = the whole bed.
    */
   region: ShapeSchema.optional(),
+  /**
+   * The planting that this one grows among, such as the sweetcorn for beans that climb it. It gets
+   * the same bed and region as that one, which has no `hostId` of its own. Ask `growTogether` in
+   * domain/spacing whether they still stand together.
+   */
+  hostId: Id.optional(),
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
   spacing: z
     .strictObject({ inRowCm: z.number().positive(), betweenRowCm: z.number().positive() })
     .optional(),
   rowDirectionDeg: z.number().optional(),
   plantCount: z.int().nonnegative().optional(),
+  /** Absent = the usual one, which `supportOf` in domain/spacing works out. */
+  support: SupportSchema.optional(),
   seasonYear: z.int(), // the harvest year it belongs to for rotation
   successionGroupId: Id.optional(),
   successionIndex: z.int().nonnegative().optional(),
@@ -924,6 +957,18 @@ export type PlantingStatus =
   | 'cleared'
   | 'failed';
 
+/** How a crop gets on among the plants of another, its host, whose ground it shares. */
+export type SharingFact =
+  | 'climbs' // up the host's stems, so it needs no canes
+  | 'covers' // the soil below a tall host, with big leaves
+  | 'undersown' // scattered below a host that is up, and still there after it
+  | 'in-time' // picked before the host needs the room
+  | 'cooler' // does well in the shade that the host gives in summer
+  | 'too-soon' // the host has to be further on first
+  | 'crowded' // the host needs the room while it is still there
+  | 'shaded' // by the host
+  | 'swamps'; // too strong for the host
+
 /** Structured facts; the UI writes the sentence. */
 export type Reason =
   | { kind: 'rain'; mm: number; days: number }
@@ -948,6 +993,12 @@ export type Reason =
   | { kind: 'thermal-time'; pct: number }
   | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
+  /**
+   * About a planting with a `hostId`. `cropId` is the host's crop. `date` is the day from which the
+   * host can take company, needs the room or shades the ground, but for `in-time` the day by which
+   * this one is picked. `cm` is how tall the host has to be first.
+   */
+  | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {

@@ -40,6 +40,30 @@ describe('Canvas', () => {
 });
 
 describe('SVG output', () => {
+  it('draws a key line as wide on screen at every zoom, in the ink of the map', () => {
+    const art: Art = {
+      box: [0, 0, 10, 10],
+      layers: new Canvas().key((p) => p.rect(0, 0, 10, 10)).layers,
+      accentFallback: 'leaf',
+    };
+    const [line] = art.layers;
+    expect(line).toMatchObject({ stroke: 'key', key: true });
+    expect(line?.width).toBeUndefined();
+    expect(pathAttrs(line as (typeof art.layers)[number], art)).toEqual({
+      d: line?.d,
+      fill: 'none',
+      stroke: 'var(--map-key)',
+      strokeWidth: 1.2,
+      strokeLinejoin: 'miter',
+      vectorEffect: 'non-scaling-stroke',
+      className: 'art-key',
+    });
+    expect(artMarkup(art, 'sun')).toContain(
+      'stroke="#000000" stroke-width="1.8" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/>',
+    );
+    expect(artMarkup(art)).toContain('class="art-key"');
+  });
+
   it('paints with custom properties, so that the page theme applies', () => {
     const [shadow, leaf, dot, dashes] = sample('#aa0000').layers.map((l) =>
       pathAttrs(l, sample('#aa0000')),

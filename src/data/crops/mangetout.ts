@@ -146,6 +146,7 @@ export default {
     baseC: 4.4,
     gddToMaturity: [580, 870],
   },
+  observeHeight: true,
   seedLifeYears: [2, 3],
   varieties: [
     {

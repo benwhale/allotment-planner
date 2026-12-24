@@ -137,7 +137,7 @@ export default {
       },
       {
         name: 'Cover blossom on frosty nights',
-        window: ['04-01', '05-05'],
+        window: ['04-05', '05-15'],
       },
       {
         name: 'Thin the fruit',
@@ -205,6 +205,8 @@ export default {
     'https://www.rhs.org.uk/fruit/pears/grow-your-own',
     'https://www.rhs.org.uk/fruit/fruit-trees/rootstocks',
     'https://www.nationalfruitcollection.org.uk/full2.php?id=7207&&fruit=pear',
+    'https://www.nationalfruitcollection.org.uk/full2.php?id=7205&&fruit=pear',
+    'https://www.nationalfruitcollection.org.uk/full2.php?id=7251&&fruit=pear',
   ],
   quality: 'reviewed',
 } satisfies Crop;

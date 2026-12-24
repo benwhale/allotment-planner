@@ -282,6 +282,17 @@ test('the art gallery shows every glyph, in the three themes', async ({ page }, 
   await page.goto('./#/dev/art');
   await expect(page.getByRole('heading', { level: 1, name: 'Art gallery' })).toBeVisible();
   await expect(page.locator('[data-glyph]')).toHaveCount(glyphs.length);
+  // The ground, the structures and the trees are there too, and every texture has its pattern.
+  await expect(page.locator('[data-texture]')).toHaveCount(18);
+  await expect(page.locator('pattern')).toHaveCount(18);
+  await expect(page.locator('[data-structure]')).toHaveCount(16);
+  await expect(page.locator('[data-canopy]')).toHaveCount(5);
+  // A key line is as wide on screen at every zoom.
+  const keyLine = page.locator('[data-structure="shed"] .art-key').first();
+  expect(await keyLine.evaluate((el) => getComputedStyle(el).strokeWidth)).toBe('1.2px');
+  expect(await keyLine.evaluate((el) => getComputedStyle(el).vectorEffect)).toBe(
+    'non-scaling-stroke',
+  );
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await page.evaluate(() => document.fonts.ready);
   // One picture of the whole page, which the tab bar would lie across. The page is too long to be
