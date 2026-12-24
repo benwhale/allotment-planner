@@ -2,7 +2,7 @@
 import { addDays, monthOf, onYear, yearOf } from '../dates';
 import { formatAbout, formatMonth } from '../reasons/format';
 import { apart } from '../rotation/check';
-import { groundUseOn } from '../rotation/ground';
+import { groundSpan, groundUseOn } from '../rotation/ground';
 import type {
   Amendment,
   Bed,
@@ -22,6 +22,7 @@ import {
   greenManureGround,
   greenManureOn,
   greenManuresOn,
+  isOn,
   type LedgerLine,
   latest,
   ledgerFor,
@@ -179,20 +180,27 @@ function make(
 
 // ── Green manure ─────────────────────────────────────────────────────────────
 
+/** The day it was planned for, however late it is by now. */
+const dueIn = ({ planting, crop, from }: Coming) => groundSpan(planting, crop).from ?? from;
+
 /**
  * The first crop that a green manure has to be dug in for. Garlic in part of the bed can stand
  * beside it, until crops take most of its ground between them or the time comes when it has to go
  * anyway. What goes in from then on is better off in ground that has been dug already.
  */
 function needsItGone(job: Job, sown: LedgerLine, goes: ISODate): Coming | undefined {
-  const { ctx, bed, ledger, growing, coming } = job;
+  const { ctx, bed, ledger, growing } = job;
   const { ground, since } = greenManureGround(sown, bed, ledger, ctx);
+  // What was due before it was sown stood there already, and what goes in elsewhere does not matter.
+  const coming = job.coming
+    .filter((u) => dueIn(u) > sown.date && ground.some((spot) => isOn(u.planting, spot)))
+    .sort((a, b) => dueIn(a).localeCompare(dueIn(b)));
   // Among them what was planned long ago, and is taken as planted.
   const already = [...since, ...growing.filter((g) => g.from && g.from > sown.date)];
   const isTaken = (next: Coming[]) =>
     takesMost([...already, ...next.map((u) => u.planting)], ground);
-  const last = coming.find((u, i) => u.from >= goes || isTaken(coming.slice(0, i + 1)));
-  return last && coming.find((u) => u.from >= digInWindow(last.from).from);
+  const last = coming.find((u, i) => dueIn(u) >= goes || isTaken(coming.slice(0, i + 1)));
+  return last && coming.find((u) => dueIn(u) >= digInWindow(dueIn(last)).from);
 }
 
 function digInJob(job: Job): Task[] {
@@ -203,7 +211,7 @@ function digInJob(job: Job): Task[] {
   if (!sown) return [];
   const flowers = beforeItFlowers(sown.date);
   const next = needsItGone(job, sown, flowers.from);
-  const inTime = next && digInWindow(next.from);
+  const inTime = next && digInWindow(dueIn(next));
   // Once the day has passed the job stays, overdue, for as long as the green manure does.
   const window = inTime && inTime.to < flowers.to ? inTime : flowers;
   return [

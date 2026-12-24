@@ -16,6 +16,7 @@ import {
   checkGroup,
   checkPlanting,
   courseFor,
+  groundUseOn,
   growingSeason,
   planNextYear,
   type RotationContext,
@@ -62,6 +63,58 @@ const check = (cropId: string, year: number, ctx: RotationContext, from?: string
     bedHistory('bed', ctx, year),
     soilDiseases('bed', ctx),
   );
+
+describe('groundUseOn', () => {
+  const potatoes = (over: Partial<Planting> = {}) =>
+    testPlanting('bed', 'potato', 2027, {
+      plan: {
+        plantOut: { from: '2027-04-10', to: '2027-04-24' },
+        clear: { from: '2027-07-06', to: '2027-07-20' },
+      },
+      ...over,
+    });
+  const on = (day: string, planting: Planting) =>
+    Object.values(groundUseOn(day, planting, mustCrop(planting.cropId)));
+
+  it('takes a crop that nobody logged as late for two months, and then as planted', () => {
+    expect(on('2027-03-01', potatoes())).toEqual(['coming', '2027-04-10', '2027-07-20']);
+    expect(on('2027-04-30', potatoes())).toEqual(['coming', '2027-04-30', '2027-07-20']);
+    expect(on('2027-06-09', potatoes())).toEqual(['coming', '2027-06-09', '2027-07-20']);
+    expect(on('2027-06-10', potatoes())).toEqual(['in', '2027-04-10', '2027-07-20']);
+    expect(on('2027-07-20', potatoes())).toEqual(['in', '2027-04-10', '2027-07-20']);
+    expect(on('2027-07-21', potatoes())).toEqual(['gone']);
+  });
+
+  it('goes by what was logged', () => {
+    const planted = potatoes({ actual: { plantOut: '2027-04-20' } });
+    expect(on('2027-04-19', planted)).toEqual(['coming', '2027-04-20', '2027-07-20']);
+    expect(on('2027-04-20', planted)).toEqual(['in', '2027-04-20', '2027-07-20']);
+    // It should be over by now, but it is there until somebody says that it is not.
+    expect(on('2027-08-20', planted)).toEqual(['in', '2027-04-20', '2027-07-20']);
+    const cleared = potatoes({ actual: { plantOut: '2027-04-20', clear: '2027-08-01' } });
+    expect(on('2027-07-31', cleared)).toEqual(['in', '2027-04-20', '2027-08-01']);
+    expect(on('2027-08-01', cleared)).toEqual(['gone']);
+  });
+
+  it('takes one with no end as gone by the summer after its season', () => {
+    const leeks = testPlanting('bed', 'leek', 2027, { actual: { plantOut: '2027-06-20' } });
+    expect(on('2028-05-31', leeks)).toEqual(['in', '2027-06-20', null]);
+    expect(on('2028-06-01', leeks)).toEqual(['gone']);
+    const garlic = testPlanting('bed', 'garlic', 2027, { actual: { plantOut: '2026-10-20' } });
+    expect(on('2027-09-30', garlic)).toEqual(['in', '2026-10-20', null]);
+    expect(on('2027-10-01', garlic)).toEqual(['gone']);
+    const rhubarb = testPlanting('bed', 'rhubarb', 2021, { actual: { plantOut: '2020-11-01' } });
+    expect(on('2027-06-01', rhubarb)).toEqual(['in', '2020-11-01', null]);
+  });
+
+  it('takes one with no dates as there for its season, and the winter after', () => {
+    const parsnips = testPlanting('bed', 'parsnip', 2026);
+    expect(on('2026-12-24', parsnips)).toEqual(['in', null, null]);
+    expect(on('2027-04-30', parsnips)).toEqual(['in', null, null]);
+    expect(on('2027-05-01', parsnips)).toEqual(['gone']);
+    expect(on('2027-06-01', testPlanting('bed', 'rhubarb', 2021))).toEqual(['in', null, null]);
+  });
+});
 
 describe('growingSeason', () => {
   it.each([

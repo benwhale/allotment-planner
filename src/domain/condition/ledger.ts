@@ -106,20 +106,25 @@ interface OnGround {
   region?: Shape | undefined;
 }
 
+/** Whether something is on a spot in the bed. */
+export const isOn = ({ region }: OnGround, spot: Vec): boolean => !region || contains(region, spot);
+
 /** Once crops are on this much of its ground, no green manure worth speaking of is left. */
 const MOST_OF_GROUND = 0.6;
+/** When crops left less of the ground free than this, a green manure was sown among them. */
+const NEXT_TO_NOTHING = 0.1;
 
 /** Whether these take most of some ground between them. */
 export function takesMost(uses: readonly OnGround[], ground: readonly Vec[]): boolean {
-  const isTaken = (p: Vec) => uses.some(({ region }) => !region || contains(region, p));
-  return ground.filter(isTaken).length >= MOST_OF_GROUND * ground.length;
+  const taken = ground.filter((spot) => uses.some((use) => isOn(use, spot)));
+  return taken.length >= MOST_OF_GROUND * ground.length;
 }
 
 /**
  * The ground that a green manure was sown on, as points spread over it, and what has gone into the
- * bed since, in order. It was sown beside what stood there that day. But if that had most of the
- * ground, it was undersown, or nobody had logged the clearing, and it is everywhere. `here` is the
- * bed's lines.
+ * bed since, in order. It was sown beside what stood there that day. But if that left next to
+ * nothing free, it was undersown, or nobody had logged the clearing, and it is everywhere. `here`
+ * is the bed's lines.
  */
 export function greenManureGround(
   sown: LedgerLine,
@@ -132,11 +137,13 @@ export function greenManureGround(
   );
   const stood = others.filter((p) => {
     const crop = crops(p.cropId);
-    const use = crop && !p.failed && groundUseOn(sown.date, p, crop);
-    return use && use.state === 'in' && (!use.to || use.to > sown.date);
+    const use = crop && !p.failed ? groundUseOn(sown.date, p, crop) : undefined;
+    if (!use || use.state === 'gone') return false;
+    // One that was due in by then counts, logged or not, as it does in the end (`groundUseOn`).
+    return (!use.from || use.from <= sown.date) && (!use.to || use.to > sown.date);
   });
   const all = samplePoints(sown.region ?? localBedShape(bed.shape));
-  const isFree = (p: Vec) => !stood.some(({ region }) => region && contains(region, p));
+  const free = all.filter((spot) => !stood.some((use) => isOn(use, spot)));
 
   // The next green manure takes its place as well as any crop does.
   const greens = here.filter((a) => a.kind === 'green-manure-sown');
@@ -146,7 +153,7 @@ export function greenManureGround(
   ]
     .filter((use) => use.day > sown.date)
     .sort((a, b) => a.day.localeCompare(b.day));
-  return { ground: takesMost(stood, all) ? all : all.filter(isFree), since };
+  return { ground: free.length < NEXT_TO_NOTHING * all.length ? all : free, since };
 }
 
 /** The latest line of some kinds, if it is less than `withinDays` old on a day. */
