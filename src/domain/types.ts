@@ -486,8 +486,11 @@ export const CropSchema = z.strictObject({
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
-  /** What suits it, the usual one first. `height.needsSupport` says whether it has to have one. */
-  supports: z.array(SupportSchema).optional(),
+  /**
+   * What suits it, the usual one first. `height.needsSupport` says whether it has to have one. Any
+   * crop can go up something that is there already, or do without, so those are not in the list.
+   */
+  supports: z.array(SupportSchema.exclude(['existing', 'none'])).optional(),
   spreadCm: z.number().positive(),
   water: z.strictObject({
     need: z.enum(['low', 'medium', 'high']),
@@ -635,7 +638,7 @@ export const PlantingSchema = stored({
     .optional(),
   rowDirectionDeg: z.number().optional(),
   plantCount: z.int().nonnegative().optional(),
-  /** Absent = the usual one for the crop, or the planting that it climbs. */
+  /** Absent = the usual one, which `supportOf` in domain/spacing works out. */
   support: SupportSchema.optional(),
   seasonYear: z.int(), // the harvest year it belongs to for rotation
   successionGroupId: Id.optional(),

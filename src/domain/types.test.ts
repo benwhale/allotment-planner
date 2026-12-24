@@ -124,6 +124,7 @@ it('a planting can say what holds it up, and a crop what suits it', () => {
   expect(support.safeParse('scaffolding').success).toBe(false);
   const { supports, care } = CropSchema.shape;
   expect(supports.safeParse(['double-row', 'wigwam']).success).toBe(true);
+  expect(supports.safeParse(['double-row', 'none']).success).toBe(false);
   const job = { name: 'Put up canes', afterStage: 'plantOut', offsetDays: -7, putsUpSupport: true };
   expect(care.safeParse([job]).success).toBe(true);
 });
