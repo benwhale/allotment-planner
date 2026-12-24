@@ -67,7 +67,7 @@ test('the map is close to a bed for as long as its sheet is open for planting', 
   // The sheet comes all the way up for the keyboard, and goes back down with the new plants.
   await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill('leek');
   await sheet(page).getByRole('button', { name: /^Leek/ }).tap();
-  await add(page).tap();
+  await save(page).tap();
   await expect(growing(page)).toHaveCount(1);
   await sheetAtRest(page);
   await isClose();
