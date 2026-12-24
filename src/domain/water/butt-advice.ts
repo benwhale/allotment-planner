@@ -2,9 +2,9 @@
  * Where a water butt would earn its keep, and how big it should be (docs/03-architecture.md §5.9,
  * research 03 §5). Every tip carries the numbers it rests on, so that the screen can explain it.
  */
-import { centroid, distanceToShape } from '../geometry';
+import { centroid, distanceToShape, outline } from '../geometry';
 import type { BedInfluences } from '../influences';
-import type { ClimateStats, Plot, Structure } from '../types';
+import type { ClimateStats, Plot, Shape, Structure } from '../types';
 import { usualSoak } from './amounts';
 import {
   type Grounds,
@@ -23,7 +23,7 @@ export interface ButtAdvice {
   /**
    * `link`: a butt stands by a roof, but nobody has said that the roof fills it. `add`: a roof with
    * no butt. `add-capacity`: its butts are too small for it. `move`: a better place by the same
-   * roof. `no-roof`: nothing on the plot has a roof yet, so the figures are those of a small shed,
+   * roof. `no-roof`: the plot has no roof and no butt yet, so the figures are those of a small shed,
    * and the spot is the best one for a butt that is filled by hand.
    */
   kind: 'link' | 'add' | 'add-capacity' | 'move' | 'no-roof';
@@ -58,7 +58,7 @@ const SIZES = [
  * long as that much is used. The beds of a plot use far more.
  */
 const STORED_SHARE = 0.05;
-/** A butt somewhat smaller than that is not worth adding to. */
+/** Butts that hold this much of it, before it is rounded up to a size on sale, are good enough. */
 const ENOUGH_SHARE = 0.6;
 const STORM_MM = 10;
 /** Days with rain in an ordinary year. Each of them wets the roof first. */
@@ -101,6 +101,7 @@ export function buttAdvice(
 
   const roofs = structures.filter(hasRoof);
   if (roofs.length === 0) {
+    if (structures.some(isButt)) return [];
     const { litres, radiusCm } = sizeFor(wantedL(SMALL_SHED_M2));
     const spot = spotByBeds(radiusCm, grounds, thirst);
     const shed = figures(SMALL_SHED_M2, litres);
@@ -142,8 +143,10 @@ export function buttAdvice(
       if (!isLinked) continue;
       const { capacityL } = butt.butt;
       const now = walkFrom(centroid(butt.shape), thirst);
-      const spot = spotByRoof(roof, sizeFor(capacityL).radiusCm, grounds, thirst);
-      if (!now || !spot) continue;
+      // The best place may be the one where it stands. It is not worth moving into the way.
+      const others = { ...grounds, structures: structures.filter((s) => s !== butt) };
+      const spot = spotByRoof(roof, sizeFor(capacityL).radiusCm, others, thirst);
+      if (!now || !spot || spot.narrows) continue;
       const least = Math.max(WORTH_MOVING.metres, now.walkM * WORTH_MOVING.share);
       if (now.walkM - spot.walkM < least) continue;
       const size = figures(roofM2, capacityL);
@@ -162,11 +165,18 @@ export function buttAdvice(
 /** The roof that a butt stands by, unless the user has said how much roof it has without naming one. */
 function roofBeside({ shape, butt }: Butt, roofs: Structure[]): Structure | undefined {
   if (butt.roofAreaM2 !== undefined) return undefined;
-  const middle = centroid(shape);
-  const gapTo = (roof: Structure) => distanceToShape(roof.shape, middle);
-  const [nearest] = roofs.toSorted((a, b) => gapTo(a) - gapTo(b));
-  return nearest && gapTo(nearest) <= BY_THE_ROOF_CM ? nearest : undefined;
+  const [nearest] = roofs
+    .map((roof) => ({ roof, cm: gapBetween(shape, roof.shape) }))
+    .sort((a, b) => a.cm - b.cm);
+  return nearest && nearest.cm <= BY_THE_ROOF_CM ? nearest.roof : undefined;
 }
+
+/** From the edge of one to the edge of the other. */
+const gapBetween = (a: Shape, b: Shape): number =>
+  Math.min(
+    ...outline(a).map((p) => distanceToShape(b, p)),
+    ...outline(b).map((p) => distanceToShape(a, p)),
+  );
 
 /** The smallest butt on sale that holds this much, or else the largest there is. */
 const sizeFor = (litres: number) =>

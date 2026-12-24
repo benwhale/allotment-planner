@@ -1,5 +1,5 @@
 /** Where on the plot a water butt should stand: near the beds that need the most water. */
-import { areaM2, distanceToShape, outline, type Vec } from '../geometry';
+import { areaM2, contains, distanceToShape, outline, type Vec } from '../geometry';
 import { type BedInfluences, influenceOn, NO_INFLUENCES, towards } from '../influences';
 import type { Area, Bed, ClimateStats, Plot, Shape, Structure, Tree } from '../types';
 import { COVER_DRYING } from './column';
@@ -14,10 +14,12 @@ export interface Spot {
   nearestBedId: string;
   /** On the north side of its roof, where the water keeps cool and grows less green. */
   isShaded: boolean;
+  /** Only when it would leave too little room for a barrow: how much, and what is across from it. */
+  narrows?: { toCm: number; pastId: string };
 }
 
 export interface Grounds {
-  plot: Pick<Plot, 'widthCm' | 'heightCm' | 'northBearingDeg'>;
+  plot: Pick<Plot, 'widthCm' | 'heightCm' | 'boundary' | 'northBearingDeg'>;
   beds: Bed[];
   structures: Structure[];
   areas: Area[];
@@ -33,9 +35,9 @@ const LEAST_WATERING = 0.2;
 
 const GAP_CM = 5;
 const TRUNK_CM = 20;
-/** For a person with a can or a barrow to get past. */
-const PASSAGE_CM = 45;
-/** What counts besides the walk, in metres of it. */
+/** For a person with a wheelbarrow to get past. */
+const PASSAGE_CM = 60;
+/** What counts besides the walk, in metres of it. Half a passage counts as half of it. */
 const WORTH_M = { shade: 0.5, passage: 3 };
 
 export function usualWeather(normals: ClimateStats['normals']): UsualWeather {
@@ -87,10 +89,11 @@ export function walkFrom(p: Vec, thirst: Thirst): Pick<Spot, 'walkM' | 'nearestB
   return nearest && { walkM: far / total / 100, nearestBedId: nearest.id };
 }
 
-/** A place against a wall, and which way that wall faces. */
+/** A place against the wall of something, and which way that wall faces. */
 interface Place {
   at: Vec;
   facing: Vec;
+  againstId: string;
 }
 
 /** The best place at the foot of a downpipe, which is at one end or the other of a wall. */
@@ -100,7 +103,7 @@ export function spotByRoof(
   grounds: Grounds,
   thirst: Thirst,
 ): Spot | undefined {
-  const places = along(roof.shape, radiusCm, (length) =>
+  const places = along(roof, radiusCm, (length) =>
     length < radiusCm * 2 ? [] : [radiusCm, length - radiusCm],
   );
   return best(places, radiusCm, grounds, thirst, true);
@@ -112,12 +115,16 @@ export function spotByBeds(radiusCm: number, grounds: Grounds, thirst: Thirst): 
     const n = Math.max(1, Math.round(length / 50));
     return Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * length);
   };
-  const places = grounds.beds.flatMap((bed) => along(bed.shape, radiusCm, everyHalfMetre));
+  const places = grounds.beds.flatMap((bed) => along(bed, radiusCm, everyHalfMetre));
   return best(places, radiusCm, grounds, thirst, false);
 }
 
 /** Places just outside each side of a shape, at the given distances from its corner. */
-function along(shape: Shape, radiusCm: number, at: (length: number) => number[]): Place[] {
+function along(
+  { id, shape }: { id: string; shape: Shape },
+  radiusCm: number,
+  at: (length: number) => number[],
+): Place[] {
   const corners = outline(shape);
   return corners.flatMap((from, i) => {
     const to = corners[(i + 1) % corners.length] as Vec;
@@ -134,11 +141,12 @@ function along(shape: Shape, radiusCm: number, at: (length: number) => number[])
         y: Math.round(from.y + step.y * cm + facing.y * out),
       },
       facing,
+      againstId: id,
     }));
   });
 }
 
-/** Free, and with the shortest walk to the beds. A place that leaves room to get past goes first. */
+/** Free, and with the shortest walk to the beds. One that narrows the way past counts as further. */
 function best(
   places: Place[],
   radiusCm: number,
@@ -146,27 +154,45 @@ function best(
   thirst: Thirst,
   hasShade: boolean,
 ): Spot | undefined {
-  const inTheWay: Shape[] = [
-    ...beds.map((b) => b.shape),
-    ...structures.map((s) => s.shape),
-    ...areas.filter((a) => a.kind !== 'path' && a.kind !== 'grass').map((a) => a.shape),
-    ...trees.map((t): Shape => ({ type: 'circle', cx: t.x, cy: t.y, r: TRUNK_CM })),
+  const { widthCm: w, heightCm: h, boundary } = plot;
+  const ground: Shape = boundary ?? { type: 'rect', x: 0, y: 0, w, h };
+  const inTheWay: { id: string; shape: Shape }[] = [
+    ...beds,
+    ...structures,
+    ...areas.filter(({ kind }) => kind !== 'path' && kind !== 'grass'),
+    ...trees.map(({ id, x, y }) => ({
+      id,
+      shape: { type: 'circle' as const, cx: x, cy: y, r: TRUNK_CM },
+    })),
   ];
   const north = towards(0, plot.northBearingDeg);
   let found: { spot: Spot; score: number } | undefined;
-  for (const { at, facing } of places) {
-    const edge = Math.min(at.x, at.y, plot.widthCm - at.x, plot.heightCm - at.y);
-    if (edge < radiusCm) continue;
-    const gaps = inTheWay.map((shape) => distanceToShape(shape, at)).sort((a, b) => a - b);
-    const [beside = Infinity, across = Infinity] = gaps;
-    if (beside < radiusCm) continue;
+  for (const { at, facing, againstId } of places) {
+    const gaps = inTheWay
+      .map(({ id, shape }) => ({ id, cm: distanceToShape(shape, at) - radiusCm }))
+      .sort((a, b) => a.cm - b.cm);
+    if (gaps[0] && gaps[0].cm < 0) continue;
+    if (!rim(at, radiusCm).every((p) => contains(ground, p))) continue;
     const walk = walkFrom(at, thirst);
     if (!walk) continue;
-    // Within 45 degrees of north.
-    const isShaded = hasShade && facing.x * north.x + facing.y * north.y > 0.7;
-    const isInTheWay = across < radiusCm + PASSAGE_CM;
-    const score = walk.walkM - (isShaded ? WORTH_M.shade : 0) + (isInTheWay ? WORTH_M.passage : 0);
-    if (!found || score < found.score) found = { spot: { at, radiusCm, ...walk, isShaded }, score };
+    const spot: Spot = {
+      at,
+      radiusCm,
+      ...walk,
+      // Within 45 degrees of north.
+      isShaded: hasShade && facing.x * north.x + facing.y * north.y > 0.7,
+    };
+    let score = spot.walkM - (spot.isShaded ? WORTH_M.shade : 0);
+    const across = gaps.find(({ id }) => id !== againstId);
+    if (across && across.cm < PASSAGE_CM) {
+      spot.narrows = { toCm: Math.round(across.cm), pastId: across.id };
+      score += WORTH_M.passage * (1 - across.cm / PASSAGE_CM);
+    }
+    if (!found || score < found.score) found = { spot, score };
   }
   return found?.spot;
 }
+
+/** Points round the rim of a butt, a hair inside it, so that it may stand against the boundary. */
+const rim = ({ x, y }: Vec, radiusCm: number) =>
+  outline({ type: 'circle', cx: x, cy: y, r: radiusCm - 0.1 });

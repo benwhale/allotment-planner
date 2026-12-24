@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import starter from '../../../docs/starter-plot.json';
-import { contains, distanceToShape } from '../geometry';
+import { contains, distanceToShape, outline } from '../geometry';
 import { NO_INFLUENCES } from '../influences';
-import type { Area, Bed, Rect, Shape, Structure, Tree } from '../types';
+import type { Area, Bed, Polygon, Rect, Shape, Structure, Tree } from '../types';
 import { type ButtAdvice, buttAdvice, plotInfluences } from '.';
+import { usualWeather } from './butt-spot';
 import { makeBed, meta } from './fixtures/build';
 
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -45,6 +46,13 @@ const placeOf = (over: Partial<Parameters<typeof buttAdvice>[0]> = {}) => ({
   trees: [] as Tree[],
   ...over,
 });
+/** Beds on every side of the shed, with a path of this width round it. */
+const bedsRound = (pathCm: number, southCm = pathCm) => [
+  bed('n', rect(300, 300 - pathCm, 440, 100)),
+  bed('e', rect(640 + pathCm, 330, 100, 320)),
+  bed('s', rect(300, 580 + southCm, 440, 100)),
+  bed('w', rect(300 - pathCm, 330, 100, 320)),
+];
 const only = (tips: ButtAdvice[]): ButtAdvice => {
   expect(tips).toHaveLength(1);
   return tips[0] as ButtAdvice;
@@ -101,20 +109,60 @@ describe('buttAdvice', () => {
     expect(isWest(only(buttAdvice(placeOf({ beds: fallow }))))).toBe(false);
   });
 
-  it('leaves room to get past, unless there is none anywhere', () => {
+  it('leaves room to get past, and says so where there is none', () => {
     // A path of 80 cm on the side of the beds, and open ground on the others.
     const close = [bed('east', rect(720, 300, 200, 400))];
-    const spot = only(buttAdvice(placeOf({ beds: close }))).spot;
-    expect(spot?.at.x).toBeLessThanOrEqual(640);
-    const hemmedIn = placeOf({
-      beds: [
-        bed('n', rect(300, 220, 440, 100)),
-        bed('e', rect(720, 330, 100, 320)),
-        bed('s', rect(300, 660, 440, 100)),
-        bed('w', rect(220, 330, 100, 320)),
+    const free = only(buttAdvice(placeOf({ beds: close }))).spot;
+    expect(free?.at.x).toBeLessThanOrEqual(640);
+    expect(free?.narrows).toBeUndefined();
+
+    // A butt of 68 cm stands 5 cm from the wall. In the south there is more room.
+    const within = (southCm: number) =>
+      only(buttAdvice(placeOf({ beds: bedsRound(80, southCm) }))).spot;
+    expect(within(80)?.narrows?.toCm).toBe(80 - 73);
+    expect(within(110)?.narrows).toEqual({ toCm: 110 - 73, pastId: 's' });
+    expect(within(135)).not.toHaveProperty('narrows');
+  });
+
+  it('keeps clear of trunks', () => {
+    const { spot } = only(buttAdvice(placeOf()));
+    const { x = 0, y = 0 } = spot?.at ?? {};
+    const tree: Tree = {
+      ...meta(),
+      plotId: 'plot',
+      name: 'Pear',
+      x: x + 40,
+      y,
+      canopyRadiusCm: 150,
+      heightCm: 300,
+      evergreen: false,
+    };
+    const beside = only(buttAdvice(placeOf({ trees: [tree] }))).spot;
+    const gap = Math.hypot((beside?.at.x ?? 0) - tree.x, (beside?.at.y ?? 0) - tree.y);
+    expect(gap).toBeGreaterThanOrEqual(34 + 20);
+  });
+
+  it('stays inside the boundary of a plot that is no rectangle', () => {
+    /** With a bite out of the east side, up to 60 cm from the shed. */
+    const boundary: Polygon = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [1000, 0],
+        [1000, 430],
+        [700, 430],
+        [700, 600],
+        [1000, 600],
+        [1000, 1000],
+        [0, 1000],
       ],
-    });
-    expect(only(buttAdvice(hemmedIn)).spot).toBeDefined();
+    };
+    const isInside = ({ spot }: ButtAdvice) =>
+      outline({ type: 'circle', cx: spot?.at.x ?? 0, cy: spot?.at.y ?? 0, r: 33.9 }).every((p) =>
+        contains(boundary, p),
+      );
+    expect(isInside(only(buttAdvice(placeOf())))).toBe(false);
+    expect(isInside(only(buttAdvice(placeOf({ plot: { ...plot, boundary } }))))).toBe(true);
   });
 
   it('names a smaller butt where only that fits, and no place where nothing does', () => {
@@ -157,15 +205,32 @@ describe('buttAdvice', () => {
       ['link', 'shed'],
       ['add', 'greenhouse'],
     ]);
-    // A butt at the other end of the plot is filled some other way, and the shed still has none.
-    const far = buttAdvice(placeOf({ structures: [shed, buttAt(60, 60)] }));
-    expect(only(far)).toMatchObject({ kind: 'add', roofId: 'shed' });
+  });
+
+  it('takes a butt within a metre of a roof to stand by it', () => {
+    const tank = { cx: 0, cy: 490, r: 65 };
+    /** The shed ends at 640. */
+    const kindAt = (gapCm: number) => {
+      const shape: Shape = { type: 'circle', ...tank, cx: 640 + gapCm + tank.r };
+      const butt = { capacityL: 1000, levelL: 0, levelAt: '2026-05-01' };
+      return buttAdvice(placeOf({ structures: [shed, thing('waterbutt', shape, { butt })] }))[0]
+        ?.kind;
+    };
+    expect(kindAt(95)).toBe('link');
+    // Further off it is filled some other way, and the shed still has none.
+    expect(kindAt(105)).toBe('add');
   });
 
   it('adds to a butt that is too small for its roof', () => {
-    const structures = [shed, buttAt(520, 360, { roofStructureId: 'shed', capacityL: 50 })];
-    const tip = only(buttAdvice(placeOf({ structures })));
+    const having = (capacityL: number) => {
+      const structures = [shed, buttAt(520, 360, { roofStructureId: 'shed', capacityL })];
+      return buttAdvice(placeOf({ structures }));
+    };
+    const tip = only(having(50));
     expect(tip).toMatchObject({ kind: 'add-capacity', roofId: 'shed', capacityL: 100 });
+    // The roof calls for 118 litres, and 60% of that is near enough.
+    expect(having(70)).toHaveLength(1);
+    expect(having(72)).toEqual([]);
   });
 
   it('moves a butt only when that saves a real walk', () => {
@@ -176,6 +241,36 @@ describe('buttAdvice', () => {
     expect(tip.walkNowM).toBeCloseTo(4.9, 1);
     expect(tip.spot?.walkM).toBeLessThan(2);
     expect(at(600, 360)).toEqual([]);
+  });
+
+  it('does not move a butt for a small part of a long walk', () => {
+    /** From one side of the shed to the other saves 3.2 m. */
+    const withBedAt = (x: number) => {
+      const wide = { ...plot, widthCm: 2000 };
+      const beds = [bed('far', rect(x, 440, 100, 100))];
+      const structures = [shed, buttAt(361, 434, { roofStructureId: 'shed' })];
+      return buttAdvice(placeOf({ plot: wide, beds, structures }));
+    };
+    expect(only(withBedAt(1380)).kind).toBe('move');
+    expect(withBedAt(1480)).toEqual([]);
+  });
+
+  it('never moves a butt from the place that it chose itself', () => {
+    const tunnel = thing('polytunnel', rect(380, 400, 600, 300));
+    const beds = [bed('north', rect(700, 200, 280, 100))];
+    const around = { plot: { ...plot, heightCm: 900 }, beds };
+    const { spot, capacityL } = only(buttAdvice(placeOf({ ...around, structures: [tunnel] })));
+    const { x = 0, y = 0 } = spot?.at ?? {};
+    const butt = buttAt(x, y, { roofStructureId: 'polytunnel', capacityL });
+    expect(buttAdvice(placeOf({ ...around, structures: [tunnel, butt] }))).toEqual([]);
+  });
+
+  it('never moves a butt into the way', () => {
+    const structures = [shed, buttAt(60, 60, { roofStructureId: 'shed' })];
+    const within = (pathCm: number) =>
+      buttAdvice(placeOf({ structures, beds: bedsRound(pathCm) })).map((t) => t.kind);
+    expect(within(140)).toEqual(['move']);
+    expect(within(80)).toEqual([]);
   });
 
   it('sizes a butt by the roof, up to the largest there is', () => {
@@ -193,6 +288,17 @@ describe('buttAdvice', () => {
     const tip = only(buttAdvice(placeOf(), { normals: wet }));
     expect(tip.yearL).toBeCloseTo(4.32 * 0.8 * (1500 - 75), 0);
     expect(tip.spot).toBeDefined(); // even where more falls in a summer than a bed loses
+  });
+
+  it('takes the summer to be May to August', () => {
+    const months = Array.from({ length: 12 }, (_, i) => 2 ** i); // January is 1, December 2048
+    const normals = { rainMm: months, et0Mm: months, tMinC: months, tMaxC: months };
+    const summer = 16 + 32 + 64 + 128;
+    expect(usualWeather(normals)).toEqual({
+      yearRainMm: 4095,
+      summerRainMm: summer,
+      summerEt0Mm: summer,
+    });
   });
 
   it('has the figures without a place while there are no beds', () => {
@@ -237,6 +343,13 @@ describe('the starter plot, which has no roof yet', () => {
     expect(spot.at.y).toBeGreaterThan(250);
     expect(spot.at.y).toBeLessThan(370);
     expect(spot.walkM).toBeLessThan(3);
+  });
+
+  it('has said its piece once there is a butt', () => {
+    const { x = 0, y = 0 } = only(buttAdvice(layout, { influences })).spot?.at ?? {};
+    for (const butt of [buttAt(x, y), buttAt(700, 700), buttAt(x, y, { roofAreaM2: 6 })]) {
+      expect(buttAdvice({ ...layout, structures: [butt] }, { influences })).toEqual([]);
+    }
   });
 
   it('never stands a butt on a bed, in a hedge or off the plot', () => {

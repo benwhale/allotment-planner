@@ -31,6 +31,12 @@ const butt = (over: Partial<Butt['butt']> = {}, id = 'butt') =>
     },
   }) as Butt;
 
+/** The same butt, but one that came to the plot on a day that the test knows. */
+const addedOn = (date: ISODate, one: Butt): Butt => ({
+  ...one,
+  createdAt: Date.parse(`${date}T09:00:00Z`),
+});
+
 const from = (litres: number, date: ISODate, sourceButtId = 'butt') =>
   pouring(date, litres, { sourceButtId });
 
@@ -128,10 +134,46 @@ describe('buttLevels', () => {
     expect(found.get('by hand')).toMatchObject({ levelL: 0, roofM2: 0, nextRain: null });
   });
 
-  it('lets a butt have a part of a roof to itself', () => {
+  /** What is in two butts by the shed. Its whole roof sheds 30.4 litres in 10 mm of rain. */
+  const pair = (one: Butt, other: Butt, weather = weatherWith({ '-3': 10 })) => {
+    const found = levels([shed, one, other], weather);
+    const litresIn = (id: string) => Number(found.get(id)?.levelL.toFixed(1));
+    return [litresIn('butt'), litresIn('other')];
+  };
+
+  it('does not change a butt when the user looks at the one beside it', () => {
+    const one = butt({ levelL: 0 });
+    const other = butt({ levelL: 0 }, 'other');
+    expect(pair(one, other)).toEqual([15.2, 15.2]);
+    const seen = butt(levelSeen(other, 15.2, TODAY, []), 'other');
+    expect(pair(one, seen)).toEqual([15.2, 15.2]);
+    // Nor when a third one is full, which passes its share on to both.
+    const full = butt({ levelL: 200 }, 'full');
+    for (const beside of [other, seen]) {
+      const found = levels([shed, one, beside, full], weatherWith({ '-3': 10 }));
+      expect(found.get('butt')?.levelL).toBeCloseTo(15.2, 1);
+    }
+    // Last seen on different days, they share what has fallen since the later one.
+    const between = butt({ levelL: 50, levelAt: day(-4) }, 'other');
+    expect(pair(one, between, weatherWith({ '-6': 10, '-3': 10 }))).toEqual([30.4, 65.2]);
+  });
+
+  it('leaves a butt what it caught alone before the next one came', () => {
+    const one = butt({ levelL: 0 });
+    const added = addedOn(day(-3), butt({ levelL: 0, levelAt: day(-3) }, 'other'));
+    const rain = weatherWith({ '-5': 10, '-3': 10, '-1': 10 });
+    expect(pair(one, added, rain)).toEqual([76, 15.2]);
+    // Looking at it does not change when it came.
+    const seen = { ...added, butt: { ...added.butt, levelL: 15.2, levelAt: TODAY } };
+    expect(pair(one, seen, rain)).toEqual([76, 15.2]);
+  });
+
+  it('lets a butt have a part of a roof to itself, and the others share the rest', () => {
     const half = { roofAreaM2: 2, levelL: 0 };
-    const found = levels([shed, butt(half), butt(half, 'other')], weatherWith({ '-3': 10 }));
-    expect([...found.values()].map((l) => l.levelL)).toEqual([2 * 9.5 * 0.8, 2 * 9.5 * 0.8]);
+    expect(pair(butt(half), butt(half, 'other'))).toEqual([15.2, 15.2]);
+    expect(pair(butt(half), butt({ levelL: 0 }, 'other'))).toEqual([15.2, 15.2]);
+    const whole = { roofAreaM2: 5, levelL: 0 };
+    expect(pair(butt(whole), butt({ levelL: 0 }, 'other'))).toEqual([38, 0]);
   });
 
   it('is filled by hand once its shed has gone', () => {
@@ -150,6 +192,8 @@ describe('buttLevels', () => {
     const unlikely = levelOf([shed, seen], weatherWith({ 2: 10 }, { 2: 40 }), used);
     expect(unlikely.daysUntilEmpty).toBe(4);
     expect(levelOf([shed, seen]).daysUntilEmpty).toBeNull();
+    // An empty one is empty, whether or not anybody used it.
+    expect(levelOf([shed, butt({ levelL: 5 })]).daysUntilEmpty).toBe(0);
   });
 
   it('says what the next good rain should bring', () => {
@@ -157,22 +201,56 @@ describe('buttLevels', () => {
     const half = levelOf([shed, butt()], weather);
     expect(half.nextRain).toMatchObject({ date: day(4), mm: 12, probPct: 80 });
     expect(half.nextRain?.addsL).toBeCloseTo(4 * 11.5 * 0.8, 5);
-    expect(levelOf([shed, butt({ levelL: 190 })], weather).nextRain?.addsL).toBeLessThan(10);
+    // No more than there is room for, after the drizzle of tomorrow.
+    expect(levelOf([shed, butt({ levelL: 190 })], weather).nextRain?.addsL).toBeCloseTo(8.4, 5);
     expect(levelOf([shed, butt()]).nextRain).toBeNull();
   });
 
+  it('has the next rain bring what the level then rises by', () => {
+    const gain = ({ nextRain, series }: ReturnType<typeof levelOf>) => {
+      const at = series.findIndex((d) => d.date === nextRain?.date);
+      const isToday = series[at]?.when === 'today';
+      const [before, after] = isToday ? [at, at + 1] : [at - 1, at];
+      return (series[after]?.levelL ?? 0) - (series[before]?.levelL ?? 0);
+    };
+    // Half of the roof, or all of it beside a butt that is full.
+    const rain = weatherWith({ 2: 10 }, { 2: 90 });
+    const shared = levelOf([shed, butt(), butt({}, 'other')], rain);
+    expect(shared.nextRain?.addsL).toBeCloseTo(15.2, 5);
+    expect(gain(shared)).toBeCloseTo(15.2, 5);
+    const besideFull = levelOf([shed, butt(), butt({ levelL: 200 }, 'other')], rain);
+    expect(besideFull.nextRain?.addsL).toBeCloseTo(30.4, 5);
+    expect(gain(besideFull)).toBeCloseTo(30.4, 5);
+
+    // The roof is wet already when the rest of today's rain comes.
+    const showers = hourly(weatherWith({}, { 0: 90 }), TODAY, { 9: 5, 15: 5 });
+    const today = levelOf([shed, butt()], showers);
+    expect(today.nextRain).toMatchObject({ date: TODAY, mm: 5 });
+    expect(today.nextRain?.addsL).toBeCloseTo(5 * 4 * 0.8, 5);
+    expect(gain(today)).toBeCloseTo(5 * 4 * 0.8, 5);
+  });
+
+  it('counts no rain of the day on which the level was seen, nor promises any', () => {
+    const seen = butt({ levelL: 50, levelAt: TODAY });
+    const showers = hourly(weatherWith({ 3: 10 }, { 0: 90, 3: 90 }), TODAY, { 9: 5, 15: 5 });
+    const { nextRain, series } = levelOf([shed, seen], showers);
+    expect(nextRain?.date).toBe(day(3));
+    expect(series.find((d) => d.date === day(1))?.levelL).toBe(50);
+  });
+
   it('accounts for every litre', () => {
-    const rain = { '-9': 14, '-7': 3, '-6': 8, '-2': 25, 1: 6, 5: 11 };
+    const rain = weatherWith({ '-9': 14, '-7': 3, '-6': 8, '-2': 25, 1: 6, 5: 11 }, { 0: 90 });
     const waterings = [from(60, day(-8)), from(90, day(-5)), from(75, day(-1)), from(20, TODAY)];
-    const { series } = levelOf([shed, butt()], weatherWith(rain), waterings);
+    const { series } = levelOf([shed, butt()], hourly(rain, TODAY, { 7: 2, 16: 6 }), waterings);
     expect(series.map((d) => d.date)).toEqual(series.map((_, i) => day(i - 10)));
     let before = 100;
-    for (const { levelL, caughtL, drawnL } of series) {
+    for (const { levelL, caughtL, drawnL, laterL = 0 } of series) {
       expect(levelL).toBeCloseTo(before + caughtL - drawnL, 5);
       expect(levelL).toBeGreaterThanOrEqual(0);
       expect(levelL).toBeLessThanOrEqual(200);
-      before = levelL;
+      before = levelL + laterL;
     }
+    expect(series.filter((d) => d.laterL !== undefined)).toMatchObject([{ when: 'today' }]);
   });
 });
 

@@ -2,7 +2,7 @@
  * How full each water butt is (docs/03-architecture.md §5.9, research 03 §5): the level the user last
  * saw, with what its roof has shed since, less what was drawn from it for watering.
  */
-import { addDays } from '../dates';
+import { addDays, dateInZone } from '../dates';
 import { areaM2 } from '../geometry';
 import type { ISODate, Structure, WateringEvent } from '../types';
 import { LIKELY_PCT, type Timeline } from './timeline';
@@ -26,6 +26,8 @@ export interface ButtDay {
   levelL: number;
   caughtL: number;
   drawnL: number;
+  /** Today only: what the rain that is still likely should bring. Tomorrow's level counts it. */
+  laterL?: number;
 }
 
 export interface ButtLevel {
@@ -33,13 +35,16 @@ export interface ButtLevel {
   /** Now, without the rain that is still to come today. */
   levelL: number;
   capacityL: number;
-  /** The roof that feeds it, or 0 when it is filled by hand. Butts on one roof share it. */
+  /**
+   * The roof that feeds it, or 0 when it is filled by hand. The butts that share a roof all have
+   * the same figure, which leaves out what others have to themselves.
+   */
   roofM2: number;
   /** Litres a day drawn over the last fortnight. */
   useLPerDay: number;
-  /** At that rate, with the rain that is likely. Null when it lasts beyond the forecast. */
+  /** At that rate, with the rain that is likely. 0 when it is empty now, null beyond the forecast. */
   daysUntilEmpty: number | null;
-  /** The next rain that is likely and worth having, and what it should add. */
+  /** The next rain that is likely and worth having, and what the series has it add. */
   nextRain: { date: ISODate; mm: number; probPct: number; addsL: number } | null;
   /** From the day the level was last seen, or the first with weather, through the forecast. */
   series: ButtDay[];
@@ -65,30 +70,34 @@ export function buttLevels(input: {
   timeline: Timeline;
 }): Map<string, ButtLevel> {
   const { structures, waterings, timeline } = input;
-  // Butts share the roof they stand by, unless one has a part of it to itself.
-  const together = new Map<string, { roofM2: number; butts: Butt[] }>();
-  for (const butt of structures.filter(isButt)) {
-    const { roofAreaM2 } = butt.butt;
-    const roof = roofAreaM2 === undefined ? roofOf(butt, structures) : undefined;
-    const key = roof?.id ?? butt.id;
-    const roofM2 = roof ? roofM2Of(roof) : (roofAreaM2 ?? 0);
-    together.set(key, { roofM2, butts: [...(together.get(key)?.butts ?? []), butt] });
-  }
-  const levels = [...together.values()].flatMap(({ roofM2, butts }) =>
-    levelsOnRoof(roofM2, butts, waterings, timeline),
-  );
-  return new Map(levels.map((level) => [level.structureId, level]));
+  const butts = structures.filter(isButt);
+  const onRoof = (roofM2: number, sharing: Butt[]) =>
+    levelsOnRoof(roofM2, sharing, waterings, timeline);
+
+  // Butts share the roof they stand by, but for the parts of it that some have to themselves.
+  const shared = structures.flatMap((roof) => {
+    const own = butts.filter(({ butt }) => butt.roofStructureId === roof.id);
+    const parts = sum(own.map(({ butt }) => butt.roofAreaM2 ?? 0));
+    const sharing = own.filter(({ butt }) => butt.roofAreaM2 === undefined);
+    return onRoof(Math.max(0, roofM2Of(roof) - parts), sharing);
+  });
+  const alone = butts
+    .filter((b) => b.butt.roofAreaM2 !== undefined || !roofOf(b, structures))
+    .flatMap((b) => onRoof(b.butt.roofAreaM2 ?? 0, [b]));
+  return new Map([...shared, ...alone].map((level) => [level.structureId, level]));
 }
 
 interface Run {
   butt: Butt;
+  addedOn: ISODate;
   levelL: number;
   drawnOn: ReadonlyMap<ISODate, number>;
   useLPerDay: number;
   series: ButtDay[];
 }
 
-function startOf(butt: Butt, waterings: WateringEvent[], { days, today }: Timeline): Run {
+function startOf(butt: Butt, waterings: WateringEvent[], timeline: Timeline): Run {
+  const { days, today, timeZone } = timeline;
   const drawnOn = new Map<ISODate, number>();
   for (const { sourceButtId, date, litres } of waterings) {
     if (sourceButtId === butt.id && date <= today) {
@@ -100,6 +109,7 @@ function startOf(butt: Butt, waterings: WateringEvent[], { days, today }: Timeli
   const { levelL, levelAt } = butt.butt;
   return {
     butt,
+    addedOn: dateInZone(butt.createdAt, timeZone),
     // What fell before the first day with weather is not known, but what was drawn is written down.
     levelL: Math.max(0, levelL - drawn(levelAt, days[0]?.date ?? today)),
     drawnOn,
@@ -118,13 +128,17 @@ function levelsOnRoof(
   const { days, todayIndex } = timeline;
   const runs = butts.map((butt) => startOf(butt, waterings, timeline));
 
-  /** Returns what each caught. */
-  const fill = (litres: number, filling: Run[]): Map<Run, number> => {
-    const caught = new Map<Run, number>();
+  /** Shares out what the roof sheds on a day, and returns what went into each butt. */
+  const fill = (litres: number, date: ISODate): Map<Run, number> => {
+    // The level that the user saw holds the rain of that day already.
+    let open = runs.filter(({ butt }) => date > butt.butt.levelAt);
+    // How full a butt was before that is not known, but it has taken its share since it came.
+    const others = runs.filter((run) => date > run.addedOn && !open.includes(run)).length;
     let left = litres;
-    let open = filling;
+    const caught = new Map<Run, number>();
     while (left > 0.01 && open.length > 0) {
-      const each = left / open.length;
+      const each = left / (open.length + others);
+      left -= each * others;
       for (const run of open) {
         const taken = Math.min(each, room(run));
         run.levelL += taken;
@@ -138,10 +152,8 @@ function levelsOnRoof(
 
   for (const [index, day] of days.entries()) {
     const when = index < todayIndex ? 'past' : index === todayIndex ? 'today' : 'forecast';
-    // The level that the user saw holds the rain of that day already.
-    const known = runs.filter(({ butt }) => day.date > butt.butt.levelAt);
     const soFarL = roofYieldL(roofM2, when === 'forecast' ? day.rainMm : day.fallenMm);
-    const caught = fill(soFarL, known);
+    const caught = fill(soFarL, day.date);
     for (const run of runs) {
       if (when === 'past' && day.date < run.butt.butt.levelAt) continue;
       const wanted = when === 'forecast' ? run.useLPerDay : (run.drawnOn.get(day.date) ?? 0);
@@ -150,12 +162,19 @@ function levelsOnRoof(
       const { levelL } = run;
       run.series.push({ date: day.date, when, levelL, caughtL: caught.get(run) ?? 0, drawnL });
     }
-    if (when === 'today') fill(roofYieldL(roofM2, day.rainMm) - soFarL, known);
+    if (when === 'today') {
+      const laterL = roofYieldL(roofM2, day.rainMm) - soFarL;
+      for (const [run, litres] of fill(laterL, day.date)) {
+        const now = run.series.at(-1);
+        if (now) now.laterL = litres;
+      }
+    }
   }
 
-  return runs.map(({ butt, useLPerDay, series }) => {
+  return runs.map((run) => {
+    const { butt, useLPerDay, series } = run;
     const ahead = series.filter((d) => d.when !== 'past');
-    const empty = useLPerDay > 0 ? ahead.findIndex((d) => d.levelL < EMPTY_L) : -1;
+    const empty = ahead.findIndex((d) => d.levelL < EMPTY_L);
     return {
       structureId: butt.id,
       levelL: ahead[0]?.levelL ?? 0,
@@ -163,7 +182,7 @@ function levelsOnRoof(
       roofM2,
       useLPerDay,
       daysUntilEmpty: empty < 0 ? null : empty,
-      nextRain: nextRain(timeline, ahead, butt.butt.capacityL, roofM2 / runs.length),
+      nextRain: roofM2 > 0 ? nextRain(run, timeline) : null,
       series,
     };
   });
@@ -172,18 +191,13 @@ function levelsOnRoof(
 const room = ({ butt, levelL }: Run) => Math.max(0, butt.butt.capacityL - levelL);
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-function nextRain(
-  { days }: Timeline,
-  ahead: ButtDay[],
-  capacityL: number,
-  roofM2: number,
-): ButtLevel['nextRain'] {
-  if (roofM2 === 0) return null;
+function nextRain({ butt, series }: Run, { days }: Timeline): ButtLevel['nextRain'] {
   for (const { date, forecast } of days) {
     if (!forecast || forecast.rainMm < NOTABLE_RAIN_MM || forecast.probPct < LIKELY_PCT) continue;
-    const eve = ahead.findLast((d) => d.date < date) ?? ahead[0];
-    const addsL = Math.min(roofYieldL(roofM2, forecast.rainMm), capacityL - (eve?.levelL ?? 0));
-    return { date, mm: forecast.rainMm, probPct: forecast.probPct, addsL: Math.max(0, addsL) };
+    if (date <= butt.butt.levelAt) continue; // the level that was seen stands for that whole day
+    const day = series.find((d) => d.date === date);
+    const addsL = (day?.when === 'today' ? day.laterL : day?.caughtL) ?? 0;
+    return { date, mm: forecast.rainMm, probPct: forecast.probPct, addsL };
   }
   return null;
 }
