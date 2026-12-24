@@ -10,9 +10,22 @@
     <meta name="apple-mobile-web-app-title" content="Allotment" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <script>
+      // Sets the theme before the first paint. src/app/theme.ts keeps it right afterwards.
+      var theme = 'light';
+      var folder = location.pathname.replace(/[^/]*$/, '');
+      try {
+        // The same key as localKey('theme') in src/env.ts.
+        theme = localStorage.getItem(`allotment-theme:${folder}`) || 'system';
+      } catch {}
+      if (theme === 'system') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+    </script>
     <title>Allotment Planner</title>
-    <script type="module" crossorigin src="./assets/index-ejDqDvnS.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bsj3Y0E0.css">
+    <script type="module" crossorigin src="./assets/index-CmopsicL.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D4A9-y6Q.css">
   </head>
   <body>
     <div id="root"></div>
