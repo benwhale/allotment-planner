@@ -15,6 +15,7 @@ import {
 
 const names: ReasonNames = {
   crop: (id) => ({ 'broad-bean': 'Broad beans' })[id],
+  crops: (id) => ({ sweetcorn: 'sweetcorn', parsnip: 'parsnips' })[id],
   planting: (id) => ({ p1: 'Leeks in Bed 8' })[id],
   tree: (id) => ({ t1: 'Apple tree' })[id],
   area: (id) => ({ h1: 'East hedge' })[id],
@@ -157,6 +158,49 @@ describe('describeReason', () => {
         { kind: 'harvest-rate', lastDate: '2027-05-13', trend: 'falling' },
         'Last picked on Thu 13 May, and the crop is slowing down',
       ],
+    ],
+    sharing: [
+      [
+        { kind: 'sharing', fact: 'climbs', cropId: 'sweetcorn' },
+        'They climb the sweetcorn, so they need no canes',
+      ],
+      [
+        { kind: 'sharing', fact: 'covers', cropId: 'sweetcorn' },
+        'Their leaves cover the soil below the sweetcorn, which keeps it moist and the weeds down',
+      ],
+      [
+        { kind: 'sharing', fact: 'undersown', cropId: 'parsnip' },
+        'They cover the soil below the parsnips, and stay on after the harvest',
+      ],
+      [
+        { kind: 'sharing', fact: 'in-time', cropId: 'parsnip', date: '2027-05-18' },
+        'Picked by about mid May, before they are in the way of the parsnips',
+      ],
+      [
+        { kind: 'sharing', fact: 'in-time', cropId: 'parsnip' },
+        'Picked before they are in the way of the parsnips',
+      ],
+      [
+        { kind: 'sharing', fact: 'cooler', cropId: 'sweetcorn' },
+        'The sweetcorn will shade them in summer, which suits them',
+      ],
+      [
+        { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12', cm: 29.7 },
+        'Wait for the sweetcorn to be 30 cm tall, about mid Jun',
+      ],
+      [
+        { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12' },
+        'Give the sweetcorn a head start, until about mid Jun',
+      ],
+      [
+        { kind: 'sharing', fact: 'crowded', cropId: 'parsnip', date: '2027-07-04' },
+        'In the way of the parsnips from about early Jul',
+      ],
+      [
+        { kind: 'sharing', fact: 'shaded', cropId: 'sweetcorn', date: '2027-07-04' },
+        'In the shade of the sweetcorn from about early Jul',
+      ],
+      [{ kind: 'sharing', fact: 'swamps', cropId: 'gone' }, 'They tend to swamp the main crop'],
     ],
     text: [[{ kind: 'text', text: 'Anything else' }, 'Anything else']],
   };
