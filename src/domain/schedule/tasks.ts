@@ -33,6 +33,7 @@ import {
   type Expectation,
   expectationOf,
   type ScheduleContext,
+  type Scheduled,
   statusOf,
 } from './reflow';
 import { cropsBeforeFrost } from './resolve';
@@ -50,10 +51,7 @@ export interface TaskContext extends ScheduleContext {
   lastPicked?: ISODate | undefined;
 }
 
-type TaskPlanting = Pick<
-  Planting,
-  'id' | 'bedId' | 'plan' | 'actual' | 'failed' | 'methodId' | 'successionIndex'
->;
+type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex'>;
 
 /** A care job nobody ticked off stops being worth a line after this long. */
 const CARE_LINGER_DAYS = 14;

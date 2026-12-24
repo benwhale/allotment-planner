@@ -10,8 +10,22 @@ export {
   STAGES,
   withVariety,
 } from './crop';
+export * from './edit';
 export * from './growth';
-export * from './reflow';
+export {
+  choiceOf,
+  type Expectation,
+  expectationOf,
+  type GroundPeriod,
+  groundPeriod,
+  reflow,
+  type ScheduleContext,
+  type Scheduled,
+  type StageExpectation,
+  type StageState,
+  statusOf,
+  withHarvests,
+} from './reflow';
 export {
   cropsBeforeFrost,
   type Gap,
@@ -20,10 +34,12 @@ export {
   lastStartDate,
   type NextPlanOptions,
   nextPlan,
+  type Pins,
   type Plan,
   planForGap,
   planFrom,
   resolveMethod,
+  type StoredPlan,
   seasonYearOf,
   startWindow,
 } from './resolve';

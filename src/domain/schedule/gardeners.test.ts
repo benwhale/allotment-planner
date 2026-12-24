@@ -10,10 +10,12 @@ import {
   isPerennial,
   logStage,
   nextPlan,
+  type Plan,
+  type Scheduled,
   tasksForPlanting,
 } from '.';
 import { later } from './anchors';
-import { allCrops, aPlanting, colder, frost } from './test-crops';
+import { allCrops, aPlanting, colder, frost, type TestPlanting } from './test-crops';
 
 const climates = [frost, colder(28), colder(-60), frostUnderCover(frost, 'polytunnel')];
 const crops = allCrops.filter((crop) => !isPerennial(crop));
@@ -38,7 +40,7 @@ function season(seed: number): { edits: number; faults: string[] } {
   const method = oneOf(crop.methods);
   const climate = oneOf(climates);
   const plan = nextPlan({ crop, method }, climate, addDays('2027-01-01', between(0, 330)));
-  let planting = aPlanting(crop, { methodId: method.id, plan });
+  let planting: TestPlanting & Scheduled = aPlanting(crop, { methodId: method.id, plan });
   let today = addDays((plan.sowIndoors ?? plan.sowDirect ?? plan.plantOut)?.from ?? '', -20);
   const story = [`${seed}: ${crop.id} ${method.id}`];
   const faults: string[] = [];
@@ -46,6 +48,8 @@ function season(seed: number): { edits: number; faults: string[] } {
     if (!isRight) faults.push(`${fault}: ${story.join(', ')}`);
   };
   const outlook = () => expectationOf(planting, { crop, frost: climate, today });
+  /** The dates that this gardener chose, for as long as nothing they do later lets them go. */
+  let own: Plan = {};
   let edits = 0;
 
   for (let step = 0; step < 8; step++) {
@@ -63,12 +67,26 @@ function season(seed: number): { edits: number; faults: string[] } {
       const wanted = { from, to: addDays(from, daysBetween(due.from, due.to)) };
       if (from <= earliest(stage, now, today)) continue;
       const ctx = { crop, frost: climate, today };
-      planting = { ...planting, plan: editWindow(planting, stage, wanted, ctx) };
+      planting = { ...planting, ...editWindow(planting, stage, wanted, ctx) };
       story.push(`${stage} moved to ${from}`);
       edits++;
       const got = outlook().get(stage)?.due as DateWindow;
-      const isAsked = got.from === wanted.from && Math.abs(daysBetween(wanted.to, got.to)) <= 1;
+      const isAsked = got.from === wanted.from && got.to === wanted.to;
       check(isAsked, `${stage} is due ${got.from} to ${got.to}, not to ${wanted.to}`);
+      own = { ...own, [stage]: wanted };
+      for (const other of alongWith(stage)) delete own[other];
+    }
+    const pinned = planting.pinned ?? {};
+    const isCutShort = 'lastHarvest' in pinned || 'clear' in pinned;
+    for (const x of outlook().stages) {
+      const chosen = own[x.stage];
+      if (!chosen || !(x.stage in pinned) || x.state === 'done' || x.state === 'skipped') continue;
+      if (['firstHarvest', 'lastHarvest'].includes(x.stage) && isCutShort) continue;
+      check(x.due.from >= chosen.from, `${x.stage} came forward to ${x.due.from}`);
+      // Nothing puts back the end of picking or the clearing, unless it can no longer be then.
+      if (['lastHarvest', 'clear'].includes(x.stage) && x.pinned) {
+        check(x.due.to === chosen.to, `${x.stage} went back to ${x.due.to}`);
+      }
     }
     const [first, last, clear] = (['firstHarvest', 'lastHarvest', 'clear'] as const).map(
       (stage) => outlook().get(stage)?.expected.from ?? '',
@@ -83,11 +101,20 @@ function season(seed: number): { edits: number; faults: string[] } {
   return { edits, faults };
 }
 
+/** The stages whose own dates may have to give way when the gardener moves this one. */
+function alongWith(stage: StageKey): StageKey[] {
+  if (stage === 'hardenOff') return ['plantOut'];
+  if (stage === 'plantOut') return ['hardenOff'];
+  if (stage === 'firstHarvest') return ['lastHarvest', 'clear'];
+  return stage === 'lastHarvest' ? ['clear'] : [];
+}
+
 /** The day after which a stage can still be asked for: not in the past, or before what it needs. */
 function earliest(stage: StageKey, now: ReturnType<typeof expectationOf>, today: ISODate): ISODate {
   const start = now.get('sowIndoors') ?? now.get('sowDirect');
   const ground = (now.get('plantOut') ?? start)?.expected.from ?? today;
   const needs: Partial<Record<StageKey, ISODate>> = {
+    prickOut: start?.expected.from,
     hardenOff: start?.expected.from,
     plantOut: later(start?.expected.from ?? today, now.get('hardenOff')?.expected.from ?? today),
     lastHarvest: now.get('firstHarvest')?.expected.from,

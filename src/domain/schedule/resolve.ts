@@ -1,6 +1,14 @@
 /** Turns a crop and a way of growing it into a plan of dated windows. */
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
-import type { Crop, CropMethod, DateWindow, FrostDates, ISODate, Planting } from '../types';
+import type {
+  Crop,
+  CropMethod,
+  DateWindow,
+  FrostDates,
+  ISODate,
+  Planting,
+  StageKey,
+} from '../types';
 import { earlier, frostInYear, later, referenceFrost, weeksWindow, yearlyWindow } from './anchors';
 import {
   type CropChoice,
@@ -19,6 +27,19 @@ import {
 
 /** Windows by stage. Each is the range of days on which to do (or to start) that stage. */
 export type Plan = Planting['plan'];
+
+/**
+ * The stages of a plan that stay where they are: those the user set a date for, and planting out
+ * that waits for a bed. The number is how many days the starts had cost it by then, so that only a
+ * delay after that puts it back. Every other stage follows from how the crop was started.
+ */
+export type Pins = Partial<Record<StageKey, number>>;
+
+/** What to store of a plan that somebody has had a hand in. */
+export interface StoredPlan {
+  plan: Plan;
+  pinned: Pins;
+}
 
 /** Sowing jobs planned from a window longer than this get a slot inside it instead of all of it. */
 const SHORT_WINDOW_DAYS = 28;
@@ -479,8 +500,8 @@ export interface Gap {
   to: ISODate | null;
 }
 
-export interface GapPlan {
-  plan: Plan;
+/** Planting out is pinned, because it goes by the ground and not by the plants. */
+export interface GapPlan extends StoredPlan {
   /** The day by which the crop before has to make way, when that is sooner than it would. */
   clearBy: ISODate | null;
   /** Days that the youngest plants wait in pots, past planting age, for the ground to come free. */
@@ -557,6 +578,7 @@ function fitFrom(
   const end = plan.clear && midpoint(plan.clear);
   return {
     plan,
+    pinned: lead > 0 ? { plantOut: 0 } : {},
     clearBy: null,
     holdDays,
     idleDays: Math.max(0, daysBetween(free, ground.from)),
