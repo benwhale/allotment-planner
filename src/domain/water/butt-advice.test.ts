@@ -120,9 +120,9 @@ describe('buttAdvice', () => {
     const within = (southCm: number) =>
       only(buttAdvice(placeOf({ beds: bedsRound(80, southCm) }))).spot;
     expect(within(80)?.narrows?.toCm).toBe(80 - 73);
-    expect(within(110)?.narrows).toEqual({ toCm: 110 - 73, pastId: 's' });
+    expect(within(110)?.narrows).toEqual({ pastId: 's', fromCm: 110, toCm: 110 - 73 });
     // Enough for a person, but not with a wheelbarrow.
-    expect(within(128)?.narrows).toEqual({ toCm: 55, pastId: 's' });
+    expect(within(128)?.narrows).toEqual({ pastId: 's', fromCm: 128, toCm: 55 });
     expect(within(135)).not.toHaveProperty('narrows');
   });
 
@@ -138,6 +138,36 @@ describe('buttAdvice', () => {
     const beside = only(buttAdvice(placeOf({ structures: [greenhouse], beds: border }))).spot;
     expect(beside).toMatchObject({ at: { x: 434, y: 361 }, isShaded: true });
     expect(beside?.walkM).toBeCloseTo(0.39, 2);
+  });
+
+  it('takes nothing from the way past a bed beside it, round the corner of the wall', () => {
+    // The shed ends at 640, and so does a butt at the end of its north wall.
+    for (const x of [690, 660]) {
+      const beds = [bed('beside', rect(x, 300, 200, 400))];
+      const { spot } = only(buttAdvice(placeOf({ beds })));
+      expect(spot).toMatchObject({ at: { x: 606, y: 361 }, nearestBedId: 'beside' });
+      expect(spot).not.toHaveProperty('narrows');
+    }
+    // One that reaches round the corner is across from it as well, and there is room in the west.
+    const points: Polygon['points'] = [
+      [300, 200],
+      [860, 200],
+      [860, 600],
+      [760, 600],
+      [760, 300],
+      [300, 300],
+    ];
+    const round = bed('round', { type: 'polygon', points });
+    const free = only(buttAdvice(placeOf({ beds: [round] }))).spot;
+    expect(free).toMatchObject({ at: { x: 361, y: 434 } });
+    expect(free).not.toHaveProperty('narrows');
+    // With no room there or in the south, it stands where it takes the least: 60 to 47 cm, not 27.
+    const taken = [bed('w', rect(290, 400, 100, 180)), bed('s', rect(400, 590, 240, 100))];
+    expect(only(buttAdvice(placeOf({ beds: [round, ...taken] }))).spot?.narrows).toEqual({
+      pastId: 'round',
+      fromCm: 120,
+      toCm: 47,
+    });
   });
 
   it('keeps clear of trunks', () => {
@@ -300,6 +330,27 @@ describe('buttAdvice', () => {
     expect(tip.spot).not.toHaveProperty('narrows');
   });
 
+  it('moves a butt past beds that are beside it or inside the roof', () => {
+    const move = (roof: Structure, beds: Bed[], [x, y]: [number, number], widthCm = 1000) => {
+      const butt = buttAt(x, y, { roofStructureId: roof.id, capacityL: 500 });
+      const wide = { ...plot, widthCm };
+      return only(buttAdvice(placeOf({ plot: wide, structures: [roof, butt], beds })));
+    };
+    const tunnel = thing('polytunnel', rect(350, 300, 300, 400));
+    const beside = [bed('beside', rect(700, 200, 200, 600))];
+    expect(move(tunnel, beside, [310, 500])).toMatchObject({
+      kind: 'move',
+      spot: { at: { x: 605, y: 250 } },
+    });
+    const long = thing('polytunnel', rect(400, 300, 600, 300));
+    const inside = [rect(410, 310, 580, 60), rect(410, 530, 580, 60), rect(1200, 200, 200, 500)];
+    const beds = inside.map((shape, i) => bed(`bed ${i}`, shape));
+    const tip = move(long, beds, [350, 450], 2000);
+    expect(tip.kind).toBe('move');
+    expect(tip.walkNowM).toBeCloseTo(5.4, 1);
+    expect(tip.spot?.walkM).toBeCloseTo(1.4, 1);
+  });
+
   it('sizes a butt by the roof, up to the largest there is', () => {
     const under = (w: number, h: number) =>
       only(buttAdvice(placeOf({ structures: [thing('polytunnel', rect(200, 200, w, h))] })));
@@ -326,6 +377,11 @@ describe('buttAdvice', () => {
       summerRainMm: summer,
       summerEt0Mm: summer,
     });
+  });
+
+  it('does not add a butt to a roof that has one, whatever is known about it', () => {
+    const { butt: _, ...withoutSize } = buttAt(679, 434);
+    expect(buttAdvice(placeOf({ structures: [shed, withoutSize] }))).toEqual([]);
   });
 
   it('has the figures without a place while there are no beds', () => {

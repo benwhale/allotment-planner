@@ -2,12 +2,13 @@
  * Where a water butt would earn its keep, and how big it should be (docs/03-architecture.md §5.9,
  * research 03 §5). Every tip carries the numbers it rests on, so that the screen can explain it.
  */
-import { centroid, distanceToShape, outline } from '../geometry';
+import { centroid } from '../geometry';
 import type { BedInfluences } from '../influences';
-import type { ClimateStats, Plot, Shape, Structure } from '../types';
+import type { ClimateStats, Plot, Structure } from '../types';
 import { usualSoak } from './amounts';
 import {
   type Grounds,
+  gapBetween,
   type Spot,
   spotByBeds,
   spotByRoof,
@@ -15,7 +16,7 @@ import {
   usualWeather,
   walkFrom,
 } from './butt-spot';
-import { type Butt, FIRST_FLUSH_MM, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
+import { FIRST_FLUSH_MM, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
 
 export interface ButtAdvice {
   /** Stable, for remembering that a tip was dismissed. */
@@ -112,6 +113,7 @@ export function buttAdvice(
     const filledBy = roofOf(butt, structures);
     return { butt, isLinked: filledBy !== undefined, roof: filledBy ?? roofBeside(butt, roofs) };
   });
+  const withoutSize = structures.filter((s) => s.kind === 'waterbutt' && !isButt(s));
 
   const forRoof = (roof: Structure): ButtAdvice[] => {
     const roofM2 = roofM2Of(roof);
@@ -127,6 +129,9 @@ export function buttAdvice(
           ...figures(roofM2, butt.capacityL),
         }),
       );
+
+    // Nobody has said how much that one holds, but the roof does have a butt.
+    if (withoutSize.some((s) => roofBeside(s, roofs) === roof)) return tips;
 
     const heldL = own.reduce((sum, b) => sum + b.butt.butt.capacityL, 0);
     if (heldL < wantedL(roofM2) * ENOUGH_SHARE) {
@@ -164,20 +169,13 @@ export function buttAdvice(
 }
 
 /** The roof that a butt stands by, unless the user has said how much roof it has without naming one. */
-function roofBeside({ shape, butt }: Butt, roofs: Structure[]): Structure | undefined {
-  if (butt.roofAreaM2 !== undefined) return undefined;
+function roofBeside({ shape, butt }: Structure, roofs: Structure[]): Structure | undefined {
+  if (butt?.roofAreaM2 !== undefined) return undefined;
   const [nearest] = roofs
     .map((roof) => ({ roof, cm: gapBetween(shape, roof.shape) }))
     .sort((a, b) => a.cm - b.cm);
   return nearest && nearest.cm <= BY_THE_ROOF_CM ? nearest.roof : undefined;
 }
-
-/** From the edge of one to the edge of the other. */
-const gapBetween = (a: Shape, b: Shape): number =>
-  Math.min(
-    ...outline(a).map((p) => distanceToShape(b, p)),
-    ...outline(b).map((p) => distanceToShape(a, p)),
-  );
 
 /** The smallest butt on sale that holds this much, or else the largest there is. */
 const sizeFor = (litres: number) =>

@@ -14,8 +14,8 @@ export interface Spot {
   nearestBedId: string;
   /** On the north side of its roof, where the water keeps cool and grows less green. */
   isShaded: boolean;
-  /** Only when it would leave too little room for a barrow: how much, and what is across from it. */
-  narrows?: { toCm: number; pastId: string };
+  /** Only when it takes room to get past something, and leaves too little for a wheelbarrow. */
+  narrows?: { pastId: string; fromCm: number; toCm: number };
 }
 
 export interface Grounds {
@@ -37,7 +37,7 @@ const GAP_CM = 5;
 const TRUNK_CM = 20;
 /** For a person with a wheelbarrow to get past. */
 const PASSAGE_CM = 60;
-/** What counts besides the walk, in metres of it. Half a passage counts as half of it. */
+/** What counts besides the walk, in metres of it. Half of a passage counts as half of it. */
 const WORTH_M = { shade: 0.5, passage: 3 };
 
 export function usualWeather(normals: ClimateStats['normals']): UsualWeather {
@@ -150,6 +150,11 @@ function along(
   });
 }
 
+interface Thing {
+  id: string;
+  shape: Shape;
+}
+
 /** Free, and with the shortest walk to the beds. One that narrows the way past counts as further. */
 function best(
   places: Place[],
@@ -160,7 +165,7 @@ function best(
 ): Spot | undefined {
   const { widthCm: w, heightCm: h, boundary } = plot;
   const ground: Shape = boundary ?? { type: 'rect', x: 0, y: 0, w, h };
-  const inTheWay: { id: string; shape: Shape }[] = [
+  const things: Thing[] = [
     ...beds,
     ...structures,
     ...areas.filter(({ kind }) => kind !== 'path' && kind !== 'grass'),
@@ -171,11 +176,9 @@ function best(
   ];
   const north = towards(0, plot.northBearingDeg);
   let found: { spot: Spot; score: number } | undefined;
-  for (const { at, facing, againstId } of places) {
-    const gaps = inTheWay
-      .map(({ id, shape }) => ({ id, shape, cm: distanceToShape(shape, at) - radiusCm }))
-      .sort((a, b) => a.cm - b.cm);
-    if (gaps[0] && gaps[0].cm < 0) continue;
+  for (const place of places) {
+    const { at, facing } = place;
+    if (things.some(({ shape }) => distanceToShape(shape, at) < radiusCm)) continue;
     if (!rim(at, radiusCm).every((p) => contains(ground, p))) continue;
     const walk = walkFrom(at, thirst);
     if (!walk) continue;
@@ -187,16 +190,12 @@ function best(
       isShaded: hasShade && facing.x * north.x + facing.y * north.y > 0.7,
     };
     let score = spot.walkM - (spot.isShaded ? WORTH_M.shade : 0);
-    // What lies behind the wall, such as a bed inside a tunnel, is not across from it.
-    const isBehind = (p: Vec) =>
-      (at.x - p.x) * facing.x + (at.y - p.y) * facing.y > radiusCm + GAP_CM - 1;
-    const across = gaps.find(
-      ({ id, shape }) => id !== againstId && !outline(shape).every(isBehind),
-    );
-    if (across && across.cm < PASSAGE_CM) {
+    const way = narrowed(place, radiusCm, things);
+    if (way) {
       if (mustPass) continue;
-      spot.narrows = { toCm: Math.round(across.cm), pastId: across.id };
-      score += WORTH_M.passage * (1 - across.cm / PASSAGE_CM);
+      const { pastId, fromCm, toCm, lostCm } = way;
+      spot.narrows = { pastId, fromCm: Math.round(fromCm), toCm: Math.round(toCm) };
+      score += (WORTH_M.passage * lostCm) / PASSAGE_CM;
     }
     if (!found || score < found.score) found = { spot, score };
   }
@@ -206,3 +205,38 @@ function best(
 /** Points round the rim of a butt, a hair inside it, so that it may stand against the boundary. */
 const rim = ({ x, y }: Vec, radiusCm: number) =>
   outline({ type: 'circle', cx: x, cy: y, r: radiusCm - 0.1 });
+
+/**
+ * The way past something that a butt takes the most of, if it leaves too little. A way is as wide as
+ * from the wall behind the butt to the thing across from it. What stands beside the butt, or behind
+ * that wall, is no nearer to the butt than it was to the wall, so there is nothing to lose.
+ */
+function narrowed(
+  { at, facing, againstId }: Place,
+  radiusCm: number,
+  things: Thing[],
+): { pastId: string; fromCm: number; toCm: number; lostCm: number } | undefined {
+  const out = radiusCm + GAP_CM;
+  const alongWall = (cm: number): [number, number] => [
+    at.x - facing.x * out - facing.y * cm,
+    at.y - facing.y * out + facing.x * cm,
+  ];
+  const wall: Shape = { type: 'polygon', points: [-radiusCm, 0, radiusCm].map(alongWall) };
+  return things
+    .filter(({ id }) => id !== againstId)
+    .map(({ id, shape }) => ({ id, shape, toCm: distanceToShape(shape, at) - radiusCm }))
+    .filter(({ toCm }) => toCm < PASSAGE_CM)
+    .map(({ id, shape, toCm }) => {
+      const fromCm = gapBetween(wall, shape);
+      return { pastId: id, fromCm, toCm, lostCm: Math.min(fromCm, PASSAGE_CM) - toCm };
+    })
+    .filter(({ fromCm, toCm }) => fromCm - toCm > 1) // places are in whole centimetres
+    .sort((a, b) => b.lostCm - a.lostCm)[0];
+}
+
+/** From the edge of one to the edge of the other. */
+export const gapBetween = (a: Shape, b: Shape): number =>
+  Math.min(
+    ...outline(a).map((p) => distanceToShape(b, p)),
+    ...outline(b).map((p) => distanceToShape(a, p)),
+  );
