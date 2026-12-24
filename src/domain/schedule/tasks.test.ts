@@ -804,6 +804,13 @@ describe('every year', () => {
     expect(season('2027-09-20', undefined, '2027-09-18')).toBe('2028-09-01');
     expect(season('2028-08-20', undefined, '2027-09-18')).toBe('2028-09-01');
     expect(season('2026-12-23', 2026)).toBe('2028-09-01');
+    // Old enough in the middle of a season.
+    const { perennial } = apple as Required<Pick<typeof apple, 'perennial'>>;
+    const slow = { ...apple, perennial: { ...perennial, yearsToFirstHarvest: 2.7 } };
+    expect(treeSeason({ plantedYear: 2025 }, slow, '2026-12-23')).toEqual({
+      from: '2027-09-14',
+      to: '2027-10-20',
+    });
     expect(treeSeason({}, leek, '2026-12-23')).toBeNull();
   });
 

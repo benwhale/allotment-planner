@@ -160,9 +160,11 @@ export function treeSeason(
   { ended = null }: Partial<Pick<Stay, 'ended'>> = {},
 ): DateWindow | null {
   const { firstHarvest } = ageOf(tree, crop);
-  const open = seasonFrom(later(today, firstHarvest ?? today), { crop, variety: undefined });
-  const isOver = open !== null && ended !== null && ended >= open.from;
-  return isOver ? seasonFrom(addDays(open.to, 1), { crop, variety: undefined }) : open;
+  const next = seasonFrom(later(today, firstHarvest ?? today), { crop, variety: undefined });
+  if (!next) return null;
+  const isOver = ended !== null && ended >= next.from;
+  if (isOver) return seasonFrom(addDays(next.to, 1), { crop, variety: undefined });
+  return { from: later(next.from, firstHarvest ?? next.from), to: next.to };
 }
 
 const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
