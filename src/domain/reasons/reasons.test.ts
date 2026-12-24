@@ -217,6 +217,10 @@ describe('describeReason', () => {
         'Leek seed rarely keeps beyond a year, and this is new',
       ],
       [
+        { kind: 'seed-age', cropId: 'leek', ageYears: 1, keepsYears: [1, 1] },
+        'Leek seed rarely keeps beyond a year, and this will be a year old at its next sowing',
+      ],
+      [
         { kind: 'seed-age', cropId: 'leek', keepsYears: [1, 2] },
         'Leek seed keeps about 1 to 2 years, and there is no year on this packet',
       ],
@@ -244,12 +248,16 @@ describe('describeReason', () => {
         { kind: 'seed-season', cropId: 'potato', unit: 'tubers', over: false },
         'Seed potatoes keep for one planting season',
       ],
+      [
+        { kind: 'seed-season', cropId: 'onion', unit: 'sets' },
+        'Sets keep for one planting season, and there is no year on this packet',
+      ],
     ],
     'seed-sow-by': [
       [{ kind: 'seed-sow-by', date: '2026-09-30', when: 'past' }, "Its sow-by date was in Sep '26"],
       [
         { kind: 'seed-sow-by', date: '2026-12-31', when: 'soon' },
-        "The packet says to sow it by Dec '26, before it can next be sown",
+        "The packet says to sow it by Dec '26, which is before it can next be sown",
       ],
       [
         { kind: 'seed-sow-by', date: '2027-09-30', when: 'ahead' },
@@ -316,6 +324,7 @@ describe('describeReason', () => {
     expect(say({ kind: 'soil-check', state: 'dry', date: '2027-05-11' })).toBe(
       'You found it dry on Tue 11 May',
     );
+    expect(say({ kind: 'seed-test', date: '2027-05-13' })).toBe('You found it still fine today');
   });
 
   it("uses the crop's own words for a milestone", () => {

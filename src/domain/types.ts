@@ -1042,7 +1042,13 @@ export type Reason =
       general?: boolean; // the crop has no figure of its own, so this is what most seed does
     }
   /** Sets, tubers, cloves and plants do not keep as seed does. They are for one planting season. */
-  | { kind: 'seed-season'; cropId: string; unit: SeedUnit; plantBy?: ISODate; over: boolean }
+  | {
+      kind: 'seed-season';
+      cropId: string;
+      unit: Exclude<SeedUnit, 'seeds' | 'g'>;
+      plantBy?: ISODate;
+      over?: boolean; // whether that season has gone by, when the packet has a year to tell it by
+    }
   /** 'soon': it is still to come, but before the next sowing. */
   | { kind: 'seed-sow-by'; date: ISODate; when: 'past' | 'soon' | 'ahead' }
   | { kind: 'seed-stock'; unit: SeedUnit; left: NonNullable<SeedPacket['amount']> | number }

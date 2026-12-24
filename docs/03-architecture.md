@@ -435,7 +435,8 @@ type Reason =                                                          // struct
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
   | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }   // about a planting with a hostId; cropId is the host's crop
   | { kind: 'seed-age'; cropId: string; ageYears?: number; keepsYears: [number, number]; general?: boolean }  // age at its next sowing; [short, typical]
-  | { kind: 'seed-season'; cropId: string; unit: SeedUnit; plantBy?: ISODate; over: boolean }  // sets, tubers, cloves and plants: one season
+  | { kind: 'seed-season'; cropId: string; unit: Exclude<SeedUnit, 'seeds' | 'g'>;
+      plantBy?: ISODate; over?: boolean }                              // sets, tubers, cloves and plants: one season; no `over` without a year
   | { kind: 'seed-sow-by'; date: ISODate; when: 'past' | 'soon' | 'ahead' }                    // soon = before the next sowing
   | { kind: 'seed-test'; date: ISODate }                               // the user found it still fine
   | { kind: 'seed-stock'; unit: SeedUnit; left: 'full' | 'most' | 'some' | 'empty' | number }

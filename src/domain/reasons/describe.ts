@@ -204,13 +204,14 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     case 'seed-season': {
       const what = names.stock?.(reason.cropId, reason.unit) ?? stocks[reason.unit];
       if (reason.over) return `${what} do not keep until the next planting season`;
-      const by = reason.plantBy ? `, so plant them by ${formatDay(reason.plantBy)}` : '';
-      return `${what} keep for one planting season${by}`;
+      const keep = `${what} keep for one planting season`;
+      if (reason.plantBy) return `${keep}, so plant them by ${formatDay(reason.plantBy)}`;
+      return reason.over === undefined ? `${keep}, and there is no year on this packet` : keep;
     }
     case 'seed-sow-by': {
       const month = formatMonth(reason.date);
       if (reason.when === 'past') return `Its sow-by date was in ${month}`;
-      const then = reason.when === 'soon' ? ', before it can next be sown' : '';
+      const then = reason.when === 'soon' ? ', which is before it can next be sown' : '';
       return `The packet says to sow it by ${month}${then}`;
     }
     case 'seed-stock': {
@@ -227,7 +228,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       if (!reason.inBox) return 'In your plan, and not in the box';
       return `${plural(reason.sowings, isSeed(reason.unit) ? 'sowing' : 'planting')} planned from it`;
     case 'seed-test':
-      return `You found it still fine ${on(reason.date)}`;
+      return `You found it still fine ${on(reason.date, names.today)}`;
     case 'text':
       return reason.text;
   }
