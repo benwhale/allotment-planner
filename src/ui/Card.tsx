@@ -45,7 +45,10 @@ export interface ListRowProps {
   title: ReactNode;
   detail?: ReactNode;
   icon?: LucideIcon;
-  /** Shown at the end of the row, outside its tap area: a figure, or a stamp. */
+  /**
+   * At the end of the row: a figure or a stamp. In a row that can be pressed it takes the place of
+   * the arrow and is part of the target, so it must not be a control.
+   */
   aside?: ReactNode;
   onSelect?: () => void;
 }
@@ -70,12 +73,14 @@ export function ListRow({ title, detail, icon: Icon, aside, onSelect }: ListRowP
           className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left active:bg-wash"
         >
           {body}
-          <ChevronRight aria-hidden className="size-5 shrink-0" />
+          {aside ?? <ChevronRight aria-hidden className="size-5 shrink-0" />}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-3 py-2">{body}</div>
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-3 py-2">{body}</div>
+          {aside}
+        </>
       )}
-      {aside}
     </li>
   );
 }

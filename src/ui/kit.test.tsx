@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button, IconButton } from './Button';
+import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
 import { Stepper, SwitchRow } from './Fields';
 import * as icons from './icons';
@@ -72,6 +73,24 @@ describe('blocks', () => {
     expect(screen.getByRole('button', { name: 'Add a row' }).hasAttribute('aria-pressed')).toBe(
       false,
     );
+  });
+});
+
+describe('rows', () => {
+  it('a row that opens something is all one target, with the stamp at its end', () => {
+    const open = vi.fn();
+    render(
+      <List label="Beds">
+        <ListRow title="Leek bed" aside={<StateBadge level="today" inColumn />} onSelect={open} />
+        <ListRow title="Bean bed" aside={<StateBadge level="fine" inColumn />} />
+      </List>,
+    );
+    fireEvent.click(screen.getByText('Water today'));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Leek bedWater today',
+    ]);
+    expect(screen.getByText('Fine')).toBeTruthy();
   });
 });
 

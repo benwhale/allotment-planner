@@ -27,7 +27,8 @@ export function TickBox({
   disabled?: boolean;
 }) {
   return (
-    <label className="relative flex size-12 shrink-0 items-center justify-center">
+    // Pulled out by the room round the square, so that the square lines up with the row's edge.
+    <label className="relative -ml-2.5 flex size-12 shrink-0 items-center justify-center">
       <input
         type="checkbox"
         aria-label={label}
@@ -39,7 +40,8 @@ export function TickBox({
       <span
         className={cn(
           tickSquare,
-          'peer-checked:border-leaf peer-checked:bg-leaf peer-disabled:border-dashed',
+          'peer-checked:border-leaf peer-checked:bg-leaf',
+          'peer-disabled:border-dashed peer-disabled:border-control-line peer-disabled:bg-surface peer-disabled:text-ink',
           'peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-water',
           '*:invisible peer-checked:*:visible',
         )}

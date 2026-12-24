@@ -36,7 +36,8 @@ export function SegmentedControl<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className={showLabel ? 'mb-1 text-small font-semibold' : 'sr-only'}>{label}</legend>
-      <div ref={track} className="relative flex overflow-x-auto [scrollbar-width:none]">
+      {/* The padding is room for the focus ring, which the scroller would cut off. */}
+      <div ref={track} className="relative -m-1 flex overflow-x-auto p-1 [scrollbar-width:none]">
         {options.map((o) => (
           <label
             key={o.value}

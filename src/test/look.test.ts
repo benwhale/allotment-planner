@@ -81,9 +81,9 @@ describe('the kit is print, not glass', () => {
 
   it('no shadow but the hard rule along the top of a sheet', () => {
     const tsx = files.filter((f) => f.path.startsWith('ui/') && f.path.endsWith('.tsx'));
-    const shadows = tsx.flatMap((f) =>
-      [...f.text.matchAll(/(?<=["'`\s:])(?:drop-)?shadow-[\w-]+/g)].map(([found]) => found),
-    );
+    // `shadow-card`, and values made on the spot: `shadow-[…]` and `shadow-(…)`.
+    const shadow = /(?<=["'`\s:])(?:drop-)?shadow-(?:\[[^\]]*\]|\([^)]*\)|[\w-]+)/g;
+    const shadows = tsx.flatMap((f) => [...f.text.matchAll(shadow)].map(([found]) => found));
     expect(
       [...new Set(shadows)].filter((s) => s !== 'shadow-sheet' && s !== 'shadow-none'),
     ).toEqual([]);

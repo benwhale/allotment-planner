@@ -114,10 +114,15 @@
     min-height: 100dvh;
     font-size: 1.0625rem;
     line-height: 1.5rem;
-    font-weight: var(--weight-text);
     font-variant-numeric: tabular-nums;
     overflow-wrap: break-word;
     overscroll-behavior-y: none;
+  }
+
+  /* Set again wherever a theme starts: a weight is inherited as a number, not as the token. */
+  body,
+  [data-theme] {
+    font-weight: var(--weight-text);
   }
 
   /*
@@ -195,9 +200,16 @@
     background: var(--rule);
   }
 
-  /* The slanted edges need more room across than the straight ones to look as thick. */
+  /* The inner point has a cut of its own, so that the slanted edges are as thick as the straight ones. */
   .plant-label::after {
-    inset: var(--stroke) calc(var(--stroke) * 1.75) var(--stroke) var(--stroke);
+    inset: var(--stroke) calc(var(--stroke) * 1.305) var(--stroke) var(--stroke);
+    clip-path: polygon(
+      0 0,
+      calc(100% - 13px + var(--stroke) * 0.84) 0,
+      100% 50%,
+      calc(100% - 13px + var(--stroke) * 0.84) 100%,
+      0 100%
+    );
     background: var(--surface);
   }
 }

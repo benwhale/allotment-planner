@@ -9,7 +9,7 @@ export const inkWhenPressed =
   'enabled:active:border-ink enabled:active:bg-ink enabled:active:text-ground';
 
 /** What cannot be pressed yet is dashed and empty. Nothing is faded. */
-const dashedWhenDisabled =
+export const dashedWhenDisabled =
   'disabled:border-dashed disabled:border-control-line disabled:bg-surface disabled:text-ink-muted';
 
 const looks: Record<Variant, string> = {

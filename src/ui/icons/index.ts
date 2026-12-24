@@ -33,10 +33,10 @@ export const TodayIcon = icon('today', [
   ],
 ]);
 
-/** Plot: beds seen from above, with one still empty. */
+/** Plot: beds seen from above, with one still empty. No line round the solid ones: it closes the gaps. */
 export const PlotIcon = icon('plot', [
-  ['path', { d: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3z', ...solid }],
-  ['path', { d: 'M14.2 14.2h5.6v4.6h-5.6z' }],
+  ['path', { d: 'M2 3h12v8H2zM16 3h6v8h-6zM2 13h6v8H2z', ...solid, stroke: 'none' }],
+  ['path', { d: 'M11.25 14.25h9.5v5.5h-9.5z' }],
 ]);
 
 /** Plan: bars along a year. */
@@ -59,8 +59,8 @@ export const JournalIcon = icon('journal', [
 
 /** Water: a watering can. */
 export const WaterIcon = icon('water', [
-  ['path', { d: 'M5 10h9v10H5z', ...solid }],
-  ['path', { d: 'M14 13l6-6M18.5 5.5l3 3M5 12.5c-3.5 0-3.5 5.5 0 5.5' }],
+  ['path', { d: 'M6 11h9l1 10H5z', ...solid, stroke: 'none' }],
+  ['path', { d: 'M15 18.5l5-10M17.7 6.9l4.6 2.3M13 11C13 3.5 2.2 3 2.2 10.5c0 3 1.5 5 4 5.5' }],
 ]);
 
 /** Plant: a seedling. */

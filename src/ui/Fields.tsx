@@ -234,7 +234,8 @@ export function SwitchRow({
         aria-describedby={detail ? `${id}-note` : undefined}
         className={cn(
           tickSquare,
-          'data-checked:border-leaf data-checked:bg-leaf data-disabled:border-dashed',
+          'data-checked:border-leaf data-checked:bg-leaf',
+          'data-disabled:border-dashed data-disabled:border-control-line data-disabled:bg-surface data-disabled:text-ink',
         )}
       >
         <BaseSwitch.Thumb className="data-unchecked:invisible">

@@ -1,4 +1,4 @@
-import { Check, Droplets, Leaf, Plus, Sprout, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleHelp, Leaf, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
@@ -102,7 +102,7 @@ function Specimens() {
       <Specimen name="Button">
         <div className="flex flex-wrap gap-3">
           <Button>Save</Button>
-          <Button variant="water" icon={Droplets}>
+          <Button variant="water" icon={WaterIcon}>
             Water
           </Button>
           <Button variant="secondary">Cancel</Button>
@@ -113,7 +113,7 @@ function Specimens() {
           <Button disabled>Not yet</Button>
           <IconButton icon={Plus} label="Add" raised />
         </div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-3">
           <Button tall variant="water" icon={WaterIcon}>
             Watered
           </Button>
@@ -152,16 +152,19 @@ function Specimens() {
               {c}
             </Chip>
           ))}
+          <Chip disabled>garlic</Chip>
         </ChipRow>
         <div className="flex flex-wrap gap-2">
           <Tag>Neutral</Tag>
           <Tag tone="leaf" icon={Leaf}>
             Growing
           </Tag>
-          <Tag tone="water" icon={Droplets}>
+          <Tag tone="water" icon={WaterIcon}>
             Watered
           </Tag>
-          <Tag tone="amber">Check me</Tag>
+          <Tag tone="amber" icon={CircleHelp}>
+            Check me
+          </Tag>
           <Tag tone="alert" icon={TriangleAlert}>
             Frost
           </Tag>
@@ -177,7 +180,7 @@ function Specimens() {
       </Specimen>
       <Specimen name="Stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <Stamp icon={Check}>Good</Stamp>
+          <Stamp icon={PlantIcon}>Good</Stamp>
           <Stamp tone="soon" icon={TriangleAlert}>
             Test first
           </Stamp>
@@ -216,18 +219,23 @@ function Specimens() {
         />
         <SearchField label="Find a crop" value={text} onChange={setText} />
         <SwitchRow label="Frost warnings" detail="From April" checked={on} onChange={setOn} />
+        <SwitchRow label="A setting that is fixed" checked disabled onChange={() => {}} />
       </Specimen>
       <Specimen name="Card and list row">
         <Card title="Card">
           <List label="Jobs">
             <ListRow
-              icon={Sprout}
+              icon={PlantIcon}
               title="Sow broad beans"
               detail="Bean bed, 3 rows"
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
             <ListRow title="A row that only tells" detail="It has no action" />
-            <ListRow title="Leek bed" aside={<StateBadge level="today" inColumn />} />
+            <ListRow
+              title="Leek bed"
+              aside={<StateBadge level="today" inColumn />}
+              onSelect={() => showToast({ title: 'Row pressed' })}
+            />
             <ListRow title="Bean bed" aside={<StateBadge level="fine" inColumn />} />
           </List>
         </Card>
@@ -237,6 +245,10 @@ function Specimens() {
           <TickBox label="Done: sow broad beans" checked={sown} onChange={setSown} />
           <span className="font-semibold">Sow broad beans</span>
         </div>
+        <div className="flex items-center gap-1">
+          <TickBox label="Done: dig the trench" checked disabled onChange={() => {}} />
+          <span className="font-semibold">Dig the trench (ticked for good)</span>
+        </div>
       </Specimen>
       <Specimen name="Section">
         <Section title="Soil" defaultOpen>
@@ -244,7 +256,11 @@ function Specimens() {
         </Section>
       </Specimen>
       <Specimen name="Empty state and loading">
-        <EmptyState icon={Sprout} title="Nothing growing yet" action={<Button>Add a crop</Button>}>
+        <EmptyState
+          icon={PlantIcon}
+          title="Nothing growing yet"
+          action={<Button>Add a crop</Button>}
+        >
           Crops you add will show here.
         </EmptyState>
         <Loading />

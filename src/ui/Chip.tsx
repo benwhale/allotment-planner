@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { inkWhenPressed } from './Button';
+import { dashedWhenDisabled, inkWhenPressed } from './Button';
 import { cn } from './cn';
 
 export interface ChipProps extends ComponentProps<'button'> {
@@ -29,6 +29,7 @@ export function Chip({
       className={cn(
         'inline-flex min-h-12 shrink-0 items-center gap-2 rounded-control border-(length:--stroke) border-control-line px-4 text-small font-semibold',
         selected ? 'bg-ink text-ground' : 'bg-surface text-ink',
+        dashedWhenDisabled,
         inkWhenPressed,
         className,
       )}
