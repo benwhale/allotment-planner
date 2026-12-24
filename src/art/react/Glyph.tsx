@@ -19,10 +19,9 @@ export interface GlyphProps {
   /** How boldly to draw. By default it follows `size`: simple when small, detailed when large. */
   weight?: Weight;
   /**
-   * What the plant stands on. The drawings are made to be seen on soil: a pale leaf vanishes on a
-   * pale card, and a shadow there is a grey smudge. So by default the picture brings its own
-   * rounded tile of soil, which also trims the shadow neatly. Say `none` where there is soil
-   * behind it already.
+   * What the plant stands on. The drawings are made to be seen on soil: a pale leaf vanishes on
+   * white, and a shadow there is a grey smudge. So by default the picture brings its own square of
+   * soil, which also trims the shadow. Say `none` where there is soil behind it already.
    */
   ground?: 'soil' | 'none';
   /** Spoken name. Without one the picture is hidden from screen readers as decoration. */
@@ -32,7 +31,7 @@ export interface GlyphProps {
 
 const BARE = { overflow: 'visible' } as const;
 
-/** A plant glyph as a picture on its own: for lists, chips and the crop pages. */
+/** A plant glyph as a picture on its own: the crop tile, for lists and crop pages. */
 export function Glyph({
   glyph,
   stage = 3,
@@ -74,8 +73,9 @@ export interface GlyphSymbolProps {
   glyph: GlyphKey;
   stage: Stage;
   /**
-   * The plant's full spread when grown, whatever its stage (`PlantLook.plantCm`). Place each
-   * `<use>` this wide and high, centred on the plant.
+   * How wide the plant is when it is grown, the same at every stage: the stage does the growing.
+   * Not `PlantLook.plantCm`, which is its width on the day. Place each `<use>` this wide and high,
+   * centred on the plant.
    */
   sizeCm: number;
   seed: number;

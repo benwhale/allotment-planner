@@ -2,7 +2,7 @@
  * Fruit trees as a crop icon and as a young tree in a bed: apple, pear, plum, cherry. A domed
  * canopy in big soft lobes, lighter towards the sun, growing from a staked whip. Fruit in the
  * crop's colour at the last stage. A tree placed on the map as a `Tree` is not drawn with this: it
- * gets a canopy by season, which is a separate drawing in this library.
+ * gets a canopy by season, which is a separate drawing.
  */
 import { defineGlyph } from '../core/glyph';
 import { polar } from '../core/pen';

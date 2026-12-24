@@ -3,10 +3,9 @@
  * patch, not a plant: a scatter of seedlings that thickens to a carpet and then flowers in the
  * crop's colour, which is when it is dug in.
  *
- * The patch is round with a soft, uneven edge and its marks follow a sunflower's spiral, which
- * has no rows or columns. So patches that overlap, or differ a little in size, never line up into
- * stripes or show as tiles. A whole bed sown broadcast is better drawn as one texture across the
- * sown area; this glyph is for lists, icons and a patch on its own.
+ * The patch is round with an uneven edge and its marks follow a sunflower's spiral, which has no
+ * rows or columns. So patches that overlap, or differ a little in size, never line up into stripes
+ * or show as tiles, and a bed of them scattered about 0.7 of their width apart is one even cover.
  */
 import { defineGlyph } from '../core/glyph';
 import { polar } from '../core/pen';

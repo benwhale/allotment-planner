@@ -44,13 +44,15 @@ describe('<Glyph>', () => {
     expect(fills).toContain('color-mix(in srgb, #101812 var(--art-dim, 0%), #e8792b)');
   });
 
-  it('stands on a rounded tile of soil, which trims its shadow', () => {
+  it('stands on a square of soil, which trims its shadow', () => {
     const { container } = render(<Glyph glyph="tree" size={44} />);
     const svg = container.querySelector('svg');
     expect(svg?.dataset.ground).toBe('soil');
     expect(svg?.style.background).toBe('var(--map-soil)');
-    expect(svg?.style.borderRadius).toBe('22%');
     expect(svg?.style.overflow).toBe('hidden');
+    // Square corners and no outline (docs/02-design.md §5.3).
+    expect(svg?.style.borderRadius).toBe('');
+    expect(svg?.style.border).toBe('');
   });
 
   it('leaves the tile out where there is soil behind it already', () => {
@@ -58,7 +60,6 @@ describe('<Glyph>', () => {
     const svg = container.querySelector('svg');
     expect(svg?.dataset.ground).toBe('none');
     expect(svg?.style.background).toBe('');
-    expect(svg?.style.borderRadius).toBe('');
     // The shadow may fall outside the box, as it does on the map.
     expect(svg?.style.overflow).toBe('visible');
   });

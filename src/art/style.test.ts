@@ -110,12 +110,8 @@ describe('the art style', () => {
     expect(paintHex('accent', 'dark', 'rebeccapurple')).toBe('rebeccapurple');
   });
 
-  it('gives an icon a rounded tile of soil that trims what falls outside it', () => {
-    expect(SOIL_TILE).toEqual({
-      background: 'var(--map-soil)',
-      borderRadius: '22%',
-      overflow: 'hidden',
-    });
+  it('gives an icon a square of soil that trims what falls outside it', () => {
+    expect(SOIL_TILE).toEqual({ background: 'var(--map-soil)', overflow: 'hidden' });
   });
 
   it('gives plain colours for each theme', () => {

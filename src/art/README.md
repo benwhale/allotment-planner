@@ -1,7 +1,7 @@
 # Art
 
 Every picture of a plant in the app is drawn here, by code, in one style (`docs/02-design.md` §5.2,
-"Living Plot"): seen from above, flat shapes, soft shadows, one sun. Open `#/dev/art` to see all of
+"Living Plot"): seen from above, flat shapes, flat shadows, one sun. Open `#/dev/art` to see all of
 it.
 
 ## The rules
@@ -17,8 +17,8 @@ it.
 - **Colours follow the theme.** Paths are painted with custom properties (`var(--art-leaf)`, or a
   map token such as `var(--map-soil)`), so switching theme restyles the map without redrawing it.
   `<ArtStyle />` defines them; the `Glyph` component renders it for you.
-- **Made to be seen on soil.** A pale leaf vanishes on a pale card and a shadow there is a grey
-  smudge, so a picture away from the map brings its own tile of soil.
+- **Made to be seen on soil.** A pale leaf vanishes on white and a shadow there is a grey smudge,
+  so a picture away from the map brings its own square of soil.
 
 ## Plants
 
@@ -29,25 +29,29 @@ stage").
 ```tsx
 import { Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } from '@/art';
 
-// A picture on its own, in a list or on a crop page. `size` is in CSS pixels. It stands on a
-// rounded tile of soil; say ground="none" where there is soil behind it already.
-<Glyph glyph={crop.glyph} accent={crop.colour} size={28} label={crop.name} />;
+// The crop tile of docs/02-design.md §5.3, in a list or on a crop page: the plant on a square of
+// soil. `size` is in CSS pixels. Beside the crop's name it needs no label.
+<Glyph glyph={crop.glyph} accent={crop.colour} size={48} />;
+
+// Where there is soil behind it already, or the picture stands without a name beside it.
+<Glyph glyph={crop.glyph} accent={crop.colour} size={28} ground="none" label={crop.name} />;
 
 // On the map: a few symbols for each planting, then two <use>s for each plant, with the ground
-// under every plant before any plant.
+// under every plant before any plant. `grownCm` is how wide a plant is when it is grown, the same
+// at every stage (see "The box is the grown plant").
 const symbol = (item) => variantId(id, glyphVariant(item.turnDeg));
 const place = (item) => ({
-  x: item.x - look.plantCm / 2,
-  y: item.y - look.plantCm / 2,
-  width: look.plantCm,
-  height: look.plantCm,
+  x: item.x - grownCm / 2,
+  y: item.y - grownCm / 2,
+  width: grownCm,
+  height: grownCm,
 });
 <defs>
   <GlyphSymbols
     id={id}
     glyph={look.glyph}
     stage={look.stage}
-    sizeCm={look.plantCm}
+    sizeCm={grownCm}
     seed={look.seed}
     accent={look.colour}
   />
@@ -71,8 +75,12 @@ Things to know:
   centred on the plant, and the box is the plant's full spread when it is grown. `sizeCm` is that
   spread, so it is the same for a seedling and for a mature plant: the stage does the growing, and
   a seedling is drawn small in the middle of the same box. Swapping one stage for the next then
-  reads as growth, and nothing jumps. A caller that shrank `sizeCm` for young plants as well would
-  shrink them twice. The symbol lets its shadow fall outside the box.
+  reads as growth, and nothing jumps. The symbol lets its shadow fall outside the box.
+- **So `sizeCm` is not `PlantLook.plantCm`.** That is how wide the plant is on the day, which the
+  map needs to know when a plant is too small to draw. Given as `sizeCm` it would shrink a seedling
+  twice. For an annual the size to give is the crop's `spreadCm`, and for a perennial the
+  `sizeCm` of `growthOn`, which is its grown width at the age it has reached. `PlantLook` has no
+  field for it yet: the map's P1 package adds `spreadCm` when it draws these glyphs.
 - **Ground first.** Plants often stand closer than they spread: potatoes are 30 cm apart and
   50 cm across. `GlyphSymbols` therefore makes two symbols for each variant. `groundId(id)` holds
   what lies on the soil (the shadow, a potato's ridge, a patch of disturbed earth, the carpet of a
@@ -129,10 +137,13 @@ Stage 4 does not mean the same thing for every crop, so each glyph says which it
 
 ### Crops that are sown broadcast
 
-A green manure has no rows and no plants to place (`rowCm` is 0). Its glyph is a patch for lists
-and icons, drawn so that patches set close together join into one even cover: the gallery's bed
-is made that way. A whole area sown broadcast is better filled with one texture than with
-hundreds of patches; that texture comes with the ground textures.
+A green manure has no rows (`rowCm` is 0), so its glyph is a patch and not a plant: round, with an
+uneven edge. Patches set about 0.7 of their width apart join into one even cover, and the plantings
+source scatters a broadcast sowing that far apart, so the map can draw it like any other planting.
+The source stops at 240 patches, which on a large bed leaves them further apart. For a broadcast
+sowing `sizeCm` is therefore the crop's spread, or the gap between patches divided by 0.7,
+whichever is larger. One texture across the sown area may take their place once the ground
+textures are drawn.
 
 ## Adding a glyph
 

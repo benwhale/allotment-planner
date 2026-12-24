@@ -228,13 +228,13 @@ export function paintHex(
 }
 
 /**
- * The rounded tile of soil that a plant stands on when it is shown away from the map: in a list,
- * on a chip or on a crop page. The drawings are made to be seen on soil, and the tile trims a
- * shadow that would otherwise spill over its neighbours.
+ * The square of soil that a plant stands on when it is shown away from the map: the crop tile of
+ * docs/02-design.md §5.3, for lists and crop pages. The drawings are made to be seen on soil, and
+ * the tile trims a shadow that would otherwise spill over its neighbours. It has square corners, as
+ * a bed has, and no outline.
  */
 export const SOIL_TILE = {
   background: paintCss('soil'),
-  borderRadius: '22%',
   overflow: 'hidden',
 } as const;
 

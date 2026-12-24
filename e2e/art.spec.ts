@@ -5,23 +5,26 @@ import { type Glyph, STAGES, type Stage, stageName, weightForPixels } from '../s
 import { artMarkup, pathAttrs } from '../src/art/core/svg';
 import { GLYPH_VARIANTS, groundId, variantId, variantSeed } from '../src/art/core/variants';
 import { bedPlan } from '../src/art/gallery/bed-plan';
-import { SAMPLE_CROPS } from '../src/art/gallery/sample-crops';
+import { SAMPLE_CROPS, type SampleCrop } from '../src/art/gallery/sample-crops';
 import {
   ART,
   artCss,
   paintCss,
   paintHex,
   SOIL_TILE,
+  THEMES,
   type Theme,
   TOKEN,
   type TokenColour,
 } from '../src/art/style';
+import { misfits } from './helpers';
 
-// These tests draw straight from src/art in a real browser, on a blank page: they do not depend
-// on any screen of the app. The place to look at the art by hand is #/dev/art.
+// All of these but the first draw straight from src/art in a real browser, on a blank page: they do
+// not depend on any screen of the app. The place to look at the art by hand is #/dev/art.
 
 const SOILS: TokenColour[] = ['soilWet', 'soil', 'soilDry'];
-const THEMES: Theme[] = ['light', 'dark'];
+/** The plants are painted alike in the light and Bright sun themes, so the sheets show just one. */
+const SHEET_THEMES: Theme[] = ['light', 'dark'];
 
 /** Every glyph file, found by name as the app finds them. */
 async function loadGlyphs(): Promise<Glyph[]> {
@@ -44,15 +47,16 @@ const picture = (art: Art, px: number, theme: Theme) =>
  * A bed of one crop at its usual spacing, built the way the map builds a planting: a ground symbol
  * and a plant symbol for each variant, then the ground of every plant before any plant.
  */
-function bed(glyph: Glyph, stage: Stage, theme: Theme, accent?: string): string {
+function bed(glyph: Glyph, stage: Stage, theme: Theme, crop?: SampleCrop): string {
   const { size, widthCm, heightCm, spots } = bedPlan(glyph);
-  const id = `bed-${glyph.key}-${stage}`;
+  // Crops share a glyph, and each needs symbols of its own to be drawn in its own colour.
+  const id = `bed-${crop?.name.replace(/\W+/g, '-') ?? glyph.key}-${stage}`;
   const symbol = (name: string, art: Art) =>
     `<symbol id="${name}" viewBox="${art.box.join(' ')}" overflow="visible">${artMarkup(art, theme)}</symbol>`;
   const symbols = Array.from({ length: GLYPH_VARIANTS }, (_, variant) => {
     const name = variantId(id, variant);
     const { ground, standing } = splitArt(
-      glyph.draw(stage, size, variantSeed(100, variant), accent),
+      glyph.draw(stage, size, variantSeed(100, variant), crop?.colour),
     );
     return symbol(groundId(name), ground) + symbol(name, standing);
   });
@@ -69,12 +73,12 @@ function sheet(title: string, theme: Theme, body: string): string {
   return `<!doctype html><html lang="en-GB"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>
     body { margin: 0; padding: 12px; background: ${paper}; color: ${ink}; font: 13px/1.3 system-ui, sans-serif; }
     h1 { font-size: 18px; margin: 0 0 8px; } h2 { font-size: 14px; margin: 14px 0 4px; }
-    figure { margin: 0; } figure div { border-radius: 8px; line-height: 0; } figcaption { font-size: 11px; }
+    figure { margin: 0; } figure div { line-height: 0; } figcaption { font-size: 11px; }
     .stages { display: flex; gap: 6px; } .small { display: flex; gap: 6px; margin-top: 4px; }
-    .strip { display: inline-flex; gap: 1px; padding: 3px; border-radius: 6px; line-height: 0; }
-    .bed { width: 100%; border-radius: 6px; margin-top: 4px; }
+    .strip { display: inline-flex; gap: 1px; padding: 3px; line-height: 0; }
+    .bed { width: 100%; margin-top: 4px; }
     .crops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; }
-    .crops div { display: flex; gap: 3px; align-items: flex-end; padding: 3px; border-radius: 8px; line-height: 0; }
+    .crops div { display: flex; gap: 3px; align-items: flex-end; padding: 3px; line-height: 0; }
     svg { display: block; }
   </style></head><body><h1>${title}, ${theme} theme</h1>${body}</body></html>`;
 }
@@ -113,7 +117,7 @@ function cropSheet(glyphs: Glyph[], theme: Theme): string {
         ),
       )
       .join('');
-    return `<figure data-crop="${crop.name}"><div style="background:${soil}">${pictures}</div>${bed(glyph, 4, theme, crop.colour)}<figcaption>${crop.name}: mature, then ${stageName(4, glyph.lastStage).toLowerCase()}</figcaption></figure>`;
+    return `<figure data-crop="${crop.name}"><div style="background:${soil}">${pictures}</div>${bed(glyph, 4, theme, crop)}<figcaption>${crop.name}: mature, then ${stageName(4, glyph.lastStage).toLowerCase()}</figcaption></figure>`;
   });
   return sheet(
     'Crop colours',
@@ -248,7 +252,28 @@ function job(art: Art, theme: Theme, soil: TokenColour): Job {
   };
 }
 
-for (const theme of THEMES) {
+test('the art gallery shows every glyph, in the three themes', async ({ page }, info) => {
+  const glyphs = await loadGlyphs();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/dev/art');
+  await expect(page.getByRole('heading', { level: 1, name: 'Art gallery' })).toBeVisible();
+  await expect(page.locator('[data-glyph]')).toHaveCount(glyphs.length);
+  expect(await misfits(page)).toEqual({ width: 390, small: [] });
+  await page.evaluate(() => document.fonts.ready);
+  // One picture of the whole page, which the tab bar would lie across. The page is too long to be
+  // taken in a phone's own pixels, three to each of these.
+  await page.addStyleTag({ content: 'nav { visibility: hidden }' });
+  for (const name of ['Light', 'Dark', 'Bright sun']) {
+    await page.getByRole('radio', { name }).check();
+    await page.screenshot({
+      path: `screenshots/art-gallery-${name.toLowerCase().replace(' ', '-')}-${info.project.name}.png`,
+      fullPage: true,
+      scale: 'css',
+    });
+  }
+});
+
+for (const theme of SHEET_THEMES) {
   test(`a sheet of every plant glyph, ${theme} theme`, async ({ page }, info) => {
     const glyphs = await loadGlyphs();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -317,7 +342,7 @@ test('every glyph reads at 16 px on wet, usual and dry soil', async ({ page }, i
   const where = (r: (typeof rows)[number]) =>
     `${r.glyph} stage ${r.stage} on ${r.soil}, ${r.theme}`;
   // A grown plant is still there for someone who sees only light and dark: at least a twentieth
-  // of the picture stands out from the soil in lightness, on every soil in both themes.
+  // of the picture stands out from the soil in lightness, on every soil in every theme.
   expect(rows.filter((r) => r.stage >= 3 && r.seen < 0.05).map(where)).toEqual([]);
   // From the young stage on there is something to see at all.
   expect(rows.filter((r) => r.stage >= 2 && r.ink < 0.03).map(where)).toEqual([]);
@@ -424,22 +449,21 @@ test('the crop colour dims with the dark theme, the same on a page as on a canva
   // On a page the dimming is `color-mix()` with a custom property, which the browser works out;
   // on a canvas it is worked out by `paintHex`. They have to agree, in every theme.
   const colours = ['#e8792b', '#E6DDE6', '#3f7d3a', '#fff'];
-  const themes: Theme[] = ['light', 'dark', 'sun'];
   const swatch = (theme: Theme, colour: string, i: number) =>
     `<svg data-theme="${theme}" width="8" height="8"><rect id="${theme}-${i}" width="8" height="8" fill="${paintCss('accent', colour)}"/></svg>`;
   await page.setContent(
-    `<!doctype html><title>Crop colours</title><style>${artCss()}</style>${themes
-      .flatMap((theme) => colours.map((colour, i) => swatch(theme, colour, i)))
-      .join(
-        '',
-      )}<svg width="8" height="8"><rect id="bare" width="8" height="8" fill="${paintCss('accent', '#e8792b')}"/></svg>`,
+    `<!doctype html><title>Crop colours</title><style>${artCss()}</style>${THEMES.flatMap((theme) =>
+      colours.map((colour, i) => swatch(theme, colour, i)),
+    ).join(
+      '',
+    )}<svg width="8" height="8"><rect id="bare" width="8" height="8" fill="${paintCss('accent', '#e8792b')}"/></svg>`,
   );
   const computed = await page.evaluate(() =>
     Object.fromEntries(
       [...document.querySelectorAll('rect')].map((rect) => [rect.id, getComputedStyle(rect).fill]),
     ),
   );
-  for (const theme of themes) {
+  for (const theme of THEMES) {
     colours.forEach((colour, i) => {
       const got = channelsOf(computed[`${theme}-${i}`] ?? '');
       const want = channelsOf(
@@ -463,7 +487,7 @@ test('the crop colour dims with the dark theme, the same on a page as on a canva
   expect(channelsOf(computed.bare ?? '').map(Math.round)).toEqual([232, 121, 43]);
 });
 
-test('an icon stands on a rounded tile of soil that trims its shadow', async ({ page }) => {
+test('a crop tile is a square of soil that trims the shadow', async ({ page }) => {
   const glyphs = await loadGlyphs();
   const tree = glyphs.find((glyph) => glyph.key === 'tree');
   if (!tree) throw new Error('No tree');
@@ -471,29 +495,44 @@ test('an icon stands on a rounded tile of soil that trims its shadow', async ({ 
   const tile = Object.entries(SOIL_TILE)
     .map(([name, value]) => `${kebab(name)}:${value}`)
     .join(';');
-  // A mature tree throws the longest shadow of any glyph: well past its box, down and right.
+  // A mature tree throws the longest shadow of any glyph. It is drawn twice, on its tile and on the
+  // bare page, to see what the tile takes away.
+  const drawn = (left: number, style: string) =>
+    `<svg width="100" height="100" viewBox="-56 -56 112 112" style="position:absolute;left:${left}px;top:20px;${style}">${artMarkup(icon(tree, 3, 100))}</svg>`;
   await page.setViewportSize({ width: 390, height: 300 });
   await page.setContent(
-    `<!doctype html><title>Tile</title><style>${artCss()} :root{--map-soil:${TOKEN.soil.light}} body{margin:0;background:#fff}</style>
-    <svg id="tile" width="100" height="100" viewBox="-56 -56 112 112" style="display:block;margin:20px;${tile}">${artMarkup(icon(tree, 3, 100))}</svg>`,
+    `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tile</title>
+    <style>${artCss()} :root{--map-soil:${TOKEN.soil.light}} body{margin:0;background:#fff}</style>
+    ${drawn(20, tile)}${drawn(160, 'overflow:visible')}
+    <div style="position:absolute;left:320px;top:20px;width:40px;height:40px;background:var(--map-soil)"></div>`,
   );
   const pixel = (x: number, y: number) =>
-    page.screenshot({ clip: { x: 20 + x, y: 20 + y, width: 1, height: 1 } });
-  const paper = await pixel(200, 50);
-  // The corners are cut round: all four show the page.
+    page.screenshot({ clip: { x, y: 20 + y, width: 1, height: 1 } });
+  const onTile = (x: number, y: number) => pixel(20 + x, y);
+  const onPage = (x: number, y: number) => pixel(160 + x, y);
+  const soil = await pixel(340, 20);
+  const paper = await pixel(340, 100);
+  expect(soil.equals(paper)).toBe(false);
+  // It is square: all four corners are soil, and past them is the page.
   for (const [x, y] of [
     [1, 1],
     [98, 1],
     [1, 98],
     [98, 98],
   ] as const) {
-    expect((await pixel(x, y)).equals(paper), `corner ${x},${y}`).toBe(true);
+    expect((await onTile(x, y)).equals(soil), `corner ${x},${y}`).toBe(true);
   }
-  // Nothing spills past the edges, where the shadow would otherwise fall.
-  expect((await pixel(104, 70)).equals(paper)).toBe(true);
-  expect((await pixel(70, 104)).equals(paper)).toBe(true);
-  // Inside, the middle of each edge is soil or plant, not page.
-  expect((await pixel(50, 2)).equals(paper)).toBe(false);
-  expect((await pixel(2, 50)).equals(paper)).toBe(false);
-  expect((await pixel(97, 50)).equals(paper)).toBe(false);
+  for (const [x, y] of [
+    [-3, 1],
+    [1, -3],
+    [102, 98],
+    [98, 102],
+  ] as const) {
+    expect((await onTile(x, y)).equals(paper), `outside at ${x},${y}`).toBe(true);
+  }
+  // On the bare page the shadow falls past the foot of the picture. The tile stops it there.
+  for (const x of [62, 66, 70]) {
+    expect((await onPage(x, 102)).equals(paper), `shadow at ${x}`).toBe(false);
+    expect((await onTile(x, 102)).equals(paper), `under the tile at ${x}`).toBe(true);
+  }
 });

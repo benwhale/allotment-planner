@@ -41,17 +41,18 @@ describe('the art gallery', () => {
     expect(courgette?.innerHTML).toContain('#3F7D3A');
   });
 
-  it('keeps the theme of the app until one is picked, and gives it back when unpicked', () => {
+  it('keeps the theme of the app until one is picked, and gives it back when asked', () => {
     const { container } = render(<ArtGallery />);
     const main = container.querySelector('main');
+    const choice = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
     expect(main?.hasAttribute('data-theme')).toBe(false);
-    const dark = screen.getByRole('button', { name: 'Dark' });
-    fireEvent.click(dark);
+    expect(choice('As set').checked).toBe(true);
+    fireEvent.click(choice('Dark'));
     expect(main?.dataset.theme).toBe('dark');
-    expect(dark.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Bright sun' }));
+    expect(choice('Dark').checked).toBe(true);
+    fireEvent.click(choice('Bright sun'));
     expect(main?.dataset.theme).toBe('sun');
-    fireEvent.click(screen.getByRole('button', { name: 'Bright sun' }));
+    fireEvent.click(choice('As set'));
     expect(main?.hasAttribute('data-theme')).toBe(false);
   });
 
