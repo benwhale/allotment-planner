@@ -87,6 +87,7 @@ export default {
       problemId: 'crown-rot',
       severity: 1,
     },
+    { problemId: 'cane-blight', severity: 2 },
   ],
   protection: [
     {

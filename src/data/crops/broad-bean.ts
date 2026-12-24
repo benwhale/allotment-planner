@@ -83,6 +83,8 @@ export default {
     { problemId: 'pea-and-bean-weevil', severity: 1 },
     { problemId: 'mice', severity: 2 },
     { problemId: 'slugs-and-snails', severity: 1 },
+    { problemId: 'bean-seed-beetle', severity: 1 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [
     {

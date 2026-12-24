@@ -94,6 +94,8 @@ export default {
     { problemId: 'cabbage-whitefly', severity: 1 },
     { problemId: 'wind-damage', severity: 2 },
     { problemId: 'slugs-and-snails', severity: 1 },
+    { problemId: 'mealy-cabbage-aphid', severity: 1 },
+    { problemId: 'white-blister', severity: 1 },
   ],
   protection: [
     { type: 'mesh', why: 'Keeps out caterpillars, root fly and pigeons', fromStage: 'plantOut' },

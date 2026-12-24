@@ -114,6 +114,8 @@ export default {
       problemId: 'grey-mould',
       severity: 1,
     },
+    { problemId: 'bean-seed-fly', severity: 2 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [
     {

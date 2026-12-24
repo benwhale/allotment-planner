@@ -83,6 +83,8 @@ export default {
     { problemId: 'slugs-and-snails', severity: 3 },
     { problemId: 'powdery-mildew', severity: 2 },
     { problemId: 'poor-pollination', severity: 2 },
+    { problemId: 'cucumber-mosaic-virus', severity: 1 },
+    { problemId: 'frost-damage', severity: 1 },
   ],
   protection: [
     { type: 'cloche', why: 'Warmth for the first weeks outside', fromStage: 'plantOut' },
