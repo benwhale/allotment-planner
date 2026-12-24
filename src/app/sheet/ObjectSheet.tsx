@@ -1,6 +1,6 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useMatch, useSearchParams } from 'react-router';
+import { useLocation, useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
@@ -8,7 +8,8 @@ import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
-import { toastUndo, useExtensions, useSheet, useShellStore, useToday } from '../shell';
+import { toastUndo, useExtensions, useShellStore, useToday } from '../shell';
+import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
 import { runAction } from './run-action';
 
@@ -18,16 +19,17 @@ export function ObjectSheet() {
   const target = parseTarget(match?.params.kind, match?.params.id);
   const record = useTargetRecord(target);
   const unit = useSetting('lengthUnit') ?? 'm';
-  const { close, openAction, closeAction } = useSheet();
+  const { close, closeIfAt, openAction, closeAction } = useSheetNavigation();
   const setSheetHeight = useShellStore((s) => s.setSheetHeight);
+  const { key } = useLocation();
   const [params] = useSearchParams();
   const actionId = params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const allSections = useExtensions('sheetSections');
 
   // An address left over from something deleted.
-  const isGone = Boolean(match) && record === null;
-  const leave = useEffectEvent(close);
+  const isGone = target !== null && record === null;
+  const leave = useEffectEvent(() => target && closeIfAt(target));
   useEffect(() => {
     if (isGone) leave();
   }, [isGone]);
@@ -55,11 +57,11 @@ export function ObjectSheet() {
     [setSheetHeight],
   );
 
-  // The last record stays while the sheet slides away, and until the next one has loaded.
-  const [shown, setShown] = useState<{ target: MapTarget; record: TargetRecord } | null>(null);
-  if (target && record && (shown?.record !== record || shown.target.id !== target.id)) {
-    setShown({ target, record });
-  }
+  // What it showed last stays while the sheet slides away, and until the next record has loaded.
+  const [shown, setShown] = useState<Shown | null>(null);
+  const isShown =
+    shown?.record === record && shown?.actionId === actionId && shown?.historyKey === key;
+  if (target && record && !isShown) setShown({ target, record, actionId, historyKey: key });
   const [open, setOpen] = useState(false);
   const isLoading = record === undefined;
   const shouldOpen = Boolean(target) && (isLoading ? open : record !== null);
@@ -105,25 +107,31 @@ export function ObjectSheet() {
         <SheetBody
           key={shownKey}
           {...shown}
-          actionId={actionId}
-          onAction={(id) => (id ? openAction(shown.target, id) : closeAction(shown.target))}
+          onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
+          onCloseAction={() => closeAction(shown.historyKey, shown.target)}
         />
       )}
     </BottomSheet>
   );
 }
 
+interface Shown {
+  target: MapTarget;
+  record: TargetRecord;
+  /** The action whose choices are open. */
+  actionId: string | null;
+  /** The entry of the browser history that all this belongs to. */
+  historyKey: string;
+}
+
 function SheetBody({
   target,
   record,
   actionId,
-  onAction,
-}: {
-  target: MapTarget;
-  record: TargetRecord;
-  actionId: string | null;
-  onAction: (id: string | null) => void;
-}) {
+  historyKey,
+  onOpenAction,
+  onCloseAction,
+}: Shown & { onOpenAction: (id: string) => void; onCloseAction: () => void }) {
   const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record);
   const sections = useExtensions('sheetSections').filter(isMeant);
   const actions = useExtensions('sheetActions').filter(isMeant);
@@ -143,6 +151,13 @@ function SheetBody({
     button?.focus({ preventScroll: true });
   }, [actionId]);
 
+  // The address may name an action that is not offered here, or that its own save has ruled out.
+  const isLost = actionId !== null && !chosen?.Component;
+  const leaveAction = useEffectEvent(onCloseAction);
+  useEffect(() => {
+    if (isLost) leaveAction();
+  }, [isLost]);
+
   if (chosen?.Component) {
     const { Component } = chosen;
     return (
@@ -150,14 +165,15 @@ function SheetBody({
         <button
           type="button"
           data-action={chosen.id}
-          onClick={() => onAction(null)}
+          onClick={onCloseAction}
           className="flex min-h-12 items-center gap-2 text-lead font-semibold"
         >
           <ArrowLeft aria-hidden className="size-5" />
           {chosen.label}
         </button>
-        <ErrorBoundary inline>
-          <Component target={target} onDone={() => onAction(null)} />
+        {/* Choosing the same action again starts it afresh. */}
+        <ErrorBoundary key={historyKey} inline>
+          <Component target={target} onDone={onCloseAction} />
         </ErrorBoundary>
       </div>
     );
@@ -173,7 +189,7 @@ function SheetBody({
               key={action.id}
               action={action}
               onPress={() =>
-                action.run ? void runAction(action, target, today) : onAction(action.id)
+                action.run ? void runAction(action, target, today) : onOpenAction(action.id)
               }
             />
           ))}

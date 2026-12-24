@@ -1,0 +1,130 @@
+/**
+ * Where the sheet is in the browser history. Its state is the address: `/plot/bed/<id>`, with
+ * `?do=<action id>` while an action's choices are open.
+ *
+ * What is on the screen can be a step behind the address: a slow phone has yet to draw the last
+ * tap when the next one comes, and a slow save ends after the user has moved on. So every move
+ * looks at the address when it is made, and a tap says which entry of the history it was made in.
+ */
+import { matchPath, type NavigateFunction, parsePath, useNavigate } from 'react-router';
+import type { MapTarget } from '../extensions';
+import { parseTarget } from './records';
+
+export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
+  `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
+
+/** Kept with each sheet's entry in the browser history, so that closing takes all of it away. */
+interface SheetEntry {
+  /** How many entries the sheet has added so far: a second one while an action is open. */
+  depth: number;
+  /** Whether the bare plot is right underneath them. */
+  onPlot: boolean;
+}
+
+/** The entry of the history that the browser is at. */
+function whereNow() {
+  const { pathname = '/', search } = parsePath(window.location.hash.slice(1));
+  const { kind, id } = matchPath('/plot/:kind/:id', pathname)?.params ?? {};
+  const target = parseTarget(kind, id);
+  // React Router's own shape. An address that was typed has none of it.
+  const state = window.history.state as { key?: string; usr?: SheetEntry | null } | null;
+  const entry = target ? state?.usr : { depth: 0, onPlot: pathname === '/plot' };
+  return {
+    /** The same as `useLocation().key`, once that has caught up. */
+    key: state?.key ?? 'default',
+    /** The sheet's address without its action; null when no sheet is open. */
+    sheet: target && sheetPath(target),
+    action: new URLSearchParams(search).get('do'),
+    depth: entry?.depth ?? 1,
+    onPlot: entry?.onPlot ?? false,
+  };
+}
+
+/** The moves that came in while the browser was going back, which takes it a moment. */
+let waiting: (() => void)[] | null = null;
+
+/** Makes a move at once, or as soon as the browser has arrived. */
+function whenArrived(move: () => void): void {
+  if (waiting) waiting.push(move);
+  else move();
+}
+
+/** Goes back, and then does the rest from there. */
+function goBack(navigate: NavigateFunction, steps: number, then: () => void): void {
+  waiting = [];
+  const arrive = () => {
+    clearTimeout(timer);
+    window.removeEventListener('popstate', arrive, true);
+    const moves = waiting ?? [];
+    waiting = null;
+    then();
+    for (const move of moves) whenArrived(move);
+  };
+  const timer = setTimeout(arrive, 1000); // in case the browser had nowhere to go back to
+  // Captured, so that it comes before the router, which would draw the stop on the way.
+  window.addEventListener('popstate', arrive, true);
+  navigate(-steps);
+}
+
+/** What the shell uses. Features get the part of it that is theirs from `useSheet`. */
+export function useSheetNavigation() {
+  const navigate = useNavigate();
+
+  const show = (target: MapTarget, action?: string) => {
+    const { sheet, onPlot } = whereNow();
+    navigate(sheetPath(target, action), {
+      replace: sheet !== null,
+      state: { depth: 1, onPlot } satisfies SheetEntry,
+    });
+  };
+  const close = () => {
+    const { sheet, depth, onPlot } = whereNow();
+    if (!sheet) return;
+    // To the plot if that is underneath. Otherwise the plot takes the place of the first entry.
+    const steps = onPlot ? depth : depth - 1;
+    const toPlot = () => {
+      if (whereNow().sheet) navigate('/plot', { replace: true });
+    };
+    if (steps > 0) goBack(navigate, steps, toPlot);
+    else toPlot();
+  };
+
+  return {
+    open: (target: MapTarget, action?: string) =>
+      whenArrived(() => {
+        if (whereNow().depth > 1) goBack(navigate, 1, () => show(target, action));
+        else show(target, action);
+      }),
+
+    close: () => whenArrived(close),
+
+    /** Closes the sheet of something that has gone, unless it shows something else by now. */
+    closeIfAt: (target: MapTarget) =>
+      whenArrived(() => {
+        if (whereNow().sheet === sheetPath(target)) close();
+      }),
+
+    /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
+    openAction: (from: string, target: MapTarget, action: string) =>
+      whenArrived(() => {
+        const { key, depth, onPlot } = whereNow();
+        if (key !== from) return;
+        navigate(sheetPath(target, action), {
+          state: { depth: depth + 1, onPlot } satisfies SheetEntry,
+        });
+      }),
+
+    /** Goes back from the action that is open in this entry to the sheet. */
+    closeAction: (from: string, target: MapTarget) =>
+      whenArrived(() => {
+        const { key, depth } = whereNow();
+        if (key !== from) return;
+        const toSheet = () => {
+          const { sheet, action } = whereNow();
+          if (sheet !== sheetPath(target) || action) show(target);
+        };
+        if (depth > 1) goBack(navigate, 1, toSheet);
+        else toSheet();
+      }),
+  };
+}
