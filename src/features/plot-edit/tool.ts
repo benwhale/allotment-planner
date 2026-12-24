@@ -12,7 +12,7 @@ import {
   nextSelection,
   useMapStore,
 } from '@/map';
-import { adjust, type Change, flush, remove, save, useEdits } from './edits';
+import { adjust, flush, remove, type Shaping, save, useEdits } from './edits';
 import { type Dragged, dragged } from './model/drag';
 import { type Grip, gripAt } from './model/handles';
 import { keptOnPlot, toPlot } from './model/shape';
@@ -78,7 +78,7 @@ interface Hold {
 }
 let hold: Hold | null = null;
 
-const changeOf = (grip: Grip): Change =>
+const shapingOf = (grip: Grip): Shaping =>
   grip.type === 'move' ? 'move' : grip.type === 'turn' ? 'turn' : 'resize';
 
 function takeHold(event: MapPointer, ctx: MapToolContext): boolean {
@@ -145,7 +145,7 @@ function letGo(isKept: boolean, ctx: MapToolContext): void {
     ctx.setDraft(thing.target.id, earlier);
     return;
   }
-  void save(thing, changeOf(grip), shape);
+  void save(thing, shapingOf(grip), shape);
 }
 
 // ── Reaching the edge of the screen ──────────────────────────────────────────
