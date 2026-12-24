@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
+test.use({ reducedMotion: 'no-preference' });
+
 /**
  * docs/04, M1: 95% of frames under 32 ms on the busiest map, with the processor slowed four times.
  * Runs on the Pixel project only (see playwright.config.ts).

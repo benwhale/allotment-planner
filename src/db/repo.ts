@@ -7,7 +7,15 @@
 import { v7 as uuidv7 } from 'uuid';
 import { type ZodError, z } from 'zod';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
-import { clipRegion, localBedShape, overlapFraction, refitRegion } from '../domain/geometry';
+import {
+  clipRegion,
+  cornerShift,
+  localBedShape,
+  overlapFraction,
+  refitRegion,
+  translate,
+  type Vec,
+} from '../domain/geometry';
 import {
   type Amendment,
   type Bed,
@@ -87,6 +95,27 @@ export interface RepoOptions {
 
 const HISTORY_LIMIT = 100;
 
+/**
+ * Things that stay, and whose fields change at different times and in different places. Undo goes
+ * field by field for these. A line in a log is taken back whole.
+ */
+const LASTING: readonly RecordTable[] = [
+  'plots',
+  'beds',
+  'areas',
+  'trees',
+  'structures',
+  'plantings',
+];
+
+/** Fields that make sense only together, so undo takes back both or neither. */
+const TOGETHER = [
+  ['bedId', 'region'], // measured from that bed
+  ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
+  ['plan', 'pinned'],
+  ['kind', 'butt'],
+];
+
 type AnyRow = SyncMeta & Record<string, unknown>;
 
 function withoutUndefined<T extends object>(row: T): T {
@@ -102,6 +131,57 @@ function sameContent(a: unknown, b: unknown): boolean {
   const right = b as Record<string, unknown>;
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
   return [...keys].every((k) => sameContent(left[k], right[k]));
+}
+
+/** The fields that differ between two states of a row, leaving out those that every write changes. */
+function changedFields(a: AnyRow, b: AnyRow): string[] {
+  const keys = Object.keys({ ...a, ...b }).filter((k) => k !== 'updatedAt' && k !== 'rev');
+  return keys.filter((k) => !sameContent(a[k], b[k]));
+}
+
+function sameRow(a: AnyRow | null, b: AnyRow | null): boolean {
+  return a && b ? changedFields(a, b).length === 0 : a === b;
+}
+
+/** Whether a crop has the same ground in two states of it. */
+function sameGround(a: Planting, b: Planting): boolean {
+  return a.bedId === b.bedId && sameContent(a.region, b.region);
+}
+
+/** A crop that did not move, measured from a corner that did. */
+function measuredFrom(crop: Planting, by: Vec): Planting {
+  return crop.region ? { ...crop, region: translate(crop.region, by.x, by.y) } : crop;
+}
+
+/** One row of a step that is being taken back. Where the row is not there, its states are null. */
+interface Restored {
+  table: RecordTable;
+  /** What the database holds, deleted or not. */
+  stored: AnyRow;
+  /** How the step found it and left it. */
+  found: unknown;
+  left: unknown;
+  /** How it is now, and how it will be. */
+  was: unknown;
+  is: unknown;
+}
+
+/**
+ * The crops that go back to where the step found them, in a bed that goes back to the outline it
+ * had. They fit there as they did, so there is nothing to trim.
+ */
+function placedCrops(rows: Restored[]): Set<string> {
+  const hasItsOutline = (bedId: string) =>
+    rows.some(({ table, stored, found, is }) => {
+      const [bed, old] = [is, found] as (Bed | null)[];
+      return table === 'beds' && stored.id === bedId && bed && sameContent(bed.shape, old?.shape);
+    });
+  const isPlaced = ({ table, left, was, is }: Restored) => {
+    const [crop, now, then] = [is, was, left] as (Planting | null)[];
+    if (table !== 'plantings' || !crop?.bedId || !hasItsOutline(crop.bedId)) return false;
+    return !now || !then || sameGround(now, then);
+  };
+  return new Set(rows.filter(isPlaced).map((r) => r.stored.id));
 }
 
 export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
@@ -141,6 +221,32 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
   const read = (table: RecordTable, id: string) => db.table<AnyRow, string>(table).get(id);
 
   /**
+   * What a row becomes when a step is taken back, or undefined when that is no longer possible. The
+   * fields that the step changed go back, and must still be as it left them. The others keep what
+   * was done to them since, so taking back a move keeps the cover that was put on later.
+   */
+  function takeBack(
+    table: RecordTable,
+    stored: AnyRow,
+    expected: AnyRow | null,
+    target: AnyRow | null,
+  ): AnyRow | null | undefined {
+    const current = historyRow(table, stored.id, stored).row as AnyRow | null;
+    // What the step added or deleted goes or comes back whole too.
+    if (!current || !expected || !target || !LASTING.includes(table)) {
+      return sameRow(current, expected) ? target : undefined;
+    }
+    const changed = changedFields(expected, target);
+    const groups = TOGETHER.filter((group) => group.some((k) => changed.includes(k)));
+    const needed = new Set([...changed, ...groups.flat()]);
+    // Someone having looked at it since is no reason to refuse.
+    needed.delete('needsConfirm');
+    if (changedFields(current, expected).some((k) => needed.has(k))) return undefined;
+    const next = { ...stored, ...Object.fromEntries(changed.map((k) => [k, target[k]])) };
+    return recordSchemas[table].safeParse(next).success ? next : undefined;
+  }
+
+  /**
    * One unit of work inside a Dexie transaction. It remembers every row it touches, before and
    * after, and holds the rules that keep rows consistent with each other (§4.6).
    */
@@ -161,6 +267,14 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       if (!before.has(key)) before.set(key, historyRow(table, row.id, previous));
       after.set(key, historyRow(table, row.id, row));
       await db.table(table).put(row);
+    };
+
+    /** Remembers a row that the step leaves as it is, because undo has to know how it stood. */
+    const keep = (table: RecordTable, row: AnyRow) => {
+      const key = `${table}:${row.id}`;
+      if (before.has(key)) return;
+      before.set(key, historyRow(table, row.id, row));
+      after.set(key, historyRow(table, row.id, row));
     };
 
     const insert = async (table: RecordTable, data: object) => {
@@ -253,22 +367,53 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     };
 
     /**
-     * Plantings are trimmed to a bed that lost ground under them, and flagged for the user to
-     * check. One that lost all its ground becomes unplaced.
+     * The corner that a bed's crops are measured from has moved, and the crops have not. The rows
+     * in the undo history are measured from the same corner, so their numbers change as well.
      */
-    const refitPlantings = async (bed: Bed, previous: Bed, except?: Set<string>) => {
+    const remeasureHistory = async (bedId: string, by: Vec) => {
+      const isInBed = ({ table, row }: HistoryRow) =>
+        table === 'plantings' && (row as Planting | null)?.bedId === bedId;
+      const remeasured = (r: HistoryRow) =>
+        isInBed(r) ? { ...r, row: measuredFrom(r.row as Planting, by) } : r;
+      const steps = (await db.editHistory.toArray()).filter((s) =>
+        [...s.before, ...s.after].some(isInBed),
+      );
+      await db.editHistory.bulkPut(
+        steps.map((s) => ({
+          ...s,
+          before: s.before.map(remeasured),
+          after: s.after.map(remeasured),
+        })),
+      );
+    };
+
+    /**
+     * Crops stay where they stand on the plot when their bed grows or shrinks around them. They are
+     * trimmed to a bed that lost ground under them, and flagged for the user to check. One that
+     * lost all its ground becomes unplaced. Undo passes the crops that it has `placed` itself.
+     */
+    const refitPlantings = async (bed: Bed, previous: Bed, placed?: Set<string>) => {
       const [was, is] = [localBedShape(previous.shape), localBedShape(bed.shape)];
       if (sameContent(was, is)) return;
-      for (const planting of await db.plantings.where('bedId').equals(bed.id).toArray()) {
-        if (planting.deletedAt !== null || !planting.region) continue;
-        if (except?.has(`plantings:${planting.id}`)) continue;
-        const region = refitRegion(planting.region, was, is);
-        if (region === planting.region) continue;
-        await change('plantings', planting.id, {
-          ...(region ? { region } : { region: undefined, bedId: null }),
-          needsConfirm: true,
-        });
+      const by = cornerShift(previous.shape, bed.shape);
+      const isShifted = by.x !== 0 || by.y !== 0;
+      const oldGround = translate(was, by.x, by.y);
+      for (const crop of await db.plantings.where('bedId').equals(bed.id).toArray()) {
+        if (crop.deletedAt !== null || !crop.region || placed?.has(crop.id)) continue;
+        const standing = translate(crop.region, by.x, by.y);
+        const region = refitRegion(standing, oldGround, is);
+        if (region === null) {
+          const nowhere = { bedId: null, region: undefined, needsConfirm: true };
+          await change('plantings', crop.id, nowhere);
+        } else if (region !== standing) {
+          await change('plantings', crop.id, { region, needsConfirm: true });
+        } else if (isShifted) {
+          await change('plantings', crop.id, { region });
+        } else {
+          keep('plantings', crop);
+        }
       }
+      if (isShifted) await remeasureHistory(bed.id, by);
     };
 
     /** A planting that undo brings back may find its bed smaller than it was. */
@@ -305,11 +450,19 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       }
     };
 
+    /** Both sides of every row in the step, or null when nothing is different from before. */
+    const changes = () => {
+      const isChanged = [...before].some(
+        ([key, { row }]) => !sameRow(row as AnyRow | null, after.get(key)?.row as AnyRow | null),
+      );
+      return isChanged ? { before: [...before.values()], after: [...after.values()] } : null;
+    };
+
     return {
-      before,
-      after,
+      changes,
       live,
       write,
+      keep,
       insert,
       change,
       erase,
@@ -398,7 +551,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       };
 
       const result = await fn(tx);
-      if (!undoable || work.after.size === 0) return { result, historyId: null };
+      const changes = work.changes();
+      if (!undoable || !changes) return { result, historyId: null };
 
       // A new change makes the undone steps of the same scope unreachable.
       const inScope = db.editHistory.where('scope').equals(scope);
@@ -408,8 +562,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
         label,
         scope,
         undoneSeq: null,
-        before: [...work.before.values()],
-        after: [...work.after.values()],
+        ...changes,
       });
       const surplus = (await db.editHistory.count()) - HISTORY_LIMIT;
       if (surplus > 0) await db.editHistory.orderBy('id').limit(surplus).delete();
@@ -418,59 +571,70 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
   }
 
   /**
-   * Puts `target` back where the database still holds `expected`, then applies the same rules as
-   * any other write. Returns both sides including rows that the rules changed, so that the step can
-   * be walked in the other direction; or null, with nothing written, when it no longer fits.
+   * Takes one step from `from` to `to`, then applies the same rules as any other write. Returns
+   * both sides including rows that the rules changed, so that the step can be walked in the other
+   * direction; or null, with nothing written, when it no longer fits.
    */
   async function restore(
-    expected: HistoryRow[],
-    target: HistoryRow[],
-  ): Promise<{ expected: HistoryRow[]; target: HistoryRow[] } | null> {
-    const content = (row: unknown) => {
-      if (row === null) return null;
-      const { updatedAt: _u, rev: _r, ...rest } = row as AnyRow;
-      return rest;
-    };
-    const current = await Promise.all(expected.map((e) => read(e.table, e.id)));
-    const unchanged = expected.every((e, i) =>
-      sameContent(content(historyRow(e.table, e.id, current[i]).row), content(e.row)),
-    );
-    if (!unchanged) return null;
+    from: HistoryRow[],
+    to: HistoryRow[],
+  ): Promise<{ from: HistoryRow[]; to: HistoryRow[] } | null> {
+    const rows: Restored[] = [];
+    const beds = new Set(from.filter((r) => r.table === 'beds').map((r) => r.id));
+    for (const [i, { table, id, row: left }] of from.entries()) {
+      const found = to[i]?.row ?? null;
+      const stored = await read(table, id);
+      if (!stored) return null;
+      const is = takeBack(table, stored, left as AnyRow | null, found as AnyRow | null);
+      if (is !== undefined) {
+        const was = stored.deletedAt === null ? stored : null;
+        rows.push({ table, stored, found, left, was, is });
+        continue;
+      }
+      // A crop that changed only along with its bed, and has changed again since, does not keep the
+      // bed from going back. It is treated as the other crops there are.
+      const isOfBed = [left, found].some((r) => beds.has((r as Planting | null)?.bedId ?? ''));
+      if (table !== 'plantings' || !isOfBed) return null;
+    }
 
-    const inStep = new Map(target.map((t) => [`${t.table}:${t.id}`, t.row]));
-    for (const t of target) {
+    const inStep = new Map(rows.map((r) => [`${r.table}:${r.stored.id}`, r.is]));
+    for (const { table, stored, is } of rows) {
       // Taking back a new bed must not strand crops that were planted in it afterwards…
-      if (t.table === 'beds' && t.row === null) {
-        const planted = await db.plantings.where('bedId').equals(t.id).toArray();
+      if (table === 'beds' && is === null) {
+        const planted = await db.plantings.where('bedId').equals(stored.id).toArray();
         if (planted.some((p) => p.deletedAt === null && !inStep.has(`plantings:${p.id}`))) {
           return null;
         }
       }
       // …and a planting must not come back in a bed that has gone since.
-      if (t.table === 'plantings' && t.row !== null) {
-        const { bedId } = t.row as Planting;
+      if (table === 'plantings' && is !== null) {
+        const { bedId } = is as Planting;
         if (!bedId) continue;
         const key = `beds:${bedId}`;
-        const bed = inStep.has(key) ? inStep.get(key) : await read('beds', bedId);
-        if (!bed || (bed as AnyRow).deletedAt !== null) return null;
+        const bed = (inStep.has(key) ? inStep.get(key) : await read('beds', bedId)) as Bed | null;
+        if (!bed || bed.deletedAt !== null) return null;
       }
     }
 
+    const placed = placedCrops(rows);
     const work = unitOfWork();
-    for (const [i, t] of target.entries()) {
-      const row = current[i];
-      if (!row) return null;
-      const stamp = { updatedAt: now(), rev: row.rev + 1 };
+    for (const { table, stored, was, is } of rows) {
+      const row = is as AnyRow | null;
+      if (sameRow(was as AnyRow | null, row)) {
+        work.keep(table, stored);
+        continue;
+      }
+      const stamp = { updatedAt: now(), rev: stored.rev + 1 };
       await work.write(
-        t.table,
-        row,
-        t.row === null
-          ? { ...row, ...stamp, deletedAt: stamp.updatedAt }
+        table,
+        stored,
+        row === null
+          ? { ...stored, ...stamp, deletedAt: stamp.updatedAt }
           : {
-              ...(t.row as AnyRow),
-              ...(t.table === 'photos' ? { blob: row.blob } : {}),
-              ...(t.table === 'plots'
-                ? { location: memoryLocations.get(t.id) ?? (t.row as AnyRow).location }
+              ...row,
+              ...(table === 'photos' ? { blob: stored.blob } : {}),
+              ...(table === 'plots'
+                ? { location: memoryLocations.get(row.id) ?? row.location }
                 : {}),
               ...stamp,
             },
@@ -478,22 +642,20 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     }
 
     const bedsToRefresh = new Set<string>();
-    for (const [i, t] of target.entries()) {
-      const [was, is] = [expected[i]?.row, t.row];
-      if (t.table === 'amendments') {
+    for (const { table, stored, was, is } of rows) {
+      if (table === 'amendments') {
         for (const line of [was, is]) if (line) bedsToRefresh.add((line as Amendment).bedId);
       }
-      if (t.table === 'beds') {
-        bedsToRefresh.add(t.id);
-        if (was && is) await work.refitPlantings(is as Bed, was as Bed, new Set(inStep.keys()));
+      if (table === 'beds') {
+        bedsToRefresh.add(stored.id);
+        if (was && is) await work.refitPlantings(is as Bed, was as Bed, placed);
       }
-      // A planting that comes back to a bed may find it changed, unless the bed came back with it.
-      if (t.table === 'plantings' && is) {
-        const { bedId } = is as Planting;
-        const moved = (was as Planting | null)?.bedId !== bedId;
-        if (moved && !inStep.has(`beds:${bedId}`)) await work.refitRestored(is as Planting);
+      // Any other crop that gets earlier ground back may find that its bed has changed.
+      if (table === 'plantings' && is && !placed.has(stored.id)) {
+        const [old, crop] = [was as Planting | null, is as Planting];
+        if (!old || !sameGround(old, crop)) await work.refitRestored(crop);
       }
-      if (t.table === 'harvests') {
+      if (table === 'harvests') {
         await work.refreshLastHarvest(
           (was as Harvest | null) ?? undefined,
           (is as Harvest | null) ?? undefined,
@@ -501,7 +663,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       }
     }
     for (const bedId of bedsToRefresh) await work.refreshBedSurface(bedId);
-    return { expected: [...work.before.values()], target: [...work.after.values()] };
+    const done = work.changes();
+    return { from: done?.before ?? from, to: done?.after ?? to };
   }
 
   async function step(entry: EditHistoryEntry | undefined, undo: boolean): Promise<UndoResult> {
@@ -513,8 +676,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     const latest = await db.editHistory.toArray();
     await db.editHistory.update(entry.id, {
       undoneSeq: undo ? Math.max(0, ...latest.map((e) => e.undoneSeq ?? 0)) + 1 : null,
-      before: undo ? done.target : done.expected,
-      after: undo ? done.expected : done.target,
+      before: undo ? done.to : done.from,
+      after: undo ? done.from : done.to,
     });
     return { ok: true, label: entry.label };
   }
@@ -562,8 +725,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
 
     /**
      * Takes back one step by its id (for a toast), or the latest step in a scope (for an undo
-     * button). Refuses with 'changed-since' when a later change touched the same rows. A scope then
-     * drops that step, so that pressing undo again reaches the one before it.
+     * button). Refuses with 'changed-since' when what the step changed has changed again. A scope
+     * then drops that step, so that pressing undo again reaches the one before it.
      */
     async undo(target: { historyId: number } | { scope: string }): Promise<UndoResult> {
       return atomic(async () => {

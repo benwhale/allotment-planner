@@ -15,7 +15,14 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { Area, Bed, ISODate, Structure, Tree } from '../domain/types';
-import type { MapLayer, MapSource, MapTarget, MapTargetKind, MapTool } from '../map/types';
+import type {
+  MapLayer,
+  MapSource,
+  MapState,
+  MapTarget,
+  MapTargetKind,
+  MapTool,
+} from '../map/types';
 
 export type { MapLayer, MapSource, MapTarget, MapTool };
 
@@ -47,6 +54,11 @@ interface ForTargets extends Ordered {
   appliesTo: MapTargetKind | readonly MapTargetKind[];
   /** Leaves some of those out: `(r) => 'kind' in r && r.kind === 'waterbutt'`. */
   onlyIf?: (record: TargetRecord) => boolean;
+  /**
+   * The mode of the map in which it shows. 'view' unless set: while the layout is being edited, the
+   * sheet holds only what is for that.
+   */
+  mode?: MapState['mode'];
 }
 
 /** A block in the sheet of a bed, tree, structure or area. */

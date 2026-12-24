@@ -36,7 +36,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
-3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI.
+3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI. **Run them before every push, the browser tests on both phone projects:** each red run sends the owner an email. Most red runs so far were iPhone tests that nobody could run before pushing. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute.
 4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
@@ -53,6 +53,7 @@ The owner asked for independent agents to review and merge autonomously.
    - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time; the author rebases and re-runs CI immediately before merging so migration numbers never collide.
 3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
 4. When the reviewer approves and CI is green, the PR is squash-merged. Never merge with failing or skipped checks, and never disable a test to get green.
+4a. CI gives a browser test that fails one more try. If it then passes, the run is green and its summary lists the test as flaky. The author finds out why, from the trace in the run's `playwright` artifact, and fixes it in that PR or the next one.
 5. If author and reviewer disagree after two rounds, the reviewer's reading of these docs wins for correctness and rules; for taste, the design doc wins; if the docs are silent, pick the option that is easier to change later and note it in the PR.
 6. Anything that cannot be undone or that changes the product's goal (deleting user data on migration, adding a hosted service or account, publishing anything personal) is not merged autonomously; it is raised with the owner.
 

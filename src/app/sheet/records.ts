@@ -1,5 +1,6 @@
 import { useRow } from '../../db';
 import type { Area } from '../../domain/types';
+import type { MapState } from '../../map';
 import { formatLength, formatSize, type LengthUnit } from '../../ui/format';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 
@@ -22,14 +23,16 @@ export function useTargetRecord(target: MapTarget | null): TargetRecord | null |
   return useRow(tables[target?.kind ?? 'bed'], target?.id);
 }
 
-/** Whether a section or an action belongs in the sheet of this thing. */
+/** Whether a section or an action belongs in the sheet of this thing, in this mode of the map. */
 export function applies(
-  { appliesTo, onlyIf }: Pick<SheetSection | SheetAction, 'appliesTo' | 'onlyIf'>,
+  item: Pick<SheetSection | SheetAction, 'appliesTo' | 'onlyIf' | 'mode'>,
   kind: MapTarget['kind'],
   record: TargetRecord,
+  mode: MapState['mode'],
 ): boolean {
+  const { appliesTo, onlyIf, mode: shownIn = 'view' } = item;
   const kinds = typeof appliesTo === 'string' ? [appliesTo] : appliesTo;
-  return kinds.includes(kind) && (onlyIf?.(record) ?? true);
+  return shownIn === mode && kinds.includes(kind) && (onlyIf?.(record) ?? true);
 }
 
 const areaWords: Record<Area['kind'], string> = {

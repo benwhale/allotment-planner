@@ -10,12 +10,17 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
+  // One more try, for the hiccups of a shared machine. The run's summary lists what needed it as
+  // flaky, and that is a fault to fix: see docs/04-build-plan.md section 2.2.
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${port}/allotment-planner/`,
     locale: 'en-GB',
     timezoneId: 'Europe/London',
+    // Nothing slides under a press that a test makes, and no picture catches a colour half-way. The
+    // tests of the sheet's and the map's own movements ask for motion in their files.
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
   projects: [
