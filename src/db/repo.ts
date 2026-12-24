@@ -717,7 +717,9 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
 
   async function step(entry: EditHistoryEntry | undefined, undo: boolean): Promise<UndoResult> {
     if (!entry || (entry.undoneSeq !== null) === undo) return { ok: false, reason: 'nothing' };
-    const { before, after, touched = [] } = entry;
+    const { before, after } = entry;
+    // A step from before this was kept may have changed any of them itself.
+    const touched = entry.touched ?? before.map((row) => row.id);
     const done = undo
       ? await restore(after, before, touched)
       : await restore(before, after, touched);
