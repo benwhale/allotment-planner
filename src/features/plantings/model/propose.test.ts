@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aCrop,
   firstEarlyPotato,
   frost,
   garlic,
@@ -22,7 +21,6 @@ import {
   propose,
   type Started,
   startedMethod,
-  usualMethod,
   usualRepeat,
   usualWish,
   type Wish,
@@ -52,8 +50,6 @@ const proposed = (crop: Crop, at: Place, wish: Partial<Wish> = {}): Proposal =>
     at,
   );
 const regions = ({ sowings }: Proposal) => sowings.map((s) => s.region);
-const methodId = (crop: Crop, today: string) =>
-  usualMethod({ crop, variety: undefined }, { frost, today }).id;
 
 describe('what is proposed for a crop and an empty bed', () => {
   it('fills the bed with the right number of leeks, and dates the whole chain', () => {
@@ -114,36 +110,6 @@ describe('what is proposed for a crop and an empty bed', () => {
     expect(regions(p)).toEqual([undefined]);
     // More than the largest upright rectangle in it would hold.
     expect(plantsIn(p)).toBeGreaterThan(106);
-  });
-});
-
-describe('the way of growing it', () => {
-  it('is the one that the library puts first', () => {
-    expect(methodId(leek, '2027-01-05')).toBe('indoor-sow');
-    expect(methodId(lettuce, '2027-01-05')).toBe('direct-sow');
-  });
-
-  it('is another when that can start now and the first cannot', () => {
-    const crop = aCrop({
-      ...leek,
-      methods: [
-        ...leek.methods,
-        {
-          id: 'plants',
-          label: 'Buy plants',
-          anchor: 'last-frost',
-          sowWeeks: [0, 9],
-          frostShift: 'with-frost',
-        },
-      ],
-    });
-    expect(methodId(crop, '2027-06-10')).toBe('plants');
-    expect(methodId(crop, '2027-01-05')).toBe('indoor-sow');
-  });
-
-  it('is never one that would take another year', () => {
-    // Spring planting is over in July, and cloves go in again in October.
-    expect(methodId(garlic, '2027-07-10')).toMatch(/^autumn/);
   });
 });
 

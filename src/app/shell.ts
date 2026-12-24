@@ -64,6 +64,17 @@ export function toastUndo(title: string, historyId: number | null): void {
   });
 }
 
+/** Waits for something to be saved and offers to undo it, or says that it did not work. */
+export async function saved(title: string, save: Promise<number | null>): Promise<boolean> {
+  try {
+    toastUndo(title, await save);
+    return true;
+  } catch {
+    showToast({ title: 'That could not be saved', detail: 'Nothing was changed. Try again.' });
+    return false;
+  }
+}
+
 // ── The sheet and its long-press menu ────────────────────────────────────────
 
 /**

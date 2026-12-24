@@ -1,17 +1,26 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { type Conditions, conditionLabels } from '../domain/weather';
+import { BalanceBars } from './BalanceBars';
 import { BottomSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
+import { DateDots, flyFlags, stackDots } from './DateDots';
 import { Stepper, SwitchRow } from './Fields';
+import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
+import { More } from './More';
+import { Notice } from './Notice';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
+import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
 import { WaterChart, type WaterChartDay } from './WaterChart';
+import { WeatherIcon } from './WeatherIcon';
+import { YearChart, yearSpans } from './YearChart';
 
 describe('stamps', () => {
   it('say a water state in a word, with what is known about it', () => {
@@ -96,6 +105,19 @@ describe('rows', () => {
     expect(screen.getByText('Fine')).toBeTruthy();
   });
 
+  it('a picture leads the row and is part of what is pressed', () => {
+    const open = vi.fn();
+    render(
+      <List label="Crops">
+        <ListRow title="Leek" picture={<svg data-testid="tile" />} onSelect={open} />
+      </List>,
+    );
+    const button = screen.getByRole('button', { name: 'Leek' });
+    expect(button.firstElementChild?.contains(screen.getByTestId('tile'))).toBe(true);
+    fireEvent.click(screen.getByTestId('tile'));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('a row that opens something has an arrow, unless something else is at its end', () => {
     const isDry = false;
     const { container } = render(
@@ -108,6 +130,238 @@ describe('rows', () => {
     expect(leeks?.querySelector('svg')).toBeTruthy();
     expect(beans?.querySelector('svg')).toBeNull();
     expect(beans?.textContent).toBe('Bean bed0');
+  });
+});
+
+describe('a row led by a tick box', () => {
+  it('ticks and opens on their own', () => {
+    const [tick, open] = [vi.fn(), vi.fn()];
+    render(
+      <List label="Jobs">
+        <ListRow
+          lead={<TickBox label="Done: sow broad beans" checked={false} onChange={tick} />}
+          title="Sow broad beans"
+          onSelect={open}
+        />
+      </List>,
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Done: sow broad beans' }));
+    expect(tick).toHaveBeenCalledWith(true);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sow broad beans' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(tick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a row that can be swiped', () => {
+  function setUp() {
+    const did = { done: vi.fn(), later: vi.fn(), open: vi.fn() };
+    render(
+      <List>
+        <ListRow
+          title="Sow radishes"
+          onSelect={did.open}
+          swipe={{
+            right: { label: 'Done', icon: icons.LogIcon, run: did.done },
+            left: { label: 'Later', icon: icons.TodayIcon, run: did.later },
+          }}
+        />
+      </List>,
+    );
+    const row = screen.getByRole('button', { name: 'Sow radishes' });
+    const at = (x: number, y: number, pointerType = 'touch', isPrimary = true) => ({
+      clientX: x,
+      clientY: y,
+      pointerType,
+      isPrimary,
+    });
+    /** How far the row stands aside. */
+    const aside = () => (row.parentElement as HTMLElement).style.translate || '0px';
+    /** A finger has clicked once. A key has not. */
+    const tap = () => fireEvent.click(row, { detail: 1 });
+    /** A finger that goes down, moves and is lifted. */
+    const pull = (from: [number, number], to: [number, number], pointerType?: string) => {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      fireEvent.pointerDown(row, at(...from, pointerType));
+      for (const part of [0.1, 0.5, 1]) {
+        const [x, y] = [from[0] + dx * part, from[1] + dy * part];
+        fireEvent.pointerMove(row, at(x, y, pointerType));
+      }
+      fireEvent.pointerUp(row, at(...to, pointerType));
+    };
+    return {
+      ...did,
+      row,
+      at,
+      aside,
+      tap,
+      pull,
+      /** The same, with the click that some browsers add. */
+      drag(...finger: Parameters<typeof pull>) {
+        pull(...finger);
+        tap();
+      },
+    };
+  }
+
+  it('acts when it is pulled all the way, and does not open as well', () => {
+    const { drag, done, later, open } = setUp();
+    drag([100, 200], [260, 210]);
+    expect(done).toHaveBeenCalledOnce();
+    expect(later).not.toHaveBeenCalled();
+    drag([300, 200], [120, 195]);
+    expect(later).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('names what letting go would do, once the row is on its way', () => {
+    const { row, at } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
+    expect(screen.queryByText('Done')).toBeNull();
+    fireEvent.pointerMove(row, at(150, 200));
+    expect(screen.getByText('Done')).toBeTruthy();
+  });
+
+  it('follows the finger without a jump, also back past where it started', () => {
+    const { row, at, aside } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
+    const places = [115, 105, 95].map((x) => {
+      fireEvent.pointerMove(row, at(x, 200));
+      return aside();
+    });
+    expect(places).toEqual(['5px', '-5px', '-15px']);
+  });
+
+  it('goes back when it is let go half-way', () => {
+    const { drag, done, open, row, at, tap } = setUp();
+    drag([100, 200], [180, 200]);
+    expect(done).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.pointerDown(row, at(100, 200));
+    fireEvent.pointerUp(row, at(100, 200));
+    tap();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('still opens with a key after a pull', () => {
+    const { pull, open, row } = setUp();
+    pull([100, 200], [180, 200]);
+    fireEvent.click(row, { detail: 0 });
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('takes no notice of a second finger', () => {
+    const { row, at, aside, done } = setUp();
+    fireEvent.pointerDown(row, at(100, 200));
+    fireEvent.pointerMove(row, at(170, 200));
+    fireEvent.pointerDown(row, at(300, 205, 'touch', false));
+    fireEvent.pointerMove(row, at(380, 205, 'touch', false));
+    expect(aside()).toBe('60px');
+    fireEvent.pointerUp(row, at(380, 205, 'touch', false));
+    expect(aside()).toBe('60px');
+    fireEvent.pointerUp(row, at(170, 200));
+    expect(aside()).toBe('0px');
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it('lets the page scroll, and leaves the edges of the screen to the phone', () => {
+    const { drag, done, later } = setUp();
+    drag([100, 200], [260, 420]);
+    drag([10, 200], [260, 200]);
+    drag([window.innerWidth - 10, 200], [500, 200]);
+    drag([100, 200], [260, 200], 'mouse');
+    expect(done).not.toHaveBeenCalled();
+    expect(later).not.toHaveBeenCalled();
+  });
+});
+
+describe('harvest amounts', () => {
+  const bowl = { kind: 'rough', size: 'bowl' } as const;
+
+  it('takes a rough size in one tap, and a number or a weight on request', () => {
+    const change = vi.fn();
+    render(<HarvestAmount value={bowl} onChange={change} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Trug' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'rough', size: 'trug' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Count or weigh it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More: Weight' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'g', g: 50 });
+  });
+
+  it('asks first how many, for a crop that comes in pieces', () => {
+    const change = vi.fn();
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 4 }} onChange={change} />);
+    const four = screen.getByRole('radio', { name: '4' }) as HTMLInputElement;
+    expect(screen.getByRole('group', { name: 'How many leeks' })).toBeTruthy();
+    expect(four.checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: '6' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'count', n: 6 });
+    expect(screen.queryByRole('radio', { name: 'Bowl' })).toBeNull();
+  });
+
+  it('opens on the way it was measured', () => {
+    render(<HarvestAmount counted="leeks" value={{ kind: 'g', g: 750 }} onChange={vi.fn()} />);
+    expect(screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' }).value).toBe(
+      '750',
+    );
+  });
+
+  it('asks for a number and nothing else before there is an answer', () => {
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 0 }} onChange={() => {}} />);
+    expect(screen.queryByLabelText('Another number', { selector: 'input' })).toBeNull();
+  });
+
+  it('takes any number, and shows one that is not on the strip', () => {
+    const change = vi.fn();
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 37 }} onChange={change} />);
+    const any = screen.getByLabelText<HTMLInputElement>('Another number', { selector: 'input' });
+    expect(any.value).toBe('37');
+    fireEvent.click(screen.getByRole('button', { name: 'More: Another number' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'count', n: 38 });
+  });
+
+  it('keeps the answer when a field that is not in use is left empty', () => {
+    const change = vi.fn();
+    render(<HarvestAmount value={bowl} onChange={change} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Count or weigh it' }));
+    const weight = screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' });
+    fireEvent.focus(weight);
+    fireEvent.change(weight, { target: { value: '' } });
+    fireEvent.blur(weight);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('comes to nothing at zero', () => {
+    expect(isNoAmount({ kind: 'count', n: 0 })).toBe(true);
+    expect(isNoAmount({ kind: 'g', g: 0 })).toBe(true);
+    expect(isNoAmount({ kind: 'g', g: 50 })).toBe(false);
+    expect(isNoAmount(bowl)).toBe(false);
+  });
+});
+
+describe('what few people need', () => {
+  it('waits behind a button, and a key goes on from there', () => {
+    render(<More label="Weigh it">A scale</More>);
+    expect(screen.queryByText('A scale')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Weigh it' }));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('A scale'));
+  });
+
+  it('stays open once it was, and does not take the focus for that', () => {
+    const { rerender } = render(<More label="Weigh it">A scale</More>);
+    for (const isOpen of [true, false]) {
+      rerender(
+        <More label="Weigh it" isOpen={isOpen}>
+          A scale
+        </More>,
+      );
+      expect(screen.getByText('A scale')).toBeTruthy();
+    }
+    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -369,5 +623,210 @@ describe('the water chart', () => {
     render(<WaterChart label="Water" days={[day('2026-06-08'), day('2026-06-10')]} />);
     expect(screen.getByText('M')).toBeTruthy();
     expect(screen.getByText('W')).toBeTruthy();
+  });
+});
+
+describe('weather icons', () => {
+  it('has one for every kind of weather, and leaves the word to the words beside it', () => {
+    for (const conditions of Object.keys(conditionLabels) as Conditions[]) {
+      const { container } = render(<WeatherIcon conditions={conditions} />);
+      expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+});
+
+describe('balance bars', () => {
+  const bars = [
+    { label: 'Rain', value: 5, look: 'water' },
+    { label: 'Lost to sun and wind', value: 20, look: 'lost' },
+    { label: 'Rain in the next two days', value: 0, look: 'ahead' },
+  ] as const;
+  const widths = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[style]')].map((bar) => bar.style.width);
+
+  it('share one scale, and each has its figure and its word', () => {
+    const { container } = render(<BalanceBars label="Last 7 days" unit="mm" bars={bars} />);
+    expect(screen.getByRole('list', { name: 'Last 7 days' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      '5 mmRain',
+      '20 mmLost to sun and wind',
+      '0 mmRain in the next two days',
+    ]);
+    expect(widths(container)).toEqual(['25%', '100%', '0%']);
+  });
+
+  it('do not pretend to be more exact than a rain gauge', () => {
+    const rain = [{ label: 'Rain', value: 0.1 + 0.2, look: 'water' }] as const;
+    render(<BalanceBars label="Last 7 days" unit="mm" bars={rain} />);
+    expect(screen.getByRole('listitem').textContent).toBe('0.3 mmRain');
+  });
+
+  it('stand when there is nothing to show', () => {
+    const nothing = [{ label: 'Rain', value: 0, look: 'water' }] as const;
+    const { container } = render(<BalanceBars label="Last 7 days" unit="mm" bars={nothing} />);
+    expect(widths(container)).toEqual(['0%']);
+  });
+});
+
+describe('date dots', () => {
+  it('stack where they would cover each other, lowest place first', () => {
+    expect(stackDots([0, 1, 2, 10, 11, 40], 5)).toEqual([0, 1, 2, 0, 1, 0]);
+    expect(stackDots([3, 3, 3], 5)).toEqual([0, 1, 2]);
+    expect(stackDots([], 5)).toEqual([]);
+  });
+
+  it('draw one dot a year, and say the same in words', () => {
+    const { container } = render(
+      <DateDots
+        label="Last frost in spring"
+        dates={['2026-04-02', '2026-04-16', '2026-04-16', '2026-05-03']}
+        marks={[{ date: '2026-04-16', label: 'Usually' }]}
+      />,
+    );
+    expect(container.querySelectorAll('circle')).toHaveLength(4);
+    const places = [...container.querySelectorAll('circle')].map((dot) =>
+      ['cx', 'cy'].map((side) => dot.getAttribute(side)).join(),
+    );
+    expect(new Set(places).size).toBe(4);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      'Last frost in spring in 4 past years, from 2 Apr to 3 May. Usually 16 Apr.',
+    );
+  });
+
+  it('do not count a date that matters among the years', () => {
+    const marks = [{ date: '2026-05-20', label: 'Yours' }];
+    const words = (dates: string[]) => {
+      const { unmount } = render(<DateDots label="Last frost" dates={dates} marks={marks} />);
+      const said = screen.getByRole('img').getAttribute('aria-label');
+      unmount();
+      return said;
+    };
+    expect(words(['2026-04-02', '2026-04-20'])).toBe(
+      'Last frost in 2 past years, from 2 to 20 Apr. Yours 20 May.',
+    );
+    expect(words(['2026-04-02'])).toBe('Last frost in 1 past year, on 2 Apr. Yours 20 May.');
+    expect(words([])).toBe('Last frost: no years on record. Yours 20 May.');
+  });
+
+  it('draw nothing without a date', () => {
+    const { container } = render(<DateDots label="Last frost" dates={[]} marks={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('fly their flags so that none hides the pole of another', () => {
+    const wide = (...places: number[]) => places.map((at) => ({ at, width: 0.36 }));
+    // Spring: the later one is on top, and both fly to the left.
+    expect(flyFlags(wide(0.5, 0.8))).toEqual([
+      { n: 1, isLeft: true },
+      { n: 0, isLeft: true },
+    ]);
+    // The first one is close to the edge, so it can only fly to the right.
+    expect(flyFlags(wide(0.55, 0.1))).toEqual([
+      { n: 1, isLeft: false },
+      { n: 0, isLeft: true },
+    ]);
+    // With dates of my own there are three, and just enough room for the short one on the left.
+    const [usually, safe, yours] = [
+      { at: 0.48, width: 0.34 },
+      { at: 0.78, width: 0.37 },
+      { at: 0.29, width: 0.28 },
+    ];
+    expect(flyFlags([usually, safe, yours])).toEqual([
+      { n: 1, isLeft: true },
+      { n: 0, isLeft: true },
+      { n: 2, isLeft: true },
+    ]);
+    expect(flyFlags([])).toEqual([]);
+  });
+
+  it('let the flag stick out that does so least, when there is no room for all', () => {
+    expect(flyFlags([{ at: 0.3, width: 0.9 }])).toEqual([{ n: 0, isLeft: false }]);
+    expect(flyFlags([{ at: 0, width: 1.1 }])).toEqual([{ n: 0, isLeft: false }]);
+  });
+});
+
+describe('notices', () => {
+  it('have a heading, what to do and an action', () => {
+    const press = vi.fn();
+    render(
+      <Notice
+        icon={icons.FrostIcon}
+        title="Frost tonight"
+        urgent
+        action={
+          <Button variant="secondary" onClick={press}>
+            They’re covered
+          </Button>
+        }
+      >
+        Cover the courgettes in Bed 4.
+      </Notice>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Frost tonight' })).toBeTruthy();
+    expect(screen.getByText('Cover the courgettes in Bed 4.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'They’re covered' }));
+    expect(press).toHaveBeenCalledOnce();
+  });
+});
+
+describe('toasts', () => {
+  it('can offer a second thing to do, and go when either is taken', async () => {
+    const [undo, change] = [vi.fn(), vi.fn()];
+    render(<Toaster />);
+    act(() => {
+      showToast({
+        title: 'Watered 3 beds',
+        action: { label: 'Undo', run: undo },
+        otherAction: { label: 'Change amount', run: change },
+      });
+    });
+    const words = await screen.findByText('Watered 3 beds');
+    expect(screen.getByText('Undo')).toBeTruthy();
+    fireEvent.click(screen.getByText('Change amount'));
+    expect(change).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
+    await waitFor(() => expect(words.isConnected).toBe(false));
+  });
+});
+
+describe('the year chart', () => {
+  const span = (from: string, to: string) =>
+    yearSpans({ from, to }).map((ends) => ends.map((share) => Math.round(share * 1200) / 100));
+
+  it('gives each month the same room, and counts the last day in full', () => {
+    expect(span('2026-02-01', '2026-02-28')).toEqual([[1, 2]]);
+    expect(span('2026-03-16', '2026-04-15')).toEqual([[2.48, 3.5]]);
+  });
+
+  it('ends at the end of December, and carries on in January', () => {
+    expect(span('2026-10-01', '2026-12-31')).toEqual([[9, 12]]);
+    expect(span('2026-11-01', '2027-02-28')).toEqual([
+      [0, 2],
+      [10, 12],
+    ]);
+  });
+
+  it('is full for a window of a year or more', () => {
+    expect(span('2026-04-01', '2027-04-01')).toEqual([[0, 12]]);
+  });
+
+  it('says every date in words, and hides the bars from a screen reader', () => {
+    const { container } = render(
+      <YearChart
+        today="2026-05-14"
+        bars={[
+          {
+            label: 'Sow indoors',
+            when: 'mid Feb to early Apr',
+            look: 'indoors',
+            windows: [{ from: '2026-02-15', to: '2026-04-05' }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('Sow indoorsmid Feb to early Apr');
+    const drawn = [...container.querySelectorAll('[style]')];
+    expect(drawn.length).toBe(2); // the bar and today
+    expect(drawn.every((el) => el.closest('[aria-hidden]'))).toBe(true);
   });
 });

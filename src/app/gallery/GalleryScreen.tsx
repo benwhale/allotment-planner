@@ -1,12 +1,28 @@
-import { Check, CircleHelp, Leaf, Plus, Redo2, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import {
+  Check,
+  CircleHelp,
+  Clock,
+  Leaf,
+  Plus,
+  Redo2,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Glyph } from '../../art';
+import type { Harvest } from '../../domain/types';
+import { type Conditions, conditionLabels } from '../../domain/weather';
+import { BalanceBars } from '../../ui/BalanceBars';
 import type { SheetSize } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
 import { Card, List, ListRow } from '../../ui/Card';
 import { Chip, ChipRow, Tag } from '../../ui/Chip';
+import { DateDots } from '../../ui/DateDots';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Loading } from '../../ui/EmptyState';
 import { SearchField, SelectField, Stepper, SwitchRow, TextField } from '../../ui/Fields';
+import { HarvestAmount } from '../../ui/HarvestAmount';
 import {
   ConditionIcon,
   FrostIcon,
@@ -18,6 +34,7 @@ import {
   TodayIcon,
   WaterIcon,
 } from '../../ui/icons';
+import { Notice } from '../../ui/Notice';
 import { Section } from '../../ui/Section';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
@@ -25,6 +42,8 @@ import { TickBox } from '../../ui/TickBox';
 import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
+import { WeatherIcon } from '../../ui/WeatherIcon';
+import { type YearBar, YearChart } from '../../ui/YearChart';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
 import { Mode, ModeButton, ModeSheet, useHideTabBar } from '../shell';
@@ -68,6 +87,44 @@ const fortnight = (
     dryness,
   }),
 );
+
+/** The last frost of thirty made-up springs. */
+const lastFrosts = [
+  '2026-03-19',
+  '2026-03-24',
+  ...['01', '03', '04', '06', '08', '09', '11', '12', '12', '13', '14', '15', '16', '16', '17']
+    .concat(['17', '18', '19', '21', '22', '22', '24', '26', '28', '29', '30'])
+    .map((day) => `2026-04-${day}`),
+  '2026-05-05',
+  '2026-05-16',
+];
+
+const year: YearBar[] = [
+  {
+    label: 'Sow indoors',
+    when: 'mid Feb to early Apr',
+    look: 'indoors',
+    windows: [{ from: '2026-02-15', to: '2026-04-05' }],
+  },
+  {
+    label: 'Plant out',
+    when: 'late Apr to mid Jun',
+    look: 'outdoors',
+    windows: [{ from: '2026-04-25', to: '2026-06-15' }],
+  },
+  {
+    label: 'Pick',
+    when: 'mid Nov to late Feb',
+    look: 'harvest',
+    windows: [{ from: '2026-11-15', to: '2027-02-25' }],
+  },
+  {
+    label: 'Frost',
+    when: 'late Oct to early May',
+    look: 'frost',
+    windows: [{ from: '2026-10-25', to: '2027-05-05' }],
+  },
+];
 
 /** Every shared component in every theme. */
 export function GalleryScreen() {
@@ -121,6 +178,8 @@ function Specimens() {
   const [text, setText] = useState('');
   const [bed, setBed] = useState('a');
   const [sown, setSown] = useState(false);
+  const [picked, setPicked] = useState<Harvest['quantity']>({ kind: 'rough', size: 'bowl' });
+  const [lifted, setLifted] = useState<Harvest['quantity']>({ kind: 'count', n: 3 });
   return (
     <>
       <Specimen name="Type">
@@ -179,6 +238,16 @@ function Specimens() {
           ))}
         </div>
       </Specimen>
+      <Specimen name="Weather">
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(conditionLabels) as Conditions[]).map((conditions) => (
+            <span key={conditions} className="flex items-center gap-2">
+              <WeatherIcon conditions={conditions} className="size-8" />
+              {conditionLabels[conditions]}
+            </span>
+          ))}
+        </div>
+      </Specimen>
       <Specimen name="Chip and tag">
         <ChipRow label="Crop">
           {['beans', 'peas', 'leeks', 'beetroot', 'potatoes'].map((c) => (
@@ -215,6 +284,43 @@ function Specimens() {
       <Specimen name="Water chart">
         <WaterChart days={fortnight} label="A bed’s water over a fortnight" />
       </Specimen>
+      <Specimen name="Balance bars">
+        <BalanceBars
+          label="Water in the last 7 days"
+          unit="mm"
+          bars={[
+            { label: 'Rain', value: 3, look: 'water' },
+            { label: 'Lost to sun and wind', value: 31, look: 'lost' },
+            { label: 'Rain in the next two days', value: 9, look: 'ahead' },
+          ]}
+        />
+      </Specimen>
+      <Specimen name="Date dots">
+        <DateDots
+          label="Last frost in spring"
+          dates={lastFrosts}
+          marks={[
+            { date: '2026-04-16', label: 'Usually' },
+            { date: '2026-05-05', label: 'Safe from' },
+          ]}
+        />
+      </Specimen>
+      <Specimen name="Notice">
+        <Notice
+          icon={FrostIcon}
+          title="Frost tonight"
+          urgent
+          action={<Button variant="secondary">They’re covered</Button>}
+        >
+          About −1 °C by morning. Cover the courgettes in Bed 4, or bring them in.
+        </Notice>
+        <Notice icon={FrostIcon} title="Frost on Saturday">
+          About 1 °C on the ground. The French beans in Bed 6 would need a cover.
+        </Notice>
+      </Specimen>
+      <Specimen name="Year chart">
+        <YearChart bars={year} today="2026-05-14" />
+      </Specimen>
       <Specimen name="Stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Stamp icon={PlantIcon}>Good</Stamp>
@@ -242,6 +348,10 @@ function Specimens() {
         <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
         <Stepper label="Rows" min={1} max={9} value={rows} onChange={setRows} />
       </Specimen>
+      <Specimen name="Harvest amount">
+        <HarvestAmount value={picked} onChange={setPicked} />
+        <HarvestAmount counted="leeks" value={lifted} onChange={setLifted} />
+      </Specimen>
       <Specimen name="Fields">
         <TextField label="Name" hint="What you call it" defaultValue="Bean bed" />
         <TextField label="Length" error="Type a number" defaultValue="long" />
@@ -267,6 +377,12 @@ function Specimens() {
               detail="Bean bed, 3 rows"
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
+            <ListRow
+              picture={<Glyph glyph="leek" size={48} />}
+              title="Leek"
+              detail="Sow indoors from mid Feb"
+              onSelect={() => showToast({ title: 'Row pressed' })}
+            />
             <ListRow title="A row that only tells" detail="It has no action" />
             <ListRow
               title="Leek bed"
@@ -274,6 +390,20 @@ function Specimens() {
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
             <ListRow title="Bean bed" aside={<StateBadge level="fine" inColumn />} />
+            <ListRow
+              lead={<TickBox label="Done: sow radishes" checked={sown} onChange={setSown} />}
+              title="Sow radishes"
+              detail="Ticking it does not open the row. Swipe it to tick it off or put it off."
+              onSelect={() => showToast({ title: 'Row pressed' })}
+              swipe={{
+                right: { label: 'Done', icon: LogIcon, run: () => setSown(true) },
+                left: {
+                  label: 'Later',
+                  icon: Clock,
+                  run: () => showToast({ title: 'Put off until tomorrow' }),
+                },
+              }}
+            />
           </List>
         </Card>
       </Specimen>
@@ -332,6 +462,19 @@ function Overlays() {
           }
         >
           Toast
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            showToast({
+              title: 'Watered 3 beds',
+              detail: 'About 90 litres',
+              action: { label: 'Undo', run: () => {} },
+              otherAction: { label: 'Change amount', run: () => {} },
+            })
+          }
+        >
+          Toast with two actions
         </Button>
         <Button variant="secondary" onClick={() => setInMode(true)}>
           Mode

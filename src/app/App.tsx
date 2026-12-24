@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
-import { db, repo, seedIfEmpty, useSetting } from '../db';
+import { correctGuesses, db, repo, seedIfEmpty, useSetting } from '../db';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
 import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
+import { useScrollPlace } from './scroll';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
 import { useToday } from './shell';
@@ -20,6 +21,7 @@ const routes = collectRoutes();
 /** Opens the database: the starter plot on first run, then anything that fell due since last time. */
 async function start(): Promise<void> {
   await seedIfEmpty(db, repo);
+  await correctGuesses(db, repo);
   await repo.settleLedger();
   // Asks the browser not to clear our data. Settings shows the answer. Not awaited: some browsers
   // put the question to the user, and the app must open meanwhile.
@@ -81,11 +83,8 @@ function Shell() {
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
-  // A new screen starts at the top, but opening a sheet over the plot does not move it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the section changes
-  useEffect(() => {
-    window.scrollTo(0, 0); // newer browsers return a promise here, which must not reach React
-  }, [section]);
+  // A sheet over the plot has an address of its own, but it is not another page.
+  useScrollPlace(section === 'plot' ? section : pathname);
 
   return (
     <div
