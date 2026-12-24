@@ -245,7 +245,7 @@ export function bedWaterOver(
       ...(isCovered ? { isCovered } : weather.forecast ? { forecast: weather.forecast } : {}),
       wateredMm: run.watered[index]?.mm ?? 0,
       wateredLitres: run.watered[index]?.litres ?? 0,
-      usedMm: day.cropMm + (run.conditions[index]?.treeMm ?? 0) * day.supply,
+      usedMm: day.cropMm + day.treeMm,
       dryness: day.dryness,
       ...(laterMm > 0
         ? { rainLaterMm: laterMm, drynessIfRain: day.drynessIfRain ?? day.dryness }

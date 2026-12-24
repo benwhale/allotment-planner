@@ -2,6 +2,7 @@
 import { addDays, DEFAULT_TIME_ZONE, daysBetween } from '../dates';
 import type { ISODate, RainReading, WeatherDay } from '../types';
 import { hourOn } from './clock';
+import { withGauge } from './gauge';
 
 export interface DayWeather {
   date: ISODate;
@@ -70,22 +71,19 @@ export function buildTimeline(input: {
     start = date;
   }
 
-  const gauge = new Map<ISODate, RainReading>();
-  for (const r of [...rainReadings].sort((a, b) => a.createdAt - b.createdAt)) {
-    if (r.date <= today) gauge.set(r.date, r);
-  }
-
-  const days: DayWeather[] = [];
+  const reported: DayWeather[] = [];
   const end = addDays(today, horizonDays);
   for (let date = start; date <= end; date = addDays(date, 1)) {
     const cached = known.get(date);
     const hoursGone = date < today ? 24 : date === today ? hour : 0;
-    const day: DayWeather = cached
-      ? fromCache(cached, hoursGone, timeZone)
-      : { date, rainMm: 0, fallenMm: 0, et0Mm: Number.NaN, source: 'filled' };
-    const reading = gauge.get(date);
-    days.push(reading ? withGauge(day, reading, timeZone) : day);
+    reported.push(
+      cached
+        ? fromCache(cached, hoursGone, timeZone)
+        : { date, rainMm: 0, fallenMm: 0, et0Mm: Number.NaN, source: 'filled' },
+    );
   }
+  const read = rainReadings.filter((r) => r.date <= today);
+  const days = read.length > 0 ? withGauge(reported, read, timeZone) : reported;
   fillDrying(days);
   return { days, today, todayIndex: daysBetween(start, today), afterGap, timeZone };
 }
@@ -140,36 +138,6 @@ function fromCache(cached: WeatherDay, hoursGone: number, timeZone: string): Day
   return isOver ? day : { ...day, forecast };
 }
 
-/** The gauge knows what fell until it was read. After that the weather service has the word. */
-function withGauge(day: DayWeather, reading: RainReading, timeZone: string): DayWeather {
-  const { date, et0Mm, fallenByHourMm: hours, forecast } = day;
-  const measured: DayWeather = {
-    date,
-    et0Mm,
-    rainMm: reading.mm,
-    fallenMm: reading.mm,
-    source: 'gauge',
-  };
-  // Without the hours there is no telling how much of a day's forecast is still to come.
-  if (!hours) return measured;
-  // A new reading is a new row, and an undo brings the old one back as it was made.
-  const readAt = hourOn(date, reading.createdAt, timeZone) ?? 24;
-  const [before, after] = [hours.slice(0, readAt), hours.slice(readAt)];
-  measured.fallenMm = reading.mm + total(after);
-  measured.rainMm = measured.fallenMm;
-  if (forecast) {
-    measured.forecast = forecast;
-    measured.rainMm += counted(forecast.rainMm, forecast.probPct);
-  }
-  // A gauge has no clock, so its rain takes the pattern that the weather service saw.
-  const seen = total(before);
-  if (seen > 0 || reading.mm === 0) {
-    const scale = seen > 0 ? reading.mm / seen : 0;
-    measured.fallenByHourMm = [...before.map((mm) => mm * scale), ...after];
-  }
-  return measured;
-}
-
 /** Days with no data dry at the average rate of the nearest known days. */
 function fillDrying(days: DayWeather[]): void {
   const known = days.map((d, i) => ({ i, et0: d.et0Mm })).filter((d) => !Number.isNaN(d.et0));
@@ -178,34 +146,4 @@ function fillDrying(days: DayWeather[]): void {
     const nearest = [...known].sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i)).slice(0, 7);
     day.et0Mm = nearest.reduce((sum, d) => sum + d.et0, 0) / Math.max(1, nearest.length);
   }
-}
-
-/**
- * A rain gauge emptied every few days holds one total for all of them. This shares it out over the
- * days since the last look, following the weather service's pattern of wet and dry days. The shares
- * add up to the total, to a tenth of a millimetre.
- */
-export function spreadGaugeTotal(input: {
-  totalMm: number;
-  /** First and last day the gauge was collecting. */
-  from: ISODate;
-  to: ISODate;
-  /** From a timeline made without the gauge. Only rain that has fallen counts. */
-  days: readonly Pick<DayWeather, 'date' | 'fallenMm'>[];
-}): { date: ISODate; mm: number }[] {
-  const { totalMm, from, to, days } = input;
-  const fallen = new Map(days.map((d) => [d.date, d.fallenMm]));
-  const count = Math.max(1, daysBetween(from, to) + 1);
-  const dates = Array.from({ length: count }, (_, i) => addDays(from, i));
-  const seen = total(dates.map((date) => fallen.get(date) ?? 0));
-  const tenths = (mm: number) => Math.round(mm * 10);
-  let soFar = 0;
-  let given = 0;
-  return dates.map((date) => {
-    // Rain the service missed altogether goes on the last day, when the user saw it.
-    soFar += seen > 0 ? (fallen.get(date) ?? 0) / seen : Number(date === dates.at(-1));
-    const share = tenths(totalMm * soFar) - given;
-    given += share;
-    return { date, mm: share / 10 };
-  });
 }

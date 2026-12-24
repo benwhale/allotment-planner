@@ -49,9 +49,10 @@ export function waterReasons(input: {
 
   const byTree = new Map<string, { kind: 'tree' | 'hedge'; mm: number }>();
   for (const i of indexes) {
-    for (const t of conditions[i]?.trees ?? []) {
-      const mm = (byTree.get(t.id)?.mm ?? 0) + t.mm * dayAt(i).supply;
-      byTree.set(t.id, { kind: t.kind, mm });
+    const { treeMm: wantedMm = 0, trees = [] } = conditions[i] ?? {};
+    const got = wantedMm > 0 ? dayAt(i).treeMm / wantedMm : 0;
+    for (const t of trees) {
+      byTree.set(t.id, { kind: t.kind, mm: (byTree.get(t.id)?.mm ?? 0) + t.mm * got });
     }
   }
   const allMm = [...byTree.values()].reduce((sum, t) => sum + t.mm, cropMm);

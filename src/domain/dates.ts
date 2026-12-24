@@ -1,5 +1,5 @@
 /** Arithmetic on 'YYYY-MM-DD' strings. Works in UTC, so clock changes never shift a day. */
-import type { ISODate, MonthDay } from './types';
+import type { DateWindow, ISODate, MonthDay } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -63,4 +63,22 @@ export function onYear(monthDay: MonthDay, year: number): ISODate {
 export function inYearlyWindow(date: ISODate, [from, to]: readonly [MonthDay, MonthDay]): boolean {
   const day = date.slice(5);
   return from <= to ? day >= from && day <= to : day >= from || day <= to;
+}
+
+/** So few days at either end of a window do not make it that month's. */
+const FEW_DAYS = 6;
+/** What runs for this long leaves no month out. */
+const ALL_YEAR_DAYS = 350;
+
+/** The months, from 1 to 12, that a seed packet would print for a window, if there is one. */
+export function monthsIn(window: DateWindow | undefined): number[] {
+  if (!window) return [];
+  const { from, to } = window;
+  const length = daysBetween(from, to);
+  if (length >= ALL_YEAR_DAYS) return Array.from({ length: 12 }, (_, i) => i + 1);
+  const margin = Math.min(FEW_DAYS, Math.floor(length / 2));
+  const last = monthOf(addDays(to, -margin));
+  const months = [monthOf(addDays(from, margin))];
+  while (months.at(-1) !== last) months.push(((months.at(-1) ?? last) % 12) + 1);
+  return months;
 }

@@ -1,6 +1,6 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog as Base } from '@base-ui/react/dialog';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Button } from './Button';
 
 // Backdrops are drawn even when a sheet is open underneath, which counts as a dialog itself.
@@ -24,11 +24,15 @@ export function Dialog({
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  // The first control can be far down, or the only one until the rest has loaded, and whatever has
+  // the focus is scrolled into view. So the dialog itself has it: it opens at its title, and no
+  // keyboard comes up over it.
+  const top = useRef<HTMLDivElement>(null);
   return (
     <Base.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Base.Portal>
         <Base.Backdrop forceRender className={backdrop} />
-        <Base.Popup className={popup}>
+        <Base.Popup ref={top} initialFocus={top} className={popup}>
           <Base.Title className="text-heading">{title}</Base.Title>
           <div>{children}</div>
           <div className="mt-2 flex flex-col gap-3">

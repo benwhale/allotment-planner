@@ -95,6 +95,28 @@ describe('what to leave out for now', () => {
     expect(after.tooSoon).toEqual([]);
   });
 
+  it('does not speak against the next of several sowings', () => {
+    const sowing = (from: string, over: Partial<Planting> = {}) =>
+      testPlanting(bed.id, 'carrot', 2026, { plan: { sowDirect: { from, to: from } }, ...over });
+    const sown = sowing('2026-05-05', { actual: { sowDirect: '2026-05-05' } });
+    const next = sowing('2026-06-01');
+    const on = (been: Planting[], toCome: Planting[]) =>
+      rotationOf(bed.id, { been, toCome }, { crops: testCrops }, '2026-05-06').waiting;
+    const carrots = [{ group: 'umbellifer', backIn: 2029 }];
+    expect(on([sown], [next])).toEqual([]);
+    expect(on([sown], [])).toEqual(carrots);
+    // One for a year when they can be back does not contradict it.
+    const later = testPlanting(bed.id, 'carrot', 2029, {
+      plan: { sowDirect: { from: '2029-05-05', to: '2029-05-05' } },
+    });
+    expect(on([sown], [later])).toEqual(carrots);
+    // One that comes too soon is spoken against.
+    const soon = testPlanting(bed.id, 'carrot', 2027, {
+      plan: { sowDirect: { from: '2027-05-05', to: '2027-05-05' } },
+    });
+    expect(on([sown], [soon])).toEqual(carrots);
+  });
+
   it('says nothing about a plan where nothing has grown', () => {
     const carrots = testPlanting(bed.id, 'carrot', 2026, {
       plan: { sowDirect: { from: '2026-05-05', to: '2026-05-19' } },

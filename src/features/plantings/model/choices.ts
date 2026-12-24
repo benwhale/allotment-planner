@@ -8,6 +8,7 @@ import {
   type SoilDisease,
 } from '@/domain/rotation';
 import { nextPlan, nextStart, type Start, seasonYearOf } from '@/domain/schedule';
+import { isForBeds } from '@/domain/spacing';
 import type { Crop, FrostDates, ISODate, Variety } from '@/domain/types';
 
 export { nextWindow } from '@/domain/schedule';
@@ -26,9 +27,6 @@ export interface OptionContext {
   history: BedHistory;
   diseases: readonly SoilDisease[];
 }
-
-/** Trees are placed on the plot itself, not in a bed. */
-export const isForBeds = (crop: Crop): boolean => crop.glyph !== 'tree';
 
 /** Crops that match a search, best first. With nothing typed, every crop by when it can start. */
 export function cropOptions(

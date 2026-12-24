@@ -20,15 +20,23 @@ export interface RootZone {
   spreadCm: number;
   /** Litres a day the plant uses per mm of reference evapotranspiration, in full leaf. */
   litresPerEt0: number;
-  /** Rain caught by the leaves, as a share, over ground within `interceptionCm` of the canopy. */
+  /** Share of the rain that the leaves keep off the ground under them, and the bare twigs alone. */
   interceptionFrac: number;
+  bareInterceptionFrac: number;
+  /** How far beyond the canopy rain is kept off. It fades in a straight line to nothing there. */
   interceptionCm: number;
   leafSeason: readonly [MonthDay, MonthDay];
   evergreen: boolean;
 }
 
-/** Vegetables root in the top half metre. The rest of a tree's water comes from deeper. */
-const SHARE_FROM_VEGETABLE_DEPTH = 0.6;
+/** How roots thin out with depth under temperate broadleaved trees (research 03 §3.1). */
+const ROOT_DEPTH_COEFFICIENT = 0.966;
+
+/**
+ * The share of a tree's roots that is above a depth, and so the share of its water that comes from
+ * there: 65% above 30 cm, 82% above 50 cm and 97% above a metre.
+ */
+export const rootsAbove = (depthCm: number): number => 1 - ROOT_DEPTH_COEFFICIENT ** depthCm;
 
 export function treeRoots(tree: Tree): RootZone {
   const d = treeDefaults(tree);
@@ -41,6 +49,7 @@ export function treeRoots(tree: Tree): RootZone {
     spreadCm: Math.max(0, d.rootFactor - 1) * tree.canopyRadiusCm,
     litresPerEt0: d.kc * squareMetres(area(shape)),
     interceptionFrac: d.interceptionFrac,
+    bareInterceptionFrac: 0,
     interceptionCm: 0,
     leafSeason: d.leafSeason,
     evergreen: tree.evergreen,
@@ -49,15 +58,19 @@ export function treeRoots(tree: Tree): RootZone {
 
 export function hedgeRoots(hedge: Area): RootZone {
   const d = hedgeDefaults(hedge);
+  const heightCm = hedge.heightCm ?? d.heightCm;
+  // For a long strip this is half its width.
+  const middleCm = area(hedge.shape) / perimeter(hedge.shape);
   return {
     kind: 'hedge',
     id: hedge.id,
     name: hedge.name ?? 'Hedge',
     shape: hedge.shape,
-    spreadCm: d.rootStripFactor * (hedge.heightCm ?? d.heightCm),
+    spreadCm: d.rootStripFactor * heightCm,
     litresPerEt0: d.kc * squareMetres(area(hedge.shape)),
     interceptionFrac: d.interceptionFrac,
-    interceptionCm: d.interceptionCm,
+    bareInterceptionFrac: hedge.evergreen ? d.interceptionFrac : d.bareInterceptionFrac,
+    interceptionCm: Math.max(0, heightCm - middleCm),
     leafSeason: d.leafSeason,
     evergreen: hedge.evergreen ?? false,
   };
@@ -71,21 +84,28 @@ export function rootZones(place: { trees: Tree[]; areas: Area[] }): RootZone[] {
   ];
 }
 
-/** How strongly a root zone draws on a point: 1 under the canopy, 0 beyond the roots. */
-export function rootWeight(zone: RootZone, p: Vec): number {
-  const d = distanceToShape(zone.shape, p);
+/** 1 under the canopy, fading in a straight line to 0 at `reachCm` beyond it. */
+function fading(shape: Shape, reachCm: number, p: Vec): number {
+  const d = distanceToShape(shape, p);
   if (d === 0) return 1;
-  return d >= zone.spreadCm ? 0 : 1 - d / zone.spreadCm;
+  return d >= reachCm ? 0 : 1 - d / reachCm;
 }
 
+/** How strongly a root zone draws on a point: 1 under the canopy, 0 beyond the roots. */
+export const rootWeight = (zone: RootZone, p: Vec): number => fading(zone.shape, zone.spreadCm, p);
+
+/** How much of what the canopy keeps off is kept off a point: 1 under it, 0 out in the open. */
+export const rainWeight = (zone: RootZone, p: Vec): number =>
+  fading(zone.shape, zone.interceptionCm, p);
+
 /**
- * Millimetres a day taken from vegetable depth at a point, per mm of reference evapotranspiration,
- * in full leaf. Summed over the whole zone this gives back the plant's demand.
+ * Millimetres a day taken from the soil at a point, per mm of reference evapotranspiration, in full
+ * leaf and from every depth. Summed over the whole zone this gives back the plant's demand. What
+ * comes from within reach of a crop is `rootsAbove` the depth of its roots.
  */
 export function uptakePerEt0(zone: RootZone, p: Vec): number {
   const weight = rootWeight(zone, p);
-  if (weight === 0) return 0;
-  return (weight * zone.litresPerEt0 * SHARE_FROM_VEGETABLE_DEPTH) / weightedAreaM2(zone);
+  return weight === 0 ? 0 : (weight * zone.litresPerEt0) / weightedAreaM2(zone);
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   dayOfYear,
   daysBetween,
   inYearlyWindow,
+  monthsIn,
   onYear,
 } from './dates';
 import { MonthDaySchema } from './types';
@@ -40,6 +41,14 @@ describe('dates', () => {
     expect(inYearlyWindow('2027-01-10', ['11-01', '02-28'])).toBe(true);
     expect(inYearlyWindow('2027-06-10', ['11-01', '02-28'])).toBe(false);
     expect(inYearlyWindow('2027-04-01', ['04-01', '07-31'])).toBe(true);
+  });
+
+  it('names the months of a window as a seed packet would, less a few days at either end', () => {
+    expect(monthsIn({ from: '2027-02-27', to: '2027-05-03' })).toEqual([3, 4]);
+    expect(monthsIn({ from: '2027-11-10', to: '2028-02-20' })).toEqual([11, 12, 1, 2]);
+    expect(monthsIn({ from: '2027-05-28', to: '2027-06-06' })).toEqual([6]);
+    expect(monthsIn({ from: '2027-05-20', to: '2028-06-10' })).toHaveLength(12);
+    expect(monthsIn(undefined)).toEqual([]);
   });
 
   it('validates month-days', () => {

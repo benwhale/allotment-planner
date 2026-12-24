@@ -100,6 +100,24 @@ test.describe('a slow save moves nothing once the user has', () => {
   });
 });
 
+test('a form opens at its top, and afterwards the sheet is where it was', async ({ page }) => {
+  await openPlot(page);
+  await openBed(page);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await sheetAtRest(page);
+  const place = () =>
+    sheet(page).evaluate((el) => Math.round(el.lastElementChild?.scrollTop ?? -1));
+  await sheet(page).evaluate((el) => el.lastElementChild?.scrollTo(0, 120));
+  await expect.poll(place).toBe(120);
+  const button = page.getByRole('button', { name: 'Example note', exact: true });
+  await button.evaluate((el: HTMLElement) => el.click());
+  await expect(field(page)).toBeVisible();
+  expect(await place()).toBe(0);
+  await page.goBack();
+  await expect(field(page)).toBeHidden();
+  await expect.poll(place).toBe(120);
+});
+
 test('deleting what the sheet is about closes it and leaves no trace', async ({ page }) => {
   await openPlot(page);
   const count = await beds(page).count();

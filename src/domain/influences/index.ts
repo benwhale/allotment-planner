@@ -4,13 +4,27 @@
  */
 import { areaShade, structureShade } from '../../data/tables/shade';
 import { monthOf } from '../dates';
-import { bounds, contains, distanceToShape, samplePoints, type Vec } from '../geometry';
+import { bounds, contains, samplePoints, type Vec } from '../geometry';
 import type { Area, Bed, Cover, ISODate, MonthDay, Plot, Structure, Tree } from '../types';
 import { outlined, stretchesOver } from './ray';
-import { leafFactor, type RootZone, rootZones, uptakePerEt0 } from './roots';
+import {
+  leafFactor,
+  type RootZone,
+  rainWeight,
+  rootsAbove,
+  rootZones,
+  uptakePerEt0,
+} from './roots';
 import { near, obstacles, sunDay, towards } from './sun';
 
-export { leafFactor, type RootZone, rootWeight, rootZones, uptakePerEt0 } from './roots';
+export {
+  leafFactor,
+  type RootZone,
+  rootsAbove,
+  rootWeight,
+  rootZones,
+  uptakePerEt0,
+} from './roots';
 export {
   DEFAULT_LATITUDE,
   type Obstacle,
@@ -35,10 +49,14 @@ export interface RootSource {
   kind: 'tree' | 'hedge';
   id: string;
   name: string;
-  /** Millimetres a day taken from the bed, per mm of reference evapotranspiration, in full leaf. */
+  /**
+   * Millimetres a day taken from under the bed, per mm of reference evapotranspiration, in full leaf
+   * and from every depth.
+   */
   uptakePerEt0: number;
-  /** Share of rain caught before it reaches the bed, in full leaf. */
+  /** Share of rain caught before it reaches the bed, in full leaf and without leaves. */
   interceptionFrac: number;
+  bareInterceptionFrac: number;
   leafSeason: readonly [MonthDay, MonthDay];
   evergreen: boolean;
 }
@@ -72,15 +90,19 @@ export function influencesOnBed(bed: Pick<Bed, 'shape'>, around: Surroundings): 
 
   const roots = rootZones(around)
     .filter((zone) => reaches(zone, bed))
-    .map((zone) => ({
-      kind: zone.kind,
-      id: zone.id,
-      name: zone.name,
-      uptakePerEt0: mean((p) => uptakePerEt0(zone, p)),
-      interceptionFrac: zone.interceptionFrac * mean((p) => Number(isUnderLeaves(zone, p))),
-      leafSeason: zone.leafSeason,
-      evergreen: zone.evergreen,
-    }))
+    .map((zone) => {
+      const underLeaves = mean((p) => rainWeight(zone, p));
+      return {
+        kind: zone.kind,
+        id: zone.id,
+        name: zone.name,
+        uptakePerEt0: mean((p) => uptakePerEt0(zone, p)),
+        interceptionFrac: zone.interceptionFrac * underLeaves,
+        bareInterceptionFrac: zone.bareInterceptionFrac * underLeaves,
+        leafSeason: zone.leafSeason,
+        evergreen: zone.evergreen,
+      };
+    })
     .filter((source) => source.uptakePerEt0 > 0.001 || source.interceptionFrac > 0.001);
 
   return {
@@ -92,7 +114,7 @@ export function influencesOnBed(bed: Pick<Bed, 'shape'>, around: Surroundings): 
 }
 
 export interface InfluenceOnDate {
-  /** Summed over all sources, mm a day per mm of reference evapotranspiration. */
+  /** Summed over all sources, mm a day per mm of reference evapotranspiration, from every depth. */
   uptakePerEt0: number;
   /** Share of rain that never reaches the bed. A roof on the map is separate. */
   rainLostFrac: number;
@@ -100,15 +122,15 @@ export interface InfluenceOnDate {
   bySource: { kind: 'tree' | 'hedge'; id: string; uptakePerEt0: number }[];
 }
 
-/** The influences on one day: bare trees in winter neither drink nor catch rain. */
+/** The influences on one day. In winter bare trees do not drink, but a bare hedge still catches rain. */
 export function influenceOn(influences: BedInfluences, date: ISODate): InfluenceOnDate {
   let rainKept = 1 - influences.rainShadowFrac;
   let total = 0;
   const bySource: InfluenceOnDate['bySource'] = [];
   for (const source of influences.roots) {
     const leaf = leafFactor(source, date);
+    rainKept *= 1 - source.interceptionFrac * leaf - source.bareInterceptionFrac * (1 - leaf);
     if (leaf === 0) continue;
-    rainKept *= 1 - source.interceptionFrac * leaf;
     total += source.uptakePerEt0 * leaf;
     bySource.push({ kind: source.kind, id: source.id, uptakePerEt0: source.uptakePerEt0 * leaf });
   }
@@ -120,9 +142,13 @@ export function influenceOn(influences: BedInfluences, date: ISODate): Influence
   };
 }
 
+/** The depth to which a usual vegetable roots. */
+const CROP_ROOTS_CM = 50;
+
 /**
- * Beds a tree or hedge drinks from, most affected first: its share of all the water that goes when
- * the bed is full of growing crops and the tree is in full leaf.
+ * Beds a tree or hedge drinks from, most affected first: its share of all the water that goes from
+ * the top half metre when the bed is full of growing crops and the tree is in full leaf. Its roots
+ * can reach a bed that is not in the list, because less than 1% is not worth a mention.
  */
 export function bedsDrawnOnBy(
   sourceId: string,
@@ -136,7 +162,7 @@ export function bedsDrawnOnBy(
     .map((bed) => {
       const points = samplePoints(bed.shape, ROOT_CELLS);
       const total = points.reduce((sum, p) => sum + uptakePerEt0(zone, p), 0);
-      const uptake = total / Math.max(1, points.length);
+      const uptake = (rootsAbove(CROP_ROOTS_CM) * total) / Math.max(1, points.length);
       // A full crop uses about as much as the reference grass: 1 mm per mm of ET0.
       return { bedId: bed.id, sharePct: (100 * uptake) / (1 + uptake) };
     })
@@ -149,10 +175,6 @@ function reaches(zone: RootZone, bed: Pick<Bed, 'shape'>): boolean {
   const b = bounds(bed.shape);
   const s = Math.max(zone.spreadCm, zone.interceptionCm);
   return a.x - s < b.x + b.w && a.x + a.w + s > b.x && a.y - s < b.y + b.h && a.y + a.h + s > b.y;
-}
-
-function isUnderLeaves(zone: RootZone, p: Vec): boolean {
-  return distanceToShape(zone.shape, p) <= zone.interceptionCm;
 }
 
 /** Rain comes with the south-westerly wind, so walls keep it off the ground to their north-east. */

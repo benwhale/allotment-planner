@@ -1,7 +1,10 @@
 /** Who is where in a bed, and when: free space on a day, and how it changes over the year. */
 import { addDays } from '../dates';
 import { area, freeArea, intersectionArea, largestFreeRect, localBedShape } from '../geometry';
-import type { Bed, DateWindow, ISODate, Rect, Shape } from '../types';
+import type { Bed, Crop, DateWindow, ISODate, Rect, Shape } from '../types';
+
+/** Trees stand on the plot itself, so they take no ground in a bed. */
+export const isForBeds = (crop: Pick<Crop, 'glyph'>): boolean => crop.glyph !== 'tree';
 
 /** A planting's place in its bed over time. `schedule.groundPeriod` gives the dates. */
 export interface Occupant {
