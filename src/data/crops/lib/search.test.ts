@@ -21,10 +21,10 @@ describe('crop search', () => {
   });
 
   it('matches part of a word and words in any order', () => {
-    expect(find('pars')).toEqual(['parsnip']);
+    expect(find('pars').slice(0, 2).sort()).toEqual(['parsley', 'parsnip']);
     expect(find('bean broad')[0]).toBe('broad-bean');
     expect(find('beans')).toEqual(expect.arrayContaining(['broad-bean', 'runner-bean']));
-    expect(find('lettuce')).toHaveLength(2);
+    expect(find('lettuce').slice(0, 2).sort()).toEqual(['lettuce-hearting', 'lettuce-loose-leaf']);
   });
 
   it('finds a variety and says which one', () => {
@@ -71,8 +71,9 @@ describe('crop search', () => {
   });
 
   it("puts a crop's own name above other matches", () => {
-    // 'Victoria' is a plum, a rhubarb and a rocket, and 'pea' starts 'Pearl', a parsnip.
-    expect(find('victoria').sort()).toEqual(['plum', 'rhubarb', 'rocket']);
+    // 'Victoria' names several varieties, and 'pea' starts 'Pearl', a parsnip.
+    expect(find('victoria')).toEqual(expect.arrayContaining(['plum', 'rhubarb']));
+    expect(find('pea')[0]).toBe('pea');
     expect(find('apple')[0]).toBe('apple');
     expect(searchCrops(builtInCrops, 'apple')[0]?.variety).toBeUndefined();
   });

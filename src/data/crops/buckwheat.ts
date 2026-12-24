@@ -1,0 +1,76 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'buckwheat',
+  name: 'Buckwheat',
+  aliases: ['buck wheat'],
+  binomial: 'Fagopyrum esculentum',
+  family: 'polygonaceae',
+  rotationGroup: 'green-manure',
+  category: 'green-manure',
+  lifecycle: 'annual',
+  hardiness: 'tender',
+  glyph: 'green-manure',
+  colour: '#D8A7A0',
+  methods: [
+    {
+      id: 'direct-sow',
+      label: 'Sow in a gap',
+      anchor: 'last-frost',
+      sowWeeks: [1, 14],
+      depthCm: 2,
+      germinationDays: [5, 14],
+      lastSowDate: '08-25',
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [56, 84],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'once',
+    durationDays: 21,
+    endsWith: ['frost'],
+    readyWhen: 'In full leaf with the first white flowers. Do not let it set seed.',
+  },
+  spacing: {
+    inRowCm: 5,
+    betweenRowCm: 15,
+  },
+  height: {
+    cm: 80,
+    needsSupport: false,
+  },
+  spreadCm: 15,
+  water: {
+    need: 'low',
+    kc: [0.5, 1, 0.9],
+    stageDays: [15, 20, 25, 5],
+    rootDepthCm: 40,
+    depletionP: 0.5,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [5, 7],
+  sun: 'full',
+  goodAfter: [],
+  goodBefore: ['brassica', 'legume', 'garlic'],
+  problems: [],
+  protection: [],
+  care: [
+    {
+      name: 'Cut down and dig in',
+      afterStage: 'firstHarvest',
+      offsetDays: 0,
+      note: 'While it is flowering, and at least two weeks before you sow or plant.',
+    },
+  ],
+  varieties: [],
+  notes:
+    'For summer gaps on poor or acid soil. Hoverflies and bees love the flowers. The first frost finishes it.',
+  sources: [
+    'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.kingsseeds.com/80506-Buckwheat-pack-for-15-sqm',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

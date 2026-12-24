@@ -1,0 +1,100 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'winter-tares',
+  name: 'Winter tares',
+  aliases: ['common vetch', 'vetch', 'vetches', 'tares'],
+  binomial: 'Vicia sativa',
+  family: 'fabaceae',
+  rotationGroup: 'green-manure',
+  category: 'green-manure',
+  lifecycle: 'annual',
+  hardiness: 'hardy',
+  glyph: 'green-manure',
+  colour: '#7E9A57',
+  methods: [
+    {
+      id: 'autumn-direct-sow',
+      label: 'Sow in late summer to stand over winter',
+      anchor: 'fixed',
+      sowDates: ['07-15', '09-25'],
+      depthCm: 2,
+      germinationDays: [7, 18],
+      pace: 'calendar',
+      frostShift: 'none',
+      harvestDates: ['03-10', '04-30'],
+    },
+    {
+      id: 'direct-sow',
+      label: 'Sow in a gap',
+      anchor: 'last-frost',
+      sowWeeks: [-8, 11],
+      depthCm: 2,
+      germinationDays: [5, 14],
+      lastSowDate: '08-07',
+      frostShift: 'with-frost',
+      daysToMaturity: [63, 90],
+    },
+  ],
+  daysToMaturity: [63, 90],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'once',
+    durationDays: 28,
+    readyWhen: 'A thick tangle with the first flowers showing.',
+  },
+  spacing: {
+    inRowCm: 7,
+    betweenRowCm: 15,
+  },
+  height: {
+    cm: 50,
+    needsSupport: false,
+  },
+  spreadCm: 25,
+  water: {
+    need: 'low',
+    kc: [0.5, 1, 0.95],
+    stageDays: [20, 25, 25, 5],
+    rootDepthCm: 50,
+    depletionP: 0.5,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: ['brassica', 'solanaceae', 'sweetcorn'],
+  goodBefore: ['brassica', 'cucurbit', 'sweetcorn'],
+  problems: [
+    {
+      problemId: 'pigeons',
+      severity: 2,
+    },
+    {
+      problemId: 'slugs-and-snails',
+      severity: 1,
+    },
+    {
+      problemId: 'pea-and-bean-weevil',
+      severity: 1,
+    },
+  ],
+  protection: [],
+  care: [
+    {
+      name: 'Cut down and dig in',
+      afterStage: 'firstHarvest',
+      offsetDays: 0,
+      note: 'Chop it with a spade or shears first, then wait three to four weeks before you sow. Transplants can go in sooner.',
+    },
+  ],
+  varieties: [],
+  notes:
+    'Hardy, leafy and good on heavy soil. It feeds the soil with nitrogen and smothers weeds. Count it with the peas and beans in your rotation. It can slow small seeds sown soon after.',
+  sources: [
+    'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.kingsseeds.com/80524-Winter-Tares-pack-for-10-sqm',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

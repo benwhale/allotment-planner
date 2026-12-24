@@ -1,0 +1,178 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'parsley',
+  name: 'Parsley',
+  aliases: [
+    'curly parsley',
+    'flat-leaved parsley',
+    'flat leaf parsley',
+    'italian parsley',
+    'french parsley',
+  ],
+  binomial: 'Petroselinum crispum',
+  family: 'apiaceae',
+  rotationGroup: 'umbellifer',
+  category: 'herb',
+  lifecycle: 'biennial',
+  hardiness: 'hardy',
+  glyph: 'herb',
+  colour: '#4E9A52',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-13, 0],
+      depthCm: 1,
+      germinationDays: [14, 35],
+      weeksToTransplant: 8,
+      hardenOffDays: 7,
+      plantOutWeeks: [-5, 8],
+      lastPlantDate: '09-15',
+      holdDaysMax: 21,
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'direct-sow',
+      label: 'Sow in the ground',
+      anchor: 'last-frost',
+      sowWeeks: [-6, 11],
+      depthCm: 1,
+      germinationDays: [18, 42],
+      minSoilTempC: 10,
+      lastSowDate: '08-07',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'plants',
+      label: 'Buy young plants',
+      anchor: 'last-frost',
+      sowWeeks: [-4, 12],
+      lastPlantDate: '09-15',
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [84, 105],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'cut-and-come-again',
+    durationDays: 240,
+    pickEveryDays: 14,
+    keepsDays: 21,
+    endsWith: ['bolting'],
+    readyWhen:
+      'The plant has at least eight good stems. Cut the outer ones at the base and leave the middle to grow on.',
+  },
+  spacing: {
+    inRowCm: 20,
+    betweenRowCm: 25,
+    blockCm: 20,
+  },
+  height: {
+    cm: 35,
+    needsSupport: false,
+  },
+  spreadCm: 25,
+  water: {
+    need: 'medium',
+    kc: [0.6, 1, 0.95],
+    stageDays: [35, 40, 120, 60],
+    rootDepthCm: 40,
+    depletionP: 0.35,
+    criticalStages: ['dry spells, which bring on yellow leaves'],
+  },
+  feed: 'moderate',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: ['legume', 'brassica'],
+  goodBefore: ['legume', 'spring-onion'],
+  problems: [
+    {
+      problemId: 'carrot-fly',
+      severity: 2,
+    },
+    {
+      problemId: 'celery-leaf-miner',
+      severity: 1,
+    },
+    {
+      problemId: 'slugs-and-snails',
+      severity: 1,
+    },
+    {
+      problemId: 'aphids',
+      severity: 1,
+    },
+  ],
+  protection: [
+    {
+      type: 'cloche',
+      why: 'Keeps leaves clean and growing through winter',
+    },
+  ],
+  care: [],
+  milestones: [
+    {
+      key: 'true-leaves',
+      label: 'First leaves with a parsley shape',
+      daysToFirstHarvest: [45, 60],
+    },
+    {
+      key: 'bolting',
+      label: 'A tall flower stalk forming',
+      daysToFirstHarvest: [0, 0],
+      note: 'It has reached its second spring. Use what is left and sow again.',
+    },
+  ],
+  seedLifeYears: [1, 2],
+  varieties: [
+    {
+      id: 'moss-curled',
+      name: 'Moss Curled',
+      type: 'Curly',
+      agm: true,
+    },
+    {
+      id: 'envy',
+      name: 'Envy',
+      type: 'Curly',
+      agm: true,
+    },
+    {
+      id: 'bravour',
+      name: 'Bravour',
+      type: 'Curly',
+      agm: true,
+    },
+    {
+      id: 'titan',
+      name: 'Titan',
+      type: 'Flat-leaved',
+      agm: true,
+      notes: 'Small leaves with a strong flavour.',
+    },
+    {
+      id: 'italian-giant',
+      name: 'Italian Giant',
+      type: 'Flat-leaved',
+      overrides: {
+        height: {
+          cm: 50,
+          needsSupport: false,
+        },
+      },
+      notes: 'Big leaves on thick stems.',
+    },
+  ],
+  notes:
+    'Slow to come up, so be patient and keep the row moist for up to six weeks. One sowing in spring and one in July keep you in parsley nearly all year. Happy in part shade.',
+  sources: [
+    'https://www.rhs.org.uk/herbs/parsley/grow-your-own',
+    'https://www.kingsseeds.com/13304-Parsley-Moss-Curled',
+    'https://www.kingsseeds.com/80235-Parsley-Italian-Giant',
+    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

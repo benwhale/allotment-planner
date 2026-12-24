@@ -14,6 +14,8 @@ export interface Grown {
   firstHarvest: DateWindow;
   /** The first harvest of an early start to the last harvest of a late one. */
   harvest: DateWindow;
+  /** When picking ends, from an early start to a late one. */
+  lastHarvest: DateWindow;
 }
 
 /** A crop grown one way through one season. */
@@ -23,11 +25,13 @@ export function grow(choice: CropChoice, frost: FrostDates): Grown {
   const start = plan[stage];
   const firstHarvest = plan.firstHarvest ?? plan.clear;
   if (!start || !firstHarvest) throw new Error(`${choice.crop.id} never crops`);
+  const lastHarvest = plan.lastHarvest ?? firstHarvest;
   return {
     start,
     plantOut: stage === 'plantOut' ? undefined : plan.plantOut,
     firstHarvest,
-    harvest: { from: firstHarvest.from, to: (plan.lastHarvest ?? firstHarvest).to },
+    harvest: { from: firstHarvest.from, to: lastHarvest.to },
+    lastHarvest,
   };
 }
 
@@ -38,12 +42,8 @@ export function careDates(
 ): { name: string; when: DateWindow }[] {
   return crop.care.flatMap(({ name, afterStage, offsetDays }) => {
     if (afterStage === 'sowDirect' && firstStage(method) !== 'sowDirect') return [];
-    const anchor =
-      afterStage === 'firstHarvest'
-        ? grown.firstHarvest
-        : afterStage === 'plantOut'
-          ? (grown.plantOut ?? grown.start)
-          : grown.start;
+    const { start, plantOut = start, firstHarvest, lastHarvest } = grown;
+    const anchor = { plantOut, firstHarvest, lastHarvest }[afterStage as string] ?? start;
     const when = { from: addDays(anchor.from, offsetDays), to: addDays(anchor.to, offsetDays) };
     return [{ name, when }];
   });

@@ -147,6 +147,11 @@ describe('crop library', () => {
         problemsGrowing(frost, (r, choice) =>
           careDates(choice, r).flatMap(({ name, when }) => {
             // Chitting and soil jobs come a few weeks before the first stage. Nothing else does.
+            // Clearing up comes in the two weeks after the last.
+            const tidy = choice.crop.care.some(
+              (c) => c.name === name && c.afterStage === 'lastHarvest' && c.offsetDays <= 14,
+            );
+            if (tidy) return [];
             const end = lifted(choice.crop) ? r.firstHarvest : r.harvest;
             return [
               daysBetween(when.from, r.start.from) > 42 && `"${name}" falls on ${when.from}`,

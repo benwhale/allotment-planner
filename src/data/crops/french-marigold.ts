@@ -1,0 +1,130 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'french-marigold',
+  name: 'French marigold',
+  aliases: ['marigold', 'marigolds', 'tagetes', 'african marigold', 'companion marigold'],
+  binomial: 'Tagetes patula',
+  family: 'asteraceae',
+  rotationGroup: 'flexible',
+  category: 'flower',
+  lifecycle: 'annual',
+  hardiness: 'half-hardy',
+  glyph: 'flower',
+  colour: '#E0691C',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-11, -2],
+      depthCm: 0.3,
+      germinationDays: [7, 21],
+      weeksToTransplant: 8,
+      hardenOffDays: 14,
+      plantOutWeeks: [0.5, 5],
+      holdDaysMax: 14,
+      frostShift: 'with-frost',
+      daysToMaturity: [84, 105],
+    },
+    {
+      id: 'plants',
+      label: 'Buy young plants',
+      anchor: 'last-frost',
+      sowWeeks: [0.5, 7],
+      hardenOffDays: 7,
+      frostShift: 'with-frost',
+      daysToMaturity: [14, 28],
+    },
+  ],
+  daysToMaturity: [77, 100],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'pick-over',
+    durationDays: 105,
+    pickEveryDays: 7,
+    keepsDays: 14,
+    endsWith: ['frost'],
+    readyWhen: 'Nothing to pick: it is in flower and at work. Take off dead heads each week.',
+  },
+  spacing: {
+    inRowCm: 25,
+    betweenRowCm: 30,
+  },
+  height: {
+    cm: 25,
+    needsSupport: false,
+  },
+  spreadCm: 25,
+  water: {
+    need: 'low',
+    kc: [0.5, 1, 0.9],
+    stageDays: [25, 30, 70, 15],
+    rootDepthCm: 30,
+    depletionP: 0.45,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: [],
+  goodBefore: [],
+  problems: [
+    {
+      problemId: 'slugs-and-snails',
+      severity: 3,
+    },
+    {
+      problemId: 'grey-mould',
+      severity: 1,
+    },
+  ],
+  protection: [],
+  care: [
+    {
+      name: 'Take off dead flowers',
+      afterStage: 'firstHarvest',
+      offsetDays: 21,
+      note: 'Every week, for flowers until the frost.',
+    },
+  ],
+  milestones: [
+    {
+      key: 'heading',
+      label: 'First flower buds',
+      daysToFirstHarvest: [10, 18],
+    },
+  ],
+  seedLifeYears: [2, 4],
+  varieties: [
+    {
+      id: 'naughty-marietta',
+      name: 'Naughty Marietta',
+      type: 'Single, yellow and maroon',
+    },
+    {
+      id: 'safari-tangerine',
+      name: 'Safari Tangerine',
+      type: 'Double, orange',
+    },
+    {
+      id: 'boy-o-boy',
+      name: 'Boy O Boy',
+      type: 'Double, mixed',
+    },
+    {
+      id: 'tangerine-gem',
+      name: 'Tangerine Gem',
+      type: 'Tiny flowers, edible',
+    },
+  ],
+  notes:
+    'A favourite between tomatoes. Trials have shown its scent can hold greenhouse whitefly back from tomatoes if it is there from the start, but it will not cure an attack.',
+  sources: [
+    'https://www.kingsseeds.com/67617-Marigold-Naughty-Marietta',
+    'https://www.kingsseeds.com/67627-Marigold-Safari-Tangerine',
+    'https://doi.org/10.1371/journal.pone.0213071',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;
