@@ -171,7 +171,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **PR cuts**
 1. The 15 worked crops from research 02 §10.3 plus rhubarb, apple and plum, the schema test, and the calendar snapshot test (each crop resolved for a sample safe-last-frost date, printed as a table).
 2. The remaining crops from the 103-crop list in research 02 §10.2, in batches by family, each with at least two or three well-known UK varieties where they differ meaningfully (earliness, type, resistance). Include the owner's current ones: parsnip 'Gladiator', leek 'Musselburgh', purple sprouting broccoli 'Claret'.
-3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date (fields in 03 §4.5). Numbers marked ‡ in the research are `unreviewed`.
+3. Growth and harvest data from research 10 §2 for every crop where a visible stage helps predict harvest (at least the legumes, alliums, potatoes, tomatoes, cucurbits, sweetcorn, brassicas that head or sprout, strawberries and tree fruit): `milestones` with their countdowns, `harvest.readyWhen` as a ten-second test, harvest style and usual run, what ends it, pick-over rhythm, how long it keeps once ready, `thermal` where a sourced figure exists, each method's `pace`, how long a transplant can be held and its latest worthwhile planting date, and `observeHeight` for the crops that 02 §4.9 names, peas and mangetout included, which do not have it yet (fields in 03 §4.5). Numbers marked ‡ in the research are `unreviewed`.
 3a. Seed life for every crop that is grown from seed (`seedLifeYears`, 03 §4.5), from the seed-life table in research 09 §3.1 and the sources named in each crop file. A crop without a sourced figure leaves it out. U10 depends on it.
 4. Problems (about 30: the pests, diseases and disorders in research 02 §6) and the catalogue UI: search, family filter, crop page with calendar bar, spacing, water and feed needs, problems, varieties, sources; custom crop and custom variety forms. The seed box is package U10; the catalogue only has its "Seed box" filter and the "Add to seed box" action (02 §4.8).
 
@@ -328,7 +328,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
 - With a bed that has no history, the draft shows the note and the link to add last year's crops.
 - Reloading the page keeps the list, the locks and the arrangement that was showing.
-- After "Use for some beds", opening the draft again shows the accepted crops as in the plan and proposes only the rest. Deleting an accepted planting brings its crop back into the draft.
+- After "Use for some beds", opening the draft again shows the accepted crops as in the plan and proposes only the rest. Deleting an accepted planting brings its crop back into the draft, as long as it can still be sown.
 - Screenshots at 390 px: the list, the draft (map and cards), the placement sheet with Move open, and "Did not fit".
 
 ---
@@ -360,7 +360,8 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps whatever the owner locked, moved or resized.
 - The same input gives the same output. Nine beds and 25 items finish within the evaluation budget. The test counts evaluations and not time; the PR reports the time, which should be under 300 ms.
 - Every planting from `acceptDraft` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned.
-- Drafting again after some placements were accepted, with their plantings in the input and their ids in `planted`, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again. Both hold for a succession that is drafted in January and again in May.
+- Drafting again after some placements were accepted, with their plantings in the input and their ids in `planted`, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again while it can still be sown. Both hold for a succession that is drafted in January and again in May.
+- A crop with `succession` that is added late still gets its sowings for as long as it can be sown, such as spinach outdoors on 10 July. Without such a day left it is in `unplaced`.
 
 **Acceptance for single-bed suggestions and gaps**
 
@@ -425,7 +426,7 @@ Later (Release 2): quantities to buy worked out from plant counts and seeds per 
 
 **Acceptance**
 - With today set in December, a parsnip packet from this year is "Replace", with the reason that parsnip seed rarely keeps beyond a year, and a tomato packet of the same year is "Good". No state or sentence says "dead" or "expired", and every estimate says "about".
-- Sets, tubers and cloves are good for one planting season. In December, seed potatoes from this year are "Replace" and never "Test first", and those that "Bought it" adds are "Good". Garlic that "Bought it" added in September or in January is "Good" in February and "Replace" in April.
+- Sets, tubers and cloves are good for one planting season. In December, seed potatoes from this year are "Replace" and never "Test first", and new ones are "Good". Garlic that was new in September or in January is "Good" in February and "Replace" in late April. It makes no difference whether a packet was added by hand or with "Bought it". Onion sets that were planned with no packet in the box are added as sets.
 - With the fixture location's frost dates and today set to 1 March, broad beans and leeks in the box appear under "Sow now" with a method and a closing date, and French beans under "Later this year". A packet marked Empty appears in neither.
 - A planned crop with no packet, an empty packet, an over-age packet and a packet past its sow-by date each appear once in Replace with the right reason. "Bought it" removes the line and adds a packet dated for the crop's next sowing (in December, parsnips for next year), and Undo reverses both.
 - Logging a sowing that used a packet asks the amount question once. An answer updates the packet. Skipping changes nothing.
