@@ -1,0 +1,98 @@
+/* The map's own look. Colours come from src/ui/tokens.css only. */
+
+/* The same order as Tailwind's, so that a utility class on the map wins over what is here. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* `clip`, not `hidden`: a browser may still scroll a hidden overflow to reach the focus. */
+  .map-root {
+    position: relative;
+    overflow: clip;
+    background: var(--parchment);
+    isolation: isolate;
+  }
+
+  .map-surface {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+
+  .map-surface:active {
+    cursor: grabbing;
+  }
+
+  .map-surface:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .map-paper {
+    position: absolute;
+    transform-origin: 0 0;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .map-paper svg {
+    display: block;
+  }
+
+  .map-label {
+    fill: var(--map-label);
+    stroke: var(--map-label-halo);
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    text-anchor: middle;
+    dominant-baseline: central;
+    /* Otherwise every change of scale makes the browser lay out all the text again. */
+    text-rendering: geometricPrecision;
+  }
+
+  /* Every thing on the map has a shape here for screen readers, which cannot be seen. */
+  .map-target {
+    fill: none;
+    outline: none;
+  }
+
+  /* What is selected or has the keyboard's focus gets a line around another one, so that it shows
+     on every ground. The lines are as wide on screen at every zoom. */
+  .map-selection,
+  .map-selection-halo,
+  .map-target:focus-visible > * {
+    fill: none;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .map-selection-halo {
+    stroke: var(--map-label-halo);
+    stroke-width: 6px;
+  }
+
+  .map-selection {
+    stroke: var(--map-selection);
+    stroke-width: 3px;
+  }
+
+  .map-target:focus-visible .map-focus-halo {
+    stroke: var(--surface);
+    stroke-width: 8px;
+  }
+
+  .map-target:focus-visible .map-focus {
+    stroke: var(--water);
+    stroke-width: 4px;
+  }
+
+  .map-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+}
