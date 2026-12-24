@@ -38,7 +38,7 @@ export const rootstocks = {
   plum: {
     Pixy: tree(175),
     'VVA-1': tree(175),
-    Wavit: tree(175),
+    Wavit: tree(200),
     'St Julien A': tree(220),
     Brompton: tree(350),
   },

@@ -296,35 +296,36 @@ Each +1% organic matter adds very roughly 10–15 mm/m ⚠️ — a "well manure
 
 ### 3.1 Evidence
 
-Read on 24 December 2026, unless marked ⚠️.
+The studies linked here were read on 24 December 2026, most of them as abstracts. ⚠️ marks what no source gives.
 
 **How far roots go**
 
-- **Against the crown.** Excavated roots reached 1.7 times the crown's radius in green ash and more than 3 times in poplar and red maple ([Forestry Commission Information Note 78](https://cdn.forestresearch.gov.uk/2005/11/fcin078.pdf)). A review of open-grown trees found 2.9 times on average, between 1.7 and 3.8 by species ([Day and others 2010](https://auf.isa-arbor.com/content/36/4/149)). It also found that height is a poor guide to root spread and that trunk diameter is the best one: about 38 cm of root for each centimetre, levelling off at 25 to 30 cm.
-- **Dwarf apples stay closer.** On M9, 80% of the roots were within 1.2 m of the trunk ([ISHS Acta Horticulturae 1261](https://ishs.org/ishs-article/1261_16/), abstract, from the horticulture notes and not read again).
+- **Against the crown.** One study dug out young nursery trees. Their roots reached 2.9 times as far as the crown on average, from 1.7 times in green ash to 3.8 times in southern magnolia (Gilman 1988, in the review by [Day and others 2010](https://auf.isa-arbor.com/content/36/4/149)). The [Forestry Commission's Information Note 78](https://cdn.forestresearch.gov.uk/2005/11/fcin078.pdf) quotes the same trees. I found nothing like it for grown fruit trees. The review warns that the crown is a poor guide unless it has been worked out for the species. Trunk diameter is the best one: about 38 cm of root for each centimetre, levelling off at 25 to 30 cm.
+- **Dwarf apples stay closer.** On M9, 80% of the roots were in the top 70 cm and within a width of 1.2 m ([Acta Horticulturae 1261](https://doi.org/10.17660/ActaHortic.2019.1261.16), abstract).
 
 **How deep they are**
 
 - 80 to 90% of a tree's roots are in the top 60 cm, and 90 to 99% in the top metre (Information Note 78). That is where vegetables root too.
-- [Jackson and others 1996](https://jacksonlab.stanford.edu/sites/g/files/sbiybj20871/files/media/file/oecol96c.pdf), table 1, fits one curve to the roots of temperate broadleaved woods: the share above a depth of `d` cm is `1 − 0.966^d`. That gives 65% above 30 cm, 82% above 50 cm, 87% above 60 cm and 97% above a metre, which agrees with the Forestry Commission's ranges.
+- [Jackson and others 1996](https://jacksonlab.stanford.edu/sites/g/files/sbiybj20871/files/media/file/oecol96c.pdf), table 1, fits one curve to the roots of temperate broadleaved woods: the share above a depth of `d` cm is `1 − 0.966^d`. That gives 65% above 30 cm, 75% above 40 cm, 82% above 50 cm, 87% above 60 cm and 97% above a metre, which agrees with the Forestry Commission's ranges.
+- Water comes from where the roots are. In wet ground a grown apple tree took 70% of its water from the top 40 cm, which held about 70% of its fine roots ([Green and Clothier 1999](https://doi.org/10.1023/A:1004368906698), abstract).
 - On a farm near Exeter, soil 2 m from apple trees on MM111 and MM106 held 18.6% water in May, against 20.5% in the middle of the alley. Most of the difference was at 20 to 50 cm and little in the top 20 ([Judson and others 2025](https://doi.org/10.1016/j.catena.2025.109439)). So a deep-rooted crop loses more to a tree than a lettuce does.
 
 **How much they drink**
 
 - **FAO-56 Kc** for apples (✅ Table 12): 0.95 mid-season with bare ground, 1.20 with grass underneath; 0.45–0.50 at leaf-out; root depth 1–2 m, p = 0.5.
-- An Australian lysimeter-type study found mature apple trees using about **70 L/day in midsummer**, falling to ~20 L/day in autumn. Young (4-year) dwarf Braeburn trees used 1.8–5 L/day in a German sap-flow study. A South African trial showed seasonal transpiration scaling with rootstock vigour (995 mm on the most vigorous down to 375 mm on the least).
+- Grown 'Splendour' apple trees used about **70 L/day in midsummer** and about 20 L/day in early autumn, measured by sap flow and soil moisture ([Green and others 2003](https://doi.org/10.1071/SR02129), abstract). Eight 4-year-old 'Braeburn' trees near Bonn used 1.8 to 5 L/day ([Acta Horticulturae 732](https://doi.org/10.17660/ActaHortic.2007.732.85), abstract). In South Africa, mature orchards used 600 to 800 mm in a season and those under three years old 200 to 300 mm ([Ntshidi and others 2018](https://uwcscholar.uwc.ac.za/handle/10566/3760), abstract).
 - **Cross-check.** A tree with a 4 m canopy (12.6 m²) on a 4 mm ET0 day at Kc 1.0 uses about 50 L; a 6 m canopy about 113 L. That is consistent with the measured 70 L/day.
-- **Hedges.** A hawthorn hedge in southern England used about 3.5 mm a day over its canopy, and 8 mm at most. That was equal to potential evaporation in the hot summer of 2003 and above it in 2004, because a narrow hedge also takes energy from the wind ([Herbst and others 2007](https://nora.nerc.ac.uk/id/eprint/1961), abstract). So Kc 1.0 is no overestimate, and a tall hedge that is never clipped may use a fifth more.
+- **Hedges.** A hawthorn hedge in southern England used about 3.5 mm a day over its canopy, and 8 mm at most. That was equal to potential evaporation in the hot summer of 2003 and above it in 2004, because a narrow hedge also takes energy from the wind ([Herbst and others 2007](https://nora.nerc.ac.uk/id/eprint/1961), abstract). So Kc 1.0 is no overestimate. A thin hedge has more leaf for each square metre that it covers, and probably uses more than the model gives it: [FAO-56 chapter 10](https://www.fao.org/4/x0490e/x0490e0g.htm), equation 105, allows a single row of trees up to 2.5, and calls that very uncertain.
 
 **What grows beside a hedge**
 
-- Over 60 studies in north-west Europe, crops yielded 29% less from the hedge out to twice its height, and 6% more from there to 20 heights ([Van Vooren and others 2017](https://biblio.ugent.be/publication/8530704), abstract). In Germany, wheat within 1 to 3 m of a hedge yielded 38% less ([Raatz and others 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6635954/)). Shade and roots both have a part in that, and nobody has told them apart.
+- A review of 60 studies of hedges and grass strips beside fields in north-west Europe found that crops yielded 29% less from the hedge out to twice its height, and 6% more from there to 20 heights ([Van Vooren and others 2017](https://biblio.ugent.be/publication/8530704), abstract). In Germany, wheat within 1 to 3 m of a hedge yielded 38% less ([Raatz and others 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6635954/)). Shade and roots both have a part in that, and nobody has told them apart.
 
 **Rain that never arrives**
 
-- **Trees.** Measured canopy interception loss in apple orchards is roughly **8–15% of rainfall** in leaf (a 1986 Journal of Hydrology hedgerow-orchard study: ~15%; Loess Plateau orchards: 8–10%).
+- **Trees.** In the rows of an apple orchard about **15% of the rain** over three months never reached the ground ([de Miranda and Butler 1986](https://doi.org/10.1016/0022-1694(86)90017-X), abstract). On the Loess Plateau a mature orchard kept off 27 to 40 mm from May to September and a young one 22 to 29 mm ([Wang and others 2022](https://ideas.repec.org/a/eee/agiwat/v269y2022ics0378377422002141.html), abstract). So small trees keep off somewhat less.
 - **Hedges.** Two hedges in southern England kept off rain over a strip about two hedge heights wide in all. What was lost came to 57% of the rain on the ground under the canopy, **or** 24% of the rain on that whole strip. Without leaves it was 49% and 19% ([Herbst and others 2006](https://nora.nerc.ac.uk/id/eprint/2866), abstract). These are one amount of water, given over two areas, and not two losses in two places. It follows that the canopies were about 0.84 of a height wide.
-- **Walls and fences.** RHS wall-side border advice notes these strips are drier because the structure casts a "rain shadow". I found no RHS figure for the width.
+- **Walls and fences.** The [RHS](https://www.rhs.org.uk/plants/for-places/wall-side) says that borders beside them may be drier because they cast a "rain shadow". It gives no width.
 
 ### 3.2 Proposed model
 
@@ -349,12 +350,14 @@ Worked example: Rc = 2 m, Rr = 5 m, ET0 = 4 mm, Kc = 1.0. Demand ≈ 50 L/day. I
 
 | Object | Canopy radius Rc | Root factor k | Kc (in leaf) | Leaf season | Interception |
 |---|---|---|---|---|---|
-| Apple and other trees | by rootstock, below | 2.0 on M27 and M9, else 2.5 | 0.95 under 2 m, else 1.0 ⚠️ | mid-Apr → early Nov | 10% under 1.5 m, 12% under 2 m, else 15% |
+| Apple and other trees | by rootstock, below | 2.0 on M27 and M9, else 2.5 ⚠️ | 0.95 under 2 m, else 1.0 ⚠️ | mid-Apr → early Nov | 15%, or 12% under 2 m and 10% under 1.5 m ⚠️ |
 | Soft fruit bush ⚠️ | 0.6 m | 1.5 | 0.9 | Apr → Oct | 5% |
-| Hedge | half its width | root strip = 2 × height each side | 1.0 | Apr → Nov, or all year when evergreen | below |
+| Hedge | half its width | root strip = 2 × height each side ⚠️ | 1.0 | Apr → Nov, or all year when evergreen | below |
 | Fence / shed wall | — | — | — | — | rain × 0.5 within 0.3–0.5 m on the lee (default NE) side ⚠️ |
 
-**Sizes by rootstock**, for a tree that is grown and stands free. The [RHS](https://www.rhs.org.uk/fruit/fruit-trees/rootstocks) gives a width for apples, and half of that is the radius. For M116, which it does not list, [Frank P Matthews](https://www.frankpmatthews.com/advice/fruit_rootstocks/) says that it is 10% less vigorous than MM106. No source gives a width for the other fruits, so theirs is half the usual distance between trees, which is the middle of what the RHS and [Orange Pippin Trees](https://www.orangepippintrees.co.uk/articles/how-to-choose-fruit-trees/fruit-tree-rootstock-tree-sizes) say. For apples that comes to about the same as the width.
+The root factors are a choice from the range in §3.1, lower for the two smallest rootstocks because M9 keeps its roots close. That a hedge's roots reach as far as it lowers yields is an inference too.
+
+**Sizes by rootstock**, for a tree that is grown and stands free. The [RHS](https://www.rhs.org.uk/fruit/fruit-trees/rootstocks) gives a width for apples, and half of that is the radius. For M116, which it does not list, [Frank P Matthews](https://www.frankpmatthews.com/advice/fruit_rootstocks/) says that it is 10% less vigorous than MM106, and for Wavit that it is about 10% less vigorous than St Julien A. No source gives a width for the other fruits, so theirs is half the usual distance between trees, which is the middle of what the RHS and [Orange Pippin Trees](https://www.orangepippintrees.co.uk/articles/how-to-choose-fruit-trees/fruit-tree-rootstock-tree-sizes) say. For apples that comes to about the same as the width.
 
 | Crop | Rootstock | RHS width, or distance | Orange Pippin distance | Canopy radius Rc |
 |---|---|---|---|---|
@@ -369,7 +372,7 @@ Worked example: Rc = 2 m, Rr = 5 m, ET0 = 4 mm, Kc = 1.0. Demand ≈ 50 L/day. I
 | | Quince A | 3 to 4.5 m apart | 3.5 m | 1.8 m |
 | Plum, gage, damson | Pixy | 4 m apart | 3 m | 1.75 m |
 | | VVA-1 (Krymsk 1), as big as Pixy | | 3 m | 1.75 m |
-| | Wavit | | 3.5 m | 1.75 m |
+| | Wavit | | 3.5 m | 2.0 m |
 | | St Julien A, the usual one in the UK | 5 m apart | 3.5 to 4 m | 2.2 m |
 | | Brompton | | 7 m | 3.5 m |
 | Cherry | Gisela 5 | 2.7 m apart | 3 m | 1.45 m |
@@ -535,13 +538,13 @@ Minimum germination temperatures from the Oregon State / UC extension tables (�
 
 - `ukmo_seamless` in the forecast endpoint. (The default forecast call and the archive call with `models=era5_seamless` are now ✅ verified; see §4.2 and `src/services/weather/open-meteo.ts`. Two things the docs do not say: the last forecast day can come back with every value null, and a reply's hours all use the offset from UTC at the time of asking.)
 - Met Office DataHub CORS behaviour; whether WOW has any usable API.
-- All rows marked ⚠️ in the tables, especially polytunnel ET factor, container factor, rootstock canopy sizes and the hedge root strip.
+- All rows marked ⚠️ in the tables, especially polytunnel ET factor, container factor, how far the roots of trees and hedges reach, and how much rain small trees keep off.
 
 ---
 
 ## Sources
 
-Fetched or called this session:
+The studies of trees and hedges are linked where §3 uses them. Fetched or called this session:
 
 - Open-Meteo terms: https://open-meteo.com/en/terms
 - Open-Meteo licence: https://open-meteo.com/en/licence
@@ -560,13 +563,8 @@ Found via search (summaries read, pages not opened individually):
 
 - Hutton Criteria (AHDB): https://potatoes.ahdb.org.uk/development-and-implementation-of-a-new-national-warning-system-for-potato-late-blight-in-great-britain-hutton-criteria
 - Hutton Criteria (EuroBlight): https://agro.au.dk/forskning/internationale-platforme/euroblight/research-projects/ipmblight20/decision-support-systems-overview/uk-hutton-criteria
-- Apple tree water use ~70 L/day (CSIRO Publishing): https://publish.csiro.au/SR/SR02129
-- Apple sap flow, young trees (ISHS): https://ishs.org/ishs-article/732_85/
-- Rootstock and transpiration (UWC): https://repository.uwc.ac.za/handle/10566/3760
 - Root spread 2–3× dripline (University of Florida): https://hort.ifas.ufl.edu/woody/root-growth-lateral4.shtml
 - Roots 1.5–3× canopy (UC ANR, Kourik): https://ucanr.edu/sites/Mendocino/files/301338.pdf
-- Orchard rainfall partitioning (IDEAS/Agricultural Water Management): https://ideas.repec.org/a/eee/agiwat/v269y2022ics0378377422002141.html
-- RHS wall-side borders (rain shadow): https://www.rhs.org.uk/plants/for-places/wall-side
 - Rainwater harvesting coefficients: https://www.designingbuildings.co.uk/wiki/Rainwater_recycling
 - Soil temperature for germination (Oregon State): https://extension.oregonstate.edu/gardening/soil-compost/soil-temperature-conditions-vegetable-seed-germination
 - Met Office DataHub site-specific pricing: https://datahub.metoffice.gov.uk/pricing/site-specific

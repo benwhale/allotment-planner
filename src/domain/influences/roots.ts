@@ -29,7 +29,7 @@ export interface RootZone {
   evergreen: boolean;
 }
 
-/** How roots thin out with depth under temperate broadleaved trees (Jackson and others 1996). */
+/** How roots thin out with depth under temperate broadleaved trees (research 03 §3.1). */
 const ROOT_DEPTH_COEFFICIENT = 0.966;
 
 /**

@@ -67,6 +67,8 @@ describe('tree roots', () => {
   it('are mostly as deep as those of vegetables', () => {
     expect(rootsAbove(0)).toBe(0);
     expect(rootsAbove(30)).toBeCloseTo(0.65, 2);
+    // A grown apple tree took 70% of its water from the top 40 cm.
+    expect(Math.abs(rootsAbove(40) - 0.7)).toBeLessThan(0.06);
     // The Forestry Commission's note on root depth: 80 to 90%, and 90 to 99%.
     expect(rootsAbove(60)).toBeGreaterThan(0.8);
     expect(rootsAbove(60)).toBeLessThan(0.9);
