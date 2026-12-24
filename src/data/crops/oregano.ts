@@ -1,0 +1,137 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'oregano',
+  name: 'Oregano and marjoram',
+  aliases: ['oregano', 'marjoram', 'sweet marjoram', 'wild marjoram'],
+  binomial: 'Origanum vulgare',
+  family: 'lamiaceae',
+  rotationGroup: 'perennial',
+  category: 'herb',
+  lifecycle: 'perennial',
+  hardiness: 'hardy',
+  glyph: 'herb',
+  colour: '#9A8FB0',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-11, -2],
+      depthCm: 0.2,
+      germinationDays: [10, 24],
+      weeksToTransplant: 9,
+      hardenOffDays: 10,
+      plantOutWeeks: [0, 8],
+      holdDaysMax: 35,
+      pace: 'warmth',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'plants',
+      label: 'Plant from pots',
+      anchor: 'fixed',
+      sowDates: ['04-15', '07-15'],
+      pace: 'calendar',
+      frostShift: 'none',
+    },
+  ],
+  daysToMaturity: [70, 100],
+  maturityFrom: 'transplant',
+  harvest: {
+    style: 'cut-and-come-again',
+    durationDays: 160,
+    pickEveryDays: 21,
+    keepsDays: 30,
+    readyWhen:
+      'Shoots are 10 to 15 cm long. The flavour is strongest just before the flowers open.',
+  },
+  spacing: {
+    inRowCm: 28,
+    betweenRowCm: 30,
+  },
+  height: {
+    cm: 45,
+    needsSupport: false,
+  },
+  spreadCm: 40,
+  water: {
+    need: 'low',
+    kc: [0.4, 0.8, 0.65],
+    stageDays: [30, 40, 100, 40],
+    rootDepthCm: 40,
+    depletionP: 0.55,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6.5, 8],
+  sun: 'full',
+  goodAfter: [],
+  goodBefore: [],
+  problems: [],
+  protection: [],
+  care: [],
+  seedLifeYears: [2, 4],
+  perennial: {
+    harvestWindows: [['05-01', '10-15']],
+    yearsToFirstHarvest: 0,
+    yearlyCare: [
+      {
+        name: 'Split old clumps',
+        window: ['03-20', '04-30'],
+        note: 'Every three or four years.',
+      },
+      {
+        name: 'Cut back after flowering',
+        window: ['08-01', '09-15'],
+        note: 'By about two thirds, for fresh leaves before winter.',
+      },
+    ],
+  },
+  varieties: [
+    {
+      id: 'greek-oregano',
+      name: 'Greek oregano',
+      type: 'Strong, white flowers',
+      notes: 'The one for pizza.',
+    },
+    {
+      id: 'hot-and-spicy',
+      name: 'Hot and Spicy',
+      type: 'Strong',
+      agm: true,
+    },
+    {
+      id: 'compactum',
+      name: 'Compactum',
+      type: 'Low, neat',
+      overrides: {
+        height: {
+          cm: 15,
+          needsSupport: false,
+        },
+      },
+      agm: true,
+    },
+    {
+      id: 'gold-nugget',
+      name: 'Gold Nugget',
+      type: 'Golden leaves',
+      agm: true,
+    },
+    {
+      id: 'pot-marjoram',
+      name: 'Pot marjoram',
+      type: 'Mild',
+    },
+  ],
+  notes:
+    'Dry a big bunch in July, because it keeps its flavour better than most herbs. Butterflies and bees crowd the flowers.',
+  sources: [
+    'https://www.rhs.org.uk/herbs/oregano/grow-your-own',
+    'https://www.kingsseeds.com/80251-Herb-Oregano-Greek-Perennial',
+    'https://www.kingsseeds.com/OH154-MARJORAM-POT-Origanum-vulgare-P-ORGANIC-SEED',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

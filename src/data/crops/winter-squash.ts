@@ -1,0 +1,293 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'winter-squash',
+  name: 'Winter squash',
+  aliases: [
+    'squash',
+    'squashes',
+    'butternut',
+    'butternut squash',
+    'onion squash',
+    'kabocha',
+    'acorn squash',
+  ],
+  binomial: 'Cucurbita maxima, C. moschata, C. pepo',
+  family: 'cucurbitaceae',
+  rotationGroup: 'cucurbit',
+  category: 'veg',
+  lifecycle: 'annual',
+  hardiness: 'tender',
+  glyph: 'cucurbit',
+  colour: '#D9822B',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-4.5, 0.5],
+      depthCm: 2.5,
+      germinationDays: [5, 10],
+      weeksToTransplant: 4.5,
+      hardenOffDays: 10,
+      plantOutWeeks: [1.5, 4.5],
+      minSoilTempC: 13,
+      lastPlantDate: '06-20',
+      holdDaysMax: 7,
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'direct-sow',
+      label: 'Sow in the ground',
+      anchor: 'last-frost',
+      sowWeeks: [1, 3],
+      depthCm: 2.5,
+      germinationDays: [6, 14],
+      minSoilTempC: 14,
+      frostShift: 'with-frost',
+      daysToMaturity: [115, 140],
+    },
+    {
+      id: 'plants',
+      label: 'Buy young plants',
+      anchor: 'last-frost',
+      sowWeeks: [1.5, 4.5],
+      hardenOffDays: 7,
+      minSoilTempC: 13,
+      lastPlantDate: '06-20',
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [95, 122],
+  maturityFrom: 'transplant',
+  harvest: {
+    style: 'store',
+    durationDays: 21,
+    keepsDays: 28,
+    endsWith: ['frost', 'mildew'],
+    readyWhen:
+      'The stalk is dry and corky and a thumbnail does not mark the skin. Cut with 10 cm of stalk before the first frost.',
+  },
+  spacing: {
+    inRowCm: 120,
+    betweenRowCm: 150,
+  },
+  height: {
+    cm: 60,
+    needsSupport: false,
+  },
+  spreadCm: 150,
+  water: {
+    need: 'medium',
+    kc: [0.5, 1, 0.8],
+    stageDays: [25, 35, 45, 25],
+    rootDepthCm: 80,
+    depletionP: 0.35,
+    criticalStages: ['settling in', 'flowering', 'fruit swelling'],
+  },
+  feed: 'heavy',
+  manure: 'wants',
+  ph: [6, 7],
+  sun: 'full',
+  goodAfter: ['legume', 'brassica', 'potato-first-early'],
+  goodBefore: ['garlic', 'broad-bean', 'legume'],
+  problems: [
+    {
+      problemId: 'slugs-and-snails',
+      severity: 3,
+    },
+    {
+      problemId: 'powdery-mildew',
+      severity: 2,
+    },
+    {
+      problemId: 'cucumber-mosaic-virus',
+      severity: 1,
+    },
+    {
+      problemId: 'poor-pollination',
+      severity: 2,
+    },
+    {
+      problemId: 'frost-damage',
+      severity: 1,
+    },
+  ],
+  protection: [
+    {
+      type: 'fleece',
+      why: 'A cold night in early June stops them dead',
+      fromStage: 'plantOut',
+    },
+  ],
+  care: [
+    {
+      name: 'Guide the stems',
+      afterStage: 'plantOut',
+      offsetDays: 35,
+      note: 'Coil trailing kinds round in a circle, or send them along a path or up a strong frame.',
+    },
+    {
+      name: 'Pinch out the tips',
+      afterStage: 'plantOut',
+      offsetDays: 70,
+      note: 'Once three or four fruits have set, so the plant ripens them instead of growing.',
+    },
+    {
+      name: 'Lift the fruit off the soil',
+      afterStage: 'firstHarvest',
+      offsetDays: -21,
+      note: 'A tile or some straw under each one stops rot. Cut away leaves that shade the fruit.',
+    },
+  ],
+  milestones: [
+    {
+      key: 'first-flower',
+      label: 'First flowers open',
+      daysToFirstHarvest: [65, 85],
+      note: 'Bees do the job, or dab pollen from a male flower into a female one.',
+    },
+    {
+      key: 'fruit-set',
+      label: 'First fruit swelling behind a closed flower',
+      daysToFirstHarvest: [50, 65],
+      note: 'Fruit that sets after the middle of August will not ripen.',
+    },
+    {
+      key: 'colouring',
+      label: 'Skin at its full colour',
+      daysToFirstHarvest: [10, 24],
+    },
+  ],
+  thermal: {
+    baseC: 10,
+    gddToMaturity: [560, 660],
+  },
+  seedLifeYears: [4, 6],
+  varieties: [
+    {
+      id: 'uchiki-kuri',
+      name: 'Uchiki Kuri',
+      type: 'Onion squash, trailing',
+      daysToMaturity: [88, 112],
+      notes: 'Early, orange and nutty. One of the safest in a poor summer.',
+    },
+    {
+      id: 'crown-prince',
+      name: 'Crown Prince',
+      type: 'Blue-grey, trailing',
+      daysToMaturity: [105, 128],
+      overrides: {
+        spacing: {
+          inRowCm: 150,
+          betweenRowCm: 150,
+        },
+      },
+      agm: true,
+      notes: 'Superb flavour, and keeps until spring.',
+    },
+    {
+      id: 'hunter',
+      name: 'Hunter',
+      type: 'Butternut, trailing',
+      daysToMaturity: [95, 118],
+      agm: true,
+      notes: 'Bred for British summers.',
+    },
+    {
+      id: 'harrier',
+      name: 'Harrier',
+      type: 'Butternut, compact',
+      daysToMaturity: [95, 118],
+      overrides: {
+        spacing: {
+          inRowCm: 100,
+          betweenRowCm: 120,
+        },
+      },
+      agm: true,
+    },
+    {
+      id: 'autumn-crown',
+      name: 'Autumn Crown',
+      type: 'Butternut type, trailing',
+      daysToMaturity: [95, 118],
+      notes: 'Ripens earlier than most butternuts.',
+    },
+    {
+      id: 'honey-bear',
+      name: 'Honey Bear',
+      type: 'Acorn, bush',
+      daysToMaturity: [84, 105],
+      overrides: {
+        spacing: {
+          inRowCm: 90,
+          betweenRowCm: 90,
+        },
+        height: {
+          cm: 50,
+          needsSupport: false,
+        },
+      },
+      resistances: ['powdery-mildew'],
+      agm: true,
+      notes: 'Compact, with fruit that serves two.',
+    },
+    {
+      id: 'sweet-dumpling',
+      name: 'Sweet Dumpling',
+      type: 'Small, striped, trailing',
+      daysToMaturity: [90, 112],
+      overrides: {
+        spacing: {
+          inRowCm: 100,
+          betweenRowCm: 120,
+        },
+      },
+      agm: true,
+    },
+    {
+      id: 'harlequin',
+      name: 'Harlequin',
+      type: 'Acorn, trailing',
+      daysToMaturity: [90, 112],
+      overrides: {
+        spacing: {
+          inRowCm: 100,
+          betweenRowCm: 120,
+        },
+      },
+      agm: true,
+    },
+    {
+      id: 'sunshine',
+      name: 'Sunshine',
+      type: 'Orange kabocha',
+      daysToMaturity: [95, 118],
+      overrides: {
+        spacing: {
+          inRowCm: 100,
+          betweenRowCm: 120,
+        },
+      },
+      agm: true,
+    },
+    {
+      id: 'turks-turban',
+      name: "Turk's Turban",
+      type: 'Decorative, trailing',
+      daysToMaturity: [100, 122],
+    },
+  ],
+  notes:
+    'After cutting, dry them for ten days somewhere warm and sunny to harden the skin. Blue and butternut kinds then keep for four to six months at 10 to 15 °C, and acorn kinds for two or three.',
+  sources: [
+    'https://www.rhs.org.uk/vegetables/squash/grow-your-own',
+    'https://www.kingsseeds.com/12352-Squash-Winter-Butternut-Hunter-F1-RHS-Award-of-Garden-Merit',
+    'https://www.kingsseeds.com/12328-Squash-Honey-Bear',
+    'https://www.kingsseeds.com/12348-Squash-Crown-Prince-F1',
+    'https://www.kingsseeds.com/winter-squash-uchiki-kuri-cucurbita-maxima',
+    'https://www.kingsseeds.com/12307-Winter-Squash-Sweet-Dumpling',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

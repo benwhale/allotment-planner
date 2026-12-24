@@ -35,6 +35,8 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-6, 11],
       lastSowDate: '07-10',
+      lastPlantDate: '08-07',
+      holdDaysMax: 10,
       frostShift: 'with-frost',
       daysToMaturity: [80, 105],
     },
@@ -44,6 +46,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 45,
+    keepsDays: 28,
+    endsWith: ['bolting'],
     readyWhen: 'Roots are between a golf ball and a cricket ball. Any bigger and they turn woody.',
   },
   spacing: { inRowCm: 10, betweenRowCm: 30, blockCm: 15 },
@@ -94,6 +98,7 @@ export default {
     },
   ],
   thermal: { baseC: 4, gddToMaturity: [540, 900] },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'boltardy',
@@ -124,7 +129,7 @@ export default {
     'Module-sown clumps of three or four, planted about 15 cm apart or more, push each other apart as they swell. Water every 10 to 14 days in dry spells to stop roots splitting or going woody.',
   sources: [
     'https://www.rhs.org.uk/vegetables/beetroot/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

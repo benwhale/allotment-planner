@@ -36,6 +36,8 @@ export default {
       plantOutWeeks: [-7, 15],
       lastSowWeeks: -8,
       daysToMaturity: [60, 80],
+      lastPlantDate: '08-31',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
   ],
@@ -44,6 +46,9 @@ export default {
   harvest: {
     style: 'cut-and-come-again',
     durationDays: 45,
+    pickEveryDays: 7,
+    keepsDays: 4,
+    endsWith: ['bolting', 'heat'],
     readyWhen:
       'Outer leaves are about 10 cm long. Pick a few from each plant and leave the middle to grow.',
   },
@@ -90,6 +95,7 @@ export default {
     },
   ],
   thermal: { baseC: 4, gddToMaturity: [330, 540] },
+  seedLifeYears: [1, 4],
   varieties: [
     { id: 'salad-bowl', name: 'Salad Bowl', type: 'Oak leaf', agm: true },
     { id: 'navara', name: 'Navara', type: 'Oak leaf, dark red', agm: true },
@@ -99,7 +105,7 @@ export default {
     'Picked a few leaves at a time, four or five sowings a year keep a household going. Seed often fails to come up in hot soil, so sow in the evening in summer and water with cold water.',
   sources: [
     'https://www.rhs.org.uk/vegetables/lettuce/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

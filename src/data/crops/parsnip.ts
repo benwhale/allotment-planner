@@ -27,8 +27,10 @@ export default {
   daysToMaturity: [160, 210],
   maturityFrom: 'sow',
   harvest: {
-    style: 'pick-over',
+    style: 'stand',
     durationDays: 150,
+    pickEveryDays: 14,
+    endsWith: ['bolting'],
     readyWhen:
       'The leaves have started to die down. A hard frost makes the roots sweeter. Lift them as you need them until spring.',
   },
@@ -81,6 +83,7 @@ export default {
     },
     { key: 'dying-back', label: 'Leaves dying down', daysToFirstHarvest: [0, 14] },
   ],
+  seedLifeYears: [1, 1],
   varieties: [
     {
       id: 'gladiator',

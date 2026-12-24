@@ -18,6 +18,7 @@ export default {
       label: 'Plant runners in late summer',
       anchor: 'fixed',
       sowDates: ['08-01', '09-30'],
+      pace: 'calendar',
       frostShift: 'none',
     },
     {
@@ -25,6 +26,7 @@ export default {
       label: 'Plant runners in spring',
       anchor: 'last-frost',
       sowWeeks: [-10, -2],
+      pace: 'calendar',
       frostShift: 'with-frost',
     },
   ],
@@ -33,6 +35,8 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 21,
+    pickEveryDays: 2,
+    keepsDays: 3,
     readyWhen: 'Red all over, right up to the stalk. Pick on a dry day, with the green cap on.',
   },
   spacing: { inRowCm: 38, betweenRowCm: 75 },

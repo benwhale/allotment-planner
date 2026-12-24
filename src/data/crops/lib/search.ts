@@ -61,8 +61,11 @@ const loosely =
   (typed, word) => {
     if (known.has(typed)) return exactly(typed, word);
     const limit = typed.length >= 6 ? 2 : typed.length >= 4 ? 1 : 0;
-    // Compares with the start of longer words too, so a slip while still typing is found.
-    const n = Math.min(slips(typed, word, limit), slips(typed, word.slice(0, typed.length), limit));
+    // Compares with the start of longer words too, so a slip while still typing is found. People
+    // rarely slip on the first letter, so there it has to match, or short words would find anything.
+    const begun =
+      typed[0] === word[0] ? slips(typed, word.slice(0, typed.length), limit) : limit + 1;
+    const n = Math.min(slips(typed, word, limit), begun);
     return n <= limit ? n : undefined;
   };
 

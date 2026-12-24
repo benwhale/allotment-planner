@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'sweetcorn',
   name: 'Sweetcorn',
-  aliases: ['sweet corn', 'corn on the cob', 'maize'],
+  aliases: ['corn', 'sweet corn', 'corn on the cob', 'maize'],
   binomial: 'Zea mays',
   family: 'poaceae',
   rotationGroup: 'flexible',
@@ -25,6 +25,8 @@ export default {
       plantOutWeeks: [1, 4],
       daysToMaturity: [105, 135],
       minSoilTempC: 10,
+      lastPlantWeeks: -17,
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -43,6 +45,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 2,
+    endsWith: ['frost'],
     readyWhen:
       'The silks have turned brown and a kernel pressed with a thumbnail gives milky juice. Clear juice means wait.',
   },
@@ -83,17 +87,25 @@ export default {
     },
     {
       name: 'Tap the plants on a still day',
-      afterStage: 'plantOut',
-      offsetDays: 60,
+      afterStage: 'firstHarvest',
+      offsetDays: -32,
       note: 'When the tassels shed pollen. It helps every kernel fill.',
     },
   ],
   milestones: [
     { key: 'tasselling', label: 'Tassels open at the top', daysToFirstHarvest: [30, 45] },
-    { key: 'fruit-set', label: 'Silks showing on the cobs', daysToFirstHarvest: [24, 38] },
+    {
+      key: 'silking',
+      label: 'Silks showing on the cobs',
+      daysToFirstHarvest: [21, 35],
+      gddToFirstHarvest: [203, 301],
+      note: 'Count about three to four weeks from here.',
+    },
     { key: 'colouring', label: 'Silks turning brown', daysToFirstHarvest: [2, 8] },
   ],
-  thermal: { baseC: 8, gddToMaturity: [700, 930] },
+  thermal: { baseC: 6.7, capC: 30, gddToMaturity: [860, 1080] },
+  observeHeight: true,
+  seedLifeYears: [1, 2],
   varieties: [
     {
       id: 'swift',
