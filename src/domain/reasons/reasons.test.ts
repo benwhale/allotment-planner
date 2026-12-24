@@ -20,6 +20,7 @@ const names: ReasonNames = {
   tree: (id) => ({ t1: 'Apple tree' })[id],
   area: (id) => ({ h1: 'East hedge' })[id],
   problem: (id) => ({ clubroot: 'Clubroot' })[id],
+  stock: (id) => ({ leek: 'Leek seed', potato: 'Seed potatoes' })[id],
 };
 
 describe('describeReason', () => {
@@ -201,6 +202,91 @@ describe('describeReason', () => {
         'In the shade of the sweetcorn from about early Jul',
       ],
       [{ kind: 'sharing', fact: 'swamps', cropId: 'gone' }, 'They tend to swamp the main crop'],
+    ],
+    'seed-age': [
+      [
+        { kind: 'seed-age', cropId: 'leek', ageYears: 3, keepsYears: [1, 2] },
+        'Leek seed keeps about 1 to 2 years, and this will be 3 years old at its next sowing',
+      ],
+      [
+        { kind: 'seed-age', cropId: 'carrot', ageYears: 1, keepsYears: [3, 3] },
+        'Seed like this keeps about 3 years, and this will be a year old at its next sowing',
+      ],
+      [
+        { kind: 'seed-age', cropId: 'leek', ageYears: 0, keepsYears: [1, 1] },
+        'Leek seed rarely keeps beyond a year, and this is new',
+      ],
+      [
+        { kind: 'seed-age', cropId: 'leek', keepsYears: [1, 2] },
+        'Leek seed keeps about 1 to 2 years, and there is no year on this packet',
+      ],
+      [
+        { kind: 'seed-age', cropId: 'leek', ageYears: 2, keepsYears: [2, 3], general: true },
+        'Most seed keeps about 2 to 3 years, and this will be 2 years old at its next sowing',
+      ],
+    ],
+    'seed-season': [
+      [
+        { kind: 'seed-season', cropId: 'potato', unit: 'tubers', over: true },
+        'Seed potatoes do not keep until the next planting season',
+      ],
+      [
+        {
+          kind: 'seed-season',
+          cropId: 'onion',
+          unit: 'sets',
+          plantBy: '2027-04-20',
+          over: false,
+        },
+        'Sets keep for one planting season, so plant them by Tue 20 Apr',
+      ],
+      [
+        { kind: 'seed-season', cropId: 'potato', unit: 'tubers', over: false },
+        'Seed potatoes keep for one planting season',
+      ],
+    ],
+    'seed-sow-by': [
+      [{ kind: 'seed-sow-by', date: '2026-09-30', when: 'past' }, "Its sow-by date was in Sep '26"],
+      [
+        { kind: 'seed-sow-by', date: '2026-12-31', when: 'soon' },
+        "The packet says to sow it by Dec '26, before it can next be sown",
+      ],
+      [
+        { kind: 'seed-sow-by', date: '2027-09-30', when: 'ahead' },
+        "The packet says to sow it by Sep '27",
+      ],
+    ],
+    'seed-stock': [
+      [{ kind: 'seed-stock', unit: 'seeds', left: 'empty' }, 'None left'],
+      [{ kind: 'seed-stock', unit: 'cloves', left: 0 }, 'None left'],
+      [{ kind: 'seed-stock', unit: 'seeds', left: 'some' }, 'Only some left'],
+      [{ kind: 'seed-stock', unit: 'seeds', left: 'most' }, 'Most of it left'],
+      [{ kind: 'seed-stock', unit: 'seeds', left: 'full' }, 'The packet is full'],
+      [{ kind: 'seed-stock', unit: 'seeds', left: 40 }, 'About 40 seeds left'],
+      [{ kind: 'seed-stock', unit: 'sets', left: 1 }, 'About 1 set left'],
+      [{ kind: 'seed-stock', unit: 'g', left: 0.5 }, 'About 0.5 g left'],
+    ],
+    'seed-need': [
+      [{ kind: 'seed-need', unit: 'seeds', sowings: 3, inBox: true }, '3 sowings planned from it'],
+      [
+        { kind: 'seed-need', unit: 'cloves', sowings: 1, inBox: true },
+        '1 planting planned from it',
+      ],
+      [
+        { kind: 'seed-need', unit: 'seeds', sowings: 1, count: 75, inBox: true },
+        'Your plan needs about 75 seeds',
+      ],
+      [
+        { kind: 'seed-need', unit: 'sets', sowings: 1, count: 40, inBox: false },
+        'Your plan needs about 40 sets, and there are none in the box',
+      ],
+      [
+        { kind: 'seed-need', unit: 'seeds', sowings: 1, inBox: false },
+        'In your plan, and not in the box',
+      ],
+    ],
+    'seed-test': [
+      [{ kind: 'seed-test', date: '2027-03-11' }, 'You found it still fine on Thu 11 Mar'],
     ],
     text: [[{ kind: 'text', text: 'Anything else' }, 'Anything else']],
   };

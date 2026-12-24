@@ -4,7 +4,7 @@
  */
 import { daysBetween } from '../dates';
 import { cropsOf } from '../rotation/groups';
-import type { Amendment, Cover, ISODate, MilestoneKey, Reason } from '../types';
+import type { Amendment, Cover, ISODate, MilestoneKey, Reason, SeedUnit } from '../types';
 import { formatAbout, formatDay, formatMonth, formatRelative, plural } from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
@@ -17,6 +17,8 @@ export interface ReasonNames {
   tree?: (treeId: string) => string | undefined;
   area?: (areaId: string) => string | undefined;
   problem?: (problemId: string) => string | undefined;
+  /** What a packet holds: 'Leek seed', 'Onion sets', 'Seed potatoes'. */
+  stock?: (cropId: string, unit: SeedUnit) => string | undefined;
   /** The crop's own words for a milestone, from `Crop.milestones`. */
   milestone?: (key: MilestoneKey) => string | undefined;
   /** The year being planned. Lets a rotation reason say whether the gap is long enough. */
@@ -78,6 +80,21 @@ const milestones: Record<MilestoneKey, string> = {
 
 /** What was seen: 'First flowers'. */
 export const milestoneName = (key: MilestoneKey): string => milestones[key];
+
+const stocks: Record<SeedUnit, string> = {
+  seeds: 'Seed like this',
+  g: 'Seed like this',
+  sets: 'Sets',
+  tubers: 'Tubers',
+  cloves: 'Cloves',
+  plants: 'Plants',
+};
+
+const isSeed = (unit: SeedUnit) => unit === 'seeds' || unit === 'g';
+
+/** '40 seeds', '1 set', '5 g' */
+const counted = (count: number, unit: SeedUnit) =>
+  unit === 'g' ? `${amount(count)} g` : plural(Math.round(count), unit.slice(0, -1));
 
 /** Whole numbers, with one decimal place only where a small amount needs it. */
 const amount = (n: number) => (n < 1 ? Math.round(n * 10) / 10 : Math.round(n));
@@ -173,6 +190,44 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     }
     case 'sharing':
       return describeSharing(reason, names.crops?.(reason.cropId) ?? 'main crop');
+    case 'seed-age': {
+      const { ageYears, general } = reason;
+      const [short, typical] = reason.keepsYears;
+      const what = general ? 'Most seed' : (names.stock?.(reason.cropId, 'seeds') ?? stocks.seeds);
+      const years = `${short < typical ? `${short} to ` : ''}${plural(typical, 'year')}`;
+      const keeps = typical <= 1 ? 'rarely keeps beyond a year' : `keeps about ${years}`;
+      if (ageYears === undefined) return `${what} ${keeps}, and there is no year on this packet`;
+      if (ageYears <= 0) return `${what} ${keeps}, and this is new`;
+      const age = ageYears === 1 ? 'a year' : plural(ageYears, 'year');
+      return `${what} ${keeps}, and this will be ${age} old at its next sowing`;
+    }
+    case 'seed-season': {
+      const what = names.stock?.(reason.cropId, reason.unit) ?? stocks[reason.unit];
+      if (reason.over) return `${what} do not keep until the next planting season`;
+      const by = reason.plantBy ? `, so plant them by ${formatDay(reason.plantBy)}` : '';
+      return `${what} keep for one planting season${by}`;
+    }
+    case 'seed-sow-by': {
+      const month = formatMonth(reason.date);
+      if (reason.when === 'past') return `Its sow-by date was in ${month}`;
+      const then = reason.when === 'soon' ? ', before it can next be sown' : '';
+      return `The packet says to sow it by ${month}${then}`;
+    }
+    case 'seed-stock': {
+      const { left, unit } = reason;
+      if (left === 'empty' || left === 0) return 'None left';
+      if (typeof left === 'number') return `About ${counted(left, unit)} left`;
+      return { full: 'The packet is full', most: 'Most of it left', some: 'Only some left' }[left];
+    }
+    case 'seed-need':
+      if (reason.count !== undefined) {
+        const need = `Your plan needs about ${counted(reason.count, reason.unit)}`;
+        return reason.inBox ? need : `${need}, and there are none in the box`;
+      }
+      if (!reason.inBox) return 'In your plan, and not in the box';
+      return `${plural(reason.sowings, isSeed(reason.unit) ? 'sowing' : 'planting')} planned from it`;
+    case 'seed-test':
+      return `You found it still fine ${on(reason.date)}`;
     case 'text':
       return reason.text;
   }
