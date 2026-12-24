@@ -30,6 +30,7 @@ export function BedChooser({
 }: {
   library: Library;
   crop: Crop;
+  /** The one that was picked, for a crop whose variety the list leaves open. */
   variety: Variety | undefined;
   /** What the grow list says about it. */
   item: GrowItem | null;
@@ -46,7 +47,7 @@ export function BedChooser({
     const { start, methodId, seasonYear, varietyId } = wish;
     return {
       crop,
-      variety: catalogue.variety(crop.id, varietyId),
+      variety: catalogue.variety(crop.id, varietyId) ?? (moving ? undefined : variety),
       start,
       methodId,
       seasonYear,
@@ -66,7 +67,7 @@ export function BedChooser({
   const plantIn = ({ bed }: BedChoice) =>
     navigate(
       pathToPlant(bed.id, crop.id, {
-        variety: item || moving ? undefined : variety?.id,
+        variety: moving ? undefined : variety?.id,
         item: item?.id,
         planting: moving?.id,
       }),

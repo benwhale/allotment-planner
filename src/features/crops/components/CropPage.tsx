@@ -159,7 +159,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
             library={library}
             crop={crop}
             variety={variety}
-            item={item}
+            item={moving ? null : (item ?? growList?.meant(crop, variety) ?? null)}
             moving={moving}
             onClose={moving ? () => leave(1, pathToPlanting(moving.id)) : close}
           />
@@ -191,9 +191,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
             crop={crop}
             variety={variety}
             onListed={close}
-            onChooseBed={(listed) =>
-              open(listed ? { do: 'plant', item: listed.id } : { do: 'plant', variety: variety.id })
-            }
+            onChooseBed={() => open({ do: 'plant', variety: variety.id })}
             onChange={ownRow ? () => open({ variety: variety.id, do: 'variety' }) : undefined}
             onClose={close}
           />

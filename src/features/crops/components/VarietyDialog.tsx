@@ -2,7 +2,7 @@ import { withVariety } from '@/data/crops';
 import { problemById } from '@/data/problems';
 import { useSetting } from '@/db';
 import { isForBeds } from '@/domain/spacing';
-import type { Crop, GrowItem, Variety } from '@/domain/types';
+import type { Crop, Variety } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Tag } from '@/ui/Chip';
 import { Dialog } from '@/ui/Dialog';
@@ -26,7 +26,7 @@ export function VarietyDialog({
   crop: Crop;
   variety: Variety;
   onListed: () => void;
-  onChooseBed: (listed: GrowItem | undefined) => void;
+  onChooseBed: () => void;
   /** Only for one that the user added. */
   onChange?: (() => void) | undefined;
   onClose: () => void;
@@ -51,7 +51,7 @@ export function VarietyDialog({
         <>
           {!listed && <Button onClick={() => void add()}>Add to grow list</Button>}
           {isForBeds(crop) && (
-            <Button variant={listed ? 'primary' : 'secondary'} onClick={() => onChooseBed(listed)}>
+            <Button variant={listed ? 'primary' : 'secondary'} onClick={onChooseBed}>
               Choose a bed
             </Button>
           )}

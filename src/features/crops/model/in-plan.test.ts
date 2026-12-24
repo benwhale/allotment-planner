@@ -48,11 +48,12 @@ describe('what the plan has of a crop', () => {
     expect(inPlan.placed.map(({ bedName }) => bedName)).toEqual(['Bed 1']);
   });
 
-  it('is for that season or a later one', () => {
+  it('is for that season or a later one, and tells what the list has left from before', () => {
     const items = [item({ seasonYear: 2026 }), item({ seasonYear: 2028 })];
     const plantings = [planting({ seasonYear: 2026 }), planting({ seasonYear: 2028 })];
-    const { items: listed, placed } = lookup(items, plantings)('leek', 2027);
+    const { items: listed, over, placed } = lookup(items, plantings)('leek', 2027);
     expect(listed.map(({ seasonYear }) => seasonYear)).toEqual([2028]);
+    expect(over.map(({ seasonYear }) => seasonYear)).toEqual([2026]);
     expect(placed.map(({ row }) => row.seasonYear)).toEqual([2028]);
   });
 

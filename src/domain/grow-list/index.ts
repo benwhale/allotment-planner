@@ -141,6 +141,14 @@ export const plantedItems = (plantings: readonly Planted[]): ReadonlySet<string>
 /** A crop that is wanted at a time of its own can be planted this much sooner or later. */
 const SAME_TIME_DAYS = 31;
 
+type Named = Pick<GrowItem, 'varietyId' | 'varietyName'>;
+
+/** One that the library does not know only has a name. Undefined when nobody has said which. */
+const nameOf = ({ varietyId, varietyName }: Named) => varietyName ?? varietyId;
+
+const isSameVariety = (a: Named, b: Named) =>
+  a.varietyId && b.varietyId ? a.varietyId === b.varietyId : nameOf(a) === nameOf(b);
+
 /** How long there is between the two, or 0 when they share a day. */
 const daysApart = (a: DateWindow, b: DateWindow) =>
   Math.max(0, daysBetween(a.to, b.from), daysBetween(b.to, a.from));
@@ -152,28 +160,26 @@ const daysApart = (a: DateWindow, b: DateWindow) =>
  * next good one, which can be any.
  */
 export function itemFor(
-  {
-    cropId,
-    varietyId,
-    seasonYear,
-    start,
-  }: Pick<GrowItem, 'cropId' | 'varietyId' | 'seasonYear'> & { start: DateWindow },
+  wanted: Pick<GrowItem, 'cropId' | 'varietyId' | 'varietyName' | 'seasonYear'> & {
+    start: DateWindow;
+  },
   items: readonly GrowItem[],
   plantings: readonly Planted[],
   today: ISODate,
 ): GrowItem | undefined {
+  const { cropId, seasonYear, start } = wanted;
   const planted = plantedItems(plantings);
   const hasTime = (item: GrowItem) => item.start !== undefined && item.start.to >= today;
   const distance = (item: GrowItem) =>
     item.start && hasTime(item) ? daysApart(item.start, start) : SAME_TIME_DAYS + 1;
-  const isOther = (item: GrowItem) => Number(item.varietyId !== varietyId);
+  const isOther = (item: GrowItem) => Number(!isSameVariety(item, wanted));
   return items
     .filter(
       (item) =>
         item.cropId === cropId &&
         item.seasonYear === seasonYear &&
         !planted.has(item.id) &&
-        (!item.varietyId || !varietyId || item.varietyId === varietyId) &&
+        (!nameOf(item) || !nameOf(wanted) || isSameVariety(item, wanted)) &&
         (!hasTime(item) || distance(item) <= SAME_TIME_DAYS),
     )
     .sort((a, b) => isOther(a) - isOther(b) || distance(a) - distance(b))[0];

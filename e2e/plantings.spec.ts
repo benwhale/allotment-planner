@@ -186,6 +186,22 @@ test('repeat sowings that nobody has started on move together', async ({ page })
     .click();
   await sheet(page).getByRole('button', { name: 'Move 3 sowings here' }).click();
   await expect(growing(page)).toHaveCount(3);
+
+  // One is to be another variety. It stays that when they are all sown closer together.
+  await growing(page).nth(1).click();
+  await page.getByRole('button', { name: 'Say which variety' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Salad Bowl' }).click();
+  await page.getByText('Only this one').click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(heading(page, 'Lettuce, loose-leaf ‘Salad Bowl’')).toBeVisible();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await sheet(page).getByRole('textbox', { name: 'Days between them' }).fill('10');
+  await sheet(page).getByRole('button', { name: 'Save the plan' }).press('Enter');
+  await expect(growing(page)).toHaveText([
+    /^Lettuce, loose-leafSowing 2 of 4\. Sow outdoors 5 to 11 Jun\./,
+    /^Lettuce, loose-leaf ‘Salad Bowl’Sowing 3 of 4\. Sow outdoors 15 to 21 Jun\./,
+    /^Lettuce, loose-leafSowing 4 of 4\. Sow outdoors 25 Jun to 1 Jul\./,
+  ]);
   await openBed(page, 'Bed 5');
   await expect(growing(page)).toHaveText([/Sown outdoors Mon 3 May/]);
 });

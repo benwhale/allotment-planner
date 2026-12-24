@@ -1,5 +1,4 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
-import { daysBetween } from '@/domain/dates';
 import { area, localBedShape } from '@/domain/geometry';
 import { itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
 import {
@@ -13,8 +12,10 @@ import {
 import { fitPlants, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
 import type { Grown } from './grown';
-import { asMuchAs, type Place, type Spot, usualRepeat } from './propose';
+import { asMuchAs, daysApart, type Place, type Spot, usualRepeat } from './propose';
 import type { Own } from './when';
+
+// ── From the list to a bed ───────────────────────────────────────────────────
 
 /** A crop on the grow list, as it goes into a bed. */
 export function listedAs(
@@ -40,16 +41,67 @@ export function listedFor(
     plan,
     methodId,
     varietyId,
+    varietyName,
     seasonYear,
-  }: Pick<Planting, 'plan' | 'methodId' | 'varietyId' | 'seasonYear'>,
+  }: Pick<Planting, 'plan' | 'methodId' | 'varietyId' | 'varietyName' | 'seasonYear'>,
   items: readonly GrowItem[],
   plantings: readonly Pick<Planting, 'growItemId'>[],
   today: ISODate,
 ): GrowItem | undefined {
   const start = plan[firstStage(methodOf(crop, methodId))];
   if (!start) return undefined;
-  const wanted = { cropId: crop.id, varietyId, seasonYear: seasonFor(crop, { plan, seasonYear }) };
+  const wanted = {
+    cropId: crop.id,
+    varietyId,
+    varietyName,
+    seasonYear: seasonFor(crop, { plan, seasonYear }),
+  };
   return itemFor({ ...wanted, start }, items, plantings, today);
+}
+
+// ── From a bed to the list ───────────────────────────────────────────────────
+
+/** What the plants are called, where the library does not say it all. */
+export interface VarietyChoice {
+  id?: string | undefined;
+  /** Always set with an id as well, in case the library loses the variety. */
+  name?: string | undefined;
+}
+
+/** A form, as it was opened or as it is now. */
+export interface Filled {
+  own: Own;
+  variety: VarietyChoice;
+}
+
+/** What somebody set on a form, in the words of the grow list. What they left alone is not in it. */
+export interface Asked {
+  start?: DateWindow | undefined;
+  methodId?: GrowItem['methodId'];
+  succession?: boolean | undefined;
+  varietyId?: string | undefined;
+  varietyName?: string | undefined;
+}
+
+/**
+ * What was changed on a form. Only that is written to the crop on the grow list, and to the repeat
+ * sowings of a plan: the form shows one variety for all of them, and it is not always opened with
+ * what the list says.
+ */
+export function askedOn({ own, variety }: Filled, opened: Filled): Asked {
+  const { own: known } = opened;
+  const isRenamed = variety.id !== opened.variety.id || variety.name !== opened.variety.name;
+  const isRetimed =
+    own.start?.from !== known.start?.from ||
+    own.start?.to !== known.start?.to ||
+    (known.kept !== undefined && own.kept === undefined);
+  const isRepeated = own.repeat !== undefined;
+  return {
+    ...(isRenamed && { varietyId: variety.id, varietyName: variety.name }),
+    ...(isRetimed && { start: own.start }),
+    ...(own.method?.id !== known.method?.id && { methodId: own.method?.id }),
+    ...(isRepeated !== (known.repeat !== undefined) && { succession: isRepeated || undefined }),
+  };
 }
 
 /**
@@ -122,8 +174,7 @@ function amountOf(
   return nearest?.amount === 'some' ? undefined : nearest?.amount;
 }
 
-/** Closer together than this, sowings cannot be asked for. */
-const LEAST_DAYS = 3;
+// ── From one plan to another ─────────────────────────────────────────────────
 
 /**
  * A planting that is only planned, with its repeat sowings, for the bed that it is in (`from`) or
@@ -142,9 +193,8 @@ export function plannedAs(
   const method = methodOf(crop, methodId);
   const spots = plantings.map(({ row }) => ({ region: row.region, plantCount: row.plantCount }));
   const isHere = plantings.every(({ row }) => row.bedId === to.id);
-  const starts = plantings.flatMap(({ row }) => row.plan[firstStage(method)]?.from ?? []);
-  const [start = '', last = start] = [starts[0], starts.at(-1)];
-  const everyDays = Math.round(daysBetween(start, last) / (plantings.length - 1));
+  const dates = plantings.map(({ row: { plan, pinned = [] } }) => ({ plan, pinned }));
+  const everyDays = daysApart(dates, method) ?? usualRepeat(crop).everyDays;
   const spacing = spacingOf(withVariety(crop, variety), first.row);
   const usual = from && fitPlants(region ?? localBedShape(from.shape), spacing, layout);
   // The best time for it is one in the season that it was planned for, if there still is any.
@@ -158,11 +208,7 @@ export function plannedAs(
       rowDirectionDeg !== undefined &&
       rowDirectionDeg !== usual.rowDirectionDeg,
     amount: isHere ? { spots } : asMuchAs(first.row, from),
-    kept: expectation.lapsed
-      ? undefined
-      : plantings.map(({ row: { plan, pinned = [] } }) => ({ plan, pinned })),
-    ...(plantings.length > 1 && {
-      repeat: { everyDays: Math.max(LEAST_DAYS, everyDays), times: plantings.length },
-    }),
+    kept: expectation.lapsed ? undefined : dates,
+    ...(plantings.length > 1 && { repeat: { everyDays, times: plantings.length } }),
   };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bedHistory } from '@/domain/rotation';
 import { allCrops, apple, frost, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import type { GrowItem } from '@/domain/types';
-import { cropOptions, listedOptions, type OptionContext } from './choices';
+import { cropOptions, listedAmong, listedOptions, type OptionContext } from './choices';
 import { aRow } from './test-grown';
 
 const at = (today: string, over: Partial<OptionContext> = {}): OptionContext => ({
@@ -103,6 +103,29 @@ describe('the crops that the grow list has for a bed', () => {
     const ids = (more: Parameters<typeof options>[1]) => options(items, more).map(({ id }) => id);
     expect(ids({ plantings: [{ growItemId: 'garlic' }] })).toEqual(['leek']);
     expect(ids({ today: '2027-11-01' })).toEqual([]);
+  });
+
+  it('are found by a search for the crop, for its variety or for a name of its own', () => {
+    const all = listedOptions(
+      [
+        item('leek', { id: 'any' }),
+        item('leek', { id: 'known', varietyId: 'musselburgh', varietyName: 'Musselburgh' }),
+        item('leek', { id: 'own', varietyName: 'From Dad' }),
+        item('garlic'),
+      ],
+      [],
+      { crop: cropOf, variety: () => undefined },
+      at('2027-01-05'),
+    );
+    const found = (query: string, options: Parameters<typeof listedAmong>[1]) =>
+      listedAmong(all, options, query).map(({ item: { id } }) => id);
+    const crop = leek;
+    expect(found('lee', [{ crop, variety: undefined }])).toEqual(['any', 'known', 'own']);
+    const musselburgh = { id: 'musselburgh', name: 'Musselburgh' };
+    expect(found('mussel', [{ crop, variety: musselburgh }])).toEqual(['any', 'known']);
+    const oarsman = { id: 'oarsman', name: 'Oarsman' };
+    expect(found('oarsman', [{ crop, variety: oarsman }])).toEqual(['any']);
+    expect(found('from dad', [])).toEqual(['own']);
   });
 
   it('say what the bed is not ready for', () => {

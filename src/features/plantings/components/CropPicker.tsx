@@ -11,7 +11,13 @@ import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { historyOf, type Records } from '../model/advice';
-import { type CropOption, cropOptions, listedOptions } from '../model/choices';
+import {
+  type CropOption,
+  cropOptions,
+  type ListedOption,
+  listedAmong,
+  listedOptions,
+} from '../model/choices';
 import type { Place } from '../model/propose';
 
 type Kind = 'all' | Crop['category'];
@@ -73,6 +79,7 @@ export function CropPicker({
   const isOfKind = ({ crop }: { crop: Crop }) =>
     isSearch || kind === 'all' || crop.category === kind;
   const shown = options.filter(isOfKind);
+  const mine = isSearch ? listedAmong(listed, shown, query) : listed.filter(isOfKind);
   const rows = (some: readonly CropOption[]) =>
     some.map((option) => {
       const { crop, variety, rotation } = option;
@@ -86,6 +93,19 @@ export function CropPicker({
         />
       );
     });
+  const fromList = (some: readonly ListedOption[]) => (
+    <Group title="From your grow list">
+      {some.map(({ item, crop, variety, words, rotation }) => (
+        <CropRow
+          key={item.id}
+          title={titleOf(crop, variety?.name ?? item.varietyName)}
+          words={words}
+          rotation={rotation}
+          onSelect={() => onPick({ crop, item })}
+        />
+      ))}
+    </Group>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,24 +114,16 @@ export function CropPicker({
         <SegmentedControl label="Kind of crop" value={kind} options={kinds} onChange={setKind} />
       )}
       {isSearch ? (
-        shown.length > 0 ? (
-          <List label="Crops found">{rows(shown)}</List>
-        ) : (
-          <p>Nothing matches “{query.trim()}”. Try part of the name.</p>
-        )
+        <>
+          {fromList(mine)}
+          <Group title="Crops found">{rows(shown)}</Group>
+          {mine.length + shown.length === 0 && (
+            <p>Nothing matches “{query.trim()}”. Try part of the name.</p>
+          )}
+        </>
       ) : (
         <>
-          <Group title="From your grow list">
-            {listed.filter(isOfKind).map(({ item, crop, variety, words, rotation }) => (
-              <CropRow
-                key={item.id}
-                title={titleOf(crop, variety?.name ?? item.varietyName)}
-                words={words}
-                rotation={rotation}
-                onSelect={() => onPick({ crop, item })}
-              />
-            ))}
-          </Group>
+          {fromList(mine)}
           <Group title="Good to start now">{rows(shown.filter((o) => o.isOpen))}</Group>
           <Group title="Later">{rows(shown.filter((o) => !o.isOpen))}</Group>
         </>

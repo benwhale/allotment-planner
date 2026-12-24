@@ -9,7 +9,7 @@ import {
 } from '@/domain/schedule/test-crops';
 import type { Crop, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
-import { listedAs, listedFor, plannedAs, wishOf } from './known';
+import { askedOn, listedAs, listedFor, plannedAs, wishOf } from './known';
 import { type Place, propose, usualWish } from './propose';
 import { aBed, aGrown, day } from './test-grown';
 import type { Own } from './when';
@@ -134,6 +134,49 @@ describe('a plan that is changed or moved', () => {
     const known = plannedAs([late], aBed, aBed, at('2027-08-01'));
     expect(known.kept).toBeUndefined();
     expect(known.notBefore).toMatch(/^2028-0/);
+  });
+});
+
+describe('what was asked for on a form', () => {
+  const none = { own: {}, variety: {} };
+  const flyaway = { id: 'flyaway', name: 'Flyaway' };
+
+  it('is only what was set there', () => {
+    expect(askedOn(none, none)).toEqual({});
+    const method = leek.methods.at(-1);
+    const repeat = { everyDays: 14, times: 3 };
+    expect(askedOn({ own: { start: april, method, repeat }, variety: flyaway }, none)).toEqual({
+      start: april,
+      methodId: method?.id,
+      succession: true,
+      varietyId: 'flyaway',
+      varietyName: 'Flyaway',
+    });
+  });
+
+  it('is also what was taken away, and not what it was opened with', () => {
+    const wanted = item(lettuce, { start: april, succession: true, methodId: 'direct-sow' });
+    const opened = { own: listedAs(wanted, growing(lettuce), at()), variety: flyaway };
+    const same = { ...opened.own, start: { ...april } };
+    expect(askedOn({ own: { ...same, amount: { plants: 6 } }, variety: flyaway }, opened)).toEqual(
+      {},
+    );
+    const { start: _, repeat: __, method: ___, ...rest } = opened.own;
+    const bare = askedOn({ own: rest, variety: {} }, opened);
+    expect(bare).toStrictEqual({
+      start: undefined,
+      methodId: undefined,
+      succession: undefined,
+      varietyId: undefined,
+      varietyName: undefined,
+    });
+  });
+
+  it('is another time once a plan does not keep its dates', () => {
+    const opened = { own: plannedAs(planned(leek), aBed, aBed, at()), variety: {} };
+    expect(askedOn(opened, opened)).toEqual({});
+    const { kept: _, ...anew } = opened.own;
+    expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({ start: undefined });
   });
 });
 

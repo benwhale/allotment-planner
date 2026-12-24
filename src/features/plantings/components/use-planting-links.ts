@@ -29,7 +29,7 @@ export function usePlantingLinks() {
     openInstead: (grown: Grown) =>
       navigate(pathTo(grown), { state: { isFromBed }, replace: key !== 'default' }),
     showBed: (bedId: string) => (isFromBed ? navigate(-1) : navigate(pathToBed(bedId))),
-    showList: () => navigate(GROW_LIST),
+    showList: (season: number) => navigate(`${GROW_LIST}?season=${season}`),
     /** The form that it was planned with, over its bed. */
     changePlan: ({ row }: Grown) => navigate(`${pathToBed(row.bedId)}?${about(row)}`),
     /** The choice of a bed belongs to the crop library as well. */

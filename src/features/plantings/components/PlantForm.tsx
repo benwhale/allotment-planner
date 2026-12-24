@@ -8,9 +8,17 @@ import { formatSize, plural } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
 import type { Grown } from '../model/grown';
-import { listedAs, listedFor, plannedAs } from '../model/known';
+import {
+  askedOn,
+  type Filled,
+  listedAs,
+  listedFor,
+  plannedAs,
+  type VarietyChoice,
+} from '../model/known';
 import {
   type Amount,
+  LEAST_DAYS,
   mostTimes,
   type Place,
   type Proposal,
@@ -21,7 +29,7 @@ import {
 import { type Own, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, fitWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
-import { replan, savePlantings, type VarietyChoice } from '../writes';
+import { replan, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
 import { DateChain } from './DateChain';
 import { SaveBar } from './SaveBar';
@@ -31,6 +39,7 @@ import { MethodField, WhenFields } from './WhenFields';
 /** What the form starts from. */
 export interface Subject {
   crop: Crop;
+  /** For a new planting, unless the grow list names another. */
   varietyId?: string | undefined;
   /** What the grow list says about it. */
   item?: GrowItem | undefined;
@@ -63,18 +72,26 @@ export function PlantForm({
 }) {
   const { today } = place;
   const unit = useSetting('lengthUnit') ?? 'm';
+  const varietyIn = (id: string | undefined) => crop.varieties.find((v) => v.id === id);
+  // What was known about it before.
+  const [opened] = useState<Filled>(() => {
+    const said = plan?.plantings[0]?.row ?? item;
+    const found = varietyIn(said?.varietyId);
+    return {
+      variety: { id: found?.id, name: found?.name ?? said?.varietyName },
+      own: plan
+        ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
+        : item
+          ? listedAs(item, { crop, variety: found ?? varietyIn(varietyId) }, place)
+          : {},
+    };
+  });
   const [choice, setChoice] = useState<VarietyChoice>(() => {
-    const named = plan?.plantings[0]?.row ?? item;
-    const id = named ? named.varietyId : varietyId;
-    const variety = crop.varieties.find((v) => v.id === id);
-    return { id: variety?.id, name: variety?.name ?? named?.varietyName };
+    const picked = varietyIn(varietyId);
+    return opened.variety.name || !picked ? opened.variety : { id: picked.id, name: picked.name };
   });
-  const variety = crop.varieties.find((v) => v.id === choice.id);
-  const [known] = useState<Own>(() => {
-    if (plan) return plannedAs(plan.plantings, bed, plan.bed ?? undefined, place);
-    return item ? listedAs(item, { crop, variety }, place) : {};
-  });
-  const [own, setOwn] = useState<Own>(known);
+  const variety = varietyIn(choice.id);
+  const [own, setOwn] = useState<Own>(opened.own);
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
 
   const { start, started, notBefore } = own;
@@ -114,12 +131,14 @@ export function PlantForm({
   const [first] = sowings;
   const amount = amountWords(proposal);
   const listed = () => {
-    const row = first && { ...first, methodId: wish.method.id, varietyId: choice.id };
+    const { id: varietyId, name: varietyName } = choice;
+    const row = first && { ...first, methodId: wish.method.id, varietyId, varietyName };
     return row && listedFor(crop, row, items, records.plantings, today);
   };
   const save = async () => {
     setSaving(true);
-    const chosen = { proposal, bed, variety: choice };
+    const asked = askedOn({ own, variety: choice }, opened);
+    const chosen = { proposal, bed, variety: choice, asked };
     const title = doneWords(proposal, bed, plan);
     const write = plan
       ? replan(plan.plantings, chosen, title)
@@ -142,8 +161,8 @@ export function PlantForm({
         <WhenFields
           proposal={proposal}
           place={place}
-          known={known}
-          ways={waysToSay(known, plan)}
+          known={opened.own}
+          ways={waysToSay(opened.own, plan)}
           problem={problem}
           onChange={change}
         />
@@ -327,7 +346,7 @@ function RepeatFields({
           <Stepper
             label="Days between them"
             value={everyDays}
-            min={3}
+            min={LEAST_DAYS}
             max={90}
             onChange={(n) => onChange({ repeat: { times, everyDays: n } })}
           />

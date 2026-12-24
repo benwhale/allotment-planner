@@ -27,11 +27,12 @@ export function InPlanPart({
   onOpen: (what: CropDialog) => void;
 }) {
   const inPlan = growList.inPlan(crop);
-  const { items, placed, trees } = inPlan;
+  const { placed, trees } = inPlan;
+  const listed = [...inPlan.over, ...inPlan.items];
   const isGrown = placed.length + trees.length > 0;
   return (
     <>
-      {items.map((item) => (
+      {listed.map((item) => (
         <Listed
           key={item.id}
           library={library}
@@ -42,7 +43,7 @@ export function InPlanPart({
         />
       ))}
       {isGrown && <OnPlot library={library} crop={crop} inPlan={inPlan} />}
-      {items.length === 0 && (
+      {listed.length === 0 && (
         <div className="flex flex-col gap-3">
           <Button
             block

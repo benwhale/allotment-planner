@@ -106,8 +106,11 @@ function InPlan({
   entry: Pick<Entry, 'crop' | 'variety'>;
 }) {
   const { items, placed, trees } = inPlan(crop);
-  const listed = items.filter((item) => !variety || item.varietyId === variety.id);
-  const beds = bedsWords([...placed, ...trees]);
+  const isIt = ({ varietyId }: { varietyId?: string | undefined }) =>
+    !variety || varietyId === variety.id;
+  const listed = items.filter(isIt);
+  // Which variety a tree bears is not on record.
+  const beds = bedsWords([...placed.filter(({ row }) => isIt(row)), ...(variety ? [] : trees)]);
   if (listed.length === 0 && beds) return <Tag>{beds}</Tag>;
   const isListed = listed.length > 0;
   return (

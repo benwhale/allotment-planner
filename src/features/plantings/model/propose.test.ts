@@ -343,6 +343,21 @@ describe('a plan that is changed', () => {
     expect(starts(4)).toEqual(['2027-03-27', '2027-04-12', '2027-04-24', '2027-05-08']);
   });
 
+  it('sows again after as many days as it is asked to, from the first on', () => {
+    const dates = kept(lettuce, { repeat: { everyDays: 24, times: 3 } });
+    const starts = (everyDays: number, times: number) =>
+      proposed(lettuce, place(), { kept: dates, repeat: { everyDays, times } }).sowings.map(
+        ({ plan }) => plan.sowDirect?.from,
+      );
+    const [first, second, third] = ['2027-03-27', '2027-04-20', '2027-05-14'];
+    expect(starts(24, 3)).toEqual([first, second, third]);
+    expect(starts(14, 3)).toEqual([first, '2027-04-10', '2027-04-24']);
+    // One more comes after the others, and not between them.
+    expect(starts(14, 5).at(-1)).toBe('2027-05-22');
+    expect(starts(14, 5)).toEqual([...starts(14, 5)].sort());
+    expect(starts(24, 4)).toEqual([first, second, third, '2027-06-07']);
+  });
+
   it('finds its sowings new places when there are more of them', () => {
     const repeat = { everyDays: 14, times: 3 };
     const three = proposed(lettuce, place(), { repeat, amount: { plants: 6 } });

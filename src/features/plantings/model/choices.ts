@@ -75,6 +75,21 @@ export interface ListedOption extends Pick<CropOption, 'crop' | 'variety' | 'rot
   words: string;
 }
 
+/** Those of the grow list that a search for a crop or a variety is about as well. */
+export function listedAmong(
+  listed: readonly ListedOption[],
+  found: readonly Pick<CropOption, 'crop' | 'variety'>[],
+  query: string,
+): ListedOption[] {
+  const words = query.trim().toLocaleLowerCase('en-GB');
+  return listed.filter(({ item, crop }) => {
+    // One that the library does not know is found by its name.
+    if (item.varietyName?.toLocaleLowerCase('en-GB').includes(words)) return true;
+    const match = found.find((option) => option.crop.id === crop.id);
+    return match && (!match.variety || !item.varietyName || match.variety.id === item.varietyId);
+  });
+}
+
 /** What the grow list still has for a bed, in the order in which it is started. */
 export function listedOptions(
   items: readonly GrowItem[],

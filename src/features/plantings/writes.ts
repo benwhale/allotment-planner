@@ -12,24 +12,19 @@ import {
 } from '@/domain/schedule';
 import type { Bed, Crop, GrowItem, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
-import { listedFor, wishOf } from './model/known';
+import { type Asked, listedFor, type VarietyChoice, wishOf } from './model/known';
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
 
 type Saved = Promise<number | null>;
-
-/** What the plants are called, where the library does not say it all. */
-export interface VarietyChoice {
-  id?: string | undefined;
-  /** Always set with an id as well, in case the library loses the variety. */
-  name?: string | undefined;
-}
 
 /** What to save, and which variety of the crop that is. */
 export interface Chosen {
   proposal: Proposal;
   bed: Pick<Bed, 'id' | 'plotId'>;
   variety: VarietyChoice;
+  /** What the user set for it on the form. */
+  asked: Asked;
 }
 
 /**
@@ -59,10 +54,12 @@ export async function savePlantings(
 
 /**
  * Gives a planting that is only planned, with its repeat sowings, another time, place or number.
- * What else is known about each stays, such as its notes.
+ * What else is known about each stays, such as its notes, and its variety unless the user chose
+ * another one for all of them.
  */
 export async function replan(plantings: readonly Grown[], chosen: Chosen, label: string): Saved {
   const { sowings } = chosen.proposal;
+  const isRenamed = 'varietyId' in chosen.asked;
   const [first] = plantings;
   if (!first) return null;
   const { id, growItemId, successionGroupId, successionIndex = 0 } = first.row;
@@ -79,9 +76,15 @@ export async function replan(plantings: readonly Grown[], chosen: Chosen, label:
         continue;
       }
       // It keeps its look, and it is not next to what it shared the ground with in another bed.
-      const { seed } = row;
+      const { seed, varietyId, varietyName } = row;
       const hostId = row.bedId === fields.bedId ? row.hostId : undefined;
-      await tx.update('plantings', row.id, { ...fields, seed, hostId, needsConfirm: undefined });
+      await tx.update('plantings', row.id, {
+        ...fields,
+        ...(!isRenamed && { varietyId, varietyName }),
+        seed,
+        hostId,
+        needsConfirm: undefined,
+      });
     }
     await removeAll(tx, plantings.slice(sowings.length));
     await noteWish(tx, growItemId, chosen);
@@ -96,19 +99,20 @@ export async function replan(plantings: readonly Grown[], chosen: Chosen, label:
 async function noteWish(
   tx: Tx,
   growItemId: string | undefined,
-  { proposal: { crop, wish, sowings }, variety }: Chosen,
+  { proposal: { crop, wish, sowings }, asked }: Chosen,
 ): Promise<void> {
   const [first] = sowings;
   // What is growing already says nothing about what is still wanted.
   if (!growItemId || !first || wish.started) return;
-  if (!(await tx.get('growItems', growItemId))) return;
-  const { start, kept, repeat, method, isMethodChosen } = wish;
+  const item = await tx.get('growItems', growItemId);
+  if (!item) return;
+  const seasonYear = seasonFor(crop, first);
+  // In another season, the time that it was wanted at before says nothing any more.
+  const isMoved = item.seasonYear !== seasonYear;
   await tx.update('growItems', growItemId, {
-    varietyId: variety.id,
-    varietyName: variety.name,
-    seasonYear: seasonFor(crop, first),
-    succession: repeat ? true : undefined,
-    ...(!kept && { start, methodId: isMethodChosen ? method.id : undefined }),
+    seasonYear,
+    ...(isMoved && { start: undefined }),
+    ...asked,
   });
 }
 
@@ -259,6 +263,7 @@ export async function takeOut(
   if (!first) return null;
   const { row, crop, ctx } = first;
   const { varietyId, varietyName } = row;
+  const isNamed = varietyId !== undefined || varietyName !== undefined;
   const seasonYear = seasonFor(crop, row);
   const { historyId } = await repo.transaction(label, async (tx) => {
     await removeAll(tx, plantings);
@@ -272,8 +277,7 @@ export async function takeOut(
     // it was missed, takes the crop along, but not the time that has gone by.
     const isMoved = listed.seasonYear !== seasonYear;
     await tx.update('growItems', listed.id, {
-      varietyId,
-      varietyName,
+      ...(isNamed && { varietyId, varietyName }),
       ...(isMoved && { seasonYear, start: undefined }),
     });
   });

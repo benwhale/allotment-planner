@@ -1,5 +1,6 @@
 import { saved } from '@/app/shell';
 import { useRow } from '@/db';
+import { seasonFor } from '@/domain/grow-list';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -58,7 +59,8 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
   const take = async () => {
     if (!bed) return;
     const title = `${name} back on your grow list`;
-    const list = { otherAction: { label: 'Show the list', run: showList } };
+    const season = seasonFor(grown.crop, (sowings[0] ?? grown).row);
+    const list = { otherAction: { label: 'Show the list', run: () => showList(season) } };
     if (await saved(title, takeOut(sowings, wanted, bed, title), list)) leave(bed.id);
   };
   const drop = async () => {
@@ -70,12 +72,14 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
     if (await saved(title, removePlantings([grown], title))) leave(grown.row.bedId);
   };
   const canTakeOut = bed !== null && !hasBegun && !isShared;
+  const notes = sowings.filter(({ row }) => row.notes).length;
   return (
     <Card title="If you change your mind">
       <p>
         {canTakeOut
           ? 'Out of its bed, it goes back on your grow list until you know where. Dropping it takes it off the list as well.'
           : 'Nothing has been sown, so dropping it leaves no trace.'}
+        {notes > 0 && ` ${notes > 1 ? 'Its notes are' : 'Its note is'} not kept.`}
       </p>
       <div className="mt-3 flex flex-col gap-3">
         {canTakeOut && (

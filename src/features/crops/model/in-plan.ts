@@ -42,6 +42,8 @@ export interface Standing {
 export interface InPlan {
   /** On the list, with nothing planted for them yet. */
   items: GrowItem[];
+  /** Left on the list from a season that is over, until they are taken off or given another. */
+  over: GrowItem[];
   placed: Placed[];
   trees: Standing[];
 }
@@ -82,18 +84,22 @@ export function planLookup(
 ): (cropId: string, season: number) => InPlan {
   const { items, placed } = currentPlan(rows, cropOf, today);
   const { beds, trees } = rows;
-  return (cropId, season) => ({
-    trees: trees
-      .filter((tree) => tree.cropId === cropId)
-      .map((tree) => {
-        const bed = beds.find(({ shape }) => treesIn({ shape }, [tree]).length > 0);
-        return { tree, bedName: bed?.name ?? null };
-      }),
-    items: items.filter((item) => item.cropId === cropId && item.seasonYear >= season),
-    placed: placed.filter(
-      (p) => p.crop.id === cropId && (isPerennial(p.crop) || p.season >= season),
-    ),
-  });
+  return (cropId, season) => {
+    const listed = items.filter((item) => item.cropId === cropId);
+    return {
+      items: listed.filter(({ seasonYear }) => seasonYear >= season),
+      over: listed.filter(({ seasonYear }) => seasonYear < season),
+      placed: placed.filter(
+        (p) => p.crop.id === cropId && (isPerennial(p.crop) || p.season >= season),
+      ),
+      trees: trees
+        .filter((tree) => tree.cropId === cropId)
+        .map((tree) => {
+          const bed = beds.find(({ shape }) => treesIn({ shape }, [tree]).length > 0);
+          return { tree, bedName: bed?.name ?? null };
+        }),
+    };
+  };
 }
 
 /** 'Bed 5', '3 beds', or nothing for a crop that is in none. */

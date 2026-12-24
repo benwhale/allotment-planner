@@ -455,6 +455,20 @@ function asBefore({ plan, pinned }: Dates, { choice, place }: Brief): Dated {
   return { plan: { ...due, ...Object.fromEntries(own) }, pinned: [...pinned], actual: {} };
 }
 
+/** Closer together than this, sowings cannot be asked for. */
+export const LEAST_DAYS = 3;
+
+/** How many days there are between repeat sowings. Undefined when there are no two of them. */
+export function daysApart(
+  sowings: readonly Pick<Dates, 'plan'>[],
+  method: CropMethod,
+): number | undefined {
+  const starts = sowings.flatMap(({ plan }) => plan[firstStage(method)]?.from ?? []);
+  const [first = '', last = first] = [starts[0], starts.at(-1)];
+  if (starts.length < 2) return undefined;
+  return Math.max(LEAST_DAYS, Math.round(daysBetween(first, last) / (starts.length - 1)));
+}
+
 /** With the repeat sowings, as many as were asked for and the season has time for. */
 function repeated(first: Dated, brief: Brief): Dated[] {
   const { choice, wish, place } = brief;
@@ -466,7 +480,10 @@ function repeated(first: Dated, brief: Brief): Dated[] {
   // Some can have dates already. The first can also have been done, or be tied to the day that the
   // ground comes free.
   const isFixed = first.pinned.length > 0 || Object.keys(first.actual).length > 0;
-  const kept = datesOf(wish).slice(0, times);
+  const before = datesOf(wish);
+  // Once they are to be further apart than they were, or closer together, only the first stays.
+  const apart = daysApart(before, choice.method) ?? everyDays;
+  const kept = before.slice(0, apart === everyDays ? times : 1);
   const known = kept.length > 0 ? kept.map((d) => asBefore(d, brief)) : isFixed ? [first] : [];
   return [...known, ...sowings.slice(known.length).map(({ plan }) => planned(plan))];
 }

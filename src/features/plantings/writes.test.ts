@@ -5,6 +5,7 @@ import { leek, lettuce, rhubarb } from '@/domain/schedule/test-crops';
 import type { Bed, Crop, GrowItem, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { type Grown, grownFrom, placeIn } from './model/grown';
+import { askedOn, type Filled } from './model/known';
 import { propose, usualWish, type Wish } from './model/propose';
 import { stepsOf } from './model/steps';
 import { day, growing } from './model/test-grown';
@@ -48,11 +49,17 @@ const grown = (row: Planting | undefined, on = today) => {
 const stored = async ({ row }: Grown) => (await db.plantings.get(row.id)) as Planting;
 
 /** What the form proposes for a bed that has nothing else in it. */
-function chosen(crop: Crop, wish: Partial<Wish> = {}, to = bed, variety = {}) {
+function chosen(
+  crop: Crop,
+  wish: Partial<Wish> = {},
+  to = bed,
+  variety: Filled['variety'] = {},
+  opened: Filled = { own: {}, variety: {} },
+) {
   const place = placeIn(to, [], growing(today));
   const choice = { crop, variety: undefined };
   const proposal = propose(choice, { ...usualWish(choice, place, wish), ...wish }, place);
-  return { proposal, bed: to, variety };
+  return { proposal, bed: to, variety, asked: askedOn({ own: wish, variety }, opened) };
 }
 
 /** Plants in the empty bed and hands back what was stored. */
@@ -126,6 +133,15 @@ describe('a crop from the grow list', () => {
     expect((await listed(item))?.seasonYear).toBe(2028);
   });
 
+  it('keeps what it knows and the form never showed', async () => {
+    const known = { start: april, succession: true, varietyId: 'x', varietyName: 'X' };
+    const item = await list(lettuce, known);
+    const { all } = await plant(lettuce, {}, item);
+    expect(await listed(item)).toMatchObject(known);
+    await takeOut(all, item, bed, 'Out');
+    expect(await listed(item)).toMatchObject(known);
+  });
+
   it('is not changed by what is growing already', async () => {
     const item = await list(rhubarb, { start: april });
     await plant(rhubarb, { started: { as: 'planted', date: '2024-03-10' } }, item);
@@ -185,6 +201,24 @@ describe('changing a plan', () => {
     ]);
     await replan(three, chosen(lettuce), 'One');
     expect((await live()).map((row) => row.id)).toEqual([id]);
+  });
+
+  it('leaves each sowing its own variety, until another is chosen for all of them', async () => {
+    const [boltardy, chioggia] = [
+      { id: 'boltardy', name: 'Boltardy' },
+      { id: 'chioggia', name: 'Chioggia' },
+    ];
+    const repeat = { everyDays: 14, times: 3 };
+    const { all } = await plant(lettuce, { repeat });
+    await setVariety(all, boltardy, 'All');
+    await setVariety(all.slice(1, 2), chioggia, 'Only this one');
+    const opened = { own: { repeat }, variety: boltardy };
+    const four = { repeat: { everyDays: 14, times: 4 } };
+    await replan(await again(), chosen(lettuce, four, otherBed, boltardy, opened), 'Move');
+    const names = async () => (await live()).map(({ varietyName }) => varietyName);
+    expect(await names()).toEqual(['Boltardy', 'Chioggia', 'Boltardy', 'Boltardy']);
+    await replan(await again(), chosen(lettuce, four, otherBed, chioggia, opened), 'Rename');
+    expect(await names()).toEqual(['Chioggia', 'Chioggia', 'Chioggia', 'Chioggia']);
   });
 
   it('leaves the sowings alone that have been made', async () => {

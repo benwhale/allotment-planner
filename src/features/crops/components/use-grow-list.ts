@@ -14,6 +14,8 @@ import { changeItem, listCrop, unlistCrops } from '../writes';
 export interface GrowList {
   /** What the plan has of a crop, for the season in which it can next be started and after. */
   inPlan: (crop: Crop) => InPlan;
+  /** The one on the list that is meant when somebody plants a crop, or a variety of it. */
+  meant: (crop: Crop, variety?: Variety) => GrowItem | undefined;
   /** Puts a crop on the list, in one step that can be undone. */
   add: (crop: Crop, variety?: Variety) => Promise<boolean>;
   takeOff: (crop: Crop, items: readonly GrowItem[]) => Promise<boolean>;
@@ -28,22 +30,30 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | nu
     if (!lookup) return undefined;
     const { id: plotId } = plot;
     const seasons = new Map<string, number>();
-    const inPlan = (crop: Crop) => {
+    const seasonOf = (crop: Crop) => {
       const next = seasons.get(crop.id) ?? nextSeason({ crop, variety: undefined }, frost, today);
       seasons.set(crop.id, next);
-      return lookup(crop.id, Math.min(next, seasonAfter(today)));
+      return Math.min(next, seasonAfter(today));
     };
+    const inPlan = (crop: Crop) => lookup(crop.id, seasonOf(crop));
+    // Whoever listed a crop and then finds a variety means that crop.
+    const undecided = (crop: Crop) =>
+      inPlan(crop).items.find(({ varietyId, varietyName }) => !varietyId && !varietyName);
     return {
       inPlan,
+      meant(crop, variety) {
+        const { items } = inPlan(crop);
+        const same = items.find(({ varietyId }) => variety && varietyId === variety.id);
+        return same ?? undecided(crop) ?? (variety ? undefined : items[0]);
+      },
       add(crop, variety) {
         const seasonYear = nextSeason({ crop, variety }, frost, today);
         const names = { varietyId: variety?.id, varietyName: variety?.name };
         const title = variety
           ? listedWords(titleOf(crop, variety.name), false, seasonYear)
           : listedWords(capital(cropNoun(crop)), isMany(crop), seasonYear);
-        // Whoever listed a crop and then finds a variety means that crop.
-        const undecided = variety && inPlan(crop).items.find(({ varietyName }) => !varietyName);
-        if (undecided) return saved(title, changeItem(undecided, names, title));
+        const known = variety && undecided(crop);
+        if (known) return saved(title, changeItem(known, names, title));
         return saved(title, listCrop({ plotId, cropId: crop.id, seasonYear, ...names }, title));
       },
       takeOff(crop, items) {

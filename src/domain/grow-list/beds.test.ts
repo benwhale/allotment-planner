@@ -144,6 +144,20 @@ describe('the beds for a crop', () => {
     expect(then?.roomWords).toMatch(/^Taken by the first early potatoes until about /);
   });
 
+  it('cannot be waited for when that takes until after the season', () => {
+    // It is picked in the spring after next, which is no use to a crop for this summer.
+    const broccoli = planting('purple-sprouting-broccoli', 'bed-1', 2027);
+    const taken = /^Taken by the purple sprouting broccoli until about \w+ (Apr|May) 2028\.$/;
+    for (const id of ['lettuce-loose-leaf', 'carrot', 'beetroot']) {
+      const [only] = choices(id, records([bed('Bed 1')], [broccoli]));
+      expect(only).toMatchObject({ suits: 'poor', room: 'full' });
+      expect(only?.roomWords).toMatch(taken);
+    }
+    const start = { from: '2027-07-01', to: '2027-07-31' };
+    const [july] = choices('carrot', records([bed('Bed 1')], [broccoli]), { start });
+    expect(july?.roomWords).toMatch(taken);
+  });
+
   it('are judged for the time that was asked for', () => {
     // Early beans are over by then, and in spring they were in the way.
     const beans = planting('broad-bean', 'bed-1', 2027);

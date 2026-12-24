@@ -15,6 +15,7 @@ import {
   planForGap,
   seasonYearOf,
   withHarvests,
+  withYear,
 } from '../schedule';
 import { freeDuring, type Occupant } from '../spacing';
 import type {
@@ -30,7 +31,7 @@ import type {
   Tree,
   Variety,
 } from '../types';
-import { outlookFor } from './index';
+import { outlookFor, seasonFor } from './index';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -133,7 +134,7 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Be
   const question: Question = { bed, wanted, records, frost, today };
   const neighbours = neighboursIn(question);
   const place: Place = { neighbours, site: siteOf(bed, records) };
-  const { method, plan } = outlookFor(wanted, wanted, frost, today);
+  const { method, plan, seasonYear } = outlookFor(wanted, wanted, frost, today);
   const first = judged(plan, place, question);
   // Without a day of its own, the crop can wait until the ground comes free.
   if (first.room !== 'full' || wanted.start) return first;
@@ -142,10 +143,11 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Be
   const choice: CropChoice = { crop, variety, method };
   const gap =
     free && planForGap(choice, frost, { from: free, soonest: null, to: null }, today)?.plan;
-  if (!gap) return first;
+  // By the time that some beds come free, the season that it is wanted for is over.
+  if (!gap || seasonFor(crop, { plan: gap, seasonYear }) > seasonYear) return first;
   const later = judged(gap, place, question);
   if (later.room === 'full') return first;
-  const roomWords = `Free from about ${formatAbout(free)}, after ${nounsOf(there)}.`;
+  const roomWords = `Free from about ${aboutDay(free, today)}, after ${nounsOf(there)}.`;
   const suits = later.suits === 'good' ? 'possible' : later.suits;
   return { ...later, room: 'later', roomWords, suits };
 }
@@ -192,7 +194,8 @@ function judged(plan: Plan, { neighbours, site }: Place, question: Question): Be
     bed,
     suits: suitsFrom(room, warnings),
     room,
-    roomWords: site.trees > 0 && neighbours.length === 0 ? '' : roomWords(room, neighbours, period),
+    roomWords:
+      site.trees > 0 && neighbours.length === 0 ? '' : roomWords(room, neighbours, period, today),
     goodWords: [
       ...feedWords(bed, crop, records.amendments, from),
       ...followWords(crop, history, from, records),
@@ -396,7 +399,15 @@ const theNouns = (nouns: readonly string[]) =>
   );
 const nounsOf = (some: readonly Neighbour[]) => theNouns(some.map(({ noun }) => noun));
 
-function roomWords(room: Room, neighbours: readonly Neighbour[], period: Period): string {
+/** 'late Apr', or 'late Apr 2028' when that is a long time off. */
+const aboutDay = (day: ISODate, today: ISODate) => withYear(formatAbout(day), day, today);
+
+function roomWords(
+  room: Room,
+  neighbours: readonly Neighbour[],
+  period: Period,
+  today: ISODate,
+): string {
   const there = neighbours.filter((n) => isThere(n, period));
   if (room === 'free') {
     const before = neighbours.filter((n) => n.until !== null && n.until <= period.from);
@@ -406,5 +417,5 @@ function roomWords(room: Room, neighbours: readonly Neighbour[], period: Period)
   }
   if (room === 'part') return `Part of it is free, beside ${nounsOf(there)}.`;
   const last = latest(there.map((n) => n.until));
-  return `Taken by ${nounsOf(there)}${last ? ` until about ${formatAbout(last)}` : ''}.`;
+  return `Taken by ${nounsOf(there)}${last ? ` until about ${aboutDay(last, today)}` : ''}.`;
 }

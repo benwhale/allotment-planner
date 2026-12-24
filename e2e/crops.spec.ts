@@ -175,6 +175,55 @@ test('a crop is planned for a month, goes into a bed, and comes out of it again'
   await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\./]);
 });
 
+test('what the list says about a crop counts, wherever it is planted from', async ({ page }) => {
+  await goToDate(page, '2027-03-20');
+  await page.goto('./#/crops/leek');
+  await press(page, 'Add to grow list');
+  await press(page, 'When and how much');
+  const want = dialog(page, 'When and how much');
+  await want.getByRole('radio', { name: 'A month' }).check();
+  await want.getByRole('radio', { name: 'April' }).check();
+  await want.getByRole('button', { name: 'Save' }).click();
+  await expect(want).toBeHidden();
+
+  // A search in a bed finds it on the list before it finds it in the library.
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: /^Bed 7\b/ }).press('Enter');
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await search(page).fill('leek');
+  await expect(rows(page, 'From your grow list')).toHaveText([/^LeekSow in a seedbed in April/]);
+  await expect(found(page).first()).toHaveText(/^Leek/);
+  await rows(page, 'From your grow list').click();
+  await expect(sheet(page).getByRole('radio', { name: 'April' })).toBeChecked();
+
+  // Whoever picks a variety for it still wants it in April.
+  await page.goto('./#/crops/leek?variety=musselburgh');
+  await dialog(page, 'Musselburgh').getByRole('button', { name: 'Choose a bed' }).click();
+  const where = dialog(page, 'Where will the leeks go?');
+  await expect(where.getByText('Sow in a seedbed in April.')).toBeVisible();
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await expect(sheet(page).getByRole('radio', { name: 'April' })).toBeChecked();
+  await sheet(page).getByRole('button', { name: 'Plan 40 leeks' }).click();
+  await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow in a seedbed 1 to 30 Apr\./]);
+
+  // And it is on the list as it was, with its variety.
+  await growing(page).click();
+  // With a key, because the notice about the plan can still lie over the foot of the page.
+  await page.getByRole('button', { name: 'Take it out of the bed' }).press('Enter');
+  await press(page, 'Show the list');
+  await expect(rows(page, 'No bed yet')).toHaveText([
+    /^Leek ‘Musselburgh’Sow in a seedbed in April\./,
+  ]);
+
+  // Another variety is not in that bed, nor on the list.
+  await page.goto('./#/plan/crops');
+  await search(page).fill('oarsman');
+  await expect(
+    page.getByRole('button', { name: 'Leek ‘Oarsman’ on your grow list' }),
+  ).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('a bed of trees is left to them, unless its settings say otherwise', async ({ page }) => {
   await goToDate(page, '2027-03-01');
   await page.goto('./#/crops/courgette?do=plant');
