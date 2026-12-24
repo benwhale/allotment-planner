@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import type { Crop, CropMethod, Planting, WeatherDay } from '../types';
-import { cropNoun, logStage, nextPlan, tasksForPlanting, tasksForTree } from '.';
-import { nextOccurrence, type TaskContext } from './tasks';
+import {
+  cropCount,
+  cropNoun,
+  expectationOf,
+  logStage,
+  methodOf,
+  nextPlan,
+  STAGES,
+  stageWords,
+  tasksForPlanting,
+  tasksForTree,
+} from '.';
+import { nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
   aDay,
@@ -17,6 +28,7 @@ import {
   phacelia,
   rhubarb,
   runnerBean,
+  sproutingBroccoli,
   strawberry,
   tomato,
 } from './test-crops';
@@ -466,6 +478,23 @@ describe('every year', () => {
     expect(nextOccurrence(['04-01', '07-15'], '2027-08-01').from).toBe('2028-04-01');
   });
 
+  it('knows the season in which a perennial is picked next', () => {
+    const season = (actual: Planting['actual'], today: string) => {
+      const ctx = { crop: rhubarb, frost, today };
+      return seasonAhead(expectationOf(aPlanting(rhubarb, { plan: {}, actual }), ctx), ctx);
+    };
+    // One that was there before the app was used.
+    expect(season({}, '2026-12-23')).toEqual({ from: '2027-04-01', to: '2027-07-15' });
+    expect(season({}, '2027-06-01')).toEqual({ from: '2027-04-01', to: '2027-07-15' });
+    expect(season({}, '2027-08-01')?.from).toBe('2028-04-01');
+    // One that has been picked for years, though nobody noted the first time.
+    expect(season({ plantOut: '2023-11-15' }, '2026-12-23')?.from).toBe('2027-04-01');
+    // A new crown is left alone in its first spring.
+    expect(season({ plantOut: '2026-11-15' }, '2027-03-01')?.from).toBe('2028-04-01');
+    const ctx = { crop: leek, frost, today: '2027-06-01' };
+    expect(seasonAhead(expectationOf(aPlanting(leek), ctx), ctx)).toBeNull();
+  });
+
   it('looks after established rhubarb', () => {
     const old = aPlanting(rhubarb, { plan: {} });
     const tasks = tasksForPlanting(old, { crop: rhubarb, frost, today: '2026-12-23' });
@@ -577,5 +606,48 @@ describe('words', () => {
     ['Chilli', 'chillies'],
   ])('%s reads as %s', (name, noun) => {
     expect(cropNoun(aCrop({ ...parsnip, name }))).toBe(noun);
+  });
+
+  it.each([
+    ['Leek', leek, 24, '24 leeks'],
+    ['Carrot', parsnip, 1, '1 carrot'],
+    ['Carrot', parsnip, 1200, '1,200 carrots'],
+    // A plant gives many of these, so it is the plants that are counted.
+    ['Tomato', tomato, 6, '6 tomato plants'],
+    ['Courgette', { ...tomato, glyph: 'cucurbit' } as const, 1, '1 courgette plant'],
+    ['Potato, first early', firstEarlyPotato, 18, '18 first early potato plants'],
+    ['Garlic', garlic, 40, '40 garlic plants'],
+    ['Purple sprouting broccoli', sproutingBroccoli, 1, '1 purple sprouting broccoli plant'],
+  ])('counts %s', (name, like, count, words) => {
+    expect(cropCount(aCrop({ ...like, name }), count)).toBe(words);
+  });
+
+  it('names a stage for what is done to that crop, before and after', () => {
+    const say = (crop: Crop, methodId?: CropMethod['id']) => {
+      const method = methodOf(crop, methodId ?? (crop.methods[0] as CropMethod).id);
+      return STAGES.flatMap((stage) =>
+        nextPlan({ crop, method }, frost, '2027-01-01')[stage]
+          ? [Object.values(stageWords(stage, crop, method)).join(' / ')]
+          : [],
+      );
+    };
+    expect(say(tomato)).toEqual([
+      'Sow indoors / Sown indoors',
+      'Prick out / Pricked out',
+      'Start hardening off / Began hardening off',
+      'Plant out / Planted out',
+      'Start picking / First picked',
+      'Finish picking / Last picked',
+      'Clear the ground / Cleared',
+    ]);
+    expect(say(leek, 'direct-sow').slice(0, 3)).toEqual([
+      'Sow in a seedbed / Sown in a seedbed',
+      'Plant out / Planted out',
+      'Start lifting / First lifted',
+    ]);
+    expect(say(lettuce)[0]).toBe('Sow outdoors / Sown outdoors');
+    expect(say(firstEarlyPotato)[0]).toBe('Plant / Planted');
+    expect(say(rhubarb).at(-1)).toBe('Start pulling / First pulled');
+    expect(say(phacelia).at(-1)).toBe('Dig in / Dug in');
   });
 });
