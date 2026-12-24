@@ -1,43 +1,70 @@
 import { type ReactNode, useState } from 'react';
 import { repo, usePlot } from '@/db';
 import { monthOf, onYear, yearOf } from '@/domain/dates';
-import { type FrostRanges, frostRanges, type Microclimate, microclimates } from '@/domain/frost';
+import {
+  type FrostRange,
+  frostDates,
+  frostRanges,
+  type Microclimate,
+  microclimates,
+} from '@/domain/frost';
 import { formatRange } from '@/domain/reasons';
 import type { FrostDates, FrostSettings, ISODate, MonthDay } from '@/domain/types';
-import { useFrostDates, usePlotTime, useWeather } from '@/services/weather/hooks';
+import { usePlotTime, useWeather } from '@/services/weather/hooks';
 import { DateDots, type DateMark } from '@/ui/DateDots';
+import { Loading } from '@/ui/EmptyState';
 import { SwitchRow, TextField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 
 /** '5 May', which a line never breaks in two. */
 const dayOf = (date: ISODate) => formatRange({ from: date, to: date }).replace(' ', '\u00A0');
 
+/** The dates of one season, in the year whose frost is still ahead. */
+interface SeasonDates {
+  year: number;
+  dates: FrostDates;
+  /** Null until the history has loaded. */
+  past: { years: number; range: FrostRange } | null;
+}
+
 export function FrostSection() {
   const plot = usePlot();
-  const { climate } = useWeather();
+  const { climate, status, refreshing } = useWeather();
   const { date: today } = usePlotTime();
-  // Once summer is here, the next spring is what there is to plan for.
-  const year = monthOf(today) >= 7 ? yearOf(today) + 1 : yearOf(today);
-  const dates = useFrostDates(year);
-  if (!plot) return null;
+  // The stored history takes a moment when the app opens. After that the section stays on the page,
+  // also when the user moves the plot.
+  const [isRead, setIsRead] = useState(false);
+  if (!isRead && plot && (status !== 'loading' || refreshing)) setIsRead(true);
+  if (!plot || !isRead) return <Loading label="Getting the frost dates" />;
 
   const frost = plot.frost ?? { microclimate: 'average' };
-  const ranges = frostRanges(climate, frost.microclimate, year);
+  const inYear = (year: number, season: 'last' | 'first'): SeasonDates => {
+    const ranges = frostRanges(climate, frost.microclimate, year);
+    return {
+      year,
+      dates: frostDates(climate, frost, year),
+      past: ranges && { years: ranges.years, range: ranges[season] },
+    };
+  };
+  const thisYear = yearOf(today);
+  // Once summer is here, the next spring is what there is to plan for. Autumn is still to come.
+  const spring = inYear(monthOf(today) >= 7 ? thisYear + 1 : thisYear, 'last');
+  const autumn = inYear(thisYear, 'first');
   const save = (next: FrostSettings) =>
     void repo.update('plots', plot.id, { frost: next }, 'Frost dates', { undoable: false });
 
   return (
     <div className="flex flex-col gap-6">
-      <Source years={ranges?.years} />
-      <Spring dates={dates} ranges={ranges} own={frost.override?.lastFrost} />
-      <Autumn dates={dates} ranges={ranges} own={frost.override?.firstFrost} />
+      <Source years={spring.past?.years} />
+      <Spring season={spring} own={frost.override?.lastFrost} />
+      <Autumn season={autumn} own={frost.override?.firstFrost} />
       <PlotKind
         value={frost.microclimate}
         onChange={(kind) => save({ ...frost, microclimate: kind })}
       />
       <OwnDates
-        dates={dates}
-        year={year}
+        spring={spring}
+        autumn={autumn}
         own={frost.override}
         onChange={(override) =>
           save({ microclimate: frost.microclimate, ...(override && { override }) })
@@ -54,7 +81,7 @@ function Season({
   children,
 }: {
   title: string;
-  /** Null until the history has loaded. */
+  /** Undefined until the history has loaded. */
   dates: ISODate[] | undefined;
   marks: DateMark[];
   children: ReactNode;
@@ -69,30 +96,48 @@ function Season({
 }
 
 interface SeasonProps {
-  dates: FrostDates;
-  ranges: FrostRanges | null;
+  season: SeasonDates;
   own: MonthDay | undefined;
 }
 
-function Spring({ dates, ranges, own }: SeasonProps) {
+/** Whether most years had a frost. If not, there is no usual date for it. */
+const isUsual = ({ past }: SeasonDates) => !past || past.range.dates.length * 2 > past.years;
+
+/** What the years on record say, with the years that have no dot because they had no frost. */
+function pastWords({ past }: SeasonDates, inMostYears: string, when: string): string {
+  if (!past) return '';
+  const without = past.years - past.range.dates.length;
+  if (without === past.years) return `There was none ${when} in any of the ${past.years} years.`;
+  const none =
+    without > 0 ? ` In ${without} of the ${past.years} years there was none ${when}.` : '';
+  return `${inMostYears}${none}`;
+}
+
+function Spring({ season, own }: SeasonProps) {
+  const { dates, past } = season;
   const [usual, safe, tender] = [dates.lastMedian, dates.lastSafe, dates.lastGrassSafe].map(dayOf);
   const marks = own
     ? [{ date: dates.lastSafe, label: 'Your date' }]
     : [
-        { date: dates.lastMedian, label: 'Usually' },
+        ...(isUsual(season) ? [{ date: dates.lastMedian, label: 'Usually' }] : []),
         { date: dates.lastSafe, label: 'Safe from' },
       ];
   return (
-    <Season title="Last frost in spring" dates={ranges?.last.dates} marks={marks}>
+    <Season title="Last frost in spring" dates={past?.range.dates} marks={marks}>
       {own ? (
         `You said ${safe}. Tender plants such as courgettes and beans can go out from then.`
       ) : (
         <>
-          {ranges
-            ? `In nine years out of ten, the last frost came by ${safe}. `
-            : `Usually about ${usual}, and safe from about ${safe}. `}
+          {past
+            ? pastWords(
+                season,
+                `In nine years out of ten, the last frost came by ${safe}.`,
+                'after New Year',
+              )
+            : `Usually about ${usual}, and safe from about ${safe}.`}
           {tender !== safe && (
             <>
+              {' '}
               The ground can still freeze until about{' '}
               <strong className="font-semibold text-ink">{tender}</strong>, so wait until then with
               tender plants such as courgettes and beans.
@@ -104,18 +149,24 @@ function Spring({ dates, ranges, own }: SeasonProps) {
   );
 }
 
-function Autumn({ dates, ranges, own }: SeasonProps) {
+function Autumn({ season, own }: SeasonProps) {
+  const { dates, past } = season;
   const usual = dayOf(dates.firstMedian);
+  const mark = { date: dates.firstMedian, label: own ? 'Your date' : 'Usually' };
   return (
     <Season
       title="First frost in autumn"
-      dates={ranges?.first.dates}
-      marks={[{ date: dates.firstMedian, label: own ? 'Your date' : 'Usually' }]}
+      dates={past?.range.dates}
+      marks={own || isUsual(season) ? [mark] : []}
     >
       {own
         ? `You said ${usual}.`
-        : ranges
-          ? `In one year out of ten, it came before ${dayOf(ranges.first.early)}.`
+        : past
+          ? pastWords(
+              season,
+              `In one year out of ten, it came before ${dayOf(past.range.early)}.`,
+              'before New Year',
+            )
           : `Usually about ${usual}.`}
     </Season>
   );
@@ -169,7 +220,7 @@ function PlotKind({
         options={kinds}
         onChange={onChange}
       />
-      <p className="text-label text-ink-muted">
+      <p className="text-small text-ink-muted">
         {where}
         {effectOf(value)}
       </p>
@@ -178,18 +229,18 @@ function PlotKind({
 }
 
 function OwnDates({
-  dates,
-  year,
+  spring,
+  autumn,
   own,
   onChange,
 }: {
-  dates: FrostDates;
-  year: number;
+  spring: SeasonDates;
+  autumn: SeasonDates;
   own: FrostSettings['override'];
   onChange: (own: FrostSettings['override']) => void;
 }) {
   const isOn = Boolean(own?.lastFrost || own?.firstFrost);
-  const monthDay = (date: ISODate): MonthDay => date.slice(5);
+  const [lastFrost, firstFrost] = [spring.dates.lastSafe, autumn.dates.firstMedian];
   return (
     <div>
       <SwitchRow
@@ -198,9 +249,7 @@ function OwnDates({
         checked={isOn}
         onChange={(on) =>
           onChange(
-            on
-              ? { lastFrost: monthDay(dates.lastSafe), firstFrost: monthDay(dates.firstMedian) }
-              : undefined,
+            on ? { lastFrost: lastFrost.slice(5), firstFrost: firstFrost.slice(5) } : undefined,
           )
         }
       />
@@ -208,19 +257,19 @@ function OwnDates({
         <div className="flex flex-col gap-3 pt-1">
           <DateField
             label="No frost after"
-            value={dates.lastSafe}
-            year={year}
+            value={lastFrost}
+            year={spring.year}
             months={['02-01', '07-31']}
             wrong="Choose a date from February to July."
-            onChange={(lastFrost) => onChange({ ...own, lastFrost })}
+            onChange={(date) => onChange({ ...own, lastFrost: date })}
           />
           <DateField
             label="First frost around"
-            value={dates.firstMedian}
-            year={year}
+            value={firstFrost}
+            year={autumn.year}
             months={['08-01', '12-31']}
             wrong="Choose a date from August to December."
-            onChange={(firstFrost) => onChange({ ...own, firstFrost })}
+            onChange={(date) => onChange({ ...own, firstFrost: date })}
           />
         </div>
       )}

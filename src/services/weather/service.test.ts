@@ -387,6 +387,15 @@ describe('when requests fail', () => {
     expect(state().problem).toBeNull();
   });
 
+  it('does not wait longer because the user pressed the button', async () => {
+    const { provider, service, state, open } = setUp(freshCache(5 * HOUR));
+    provider.forecast.mockRejectedValue(offline);
+    await open();
+    for (let n = 0; n < 8; n++) await service.refresh({ force: true });
+    expect(provider.forecast).toHaveBeenCalledTimes(9);
+    expect((state().problem?.retryAt ?? 0) - Date.now()).toBe(MINUTE);
+  });
+
   it('makes good a failed press on the button, even if the weather was not old yet', async () => {
     const { provider, service, state, open } = setUp(freshCache(HOUR));
     await open();

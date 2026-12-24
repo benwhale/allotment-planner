@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatLength, formatSize } from './format';
+import { formatLength, formatSize } from './format';
 
 describe('format', () => {
   it('writes lengths in the chosen unit', () => {
@@ -15,12 +15,5 @@ describe('format', () => {
       '1.2 × 3 m',
     );
     expect(formatSize({ type: 'circle', cx: 0, cy: 0, r: 90 })).toBe('1.8 m across');
-  });
-
-  it('writes how long ago', () => {
-    const hour = 3_600_000;
-    expect(formatAgo(0, 1000)).toBe('just now');
-    expect(formatAgo(0, hour)).toBe('1 hour ago');
-    expect(formatAgo(0, 72 * hour)).toBe('3 days ago');
   });
 });

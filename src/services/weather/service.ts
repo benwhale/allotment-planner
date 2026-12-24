@@ -261,7 +261,7 @@ export function createWeatherService({
     const last = s.retries[job];
     if (last && !force && now() < last.at) return Promise.resolve();
     set(s, { refreshing: true });
-    const request = tryOnce(s, job, work).finally(() => {
+    const request = tryOnce(s, job, force, work).finally(() => {
       delete s.requests[job];
       set(s, { refreshing: Object.keys(s.requests).length > 0 });
     });
@@ -270,13 +270,20 @@ export function createWeatherService({
   }
 
   /** Notes when to try again if the work fails. */
-  async function tryOnce(s: Session, job: Job, work: () => Promise<void>): Promise<void> {
+  async function tryOnce(
+    s: Session,
+    job: Job,
+    force: boolean,
+    work: () => Promise<void>,
+  ): Promise<void> {
     try {
       await work();
       delete s.retries[job];
     } catch (error) {
       if (s.abort.signal.aborted) return;
-      const attempts = (s.retries[job]?.attempts ?? 0) + 1;
+      const before = s.retries[job]?.attempts ?? 0;
+      // A press on the button comes on top, so it does not make the next wait longer.
+      const attempts = force ? Math.max(1, before) : before + 1;
       const { kind, retryAfterMs = 0 } =
         error instanceof WeatherError ? error : new WeatherError('failed', String(error));
       const backoff = Math.min(LONGEST_WAIT_MS, MINUTE * 2 ** (attempts - 1));

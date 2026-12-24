@@ -9,10 +9,13 @@ import { Button } from '@/ui/Button';
 import { Loading } from '@/ui/EmptyState';
 import { WeatherIcon } from '@/ui/WeatherIcon';
 
+/** A forecast that covers less than this of the next two days says too little about them. */
+const ENOUGH_HOURS = 36;
+
 export function WeatherSection() {
   const weather = useWeather();
   const now = usePlotTime();
-  const { status, days, refreshing, refresh } = weather;
+  const { status, days, refresh } = weather;
 
   if (status === 'no-location') {
     return (
@@ -27,15 +30,10 @@ export function WeatherSection() {
   return (
     <div className="flex flex-col gap-3">
       {today && <TodaysWeather today={today} days={days} now={now} />}
+      {!today && days.length > 0 && <p>The last forecast ended before today.</p>}
       <div className="flex items-center justify-between gap-3">
         <Freshness weather={weather} />
-        <Button
-          variant="secondary"
-          icon={RefreshCw}
-          className="shrink-0"
-          disabled={refreshing}
-          onClick={refresh}
-        >
+        <Button variant="secondary" icon={RefreshCw} className="shrink-0" onClick={refresh}>
           Refresh
         </Button>
       </div>
@@ -43,7 +41,7 @@ export function WeatherSection() {
         href={weatherSource.href}
         target="_blank"
         rel="noreferrer"
-        className="-my-3 flex min-h-12 items-center self-start text-small text-ink-muted underline underline-offset-4"
+        className="-mb-3 flex min-h-12 items-center self-start text-small text-ink-muted underline underline-offset-4"
       >
         {weatherSource.text}
       </a>
@@ -60,8 +58,9 @@ function TodaysWeather({
   days: WeatherDay[];
   now: PlotTime;
 }) {
-  const { mm } = rainAhead(days, now);
+  const { mm, hoursKnown } = rainAhead(days, now);
   const conditions = conditionsOf(today);
+  const rain = mm < 0.5 ? 'No rain to speak of' : `About ${Math.round(mm)} mm of rain`;
   return (
     <p className="flex items-center gap-3">
       <WeatherIcon conditions={conditions} className="size-8" />
@@ -71,8 +70,9 @@ function TodaysWeather({
           {Math.round(today.tMaxC)} °C
         </span>
         <span className="block text-small text-ink-muted">
-          {mm < 0.5 ? 'No rain to speak of' : `About ${Math.round(mm)} mm of rain`} in the next two
-          days
+          {hoursKnown < ENOUGH_HOURS
+            ? 'This forecast ends before the next two days are over'
+            : `${rain} in the next two days`}
         </span>
       </span>
     </p>
@@ -91,18 +91,21 @@ function Freshness({ weather: { age, problem, refreshing } }: { weather: Weather
   const clock = (at: number) =>
     new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
 
-  let text = `Updated ${age}`;
-  if (refreshing) text = 'Updating…';
+  let [news, more] = ['Updated', age ?? ''];
+  if (refreshing) [news, more] = ['Updating…', ''];
   else if (problem) {
     const have = age ? `This is from ${age}.` : 'There is no weather yet.';
     // Without a connection there is no fixed time: it starts again when the connection is back.
     const next = problem.kind === 'offline' ? '' : ` Next try at ${clock(problem.retryAt)}.`;
-    text = `${problems[problem.kind]} ${have}${next}`;
+    [news, more] = [problems[problem.kind], `${have}${next}`];
   }
   return (
-    <p role="status" className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
+    <p className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
       {problem && !refreshing && <CloudOff aria-hidden className="size-5 shrink-0 text-amber" />}
-      {text}
+      <span>
+        {/* Only the news is read out by itself. The age changes every minute. */}
+        <span role="status">{news}</span> {more}
+      </span>
     </p>
   );
 }
