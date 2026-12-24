@@ -17,9 +17,9 @@ export function MonthField({
   label: string;
   /** From 1 to 12, or nothing yet. */
   value: number | null;
-  /** The months to mark. The words around the field say what the bar stands for. */
+  /** The months to mark. */
   usual?: readonly number[];
-  /** Read aloud after the name of a marked month. */
+  /** What the mark says: read aloud with the month, and explained under the field. */
   usualLabel?: string;
   onChange: (month: number) => void;
 }) {
@@ -62,6 +62,11 @@ export function MonthField({
           );
         })}
       </div>
+      {usual.length > 0 && (
+        <p aria-hidden className="mt-1 text-small">
+          A bar marks the {usualLabel}.
+        </p>
+      )}
     </fieldset>
   );
 }

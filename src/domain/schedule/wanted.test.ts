@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
-import type { Crop, ISODate } from '../types';
+import { addDays } from '../dates';
+import type { Crop, CropMethod, ISODate } from '../types';
+import { startWindow } from './resolve';
 import { frost, garlic, leek } from './test-crops';
 import {
   daysFor,
@@ -14,6 +16,7 @@ import {
 
 /** It has two ways of growing with a time of their own. */
 const sweetcorn = builtInCatalogue.crop('sweetcorn') as Crop;
+const [indoors] = sweetcorn.methods.filter(({ id }) => id === 'indoor-sow') as [CropMethod];
 
 const day = (date: ISODate) => ({ from: date, to: date });
 const methodId = (crop: Crop, from: ISODate, to = from) =>
@@ -51,6 +54,11 @@ it('nobody sows to the day, so a day opens a week', () => {
 });
 
 describe('the way of growing for a time', () => {
+  it('goes by the days that are left of a month', () => {
+    // It is sown indoors in most of May, and at the end of it where it is to grow.
+    expect(methodId(sweetcorn, '2027-05-28', '2027-05-31')).toBe('direct-sow');
+  });
+
   it('is the one that is usually started then', () => {
     expect(methodId(sweetcorn, '2027-04-01', '2027-04-30')).toBe('indoor-sow');
     expect(methodId(sweetcorn, '2027-06-08')).toBe('direct-sow');
@@ -64,27 +72,46 @@ describe('the way of growing for a time', () => {
 });
 
 describe('a time outside the season', () => {
-  const timing = (crop: Crop, start: { from: ISODate; to: ISODate }) => {
-    const method = methodFor({ crop, variety: undefined }, start, frost);
-    return offSeason({ crop, variety: undefined, method }, start, frost);
+  const library = (id: string) => builtInCatalogue.crop(id) as Crop;
+  const timing = (crop: Crop, start: { from: ISODate; to: ISODate }, method?: CropMethod) =>
+    offSeason({ crop, variety: undefined, method }, start, frost);
+  const wordsFor = (crop: Crop, date: ISODate, method?: CropMethod) => {
+    const off = timing(crop, daysFor(day(date), date), method);
+    return off && offSeasonWords(off, crop, '2026-12-24');
   };
 
-  it('is early or late, and says when the next good time is', () => {
+  it('is early or late, and says when the next good chance is', () => {
     expect(timing(leek, monthAhead(9, '2027-01-01'))).toMatchObject({ isEarly: false });
     expect(timing(leek, monthAhead(9, '2027-01-01'))?.next.from.slice(0, 4)).toBe('2028');
-    const early = timing(sweetcorn, day('2027-02-10'));
-    expect(early).toMatchObject({ isEarly: true });
-    if (!early) throw new Error('February is too soon');
-    expect(offSeasonWords(early, '2026-12-24')).toEqual({
+    expect(wordsFor(sweetcorn, '2027-02-10')).toEqual({
       title: 'That is early to start',
-      detail: 'The next good time here is from mid Apr.',
+      detail: 'The next good chance is to sow indoors from mid Apr.',
     });
   });
 
-  it('is not one that only begins a little too soon, or a month that is partly right', () => {
-    const start = { crop: leek, variety: undefined };
-    const method = methodFor(start, day('2027-03-20'), frost);
-    expect(offSeason({ ...start, method }, day('2027-03-20'), frost)).toBeNull();
+  it('names the next chance in any way of growing, unless one was chosen', () => {
+    // Too late for the autumn, but nobody has to wait for the next one.
+    const broadBean = library('broad-bean');
+    expect(wordsFor(broadBean, '2026-12-24')).toEqual({
+      title: 'That is late to start',
+      detail: 'The next good chance is to sow indoors from mid Feb.',
+    });
+    expect(wordsFor(library('garlic'), '2026-12-24')?.detail).toMatch(/plant from early Feb/);
+    const autumn = broadBean.methods.find(({ id }) => id === 'autumn-direct-sow');
+    expect(autumn).toBeDefined();
+    expect(wordsFor(broadBean, '2026-12-24', autumn)?.detail).toMatch(/sow outdoors from .* Oct/);
+  });
+
+  it('is not one that is a few days out, or a month that is partly right', () => {
+    const { from } = startWindow(
+      { crop: sweetcorn, variety: undefined, method: indoors },
+      frost,
+      2027,
+    );
+    const ahead = (days: number) => timing(sweetcorn, day(addDays(from, -days)), indoors);
+    expect(ahead(0)).toBeNull();
+    expect(ahead(10)).toBeNull();
+    expect(ahead(11)).toMatchObject({ isEarly: true });
     // Leeks are sown outdoors from about the end of March.
     const season = [1, 2, 3, 4].map((m) => timing(leek, monthAhead(m, '2027-01-01')));
     expect(season.at(-1)).toBeNull();

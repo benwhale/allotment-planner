@@ -100,6 +100,7 @@ describe('a choice of one month', () => {
     expect(screen.getByRole('group', { name: 'Sow in' })).toBeTruthy();
     expect(screen.getAllByRole('radio')).toHaveLength(12);
     expect(screen.getByRole('radio', { name: 'March, usual time', checked: true })).toBeTruthy();
+    expect(screen.getByText('A bar marks the usual time.')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'May' }));
     expect(choose).toHaveBeenCalledWith(5);
   });

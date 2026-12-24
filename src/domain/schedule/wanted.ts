@@ -29,12 +29,25 @@ export function daysFor({ from, to }: DateWindow, today: ISODate): DateWindow {
   return { from: first, to: from === to ? addDays(first, SOWING_DAYS) : later(first, to) };
 }
 
+type Growing = Pick<CropChoice, 'crop' | 'variety'>;
+
+/** Days outside the season for starting a crop that nobody would notice. */
+const NEAR_DAYS = 10;
+
+/** The season for starting a crop that is on in these days, or the next one to come. */
+const seasonAround = (choice: CropChoice, start: DateWindow, frost: FrostDates): DateWindow =>
+  nextWindow(choice, frost, addDays(start.from, -NEAR_DAYS));
+
+const isInTime = (start: DateWindow, season: DateWindow) =>
+  daysBetween(start.to, season.from) <= NEAR_DAYS;
+
 /**
- * The way of growing whose time for starting shares the most days with these, or else comes the
- * nearest: in April sweetcorn is sown indoors, and in June where it is to grow.
+ * The way of growing for these days: in April sweetcorn is sown indoors, and in June where it is to
+ * grow. It is the one whose best time shares the most days with them, out of those that are in
+ * season, or else the one whose time is nearest.
  */
 export function methodFor(
-  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
+  { crop, variety }: Growing,
   start: DateWindow,
   frost: FrostDates,
 ): CropMethod {
@@ -45,7 +58,13 @@ export function methodFor(
         return daysBetween(later(from, start.from), earlier(to, start.to));
       }),
     );
-  const [first, ...others] = crop.methods.map((method) => ({ method, days: shared(method) }));
+  const inSeason = crop.methods.filter((method) =>
+    isInTime(start, seasonAround({ crop, variety, method }, start, frost)),
+  );
+  const [first, ...others] = (inSeason.length > 0 ? inSeason : crop.methods).map((method) => ({
+    method,
+    days: shared(method),
+  }));
   const best = others.reduce(
     (a, b) => (b.days > a.days ? b : a),
     first as NonNullable<typeof first>,
@@ -55,35 +74,43 @@ export function methodFor(
 
 export interface OffSeason {
   isEarly: boolean;
-  /** When it can next be started with a good chance. */
+  /** When it can next be started with a good chance, and in which way. */
   next: DateWindow;
+  method: CropMethod;
 }
 
-/** Days outside the season for starting a crop that nobody would notice. */
-const NEAR_DAYS = 10;
-
-/** Set when a crop would be started well outside the time for it. */
+/**
+ * Set when a crop would be started well outside the time for it. The next good time is that of the
+ * way of growing that was chosen, or of whichever comes first when none was.
+ */
 export function offSeason(
-  choice: CropChoice,
+  { crop, variety, method }: Growing & { method?: CropMethod | undefined },
   start: DateWindow,
   frost: FrostDates,
 ): OffSeason | null {
-  const next = nextWindow(choice, frost, addDays(start.from, -NEAR_DAYS));
-  if (daysBetween(start.to, next.from) <= NEAR_DAYS) return null;
+  const way = method ?? methodFor({ crop, variety }, start, frost);
+  const choice: CropChoice = { crop, variety, method: way };
+  if (isInTime(start, seasonAround(choice, start, frost))) return null;
+  const [next] = (method ? [method] : crop.methods)
+    .map((m) => ({ method: m, next: seasonAround({ ...choice, method: m }, start, frost) }))
+    .sort((a, b) => a.next.from.localeCompare(b.next.from));
   // Whichever season is nearer: the one to come, or the one that is over.
   const nearest = startWindow(choice, frost, seasonOf(choice, frost, start.from));
-  return { isEarly: start.from < nearest.from, next };
+  return next ? { isEarly: start.from < nearest.from, ...next } : null;
 }
 
-/** 'That is late to start', and 'The next good time here is from mid Feb.' */
+/** 'That is late to start', and 'The next good chance is to sow indoors from mid Feb.' */
 export function offSeasonWords(
-  { isEarly, next }: OffSeason,
+  { isEarly, next, method }: OffSeason,
+  crop: Crop,
   today: ISODate,
 ): { title: string; detail: string } {
+  const { todo } = stageWords(firstStage(method), crop, method);
+  const how = todo.charAt(0).toLowerCase() + todo.slice(1);
   const from = withYear(formatAbout(next.from), next.from, today);
   return {
     title: `That is ${isEarly ? 'early' : 'late'} to start`,
-    detail: `The next good time here is from ${from}.`,
+    detail: `The next good chance is to ${how} from ${from}.`,
   };
 }
 
