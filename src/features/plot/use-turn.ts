@@ -22,23 +22,18 @@ function chosenTurn(): MapTurn | null {
   }
 }
 
-/** Whether the map is taller than it is wide, when there is no panel beside it. */
-export function isHeldUpright(s: MapStoreState): boolean {
-  const { width, height } = homeFrame(s).viewport;
-  return height > width;
-}
-
-/** A keyboard on the screen can make a tall map wide, which is not the phone being turned. */
-const isTyping = () =>
-  document.activeElement?.matches('textarea, input:not([type=radio], [type=checkbox])') ?? false;
-
 /**
- * What the way round is worked out for: how the phone is held, and the size of the plot. The bars of
- * a browser and the key of a layer change the room a little from one visit to the next, and a plot
- * that turned with them would have to be read afresh each time.
+ * What the way round is worked out for: the width of the screen, which changes when a phone is held
+ * the other way, and the size of the plot. A little more or less height is no reason to turn: the
+ * bars of a browser and the key of a layer come and go, and the plot would have to be read afresh
+ * each time. A very low map does count, because a phone that is being turned can have its new width
+ * before its new height.
  */
-const laidBy = (s: MapStoreState): string =>
-  `${isHeldUpright(s) ? 'upright' : 'sideways'} ${s.plot.widthCm} × ${s.plot.heightCm}`;
+function laidBy(s: MapStoreState): string {
+  const { width, height } = homeFrame(s).viewport;
+  const screen = `${width} px${height < width * 0.75 ? ' and low' : ''}`;
+  return `${screen}, ${s.plot.widthCm} × ${s.plot.heightCm} cm`;
+}
 
 /**
  * Lays the plot the way round that fills the screen, when the map first opens and when the phone is
@@ -49,7 +44,7 @@ export function useTurnThatFits(): void {
   const by = useMapStore(laidBy);
   useLayoutEffect(() => {
     const s = useMapStore.getState();
-    if (!isReady || isTyping() || s.laid?.by === by) return;
+    if (!isReady || s.laid?.by === by) return;
     const own = roomiestTurn(homeFrame(s));
     useMapStore.setState({ laid: { by, turn: own } });
     const turn = chosenTurn() ?? own;

@@ -39,11 +39,31 @@ describe('useTurnThatFits', () => {
       unmount();
       return turn;
     };
-    // The bars of a browser fold away on one page and are back on the next.
-    expect([400, 520, 400].map(visit)).toEqual([0, 0, 0]);
+    // The bars of a browser fold away on one page and are back on the next, and a layer has a key.
+    expect([400, 520, 300].map(visit)).toEqual([0, 0, 0]);
     // Laying it on its side would have been worth it, had it opened like that.
     useMapStore.setState({ laid: null });
-    expect([520, 400, 520].map(visit)).toEqual([90, 90, 90]);
+    expect([520, 300, 400].map(visit)).toEqual([90, 90, 90]);
+  });
+
+  it('comes out right when a turned phone has its new width before its new height', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+    turnOnScreen(390, 260);
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 650);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+  });
+
+  it('is worked out again when a folding phone is opened or closed, though it stays upright', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(344, 700);
+    expect(store().turn).toBe(90);
+    turnOnScreen(600, 640);
+    expect(store().turn).toBe(0);
   });
 
   it('is worked out again for a plot of another size', () => {
@@ -84,7 +104,7 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
-  it('leaves the map alone while it is edited, and while a keyboard is up', () => {
+  it('leaves the map alone while it is edited', () => {
     turnOnScreen(844, 260);
     renderHook(useTurnThatFits);
     act(() => store().setMode('edit'));
@@ -97,12 +117,6 @@ describe('useTurnThatFits', () => {
     turnOnScreen(390, 400);
     act(() => store().setMode('view'));
     expect(store().turn).toBe(90);
-
-    const field = document.body.appendChild(document.createElement('input'));
-    field.focus();
-    turnOnScreen(390, 300);
-    expect(store().turn).toBe(90);
-    field.remove();
   });
 
   it('goes by the choice that was made on this device, once there is one', () => {

@@ -37,7 +37,7 @@ interface MapInternals {
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
   /** How much of its width the map has given to a panel beside it. */
   panelPx: number;
-  /** For which screen and plot the way round was last worked out, and what it came to. */
+  /** For which screen and plot the way round was last worked out, and what came out. */
   laid: { by: string; turn: MapTurn } | null;
   setPlot(plot: PlotExtent): void;
   setViewport(width: number, height: number, panelPx?: number): void;

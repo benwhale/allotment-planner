@@ -1,10 +1,10 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useLayoutEffect } from 'react';
-import { NorthPoint, ScaleBar, useMapStore } from '@/map';
+import { homeFrame, NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
 import type { LengthUnit } from '@/ui/format';
-import { isHeldUpright, turnMap } from './use-turn';
+import { turnMap } from './use-turn';
 
 const ZOOM_STEP = 1.5;
 
@@ -34,10 +34,12 @@ export function MapControls({
   const { zoomBy, fit, setInsets } = useMapStore.getState();
   const zoom = useMapStore((s) => s.camera.zoom);
   const turn = useMapStore((s) => s.turn);
-  const isTall = useMapStore((s) =>
+  const isTall = useMapStore((s) => {
+    // Without the panel, so that the controls stay where they are when it opens.
+    const { width, height } = homeFrame(s).viewport;
     // Asked before the map has been measured, so that the plot is in its place from the start.
-    s.viewport.width > 0 ? isHeldUpright(s) : window.innerHeight > window.innerWidth,
-  );
+    return width > 0 ? height > width : window.innerHeight > window.innerWidth;
+  });
   const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
   const isRow = isTall || isLow;
 
