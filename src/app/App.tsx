@@ -7,6 +7,7 @@ import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
+import { useScrollPlace } from './scroll';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
 import { useToday } from './shell';
@@ -82,11 +83,8 @@ function Shell() {
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
-  // A new screen starts at the top, but opening a sheet over the plot does not move it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the section changes
-  useEffect(() => {
-    window.scrollTo(0, 0); // newer browsers return a promise here, which must not reach React
-  }, [section]);
+  // A sheet over the plot has an address of its own, but it is not another page.
+  useScrollPlace(section === 'plot' ? section : pathname);
 
   return (
     <div

@@ -163,6 +163,31 @@ test('closing sheets with the cross leaves nothing to go back through', async ({
   await expect(heading(page, 'Today')).toBeVisible();
 });
 
+test('a page opens at its top, and Back returns to where it was left', async ({ page }) => {
+  const place = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.goto('./#/today');
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  // A few lines out is no matter: the page moves a little under Safari as the last of it loads.
+  const isNear = async (y: number) => Math.abs((await place()) - y) < 40;
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => isNear(400)).toBe(true);
+
+  await tab(page, 'Journal').click();
+  await expect(heading(page, 'Journal')).toBeVisible();
+  expect(await place()).toBe(0);
+
+  await page.goBack();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  await expect.poll(() => isNear(400)).toBe(true);
+
+  // The same page, opened anew, starts at the top again.
+  await tab(page, 'Today').click();
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  expect(await place()).toBe(0);
+});
+
 test('on a wide screen the sheet is a panel beside the page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openList(page);
