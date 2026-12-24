@@ -1,19 +1,16 @@
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
-// Cloud sandboxes ship a Chromium of a different revision; CI and laptops use Playwright's own.
+// Cloud sandboxes ship a Chromium of a different revision; laptops use Playwright's own.
 const sandboxChromium = '/opt/pw-browsers/chromium';
-const executablePath = !process.env.CI && existsSync(sandboxChromium) ? sandboxChromium : undefined;
-const port = 4173;
+const executablePath = existsSync(sandboxChromium) ? sandboxChromium : undefined;
+/** The server that `npm run preview` starts reads it as well. */
+const port = Number(process.env.PORT ?? 4173);
 
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  forbidOnly: Boolean(process.env.CI),
-  // One more try, for the hiccups of a shared machine. The run's summary lists what needed it as
-  // flaky, and that is a fault to fix: see docs/04-build-plan.md section 2.2.
-  retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  reporter: 'list',
   use: {
     baseURL: `http://localhost:${port}/allotment-planner/`,
     locale: 'en-GB',

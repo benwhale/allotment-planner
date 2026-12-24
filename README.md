@@ -20,6 +20,7 @@ npm ci
 npm run dev      # local dev server
 npm run check    # lint, types, unit tests
 npm run e2e      # phone-size browser tests against a real build
+npm run validate # all of these in a clean folder, with the latest main, as before every merge
 ```
 
-Every push to `main` is published to the `gh-pages` branch, and every pull request gets its own preview there with a separate database.
+Every push to `main` is published to the `gh-pages` branch once its types, unit tests and build are in order, and every pull request gets its own preview there with a separate database.
