@@ -56,6 +56,30 @@ export const paving = defineTexture({
   },
 });
 
+/**
+ * Woven sheet against weeds, black in life: pairs of threads that cross like basketwork. They never
+ * join into squares, which would be taken for the metre grid.
+ */
+export const fabric = defineTexture({
+  key: 'fabric',
+  name: 'Landscape fabric',
+  base: 'fabric',
+  sizeCm: 120,
+  paint(t) {
+    const cell = 30;
+    t.stroke('slate', 'fine', (p) => {
+      for (let y = cell / 2; y < t.size; y += cell) {
+        for (let x = cell / 2; x < t.size; x += cell) {
+          for (const off of [-4.5, 4.5]) {
+            if ((x + y) % (cell * 2)) p.line(x - 8, y + off, x + 8, y + off);
+            else p.line(x + off, y - 8, x + off, y + 8);
+          }
+        }
+      }
+    });
+  },
+});
+
 /** A hedge from above: the scalloped edges of its clumps of leaves. */
 export const hedge = defineTexture({
   key: 'hedge',

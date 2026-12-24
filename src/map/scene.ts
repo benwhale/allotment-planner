@@ -60,6 +60,7 @@ const surfaceFill: Record<Surface, string> = {
   woodchip: 'var(--map-woodchip)',
   gravel: 'var(--map-gravel)',
   paving: 'var(--map-paving)',
+  fabric: 'var(--map-fabric)',
 };
 
 /** One sun for the whole map: a flat shadow, a little to the right and below. */

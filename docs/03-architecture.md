@@ -124,7 +124,7 @@ interface Plot extends SyncMeta {
   widthCm: number; heightCm: number;
   boundary?: Polygon;                 // defaults to the rectangle
   northBearingDeg: number;            // 0 = north is up
-  ground: 'grass' | 'soil' | 'woodchip' | 'gravel' | 'paving';
+  ground: 'grass' | 'soil' | 'woodchip' | 'gravel' | 'paving' | 'fabric';   // 'fabric' = woven sheet against weeds
   location?: { lat: number; lon: number; elevationM?: number; label?: string; timezone: string };
   frost?: FrostSettings;              // §4.7; user overrides and microclimate
   rotationScheme?: { years: 3 | 4; startYear: number; groups: string[][] };   // optional template; beds point at it with rotationSlot
@@ -156,7 +156,7 @@ interface Bed extends SyncMeta {
 interface Area extends SyncMeta {     // non-growing ground and linear features
   plotId: string; name?: string; shape: Shape; z: number;
   kind: 'path' | 'grass' | 'hedge' | 'fence' | 'pond' | 'other';
-  surface?: 'grass' | 'woodchip' | 'gravel' | 'paving' | 'soil';
+  surface?: 'grass' | 'woodchip' | 'gravel' | 'paving' | 'soil' | 'fabric';
   heightCm?: number;                  // hedges and fences: shade, rain shadow, root strip
   evergreen?: boolean;
   needsConfirm?: boolean; locked?: boolean;
@@ -177,7 +177,9 @@ interface Structure extends SyncMeta {
   kind: 'shed' | 'greenhouse' | 'polytunnel' | 'coldframe' | 'compost' | 'waterbutt' | 'tap'
       | 'fruitcage' | 'bench' | 'gate' | 'stump' | 'other';
   heightCm?: number;
-  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number; levelAt: ISODate };
+  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number;
+           levelAt: ISODate; levelHour?: number };      // the hour, 0 to 23 at the plot, in which the level was seen: rain from
+                                                        // then on is added. Without it, that day's rain is taken to be in it
   needsConfirm?: boolean; locked?: boolean;
 }
 ```

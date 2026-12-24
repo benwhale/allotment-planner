@@ -37,6 +37,9 @@
   --color-moist-fine: var(--moist-fine);
   --color-moist-soon: var(--moist-soon);
   --color-moist-today: var(--moist-today);
+  --color-sun-full: var(--sun-full);
+  --color-sun-part: var(--sun-part);
+  --color-sun-shade: var(--sun-shade);
 
   --font-*: initial;
   --font-display: "Besley Variable", Rockwell, Georgia, serif;
