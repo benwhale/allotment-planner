@@ -4,7 +4,7 @@ import { NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
 import type { LengthUnit } from '@/ui/format';
-import { turnMap } from './use-turn';
+import { isHeldUpright, turnMap } from './use-turn';
 
 const ZOOM_STEP = 1.5;
 
@@ -34,9 +34,9 @@ export function MapControls({
   const { zoomBy, fit, setInsets } = useMapStore.getState();
   const zoom = useMapStore((s) => s.camera.zoom);
   const turn = useMapStore((s) => s.turn);
-  const isTall = useMapStore(({ viewport: { width, height } }) =>
+  const isTall = useMapStore((s) =>
     // Asked before the map has been measured, so that the plot is in its place from the start.
-    width > 0 ? height > width : window.innerHeight > window.innerWidth,
+    s.viewport.width > 0 ? isHeldUpright(s) : window.innerHeight > window.innerWidth,
   );
   const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
   const isRow = isTall || isLow;

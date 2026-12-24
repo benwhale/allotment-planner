@@ -92,6 +92,7 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
             layers={layers}
             tools={tools}
             onLongPress={openQuickActions}
+            isAtEdge
           >
             <MapControls northBearingDeg={plot.northBearingDeg} unit={unit} coveredPx={coveredPx} />
           </PlotMap>

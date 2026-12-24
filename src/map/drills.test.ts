@@ -72,6 +72,15 @@ describe('drillsOf', () => {
     expect(strokes(drillsOf({ ...young, plantCm: 65 }).lines)).toHaveLength(2);
   });
 
+  it('draws a dot that can be seen, with a pale one in it, however small the plant', () => {
+    const strawberries = { positions: rows(2, 4, 45, 75), spreadCm: 30 };
+    const [asleep, awake] = [6, 20].map((plantCm) => drillsOf({ ...strawberries, plantCm }));
+    expect(asleep).toMatchObject({ isDotted: true, lineCm: 14 });
+    expect(asleep?.dashes).toBe(asleep?.lines);
+    expect(asleep?.dashCm).toBeLessThan(asleep?.lineCm ?? 0);
+    expect(awake?.lineCm).toBeGreaterThan(14);
+  });
+
   it('dots what was scattered', () => {
     const positions = rows(5, 5, 20, 20).map(({ x, y }) => ({ x, y }));
     const { lines } = drillsOf({ positions, plantCm: 8, spreadCm: 25 });

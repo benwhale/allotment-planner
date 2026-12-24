@@ -43,6 +43,15 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(90);
   });
 
+  it('does not take a panel beside the map for a phone that is held the other way', () => {
+    turnOnScreen(928, 690);
+    renderHook(useTurnThatFits);
+    act(() => store().setViewport(544, 690, 384));
+    expect(store().turn).toBe(0);
+    turnOnScreen(928, 690);
+    expect(store().turn).toBe(0);
+  });
+
   it('leaves the map alone while it is edited, and while a keyboard is up', () => {
     turnOnScreen(844, 260);
     renderHook(useTurnThatFits);

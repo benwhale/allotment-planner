@@ -323,7 +323,9 @@ describe('PlotMap', () => {
   });
 
   it('draws what is only planned in dashes, from afar and close by', () => {
-    const planned = { plants: [plantsOf({ bedId: 'bed-0', planned: true })] };
+    const positions = [50, 110, 170].map((x) => ({ x, y: 60, row: 0 }));
+    const leeks = plantsOf({ bedId: 'bed-0', planned: true, plantCm: 40, positions });
+    const planned = { plants: [leeks] };
     const { store, container } = show({
       sources: [{ id: 'plan', order: 1, useLooks: () => planned }],
     });

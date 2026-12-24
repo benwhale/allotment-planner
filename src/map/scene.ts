@@ -157,7 +157,7 @@ export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   ...(boardsOf(bed) === 0 && { keyLine: true }),
 });
 
-function bedNodes(bed: Bed, look: BedLook, isEmpty: boolean): SceneNode[] {
+function bedNodes(bed: Bed, look: BedLook, isFree: boolean): SceneNode[] {
   const key = `bed:${bed.id}`;
   const boards = boardsOf(bed);
   const soil = paintBed(bed, soilTones[look.moisture ?? 'fine']);
@@ -177,7 +177,7 @@ function bedNodes(bed: Bed, look: BedLook, isEmpty: boolean): SceneNode[] {
         ]
       : [soil]),
     // Not yet real is dashed, and so is the space that is still free.
-    ...(isEmpty
+    ...(isFree
       ? [
           {
             key: `${key}:empty`,
@@ -374,11 +374,14 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
     const beds = new Map(layout.beds.map((b) => [b.id, b]));
     const before = new Map(stored.beds.map((b) => [b.id, b.shape]));
     const full = bedsInUse(layout, plants);
+    // Where the whole bed has been given to a crop, its own dashes say that it is not there yet.
+    const promised = plants.filter((p) => p.planned && !p.region).map((p) => p.bedId);
+    const isFree = (bed: Bed) => !full.has(bed.id) && !promised.includes(bed.id);
     const nodes: SceneNode[] = [
       ...reuse('plot', groundNodes, layout.plot),
       ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a)),
       ...layout.beds.flatMap((b) =>
-        reuse(b.id, bedNodes, b, bedLooks[b.id] ?? noLook, crops !== 'none' && !full.has(b.id)),
+        reuse(b.id, bedNodes, b, bedLooks[b.id] ?? noLook, crops !== 'none' && isFree(b)),
       ),
       ...layout.structures.flatMap((s) => reuse(s.id, structureNodes, s)),
       ...(crops === 'none' ? [] : plants).flatMap((look) => {

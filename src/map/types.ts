@@ -65,7 +65,7 @@ export interface PlantLook {
   colour: string;
   /** Bed-local plant centres. Pass the same list again while it is unchanged: drawings are kept by it. */
   positions: readonly PlantSpot[];
-  /** How wide one plant is on this date, which decides when it is too small to be drawn on its own. */
+  /** How wide one plant is on this date: the width of its row from afar, or of its ring if planned. */
   plantCm: number;
   /**
    * How wide one plant is when it is grown, the same at every stage: its drawing is made for that

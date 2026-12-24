@@ -81,6 +81,12 @@ function useReach({ id }: SheetProps['target']): string | null {
   return `about ${formatLength(Math.max(50, Math.round(zone.spreadCm / 50) * 50), unit)}`;
 }
 
+/** To the nearest 5%, because it is an estimate. */
+export function shareWords(sharePct: number): string {
+  const about = Math.round(sharePct / 5) * 5;
+  return `${about > 0 ? `About ${about}%` : 'Less than 5%'} of the water`;
+}
+
 /** What drinks from a bed, or the beds that a tree or hedge drinks from. */
 export function RootsSection({ target }: SheetProps) {
   const drinkers = useDrinkers(target);
@@ -101,7 +107,7 @@ export function RootsSection({ target }: SheetProps) {
           <ListRow
             key={`${zone.id}:${bed.id}`}
             title={isBed ? zone.name : bed.name}
-            detail={`About ${Math.round(sharePct / 5) * 5 || 'under 5'}% of the water`}
+            detail={shareWords(sharePct)}
             onSelect={() =>
               open(
                 isBed

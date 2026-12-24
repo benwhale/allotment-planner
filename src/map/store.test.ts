@@ -96,6 +96,36 @@ describe('map store', () => {
     expect(getState().camera).toEqual(home);
   });
 
+  it('does the same for a panel that takes some of the width beside the map', () => {
+    const { getState } = ready();
+    getState().setViewport(1100, 700);
+    const home = getState().camera;
+    getState().setViewport(716, 700, 384);
+    expect(getState().camera).toEqual(home);
+    // What is chosen is where the panel is now, so the map moves aside for it, at the same size.
+    const bed: Shape = { type: 'rect', x: 1300, y: 300, w: 120, h: 200 };
+    getState().reveal(bed);
+    expect(getState().camera.zoom).toBe(home.zoom);
+    expect(getState().toScreen({ x: 1420, y: 500 }).x).toBeLessThanOrEqual(716);
+    getState().setViewport(1100, 700, 0);
+    expect(getState().camera).toEqual(home);
+    // The button shows all of it in the part that is left.
+    getState().setViewport(716, 700, 384);
+    getState().fit();
+    expect(getState().camera).toEqual(fitOf({ getState } as ReturnType<typeof ready>));
+  });
+
+  it('leaves a map that the user has placed where it is when a panel opens or closes', () => {
+    const { getState } = ready();
+    getState().setViewport(1100, 700);
+    getState().zoomBy(2);
+    const placed = getState().camera;
+    getState().setViewport(716, 700, 384);
+    expect(getState().camera).toBe(placed);
+    getState().setViewport(1100, 700);
+    expect(getState().camera).toBe(placed);
+  });
+
   it('shows the whole plot above the sheet when that is asked for', () => {
     const { getState } = ready();
     getState().setTurn(90);

@@ -154,8 +154,10 @@ test('screenshots of the plot beside the design concept', async ({ page, context
   );
   const path = `screenshots/plot-beside-concept`;
   await page.screenshot({ path: `${path}-${info.project.name}.png` });
-  await page.addStyleTag({ content: 'body { filter: grayscale(1) }' });
-  await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
+  // On each picture by itself: WebKit draws nothing at all for a filter on so wide a page.
+  await page.addStyleTag({ content: 'img { filter: grayscale(1) }' });
+  const grey = await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
+  expect(grey.length).toBeGreaterThan(100_000); // an empty one is a few kilobytes
 });
 
 test('screenshots of the gallery', async ({ page }, info) => {
@@ -172,9 +174,15 @@ test('screenshots of the gallery', async ({ page }, info) => {
   for (const label of ['Light', 'Dark', 'Bright sun']) {
     const name = label.toLowerCase().replace(' ', '-');
     const region = page.getByRole('region', { name: label, exact: true });
+    // On its parts, because WebKit draws nothing for a filter on something so long.
     await region.evaluate((el) => {
-      el.style.filter = 'grayscale(1)';
+      for (const part of el.querySelectorAll<HTMLElement>(':scope > *')) {
+        part.style.filter = 'grayscale(1)';
+      }
     });
-    await region.screenshot({ path: `screenshots/gallery-${name}-grey-${info.project.name}.png` });
+    const grey = await region.screenshot({
+      path: `screenshots/gallery-${name}-grey-${info.project.name}.png`,
+    });
+    expect(grey.length).toBeGreaterThan(100_000); // an empty one is a few kilobytes
   }
 });

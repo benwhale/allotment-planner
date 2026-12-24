@@ -35,8 +35,10 @@ interface MapInternals {
   /** True until the user moves the map. It then goes home when the sheet or the screen changes. */
   isFitted: boolean;
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
+  /** How much of its width the map has given to a panel beside it. */
+  panelPx: number;
   setPlot(plot: PlotExtent): void;
-  setViewport(width: number, height: number): void;
+  setViewport(width: number, height: number, panelPx?: number): void;
   /** Moves the camera after a gesture. */
   moveTo(camera: Camera, motion: CameraMotion): void;
   /** Back to how the map opens. With the sheet up that is larger than `fit`, and part of it hidden. */
@@ -65,13 +67,14 @@ function largestInsets(byOwner: MapInternals['insetsByOwner']): Insets {
 
 /**
  * The frame that the plot is fitted in until the user moves the map: clear of the controls, but as
- * if there were no sheet. That comes and goes with every tap, and a plot that shrank and grew with
- * it would never sit still. The map moves aside for the sheet instead, just enough to show what is
- * selected.
+ * if there were no sheet over the map and no panel beside it. Those come and go with every tap, and
+ * a plot that shrank and grew with them would never sit still. The map moves aside for them
+ * instead, just enough to show what is selected.
  */
 export function homeFrame(s: MapStoreState): Frame {
   const { sheet: _, ...lasting } = s.insetsByOwner;
-  return { ...frameOf(s), insets: largestInsets(lasting) };
+  const viewport = { width: s.viewport.width + s.panelPx, height: s.viewport.height };
+  return { ...frameOf(s), viewport, insets: largestInsets(lasting) };
 }
 const homeCamera = (s: MapStoreState): Camera => fitCamera(homeFrame(s));
 
@@ -120,6 +123,7 @@ export function createMapStore(): MapStore {
       motion: 'jump',
       isFitted: true,
       insetsByOwner: {},
+      panelPx: 0,
 
       select: (selection) => set({ selection }),
       setMode: (mode) => set({ mode }),
@@ -180,10 +184,16 @@ export function createMapStore(): MapStore {
       setPlot: (plot) => {
         if (!isDeepEqual(plot, get().plot)) reframe({ plot }, 'jump');
       },
-      setViewport: (width, height) => {
+      setViewport: (width, height, panelPx = 0) => {
         const s = get();
-        if (width === s.viewport.width && height === s.viewport.height) return;
-        reframe({ viewport: { width, height } }, 'jump');
+        const { viewport } = s;
+        const change = { viewport: { width, height }, panelPx };
+        const isSameHeight = height === viewport.height;
+        if (isSameHeight && width === viewport.width && panelPx === s.panelPx) return;
+        // A panel sliding in must not drag the map with it, as a sheet does not.
+        const isPanel = isSameHeight && width + panelPx === viewport.width + s.panelPx;
+        if (isPanel && !s.isFitted) set(change);
+        else reframe(change, 'jump');
       },
       moveTo: (next, motion) =>
         set({ camera: keepOnPlot(next, frameOf(get())), motion, isFitted: false }),

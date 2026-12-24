@@ -40,6 +40,8 @@ export const drillTones = ({ glyph, stage }: Pick<PlantLook, 'glyph' | 'stage'>)
   stage === 0 ? sown : tones[glyph];
 
 export interface Drills {
+  /** Everything is dots, which are strokes with round ends that go nowhere. */
+  isDotted: boolean;
   /** A line along each row, or dots for plants far apart and for patches of a scattered crop. */
   lines: string;
   lineCm: number;
@@ -52,8 +54,10 @@ export interface Drills {
 const THINNEST_CM = 4;
 /** Of the distance between two rows, so that the soil between them shows. */
 const WIDEST_SHARE = 0.6;
-/** Plants that stand this far apart are marked one by one while they are small. */
+/** Plants that stand this far apart are marked one by one while they are small … */
 const WIDE_CM = 30;
+/** … with a dot that can be seen on a whole plot, whatever little there is of the plant itself. */
+const SMALLEST_DOT_CM = 14;
 /** From one dash to the next: at least this, or the dashes of close plants would run together. */
 const LEAST_PERIOD_CM = 14;
 
@@ -111,24 +115,28 @@ function onSoil(end: Vec, towards: Vec, soil: Shape | undefined, half: number): 
   return end;
 }
 
+/** A dot for each plant, with a pale one in it. */
+function dotted(positions: readonly Vec[], lineCm: number): Drills {
+  const dots = positions.map((p) => `M${n(p.x)} ${n(p.y)}h.1`).join('');
+  return { isDotted: true, lines: dots, lineCm, dashes: dots, dashCm: n(lineCm * 0.4) };
+}
+
 /** The drills of a planting, in the coordinates of its bed. `soil` is what the boards leave of it. */
 export function drillsOf(
   { positions, plantCm, spreadCm }: Pick<PlantLook, 'positions' | 'plantCm' | 'spreadCm'>,
   soil?: Shape,
 ): Drills {
   const inRows = positions.filter((p) => p.row !== undefined);
-  const dots = (from: readonly Vec[]) => from.map((p) => `M${n(p.x)} ${n(p.y)}h.1`).join('');
   if (inRows.length === 0) {
     // An even stipple for what was scattered: the patches stand 0.7 of their width apart.
     const lineCm = n(Math.max(THINNEST_CM, Math.min(plantCm, spreadCm * 0.7) * WIDEST_SHARE));
-    return { lines: dots(positions), lineCm, dashes: dots(positions), dashCm: n(lineCm / 3) };
+    return dotted(positions, lineCm);
   }
 
   const inRowCm = spacingInRows(inRows) ?? spreadCm;
   if (inRowCm >= WIDE_CM && plantCm < inRowCm / 2) {
     // Plants with bare soil between them are not a line yet.
-    const lineCm = n(Math.max(THINNEST_CM * 1.5, plantCm * 0.8));
-    return { lines: dots(inRows), lineCm, dashes: dots(inRows), dashCm: n(lineCm / 3) };
+    return dotted(inRows, n(Math.max(SMALLEST_DOT_CM, plantCm * 0.8)));
   }
 
   const rows = stretches(inRows, inRowCm);
@@ -161,5 +169,11 @@ export function drillsOf(
       if (b > a) dashes.push(stroke(along(a), along(b)));
     }
   }
-  return { lines: lines.join(''), lineCm, dashes: dashes.join(''), dashCm: n(lineCm / 3) };
+  return {
+    isDotted: false,
+    lines: lines.join(''),
+    lineCm,
+    dashes: dashes.join(''),
+    dashCm: n(lineCm / 3),
+  };
 }

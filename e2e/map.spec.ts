@@ -188,6 +188,31 @@ test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
   await expect(bed(page, 'Bed 4')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('on a wide screen a tap leaves the plot as large as it was, and the same way round', async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1024, 768], // a tablet held sideways, where the panel leaves a map that is taller than wide
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const before = await settled(bed(page, 'Bed 9'));
+    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+    await page.mouse.click(before.midX, before.midY);
+    const panel = page.getByRole('complementary', { name: 'Bed 9' });
+    await expect(panel).toBeVisible();
+    const open = await settled(bed(page, 'Bed 9'));
+    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+    expect(open.width).toBeCloseTo(before.width, 1);
+    expect(open.x + open.width).toBeLessThanOrEqual((await boxOf(panel)).x);
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toBeHidden();
+    const after = await settled(bed(page, 'Bed 9'));
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.width).toBeCloseTo(before.width, 1);
+  }
+});
+
 test('a link to a bed opens with it selected', async ({ page }) => {
   await bed(page, 'Bed 5').press('Enter');
   await expect(sheet(page)).toBeVisible();

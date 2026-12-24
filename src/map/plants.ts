@@ -15,7 +15,7 @@ import {
   weightOf,
 } from '../art';
 import { rotatePoint, type Vec } from '../domain/geometry';
-import type { PlantLook } from './types';
+import type { PlantLook, PlantSpot } from './types';
 
 type PathAttrs = Omit<ReturnType<typeof pathAttrs>, 'opacity'> & {
   fillOpacity?: number;
@@ -113,16 +113,45 @@ function reachOf(layers: readonly Layer[]): number {
 
 const reaches = new Map<string, number>();
 
-/** How wide the drawing of one plant is on this date, in centimetres. */
-export function drawnCm({ glyph, stage, spreadCm, plantCm }: PlantLook): number {
+/**
+ * How wide one plant is as it is drawn on this date, in centimetres. That can be far less than the
+ * plant itself: a strawberry keeps its width in winter, and is drawn with a few small leaves.
+ */
+export function drawnCm({ glyph, stage, spreadCm, plantCm, planned }: PlantLook): number {
+  if (planned) return plantCm; // a ring round the room that it will need
   const key = `${glyph} ${stage} ${weightOf(spreadCm)}`;
   let reach = reaches.get(key);
   if (reach === undefined) {
     reach = reachOf(drawGlyph(glyph, stage, spreadCm, 1).layers);
     reaches.set(key, reach);
   }
-  return Math.max(plantCm, (reach / 50) * spreadCm);
+  return (reach / 50) * spreadCm;
 }
+
+const nearest = new WeakMap<readonly PlantSpot[], number>();
+
+/** From each plant to the one beside it, at the least. A plant by itself has no such distance. */
+function nearestCm(positions: readonly PlantSpot[]): number {
+  let least = nearest.get(positions);
+  if (least === undefined) {
+    least = Number.POSITIVE_INFINITY;
+    for (const [i, p] of positions.entries()) {
+      for (let j = 0; j < i; j++) {
+        const q = positions[j] as PlantSpot;
+        least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y));
+      }
+    }
+    nearest.set(positions, least);
+  }
+  return least;
+}
+
+/**
+ * How wide the ring is round the place of a plant that is still to come. Leaves may meet, but rings
+ * that crossed each other could not be read. What will be scattered has no places, and no rings.
+ */
+export const ringCm = ({ positions, plantCm }: Pick<PlantLook, 'positions' | 'plantCm'>): number =>
+  positions.some((p) => p.row === undefined) ? 0 : Math.min(plantCm, nearestCm(positions) * 0.94);
 
 // ── Putting many drawings into a few paths ───────────────────────────────────
 

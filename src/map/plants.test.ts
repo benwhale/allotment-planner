@@ -3,7 +3,7 @@ import { drawGlyph, STAGES } from '../art';
 import { segments } from '../art/testing/path';
 import { GlyphKeySchema } from '../domain/types';
 import { plantsOf } from './dev/fixtures';
-import { drawnCm, plantPaths, relativePath, turnsFor } from './plants';
+import { drawnCm, plantPaths, relativePath, ringCm, turnsFor } from './plants';
 import { jitter } from './scene';
 import type { PlantLook } from './types';
 
@@ -57,12 +57,33 @@ describe('relativePath', () => {
 });
 
 describe('drawnCm', () => {
-  it('is at least the size of the plant, and grows with it', () => {
+  it('goes by the drawing, which grows with the stage', () => {
     const look = plantsOf({ glyph: 'brassica', spreadCm: 60 });
-    const wide = STAGES.map((stage) => drawnCm({ ...look, stage, plantCm: 0 }));
+    const wide = STAGES.map((stage) => drawnCm({ ...look, stage }));
     expect(wide[0]).toBeLessThan(20);
     expect(wide[3]).toBeGreaterThan(45);
-    expect(drawnCm({ ...look, stage: 0, plantCm: 33 })).toBe(33);
+    // A perennial at rest is as wide as ever, and drawn small.
+    expect(drawnCm({ ...look, stage: 0, plantCm: 60 })).toBe(wide[0]);
+  });
+
+  it('goes by the ring round a plant that is still to come', () => {
+    expect(drawnCm(plantsOf({ planned: true, stage: 0, plantCm: 33 }))).toBe(33);
+  });
+});
+
+describe('ringCm', () => {
+  const inRows = (apart: number) =>
+    [0, 1, 2, 3].map((i) => ({ x: (i % 2) * apart, y: i < 2 ? 0 : 75, row: i < 2 ? 0 : 1 }));
+
+  it('is the room that a plant will need, as far as its neighbours leave it', () => {
+    expect(ringCm({ positions: inRows(60), plantCm: 40 })).toBe(40);
+    expect(ringCm({ positions: inRows(30), plantCm: 40 })).toBeLessThan(30);
+    expect(ringCm({ positions: inRows(60).slice(0, 1), plantCm: 40 })).toBe(40);
+  });
+
+  it('is nothing for what will be scattered', () => {
+    const positions = inRows(60).map(({ x, y }) => ({ x, y }));
+    expect(ringCm({ positions, plantCm: 40 })).toBe(0);
   });
 });
 

@@ -1,6 +1,13 @@
 import { useLayoutEffect } from 'react';
 import { localKey } from '@/env';
-import { homeFrame, type MapTurn, nextTurn, roomiestTurn, useMapStore } from '@/map';
+import {
+  homeFrame,
+  type MapStoreState,
+  type MapTurn,
+  nextTurn,
+  roomiestTurn,
+  useMapStore,
+} from '@/map';
 
 /** Kept on the device, because a phone and a desktop suit different ways round. */
 const TURN_KEY = localKey('map-turn');
@@ -15,6 +22,12 @@ function chosenTurn(): MapTurn | null {
   }
 }
 
+/** Whether the map is taller than it is wide, when there is no panel beside it. */
+export function isHeldUpright(s: MapStoreState): boolean {
+  const { width, height } = homeFrame(s).viewport;
+  return height > width;
+}
+
 /** A keyboard on the screen can make a tall map wide, which is not the phone being turned. */
 const isTyping = () =>
   document.activeElement?.matches('textarea, input:not([type=radio], [type=checkbox])') ?? false;
@@ -25,7 +38,7 @@ const isTyping = () =>
  */
 export function useTurnThatFits(): void {
   const isReady = useMapStore((s) => s.viewport.width > 0 && s.mode === 'view');
-  const isTall = useMapStore((s) => s.viewport.height > s.viewport.width);
+  const isTall = useMapStore(isHeldUpright);
   // biome-ignore lint/correctness/useExhaustiveDependencies: again when the phone is turned
   useLayoutEffect(() => {
     if (!isReady || isTyping()) return;

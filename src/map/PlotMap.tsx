@@ -47,6 +47,11 @@ export interface PlotMapProps {
    * in the window.
    */
   onLongPress?(target: MapTarget, at: Vec): void;
+  /**
+   * The map ends at the right edge of the window. A panel that opens there takes some of its width,
+   * and the plot keeps its size meanwhile.
+   */
+  isAtEdge?: boolean;
   /** Controls drawn over the map. */
   children?: ReactNode;
   className?: string;
@@ -66,6 +71,7 @@ export function PlotMap({
   layers = none,
   tools = none,
   onLongPress,
+  isAtEdge = false,
   children,
   className = '',
   store = useMapStore,
@@ -157,7 +163,13 @@ export function PlotMap({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !paper.current || !group.current) return;
-    const measure = () => store.getState().setViewport(el.clientWidth, el.clientHeight);
+    const measure = () => {
+      const edge = document.documentElement.clientWidth;
+      const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
+      store
+        .getState()
+        .setViewport(el.clientWidth, el.clientHeight, Math.max(0, Math.round(panelPx)));
+    };
     measure();
 
     let owner: MapTool | null = null;
@@ -237,7 +249,7 @@ export function PlotMap({
       made.destroy();
       surface.current = null;
     };
-  }, [store, context, toolsNow]);
+  }, [store, context, toolsNow, isAtEdge]);
 
   // The picture's size follows the screen's, so it has to be placed again once React has drawn it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the size or turn changes

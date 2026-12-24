@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Shape } from '@/domain/types';
 import { areaOf, bedOf, layoutWith, treeOf } from '@/map/dev/fixtures';
-import { namesOf } from './Roots';
+import { namesOf, shareWords } from './Roots';
 import { drinkersAt } from './roots';
 
 const at = (x: number): Shape => ({ type: 'rect', x, y: 0, w: 120, h: 300 });
@@ -38,6 +38,18 @@ describe('drinkersAt', () => {
   it('tells what drinks from a bed', () => {
     expect(new Set(drinkers('bed', 'near'))).toEqual(new Set(['apple near', 'hedge near']));
     expect(drinkers('bed', 'far')).toEqual([]);
+  });
+});
+
+describe('shareWords', () => {
+  it('rounds an estimate, and never to nothing', () => {
+    expect([11.8, 7.5, 3, 2.4, 0.2].map(shareWords)).toEqual([
+      'About 10% of the water',
+      'About 10% of the water',
+      'About 5% of the water',
+      'Less than 5% of the water',
+      'Less than 5% of the water',
+    ]);
   });
 });
 

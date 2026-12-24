@@ -84,12 +84,15 @@ describe('buildScene', () => {
     expect(plants.soil).toMatchObject({ x: 5, y: 5, w: 290, h: 110 });
   });
 
-  it('dashes a bed in which nothing stands, also when something is planned there', () => {
+  it('dashes a bed that is free, until the whole of it has been given to a crop', () => {
     const isEmpty = (plants: Scene['plants'], over = {}) =>
       node(buildScene({ layout, date, plants, ...over }).nodes, 'bed:bed-1:empty') !== undefined;
     expect(isEmpty([])).toBe(true);
-    expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true })])).toBe(true);
     expect(isEmpty([plantsOf({ bedId: 'bed-1' })])).toBe(false);
+    // The dashes of a crop that is still to come say by themselves that it is not there yet.
+    expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true })])).toBe(false);
+    const region = { type: 'rect', x: 0, y: 0, w: 60, h: 120 } as const;
+    expect(isEmpty([plantsOf({ bedId: 'bed-1', planned: true, region })])).toBe(true);
     // A layer that leaves out the crops says nothing about what is empty.
     expect(isEmpty([], { crops: 'none' })).toBe(false);
     // A bed that a tree stands in is in use.

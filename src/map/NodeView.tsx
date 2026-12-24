@@ -6,7 +6,7 @@ import { DROP_PATH, waterline } from '../ui/icons/drop';
 import { drillsOf, drillTones } from './drills';
 import { NAME_PX, PAD_PX, PLATE_PX, type PlacedLabel } from './labels';
 import { shapePath } from './outline';
-import { drawnCm, type PlantPaths, plantPaths } from './plants';
+import { drawnCm, type PlantPaths, plantPaths, ringCm } from './plants';
 import { isShadow, jitter } from './scene';
 import type {
   ArtNode,
@@ -21,12 +21,18 @@ import type {
 
 /** A plant is drawn on its own from this width on screen. Below it, its row is a line. */
 export const PLANT_MIN_PX = 12;
+/** The dashes of a ring need more room than that to be read as one. */
+export const RING_MIN_PX = 26;
 
 type WorldNode = ShapeNode | PathNode | PlantsNode | ArtNode | CustomNode;
 
 /** Whether a node is drawn in full at this zoom. */
-export const isDetailedAt = (node: WorldNode, zoom: number): boolean =>
-  node.type !== 'plants' || (!node.isPlain && drawnCm(node.look) * zoom >= PLANT_MIN_PX);
+export function isDetailedAt(node: WorldNode, zoom: number): boolean {
+  if (node.type !== 'plants') return true;
+  const { look, isPlain } = node;
+  if (isPlain) return false;
+  return look.planned ? ringCm(look) * zoom >= RING_MIN_PX : drawnCm(look) * zoom >= PLANT_MIN_PX;
+}
 
 /** Knows nothing of the zoom, so that zooming does not draw everything again. */
 export const WorldNodeView = memo(function WorldNodeView({
@@ -111,7 +117,9 @@ function Plants({
   const soilClip = useId();
   const place = `translate(${at.x} ${at.y})`;
   if (!isDetailed) {
-    const { lines, lineCm, dashes, dashCm } = drillsOf(look, soil);
+    // As wide as the plants are when they are drawn, so that zooming in only adds to the picture.
+    const row = { ...look, plantCm: drawnCm(look) };
+    const { isDotted, lines, lineCm, dashes, dashCm } = drillsOf(row, soil);
     const [deep, pale] = drillTones(look);
     return (
       <g
@@ -128,13 +136,13 @@ function Plants({
           d={dashes}
           stroke={paintCss(pale, look.colour)}
           strokeWidth={dashCm}
-          strokeLinecap="butt"
+          strokeLinecap={isDotted ? 'round' : 'butt'}
         />
       </g>
     );
   }
   if (look.planned) {
-    const r = look.plantCm / 2;
+    const r = ringCm(look) / 2;
     return (
       <path
         className="map-planned"
