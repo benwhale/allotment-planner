@@ -9,6 +9,7 @@ import {
   endTyping,
   flush,
   isTypingNow,
+  redo,
   remove,
   save,
   scope,
@@ -157,6 +158,30 @@ describe('the crops of a bed that gets smaller', () => {
     expect(toasts.at(-1)).toMatchObject({
       title: '2 crops no longer fit in Bed 1',
       detail: '1 crop has less room there.',
+    });
+  });
+
+  it('are mentioned as well when Undo or Redo takes the ground away', async () => {
+    await resizeTo(400);
+    await plant(part(0, 100), part(300, 100));
+    await undo();
+    expect(await crops()).toEqual([100, null]);
+    expect(toasts.at(-1)).toMatchObject({
+      title: '1 crop no longer fits in Bed 1',
+      detail: 'Redo puts this right.',
+    });
+    toasts.length = 0;
+    await redo();
+    expect(await crops()).toEqual([100, 100]);
+    expect(toasts).toEqual([]);
+
+    await resizeTo(350);
+    await undo();
+    toasts.length = 0;
+    await redo();
+    expect(toasts.at(-1)).toMatchObject({
+      title: '1 crop has less room in Bed 1',
+      action: { label: 'Undo' },
     });
   });
 
