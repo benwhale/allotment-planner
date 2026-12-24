@@ -107,7 +107,7 @@ export default {
     'Mild, juicy leaves from October to April for almost no work. It seeds itself freely, so clear it by May unless you want it back.',
   sources: [
     'https://www.kingsseeds.com/11650-Claytonia-Winter-Purslane',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
     'https://www.rhs.org.uk/vegetables/salad-leaves/grow-your-own',
   ],
   quality: 'reviewed',

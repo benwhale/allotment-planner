@@ -195,7 +195,7 @@ export default {
     'https://www.kingsseeds.com/14411-Spinach-Matador-RHS-Award-of-Garden-Merit',
     'https://www.kingsseeds.com/14417-Spinach-Monterey-F1',
     'https://www.kingsseeds.com/14407-Spinach-Giant-Winter',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

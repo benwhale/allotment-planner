@@ -149,7 +149,7 @@ export default {
   sources: [
     'https://www.rhs.org.uk/vegetables/chard/grow-your-own',
     'https://www.kingsseeds.com/10517-Leaf-Beet-Perpetual-Spinach-Award-of-Garden-Merit',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

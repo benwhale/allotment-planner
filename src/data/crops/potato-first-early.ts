@@ -29,6 +29,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 30,
+    endsWith: ['blight'],
     readyWhen:
       'Flowers are open or the buds drop. Scrape back some soil: tubers should be about as big as an egg.',
   },

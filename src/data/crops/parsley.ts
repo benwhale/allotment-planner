@@ -172,7 +172,7 @@ export default {
     'https://www.rhs.org.uk/herbs/parsley/grow-your-own',
     'https://www.kingsseeds.com/13304-Parsley-Moss-Curled',
     'https://www.kingsseeds.com/80235-Parsley-Italian-Giant',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

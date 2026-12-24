@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'radish',
   name: 'Radish',
-  aliases: ['radishes', 'salad radish', 'summer radish', 'french breakfast'],
+  aliases: ['radishes', 'salad radish', 'summer radish'],
   binomial: 'Raphanus sativus',
   family: 'brassicaceae',
   rotationGroup: 'brassica',

@@ -4,7 +4,6 @@ export default {
   id: 'mizuna',
   name: 'Mizuna and mustard greens',
   aliases: [
-    'mizuna',
     'mibuna',
     'mustard greens',
     'mustard leaves',

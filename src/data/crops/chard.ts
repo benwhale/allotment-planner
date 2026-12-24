@@ -3,15 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'chard',
   name: 'Swiss chard',
-  aliases: [
-    'chard',
-    'rainbow chard',
-    'ruby chard',
-    'rhubarb chard',
-    'leaf beet',
-    'silver beet',
-    'seakale beet',
-  ],
+  aliases: ['chard', 'rainbow chard', 'ruby chard', 'leaf beet', 'silver beet', 'seakale beet'],
   binomial: 'Beta vulgaris subsp. cicla var. flavescens',
   family: 'amaranthaceae',
   rotationGroup: 'chenopod',
@@ -180,7 +172,7 @@ export default {
     'https://www.kingsseeds.com/10515-Leaf-Beet-Rhubarb-Chard-Award-of-Garden-Merit',
     'https://www.kingsseeds.com/10516-Leaf-Beet-Swiss-Chard',
     'https://www.kingsseeds.com/10521-Leaf-Beet-Rainbow-Chard',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

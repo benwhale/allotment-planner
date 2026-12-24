@@ -8,7 +8,6 @@ export default {
     'caulis',
     'summer cauliflower',
     'autumn cauliflower',
-    'romanesco',
     'mini cauliflower',
     'purple cauliflower',
   ],
@@ -247,7 +246,7 @@ export default {
   notes:
     'The hardest of the family. It needs rich, firm soil and steady water, and any check gives small, early heads.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cauliflowers/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cauliflower/grow-your-own',
     'https://www.kingsseeds.com/11201-Cauliflower-All-The-Year-Round',
     'https://www.kingsseeds.com/11207-Cauliflower-Snowball-Award-of-Garden-Merit',
     'https://www.kingsseeds.com/11208-Cauliflower-Candid-Charm-F1',

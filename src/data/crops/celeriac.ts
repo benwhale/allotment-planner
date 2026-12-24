@@ -177,7 +177,7 @@ export default {
     'https://www.rhs.org.uk/vegetables/celeriac/grow-your-own',
     'https://www.kingsseeds.com/11303-Celeriac-Asterix-F1',
     'https://www.kingsseeds.com/11302-Celeriac-Giant-Prague',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'chives',
   name: 'Chives',
-  aliases: ['chive', 'garlic chives', 'chinese chives'],
+  aliases: ['chive', 'chinese chives'],
   binomial: 'Allium schoenoprasum',
   family: 'amaryllidaceae',
   rotationGroup: 'perennial',

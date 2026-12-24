@@ -185,7 +185,7 @@ export default {
     'https://www.kingsseeds.com/85017-onion-long-white-ishikura',
     'https://www.kingsseeds.com/13247-Onion-Spring-Apache',
     'https://www.kingsseeds.com/13234-salad-onion-lilia',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

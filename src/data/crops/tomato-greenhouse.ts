@@ -245,7 +245,7 @@ export default {
     'https://www.kingsseeds.com/14810-tomato-moneymaker',
     'https://www.kingsseeds.com/18205-Tomato-Black-Krim-Noire-De-Crimee',
     'https://www.kingsseeds.com/14874-tomato-big-daddy-beefsteak',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

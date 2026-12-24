@@ -222,7 +222,7 @@ export default {
   notes:
     'Sow a few every month from late winter and you can cut from June to October. Cut a cross 1 cm deep in the stump and it often grows a second crop of small heads.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cabbage/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cabbages/grow-your-own',
     'https://www.kingsseeds.com/10911-Cabbage-Greyhound',
     'https://www.kingsseeds.com/10920-Cabbage-Golden-Acre-Primo-2',
     'https://www.kingsseeds.com/10944-Cabbage-Regency-F1-RHS-Award-of-Garden-Merit',

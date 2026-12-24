@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'thyme',
   name: 'Thyme',
-  aliases: ['common thyme', 'garden thyme', 'lemon thyme'],
+  aliases: ['garden thyme'],
   binomial: 'Thymus vulgaris',
   family: 'lamiaceae',
   rotationGroup: 'perennial',

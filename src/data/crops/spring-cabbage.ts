@@ -204,7 +204,7 @@ export default {
   notes:
     'Timing matters more than usual. Sown too early it runs to seed in spring, and sown too late it is too small to come through winter.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cabbage/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cabbages/grow-your-own',
     'https://www.kingsseeds.com/10901-Cabbage-April',
     'https://www.kingsseeds.com/10907-Cabbage-Wheelers-Imperial',
     'https://www.kingsseeds.com/10921-Cabbage-Duncan-F1-Award-of-Garden-Merit',

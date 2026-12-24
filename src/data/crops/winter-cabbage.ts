@@ -6,7 +6,6 @@ export default {
   aliases: [
     'savoy',
     'savoy cabbage',
-    'january king',
     'winter white cabbage',
     'storing cabbage',
     'christmas cabbage',
@@ -183,7 +182,7 @@ export default {
   notes:
     'Plant after early potatoes, peas or garlic. The bed stays full until spring, when little else is ready.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cabbage/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cabbages/grow-your-own',
     'https://www.kingsseeds.com/10933-Cabbage-Tundra-F1-Award-of-Garden-Merit',
     'https://www.kingsseeds.com/10955-Cabbage-January-King-Marabel-F1',
     'https://www.kingsseeds.com/10929-Cabbage-Holland-Late-Winter',

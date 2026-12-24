@@ -3,14 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'oregano',
   name: 'Oregano and marjoram',
-  aliases: [
-    'oregano',
-    'marjoram',
-    'pot marjoram',
-    'sweet marjoram',
-    'greek oregano',
-    'wild marjoram',
-  ],
+  aliases: ['oregano', 'marjoram', 'sweet marjoram', 'wild marjoram'],
   binomial: 'Origanum vulgare',
   family: 'lamiaceae',
   rotationGroup: 'perennial',

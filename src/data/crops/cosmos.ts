@@ -9,7 +9,7 @@ export default {
   rotationGroup: 'flexible',
   category: 'flower',
   lifecycle: 'annual',
-  hardiness: 'half-hardy',
+  hardiness: 'tender',
   glyph: 'flower',
   colour: '#D97FA5',
   methods: [
@@ -91,7 +91,7 @@ export default {
     {
       name: 'Take off dead flowers',
       afterStage: 'firstHarvest',
-      offsetDays: 14,
+      offsetDays: 0,
       note: 'Every week, back to a side bud, or it stops flowering.',
     },
   ],

@@ -282,7 +282,7 @@ export default {
   notes:
     'After cutting, dry them for ten days somewhere warm and sunny to harden the skin. Blue and butternut kinds then keep for four to six months at 10 to 15 °C, and acorn kinds for two or three.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/squashes/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/squash/grow-your-own',
     'https://www.kingsseeds.com/12352-Squash-Winter-Butternut-Hunter-F1-RHS-Award-of-Garden-Merit',
     'https://www.kingsseeds.com/12328-Squash-Honey-Bear',
     'https://www.kingsseeds.com/12348-Squash-Crown-Prince-F1',

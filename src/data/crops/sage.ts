@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'sage',
   name: 'Sage',
-  aliases: ['common sage', 'garden sage', 'purple sage'],
+  aliases: ['garden sage'],
   binomial: 'Salvia officinalis',
   family: 'lamiaceae',
   rotationGroup: 'perennial',

@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'mint',
   name: 'Mint',
-  aliases: ['garden mint', 'spearmint', 'peppermint', 'apple mint', 'moroccan mint'],
+  aliases: ['spearmint'],
   binomial: 'Mentha',
   family: 'lamiaceae',
   rotationGroup: 'perennial',

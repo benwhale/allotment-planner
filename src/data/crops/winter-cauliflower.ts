@@ -184,7 +184,7 @@ export default {
   notes:
     'It holds its bed for most of a year. In return you cut big heads when shops have few and the plot has nothing else.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cauliflowers/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cauliflower/grow-your-own',
     'https://www.kingsseeds.com/11232-Cauliflower-Aalsmeer-Award-of-Garden-Merit',
   ],
   quality: 'reviewed',

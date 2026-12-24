@@ -126,11 +126,11 @@ export default {
   notes:
     'The hardiest salad of all, and a fine way to use ground between autumn and spring. Give it a cloche for better leaves, though it will survive without.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/corn-salad/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/salad-leaves/grow-your-own',
     'https://www.kingsseeds.com/11702-Corn-Salad-Vit',
     'https://www.kingsseeds.com/V155-Corn-Salad-Verte-de-Cambrai',
     'https://www.kingsseeds.com/11701-Corn-Salad-Grote-Noord-Hollandse-Lambs-Lettuce',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

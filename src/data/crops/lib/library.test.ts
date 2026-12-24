@@ -79,6 +79,16 @@ describe('crop library', () => {
     expect(ids.size).toBe(crops.length);
   });
 
+  it('never gives a crop one of its varieties as another name', () => {
+    const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    expect(
+      problemsIn((c) => {
+        const own = new Set(c.varieties.map((v) => plain(v.name)));
+        return c.aliases.filter((a) => own.has(plain(a)));
+      }),
+    ).toEqual([]);
+  });
+
   it('gives varieties, methods and names no duplicates', () => {
     const repeats = (list: string[]) => list.filter((x, i) => list.indexOf(x) !== i);
     expect(
@@ -296,7 +306,7 @@ describe('crop library', () => {
     expect(
       problemsIn((c) =>
         [...c.goodAfter, ...c.goodBefore].map(
-          (ref) => !groups.has(ref) && !ids.has(ref) && !comingSoon.has(ref) && `names ${ref}`,
+          (ref) => !groups.has(ref) && !ids.has(ref) && `names ${ref}`,
         ),
       ),
     ).toEqual([]);
@@ -327,6 +337,71 @@ describe('crop library', () => {
         /[—!;]|\s-\s/.test(text(c)) && 'has a dash, semicolon or exclamation mark',
       ]),
     ).toEqual([]);
+  });
+
+  describe('knows what gardeners check first', () => {
+    const grown = (id: string, methodId: string, variety?: string, frost = usual) => {
+      const crop = crops.find((c) => c.id === id);
+      const method = crop?.methods.find((m) => m.id === methodId);
+      const named = crop?.varieties.find((v) => v.name === variety);
+      if (!crop || !method || (variety && !named)) throw new Error(`no ${id} ${methodId}`);
+      const choice = { crop, method, variety: named };
+      return { choice, ...grow(choice, frost) };
+    };
+
+    it.each([
+      ['carrot', 'direct-sow', 'Adelaide', 'Autumn King 2'],
+      ['leek', 'indoor-sow', 'Stamford', 'Bandit'],
+      ['pea', 'direct-sow', 'Kelvedon Wonder', 'Alderman'],
+      ['summer-cabbage', 'indoor-sow', 'Hispi', 'Stonehead'],
+      ['purple-sprouting-broccoli', 'indoor-sow', 'Rudolph', 'Claret'],
+      ['strawberry', 'autumn-plants', 'Honeoye', 'Florence'],
+      ['apple', 'bare-root', 'Discovery', 'Braeburn'],
+      ['plum', 'bare-root', 'Czar', "Marjorie's Seedling"],
+    ])('early varieties of %s come before late ones', (id, method, early, late) => {
+      const first = grown(id, method, early).firstHarvest.from;
+      expect(first < grown(id, method, late).firstHarvest.from).toBe(true);
+    });
+
+    it('frost ends what it kills', () => {
+      for (const frost of [milder, usual, colder]) {
+        expect(
+          problemsGrowing(frost, ({ harvest }, { crop }) => [
+            crop.hardiness === 'tender' &&
+              crop.category !== 'green-manure' &&
+              harvest.to > frost.firstMedian &&
+              `picked until ${harvest.to}`,
+          ]),
+        ).toEqual([]);
+      }
+    });
+
+    it('seedlings raised in modules are not thinned', () => {
+      const thinned = (id: string, method: string) => {
+        const { choice, ...rest } = grown(id, method);
+        return careDates(choice, rest).some((c) => c.name.startsWith('Thin'));
+      };
+      expect(thinned('beetroot', 'direct-sow')).toBe(true);
+      expect(thinned('beetroot', 'indoor-sow')).toBe(false);
+    });
+
+    it('broad beans lose their tips between flowering and picking', () => {
+      for (const method of ['direct-sow', 'indoor-sow', 'autumn-direct-sow']) {
+        const { choice, ...rest } = grown('broad-bean', method);
+        const tips = careDates(choice, rest).find((c) => c.name === 'Pinch out the tips');
+        const before = daysBetween(tips?.when.from ?? '', rest.firstHarvest.from);
+        expect(before).toBeGreaterThan(10);
+        expect(before).toBeLessThan(35);
+      }
+    });
+
+    it('a plant bought in is ready no later than one raised at home and planted the same day', () => {
+      const wait = (method: string) => {
+        const { start, plantOut = start, firstHarvest } = grown('courgette', method);
+        return daysBetween(plantOut.from, firstHarvest.from);
+      };
+      expect(Math.abs(wait('plants') - wait('indoor-sow'))).toBeLessThanOrEqual(7);
+    });
   });
 
   it('reads as a sensible calendar', async () => {
@@ -394,6 +469,3 @@ describe('crop library', () => {
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('calendar.txt');
   });
 });
-
-/** Named by a crop in the first batch and due in the second (docs/04-build-plan.md, C1 PR 2). */
-const comingSoon = new Set(['dwarf-french-bean', 'pea', 'florence-fennel']);

@@ -9,7 +9,7 @@ export default {
   rotationGroup: 'flexible',
   category: 'flower',
   lifecycle: 'annual',
-  hardiness: 'half-hardy',
+  hardiness: 'tender',
   glyph: 'flower',
   colour: '#E2571E',
   methods: [

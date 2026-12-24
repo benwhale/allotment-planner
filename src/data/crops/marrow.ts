@@ -199,7 +199,7 @@ export default {
   notes:
     'One or two plants are plenty. Leave three or four fruits on each if you want big ones, and pick small if you would rather have more.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/marrows/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/marrow/grow-your-own',
     'https://www.kingsseeds.com/12808-Marrow-Tiger-Cross-F1',
     'https://www.kingsseeds.com/12803-Marrow-Long-Green-Bush-4',
     'https://www.kingsseeds.com/12809-Marrow-Bush-Baby',

@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'rocket',
   name: 'Rocket',
-  aliases: ['salad rocket', 'wild rocket', 'arugula', 'roquette', 'rucola'],
+  aliases: ['salad rocket', 'arugula', 'roquette', 'rucola'],
   binomial: 'Eruca vesicaria',
   family: 'brassicaceae',
   rotationGroup: 'brassica',

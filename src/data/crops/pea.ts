@@ -277,7 +277,6 @@ export default {
     'Peas sown before March or after May often miss the pea moth, which lays eggs on flowers in June and July. Eat or freeze them within hours of picking, because the sugar soon turns to starch.',
   sources: [
     'https://www.rhs.org.uk/vegetables/peas/grow-your-own',
-    'https://www.pgro.org/growing-peas/',
     'https://www.kingsseeds.com/30309-pea-kelvedon-wonder',
     'https://www.kingsseeds.com/30313-pea-meteor',
     'https://www.kingsseeds.com/30355-pea-douce-provence',

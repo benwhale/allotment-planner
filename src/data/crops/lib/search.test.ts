@@ -48,7 +48,7 @@ describe('crop search', () => {
     expect(best('musselburgh leeks')).toEqual(['leek', 'Musselburgh']);
     expect(best('muselburgh leek')).toEqual(['leek', 'Musselburgh']); // one slip
     const typing = searchCrops(builtInCrops, 'red f').map((m) => m.variety?.name);
-    expect(typing.slice(0, 2).sort()).toEqual(['Red Fire', 'Red Frills']);
+    expect(typing.slice(0, 3).sort()).toEqual(['Red Falstaff', 'Red Fire', 'Red Frills']);
     expect(best('scarlet e')).toEqual(['runner-bean', 'Scarlet Emperor']);
   });
 
@@ -86,6 +86,14 @@ describe('crop search', () => {
     expect(find('leak')[0]).toBe('leek');
     expect(find('zzz')).toEqual([]); // too short to guess at
     expect(find('sweet potato')).not.toContain('tomato'); // 'potato' is spelled correctly
+  });
+
+  it('does not take a short word for the start of an unrelated one', () => {
+    expect(find('mint')).toEqual(['mint']);
+    expect(find('pepper').slice(0, 2).sort()).toEqual(['chilli', 'sweet-pepper']);
+    expect(find('corn')[0]).toBe('sweetcorn');
+    expect(find('rosemarry')).toEqual(['rosemary']); // a slip part way through is still found
+    expect(find('tyme')).toEqual(['thyme']);
   });
 
   it('returns everything for an empty search', () => {

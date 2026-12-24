@@ -164,7 +164,7 @@ export default {
     'https://www.kingsseeds.com/12206-Fennel-Rondo-F1',
     'https://www.kingsseeds.com/12207-Fennel-Romanesco',
     'https://www.kingsseeds.com/12202-fennel-sweet-florence',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

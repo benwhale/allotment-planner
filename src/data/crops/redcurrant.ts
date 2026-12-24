@@ -182,7 +182,7 @@ export default {
   notes:
     'Fruits on old wood, so prune it like a gooseberry and not like a blackcurrant. It puts up with part shade and makes a neat cordon against a fence, 30 to 40 cm apart.',
   sources: [
-    'https://www.rhs.org.uk/fruit/redcurrants-whitecurrants/grow-your-own',
+    'https://www.rhs.org.uk/fruit/redcurrants/grow-your-own',
     'https://www.kingsseeds.com/93012-currants-rovada-red-1-bush',
     'https://www.kingsseeds.com/93014-currants-blanka-white-1-bush',
   ],

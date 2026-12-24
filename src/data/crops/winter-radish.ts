@@ -3,14 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'winter-radish',
   name: 'Winter radish and mooli',
-  aliases: [
-    'mooli',
-    'daikon',
-    'black radish',
-    'black spanish radish',
-    'japanese radish',
-    'chinese radish',
-  ],
+  aliases: ['daikon', 'black radish', 'black spanish radish', 'japanese radish', 'chinese radish'],
   binomial: 'Raphanus sativus',
   family: 'brassicaceae',
   rotationGroup: 'brassica',

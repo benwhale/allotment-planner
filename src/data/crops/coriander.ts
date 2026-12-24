@@ -149,7 +149,7 @@ export default {
     'https://www.rhs.org.uk/herbs/coriander/grow-your-own',
     'https://www.kingsseeds.com/15216-herb-coriander-leisure-annual',
     'https://www.kingsseeds.com/80216-Herb-Coriander-Annual',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

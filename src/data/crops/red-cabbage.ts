@@ -165,7 +165,7 @@ export default {
   ],
   notes: 'Heads keep for months in a cool, dry, frost-free place, so grow enough for Christmas.',
   sources: [
-    'https://www.rhs.org.uk/vegetables/cabbage/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/cabbages/grow-your-own',
     'https://www.kingsseeds.com/10934-Cabbage-Red-Drumhead',
     'https://www.kingsseeds.com/10951-Cabbage-Red-Lodero-F1',
   ],

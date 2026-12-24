@@ -3,15 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'blackberry',
   name: 'Blackberry and hybrids',
-  aliases: [
-    'blackberries',
-    'bramble',
-    'brambles',
-    'loganberry',
-    'tayberry',
-    'hybrid berry',
-    'thornless blackberry',
-  ],
+  aliases: ['blackberries', 'bramble', 'brambles', 'hybrid berry', 'thornless blackberry'],
   binomial: 'Rubus fruticosus',
   family: 'rosaceae',
   rotationGroup: 'perennial',
@@ -189,7 +181,7 @@ export default {
   notes:
     'Huge crops along a fence, but give it wires about 45 cm apart and be firm with it. Fruits on canes that grew the year before. Keep tips off the ground, because they root.',
   sources: [
-    'https://www.rhs.org.uk/fruit/blackberries/grow-your-own',
+    'https://www.rhs.org.uk/fruit/blackberries-and-hybrid-berries/grow-your-own',
     'https://www.kingsseeds.com/93026-blackberries-loch-ness-2lt-pot',
     'https://www.kingsseeds.com/93032-Blackberry-Loch-Tay',
     'https://www.kingsseeds.com/93066-blackberry-karaka-black-3l-pot',
