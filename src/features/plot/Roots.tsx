@@ -93,7 +93,14 @@ export function RootsSection({ target }: SheetProps) {
   const { open } = useSheet();
   const isBed = target.kind === 'bed';
   if (drinkers.length === 0) {
-    return <p>{isBed ? 'No tree or hedge roots reach this bed.' : 'Its roots reach no beds.'}</p>;
+    // Roots can reach a bed and take less than is worth a mention.
+    return (
+      <p>
+        {isBed
+          ? 'Trees and hedges take next to no water from this bed.'
+          : 'Takes next to no water from your beds.'}
+      </p>
+    );
   }
   return (
     <>

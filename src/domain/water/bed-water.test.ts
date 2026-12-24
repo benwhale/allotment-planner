@@ -522,16 +522,24 @@ describe('a bed under the apple tree and one six metres away', () => {
     evergreen: false,
   };
   const around = { plot: { northBearingDeg: 0 }, trees: [apple], areas: [], structures: [] };
-  const bedAt = (x: number) => {
+  const bedAt = (x: number, cropId = 'potato') => {
     const bed = makeBed({ shape: { type: 'rect', x, y: -50, w: 100, h: 100 } });
     const influences = { ...influencesOnBed(bed, around), shadeByMonth: [] }; // roots only
-    return run({ bed, influences, weather: dryFor(3) });
+    const plantings = [makePlanting({ cropId, actual: { plantOut: ago(200) } })];
+    return run({ bed, influences, plantings, weather: dryFor(3) });
   };
+  const lostToTree = (cropId: string) =>
+    (bedAt(-50, cropId).depletionMm - bedAt(600, cropId).depletionMm) / 3;
 
-  it('loses about 0.75 mm a day more under the canopy, as in the worked example', () => {
-    const extra = (bedAt(-50).depletionMm - bedAt(600).depletionMm) / 3;
-    expect(extra).toBeGreaterThan(0.75 * 0.9);
-    expect(extra).toBeLessThan(0.75 * 1.1);
+  it('loses about 1 mm a day more under the canopy, as in the worked example', () => {
+    // 1.23 mm in all, and three quarters of the tree's roots are as deep as the potatoes'.
+    expect(lostToTree('potato')).toBeCloseTo(1.23 * 0.75, 1);
+  });
+
+  it('loses more to the tree the deeper its crop roots', () => {
+    const depthOf = (id: string) => cropOf(id)?.water.rootDepthCm ?? 0;
+    expect(depthOf('parsnip')).toBeGreaterThan(depthOf('lettuce'));
+    expect(lostToTree('parsnip')).toBeGreaterThan(lostToTree('lettuce') * 1.1);
   });
 
   it('names the tree and what it adds', () => {
@@ -856,6 +864,25 @@ describe('a soil check', () => {
       expect(seen(feltAt(17)).state).toBe('today');
       expect(seen(feltAt(9, 'moist')).dryness).toBeLessThan(0.4);
       expect(seen(feltAt(17, 'moist')).dryness).toBeGreaterThan(0.5);
+    });
+
+    it('has that rain in it when the gauge is read the next morning', () => {
+      const reading = (date: ISODate, mm: number) => ({
+        ...meta(),
+        plotId: 'plot',
+        date,
+        mm,
+        createdAt: at(date, 8),
+      });
+      const input = {
+        weather: stormy,
+        soilChecks: [feltAt(17, 'moist')],
+        timeZone: 'UTC',
+        hour: 9,
+      };
+      const read = run({ ...input, rainReadings: [reading(DAY, 0), reading(TODAY, 20)] });
+      expect(read.dryness).toBeCloseTo(run(input).dryness, 5);
+      expect(read.series.map((d) => d.rainMm)).toEqual(run(input).series.map((d) => d.rainMm));
     });
 
     it('without the hours, takes it that wet soil would not have felt dry', () => {

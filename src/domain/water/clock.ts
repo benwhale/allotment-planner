@@ -21,11 +21,19 @@ function formatFor(timeZone: string): Intl.DateTimeFormat {
   return format;
 }
 
+/** The date and the hour at the plot, 0 to 23, at a moment. */
+export function clockAt(epochMs: number, timeZone: string): { date: ISODate; hour: number } {
+  const parts = formatFor(timeZone).formatToParts(epochMs);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    hour: Number(part('hour')),
+  };
+}
+
 /** The hour at the plot, 0 to 23, when the moment falls on that date there. Otherwise null. */
 export function hourOn(date: ISODate, epochMs: number, timeZone: string): number | null {
   if (Math.abs(epochMs - Date.parse(`${date}T12:00:00Z`)) > 2 * DAY_MS) return null;
-  const parts = formatFor(timeZone).formatToParts(epochMs);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  if (`${part('year')}-${part('month')}-${part('day')}` !== date) return null;
-  return Number(part('hour'));
+  const clock = clockAt(epochMs, timeZone);
+  return clock.date === date ? clock.hour : null;
 }

@@ -7,6 +7,7 @@ import {
   influencesOnBed,
   leafFactor,
   obstacles,
+  rootsAbove,
   rootZones,
   type Surroundings,
   sunDay,
@@ -58,11 +59,21 @@ const JULY = '2026-07-15';
 const JANUARY = '2026-01-15';
 
 describe('tree roots', () => {
-  it('reproduces the worked example: about 0.75 mm a day under the canopy at 4 mm of ET0', () => {
+  it('reproduces the worked example: about 1.2 mm a day under the canopy at 4 mm of ET0', () => {
     const under = influencesOnBed({ shape: rect(-50, -50, 100, 100) }, around({ trees: [apple] }));
-    const extra = influenceOn(under, JULY).uptakePerEt0 * 4;
-    expect(extra).toBeGreaterThan(0.75 * 0.9);
-    expect(extra).toBeLessThan(0.75 * 1.1);
+    expect(influenceOn(under, JULY).uptakePerEt0 * 4).toBeCloseTo(1.23, 2);
+  });
+
+  it('are mostly as deep as those of vegetables', () => {
+    expect(rootsAbove(0)).toBe(0);
+    expect(rootsAbove(30)).toBeCloseTo(0.65, 2);
+    // A grown apple tree took 70% of its water from the top 40 cm.
+    expect(Math.abs(rootsAbove(40) - 0.7)).toBeLessThan(0.06);
+    // The Forestry Commission's note on root depth: 80 to 90%, and 90 to 99%.
+    expect(rootsAbove(60)).toBeGreaterThan(0.8);
+    expect(rootsAbove(60)).toBeLessThan(0.9);
+    expect(rootsAbove(100)).toBeGreaterThan(0.9);
+    expect(rootsAbove(100)).toBeLessThan(0.99);
   });
 
   it('leaves a bed six metres away alone', () => {
@@ -83,14 +94,14 @@ describe('tree roots', () => {
   it.each([
     ['a tree', { trees: [apple], areas: [] }],
     ['a hedge', { trees: [], areas: [{ ...hedge, shape: rect(-300, -50, 600, 100) }] }],
-  ])('takes in total what %s drinks from vegetable depth', (_, place) => {
+  ])('takes in total what %s drinks', (_, place) => {
     const [zone] = rootZones(place);
     if (!zone) throw new Error('no zone');
     let litres = 0;
     for (let x = -795; x < 800; x += 10) {
       for (let y = -795; y < 800; y += 10) litres += uptakePerEt0(zone, { x, y }) * 0.01;
     }
-    expect(litres / (zone.litresPerEt0 * 0.6)).toBeCloseTo(1, 1);
+    expect(litres / zone.litresPerEt0).toBeCloseTo(1, 1);
   });
 
   it('only counts while there are leaves', () => {
@@ -121,16 +132,49 @@ describe('tree roots', () => {
 });
 
 describe('hedges', () => {
-  it('dry a strip beside them and catch rain close to them', () => {
-    const place = around({ areas: [hedge] });
-    const beside = influenceOn(influencesOnBed({ shape: rect(960, 0, 40, 300) }, place), JULY);
-    const twoMetres = influenceOn(influencesOnBed({ shape: rect(780, 0, 40, 300) }, place), JULY);
-    const far = influenceOn(influencesOnBed({ shape: rect(500, 0, 100, 300) }, place), JULY);
-    expect(beside.uptakePerEt0).toBeGreaterThan(twoMetres.uptakePerEt0);
-    expect(twoMetres.uptakePerEt0).toBeGreaterThan(0);
-    expect(far.uptakePerEt0).toBe(0);
-    expect(beside.rainLostFrac).toBeCloseTo(0.2, 5);
-    expect(twoMetres.rainLostFrac).toBe(0);
+  it('dry the ground out to twice their height, most of all right beside them', () => {
+    const place = around({ areas: [hedge] }); // 1.8 m tall
+    const uptake = (cmAway: number) => {
+      const bed = { shape: rect(1000 - cmAway - 10, 0, 10, 300) };
+      return influenceOn(influencesOnBed(bed, place), JULY).uptakePerEt0;
+    };
+    expect(uptake(0)).toBeGreaterThan(uptake(180));
+    expect(uptake(180)).toBeCloseTo(uptake(0) / 2, 2);
+    expect(uptake(340)).toBeGreaterThan(0);
+    expect(uptake(360)).toBe(0);
+  });
+
+  it('keep off as much rain as was measured, from ground out to their own height', () => {
+    // The measured hedges covered 0.84 of their height: 57% of the rain on that much ground, or 24%
+    // over a strip two heights wide, was lost. Without leaves it was 49% and 19%.
+    const height = 200;
+    const width = 168;
+    const measured = { ...hedge, heightCm: height, shape: rect(-width / 2, -2000, width, 4000) };
+    const lost = (fromMiddle: number, date: string) => {
+      const strip = { shape: rect(fromMiddle, -50, 10, 100) };
+      return influenceOn(influencesOnBed(strip, around({ areas: [measured] })), date).rainLostFrac;
+    };
+    const overall = (date: string) => {
+      let sum = 0;
+      for (let x = 0; x < height; x += 10) sum += lost(x, date);
+      return sum / (height / 10);
+    };
+    expect(overall(JULY)).toBeCloseTo(0.24, 2);
+    expect(overall(JANUARY)).toBeGreaterThan(0.185);
+    expect(overall(JANUARY)).toBeLessThan(0.21);
+    expect(lost(90, JULY)).toBeGreaterThan(0.3);
+    expect(lost(210, JULY)).toBe(0);
+  });
+
+  it('do the same all year when they are evergreen', () => {
+    const taken = (evergreen: boolean, date: string) => {
+      const place = around({ areas: [{ ...hedge, evergreen }] });
+      const on = influenceOn(influencesOnBed({ shape: rect(960, 0, 40, 300) }, place), date);
+      return [on.uptakePerEt0, on.rainLostFrac];
+    };
+    expect(taken(true, JANUARY)).toEqual(taken(true, JULY));
+    expect(taken(true, JULY)).toEqual(taken(false, JULY));
+    expect(taken(false, JANUARY)[0]).toBe(0);
   });
 });
 
