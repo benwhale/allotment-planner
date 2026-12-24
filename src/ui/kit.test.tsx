@@ -1,15 +1,21 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { type Conditions, conditionLabels } from '../domain/weather';
+import { BalanceBars } from './BalanceBars';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
+import { DateDots, stackDots } from './DateDots';
 import { Stepper, SwitchRow } from './Fields';
 import * as icons from './icons';
+import { Notice } from './Notice';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
+import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
 import { WaterChart, type WaterChartDay } from './WaterChart';
+import { WeatherIcon } from './WeatherIcon';
 
 describe('stamps', () => {
   it('say a water state in a word, with what is known about it', () => {
@@ -92,6 +98,27 @@ describe('rows', () => {
       'Leek bedWater today',
     ]);
     expect(screen.getByText('Fine')).toBeTruthy();
+  });
+});
+
+describe('a row led by a tick box', () => {
+  it('ticks and opens on their own', () => {
+    const [tick, open] = [vi.fn(), vi.fn()];
+    render(
+      <List label="Jobs">
+        <ListRow
+          lead={<TickBox label="Done: sow broad beans" checked={false} onChange={tick} />}
+          title="Sow broad beans"
+          onSelect={open}
+        />
+      </List>,
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Done: sow broad beans' }));
+    expect(tick).toHaveBeenCalledWith(true);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sow broad beans' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(tick).toHaveBeenCalledOnce();
   });
 });
 
@@ -276,5 +303,116 @@ describe('the water chart', () => {
     render(<WaterChart label="Water" days={[day('2026-06-08'), day('2026-06-10')]} />);
     expect(screen.getByText('M')).toBeTruthy();
     expect(screen.getByText('W')).toBeTruthy();
+  });
+});
+
+describe('weather icons', () => {
+  it('has one for every kind of weather, and leaves the word to the words beside it', () => {
+    for (const conditions of Object.keys(conditionLabels) as Conditions[]) {
+      const { container } = render(<WeatherIcon conditions={conditions} />);
+      expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+});
+
+describe('balance bars', () => {
+  const bars = [
+    { label: 'Rain', value: 5, look: 'water' },
+    { label: 'Lost to sun and wind', value: 20, look: 'lost' },
+    { label: 'Rain in the next two days', value: 0, look: 'ahead' },
+  ] as const;
+  const widths = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[style]')].map((bar) => bar.style.width);
+
+  it('share one scale, and each has its figure and its word', () => {
+    const { container } = render(<BalanceBars label="Last 7 days" unit="mm" bars={bars} />);
+    expect(screen.getByRole('list', { name: 'Last 7 days' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      '5 mmRain',
+      '20 mmLost to sun and wind',
+      '0 mmRain in the next two days',
+    ]);
+    expect(widths(container)).toEqual(['25%', '100%', '0%']);
+  });
+
+  it('stand when there is nothing to show', () => {
+    const nothing = [{ label: 'Rain', value: 0, look: 'water' }] as const;
+    const { container } = render(<BalanceBars label="Last 7 days" unit="mm" bars={nothing} />);
+    expect(widths(container)).toEqual(['0%']);
+  });
+});
+
+describe('date dots', () => {
+  it('stack where they would cover each other, lowest place first', () => {
+    expect(stackDots([0, 1, 2, 10, 11, 40], 5)).toEqual([0, 1, 2, 0, 1, 0]);
+    expect(stackDots([3, 3, 3], 5)).toEqual([0, 1, 2]);
+    expect(stackDots([], 5)).toEqual([]);
+  });
+
+  it('draw one dot a year, and say the same in words', () => {
+    const { container } = render(
+      <DateDots
+        label="Last frost in spring"
+        dates={['2026-04-02', '2026-04-16', '2026-04-16', '2026-05-03']}
+        marks={[{ date: '2026-04-16', label: 'Usually' }]}
+      />,
+    );
+    expect(container.querySelectorAll('circle')).toHaveLength(4);
+    const places = [...container.querySelectorAll('circle')].map((dot) =>
+      ['cx', 'cy'].map((side) => dot.getAttribute(side)).join(),
+    );
+    expect(new Set(places).size).toBe(4);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      'Last frost in spring in 4 past years, from 2 Apr to 3 May. Usually 16 Apr.',
+    );
+  });
+
+  it('draw nothing without a date', () => {
+    const { container } = render(<DateDots label="Last frost" dates={[]} marks={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('notices', () => {
+  it('have a heading, what to do and an action', () => {
+    const press = vi.fn();
+    render(
+      <Notice
+        icon={icons.FrostIcon}
+        title="Frost tonight"
+        urgent
+        action={
+          <Button variant="secondary" onClick={press}>
+            They’re covered
+          </Button>
+        }
+      >
+        Cover the courgettes in Bed 4.
+      </Notice>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Frost tonight' })).toBeTruthy();
+    expect(screen.getByText('Cover the courgettes in Bed 4.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'They’re covered' }));
+    expect(press).toHaveBeenCalledOnce();
+  });
+});
+
+describe('toasts', () => {
+  it('can offer a second thing to do, and go when either is taken', async () => {
+    const [undo, change] = [vi.fn(), vi.fn()];
+    render(<Toaster />);
+    act(() => {
+      showToast({
+        title: 'Watered 3 beds',
+        action: { label: 'Undo', run: undo },
+        otherAction: { label: 'Change amount', run: change },
+      });
+    });
+    const words = await screen.findByText('Watered 3 beds');
+    expect(screen.getByText('Undo')).toBeTruthy();
+    fireEvent.click(screen.getByText('Change amount'));
+    expect(change).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
+    await waitFor(() => expect(words.isConnected).toBe(false));
   });
 });

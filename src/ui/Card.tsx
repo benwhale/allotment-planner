@@ -45,6 +45,8 @@ export interface ListRowProps {
   title: ReactNode;
   detail?: ReactNode;
   icon?: LucideIcon;
+  /** Leads the row and stays outside its target: the tick box of a job. */
+  lead?: ReactNode;
   /**
    * At the end of the row: a figure or a stamp. In a row that can be pressed it takes the place of
    * the arrow and is part of the target, so it must not be a control.
@@ -54,7 +56,7 @@ export interface ListRowProps {
 }
 
 /** At least 56 px tall. The whole row is the target when it can be tapped. */
-export function ListRow({ title, detail, icon: Icon, aside, onSelect }: ListRowProps) {
+export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect }: ListRowProps) {
   const body = (
     <>
       {Icon && <Icon aria-hidden className="size-6 shrink-0" />}
@@ -66,6 +68,8 @@ export function ListRow({ title, detail, icon: Icon, aside, onSelect }: ListRowP
   );
   return (
     <li className="flex min-h-14 items-center gap-3">
+      {/* A tick box has room round it already. */}
+      {lead && <span className="-mr-2 shrink-0">{lead}</span>}
       {onSelect ? (
         <button
           type="button"
