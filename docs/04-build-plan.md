@@ -38,7 +38,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
-3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI. **Run them before every push, the browser tests on both phone projects:** each red run sends the owner an email. Most red runs so far were iPhone tests that nobody could run before pushing. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute.
+3. Before every push, run `npm run check` (Biome, `tsc`, Vitest), `npm run privacy` and the browser tests of whatever the change touches, on both phone projects. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute. GitHub runs no tests on a pull request: `npm run validate` runs all of them before the merge (section 2.2).
 4. The PR description states: which requirement ids (R1 to R32) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
@@ -46,16 +46,20 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 
 The owner asked for independent agents to review and merge autonomously.
 
-1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
-2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
+1. The author never reviews their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each feature.
+1a. **One full review per feature, then a short check of the fixes and nothing else.** There is a third round only if something could lose the owner's data or give wrong growing advice. Otherwise the author fixes what the short check still finds, or a clash with `main` after it, and merges without another. A contract PR (2.1) counts as a feature. A small tweak, such as moving a button, gets no review. Before asking for a review the author reads the whole diff through, so that the review is not spent on slips.
+2. The reviewer checks, in order: `validate` has passed at the head sha; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
 3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
    - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
    - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
-   - After an approval for the current head sha and a green `ci` check, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`. A new commit invalidates the approval.
-   - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time; the author rebases and re-runs CI immediately before merging so migration numbers never collide.
-3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
-4. When the reviewer approves and CI is green, the PR is squash-merged. Whoever merges looks at the annotations of the `e2e` job first: a test that is newly listed as flaky there is a finding, and the PR waits until its cause is known. Never merge with failing or skipped checks, and never disable a test to get green.
-4a. CI gives a browser test that fails one more try. If it then passes, the run is green and its summary lists the test as flaky. The author finds out why, from the trace in the run's `playwright` artifact, and fixes it in that PR or the next one.
+   - **`npm run validate -- <n>` runs every test, and nothing is merged without it.** It takes the PR as it is on GitHub, merges it with the latest `main` in a clean folder, and runs the privacy scan, Biome, `tsc`, all unit tests, the build and all browser tests on both phones there. It takes about six minutes, so allow it ten, and let nothing else run beside it. The result goes on the PR as a comment whose first line is `Validate: PASSED at <head sha> with main <sha of main>`. It says `FAILED` instead unless every test ran and passed at the first try. The author runs it before asking for the review.
+   - After the rounds that 1a asks for, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`, provided that `validate` has passed at that sha with `main` as it is now. If `main` has moved on since, run it again first. That needs no new commit, unless the PR clashes with `main`. The command ends with an error unless it passed and `main` is still the same, so the merge can follow it with `&&`.
+   - A new commit needs a new run of `validate`, whether or not it needs another look.
+   - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time, so that migration numbers never collide.
+3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer, or a fresh one that reads the first one's comment, checks only what changed.
+4. When the rounds that 1a asks for are done, their findings are fixed and `validate` has passed with the latest `main`, the PR is squash-merged. Never merge with failing or skipped tests, and never disable a test to get there.
+4a. `validate` gives a browser test that fails one more try. If it then passes, the result is still `FAILED`, and lists it as such: the PR waits until the cause is known, and the author fixes it in that PR or the next one. `npx playwright test <file> --project=<phone> --repeat-each=20 --trace on` shows what goes wrong in it.
+4b. After a merge, GitHub checks the types, the unit tests, the privacy scan and the build, and then publishes the app. If one of them fails, the live app stays as it was and the owner gets an email. That comes first then, for whoever merged.
 5. If author and reviewer disagree after two rounds, the reviewer's reading of these docs wins for correctness and rules; for taste, the design doc wins; if the docs are silent, pick the option that is easier to change later and note it in the PR.
 6. Anything that cannot be undone or that changes the product's goal (deleting user data on migration, adding a hosted service or account, publishing anything personal) is not merged autonomously; it is raised with the owner.
 
@@ -80,14 +84,14 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 **Owns:** everything at the root, `src/app/`, `src/ui/`, `src/db/`, `src/domain/types.ts`, `src/domain/geometry/`, `src/data/tables/` (soil and tree defaults), `src/features/settings/`, `.github/`.
 
 **PR cuts**
-1. Scaffold: Vite, React, TypeScript, router with hash routes, Tailwind with `tokens.css` from 02 §5.1, fonts self-hosted, Biome, Vitest, Playwright (iPhone and Pixel projects, served under a sub-path), `ci.yml`, `deploy.yml`, `preview.yml`, PWA manifest and icons, `.nojekyll`. Replace the placeholder site with the app, keeping `design/concept.html` reachable.
+1. Scaffold: Vite, React, TypeScript, router with hash routes, Tailwind with `tokens.css` from 02 §5.1, fonts self-hosted, Biome, Vitest, Playwright (iPhone and Pixel projects, served under a sub-path), `deploy.yml`, `preview.yml`, PWA manifest and icons, `.nojekyll`. Replace the placeholder site with the app, keeping `design/concept.html` reachable.
 2. Contract: `domain/types.ts` exactly as 03 §4; Dexie schema and `repo.ts` (stamps `SyncMeta`, tombstones, `transaction(label, fn)` with `editHistory` for undo, `useLiveQuery` helpers); export and import with Zod validation; `seed.ts` that loads the layout from `docs/starter-plot.json` on first run using the defaulting rules in 03 §4.6 (plantings are added by C1); `domain/geometry` with tests; default tables (soil, tree defaults) from research 03.
 3. Shell and kit: four tabs and settings route with placeholder screens; every extension point in 03 §3 rule 3 defined in `src/app/extensions.ts` with one working example of each; the sheet container (three heights) that collects `sheetSections` and `sheetActions`; "Update available" toast; demo mode on raw.githack; no service worker in preview builds; UI kit (button, chip, card, list row, bottom sheet with three heights, dialog, toast with undo, stepper, segmented control, state badge, droplet gauge, empty state) and the `#/dev/gallery` route; light, dark and bright-sun themes; safe-area handling; Settings with location by place-name search (Open-Meteo geocoding; do not promise postcodes), device location or typed coordinates, units, theme, export, import, storage persistence status, About with data attributions.
 
 **Acceptance**
 - `main` deploys automatically and the deploy keeps `pr-preview/`; `curl` of the raw.githack address returns the app's HTML and its relative assets resolve; a PR gets a preview folder on `gh-pages` with an isolated database and no service worker, and its comment gives both addresses. (The github.io address depends on the owner's Pages setting and is not a merge gate.)
 - A Playwright test builds with the preview flag and asserts no service worker registers; another asserts the production worker's navigation fallback excludes `/pr-preview/`.
-- A CI step fails the build if a denylist of personal terms (held in the repository secret `PRIVACY_DENYLIST`, skipped when the secret is absent) or coordinate-like literals outside test fixtures appear in the tree.
+- Nothing is published if a denylist of personal terms (held in the repository secret `PRIVACY_DENYLIST`, skipped when the secret is absent) or coordinate-like literals outside test fixtures appear in the tree.
 - First run seeds the starter plot; export then import on a fresh profile restores it exactly.
 - The gallery shows every component in all three themes; a Playwright screenshot of it is attached.
 - A stub feature can add a route, a Today card and a bed-sheet section without touching files outside its folder.
@@ -329,7 +333,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Acceptance for Draft my plan**
 - Playwright at phone size, with no typing: open Draft my plan, add six crops by tapping chips, set one to "A lot", tap Draft, move one crop to another bed from the Move list, lock another, tap Try another (the locked and moved crops stay put), tap Use this plan. The Timeline then shows the plantings, and one Undo removes them all.
-- The draft is on screen within 1 second of tapping Draft on the Pixel profile with the CPU slowed four times. Measured for the PR and reported there, because CI does not test speed (03 §9).
+- The draft is on screen within 1 second of tapping Draft on the Pixel profile with the CPU slowed four times. Measured for the PR and reported there, because the browser tests do not depend on speed (03 §9).
 - Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
 - With a bed that has no history, the draft shows the note and the link to add last year's crops.
 - Reloading the page keeps the list, the locks and the arrangement that was showing.
@@ -504,7 +508,7 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 | 8 | D5, then U5, then D7 (draft plan slice first), then Draft my plan in U5, then the rest of D7 |
 | last | X3, by a thread that built none of the UI |
 
-F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every PR, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
+F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every feature, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
 
 ### Who builds which part of the sheets
 

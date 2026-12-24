@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Gets the WebKit that the iPhone tests run in, for a cloud sandbox that comes with Chromium only.
-# It is taken out of Playwright's container image, which CI runs in too, and put where Playwright
-# looks for its browsers. Needs root, for the system packages. A laptop has no use for this script:
-# `npx playwright install webkit` does the same there.
+# It is taken out of Playwright's container image, and put where Playwright looks for its browsers.
+# Needs root, for the system packages. `npm run validate` runs this by itself. A laptop has no use for
+# it: `npx playwright install webkit` does the same there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
