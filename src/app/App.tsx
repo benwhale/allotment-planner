@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
-import { db, repo, seedIfEmpty, useSetting } from '../db';
+import { correctGuesses, db, repo, seedIfEmpty, useSetting } from '../db';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
 import { showToast, Toaster } from '../ui/Toast';
@@ -20,6 +20,7 @@ const routes = collectRoutes();
 /** Opens the database: the starter plot on first run, then anything that fell due since last time. */
 async function start(): Promise<void> {
   await seedIfEmpty(db, repo);
+  await correctGuesses(db, repo);
   await repo.settleLedger();
   // Asks the browser not to clear our data. Settings shows the answer. Not awaited: some browsers
   // put the question to the user, and the app must open meanwhile.

@@ -35,6 +35,10 @@ const needsYear = (date: ISODate, today: ISODate) =>
 export const dayWords = (date: ISODate, today: ISODate): string =>
   needsYear(date, today) ? `${formatMonth(date).split(' ')[0]} ${yearOf(date)}` : formatDay(date);
 
+/** 'on Thu 14 May', or 'in May 2023' */
+export const onWords = (date: ISODate, today: ISODate): string =>
+  `${needsYear(date, today) ? 'in' : 'on'} ${dayWords(date, today)}`;
+
 /** 'mid Apr', 'mid Apr 2029' */
 export const aboutWords = (date: ISODate, today: ISODate): string =>
   `${formatAbout(date)}${needsYear(date, today) ? ` ${yearOf(date)}` : ''}`;
@@ -58,9 +62,17 @@ export const monthName = (date: ISODate): string => MONTHS[monthOf(date) - 1] ??
 
 const HARVESTING: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
 
-/** '13 to 27 Feb' for a job, and 'late Jul to mid Sep' for what only the crop decides. */
-export function windowWords(stage: StageKey, when: DateWindow, today: ISODate): string {
-  const words = formatRange(when, { about: HARVESTING.includes(stage) });
+/**
+ * '13 to 27 Feb' for a job, and 'late Jul to mid Sep' for what only the crop decides, unless the
+ * user chose the days.
+ */
+export function windowWords(
+  stage: StageKey,
+  when: DateWindow,
+  today: ISODate,
+  { isChosen = false } = {},
+): string {
+  const words = formatRange(when, { about: HARVESTING.includes(stage) && !isChosen });
   return needsYear(when.from, today) ? `${words} ${yearOf(when.to)}` : words;
 }
 
@@ -124,20 +136,23 @@ export function statusWords(grown: Grown, today: ISODate): string {
   return [done, next].filter(Boolean).join(' ') || 'Growing.';
 }
 
-function harvestProgress({ crop, expectation, row }: Grown, today: ISODate): Progress {
+/** For what is not to be picked, or not any more: 'Dig in from about mid Jun.' */
+function clearingProgress({ crop, expectation, row }: Grown, today: ISODate): Progress {
+  const end = expectation.get('clear');
+  if (!end) return {};
+  const { todo } = stageWords('clear', crop, methodOf(crop, row.methodId));
+  const { from } = end.expected;
+  return { next: from <= today ? `${todo} now.` : `${todo} from ${jobWords(from, today)}.` };
+}
+
+function harvestProgress(grown: Grown, today: ISODate): Progress {
+  const { crop, expectation } = grown;
   const { verb, doing } = harvestWords(crop);
   const job = verb.toLowerCase();
   const first = expectation.get('firstHarvest');
   const last = expectation.get('lastHarvest') ?? expectation.get('clear');
-  if (!first) {
-    // A green manure is only dug in.
-    const end = expectation.get('clear');
-    if (!end) return {};
-    const { todo } = stageWords('clear', crop, methodOf(crop, row.methodId));
-    return end.expected.from <= today
-      ? { next: `${todo} now.` }
-      : { next: `${todo} from ${roughly(end.expected.from, today)}.` };
-  }
+  // A green manure is only dug in.
+  if (!first) return clearingProgress(grown, today);
   if (first.state !== 'done') {
     const { from } = first.expected;
     return from <= today
@@ -153,10 +168,11 @@ function harvestProgress({ crop, expectation, row }: Grown, today: ISODate): Pro
   return { done, next: `Expect more until ${until}.` };
 }
 
-/** Something that crops every year, once it is old enough. */
-function seasonProgress({ crop, expectation, ctx }: Grown, today: ISODate): Progress {
+/** Something that crops every year, once it is old enough, and until it is to be cleared. */
+function seasonProgress(grown: Grown, today: ISODate): Progress {
+  const { crop, expectation, ctx } = grown;
   const season = seasonAhead(expectation, { ...ctx, today });
-  return season ? { next: seasonWords(season, crop, today) } : {};
+  return season ? { next: seasonWords(season, crop, today) } : clearingProgress(grown, today);
 }
 
 /** 'In season, until about mid Jul.' or 'Start pulling from about mid Apr.' */
