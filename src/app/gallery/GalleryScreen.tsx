@@ -36,7 +36,10 @@ const themes: { name: ThemeName; label: string }[] = [
   { name: 'sun', label: 'Bright sun' },
 ];
 
-/** A dry week with a shower and a can in it, then a forecast. As rain, watering and dryness. */
+/**
+ * A dry week with a shower and a can in it, then a forecast, which starts with rain later today. As
+ * rain, watering and dryness.
+ */
 const fortnight = (
   [
     [0, 0, 0.8],
@@ -46,9 +49,9 @@ const fortnight = (
     [1, 0, 0.5],
     [3, 4, 0.1],
     [0, 0, 0.4],
-    [0, 0, 0.7],
-    [0, 0, 1.02],
-    [0, 0, 1.4],
+    [2, 0, 0.7],
+    [0, 0, 0.8],
+    [0, 0, 1.3],
     [8, 0, 0.3],
     [0, 0, 0.6],
     [0, 0, 0.9],
@@ -58,7 +61,9 @@ const fortnight = (
   ([rainMm, wateredMm, dryness], i): WaterChartDay => ({
     date: `2026-06-${String(8 + i).padStart(2, '0')}`,
     when: i < 7 ? 'past' : i === 7 ? 'today' : 'forecast',
+    state: dryness >= 1 ? 'today' : 'fine',
     rainMm,
+    ...(i === 7 ? { rainLaterMm: 3 } : {}),
     wateredMm,
     dryness,
   }),

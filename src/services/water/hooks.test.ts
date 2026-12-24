@@ -91,12 +91,13 @@ describe('usePlotWater', () => {
   it('can be read once, without a screen, and is the same answer', async () => {
     await db.weatherDays.bulkPut(kept());
     const { bed } = await aPlotWithABed();
-    const { result } = renderHook(() => useBedWater(bed.id));
+    const { result, rerender } = renderHook(() => useBedWater(bed.id));
     await waitFor(() => expect(result.current.water?.planted).toBe(true));
     const shown = result.current.water;
     expect(await readBedWater(bed.id)).toEqual(shown);
     expect(await readBedWater('another')).toBeUndefined();
-    // Reading it changes nothing for the screens.
+    // Reading it does not make the screens work it out again.
+    rerender();
     expect(result.current.water).toBe(shown);
 
     // It does not wait for a screen to catch up.

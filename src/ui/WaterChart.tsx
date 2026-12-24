@@ -2,12 +2,17 @@ import type { ReactNode } from 'react';
 import { formatDay } from '../domain/reasons';
 import type { ISODate } from '../domain/types';
 import { cn } from './cn';
+import type { WaterLevel } from './Water';
 
 export interface WaterChartDay {
   date: ISODate;
   when: 'past' | 'today' | 'forecast';
+  /** Dry soil only counts as short of water on a day that asks for some: not for ripening onions. */
+  state: WaterLevel;
   /** Rain that fell, or that is likely. */
   rainMm: number;
+  /** For today: rain that is likely yet, on top of `rainMm`. */
+  rainLaterMm?: number;
   wateredMm: number;
   /** 0 = the soil is full, 1 = the plants need water, 2 = nothing left. */
   dryness: number;
@@ -24,16 +29,22 @@ const NOTABLE_MM = 0.5;
 
 const rem = (height: number) => ({ height: `${Math.round(height * 100) / 100}rem` });
 
+const totalMm = ({ rainMm, rainLaterMm = 0, wateredMm }: WaterChartDay) =>
+  rainMm + rainLaterMm + wateredMm;
+
 /**
- * A bed's water, day by day, in one picture. Rain and watering stand on the ground. Under them is
- * the water to spare in the soil, which drains down to the line where the plants need watering.
- * Below that line they go short. What is still to come is dashed, as everything not yet real is.
+ * A bed's water, day by day, in one picture. Rain and watering stand on the ground as bars. Under
+ * them is the water to spare in the soil, joined up into one level, which drains down to the line
+ * where the plants need watering. Below that line they go short. What is still to come is dashed,
+ * as everything not yet real is.
  *
  * It is made of boxes, so that its words keep the sizes of the kit. A screen reader gets the label
  * alone, so list the days beside it as well.
  */
 export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; label: string }) {
-  const most = Math.max(LEAST_SCALE_MM, ...days.map((d) => d.rainMm + d.wateredMm));
+  const most = Math.max(LEAST_SCALE_MM, ...days.map(totalMm));
+  /** A bar's height on the scale for rain. */
+  const tall = (mm: number) => rem((mm / most) * RAIN);
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
   const firstAhead = days.findIndex((d) => d.when === 'forecast') + 1;
 
@@ -48,27 +59,37 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
 
       <div>
         <div className="grid" style={columns}>
-          {days.map(({ date, when, rainMm: rain, wateredMm: watering }) => (
-            <Day key={date} className="h-17 flex-col justify-end text-center">
-              {Math.max(rain, watering) >= NOTABLE_MM && (
-                <span className="font-semibold">{Math.round(rain + watering)}</span>
-              )}
-              {watering >= NOTABLE_MM && (
-                <Bar
-                  of="watering"
-                  className="hatch border-(length:--stroke) border-water text-water"
-                  style={rem((watering / most) * RAIN)}
-                />
-              )}
-              {rain >= NOTABLE_MM && (
-                <Bar
-                  of="rain"
-                  className={when === 'forecast' ? cn(toCome, 'border-b-0') : 'bg-water'}
-                  style={rem((rain / most) * RAIN)}
-                />
-              )}
-            </Day>
-          ))}
+          {days.map((day) => {
+            const { date, when, rainMm, rainLaterMm: later = 0, wateredMm } = day;
+            return (
+              <Day key={date} className="h-17 flex-col justify-end px-0.5 text-center">
+                {Math.max(rainMm, later, wateredMm) >= NOTABLE_MM && (
+                  // It may be wider than its day, and must not wrap: a second line would push the
+                  // bars down.
+                  <span className="-mx-4 font-semibold whitespace-nowrap">
+                    {Math.round(totalMm(day))}
+                  </span>
+                )}
+                {later >= NOTABLE_MM && (
+                  <Bar of="rain-later" className={toCome} style={tall(later)} />
+                )}
+                {wateredMm >= NOTABLE_MM && (
+                  <Bar
+                    of="watering"
+                    className="hatch border-(length:--stroke) border-water text-water"
+                    style={tall(wateredMm)}
+                  />
+                )}
+                {rainMm >= NOTABLE_MM && (
+                  <Bar
+                    of="rain"
+                    className={when === 'forecast' ? toCome : 'bg-water'}
+                    style={tall(rainMm)}
+                  />
+                )}
+              </Day>
+            );
+          })}
         </div>
         <Line />
         <div className="grid" style={columns}>
@@ -77,7 +98,11 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
               {dryness < 1 && (
                 <Bar
                   of="spare"
-                  className={when === 'forecast' ? cn(toCome, 'border-b-0') : 'bg-water'}
+                  className={
+                    when === 'forecast'
+                      ? 'border-t-(length:--stroke) border-l-(length:--stroke) border-dashed border-water'
+                      : 'bg-water'
+                  }
                   style={rem((1 - Math.max(0, dryness)) * SPARE)}
                 />
               )}
@@ -86,14 +111,14 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
         </div>
         <Line />
         <div className="grid" style={columns}>
-          {days.map(({ date, when, dryness }) => (
+          {days.map(({ date, when, state, dryness }) => (
             <Day key={date} className="h-6 items-start">
-              {dryness >= 1 && (
+              {dryness >= 1 && state === 'today' && (
                 <Bar
                   of="short"
                   className={
                     when === 'forecast'
-                      ? 'border-(length:--stroke) border-t-0 border-dashed border-alert'
+                      ? 'border-b-(length:--stroke) border-l-(length:--stroke) border-dashed border-alert'
                       : 'bg-alert'
                   }
                   style={rem(Math.min(1, dryness - 1) * SHORT)}
@@ -104,10 +129,11 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
         </div>
         <div className="grid pt-1 text-center font-semibold" style={columns}>
           {days.map(({ date, when }) => (
-            <span key={date}>
-              <span className={cn('inline-block w-5', when === 'today' && 'bg-ink text-ground')}>
-                {formatDay(date).charAt(0)}
-              </span>
+            <span
+              key={date}
+              className={cn('mx-auto w-full max-w-5', when === 'today' && 'bg-ink text-ground')}
+            >
+              {formatDay(date).charAt(0)}
             </span>
           ))}
           {firstAhead > 0 && (
@@ -132,7 +158,8 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
   );
 }
 
-const toCome = 'border-(length:--stroke) border-dashed border-water';
+/** Rain to come, standing on the ground or on what has fallen. */
+const toCome = 'border-(length:--stroke) border-b-0 border-dashed border-water';
 
 function Key({ swatch, children }: { swatch: string; children: ReactNode }) {
   return (
@@ -148,11 +175,11 @@ const Line = ({ className }: { className?: string }) => (
 );
 
 const Day = ({ className, children }: { className: string; children: ReactNode }) => (
-  <div className={cn('flex px-0.5', className)}>{children}</div>
+  <div className={cn('flex', className)}>{children}</div>
 );
 
 interface BarProps {
-  of: 'rain' | 'watering' | 'spare' | 'short';
+  of: 'rain' | 'rain-later' | 'watering' | 'spare' | 'short';
   className: string;
   style: { height: string };
 }

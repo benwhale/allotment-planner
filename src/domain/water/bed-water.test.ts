@@ -1028,8 +1028,17 @@ describe('rain still to come today', () => {
   });
 
   it('is told apart from what has fallen', () => {
-    const day = seen({}, 20, 90).series.find((d) => d.when === 'today');
-    expect(day).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 90 } });
+    const today = (mm: number, probPct: number) =>
+      seen({}, mm, probPct).series.find((d) => d.when === 'today');
+    expect(today(20, 90)).toMatchObject({
+      rainMm: 0,
+      rainLaterMm: 20,
+      forecast: { rainMm: 20, probPct: 90 },
+    });
+    // Only what is likely is counted on.
+    expect(today(20, 60)).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 60 } });
+    expect(today(20, 60)).not.toHaveProperty('rainLaterMm');
+    expect(today(0, 90)).not.toHaveProperty('rainLaterMm');
   });
 });
 
@@ -1081,13 +1090,23 @@ describe('stateOn', () => {
   });
 
   it('nor makes a bed that was watered early look as if it had been due', () => {
-    // Most of the easy water has gone, but in cool weather the rest lasts for over a week.
-    const weather = steady({ ...MONTH, et0Mm: 0.8, rain: { [ago(26)]: 80 } });
-    const dry = run({ weather });
-    expect(dry.dryness).toBeGreaterThan(0.7);
-    expect(dry.daysUntilWater).toBeGreaterThan(5);
-    const watered = run({ weather, waterings: [pouring(TODAY, dry.soakLitres)] });
-    expect(lastDaysOf(watered)).toEqual(['fine', 'fine', 'fine', 'fine']);
+    const early = (planting: Planting, since: number) => {
+      const over = {
+        plantings: [planting],
+        weather: steady({ ...MONTH, et0Mm: 0.8, rain: { [ago(since)]: 80 } }),
+      };
+      // Most of the easy water has gone, but in cool weather the rest lasts for about a week.
+      const dry = run(over);
+      expect(dry.dryness).toBeGreaterThan(0.7);
+      expect(dry.daysUntilWater).toBeGreaterThan(5);
+      return lastDaysOf(run({ ...over, waterings: [pouring(TODAY, dry.soakLitres)] }));
+    };
+    const allFine = ['fine', 'fine', 'fine', 'fine'];
+    expect(early(potatoes, 26)).toEqual(allFine);
+    // The ground between half-grown carrots is dry on top, which no longer matters to them.
+    const actual = { sowDirect: ago(40) };
+    const carrots = makePlanting({ cropId: 'carrot', methodId: 'direct-sow', actual });
+    expect(early(carrots, 20)).toEqual(allFine);
   });
 });
 

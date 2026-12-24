@@ -378,3 +378,20 @@ test('nothing is wider than a phone, and every control is big enough', async ({ 
     expect(found, path).toEqual({ width: 390, small: [] });
   }
 });
+
+test('the water chart fits a narrow phone with its figures whole', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('./#/dev/gallery');
+  const chart = page.getByRole('img', { name: 'A bed’s water over a fortnight' }).first();
+  await expect(chart).toBeVisible();
+  const found = await chart.evaluate((el) => {
+    const figures = [...el.querySelectorAll('span')].filter((s) => /^\d+$/.test(s.innerHTML));
+    const lines = (figure: Element) => {
+      const text = document.createRange();
+      text.selectNodeContents(figure);
+      return text.getClientRects().length;
+    };
+    return { figures: figures.length, broken: figures.filter((f) => lines(f) > 1).length };
+  });
+  expect(found).toEqual({ figures: 5, broken: 0 });
+});

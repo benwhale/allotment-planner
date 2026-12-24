@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Reason } from '../types';
+import type { Plot, Reason, WateringEvent, WateringMethod } from '../types';
 import {
+  aboutLitres,
   adviceWords,
   amountWords,
   dayWords,
@@ -27,18 +28,19 @@ describe('amountWords', () => {
     expect(amountWords(38.2, { ...defaults, wateringMethod: 'hose' })).toBe(
       'about 40 litres, or 3 minutes with the hose',
     );
-    expect(amountWords(38.2, { ...defaults, wateringMethod: 'drip' })).toBe('about 40 litres');
+    expect(amountWords(38.2, { ...defaults, wateringMethod: 'drip', hoseLitresPerMin: 2 })).toBe(
+      'about 40 litres, or 19 minutes of the drip line',
+    );
   });
 
   it('is only as exact as an estimate deserves', () => {
-    const litres = (n: number) => amountWords(n, { ...defaults, wateringMethod: 'drip' });
-    expect(litres(0.3)).toBe('about 1 litre');
-    expect(litres(7.4)).toBe('about 7 litres');
-    expect(litres(19.7)).toBe('about 20 litres');
-    expect(litres(32.4)).toBe('about 30 litres');
-    expect(litres(98)).toBe('about 100 litres');
-    expect(litres(134)).toBe('about 130 litres');
-    expect(litres(1234)).toBe('about 1,230 litres');
+    expect(aboutLitres(0.3)).toBe('about 1 litre');
+    expect(aboutLitres(7.4)).toBe('about 7 litres');
+    expect(aboutLitres(19.7)).toBe('about 20 litres');
+    expect(aboutLitres(32.4)).toBe('about 30 litres');
+    expect(aboutLitres(98)).toBe('about 100 litres');
+    expect(aboutLitres(134)).toBe('about 130 litres');
+    expect(aboutLitres(1234)).toBe('about 1,230 litres');
   });
 
   it('speaks of one can and one minute', () => {
@@ -92,10 +94,17 @@ describe('adviceWords', () => {
     );
   });
 
+  const coming = (probPct: number): Reason => ({
+    kind: 'forecast-rain',
+    mm: 9,
+    date: '2026-06-18',
+    probPct,
+  });
+
   it('says why rain on its way is no reason to wait', () => {
-    const coming: Reason = { kind: 'forecast-rain', mm: 9, date: '2026-06-16', probPct: 80 };
     expect(say({ cannotWait: 'dry' })).toMatch(/too dry to wait/);
-    expect(say({ cannotWait: 'young', reasons: [coming] })).toMatch(/young plants can’t wait/);
+    const young = say({ cannotWait: 'young', reasons: [coming(70)] });
+    expect(young).toBe('Rain is on its way, but young plants can’t wait for it.');
   });
 
   it('is silent when no rain is coming, or none gets in', () => {
@@ -103,6 +112,10 @@ describe('adviceWords', () => {
     expect(say({ action: 'none' })).toBeNull();
     expect(say({ cannotWait: 'young' })).toBeNull();
     expect(say({ cannotWait: 'covered' })).toBeNull();
+  });
+
+  it('does not call rain that may not come on its way', () => {
+    expect(say({ cannotWait: 'young', reasons: [coming(69)] })).toBeNull();
   });
 });
 
@@ -117,18 +130,19 @@ describe('whyWords', () => {
   const past =
     '3 mm of rain in the last 9 days, against about 31 mm used by sun, wind and plants. Apple tree takes about 20% of the water.';
 
+  const ahead = 'About 9 mm of rain expected on Thu 18 Jun (80% likely).';
+  const say = (advice: Omit<WateringAdvice, 'reasons'>) =>
+    whyWords({ reasons, advice: { ...advice, reasons } }, names);
+
   it('gives the reasons in full', () => {
-    expect(whyWords({ reasons, advice: { action: 'none', reasons } }, names)).toBe(
-      `${past} About 9 mm of rain expected on Thu 18 Jun (80% likely).`,
-    );
+    expect(say({ action: 'none' })).toBe(`${past} ${ahead}`);
+    // The advice says only that rain is on its way. How much and when is still to be told.
+    expect(say({ action: 'water', cannotWait: 'dry' })).toBe(`${past} ${ahead}`);
   });
 
   it('does not repeat what the advice says', () => {
     const rain = { mm: 9, from: '2026-06-18', to: '2026-06-18', probPct: 80 };
-    expect(whyWords({ reasons, advice: { action: 'hold-off', rain, reasons } }, names)).toBe(past);
-    expect(
-      whyWords({ reasons, advice: { action: 'water', cannotWait: 'dry', reasons } }, names),
-    ).toBe(past);
+    expect(say({ action: 'hold-off', rain })).toBe(past);
   });
 });
 
@@ -140,37 +154,36 @@ describe('leaveDryWords', () => {
 });
 
 describe('wateringWords', () => {
+  const say = (
+    kind: WateringEvent['kind'],
+    litres: number,
+    { method = 'can', ...over }: Partial<Plot['defaults']> & { method?: WateringMethod } = {},
+  ) => wateringWords({ kind, litres, method }, { ...defaults, ...over });
+
   it('puts it as the user did', () => {
-    expect(wateringWords({ kind: 'soak', litres: 38 }, defaults)).toBe(
-      'A good soak, about 40 litres',
-    );
-    expect(wateringWords({ kind: 'light', litres: 20 }, defaults)).toBe(
-      'A light watering, about 20 litres',
-    );
-    expect(wateringWords({ kind: 'cans', litres: 30 }, defaults)).toBe('3 cans, 30 litres');
-    expect(wateringWords({ kind: 'litres', litres: 38 }, defaults)).toBe('38 litres');
-    expect(wateringWords({ kind: 'minutes', litres: 36 }, defaults)).toBe(
-      '3 minutes with the hose, about 35 litres',
+    expect(say('soak', 38)).toBe('A good soak, about 40 litres');
+    expect(say('light', 20)).toBe('A light watering, about 20 litres');
+    expect(say('cans', 30)).toBe('3 cans, 30 litres');
+    expect(say('litres', 38)).toBe('38 litres');
+    expect(say('minutes', 36, { method: 'hose' })).toBe('3 minutes with the hose, about 35 litres');
+    expect(say('minutes', 60, { method: 'drip', hoseLitresPerMin: 2 })).toBe(
+      '30 minutes of the drip line, about 60 litres',
     );
   });
 
   it('counts cans that do not hold a whole number of litres', () => {
     // 3 × 7.5 = 22.5, which is kept as 23.
-    expect(wateringWords({ kind: 'cans', litres: 23 }, { ...defaults, canLitres: 7.5 })).toBe(
-      '3 cans, 23 litres',
-    );
+    expect(say('cans', 23, { canLitres: 7.5 })).toBe('3 cans, 23 litres');
   });
 
   it('falls back on litres when the can or the hose is not the one it was', () => {
-    expect(wateringWords({ kind: 'cans', litres: 30 }, { ...defaults, canLitres: 9 })).toBe(
-      '30 litres',
+    expect(say('cans', 30, { canLitres: 9 })).toBe('30 litres');
+    expect(say('cans', 5, { canLitres: 12 })).toBe('5 litres');
+    const changed = { hoseLitresPerMin: 14 };
+    expect(say('minutes', 36, { method: 'hose', ...changed })).toBe('The hose, about 35 litres');
+    expect(say('minutes', 36, { method: 'drip', ...changed })).toBe(
+      'The drip line, about 35 litres',
     );
-    expect(wateringWords({ kind: 'cans', litres: 5 }, { ...defaults, canLitres: 12 })).toBe(
-      '5 litres',
-    );
-    expect(
-      wateringWords({ kind: 'minutes', litres: 36 }, { ...defaults, hoseLitresPerMin: 14 }),
-    ).toBe('The hose, about 35 litres');
   });
 });
 

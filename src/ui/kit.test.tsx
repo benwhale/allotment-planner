@@ -160,12 +160,16 @@ describe('our own icons', () => {
 });
 
 describe('the water chart', () => {
-  const day = (date: string, over: Partial<WaterChartDay> = {}): WaterChartDay => ({
+  const day = (
+    date: string,
+    { dryness = 0.5, ...over }: Partial<WaterChartDay> = {},
+  ): WaterChartDay => ({
     date,
     when: 'past',
+    state: dryness >= 1 ? 'today' : 'fine',
     rainMm: 0,
     wateredMm: 0,
-    dryness: 0.5,
+    dryness,
     ...over,
   });
   const heights = (container: HTMLElement, of: string) =>
@@ -223,6 +227,31 @@ describe('the water chart', () => {
     const [none, half, all] = heights(container, 'short');
     expect(none).toBe(0);
     expect(half).toBeCloseTo((all as number) / 2);
+  });
+
+  it('asks for no water on a day when the bed did not, however dry it was', () => {
+    const { container } = render(
+      <WaterChart
+        label="Water"
+        days={[
+          day('2026-07-08', { dryness: 1.5, state: 'fine' }), // onions that are ripening
+          day('2026-07-09', { dryness: 1.5, state: 'today' }),
+        ]}
+      />,
+    );
+    expect(heights(container, 'short')).toHaveLength(1);
+    expect(heights(container, 'spare')).toHaveLength(0);
+  });
+
+  it('puts rain that is due later today on top of what has fallen', () => {
+    const today = { when: 'today', rainMm: 4, rainLaterMm: 14 } as const;
+    const { container } = render(<WaterChart label="Water" days={[day('2026-06-08', today)]} />);
+    expect(screen.getByText('18')).toBeTruthy();
+    const [fallen, later] = ['rain', 'rain-later'].map((of) => heights(container, of)[0] ?? 0);
+    expect(later).toBeCloseTo(((fallen ?? 0) * 14) / 4, 1);
+    // Only what has not fallen yet is dashed.
+    const dashed = [...container.querySelectorAll('.border-dashed')];
+    expect(dashed.map((bar) => bar.getAttribute('data-bar'))).toEqual(['rain-later']);
   });
 
   it('names only what is in it', () => {

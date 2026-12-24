@@ -1,7 +1,7 @@
 /** Watering in plain words, so that the bed sheet, Today and the map all put it the same way. */
 import { addDays } from '../dates';
 import { describeReasons, formatDay, plural, type ReasonNames } from '../reasons';
-import type { ISODate, Plot, WateringEvent } from '../types';
+import type { ISODate, Plot, WateringEvent, WateringMethod } from '../types';
 import type { WateringAdvice } from './advice';
 import { cansFor } from './amounts';
 import type { BedWater, WaterDay } from './bed-water';
@@ -22,14 +22,19 @@ function roughly(litres: number): number {
 /** 'about 40 litres' */
 export const aboutLitres = (litres: number): string => `about ${plural(roughly(litres), 'litre')}`;
 
+/** '3 minutes with the hose' */
+const minutesWords = (minutes: number, method: WateringMethod): string =>
+  `${plural(minutes, 'minute')} ${method === 'drip' ? 'of the drip line' : 'with the hose'}`;
+
 /** What to pour, in what the user waters with: 'about 40 litres, or 4 cans'. */
 export function amountWords(litres: number, defaults: Defaults): string {
   const { wateringMethod, canLitres, hoseLitresPerMin } = defaults;
-  const about = aboutLitres(litres);
-  if (wateringMethod === 'can') return `${about}, or ${plural(cansFor(litres, canLitres), 'can')}`;
-  if (wateringMethod === 'drip') return about;
   const minutes = Math.max(1, Math.round(litres / hoseLitresPerMin));
-  return `${about}, or ${plural(minutes, 'minute')} with the hose`;
+  return `${aboutLitres(litres)}, or ${
+    wateringMethod === 'can'
+      ? plural(cansFor(litres, canLitres), 'can')
+      : minutesWords(minutes, wateringMethod)
+  }`;
 }
 
 /**
@@ -58,7 +63,9 @@ export function adviceWords(advice: WateringAdvice, today: ISODate): string | nu
     return `About ${mm} mm of rain is possible ${rainWhen(rain, today)} (${Math.round(probPct)}% likely). If it stays dry, water then.`;
   }
   if (cannotWait === 'dry') return 'Rain is on its way, but this bed is too dry to wait for it.';
-  if (cannotWait === 'young' && reasons.some((r) => r.kind === 'forecast-rain')) {
+  // Young plants never wait, so this is all that asks how likely the rain is.
+  const isLikely = reasons.some((r) => r.kind === 'forecast-rain' && r.probPct >= LIKELY_PCT);
+  if (cannotWait === 'young' && isLikely) {
     return 'Rain is on its way, but young plants can’t wait for it.';
   }
   return null;
@@ -71,14 +78,13 @@ function rainWhen({ from, to }: { from: ISODate; to: ISODate }, today: ISODate):
   return `${isOneDay ? 'on' : 'by'} ${formatDay(to)}`;
 }
 
-/** Why the bed is as it is, leaving out the rain ahead when `adviceWords` speaks of it. */
+/** Why the bed is as it is, leaving out the rain ahead when `adviceWords` says how much and when. */
 export function whyWords(
   { advice, reasons }: Pick<BedWater, 'reasons'> & { advice: WateringAdvice },
   names: ReasonNames = {},
 ): string {
-  const isRainSaid = Boolean(advice.rain ?? advice.cannotWait);
   return describeReasons(
-    isRainSaid ? reasons.filter((r) => r.kind !== 'forecast-rain') : reasons,
+    advice.rain ? reasons.filter((r) => r.kind !== 'forecast-rain') : reasons,
     names,
   );
 }
@@ -93,7 +99,7 @@ export const leaveDryWords = (why: LeaveDry): string => leaveDry[why];
 
 /** What was poured, as the user put it: '4 cans, 40 litres', 'A good soak, about 40 litres'. */
 export function wateringWords(
-  { kind, litres }: Pick<WateringEvent, 'kind' | 'litres'>,
+  { kind, litres, method }: Pick<WateringEvent, 'kind' | 'litres' | 'method'>,
   { canLitres, hoseLitresPerMin }: Defaults,
 ): string {
   /** How many of something it was, unless the size of that something has changed since. */
@@ -115,9 +121,8 @@ export function wateringWords(
     }
     case 'minutes': {
       const minutes = count(hoseLitresPerMin);
-      return minutes === null
-        ? `The hose, ${aboutLitres(litres)}`
-        : `${plural(minutes, 'minute')} with the hose, ${aboutLitres(litres)}`;
+      const what = method === 'drip' ? 'The drip line' : 'The hose';
+      return `${minutes === null ? what : minutesWords(minutes, method)}, ${aboutLitres(litres)}`;
     }
   }
 }
