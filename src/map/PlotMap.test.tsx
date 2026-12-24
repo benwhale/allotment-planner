@@ -138,15 +138,20 @@ describe('PlotMap', () => {
     expect(store.getState().camera).toEqual(whole);
   });
 
-  it('does so for a tall bed, though the sheet that came up has left less room for it', () => {
+  it.each([
+    ['up', undefined, 300],
+    ['down', 300, 120],
+    ['away', 300, undefined],
+  ])('does so for a tall bed when the sheet has gone %s in between', (_, before, after) => {
     const { store, surface } = show({
       layout: layoutWith({ beds: [{ shape: { type: 'rect', x: 600, y: 0, w: 120, h: 500 } }] }),
     });
     const whole = store.getState().camera;
+    act(() => store.getState().setInsets('sheet', { bottom: before }));
     doubleTap(store, surface, { x: 660, y: 250 });
     const { zoom } = store.getState().camera;
-    expect(zoom).toBeGreaterThan(whole.zoom * 2);
-    act(() => store.getState().setInsets('sheet', { bottom: 300 }));
+    expect(zoom).toBeGreaterThan(whole.zoom * 1.5);
+    act(() => store.getState().setInsets('sheet', { bottom: after }));
     expect(store.getState().camera.zoom).toBe(zoom);
     doubleTap(store, surface, { x: 660, y: 250 });
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -156,12 +161,37 @@ describe('PlotMap', () => {
 
   it('goes on to another bed on a double tap, close as the map is', () => {
     const { store, surface } = show();
-    doubleTap(store, surface, { x: 150, y: 360 });
+    const [one, two] = [
+      { x: 150, y: 360 },
+      { x: 450, y: 360 },
+    ];
+    doubleTap(store, surface, one);
     const { zoom } = store.getState().camera;
-    doubleTap(store, surface, { x: 450, y: 360 });
+    doubleTap(store, surface, two);
     expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-1' });
     expect(store.getState().camera.zoom).toBeCloseTo(zoom);
     expect(store.getState().toScreen({ x: 550, y: 360 }).x).toBeCloseTo(195);
+    // Also when the sheet has been closed since.
+    act(() => store.getState().select(null));
+    doubleTap(store, surface, one);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+    expect(store.getState().camera.zoom).toBeCloseTo(zoom);
+  });
+
+  it('keeps the whole plot on a double tap on something too long to bring closer', () => {
+    const hedge = { x: 0, y: 760, w: 1500, h: 40 };
+    const { store, surface } = show({
+      layout: {
+        ...layout,
+        areas: layoutWith({ areas: [{ kind: 'hedge', shape: { type: 'rect', ...hedge } }] }).areas,
+      },
+    });
+    const whole = store.getState().camera;
+    tap(store, surface, { x: 150, y: 360 });
+    act(() => store.getState().setInsets('sheet', { bottom: 100 }));
+    doubleTap(store, surface, { x: 700, y: 780 });
+    expect(store.getState().selection?.kind).toBe('area');
+    expect(store.getState().camera.zoom).toBe(whole.zoom);
   });
 
   it('goes in and out again on a tree with a bed under it', () => {
@@ -217,7 +247,7 @@ describe('PlotMap', () => {
     tap(store, surface, { x: 1200, y: 600 });
     wait(400);
     expect(onScreen()).toBeCloseTo(zoom);
-    expect(store.getState().isFitted).toBe(true);
+    expect(store.getState().placedBy).toBe('nobody');
   });
 
   it('a click straight after the wheel keeps what the wheel did', () => {

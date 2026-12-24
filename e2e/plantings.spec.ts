@@ -44,21 +44,37 @@ test('a bed is planted in four taps, without a connection', async ({ page, conte
   await expect(growing(page)).toHaveCount(0);
 });
 
-test('the plot is as large as it was after planting through the search field', async ({ page }) => {
+test('the map is close to a bed for as long as its sheet is open for planting', async ({
+  page,
+}) => {
   await goToDate(page, '2027-02-20');
   await page.goto('./#/plot');
   const whole = await mapAtRest(page);
+  const isClose = () => expect.poll(() => mapAtRest(page)).toBeGreaterThan(whole * 1.2);
+  const close = async () => {
+    await sheetAtRest(page);
+    await sheet(page).getByLabel('Close').tap();
+    await expect(sheet(page)).toBeHidden();
+    await mapAtRest(page, whole);
+  };
+  const plant = () => sheet(page).getByRole('button', { name: 'Plant', exact: true }).tap();
   await openBed(page, 'Bed 5');
-  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).tap();
-  // The bed is brought close, until the sheet comes all the way up for the keyboard.
-  await expect.poll(() => mapAtRest(page)).toBeGreaterThan(whole * 1.2);
+  await plant();
+  await isClose();
+  // The sheet comes all the way up for the keyboard, and goes back down with the new plants.
   await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill('leek');
   await sheet(page).getByRole('button', { name: /^Leek/ }).tap();
   await add(page).tap();
   await expect(growing(page)).toHaveCount(1);
   await sheetAtRest(page);
-  await sheet(page).getByLabel('Close').tap();
-  await mapAtRest(page, whole);
+  await isClose();
+  await close();
+
+  // Closed halfway, with the list of crops still on the sheet as it slides away.
+  await openBed(page, 'Bed 5');
+  await plant();
+  await isClose();
+  await close();
 });
 
 test('repeat sowings are changed one at a time or together', async ({ page }) => {

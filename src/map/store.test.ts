@@ -138,29 +138,40 @@ describe('map store', () => {
     expect(getState().camera).toEqual(home);
   });
 
-  it('brings something close until the sheet closes, or for good once the user moves the map', () => {
+  it('keeps what an action brought close until nothing is selected, or for good if the user moves it', () => {
     const { getState } = ready();
     const home = getState().camera;
     const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
-    const bringClose = () => {
+    const plantIn = () => {
+      getState().select({ kind: 'bed', id: 'bed-0' });
       getState().setInsets('sheet', { bottom: 300 });
       getState().reveal(bed, { zoom: true });
       expect(getState().camera.zoom).toBeGreaterThan(home.zoom * 1.9);
+      return getState().camera.zoom;
     };
-    bringClose();
-    getState().setInsets('sheet', null);
+    const close = plantIn();
+    getState().setTurn(90);
+    getState().setTurn(0);
+    getState().setViewport(390, 540);
+    getState().setInsets('sheet', { bottom: 200 });
+    getState().reveal(bed);
+    expect(getState().camera.zoom).toBe(close);
+    getState().setViewport(390, 600);
+    getState().select({ kind: 'bed', id: 'bed-1' });
+    expect(getState().camera.zoom).toBe(close);
+    getState().select(null);
     expect(getState().camera).toEqual(home);
 
-    bringClose();
+    plantIn();
     getState().panBy(10, 0);
     const { camera } = getState();
+    getState().select(null);
     getState().setInsets('sheet', null);
     expect(getState().camera).toBe(camera);
   });
 
   it('stays where it is behind a sheet that is all the way up', () => {
     const { getState } = ready();
-    const home = getState().camera;
     const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
     getState().setInsets('sheet', { bottom: 300 });
     getState().reveal(bed, { zoom: true });
@@ -169,8 +180,6 @@ describe('map store', () => {
     getState().reveal(bed, { zoom: true });
     getState().reveal(bed);
     expect(getState().camera).toBe(camera);
-    getState().setInsets('sheet', null);
-    expect(getState().camera).toEqual(home);
   });
 
   it('turns about the middle of what is in view, or fits the plot again if it was fitted', () => {

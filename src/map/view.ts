@@ -149,12 +149,6 @@ export function clearArea({ viewport, insets }: Pick<Frame, 'viewport' | 'insets
   };
 }
 
-/** Behind a sheet that is all the way up nothing of the map can be seen, so it need not move. */
-export function isHidden(frame: Pick<Frame, 'viewport' | 'insets'>): boolean {
-  const { w, h } = clearArea(frame);
-  return Math.min(w, h) < MIN_CLEAR_PX;
-}
-
 export function clearCentre(frame: Pick<Frame, 'viewport' | 'insets'>): Vec {
   const c = clearArea(frame);
   return { x: c.x + c.w / 2, y: c.y + c.h / 2 };
@@ -199,14 +193,18 @@ export function keepOnPlot(camera: Camera, frame: Frame): Camera {
   return { zoom: camera.zoom, x: x - at.x / camera.zoom, y: y - at.y / camera.zoom };
 }
 
-/** Moves just enough to show a shape in the clear area; `zoom` also brings it close. */
+/**
+ * Moves just enough to show a shape in the clear area; `zoom` also brings it close. Behind a sheet
+ * that is all the way up there is nowhere to show it, and the map stays where it is.
+ */
 export function revealCamera(
   camera: Camera,
   shape: Shape,
   frame: Frame,
   options: { zoom?: boolean } = {},
 ): Camera {
-  if (isHidden(frame)) return camera;
+  const clear = clearArea(frame);
+  if (Math.min(clear.w, clear.h) < MIN_CLEAR_PX) return camera;
   const box = bounds(turnShape(shape, frame.plot, frame.turn));
   if (options.zoom) {
     const limits = zoomLimits(frame);
@@ -214,7 +212,6 @@ export function revealCamera(
     const close = frameBox(box, frame, MARGIN_PX * 2.5, { min: limits.min, max: 1.6 });
     return keepOnPlot(close, frame);
   }
-  const clear = clearArea(frame);
   const corner = worldToScreen(camera, box);
   const shift = (start: number, size: number, from: number, room: number) => {
     if (size > room - MARGIN_PX * 2) return from + room / 2 - (start + size / 2);

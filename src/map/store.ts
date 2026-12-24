@@ -10,7 +10,6 @@ import {
   clearCentre,
   type Frame,
   fitCamera,
-  isHidden,
   keepOnPlot,
   noInsets,
   type PlotExtent,
@@ -33,8 +32,11 @@ export type CameraMotion = 'jump' | 'ease' | 'glide';
 interface MapInternals {
   plot: PlotExtent;
   motion: CameraMotion;
-  /** True until the user moves the map. It then goes home when the sheet or the screen changes. */
-  isFitted: boolean;
+  /**
+   * Who brought the map where it is. If nobody did, it goes home whenever the sheet or the screen
+   * changes. If an action did, such as planting, it goes home when nothing is selected any more.
+   */
+  placedBy: 'nobody' | 'action' | 'user';
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
   /** How much of its width the map has given to a panel beside it. */
   panelPx: number;
@@ -105,7 +107,7 @@ export function createMapStore(): MapStore {
         motion,
         camera: !isMeasured(after)
           ? before.camera
-          : before.isFitted || !isMeasured(before)
+          : before.placedBy === 'nobody' || !isMeasured(before)
             ? homeCamera(after)
             : resizeCamera(before.camera, frameOf(before), frameOf(after)),
       });
@@ -124,12 +126,15 @@ export function createMapStore(): MapStore {
       drafts: {},
       plot: { widthCm: 1, heightCm: 1, extent: { x: 0, y: 0, w: 1, h: 1 } },
       motion: 'jump',
-      isFitted: true,
+      placedBy: 'nobody',
       insetsByOwner: {},
       panelPx: 0,
       laid: null,
 
-      select: (selection) => set({ selection }),
+      select: (selection) => {
+        set({ selection });
+        if (!selection && get().placedBy === 'action') get().goHome();
+      },
       setMode: (mode) => set({ mode }),
       setLayer: (layerId) => set({ layerId }),
       setTool: (toolId) => set({ toolId }),
@@ -138,7 +143,9 @@ export function createMapStore(): MapStore {
         const s = get();
         const after = { ...s, turn };
         const next = () =>
-          s.isFitted ? homeCamera(after) : turnedCamera(camera(), frameOf(s), frameOf(after));
+          s.placedBy === 'nobody'
+            ? homeCamera(after)
+            : turnedCamera(camera(), frameOf(s), frameOf(after));
         set({ turn, motion: 'jump', ...(isMeasured(s) && { camera: next() }) });
       },
       setInsets: (owner, own) => {
@@ -151,7 +158,7 @@ export function createMapStore(): MapStore {
         );
         if (isSame) {
           set({ insetsByOwner });
-        } else if (s.isFitted && !isHidden({ ...s, insets })) {
+        } else if (s.placedBy === 'nobody') {
           reframe({ insetsByOwner, insets }, 'ease');
         } else {
           // A sheet sliding in must not drag the map with it. `reveal` moves it if needed.
@@ -164,8 +171,11 @@ export function createMapStore(): MapStore {
       },
       clearDrafts: () => set({ drafts: {} }),
 
-      fit: () => set({ camera: fitCamera(frameOf(get())), motion: 'ease', isFitted: true }),
-      goHome: () => set({ camera: homeCamera(get()), motion: 'ease', isFitted: true }),
+      fit: () => {
+        const camera = fitCamera(frameOf(get()));
+        set({ camera, motion: 'ease', placedBy: 'nobody' });
+      },
+      goHome: () => set({ camera: homeCamera(get()), motion: 'ease', placedBy: 'nobody' }),
       zoomBy: (factor) => {
         const s = get();
         const frame = frameOf(s);
@@ -177,8 +187,10 @@ export function createMapStore(): MapStore {
       reveal: (shape, options) => {
         const s = get();
         const next = revealCamera(s.camera, shape, frameOf(s), options);
-        // Not the user's doing, so `isFitted` stays and the plot goes back when the sheet has gone.
-        if (next !== s.camera) set({ camera: next, motion: 'ease' });
+        if (next === s.camera) return;
+        // Moving aside does not count as placing it, so the plot goes back when the sheet has gone.
+        const isTaken = options?.zoom && s.placedBy === 'nobody';
+        set({ camera: next, motion: 'ease', placedBy: isTaken ? 'action' : s.placedBy });
       },
       toWorld: (p) => screenToPlot(camera(), p, frameOf(get())),
       toScreen: (p) => plotToScreen(camera(), p, frameOf(get())),
@@ -195,11 +207,12 @@ export function createMapStore(): MapStore {
         if (isSameHeight && width === viewport.width && panelPx === s.panelPx) return;
         // A panel sliding in must not drag the map with it, as a sheet does not.
         const isPanel = isSameHeight && width + panelPx === viewport.width + s.panelPx;
-        if (isPanel && !s.isFitted) set(change);
+        if (isPanel && s.placedBy !== 'nobody') set(change);
         else reframe(change, isPanel ? 'ease' : 'jump');
       },
-      moveTo: (next, motion) =>
-        set({ camera: keepOnPlot(next, frameOf(get())), motion, isFitted: false }),
+      moveTo: (next, motion) => {
+        set({ camera: keepOnPlot(next, frameOf(get())), motion, placedBy: 'user' });
+      },
       setLiveCamera: (read) => {
         liveCamera = read;
       },
