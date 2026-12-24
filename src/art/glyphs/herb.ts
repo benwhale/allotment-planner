@@ -15,6 +15,7 @@ export const glyph = defineGlyph({
   typicalCm: 30,
   rowCm: 25,
   lastStage: 'over',
+  picked: 3,
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');

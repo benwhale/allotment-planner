@@ -62,7 +62,8 @@ export const ART = {
   water: '#3f86bb',
   waterLight: '#9ccae6',
   glass: '#cfe6ea',
-  // Every shadow is this one colour at one of the ALPHA steps.
+  // Every shadow a plant casts is this one colour at one of the ALPHA steps. It is lighter than
+  // `--map-shadow`, for the reasons in docs/02-design.md §5.2.
   shadow: '#1f140a',
 } as const;
 export type ArtColour = keyof typeof ART;
@@ -134,7 +135,10 @@ export const DASH = {
 export type DashName = keyof typeof DASH;
 export type Dash = (typeof DASH)[DashName];
 
-/** Opacity steps. Canopies and glass are see-through; shadows are `soft`. */
+/**
+ * Opacity steps. Canopies and glass are see-through. A plant's shadow is `soft`, or `ghost` under
+ * an open one.
+ */
 export const ALPHA = { ghost: 0.12, soft: 0.22, veil: 0.42, most: 0.7, full: 1 } as const;
 export type AlphaName = keyof typeof ALPHA;
 export type Alpha = (typeof ALPHA)[AlphaName];

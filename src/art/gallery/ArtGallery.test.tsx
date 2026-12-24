@@ -36,9 +36,18 @@ describe('the art gallery', () => {
     const { container } = render(<ArtGallery />);
     const crops = [...container.querySelectorAll<HTMLElement>('[data-crop]')];
     expect(crops.map((crop) => crop.dataset.crop)).toEqual(SAMPLE_CROPS.map((c) => c.name));
-    for (const crop of crops) expect(crop.querySelectorAll('svg')).toHaveLength(4);
+    const pictures = (name: string) =>
+      container.querySelector(`[data-crop="${name}"]`)?.querySelectorAll('svg').length;
+    for (const crop of SAMPLE_CROPS) expect(pictures(crop.name)).toBe(crop.matureOnly ? 2 : 4);
     const courgette = container.querySelector('[data-crop="Courgette"]');
     expect(courgette?.innerHTML).toContain('#3F7D3A');
+  });
+
+  it('never shows chard with the root of a beetroot', () => {
+    render(<ArtGallery />);
+    expect(screen.getByRole('img', { name: 'Rainbow chard, mature' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Rainbow chard, ready' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Beetroot, ready' })).toBeTruthy();
   });
 
   it('keeps the theme of the app until one is picked, and gives it back when asked', () => {

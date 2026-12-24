@@ -5,7 +5,7 @@ import { type Glyph, STAGES, type Stage, stageName, weightForPixels } from '../s
 import { artMarkup, pathAttrs } from '../src/art/core/svg';
 import { GLYPH_VARIANTS, groundId, variantId, variantSeed } from '../src/art/core/variants';
 import { bedPlan } from '../src/art/gallery/bed-plan';
-import { SAMPLE_CROPS, type SampleCrop } from '../src/art/gallery/sample-crops';
+import { grownStages, SAMPLE_CROPS, type SampleCrop } from '../src/art/gallery/sample-crops';
 import {
   ART,
   artCss,
@@ -125,14 +125,14 @@ function cropSheet(glyphs: Glyph[], theme: Theme): string {
   const crops = SAMPLE_CROPS.map((crop) => {
     const glyph = glyphs.find((g) => g.key === crop.glyph);
     if (!glyph) throw new Error(`No glyph for ${crop.name}`);
+    const stages = grownStages(crop);
     const pictures = [56, 16]
       .flatMap((px) =>
-        ([3, 4] as const).map((stage) =>
-          picture(icon(glyph, stage, px, 1, crop.colour), px, theme),
-        ),
+        stages.map((stage) => picture(icon(glyph, stage, px, 1, crop.colour), px, theme)),
       )
       .join('');
-    return `<figure data-crop="${crop.name}"><div style="background:${soil}">${pictures}</div>${bed(glyph, 4, theme, crop)}<figcaption>${crop.name}: mature, then ${stageName(4, glyph.lastStage).toLowerCase()}</figcaption></figure>`;
+    const names = stages.map((stage) => stageName(stage, glyph.lastStage).toLowerCase());
+    return `<figure data-crop="${crop.name}"><div style="background:${soil}">${pictures}</div>${bed(glyph, stages.at(-1) ?? 3, theme, crop)}<figcaption>${crop.name}: ${names.join(', then ')}</figcaption></figure>`;
   });
   return sheet(
     'Crop colours',

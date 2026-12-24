@@ -14,6 +14,8 @@ export const glyph = defineGlyph({
   typicalCm: 18,
   rowCm: 10,
   lastStage: 'ready',
+  // Chard and spinach are cut leaf by leaf, and have no root to show.
+  picked: { 'cut-and-come-again': 3 },
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('seeds');

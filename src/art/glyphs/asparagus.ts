@@ -16,6 +16,8 @@ export const glyph = defineGlyph({
   typicalCm: 60,
   rowCm: 40,
   lastStage: 'over',
+  // Cut as spears, before the fern opens.
+  picked: 2,
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('crown');

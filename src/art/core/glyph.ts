@@ -7,7 +7,7 @@
  * `sizeCm` wide is to scale. Young stages are drawn small inside the same box, so swapping one
  * stage for the next reads as growth: the stage does the growing, never the size.
  */
-import type { GlyphKey } from '@/domain/types';
+import type { Crop, GlyphKey } from '@/domain/types';
 import {
   type AlphaName,
   type ArtColour,
@@ -27,12 +27,16 @@ export const STAGES: readonly Stage[] = [0, 1, 2, 3, 4];
 /**
  * What a glyph's fifth stage shows, because it is not the same thing for every crop:
  * - `ready`: the crop at its best, to pick now. Fruit has coloured, pods hang, a bulb has swollen
- *   and its tops have fallen. Draw stage 4 through the harvest.
+ *   and its tops have fallen.
  * - `over`: past its best. A lettuce has bolted, a herb is in flower, the asparagus fern has
- *   yellowed. Stay at stage 3 while the crop is being picked, and use stage 4 only once the
- *   harvest has ended or the plant has run to seed.
+ *   yellowed. Draw it only once the plant has run to seed or is dying back.
+ *
+ * `stageToDraw` says which stage shows a crop that is being picked.
  */
 export type LastStage = 'ready' | 'over';
+
+/** How a crop is harvested: once, picked over, cut and come again, to store, or as needed. */
+export type HarvestStyle = Crop['harvest']['style'];
 
 const STAGE_NAMES = ['Seed', 'Seedling', 'Young', 'Mature'] as const;
 
@@ -250,6 +254,12 @@ export interface GlyphDef {
   rowCm: number;
   /** What the fifth stage shows: the crop ready to pick, or past it. */
   lastStage: LastStage;
+  /**
+   * The stage that shows the plant while it is being picked, where that is not the fifth. If only
+   * some of the crops that share the glyph are picked so early, it goes by how they are harvested.
+   * `stageToDraw` reads it.
+   */
+  picked?: Stage | Partial<Record<HarvestStyle, Stage>>;
   paint(brush: Brush): void;
 }
 

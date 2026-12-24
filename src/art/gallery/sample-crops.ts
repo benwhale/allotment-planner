@@ -5,12 +5,15 @@
  * `src/data/crops` and which `e2e/art.spec.ts` measures in full.
  */
 import type { GlyphKey } from '@/domain/types';
+import type { Stage } from '../core/glyph';
 
 export interface SampleCrop {
   glyph: GlyphKey;
   name: string;
   /** As `Crop.colour` is written: a hex colour, seen in daylight. */
   colour: string;
+  /** For a crop that never looks like the last stage of its glyph (see `stageToDraw`). */
+  matureOnly?: true;
 }
 
 export const SAMPLE_CROPS: readonly SampleCrop[] = [
@@ -19,7 +22,7 @@ export const SAMPLE_CROPS: readonly SampleCrop[] = [
   { glyph: 'allium', name: 'Red onion', colour: '#8E3A5E' },
   { glyph: 'artichoke', name: 'Green globe artichoke', colour: '#7C9A5B' },
   { glyph: 'beet', name: 'Beetroot', colour: '#8E1F45' },
-  { glyph: 'beet', name: 'Rainbow chard', colour: '#E8B23A' },
+  { glyph: 'beet', name: 'Rainbow chard', colour: '#E8B23A', matureOnly: true },
   { glyph: 'brassica', name: 'Purple sprouting broccoli', colour: '#6B3E75' },
   { glyph: 'brassica', name: 'Cauliflower', colour: '#D9D3B0' },
   { glyph: 'brassica', name: 'Calabrese', colour: '#4E8A5E' },
@@ -52,3 +55,6 @@ export const SAMPLE_CROPS: readonly SampleCrop[] = [
   { glyph: 'tree', name: 'Cooking apple', colour: '#8FB04E' },
   { glyph: 'tree', name: 'Plum', colour: '#6A3A6E' },
 ];
+
+/** The stages that show what a crop looks like once it is grown: mature, then its last stage. */
+export const grownStages = (crop: SampleCrop): readonly Stage[] => (crop.matureOnly ? [3] : [3, 4]);

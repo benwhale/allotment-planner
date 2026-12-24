@@ -6,11 +6,11 @@
 export type { Art, Layer } from './core/art';
 export { commandCount, splitArt } from './core/art';
 export { type ArtContext, paintArt } from './core/canvas';
-export type { Glyph as GlyphInfo, LastStage, Stage, Weight } from './core/glyph';
+export type { Glyph as GlyphInfo, HarvestStyle, LastStage, Stage, Weight } from './core/glyph';
 export { COMMAND_BUDGET, STAGES, stageName, weightForPixels, weightOf } from './core/glyph';
 export { artDataUrl, artDocument, artMarkup, pathAttrs } from './core/svg';
 export { GLYPH_VARIANTS, glyphVariant, groundId, variantId, variantSeed } from './core/variants';
-export { drawGlyph, glyphFor, glyphs } from './glyphs';
+export { drawGlyph, glyphFor, glyphs, stageToDraw } from './glyphs';
 export { ArtLayers, ArtStyle } from './react/ArtLayers';
 export {
   Glyph,

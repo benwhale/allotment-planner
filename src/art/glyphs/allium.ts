@@ -14,6 +14,8 @@ export const glyph = defineGlyph({
   typicalCm: 15,
   rowCm: 10,
   lastStage: 'ready',
+  // Spring onions are pulled green, before the tops fall.
+  picked: { 'pick-over': 3 },
   paint(b) {
     const { rand, stage } = b;
     if (stage === 0) return void b.sown('set');

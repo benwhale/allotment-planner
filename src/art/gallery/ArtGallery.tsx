@@ -8,7 +8,7 @@ import { ArtStyle } from '../react/ArtLayers';
 import { Glyph, GlyphSymbols } from '../react/Glyph';
 import { paintCss, type Theme, type TokenColour } from '../style';
 import { bedPlan } from './bed-plan';
-import { SAMPLE_CROPS } from './sample-crops';
+import { grownStages, SAMPLE_CROPS } from './sample-crops';
 
 /** Until a theme is picked here, the page keeps the one that the app is using. */
 const THEME_CHOICES = [
@@ -156,10 +156,11 @@ function CropColours() {
     >
       {SAMPLE_CROPS.map((crop) => {
         const glyph = glyphFor(crop.glyph);
+        const stages = grownStages(crop);
         return (
           <figure key={crop.name} className="m-0" data-crop={crop.name}>
             <div className="flex items-end gap-1">
-              {([3, 4] as const).map((stage) => (
+              {stages.map((stage) => (
                 <Glyph
                   key={stage}
                   glyph={crop.glyph}
@@ -169,7 +170,7 @@ function CropColours() {
                   label={`${crop.name}, ${said(glyph, stage)}`}
                 />
               ))}
-              {([3, 4] as const).map((stage) => (
+              {stages.map((stage) => (
                 <Glyph
                   key={stage}
                   glyph={crop.glyph}
@@ -180,7 +181,7 @@ function CropColours() {
               ))}
             </div>
             <figcaption className="mt-1 text-small">
-              {crop.name}: mature, then {said(glyph, 4)}
+              {crop.name}: {stages.map((stage) => said(glyph, stage)).join(', then ')}
             </figcaption>
           </figure>
         );

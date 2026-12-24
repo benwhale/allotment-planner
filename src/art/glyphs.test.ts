@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue, builtInCrops } from '@/data/crops';
 import { GlyphKeySchema } from '@/domain/types';
 import { type Art, commandCount, splitArt } from './core/art';
 import { COMMAND_BUDGET, STAGES, type Stage, stageName, type Weight, weightOf } from './core/glyph';
 import { artMarkup } from './core/svg';
-import { drawGlyph, glyphFor, glyphs } from './glyphs';
+import { drawGlyph, glyphFor, glyphs, stageToDraw } from './glyphs';
 import { ALPHA, ART, DASH, DEEP_TONES, isPaint, PALE_TONES, STROKE } from './style';
 import { bounds, reach, segments } from './testing/path';
 
@@ -57,6 +58,35 @@ describe('the glyph library', () => {
     expect(glyph.rowCm).toBeGreaterThanOrEqual(0);
     expect(glyph.rowCm).toBeLessThanOrEqual(glyph.typicalCm);
     expect(['ready', 'over']).toContain(glyph.lastStage);
+  });
+
+  it('draws a crop that is being picked as it looks then', () => {
+    const picked = (id: string) => {
+      const crop = builtInCatalogue.crop(id);
+      if (!crop) throw new Error(`No crop ${id}`);
+      return stageToDraw(crop, 4);
+    };
+    // Fruit, roots and heads show, and an onion's tops have fallen.
+    for (const id of ['tomato', 'beetroot', 'cauliflower', 'onion', 'kale']) {
+      expect(picked(id), id).toBe(4);
+    }
+    // Cut leaf by leaf, or pulled green: neither has a beetroot's root nor an onion's dry tops.
+    for (const id of ['chard', 'perpetual-spinach', 'spring-onion', 'rhubarb', 'parsley']) {
+      expect(picked(id), id).toBe(3);
+    }
+    // Asparagus is cut as spears, before the fern opens.
+    expect(picked('asparagus')).toBe(2);
+  });
+
+  it('never draws a crop as gone over while it is being picked', () => {
+    expect(builtInCrops.length).toBeGreaterThan(100);
+    for (const crop of builtInCrops) {
+      if (glyphFor(crop.glyph).lastStage === 'over') {
+        expect(stageToDraw(crop, 4), crop.name).toBeLessThan(4);
+      }
+      // Until then a crop is drawn at the stage it has reached.
+      for (const stage of [0, 1, 2, 3] as const) expect(stageToDraw(crop, stage)).toBe(stage);
+    }
   });
 
   it('says what the fifth stage of each plant shows', () => {

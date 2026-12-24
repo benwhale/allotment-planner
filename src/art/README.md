@@ -38,7 +38,8 @@ import { Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } fro
 
 // On the map: a few symbols for each planting, then two <use>s for each plant, with the ground
 // under every plant before any plant. `grownCm` is how wide a plant is when it is grown, the same
-// at every stage (see "The box is the grown plant").
+// at every stage (see "The box is the grown plant"), and `stage` comes from `stageToDraw` (see
+// "The last stage").
 const symbol = (item) => variantId(id, glyphVariant(item.turnDeg));
 const place = (item) => ({
   x: item.x - grownCm / 2,
@@ -50,7 +51,7 @@ const place = (item) => ({
   <GlyphSymbols
     id={id}
     glyph={look.glyph}
-    stage={look.stage}
+    stage={stage}
     sizeCm={grownCm}
     seed={look.seed}
     accent={look.colour}
@@ -86,7 +87,8 @@ Things to know:
   what lies on the soil (the shadow, a potato's ridge, a patch of disturbed earth, the carpet of a
   green manure) and `id` holds the plant. Draw the ground symbol of every plant in a planting,
   then the plant symbols. Mounds then join into one ridge, and no shadow lands on a neighbour's
-  leaves. `splitArt(art)` gives the same two parts of a drawing for a canvas.
+  leaves. Clip the ground to the bed, or the ridge at the end of a row lies over the boards.
+  `splitArt(art)` gives the same two parts of a drawing for a canvas.
 - **Never rotate a glyph.** Its shadow and its lit side would turn with it, and the map has one
   sun. `GlyphSymbols` makes four variants of a planting, each turned its own way with the light
   kept right; `glyphVariant(turnDeg)` shares them out. Scaling a `<use>` is fine.
@@ -130,11 +132,31 @@ Stage 4 does not mean the same thing for every crop, so each glyph says which it
 
 - **`ready`**: the crop at its best, to pick now. Fruit has coloured, pods hang, cobs show, a bulb
   has swollen and its tops have fallen, a root's shoulder stands proud, potato haulm is dying
-  back. Draw stage 4 from the first harvest to the last. This is every glyph but the four below.
+  back. This is every glyph but the four below.
 - **`over`**: past its best. A lettuce has bolted (`salad`), a herb is in flower (`herb`),
   rhubarb has thrown a flower spike (`rhubarb`), the asparagus fern has yellowed (`asparagus`).
-  These are picked while they are mature, so stay at stage 3 through the harvest and use stage 4
-  only once it has ended or the plant has run to seed.
+
+The schedule engine's `growthOn` gives stage 4 for as long as a crop is being picked, and not every
+crop looks like its last stage then. So wherever a planting is drawn, on the map, in a sheet or in
+a list, take the stage from
+
+```ts
+const stage = stageToDraw(crop, growth.stage);
+```
+
+It keeps the stages before 4 as they are. For 4 it gives what the plant looks like while it is
+picked, which the glyph says in `picked`:
+
+- Most crops with a `ready` glyph: stage 4.
+- Lettuces and other salads, herbs and rhubarb: stage 3, because they are cut before they go over.
+- Asparagus: stage 2, the spears. The fern opens once the cutting stops.
+- Swiss chard and perpetual spinach: stage 3. They share `beet` with beetroot, but they are cut leaf
+  by leaf (`harvest.style` is `cut-and-come-again`) and have no root to show.
+- Spring onions: stage 3. They share `allium` with onions, but they are pulled green
+  (`pick-over`), before any tops fall.
+
+That a plant has run to seed or is dying back is nothing `growthOn` can say. A caller that knows it
+draws stage 4 of an `over` glyph itself.
 
 ### Crops that are sown broadcast
 
@@ -153,8 +175,10 @@ no list to edit. `glyphs.test.ts` then checks it without being told: five differ
 same drawing for the same seed, only the shared style, under the command budget, a dark tone and a
 light one so that it reads on wet soil and on dry, its ground layers first, and the crop's colour
 at the last stage. `e2e/art.spec.ts` holds the last stage of every crop that uses it to being told
-from a mature plant at 16 px. Add a crop or two to `gallery/sample-crops.ts` in the colours the crop
-data gives them. Look at it in `#/dev/art` at 16 px and at 120 px, and in a bed, before you believe it.
+from a mature plant at 16 px. If a crop is picked before it looks like the last stage, say in
+`picked` what it looks like then; an `over` glyph always needs it. Add a crop or two to
+`gallery/sample-crops.ts` in the colours the crop data gives them. Look at it in `#/dev/art` at
+16 px and at 120 px, and in a bed, before you believe it.
 
 Paint anything that lies flat on the soil with `brush.ground(…)` and paint it first; shadows that
 come first count as ground too.
