@@ -1,0 +1,51 @@
+import { expect, it } from 'vitest';
+import type { BedWater } from '@/domain/water';
+import { testAmendment, testBed } from '@/test/growing';
+import { bedLook } from './looks';
+
+const TODAY = '2026-06-15';
+const bed = testBed('Bed 1');
+/** Fine today and in need of water in two days, with something growing or with nothing. */
+const water = (plantings: number) =>
+  ({
+    date: TODAY,
+    state: 'fine',
+    plantings: Array.from({ length: plantings }, () => ({})),
+    series: [
+      { date: TODAY, state: 'fine' },
+      { date: '2026-06-17', state: 'today' },
+    ],
+  }) as unknown as BedWater;
+
+it('shows how wet a bed is, today and on the date the map is set to', () => {
+  expect(bedLook(bed, water(1), [], TODAY)).toMatchObject({ moisture: 'fine', spoken: ['fine'] });
+  expect(bedLook(bed, water(1), [], '2026-06-17')).toMatchObject({
+    moisture: 'today',
+    spoken: ['water today'],
+  });
+});
+
+it('draws an empty bed as wet as it is, without telling anyone to water it', () => {
+  expect(bedLook(bed, water(0), [], '2026-06-17')).toMatchObject({ moisture: 'today', spoken: [] });
+});
+
+it('shows what is on the bed and in it, with or without weather', () => {
+  const ledger = [
+    testAmendment(bed.id, 'manure', '2026-03-01'),
+    testAmendment(bed.id, 'covered', '2026-05-01', { cover: 'fleece' }),
+    testAmendment(bed.id, 'mulch', '2026-05-02', { mulch: 'straw' }),
+  ];
+  const covered = { ...bed, cover: 'fleece', mulch: 'straw' } as const;
+  expect(bedLook(covered, undefined, ledger, TODAY)).toEqual({
+    cover: 'fleece',
+    mulch: 'straw',
+    manured: true,
+    weedy: false,
+    spoken: ['covered'],
+  });
+  // Before the fleece went on.
+  expect(bedLook(covered, undefined, ledger, '2026-04-01')).toMatchObject({
+    cover: 'open',
+    spoken: [],
+  });
+});
