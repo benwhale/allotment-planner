@@ -44,11 +44,12 @@ describe('dragging the whole of it', () => {
   });
 
   it('keeps its middle on the plot, and then shows no lines', () => {
-    const inARow = near(['Bed 2', { ...bed, x: 600 }]);
-    expect(ok(dragged({ type: 'move' }, bed, pull(-40, 0), inARow)).lines).toHaveLength(2);
-    const { shape, lines } = ok(dragged({ type: 'move' }, bed, pull(-3000, 0), inARow));
-    expect(shape).toEqual({ ...bed, x: -150 });
-    expect(lines).toEqual([]);
+    const inARow = near(['Bed 2', { ...bed, x: 260 }], ['Bed 3', { ...bed, x: 680 }]);
+    const pulled = (x: number) => ok(dragged({ type: 'move' }, bed, pull(x, 0), inARow));
+    expect(pulled(-240)).toMatchObject({ shape: { x: -140 }, gaps: [] });
+    expect(pulled(-240).lines).toHaveLength(2);
+    // 10 cm further it would be as far from Bed 2 as that is from Bed 3, but the plot ends here.
+    expect(pulled(-260)).toMatchObject({ shape: { x: -150 }, lines: [], gaps: [] });
   });
 
   it('puts the trunk of a tree on the grid, and not the edge of its leaves', () => {

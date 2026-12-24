@@ -122,6 +122,8 @@ describe('what a finger takes hold of', () => {
     expect(gripAt(bed, { x: 250, y: 260 }, upright)).toEqual({ type: 'move' });
     expect(gripAt(bed, { x: 390, y: 310 }, upright)).toMatchObject({ sides: { x: 1, y: 1 } });
     expect(gripAt(bed, { x: 252, y: 140 }, upright)).toMatchObject({ type: 'turn' });
+    // Between a corner and the middle of a side, and closer to the latter.
+    expect(gripAt(bed, { x: 95, y: 231 }, upright)).toMatchObject({ sides: { x: -1, y: 0 } });
     expect(gripAt(bed, { x: 700, y: 260 }, upright)).toBeNull();
   });
 

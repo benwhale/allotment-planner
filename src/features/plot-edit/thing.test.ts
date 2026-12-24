@@ -69,9 +69,9 @@ describe('a thing on the plot', () => {
 });
 
 describe('the marks for what nobody has checked', () => {
-  const marks = (turn: 0 | 90 | 180 | 270) => {
+  const marks = (turn: 0 | 90 | 180 | 270, on = layout) => {
     useMapStore.setState({ turn });
-    const { result } = renderHook(() => checkMe.useNodes({ layout } as unknown as Scene));
+    const { result } = renderHook(() => checkMe.useNodes({ layout: on } as unknown as Scene));
     return result.current as (SceneNode & { type: 'mark' })[];
   };
 
@@ -85,6 +85,14 @@ describe('the marks for what nobody has checked', () => {
     expect(upright['check-me:tree']?.x).toBeCloseTo(700 + 80 * Math.SQRT1_2, 0);
     // What is seen on the right is the top of the plot, and what is seen lower is its right.
     expect(byKey(90)['check-me:hedge']).toEqual({ x: 1000, y: 0 });
+  });
+
+  it('go when somebody has looked', () => {
+    const checked = <T extends object>(rows: T[]) =>
+      rows.map((r) => ({ ...r, needsConfirm: false }));
+    const { areas, beds, trees } = layout;
+    const seen = { areas: checked(areas), beds: checked(beds), trees: checked(trees) };
+    expect(marks(0, { ...layout, ...seen })).toEqual([]);
   });
 });
 

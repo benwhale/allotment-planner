@@ -138,6 +138,14 @@ describe('what buttons do', () => {
     expect((await thing(tree)).record).toMatchObject({ x: 700, y: 210 });
   });
 
+  it('begins again with another thing, also when the change is of the same sort', async () => {
+    adjust(await thing(bed), 'move', (now) => translate(now, 10, 0));
+    adjust(await thing(tree), 'move', (now) => translate(now, 10, 0));
+    await flush();
+    expect(await steps()).toEqual(['Move Bed 1', 'Move Plum tree']);
+    expect((await thing(tree)).record).toMatchObject({ x: 710, y: 200, canopyRadiusCm: 150 });
+  });
+
   it('works out a size from before the first press, so that rounding does not add up', async () => {
     const turned = { ...shape, rotationDeg: 33 };
     const it = { ...(await thing(bed)), shape: turned };

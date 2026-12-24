@@ -5,6 +5,7 @@ import {
   hitTest,
   type MapLayout,
   type MapPointer,
+  type MapState,
   type MapTarget,
   type MapToolContext,
   useMapStore,
@@ -42,7 +43,8 @@ const layout = {
 const bed = (id: string): MapTarget => ({ kind: 'bed', id });
 const path: MapTarget = { kind: 'area', id: 'path' };
 
-/** One pixel is one centimetre, and the map stands still. */
+/** Pixels on the screen for one centimetre. The map stands still, and points are in centimetres. */
+let zoom = 1;
 const ctx = (): MapToolContext => {
   const map = useMapStore.getState();
   const { drafts } = map;
@@ -52,7 +54,7 @@ const ctx = (): MapToolContext => {
     ...map,
     getState: useMapStore.getState,
     scene,
-    zoom: () => 1,
+    zoom: () => zoom,
     toWorld: (p: Vec) => p,
     hitTest: (at: Vec) => hitTest(scene.layout, at, 1),
     reveal: () => {},
@@ -85,6 +87,7 @@ beforeEach(() => {
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
   });
   saved.length = 0;
+  zoom = 1;
 });
 afterEach(() => {
   touch('cancel', 0, 0);
@@ -167,6 +170,25 @@ describe('a finger on the map', () => {
     expect(saved[1]?.slice(1)).toMatchObject(['turn', { rotationDeg: 90 }]);
   });
 
+  it.each([
+    ['in steps of 5 cm from close by', 2, 7, 105],
+    ['in steps of 10 cm from further off', 1, 17, 120],
+    // A finger is 40 cm wide on a map this small, but the bed can still be moved by less than that.
+    ['past where it was, however small the map', 0.2, 24, 120],
+  ])('moves a bed %s', (_, scale, by, x) => {
+    zoom = scale;
+    touch('down', 250, 260);
+    touch('move', 260, 260, true);
+    touch('move', 260 + by, 260, true);
+    expect(map().drafts).toEqual({ one: rect(x, 200, 300, 120) });
+  });
+
+  it('leaves the map to another tool that has been switched on', () => {
+    const isActive = (toolId: string | null) =>
+      editTool.isActive?.({ ...map(), toolId } as MapState);
+    expect([null, editTool.id, 'draw'].map(isActive)).toEqual([true, true, false]);
+  });
+
   it('saves what the buttons did before it starts something new', () => {
     const { count } = flushed;
     touch('down', 250, 260);
@@ -212,6 +234,10 @@ describe('a tap', () => {
     expect(tap(420, 335)).toBe(true);
     expect(map().selection).toEqual(bed('one'));
     tap(450, 460);
+    expect(map().selection).toBeNull();
+    // What is locked has none.
+    useMapStore.setState({ selection: bed('locked') });
+    tap(820, 535);
     expect(map().selection).toBeNull();
     useMapStore.setState({ mode: 'view' });
     expect(tap(250, 260)).toBe(false); // the map's own business

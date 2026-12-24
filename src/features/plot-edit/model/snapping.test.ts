@@ -170,8 +170,8 @@ describe('equal gaps', () => {
   });
 
   it('is not drawn to overlap, because others do or because there is no room', () => {
-    const over = [neighbour('Bed 1', 0, 400), neighbour('Bed 2', 277, 400)];
-    expect(rest(box(556, 400), over).x).toBe(560);
+    const over = [neighbour('Bed 1', 0, 400), neighbour('Bed 2', 288, 400)];
+    expect(rest(box(580, 400), over).x).toBe(588);
     const tight = [neighbour('Bed 1', 0, 400), neighbour('Bed 2', 590, 400)];
     expect(rest(box(297, 400), tight).x).toBe(300);
   });

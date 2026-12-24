@@ -168,6 +168,22 @@ describe('map store', () => {
     expect(getState().toWorld({ x: 4, y: 6 })).not.toEqual({ x: 12, y: 23 });
   });
 
+  it('knows which drafts only wait for the stored layout', () => {
+    const shape: Shape = { type: 'rect', x: 0, y: 0, w: 300, h: 120 };
+    const { getState } = ready();
+    getState().settleDraft('bed'); // nothing to wait for
+    expect(getState().settling).toEqual([]);
+    getState().setDraft('bed', shape);
+    getState().settleDraft('bed');
+    getState().settleDraft('bed');
+    expect(getState().settling).toEqual(['bed']);
+    getState().setDraft('bed', { ...shape, x: 10 }); // changed again meanwhile
+    expect(getState().settling).toEqual([]);
+    getState().settleDraft('bed');
+    getState().clearDrafts();
+    expect(getState()).toMatchObject({ drafts: {}, settling: [] });
+  });
+
   it('holds shapes that are being dragged', () => {
     const { getState } = ready();
     const shape: Shape = { type: 'circle', cx: 1, cy: 1, r: 1 };
