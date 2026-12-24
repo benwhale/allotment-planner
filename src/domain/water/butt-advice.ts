@@ -130,11 +130,10 @@ export function buttAdvice(
         }),
       );
 
-    // Nobody has said how much that one holds, but the roof does have a butt.
-    if (withoutSize.some((s) => roofBeside(s, roofs) === roof)) return tips;
-
     const heldL = own.reduce((sum, b) => sum + b.butt.butt.capacityL, 0);
-    if (heldL < wantedL(roofM2) * ENOUGH_SHARE) {
+    // One whose size nobody has said may well hold enough.
+    const mayHoldEnough = withoutSize.some((s) => roofBeside(s, roofs) === roof);
+    if (!mayHoldEnough && heldL < wantedL(roofM2) * ENOUGH_SHARE) {
       const kind = heldL === 0 ? 'add' : 'add-capacity';
       const { litres, spot } = largestThatFits(wantedL(roofM2) - heldL, (radiusCm) =>
         spotByRoof(roof, radiusCm, grounds, thirst),

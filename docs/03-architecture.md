@@ -549,13 +549,13 @@ level  = max(0, level − litres of the waterings with this sourceButtId)
 | `kind` | When |
 |---|---|
 | `link` | A butt stands within a metre of a roof, from edge to edge, and nobody has said that the roof fills it |
-| `add` | A roof with no butt, not even one whose size nobody has said |
-| `add-capacity` | Its butts hold less than 60% of what the roof calls for, before that is rounded up to a size on sale |
+| `add` | A roof with no butt |
+| `add-capacity` | Its butts hold less than 60% of what the roof calls for, before that is rounded up to a size on sale. Neither this nor `add` while one stands there whose size nobody has said |
 | `move` | Of the places by the same roof that leave room to get past, the best saves at least 2 m and 30% of the walk |
 | `no-roof` | The plot has no roof and no butt yet. The figures are those of a 1.8 by 2.4 m shed, and the spot is the best one for a butt that is filled by hand |
 
 - **Size:** 5% of what the roof sheds in a year (the rule of British Standard 8515), rounded up to a size on sale, and smaller when only that fits.
-- **Spot:** at either end of a wall, where a downpipe goes. It is inside the plot's boundary, clear of the beds, hedges and trunks. The shortest walk wins. One on the shaded side counts as half a metre nearer. A way past runs between the wall behind the butt and what is across from it. Where the butt takes room from one and leaves less than the 60 cm that a wheelbarrow needs, the spot counts as up to 3 m further, the more is lost, and says in `narrows` past what, from how much and to how much. A bed beside the butt or inside the roof was as near to the wall already, so it loses nothing. The edge of the plot is not counted, because people walk along it on the outside. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
+- **Spot:** at either end of a wall, where a downpipe goes. It is inside the plot's boundary, clear of the beds, hedges and trunks. The shortest walk wins. One on the shaded side counts as half a metre nearer. A way past runs between what the butt stands against and another thing, and is as wide as its narrowest place. Under 30 cm it is no way. Where the butt comes nearer to the other thing than that, and leaves less than the 60 cm that a wheelbarrow needs, the spot counts as up to 3 m further, the more is lost, and says in `narrows` past what, from how much and to how much. A bed beside the butt or inside the roof is no nearer to it than to the wall, so it loses nothing. The edge of the plot is not counted, because people walk along it on the outside. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
 
 ## 6. Map rendering
 

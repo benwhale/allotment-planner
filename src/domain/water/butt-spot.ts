@@ -37,6 +37,8 @@ const GAP_CM = 5;
 const TRUNK_CM = 20;
 /** For a person with a wheelbarrow to get past. */
 const PASSAGE_CM = 60;
+/** Paths between beds are often 40 cm wide. Nobody walks through less than this. */
+const PATH_CM = 30;
 /** What counts besides the walk, in metres of it. Half of a passage counts as half of it. */
 const WORTH_M = { shade: 0.5, passage: 3 };
 
@@ -89,11 +91,11 @@ export function walkFrom(p: Vec, thirst: Thirst): Pick<Spot, 'walkM' | 'nearestB
   return nearest && { walkM: far / total / 100, nearestBedId: nearest.id };
 }
 
-/** A place against the wall of something, and which way that wall faces. */
+/** A place against a wall of something, and which way that wall faces. */
 interface Place {
   at: Vec;
   facing: Vec;
-  againstId: string;
+  against: Shape;
 }
 
 /**
@@ -107,7 +109,7 @@ export function spotByRoof(
   thirst: Thirst,
   { mustPass = false } = {},
 ): Spot | undefined {
-  const places = along(roof, radiusCm, (length) =>
+  const places = along(roof.shape, radiusCm, (length) =>
     length < radiusCm * 2 ? [] : [radiusCm, length - radiusCm],
   );
   return best(places, radiusCm, grounds, thirst, { hasShade: true, mustPass });
@@ -119,16 +121,12 @@ export function spotByBeds(radiusCm: number, grounds: Grounds, thirst: Thirst): 
     const n = Math.max(1, Math.round(length / 50));
     return Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * length);
   };
-  const places = grounds.beds.flatMap((bed) => along(bed, radiusCm, everyHalfMetre));
+  const places = grounds.beds.flatMap((bed) => along(bed.shape, radiusCm, everyHalfMetre));
   return best(places, radiusCm, grounds, thirst, { hasShade: false, mustPass: false });
 }
 
 /** Places just outside each side of a shape, at the given distances from its corner. */
-function along(
-  { id, shape }: { id: string; shape: Shape },
-  radiusCm: number,
-  at: (length: number) => number[],
-): Place[] {
+function along(shape: Shape, radiusCm: number, at: (length: number) => number[]): Place[] {
   const corners = outline(shape);
   return corners.flatMap((from, i) => {
     const to = corners[(i + 1) % corners.length] as Vec;
@@ -145,7 +143,7 @@ function along(
         y: Math.round(from.y + step.y * cm + facing.y * out),
       },
       facing,
-      againstId: id,
+      against: shape,
     }));
   });
 }
@@ -207,30 +205,23 @@ const rim = ({ x, y }: Vec, radiusCm: number) =>
   outline({ type: 'circle', cx: x, cy: y, r: radiusCm - 0.1 });
 
 /**
- * The way past something that a butt takes the most of, if it leaves too little. A way is as wide as
- * from the wall behind the butt to the thing across from it. What stands beside the butt, or behind
- * that wall, is no nearer to the butt than it was to the wall, so there is nothing to lose.
+ * The way past that a butt takes the most of, if it leaves too little. Such a way runs between what
+ * the butt stands against and another thing, and is as wide as its narrowest place. A bed beside the
+ * butt, or inside the roof, is no nearer to it than to the wall, so there is nothing to lose.
  */
 function narrowed(
-  { at, facing, againstId }: Place,
+  { at, against }: Place,
   radiusCm: number,
   things: Thing[],
 ): { pastId: string; fromCm: number; toCm: number; lostCm: number } | undefined {
-  const out = radiusCm + GAP_CM;
-  const alongWall = (cm: number): [number, number] => [
-    at.x - facing.x * out - facing.y * cm,
-    at.y - facing.y * out + facing.x * cm,
-  ];
-  const wall: Shape = { type: 'polygon', points: [-radiusCm, 0, radiusCm].map(alongWall) };
   return things
-    .filter(({ id }) => id !== againstId)
     .map(({ id, shape }) => ({ id, shape, toCm: distanceToShape(shape, at) - radiusCm }))
     .filter(({ toCm }) => toCm < PASSAGE_CM)
     .map(({ id, shape, toCm }) => {
-      const fromCm = gapBetween(wall, shape);
+      const fromCm = gapBetween(against, shape);
       return { pastId: id, fromCm, toCm, lostCm: Math.min(fromCm, PASSAGE_CM) - toCm };
     })
-    .filter(({ fromCm, toCm }) => fromCm - toCm > 1) // places are in whole centimetres
+    .filter(({ fromCm, toCm }) => fromCm >= PATH_CM && fromCm - toCm > 1) // whole centimetres
     .sort((a, b) => b.lostCm - a.lostCm)[0];
 }
 

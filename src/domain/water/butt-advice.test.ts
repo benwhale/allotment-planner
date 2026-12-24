@@ -148,7 +148,15 @@ describe('buttAdvice', () => {
       expect(spot).toMatchObject({ at: { x: 606, y: 361 }, nearestBedId: 'beside' });
       expect(spot).not.toHaveProperty('narrows');
     }
-    // One that reaches round the corner is across from it as well, and there is room in the west.
+    // Places are in whole centimetres, so on a turned shed it may be a hair nearer than the wall.
+    const turned = thing('shed', { ...rect(400, 400, 240, 180), rotationDeg: -20 });
+    const beds = [bed('beside', { ...rect(666, 210, 150, 400), rotationDeg: -20 })];
+    const { spot } = only(buttAdvice(placeOf({ structures: [turned], beds })));
+    expect(spot?.isShaded).toBe(true);
+    expect(spot).not.toHaveProperty('narrows');
+  });
+
+  it('knows a bed that reaches round the corner for one across from it', () => {
     const points: Polygon['points'] = [
       [300, 200],
       [860, 200],
@@ -161,13 +169,38 @@ describe('buttAdvice', () => {
     const free = only(buttAdvice(placeOf({ beds: [round] }))).spot;
     expect(free).toMatchObject({ at: { x: 361, y: 434 } });
     expect(free).not.toHaveProperty('narrows');
-    // With no room there or in the south, it stands where it takes the least: 60 to 47 cm, not 27.
+    // With no room there or in the south, it stands where it leaves 47 cm, not where it leaves 27.
     const taken = [bed('w', rect(290, 400, 100, 180)), bed('s', rect(400, 590, 240, 100))];
     expect(only(buttAdvice(placeOf({ beds: [round, ...taken] }))).spot?.narrows).toEqual({
       pastId: 'round',
-      fromCm: 120,
+      fromCm: 100,
       toCm: 47,
     });
+  });
+
+  it('counts what it takes from the way past where it takes the most', () => {
+    // On the north wall it would leave 46 cm to the bed at the corner, but only 17 in front of it.
+    const beds = [bed('n', rect(300, 210, 330, 100)), bed('corner', rect(680, 30, 200, 300))];
+    const { spot } = only(buttAdvice(placeOf({ beds })));
+    expect(spot).toMatchObject({ at: { x: 679, y: 434 } });
+    expect(spot).not.toHaveProperty('narrows');
+  });
+
+  it('counts the path between two beds as narrower where a butt sticks out into it', () => {
+    const between = (gapCm: number, w: number) => {
+      const beds = [bed('a', rect(300, 300, w, 240)), bed('b', rect(300 + w + gapCm, 350, w, 240))];
+      return only(buttAdvice(placeOf({ structures: [], beds }))).spot;
+    };
+    // At the south end of the first bed it would leave 52 of the 66 cm.
+    expect(between(66, 80)).toMatchObject({ at: { x: 360, y: 261 } });
+    expect(between(66, 80)).not.toHaveProperty('narrows');
+    // From 40 to 36 cm is hardly worse than it was, and saves a few steps.
+    const near = { x: 390, y: 579 };
+    const narrows = { pastId: 'b', fromCm: 40, toCm: 36 };
+    expect(between(40, 120)).toMatchObject({ at: near, narrows });
+    // Nobody walks between beds that are closer than this.
+    expect(between(28, 120)).toMatchObject({ at: near });
+    expect(between(28, 120)).not.toHaveProperty('narrows');
   });
 
   it('keeps clear of trunks', () => {
@@ -379,9 +412,17 @@ describe('buttAdvice', () => {
     });
   });
 
-  it('does not add a butt to a roof that has one, whatever is known about it', () => {
+  it('does not ask for more where a butt stands whose size nobody has said', () => {
     const { butt: _, ...withoutSize } = buttAt(679, 434);
     expect(buttAdvice(placeOf({ structures: [shed, withoutSize] }))).toEqual([]);
+    // The one beside it can still be moved.
+    const small = { ...buttAt(360, 440, { roofStructureId: 'shed', capacityL: 50 }), id: 'small' };
+    const southern = {
+      ...withoutSize,
+      shape: { type: 'circle', cx: 520, cy: 620, r: 30 } as const,
+    };
+    const tip = only(buttAdvice(placeOf({ structures: [shed, small, southern] })));
+    expect(tip).toMatchObject({ kind: 'move', buttId: 'small' });
   });
 
   it('has the figures without a place while there are no beds', () => {
