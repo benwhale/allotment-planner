@@ -404,6 +404,31 @@ describe('telling records apart', () => {
     expect((await plan(store.db, file)).map((i) => i.state)).toEqual(['change', 'known']);
   });
 
+  it.each<[string, Partial<Planting>, Dates, object]>([
+    ['standing', {}, { plantOut: '2022-04-10', clear: '2025-09-01' }, {}],
+    ['undated', { actual: {} }, { plantOut: '2020-03-10' }, { failed: true }],
+    ['later', { actual: { plantOut: '2026-04-10' } }, { plantOut: '2022-04-10' }, { failed: true }],
+    [
+      'planned',
+      { actual: {}, plan: { plantOut: { from: '2027-04-01', to: '2027-04-14' } } },
+      { plantOut: '2022-04-10', clear: '2025-09-01' },
+      {},
+    ],
+    [
+      'failed',
+      { actual: { plantOut: '2022-04-10' }, failed: true },
+      { plantOut: '2026-04-10' },
+      { plantCount: 12 },
+    ],
+  ])('does not mix a %s patch with another that is over', async (_, onPlot, inFile, over) => {
+    const { db, repo } = await starter();
+    const row = (await db.plantings.toArray()).find((p) => p.cropId === 'strawberry');
+    await repo.update('plantings', row?.id ?? '', onPlot);
+    expect(await plan(db, only({ plantings: [berries(inFile, over)] }))).toMatchObject([
+      { isDoubtful: true, change: { op: 'add' } },
+    ]);
+  });
+
   it('tells two patches of one crop apart by where they are', async () => {
     const store = await starter();
     const at = (x: number) => ({ region: { type: 'rect', x, y: 0, w: 140, h: 120 } });

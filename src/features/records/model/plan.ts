@@ -277,13 +277,14 @@ const areOtherVarieties = (
 const STARTS = ['plantOut', 'sowDirect', 'sowIndoors'] as const;
 
 /** One was over before the other began, or may have been. */
-function areInTurn(entry: PlantingEntry, row: Planting): boolean {
+function areInTurn(entry: PlantingEntry, row: Planting, staysForYears: boolean): boolean {
   const startOf = ({ actual }: { actual: Dates }) =>
     STARTS.flatMap((stage) => actual[stage] ?? []).sort()[0];
   const [ours, theirs] = [startOf(entry), startOf(row)];
   const isStanding = !row.actual.clear && !row.failed;
+  const hasEnded = entry.actual.clear || (staysForYears && entry.failed);
   // Nobody knows since when it has been there, so an end must not be put to it.
-  if (entry.actual.clear && isStanding && !theirs && !row.plan.sowDirect && !row.plan.plantOut) {
+  if (hasEnded && isStanding && !theirs && !row.plan.sowDirect && !row.plan.plantOut) {
     return true;
   }
   if (entry.actual.clear && theirs && entry.actual.clear <= theirs) return true;
@@ -304,7 +305,8 @@ const OTHER_NAME = 100_000;
  */
 function sowingsApart(entry: PlantingEntry, row: Planting, crop: Crop | undefined): number | null {
   if (areOtherVarieties(entry, row) || areSideBySide(entry.region, row.region)) return null;
-  if (areInTurn(entry, row)) return null;
+  const staysForYears = crop?.lifecycle === 'perennial';
+  if (areInTurn(entry, row, staysForYears)) return null;
   if (!isOnlyAYear(row) && !isInOrder({ ...entry.actual, ...row.actual })) return null;
   const variety = sameName(entry.varietyName, row.varietyName) ? 0 : OTHER_NAME;
   const stage = STARTS.find((s) => entry.actual[s] && (row.actual[s] ?? row.plan[s]));
@@ -312,8 +314,9 @@ function sowingsApart(entry: PlantingEntry, row: Planting, crop: Crop | undefine
     ? [entry.actual[stage], row.actual[stage] ?? row.plan[stage]?.from]
     : [];
   const days = ours && theirs ? Math.abs(daysBetween(ours, theirs)) : SAME_SOWING_DAYS;
-  // Of one that stays for years, people know the day less well.
-  return days <= SAME_SOWING_DAYS || crop?.lifecycle === 'perennial' ? variety + days : null;
+  // Of one that stays for years people know the day less well, but one that is over is told apart.
+  const isOver = [entry, row].some((p) => p.actual.clear || p.failed);
+  return days <= SAME_SOWING_DAYS || (staysForYears && !isOver) ? variety + days : null;
 }
 
 function plantingRow(
