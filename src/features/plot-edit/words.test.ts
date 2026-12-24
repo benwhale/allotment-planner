@@ -8,7 +8,7 @@ const bed: Rect = { type: 'rect', x: 240, y: 310, w: 120, h: 300 };
 const plot = { w: 1520, h: 850 };
 const at = { x: 0, y: 0 };
 const words = (shape: Shape, grip: Grip, same: string | null = null, turn: 0 | 90 = 0) =>
-  dragWords(shape, grip, same, { plot, turn, unit: 'm' });
+  dragWords(shape, grip, same, { plot, turn, unit: 'm', mark: 'edge' });
 
 describe('beside the finger', () => {
   it('says how far a thing is from the left and the top of the screen', () => {
@@ -18,6 +18,13 @@ describe('beside the finger', () => {
       '2.4 m from the left',
       '2.4 m from the top',
     ]);
+  });
+
+  it('measures a tree to its trunk, as its sheet does', () => {
+    const tree: Shape = { type: 'circle', cx: 740, cy: 150, r: 200 };
+    expect(
+      dragWords(tree, { type: 'move' }, null, { plot, turn: 0, unit: 'm', mark: 'middle' }),
+    ).toEqual(['7.4 m from the left', '1.5 m from the top']);
   });
 
   it('says how large it is, across and then down', () => {

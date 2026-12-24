@@ -12,7 +12,7 @@ import {
   nextSelection,
   useMapStore,
 } from '@/map';
-import { adjust, type Change, flush, remove, save, useEdits } from './edits';
+import { adjust, type Change, flush, remove, save, settle, useEdits } from './edits';
 import { type Dragged, dragged } from './model/drag';
 import { type Grip, gripAt } from './model/handles';
 import { keptOnPlot, toPlot } from './model/shape';
@@ -29,14 +29,16 @@ export function startEditing(target?: MapTarget): void {
   setMode('edit');
 }
 
-/** `Done`: everything is saved, and what was selected for editing is let go as well. */
+/** `Done`: everything is saved as it is seen, and what was selected for editing is let go as well. */
 export async function finishEditing(): Promise<void> {
+  letGo(true);
   await flush();
   useMapStore.getState().select(null);
   stopEditing();
 }
 
 export function stopEditing(): void {
+  letGo(false);
   void flush();
   useMapStore.getState().setMode('view');
 }
@@ -75,6 +77,8 @@ interface Hold {
   /** What it was held by a moment ago, to notice when it catches on something new. */
   caught: string;
   screen: Vec;
+  /** Where it took hold, in pixels too. */
+  start: Vec;
 }
 let hold: Hold | null = null;
 
@@ -100,6 +104,7 @@ function takeHold(event: MapPointer, ctx: MapToolContext): boolean {
     shape: thing.shape,
     caught: '',
     screen: event.screen,
+    start: event.screen,
   };
   return true;
 }
@@ -134,7 +139,7 @@ function tick({ lines, gaps, same }: Dragged): void {
   if (isNew) navigator.vibrate?.(5);
 }
 
-function letGo(isKept: boolean, ctx: MapToolContext): void {
+function letGo(isKept: boolean): void {
   if (!hold) return;
   const { thing, grip, from, earlier, shape } = hold;
   hold = null;
@@ -142,7 +147,8 @@ function letGo(isKept: boolean, ctx: MapToolContext): void {
   useEdits.setState({ drag: null });
   if (!from) return;
   if (!isKept || isDeepEqual(shape, thing.shape)) {
-    ctx.setDraft(thing.target.id, earlier);
+    useMapStore.getState().setDraft(thing.target.id, earlier);
+    if (earlier) void settle(thing.target.id, earlier);
     return;
   }
   void save(thing, changeOf(grip), shape);
@@ -153,6 +159,11 @@ function letGo(isKept: boolean, ctx: MapToolContext): void {
 /** The map moves along when a finger is this close to its edge, faster the closer it is. */
 const EDGE_PX = 44;
 const FASTEST_PX = 14;
+/**
+ * But not before the finger is this much further out than where it took hold. A handle can be that
+ * close to the edge itself, and a bed must not grow by metres for a finger that hardly moved.
+ */
+const FURTHER_PX = 24;
 
 let frame = 0;
 
@@ -167,12 +178,16 @@ function panAtEdge(ctx: MapToolContext): void {
     frame = 0;
     if (!hold?.from) return;
     const { viewport, insets } = ctx.getState();
-    const by = edgePush(hold.screen, {
-      x: insets.left,
-      y: insets.top,
-      w: viewport.width - insets.left - insets.right,
-      h: viewport.height - insets.top - insets.bottom,
-    });
+    const by = edgePush(
+      hold.screen,
+      {
+        x: insets.left,
+        y: insets.top,
+        w: viewport.width - insets.left - insets.right,
+        h: viewport.height - insets.top - insets.bottom,
+      },
+      hold.start,
+    );
     if (by.x === 0 && by.y === 0) return;
     ctx.panBy(by.x, by.y);
     drag(ctx.toWorld(hold.screen), ctx);
@@ -181,15 +196,18 @@ function panAtEdge(ctx: MapToolContext): void {
   frame = requestAnimationFrame(next);
 }
 
-/** How far to move the map in one frame for a finger near the edge of what can be seen of it. */
-export function edgePush(at: Vec, clear: Bounds): Vec {
-  const push = (value: number, from: number, size: number) => {
-    const start = from + EDGE_PX - value;
-    const end = value - (from + size - EDGE_PX);
-    const closeness = Math.min(1, Math.max(0, start, end) / EDGE_PX);
-    return Math.round(closeness * FASTEST_PX) * (start > end ? 1 : -1) || 0;
+/**
+ * How far to move the map in one frame for a finger near the edge of what can be seen of it, which
+ * took hold at `start`.
+ */
+export function edgePush(at: Vec, clear: Bounds, start: Vec): Vec {
+  const push = (value: number, began: number, from: number, size: number) => {
+    const before = Math.min(from + EDGE_PX, began - FURTHER_PX) - value;
+    const after = value - Math.max(from + size - EDGE_PX, began + FURTHER_PX);
+    const closeness = Math.min(1, Math.max(0, before, after) / EDGE_PX);
+    return Math.round(closeness * FASTEST_PX) * (before > after ? 1 : -1) || 0;
   };
-  return { x: push(at.x, clear.x, clear.w), y: push(at.y, clear.y, clear.h) };
+  return { x: push(at.x, start.x, clear.x, clear.w), y: push(at.y, start.y, clear.y, clear.h) };
 }
 
 // ── Taps and keys ────────────────────────────────────────────────────────────
@@ -268,7 +286,7 @@ export const editTool: Omit<MapTool, 'WorldOverlay' | 'ScreenOverlay'> = {
       drag(event.world, ctx);
       panAtEdge(ctx);
     } else {
-      letGo(event.type === 'up', ctx);
+      letGo(event.type === 'up');
     }
     return true;
   },
@@ -280,8 +298,11 @@ export const editTool: Omit<MapTool, 'WorldOverlay' | 'ScreenOverlay'> = {
     const thing = thingOf(layout, selection);
     const grip =
       thing && !thing.record.locked && gripAt(thing.shape, world, { zoom: ctx.zoom(), turn });
-    // A tap on a handle was meant for the handle.
-    if (!grip || grip.type === 'move') ctx.select(tapped(layout, hits, selection));
+    const next = tapped(layout, hits, selection);
+    // A tap on a handle was meant for the handle. With the whole plot in view, though, the handles
+    // of one bed reach as far as the middle of the next.
+    const isBeside = next !== null && !hits.some((h) => isSame(h, selection));
+    if (!grip || grip.type === 'move' || isBeside) ctx.select(next);
     return true;
   },
 

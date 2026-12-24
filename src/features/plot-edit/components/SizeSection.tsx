@@ -7,12 +7,11 @@ import { useMapStore } from '@/map';
 import { Button, IconButton } from '@/ui/Button';
 import { Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
-import { adjust } from '../edits';
+import { adjust, flush } from '../edits';
 import {
   farSides,
   isSideways,
   keptOnPlot,
-  type Mark,
   type Plot,
   placedAt,
   placeOf,
@@ -21,7 +20,7 @@ import {
   turnedTo,
 } from '../model/shape';
 import { fromTyped, toTyped, typedUnits } from '../model/typed';
-import type { Thing } from '../thing';
+import { markOf, type Thing } from '../thing';
 import { NUDGE_CM, nudge } from '../tool';
 import { useThing } from '../use-thing';
 
@@ -81,7 +80,7 @@ function SizeFields({ thing, plot, unit }: FieldsProps) {
 
 function PlaceFields({ thing, plot, unit }: FieldsProps) {
   const turn = useMapStore((s) => s.turn);
-  const mark: Mark = thing.target.kind === 'tree' ? 'middle' : 'edge';
+  const mark = markOf(thing.target);
   const at = placeOf(thing.shape, plot, turn, mark);
   const place = (axis: 'x' | 'y') => (cm: number, isTyping: boolean) =>
     adjust(
@@ -120,6 +119,9 @@ function LengthField({
       unit={unitLabel}
       step={step}
       value={toTyped(cm, unit)}
+      // Below nought an iPhone brings up letters, because its number keys have no minus. Only what
+      // stands off the plot has such a place.
+      min={Math.min(0, toTyped(cm, unit))}
       onChange={(value, isTyping) => onChange(toCm(value), isTyping)}
     />
   );
@@ -148,12 +150,14 @@ function TypedNumber({
   unit,
   step,
   value,
+  min,
   onChange,
 }: {
   label: string;
   unit: string;
   step: number;
   value: number;
+  min?: number;
   onChange: (value: number, isTyping: boolean) => void;
 }) {
   const [typed, setTyped] = useState<number | null>(null);
@@ -162,14 +166,29 @@ function TypedNumber({
     onChange(next, isTyping);
   };
   return (
-    <Stepper
-      label={label}
-      unit={unit}
-      step={step}
-      value={typed ?? value}
-      onChange={(next) => change(next, true)}
-      onCommit={(next) => change(next, false)}
-    />
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears of the field losing the focus
+    <div
+      onBlurCapture={(e) => {
+        // Another app has come in front, and the field still has the focus of the page. Whoever is
+        // off to look up a number comes back to type the rest of it.
+        if (document.activeElement === e.target) e.stopPropagation();
+      }}
+      onBlur={() => {
+        // An emptied field takes its number back without a commit, but typing has ended there too.
+        setTyped(null);
+        void flush();
+      }}
+    >
+      <Stepper
+        label={label}
+        unit={unit}
+        step={step}
+        min={min}
+        value={typed ?? value}
+        onChange={(next) => change(next, true)}
+        onCommit={(next) => change(next, false)}
+      />
+    </div>
   );
 }
 
