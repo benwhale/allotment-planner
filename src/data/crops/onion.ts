@@ -21,6 +21,7 @@ export default {
       depthCm: 2,
       germinationDays: [10, 21],
       minSoilTempC: 5,
+      pace: 'daylength',
       frostShift: 'with-frost',
     },
     {
@@ -30,6 +31,7 @@ export default {
       sowDates: ['09-15', '11-10'],
       depthCm: 2,
       germinationDays: [14, 28],
+      pace: 'daylength',
       frostShift: 'none',
       harvestDates: ['06-01', '07-31'],
     },
@@ -43,6 +45,7 @@ export default {
       weeksToTransplant: 9,
       hardenOffDays: 10,
       plantOutWeeks: [-7.5, -2],
+      pace: 'daylength',
       frostShift: 'with-frost',
     },
     {
@@ -53,6 +56,7 @@ export default {
       depthCm: 1.3,
       germinationDays: [14, 24],
       minSoilTempC: 7,
+      pace: 'daylength',
       frostShift: 'with-frost',
       daysToMaturity: [150, 185],
     },
@@ -122,6 +126,7 @@ export default {
       note: 'Snap it off and use that onion first, because it will not store.',
     },
   ],
+  seedLifeYears: [1, 2],
   varieties: [
     {
       id: 'sturon',

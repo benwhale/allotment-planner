@@ -24,6 +24,9 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [0, 12],
       lastSowDate: '06-30',
+      pace: 'calendar',
+      lastPlantDate: '08-07',
+      holdDaysMax: 18,
       frostShift: 'with-frost',
       harvestDates: ['02-15', '04-30'],
     },
@@ -38,6 +41,8 @@ export default {
       plantOutWeeks: [1, 13],
       minSoilTempC: 7,
       lastSowDate: '06-30',
+      pace: 'calendar',
+      lastPlantDate: '08-07',
       frostShift: 'with-frost',
       harvestDates: ['02-15', '04-30'],
     },
@@ -46,6 +51,8 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [2, 13],
+      pace: 'calendar',
+      lastPlantDate: '08-07',
       frostShift: 'with-frost',
       harvestDates: ['02-15', '04-30'],
     },
@@ -55,6 +62,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 50,
+    pickEveryDays: 5,
+    keepsDays: 5,
+    endsWith: ['bolting'],
     readyWhen:
       'Spears are about 10 cm long with tight buds. Cut the middle one first and side shoots follow for weeks.',
   },
@@ -111,6 +121,7 @@ export default {
       daysToFirstHarvest: [0, 0],
     },
   ],
+  seedLifeYears: [3, 4],
   varieties: [
     {
       id: 'claret',
@@ -161,7 +172,7 @@ export default {
     'https://www.kingsseeds.com/10709-Broccoli-Rudolph',
     'https://www.kingsseeds.com/10702-Broccoli-Purple-Sprouting-Early',
     'https://www.kingsseeds.com/10714-broccoli-white-eye-white-sprouting',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

@@ -23,6 +23,8 @@ export default {
       weeksToTransplant: 11,
       plantOutWeeks: [1, 9],
       minSoilTempC: 7,
+      lastPlantDate: '08-07',
+      holdDaysMax: 50,
       frostShift: 'with-frost',
     },
     {
@@ -35,6 +37,8 @@ export default {
       weeksToTransplant: 9,
       hardenOffDays: 7,
       plantOutWeeks: [-4, 7],
+      lastPlantDate: '08-07',
+      holdDaysMax: 50,
       frostShift: 'with-frost',
     },
     {
@@ -42,6 +46,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [0, 9],
+      lastPlantDate: '08-07',
       frostShift: 'with-frost',
       daysToMaturity: [110, 160],
     },
@@ -49,8 +54,10 @@ export default {
   daysToMaturity: [170, 215],
   maturityFrom: 'sow',
   harvest: {
-    style: 'pick-over',
-    durationDays: 120,
+    style: 'stand',
+    durationDays: 90,
+    pickEveryDays: 14,
+    endsWith: ['bolting'],
     readyWhen:
       'Any size you like from finger thick up. Ease them out with a fork, and leave the rest standing until you need them.',
   },
@@ -98,6 +105,7 @@ export default {
       note: 'Lift and use the crop now.',
     },
   ],
+  seedLifeYears: [1, 2],
   varieties: [
     {
       id: 'musselburgh',
@@ -125,8 +133,8 @@ export default {
     {
       id: 'krypton',
       name: 'Krypton',
-      type: 'Early winter, F1',
-      daysToMaturity: [190, 230],
+      type: 'Winter, F1',
+      daysToMaturity: [230, 270],
       agm: true,
       notes: 'Compact and upright.',
     },
@@ -143,7 +151,7 @@ export default {
     'Plant out when pencil thick and about 20 cm tall. Drop each one into a hole 15 cm deep, fill the hole with water and let the soil wash in by itself.',
   sources: [
     'https://www.rhs.org.uk/vegetables/leeks/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
     'https://unwins.co.uk/products/leek-musselburgh-30310616',
   ],
   quality: 'reviewed',

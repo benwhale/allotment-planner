@@ -25,6 +25,8 @@ export default {
       plantOutWeeks: [1, 4],
       daysToMaturity: [65, 85],
       minSoilTempC: 12,
+      lastPlantWeeks: -14,
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -44,8 +46,9 @@ export default {
       sowWeeks: [1, 5],
       hardenOffDays: 12,
       minSoilTempC: 12,
+      lastPlantWeeks: -14,
       frostShift: 'with-frost',
-      daysToMaturity: [40, 56],
+      daysToMaturity: [32, 50],
     },
   ],
   daysToMaturity: [55, 75],
@@ -53,6 +56,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 90,
+    pickEveryDays: 3,
+    keepsDays: 3,
+    endsWith: ['mildew', 'frost'],
     readyWhen:
       'Fruits are 10 to 12 cm long. Check every two or three days, because they turn into marrows fast.',
   },
@@ -104,6 +110,7 @@ export default {
     },
   ],
   thermal: { baseC: 8, gddToMaturity: [340, 510] },
+  seedLifeYears: [4, 6],
   varieties: [
     { id: 'defender', name: 'Defender', type: 'Green, F1', agm: true, notes: 'Heavy cropper.' },
     { id: 'parador', name: 'Parador', type: 'Yellow, F1', agm: true },

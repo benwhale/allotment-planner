@@ -3,7 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'lettuce-hearting',
   name: 'Lettuce, hearting',
-  aliases: ['lettuce', 'cos lettuce', 'butterhead', 'iceberg', 'crisphead', 'little gem'],
+  aliases: ['lettuce', 'cos lettuce', 'butterhead', 'iceberg', 'crisphead'],
   binomial: 'Lactuca sativa',
   family: 'asteraceae',
   rotationGroup: 'flexible',
@@ -24,6 +24,8 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-7, 14],
       lastSowWeeks: -11,
+      lastPlantDate: '08-15',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -55,6 +57,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 14,
+    keepsDays: 10,
+    endsWith: ['bolting', 'heat'],
     readyWhen: 'The heart feels firm when you press it gently from above.',
   },
   spacing: { inRowCm: 25, betweenRowCm: 30, blockCm: 28 },
@@ -100,6 +104,7 @@ export default {
     },
   ],
   thermal: { baseC: 4, gddToMaturity: [420, 710] },
+  seedLifeYears: [1, 4],
   varieties: [
     {
       id: 'little-gem',
@@ -123,7 +128,7 @@ export default {
     'Hearts all come ready together, so sow a short row every fortnight. In midsummer give them some shade at midday.',
   sources: [
     'https://www.rhs.org.uk/vegetables/lettuce/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;
