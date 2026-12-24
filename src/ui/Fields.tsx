@@ -1,7 +1,7 @@
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { type ComponentProps, type ReactNode, useId, useRef } from 'react';
 import { cn } from './cn';
 import { Tick, tickSquare } from './TickBox';
 
@@ -151,6 +151,7 @@ export function Stepper({
   label,
   value,
   onChange,
+  onCommit,
   min,
   max,
   step = 1,
@@ -158,13 +159,18 @@ export function Stepper({
 }: {
   label: string;
   value: number;
+  /** At every step on the way, and for every figure that is typed. */
   onChange: (value: number) => void;
+  /** When typing ends or a button is let go, for a number that is saved. */
+  onCommit?: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
   unit?: string;
 }) {
   const id = useId();
+  /** The number from before the typing began, to go back to when the field is left empty. */
+  const earlier = useRef<number | null>(null);
   // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
   // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
@@ -178,7 +184,13 @@ export function Stepper({
       step={step}
       locale="en-GB"
       onValueChange={(next) => {
+        earlier.current ??= value;
         if (next !== null) onChange(next);
+      }}
+      onValueCommitted={(next) => {
+        if (next !== null) onCommit?.(next);
+        else if (earlier.current !== null) onChange(earlier.current);
+        earlier.current = null;
       }}
       className="flex min-h-12 items-center justify-between gap-3"
     >
@@ -193,7 +205,13 @@ export function Stepper({
         >
           <Minus aria-hidden className="size-6" />
         </NumberField.Decrement>
-        <NumberField.Input className="h-12 w-14 bg-transparent text-center text-body font-semibold" />
+        <NumberField.Input
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          enterKeyHint="done"
+          className="h-12 w-14 bg-transparent text-center text-body font-semibold"
+        />
         <NumberField.Increment
           className={cn(button, 'rounded-r-tag border-l-(length:--stroke)')}
           aria-label={`More: ${label}`}
