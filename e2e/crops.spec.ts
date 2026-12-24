@@ -5,13 +5,19 @@ import { heading, misfits, sheet } from './helpers';
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
 
 const search = (page: Page) => page.getByRole('searchbox', { name: 'Find a crop or variety' });
-const found = (page: Page) => page.getByRole('list', { name: 'Crops found' }).getByRole('button');
+/** The rows of a list, without the plus that some have at their end. */
+const rows = (page: Page, list: string) =>
+  page.getByRole('list', { name: list }).getByRole('button').filter({ hasText: /./ });
+const found = (page: Page) => rows(page, 'Crops found');
 const section = (page: Page, title: string | RegExp) =>
   page.getByRole('button', { name: title, expanded: false });
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click();
 const months = (page: Page, field: string) => page.getByRole('group', { name: field });
 const growing = (page: Page) =>
   sheet(page).getByRole('list', { name: 'Growing now and next' }).getByRole('button');
+const notice = (page: Page, words: string) =>
+  page.getByRole('region', { name: 'Notifications' }).getByText(words);
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
 
 test('a crop is found by any name it goes by, and by its varieties', async ({ page }) => {
   await goToDate(page, '2027-03-01');
@@ -41,7 +47,7 @@ test('Back returns to the same kind of crop and the same place in the list', asy
   await page.goto('./#/plan/crops');
   await page.getByText('Vegetables', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Brassicas' })).toBeVisible();
-  const parsnip = page.getByRole('button', { name: /^Parsnip/ });
+  const parsnip = page.getByRole('button').filter({ hasText: /^Parsnip/ });
   await parsnip.evaluate((row) => row.scrollIntoView({ block: 'center' }));
   const place = () => page.evaluate(() => Math.round(window.scrollY));
   const before = await place();
@@ -93,14 +99,80 @@ test('the page of a crop has its year, its needs, its troubles and its sources',
 test('a crop goes into a bed from its own page', async ({ page }) => {
   await goToDate(page, '2027-02-20');
   await page.goto('./#/crops/leek?variety=musselburgh');
-  await page.getByRole('dialog').getByRole('button', { name: 'Plant it' }).click();
-  const beds = page.getByRole('dialog', { name: 'Where will the leeks go?' });
+  await dialog(page, 'Musselburgh').getByRole('button', { name: 'Choose a bed' }).click();
+  const beds = dialog(page, 'Where will the leeks go?');
   await expect(beds.getByRole('button', { name: /^Bed 5/ })).toContainText('Nothing in it.');
   await beds.getByRole('button', { name: /^Bed 5/ }).click();
 
   // The form is filled in, down to the variety.
-  await sheet(page).getByRole('button', { name: 'Add 80 leeks' }).click();
+  await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).click();
   await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow /]);
+});
+
+test('a crop goes on the grow list in one tap, and one Undo takes it off', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/leek');
+  await press(page, 'Add to grow list');
+  await expect(notice(page, 'Leeks are on your grow list for 2027')).toBeVisible();
+  const listed = page.getByRole('heading', { name: 'On your grow list for 2027', exact: true });
+  await expect(listed).toBeVisible();
+  await press(page, 'Undo');
+  await expect(listed).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add to grow list' })).toBeVisible();
+
+  // The plus beside a crop in the list of crops does the same, and takes it off again.
+  await page.goto('./#/plan/crops');
+  await search(page).fill('garlic');
+  const plus = page.getByRole('button', { name: 'Garlic on your grow list', exact: true });
+  await expect(plus).toHaveAttribute('aria-pressed', 'false');
+  await plus.click();
+  await expect(plus).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('./#/plan/list');
+  await expect(rows(page, 'No bed yet')).toHaveText([/^GarlicPlant from early Feb\./]);
+});
+
+test('a crop is planned for a month, goes into a bed, and comes out of it again', async ({
+  page,
+}) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/leek');
+  await press(page, 'Add to grow list');
+  await press(page, 'When and how much');
+  const want = dialog(page, 'When and how much');
+  await want.getByRole('radio', { name: 'A month' }).check();
+  await want.getByRole('radio', { name: 'April' }).check();
+  await want.getByRole('button', { name: 'Save' }).click();
+  await expect(want).toBeHidden();
+
+  const wishes = rows(page, 'No bed yet');
+  await page.goto('./#/plan/list');
+  await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\. About half a bed\./]);
+  await wishes.click();
+
+  // The beds that suit it best come first, and say why. Alliums stood in Bed 8 until now.
+  await press(page, 'Choose a bed');
+  const where = dialog(page, 'Where will the leeks go?');
+  const good = where.getByRole('list', { name: 'Good places' }).getByRole('button');
+  await expect(good.first()).toContainText(/^Bed \d+(Nothing in it|Free by then)/);
+  await expect(good.filter({ hasText: /^Bed 8/ })).toHaveCount(0);
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+
+  // The form opens with the month.
+  await expect(sheet(page).getByRole('radio', { name: 'A month' })).toBeChecked();
+  await expect(sheet(page).getByRole('radio', { name: 'April' })).toBeChecked();
+  await sheet(page).getByRole('button', { name: 'Plan 40 leeks' }).click();
+  await expect(growing(page)).toHaveText([/^LeekSow in a seedbed 1 to 30 Apr\./]);
+
+  // The list knows where it is, and has it back without a bed once it is taken out.
+  await page.goto('./#/plan/list');
+  await expect(wishes).toHaveCount(0);
+  await rows(page, 'In a bed')
+    .filter({ hasText: /^LeekBed 5\./ })
+    .click();
+  await press(page, 'Take it out of the bed');
+  await expect(sheet(page).getByText('Nothing has been planted here yet.')).toBeAttached();
+  await press(page, 'Show the list');
+  await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\./]);
 });
 
 test('a crop of the user’s own works like any other', async ({ page }) => {
@@ -130,15 +202,15 @@ test('a crop of the user’s own works like any other', async ({ page }) => {
   await expect(found(page)).toHaveText([/^Oca/]);
   await search(page).fill('');
   await page.getByText('Yours', { exact: true }).click();
-  await page.getByRole('list', { name: 'Yours' }).getByRole('button', { name: /^Oca/ }).click();
+  await rows(page, 'Yours').filter({ hasText: /^Oca/ }).click();
 
-  await press(page, 'Plant it');
+  await press(page, 'Choose a bed');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Bed 5/ })
     .click();
   await sheet(page)
-    .getByRole('button', { name: /^Add \d+ oca plants$/ })
+    .getByRole('button', { name: /^Plan \d+ oca plants$/ })
     .click();
   await expect(growing(page)).toHaveText([/^OcaPlant /]);
 
@@ -182,9 +254,7 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await expect(page.getByText('Yours', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).first().click();
   await page.getByText('Yours', { exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Yours' }).getByRole('button')).toHaveText([
-    /^Ground cherry/,
-  ]);
+  await expect(rows(page, 'Yours')).toHaveText([/^Ground cherry/]);
 });
 
 test('a variety of the user’s own can be changed, deleted and planted', async ({ page }) => {
@@ -230,12 +300,12 @@ test('a variety of the user’s own can be changed, deleted and planted', async 
   await expect(variety).toContainText('Saved from last year.');
 
   // It is planted like the others, and then it has to stay.
-  await variety.getByRole('button', { name: 'Plant it' }).click();
+  await variety.getByRole('button', { name: 'Choose a bed' }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Bed 5/ })
     .click();
-  await sheet(page).getByRole('button', { name: 'Add 80 leeks' }).click();
+  await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).click();
   await expect(growing(page)).toHaveText([/^Leek ‘Grandad’s’Sow /]);
   await page.goto('./#/crops/leek?variety=grandad-s&do=variety');
   await expect(change).toContainText('It has to stay while it is planted');
@@ -258,10 +328,23 @@ test('the crop screens fit a phone', async ({ page }) => {
   for (const closed of (await section(page, /./).all()).reverse()) await closed.click();
   expect(await misfits(page), 'a crop').toEqual(fits);
   await press(page, /^Fiesta/);
+  // A tree goes on the plot and in no bed, so it can only be listed.
+  await expect(dialog(page, 'Fiesta').getByRole('button', { name: 'Choose a bed' })).toBeHidden();
   expect(await misfits(page), 'a variety').toEqual(fits);
-  await page.getByRole('dialog').getByRole('button', { name: 'Plant it' }).click();
-  await expect(page.getByRole('dialog', { name: 'Where will the apples go?' })).toBeVisible();
+
+  await page.goto('./#/crops/lettuce-loose-leaf');
+  await press(page, 'Add to grow list');
+  await press(page, 'When and how much');
+  await dialog(page, 'When and how much').getByRole('radio', { name: 'A month' }).check();
+  expect(await misfits(page), 'when and how much').toEqual(fits);
+  await page.goBack();
+  await press(page, 'Choose a bed');
+  const where = dialog(page, 'Where will the loose-leaf lettuce go?');
+  await expect(where.getByRole('list', { name: 'Good places' })).toBeVisible();
   expect(await misfits(page), 'the beds').toEqual(fits);
+  await page.goto('./#/plan/list');
+  await expect(rows(page, 'No bed yet')).toHaveCount(1);
+  expect(await misfits(page), 'the grow list').toEqual(fits);
 
   await page.goto('./#/crops/new?name=oca&like=potato-maincrop');
   await expect(page.getByLabel('Name')).toHaveValue('oca');

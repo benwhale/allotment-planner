@@ -40,6 +40,9 @@ export const aGrown = (
   more: Partial<Growing> = {},
 ): Grown => grownFrom(aRow(crop, over), growing(today, more)) as Grown;
 
+/** A single day, as the time for something. */
+export const day = (date: ISODate) => ({ from: date, to: date });
+
 /** What is stored of plants that the user means to clear on a day. */
 export function toBeCleared(
   day: ISODate,

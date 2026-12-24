@@ -1,7 +1,8 @@
 import { withVariety } from '@/data/crops';
 import { problemById } from '@/data/problems';
 import { useSetting } from '@/db';
-import type { Crop, Variety } from '@/domain/types';
+import { isForBeds } from '@/domain/spacing';
+import type { Crop, GrowItem, Variety } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Tag } from '@/ui/Chip';
 import { Dialog } from '@/ui/Dialog';
@@ -9,25 +10,34 @@ import { YearChart } from '@/ui/YearChart';
 import type { Library } from '../data';
 import { waysToGrow } from '../model/ways';
 import { resistWords, roomFact } from '../model/words';
+import { useGrowList } from './use-grow-list';
 
 /** What sets one variety apart, with its own year. */
 export function VarietyDialog({
-  library: { frost, today },
+  library,
   crop,
   variety,
-  onPlant,
+  onListed,
+  onChooseBed,
   onChange,
   onClose,
 }: {
   library: Library;
   crop: Crop;
   variety: Variety;
-  onPlant: () => void;
+  onListed: () => void;
+  onChooseBed: (listed: GrowItem | undefined) => void;
   /** Only for one that the user added. */
   onChange?: (() => void) | undefined;
   onClose: () => void;
 }) {
+  const { frost, today } = library;
   const [way] = waysToGrow({ crop, variety }, frost, today);
+  const growList = useGrowList(library);
+  const listed = growList?.inPlan(crop).items.find((item) => item.varietyId === variety.id);
+  const add = async () => {
+    if (await growList?.add(crop, variety)) onListed();
+  };
   const unit = useSetting('lengthUnit') ?? 'm';
   const resists = resistWords(variety, (id) => problemById(id)?.name);
   const { spacing, height } = variety.overrides ?? {};
@@ -39,7 +49,12 @@ export function VarietyDialog({
       title={variety.name}
       actions={
         <>
-          <Button onClick={onPlant}>Plant it</Button>
+          {!listed && <Button onClick={() => void add()}>Add to grow list</Button>}
+          {isForBeds(crop) && (
+            <Button variant={listed ? 'primary' : 'secondary'} onClick={() => onChooseBed(listed)}>
+              Choose a bed
+            </Button>
+          )}
           {onChange && (
             <Button variant="secondary" onClick={onChange}>
               Change or delete it
@@ -53,6 +68,7 @@ export function VarietyDialog({
           {variety.type && <Tag>{variety.type}</Tag>}
           {variety.agm && <Tag>RHS award</Tag>}
         </div>
+        {listed && <p>It is on your grow list for {listed.seasonYear}.</p>}
         {variety.notes && <p>{variety.notes}</p>}
         {resists && <p>{resists}</p>}
         {room && (

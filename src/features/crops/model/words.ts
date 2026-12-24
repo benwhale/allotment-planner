@@ -46,7 +46,8 @@ export function spell(days: number): string {
 }
 
 /** Whether a sentence says 'they' of a crop: leeks and peas, but not garlic or asparagus. */
-const isMany = (crop: Crop) => crop.category === 'flower' || /(?<!asparagu)s$/.test(cropNoun(crop));
+export const isMany = (crop: Crop) =>
+  crop.category === 'flower' || /(?<!asparagu)s$/.test(cropNoun(crop));
 
 // ── What it needs ────────────────────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ export function successionWords({ succession }: Crop): string {
 }
 
 /** 'every 3 days', 'every week', 'every 2 weeks' */
-function everyWords(days: number): string {
+export function everyWords(days: number): string {
   if (days % 7 !== 0) return `every ${plural(days, 'day')}`;
   return days === 7 ? 'every week' : `every ${days / 7} weeks`;
 }

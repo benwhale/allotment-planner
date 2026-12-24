@@ -1,17 +1,17 @@
 /** The crops to choose from, with when each can be started and whether it suits the bed. */
 import { type CropMatch, searchCrops } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
+import { outlookFor, plantedItems } from '@/domain/grow-list';
 import {
   type BedHistory,
   type RotationCheck,
   rotationCheck,
   type SoilDisease,
 } from '@/domain/rotation';
-import { nextPlan, nextStart, type Start, seasonYearOf } from '@/domain/schedule';
+import { nextPlan, nextStart, type Plan, type Start, seasonYearOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
-import type { Crop, FrostDates, ISODate, Variety } from '@/domain/types';
-
-export { nextWindow } from '@/domain/schedule';
+import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '@/domain/types';
+import type { Growing } from './grown';
 
 export interface CropOption extends Start {
   crop: Crop;
@@ -46,9 +46,18 @@ export function cropOptions(
 }
 
 function optionFor({ crop, variety }: CropMatch, ctx: OptionContext): CropOption {
-  const { frost, today, history, diseases } = ctx;
+  const { frost, today } = ctx;
   const start = nextStart({ crop, variety }, frost, today);
   const plan = nextPlan({ crop, variety, method: start.method }, frost, today);
+  return { ...start, crop, variety, rotation: rotationFor({ crop, variety }, plan, ctx) };
+}
+
+/** Whether a crop may follow what grew here, when it is planned like this. */
+function rotationFor(
+  { crop, variety }: CropMatch,
+  plan: Plan,
+  { today, history, diseases }: OptionContext,
+): RotationCheck {
   const candidate = {
     crop,
     year: seasonYearOf(plan) ?? yearOf(today),
@@ -56,10 +65,33 @@ function optionFor({ crop, variety }: CropMatch, ctx: OptionContext): CropOption
     to: plan.clear?.to ?? null,
     ...(variety && { variety }),
   };
-  return {
-    ...start,
-    crop,
-    variety,
-    rotation: rotationCheck(candidate, history, diseases),
-  };
+  return rotationCheck(candidate, history, diseases);
+}
+
+/** A crop on the grow list that has no bed yet. */
+export interface ListedOption extends Pick<CropOption, 'crop' | 'variety' | 'rotation'> {
+  item: GrowItem;
+  /** 'Sow indoors in March' */
+  words: string;
+}
+
+/** What the grow list still has for a bed, in the order in which it is started. */
+export function listedOptions(
+  items: readonly GrowItem[],
+  plantings: readonly Pick<Planting, 'growItemId'>[],
+  catalogue: Growing['catalogue'],
+  ctx: OptionContext,
+): ListedOption[] {
+  const planted = plantedItems(plantings);
+  const options = items.flatMap((item) => {
+    const crop = catalogue.crop(item.cropId);
+    if (!crop || !isForBeds(crop) || planted.has(item.id)) return [];
+    const variety = catalogue.variety(crop.id, item.varietyId);
+    const next = outlookFor({ crop, variety }, item, ctx.frost, ctx.today);
+    // It was wanted for a season that is over by now.
+    if (next.seasonYear > item.seasonYear) return [];
+    const rotation = rotationFor({ crop, variety }, next.plan, ctx);
+    return [{ item, crop, variety, words: next.words, rotation, from: next.start.from }];
+  });
+  return options.sort((a, b) => a.from.localeCompare(b.from));
 }

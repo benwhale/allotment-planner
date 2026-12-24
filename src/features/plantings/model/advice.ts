@@ -1,6 +1,5 @@
 /** What to know before planting something in a bed. It advises and never stops anyone. */
 import { type ConditionAdvice, conditionRules, fullLedger } from '@/domain/condition';
-import { addDays, daysBetween } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
 import { bedHistory, type RotationCheck, rotationCheck, soilDiseases } from '@/domain/rotation';
 import {
@@ -10,12 +9,11 @@ import {
   firstStage,
   harvestWords,
   isPerennial,
-  seasonOf,
-  startWindow,
+  offSeason,
+  offSeasonWords,
 } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, Planting, ProblemLog } from '@/domain/types';
 import { plural } from '@/ui/format';
-import { nextWindow } from './choices';
 import type { Place, Proposal } from './propose';
 import { aboutWords, dayWords, nounsOf } from './words';
 
@@ -140,9 +138,6 @@ function roomAdvice(
   return advice;
 }
 
-/** Days outside the season for starting a crop that nobody would notice. */
-const NEAR_DAYS = 10;
-
 function timingAdvice(
   { crop, variety, wish, sowings }: Proposal,
   { frost, today }: Place,
@@ -162,17 +157,9 @@ function timingAdvice(
       },
     ];
   }
-  if (!wish.from) return [];
-  const best = nextWindow(choice, frost, addDays(wish.from, -NEAR_DAYS));
-  if (daysBetween(wish.from, best.from) <= NEAR_DAYS) return [];
-  // Whichever season is nearer: the one to come, or the one that is over.
-  const nearest = startWindow(choice, frost, seasonOf(choice, frost, wish.from));
-  return [
-    {
-      id: 'season',
-      level: 'caution',
-      title: wish.from < nearest.from ? 'That is early to start' : 'That is late to start',
-      detail: `The next good time here is from ${aboutWords(best.from, today)}.`,
-    },
-  ];
+  // Only a time that somebody asked for can be out of season.
+  if (!wish.start) return [];
+  const method = wish.isMethodChosen ? wish.method : undefined;
+  const off = offSeason({ crop, variety, method }, start, frost);
+  return off ? [{ id: 'season', level: 'caution', ...offSeasonWords(off, crop, today) }] : [];
 }

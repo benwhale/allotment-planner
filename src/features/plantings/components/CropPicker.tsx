@@ -3,14 +3,15 @@ import { type ReactNode, useMemo, useState } from 'react';
 import type { Catalogue } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
+import type { RotationCheck } from '@/domain/rotation';
 import { startWords, titleOf } from '@/domain/schedule';
-import type { Crop } from '@/domain/types';
+import type { Crop, GrowItem } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { historyOf, type Records } from '../model/advice';
-import { type CropOption, cropOptions } from '../model/choices';
+import { type CropOption, cropOptions, listedOptions } from '../model/choices';
 import type { Place } from '../model/propose';
 
 type Kind = 'all' | Crop['category'];
@@ -26,19 +27,28 @@ const KINDS: readonly { value: Kind; label: string }[] = [
 /** With more crops than this, it helps to see one kind at a time. */
 const MANY = 24;
 
-/** The crop library, with what can go into this bed now at the top. */
+/** A crop from the library, or one that is on the grow list. */
+export interface Picked {
+  crop: Crop;
+  varietyId?: string | undefined;
+  item?: GrowItem | undefined;
+}
+
+/** What to put in this bed: first what is on the grow list, then what can be started now. */
 export function CropPicker({
   bedId,
   catalogue,
+  items,
   place,
   records,
   onPick,
 }: {
   bedId: string;
-  catalogue: Pick<Catalogue, 'crops'>;
+  catalogue: Catalogue;
+  items: readonly GrowItem[];
   place: Place;
   records: Records;
-  onPick: (crop: Crop, varietyId: string | undefined) => void;
+  onPick: (picked: Picked) => void;
 }) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<Kind>('all');
@@ -52,16 +62,30 @@ export function CropPicker({
     () => cropOptions(catalogue.crops, query, { frost, today, ...past }),
     [catalogue, query, frost, today, past],
   );
+  const listed = useMemo(
+    () => listedOptions(items, records.plantings, catalogue, { frost, today, ...past }),
+    [items, records, catalogue, frost, today, past],
+  );
   const isSearch = query.trim() !== '';
   const kinds = KINDS.filter(
     ({ value }) => value === 'all' || catalogue.crops.some((c) => c.category === value),
   );
-  const shown =
-    isSearch || kind === 'all' ? options : options.filter((o) => o.crop.category === kind);
+  const isOfKind = ({ crop }: { crop: Crop }) =>
+    isSearch || kind === 'all' || crop.category === kind;
+  const shown = options.filter(isOfKind);
   const rows = (some: readonly CropOption[]) =>
-    some.map((option) => (
-      <CropRow key={option.crop.id} option={option} today={today} onPick={onPick} />
-    ));
+    some.map((option) => {
+      const { crop, variety, rotation } = option;
+      return (
+        <CropRow
+          key={crop.id}
+          title={titleOf(crop, variety?.name)}
+          words={startWords(crop, option, today)}
+          rotation={rotation}
+          onSelect={() => onPick({ crop, varietyId: variety?.id })}
+        />
+      );
+    });
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,6 +101,17 @@ export function CropPicker({
         )
       ) : (
         <>
+          <Group title="From your grow list">
+            {listed.filter(isOfKind).map(({ item, crop, variety, words, rotation }) => (
+              <CropRow
+                key={item.id}
+                title={titleOf(crop, variety?.name ?? item.varietyName)}
+                words={words}
+                rotation={rotation}
+                onSelect={() => onPick({ crop, item })}
+              />
+            ))}
+          </Group>
           <Group title="Good to start now">{rows(shown.filter((o) => o.isOpen))}</Group>
           <Group title="Later">{rows(shown.filter((o) => !o.isOpen))}</Group>
         </>
@@ -96,28 +131,29 @@ function Group({ title, children }: { title: string; children: ReactNode[] }) {
 }
 
 function CropRow({
-  option,
-  today,
-  onPick,
+  title,
+  words,
+  rotation: { level, reasons, season },
+  onSelect,
 }: {
-  option: CropOption;
-  today: string;
-  onPick: (crop: Crop, varietyId: string | undefined) => void;
+  title: string;
+  /** When it is started. */
+  words: string;
+  rotation: RotationCheck;
+  onSelect: () => void;
 }) {
-  const { crop, variety, rotation } = option;
-  const isTooSoon = rotation.level !== 'ok';
   return (
     <ListRow
-      title={titleOf(crop, variety?.name)}
+      title={title}
       detail={
         <>
-          {startWords(crop, option, today)}
-          {isTooSoon && (
+          {words}
+          {level !== 'ok' && (
             <span className="mt-1 block">
               <Stamp
-                tone={rotation.level === 'avoid' ? 'today' : 'soon'}
+                tone={level === 'avoid' ? 'today' : 'soon'}
                 icon={RotateCcw}
-                detail={describeReasons(rotation.reasons, { year: rotation.season })}
+                detail={describeReasons(reasons, { year: season })}
               >
                 Too soon.
               </Stamp>
@@ -125,7 +161,7 @@ function CropRow({
           )}
         </>
       }
-      onSelect={() => onPick(crop, variety?.id)}
+      onSelect={onSelect}
     />
   );
 }

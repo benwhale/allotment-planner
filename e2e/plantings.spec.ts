@@ -20,7 +20,8 @@ async function choose(page: Page, bed: string, crop: string) {
     .getByRole('button', { name: new RegExp(`^${crop}`) })
     .click();
 }
-const add = (page: Page) => sheet(page).getByRole('button', { name: /^Add \d/ });
+/** The button that saves the form. What is growing already is added, and the rest is planned. */
+const save = (page: Page) => sheet(page).getByRole('button', { name: /^(Plan|Add) \d/ });
 
 const growing = (page: Page) =>
   sheet(page).getByRole('list', { name: 'Growing now and next' }).getByRole('button');
@@ -38,9 +39,9 @@ test('a bed is planted in four taps, without a connection', async ({ page, conte
   await sheet(page).getByRole('button', { name: 'Musselburgh' }).tap();
   // The bed is 3 m by 1.2 m. Leeks stand 15 cm apart in rows 30 cm apart: 4 rows of 20.
   await expect(sheet(page).getByText('4 rows of 20, 15 cm apart')).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Add 80 leeks' }).tap();
+  await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).tap();
 
-  await expect(page.getByText('80 leeks added to Bed 5')).toBeVisible();
+  await expect(page.getByText('80 leeks planned in Bed 5')).toBeVisible();
   await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow /]);
   await page.getByRole('button', { name: 'Undo' }).tap();
   await expect(growing(page)).toHaveCount(0);
@@ -55,11 +56,11 @@ test('repeat sowings are changed one at a time or together', async ({ page }) =>
     .getByRole('button', { name: /^Lettuce, loose-leaf/ })
     .click();
   await sheet(page).getByLabel('How to start it').selectOption('Sow in the ground');
-  await sheet(page).getByText('Pick a date').click();
-  await sheet(page).getByLabel('Sow from').fill('2027-05-01');
+  await sheet(page).getByRole('radio', { name: 'A day' }).check();
+  await sheet(page).getByLabel('Start on').fill('2027-05-01');
   await sheet(page).getByRole('switch', { name: 'Repeat sowings' }).check();
   await sheet(page).getByRole('textbox', { name: 'Days between them' }).fill('20');
-  await sheet(page).getByRole('button', { name: 'Add 4 sowings' }).click();
+  await sheet(page).getByRole('button', { name: 'Plan 4 sowings' }).click();
   const planned = ['1 to 7 May', '21 to 27 May', '10 to 16 Jun', '30 Jun to 6 Jul'];
   await expect(growing(page)).toHaveText(
     planned.map((when, i) => new RegExp(`Sowing ${i + 1} of 4. Sow outdoors ${when}.`)),
@@ -84,14 +85,82 @@ test('repeat sowings are changed one at a time or together', async ({ page }) =>
   await expect(page.getByText('Sowing 4 of 4.')).toBeVisible();
 
   // Only the last one goes.
-  await page.getByRole('button', { name: 'Delete this sowing' }).click();
+  await page.getByRole('button', { name: 'Drop only this sowing' }).click();
   await expect(growing(page)).toHaveText([/Sowing 1 of 3/, /Sowing 2 of 3/, /Sowing 3 of 3/]);
+});
+
+test('a plan is changed, moved to another bed, and dropped', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await choose(page, 'Bed 5', 'Leek');
+  await sheet(page).getByRole('radio', { name: 'A month' }).check();
+  await sheet(page).getByRole('radio', { name: 'April' }).check();
+  await save(page).click();
+  await expect(growing(page)).toHaveText([/^LeekSow in a seedbed 1 to 30 Apr\./]);
+
+  // The form opens with the plan as it is.
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await expect(sheet(page).getByRole('radio', { name: 'As it is' })).toBeChecked();
+  await expect(
+    sheet(page).getByText('80 leeks. Sow in a seedbed from 1 to 30 Apr, and lift'),
+  ).toBeVisible();
+  await sheet(page).getByRole('radio', { name: 'A day' }).check();
+  await sheet(page).getByLabel('Start on').fill('2027-04-10');
+  await sheet(page).getByRole('button', { name: 'Save the plan' }).click();
+  await expect(page.getByText('80 leeks: plan changed')).toBeVisible();
+  await expect(growing(page)).toHaveText([/^LeekSow in a seedbed 10 to 16 Apr\./]);
+
+  // It goes to another bed with its dates, and leaves nothing behind.
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Move to another bed' }).click();
+  const where = page.getByRole('dialog', { name: 'Where will the leeks move to?' });
+  await expect(where.getByRole('button', { name: /^Bed 5/ })).toHaveCount(0);
+  await where.getByRole('button', { name: /^Bed 7/ }).click();
+  await sheet(page).getByRole('button', { name: 'Move 80 leeks here' }).click();
+  await expect(page.getByText('80 leeks moved to Bed 7')).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 7' })).toBeVisible();
+  await expect(growing(page)).toHaveText([/^LeekSow in a seedbed 10 to 16 Apr\./]);
+
+  await growing(page).click();
+  // With a key, because the notice about the move can still lie over the foot of the page.
+  await page.getByRole('button', { name: 'Drop it' }).press('Enter');
+  await expect(page.getByText('Leeks dropped')).toBeVisible();
+  await expect(growing(page)).toHaveCount(0);
+  await openBed(page, 'Bed 5');
+  await expect(growing(page)).toHaveCount(0);
+});
+
+test('repeat sowings that nobody has started on move together', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await choose(page, 'Bed 5', 'Lettuce, loose-leaf');
+  await sheet(page).getByRole('radio', { name: 'A day' }).check();
+  await sheet(page).getByLabel('Start on').fill('2027-05-01');
+  await sheet(page).getByRole('switch', { name: 'Repeat sowings' }).check();
+  await save(page).click();
+  await expect(growing(page)).toHaveCount(4);
+
+  // The first one is sown, so it stays where it is.
+  await goToDate(page, '2027-05-03');
+  await page.reload();
+  await openBed(page, 'Bed 5');
+  await growing(page).first().click();
+  await page.getByRole('checkbox', { name: 'Sow outdoors: done today' }).click();
+  await page.getByRole('list', { name: 'The other sowings' }).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Move the 3 sowings to come to another bed' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Bed 7/ })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Move 3 sowings here' }).click();
+  await expect(growing(page)).toHaveCount(3);
+  await openBed(page, 'Bed 5');
+  await expect(growing(page)).toHaveText([/Sown outdoors Mon 3 May/]);
 });
 
 test('a late sowing moves the rest of the plan', async ({ page }) => {
   await goToDate(page, '2027-04-20');
   await choose(page, 'Bed 5', 'Beetroot');
-  await add(page).click();
+  await save(page).click();
   await growing(page).first().click();
   const harvest = step(page, 'Start lifting');
   const planned = await harvest.innerText();
@@ -108,14 +177,15 @@ test('a late sowing moves the rest of the plan', async ({ page }) => {
 test('a crop that is in the ground already is dated from the day it was sown', async ({ page }) => {
   await goToDate(page, '2026-12-24');
   await choose(page, 'Bed 5', 'Broad bean');
-  await sheet(page).getByText('Pick a date').click();
-  await sheet(page).getByLabel('Sow from').fill('2026-11-10');
+  await sheet(page).getByRole('radio', { name: 'A day' }).check();
+  await sheet(page).getByLabel('Start on').fill('2026-11-10');
   await expect(sheet(page).getByText('That day has gone by.')).toBeVisible();
-  await expect(add(page)).toBeDisabled();
+  await expect(save(page)).toBeDisabled();
 
-  await sheet(page).getByText('Growing now', { exact: true }).click();
+  await sheet(page).getByRole('radio', { name: 'Growing now' }).check();
   await sheet(page).getByLabel('Sown on').fill('2026-11-10');
-  await add(page).click();
+  await expect(save(page)).toHaveText(/^Add /);
+  await save(page).click();
   // Sown in autumn, so for early summer. Beans that are sown in spring are later.
   await expect(growing(page)).toHaveText([
     /Sown outdoors Tue 10 Nov. Ready to pick from about \w+ (May|Jun)./,
@@ -125,9 +195,9 @@ test('a crop that is in the ground already is dated from the day it was sown', a
 test('a few plants are counted one by one', async ({ page }) => {
   await goToDate(page, '2027-05-10');
   await choose(page, 'Bed 5', 'Tomato, outdoor');
-  await expect(add(page)).toHaveText('Add 6 outdoor tomato plants');
+  await expect(save(page)).toHaveText('Plan 6 outdoor tomato plants');
   await sheet(page).getByRole('button', { name: 'Less: Plants' }).click();
-  await expect(add(page)).toHaveText('Add 5 outdoor tomato plants');
+  await expect(save(page)).toHaveText('Plan 5 outdoor tomato plants');
 });
 
 test('what is picked every year stays until it is cleared', async ({ page }) => {
@@ -178,7 +248,8 @@ test('deleting a planting leads to its bed, also when nothing was open before', 
 }) => {
   await goToDate(page, '2027-04-20');
   await choose(page, 'Bed 5', 'Beetroot');
-  await add(page).click();
+  await sheet(page).getByRole('radio', { name: 'Growing now' }).check();
+  await save(page).click();
   await growing(page).click();
   await expect(heading(page, 'Beetroot')).toBeVisible();
 
@@ -200,10 +271,11 @@ test('fits a phone, with every control big enough', async ({ page }) => {
   await sheet(page)
     .getByRole('button', { name: /^Lettuce, loose-leaf/ })
     .click();
+  await sheet(page).getByRole('radio', { name: 'A month' }).check();
   await sheet(page).getByRole('switch', { name: 'Repeat sowings' }).check();
   expect(await misfits(page), 'the form').toEqual(fits);
   await sheet(page)
-    .getByRole('button', { name: /^Add \d sowings/ })
+    .getByRole('button', { name: /^Plan \d sowings/ })
     .click();
   await growing(page).nth(1).click();
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();

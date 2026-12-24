@@ -41,10 +41,14 @@ const seasonAround = (choice: CropChoice, start: DateWindow, frost: FrostDates):
 const isInTime = (start: DateWindow, season: DateWindow) =>
   daysBetween(start.to, season.from) <= NEAR_DAYS;
 
+/** With this much of its best time in a month, a way of growing is as good for it as any other. */
+const ENOUGH_DAYS = 14;
+
 /**
  * The way of growing for these days: in April sweetcorn is sown indoors, and in June where it is to
  * grow. It is the one whose best time shares the most days with them, out of those that are in
- * season, or else the one whose time is nearest.
+ * season, or else the one whose time is nearest. The way that the library puts first is the usual
+ * one, so it stays that while two weeks of the month are right for it.
  */
 export function methodFor(
   { crop, variety }: Growing,
@@ -63,7 +67,7 @@ export function methodFor(
   );
   const [first, ...others] = (inSeason.length > 0 ? inSeason : crop.methods).map((method) => ({
     method,
-    days: shared(method),
+    days: Math.min(shared(method), ENOUGH_DAYS),
   }));
   const best = others.reduce(
     (a, b) => (b.days > a.days ? b : a),

@@ -15,8 +15,9 @@ import {
   wantedWords,
 } from './wanted';
 
+const library = (id: string) => builtInCatalogue.crop(id) as Crop;
 /** It has two ways of growing with a time of their own. */
-const sweetcorn = builtInCatalogue.crop('sweetcorn') as Crop;
+const sweetcorn = library('sweetcorn');
 const [indoors] = sweetcorn.methods.filter(({ id }) => id === 'indoor-sow') as [CropMethod];
 
 const day = (date: ISODate) => ({ from: date, to: date });
@@ -65,6 +66,14 @@ describe('the way of growing for a time', () => {
     expect(methodId(sweetcorn, '2027-06-08')).toBe('direct-sow');
     expect(methodId(garlic, '2027-10-01', '2027-10-31')).toMatch(/^autumn/);
     expect(methodId(garlic, '2027-02-20')).not.toMatch(/^autumn/);
+  });
+
+  it('stays the usual one while two weeks of the month are right for it', () => {
+    // Leeks start in a seedbed. That is from early March, and indoors it could be all of the month.
+    expect(methodId(library('leek'), '2027-03-01', '2027-03-31')).toBe('direct-sow');
+    // Beetroot goes in the ground from late March, so most of the month is for sowing indoors.
+    expect(methodId(library('beetroot'), '2027-03-01', '2027-03-31')).toBe('indoor-sow');
+    expect(methodId(library('beetroot'), '2027-04-01', '2027-04-30')).toBe('direct-sow');
   });
 
   it('is the nearest one when nothing is started then', () => {
