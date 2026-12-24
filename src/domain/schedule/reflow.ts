@@ -11,6 +11,7 @@ import type {
   FrostDates,
   Harvest,
   ISODate,
+  Pin,
   Planting,
   PlantingStatus,
   StageKey,
@@ -37,7 +38,6 @@ import {
   type Lead,
   lastStartDate,
   midpoint,
-  type Pin,
   PLANTING_DAYS,
   type Plan,
   planFrom,
@@ -65,9 +65,7 @@ export function withHarvests<P extends Pick<Planting, 'id' | 'actual'>>(
 }
 
 /** The parts of a planting that dates depend on. */
-export type Scheduled = Pick<Planting, 'plan' | 'actual' | 'failed' | 'methodId'> & {
-  pinned?: readonly Pin[] | undefined;
-};
+export type Scheduled = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'failed' | 'methodId'>;
 
 export interface ScheduleContext {
   crop: Crop;

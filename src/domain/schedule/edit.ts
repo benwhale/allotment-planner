@@ -1,6 +1,6 @@
 /** What to store when the user moves a date, or says that something has happened. */
 import { daysBetween } from '../dates';
-import type { Crop, DateWindow, ISODate, Planting, StageKey } from '../types';
+import type { Crop, DateWindow, ISODate, Pin, Planting, StageKey } from '../types';
 import { hardenOffDays, isLifted, isPerennial, rootStage, STAGES } from './crop';
 import {
   asPlanned,
@@ -10,7 +10,7 @@ import {
   type ScheduleContext,
   type Scheduled,
 } from './reflow';
-import type { Lead, MovableStage, Pin, Plan, StoredPlan } from './resolve';
+import type { Lead, MovableStage, Plan, StoredPlan } from './resolve';
 
 /**
  * The dates to store so that `stage` is due in `when`, and stays there. All else that the user set is

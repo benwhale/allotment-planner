@@ -80,3 +80,22 @@ it('a crop can carry what harvest forecasts and the seed box need', () => {
 it('a planting can say which packet it came from', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
 });
+
+it("a planting can say which of its dates are the user's own", () => {
+  const { pinned } = PlantingSchema.shape;
+  const accepts = (value: unknown) => pinned.safeParse(value).success;
+  // Plantings from before this field, and those that go by the engine alone.
+  expect(accepts(undefined)).toBe(true);
+  expect(accepts([])).toBe(true);
+  expect(
+    accepts([
+      { stage: 'plantOut', sooner: 4, hardenDays: 3, start: '2027-03-06' },
+      { stage: 'clear', sooner: 0 },
+    ]),
+  ).toBe(true);
+  expect(accepts([{ stage: 'clear' }])).toBe(false);
+  expect(accepts([{ stage: 'clear', sooner: -1 }])).toBe(false);
+  // These follow the sowing and planting out.
+  expect(accepts([{ stage: 'hardenOff', sooner: 0 }])).toBe(false);
+  expect(accepts([{ stage: 'prickOut', sooner: 0 }])).toBe(false);
+});

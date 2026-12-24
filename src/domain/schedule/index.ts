@@ -38,7 +38,6 @@ export {
   type MovableStage,
   type NextPlanOptions,
   nextPlan,
-  type Pin,
   type Plan,
   planForGap,
   planFrom,
