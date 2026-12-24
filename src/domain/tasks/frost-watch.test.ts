@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aPlanting,
+  firstEarlyPotato,
+  leek,
+  parsnip,
+  runnerBean,
+  tomato,
+} from '../schedule/test-crops';
+import type { Cover, Crop, New, Planting } from '../types';
+import { frostWatch } from './frost-watch';
+import { placePlantings } from './gather';
+import { aBed, aRow, forecast, namesOf, outlook, records } from './test-plot';
+import { frostWords } from './words';
+
+const today = '2027-05-12';
+const tonight = '2027-05-13';
+
+const planted = (crop: Crop, over: Partial<New<Planting>> = {}) =>
+  aRow({ ...aPlanting(crop, { bedId: '1', ...over }), id: over.cropId ?? crop.id });
+
+interface Night {
+  on?: string;
+  minC?: Record<string, number>;
+  hour?: number;
+  cover?: Cover;
+}
+
+function watch(plantings: Planting[], { on = today, minC, hour, cover = 'open' }: Night = {}) {
+  const cold = minC ?? { [tonight]: -1 };
+  const plot = records({ beds: [aBed('1', { cover }), aBed('2')], plantings });
+  const view = outlook({ today: on, weather: forecast(on, cold), hour });
+  const found = frostWatch(placePlantings(plot, view), view);
+  return found && { ...found, ...frostWords(found, namesOf(plot), on) };
+}
+
+const out = planted(tomato, { actual: { sowIndoors: '2027-03-22', plantOut: '2027-05-08' } });
+
+describe('which plants a frost would harm', () => {
+  it('names tender crops that are planted out', () => {
+    expect(watch([out])).toMatchObject({
+      when: 'tonight',
+      plants: [{ plantingId: 'tomato', bedId: '1', isHardeningOff: false }],
+      title: 'Frost tonight',
+      text: 'Down to about −1 °C. Cover the outdoor tomatoes in Bed 1 with fleece before dark.',
+    });
+  });
+
+  it('says nothing without tender plants out, or without a frost', () => {
+    const hardy = [
+      planted(leek, { actual: { sowIndoors: '2027-02-20', plantOut: '2027-05-08' } }),
+      planted(parsnip, { actual: { sowDirect: '2027-04-01' } }),
+    ];
+    const indoors = planted(tomato, { actual: { sowIndoors: '2027-03-22' } });
+    const planned = planted(runnerBean);
+    expect(watch([...hardy, indoors, planned])).toBeNull();
+    expect(watch([out], { minC: {} })).toBeNull();
+  });
+
+  it('says nothing when the weather is not known', () => {
+    const plot = records({ plantings: [out] });
+    const view = outlook({ today });
+    expect(frostWatch(placePlantings(plot, view), view)).toBeNull();
+  });
+
+  it('asks for plants that are hardening off to be brought in', () => {
+    const hardening = planted(tomato, {
+      actual: { sowIndoors: '2027-03-22', hardenOff: '2027-05-05' },
+    });
+    expect(watch([hardening])).toMatchObject({
+      plants: [{ isHardeningOff: true }],
+      text: 'Down to about −1 °C. Bring in the outdoor tomatoes that you are hardening off.',
+    });
+  });
+
+  it('leaves out seed and tubers that are not up yet', () => {
+    const beans = (sown: string) =>
+      planted(runnerBean, { methodId: 'direct-sow', actual: { sowDirect: sown } });
+    expect(watch([beans('2027-05-08')])).toBeNull();
+    expect(watch([beans('2027-05-01')])?.plants).toHaveLength(1);
+
+    const potatoes = (went: string) =>
+      planted(firstEarlyPotato, {
+        plan: {
+          plantOut: { from: went, to: went },
+          firstHarvest: { from: '2027-07-01', to: '2027-07-20' },
+        },
+        actual: { plantOut: went },
+      });
+    expect(watch([potatoes('2027-05-09')])).toBeNull();
+    expect(watch([potatoes('2027-04-10')])?.plants).toHaveLength(1);
+  });
+
+  it('knows how much a cover keeps off', () => {
+    const cold = (minC: number) => ({ minC: { [tonight]: minC }, cover: 'fleece' as const });
+    expect(watch([out], cold(1))).toBeNull();
+    expect(watch([out], cold(-1))?.plants).toHaveLength(1);
+  });
+
+  it('leaves out what was harvested long ago and never cleared', () => {
+    const night = { on: '2027-12-01', minC: { '2027-12-02': -4 } };
+    expect(watch([out], night)).toBeNull();
+    const autumn = { on: '2027-10-12', minC: { '2027-10-13': 1 } };
+    expect(watch([out], autumn)?.text).toBe(
+      'The air goes down to about 1 °C, and the ground gets colder. Pick what is ripe before dark, and cover the outdoor tomatoes in Bed 1.',
+    );
+    const cleared = { ...out, actual: { ...out.actual, clear: '2027-10-01' } };
+    expect(watch([cleared], autumn)).toBeNull();
+  });
+});
+
+describe('which night it warns of', () => {
+  it('puts tonight before a frost later in the week', () => {
+    const found = watch([out], { minC: { [tonight]: 1, '2027-05-15': -3 } });
+    expect(found).toMatchObject({ when: 'tonight', title: 'Ground frost tonight' });
+  });
+
+  it('gives notice of a later one', () => {
+    expect(watch([out], { minC: { '2027-05-14': -1 } })).toMatchObject({
+      when: 'later',
+      title: 'Frost tomorrow night',
+      text: 'Down to about −1 °C. Have fleece ready for the outdoor tomatoes in Bed 1.',
+    });
+    expect(watch([out], { minC: { '2027-05-17': -1 } })?.title).toBe(
+      'Frost on the night of Sun 16 May',
+    );
+  });
+
+  it('still warns in the small hours, and after dawn says what to look at', () => {
+    const cold = { minC: { [today]: -1 } };
+    expect(watch([out], { ...cold, hour: 2 })).toMatchObject({
+      when: 'tonight',
+      title: 'Frost tonight',
+    });
+    expect(watch([out], { ...cold, hour: 7 })).toMatchObject({
+      when: 'last-night',
+      title: 'Frost last night',
+      text: 'Down to about −1 °C. Check the outdoor tomatoes in Bed 1.',
+    });
+    expect(watch([out], { ...cold, hour: 10 })).toBeNull();
+  });
+
+  it('warns of the next night when both this morning and tonight are cold', () => {
+    const minC = { [today]: -1, [tonight]: -2 };
+    expect(watch([out], { minC, hour: 7 })).toMatchObject({
+      when: 'tonight',
+      title: 'Frost tonight',
+    });
+  });
+});
+
+describe('several crops', () => {
+  it('names each crop once, with its beds', () => {
+    const inPots = planted(runnerBean, {
+      methodId: 'indoor-sow',
+      actual: { sowIndoors: '2027-04-15', hardenOff: '2027-05-06' },
+    });
+    const second = { ...out, id: 'tomato-2', bedId: '2' };
+    expect(watch([out, second, inPots])?.text).toBe(
+      'Down to about −1 °C. Cover the outdoor tomatoes in Beds 1 and 2 with fleece before dark. Bring in the runner beans that you are hardening off.',
+    );
+  });
+});

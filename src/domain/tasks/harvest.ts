@@ -1,0 +1,37 @@
+/** How a crop is counted and written down when it is picked. */
+import { cropNoun } from '../schedule';
+import { canLiftAll } from '../schedule/crop';
+import type { Crop, Harvest } from '../types';
+
+/** Plants that stand this far apart give pieces that are big enough to count. */
+const BIG_PLANT_CM = 15;
+const ONE_A_PLANT = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'brassica', 'salad']);
+
+/**
+ * What it is counted in, for a crop that people count: 'leeks', 'pumpkins', or 'plants' where the
+ * name of the crop has no plural. Undefined for one that comes by the handful, the bowl or the trug.
+ */
+export function countedAs(crop: Crop): string | undefined {
+  const { glyph, harvest, spacing, methods } = crop;
+  if (glyph === 'sweetcorn') return 'cobs';
+  const isWholeSquash = glyph === 'cucurbit' && harvest.style !== 'pick-over';
+  const isHead =
+    ONE_A_PLANT.has(glyph) &&
+    canLiftAll(crop) &&
+    harvest.style !== 'store' &&
+    spacing.inRowCm >= BIG_PLANT_CM &&
+    !methods.some((method) => method.id === 'tubers');
+  if (!isHead && !isWholeSquash) return undefined;
+  const noun = cropNoun(crop);
+  return noun.endsWith('s') && !noun.includes(' and ') ? noun : 'plants';
+}
+
+/** What to start from when a harvest is written down: the same as last time, or a fair guess. */
+export function usualAmount(
+  crop: Crop,
+  earlier: readonly Pick<Harvest, 'date' | 'quantity'>[],
+): Harvest['quantity'] {
+  const [latest] = [...earlier].sort((a, b) => b.date.localeCompare(a.date));
+  if (latest) return latest.quantity;
+  return countedAs(crop) ? { kind: 'count', n: 1 } : { kind: 'rough', size: 'bowl' };
+}

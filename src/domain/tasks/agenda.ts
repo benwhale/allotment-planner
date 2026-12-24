@@ -1,0 +1,167 @@
+/** Which jobs to show today, under which heading, in which order, and how many of them at first. */
+import { addDays, daysBetween } from '../dates';
+import { earlier, later } from '../schedule/anchors';
+import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
+import { type PlotNames, titleWith } from './names';
+
+/** What starts within this many days is on its way. */
+const SOON_DAYS = 7;
+/** A handful of jobs that matter, and never the hundred of a whole month (docs/01 §3). */
+const SHORT_LIST = 7;
+
+/** One row of the list. */
+export interface Job {
+  /** The key of the first of its tasks. */
+  id: string;
+  /** More than one when the same is to be done in several places. One tick does for them all. */
+  tasks: readonly [Task, ...Task[]];
+  /** From the day the first of them can start to the day the first of them runs out. */
+  window: DateWindow;
+}
+
+export interface JobLists {
+  /** Their time has passed. The least late come first, because they can still be put right. */
+  overdue: Job[];
+  /** To be done from now on. What runs out soonest comes first. */
+  today: Job[];
+  /** What has to wait, then what starts this week. */
+  week: Job[];
+}
+
+export interface Agenda extends JobLists {
+  /** What is ready to pick, cut or lift. Each has a row, because each is logged on its own. */
+  harvest: Task[];
+  /** The first thing to come and the day it starts, for a day with nothing to do. */
+  next: { task: Task; from: ISODate } | null;
+}
+
+type List = keyof JobLists | 'harvest' | 'later';
+
+/** A job with the day it can start, or on which the user wants to hear of it again. */
+interface Dated {
+  task: Task;
+  from: ISODate;
+  to: ISODate;
+}
+
+const byStart = (a: Dated, b: Dated) => a.from.localeCompare(b.from);
+const byEnd = (a: Dated, b: Dated) => a.to.localeCompare(b.to);
+
+/** Sorts out all the jobs, leaving out the ones that the user has ticked off or turned down. */
+export function agenda(
+  tasks: readonly Task[],
+  states: readonly TaskState[],
+  today: ISODate,
+  names: PlotNames,
+): Agenda {
+  const decided = latestDecisions(states);
+  const lists: Record<List, Dated[]> = { overdue: [], today: [], week: [], harvest: [], later: [] };
+  for (const task of tasks) {
+    const { state, until = '' } = decided.get(task.key) ?? {};
+    if (state === 'done' || state === 'dismissed') continue;
+    const { from, to } = task.window;
+    const dated = { task, from: later(until, from), to };
+    const list = listFor(dated, today);
+    if (list) lists[list].push(dated);
+  }
+  const urgency = ({ task }: Dated) => pickingOrder(names.crop(task));
+  const [next] = [...lists.week, ...lists.later]
+    .filter(({ task, from }) => from > today && task.kind !== 'wait')
+    .sort(byStart);
+  return {
+    overdue: together(lists.overdue.sort(byEnd).reverse(), names),
+    today: together(lists.today.sort(byEnd), names),
+    week: together(lists.week.sort(byStart), names),
+    harvest: lists.harvest
+      .sort((a, b) => urgency(a) - urgency(b) || byEnd(a, b))
+      .map(({ task }) => task),
+    next: next ? { task: next.task, from: next.from } : null,
+  };
+}
+
+function latestDecisions(states: readonly TaskState[]): Map<string, TaskState> {
+  const latest = new Map<string, TaskState>();
+  for (const state of states) {
+    const known = latest.get(state.taskKey);
+    if (!known || state.updatedAt >= known.updatedAt) latest.set(state.taskKey, state);
+  }
+  return latest;
+}
+
+function listFor({ task, from, to }: Dated, today: ISODate): List | null {
+  if (from > addDays(today, SOON_DAYS)) return 'later';
+  if (from > today || task.kind === 'wait') return 'week';
+  if (task.kind !== 'harvest') return to < today ? 'overdue' : 'today';
+  if (to >= today) return 'harvest';
+  // What is past its season has been eaten or is past eating. What is left is to clear the ground.
+  // That is a job of its own, except for crops that are cleared by lifting the last of them.
+  const isLast = task.action && 'stage' in task.action && task.action.stage === 'lastHarvest';
+  return isLast ? 'overdue' : null;
+}
+
+/** Pickings that are missed are lost, and slow the plants down. Leeks and roots stand and wait. */
+const PICKING_ORDER: readonly Crop['harvest']['style'][] = [
+  'pick-over',
+  'cut-and-come-again',
+  'once',
+  'store',
+  'stand',
+];
+
+const pickingOrder = (crop: Crop | undefined): number =>
+  crop ? PICKING_ORDER.indexOf(crop.harvest.style) : PICKING_ORDER.length;
+
+/** Makes one row of the jobs that are alike, in the place of the first of them. */
+function together(dated: readonly Dated[], names: PlotNames): Job[] {
+  const groups = new Map<string, [Dated, ...Dated[]]>();
+  for (const one of dated) {
+    const kind = likeness(one.task, names);
+    const group = groups.get(kind);
+    if (group) group.push(one);
+    else groups.set(kind, [one]);
+  }
+  return [...groups.values()].map(([first, ...others]) => ({
+    id: first.task.key,
+    tasks: [first.task, ...others.map((other) => other.task)],
+    window: {
+      from: others.reduce((from, other) => earlier(from, other.from), first.from),
+      to: others.reduce((to, other) => earlier(to, other.to), first.to),
+    },
+  }));
+}
+
+/** The same for jobs that read as one: covering two beds, or thinning the fruit of two trees. */
+function likeness(task: Task, names: PlotNames): string {
+  if (task.kind === 'custom') return task.key;
+  if (task.kind === 'condition') return `${task.kind}: ${titleWith('…', task, names)}`;
+  return `${task.kind} ${task.treeId ? 'trees' : names.crop(task)?.id}: ${task.title}`;
+}
+
+/** The first few jobs, and how many more there are. */
+export function shortList(
+  { overdue, today, week }: JobLists,
+  limit = SHORT_LIST,
+): JobLists & { more: number } {
+  const all = overdue.length + today.length + week.length;
+  // A button for one more job would take up as much room as the job.
+  if (all <= limit + 1) return { overdue, today, week, more: 0 };
+  // However much is late, what can be done today is not pushed out by it.
+  const late = overdue.slice(0, Math.max(limit - today.length, Math.ceil(limit / 2)));
+  const now = today.slice(0, limit - late.length);
+  const soon = week.slice(0, limit - late.length - now.length);
+  return { overdue: late, today: now, week: soon, more: all - limit };
+}
+
+/** The days that a job can be put off to, soonest first. */
+export function laterDays(today: ISODate): { label: string; until: ISODate }[] {
+  const tomorrow = addDays(today, 1);
+  // 3 January 2026 was a Saturday.
+  const toSaturday = ((-daysBetween('2026-01-03', today) % 7) + 7) % 7;
+  const saturday = addDays(today, toSaturday);
+  return [
+    { label: 'Tomorrow', until: tomorrow },
+    ...(saturday > tomorrow ? [{ label: 'On Saturday', until: saturday }] : []),
+    { label: 'In a week', until: addDays(today, 7) },
+    { label: 'In two weeks', until: addDays(today, 14) },
+  ];
+}
