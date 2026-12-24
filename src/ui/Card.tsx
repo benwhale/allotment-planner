@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
+import { type Swipe, Swipeable } from './Swipeable';
 
 /**
  * A group on a screen. It starts under an ink rule with its heading, and has no box, no fill and
@@ -53,10 +54,12 @@ export interface ListRowProps {
    */
   aside?: ReactNode;
   onSelect?: () => void;
+  /** Shortcuts for a thumb. Whatever they do needs a button as well. */
+  swipe?: Swipe;
 }
 
 /** At least 56 px tall. The whole row is the target when it can be tapped. */
-export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect }: ListRowProps) {
+export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect, swipe }: ListRowProps) {
   const body = (
     <>
       {Icon && <Icon aria-hidden className="size-6 shrink-0" />}
@@ -66,8 +69,8 @@ export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect }: Li
       </span>
     </>
   );
-  return (
-    <li className="flex min-h-14 items-center gap-3">
+  const row = (
+    <>
       {/* A tick box has room round it already. */}
       {lead && <span className="-mr-2 shrink-0">{lead}</span>}
       {onSelect ? (
@@ -85,6 +88,14 @@ export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect }: Li
           {aside}
         </>
       )}
-    </li>
+    </>
   );
+  if (swipe) {
+    return (
+      <li>
+        <Swipeable {...swipe}>{row}</Swipeable>
+      </li>
+    );
+  }
+  return <li className="flex min-h-14 items-center gap-3">{row}</li>;
 }

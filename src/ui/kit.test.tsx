@@ -8,6 +8,7 @@ import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
 import { DateDots, stackDots } from './DateDots';
 import { Stepper, SwitchRow } from './Fields';
+import { HarvestAmount } from './HarvestAmount';
 import * as icons from './icons';
 import { Notice } from './Notice';
 import { Stamp } from './Stamp';
@@ -119,6 +120,120 @@ describe('a row led by a tick box', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sow broad beans' }));
     expect(open).toHaveBeenCalledOnce();
     expect(tick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a row that can be swiped', () => {
+  function setUp() {
+    const did = { done: vi.fn(), later: vi.fn(), open: vi.fn() };
+    render(
+      <List>
+        <ListRow
+          title="Sow radishes"
+          onSelect={did.open}
+          swipe={{
+            right: { label: 'Done', icon: icons.LogIcon, run: did.done },
+            left: { label: 'Later', icon: icons.TodayIcon, run: did.later },
+          }}
+        />
+      </List>,
+    );
+    const row = screen.getByRole('button', { name: 'Sow radishes' });
+    const at = (x: number, y: number, pointerType = 'touch') => ({
+      clientX: x,
+      clientY: y,
+      pointerType,
+      isPrimary: true,
+    });
+    return {
+      ...did,
+      row,
+      /** A finger that goes down, moves and is lifted, with the click that some browsers add. */
+      drag(from: [number, number], to: [number, number], pointerType?: string) {
+        const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+        fireEvent.pointerDown(row, at(...from, pointerType));
+        for (const part of [0.1, 0.5, 1]) {
+          const [x, y] = [from[0] + dx * part, from[1] + dy * part];
+          fireEvent.pointerMove(row, at(x, y, pointerType));
+        }
+        fireEvent.pointerUp(row, at(...to, pointerType));
+        fireEvent.click(row);
+      },
+    };
+  }
+
+  it('acts when it is pulled all the way, and does not open as well', () => {
+    const { drag, done, later, open } = setUp();
+    drag([100, 200], [260, 210]);
+    expect(done).toHaveBeenCalledOnce();
+    expect(later).not.toHaveBeenCalled();
+    drag([300, 200], [120, 195]);
+    expect(later).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('names what letting go would do, once the row is on its way', () => {
+    const { row } = setUp();
+    const at = { clientY: 200, pointerType: 'touch', isPrimary: true };
+    fireEvent.pointerDown(row, { ...at, clientX: 100 });
+    expect(screen.queryByText('Done')).toBeNull();
+    fireEvent.pointerMove(row, { ...at, clientX: 150 });
+    expect(screen.getByText('Done')).toBeTruthy();
+  });
+
+  it('goes back when it is let go half-way', () => {
+    const { drag, done, open, row } = setUp();
+    drag([100, 200], [180, 200]);
+    expect(done).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.pointerDown(row, { clientX: 100, clientY: 200, pointerType: 'touch' });
+    fireEvent.pointerUp(row);
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('lets the page scroll, and leaves the edges of the screen to the phone', () => {
+    const { drag, done, later } = setUp();
+    drag([100, 200], [260, 420]);
+    drag([10, 200], [260, 200]);
+    drag([window.innerWidth - 10, 200], [500, 200]);
+    drag([100, 200], [260, 200], 'mouse');
+    expect(done).not.toHaveBeenCalled();
+    expect(later).not.toHaveBeenCalled();
+  });
+});
+
+describe('harvest amounts', () => {
+  const bowl = { kind: 'rough', size: 'bowl' } as const;
+
+  it('takes a rough size in one tap, and a number or a weight on request', () => {
+    const change = vi.fn();
+    render(<HarvestAmount value={bowl} onChange={change} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Trug' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'rough', size: 'trug' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Count or weigh it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More: Weight' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'g', g: 50 });
+  });
+
+  it('asks first how many, for a crop that comes in pieces', () => {
+    const change = vi.fn();
+    render(<HarvestAmount counted="leeks" value={{ kind: 'count', n: 4 }} onChange={change} />);
+    const four = screen.getByRole('radio', { name: '4' }) as HTMLInputElement;
+    expect(screen.getByRole('group', { name: 'How many leeks' })).toBeTruthy();
+    expect(four.checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: '6' }));
+    expect(change).toHaveBeenLastCalledWith({ kind: 'count', n: 6 });
+    expect(screen.queryByRole('radio', { name: 'Bowl' })).toBeNull();
+  });
+
+  it('opens on the way it was measured', () => {
+    render(<HarvestAmount counted="leeks" value={{ kind: 'g', g: 750 }} onChange={vi.fn()} />);
+    expect(screen.getByLabelText<HTMLInputElement>(/Weight/, { selector: 'input' }).value).toBe(
+      '750',
+    );
   });
 });
 

@@ -57,7 +57,8 @@ export function SegmentedControl<T extends string>({
               checked={o.value === value}
               onChange={() => onChange(o.value)}
             />
-            {o.label}
+            {/* With the padding, a single figure still makes a target of 48 px. */}
+            <span className="min-w-6 text-center">{o.label}</span>
           </label>
         ))}
       </div>

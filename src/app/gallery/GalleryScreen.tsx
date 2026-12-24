@@ -1,5 +1,6 @@
-import { CircleHelp, Leaf, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleHelp, Clock, Leaf, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import type { Harvest } from '../../domain/types';
 import { type Conditions, conditionLabels } from '../../domain/weather';
 import { BalanceBars } from '../../ui/BalanceBars';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
@@ -10,6 +11,7 @@ import { DateDots } from '../../ui/DateDots';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Loading } from '../../ui/EmptyState';
 import { SearchField, SelectField, Stepper, SwitchRow, TextField } from '../../ui/Fields';
+import { HarvestAmount } from '../../ui/HarvestAmount';
 import {
   ConditionIcon,
   FrostIcon,
@@ -137,6 +139,8 @@ function Specimens() {
   const [text, setText] = useState('');
   const [bed, setBed] = useState('a');
   const [sown, setSown] = useState(false);
+  const [picked, setPicked] = useState<Harvest['quantity']>({ kind: 'rough', size: 'bowl' });
+  const [lifted, setLifted] = useState<Harvest['quantity']>({ kind: 'count', n: 3 });
   return (
     <>
       <Specimen name="Type">
@@ -302,6 +306,10 @@ function Specimens() {
         <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
         <Stepper label="Rows" min={1} max={9} value={rows} onChange={setRows} />
       </Specimen>
+      <Specimen name="Harvest amount">
+        <HarvestAmount value={picked} onChange={setPicked} />
+        <HarvestAmount counted="leeks" value={lifted} onChange={setLifted} />
+      </Specimen>
       <Specimen name="Fields">
         <TextField label="Name" hint="What you call it" defaultValue="Bean bed" />
         <TextField label="Length" error="Type a number" defaultValue="long" />
@@ -337,8 +345,16 @@ function Specimens() {
             <ListRow
               lead={<TickBox label="Done: sow radishes" checked={sown} onChange={setSown} />}
               title="Sow radishes"
-              detail="Ticking it does not open the row"
+              detail="Ticking it does not open the row. Swipe it to tick it off or put it off."
               onSelect={() => showToast({ title: 'Row pressed' })}
+              swipe={{
+                right: { label: 'Done', icon: LogIcon, run: () => setSown(true) },
+                left: {
+                  label: 'Later',
+                  icon: Clock,
+                  run: () => showToast({ title: 'Put off until tomorrow' }),
+                },
+              }}
             />
           </List>
         </Card>
