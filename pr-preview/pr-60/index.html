@@ -24,10 +24,18 @@
       document.documentElement.dataset.theme = theme;
     </script>
     <title>Allotment Planner</title>
-    <script type="module" crossorigin src="./assets/index-CRoOVw09.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C9c2d-MX.css">
+    <script type="module" crossorigin src="./assets/index-DdRFglZx.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BpPbtvnP.css">
   </head>
   <body>
+    <!-- iOS blurs the top of the page, under the status bar, unless something with a background is
+         fixed there that is as wide as the page and more than 10 px high. This is. It paints nothing
+         itself, because its background only shows through its text, and it has none. -->
+    <div
+      class="pointer-events-none fixed inset-x-0 top-0 z-80 h-3 bg-ground bg-clip-text"
+      aria-hidden="true"
+      data-status-bar
+    ></div>
     <div id="root"></div>
   </body>
 </html>
