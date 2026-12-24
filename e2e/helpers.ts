@@ -20,3 +20,14 @@ export async function showExamples(page: Page): Promise<void> {
   await Promise.all([page.waitForEvent('load'), example.click()]);
   await expect(example).toBeChecked();
 }
+
+/** What the page is too wide for, or too small to tap. Links inside a sentence are let off. */
+export const misfits = (page: Page) =>
+  page.evaluate(() => {
+    const small = [...document.querySelectorAll('button, a[href], input, select')]
+      .filter((el) => el.checkVisibility() && !el.closest('p'))
+      .map((el) => ({ el, box: (el.closest('label') ?? el).getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && (box.height < 47.5 || box.width < 44))
+      .map(({ el, box }) => `${el.outerHTML.slice(0, 80)} ${box.width}×${box.height}`);
+    return { width: document.documentElement.scrollWidth, small };
+  });
