@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { bounds, pivot, translate } from '@/domain/geometry';
-import type { Plot } from '@/domain/types';
+import type { Plot, Surface } from '@/domain/types';
 import { type MapLayout, MapPicture, useMapStore } from '@/map';
 import type { Kind } from '../model/kinds';
 
@@ -10,7 +10,15 @@ const SIZE_PX = 56;
 
 const unsaved = { id: 'picture', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0 };
 
-/** One thing on a plot of its own, with the ground that the real one has. */
+/** The ground that the real plot has, unless the thing would not show on it. */
+function groundFor({ kind, fields }: Pick<Kind, 'kind' | 'fields'>, { ground }: Plot): Surface {
+  const own = kind === 'area' && 'surface' in fields ? fields.surface : undefined;
+  const surface = kind === 'area' && 'kind' in fields && fields.kind === 'grass' ? 'grass' : own;
+  if (surface !== ground) return ground;
+  return ground === 'soil' ? 'grass' : 'soil';
+}
+
+/** One thing on a plot of its own. */
 function pictured({ kind, shape, fields }: Kind, plot: Plot): MapLayout {
   const { w, h } = bounds(shape);
   const side = Math.round(Math.max(w, h) * (1 + MARGIN * 2));
@@ -18,7 +26,13 @@ function pictured({ kind, shape, fields }: Kind, plot: Plot): MapLayout {
   const own = translate(shape, Math.round(side / 2 - x), Math.round(side / 2 - y));
   const row = { ...unsaved, plotId: plot.id, name: '', shape: own, z: 0 };
   const layout: MapLayout = {
-    plot: { ...plot, widthCm: side, heightCm: side, boundary: undefined },
+    plot: {
+      ...plot,
+      widthCm: side,
+      heightCm: side,
+      boundary: undefined,
+      ground: groundFor({ kind, fields }, plot),
+    },
     areas: [],
     beds: [],
     trees: [],

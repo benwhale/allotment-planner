@@ -67,7 +67,7 @@ export const groundOf = (layout: MapLayout): Ground => ({
   plot: { w: layout.plot.widthCm, h: layout.plot.heightCm },
   taken: thingsOn(layout)
     .filter(isSolid)
-    .map(({ shape }) => bounds(shape)),
+    .map(({ shape }) => shape),
 });
 
 /** Everything that a thing can be lined up with, the edges of the plot included. */

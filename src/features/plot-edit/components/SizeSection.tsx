@@ -141,7 +141,8 @@ const ways = [
 /** Shown while the sheet is at its lowest, so that the map stays in view. */
 export function NudgePeek({ target }: SheetProps) {
   const found = useThing(target);
-  if (!found) return null;
+  const isRepeating = useEdits((s) => s.copies.length > 0);
+  if (!found || isRepeating) return null;
   const { thing, layout } = found;
   if (thing.record.locked) return <p className="text-small">Locked in its place.</p>;
   return <Nudges thing={thing} layout={layout} />;

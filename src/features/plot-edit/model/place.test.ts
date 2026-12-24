@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { bounds, pivot } from '@/domain/geometry';
-import type { Circle, Rect } from '@/domain/types';
+import type { Circle, Polygon, Rect, Shape } from '@/domain/types';
 import { type Ground, placedBeside, placedNear } from './place';
 
 const plot = { w: 1500, h: 800 };
 const bed = (x: number, y: number, w = 300, h = 120): Rect => ({ type: 'rect', x, y, w, h });
-const ground = (...taken: Rect[]): Ground => ({ plot, taken: taken.map(bounds) });
+const ground = (...taken: Shape[]): Ground => ({ plot, taken });
 const fresh = bed(-150, -60);
 
 describe('something new', () => {
@@ -29,6 +29,26 @@ describe('something new', () => {
     expect(there).toEqual(bed(550, 660));
   });
 
+  it('has room in the corner of an L, and beside a bed that is turned', () => {
+    const ell: Polygon = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [1000, 0],
+        [1000, 200],
+        [200, 200],
+        [200, 800],
+        [0, 800],
+      ],
+    };
+    expect(placedNear(fresh, { x: 600, y: 400 }, ground(ell))).toEqual(bed(450, 340));
+    const slanted = ground({ ...bed(550, 340), rotationDeg: 45 });
+    // Inside the box round that bed, but 53 away from the bed itself.
+    expect(placedNear(bed(-20, -20, 40, 40), { x: 800, y: 300 }, slanted)).toEqual(
+      bed(780, 280, 40, 40),
+    );
+  });
+
   it('lies on top of the others when the plot is full, but never off it', () => {
     const full = ground(bed(0, 0, 1500, 800));
     expect(placedNear(fresh, { x: 700, y: 400 }, full)).toEqual(bed(550, 340));
@@ -49,6 +69,9 @@ describe('a copy', () => {
   it('goes to another side when that one is taken or off the plot', () => {
     const taken = ground(bed(100, 100), bed(440, 100));
     expect(placedBeside(bed(100, 100), taken, 0)).toEqual(bed(100, 260));
+    // Rather below with a path all round than squeezed in on the right.
+    const tight = ground(bed(100, 100), bed(740, 100));
+    expect(placedBeside(bed(100, 100), tight, 0)).toEqual(bed(100, 260));
     const atTheEdge = bed(1200, 680);
     expect(placedBeside(atTheEdge, ground(atTheEdge), 0)).toEqual(bed(860, 680));
   });

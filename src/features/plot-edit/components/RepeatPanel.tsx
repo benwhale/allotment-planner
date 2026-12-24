@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import type { SheetProps } from '@/app/extensions';
 import { useSetting } from '@/db';
-import { boundsOfPoints, outline } from '@/domain/geometry';
 import { plural } from '@/domain/reasons';
-import type { Shape } from '@/domain/types';
 import { useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
 import { Stepper } from '@/ui/Fields';
@@ -49,7 +47,9 @@ function Repeat({
     () => copiesOf(shape, { across, down, gapAcross, gapDown }, plot, turn),
     [shape, across, down, gapAcross, gapDown, plot, turn],
   );
-  usePreview(shape, copies);
+  // The map draws them, and keeps all of them in view.
+  useEffect(() => useEdits.setState({ copies }), [copies]);
+  useEffect(() => () => useEdits.setState({ copies: [] }), []);
   const covered = copies.filter((copy) => !isFree(copy, ground)).length;
   const isBed = thing.target.kind === 'bed';
 
@@ -94,14 +94,4 @@ function Repeat({
       </Button>
     </div>
   );
-}
-
-/** Draws the copies on the map, and keeps all of them in view. */
-function usePreview(shape: Shape, copies: readonly Shape[]): void {
-  useEffect(() => {
-    useEdits.setState({ copies });
-    const box = boundsOfPoints([shape, ...copies].flatMap(outline));
-    useMapStore.getState().reveal({ type: 'rect', ...box });
-  }, [shape, copies]);
-  useEffect(() => () => useEdits.setState({ copies: [] }), []);
 }

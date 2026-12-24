@@ -22,10 +22,7 @@ export function MapPicture({
   turn?: MapTurn;
 }) {
   const plotClip = useId();
-  const nodes = useMemo(
-    () => buildScene({ layout, date: '' }).nodes.filter(isPictured),
-    [layout],
-  );
+  const nodes = useMemo(() => buildScene({ layout, date: '' }).nodes.filter(isPictured), [layout]);
   const { widthCm, heightCm } = layout.plot;
   const [w, h] = turn === 90 || turn === 270 ? [heightCm, widthCm] : [widthCm, heightCm];
   return (

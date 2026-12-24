@@ -30,6 +30,7 @@ export function ObjectSheet() {
   const actionId = params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const allSections = useExtensions('sheetSections');
+  const allActions = useExtensions('sheetActions');
 
   // An address left over from something deleted.
   const isGone = target !== null && record === null;
@@ -48,11 +49,13 @@ export function ObjectSheet() {
     sizeBefore.current = null;
     setSize('peek');
   }, [mode]);
-  // Choices need room. Afterwards the sheet goes back to the height it had.
+  // Choices need room, and so does the map when they show on it. Afterwards the sheet goes back to
+  // the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
       sizeBefore.current = size === 'full' ? 'full' : 'half';
-      setSize(sizeBefore.current);
+      const action = allActions.find((a) => a.id === actionId);
+      setSize(action?.showsOnMap ? 'half' : sizeBefore.current);
     } else {
       if (sizeBefore.current && target) setSize(sizeBefore.current);
       sizeBefore.current = null;
@@ -122,6 +125,7 @@ export function ObjectSheet() {
           {...shown}
           onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
           onCloseAction={() => closeAction(shown.historyKey, shown.target)}
+          onShowMap={() => setSize('peek')}
         />
       )}
     </BottomSheet>
@@ -144,7 +148,12 @@ function SheetBody({
   historyKey,
   onOpenAction,
   onCloseAction,
-}: Shown & { onOpenAction: (id: string) => void; onCloseAction: () => void }) {
+  onShowMap,
+}: Shown & {
+  onOpenAction: (id: string) => void;
+  onCloseAction: () => void;
+  onShowMap: () => void;
+}) {
   const mode = useMapStore((s) => s.mode);
   const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record, mode);
   const sections = useExtensions('sheetSections').filter(isMeant);
@@ -164,6 +173,12 @@ function SheetBody({
     const button = body.current?.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
     button?.focus({ preventScroll: true });
   }, [actionId]);
+
+  const press = async (action: SheetAction) => {
+    if (!action.run) return onOpenAction(action.id);
+    await runAction(action, target, today);
+    if (action.showsOnMap) onShowMap();
+  };
 
   // The address may name an action that is not offered here, or that its own save has ruled out.
   const lostIn = actionId !== null && !chosen?.Component ? historyKey : null;
@@ -199,13 +214,7 @@ function SheetBody({
       {actions.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3">
           {actions.map((action) => (
-            <ActionButton
-              key={action.id}
-              action={action}
-              onPress={() =>
-                action.run ? void runAction(action, target, today) : onOpenAction(action.id)
-              }
-            />
+            <ActionButton key={action.id} action={action} onPress={() => void press(action)} />
           ))}
         </div>
       )}
