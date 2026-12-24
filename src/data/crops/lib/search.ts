@@ -165,6 +165,27 @@ function isNamedIn(crop: Crop, typed: readonly string[]): boolean {
   );
 }
 
+/**
+ * What was typed beside the crop's whole name: 'Purple Haze' in 'carrot purple haze'. It is the name
+ * of a variety that the library does not know. Undefined when there is none.
+ */
+export function varietyIn(query: string, crop: Crop): string | undefined {
+  const words = query.trim().split(/\s+/);
+  if (!isNamedIn(crop, words.map(normalise))) return undefined;
+  const own = new Set(
+    [crop.name, ...crop.aliases].flatMap((name) => normalise(name).split(' ')).map(singular),
+  );
+  const others = words.filter((word) => {
+    const plain = normalise(word);
+    return plain && !own.has(singular(plain)) && !PACKAGING.has(plain);
+  });
+  return others.length > 0 ? asName(others.join(' ')) : undefined;
+}
+
+/** As it is on the packet: 'purple haze' becomes 'Purple Haze'. Capitals that were typed stay. */
+export const asName = (typed: string): string =>
+  typed === typed.toLowerCase() ? typed.replace(/(^|\s)\S/g, (c) => c.toUpperCase()) : typed;
+
 function find(crops: readonly Crop[], query: string, compare: Compare): CropMatch[] {
   const matches = crops.flatMap((crop) => {
     // A crop's own name beats its other names, which beat its varieties and its Latin name.

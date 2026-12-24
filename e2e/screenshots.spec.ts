@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import { showExamples } from './helpers';
 
+/** Starts Edit layout with this chosen, and waits for the map to come close to it. */
+const edit = async (page: Page, name: RegExp) => {
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await page.getByRole('button', { name }).press('Enter');
+  await page.waitForTimeout(400);
+};
 const openBed = async (page: Page, name: RegExp) => {
   await page.getByRole('button', { name }).press('Enter');
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -9,6 +15,26 @@ const openBed = async (page: Page, name: RegExp) => {
 const choose = async (page: Page, name: string | RegExp) => {
   await page.getByRole('dialog').getByRole('button', { name }).click();
   await page.waitForTimeout(400);
+};
+
+/** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
+const showSeeds = (part: 'box' | 'sow' | 'replace') => async (page: Page) => {
+  const year = new Date().getFullYear();
+  for (const [crop, variety, age, left] of [
+    ['leek', 'Musselburgh', 0, 'Most'],
+    ['beetroot', 'Boltardy', 2, 'Full'],
+    ['carrot', 'Nantes 2', 3, 'Some'],
+    ['parsnip', 'Gladiator', 2, 'Most'],
+    ['purple-sprouting-broccoli', 'Claret', 1, 'Some'],
+  ] as const) {
+    await page.goto(`./#/seeds/new?crop=${crop}&variety=${variety}`);
+    await page.getByRole('button', { name: `${year - age}`, exact: true }).click();
+    await page.getByText(left, { exact: true }).click();
+    await page.getByRole('button', { name: 'Add to the box' }).click();
+    await page.getByLabel('Dismiss').click();
+  }
+  await page.goto(`./#/plan/seeds?show=${part}`);
+  await expect(page.getByRole('listitem').first()).toBeVisible();
 };
 
 interface Picture {
@@ -48,6 +74,32 @@ const screens: Picture[] = [
     steps: async (page) => {
       for (const name of ['Mode', 'Add']) await page.getByRole('button', { name }).last().click();
       await page.waitForTimeout(400);
+    },
+  },
+  { name: 'edit', path: './#/plot', steps: (page) => edit(page, /^Bed 5\b/) },
+  { name: 'edit-tree', path: './#/plot', steps: (page) => edit(page, /^Apple tree\b/) },
+  {
+    name: 'edit-numbers',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      await page.getByRole('button', { name: 'Show more' }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // In the hand: the guides, and the label beside the finger.
+    name: 'edit-drag',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      const box = await page.getByRole('button', { name: /^Bed 5\b/ }).boundingBox();
+      if (!box) return;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 9, y + 9);
+      await page.mouse.move(x + 30, y + 24, { steps: 6 });
     },
   },
   {
@@ -109,6 +161,10 @@ const screens: Picture[] = [
     },
   },
   { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },
+  { name: 'seeds-box', path: './#/plan/seeds', steps: showSeeds('box') },
+  { name: 'seeds-sow', path: './#/plan/seeds', steps: showSeeds('sow') },
+  { name: 'seeds-replace', path: './#/plan/seeds', steps: showSeeds('replace') },
+  { name: 'seeds-new', path: './#/seeds/new?crop=onion' },
   { name: 'problem', path: './#/problems/clubroot', fullPage: true },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },

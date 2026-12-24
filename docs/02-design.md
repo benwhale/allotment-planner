@@ -21,7 +21,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/seeds`, `#/settings`. `#/crops` leads to `#/plan/crops`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -38,17 +38,18 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 
 ### 3.2 Edit mode
 
-Entered from an "Edit layout" button. The title bar turns to ink and says "Edit layout", a grid appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
+Entered from the "Edit layout" button in the title bar, or from "Move or resize" in the sheet and the long-press menu of the thing that is in the wrong place. The title bar turns to ink and says "Edit layout", a grid of one metre appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
 
-- Select first, then drag. Dragging an unselected object pans the map.
-- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
-- Snapping: 10 cm grid (5 cm when zoomed in), neighbour edges and centres, the plot boundary, and equal gaps between beds. Guide lines show while snapping. Rotation snaps to 15° with a strong detent at 0° and 90°.
-- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape.
+- Select first, then drag. Dragging an unselected object pans the map. A path or grass lies under everything else, so a tap selects it only when nothing is selected, and a drag that starts on a bed standing on it pans.
+- **The map comes closer by itself** when something small is selected, until its handles stand on its corners with room for a thumb between them. From further off they stand 96 px apart, on a dashed frame around it. It stays there from one thing to the next, and "Done" brings the whole plot back. Once someone moves the map themselves it stays as they left it, because whoever zooms out to carry a bed further has a reason. What an arrow, a number or Undo moves stays in view too. While a finger holds something, nothing but that finger moves the map, which goes along when it reaches the edge. A handle can stand near the edge itself, so the finger also has to be well further out than where it took hold.
+- Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box, on the side that is seen at the top. A live label floats above the finger: the size ("1.2 × 3 m"), the angle, or the place ("2.4 m from the left").
+- Snapping: neighbour edges and centres, the plot boundary, equal gaps along a row, and the size or angle of a neighbour of the same kind, within 8 px and never more than 15 cm. Otherwise a 10 cm grid (5 cm when zoomed in). Guides are solid lines, unlike the string line round what is selected, and equal gaps show their length. Rotation snaps to 15° with a strong detent at 0° and 90°.
+- **Numeric entry** for position, width, length and rotation in the sheet. People measure beds with a tape. A number counts once it is typed to its end, and not when another app comes in front halfway. One that is longer than the plot is read as centimetres, so 282 is 2.82 m. "Across", "down", "left" and "top" are always as seen on the screen, whichever way the plot lies.
 - Add palette: bed (rectangle, L-shape, polygon, circle), path, tree, hedge, and structures (§3.4). New objects appear in the centre of the view.
 - Duplicate, "repeat as grid" (for runs of identical beds), lock, delete.
-- Undo and redo buttons are always visible; history persists for at least 50 steps. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog.
-- Every gesture has a button equivalent (nudge arrows, rotate 90°, zoom).
-- Objects marked `needsConfirm` in the starter layout show a small "Check me" dot until the user edits or confirms them.
+- Undo and redo buttons are always visible; history persists for at least 50 steps. Presses of an arrow or a stepper that follow each other within about half a second are one step. Deleting shows an "Undo" toast for 6 seconds instead of a confirmation dialog. So does making a bed too small for what grows in it: "1 crop no longer fits in Bed 8", or "1 crop has less room in Bed 8".
+- Every gesture has a button equivalent. The arrows (10 cm a press) and the quarter turn are at the sheet's lowest height, in reach of the thumb that holds the phone, and the arrow keys do the same.
+- Objects marked `needsConfirm` in the starter layout show a small "Check me" mark, a yellow square with a question mark, until the user edits or confirms them.
 
 ### 3.3 Layers and time
 
@@ -156,24 +157,24 @@ The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and S
 
 **Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
 
-1. **In the box: what do I have?** Every packet, grouped by crop: the variety, the year on the packet, how much is left (Full, Most, Some or Empty) and its state in words: Good, Use this year, Test first or Replace. Tapping a packet opens its sheet, which gives the reason for the state and the actions Sow from this, Change amount, Edit and Remove.
-2. **Sow now: what could I sow from it?** Packets with seed left, sorted by when they can be sown on this plot: "Sow now" (with "indoors" or "direct" and the closing date, "until about 20 Mar"), "In the next four weeks", "Later this year" and "Too late this year". Each row says whether the plan already uses the packet ("In plan: Bed 4, about 12 Mar") or not ("Not in the plan"), and "Plan it" asks for the bed and opens the planting form (4.2) filled in from the packet. In midwinter the segment says when the first sowing opens: "Nothing to sow from your box until about 14 Feb. First: broad beans, indoors."
-3. **Replace: what should I buy?** One list for the seed order, each line with its reason:
-   - an empty packet: "Leek 'Musselburgh': empty";
-   - seed too old for the crop: "Parsnip 'Gladiator', 2026: parsnip seed rarely keeps beyond a year. Buy fresh";
-   - sets, tubers or cloves left from an earlier season, which do not keep as seed does: "Potato 'Charlotte', 2026: seed potatoes don't keep until the next spring. Buy fresh";
-   - seed past the sow-by date on the packet, or at the end of the crop's usual seed life: "Carrot 'Nantes 2', 2024: carrot seed keeps about three years. Test a few on damp paper, or replace";
-   - too little left for what the plan sows from it: "About 60 leeks planned, about 40 seeds left" when the seeds were counted, or "Three sowings of lettuce planned, only some seed left";
-   - a crop in the plan with no packet at all: "In the plan, not in the box: French beans".
+1. **In the box: what do I have?** Every packet, by the name of its crop: the variety, the year on the packet, how much is left (full, most or some of it, or the number that was counted) and its state in words: Good, Use this year, Test first or Replace. Between the last sowing of a year and new year, "Use this year" reads "Use in 2027". What is used up stands under a heading of its own at the end, without a state. A box of more than a dozen packets has a search. Tapping a packet opens it. That gives the reason for the state, when it can next be sown and what the plan has for it. One tap on a strip changes how much is left. A number that was counted goes down with a stepper, so that no stray tap can lose it. The actions are Sow from this, Still fine (for one to test or replace), Edit and Remove.
+2. **Sow now: what could I sow from it?** Everything with something left in it, by when it can next be started on this plot: "Now" ("Sow indoors now, until late Mar"), "In the next four weeks", "Later this year" and "Next year". A packet has one row, for the way of starting it that comes first, and within a group the first to close is at the top. Old seed is there with its state, because it may still come up. Old sets, tubers, cloves and plants are not. A row that the plan already uses says so ("In your plan: Bed 4, mid Mar", and "Bed 4, sown 14 Mar" once it has been). Until a packet has a bed, "Plan it" asks for one and opens the planting form (4.2) filled in from the packet. What is sown in turns, such as lettuce, can be planned again as soon as it has been sown. In midwinter the segment starts with when the first sowing opens: "Nothing to sow from your box until mid Feb."
+3. **Replace: what should I buy?** A shopping list with tick boxes, what the plan waits for first, each line with its reason:
+   - an empty packet: "Leek seed ‘Musselburgh’. None left";
+   - seed too old for the crop: "Parsnip seed ‘Gladiator’. Parsnip seed rarely keeps beyond a year, and this will be a year old at its next sowing";
+   - sets, tubers or cloves left from an earlier season, which do not keep as seed does: "Seed potatoes ‘Charlotte’. Seed potatoes do not keep until the next planting season";
+   - seed at the end of the crop's usual life, or past the sow-by date on the packet. These stand under "Test first", with how to do that, because a few tried on damp paper can save buying more;
+   - too little left for what the plan sows from it: "Your plan needs about 75 seeds. About 40 seeds left" when the seeds were counted, or "3 sowings planned from it. Only some left";
+   - a crop in the plan or on the grow list with no packet at all: "In your plan, and not in the box".
 
-   Each line offers Bought it (adds a fresh packet in one tap, dated for the crop's next sowing) and Not growing it, and a line about a packet offers Still fine as well (hides the line for this season and, for old seed, records that a test passed). "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
+   A tick means bought: it puts a fresh packet in the box, dated for the crop's next sowing. The line stays where it was, ticked, until the segment is left, so that nothing moves while a whole order is ticked off, and taking the tick out takes the packet away again. Tapping a line opens it, with the beds that wait for it, Bought it, Still fine and Not growing it. Still fine is only offered while there is something in the packet, and records that a test passed; for a packet with little left it reads "It is enough". Not growing it takes that variety off the list for the season, and reads "Not buying it" when the plan has it. "Copy list" puts the whole list on the clipboard as plain text, one line for each thing, ready to paste into a seed order or a note.
 
 Rules for the seed box:
 
-- **Adding a packet** needs a crop and a variety (picked from the catalogue, or typed) and nothing else, except one tap on "Seed" or "Sets" for a crop that is grown from both, such as onions. The year defaults to this year and the amount to Full; both are set with steppers and chips, never typed. For sets, tubers, cloves and plants the app fills in the year of their next planting instead, and the last day to plant them by. "Add another" keeps the sheet open, for emptying a whole box of packets into the app. The sow-by date, supplier, a seed count and notes are optional.
+- **Adding a packet** starts with one search for whatever is printed on it. A variety is enough to find its crop. One that the library does not know goes in as it was typed, once the user has said which crop it is. One page follows with everything filled in: the variety, "Seed" or "Sets" for a crop that is grown from both, such as onions, the year and how much is in it. The year defaults to this year and the amount to full. Both are one tap and never typed, a packet without a year has a button of its own, and the state follows at once. For sets, tubers, cloves and plants the app fills in the year of their next planting instead, and the last day to plant them by. "Add it, then another" goes back to the search, for emptying a whole box of packets into the app. The sow-by date, a count, the supplier and notes are optional, and wait behind a button.
 - **Using a packet.** In the planting flow (4.2), varieties with seed in the box are listed first, with their state. Choosing one ties the sowing to the packet. When that sowing is logged as done, one question follows: "How much is left? Most, Some, Empty". It can be skipped, and the answer can be undone.
-- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. Sets, tubers, cloves and plants are good for one planting season. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good and asks for its year once.
-- **Today** shows at most one seed card at a time, and only when it helps: "3 packets to replace before you order" between November and January, and "From your box: sow broad beans this week" when a window opens for a packet that the plan does not use.
+- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. Sets, tubers, cloves and plants are good for one planting season. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good, and says that its year is missing where its state is explained.
+- **Today** shows at most one seed card at a time, and only when it helps: "Before you order seed" between November and January, with the crops on the list, and "From your seed box" in the first two weeks of the season of a packet that the plan does not use. Either can be put away for the season.
 - Left out on purpose: prices, suppliers' catalogues, barcode scanning and ordering.
 
 ### 4.9 Watching growth, forecasting harvest and adjusting the plan
@@ -446,7 +447,7 @@ Sections 3 and 4, and parts of 03 and 04, were written before this vocabulary. R
 | A crop swatch, or glyphs that "collapse to swatches" | Drills (§5.2) |
 | The kit as listed for F0 in 04: chip, card, state badge, droplet gauge | The same components, as K1 redrew them (above) |
 
-The four seed states, when they arrive: Good and Use this year are outlined stamps, and Test first and Replace are solid yellow ones, each with its own word and mark. Red is kept for today and for problems, so that it stays rare.
+The four seed states: Good and Use this year are outlined stamps, and Test first and Replace are solid yellow ones, each with its own word and mark. Red is kept for today and for problems, so that it stays rare.
 
 ### 5.4 Words
 

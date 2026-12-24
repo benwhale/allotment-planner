@@ -15,12 +15,13 @@ import { useShallow } from 'zustand/shallow';
 import type { Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import { isDeepEqual } from './equal';
-import { hitTest, nextSelection, selectable, shapeOf } from './hit-test';
+import { hitTest, nextSelection, selectable, shapeById, shapeOf } from './hit-test';
 import { SceneView } from './SceneView';
 import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './scene';
 import { type MapStore, shownLayerId, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
+  MapActions,
   MapLayer,
   MapLayout,
   MapPointer,
@@ -77,6 +78,8 @@ export function PlotMap({
   store = useMapStore,
 }: PlotMapProps) {
   const drafts = store((s) => s.drafts);
+  const settling = store((s) => s.settling);
+  const drops = store((s) => s.drops);
   const date = store((s) => s.date) ?? today;
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
@@ -87,6 +90,21 @@ export function PlotMap({
   const [zoom, setZoom] = useState(() => store.getState().camera.zoom);
 
   const layout = useMemo(() => withDrafts(stored, drafts), [stored, drafts]);
+
+  // A saved draft goes when the stored layout has its shape. It also goes when that layout changes
+  // in another way, because the save is in it by then and something else has happened since.
+  const settledIn = useRef(new Map<string, MapLayout>());
+  useLayoutEffect(() => {
+    for (const id of settledIn.current.keys()) {
+      if (!settling.includes(id)) settledIn.current.delete(id);
+    }
+    for (const id of settling) {
+      const since = settledIn.current.get(id);
+      const isDrawn = isDeepEqual(shapeById(stored, id), store.getState().drafts[id]);
+      if (isDrawn || (since && since !== stored)) store.getState().setDraft(id, null);
+      else settledIn.current.set(id, stored);
+    }
+  }, [store, stored, settling]);
 
   // Sources and layers are hooks, so each runs in a component of its own and reports back.
   const [looks, reportLooks] = useReports<Looks>();
@@ -187,10 +205,16 @@ export function PlotMap({
         const ctx = context();
         if (event.type === 'down') {
           owner = toolsNow().find((t) => t.onPointer?.(event, ctx)) ?? null;
+          store.setState({ isHeld: owner !== null });
           return owner !== null;
         }
         owner?.onPointer?.(event, ctx);
-        if (event.type !== 'move') owner = null;
+        if (event.type !== 'move') {
+          owner = null;
+          // After a cancelled one the finger may be busy moving the map.
+          const { drops } = store.getState();
+          store.setState({ isHeld: false, drops: event.type === 'up' ? drops + 1 : drops });
+        }
         return true;
       },
       tap(at) {
@@ -259,6 +283,7 @@ export function PlotMap({
       observer.disconnect();
       made.destroy();
       surface.current = null;
+      store.setState({ isHeld: false });
     };
   }, [store, context, toolsNow, isAtEdge]);
 
@@ -269,19 +294,20 @@ export function PlotMap({
   useLayoutEffect(() => surface.current?.sharpen(), [zoom]);
 
   const reveal = useCallback(
-    (target: MapTarget) => {
+    (target: MapTarget, options?: Parameters<MapActions['reveal']>[1]) => {
       const shape = shapeOf(latest.current.scene.layout, target);
-      if (shape) store.getState().reveal(shape);
+      if (shape) store.getState().reveal(shape, options);
     },
     [store],
   );
+  const onFocus = useCallback((target: MapTarget) => reveal(target, { centre: true }), [reveal]);
 
-  // Keep the selection in sight when it changes, and when a sheet covers part of the map or the
-  // map changes size or is turned.
+  // Keep the selection in sight when it changes, when a sheet covers part of the map, when the map
+  // changes size or is turned, and when a finger lets go of something.
   // biome-ignore lint/correctness/useExhaustiveDependencies: not when the shape itself is edited
   useEffect(() => {
     if (selection) reveal(selection);
-  }, [reveal, selection?.kind, selection?.id, insets, viewport, turn]);
+  }, [reveal, selection?.kind, selection?.id, insets, viewport, turn, drops]);
 
   function onKeyDown(e: KeyboardEvent) {
     const ctx = context();
@@ -349,10 +375,11 @@ export function PlotMap({
             hasPegs={mode === 'view'}
             selection={selection}
             onSelect={store.getState().select}
-            onFocus={reveal}
+            onFocus={onFocus}
           >
             {activeTools.map(
-              ({ id, WorldOverlay }) => WorldOverlay && <WorldOverlay key={id} zoom={zoom} />,
+              ({ id, WorldOverlay }) =>
+                WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
             )}
           </SceneView>
         </div>
@@ -361,7 +388,7 @@ export function PlotMap({
         ({ id, ScreenOverlay }) =>
           ScreenOverlay && (
             <div key={id} className="map-overlay">
-              <ScreenOverlay />
+              <ScreenOverlay scene={scene} />
             </div>
           ),
       )}
