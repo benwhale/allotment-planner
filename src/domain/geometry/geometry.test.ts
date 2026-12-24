@@ -9,6 +9,7 @@ import {
   centroid,
   clipRegion,
   contains,
+  cornerShift,
   distanceToShape,
   fitBounds,
   freeArea,
@@ -133,6 +134,44 @@ describe('bed-local coordinates', () => {
     expect(cut?.type).toBe('polygon');
     expect(area(cut as Shape)).toBeCloseTo((Math.PI * 1600) / 2, -2);
     expect(clipRegion({ type: 'circle', cx: 400, cy: 50, r: 40 }, size)).toBeNull();
+  });
+});
+
+describe('a bed that grows or shrinks', () => {
+  const bed = rect(100, 200, 300, 120);
+  const none = { x: 0, y: 0 };
+
+  it('keeps its crops in place when its near sides move', () => {
+    expect(cornerShift(bed, rect(100, 200, 340, 150))).toEqual(none);
+    expect(cornerShift(bed, rect(70, 200, 330, 120))).toEqual({ x: 30, y: 0 });
+    expect(cornerShift(bed, rect(100, 225, 300, 95))).toEqual({ x: 0, y: -25 });
+    const pond: Shape = { type: 'circle', cx: 100, cy: 100, r: 50 };
+    expect(cornerShift(pond, { ...pond, r: 60 })).toEqual({ x: 10, y: 10 });
+  });
+
+  it('does the same in a bed that is turned', () => {
+    const turned = rect(100, 200, 300, 120, 30);
+    // Its far end stays, so the middle goes half as far as the near end.
+    const middle = toWorld(turned, { x: 130, y: 60 });
+    const longer = rect(Math.round(middle.x) - 170, Math.round(middle.y) - 60, 340, 120, 30);
+    expect(cornerShift(turned, longer)).toEqual({ x: 40, y: 0 });
+    const crop = { x: 200, y: 50 };
+    const [before, after] = [toWorld(turned, crop), toWorld(longer, { x: 240, y: 50 })];
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  });
+
+  it('takes its crops along when it also goes somewhere else, or turns', () => {
+    expect(cornerShift(bed, rect(600, 200, 340, 120))).toEqual(none);
+    expect(cornerShift(bed, rect(100, 260, 340, 120))).toEqual(none);
+    expect(cornerShift(bed, rect(70, 200, 330, 120, 90))).toEqual(none);
+  });
+
+  it('cuts exactly, wherever the bed starts', () => {
+    const ground = rect(-30, 0, 200, 100);
+    expect(clipRegion(rect(-30, 0, 100, 100), ground)).toEqual(rect(-30, 0, 100, 100));
+    expect(clipRegion(rect(-60, 0, 300, 50), ground)).toEqual(rect(-30, 0, 200, 50));
+    const round = clipRegion({ type: 'circle', cx: -30, cy: 50, r: 40 }, ground) as Shape;
+    expect(bounds(round).x).toBe(-30);
   });
 });
 

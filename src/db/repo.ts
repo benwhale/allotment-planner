@@ -7,7 +7,14 @@
 import { v7 as uuidv7 } from 'uuid';
 import { type ZodError, z } from 'zod';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
-import { clipRegion, localBedShape, overlapFraction, refitRegion } from '../domain/geometry';
+import {
+  clipRegion,
+  cornerShift,
+  localBedShape,
+  overlapFraction,
+  refitRegion,
+  translate,
+} from '../domain/geometry';
 import {
   type Amendment,
   type Bed,
@@ -253,20 +260,25 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     };
 
     /**
-     * Plantings are trimmed to a bed that lost ground under them, and flagged for the user to
-     * check. One that lost all its ground becomes unplaced.
+     * Crops stay where they stand on the plot when their bed grows or shrinks around them. They are
+     * trimmed to a bed that lost ground under them, and flagged for the user to check. One that
+     * lost all its ground becomes unplaced.
      */
     const refitPlantings = async (bed: Bed, previous: Bed, except?: Set<string>) => {
       const [was, is] = [localBedShape(previous.shape), localBedShape(bed.shape)];
       if (sameContent(was, is)) return;
+      const { x, y } = cornerShift(previous.shape, bed.shape);
+      const oldGround = translate(was, x, y);
       for (const planting of await db.plantings.where('bedId').equals(bed.id).toArray()) {
         if (planting.deletedAt !== null || !planting.region) continue;
         if (except?.has(`plantings:${planting.id}`)) continue;
-        const region = refitRegion(planting.region, was, is);
-        if (region === planting.region) continue;
+        const standing = translate(planting.region, x, y);
+        const region = refitRegion(standing, oldGround, is);
+        const isTrimmed = region !== standing;
+        if (!isTrimmed && x === 0 && y === 0) continue;
         await change('plantings', planting.id, {
           ...(region ? { region } : { region: undefined, bedId: null }),
-          needsConfirm: true,
+          ...(isTrimmed ? { needsConfirm: true } : {}),
         });
       }
     };

@@ -1,6 +1,6 @@
-import { CircleHelp, Leaf, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, CircleHelp, Leaf, Plus, Redo2, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
+import type { SheetSize } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
 import { Card, List, ListRow } from '../../ui/Card';
 import { Chip, ChipRow, Tag } from '../../ui/Chip';
@@ -26,7 +26,7 @@ import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
-import { useHideTabBar } from '../shell';
+import { Mode, ModeButton, ModeSheet, useHideTabBar } from '../shell';
 import type { ThemeName } from '../theme';
 
 const themes: { name: ThemeName; label: string }[] = [
@@ -272,6 +272,7 @@ function Specimens() {
 /** These open over the page, so they take the theme from Settings. */
 function Overlays() {
   const [open, setOpen] = useState<'dialog' | 'confirm' | 'sheet' | null>(null);
+  const [inMode, setInMode] = useState(false);
   const [size, setSize] = useState<SheetSize>('half');
   const [asking, setAsking] = useState(false);
   const close = () => setOpen(null);
@@ -295,7 +296,30 @@ function Overlays() {
         >
           Toast
         </Button>
+        <Button variant="secondary" onClick={() => setInMode(true)}>
+          Mode
+        </Button>
       </div>
+      {inMode && (
+        <Mode
+          title="A mode"
+          detail="It names itself, and has its own buttons."
+          aside={<Button variant="secondary">More</Button>}
+        >
+          <ModeButton small icon={Undo2} label="Undo" />
+          <ModeButton small icon={Redo2} label="Redo" disabled />
+          <ModeButton icon={Plus} label="Add" onClick={() => setOpen('sheet')} />
+          <ModeButton
+            variant="primary"
+            icon={Check}
+            label="Done"
+            onClick={() => {
+              close();
+              setInMode(false);
+            }}
+          />
+        </Mode>
+      )}
       <Dialog
         open={open === 'dialog'}
         onClose={close}
@@ -313,7 +337,7 @@ function Overlays() {
       >
         For things that can’t be undone.
       </ConfirmDialog>
-      <BottomSheet
+      <ModeSheet
         open={open === 'sheet'}
         onClose={close}
         title="A sheet"
@@ -330,7 +354,7 @@ function Overlays() {
             The page and the sheet are dimmed. Closing this leaves the sheet as it was.
           </Dialog>
         </div>
-      </BottomSheet>
+      </ModeSheet>
     </Card>
   );
 }

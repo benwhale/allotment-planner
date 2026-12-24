@@ -92,6 +92,20 @@ describe('rows', () => {
     ]);
     expect(screen.getByText('Fine')).toBeTruthy();
   });
+
+  it('a row that opens something has an arrow, unless something else is at its end', () => {
+    const isDry = false;
+    const { container } = render(
+      <List label="Beds">
+        <ListRow title="Leek bed" aside={isDry && <StateBadge level="soon" />} onSelect={vi.fn()} />
+        <ListRow title="Bean bed" aside={0} onSelect={vi.fn()} />
+      </List>,
+    );
+    const [leeks, beans] = container.querySelectorAll('button');
+    expect(leeks?.querySelector('svg')).toBeTruthy();
+    expect(beans?.querySelector('svg')).toBeNull();
+    expect(beans?.textContent).toBe('Bean bed0');
+  });
 });
 
 describe('steppers', () => {
@@ -102,6 +116,19 @@ describe('steppers', () => {
     const more = screen.getByRole('button', { name: 'More: Rows' });
     expect((less as HTMLButtonElement).disabled).toBe(true);
     expect((more as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a number that is typed is ready to save when the typing ends, not at every figure', () => {
+    const [onChange, onCommit] = [vi.fn(), vi.fn()];
+    render(<Stepper label="Width" value={90} onChange={onChange} onCommit={onCommit} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '1' } });
+    fireEvent.change(field, { target: { value: '125' } });
+    expect(onChange).toHaveBeenLastCalledWith(125);
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.blur(field);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
   });
 });
 

@@ -158,6 +158,28 @@ test('quick actions that do not fit on a sideways phone scroll', async ({ page }
   await expect(field(page)).toBeVisible();
 });
 
+test('an action chosen again while it is open starts afresh', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await showExamples(page);
+  await page.goto('./#/plot');
+  const bed = page.getByRole('button', { name: /^Bed 5\b/ });
+  const choose = async () => {
+    const box = await bed.boundingBox();
+    if (!box) throw new Error('No bed');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.mouse.up();
+    await page.getByRole('menuitem', { name: 'Example note' }).click();
+  };
+  await choose();
+  await field(page).fill('Half a thought');
+  await page.getByRole('button', { name: 'Make smaller' }).click(); // the map is in view again
+  await page.waitForTimeout(400);
+  await choose();
+  await expect(field(page)).toHaveValue('');
+});
+
 test('a dialog over a sheet dims both, and closes alone', async ({ page }) => {
   await page.goto('./#/dev/gallery');
   await page.getByRole('button', { name: 'Sheet', exact: true }).click();

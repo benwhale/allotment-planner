@@ -95,7 +95,7 @@
   }
 
   /* The map gives way to the panel beside it. */
-  :root[data-panel] [data-tabs] {
+  :root:has([data-side-panel]) [data-tabs] {
     padding-right: var(--panel-width);
   }
 }

@@ -9,6 +9,8 @@ const screens = [
   // What is chosen must show on every ground: a tree over soil and grass, a hedge at the plot's edge.
   { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
   { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
+  // The title bar and the buttons that a mode such as "Edit layout" has, under a sheet.
+  { name: 'mode', path: './#/dev/gallery', press: ['Mode', 'Add'] },
   { name: 'plan', path: './#/plan' },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
@@ -18,7 +20,7 @@ test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
 const themes = ['light', 'dark', 'sun'];
 
-for (const { name, path, list, sheet, select, fullPage } of screens) {
+for (const { name, path, list, sheet, select, press = [], fullPage } of screens) {
   test(`screenshots of ${name}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
@@ -33,6 +35,8 @@ for (const { name, path, list, sheet, select, fullPage } of screens) {
       await page.getByRole('button', { name: 'Show more' }).click();
       await page.waitForTimeout(400);
     }
+    for (const button of press) await page.getByRole('button', { name: button }).last().click();
+    if (press.length > 0) await page.waitForTimeout(400);
     await page.evaluate(() => document.fonts.ready);
     for (const theme of themes) {
       await page.evaluate((t) => {

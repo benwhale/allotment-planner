@@ -3,7 +3,6 @@
  * part of `src/app` that a feature imports.
  */
 import { useEffect, useState } from 'react';
-import { create } from 'zustand';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import type { ISODate } from '../domain/types';
@@ -11,8 +10,10 @@ import { showToast } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
 import { useSheetNavigation } from './sheet/navigation';
+import { useShellStore } from './store';
 
 export { ErrorBoundary } from './ErrorBoundary';
+export { Mode, ModeButton, ModeSheet } from './Mode';
 export { Screen } from './Screen';
 
 /** Everything features have plugged into one place, in order. */
@@ -65,25 +66,6 @@ export function toastUndo(title: string, historyId: number | null): void {
 
 // ── The sheet and its long-press menu ────────────────────────────────────────
 
-interface ShellState {
-  /** How much of the bottom of the screen the sheet covers, in pixels; 0 when closed or beside. */
-  sheetHeightPx: number;
-  setSheetHeight(px: number): void;
-  menu: { target: MapTarget; at: { x: number; y: number } } | null;
-  setMenu(menu: ShellState['menu']): void;
-  tabBarHidden: boolean;
-  setTabBarHidden(hidden: boolean): void;
-}
-
-export const useShellStore = create<ShellState>((set) => ({
-  sheetHeightPx: 0,
-  setSheetHeight: (sheetHeightPx) => set({ sheetHeightPx }),
-  menu: null,
-  setMenu: (menu) => set({ menu }),
-  tabBarHidden: false,
-  setTabBarHidden: (tabBarHidden) => set({ tabBarHidden }),
-}));
-
 /**
  * Opens and closes the sheet. Its state is the address, so Back closes it, and so does its cross:
  * both end at the same entry of the history.
@@ -107,7 +89,7 @@ export const useSheetHeight = (): number => useShellStore((s) => s.sheetHeightPx
 export const openQuickActions = (target: MapTarget, at: { x: number; y: number }): void =>
   useShellStore.getState().setMenu({ target, at });
 
-/** Takes the tab bar away while a mode such as "Edit layout" needs its place. */
+/** Takes the tab bar away, for a screen that belongs to none of the tabs. */
 export function useHideTabBar(hidden: boolean): void {
   const set = useShellStore((s) => s.setTabBarHidden);
   useEffect(() => {

@@ -176,6 +176,49 @@ describe('plantings and their bed', () => {
     expect(gone?.region).toBeUndefined();
   });
 
+  it('leaves crops where they stand when the bed grows or shrinks on its left', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const scope = 'layout';
+    const region = (x: number, w = 100) => ({ type: 'rect', x, y: 0, w, h: 120 }) as const;
+    const ids: string[] = [];
+    for (const x of [0, 200]) {
+      const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region(x)));
+      ids.push(result.id);
+    }
+    const read = async () => {
+      const rows = await db.plantings.bulkGet(ids);
+      return rows.map((p) => [p?.region, p?.needsConfirm]);
+    };
+    const reshape = (x: number, w: number) =>
+      repo.update('beds', bed.id, { shape: { type: 'rect', x, y: 0, w, h: 120 } }, 'Resize', {
+        scope,
+      });
+
+    await reshape(-50, 350);
+    expect(await read()).toEqual([
+      [region(50), undefined],
+      [region(250), undefined],
+    ]);
+    // Now 20 cm short of where the first crop starts.
+    await reshape(20, 280);
+    expect(await read()).toEqual([
+      [region(0, 80), true],
+      [region(180), undefined],
+    ]);
+
+    // Undo puts back what was, and carries a crop that came later.
+    const { result: later } = await repo.add(
+      'plantings',
+      aPlanting(plot.id, bed.id, region(100, 50)),
+    );
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    expect(await read()).toEqual([
+      [region(50), undefined],
+      [region(250), undefined],
+    ]);
+    expect((await db.plantings.get(later.id))?.region).toEqual(region(170, 50));
+  });
+
   it('does not touch plantings when the bed only moves', async () => {
     const { db, repo, plot, bed } = await plotAndBed();
     const { result } = await repo.add(

@@ -151,6 +151,7 @@ export function Stepper({
   label,
   value,
   onChange,
+  onCommit,
   min,
   max,
   step = 1,
@@ -158,7 +159,10 @@ export function Stepper({
 }: {
   label: string;
   value: number;
+  /** At every step on the way, and for every figure that is typed. */
   onChange: (value: number) => void;
+  /** When typing ends or a button is let go, for a number that is saved. */
+  onCommit?: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
@@ -179,6 +183,9 @@ export function Stepper({
       locale="en-GB"
       onValueChange={(next) => {
         if (next !== null) onChange(next);
+      }}
+      onValueCommitted={(next) => {
+        if (next !== null) onCommit?.(next);
       }}
       className="flex min-h-12 items-center justify-between gap-3"
     >

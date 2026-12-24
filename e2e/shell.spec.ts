@@ -378,3 +378,30 @@ test('nothing is wider than a phone, and every control is big enough', async ({ 
     expect(found, path).toEqual({ width: 390, small: [] });
   }
 });
+
+test('a mode’s buttons stay in reach under a sheet of any height', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('button', { name: 'Mode', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'A mode' });
+  await expect(page.getByRole('heading', { level: 1, name: 'A mode' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Add' }).click();
+  await expect(sheet(page)).toBeVisible();
+  const top = (await bar.boundingBox())?.y ?? 0;
+  for (const next of ['Show more', 'Make smaller']) {
+    await page.getByRole('button', { name: next }).click();
+    // The end of the sheet is behind the bar, so its header must be clear above it.
+    const heading = page.getByRole('heading', { name: 'A sheet' });
+    await expect
+      .poll(async () => {
+        const box = await heading.boundingBox();
+        return box !== null && box.y > 0 && box.y + box.height < top;
+      })
+      .toBe(true);
+    // Not covered: a press on each of them arrives.
+    await bar.getByRole('button', { name: 'Undo' }).click({ trial: true });
+    await bar.getByRole('button', { name: 'Done' }).click({ trial: true });
+  }
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gallery' })).toBeVisible();
+});

@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { IconButton } from './Button';
+import { cn } from './cn';
 import { type SheetSize, sizeAfterPull, sizeAfterTap } from './sheet-size';
 
 export type { SheetSize };
@@ -53,6 +54,8 @@ export interface BottomSheetProps {
   onSizeChange: (size: SheetSize) => void;
   /** How many pixels at the bottom of the screen are covered. 0 on wide screens and when closed. */
   onHeightChange?: (px: number) => void;
+  /** The height of something at the bottom of a phone that it rests on, such as a mode's buttons. */
+  floorPx?: number;
   children: ReactNode;
 }
 
@@ -117,6 +120,7 @@ function SidePanel(props: BottomSheetProps) {
   return (
     <aside
       ref={panel}
+      data-side-panel
       tabIndex={-1}
       aria-label={title}
       className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface px-5 pt-4 pb-8 outline-none"
@@ -136,9 +140,10 @@ function PhoneSheet({
   size,
   onSizeChange,
   onHeightChange,
+  floorPx = 0,
   children,
 }: BottomSheetProps) {
-  const viewport = useViewportHeight();
+  const viewport = useViewportHeight() - floorPx;
   const giveFocusBack = useOpener(open);
   const content = useRef<HTMLDivElement>(null);
   useScrollToTop(content, about);
@@ -160,7 +165,7 @@ function PhoneSheet({
     half: Math.round(viewport * HALF),
     full: viewport - TOP_GAP_PX,
   };
-  const covered = open ? points[size] : 0;
+  const covered = open ? points[size] + floorPx : 0;
   useLayoutEffect(() => {
     onHeightChange?.(covered);
   }, [covered, onHeightChange]);
@@ -196,7 +201,10 @@ function PhoneSheet({
     >
       <Drawer.VirtualKeyboardProvider>
         <Drawer.Portal>
-          <Drawer.Viewport className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center">
+          <Drawer.Viewport
+            style={{ bottom: floorPx }}
+            className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center"
+          >
             <Drawer.Popup
               // No padding here: the drawer measures this element, and only hears of changes to the
               // room inside its padding.
@@ -226,7 +234,11 @@ function PhoneSheet({
               <div
                 ref={measureHeader}
                 data-header
-                className="shrink-0 px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                className={cn(
+                  'shrink-0 px-4 pt-5',
+                  // What it rests on is clear of the edge of the screen already.
+                  floorPx > 0 ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+                )}
               >
                 <span aria-hidden className="absolute inset-x-0 top-2 mx-auto h-1.5 w-11 bg-ink" />
                 <Heading

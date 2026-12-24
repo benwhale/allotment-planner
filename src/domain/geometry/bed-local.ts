@@ -49,6 +49,29 @@ export function regionToWorld(bed: Shape, region: Shape): Shape {
 }
 
 /**
+ * How far crops have to move in their bed's own coordinates to stay where they stand on the plot
+ * when the bed gets a new outline. That is not zero when the bed grew or shrank on its left or top
+ * side, because the corner it is measured from then moved.
+ *
+ * A bed that also turned, or that went further than its change of size explains, takes its crops
+ * along: zero.
+ */
+export function cornerShift(before: Shape, after: Shape): Vec {
+  const [was, is] = [unrotatedBounds(before), unrotatedBounds(after)];
+  const corner = toBedLocal(after, toWorld(before, { x: 0, y: 0 }));
+  const isExplained = (shift: number, growth: number) =>
+    shift >= Math.min(0, growth) - 1 && shift <= Math.max(0, growth) + 1;
+  if (
+    rotationOf(before) !== rotationOf(after) ||
+    !isExplained(corner.x, is.w - was.w) ||
+    !isExplained(corner.y, is.h - was.h)
+  ) {
+    return { x: 0, y: 0 };
+  }
+  return { x: Math.round(corner.x), y: Math.round(corner.y) };
+}
+
+/**
  * Trims a bed-local region to its bed, given in local coordinates too. Returns the same object when
  * it already fits, and null when nothing useful is left. In a rectangular bed the cut is exact. In
  * any other bed the result is the largest rectangle of the region that is still on the bed.
@@ -65,26 +88,29 @@ export function clipRegion(region: Shape, localBed: Shape): Shape | null {
     });
   }
 
-  const size = { w: localBed.w, h: localBed.h };
+  const [left, top] = [localBed.x, localBed.y];
+  const [right, bottom] = [left + localBed.w, top + localBed.h];
   const b = bounds(region);
   const e = 0.5; // rotated corners land a hair outside through rounding
-  if (b.x >= -e && b.y >= -e && b.x + b.w <= size.w + e && b.y + b.h <= size.h + e) return region;
+  if (b.x >= left - e && b.y >= top - e && b.x + b.w <= right + e && b.y + b.h <= bottom + e) {
+    return region;
+  }
 
   if (region.type === 'rect' && rotationOf(region) % 360 === 0) {
-    const x = Math.max(0, region.x);
-    const y = Math.max(0, region.y);
-    const w = Math.min(size.w, region.x + region.w) - x;
-    const h = Math.min(size.h, region.y + region.h) - y;
+    const x = Math.max(left, region.x);
+    const y = Math.max(top, region.y);
+    const w = Math.min(right, region.x + region.w) - x;
+    const h = Math.min(bottom, region.y + region.h) - y;
     return w > 0 && h > 0 ? { ...region, x, y, w, h } : null;
   }
 
   // Sutherland–Hodgman against the four sides.
   let points = outline(region);
   const sides: [(p: Vec) => boolean, (a: Vec, b: Vec) => Vec][] = [
-    [(p) => p.x >= 0, (a, c) => crossX(a, c, 0)],
-    [(p) => p.x <= size.w, (a, c) => crossX(a, c, size.w)],
-    [(p) => p.y >= 0, (a, c) => crossY(a, c, 0)],
-    [(p) => p.y <= size.h, (a, c) => crossY(a, c, size.h)],
+    [(p) => p.x >= left, (a, c) => crossX(a, c, left)],
+    [(p) => p.x <= right, (a, c) => crossX(a, c, right)],
+    [(p) => p.y >= top, (a, c) => crossY(a, c, top)],
+    [(p) => p.y <= bottom, (a, c) => crossY(a, c, bottom)],
   ];
   for (const [inside, cross] of sides) {
     const next: Vec[] = [];
@@ -108,8 +134,9 @@ export function clipRegion(region: Shape, localBed: Shape): Shape | null {
 const FIT_CELLS = 40;
 
 /**
- * What becomes of a region when its bed changes from one local shape to another: the same object
- * when the bed still holds as much of it as before, otherwise the region trimmed to the new bed.
+ * What becomes of a region when its bed changes from one shape to another, all three in the same
+ * coordinates: the same object when the bed still holds as much of it as before, otherwise the
+ * region trimmed to the new bed.
  */
 export function refitRegion(region: Shape, before: Shape, after: Shape): Shape | null {
   // Exact for the usual case: an upright box in a rectangular bed that got shorter by a little.
