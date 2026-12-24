@@ -208,8 +208,9 @@ const cover = coverTexture(look.cover ?? bed.cover);
 - **A tile has an up.** Grass grows up the screen, and glints and ripples lie level. So when the
   map is turned, give `<TextureDefs turnDeg={mapTurnDeg} />` and each tile is turned back, as the
   plants are. Paving alone goes round with the plot.
-- **Leave the marks out when the map is zoomed far out.** The map does (`MARKS_MIN_ZOOM`). Under about a third of a pixel to the
-  centimetre they are too small to see and only cost time. The flat colour alone is right there.
+- **Leave the marks out when the map is zoomed far out.** The map does, below a fifth of a pixel to
+  the centimetre (`MARKS_MIN_ZOOM`). That is a little under the zoom at which a whole plot fills a
+  small phone, so the marks show when the plot opens.
 - `<TexturePattern image={…}>` takes a picture of the tile in place of its paths, should a browser
   prove slow with them. `artDataUrl(textures.soil.art, theme)` makes one.
 

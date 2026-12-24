@@ -11,7 +11,7 @@ const marks: ShapeNode = {
   type: 'shape',
   shape,
   fill: 'url(#art-soil)',
-  minZoom: 0.3,
+  minZoom: 0.2,
 };
 const draw = (node: ShapeNode | ArtNode, turn: MapTurn, zoom = 1) =>
   render(
@@ -22,8 +22,8 @@ const draw = (node: ShapeNode | ArtNode, turn: MapTurn, zoom = 1) =>
 
 describe('WorldNodeView', () => {
   it('leaves the marks of a texture out while the plot is far off', () => {
-    expect(draw(marks, 0, 0.2).querySelector('path')).toBeNull();
-    expect(draw(marks, 0, 0.3).querySelector('path')?.getAttribute('fill')).toBe('url(#art-soil)');
+    expect(draw(marks, 0, 0.15).querySelector('path')).toBeNull();
+    expect(draw(marks, 0, 0.2).querySelector('path')?.getAttribute('fill')).toBe('url(#art-soil)');
     const { minZoom: _, ...plain } = marks;
     expect(draw(plain, 0, 0.01).querySelector('path')).not.toBeNull();
   });

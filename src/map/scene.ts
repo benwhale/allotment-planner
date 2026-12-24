@@ -80,9 +80,11 @@ export const plotShape = ({ boundary, widthCm: w, heightCm: h }: Plot): Shape =>
 
 /**
  * The marks of a texture are drawn from this many pixels to the centimetre. Below it they are
- * specks, and the flat colour beneath says all there is to say.
+ * specks, and the flat colour beneath says all there is to say. The starter plot fills a small
+ * phone at about 0.27, and at about 0.23 when it is turned level, and its marks must show there:
+ * a browser test holds this to that.
  */
-export const MARKS_MIN_ZOOM = 0.3;
+export const MARKS_MIN_ZOOM = 0.2;
 
 /** The printed marks that lie over a flat colour: one more fill of the same shape for each. */
 function marksOf(

@@ -1,7 +1,10 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { WALK_IN_KINDS } from '../art';
+import { type Structure, StructureSchema } from '../domain/types';
 import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
+import { isWalkIn } from './hit-test';
 import {
   bedWords,
   buildScene,
@@ -176,7 +179,7 @@ describe('buildScene', () => {
     ]);
     // Each is the same shape again, filled with a pattern, and quiet when the plot is far off.
     const straw = node(nodes, 'bed:bed-0:marks:mulchStraw');
-    expect(straw).toMatchObject({ fill: 'url(#art-mulch-straw)', minZoom: 0.3, band: 'beds' });
+    expect(straw).toMatchObject({ fill: 'url(#art-mulch-straw)', minZoom: 0.2, band: 'beds' });
     expect(straw).toMatchObject({ shape: (node(nodes, 'bed:bed-0') as { shape: unknown }).shape });
     // The soil keeps its key and its tone, which a layer replaces.
     expect(node(nodes, 'bed:bed-1')).toMatchObject({ fill: 'var(--map-soil-dry)' });
@@ -221,6 +224,24 @@ describe('buildScene', () => {
     expect(arts?.[0].layers.some((l) => l.fill === 'shadow')).toBe(false);
     expect(node(nodes, 'structure:structure-0:shadow')).toBeDefined();
     expect(node(nodes, 'structure:structure-1:shadow')).toBeUndefined();
+  });
+
+  it('lays nothing with a filled pane over the plants: the two lists of walk-in kinds agree', () => {
+    for (const kind of StructureSchema.shape.kind.options) {
+      const one = layoutWith({ structures: [{ kind }] });
+      expect([kind, isWalkIn(one.structures[0] as Structure)]).toEqual([
+        kind,
+        WALK_IN_KINDS.includes(kind),
+      ]);
+      const { nodes } = buildScene({ layout: one, date });
+      const over = nodes.filter((n) => n.type === 'art' && n.band === 'trees');
+      expect([kind, over.length]).toEqual([kind, WALK_IN_KINDS.includes(kind) ? 1 : 0]);
+      for (const n of over) {
+        const arts = n.type === 'art' && !('layers' in n.art) ? Object.values(n.art) : [];
+        expect(arts).toHaveLength(4);
+        for (const art of arts) expect(art.layers.filter((l) => l.fill)).toEqual([]);
+      }
+    }
   });
 
   it('lays the frame of a greenhouse over what grows inside, but not over a layer', () => {
