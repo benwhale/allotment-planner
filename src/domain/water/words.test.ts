@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import type { Reason } from '../types';
+import {
+  adviceWords,
+  amountWords,
+  dayWords,
+  leaveDryWords,
+  stateDetail,
+  type WaterDay,
+  type WateringAdvice,
+  wateringWords,
+  whyWords,
+} from '.';
+
+const defaults = {
+  soil: 'loam',
+  wateringMethod: 'can',
+  canLitres: 10,
+  hoseLitresPerMin: 12,
+} as const;
+const today = '2026-06-15'; // a Monday
+
+describe('amountWords', () => {
+  it('gives litres, and what the user pours them with', () => {
+    expect(amountWords(38.2, defaults)).toBe('about 40 litres, or 4 cans');
+    expect(amountWords(38.2, { ...defaults, canLitres: 5 })).toBe('about 40 litres, or 8 cans');
+    expect(amountWords(38.2, { ...defaults, wateringMethod: 'hose' })).toBe(
+      'about 40 litres, or 3 minutes with the hose',
+    );
+    expect(amountWords(38.2, { ...defaults, wateringMethod: 'drip' })).toBe('about 40 litres');
+  });
+
+  it('is only as exact as an estimate deserves', () => {
+    const litres = (n: number) => amountWords(n, { ...defaults, wateringMethod: 'drip' });
+    expect(litres(0.3)).toBe('about 1 litre');
+    expect(litres(7.4)).toBe('about 7 litres');
+    expect(litres(19.7)).toBe('about 20 litres');
+    expect(litres(32.4)).toBe('about 30 litres');
+    expect(litres(98)).toBe('about 100 litres');
+    expect(litres(134)).toBe('about 130 litres');
+    expect(litres(1234)).toBe('about 1,230 litres');
+  });
+
+  it('speaks of one can and one minute', () => {
+    expect(amountWords(6, defaults)).toBe('about 6 litres, or 1 can');
+    expect(amountWords(6, { ...defaults, wateringMethod: 'hose' })).toBe(
+      'about 6 litres, or 1 minute with the hose',
+    );
+  });
+});
+
+describe('stateDetail', () => {
+  const water = { needLitres: 0, daysUntilWater: null };
+
+  it('says how much for today, and how long for the rest', () => {
+    const say = (over: Partial<Parameters<typeof stateDetail>[0]>) =>
+      stateDetail({ state: 'fine', ...water, ...over }, defaults);
+    expect(say({ state: 'today', daysUntilWater: 0, needLitres: 40 })).toBe(
+      'about 40 litres, or 4 cans',
+    );
+    expect(say({ state: 'soon', daysUntilWater: 1, needLitres: 40 })).toBe('by tomorrow');
+    expect(say({ state: 'soon', daysUntilWater: 3, needLitres: 40 })).toBe('in about 3 days');
+    expect(say({ state: 'fine', daysUntilWater: 6 })).toBe('for about 6 days');
+  });
+
+  it('adds nothing where there is nothing to add', () => {
+    expect(stateDetail({ state: 'fine', ...water }, defaults)).toBeUndefined();
+    expect(stateDetail({ state: 'wet', ...water, daysUntilWater: 9 }, defaults)).toBeUndefined();
+  });
+});
+
+describe('adviceWords', () => {
+  const rain = { mm: 9, from: '2026-06-18', to: '2026-06-18', probPct: 80 };
+  const say = (over: Partial<WateringAdvice>) =>
+    adviceWords({ action: 'water', reasons: [], ...over }, today);
+
+  it('says when to hold off, how much is coming and how likely that is', () => {
+    expect(say({ action: 'hold-off', rain })).toBe(
+      'Hold off: about 9 mm of rain is expected on Thu 18 Jun (80% likely).',
+    );
+    const when = (from: string, to: string) =>
+      say({ action: 'hold-off', rain: { ...rain, from, to } })?.match(/expected (.*) \(/)?.[1];
+    expect(when('2026-06-15', '2026-06-15')).toBe('later today');
+    expect(when('2026-06-16', '2026-06-16')).toBe('tomorrow');
+    expect(when('2026-06-15', '2026-06-16')).toBe('by the end of tomorrow');
+    expect(when('2026-06-16', '2026-06-17')).toBe('by Wed 17 Jun');
+  });
+
+  it('says what to do about rain that may not come', () => {
+    expect(say({ action: 'maybe-rain', rain: { ...rain, probPct: 50 } })).toBe(
+      'About 9 mm of rain is possible on Thu 18 Jun (50% likely). If it stays dry, water then.',
+    );
+  });
+
+  it('says why rain on its way is no reason to wait', () => {
+    const coming: Reason = { kind: 'forecast-rain', mm: 9, date: '2026-06-16', probPct: 80 };
+    expect(say({ cannotWait: 'dry' })).toMatch(/too dry to wait/);
+    expect(say({ cannotWait: 'young', reasons: [coming] })).toMatch(/young plants can’t wait/);
+  });
+
+  it('is silent when no rain is coming, or none gets in', () => {
+    expect(say({})).toBeNull();
+    expect(say({ action: 'none' })).toBeNull();
+    expect(say({ cannotWait: 'young' })).toBeNull();
+    expect(say({ cannotWait: 'covered' })).toBeNull();
+  });
+});
+
+describe('whyWords', () => {
+  const reasons: Reason[] = [
+    { kind: 'rain', mm: 3, days: 9 },
+    { kind: 'et', mm: 31, days: 9 },
+    { kind: 'tree', treeId: 't1', sharePct: 20 },
+    { kind: 'forecast-rain', mm: 9, date: '2026-06-18', probPct: 80 },
+  ];
+  const names = { tree: () => 'Apple tree' };
+  const past =
+    '3 mm of rain in the last 9 days, against about 31 mm used by sun, wind and plants. Apple tree takes about 20% of the water.';
+
+  it('gives the reasons in full', () => {
+    expect(whyWords({ reasons, advice: { action: 'none', reasons } }, names)).toBe(
+      `${past} About 9 mm of rain expected on Thu 18 Jun (80% likely).`,
+    );
+  });
+
+  it('does not repeat what the advice says', () => {
+    const rain = { mm: 9, from: '2026-06-18', to: '2026-06-18', probPct: 80 };
+    expect(whyWords({ reasons, advice: { action: 'hold-off', rain, reasons } }, names)).toBe(past);
+    expect(
+      whyWords({ reasons, advice: { action: 'water', cannotWait: 'dry', reasons } }, names),
+    ).toBe(past);
+  });
+});
+
+describe('leaveDryWords', () => {
+  it('says why a crop is not to be watered', () => {
+    expect(leaveDryWords('sprouting')).toMatch(/shoots/);
+    expect(leaveDryWords('ripening')).toMatch(/ripen/);
+  });
+});
+
+describe('wateringWords', () => {
+  it('puts it as the user did', () => {
+    expect(wateringWords({ kind: 'soak', litres: 38 }, defaults)).toBe(
+      'A good soak, about 40 litres',
+    );
+    expect(wateringWords({ kind: 'light', litres: 20 }, defaults)).toBe(
+      'A light watering, about 20 litres',
+    );
+    expect(wateringWords({ kind: 'cans', litres: 30 }, defaults)).toBe('3 cans, 30 litres');
+    expect(wateringWords({ kind: 'litres', litres: 38 }, defaults)).toBe('38 litres');
+    expect(wateringWords({ kind: 'minutes', litres: 36 }, defaults)).toBe(
+      '3 minutes with the hose, about 35 litres',
+    );
+  });
+
+  it('counts cans that do not hold a whole number of litres', () => {
+    // 3 × 7.5 = 22.5, which is kept as 23.
+    expect(wateringWords({ kind: 'cans', litres: 23 }, { ...defaults, canLitres: 7.5 })).toBe(
+      '3 cans, 23 litres',
+    );
+  });
+
+  it('falls back on litres when the can or the hose is not the one it was', () => {
+    expect(wateringWords({ kind: 'cans', litres: 30 }, { ...defaults, canLitres: 9 })).toBe(
+      '30 litres',
+    );
+    expect(wateringWords({ kind: 'cans', litres: 5 }, { ...defaults, canLitres: 12 })).toBe(
+      '5 litres',
+    );
+    expect(
+      wateringWords({ kind: 'minutes', litres: 36 }, { ...defaults, hoseLitresPerMin: 14 }),
+    ).toBe('The hose, about 35 litres');
+  });
+});
+
+describe('dayWords', () => {
+  const day = (over: Partial<WaterDay> = {}): string =>
+    dayWords({
+      date: '2026-06-12',
+      when: 'past',
+      state: 'fine',
+      rainMm: 0,
+      rainSource: 'observed',
+      wateredMm: 0,
+      wateredLitres: 0,
+      usedMm: 3,
+      dryness: 0.5,
+      ...over,
+    });
+
+  it('tells a day that is over', () => {
+    expect(day()).toBe('No rain.');
+    expect(day({ rainMm: 0.4 })).toBe('No rain.');
+    expect(day({ rainMm: 3.2 })).toBe('3 mm of rain.');
+    expect(day({ rainMm: 3.2, rainSource: 'gauge' })).toBe('3 mm in your rain gauge.');
+    expect(day({ rainMm: 3.2, wateredLitres: 38, soilCheck: 'moist' })).toBe(
+      '3 mm of rain. Watered, about 40 litres. You found it moist.',
+    );
+    expect(day({ rainSource: 'filled', wateredLitres: 38 })).toBe(
+      'No weather data for this day. Watered, about 40 litres.',
+    );
+  });
+
+  it('tells today, with what is still to come', () => {
+    const today = { when: 'today' } as const;
+    expect(day({ ...today, forecast: { rainMm: 0, probPct: 5 } })).toBe('No rain.');
+    expect(day({ ...today, forecast: { rainMm: 4.3, probPct: 80 } })).toBe(
+      'About 4 mm of rain likely (80%).',
+    );
+    expect(day({ ...today, rainMm: 2, forecast: { rainMm: 4.3, probPct: 45 } })).toBe(
+      '2 mm of rain. About 4 mm more rain possible (45%).',
+    );
+  });
+
+  it('tells a day to come', () => {
+    const ahead = { when: 'forecast', rainSource: 'forecast' } as const;
+    expect(day({ ...ahead, forecast: { rainMm: 0.2, probPct: 10 } })).toBe('No rain expected.');
+    expect(day({ ...ahead, forecast: { rainMm: 6, probPct: 69 } })).toBe(
+      'About 6 mm of rain possible (69%).',
+    );
+    expect(day({ when: 'forecast', rainSource: 'filled' })).toBe('No weather data for this day.');
+  });
+});

@@ -36,7 +36,9 @@ export function resolveWatering(
   water: Omit<SoakSize, 'bedId'>,
   defaults: Plot['defaults'],
 ): Pick<WateringEvent, 'kind' | 'litres' | 'method'> {
-  const method = choice.kind === 'minutes' ? 'hose' : defaults.wateringMethod;
+  // Minutes are not counted with a can. A drip line runs by the minute as well as a hose does.
+  const { wateringMethod } = defaults;
+  const method = choice.kind === 'minutes' && wateringMethod === 'can' ? 'hose' : wateringMethod;
   const sprinkle = (LIGHT_MM * water.wateredAreaM2) / EFFICIENCY[method];
   const soak = water.needLitres || Math.max(water.soakLitres, sprinkle);
   const litres = () => {
