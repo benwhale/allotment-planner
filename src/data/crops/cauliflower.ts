@@ -123,6 +123,8 @@ export default {
       problemId: 'cabbage-whitefly',
       severity: 1,
     },
+    { problemId: 'mealy-cabbage-aphid', severity: 2 },
+    { problemId: 'white-blister', severity: 1 },
   ],
   protection: [
     {

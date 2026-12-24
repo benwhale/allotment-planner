@@ -13,7 +13,7 @@ import {
 import { fitPlants } from '@/domain/spacing';
 import type { Crop, Planting, Shape } from '@/domain/types';
 import { propose, usualWish, type Wish } from './propose';
-import { aBed, aGrown } from './test-grown';
+import { aBed, aGrown, toBeCleared } from './test-grown';
 import {
   aboutWords,
   cropLabel,
@@ -87,6 +87,24 @@ describe('how a planting is doing', () => {
     );
     expect(says('2027-05-10', rhubarb, { actual, plan: {} })).toMatch(
       /^Planted Mar 2024\. In season, until about /,
+    );
+  });
+
+  it('says when what crops every year is to go, once no season is left before that', () => {
+    const until = (day: string, today: string) =>
+      says(today, rhubarb, toBeCleared(day, rhubarb, { plantOut: '2024-03-20' }));
+    expect(until('2027-06-10', '2027-05-10')).toBe(
+      'Planted Mar 2024. In season, until about early Jun.',
+    );
+    expect(until('2027-03-01', '2026-12-24')).toBe(
+      'Planted Mar 2024. Clear the ground from about early Mar.',
+    );
+    expect(until('2027-03-01', '2027-02-20')).toBe(
+      'Planted Mar 2024. Clear the ground from Mon 1 Mar.',
+    );
+    expect(until('2027-03-01', '2027-05-10')).toBe('Planted Mar 2024. Clear the ground now.');
+    expect(says('2026-12-24', rhubarb, { actual: {}, plan: {} })).toBe(
+      'Start pulling from about early Apr.',
     );
   });
 
@@ -204,6 +222,9 @@ describe('dates', () => {
     expect(windowWords('sowDirect', { from: '2028-03-01', to: '2028-03-14' }, '2027-01-05')).toBe(
       '1 to 14 Mar 2028',
     );
+    const chosen = { from: '2027-07-13', to: '2027-07-13' };
+    expect(windowWords('clear', chosen, '2027-01-05')).toBe('mid Jul');
+    expect(windowWords('clear', chosen, '2027-01-05', { isChosen: true })).toBe('13 Jul');
   });
 });
 

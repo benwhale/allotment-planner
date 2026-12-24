@@ -73,10 +73,6 @@ export default {
       severity: 3,
     },
     {
-      problemId: 'gooseberry-sawfly',
-      severity: 1,
-    },
-    {
       problemId: 'powdery-mildew',
       severity: 1,
     },
@@ -88,6 +84,9 @@ export default {
       problemId: 'aphids',
       severity: 1,
     },
+    { problemId: 'reversion', severity: 3 },
+    { problemId: 'currant-blister-aphid', severity: 1 },
+    { problemId: 'spotted-wing-drosophila', severity: 1 },
   ],
   protection: [
     {

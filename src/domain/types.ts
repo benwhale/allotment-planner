@@ -270,7 +270,7 @@ export const BedSchema = stored({
   exposure: z.enum(['sheltered', 'normal', 'exposed']),
   slope: z.boolean(),
   needsConfirm: z.boolean().optional(),
-  locked: z.boolean().optional(),
+  locked: z.boolean().optional(), // stays where it is in Edit layout, as for the three below
   notes: z.string().optional(),
 });
 export type Bed = z.infer<typeof BedSchema>;
@@ -286,6 +286,7 @@ export const AreaSchema = stored({
   heightCm: PositiveCm.optional(), // hedges and fences: shade, rain shadow, root strip
   evergreen: z.boolean().optional(),
   needsConfirm: z.boolean().optional(),
+  locked: z.boolean().optional(),
 });
 export type Area = z.infer<typeof AreaSchema>;
 
@@ -303,6 +304,7 @@ export const TreeSchema = stored({
   evergreen: z.boolean(),
   plantedYear: z.int().optional(),
   needsConfirm: z.boolean().optional(),
+  locked: z.boolean().optional(),
 });
 export type Tree = z.infer<typeof TreeSchema>;
 
@@ -336,6 +338,7 @@ export const StructureSchema = stored({
     })
     .optional(),
   needsConfirm: z.boolean().optional(),
+  locked: z.boolean().optional(),
 });
 export type Structure = z.infer<typeof StructureSchema>;
 
@@ -379,7 +382,7 @@ export const CropMethodSchema = z.strictObject({
   minSoilTempC: z.number().optional(),
   lastSowWeeks: z.number().optional(), // relative to FIRST autumn frost (negative = before)
   lastSowDate: MonthDaySchema.optional(),
-  /** The latest planting out for a worthwhile crop: like the two above, but for plants. */
+  /** The latest planting out for a worthwhile crop: weeks from the first frost, like the two above. */
   lastPlantWeeks: z.number().optional(),
   lastPlantDate: MonthDaySchema.optional(),
   /** How long a plant can wait in a bigger pot past planting age. 0 = do not hold. */
@@ -461,6 +464,7 @@ export const CropSchema = z.strictObject({
     readyWhen: z.string().optional(), // the signs to look for, for the harvest job
     pickEveryDays: z.number().positive().optional(), // the rhythm of picking over
     keepsDays: z.number().nonnegative().optional(), // stays good on the plant once ready
+    /** What usually ends the picking before `durationDays` is over. */
     endsWith: z.array(z.enum(['frost', 'bolting', 'blight', 'heat', 'mildew'])).optional(),
   }),
   spacing: SpacingSchema,
@@ -733,7 +737,8 @@ export const ObservationSchema = stored({
   bedId: Id.optional(),
   date: ISODateSchema,
   milestone: MilestoneKeySchema.optional(),
-  notYet: z.boolean().optional(), // looked for the milestone, and it was not there yet
+  /** Looked for the milestone, and it was not there yet. Do not count such a row as a sighting. */
+  notYet: z.boolean().optional(),
   extent: z.enum(['some', 'half', 'most']).optional(), // how much of the crop shows the milestone
   readiness: z.enum(['not-yet', 'nearly', 'ready']).optional(), // the crop's `readyWhen` signs
   heightCm: z.number().nonnegative().optional(),

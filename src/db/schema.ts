@@ -60,6 +60,8 @@ export interface HistoryRow {
   table: RecordTable;
   id: string;
   row: unknown;
+  /** For a crop: how far the corner that its region is measured from has moved since the step. */
+  shifted?: { x: number; y: number };
 }
 
 export interface EditHistoryEntry {
@@ -70,6 +72,8 @@ export interface EditHistoryEntry {
   scope: string;
   /** Null while in effect. Undone steps count up, so that redo starts with the latest one. */
   undoneSeq: number | null;
+  /** The crops that the step changed itself. Others in it only followed a change to their bed. */
+  touched?: string[];
   before: HistoryRow[];
   after: HistoryRow[];
 }

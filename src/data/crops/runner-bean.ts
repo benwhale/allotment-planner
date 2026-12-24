@@ -73,6 +73,8 @@ export default {
     { problemId: 'poor-pollination', severity: 2 },
     { problemId: 'halo-blight', severity: 1 },
     { problemId: 'wind-damage', severity: 1 },
+    { problemId: 'bean-seed-fly', severity: 2 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [{ type: 'fleece', why: 'A cold night checks young plants', fromStage: 'plantOut' }],
   care: [

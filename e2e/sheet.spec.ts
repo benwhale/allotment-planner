@@ -17,6 +17,7 @@ async function openPlot(page: Page) {
 async function openAction(page: Page, bed: number, action: string) {
   await openBed(page, bed);
   await page.getByRole('button', { name: 'Show more' }).click();
+  await sheetAtRest(page);
   await page.getByRole('button', { name: action, exact: true }).click();
 }
 
@@ -91,6 +92,8 @@ test.describe('a slow save moves nothing once the user has', () => {
 
   test('left the action and opened it again', async ({ page }) => {
     await page.goBack();
+    await expect(field(page)).toBeHidden();
+    await sheetAtRest(page);
     await page.getByRole('button', { name: 'Example note', exact: true }).click();
     await letSaveEnd(page);
     await expect(field(page)).toHaveValue('');
