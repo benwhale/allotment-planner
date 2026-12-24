@@ -28,6 +28,10 @@ export default {
   ],
   signs:
     'Leaves, buds and shoot tips stripped overnight, higher than a rabbit can reach. Woody stems are left with a ragged end, and bark may be rubbed off young trees.',
-  whatToDo: 'Cut torn shoots back to sound wood, and cover or cage what is left.',
-  sources: ['https://www.rhs.org.uk/biodiversity/deer'],
+  whatToDo:
+    'Cover or cage what is left first. Then cut torn shoots back to sound wood, but leave plums and cherries until summer, because winter cuts let silver leaf in.',
+  sources: [
+    'https://www.rhs.org.uk/biodiversity/deer',
+    'https://www.rhs.org.uk/disease/silver-leaf',
+  ],
 } satisfies Problem;

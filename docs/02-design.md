@@ -102,6 +102,10 @@ In the bed's sheet, "Growing now and next" lists the same plantings, each with t
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
+**From the crop.** The Crops view of the Plan tab is the library. One search finds crops, their other names and their varieties. A strip picks the kind of crop, or what can be started now, and vegetables stand under a heading for each family. Each row has the crop's picture and when it can be started next. What the search does not find can be added there and then. The search and the strip are kept in the address, so Back returns to the same place in the list.
+
+The page of a crop opens with one sentence: when to start it and when to pick it. "Plant it" lists the beds, the best first, with what is free and what is too soon after the same family in words, and then opens the planting form of the chosen bed. Below it are the year chart, what the crop needs, and when it is ready. Everything that is looked up now and then is folded under its own heading: other ways to grow it, signs to watch for, jobs, varieties, what can go wrong, and the sources. A crop of the user's own starts from the crop that it grows most like, so that only what its packet says has to be filled in: its months are kept as they are typed, and the form says so when they do not add up. From then on it is a crop like any other, marked as your own. It can be changed at any time, and deleted while nothing is planted from it.
+
 ### 4.3 Bed condition
 
 "Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today; a second line allows amount, material and date. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
@@ -129,7 +133,7 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 - **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, and when it stops applying, with Done, Snooze and Dismiss. Frost tonight is the only alert promoted to a banner.
 - **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
-- Each catalogue problem has a page: signs, what to do, prevention, which of your beds have had it.
+- Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
 
 ### 4.8 Crops and the seed box

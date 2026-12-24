@@ -88,6 +88,28 @@ const screens: Picture[] = [
     },
   },
   { name: 'plan', path: './#/plan' },
+  { name: 'crops', path: './#/plan/crops' },
+  { name: 'crop', path: './#/crops/leek', fullPage: true },
+  { name: 'crop-perennial', path: './#/crops/apple', fullPage: true },
+  {
+    name: 'crop-variety',
+    path: './#/crops/leek',
+    steps: async (page) => {
+      await page.getByRole('button', { name: /^\d+ varieties$/ }).click();
+      await page.getByRole('button', { name: /^Oarsman/ }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'crop-beds',
+    path: './#/crops/leek',
+    steps: async (page) => {
+      await page.getByRole('button', { name: 'Plant it' }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },
+  { name: 'problem', path: './#/problems/clubroot', fullPage: true },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
 ];

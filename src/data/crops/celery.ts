@@ -66,7 +66,7 @@ export default {
     stageDays: [25, 35, 45, 15],
     rootDepthCm: 30,
     depletionP: 0.2,
-    criticalStages: ['all summer: a dry spell makes it stringy and bitter'],
+    criticalStages: ['all summer, because a dry spell makes it stringy and bitter'],
   },
   feed: 'heavy',
   manure: 'wants',

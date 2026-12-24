@@ -59,7 +59,7 @@ export default {
     stageDays: [20, 35, 45, 15],
     rootDepthCm: 80,
     depletionP: 0.5,
-    criticalStages: ['tassels and silks showing', 'cobs swelling'],
+    criticalStages: ['when tassels and silks show', 'while the cobs swell'],
   },
   feed: 'heavy',
   manure: 'wants',

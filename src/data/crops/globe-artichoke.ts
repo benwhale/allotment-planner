@@ -61,7 +61,7 @@ export default {
     stageDays: [40, 40, 100, 30],
     rootDepthCm: 70,
     depletionP: 0.45,
-    criticalStages: ['the first summer', 'while buds are forming'],
+    criticalStages: ['the first summer', 'while the buds form'],
   },
   feed: 'moderate',
   manure: 'wants',

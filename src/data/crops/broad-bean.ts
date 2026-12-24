@@ -67,7 +67,7 @@ export default {
     stageDays: [30, 40, 40, 15],
     rootDepthCm: 50,
     depletionP: 0.45,
-    criticalStages: ['start of flowering', 'two weeks after flowering starts'],
+    criticalStages: ['the start of flowering', 'again two weeks later'],
   },
   feed: 'light',
   manure: 'ok',
