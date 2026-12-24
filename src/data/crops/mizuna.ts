@@ -44,6 +44,7 @@ export default {
       lastSowDate: '09-10',
       holdDaysMax: 7,
       frostShift: 'with-frost',
+      daysToMaturity: [48, 65],
     },
   ],
   daysToMaturity: [28, 50],

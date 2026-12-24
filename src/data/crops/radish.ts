@@ -17,7 +17,7 @@ export default {
       id: 'direct-sow',
       label: 'Sow where it will grow',
       anchor: 'last-frost',
-      sowWeeks: [-10, 16],
+      sowWeeks: [-9, 16],
       depthCm: 1,
       germinationDays: [3, 8],
       minSoilTempC: 5,
@@ -25,7 +25,7 @@ export default {
       frostShift: 'with-frost',
     },
   ],
-  daysToMaturity: [25, 40],
+  daysToMaturity: [28, 45],
   maturityFrom: 'sow',
   harvest: {
     style: 'once',
@@ -108,7 +108,7 @@ export default {
   ],
   thermal: {
     baseC: 2,
-    gddToMaturity: [160, 290],
+    gddToMaturity: [200, 360],
   },
   seedLifeYears: [4, 5],
   varieties: [

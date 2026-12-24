@@ -37,6 +37,7 @@ export default {
       lastPlantDate: '08-20',
       holdDaysMax: 14,
       frostShift: 'with-frost',
+      daysToMaturity: [70, 90],
     },
   ],
   daysToMaturity: [60, 84],
