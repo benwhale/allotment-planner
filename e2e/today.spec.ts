@@ -257,7 +257,7 @@ const coldNight = (day: number): Partial<MadeUpDay> =>
 async function plantedOut(page: Page, bed: string, crop: string, day: string) {
   await page.goto('./#/plot');
   await button(page, new RegExp(`^${bed}\\b`)).press('Enter');
-  await button(page, 'Show more').click();
+  await button(page, 'Show more').press('Enter');
   await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
   await sheet(page)
     .getByRole('button', { name: new RegExp(`^${crop}`) })

@@ -5,8 +5,8 @@ import { repo, useSetting } from '../../db';
 import { useMapStore } from '../../map';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
-import { cn } from '../../ui/cn';
 import { Section } from '../../ui/Section';
+import { Stamp } from '../../ui/Stamp';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 import { toastUndo, useExtensions } from '../shell';
@@ -27,7 +27,8 @@ export function ObjectSheet() {
   const mode = useMapStore((s) => s.mode);
   const { key } = useLocation();
   const [params] = useSearchParams();
-  const actionId = params.get('do');
+  // Other pages have a `do` of their own, such as the planting form of a crop.
+  const actionId = target && params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const allSections = useExtensions('sheetSections');
 
@@ -200,13 +201,18 @@ function SheetBody({
       {actions.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3">
           {actions.map((action) => (
-            <ActionButton
+            <Button
               key={action.id}
-              action={action}
-              onPress={() =>
+              tall
+              variant={action.primary ? 'water' : 'secondary'}
+              icon={action.icon}
+              data-action={action.id}
+              onClick={() =>
                 action.run ? void runAction(action, target) : onOpenAction(action.id)
               }
-            />
+            >
+              {action.label}
+            </Button>
           ))}
         </div>
       )}
@@ -220,24 +226,6 @@ function SheetBody({
         ))}
       </div>
     </div>
-  );
-}
-
-function ActionButton({ action, onPress }: { action: SheetAction; onPress: () => void }) {
-  const { id, icon: Icon, label, primary } = action;
-  return (
-    <button
-      type="button"
-      data-action={id}
-      onClick={onPress}
-      className={cn(
-        'flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-2 text-small font-semibold',
-        primary ? 'bg-water text-on-water' : 'border-(length:--stroke) border-line bg-parchment',
-      )}
-    >
-      <Icon aria-hidden className="size-6" />
-      {label}
-    </button>
   );
 }
 
@@ -256,11 +244,14 @@ function CheckMe({ target }: { target: MapTarget }) {
     toastUndo('Marked as right', historyId);
   };
   return (
-    <div className="flex items-center gap-3 rounded-card bg-amber-soft p-3 text-amber">
-      <CircleHelp aria-hidden className="size-6 shrink-0" />
-      <p className="flex-1 text-small font-semibold">
-        This was read from a picture, so it may be wrong. Is it about right?
-      </p>
+    <div className="flex flex-col items-start gap-3">
+      <Stamp
+        tone="soon"
+        icon={CircleHelp}
+        detail="It was read from a picture, so it may be wrong. Is it about right?"
+      >
+        Check this.
+      </Stamp>
       <Button variant="secondary" onClick={() => void confirm()}>
         It’s right
       </Button>

@@ -150,7 +150,7 @@ export const mapLayers: MapLayer[] = [
     id: 'example',
     order: 900,
     label: 'Example',
-    useNodes: (scene) => scene.layout.beds.map((bed) => paintBed(bed, 'var(--leaf-soft)')),
+    useNodes: (scene) => scene.layout.beds.map((bed) => paintBed(bed, 'var(--leaf)')),
     Legend: () => <span>Green: every bed</span>,
   },
 ];

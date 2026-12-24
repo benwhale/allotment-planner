@@ -16,7 +16,7 @@ async function openPlot(page: Page) {
 
 async function openAction(page: Page, bed: number, action: string) {
   await openBed(page, bed);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   await page.getByRole('button', { name: action, exact: true }).click();
 }
@@ -103,7 +103,7 @@ test.describe('a slow save moves nothing once the user has', () => {
 test('a form opens at its top, and afterwards the sheet is where it was', async ({ page }) => {
   await openPlot(page);
   await openBed(page);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   const place = () =>
     sheet(page).evaluate((el) => Math.round(el.lastElementChild?.scrollTop ?? -1));
@@ -146,7 +146,7 @@ test('two taps before the screen can follow count as one', async ({ page }) => {
       });
   await tapTwice('Fruit bed');
   await sheetAtRest(page);
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await tapTwice('Example note');
   await expect(field(page)).toBeVisible();
   await tapTwice('Close');
@@ -165,6 +165,18 @@ test('an address with an action that has no choices here becomes the sheet', asy
   await sheetAtRest(page);
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await expect(field(page)).toBeVisible();
+});
+
+test('an action in the address of another page leaves the sheet as it is', async ({ page }) => {
+  await openPlot(page);
+  await openBed(page);
+  const note = `${page.url()}?do=example-note`;
+  for (const address of [note, './#/crops/leek?do=plant', note]) {
+    await page.goto(address);
+    await expect(sheet(page)).toBeVisible({ visible: address === note });
+  }
+  await sheetAtRest(page);
+  await expect(field(page)).toBeInViewport();
 });
 
 test('quick actions that do not fit on a sideways phone scroll', async ({ page }) => {

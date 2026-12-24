@@ -1,8 +1,10 @@
+import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { correctGuesses, db, repo, seedIfEmpty, useSetting } from '../db';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
+import { Notice } from '../ui/Notice';
 import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
@@ -92,9 +94,11 @@ function Shell() {
       data-tabs={hasBar ? 'shown' : 'hidden'}
     >
       {isDemoHost(window.location.hostname) && (
-        <p className="bg-amber-soft px-4 py-2 text-center text-small font-semibold text-amber">
-          Demo: anything you add here is temporary, and your location is not saved.
-        </p>
+        <div className="px-4 pb-3">
+          <Notice icon={FlaskConical} title="Demo">
+            Anything you add here is temporary, and your location is not saved.
+          </Notice>
+        </div>
       )}
       <ErrorBoundary resetKey={section}>
         <Routes>

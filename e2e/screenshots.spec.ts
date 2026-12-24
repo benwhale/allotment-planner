@@ -96,7 +96,7 @@ const screens: Picture[] = [
     path: './#/plot',
     steps: async (page) => {
       await edit(page, /^Bed 5\b/);
-      await page.getByRole('button', { name: 'Show more' }).click();
+      await page.getByRole('button', { name: 'Show more' }).press('Enter');
       await page.waitForTimeout(400);
     },
   },

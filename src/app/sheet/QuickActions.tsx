@@ -18,9 +18,9 @@ export function QuickActions() {
   const all = useExtensions('sheetActions');
   const mode = useMapStore((s) => s.mode);
   const runAction = useRunAction();
-  const { key } = useLocation();
+  const location = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Back, or any other move, closes it
-  useEffect(() => setMenu(null), [key, setMenu]);
+  useEffect(() => setMenu(null), [location, setMenu]);
   // A long press opens the menu with the finger still down. When it lifts, the browser reports a
   // mouse press as well, which is not a tap beside the menu.
   const isPressedSince = useRef(false);
@@ -37,7 +37,7 @@ export function QuickActions() {
   const { target, at } = menu;
   const actions = all.filter((a) => applies(a, target.kind, record, mode));
   const item =
-    'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-leaf-soft';
+    'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-ink data-highlighted:text-ground';
 
   return (
     <Menu.Root
@@ -55,7 +55,7 @@ export function QuickActions() {
           collisionPadding={16}
           className="z-50"
         >
-          <Menu.Popup className="max-h-(--available-height) min-w-56 overflow-y-auto overscroll-contain rounded-card border-(length:--stroke) border-line bg-surface p-2 text-ink shadow-card outline-none">
+          <Menu.Popup className="max-h-(--available-height) min-w-56 overflow-y-auto overscroll-contain rounded-card border-(length:--stroke) border-control-line bg-surface p-2 text-ink outline-none">
             <Menu.Group>
               <Menu.GroupLabel className="px-3 py-1 text-small text-ink-muted">
                 {describeTarget(record, unit).name}
@@ -70,7 +70,7 @@ export function QuickActions() {
                       : open(target, { action: action.id })
                   }
                 >
-                  <action.icon aria-hidden className="size-5 text-leaf" />
+                  <action.icon aria-hidden className="size-6" />
                   {action.label}
                 </Menu.Item>
               ))}

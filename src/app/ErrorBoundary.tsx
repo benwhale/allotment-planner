@@ -1,5 +1,7 @@
+import { TriangleAlert } from 'lucide-react';
 import { Component, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
+import { Notice } from '../ui/Notice';
 
 interface Props {
   /** A change here clears the error, so moving to another screen recovers. */
@@ -47,9 +49,9 @@ export function ErrorScreen({ error }: { error: Error }) {
     >
       <h1 className="text-title">Something went wrong</h1>
       <p className="text-ink-muted">Your plot is still saved on this device.</p>
-      <p className="rounded-control bg-alert-soft p-3 text-small break-words text-alert">
-        {error.message}
-      </p>
+      <Notice icon={TriangleAlert} title="What it says">
+        <p className="break-words">{error.message}</p>
+      </Notice>
       <Button onClick={() => window.location.reload()}>Reload</Button>
     </main>
   );
