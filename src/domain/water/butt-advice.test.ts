@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import starter from '../../../docs/starter-plot.json';
+import { contains, distanceToShape } from '../geometry';
+import { NO_INFLUENCES } from '../influences';
+import type { Area, Bed, Rect, Shape, Structure, Tree } from '../types';
+import { type ButtAdvice, buttAdvice, plotInfluences } from '.';
+import { makeBed, meta } from './fixtures/build';
+
+const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
+const thing = (
+  kind: Structure['kind'],
+  shape: Shape,
+  over: Partial<Structure> = {},
+): Structure => ({
+  ...meta(),
+  id: kind,
+  plotId: 'plot',
+  name: kind,
+  z: 0,
+  kind,
+  shape,
+  ...over,
+});
+const buttAt = (cx: number, cy: number, over: Partial<NonNullable<Structure['butt']>> = {}) =>
+  thing(
+    'waterbutt',
+    { type: 'circle', cx, cy, r: 30 },
+    { butt: { capacityL: 200, levelL: 0, levelAt: '2026-05-01', ...over } },
+  );
+const bed = (id: string, shape: Shape, over: Partial<Bed> = {}) => makeBed({ id, shape, ...over });
+
+/** Ten metres square with a shed of 1.8 by 2.4 m in the middle, and north at the top. */
+const shed = thing('shed', rect(400, 400, 240, 180));
+const plot = {
+  widthCm: 1000,
+  heightCm: 1000,
+  northBearingDeg: 0,
+  defaults: { soil: 'loam', wateringMethod: 'can', canLitres: 10, hoseLitresPerMin: 12 },
+} as const;
+const placeOf = (over: Partial<Parameters<typeof buttAdvice>[0]> = {}) => ({
+  plot,
+  beds: [bed('east', rect(850, 440, 100, 100))],
+  structures: [shed],
+  areas: [] as Area[],
+  trees: [] as Tree[],
+  ...over,
+});
+const only = (tips: ButtAdvice[]): ButtAdvice => {
+  expect(tips).toHaveLength(1);
+  return tips[0] as ButtAdvice;
+};
+
+describe('buttAdvice', () => {
+  it('puts a butt by a roof that has none, on the side of the beds', () => {
+    const tip = only(buttAdvice(placeOf()));
+    expect(tip).toMatchObject({ kind: 'add', roofId: 'shed', capacityL: 200 });
+    // About 2,400 litres a year, but only some 30 from a summer storm.
+    expect(tip.yearL).toBeGreaterThan(2200);
+    expect(tip.yearL).toBeLessThan(2600);
+    expect(tip.stormL).toBeCloseTo(4.32 * 9.5 * 0.8, 5);
+    // The bed is one square metre, and a tenth of what a can pours goes astray.
+    expect(tip.soaks).toBeCloseTo(200 / (20 / 0.9), 5);
+
+    const { at, walkM, nearestBedId } = tip.spot ?? {};
+    expect(at?.x).toBe(640 + 34 + 5);
+    expect(walkM).toBeCloseTo((850 - 679) / 100, 1);
+    expect(nearestBedId).toBe('east');
+  });
+
+  it('chooses the shaded side when the walk is much the same', () => {
+    const west = bed('west', rect(50, 440, 100, 100));
+    const beds = [bed('east', rect(890, 440, 100, 100)), west];
+    const spotWith = (northBearingDeg: number) =>
+      only(buttAdvice(placeOf({ beds, plot: { ...plot, northBearingDeg } }))).spot;
+    expect(spotWith(0)).toMatchObject({ at: { y: 400 - 39 }, isShaded: true });
+    expect(spotWith(180)).toMatchObject({ at: { y: 580 + 39 }, isShaded: true });
+  });
+
+  it('goes by where the water is needed, not by the nearest bed', () => {
+    const beds = [
+      bed('east', rect(850, 440, 100, 100)),
+      bed('west', rect(100, 440, 100, 100), { cover: 'polytunnel' }),
+    ];
+    const isWest = (tip: ButtAdvice) => (tip.spot?.at.x ?? 0) < 520;
+    // No rain gets into the tunnel. Nearly all that it loses has to be carried there.
+    expect(isWest(only(buttAdvice(placeOf({ beds }))))).toBe(true);
+    // A tree drinks from the bed in the east.
+    const tree = {
+      kind: 'tree' as const,
+      id: 'oak',
+      name: 'Oak',
+      uptakePerEt0: 0.6,
+      interceptionFrac: 0.2,
+      leafSeason: ['04-20', '11-10'] as const,
+      evergreen: false,
+    };
+    const influences = new Map([['east', { ...NO_INFLUENCES, roots: [tree] }]]);
+    expect(isWest(only(buttAdvice(placeOf({ beds }), { influences })))).toBe(false);
+    // Nobody waters a bed that is resting.
+    const fallow = beds.map((b) => (b.id === 'west' ? { ...b, use: 'fallow' as const } : b));
+    expect(isWest(only(buttAdvice(placeOf({ beds: fallow }))))).toBe(false);
+  });
+
+  it('leaves room to get past, unless there is none anywhere', () => {
+    // A path of 80 cm on the side of the beds, and open ground on the others.
+    const close = [bed('east', rect(720, 300, 200, 400))];
+    const spot = only(buttAdvice(placeOf({ beds: close }))).spot;
+    expect(spot?.at.x).toBeLessThanOrEqual(640);
+    const hemmedIn = placeOf({
+      beds: [
+        bed('n', rect(300, 220, 440, 100)),
+        bed('e', rect(720, 330, 100, 320)),
+        bed('s', rect(300, 660, 440, 100)),
+        bed('w', rect(220, 330, 100, 320)),
+      ],
+    });
+    expect(only(buttAdvice(hemmedIn)).spot).toBeDefined();
+  });
+
+  it('names a smaller butt where only that fits, and no place where nothing does', () => {
+    /** The whole plot is beds, but for a strip round the shed. */
+    const tight = (gap: number) => {
+      const [top, height] = [400 - gap, 180 + 2 * gap];
+      const beds = [
+        bed('n', rect(0, 0, 1000, top)),
+        bed('s', rect(0, top + height, 1000, 1000 - top - height)),
+        bed('w', rect(0, top, 400 - gap, height)),
+        bed('e', rect(640 + gap, top, 360 - gap, height)),
+      ];
+      return only(buttAdvice(placeOf({ beds })));
+    };
+    expect(tight(80)).toMatchObject({ capacityL: 200, spot: { radiusCm: 34 } });
+    expect(tight(50)).toMatchObject({ capacityL: 100, spot: { radiusCm: 20 } });
+    expect(tight(20)).toMatchObject({ kind: 'add', capacityL: 200 });
+    expect(tight(20).spot).toBeUndefined();
+  });
+
+  it('says nothing about a roof with a good butt in a good place', () => {
+    const { spot } = only(buttAdvice(placeOf()));
+    const { x = 0, y = 0 } = spot?.at ?? {};
+    const done = placeOf({ structures: [shed, buttAt(x, y, { roofStructureId: 'shed' })] });
+    expect(buttAdvice(done)).toEqual([]);
+  });
+
+  it('asks whether a roof fills the butt that stands by it', () => {
+    const tip = only(buttAdvice(placeOf({ structures: [shed, buttAt(520, 360)] })));
+    expect(tip).toMatchObject({
+      kind: 'link',
+      roofId: 'shed',
+      buttId: 'waterbutt',
+      capacityL: 200,
+    });
+    // Between two roofs, it is the nearer one.
+    const greenhouse = thing('greenhouse', rect(400, 190, 240, 100));
+    const between = buttAdvice(placeOf({ structures: [greenhouse, shed, buttAt(520, 360)] }));
+    expect(between.map((t) => [t.kind, t.roofId])).toEqual([
+      ['link', 'shed'],
+      ['add', 'greenhouse'],
+    ]);
+    // A butt at the other end of the plot is filled some other way, and the shed still has none.
+    const far = buttAdvice(placeOf({ structures: [shed, buttAt(60, 60)] }));
+    expect(only(far)).toMatchObject({ kind: 'add', roofId: 'shed' });
+  });
+
+  it('adds to a butt that is too small for its roof', () => {
+    const structures = [shed, buttAt(520, 360, { roofStructureId: 'shed', capacityL: 50 })];
+    const tip = only(buttAdvice(placeOf({ structures })));
+    expect(tip).toMatchObject({ kind: 'add-capacity', roofId: 'shed', capacityL: 100 });
+  });
+
+  it('moves a butt only when that saves a real walk', () => {
+    const at = (x: number, y: number) =>
+      buttAdvice(placeOf({ structures: [shed, buttAt(x, y, { roofStructureId: 'shed' })] }));
+    const tip = only(at(360, 440));
+    expect(tip).toMatchObject({ kind: 'move', buttId: 'waterbutt', capacityL: 200 });
+    expect(tip.walkNowM).toBeCloseTo(4.9, 1);
+    expect(tip.spot?.walkM).toBeLessThan(2);
+    expect(at(600, 360)).toEqual([]);
+  });
+
+  it('sizes a butt by the roof, up to the largest there is', () => {
+    const under = (w: number, h: number) =>
+      only(buttAdvice(placeOf({ structures: [thing('polytunnel', rect(200, 200, w, h))] })));
+    expect(under(180, 180).capacityL).toBe(100);
+    expect(under(300, 300).capacityL).toBe(300);
+    expect(under(300, 600).capacityL).toBe(500);
+    expect(under(600, 700).capacityL).toBe(1000);
+  });
+
+  it('goes by the weather of the plot once that is known', () => {
+    const month = (mm: number) => new Array<number>(12).fill(mm);
+    const wet = { rainMm: month(125), et0Mm: month(40), tMinC: month(5), tMaxC: month(12) };
+    const tip = only(buttAdvice(placeOf(), { normals: wet }));
+    expect(tip.yearL).toBeCloseTo(4.32 * 0.8 * (1500 - 75), 0);
+    expect(tip.spot).toBeDefined(); // even where more falls in a summer than a bed loses
+  });
+
+  it('has the figures without a place while there are no beds', () => {
+    const tip = only(buttAdvice(placeOf({ beds: [] })));
+    expect(tip).toMatchObject({ kind: 'add', capacityL: 200 });
+    expect(tip.spot).toBeUndefined();
+  });
+
+  it('puts what to do first at the top', () => {
+    const greenhouse = thing('greenhouse', rect(60, 60, 260, 180));
+    const structures = [shed, greenhouse, buttAt(520, 360)];
+    expect(buttAdvice(placeOf({ structures })).map((t) => t.kind)).toEqual(['link', 'add']);
+  });
+});
+
+describe('the starter plot, which has no roof yet', () => {
+  const beds = starter.beds.map((b) => makeBed({ ...(b as Partial<Bed>), id: b.name }));
+  const trees = starter.trees.map(
+    (t, i): Tree => ({ ...meta(), plotId: 'plot', evergreen: false, ...t, id: `tree-${i}` }),
+  );
+  const areas = starter.areas.map(
+    (a, i): Area => ({ ...meta(), plotId: 'plot', z: i, ...(a as Pick<Area, 'kind' | 'shape'>) }),
+  );
+  const layout = {
+    plot: { ...plot, ...starter.plot, ground: 'grass' as const },
+    beds,
+    trees,
+    areas,
+    structures: [] as Structure[],
+  };
+  const { beds: _, ...around } = layout;
+  const influences = plotInfluences(beds, around);
+
+  it('has figures for a small shed, and the best place for a butt among the beds', () => {
+    const tip = only(buttAdvice(layout, { influences }));
+    expect(tip).toMatchObject({ kind: 'no-roof', capacityL: 200, roofM2: 4.3 });
+    const spot = tip.spot;
+    if (!spot) throw new Error('no spot');
+    // In the wide strip between the fruit and the vegetables.
+    expect(spot.at.x).toBeGreaterThan(300);
+    expect(spot.at.x).toBeLessThan(990);
+    expect(spot.at.y).toBeGreaterThan(250);
+    expect(spot.at.y).toBeLessThan(370);
+    expect(spot.walkM).toBeLessThan(3);
+  });
+
+  it('never stands a butt on a bed, in a hedge or off the plot', () => {
+    for (let x = 0; x <= 1240; x += 40) {
+      for (const y of [0, 255, 420, 690]) {
+        const structures = [thing('shed', rect(x, y, 240, 180))];
+        for (const { spot } of buttAdvice({ ...layout, structures }, { influences })) {
+          if (!spot) continue;
+          const { at, radiusCm } = spot;
+          const solid = [
+            ...beds.map((b) => b.shape),
+            ...structures.map((s) => s.shape),
+            ...areas.filter((a) => a.kind === 'hedge').map((a) => a.shape),
+          ];
+          expect(Math.min(...solid.map((s) => distanceToShape(s, at)))).toBeGreaterThanOrEqual(
+            radiusCm,
+          );
+          expect(
+            contains(rect(radiusCm, radiusCm, 1520 - 2 * radiusCm, 850 - 2 * radiusCm), at),
+          ).toBe(true);
+        }
+      }
+    }
+  });
+});

@@ -26,7 +26,7 @@ export const MAX_SOAK_MM = 25;
 export const EFFICIENCY: Record<WateringMethod, number> = { can: 0.9, hose: 0.8, drip: 0.95 };
 
 /** Drying under each cover, against the open. */
-const COVER_DRYING: Record<Cover, number> = {
+export const COVER_DRYING: Record<Cover, number> = {
   open: 1,
   fleece: 0.85,
   mesh: 0.85,

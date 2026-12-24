@@ -530,7 +530,29 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
 - `tasks.today(allInputs, today) → { overdue, today, thisWeek }` merges planting tasks, watering, alerts, condition jobs, tree care and custom tasks, applies `TaskState`, and caps what is shown (the rest sit behind "Show more").
 
 ### 5.9 Water butts
-`buttLevel(butt, roofArea, weatherDays, wateringEvents)`: harvest = roof area × rain × 0.85, minus watering drawn from it, capped at capacity. `buttAdvice(plot, structures, beds)` suggests where to add a butt (roofs with no butt, distance from roofs to the thirstiest beds) and what size is worth having.
+`buttLevels({ structures, waterings, timeline })` says how full each butt is. It starts from the level the user last saw (`levelSeen` gives the fields to store) and runs through the same `Timeline` as the beds.
+
+```
+caught = roof area × max(0, rain − 0.5 mm) × 0.8     // the first rain wets the roof, and a fifth is lost
+level  = clamp(level + caught − litres of the waterings with this sourceButtId, 0, capacity)
+```
+
+- The roof area is the footprint of `roofStructureId`. `roofAreaM2` is for a butt with a part of a roof to itself, or a roof that is not on the map. Butts that name the same roof share what it sheds, and a full one passes its share on. A butt with neither is filled by hand and only goes down.
+- The day the level was seen holds that day's rain already. Rain still to come counts when it is likely, as it does for the beds (§5.3).
+- Each level carries the litres a day drawn over the last fortnight, the days until it is empty at that rate, the next likely rain with what it should add, and the series for a chart.
+
+`buttAdvice({ plot, beds, structures, areas, trees }, { influences, normals })` says where a butt would earn its keep. Each tip has its figures (what the roof sheds in an ordinary year and in a 10 mm storm, how many good soaks one filling is) and, where there is room, a spot with the average walk to the beds.
+
+| `kind` | When |
+|---|---|
+| `link` | A butt stands within a metre of a roof, and nobody has said that the roof fills it |
+| `add` | A roof with no butt |
+| `add-capacity` | Its butts hold less than 60% of the size below |
+| `move` | A place by the same roof saves at least 2 m and 30% of the walk |
+| `no-roof` | Nothing on the plot has a roof. The figures are those of a 1.8 by 2.4 m shed, and the spot is the best one for a butt that is filled by hand |
+
+- **Size:** 5% of what the roof sheds in a year (the rule of British Standard 8515), rounded up to a size on sale, and smaller when only that fits.
+- **Spot:** at either end of a wall, where a downpipe goes. It is on the plot, clear of the beds, hedges and trunks. The shortest walk wins, counting a place that leaves less than 45 cm to get past as 3 m further, and one on the shaded side as half a metre nearer. Beds count by the litres they have to be given in an ordinary summer: their size, less the rain they get, more where a tree drinks from them, and all of it under a roof. Crops do not count, because they move round and the butt stays.
 
 ## 6. Map rendering
 
