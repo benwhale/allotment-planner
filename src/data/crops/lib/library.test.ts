@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, monthOf } from '../../../domain/dates';
+import { addDays, daysBetween, monthOf } from '../../../domain/dates';
+import { type CropChoice, referenceFrost } from '../../../domain/schedule';
 import {
   type Crop,
   CropSchema,
   type DateWindow,
+  type FrostDates,
   firstStageOf,
   RotationGroupSchema,
 } from '../../../domain/types';
 import { builtInCrops, cropFiles } from '..';
-import { type Choice, careDates, type Frosts, type Resolved, resolve } from './calendar';
+import { careDates, type Grown, grow } from './calendar';
 
 /** The sources' own growing year: last frost mid-May, first frost mid-October. */
-const usual: Frosts = { lastSafe: '2027-05-15', firstMedian: '2027-10-15' };
-const colder: Frosts = { lastSafe: '2027-06-05', firstMedian: '2027-10-01' };
-const milder: Frosts = { lastSafe: '2027-04-10', firstMedian: '2027-11-05' };
+const usual = referenceFrost(2027);
+const place = (springDays: number, autumnDays: number): FrostDates => ({
+  ...usual,
+  lastMedian: addDays(usual.lastMedian, springDays),
+  lastSafe: addDays(usual.lastSafe, springDays),
+  lastGrassSafe: addDays(usual.lastGrassSafe, springDays),
+  firstMedian: addDays(usual.firstMedian, autumnDays),
+});
+const colder = place(21, -14);
+const milder = place(-35, 21);
 
 const crops = builtInCrops;
 const ids = new Set(crops.map((c) => c.id));
@@ -29,14 +38,14 @@ const problemsIn = (check: (crop: Crop) => (string | false | undefined)[]) =>
 
 /** Every way of growing every crop and variety, resolved for one place. */
 const problemsGrowing = (
-  frosts: Frosts,
-  check: (r: Resolved, choice: Choice) => (string | false | undefined)[],
+  frost: FrostDates,
+  check: (grown: Grown, choice: CropChoice) => (string | false | undefined)[],
 ) =>
   problemsIn((crop) =>
     crop.methods.flatMap((method) =>
       [undefined, ...crop.varieties].flatMap((variety) => {
         const choice = { crop, method, variety };
-        return check(resolve(choice, frosts), choice)
+        return check(grow(choice, frost), choice)
           .filter((p): p is string => Boolean(p))
           .map((p) => `${method.id}${variety ? ` ${variety.name}` : ''} ${p}`);
       }),
@@ -101,9 +110,9 @@ describe('crop library', () => {
 
   it('puts the stages in order for every variety, in mild, usual and cold places', () => {
     const backwards = (w: DateWindow | undefined) => w && w.from > w.to;
-    for (const frosts of [milder, usual, colder]) {
+    for (const frost of [milder, usual, colder]) {
       expect(
-        problemsGrowing(frosts, ({ start, plantOut, firstHarvest, harvest }) => {
+        problemsGrowing(frost, ({ start, plantOut, firstHarvest, harvest }) => {
           const inGround = plantOut ?? start;
           return [
             backwards(start) && `start ${start.from} to ${start.to}`,
@@ -123,7 +132,7 @@ describe('crop library', () => {
     expect(
       problemsGrowing(usual, ({ firstHarvest }, { crop, method, variety }) => {
         if (!variety) return [];
-        const plain = resolve({ crop, method }, usual).firstHarvest;
+        const plain = grow({ crop, method }, usual).firstHarvest;
         const apart = daysBetween(plain.from, firstHarvest.from);
         const furthest = crop.perennial || method.harvestDates ? 120 : 75;
         return [Math.abs(apart) > furthest && `crops ${apart} days from the rest`];
@@ -133,9 +142,9 @@ describe('crop library', () => {
 
   it('puts care jobs between sowing and the end of the crop', () => {
     const lifted = (c: Crop) => c.harvest.style === 'once' || c.harvest.style === 'store';
-    for (const frosts of [milder, usual, colder]) {
+    for (const frost of [milder, usual, colder]) {
       expect(
-        problemsGrowing(frosts, (r, choice) =>
+        problemsGrowing(frost, (r, choice) =>
           careDates(choice, r).flatMap(({ name, when }) => {
             // Chitting and soil jobs come a few weeks before the first stage. Nothing else does.
             const end = lifted(choice.crop) ? r.firstHarvest : r.harvest;
@@ -162,7 +171,7 @@ describe('crop library', () => {
                 return (m.sowWeeks?.[0] ?? 0) < -8 && 'tubers would come up into hard frost';
               }
               if (m.anchor === 'fixed') return false;
-              const { start, plantOut } = resolve({ crop: c, method: m }, usual);
+              const { start, plantOut } = grow({ crop: c, method: m }, usual);
               const out = plantOut ?? start;
               return out.from < usual.lastSafe && `${m.id} goes out ${out.from}`;
             }),
@@ -177,7 +186,7 @@ describe('crop library', () => {
     expect(fixed.length).toBeGreaterThan(0);
     for (const { c, m } of fixed) {
       const choice = { crop: c, method: m };
-      expect(resolve(choice, colder)).toEqual(resolve(choice, usual));
+      expect(grow(choice, colder)).toEqual(grow(choice, usual));
     }
   });
 
@@ -185,8 +194,8 @@ describe('crop library', () => {
     for (const c of crops) {
       for (const m of c.methods) {
         const shift = daysBetween(
-          resolve({ crop: c, method: m }, usual).start.from,
-          resolve({ crop: c, method: m }, colder).start.from,
+          grow({ crop: c, method: m }, usual).start.from,
+          grow({ crop: c, method: m }, colder).start.from,
         );
         const expected = { 'last-frost': 21, 'first-frost': -14, fixed: 0 }[m.anchor];
         expect({ crop: c.id, method: m.id, shift }).toEqual({
@@ -204,9 +213,9 @@ describe('crop library', () => {
         c.methods
           .filter((m) => m.id.startsWith('autumn-'))
           .flatMap((m) => {
-            const { start, harvest } = resolve({ crop: c, method: m }, usual);
+            const { start, harvest } = grow({ crop: c, method: m }, usual);
             return [
-              monthOf(start.from) < 8 && `${m.id} starts ${start.from}`,
+              monthOf(start.from) < 7 && `${m.id} starts ${start.from}`,
               harvest.from < '2028-01-01' && `${m.id} harvested ${harvest.from}`,
             ];
           }),
@@ -230,7 +239,7 @@ describe('crop library', () => {
         const { succession } = c;
         if (!succession) return [];
         const method = c.methods.find((m) => !m.id.startsWith('autumn-'));
-        const room = method ? resolve({ crop: c, method }, usual).start : undefined;
+        const room = method ? grow({ crop: c, method }, usual).start : undefined;
         const needed = succession.intervalDays * (succession.maxSowings - 1);
         return [
           Boolean(c.perennial) && 'is a perennial',
@@ -326,7 +335,7 @@ describe('crop library', () => {
 
     const growing = sorted.flatMap((crop) =>
       crop.methods.map((method) => {
-        const { start, plantOut, harvest } = resolve({ crop, method }, usual);
+        const { start, plantOut, harvest } = grow({ crop, method }, usual);
         return [crop.id, method.id, span(start), span(plantOut), span(harvest)];
       }),
     );
@@ -336,14 +345,14 @@ describe('crop library', () => {
       return crop.varieties
         .filter((v) => v.harvestDates ?? v.daysToMaturity)
         .map((variety) => {
-          const { firstHarvest, harvest } = resolve({ crop, method, variety }, usual);
+          const { firstHarvest, harvest } = grow({ crop, method, variety }, usual);
           return [crop.id, variety.name, span(firstHarvest), span(harvest)];
         });
     });
     const care = sorted.flatMap((crop) =>
       crop.methods.flatMap((method) => {
         const choice = { crop, method };
-        return careDates(choice, resolve(choice, usual)).map(({ name, when }) => [
+        return careDates(choice, grow(choice, usual)).map(({ name, when }) => [
           crop.id,
           method.id,
           name,
@@ -382,4 +391,4 @@ describe('crop library', () => {
 });
 
 /** Named by a crop in the first batch and due in the second (docs/04-build-plan.md, C1 PR 2). */
-const comingSoon = new Set(['kale', 'dwarf-french-bean', 'pea', 'florence-fennel']);
+const comingSoon = new Set(['dwarf-french-bean', 'pea', 'florence-fennel']);

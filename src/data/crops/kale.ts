@@ -24,6 +24,8 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-2, 12],
       lastSowDate: '06-30',
+      lastPlantDate: '08-15',
+      holdDaysMax: 18,
       frostShift: 'with-frost',
       harvestDates: ['09-01', '04-15'],
     },
@@ -38,6 +40,8 @@ export default {
       plantOutWeeks: [1, 13],
       minSoilTempC: 7,
       lastSowDate: '06-30',
+      lastPlantDate: '08-15',
+      holdDaysMax: 18,
       frostShift: 'with-frost',
       harvestDates: ['09-01', '04-15'],
     },
@@ -46,6 +50,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [0, 12],
+      lastPlantDate: '08-15',
       frostShift: 'with-frost',
       daysToMaturity: [50, 80],
     },
@@ -55,6 +60,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 200,
+    pickEveryDays: 7,
+    keepsDays: 14,
+    endsWith: ['bolting'],
     readyWhen:
       'Lower leaves are as long as your hand. Take two or three from each plant and leave the top to keep growing.',
   },
@@ -139,6 +147,7 @@ export default {
       note: 'Eat the shoots like sprouting broccoli, then clear the plant.',
     },
   ],
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'dwarf-green-curled',

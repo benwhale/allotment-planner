@@ -22,6 +22,9 @@ export default {
       germinationDays: [4, 8],
       weeksToTransplant: 6,
       plantOutWeeks: [-6, 1],
+      lastPlantDate: '10-20',
+      holdDaysMax: 10,
+      pace: 'calendar',
       frostShift: 'against-frost',
       harvestDates: ['04-01', '06-15'],
     },
@@ -34,6 +37,9 @@ export default {
       germinationDays: [5, 10],
       weeksToTransplant: 7,
       plantOutWeeks: [-5, 1],
+      lastPlantDate: '10-20',
+      holdDaysMax: 10,
+      pace: 'calendar',
       frostShift: 'against-frost',
       harvestDates: ['04-01', '06-15'],
     },
@@ -42,6 +48,8 @@ export default {
       label: 'Buy young plants in autumn',
       anchor: 'first-frost',
       sowWeeks: [-6, 1],
+      lastPlantDate: '10-20',
+      pace: 'calendar',
       frostShift: 'against-frost',
       harvestDates: ['04-01', '06-15'],
     },
@@ -51,6 +59,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 60,
+    pickEveryDays: 7,
+    keepsDays: 14,
+    endsWith: ['bolting'],
     readyWhen:
       'Take loose leaves as greens at any size, or wait until the pointed heart feels firm.',
   },
@@ -148,6 +159,7 @@ export default {
       note: 'It is about to flower. Cut it now.',
     },
   ],
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'april',

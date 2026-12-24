@@ -34,6 +34,8 @@ export default {
       weeksToTransplant: 4,
       hardenOffDays: 7,
       plantOutWeeks: [-4, 5],
+      lastPlantDate: '08-10',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -41,6 +43,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-3, 6],
+      lastPlantDate: '08-10',
       frostShift: 'with-frost',
       daysToMaturity: [35, 55],
     },
@@ -50,6 +53,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 14,
     readyWhen:
       'The swollen stem is between a golf ball and a tennis ball. Bigger ones turn woody, except in varieties bred for size.',
   },
@@ -132,8 +136,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [750, 1250],
   },
+  seedLifeYears: [3, 4],
   varieties: [
     {
       id: 'kolibri',

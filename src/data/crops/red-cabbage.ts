@@ -23,6 +23,8 @@ export default {
       weeksToTransplant: 6,
       hardenOffDays: 10,
       plantOutWeeks: [-3, 6],
+      lastPlantDate: '07-10',
+      holdDaysMax: 14,
       frostShift: 'with-frost',
     },
     {
@@ -35,6 +37,8 @@ export default {
       weeksToTransplant: 7,
       plantOutWeeks: [1, 7],
       minSoilTempC: 7,
+      lastPlantDate: '07-10',
+      holdDaysMax: 14,
       frostShift: 'with-frost',
     },
     {
@@ -42,6 +46,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-2, 6],
+      lastPlantDate: '07-10',
       frostShift: 'with-frost',
       daysToMaturity: [95, 135],
     },
@@ -51,6 +56,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 42,
+    keepsDays: 42,
     readyWhen: 'The head is hard and heavy. Cut it before severe frost if you want it to keep.',
   },
   spacing: {
@@ -132,8 +138,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [1920, 2620],
   },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'red-jewel',

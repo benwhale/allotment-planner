@@ -35,6 +35,8 @@ export default {
       hardenOffDays: 5,
       plantOutWeeks: [6, 15],
       lastSowDate: '08-05',
+      lastPlantDate: '08-31',
+      holdDaysMax: 5,
       frostShift: 'with-frost',
     },
   ],
@@ -43,6 +45,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 14,
+    endsWith: ['bolting', 'frost'],
     readyWhen: 'The head feels firm when you press the top. Cut it before the first hard frost.',
   },
   spacing: {
@@ -125,8 +129,9 @@ export default {
   ],
   thermal: {
     baseC: 4,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [840, 1120],
   },
+  seedLifeYears: [3, 4],
   varieties: [
     {
       id: 'yuki',

@@ -43,6 +43,7 @@ export default {
       hardenOffDays: 5,
       plantOutWeeks: [-5, 19],
       lastSowDate: '09-10',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
   ],
@@ -51,6 +52,9 @@ export default {
   harvest: {
     style: 'cut-and-come-again',
     durationDays: 60,
+    pickEveryDays: 10,
+    keepsDays: 7,
+    endsWith: ['bolting'],
     readyWhen:
       'Leaves are 10 cm long. Cut a handful, leave 3 cm of stem and it grows back three or four times.',
   },
@@ -121,8 +125,9 @@ export default {
   ],
   thermal: {
     baseC: 4,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [240, 470],
   },
+  seedLifeYears: [3, 4],
   varieties: [
     {
       id: 'mizuna',

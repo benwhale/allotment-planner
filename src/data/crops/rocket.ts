@@ -30,6 +30,9 @@ export default {
   harvest: {
     style: 'cut-and-come-again',
     durationDays: 28,
+    pickEveryDays: 7,
+    keepsDays: 7,
+    endsWith: ['bolting'],
     readyWhen: 'Leaves are as long as your finger. Snip what you need and leave 3 cm to regrow.',
   },
   spacing: {
@@ -91,8 +94,9 @@ export default {
   ],
   thermal: {
     baseC: 4,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [200, 360],
   },
+  seedLifeYears: [4, 6],
   varieties: [
     {
       id: 'victoria',

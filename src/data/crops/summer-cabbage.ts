@@ -32,6 +32,8 @@ export default {
       weeksToTransplant: 6,
       hardenOffDays: 10,
       plantOutWeeks: [-6, 7],
+      lastPlantDate: '07-25',
+      holdDaysMax: 14,
       frostShift: 'with-frost',
     },
     {
@@ -44,6 +46,8 @@ export default {
       weeksToTransplant: 6,
       plantOutWeeks: [-1, 7],
       minSoilTempC: 7,
+      lastPlantDate: '07-25',
+      holdDaysMax: 14,
       frostShift: 'with-frost',
     },
     {
@@ -51,6 +55,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-5, 7],
+      lastPlantDate: '07-25',
       frostShift: 'with-frost',
       daysToMaturity: [70, 105],
     },
@@ -60,6 +65,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 14,
     readyWhen:
       'The heart feels solid when you squeeze it. Cut it soon, because a ripe head can split after heavy rain.',
   },
@@ -152,8 +158,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [1230, 2050],
   },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'hispi',

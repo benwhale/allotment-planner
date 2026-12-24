@@ -34,6 +34,7 @@ export default {
       weeksToTransplant: 4,
       hardenOffDays: 7,
       plantOutWeeks: [-9, -4],
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
   ],
@@ -42,6 +43,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 14,
     readyWhen: 'Golf ball size to eat raw, or tennis ball size to cook. Larger ones go woody.',
   },
   spacing: {
@@ -122,8 +124,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [420, 780],
   },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'tokyo-cross',

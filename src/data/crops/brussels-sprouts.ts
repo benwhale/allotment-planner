@@ -23,6 +23,9 @@ export default {
       weeksToTransplant: 8,
       hardenOffDays: 7,
       plantOutWeeks: [-2, 5],
+      lastPlantDate: '06-30',
+      holdDaysMax: 14,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['10-15', '02-28'],
     },
@@ -36,6 +39,9 @@ export default {
       weeksToTransplant: 9,
       plantOutWeeks: [1, 6],
       minSoilTempC: 7,
+      lastPlantDate: '06-30',
+      holdDaysMax: 14,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['10-15', '02-28'],
     },
@@ -44,6 +50,8 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-2, 5],
+      lastPlantDate: '06-30',
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['10-15', '02-28'],
     },
@@ -53,6 +61,8 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 100,
+    pickEveryDays: 7,
+    keepsDays: 21,
     readyWhen:
       'The lowest sprouts are the size of a walnut and tightly closed. Snap them off from the bottom up.',
   },
@@ -152,6 +162,8 @@ export default {
       daysToFirstHarvest: [42, 56],
     },
   ],
+  observeHeight: true,
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'crispus',

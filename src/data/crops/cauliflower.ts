@@ -31,6 +31,8 @@ export default {
       weeksToTransplant: 6,
       hardenOffDays: 10,
       plantOutWeeks: [-5, 7],
+      lastPlantDate: '07-15',
+      holdDaysMax: 0,
       frostShift: 'with-frost',
     },
     {
@@ -43,6 +45,8 @@ export default {
       weeksToTransplant: 6,
       plantOutWeeks: [-1, 8],
       minSoilTempC: 7,
+      lastPlantDate: '07-15',
+      holdDaysMax: 0,
       frostShift: 'with-frost',
     },
     {
@@ -50,6 +54,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-4, 7],
+      lastPlantDate: '07-15',
       frostShift: 'with-frost',
       daysToMaturity: [75, 125],
     },
@@ -59,6 +64,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 14,
+    keepsDays: 5,
     readyWhen: 'The curd is firm, tight and pale. Cut it before the edges start to loosen.',
   },
   spacing: {
@@ -159,8 +165,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [1370, 2270],
   },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'all-the-year-round',

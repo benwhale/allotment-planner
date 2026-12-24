@@ -30,6 +30,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 10,
+    keepsDays: 7,
+    endsWith: ['bolting'],
     readyWhen:
       'Roots are 2 to 3 cm across. Pull them straight away, because they soon turn hot and woolly.',
   },
@@ -106,8 +108,9 @@ export default {
   ],
   thermal: {
     baseC: 2,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [160, 290],
   },
+  seedLifeYears: [4, 5],
   varieties: [
     {
       id: 'french-breakfast',

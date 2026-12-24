@@ -30,6 +30,9 @@ export default {
       weeksToTransplant: 6,
       hardenOffDays: 7,
       plantOutWeeks: [0, 11],
+      lastPlantDate: '07-31',
+      holdDaysMax: 14,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['11-01', '03-15'],
     },
@@ -43,6 +46,9 @@ export default {
       weeksToTransplant: 7,
       plantOutWeeks: [2, 11],
       minSoilTempC: 7,
+      lastPlantDate: '07-31',
+      holdDaysMax: 14,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['11-01', '03-15'],
     },
@@ -51,6 +57,8 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [2, 11],
+      lastPlantDate: '07-31',
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['11-01', '03-15'],
     },
@@ -58,8 +66,10 @@ export default {
   daysToMaturity: [170, 240],
   maturityFrom: 'sow',
   harvest: {
-    style: 'pick-over',
+    style: 'stand',
     durationDays: 120,
+    keepsDays: 60,
+    endsWith: ['bolting'],
     readyWhen:
       'The heart is firm. Cut heads as you need them, because they stand for weeks in the cold.',
   },
@@ -145,6 +155,7 @@ export default {
       daysToFirstHarvest: [28, 42],
     },
   ],
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'tundra',

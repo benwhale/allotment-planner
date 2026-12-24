@@ -23,6 +23,8 @@ export default {
       weeksToTransplant: 5,
       hardenOffDays: 10,
       plantOutWeeks: [-6, 2],
+      lastPlantDate: '07-20',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -41,6 +43,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [-5, 6],
+      lastPlantDate: '07-20',
       frostShift: 'with-frost',
       daysToMaturity: [60, 85],
     },
@@ -50,6 +53,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 45,
+    pickEveryDays: 7,
+    keepsDays: 5,
+    endsWith: ['bolting'],
     readyWhen:
       'The head is 10 to 15 cm across, firm and tight. Cut it before any yellow shows, then leave the stump for side shoots.',
   },
@@ -140,6 +146,7 @@ export default {
       key: 'heading',
       label: 'A button of head can be felt in the middle',
       daysToFirstHarvest: [18, 25],
+      gddToFirstHarvest: [326, 358],
       note: 'It is about 1 cm across. Water well from now on.',
     },
     {
@@ -150,8 +157,10 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    capC: 21.1,
+    gddToMaturity: [980, 1540],
   },
+  seedLifeYears: [3, 4],
   varieties: [
     {
       id: 'green-magic',

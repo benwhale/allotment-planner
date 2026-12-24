@@ -28,6 +28,9 @@ export default {
       weeksToTransplant: 6,
       hardenOffDays: 5,
       plantOutWeeks: [5, 11],
+      lastPlantDate: '07-31',
+      holdDaysMax: 0,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['03-15', '05-20'],
     },
@@ -41,6 +44,9 @@ export default {
       weeksToTransplant: 7,
       plantOutWeeks: [5, 11],
       minSoilTempC: 7,
+      lastPlantDate: '07-31',
+      holdDaysMax: 0,
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['03-15', '05-20'],
     },
@@ -49,6 +55,8 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [5, 11],
+      lastPlantDate: '07-31',
+      pace: 'calendar',
       frostShift: 'with-frost',
       harvestDates: ['03-15', '05-20'],
     },
@@ -58,6 +66,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 21,
+    keepsDays: 7,
     readyWhen: 'The curd is firm and tight inside its leaves. Cut it before it starts to loosen.',
   },
   spacing: {
@@ -146,6 +155,7 @@ export default {
       daysToFirstHarvest: [14, 28],
     },
   ],
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'triomphant',

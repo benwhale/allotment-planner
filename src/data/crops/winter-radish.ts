@@ -35,8 +35,10 @@ export default {
   daysToMaturity: [60, 100],
   maturityFrom: 'sow',
   harvest: {
-    style: 'pick-over',
+    style: 'stand',
     durationDays: 45,
+    keepsDays: 30,
+    endsWith: ['frost'],
     readyWhen:
       'Round kinds are 5 to 8 cm across, and mooli is as long as a carrot or longer. Lift before hard frost.',
   },
@@ -109,8 +111,9 @@ export default {
   ],
   thermal: {
     baseC: 2,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [840, 1240],
   },
+  seedLifeYears: [4, 5],
   varieties: [
     {
       id: 'mooli',

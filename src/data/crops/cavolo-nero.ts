@@ -24,6 +24,8 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [-2, 12],
       lastSowDate: '06-30',
+      lastPlantDate: '08-15',
+      holdDaysMax: 18,
       frostShift: 'with-frost',
       harvestDates: ['09-01', '02-28'],
     },
@@ -38,6 +40,8 @@ export default {
       plantOutWeeks: [1, 13],
       minSoilTempC: 7,
       lastSowDate: '06-30',
+      lastPlantDate: '08-15',
+      holdDaysMax: 18,
       frostShift: 'with-frost',
       harvestDates: ['09-01', '02-28'],
     },
@@ -46,6 +50,7 @@ export default {
       label: 'Buy young plants',
       anchor: 'last-frost',
       sowWeeks: [0, 12],
+      lastPlantDate: '08-15',
       frostShift: 'with-frost',
       daysToMaturity: [50, 80],
     },
@@ -55,6 +60,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 160,
+    pickEveryDays: 7,
+    keepsDays: 14,
+    endsWith: ['bolting'],
     readyWhen:
       'Leaves are 20 cm or longer. Pull the lowest few off each plant and keep the crown growing.',
   },
@@ -139,6 +147,7 @@ export default {
       note: 'Eat the shoots like sprouting broccoli, then clear the plant.',
     },
   ],
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'nero-di-toscana',

@@ -35,14 +35,18 @@ export default {
       hardenOffDays: 5,
       plantOutWeeks: [2, 9],
       lastSowDate: '06-30',
+      lastPlantDate: '07-15',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
   ],
   daysToMaturity: [130, 180],
   maturityFrom: 'sow',
   harvest: {
-    style: 'pick-over',
+    style: 'stand',
     durationDays: 90,
+    keepsDays: 60,
+    endsWith: ['bolting'],
     readyWhen:
       'Roots are 10 to 15 cm across. Lift them as you need them, or use them small from about 5 cm.',
   },
@@ -126,8 +130,9 @@ export default {
   ],
   thermal: {
     baseC: 0,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [1980, 2470],
   },
+  seedLifeYears: [4, 4],
   varieties: [
     {
       id: 'marian',

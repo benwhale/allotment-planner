@@ -47,7 +47,8 @@ describe('crop search', () => {
     expect(best('little gem lettuce')).toEqual(['lettuce-hearting', 'Little Gem']);
     expect(best('musselburgh leeks')).toEqual(['leek', 'Musselburgh']);
     expect(best('muselburgh leek')).toEqual(['leek', 'Musselburgh']); // one slip
-    expect(best('red f')).toEqual(['purple-sprouting-broccoli', 'Red Fire']); // still typing
+    const typing = searchCrops(builtInCrops, 'red f').map((m) => m.variety?.name);
+    expect(typing.slice(0, 2).sort()).toEqual(['Red Fire', 'Red Frills']);
     expect(best('scarlet e')).toEqual(['runner-bean', 'Scarlet Emperor']);
   });
 
@@ -70,8 +71,8 @@ describe('crop search', () => {
   });
 
   it("puts a crop's own name above other matches", () => {
-    // 'Victoria' is a plum and a rhubarb, and 'pea' starts 'Pearl', a parsnip.
-    expect(find('victoria').sort()).toEqual(['plum', 'rhubarb']);
+    // 'Victoria' is a plum, a rhubarb and a rocket, and 'pea' starts 'Pearl', a parsnip.
+    expect(find('victoria').sort()).toEqual(['plum', 'rhubarb', 'rocket']);
     expect(find('apple')[0]).toBe('apple');
     expect(searchCrops(builtInCrops, 'apple')[0]?.variety).toBeUndefined();
   });

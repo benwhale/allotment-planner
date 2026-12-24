@@ -35,6 +35,8 @@ export default {
       hardenOffDays: 7,
       plantOutWeeks: [0, 16],
       lastSowDate: '08-15',
+      lastPlantDate: '09-07',
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
   ],
@@ -43,6 +45,8 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 12,
+    keepsDays: 7,
+    endsWith: ['bolting', 'frost'],
     readyWhen:
       'The base is plump and the leaves still upright. Cut whole heads, or take baby leaves from about 30 days.',
   },
@@ -129,8 +133,9 @@ export default {
   ],
   thermal: {
     baseC: 4,
-    gddToMaturity: [0, 0],
+    gddToMaturity: [520, 830],
   },
+  seedLifeYears: [3, 3],
   varieties: [
     {
       id: 'joi-choi',
