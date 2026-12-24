@@ -66,7 +66,8 @@ src/
     tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface),
                     water/ (every bed's water, worked out once for the whole app), sync/ (later)
-  art/              glyphs/ (one file per family archetype), textures/, structures/
+  art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
+                    family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
   map/              shared map core: scene builder, camera, map store, pointer routing,
                     <PlotMap> component, layer and tool interfaces (§6). Not a feature.
@@ -542,7 +543,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - Camera `{ x, y, zoom }` lives in Zustand. The picture is painted about a third larger than the screen, on a compositor layer of its own. During a gesture only that layer's CSS transform changes, in a `requestAnimationFrame` callback and without React. When the movement runs past the painted edge, the picture is painted again, and smaller than needed while zooming out, so that one repaint lasts. When it ends, the store is updated, React draws text for the new scale, and the picture is painted once more, sharp.
 - A dragged shape does go through React, on every step. So a record's nodes, label and button are made again only when something they are made from has changed, and everything else keeps the same objects. Features should keep what their hooks return stable for the same reason.
 - Text and badges keep their size on screen, so they are drawn at `1 / zoom` and redrawn when the map comes to rest at a new scale. Outlines with a width in pixels use `vector-effect: non-scaling-stroke` and need no redrawing.
-- No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. Below a zoom threshold glyphs collapse to swatches.
+- No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. A glyph is never rotated, because its shadow and lit side would turn with it and the map has one sun: each planting gets a few symbol variants instead, shared out among its plants (`GlyphSymbols` and `glyphVariant` in `src/art`). Below a zoom threshold glyphs collapse to swatches.
 - **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. It runs in Chromium only: WebKit on the build machines has no graphics chip to move the picture with. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
 - The editor surface sets `touch-action: none`; the rest of the page scrolls normally.
 - **Early risk check:** the first map PR must be opened on the owner's phone through its preview link with a stress scene (60 beds, 400 glyphs, textures on). `#/dev/stress` counts slow frames live, and its "Drag beds" button shows what the editor will have to work with.
