@@ -11,6 +11,7 @@ import {
   isInBed,
   type ScheduleContext,
   statusOf,
+  titleOf,
   withHarvests,
   withVariety,
 } from '@/domain/schedule';
@@ -174,11 +175,6 @@ export function seriesOf({ row }: Grown, all: readonly Grown[]): Series | null {
     .sort((a, b) => (a.row.successionIndex ?? 0) - (b.row.successionIndex ?? 0));
   if (series.length < 2) return null;
   return { all: series, nth: series.findIndex((g) => g.row.id === row.id) + 1 };
-}
-
-/** What a crop is called with its variety, as on a plant label: Leek ‘Musselburgh’. */
-export function titleOf(crop: Pick<Crop, 'name'>, varietyName: string | undefined): string {
-  return varietyName ? `${crop.name} ‘${varietyName}’` : crop.name;
 }
 
 export const nameOf = ({ crop, variety, row }: Pick<Grown, 'crop' | 'variety' | 'row'>): string =>

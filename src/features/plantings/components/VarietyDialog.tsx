@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { saved } from '@/app/shell';
+import { titleOf } from '@/domain/schedule';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { type Grown, nameOf, type Series, titleOf } from '../model/grown';
+import { type Grown, nameOf, type Series } from '../model/grown';
 import { setVariety, type VarietyChoice } from '../writes';
-import { saved } from './use-step';
 import { VarietyPicker } from './VarietyPicker';
 
 /** Says which variety it is, for one sowing or for all of them. */

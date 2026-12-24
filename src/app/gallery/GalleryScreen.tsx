@@ -10,6 +10,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Glyph } from '../../art';
 import type { Harvest } from '../../domain/types';
 import { type Conditions, conditionLabels } from '../../domain/weather';
 import { BalanceBars } from '../../ui/BalanceBars';
@@ -42,6 +43,7 @@ import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
 import { WeatherIcon } from '../../ui/WeatherIcon';
+import { type YearBar, YearChart } from '../../ui/YearChart';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
 import { Mode, ModeButton, ModeSheet, useHideTabBar } from '../shell';
@@ -95,6 +97,33 @@ const lastFrosts = [
     .map((day) => `2026-04-${day}`),
   '2026-05-05',
   '2026-05-16',
+];
+
+const year: YearBar[] = [
+  {
+    label: 'Sow indoors',
+    when: 'mid Feb to early Apr',
+    look: 'indoors',
+    windows: [{ from: '2026-02-15', to: '2026-04-05' }],
+  },
+  {
+    label: 'Plant out',
+    when: 'late Apr to mid Jun',
+    look: 'outdoors',
+    windows: [{ from: '2026-04-25', to: '2026-06-15' }],
+  },
+  {
+    label: 'Pick',
+    when: 'mid Nov to late Feb',
+    look: 'harvest',
+    windows: [{ from: '2026-11-15', to: '2027-02-25' }],
+  },
+  {
+    label: 'Frost',
+    when: 'late Oct to early May',
+    look: 'frost',
+    windows: [{ from: '2026-10-25', to: '2027-05-05' }],
+  },
 ];
 
 /** Every shared component in every theme. */
@@ -289,6 +318,9 @@ function Specimens() {
           About 1 °C on the ground. The French beans in Bed 6 would need a cover.
         </Notice>
       </Specimen>
+      <Specimen name="Year chart">
+        <YearChart bars={year} today="2026-05-14" />
+      </Specimen>
       <Specimen name="Stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Stamp icon={PlantIcon}>Good</Stamp>
@@ -343,6 +375,12 @@ function Specimens() {
               icon={PlantIcon}
               title="Sow broad beans"
               detail="Bean bed, 3 rows"
+              onSelect={() => showToast({ title: 'Row pressed' })}
+            />
+            <ListRow
+              picture={<Glyph glyph="leek" size={48} />}
+              title="Leek"
+              detail="Sow indoors from mid Feb"
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
             <ListRow title="A row that only tells" detail="It has no action" />

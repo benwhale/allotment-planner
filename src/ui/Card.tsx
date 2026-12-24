@@ -46,6 +46,8 @@ export interface ListRowProps {
   title: ReactNode;
   detail?: ReactNode;
   icon?: LucideIcon;
+  /** Leads the row in place of an icon, and is part of its target: a crop's tile. */
+  picture?: ReactNode;
   /** Leads the row and stays outside its target: the tick box of a job. */
   lead?: ReactNode;
   /**
@@ -59,10 +61,20 @@ export interface ListRowProps {
 }
 
 /** At least 56 px tall. The whole row is the target when it can be tapped. */
-export function ListRow({ title, detail, icon: Icon, lead, aside, onSelect, swipe }: ListRowProps) {
+export function ListRow({
+  title,
+  detail,
+  icon: Icon,
+  picture,
+  lead,
+  aside,
+  onSelect,
+  swipe,
+}: ListRowProps) {
   const body = (
     <>
       {Icon && <Icon aria-hidden className="size-6 shrink-0" />}
+      {picture && <span className="shrink-0">{picture}</span>}
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {detail && <span className="block text-small text-ink-muted">{detail}</span>}
