@@ -110,6 +110,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the weather kept from last time', () => {
+  it('has been read when setting the location is done, without asking for new weather', async () => {
+    const { provider, service, state } = setUp(freshCache(5 * 3_600_000));
+    await service.setLocation(home);
+    expect(state()).toMatchObject({ status: 'ready', climate: { key: KEY } });
+    expect(state().days).toHaveLength(108);
+    expect(provider.forecast).not.toHaveBeenCalled();
+  });
+
+  it('is waited for by everyone who sets the same location meanwhile', async () => {
+    const { service, state } = setUp(freshCache());
+    void service.setLocation(home);
+    expect(state().status).toBe('loading');
+    await service.setLocation(home);
+    expect(state().status).toBe('ready');
+  });
+});
+
 describe('the first time a location is set', () => {
   it('stores 92 past and 16 forecast days and 30 years of frost history', async () => {
     const cache = memoryCache();

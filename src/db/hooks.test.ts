@@ -2,7 +2,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { aBed, aPlot } from '../test/db';
 import { db, repo, seedIfEmpty } from '.';
-import { useLayout, usePlot, useRow, useRowsWhere, useSetting, useUndoState } from './hooks';
+import {
+  readAhead,
+  useLayout,
+  usePlot,
+  useRow,
+  useRows,
+  useRowsWhere,
+  useSetting,
+  useUndoState,
+} from './hooks';
 
 it('follows the database', async () => {
   const layout = renderHook(() => useLayout());
@@ -50,7 +59,7 @@ it('gives everybody who asks for the layout the same answer at the same moment',
   await waitFor(() => expect(nameIn(both.result.current)).toBe('Long bed'));
   expect(new Set(pairs)).toEqual(new Set([true]));
 
-  // Once nobody has asked for a while, an old answer is not kept for the next one.
+  // Who asks right after a change does not get the answer from before it.
   both.unmount();
   await repo.update('beds', bed.id, { name: 'Short bed' });
   const names: unknown[] = [];
@@ -86,4 +95,41 @@ it('never shows the last record under a new id', async () => {
   act(() => rerender({ id: second.id }));
   await waitFor(() => expect(result.current?.name).toBe('Second'));
   expect(new Set(seen)).toEqual(new Set(['First → First', 'Second → Second']));
+});
+
+it('never says that a record is gone when it was added a moment ago', async () => {
+  await db.open();
+  const { result: plot } = await repo.add('plots', aPlot());
+  const { result: old } = await repo.add('beds', aBed(plot.id));
+  const seen: unknown[] = [];
+  const { result, rerender } = renderHook(
+    ({ id }) => {
+      const row = useRow('beds', id);
+      seen.push(row);
+      return row;
+    },
+    { initialProps: { id: old.id } },
+  );
+  await waitFor(() => expect(result.current?.id).toBe(old.id));
+
+  const { result: added } = await repo.add('beds', aBed(plot.id, { name: 'New' }));
+  act(() => rerender({ id: added.id }));
+  expect(result.current).toBeUndefined();
+  await waitFor(() => expect(result.current?.name).toBe('New'));
+  expect(seen).not.toContain(null);
+
+  act(() => rerender({ id: 'no such bed' }));
+  expect(result.current).toBeNull();
+});
+
+it('has every answer in the first render of a screen once it has read ahead', async () => {
+  await seedIfEmpty(db, repo);
+  await readAhead();
+  const seen: unknown[][] = [];
+  renderHook(() => {
+    const bed = useRows('beds')?.[0];
+    seen.push([bed, useRow('beds', bed?.id), useLayout(), usePlot(), useSetting('theme')]);
+  });
+  expect(seen).toHaveLength(1);
+  for (const answer of seen[0] ?? []) expect(answer).toBeTruthy();
 });

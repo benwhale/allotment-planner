@@ -11,6 +11,7 @@ export const repo = createRepo(db, {
 export { useCatalogue } from './catalogue';
 export * from './export';
 export * from './hooks';
+export { shared } from './live';
 export type { NewRecord, RecordPatch, Repo, TransactionResult, Tx, UndoResult } from './repo';
 export * from './schema';
 export { correctGuesses, seedIfEmpty } from './seed';

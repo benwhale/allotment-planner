@@ -75,6 +75,15 @@
   --shadow-sheet: var(--shadow-sheet);
 
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Out of sight for a moment, and then simply there. The delay also holds in Calm. */
+  --animate-late: late 1ms 0.3s backwards;
+
+  @keyframes late {
+    from {
+      visibility: hidden;
+    }
+  }
 }
 
 /*

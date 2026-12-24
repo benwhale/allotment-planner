@@ -3,11 +3,18 @@
  * always show the same answer. It follows the records, the weather and the clock.
  */
 import { buildCatalogue } from '@/data/crops';
-import { db, type Layout, type RecordOf, type RecordTable, readLayout } from '@/db';
+import {
+  db,
+  type Layout,
+  type RecordOf,
+  type RecordTable,
+  readLayout,
+  shared,
+  useLayout,
+} from '@/db';
 import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
 import { type AdvisedBedWater, computePlotWater, plotInfluences } from '@/domain/water';
 import { plotTimeAt, usePlotTime, useWeather, type WeatherState, weatherService } from '../weather';
-import { shared } from './live';
 
 export interface PlotWater {
   /**
@@ -23,7 +30,7 @@ export interface PlotWater {
 export function usePlotWater(): PlotWater {
   const { status, days } = useWeather();
   const { date, hour } = usePlotTime();
-  return plotWater(useLayoutRows(), useRecords(), status, days, date, hour);
+  return plotWater(useLayout(), useRecords(), status, days, date, hour);
 }
 
 /** One bed's water. It is undefined until the status is `ready`. */
@@ -66,8 +73,6 @@ export async function readBedWater(
   return (await readPlotWater(options)).get(bedId);
 }
 
-const useLayoutRows = shared(readLayout);
-
 const recordsUsed = [
   'plantings',
   'wateringEvents',
@@ -93,7 +98,7 @@ const readRecords = () =>
     };
   });
 
-const useRecords = shared(readRecords);
+const useRecords = shared(recordsUsed, readRecords);
 
 /** Remembers the last answer, which is enough when every component asks the same question. */
 function once<A extends unknown[], R>(work: (...args: A) => R): (...args: A) => R {

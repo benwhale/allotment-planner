@@ -255,10 +255,10 @@ const Target = memo(function Target(props: TargetProps) {
 
 // ── Measuring text ───────────────────────────────────────────────────────────
 
-function canvasMeasure(): MeasureText {
+function canvasMeasure(font: string): MeasureText {
   const context = document.createElement('canvas').getContext?.('2d');
   if (!context) return roughWidth;
-  context.font = `700 ${NAME_PX}px ${getComputedStyle(document.body).fontFamily}`;
+  context.font = font;
   const widths = new Map<string, number>();
   return (text) => {
     let width = widths.get(text);
@@ -270,17 +270,23 @@ function canvasMeasure(): MeasureText {
   };
 }
 
-/** Measures again once the app's font has loaded, because the first pass may use a stand-in. */
+function measureNow() {
+  const font = `700 ${NAME_PX}px ${getComputedStyle(document.body).fontFamily}`;
+  return { measure: canvasMeasure(font), isStandIn: document.fonts?.check(font) === false };
+}
+
+/** Measures again once the app's font has loaded, if the first pass had to use a stand-in. */
 function useTextMeasure(): MeasureText {
-  const [measure, setMeasure] = useState<MeasureText>(canvasMeasure);
+  const [{ measure, isStandIn }, setPass] = useState(measureNow);
   useEffect(() => {
+    if (!isStandIn) return;
     let isCurrent = true;
-    document.fonts?.ready.then(() => {
-      if (isCurrent) setMeasure(canvasMeasure);
+    document.fonts.ready.then(() => {
+      if (isCurrent) setPass(measureNow);
     });
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [isStandIn]);
   return measure;
 }

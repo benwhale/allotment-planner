@@ -1,7 +1,7 @@
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
-import { correctGuesses, db, repo, seedIfEmpty, useSetting } from '../db';
+import { useSetting } from '../db';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
 import { Notice } from '../ui/Notice';
@@ -13,22 +13,13 @@ import { useScrollPlace } from './scroll';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
 import { useToday } from './shell';
+import { start } from './start';
 import { useShellStore } from './store';
 import { TabBar } from './TabBar';
 import { useAppearance, useKeepAwake } from './theme';
 import { useAppUpdates } from './update';
 
 const routes = collectRoutes();
-
-/** Opens the database: the starter plot on first run, then anything that fell due since last time. */
-async function start(): Promise<void> {
-  await seedIfEmpty(db, repo);
-  await correctGuesses(db, repo);
-  await repo.settleLedger();
-  // Asks the browser not to clear our data. Settings shows the answer. Not awaited: some browsers
-  // put the question to the user, and the app must open meanwhile.
-  void navigator.storage?.persist?.().catch(() => false);
-}
 
 let started: Promise<void> | undefined;
 

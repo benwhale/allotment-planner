@@ -1,71 +1,81 @@
-/** Live reads. Each hook returns undefined while loading and leaves out deleted rows. */
-import { liveQuery, type Subscription } from 'dexie';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { useSyncExternalStore } from 'react';
-import type { Area, Bed, Plot, SettingKey, Settings, Structure, Tree } from '../domain/types';
+/**
+ * Live reads. Each hook returns undefined while loading and leaves out deleted rows. A table that has
+ * been asked for once stays in memory, so the next screen has it at once (see live.ts).
+ */
+import { useMemo } from 'react';
+import {
+  type Area,
+  type Bed,
+  defaultSettings,
+  type Plot,
+  type SettingKey,
+  type Settings,
+  type Structure,
+  type Tree,
+} from '../domain/types';
 import { db, repo } from '.';
-import type { RecordOf, RecordTable } from './schema';
+import { createLive, type Live, readShared, shared, useAnswer } from './live';
+import { type RecordOf, type RecordTable, recordTables } from './schema';
 
 const isLive = (row: { deletedAt: number | null }) => row.deletedAt === null;
 
-/**
- * A live query for one key. `useLiveQuery` alone goes on returning the answer for the last key until
- * the new one arrives, which would show one bed's records under another bed's name.
- */
-function useKeyedQuery<T>(query: () => Promise<T>, key: string): T | undefined {
-  const answer = useLiveQuery(async () => ({ key, value: await query() }), [key]);
-  return answer?.key === key ? answer.value : undefined;
+/** One live answer for each key, made when it is first asked for. */
+function onePer<K, T>(make: (key: K) => Live<T>): (key: K) => Live<T> {
+  const made = new Map<K, Live<T>>();
+  return (key) => {
+    const live = made.get(key) ?? make(key);
+    made.set(key, live);
+    return live;
+  };
 }
+
+/** Photos are too large to keep in memory together. */
+type ListedTable = Exclude<RecordTable, 'photos'>;
+
+const rowsOf = onePer((table: ListedTable) =>
+  createLive([table], async () => {
+    const rows = await db.table<RecordOf<ListedTable>, string>(table).orderBy('id').toArray();
+    const live = rows.filter(isLive);
+    return table === 'plots' ? live.map((plot) => repo.withLocation(plot as Plot)) : live;
+  }),
+);
 
 /** Every live row of a table, oldest first. */
-export function useRows<T extends RecordTable>(table: T): RecordOf<T>[] | undefined {
-  return useKeyedQuery(async () => {
-    const rows = await db.table<RecordOf<T>, string>(table).orderBy('id').toArray();
-    const live = rows.filter(isLive);
-    if (table !== 'plots') return live;
-    return live.map((p) => repo.withLocation(p as Plot)) as RecordOf<T>[];
-  }, table);
+export function useRows<T extends ListedTable>(table: T): RecordOf<T>[] | undefined {
+  return useAnswer(rowsOf(table) as Live<RecordOf<T>[]>);
 }
 
-/** Live rows where an indexed field has a value, such as `useRowsWhere('beds', 'plotId', id)`. */
-export function useRowsWhere<T extends RecordTable>(
+/** Live rows where a field has a value, such as `useRowsWhere('beds', 'plotId', id)`. */
+export function useRowsWhere<T extends ListedTable>(
   table: T,
   field: 'plotId' | 'bedId' | 'plantingId' | 'treeId' | 'cropId' | 'date' | 'taskKey',
   value: string | undefined,
 ): RecordOf<T>[] | undefined {
-  return useKeyedQuery(
-    async () => {
-      if (value === undefined) return [];
-      const rows = await db.table<RecordOf<T>, string>(table).where(field).equals(value).toArray();
-      return rows.filter(isLive);
-    },
-    JSON.stringify([table, field, value ?? null]),
+  const rows = useRows(table);
+  return useMemo(
+    () =>
+      value === undefined ? [] : rows?.filter((row) => row[field as keyof typeof row] === value),
+    [rows, field, value],
   );
 }
 
 /** One row; null when it does not exist or was deleted. */
-export function useRow<T extends RecordTable>(
+export function useRow<T extends ListedTable>(
   table: T,
   id: string | undefined,
 ): RecordOf<T> | null | undefined {
-  return useKeyedQuery(
-    async () => {
-      if (!id) return null;
-      const row = await db.table<RecordOf<T>, string>(table).get(id);
-      if (!row || !isLive(row)) return null;
-      return (table === 'plots' ? repo.withLocation(row as Plot) : row) as RecordOf<T>;
-    },
-    JSON.stringify([table, id ?? null]),
-  );
+  const rows = useRows(table);
+  return useMemo(() => {
+    const row = rows?.find((row) => row.id === id);
+    // One that was added a moment ago is not among them until the change has been read.
+    return row ?? (!rows || rowsOf(table).isBehind() ? undefined : null);
+  }, [table, rows, id]);
 }
 
 /** The plot being worked on. The app has one plot for now; null before first-run set-up. */
 export function usePlot(): Plot | null | undefined {
-  return useLiveQuery(async () => {
-    const plots = await db.plots.orderBy('id').toArray();
-    const plot = plots.find(isLive);
-    return plot ? repo.withLocation(plot) : null;
-  }, []);
+  const plots = useRows('plots');
+  return plots && (plots[0] ?? null);
 }
 
 export interface Layout {
@@ -76,9 +86,11 @@ export interface Layout {
   structures: Structure[];
 }
 
+export const layoutTables = ['plots', 'areas', 'beds', 'trees', 'structures'] as const;
+
 /** Everything drawn on the map apart from plantings, read together so it is never half-updated. */
 export const readLayout = (): Promise<Layout | null> =>
-  db.transaction('r', [db.plots, db.areas, db.beds, db.trees, db.structures], async () => {
+  db.transaction('r', layoutTables, async () => {
     const plot = (await db.plots.orderBy('id').toArray()).find(isLive);
     if (!plot) return null;
     const here = { plotId: plot.id };
@@ -92,55 +104,34 @@ export const readLayout = (): Promise<Layout | null> =>
     };
   });
 
-/**
- * One live query for everybody who asks. Two queries for the same thing answer a moment apart, so
- * that for one frame the map and the sheet over it could disagree about where a bed is.
- */
-function sharedQuery<T>(query: () => Promise<T>): () => T | undefined {
-  let answer: { value?: T; error?: unknown } = {};
-  let subscription: Subscription | null = null;
-  const listeners = new Set<() => void>();
-  const settle = (next: typeof answer) => {
-    answer = next;
-    for (const listener of [...listeners]) listener();
-  };
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    subscription ??= liveQuery(query).subscribe(
-      (value) => settle({ value }),
-      (error: unknown) => settle({ error }),
-    );
-    return () => {
-      listeners.delete(listener);
-      if (listeners.size > 0) return;
-      subscription?.unsubscribe();
-      subscription = null;
-      answer = {};
-    };
-  };
-  return () => {
-    const { value, error } = useSyncExternalStore(subscribe, () => answer);
-    if (error) throw error; // for the nearest error boundary, as `useLiveQuery` does
-    return value;
-  };
-}
+export const useLayout: () => Layout | null | undefined = shared(layoutTables, readLayout);
 
-export const useLayout: () => Layout | null | undefined = sharedQuery(readLayout);
+const settingOf = onePer((key: SettingKey) => createLive(['settings'], () => repo.getSetting(key)));
 
 /** A device setting with its default, or undefined while loading. */
 export function useSetting<K extends SettingKey>(key: K): Settings[K] | undefined {
-  return useLiveQuery(() => repo.getSetting(key), [key]);
+  return useAnswer(settingOf(key) as Live<Settings[K]>);
 }
+
+const undoIn = onePer((scope: string) =>
+  createLive(['editHistory'], async () => {
+    const steps = await db.editHistory.where('scope').equals(scope).toArray();
+    return {
+      canUndo: steps.some((s) => s.undoneSeq === null),
+      canRedo: steps.some((s) => s.undoneSeq !== null),
+    };
+  }),
+);
 
 /** Which way the undo and redo buttons of a scope can go. */
 export function useUndoState(scope: string): { canUndo: boolean; canRedo: boolean } {
-  return (
-    useLiveQuery(async () => {
-      const steps = await db.editHistory.where('scope').equals(scope).toArray();
-      return {
-        canUndo: steps.some((s) => s.undoneSeq === null),
-        canRedo: steps.some((s) => s.undoneSeq !== null),
-      };
-    }, [scope]) ?? { canUndo: false, canRedo: false }
-  );
+  return useAnswer(undoIn(scope)) ?? { canUndo: false, canRedo: false };
+}
+
+/** Reads what the screens show before the first of them does, so that none of them starts empty. */
+export async function readAhead(): Promise<void> {
+  const tables = recordTables.filter((table) => table !== 'photos');
+  const settings = Object.keys(defaultSettings) as SettingKey[];
+  const answers = [...tables.map(rowsOf), ...settings.map(settingOf)];
+  await Promise.all([readShared(), ...answers.map((live) => live.ready())]);
 }

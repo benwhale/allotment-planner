@@ -23,10 +23,13 @@ export function EmptyState({
   );
 }
 
-/** Holds the place of content that is still loading. Dashed, as everything not yet real is. */
+/**
+ * Holds the place of content that is still loading. Dashed, as everything not yet real is. It stays
+ * out of sight at first, because for a short wait it would only flash.
+ */
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" className="flex flex-col gap-3 py-2">
+    <div role="status" className="flex animate-late flex-col gap-3 py-2">
       <span className="sr-only">{label}</span>
       <span className="h-14 border-(length:--stroke) border-dashed border-line" />
       <span className="h-14 border-(length:--stroke) border-dashed border-line" />
