@@ -112,10 +112,13 @@ export function PlotMap({
     [layers, layerId],
   );
 
+  // Only the layer that was chosen says what is left of the crops.
+  const chosen = activeLayers.find((l) => l.kind !== 'always');
+  const crops = chosen ? (chosen.crops ?? 'none') : 'drawn';
   const [buildScene] = useState(createSceneBuilder);
   const scene = useMemo(
-    () => buildScene({ layout, plants: merged.plants, bedLooks: merged.bedLooks, date }),
-    [buildScene, layout, merged, date],
+    () => buildScene({ layout, stored, ...merged, date, crops }),
+    [buildScene, layout, stored, merged, date, crops],
   );
   const nodes = useMemo(
     () =>
@@ -125,7 +128,6 @@ export function PlotMap({
       ),
     [scene, activeLayers, extras],
   );
-  const isFaded = activeLayers.some((l) => l.fadesPlot ?? l.kind !== 'always');
 
   const orderedTools = useMemo(() => [...tools].sort(byOrder), [tools]);
   const activeTools = store(useShallow((s) => orderedTools.filter((t) => t.isActive(s))));
@@ -224,8 +226,11 @@ export function PlotMap({
         const shape = target && shapeOf(latest.current.scene.layout, target);
         if (target) ctx.select(target);
         if (shape) ctx.reveal(shape, { zoom: true });
-        // Already there, or nothing to go to: back out to the whole plot.
-        if (!shape || isNearly(zoom, store.getState().camera.zoom)) ctx.fit();
+        // Already there, or nothing to go to: back out to the whole plot, as it was before.
+        if (!shape || isNearly(zoom, store.getState().camera.zoom)) {
+          store.getState().goHome();
+          if (shape) ctx.reveal(shape);
+        }
       },
       longPress(at, isTaken) {
         const tap = tapAt(at);
@@ -273,11 +278,11 @@ export function PlotMap({
   );
 
   // Keep the selection in sight when it changes, when a sheet covers part of the map, when the map
-  // changes size, and when a finger lets go of something.
+  // changes size or is turned, and when a finger lets go of something.
   // biome-ignore lint/correctness/useExhaustiveDependencies: not when the shape itself is edited
   useEffect(() => {
     if (selection) reveal(selection);
-  }, [reveal, selection?.kind, selection?.id, insets, viewport, drops]);
+  }, [reveal, selection?.kind, selection?.id, insets, viewport, turn, drops]);
 
   function onKeyDown(e: KeyboardEvent) {
     const ctx = context();
@@ -339,10 +344,10 @@ export function PlotMap({
             {...size}
             nodes={nodes}
             layout={targets}
-            bedLooks={scene.bedLooks}
+            scene={scene}
             zoom={zoom}
             turn={turn}
-            isFaded={isFaded}
+            hasPegs={mode === 'view'}
             selection={selection}
             onSelect={store.getState().select}
             onFocus={reveal}

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { showExamples } from './helpers';
 
 const openBed = async (page: Page, name: RegExp) => {
   await page.getByRole('button', { name }).press('Enter');
@@ -30,6 +31,16 @@ const screens: Picture[] = [
   // What is chosen must show on every ground: a tree over soil and grass, a hedge at the plot's edge.
   { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
   { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
+  {
+    // Close enough for each plant to be drawn as itself.
+    name: 'plot-near',
+    path: './#/plot',
+    steps: async (page) => {
+      const box = await page.getByRole('button', { name: /^Bed 6\b/ }).boundingBox();
+      if (box) await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(400);
+    },
+  },
   {
     // The title bar and the buttons that a mode such as "Edit layout" has, under a sheet.
     name: 'mode',
@@ -108,6 +119,44 @@ for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
     }
   });
 }
+
+// docs/04, P1: the same elements as in the concept, in each theme, and every bed's state without colour.
+test('screenshots of the plot beside the design concept', async ({ page, context }, info) => {
+  const phone = { width: 390, height: 844 };
+  await page.setViewportSize(phone);
+  await page.goto('./#/dev/gallery');
+  await showExamples(page); // gives each bed a square, in one of the four states
+  await page.goto('./#/plot');
+  await expect(page.getByRole('button', { name: /^Bed 5\b/ })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const concept = await context.newPage();
+  await concept.setViewportSize(phone);
+  await concept.goto('./design/concept.html');
+
+  const pictures: Buffer[] = [];
+  for (const [theme, label] of Object.entries({
+    light: 'Light',
+    dark: 'Dark',
+    sun: 'Bright sun',
+  })) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, theme);
+    await concept.getByRole('button', { name: label, exact: true }).click();
+    pictures.push(await page.screenshot(), await concept.screenshot());
+  }
+  await page.setViewportSize({ width: pictures.length * (phone.width + 8), height: phone.height });
+  await page.setContent(
+    `<body style="margin:0;display:flex;gap:8px;background:#777">${pictures
+      .map((png) => `<img width="390" src="data:image/png;base64,${png.toString('base64')}">`)
+      .join('')}</body>`,
+  );
+  const path = `screenshots/plot-beside-concept`;
+  await page.screenshot({ path: `${path}-${info.project.name}.png` });
+  await page.addStyleTag({ content: 'body { filter: grayscale(1) }' });
+  await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
+});
 
 test('screenshots of the gallery', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });

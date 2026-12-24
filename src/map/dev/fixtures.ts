@@ -80,6 +80,7 @@ export const plantsOf = (over: Partial<PlantLook> = {}): PlantLook => ({
     { x: 60, y: 30 },
   ],
   plantCm: 20,
+  spreadCm: 20,
   stage: 3,
   seed: 7,
   ...over,

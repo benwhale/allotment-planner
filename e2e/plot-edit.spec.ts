@@ -29,6 +29,22 @@ async function choose(page: Page, name: string) {
   await sheetAtRest(page); // and so is the map, which makes room for it
 }
 
+/** The handle that is seen furthest out in a direction. The plot can lie either way round. */
+async function handleTowards(page: Page, x: number, y: number): Promise<Locator> {
+  const handles = page.locator('[data-handle^="size"]');
+  const furthest = await handles.evaluateAll(
+    (all, way) => {
+      const reach = all.map((el) => {
+        const box = el.getBoundingClientRect();
+        return (box.x + box.width / 2) * way.x + (box.y + box.height / 2) * way.y;
+      });
+      return reach.indexOf(Math.max(...reach));
+    },
+    { x, y },
+  );
+  return handles.nth(furthest);
+}
+
 /** Drags by hand: a small move first, which a finger makes before the drag counts. */
 async function drag(page: Page, item: Locator, dx: number, dy: number) {
   const { midX, midY } = await middleOf(item);
@@ -65,11 +81,12 @@ test('a bed is dragged to another place, and Undo puts it back', async ({ page }
   await expect(page.getByTestId('live-size')).toHaveText(
     /^[\d.]+ m from the left[\d.]+ m from the top$/,
   );
+  // It is under the finger, or in line with something close by.
+  const to = await middleOf(thing(page, 'Bed 5'));
+  expect(Math.abs(to.midX - from.midX - 43)).toBeLessThan(14);
+  expect(Math.abs(to.midY - from.midY - 57)).toBeLessThan(14);
   await page.mouse.up();
   await expect(page.getByTestId('live-size')).toBeHidden();
-  const to = await middleOf(thing(page, 'Bed 5'));
-  expect(to.midX - from.midX).toBeGreaterThan(20);
-  expect(to.midY - from.midY).toBeGreaterThan(30);
   const after = await numbers(page);
   expect(after).toMatchObject({ across: before.across, down: before.down });
   expect(after.left).toBeGreaterThan(before.left);
@@ -85,8 +102,7 @@ test('a bed is resized and turned by its handles', async ({ page }) => {
   await startEditing(page);
   await choose(page, 'Bed 5');
   const before = await numbers(page);
-  const corner = page.locator('[data-handle="size 1 1"]');
-  await drag(page, corner, 30, 30);
+  await drag(page, await handleTowards(page, 1, 1), 30, 30);
   await expect(page.getByTestId('live-size')).toHaveText(/^[\d.]+ × [\d.]+ m/);
   await page.mouse.up();
   const larger = await numbers(page);
@@ -196,7 +212,7 @@ test('a tree gets its real spread, and the stump its real place', async ({ page 
   await startEditing(page);
   await choose(page, 'Apple tree');
   await expect(sheet(page).getByText('4 m wide, 3.5 m tall', { exact: true })).toBeVisible();
-  await drag(page, page.locator('[data-handle="size -1 0"]'), 40, 0);
+  await drag(page, await handleTowards(page, -1, 0), 40, 0);
   await expect(page.getByTestId('live-size')).toHaveText(/m across/);
   await page.mouse.up();
   await expect(sheet(page).getByText('4 m wide, 3.5 m tall', { exact: true })).toBeHidden();

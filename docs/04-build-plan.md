@@ -118,7 +118,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
 - The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
@@ -134,9 +134,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
 
-**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it. What waits for the second pull request of A1 (printed soil marks, hedge marks, structures and trees by season) goes into the map in a small pull request once that has landed.
 
-**From the print design (02 §5.2).** The map core draws names as haloed text from 13 px, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
+**From the print design (02 §5.2).** The map core drew names as haloed text, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
 
 **Acceptance**
 - A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (printed soil marks, timber edges with their key line, flat shadows, see-through canopies with trunk dots, hedge marks, glyphs at true spacing and drills below that, names on plates with state squares, a north point and a scale bar). It is attached in the three themes and once in greyscale, in which every bed's state can still be told.

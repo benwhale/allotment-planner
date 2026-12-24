@@ -7,7 +7,9 @@
  * - screen: CSS pixels from the map's top-left corner;
  * - bed-local: centimetres from a bed's own corner, see `toBedLocal` in domain/geometry.
  */
+import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
+import type { Art } from '../art';
 import type { Camera, Vec, Viewport } from '../domain/geometry';
 import type {
   Area,
@@ -46,6 +48,11 @@ export interface MapLayout {
 /** 0 seed, 1 seedling, 2 juvenile, 3 mature, 4 fruiting or bolting. */
 export type GrowthStage = 0 | 1 | 2 | 3 | 4;
 
+/** Where one plant stands. `row` is the drill it is in; a plant that was scattered has none. */
+export interface PlantSpot extends Vec {
+  row?: number;
+}
+
 /** A planting on one date, ready to draw. It stays bed-local, so it moves with its bed. */
 export interface PlantLook {
   plantingId: string;
@@ -56,26 +63,38 @@ export interface PlantLook {
   glyph: GlyphKey;
   /** The crop's accent colour. */
   colour: string;
-  /** Bed-local plant centres. */
-  positions: readonly Vec[];
-  /** How wide one plant is on this date. */
+  /** Bed-local plant centres. Pass the same list again while it is unchanged: drawings are kept by it. */
+  positions: readonly PlantSpot[];
+  /** How wide one plant is on this date, which decides when it is too small to be drawn on its own. */
   plantCm: number;
+  /**
+   * How wide one plant is when it is grown, the same at every stage: its drawing is made for that
+   * size, and the stage does the growing. For patches of a scattered crop it is the width of a patch.
+   */
+  spreadCm: number;
   stage: GrowthStage;
   /** Keeps each plant's small variations the same between renders. */
   seed: number;
-  /** Not in the ground yet on this date: drawn lighter. */
+  /** Not in the ground yet on this date: drawn dashed. */
   planned?: boolean;
 }
 
+/** How much water a bed has, in four steps. */
+export type Moisture = 'wet' | 'fine' | 'soon' | 'today';
+
 /** How a bed looks on one date. Anything left out is drawn from the bed's own record. */
 export interface BedLook {
-  moisture?: 'wet' | 'fine' | 'soon' | 'today';
+  /** Drawn as the tone of the soil and as the square on the bed's plate, and spoken. */
+  moisture?: Moisture;
   manured?: boolean;
   weedy?: boolean;
   /** What was on the bed on that date, when it differs from the bed's current value. */
   cover?: Cover;
   mulch?: Mulch;
-  /** Words a screen reader adds after the bed's name, such as "onions" or "water soon". */
+  /**
+   * Words a screen reader adds after the bed's name, such as "manured". The map says by itself what
+   * grows in the bed and how much water it has.
+   */
   spoken?: readonly string[];
 }
 
@@ -100,8 +119,8 @@ export interface MapSource {
 }
 
 /**
- * Drawing order, bottom to top. Hedges and fences are among the structures. `overlay` is where a
- * layer paints beds; `labels` and above are never covered by data.
+ * Drawing order, bottom to top. Hedges and fences are among the structures. `overlay` is for what a
+ * layer draws over everything on the plot; names in `labels` and above are never covered by it.
  */
 export const bands = [
   'ground',
@@ -129,6 +148,8 @@ interface Painted {
   /** Any CSS paint. Use tokens: `var(--map-soil)`, `var(--moist-wet)` or `url(#texture)`. */
   fill?: string;
   stroke?: string;
+  /** The ink line round built things, as fine on screen at every zoom. Takes the place of `stroke`. */
+  keyLine?: boolean;
   /** Stroke width that scales with the map … */
   strokeCm?: number;
   /** … or that stays the same on screen. */
@@ -142,7 +163,10 @@ export interface ShapeNode extends NodeBase, Painted {
   type: 'shape';
   shape: Shape;
   cornerCm?: number;
-  /** Shifts the drawing in the world, for shadows. */
+  /**
+   * Makes it a shadow, which falls this far from the shape as it is seen, whichever way the map is
+   * turned. It ends at the edge of the plot, as the plan does.
+   */
   offset?: Vec;
 }
 
@@ -155,22 +179,47 @@ export interface PathNode extends NodeBase, Painted {
 export interface PlantsNode extends NodeBase {
   type: 'plants';
   look: PlantLook;
-  /** The planted ground, in world centimetres. */
-  ground: Shape;
-  /** World centimetres. */
-  items: readonly { x: number; y: number; sizeCm: number; turnDeg: number }[];
+  /** Where the corner that `look.positions` are measured from is in the world. */
+  at: Vec;
+  /** How far the bed is turned. */
+  turnDeg: number;
+  /** The bed without its boards, in the same coordinates as `look.positions`. */
+  soil: Shape;
+  /** Drawn as rows however close the map is, for a layer about the crops. */
+  isPlain?: boolean;
 }
 
-/** Text that stays inside a shape and keeps its size on screen, or is left out when it cannot fit. */
+/**
+ * A drawing from the art library. It stays upright as it is seen, whichever way the map is turned,
+ * because its shadow and its lit side belong to the map's one sun.
+ */
+export interface ArtNode extends NodeBase {
+  type: 'art';
+  art: Art;
+  /** Its middle, in world centimetres. */
+  at: Vec;
+  /** How wide the drawing's box is, in centimetres. */
+  widthCm: number;
+  opacity?: number;
+}
+
+/**
+ * A name on a plate. It keeps its size on screen and stays inside its shape: across it, else up it,
+ * else shortened, else left out (docs/02-design.md §5.2).
+ */
 export interface LabelNode extends NodeBase {
   type: 'label';
   text: string;
-  /** Tried when the text does not fit, such as a letter or a number. */
+  /** Tried when the text does not fit, such as a number. */
   short?: string;
-  /** Shown under the text when there is room. */
-  detail?: string;
+  /** Adds the square that shows how much water a bed has. It is drawn even where no name fits. */
+  moisture?: Moisture;
   /** World centimetres. */
   within: Shape;
+  /** The width of the boards or walls that the plate keeps clear of when there is room. */
+  edgeCm?: number;
+  /** Hangs the plate under the middle of the shape, where a tree has its trunk. */
+  isHung?: boolean;
 }
 
 /** A small drawing that stays upright and the same size on screen, such as a badge or a pin. */
@@ -190,7 +239,11 @@ export interface CustomNode extends NodeBase {
   content: ReactNode;
 }
 
-export type SceneNode = ShapeNode | PathNode | PlantsNode | LabelNode | MarkNode | CustomNode;
+export type SceneNode =
+  ShapeNode | PathNode | PlantsNode | ArtNode | LabelNode | MarkNode | CustomNode;
+
+/** How a scene shows what grows: as it looks, as plain rows, or not at all. */
+export type Crops = 'drawn' | 'rows' | 'none';
 
 export interface Scene {
   /** With `MapState.drafts` applied, so everything drawn follows a shape while it is dragged. */
@@ -225,7 +278,8 @@ export interface MapState {
   viewport: Viewport;
   /**
    * Edges covered by a sheet or controls, in pixels: the largest that any owner has set. Fitting
-   * and revealing keep clear of them.
+   * and revealing keep clear of them. A map that nobody has moved keeps its size when the owner is
+   * 'sheet', and only moves aside for the selection.
    */
   insets: Insets;
   turn: MapTurn;
@@ -292,15 +346,24 @@ export interface MapLayer {
    */
   kind?: 'choice' | 'always';
   /**
-   * Returns what to draw on top of the scene. It is called as a React hook while the layer is on,
-   * so it may read data with other hooks. A node with the key of one already in the scene, such as
-   * `bed:<id>:label`, takes its place.
+   * Returns what to add to the scene. It is called as a React hook while the layer is on, so it may
+   * read data with other hooks. A node with the key of one already in the scene takes its place:
+   * `paintBed` makes one that gives a bed's soil another colour, and `bed:<id>:label` is its plate.
    */
   useNodes(scene: Scene): readonly SceneNode[];
   /** Explains every mark in the layer. Always on screen while a 'choice' layer is on. */
   Legend?: ComponentType;
-  /** Fade the painted plot so that the data reads. Defaults to true for 'choice'. */
-  fadesPlot?: boolean;
+  /**
+   * What a 'choice' layer leaves of the crops, so that nothing tints the colours it gives the beds:
+   * nothing unless set, or plain rows for a layer about the crops themselves. Unless they are
+   * 'drawn', trees are outlines too. An 'always' layer never changes the plan.
+   */
+  crops?: Crops;
+  /**
+   * Shows how far the roots of every tree and hedge reach while the layer is on. Otherwise only
+   * those show that belong to what is selected.
+   */
+  showsRoots?: boolean;
 }
 
 // ── Tools ────────────────────────────────────────────────────────────────────
@@ -340,6 +403,8 @@ export interface MapTool {
   /** Lower is asked first. */
   order: number;
   isActive(state: MapState): boolean;
+  /** The button that switches the tool on. The Plot tab has it in its title bar in View mode. */
+  entry?: { label: string; icon: LucideIcon; onPress(): void };
   /**
    * Return true from 'down' to take that finger: the map will not pan with it. If a second finger
    * then starts a pinch, the tool gets 'cancel' and the map takes over.

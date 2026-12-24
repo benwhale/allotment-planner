@@ -17,6 +17,7 @@ import {
   resizeCamera,
   revealCamera,
   screenToPlot,
+  toTurned,
   zoomLimits,
 } from './view';
 
@@ -27,11 +28,13 @@ export type CameraMotion = 'jump' | 'ease' | 'glide';
 interface MapInternals {
   plot: PlotExtent;
   motion: CameraMotion;
-  /** True until the user moves the map: it then refits itself when the screen changes size. */
+  /** True until the user moves the map. It then goes home when the sheet or the screen changes. */
   isFitted: boolean;
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
   /** Drafts that are saved, and wait for the stored layout to catch up. */
   settling: readonly string[];
+  /** How often someone has moved the map, and not the map itself to show something. */
+  moves: number;
   /** A tool has the finger. The map then keeps still for everything but that tool. */
   isHeld: boolean;
   /** How often a finger has let go of something that a tool had. */
@@ -40,6 +43,8 @@ interface MapInternals {
   setViewport(width: number, height: number): void;
   /** Moves the camera after a gesture. */
   moveTo(camera: Camera, motion: CameraMotion): void;
+  /** Back to how the map opens. With the sheet up that is larger than `fit`, and part of it hidden. */
+  goHome(): void;
   /** Lets `toWorld` and `toScreen` follow a gesture that the store does not know about yet. */
   setLiveCamera(read: (() => Camera) | null): void;
 }
@@ -62,6 +67,27 @@ function largestInsets(byOwner: MapInternals['insetsByOwner']): Insets {
   return { top: edge('top'), right: edge('right'), bottom: edge('bottom'), left: edge('left') };
 }
 
+/**
+ * The frame that the plot is fitted in until the user moves the map: clear of the controls, but as
+ * if there were no sheet. That comes and goes with every tap, and a plot that shrank and grew with
+ * it would never sit still. The map moves aside for the sheet instead, just enough to show what is
+ * selected.
+ */
+export function homeFrame(s: MapStoreState): Frame {
+  const { sheet: _, ...lasting } = s.insetsByOwner;
+  return { ...frameOf(s), insets: largestInsets(lasting) };
+}
+const homeCamera = (s: MapStoreState): Camera => fitCamera(homeFrame(s));
+
+/** The same place at the same zoom on a map that is turned another way. */
+function turnedCamera(camera: Camera, before: Frame, after: Frame): Camera {
+  const middle = screenToPlot(camera, clearCentre(before), before);
+  const { x, y } = toTurned(middle, after.plot, after.turn);
+  const at = clearCentre(after);
+  const { zoom } = camera;
+  return keepOnPlot({ zoom, x: x - at.x / zoom, y: y - at.y / zoom }, after);
+}
+
 export function createMapStore(): MapStore {
   let liveCamera: (() => Camera) | null = null;
 
@@ -78,10 +104,13 @@ export function createMapStore(): MapStore {
         camera: !isMeasured(after)
           ? before.camera
           : before.isFitted || !isMeasured(before)
-            ? fitCamera(frameOf(after))
+            ? homeCamera(after)
             : resizeCamera(before.camera, frameOf(before), frameOf(after)),
       });
     };
+
+    const moved = (camera: Camera, motion: CameraMotion, isFitted: boolean) =>
+      set({ camera, motion, isFitted, moves: get().moves + 1 });
 
     return {
       camera: { x: 0, y: 0, zoom: 1 },
@@ -99,6 +128,7 @@ export function createMapStore(): MapStore {
       isFitted: true,
       insetsByOwner: {},
       settling: [],
+      moves: 0,
       isHeld: false,
       drops: 0,
 
@@ -110,9 +140,9 @@ export function createMapStore(): MapStore {
       setTurn: (turn) => {
         const s = get();
         const after = { ...s, turn };
-        // A turned plot has new proportions, so start again from the whole of it.
-        const camera = isMeasured(s) ? fitCamera(frameOf(after)) : s.camera;
-        set({ turn, camera, motion: 'jump', isFitted: true });
+        const next = () =>
+          s.isFitted ? homeCamera(after) : turnedCamera(camera(), frameOf(s), frameOf(after));
+        set({ turn, motion: 'jump', ...(isMeasured(s) && { camera: next() }) });
       },
       setInsets: (owner, own) => {
         const { [owner]: _, ...others } = get().insetsByOwner;
@@ -144,7 +174,8 @@ export function createMapStore(): MapStore {
       },
       clearDrafts: () => set({ drafts: {}, settling: [] }),
 
-      fit: () => set({ camera: fitCamera(frameOf(get())), motion: 'ease', isFitted: true }),
+      fit: () => moved(fitCamera(frameOf(get())), 'ease', true),
+      goHome: () => moved(homeCamera(get()), 'ease', true),
       zoomBy: (factor) => {
         const s = get();
         const frame = frameOf(s);
@@ -157,7 +188,9 @@ export function createMapStore(): MapStore {
         const s = get();
         if (s.isHeld) return;
         const next = revealCamera(s.camera, shape, frameOf(s), options);
-        if (next !== s.camera) set({ camera: next, motion: 'ease', isFitted: false });
+        if (next === s.camera) return;
+        // Moving aside is not the user's doing, so the plot goes back when the sheet has gone.
+        set({ camera: next, motion: 'ease', isFitted: s.isFitted && next.zoom === s.camera.zoom });
       },
       toWorld: (p) => screenToPlot(camera(), p, frameOf(get())),
       toScreen: (p) => plotToScreen(camera(), p, frameOf(get())),
@@ -171,8 +204,7 @@ export function createMapStore(): MapStore {
         if (width === s.viewport.width && height === s.viewport.height) return;
         reframe({ viewport: { width, height } }, 'jump');
       },
-      moveTo: (next, motion) =>
-        set({ camera: keepOnPlot(next, frameOf(get())), motion, isFitted: false }),
+      moveTo: (next, motion) => moved(keepOnPlot(next, frameOf(get())), motion, false),
       setLiveCamera: (read) => {
         liveCamera = read;
       },

@@ -3,10 +3,10 @@ import { Lock, RotateCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSetting } from '@/db';
 import { pivot, rotatePoint, rotationOf, unrotatedBounds, type Vec } from '@/domain/geometry';
-import { type MapTurn, type Scene, shapePath, useMapStore } from '@/map';
+import { type MapTurn, type Scene, STRING_GAP_PX, shapePath, useMapStore } from '@/map';
 import { formatLength } from '@/ui/format';
 import { useEdits } from '../edits';
-import { cursorOf, type Handle, handlesOf, spreadOf } from '../model/handles';
+import { cursorOf, HANDLE_PX, type Handle, handlesOf, spreadOf } from '../model/handles';
 import type { Gap, Line } from '../model/snapping';
 import { type Thing, thingOf } from '../thing';
 
@@ -56,10 +56,9 @@ function Still({
 function Handles({ thing, zoom, turn }: { thing: Thing; zoom: number; turn: MapTurn }) {
   const { shape } = thing;
   const deg = rotationOf(shape);
-  const spread = spreadOf(shape, zoom);
   return (
     <g data-testid="edit-handles">
-      {(spread.x > 1 || spread.y > 1) && <Frame thing={thing} spread={spread} />}
+      <Frame thing={thing} zoom={zoom} />
       {handlesOf(shape, { zoom, turn }).map((handle) =>
         handle.type === 'turn' ? (
           <TurnHandle key="turn" handle={handle} zoom={zoom} turn={turn} />
@@ -134,10 +133,10 @@ function TurnHandle({ handle, zoom, turn }: { handle: TurnHandle; zoom: number; 
       <Still at={at} zoom={zoom} deg={-turn}>
         <rect
           data-handle="turn"
-          x={-17}
-          y={-17}
-          width={34}
-          height={34}
+          x={-HANDLE_PX / 2}
+          y={-HANDLE_PX / 2}
+          width={HANDLE_PX}
+          height={HANDLE_PX}
           fill={plate}
           stroke={ink}
           strokeWidth={3}
@@ -149,29 +148,62 @@ function TurnHandle({ handle, zoom, turn }: { handle: TurnHandle; zoom: number; 
   );
 }
 
-/** Joins the handles of something small, which stand further out than its corners. */
-function Frame({ thing, spread }: { thing: Thing; spread: Vec }) {
-  const { shape } = thing;
-  const middle = pivot(shape);
+/** Closer than this to the shape itself, handles need nothing that joins them to it. */
+const FRAME_FROM_PX = 4;
+
+/**
+ * Joins the handles of something small, which stand further out than its corners. Along the sides
+ * where they do not, it runs over the string line that the map draws round what is chosen.
+ */
+function Frame({ thing: { shape }, zoom }: { thing: Thing; zoom: number }) {
+  const spread = spreadOf(shape, zoom);
   const { w, h } = unrotatedBounds(shape);
-  const half = { x: (w / 2) * spread.x, y: (h / 2) * spread.y };
-  const corners = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([x = 0, y = 0]) =>
-    rotatePoint({ x: middle.x + x * half.x, y: middle.y + y * half.y }, middle, rotationOf(shape)),
+  const isApart = (length: number, times: number) =>
+    (length / 2) * (times - 1) * zoom > FRAME_FROM_PX;
+  if (!isApart(w, spread.x) && !isApart(h, spread.y)) return null;
+
+  const middle = pivot(shape);
+  const reach = (length: number, times: number) =>
+    times > 1 ? times : 1 + STRING_GAP_PX / zoom / (length / 2);
+  const by = { x: reach(w, spread.x), y: reach(h, spread.y) };
+  const out = ([x, y]: readonly [number, number]): [number, number] => {
+    const at = { x: middle.x + (x - middle.x) * by.x, y: middle.y + (y - middle.y) * by.y };
+    const { x: turnedX, y: turnedY } = rotatePoint(at, middle, rotationOf(shape));
+    return [turnedX, turnedY];
+  };
+  const { x, y } = unrotatedBounds(shape);
+  const box = [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ] as const;
+  const d = shapePath(
+    shape.type === 'circle'
+      ? { ...shape, r: shape.r * by.x }
+      : { type: 'polygon', points: (shape.type === 'polygon' ? shape.points : box).map(out) },
   );
-  const d = shapePath({ type: 'polygon', points: corners.map((p) => [p.x, p.y]) });
-  return <Cased d={d} dashPx={[4, 5]} />;
+  return (
+    <>
+      <path className="map-string-casing" d={d} />
+      <path className="map-string" d={d} />
+    </>
+  );
 }
 
 function LockedMark({ thing, zoom }: { thing: Thing; zoom: number }) {
   const turn = useMapStore((s) => s.turn);
   return (
     <Still at={pivot(thing.shape)} zoom={zoom} deg={-turn}>
-      <rect x={-17} y={-17} width={34} height={34} fill={plate} stroke={ink} strokeWidth={3} />
+      <rect
+        x={-HANDLE_PX / 2}
+        y={-HANDLE_PX / 2}
+        width={HANDLE_PX}
+        height={HANDLE_PX}
+        fill={plate}
+        stroke={ink}
+        strokeWidth={3}
+      />
       <Lock x={-11} y={-11} width={22} height={22} color={ink} strokeWidth={2.75} />
     </Still>
   );
@@ -180,25 +212,18 @@ function LockedMark({ thing, zoom }: { thing: Thing; zoom: number }) {
 // ── In line ──────────────────────────────────────────────────────────────────
 
 /** A line in ink that shows on every ground, because it lies on a wider one in the plate colour. */
-function Cased({ d, dashPx }: { d: string; dashPx?: readonly number[] }) {
+function Cased({ d }: { d: string }) {
   return (
     <>
       <path d={d} fill="none" stroke={plate} strokeWidth={5} vectorEffect="non-scaling-stroke" />
-      <path
-        d={d}
-        fill="none"
-        stroke={ink}
-        strokeWidth={2}
-        strokeDasharray={dashPx?.join(' ')}
-        vectorEffect="non-scaling-stroke"
-      />
+      <path d={d} fill="none" stroke={ink} strokeWidth={2} vectorEffect="non-scaling-stroke" />
     </>
   );
 }
 
 function GuideLine({ line: { axis, at, from, to } }: { line: Line }) {
   const d = axis === 'x' ? `M${at} ${from}V${to}` : `M${from} ${at}H${to}`;
-  return <Cased d={d} dashPx={[8, 4]} />;
+  return <Cased d={d} />;
 }
 
 const TICK_PX = 7;

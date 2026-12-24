@@ -1,6 +1,7 @@
 /** What a finger can take hold of on the thing that is selected, and which of it a touch means. */
 import {
   bounds,
+  boundsOfPoints,
   contains,
   pivot,
   rotatePoint,
@@ -43,6 +44,8 @@ const LONG_PX = 120;
 const CLOSEST = 1.6;
 /** How far outside the shape the turn handle stands. */
 export const TURN_PX = 52;
+/** The width of the largest handle, which is that one. */
+export const HANDLE_PX = 34;
 
 const across: readonly Sides[] = [
   { x: -1, y: 0 },
@@ -75,17 +78,19 @@ export function workingZoom(shape: Shape): number {
   return Math.min(CLOSEST, APART_PX / Math.min(w, h));
 }
 
-/** The shape with room for its turn handle, on the side that is seen at the top. */
-export function withHandles(shape: Shape, { zoom, turn }: View): Shape {
-  const box = bounds(shape);
-  const room = (shape.type === 'circle' ? REACH_PX : TURN_PX + REACH_PX) / zoom;
-  const grown = {
-    0: { ...box, y: box.y - room, h: box.h + room },
-    90: { ...box, x: box.x - room, w: box.w + room },
-    180: { ...box, h: box.h + room },
-    270: { ...box, w: box.w + room },
-  }[turn];
-  return { type: 'rect', ...grown };
+/** What has to be in view to work on a shape: all of it, and all of its handles. */
+export function withHandles(shape: Shape, view: View): Shape {
+  const { x, y, w, h } = bounds(shape);
+  const handles = handlesOf(shape, view).map(({ at }) => at);
+  const box = boundsOfPoints([{ x, y }, { x: x + w, y: y + h }, ...handles]);
+  const half = HANDLE_PX / 2 / view.zoom;
+  return {
+    type: 'rect',
+    x: box.x - half,
+    y: box.y - half,
+    w: box.w + half * 2,
+    h: box.h + half * 2,
+  };
 }
 
 export function handlesOf(shape: Shape, { zoom, turn }: View): Handle[] {

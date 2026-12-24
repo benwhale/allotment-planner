@@ -1,42 +1,53 @@
 /**
- * Fits a bed's name inside the bed. A label is at least 13 px, is never allowed outside its own
- * shape, and is left out when there is no room (docs/02-design.md §3.1).
+ * Fits names inside their shapes. A name is on a plate that stays the same size on screen at any
+ * zoom and never leaves its shape, and a bed's plate ends in a square with a drop that shows how
+ * much water it has (docs/02-design.md §5.2).
  */
 import {
   type Bounds,
   bounds,
+  boundsOfPoints,
   contains,
   largestRectWhere,
   localBedShape,
   regionToWorld,
-  rotationOf,
+  rotatePoint,
   type Vec,
 } from '../domain/geometry';
 import type { Rect, Shape } from '../domain/types';
-import type { LabelNode } from './types';
+import { leanOf } from './outline';
+import type { LabelNode, Moisture } from './types';
 
-export const LABEL_PX = 13;
-/** Labels grow this much as the map is brought close, all by the same amount. */
-const GROWTH_PX = 4;
-const GROWN_FROM_ZOOM = 0.3;
-const GROWN_AT_ZOOM = 1.2;
-const LINE = 1.2;
-/** Clear space between a label and the edge of its shape. */
-const PAD_PX = 4;
+/** The height of a plate, and the side of the square at its end. */
+export const PLATE_PX = 20;
+/** The size of the name on it: `text-label`, in bold. */
+export const NAME_PX = 14;
+/** Room beside the name. */
+export const PAD_PX = 5;
+/** Between a plate and the boards of its bed. */
+const GAP_PX = 2;
+/** The plate's own outline, half of which lies outside it. */
+const LINE_PX = 1;
+/** From the middle of a tree down to its plate, which leaves the trunk in sight. */
+const HANG_PX = 11;
+/** A plate that hangs in the open takes no more than this share of the width around it. */
+const HUNG_SHARE = 0.6;
 
-/** Width in pixels of a line of text at a font size. */
-export type MeasureText = (text: string, px: number, weight: 600 | 500) => number;
+/** The width in pixels of a name on a plate. */
+export type MeasureText = (text: string) => number;
 
 /** Good enough where there is no canvas to measure with. Errs on the wide side. */
-export const roughWidth: MeasureText = (text, px) => text.length * px * 0.6;
+export const roughWidth: MeasureText = (text) => text.length * NAME_PX * 0.62;
 
 export interface PlacedLabel {
-  /** Middle of the block of text, in the shape's space. */
+  /** Where the top left corner goes, in the space of the shape. */
   at: Vec;
-  /** Reading direction: never upside down. */
-  turnDeg: number;
-  lines: { text: string; px: number; weight: 600 | 500; dy: number }[];
-  /** Size of the block on screen before turning. */
+  /** The label lies along the sides of its shape: never more than 45° from level. */
+  leanDeg: number;
+  /** The name, when there is room for one. `isUp` when it reads up the bed, beneath the square. */
+  name: { text: string; widthPx: number; isUp: boolean } | null;
+  moisture?: Moisture;
+  /** The plate and the square together. */
   widthPx: number;
   heightPx: number;
 }
@@ -58,92 +69,95 @@ export function labelRoom(shape: Shape): Rect {
   return room;
 }
 
-const wrap = (text: string): string[] | null => {
-  const words = text.split(' ');
-  if (words.length < 2) return null;
-  let best: string[] | null = null;
-  for (let i = 1; i < words.length; i++) {
-    const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
-    const longest = (lines: string[]) => Math.max(...lines.map((l) => l.length));
-    if (!best || longest(pair) < longest(best)) best = pair;
-  }
-  return best;
-};
+type LabelText = Pick<LabelNode, 'text' | 'short' | 'moisture' | 'edgeCm' | 'isHung'>;
 
-/** Turns -90 up to, but not including, 90 so that text is never upside down. */
-function readable(deg: number): number {
-  const half = ((deg % 180) + 180) % 180;
-  return half >= 90 ? half - 180 : half;
-}
-
-type LabelText = Pick<LabelNode, 'text' | 'short' | 'detail'>;
-
-/**
- * Tries, in order: one line across, two lines across, then the same along the room's length, and
- * then the short form. `detail` is added underneath when it fits too.
- */
+/** Fits a label in the top left of a room, or returns null when it has nothing that fits. */
 export function placeLabel(
   room: Rect,
-  { text, short, detail }: LabelText,
+  { text, short, moisture, edgeCm = 0, isHung }: LabelText,
   zoom: number,
   measure: MeasureText = roughWidth,
 ): PlacedLabel | null {
-  const at = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
-  const turn = rotationOf(room);
-  const w = room.w * zoom - PAD_PX * 2;
-  const h = room.h * zoom - PAD_PX * 2;
-  const wrapped = wrap(text);
+  const centre = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
+  const { leanDeg, isSideways } = leanOf(room);
+  const [w, h] = isSideways ? [room.h * zoom, room.w * zoom] : [room.w * zoom, room.h * zoom];
+  const squarePx = moisture ? PLATE_PX : 0;
 
-  const attempt = (px: number, names: string[], width: number, height: number, turnDeg: number) => {
-    const longest = Math.max(...names.map((n) => measure(n, px, 600)));
-    const used = names.length * px * LINE;
-    if (longest > width || used > height) return null;
-    const lines: PlacedLabel['lines'] = names.map((n) => ({ text: n, px, weight: 600, dy: 0 }));
-    const isRoomForDetail =
-      detail !== undefined &&
-      used + LABEL_PX * LINE <= height &&
-      measure(detail, LABEL_PX, 500) <= width;
-    if (isRoomForDetail) lines.push({ text: detail, px: LABEL_PX, weight: 500, dy: 0 });
-    const heightPx = lines.reduce((sum, l) => sum + l.px * LINE, 0);
-    let y = -heightPx / 2;
-    for (const line of lines) {
-      line.dy = y + line.px * LINE * 0.5;
-      y += line.px * LINE;
-    }
-    const widthPx = Math.max(...lines.map((l) => measure(l.text, l.px, l.weight)));
-    return { at, turnDeg: readable(turnDeg), lines, widthPx, heightPx };
-  };
+  const placed = (
+    left: number,
+    top: number,
+    name: PlacedLabel['name'],
+    [widthPx, heightPx]: [number, number],
+  ): PlacedLabel => ({
+    at: rotatePoint(
+      { x: centre.x + (left - w / 2) / zoom, y: centre.y + (top - h / 2) / zoom },
+      centre,
+      leanDeg,
+    ),
+    leanDeg,
+    name,
+    ...(moisture && { moisture }),
+    widthPx,
+    heightPx,
+  });
 
-  const growth = (zoom - GROWN_FROM_ZOOM) / (GROWN_AT_ZOOM - GROWN_FROM_ZOOM);
-  const largest = LABEL_PX + GROWTH_PX * Math.min(1, Math.max(0, growth));
-  for (const px of [largest, LABEL_PX]) {
-    const placed =
-      attempt(px, [text], w, h, turn) ??
-      (wrapped && attempt(px, wrapped, w, h, turn)) ??
-      attempt(px, [text], h, w, turn - 90) ??
-      (wrapped && attempt(px, wrapped, h, w, turn - 90));
-    if (placed) return placed;
+  if (isHung) {
+    const nameWidth = measure(text) + PAD_PX * 2;
+    if (nameWidth > w * HUNG_SHARE || HANG_PX + PLATE_PX > h / 2) return null;
+    const name = { text, widthPx: nameWidth, isUp: false };
+    return placed((w - nameWidth) / 2, h / 2 + HANG_PX, name, [nameWidth, PLATE_PX]);
   }
 
-  // A letter or a number may sit closer to the edges, and is never turned on its side.
-  if (!short) return null;
-  const widthPx = measure(short, LABEL_PX, 600);
-  if (widthPx + 4 > room.w * zoom || LABEL_PX + 2 > room.h * zoom) return null;
-  const lines: PlacedLabel['lines'] = [{ text: short, px: LABEL_PX, weight: 600, dy: 0 }];
-  return { at, turnDeg: readable(turn), lines, widthPx, heightPx: LABEL_PX };
+  // Clear of the boards. A bed that is too narrow for that has its plate over them, in the middle
+  // and never past the edge.
+  const inset = edgeCm * zoom + GAP_PX;
+  const across = (side: number) =>
+    PLATE_PX <= side - inset * 2
+      ? inset
+      : PLATE_PX <= side - LINE_PX * 2
+        ? (side - PLATE_PX) / 2
+        : null;
+  const attempt = (shown: string, widthPx: number, isUp: boolean): PlacedLabel | null => {
+    const long = widthPx + squarePx;
+    const [along, aside] = isUp ? [h, w] : [w, h];
+    const start = across(aside);
+    if (start === null || long > along - inset * 2) return null;
+    const name = { text: shown, widthPx, isUp };
+    return isUp
+      ? placed(start, inset, name, [PLATE_PX, long])
+      : placed(inset, start, name, [long, PLATE_PX]);
+  };
+  /** Across, or up a bed that is taller than it is wide. */
+  const either = (shown: string) => {
+    const widthPx = measure(shown) + PAD_PX * 2;
+    return attempt(shown, widthPx, false) ?? (h > w ? attempt(shown, widthPx, true) : null);
+  };
+  const found = either(text) ?? (short ? either(short) : null);
+  if (found || !moisture) return found;
+
+  // The square alone: always whole, so in the middle of a bed that is smaller than it.
+  const isInside = Math.min(w, h) >= PLATE_PX + inset * 2;
+  return placed(
+    isInside ? inset : (w - PLATE_PX) / 2,
+    isInside ? inset : (h - PLATE_PX) / 2,
+    null,
+    [PLATE_PX, PLATE_PX],
+  );
 }
 
-/** The upright box that a placed label covers, in the same space as its `at`. */
-function coveredBox({ at, turnDeg, widthPx, heightPx }: PlacedLabel, zoom: number): Bounds {
-  const rad = (turnDeg * Math.PI) / 180;
-  const [cos, sin] = [Math.abs(Math.cos(rad)), Math.abs(Math.sin(rad))];
-  const w = (widthPx * cos + heightPx * sin) / zoom;
-  const h = (widthPx * sin + heightPx * cos) / zoom;
-  return { x: at.x - w / 2, y: at.y - h / 2, w, h };
+/** The corners of a placed label, in the same space as its `at`. */
+export function labelCorners({ at, leanDeg, widthPx, heightPx }: PlacedLabel, zoom: number): Vec[] {
+  const [w, h] = [widthPx / zoom, heightPx / zoom];
+  return [at, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }].map(
+    (p) => rotatePoint(p, at, leanDeg),
+  );
 }
 
 const overlaps = (a: Bounds, b: Bounds) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Whatever asks for water sooner goes on top. */
+const urgency: readonly (Moisture | undefined)[] = [undefined, 'wet', 'fine', 'soon', 'today'];
 
 /**
  * Lays labels out for one view of the map. Each label's place is remembered, so that dragging a
@@ -162,19 +176,27 @@ export function createLabelLayout(
     const before = known.get(node);
     if (before !== undefined) return before;
     const placed = placeLabel(toView(labelRoom(node.within)), node, zoom, measure);
-    const place = placed && { placed, box: coveredBox(placed, zoom) };
+    const place = placed && { placed, box: boundsOfPoints(labelCorners(placed, zoom)) };
     known.set(node, place);
     return place;
   };
 
-  /** Every label that fits, in order: one that would cover an earlier label is left out. */
+  /**
+   * The labels to draw, bottom one first. One that would cover an earlier label is left out, unless
+   * it shows water, which a bed always does.
+   */
   return (nodes) => {
     const taken: Bounds[] = [];
-    return nodes.flatMap((node) => {
+    const drawn: { key: string; placed: PlacedLabel }[] = [];
+    const isCertain = (n: LabelNode) => n.moisture !== undefined;
+    for (const node of [...nodes.filter(isCertain), ...nodes.filter((n) => !isCertain(n))]) {
       const place = placeOf(node);
-      if (!place || taken.some((t) => overlaps(t, place.box))) return [];
+      if (!place) continue;
+      if (!isCertain(node) && taken.some((t) => overlaps(t, place.box))) continue;
       taken.push(place.box);
-      return [{ key: node.key, placed: place.placed }];
-    });
+      drawn.push({ key: node.key, placed: place.placed });
+    }
+    const rank = ({ placed }: (typeof drawn)[number]) => urgency.indexOf(placed.moisture);
+    return drawn.sort((a, b) => rank(a) - rank(b));
   };
 }

@@ -1,4 +1,4 @@
-import { Lock, LockOpen, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-react';
 import type { MapLayer, MapTool, SheetAction, SheetProps, SheetSection } from '@/app/extensions';
 import { readLayout } from '@/db';
 import { EditOverlay } from './components/EditOverlay';
@@ -8,10 +8,15 @@ import { NudgePeek, SizeSection } from './components/SizeSection';
 import { flush, remove, setLocked } from './edits';
 import { checkMe, metreGrid } from './layers';
 import { type Thing, thingOf } from './thing';
-import { editTool } from './tool';
+import { editTool, startEditing } from './tool';
 
 export const mapTools: MapTool[] = [
-  { ...editTool, WorldOverlay: Marks, ScreenOverlay: EditOverlay },
+  {
+    ...editTool,
+    entry: { label: 'Edit layout', icon: PencilRuler, onPress: () => startEditing() },
+    WorldOverlay: Marks,
+    ScreenOverlay: EditOverlay,
+  },
 ];
 
 export const mapLayers: MapLayer[] = [metreGrid, checkMe];
@@ -49,6 +54,15 @@ const withThing =
   };
 
 export const sheetActions: SheetAction[] = [
+  // The other way in: from the thing that is in the wrong place.
+  {
+    id: 'edit-layout',
+    order: 90,
+    appliesTo: everything,
+    label: 'Move or resize',
+    icon: PencilRuler,
+    run: ({ target }) => startEditing(target),
+  },
   {
     id: 'lock',
     order: 20,

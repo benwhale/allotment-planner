@@ -4,6 +4,7 @@ import type { Vec } from '../domain/geometry';
 import { layoutWith, plantsOf } from './dev/fixtures';
 import { LONG_PRESS_MS } from './gestures';
 import { PlotMap, type PlotMapProps } from './PlotMap';
+import { paintBed } from './scene';
 import { createMapStore, type MapStore } from './store';
 import type { MapLayer, MapSource, MapTool } from './types';
 
@@ -73,14 +74,14 @@ describe('PlotMap', () => {
     const names = within(surface)
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Bed 1', 'Bed 2', 'Apple tree']);
+    expect(names).toEqual(['Bed 1, empty', 'Bed 2, empty', 'Apple tree']);
   });
 
   it('selects what is tapped, and clears on empty ground', () => {
     const { store, surface } = show();
     tap(store, surface, { x: 450, y: 350 });
     expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-1' });
-    expect(screen.getByRole('button', { name: 'Bed 2', pressed: true })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Bed 2/, pressed: true })).toBeDefined();
     expect(screen.getByTestId('map-selection')).toBeDefined();
     tap(store, surface, { x: 1200, y: 600 });
     expect(store.getState().selection).toBeNull();
@@ -89,7 +90,7 @@ describe('PlotMap', () => {
 
   it('selects with the keyboard, and moves with keys', () => {
     const { store, surface } = show();
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Bed 1' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Bed 1/ }), { key: 'Enter' });
     expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
     fireEvent.keyDown(surface, { key: 'Escape' });
     expect(store.getState().selection).toBeNull();
@@ -212,6 +213,34 @@ describe('PlotMap', () => {
     expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 1.5);
   });
 
+  it('a click in the middle of a swipe on a trackpad does not turn the rest into a zoom', () => {
+    vi.useFakeTimers();
+    const { store, surface } = show();
+    act(() => store.getState().zoomBy(3));
+    const before = store.getState().camera;
+    const scroll = (deltaY: number, ms: number) => {
+      clock += ms;
+      const step = new WheelEvent('wheel', { deltaY, clientX: 195, clientY: 300, bubbles: true });
+      Object.defineProperty(step, 'timeStamp', { value: clock });
+      act(() => void surface.dispatchEvent(step));
+    };
+    const rest = () => act(() => void vi.advanceTimersByTime(500));
+    // A swipe starts small and soon takes steps as large as those of a mouse wheel.
+    scroll(6, 1000);
+    scroll(30, 16);
+    point(surface, 'pointerdown', { x: 195, y: 300 });
+    scroll(70, 16);
+    point(surface, 'pointerup', { x: 195, y: 300 });
+    scroll(60, 16);
+    rest();
+    expect(store.getState().camera.zoom).toBe(before.zoom);
+    expect(store.getState().camera.y).toBeCloseTo(before.y + 166 / before.zoom);
+    // After a rest, a large first step is a mouse wheel.
+    scroll(-120, 1000);
+    rest();
+    expect(store.getState().camera.zoom).toBeGreaterThan(before.zoom);
+  });
+
   it('offers quick actions on a long press', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();
@@ -273,16 +302,59 @@ describe('PlotMap', () => {
   it('draws what sources say, joined, and in words', () => {
     const plants = {
       plants: [plantsOf({ bedId: 'bed-0' })],
-      beds: { 'bed-0': { spoken: ['leeks'] } },
+      beds: { 'bed-0': { spoken: ['manured'] } },
     };
-    const water = { beds: { 'bed-0': { moisture: 'soon' as const, spoken: ['water soon'] } } };
+    const water = { beds: { 'bed-0': { moisture: 'soon' as const, spoken: ['shaded'] } } };
     const sources: MapSource[] = [
       { id: 'water', order: 20, useLooks: () => water },
       { id: 'plants', order: 10, useLooks: () => plants },
     ];
-    const { container } = show({ sources });
-    expect(screen.getByRole('button', { name: 'Bed 1, leeks, water soon' })).toBeDefined();
-    expect(container.querySelector('[data-plants=swatch]')).not.toBeNull();
+    const { store, container } = show({ sources });
+    const name = 'Bed 1, Leek, water soon, manured, shaded';
+    expect(screen.getByRole('button', { name })).toBeDefined();
+    expect(container.querySelectorAll('[data-water]')).toHaveLength(1);
+    expect(container.querySelector('[data-water=soon]')?.textContent).toBe('1');
+
+    // Rows from afar, and every plant once it is large enough to be seen.
+    const drawn = () => container.querySelector('[data-plants]')?.getAttribute('data-plants');
+    expect(drawn()).toBe('drills');
+    act(() => store.getState().zoomBy(4));
+    expect(drawn()).toBe('glyphs');
+  });
+
+  it('draws what is only planned in dashes, from afar and close by', () => {
+    const planned = { plants: [plantsOf({ bedId: 'bed-0', planned: true })] };
+    const { store, container } = show({
+      sources: [{ id: 'plan', order: 1, useLooks: () => planned }],
+    });
+    const drawn = () => container.querySelector('[data-plants]')?.getAttribute('data-plants');
+    expect(drawn()).toBe('planned-drills');
+    act(() => store.getState().zoomBy(4));
+    expect(drawn()).toBe('planned');
+    expect(screen.getByRole('button', { name: 'Bed 1, empty, Leek' })).toBeDefined();
+  });
+
+  it('puts pegs at the corners of what is selected, but not where Edit mode has its handles', () => {
+    const { store, container } = show();
+    const pegs = () => container.querySelector('.map-peg')?.getAttribute('d')?.match(/M/g);
+    act(() => store.getState().select({ kind: 'bed', id: 'bed-0' }));
+    expect(pegs()).toHaveLength(4);
+    act(() => store.getState().select({ kind: 'tree', id: 'tree-0' }));
+    expect(pegs()).toHaveLength(1);
+    act(() => store.getState().setMode('edit'));
+    expect(screen.getByTestId('map-selection')).toBeDefined();
+    expect(pegs()).toBeUndefined();
+  });
+
+  it('keeps every shadow on the plot, and on the same side however the map is turned', () => {
+    const { store, container } = show();
+    const shadow = () => container.querySelector('g[clip-path] > path[transform]');
+    expect(shadow()?.getAttribute('transform')).toBe('translate(7 9)');
+    act(() => store.getState().setTurn(90));
+    // Seven to the right and nine down on the screen are nine along and seven back on the plot.
+    expect(shadow()?.getAttribute('transform')).toBe('translate(9 -7)');
+    const clip = container.querySelector('clipPath');
+    expect(shadow()?.parentElement?.getAttribute('clip-path')).toBe(`url(#${clip?.id})`);
   });
 });
 
@@ -290,6 +362,30 @@ const Handle = () => <circle data-testid="handle" r={5} />;
 const Hint = () => <p>Drag a bed</p>;
 
 describe('plug-ins from outside src/map', () => {
+  it('a layer gives the beds its own colours, without the crops, while it is on', () => {
+    const plants = { plants: [plantsOf({ bedId: 'bed-0' })] };
+    const layer: MapLayer = {
+      id: 'wet',
+      order: 1,
+      label: 'Wet beds',
+      useNodes: (scene) => scene.layout.beds.map((bed) => paintBed(bed, 'var(--moist-wet)')),
+    };
+    const { store, container } = show({
+      layers: [layer, { ...layer, id: 'gaps', crops: 'rows' }],
+      sources: [{ id: 'plants', order: 1, useLooks: () => plants }],
+    });
+    const wet = () => container.querySelectorAll('[fill="var(--moist-wet)"]').length;
+    const soil = () => container.querySelectorAll('[fill="var(--map-soil)"]').length;
+    const plantings = () => container.querySelectorAll('[data-plants]').length;
+    expect([wet(), soil(), plantings()]).toEqual([0, 2, 1]);
+    act(() => store.getState().setLayer('wet'));
+    expect([wet(), soil(), plantings()]).toEqual([2, 0, 0]);
+    act(() => store.getState().setLayer('gaps'));
+    expect([wet(), soil(), plantings()]).toEqual([2, 0, 1]);
+    act(() => store.getState().setLayer(null));
+    expect([wet(), soil(), plantings()]).toEqual([0, 2, 1]);
+  });
+
   it('a layer adds to the drawing while it is on', () => {
     const layer: MapLayer = {
       id: 'dry',

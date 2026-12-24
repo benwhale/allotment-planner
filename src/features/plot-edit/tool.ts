@@ -23,8 +23,10 @@ export const toolId = 'edit-layout';
 
 // ── In and out ───────────────────────────────────────────────────────────────
 
-export function startEditing(): void {
-  useMapStore.getState().setMode('edit');
+export function startEditing(target?: MapTarget): void {
+  const { select, setMode } = useMapStore.getState();
+  if (target) select(target);
+  setMode('edit');
 }
 
 /** `Done`: everything is saved, and what was selected for editing is let go as well. */

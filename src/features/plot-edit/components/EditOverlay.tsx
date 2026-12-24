@@ -1,15 +1,13 @@
-/** What is on the screen around the map for editing: the way in, the edit bar and the live size. */
-import { Check, PencilRuler, Redo2, Undo2 } from 'lucide-react';
+/** What is on the screen around the map for editing: the edit bar and the live size. */
+import { Check, Redo2, Undo2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Mode, ModeButton } from '@/app/shell';
 import { useSetting, useUndoState } from '@/db';
-import type { Camera } from '@/domain/geometry';
-import { isDeepEqual, type Scene, useMapStore } from '@/map';
-import { Button } from '@/ui/Button';
+import { type Scene, useMapStore } from '@/map';
 import { flush, redo, scope, undo, useEdits, useSaid } from '../edits';
 import { withHandles, workingZoom } from '../model/handles';
 import { thingOf } from '../thing';
-import { finishEditing, startEditing, stopEditing } from '../tool';
+import { finishEditing, stopEditing } from '../tool';
 import { dragWords } from '../words';
 
 export function EditOverlay({ scene }: { scene: Scene }) {
@@ -21,36 +19,7 @@ export function EditOverlay({ scene }: { scene: Scene }) {
     },
     [],
   );
-  return isEditing ? <Editing scene={scene} /> : <WayIn />;
-}
-
-/** Whether Done was pressed a moment ago, so that the focus goes back to where it came from. */
-let hasJustLeft = false;
-
-const leave = () => {
-  hasJustLeft = true;
-  void finishEditing();
-};
-
-function WayIn() {
-  const bottom = useMapStore((s) => s.insets.bottom);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (hasJustLeft) button.current?.focus({ preventScroll: true });
-    hasJustLeft = false;
-  }, []);
-  return (
-    <Button
-      ref={button}
-      variant="secondary"
-      icon={PencilRuler}
-      className="pointer-events-auto absolute left-4 transition-[bottom] duration-250 ease-ui"
-      style={{ bottom: bottom + 16 }}
-      onClick={startEditing}
-    >
-      Edit layout
-    </Button>
-  );
+  return isEditing && <Editing scene={scene} />;
 }
 
 function Editing({ scene }: { scene: Scene }) {
@@ -79,7 +48,12 @@ function Editing({ scene }: { scene: Scene }) {
           disabled={!canRedo || isPending}
           onClick={() => void redo()}
         />
-        <ModeButton variant="primary" icon={Check} label="Done" onClick={leave} />
+        <ModeButton
+          variant="primary"
+          icon={Check}
+          label="Done"
+          onClick={() => void finishEditing()}
+        />
       </Mode>
       <span role="status" className="sr-only">
         {said}
@@ -96,21 +70,26 @@ function Editing({ scene }: { scene: Scene }) {
 function useInReach(scene: Scene): void {
   const selection = useMapStore((s) => s.selection);
   const bottom = useMapStore((s) => s.insets.bottom);
+  const turn = useMapStore((s) => s.turn);
   const drops = useMapStore((s) => s.drops);
-  const cameClose = useRef<{ id: string; camera: Camera }>(null);
+  /** What the map came close to last, and how often it had been moved by then. */
+  const cameClose = useRef<{ id: string; moves: number }>(null);
   const reach = useEffectEvent(() => {
     const thing = thingOf(scene.layout, selection);
-    const { reveal, turn, camera, isHeld } = useMapStore.getState();
+    const { reveal, isHeld, moves } = useMapStore.getState();
     if (!thing || isHeld) return;
-    const { id } = thing.target;
-    const isMoved = cameClose.current?.id === id && !isDeepEqual(cameClose.current.camera, camera);
-    const minZoom = isMoved ? undefined : workingZoom(thing.shape);
-    const zoom = Math.max(camera.zoom, minZoom ?? 0);
-    reveal(withHandles(thing.shape, { zoom, turn }), { minZoom });
-    if (!isMoved) cameClose.current = { id, camera: useMapStore.getState().camera };
+    const { shape, target } = thing;
+    if (cameClose.current?.id !== target.id) cameClose.current = { id: target.id, moves };
+    const minZoom = cameClose.current.moves === moves ? workingZoom(shape) : undefined;
+    const show = () => {
+      const { zoom } = useMapStore.getState().camera;
+      reveal(withHandles(shape, { zoom, turn }), { minZoom });
+    };
+    show();
+    show(); // the handles keep their size on screen, so from further off they need more of the plot
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: again when the sheet covers more of the map, and when a finger lets go
-  useEffect(reach, [selection?.id, bottom, drops]);
+  useEffect(reach, [selection?.id, bottom, turn, drops]);
 }
 
 /** Saves what the buttons did to a thing before anything is done to another. */
@@ -150,6 +129,7 @@ function useBackButton(): void {
   useEffect(() => {
     if (hasSelection || !('CloseWatcher' in window)) return;
     const watcher = new (window.CloseWatcher as new () => EventTarget & { destroy(): void })();
+    const leave = () => void finishEditing();
     watcher.addEventListener('close', leave);
     return () => {
       watcher.removeEventListener('close', leave);
