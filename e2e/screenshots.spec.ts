@@ -11,6 +11,26 @@ const choose = async (page: Page, name: string | RegExp) => {
   await page.waitForTimeout(400);
 };
 
+/** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
+const showSeeds = (part: 'box' | 'sow' | 'replace') => async (page: Page) => {
+  const year = new Date().getFullYear();
+  for (const [crop, variety, age, left] of [
+    ['leek', 'Musselburgh', 0, 'Most'],
+    ['beetroot', 'Boltardy', 2, 'Full'],
+    ['carrot', 'Nantes 2', 3, 'Some'],
+    ['parsnip', 'Gladiator', 2, 'Most'],
+    ['purple-sprouting-broccoli', 'Claret', 1, 'Some'],
+  ] as const) {
+    await page.goto(`./#/seeds/new?crop=${crop}&variety=${variety}`);
+    await page.getByRole('button', { name: `${year - age}`, exact: true }).click();
+    await page.getByText(left, { exact: true }).click();
+    await page.getByRole('button', { name: 'Add to the box' }).click();
+    await page.getByLabel('Dismiss').click();
+  }
+  await page.goto(`./#/plan/seeds?show=${part}`);
+  await expect(page.getByRole('listitem').first()).toBeVisible();
+};
+
 interface Picture {
   name: string;
   path: string;
@@ -109,6 +129,10 @@ const screens: Picture[] = [
     },
   },
   { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },
+  { name: 'seeds-box', path: './#/plan/seeds', steps: showSeeds('box') },
+  { name: 'seeds-sow', path: './#/plan/seeds', steps: showSeeds('sow') },
+  { name: 'seeds-replace', path: './#/plan/seeds', steps: showSeeds('replace') },
+  { name: 'seeds-new', path: './#/seeds/new?crop=onion' },
   { name: 'problem', path: './#/problems/clubroot', fullPage: true },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
