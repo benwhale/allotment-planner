@@ -89,7 +89,7 @@ Expected life under cool, dry, dark storage. Figures are from a university exten
 
 Leek, brassica and celery values were not in the table read; the usual figures (leek 2 to 3, cabbage family 4 to 5) are **unverified**. A UK seed company's list (search only: https://www.thompson-morgan.com/viability-of-vegetables) is more generous for onion, so the app should treat these as estimates and prompt a test rather than declare seed dead.
 
-Storage: labelled paper packets inside an airtight box with a desiccant, kept cool; the RHS suggests a fridge at about 5 °C (https://www.rhs.org.uk/propagation/seed-collecting-storing). Storage conditions matter as much as species (Purdue page). A germination test on damp kitchen paper before relying on an old packet is standard advice (unverified as to method detail).
+Storage: labelled paper packets inside an airtight box with a desiccant, kept cool; the RHS suggests a fridge at about 5 °C (https://www.rhs.org.uk/propagation/seed-collecting-storing). Storage conditions matter as much as species (Purdue page). A germination test on damp kitchen paper before relying on an old packet is standard advice: ten or more seeds, spaced out on damp paper, rolled up in a plastic bag and kept warm, looked at from the third day on. When few of them come up, buy fresh (University of New Hampshire Extension, https://extension.unh.edu/node/3723) or sow extra to make up for it; seven out of ten is still fine for old seed (University of Florida, https://blogs.ifas.ufl.edu/polkco/2021/09/17/a-test-to-check-the-germination-rate-of-old-seeds/).
 
 ### 3.2 Ordering windows
 

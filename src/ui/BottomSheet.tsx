@@ -75,6 +75,21 @@ export function BottomSheet(props: BottomSheetProps) {
   return wide ? <SidePanel {...props} /> : <PhoneSheet {...props} />;
 }
 
+type ShortSheetProps = Pick<
+  BottomSheetProps,
+  'open' | 'onClose' | 'title' | 'onHeightChange' | 'children'
+>;
+
+/**
+ * A sheet as high as what is in it, for a few choices about the page behind, which stays usable and
+ * shows at once what they do. It is pulled down to close. On a wide screen it is the same panel as
+ * any other sheet.
+ */
+export function ShortSheet(props: ShortSheetProps) {
+  const wide = useWide();
+  return wide ? <SidePanel {...props} /> : <ShortPhoneSheet {...props} />;
+}
+
 /** Fields that bring up the keyboard, which covers the lower half of the screen. */
 const TYPED_INTO =
   'textarea, input:not([type=button], [type=checkbox], [type=color], [type=date], [type=file], [type=radio], [type=range], [type=submit], [type=time])';
@@ -118,7 +133,7 @@ function usePlaceInSheet(
   };
 }
 
-function SidePanel(props: BottomSheetProps) {
+function SidePanel(props: Omit<BottomSheetProps, 'size' | 'onSizeChange'>) {
   const { open, onClose, title, peek, about, instead, onHeightChange, children } = props;
   const panel = useRef<HTMLElement>(null);
   const giveFocusBack = useOpener(open);
@@ -156,6 +171,59 @@ function SidePanel(props: BottomSheetProps) {
       <div className="mt-4">{children}</div>
     </aside>,
     document.body,
+  );
+}
+
+const sheetFrame = 'pointer-events-none fixed inset-0 z-30 flex items-end justify-center';
+const sheetPaper =
+  'pointer-events-auto flex w-full max-w-2xl touch-none flex-col rounded-t-sheet bg-surface text-ink shadow-sheet outline-none transition-transform duration-250 ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none';
+
+/** The short ink bar that a sheet is pulled by. */
+const Handle = () => (
+  <span aria-hidden className="absolute inset-x-0 top-2 mx-auto h-1.5 w-11 bg-ink" />
+);
+
+function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: ShortSheetProps) {
+  const giveFocusBack = useOpener(open);
+  const [paper, setPaper] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open || !paper) return;
+    const observer = new ResizeObserver(() => onHeightChange?.(paper.offsetHeight));
+    observer.observe(paper);
+    return () => {
+      observer.disconnect();
+      onHeightChange?.(0);
+    };
+  }, [open, paper, onHeightChange]);
+  return (
+    <Drawer.Root
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+      onOpenChangeComplete={(isOpen) => !isOpen && requestAnimationFrame(giveFocusBack)}
+      modal={false}
+      disablePointerDismissal
+    >
+      <Drawer.Portal>
+        <Drawer.Viewport className={sheetFrame}>
+          <Drawer.Popup
+            ref={setPaper}
+            style={{ maxHeight: `calc(100% - ${TOP_GAP_PX}px)` }}
+            className={sheetPaper}
+          >
+            <div className="shrink-0 px-4 pt-5 pb-1">
+              <Handle />
+              <Heading
+                title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
+                onClose={onClose}
+              />
+            </div>
+            <Drawer.Content className="min-h-0 touch-auto overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {children}
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }
 
@@ -230,10 +298,7 @@ function PhoneSheet({
     >
       <Drawer.VirtualKeyboardProvider>
         <Drawer.Portal>
-          <Drawer.Viewport
-            style={{ bottom: floorPx }}
-            className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center"
-          >
+          <Drawer.Viewport style={{ bottom: floorPx }} className={sheetFrame}>
             <Drawer.Popup
               // No padding here: the drawer measures this element, and only hears of changes to the
               // room inside its padding.
@@ -258,7 +323,7 @@ function PhoneSheet({
                   onSizeChange(sizeAfterTap[size]);
                 }
               }}
-              className="pointer-events-auto flex w-full max-w-2xl touch-none flex-col rounded-t-sheet bg-surface text-ink shadow-sheet outline-none transition-transform duration-250 ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none"
+              className={sheetPaper}
             >
               <div
                 ref={measureHeader}
@@ -269,7 +334,7 @@ function PhoneSheet({
                   floorPx > 0 ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
                 )}
               >
-                <span aria-hidden className="absolute inset-x-0 top-2 mx-auto h-1.5 w-11 bg-ink" />
+                <Handle />
                 <Heading
                   title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
                   peek={peek}

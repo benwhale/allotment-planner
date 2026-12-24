@@ -4,9 +4,9 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { Mode, ModeButton } from '@/app/shell';
 import { useSetting, useUndoState } from '@/db';
 import { type Scene, useMapStore } from '@/map';
-import { flush, redo, scope, undo, useEdits, useSaid } from '../edits';
+import { flush, isTypingNow, redo, scope, undo, useEdits, useSaid } from '../edits';
 import { withHandles, workingZoom } from '../model/handles';
-import { thingOf } from '../thing';
+import { markOf, thingOf } from '../thing';
 import { finishEditing, stopEditing } from '../tool';
 import { dragWords } from '../words';
 
@@ -72,6 +72,7 @@ function useInReach(scene: Scene): void {
   const bottom = useMapStore((s) => s.insets.bottom);
   const turn = useMapStore((s) => s.turn);
   const drops = useMapStore((s) => s.drops);
+  const shape = JSON.stringify(thingOf(scene.layout, selection)?.shape);
   /** What the map came close to last, and how often it had been moved by then. */
   const cameClose = useRef<{ id: string; moves: number }>(null);
   const reach = useEffectEvent(() => {
@@ -88,8 +89,8 @@ function useInReach(scene: Scene): void {
     show();
     show(); // the handles keep their size on screen, so from further off they need more of the plot
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the sheet covers more of the map, and when a finger lets go
-  useEffect(reach, [selection?.id, bottom, turn, drops]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the sheet covers more of the map, when a finger lets go, and when a button or Undo has moved it
+  useEffect(reach, [selection?.id, bottom, turn, drops, shape]);
 }
 
 /** Saves what the buttons did to a thing before anything is done to another. */
@@ -98,8 +99,11 @@ function useSaves(): void {
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another thing is selected
   useEffect(() => () => void flush(), [id]);
   useEffect(() => {
-    // The page may be gone before the pause after a button is over.
-    const save = () => void flush();
+    // A phone may not wait for the pause after a press: an app that is put away can be gone at any
+    // time. Closing or reloading a page leaves no time to save, whatever is done here.
+    const save = () => {
+      if (!isTypingNow()) void flush();
+    };
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', save);
     return () => {
@@ -153,7 +157,8 @@ function LiveSize({ scene }: { scene: Scene }) {
   const shape = thingOf(scene.layout, target)?.shape;
   if (!shape) return null;
   const { widthCm: w, heightCm: h } = scene.layout.plot;
-  const words = dragWords(shape, drag.grip, drag.same, { plot: { w, h }, turn, unit });
+  const mark = markOf(target);
+  const words = dragWords(shape, drag.grip, drag.same, { plot: { w, h }, turn, unit, mark });
   const isAtTop = drag.at.y < ABOVE_PX + HEIGHT_PX;
   return (
     <div

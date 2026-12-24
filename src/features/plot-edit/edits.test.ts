@@ -4,11 +4,24 @@ import { translate } from '@/domain/geometry';
 import type { Rect } from '@/domain/types';
 import { type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { aBed, aPlot } from '@/test/db';
-import { adjust, flush, remove, save, scope, setLocked, undo, useEdits } from './edits';
+import {
+  adjust,
+  flush,
+  isTypingNow,
+  remove,
+  save,
+  scope,
+  setLocked,
+  settle,
+  undo,
+  useEdits,
+} from './edits';
 import { resized, turnedTo } from './model/shape';
 import { type Thing, thingOf } from './thing';
 
-const toasts = vi.hoisted(() => [] as { title: string; action?: { run: () => void } }[]);
+const toasts = vi.hoisted(
+  () => [] as { title: string; detail?: string; action?: { run: () => void } }[],
+);
 vi.mock('@/ui/Toast', () => ({
   showToast: (toast: { title: string }) => void toasts.push(toast),
 }));
@@ -28,6 +41,18 @@ const thing = async (target: MapTarget): Promise<Thing> => {
   if (!found) throw new Error('Gone');
   return found;
 };
+const aCrop = (plotId: string, region?: Rect) => ({
+  plotId,
+  bedId: bed.id,
+  cropId: 'leek',
+  methodId: 'plants' as const,
+  layout: 'rows' as const,
+  seasonYear: 2027,
+  plan: {},
+  actual: {},
+  seed: 1,
+  region,
+});
 const steps = async () => (await db.editHistory.where({ scope }).toArray()).map((s) => s.label);
 const drafts = () => useMapStore.getState().drafts;
 
@@ -103,6 +128,48 @@ describe('what a drag leaves', () => {
   });
 });
 
+describe('the crops of a bed that gets smaller', () => {
+  const part = (x: number, w: number): Rect => ({ type: 'rect', x, y: 0, w, h: 120 });
+  const plant = async (...regions: (Rect | undefined)[]) => {
+    const { plot } = await layoutNow();
+    for (const region of regions) await repo.add('plantings', aCrop(plot.id, region));
+  };
+  const crops = async () =>
+    (await db.plantings.toArray()).map((p) => (p.bedId ? (p.region as Rect | undefined)?.w : null));
+  const resizeTo = async (w: number) => save(await thing(bed), 'resize', { ...shape, w });
+
+  it('are not cut or put out without a word, or without a way back', async () => {
+    await plant(part(0, 100), part(100, 100), part(200, 100));
+    await resizeTo(250);
+    expect(await crops()).toEqual([100, 100, 50]);
+    expect(toasts.at(-1)?.title).toBe('1 crop has less room in Bed 1');
+    await resizeTo(150);
+    expect(await crops()).toEqual([100, 50, null]);
+    expect(toasts.at(-1)).toMatchObject({
+      title: '1 crop no longer fits in Bed 1',
+      detail: '1 crop has less room there.',
+    });
+    toasts.at(-1)?.action?.run();
+    await vi.waitFor(async () => expect(await crops()).toEqual([100, 100, 50]));
+    expect((await thing(bed)).shape).toMatchObject({ w: 250 });
+    await resizeTo(90);
+    expect(toasts.at(-1)).toMatchObject({
+      title: '2 crops no longer fit in Bed 1',
+      detail: '1 crop has less room there.',
+    });
+  });
+
+  it('are not mentioned when they keep their ground', async () => {
+    await plant(undefined, part(0, 100)); // one that fills the bed, whatever its size
+    await resizeTo(140);
+    await resizeTo(300);
+    await save(await thing(bed), 'move', translate(shape, 50, 0));
+    await save(await thing(tree), 'resize', { type: 'circle', cx: 700, cy: 200, r: 90 });
+    expect(await crops()).toEqual([undefined, 100]);
+    expect(toasts).toEqual([]);
+  });
+});
+
 describe('what buttons do', () => {
   it('is drawn at once, and saved as one step when the presses stop', async () => {
     const it = await thing(bed);
@@ -118,9 +185,11 @@ describe('what buttons do', () => {
   it('waits for the rest of a number that is being typed', async () => {
     const it = await thing(bed);
     adjust(it, 'move', (now) => ({ ...now, x: 1 }) as Rect, { isTyping: true });
+    expect(isTypingNow()).toBe(true);
     await new Promise((done) => setTimeout(done, 700));
     expect(await steps()).toEqual([]);
     adjust(it, 'move', (now) => ({ ...now, x: 120 }) as Rect);
+    expect(isTypingNow()).toBe(false);
     await flush();
     expect((await thing(bed)).shape).toEqual({ ...shape, x: 120 });
     expect(await steps()).toEqual(['Move Bed 1']);
@@ -165,6 +234,27 @@ describe('what buttons do', () => {
     expect(useMapStore.getState()).toMatchObject({ settling: [bed.id] });
   });
 
+  it('is let go of too when a drag has come in between, and nothing came of that', async () => {
+    const it = await thing(bed);
+    const { setDraft } = useMapStore.getState();
+    adjust(it, 'move', (now) => translate(now, 10, 0));
+    const earlier = drafts()[bed.id];
+    if (!earlier) throw new Error('No draft');
+    setDraft(bed.id, translate(shape, 90, 0));
+    const saved = flush();
+    // The finger lifts where it came down, before the change from before it is stored.
+    setDraft(bed.id, earlier);
+    await Promise.all([saved, settle(bed.id, earlier)]);
+    expect(await steps()).toEqual(['Move Bed 1']);
+    expect(useMapStore.getState()).toMatchObject({ settling: [bed.id] });
+    // Or after it.
+    setDraft(bed.id, translate(shape, 90, 0));
+    setDraft(bed.id, earlier);
+    expect(useMapStore.getState()).toMatchObject({ settling: [] });
+    await settle(bed.id, earlier);
+    expect(useMapStore.getState()).toMatchObject({ settling: [bed.id] });
+  });
+
   it('is undone also when it was not saved yet', async () => {
     adjust(await thing(bed), 'move', (now) => translate(now, 10, 0));
     await undo();
@@ -184,17 +274,7 @@ describe('locking and deleting', () => {
   it('says how many crops go with a bed, and brings all of it back', async () => {
     const { plot } = await layoutNow();
     for (const deleted of [false, false, true]) {
-      const { result } = await repo.add('plantings', {
-        plotId: plot.id,
-        bedId: bed.id,
-        cropId: 'leek',
-        methodId: 'plants',
-        layout: 'rows',
-        seasonYear: 2027,
-        plan: {},
-        actual: {},
-        seed: 1,
-      });
+      const { result } = await repo.add('plantings', aCrop(plot.id));
       if (deleted) await repo.remove('plantings', result.id);
     }
     await remove(await thing(bed));

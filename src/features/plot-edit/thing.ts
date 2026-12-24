@@ -3,6 +3,7 @@ import { bounds, rotationOf, unrotatedBounds } from '@/domain/geometry';
 import { nameOf } from '@/domain/names';
 import type { Area, Bed, Shape, Structure, Tree } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, shapeOf } from '@/map';
+import type { Mark } from './model/shape';
 import type { Lines, Neighbour } from './model/snapping';
 
 export interface Thing {
@@ -37,8 +38,9 @@ const thingsOn = (layout: MapLayout): Thing[] =>
     layout[tables[kind]].flatMap(({ id }) => thingOf(layout, { kind, id }) ?? []),
   );
 
-/** A tree has no edge to line up. */
+/** A tree has no edge to line up, or to measure to. */
 export const linesOf = (thing: Thing): Lines => (thing.target.kind === 'tree' ? 'middle' : 'all');
+export const markOf = ({ kind }: MapTarget): Mark => (kind === 'tree' ? 'middle' : 'edge');
 
 /** Beds are compared with beds, and sheds with sheds. */
 const sortOf = ({ target, record }: Thing): string =>

@@ -4,7 +4,7 @@ import type { Shape } from '@/domain/types';
 import type { MapTurn } from '@/map';
 import { formatLength, formatSize, type LengthUnit } from '@/ui/format';
 import type { Grip } from './model/handles';
-import { isSideways, type Plot, placeOf } from './model/shape';
+import { isSideways, type Mark, type Plot, placeOf } from './model/shape';
 
 /** The size across and then down: "1.2 × 3 m", or "1.8 m across" for something round. */
 export function sizeWords(shape: Shape, turn: MapTurn, unit: LengthUnit): string {
@@ -18,10 +18,10 @@ export function dragWords(
   shape: Shape,
   grip: Grip,
   same: string | null,
-  { plot, turn, unit }: { plot: Plot; turn: MapTurn; unit: LengthUnit },
+  { plot, turn, unit, mark }: { plot: Plot; turn: MapTurn; unit: LengthUnit; mark: Mark },
 ): string[] {
   if (grip.type === 'move') {
-    const { x, y } = placeOf(shape, plot, turn);
+    const { x, y } = placeOf(shape, plot, turn, mark);
     return [`${formatLength(x, unit)} from the left`, `${formatLength(y, unit)} from the top`];
   }
   const now = grip.type === 'turn' ? `Turned ${rotationOf(shape)}°` : sizeWords(shape, turn, unit);

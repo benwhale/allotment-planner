@@ -11,10 +11,11 @@ import {
   useMapStore,
 } from '@/map';
 import { useEdits } from './edits';
-import { edgePush, editTool, tapped } from './tool';
+import { edgePush, editTool, finishEditing, stopEditing, tapped } from './tool';
 
 const saved = vi.hoisted(() => [] as unknown[][]);
 const flushed = vi.hoisted(() => ({ count: 0 }));
+const settled = vi.hoisted(() => [] as unknown[][]);
 // Not the real one with a few parts replaced: that would load the whole app, this tool included.
 vi.mock('./edits', async () => {
   const { create } = await import('zustand');
@@ -24,6 +25,7 @@ vi.mock('./edits', async () => {
     adjust: (...args: unknown[]) => void saved.push(args),
     remove: async (...args: unknown[]) => void saved.push(['remove', ...args]),
     flush: async () => void flushed.count++,
+    settle: async (...args: unknown[]) => void settled.push(args),
   };
 });
 
@@ -87,6 +89,7 @@ beforeEach(() => {
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
   });
   saved.length = 0;
+  settled.length = 0;
   zoom = 1;
 });
 afterEach(() => {
@@ -153,8 +156,38 @@ describe('a finger on the map', () => {
     touch('down', 250, 260);
     touch('move', 260, 260, true);
     touch('move', 400, 400, true);
+    expect(settled).toEqual([]);
     touch('cancel', 400, 400);
     expect(map().drafts).toEqual({ one: earlier });
+    // Its own save found the draft of the drag and left that alone, so somebody else has to do it.
+    expect(settled).toEqual([['one', earlier]]);
+  });
+
+  it('lets go when Done is pressed meanwhile, and the bed stays where it is seen', async () => {
+    touch('down', 250, 260);
+    touch('move', 260, 260, true);
+    touch('move', 300, 300, true);
+    const { count } = flushed;
+    await finishEditing();
+    const there = rect(140, 240, 300, 120);
+    expect(saved).toMatchObject([[{ name: 'Bed 1' }, 'move', there]]);
+    expect(flushed.count).toBeGreaterThan(count);
+    expect(map()).toMatchObject({ mode: 'view', selection: null });
+    expect(useEdits.getState().drag).toBeNull();
+    // The finger is still on the map, and moves nothing any more.
+    touch('move', 400, 400, true);
+    touch('up', 400, 400);
+    expect(map().drafts).toEqual({ one: there });
+    expect(saved).toHaveLength(1);
+  });
+
+  it('puts the bed back when the map is taken away meanwhile', () => {
+    touch('down', 250, 260);
+    touch('move', 260, 260, true);
+    touch('move', 300, 300, true);
+    stopEditing();
+    expect(map()).toMatchObject({ mode: 'view', drafts: {} });
+    expect(saved).toEqual([]);
   });
 
   it('resizes by a corner and turns by the handle above', () => {
@@ -202,10 +235,21 @@ describe('near the edge of the screen', () => {
   const clear = { x: 0, y: 0, w: 390, h: 500 };
 
   it('moves the map, faster the closer the finger is', () => {
-    expect(edgePush({ x: 200, y: 250 }, clear)).toEqual({ x: 0, y: 0 });
-    expect(edgePush({ x: 22, y: 250 }, clear)).toEqual({ x: 7, y: 0 });
-    expect(edgePush({ x: 390, y: 498 }, clear)).toEqual({ x: -14, y: -13 });
-    expect(edgePush({ x: -50, y: 900 }, clear)).toEqual({ x: 14, y: -14 });
+    const push = (x: number, y: number) => edgePush({ x, y }, clear, { x: 200, y: 250 });
+    expect(push(200, 250)).toEqual({ x: 0, y: 0 });
+    expect(push(22, 250)).toEqual({ x: 7, y: 0 });
+    expect(push(390, 498)).toEqual({ x: -14, y: -13 });
+    expect(push(-50, 900)).toEqual({ x: 14, y: -14 });
+  });
+
+  it('waits until a finger that took hold there has gone on from it', () => {
+    const start = { x: 33, y: 470 };
+    const push = (x: number, y: number) => edgePush({ x, y }, clear, start);
+    expect(push(33, 470)).toEqual({ x: 0, y: 0 });
+    expect(push(10, 493)).toEqual({ x: 0, y: 0 });
+    expect(push(-13, 516)).toEqual({ x: 7, y: -7 });
+    // The other edges are as they always are.
+    expect(push(368, 22)).toEqual({ x: -7, y: 7 });
   });
 });
 
@@ -241,6 +285,16 @@ describe('a tap', () => {
     expect(map().selection).toBeNull();
     useMapStore.setState({ mode: 'view' });
     expect(tap(250, 260)).toBe(false); // the map's own business
+  });
+
+  it('on the next bed selects that, however far a handle reaches from far off', () => {
+    zoom = 0.25;
+    const world = { x: 520, y: 460 };
+    const tap = (hits: MapTarget[]) => editTool.onTap?.({ screen: world, world, hits }, ctx());
+    tap([path]);
+    expect(map().selection).toEqual(bed('one'));
+    tap(at(world.x, world.y));
+    expect(map().selection).toEqual(bed('locked'));
   });
 });
 

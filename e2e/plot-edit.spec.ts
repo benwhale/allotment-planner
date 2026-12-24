@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mapAtRest, misfits, sheet, sheetAtRest } from './helpers';
+import { mapAtRest, misfits, openSection, sheet, sheetAtRest } from './helpers';
 
 const map = (page: Page) => page.getByRole('group', { name: /^Map of/ });
 const thing = (page: Page, name: string) =>
@@ -282,6 +282,89 @@ test('the map comes close to a bed, until someone moves it themselves', async ({
   await page.mouse.up();
   await expect(page.getByTestId('edit-handles')).toBeVisible();
   expect(await width()).toBeCloseTo(out, 0);
+});
+
+test('a handle beside the edge of the map gives a bed no more than the finger asks for', async ({
+  page,
+}) => {
+  await startEditing(page);
+  // From one side of the plot to the other, the map moves only as far as it has to.
+  await choose(page, 'Bed 3');
+  await choose(page, 'Bed 5');
+  const size = page.getByTestId('live-size');
+  const handle = await handleTowards(page, -1, 0);
+  const { midX, midY } = await middleOf(handle);
+  expect(midX).toBeLessThan(44); // so close that the map would move along
+  await drag(page, handle, -24, 0);
+  const asked = await size.innerText();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame);
+  });
+  expect(await size.innerText()).toBe(asked);
+  // A finger that goes on from there does bring the map along.
+  await page.mouse.move(1, midY);
+  const further = await size.innerText();
+  await expect(size).not.toHaveText(further);
+  await page.mouse.up();
+});
+
+test('a bed stays in sight, whatever moves it', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const width = page.viewportSize()?.width ?? 0;
+  const isInSight = async () => {
+    await mapAtRest(page);
+    const { x, width: w } = await middleOf(page.getByTestId('edit-handles'));
+    return x >= 0 && x + w <= width;
+  };
+  expect(await isInSight()).toBe(true);
+  for (let i = 0; i < 40; i++) await press(page, 'Move right by 10 cm');
+  await expect.poll(isInSight).toBe(true);
+  await press(page, 'Undo');
+  await expect.poll(isInSight).toBe(true);
+});
+
+test('a number counts once it is typed to its end, and a name also when Back is pressed', async ({
+  page,
+}) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await press(page, 'Show more');
+
+  // Somebody rings in the middle of it: the page is hidden, and the field hears of a blur.
+  const across = field(page, 'Across');
+  await across.fill('0.');
+  await across.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(across).toHaveValue('0.');
+  await across.pressSequentially('9');
+  await across.press('Enter');
+  await expect(across).toHaveValue('0.9');
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+  await expect(undo).toBeDisabled(); // it was one step
+
+  // An emptied field takes its number back, and goes along with the bed again.
+  const left = field(page, 'From the left');
+  await left.fill('');
+  await left.press('Enter');
+  await expect(left).toHaveValue(String(before.left / 100));
+  await expect(undo).toBeDisabled();
+  await press(page, 'Make smaller'); // a field that is typed in has the sheet all the way up
+  await atRest(page);
+  await press(page, 'Move right by 10 cm');
+  await press(page, 'Show more');
+  await expect(left).toHaveValue(String((before.left + 10) / 100));
+
+  await openSection(page, 'Name');
+  await field(page, 'Name').fill('Bean bed');
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await expect(thing(page, 'Bean bed')).toBeVisible();
 });
 
 test('nothing moves before Edit layout is on, or after Done', async ({ page }) => {
