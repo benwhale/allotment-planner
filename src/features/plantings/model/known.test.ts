@@ -184,6 +184,9 @@ describe('what was asked for on a form', () => {
     const picked = { own: { ...anew, start: april, method }, variety: {} };
     expect(method).toBeDefined();
     expect(askedOn(picked, opened)).toStrictEqual({ start: april, methodId: method?.id });
+    // One that was missed opens without its dates, and nobody has touched the way.
+    const missed = { own: { ...anew, method }, variety: {} };
+    expect(askedOn(picked, missed)).toStrictEqual({ start: april });
   });
 });
 

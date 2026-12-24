@@ -146,7 +146,7 @@ type Named = Pick<GrowItem, 'varietyId' | 'varietyName'>;
 /** One that the library does not know only has a name. Undefined when nobody has said which. */
 const nameOf = ({ varietyId, varietyName }: Named) => varietyName ?? varietyId;
 
-const isSameVariety = (a: Named, b: Named) =>
+export const isSameVariety = (a: Named, b: Named): boolean =>
   a.varietyId && b.varietyId ? a.varietyId === b.varietyId : nameOf(a) === nameOf(b);
 
 /** How long there is between the two, or 0 when they share a day. */

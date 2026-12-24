@@ -91,13 +91,13 @@ export interface Asked {
 export function askedOn({ own, variety }: Filled, opened: Filled): Asked {
   const { own: known } = opened;
   const isRenamed = variety.id !== opened.variety.id || variety.name !== opened.variety.name;
+  const isDatedAnew = known.kept !== undefined && own.kept === undefined;
   const isRetimed =
-    own.start?.from !== known.start?.from ||
-    own.start?.to !== known.start?.to ||
-    (known.kept !== undefined && own.kept === undefined);
-  // A way of growing that is picked for another time counts, also when it is the one that a plan had
-  // before. The app can have chosen that, and then the list has never heard of it.
-  const isWayAsked = own.method?.id !== known.method?.id || (isRetimed && own.method !== undefined);
+    own.start?.from !== known.start?.from || own.start?.to !== known.start?.to || isDatedAnew;
+  // The way of growing goes with the dates of a plan. One that is picked after that counts, also
+  // when it is the one from before: the app can have chosen that, and never told the list.
+  const isWayAsked =
+    own.method?.id !== known.method?.id || (isDatedAnew && own.method !== undefined);
   const isRepeated = own.repeat !== undefined;
   return {
     ...(isRenamed && { varietyId: variety.id, varietyName: variety.name }),

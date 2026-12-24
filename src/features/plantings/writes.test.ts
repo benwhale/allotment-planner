@@ -280,6 +280,31 @@ describe('taking a plan out of its bed', () => {
     expect(await listed(item)).not.toHaveProperty('varietyName');
   });
 
+  it('tells the list of a variety that it never heard of', async () => {
+    const claret = { id: 'claret', name: 'Claret' };
+    const names = { varietyId: 'claret', varietyName: 'Claret' };
+    const again = async () => (await live()).map((row) => grown(row));
+    // Noted for some that were said to be growing already, which was a mistake.
+    const item = await list(lettuce);
+    const started = { as: 'sown', date: '2026-12-20' } as const;
+    await removePlantings(await again(), 'Start again');
+    await savePlantings(chosen(lettuce, { started }, bed, claret), item.id, 'Growing');
+    expect(await listed(item)).not.toHaveProperty('varietyId');
+    await markStage((await again())[0] as Grown, 'sowDirect', null, 'Not sown');
+    await takeOut(await again(), item, bed, 'Out');
+    expect(await listed(item)).toMatchObject(names);
+    // Noted for one sowing, of which the other has gone since.
+    const other = await list(lettuce, { varietyId: 'x', varietyName: 'X' });
+    const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 2 } }, other);
+    await setVariety(all.slice(1), claret, 'Only this one');
+    const historyId = await takeOut(await again(), other, bed, 'Both out');
+    expect((await listed(other))?.varietyId).toBe('x');
+    await repo.undo({ historyId: historyId as number });
+    await removePlantings(all.slice(0, 1), 'Drop one');
+    await takeOut(await again(), other, bed, 'Out');
+    expect(await listed(other)).toMatchObject(names);
+  });
+
   it('puts one on the list that was planned straight into the bed', async () => {
     const before = await wishes();
     const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 3 } });

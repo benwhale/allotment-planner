@@ -1,5 +1,6 @@
 /** Everything this feature saves. Each call is one step that can be undone, and returns its id. */
 import { type RecordPatch, repo, type Tx } from '@/db';
+import { isSameVariety } from '@/domain/grow-list';
 import {
   editWindow,
   logStage,
@@ -278,9 +279,16 @@ export async function takeOut(
       await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
       return;
     }
-    // It says what was asked for already. Only the season can have changed since, because the plan
-    // was missed and made again.
-    await tx.update('growItems', listed.id, seasonChange(listed, crop, row));
+    // It says what was asked for already. But the plan can have been missed and made again since,
+    // and nobody has told the list of a variety that was noted for a single sowing, or for one that
+    // was said to be growing already.
+    const { varietyId, varietyName } = row;
+    const isNamed =
+      (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p.row, row));
+    await tx.update('growItems', listed.id, {
+      ...seasonChange(listed, crop, row),
+      ...(isNamed && { varietyId, varietyName }),
+    });
   });
   return historyId;
 }
