@@ -18,6 +18,7 @@ import {
   planProblem,
   type Step,
   shifted,
+  startAfter,
   stepsOf,
 } from '../model/steps';
 import { cropLabel, dayWords } from '../model/words';
@@ -36,7 +37,7 @@ export function Steps({ grown, series }: { grown: Grown; series: Series | null }
           const isDone = step.state === 'done';
           return (
             <li key={step.stage} className="flex items-center gap-1">
-              {step.state === 'skipped' ? (
+              {step.isUnnoted ? (
                 // It was done before today, so only its date is left to say.
                 <span aria-hidden className="-ml-2.5 size-12 shrink-0" />
               ) : (
@@ -93,9 +94,10 @@ function StepDialog({
   const movable = canMove(step) ? step : null;
   const [isPlan, setPlan] = useState(movable !== null && step.isPlanned);
   const [from, setFrom] = useState<ISODate>(step.window.from);
-  // Nothing is filled in for what was done before anybody noted it: today would be wrong.
+  // Today would be wrong for what was done before anybody noted it, so nothing is filled in.
+  const guess = step.isUnnoted ? '' : today;
   const [doneOn, setDoneOn] = useState<ISODate | ''>(
-    { done: step.window.from, skipped: '', next: today, later: today }[step.state],
+    step.state === 'done' ? step.window.from : guess,
   );
   const [isWithLater, setWithLater] = useState(false);
   const along = series ? movedAlong(series, step.stage) : [];
@@ -115,10 +117,11 @@ function StepDialog({
 
   const save = async () => {
     const those = isWithLater ? along : [grown];
+    const start = startAfter(grown, change, step.stage, today) ?? from;
     const title =
       those.length > 1
         ? `${cropLabel(crop)}: ${plural(those.length, 'sowing')} moved`
-        : `${cropLabel(crop)}: ${step.label.toLowerCase()} from ${dayWords(from, today)}`;
+        : `${cropLabel(crop)}: ${step.label.toLowerCase()} from ${dayWords(start, today)}`;
     const isSaved = !move
       ? await log(step.stage, doneOn)
       : (days === 0 && step.isPlanned) ||

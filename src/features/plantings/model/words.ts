@@ -35,6 +35,10 @@ const needsYear = (date: ISODate, today: ISODate) =>
 export const dayWords = (date: ISODate, today: ISODate): string =>
   needsYear(date, today) ? `${formatMonth(date).split(' ')[0]} ${yearOf(date)}` : formatDay(date);
 
+/** 'on Thu 14 May', or 'in May 2023' */
+export const onWords = (date: ISODate, today: ISODate): string =>
+  `${needsYear(date, today) ? 'in' : 'on'} ${dayWords(date, today)}`;
+
 /** 'mid Apr', 'mid Apr 2029' */
 export const aboutWords = (date: ISODate, today: ISODate): string =>
   `${formatAbout(date)}${needsYear(date, today) ? ` ${yearOf(date)}` : ''}`;

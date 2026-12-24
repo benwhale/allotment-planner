@@ -16,7 +16,7 @@ import {
 import type { DateWindow, ISODate, Planting, StageKey } from '@/domain/types';
 import { type Grown, phaseOf, type Series } from './grown';
 import { startedStage } from './propose';
-import { aboutWords, dayWords, windowWords } from './words';
+import { aboutWords, dayWords, onWords, windowWords } from './words';
 
 export interface Step {
   stage: StageKey;
@@ -28,8 +28,8 @@ export interface Step {
   window: DateWindow;
   /** False for something that can be done on any day, and that has no date yet. */
   isPlanned: boolean;
-  /** Its date is not the user's to choose. */
-  isFixed?: true | undefined;
+  /** Something after it was done, so this was as well, on an earlier day that nobody noted. */
+  isUnnoted?: true | undefined;
   /** Letting go of a date that the user chose, before and after. Absent when there is none. */
   reset?: { todo: string; said: string } | undefined;
 }
@@ -46,20 +46,17 @@ export function stepsOf(grown: Grown, today: ISODate): Step[] {
       const when = dayWords(expected.from, today);
       return { stage, state, label: words.done, when, window: expected, isPlanned: true };
     }
-    const shown = windowWords(stage, state === 'next' ? due : expected, today, {
-      isChosen: pinned && stage === 'clear',
-    });
-    // Its season comes round whatever the plan says, once the plants are old enough.
-    const isRound = isYearly && stage === 'firstHarvest' && !isSame(due, expectation.get(stage));
-    const isSkipped = state === 'skipped';
+    const isUnnoted = state === 'skipped' && (expectation.established || isFollowed(grown, stage));
+    const isChosen = pinned && stage === 'clear';
+    const shown = windowWords(stage, state === 'next' ? due : expected, today, { isChosen });
     return {
       stage,
       state,
-      label: isSkipped ? words.done : words.todo,
-      when: isSkipped ? 'Not noted' : shown,
+      label: isUnnoted ? words.done : words.todo,
+      when: state === 'skipped' ? 'Not noted' : shown,
       window: due,
       isPlanned: true,
-      isFixed: isRound || undefined,
+      isUnnoted: isUnnoted || undefined,
       // The first step has nothing to follow, so it has no other date to go back to.
       reset: pinned && stage !== root ? resetWords(stage, isYearly) : undefined,
     };
@@ -77,8 +74,9 @@ export function stepsOf(grown: Grown, today: ISODate): Step[] {
   return steps;
 }
 
-const isSame = (due: DateWindow, other: StageExpectation | undefined): boolean =>
-  due.from === other?.due.from;
+/** Whether a later stage was done already. */
+const isFollowed = ({ planting }: Grown, stage: StageKey): boolean =>
+  STAGES.slice(STAGES.indexOf(stage) + 1).some((later) => planting.actual[later]);
 
 /**
  * The stages of something that crops every year. It is picked in its season, however long ago the
@@ -101,7 +99,8 @@ function yearlyStages(grown: Grown, today: ISODate): StageExpectation[] {
 
   const season = first && isKnown(first) ? null : seasonAhead(expectation, { ...ctx, today });
   if (season) {
-    const pinned = first?.pinned ?? false;
+    // A date that was chosen for a season that is over has no more to say.
+    const pinned = Boolean(first?.pinned && first.due.to >= today);
     stages.push({ stage: 'firstHarvest', state: 'later', due: season, expected: season, pinned });
   }
   stages.sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage));
@@ -118,6 +117,7 @@ const resetWords = (stage: StageKey, isYearly: boolean): Step['reset'] =>
 const SOON_DAYS = 14;
 
 export function stepDue(grown: Grown, today: ISODate): Step | undefined {
+  if (phaseOf(grown) === 'past') return undefined;
   const due = stepsOf(grown, today).filter(
     ({ state, window, isPlanned }) =>
       (state === 'next' || state === 'later') &&
@@ -133,7 +133,7 @@ export function stepDue(grown: Grown, today: ISODate): Step | undefined {
 
 /** Whether a stage can be given another date, and is not just worked out from the others. */
 export const canMove = (step: Step): step is Step & { stage: MovableStage } =>
-  isMovable(step.stage) && !step.isFixed && step.state !== 'done' && step.state !== 'skipped';
+  isMovable(step.stage) && step.state !== 'done' && step.state !== 'skipped';
 
 export const shifted = ({ from, to }: DateWindow, days: number): DateWindow => ({
   from: addDays(from, days),
@@ -147,20 +147,41 @@ export function movedAlong(series: Series, stage: StageKey): Grown[] {
   return series.all.slice(series.nth - 1).filter(waits);
 }
 
+type Change = Partial<Pick<Planting, 'plan' | 'pinned' | 'actual'>>;
+
+/** The planting as it would be with other dates. */
+function changed(grown: Grown, change: Change): Grown {
+  const planting = { ...grown.planting, ...change };
+  const expectation = expectationOf(planting, grown.ctx);
+  return { ...grown, row: { ...grown.row, ...change }, planting, expectation };
+}
+
+/** The day from which a step is shown once the dates have changed. */
+export const startAfter = (
+  grown: Grown,
+  change: Change,
+  stage: StageKey,
+  today: ISODate,
+): ISODate | undefined =>
+  stepsOf(changed(grown, change), today).find((s) => s.stage === stage)?.window.from;
+
 /**
  * What a change of dates does to the harvest: 'Ready to lift from about mid Nov.' Nothing for a
- * change that comes after the first picking, or for a crop that is picked every year anyway.
+ * change that comes after the first picking.
  */
-export function effectWords(
-  { planting, crop, ctx }: Grown,
-  change: Partial<Pick<Planting, 'plan' | 'pinned' | 'actual'>>,
-  today: ISODate,
-): string | undefined {
-  if (isPerennial(crop)) return undefined;
-  const first = expectationOf({ ...planting, ...change }, ctx).get('firstHarvest');
+export function effectWords(grown: Grown, change: Change, today: ISODate): string | undefined {
+  const { crop, ctx } = grown;
+  const { expectation } = changed(grown, change);
+  const verb = harvestWords(crop).verb.toLowerCase();
+  if (isPerennial(crop)) {
+    if (expectation.get('clear')?.state === 'done') return undefined;
+    const season = seasonAhead(expectation, { ...ctx, today });
+    if (!season) return `Nothing to ${verb} before then.`;
+    return `The season is then ${windowWords('firstHarvest', season, today)}.`;
+  }
+  const first = expectation.get('firstHarvest');
   if (!first || first.state === 'done' || first.expected.from <= today) return undefined;
-  const { verb } = harvestWords(crop);
-  return `Ready to ${verb.toLowerCase()} from about ${aboutWords(first.expected.from, today)}.`;
+  return `Ready to ${verb} from about ${aboutWords(first.expected.from, today)}.`;
 }
 
 /** What is wrong with a new date for a step that is still to come, or nothing. */
@@ -182,7 +203,7 @@ export function dateProblem(
   for (const [i, other] of STAGES.entries()) {
     const when = planting.actual[other];
     if (!when || other === stage) continue;
-    const words = `${stageWords(other, crop, method).done.toLowerCase()} on ${dayWords(when, today)}`;
+    const words = `${stageWords(other, crop, method).done.toLowerCase()} ${onWords(when, today)}`;
     if (i < at && date < when) return `That is before it was ${words}.`;
     if (i > at && date > when) return `That is after it was ${words}.`;
   }

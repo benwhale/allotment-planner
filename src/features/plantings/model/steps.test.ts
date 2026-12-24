@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { editWindow, logStage, type MovableStage } from '@/domain/schedule';
-import { leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
+import { daysBetween } from '@/domain/dates';
+import { editWindow, logStage, type MovableStage, resetWindow } from '@/domain/schedule';
+import { leek, lettuce, rhubarb, runnerBean, tomato } from '@/domain/schedule/test-crops';
 import type { Planting } from '@/domain/types';
 import type { Grown, Series } from './grown';
 import {
@@ -11,6 +12,7 @@ import {
   planProblem,
   type Step,
   shifted,
+  startAfter,
   stepDue,
   stepsOf,
 } from './steps';
@@ -51,7 +53,13 @@ describe('the steps of a planting', () => {
       label: 'Sown indoors',
       state: 'skipped',
       when: 'Not noted',
+      isUnnoted: true,
     });
+    // Pricking out was only passed over. Nothing says that it was done, and it can be done today.
+    const sown = aGrown('2027-05-20', tomato, { actual: { sowIndoors: '2027-03-20' } });
+    const missed = stepOf(sown, '2027-05-20', 'prickOut');
+    expect(missed).toMatchObject({ label: 'Prick out', state: 'skipped', when: 'Not noted' });
+    expect(missed.isUnnoted).toBeUndefined();
   });
 });
 
@@ -131,13 +139,45 @@ describe('the steps of a crop that is picked every year', () => {
     expect(pulled.due).toBeUndefined();
   });
 
-  it('have no date to change for a season that comes round by itself', () => {
-    const [, old] = on('2026-12-24').steps;
-    expect(old && canMove(old)).toBe(false);
-    // The first one can be put off, to give the plants another year.
-    const [, first] = on('2026-12-24', { plan: {}, actual: { plantOut: '2026-11-15' } }).steps;
-    expect(first).toMatchObject({ ...picking, window: { from: '2028-04-01', to: '2028-07-15' } });
-    expect(first && canMove(first)).toBe(true);
+  it.each([
+    ['old', planted.actual, '2027-04-01'],
+    ['new', { plantOut: '2026-11-15' }, '2028-04-01'],
+    ['long established', {}, '2027-04-01'],
+  ])('can put off the season of %s plants, and take that back', (_, actual, usual) => {
+    const today = '2026-12-24';
+    const grown = aGrown(today, rhubarb, { plan: {}, actual });
+    const { window } = stepOf(grown, today, 'firstHarvest');
+    expect(window.from).toBe(usual);
+    const putOffTo = (day: string) => {
+      const asked = shifted(window, daysBetween(window.from, day));
+      const change = editWindow(grown.planting, 'firstHarvest', asked, grown.ctx);
+      expect(startAfter(grown, change, 'firstHarvest', today)).toBe(
+        day < '2028-07-15' ? day : '2029-04-01',
+      );
+      return aGrown(today, rhubarb, { ...change, actual });
+    };
+    putOffTo('2028-05-10');
+    // On this day there is nothing to pull, so it stands for the season after it.
+    const off = putOffTo('2028-08-10');
+    const step = stepOf(off, today, 'firstHarvest');
+    expect(canMove(step)).toBe(true);
+    expect(step.reset?.todo).toBe('Use the suggested date');
+    const back = { ...resetWindow(off.planting, 'firstHarvest', off.ctx), actual };
+    expect(stepOf(aGrown(today, rhubarb, back), today, 'firstHarvest')).toMatchObject({ window });
+
+    // Once that season is over, the next one comes round by itself again.
+    const later = stepOf(aGrown('2030-01-10', rhubarb, off.row), '2030-01-10', 'firstHarvest');
+    expect(later).toMatchObject({ window: { from: '2030-04-01' }, reset: undefined });
+  });
+
+  it('do not have a job for plants that never went in', () => {
+    const plan = {
+      plantOut: { from: '2027-01-10', to: '2027-03-31' },
+      clear: { from: '2027-10-01', to: '2027-10-01' },
+    };
+    const never = aGrown('2027-09-20', rhubarb, { plan, pinned: [{ stage: 'clear', sooner: 0 }] });
+    expect(never.expectation.lapsed).toBe(true);
+    expect(stepDue(never, '2027-09-20')).toBeUndefined();
   });
 
   it('do not have clearing among them before it is in the ground', () => {
@@ -224,12 +264,26 @@ describe('moving a step', () => {
     expect(after).not.toBe(before);
   });
 
-  it('has nothing to say about a harvest that has begun, or that comes every year', () => {
+  it('has nothing to say about a harvest that has begun, or once it is cleared', () => {
     const actual = { sowDirect: '2027-04-10', firstHarvest: '2027-06-20' };
     const picking = aGrown('2027-07-20', lettuce, { actual });
     const cleared = logStage(picking.planting, 'clear', '2027-07-19', lettuce);
     expect(effectWords(picking, cleared, '2027-07-20')).toBeUndefined();
-    expect(effectWords(aGrown(today, rhubarb, { plan: {} }), {}, today)).toBeUndefined();
+    const gone = logStage({ actual: {} }, 'clear', today, rhubarb);
+    expect(effectWords(aGrown(today, rhubarb, { plan: {} }), gone, today)).toBeUndefined();
+  });
+
+  it('says what a date does to the season of what is picked every year', () => {
+    const grown = aGrown(today, rhubarb, { plan: {}, actual: { plantOut: '2024-03-10' } });
+    const says = (stage: MovableStage, day: string) => {
+      const change = editWindow(grown.planting, stage, { from: day, to: day }, grown.ctx);
+      return effectWords(grown, change, today);
+    };
+    expect(says('firstHarvest', '2027-05-10')).toBe('The season is then early May to mid Jul.');
+    // It cannot start before there is anything to pull.
+    expect(says('firstHarvest', '2027-02-10')).toBe('The season is then early Apr to mid Jul.');
+    expect(says('clear', '2027-06-10')).toBe('The season is then early Apr to early Jun.');
+    expect(says('clear', '2027-03-01')).toBe('Nothing to pull before then.');
   });
 
   it('takes along the later sowings that wait for the same step', () => {
@@ -271,5 +325,9 @@ describe('the day that a step was done', () => {
       'That is after it was planted out on Wed 2 Jun.',
     );
     expect(problem('sowIndoors', '2027-03-01')).toBeUndefined();
+    const old = aGrown('2027-06-20', rhubarb, { plan: {}, actual: { plantOut: '2019-03-10' } });
+    expect(dateProblem(old, 'firstHarvest', '2019-03-01', '2027-06-20')).toBe(
+      'That is before it was planted in Mar 2019.',
+    );
   });
 });

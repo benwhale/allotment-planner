@@ -276,12 +276,15 @@ export async function correctGuesses(
             row.needsConfirm === true &&
             row.actual.plantOut === guess,
         );
-        for (const { id, actual, notes } of await rows.toArray()) {
+        for (const { id, actual, plan, pinned = [], notes } of await rows.toArray()) {
           const start = startOf(p, grownAs(p).method, today);
           const { plantOut: _, ...since } = actual;
+          // The dates that were worked out from the guess go with it. Those that the user set stay.
+          const own = pinned.flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
           await tx.update('plantings', id, {
             ...start,
             actual: { ...start.actual, ...since },
+            plan: Object.fromEntries(own),
             notes: notes === GUESSED ? start.notes : notes,
           });
         }
