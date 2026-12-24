@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../dates';
-import type { CropMethod, DateWindow, FrostDates, Planting, Variety } from '../types';
+import type { CropMethod, DateWindow, FrostDates, Planting, StageKey, Variety } from '../types';
 import {
   cropsBeforeFrost,
   editWindow,
@@ -580,16 +580,35 @@ describe('what really happened', () => {
 
   it('is worked out once for each planting, until something it goes by is different', () => {
     const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-03-25' } });
-    const first = expectationOf(planting, at('2027-04-01'));
-    expect(expectationOf(planting, at('2027-04-01'))).toBe(first);
-    const dueOut = (ctx: ScheduleContext) => expectationOf(planting, ctx).get('plantOut')?.due.from;
-    const usual = dueOut(at('2027-04-01')) as string;
-    expect(dueOut({ ...at('2027-04-01'), frost: colder(14) })).toBe(addDays(usual, 14));
-    expect(dueOut(at('2027-04-01'))).toBe(usual);
-    expect(expectationOf(planting, at('2027-08-20')).next?.stage).toBe('firstHarvest');
-    expect(expectationOf({ ...planting, actual: {} }, at('2027-04-01')).next?.stage).toBe(
-      'sowIndoors',
+    const now = { ...at('2027-04-01'), crop: tomato };
+    const first = expectationOf(planting, now);
+    expect(expectationOf(planting, { ...now })).toBe(first);
+
+    const due = (stage: StageKey, over: Partial<ScheduleContext> = {}) =>
+      expectationOf(planting, { ...now, ...over }).get(stage)?.due.from as string;
+    const [out, picked] = [due('plantOut'), due('firstHarvest')];
+    expect(due('plantOut', { frost: colder(14) })).toBe(addDays(out, 14));
+    expect(due('plantOut')).toBe(out);
+    // A custom crop can be changed while its plantings stay as they are.
+    const slower: [number, number] = [80, 105];
+    expect(due('firstHarvest', { crop: { ...tomato, daysToMaturity: slower } })).toBe(
+      addDays(picked, 20),
     );
+    expect(due('firstHarvest')).toBe(picked);
+    const variety = { id: 'late', name: 'Late', daysToMaturity: slower };
+    expect(due('firstHarvest', { variety })).toBe(addDays(picked, 20));
+    expect(expectationOf(planting, { ...now, today: '2027-08-20' }).next?.stage).toBe(
+      'firstHarvest',
+    );
+    expect(expectationOf({ ...planting, actual: {} }, now).next?.stage).toBe('sowIndoors');
+  });
+
+  it('keeps an answer for what it was asked, whatever becomes of the question', () => {
+    const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-03-25' } });
+    const asked = at('2027-04-01');
+    expect(expectationOf(planting, asked).next?.stage).toBe('prickOut');
+    asked.today = '2027-08-20';
+    expect(expectationOf(planting, asked).next?.stage).toBe('firstHarvest');
   });
 
   it('allows for the days that plants still need after a sowing late in its window', () => {

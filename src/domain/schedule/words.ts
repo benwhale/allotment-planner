@@ -24,12 +24,13 @@ export const cropNoun = (crop: Pick<Crop, 'name'>): string =>
 /** Families in which one plant gives one of what the crop is called. */
 const ONE_EACH = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'brassica', 'salad']);
 
-/** How many plants there are: '24 leeks', but '6 tomato plants' and '40 garlic plants'. */
+/** How many plants there are: '24 leeks', but '6 tomato plants' and '2 apple trees'. */
 export function cropCount(crop: Crop, count: number): string {
   const [one, many] = [worded(crop, (word) => word), cropNoun(crop)];
   const givesOne = ONE_EACH.has(crop.glyph) && canLiftAll(crop) && one !== many;
-  const noun = givesOne ? (count === 1 ? one : many) : `${one} ${count === 1 ? 'plant' : 'plants'}`;
-  return `${count.toLocaleString('en-GB')} ${noun}`;
+  const plant = crop.glyph === 'tree' ? 'tree' : 'plant';
+  const [single, several] = givesOne ? [one, many] : [`${one} ${plant}`, `${one} ${plant}s`];
+  return `${count.toLocaleString('en-GB')} ${count === 1 ? single : several}`;
 }
 
 function plural(word: string): string {

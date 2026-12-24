@@ -85,9 +85,9 @@ export interface StageExpectation {
   stage: StageKey;
   state: StageState;
   /** When it is due: the plan, moved by what happened before it. In the past when overdue. */
-  due: DateWindow;
+  due: Readonly<DateWindow>;
   /** When it will really be. Never in the past for a sowing or planting still to do. */
-  expected: DateWindow;
+  expected: Readonly<DateWindow>;
   /** It goes by a date that the user set, or that waits for a bed, and nothing has overtaken that. */
   pinned: boolean;
 }
@@ -312,7 +312,8 @@ export function expectationOf(planting: Scheduled, ctx: ScheduleContext): Expect
   const base = basePlan(planting, ctx);
   const now = timelineOf(base, planting, ctx);
   const answer = { ...now, driftDays: driftOf(base, now, ctx) };
-  answers.set(planting, { ctx, answer });
+  const { crop, variety, frost, today } = ctx;
+  answers.set(planting, { ctx: { crop, variety, frost, today }, answer });
   return answer;
 }
 

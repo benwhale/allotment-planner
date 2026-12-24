@@ -487,19 +487,18 @@ export function nextOccurrence(when: readonly [string, string], today: ISODate):
 
 /**
  * The season in which a perennial is picked next, or now while that is open, but not before it has
- * settled in. Null for a crop that has no season of its own every year.
+ * settled in. Null for a crop that has no season of its own every year. It takes the plants to be
+ * there still, so ask `statusOf` first.
  */
 export function seasonAhead(
   e: Expectation,
   { crop, variety, today }: ScheduleContext,
 ): DateWindow | null {
   if (!isPerennial(crop)) return null;
-  const first = e.get('firstHarvest');
-  const settled = first && first.state !== 'done' ? first.expected.from : null;
-  const seasons = perennialSeasons(crop, variety)
+  const settled = e.get('firstHarvest')?.expected.from;
+  const [next] = perennialSeasons(crop, variety)
     .map((w) => nextOccurrence(w, later(today, settled ?? today)))
     .sort((a, b) => a.from.localeCompare(b.from));
-  const [next] = seasons;
   return next ? { from: later(next.from, settled ?? next.from), to: next.to } : null;
 }
 
