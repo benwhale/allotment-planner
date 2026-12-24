@@ -13,10 +13,13 @@ import {
   distanceToShape,
   fitBounds,
   freeArea,
+  gapBetween,
   intersectionArea,
+  isSideways,
   largestFreeRect,
   localBedShape,
   overlapFraction,
+  overlaps,
   refitRegion,
   regionToWorld,
   rotateShape,
@@ -96,6 +99,48 @@ describe('shapes', () => {
     expect(translate(rect(1, 2, 30, 40), 0.6, 1.2)).toEqual(rect(2, 3, 30, 40));
     expect(rotateShape(rect(0, 0, 10, 20, 350), 20)).toEqual(rect(0, 0, 10, 20, 10));
     expect(rotateShape(circle, 45)).toEqual(circle);
+  });
+});
+
+it('tells whether the width of a shape is seen to run up and down', () => {
+  expect(isSideways(rect(0, 0, 120, 300), 0)).toBe(false);
+  expect(isSideways(rect(0, 0, 120, 300), 90)).toBe(true);
+  expect(isSideways(rect(0, 0, 120, 300, 90), 90)).toBe(false);
+  expect(isSideways(rect(0, 0, 120, 300, 30), 0)).toBe(false);
+  expect(isSideways(rect(0, 0, 120, 300, 60), 0)).toBe(true);
+});
+
+describe('two shapes', () => {
+  const bed = rect(0, 0, 300, 120);
+  const circle: Shape = { type: 'circle', cx: 360, cy: 60, r: 40 };
+
+  it('overlap, whether they are in line, turned, crossed or one inside the other', () => {
+    expect(overlaps(bed, bed)).toBe(true);
+    expect(overlaps(bed, rect(150, 0, 300, 120))).toBe(true);
+    expect(overlaps(bed, rect(100, -100, 60, 400))).toBe(true); // a cross has no corner inside
+    expect(overlaps(bed, rect(100, 40, 20, 20))).toBe(true);
+    expect(overlaps(rect(100, 40, 20, 20), bed)).toBe(true);
+    expect(overlaps(bed, circle)).toBe(false);
+    expect(overlaps(bed, { ...circle, cx: 330 })).toBe(true);
+    // The box round a turned bed reaches further than the bed.
+    expect(overlaps(rect(0, 0, 300, 120, 45), rect(230, -70, 40, 40))).toBe(false);
+    expect(overlaps(lShape, rect(100, 100, 50, 50))).toBe(false);
+    expect(overlaps(lShape, rect(90, 90, 50, 50))).toBe(true);
+    expect(overlaps(lShape, lShape)).toBe(true);
+  });
+
+  it('that touch do not overlap, even when rounding takes them a little over', () => {
+    expect(overlaps(bed, rect(300, 0, 300, 120))).toBe(false);
+    expect(overlaps(bed, rect(299, 0, 300, 120))).toBe(false);
+    expect(overlaps(bed, rect(290, 0, 300, 120))).toBe(true);
+  });
+
+  it('are as far apart as where they are closest', () => {
+    expect(gapBetween(bed, rect(340, 0, 300, 120))).toBe(40);
+    expect(gapBetween(bed, rect(330, 160, 50, 50))).toBe(50); // corner to corner
+    expect(gapBetween(bed, circle)).toBeCloseTo(20);
+    expect(gapBetween(bed, rect(300, 0, 300, 120))).toBe(0);
+    expect(gapBetween(bed, rect(100, 40, 20, 20))).toBe(0);
   });
 });
 

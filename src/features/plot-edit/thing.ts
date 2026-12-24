@@ -1,8 +1,11 @@
 /** Beds, trees, structures and areas as one sort of thing: something with a place and a size. */
+import { areaShade, structureShade } from '@/data/tables/shade';
 import { bounds, rotationOf, unrotatedBounds } from '@/domain/geometry';
 import { nameOf } from '@/domain/names';
 import type { Area, Bed, Shape, Structure, Tree } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, shapeOf } from '@/map';
+import type { Sort } from './model/kinds';
+import type { Ground } from './model/place';
 import type { Mark } from './model/shape';
 import type { Lines, Neighbour } from './model/snapping';
 
@@ -33,18 +36,41 @@ export function thingOf(layout: MapLayout, target: MapTarget | null): Thing | nu
   return { target, record, shape, isGround, name: nameOf(record) };
 }
 
-const thingsOn = (layout: MapLayout): Thing[] =>
+export const thingsOn = (layout: MapLayout): Thing[] =>
   kinds.flatMap((kind) =>
     layout[tables[kind]].flatMap(({ id }) => thingOf(layout, { kind, id }) ?? []),
   );
+
+/** Stands on the ground. There is room to walk under a tree, and paths are for walking. */
+const isSolid = ({ isGround, target }: Thing): boolean => !isGround && target.kind !== 'tree';
 
 /** A tree has no edge to line up, or to measure to. */
 export const linesOf = (thing: Thing): Lines => (thing.target.kind === 'tree' ? 'middle' : 'all');
 export const markOf = ({ kind }: MapTarget): Mark => (kind === 'tree' ? 'middle' : 'edge');
 
+/** What an area or a structure is. A bed or a tree is nothing else. */
+export const sortOf = ({ target, record }: Thing): Sort | null =>
+  'kind' in record ? (`${target.kind}:${record.kind}` as Sort) : null;
+
+/** How tall such a thing mostly is, for whatever nobody has measured. Null when it is flat. */
+export function usualHeight({ record }: Thing): number | null {
+  if (!('kind' in record)) return null;
+  const { kind } = record;
+  const usual = kind in structureShade ? structureShade[kind as Structure['kind']] : undefined;
+  return (usual ?? areaShade[kind as Area['kind']])?.heightCm || null;
+}
+
 /** Beds are compared with beds, and sheds with sheds. */
-const sortOf = ({ target, record }: Thing): string =>
-  `${target.kind}:${'kind' in record ? record.kind : ''}`;
+const isSameSort = (a: Thing, b: Thing): boolean =>
+  a.target.kind === b.target.kind && sortOf(a) === sortOf(b);
+
+/** What stands in the way of something new. */
+export const groundOf = (layout: MapLayout): Ground => ({
+  plot: { w: layout.plot.widthCm, h: layout.plot.heightCm },
+  taken: thingsOn(layout)
+    .filter(isSolid)
+    .map(({ shape }) => shape),
+});
 
 /** Everything that a thing can be lined up with, the edges of the plot included. */
 export function neighboursOf(layout: MapLayout, thing: Thing): Neighbour[] {
@@ -59,11 +85,8 @@ export function neighboursOf(layout: MapLayout, thing: Thing): Neighbour[] {
           name: other.name,
           box: bounds(other.shape),
           lines: linesOf(other),
-          isSolid: !other.isGround && other.target.kind !== 'tree',
-          like:
-            sortOf(other) === sortOf(thing)
-              ? { size: { w, h }, deg: rotationOf(other.shape) }
-              : null,
+          isSolid: isSolid(other),
+          like: isSameSort(other, thing) ? { size: { w, h }, deg: rotationOf(other.shape) } : null,
         };
       }),
   ];

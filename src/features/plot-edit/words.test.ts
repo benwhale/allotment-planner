@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rect, Shape } from '@/domain/types';
 import type { Grip } from './model/handles';
 import { fromTyped, toTyped } from './model/typed';
-import { dragWords, sizeWords } from './words';
+import { dragWords } from './words';
 
 const bed: Rect = { type: 'rect', x: 240, y: 310, w: 120, h: 300 };
 const plot = { w: 1520, h: 850 };
@@ -35,7 +35,6 @@ describe('beside the finger', () => {
     expect(words({ type: 'circle', cx: 0, cy: 0, r: 90 }, size, null, 90)).toEqual([
       '1.8 m across',
     ]);
-    expect(sizeWords({ ...bed, rotationDeg: 90 }, 0, 'cm')).toBe('300 × 120 cm');
   });
 
   it('says how far it is turned', () => {
