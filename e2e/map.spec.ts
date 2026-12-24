@@ -262,10 +262,27 @@ const drive = (page: Page, steps: { x: number; y: number }[][]) =>
 
 const range = (length: number) => Array.from({ length }, (_, i) => i + 1);
 
+/**
+ * Waits until the map is still, at a zoom if one is given, and its text has been drawn for that
+ * zoom, however long that takes. Tells the zoom.
+ */
+const atRest = async (page: Page, zoom?: number): Promise<number> => {
+  const found = await page.waitForFunction((wanted) => {
+    const paper = document.querySelector<HTMLElement>('.map-paper');
+    const read = (selector: string, value: RegExp) =>
+      Number(paper?.querySelector(selector)?.getAttribute('transform')?.match(value)?.[1]);
+    const zoom = read('svg > g', /matrix\(([\d.]+)/);
+    const isDrawn = Math.abs(zoom * read('.map-label', /scale\(([\d.]+)\)/) - 1) < 0.01;
+    const isThere = wanted === undefined || Math.abs(zoom / wanted - 1) < 0.01;
+    return paper?.style.transform === 'none' && isDrawn && isThere && zoom;
+  }, zoom);
+  return Number(await found.jsonValue());
+};
+
 test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
-  await page.waitForTimeout(500);
+  await atRest(page);
   // One finger for the first half, then a second one joins for a pinch.
   const found = await drive(
     page,
@@ -284,8 +301,9 @@ test('a long pinch paints ahead of itself, so that it seldom has to', async ({ p
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
   await page.locator('.map-surface').focus();
+  const before = await atRest(page);
   for (let i = 0; i < 4; i++) await page.keyboard.press('+');
-  await page.waitForTimeout(500);
+  await atRest(page, before * 1.4 ** 4);
   // Out to three eighths of the scale, which runs past the painted edges at once.
   const found = await drive(
     page,
