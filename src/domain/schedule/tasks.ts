@@ -361,7 +361,7 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
       ...base,
       key: `${planting.id}:lastHarvest`,
       title: `${harvestVerb(crop)} the last of the ${noun}`,
-      window: last.expected,
+      window: isAllAtOnce ? { from: picked, to: later(until, picked) } : last.expected,
       reasons: [
         { kind: 'text', text: 'Log it as the last harvest, and the ground counts as free' },
       ],

@@ -168,6 +168,47 @@ describe.each(ways)('$name', ({ choice, climate }) => {
       }
     }
   });
+
+  it('comes out as asked when one stage is moved after another', () => {
+    const plan = nextPlan(choice, climate, '2027-01-01');
+    const { stage: root, open } = startOf(plan);
+    const shift = (w: DateWindow, days: number) => ({
+      from: addDays(w.from, days),
+      to: addDays(w.to, days),
+    });
+    for (const early of [-10, 0, 10]) {
+      const sown = addDays(early > 0 ? open.to : open.from, early);
+      const planting = aPlanting(crop, { methodId: method.id, plan, actual: { [root]: sown } });
+      const ctx = { crop, frost: climate, today: sown };
+      const dueNow = (plan: Plan, stage: StageKey) =>
+        expectationOf({ ...planting, plan }, ctx).get(stage)?.due as DateWindow;
+      for (const [chosen, then] of [
+        ['clear', 'firstHarvest'],
+        ['clear', 'lastHarvest'],
+        ['lastHarvest', 'firstHarvest'],
+        ['clear', 'plantOut'],
+      ] as const) {
+        if (!plan[chosen] || !plan[then] || then === root) continue;
+        for (const by of [-7, 12]) {
+          const own = shift(dueNow(plan, chosen), by);
+          if (own.from <= dueNow(plan, 'firstHarvest').from) continue;
+          const first = editWindow(planting, chosen, own, ctx);
+          for (const next of [-3, 4]) {
+            const wanted = shift(dueNow(first, then), next);
+            if (wanted.from <= sown || wanted.from >= own.from) continue;
+            if (then === 'lastHarvest' && wanted.from < dueNow(first, 'firstHarvest').from)
+              continue;
+            const second = editWindow({ ...planting, plan: first }, then, wanted, ctx);
+            const label = `${chosen} ${by}, then ${then} ${next}, sown ${early}`;
+            expect(dueNow(second, then), label).toEqual(wanted);
+            // What was chosen first stays, unless the harvest was moved past it.
+            const isPast = then !== 'plantOut' && wanted.to > own.to;
+            if (!isPast) expect(dueNow(second, chosen), label).toEqual(own);
+          }
+        }
+      }
+    }
+  });
 });
 
 it('covers the crops that differ in how they are timed', () => {

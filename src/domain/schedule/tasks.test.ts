@@ -386,8 +386,9 @@ describe('harvest jobs', () => {
       actual: { plantOut: '2026-10-20', firstHarvest: '2027-06-20' },
     });
     const tasks = tasksForPlanting(planting, { crop: garlic, frost, today: '2027-06-21' });
-    expect(tasks.filter((t) => t.kind === 'harvest').map((t) => [t.key, t.title])).toEqual([
-      ['p1:lastHarvest', 'Lift the last of the garlic'],
+    const lifting = tasks.filter((t) => t.kind === 'harvest');
+    expect(lifting.map((t) => [t.key, t.title, t.window.from])).toEqual([
+      ['p1:lastHarvest', 'Lift the last of the garlic', '2027-06-20'],
     ]);
   });
 
