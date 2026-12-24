@@ -77,6 +77,9 @@ describe('conditionOf', () => {
     ]);
     expect(labels(ledger, '2027-03-20')).toEqual(['Resting until Wed 7 Apr']);
     expect(labels(ledger, '2027-04-07')).toEqual([]);
+    // With no digging-in on record it is taken as gone after a year.
+    expect(labels(ledger.slice(0, 1), '2027-09-09')).toEqual(['Green manure']);
+    expect(labels(ledger.slice(0, 1), '2027-09-10')).toEqual([]);
     // Nobody has to have logged the sowing.
     expect(labels(ledger.slice(1), '2027-03-20')).toEqual(['Resting until Wed 7 Apr']);
     // Digging the bed over does the same job.
@@ -351,6 +354,7 @@ describe('fullLedger', () => {
     expect(ends([potatoes('2026-04-05')])).toEqual([]);
     expect(ends([testPlanting('bed', 'potato', 2027)])).toEqual([]);
     expect(ends([{ ...potatoes('2027-04-05'), bedId: 'other' }])).toEqual([]);
+    expect(ends([{ ...potatoes('2027-04-05'), deletedAt: 1 }])).toEqual([]);
     // Digging that was logged wins.
     const dug = line('dug', '2027-02-20');
     expect(ends([potatoes('2027-04-05')], [rye, dug])).toEqual([]);
@@ -396,6 +400,30 @@ describe('fullLedger', () => {
     const plan = { plantOut: { from: '2027-08-01', to: '2027-08-08' } };
     expect(ends([leeks({ plan }), beside])).toEqual([]);
     expect(ends([{ ...standing, failed: true }, beside])).toEqual([]);
+    // The last of it was picked, though nobody said that the ground was cleared.
+    const picked = { plantOut: '2026-06-20', lastHarvest: '2026-09-01' };
+    expect(ends([leeks({ actual: picked }), beside])).toEqual([]);
+    // Nor did anybody for these, but they are two years old.
+    const old = testPlanting('bed', 'leek', 2025, {
+      region: strip(0, 150),
+      actual: { plantOut: '2025-04-10' },
+    });
+    expect(ends([old, beside])).toEqual([]);
+  });
+
+  it('takes a green manure to be all over a bed that a standing crop has most of', () => {
+    const strip = (w: number) => ({ type: 'rect' as const, x: 0, y: 0, w, h: 120 });
+    const corn = testPlanting('bed', 'sweetcorn', 2026, {
+      region: strip(300),
+      actual: { plantOut: '2026-05-20', clear: '2026-09-30' },
+    });
+    const garlic = (w: number) =>
+      testPlanting('bed', 'garlic', 2027, {
+        region: strip(w),
+        actual: { plantOut: '2026-10-20' },
+      });
+    expect(ends([corn, garlic(60)])).toEqual([]);
+    expect(ends([corn, garlic(240)])).toEqual(['2026-09-22']);
   });
 });
 
@@ -706,50 +734,112 @@ describe('conditionTasks', () => {
   describe('a green manure in a bed that two crops share', () => {
     const half = (x: number) => ({ type: 'rect' as const, x, y: 0, w: 150, h: 120 });
     const [left, right] = [half(0), half(150)];
+    const most = { ...left, w: 280 };
     const goesIn = (cropId: string, from: string, region: typeof left) =>
       planned(cropId, from, '2027-09-01', { region });
     const isIn = (cropId: string, plantOut: string, region: typeof left) =>
       testPlanting('bed', cropId, 2027, { region, actual: { plantOut } });
+    /** Planted in spring and planned to be out by a day. */
+    const over = (cropId: string, by: string, region: typeof left, clear?: string) =>
+      planned(cropId, '2026-04-10', by, {
+        region,
+        actual: { plantOut: '2026-04-10', ...(clear && { clear }) },
+      });
 
     it.each([
       [
         'for the first of two crops that take it all this autumn',
-        '2026-08-10',
+        { sown: '2026-08-10', today: '2026-08-20' },
         [goesIn('garlic', '2026-10-15', left), goesIn('broad-bean', '2026-11-05', right)],
         ['2026-09-03', '2026-09-17'],
       ],
       [
         'for the second when the first has its half already',
-        '2026-08-10',
+        { sown: '2026-08-10', today: '2026-10-20' },
         [isIn('garlic', '2026-10-15', left), goesIn('broad-bean', '2026-11-05', right)],
         ['2026-09-24', '2026-10-08'],
       ],
       [
+        'for the second when the first must be in by now, though nobody logged it',
+        { sown: '2026-08-10', today: '2027-01-05' },
+        [goesIn('garlic', '2026-10-15', left), goesIn('broad-bean', '2027-02-10', right)],
+        ['2026-12-30', '2027-01-13'],
+      ],
+      [
+        'for the second when the first has come and gone',
+        { sown: '2026-08-10', today: '2026-12-23' },
+        [
+          testPlanting('bed', 'lettuce', 2026, {
+            region: left,
+            actual: { plantOut: '2026-09-05', clear: '2026-11-20' },
+          }),
+          goesIn('broad-bean', '2027-02-10', right),
+        ],
+        ['2026-12-30', '2027-01-13'],
+      ],
+      [
         'for the second when the first can stand beside it all winter',
-        '2026-09-10',
+        { sown: '2026-09-10', today: '2026-09-12' },
         [goesIn('garlic', '2026-11-05', left), goesIn('potato', '2027-04-05', right)],
         ['2027-02-22', '2027-03-08'],
       ],
       [
         'for the first of two in spring, though it is a little sooner than it has to go',
-        '2026-09-10',
+        { sown: '2026-09-10', today: '2026-12-23' },
         [goesIn('broad-bean', '2027-02-20', left), goesIn('onion', '2027-03-20', right)],
         ['2027-01-09', '2027-01-23'],
       ],
       [
         'for one in part of the bed once it has to go anyway',
-        '2026-09-10',
+        { sown: '2026-09-10', today: '2026-12-23' },
         [goesIn('broad-bean', '2027-03-05', left)],
         ['2027-01-22', '2027-02-05'],
       ],
       [
         'by its own time when what comes sooner has room beside it',
-        '2026-09-10',
+        { sown: '2026-09-10', today: '2026-12-23' },
         [goesIn('broad-bean', '2027-02-20', left), goesIn('carrot', '2027-06-20', left)],
         ['2027-03-01', '2027-04-15'],
       ],
-    ])('is dug in %s', (_, sown, plantings, [from, to]) => {
-      const today = plantings.some((p) => p.actual.plantOut) ? '2026-10-20' : '2026-09-12';
+      [
+        'by its own time, also after a crop that nobody logged as cleared',
+        { sown: '2026-09-10', today: '2026-12-23' },
+        [over('potato', '2026-08-01', left), goesIn('broad-bean', '2027-02-20', right)],
+        ['2027-03-01', '2027-04-15'],
+      ],
+      [
+        'for a crop that takes the place of one that nobody logged as cleared',
+        { sown: '2026-08-10', today: '2026-08-20' },
+        [over('potato', '2026-08-01', most), goesIn('garlic', '2026-10-15', most)],
+        ['2026-09-03', '2026-09-17'],
+      ],
+      [
+        'for a crop on its ground, while the one beside it stands',
+        { sown: '2026-08-10', today: '2026-08-20' },
+        [over('broad-bean', '2026-10-10', left), goesIn('garlic', '2026-10-25', right)],
+        ['2026-09-13', '2026-09-27'],
+      ],
+      [
+        'for a crop on its ground, also once the one beside it is cleared',
+        { sown: '2026-08-10', today: '2026-10-12' },
+        [
+          over('broad-bean', '2026-10-10', left, '2026-10-10'),
+          goesIn('garlic', '2026-10-25', right),
+        ],
+        ['2026-09-13', '2026-09-27'],
+      ],
+      [
+        'though another was added beside it later',
+        { sown: '2026-09-10', today: '2026-12-23' },
+        [
+          testPlanting('bed', 'phacelia', 2026, {
+            region: left,
+            actual: { sowDirect: '2026-10-01' },
+          }),
+        ],
+        ['2027-03-01', '2027-04-15'],
+      ],
+    ])('is dug in %s', (_, { sown, today }, plantings, [from, to]) => {
       const jobs = tasks(today, plantings, [line('green-manure-sown', sown)]);
       expect(jobs.filter((t) => t.action === 'green-manure-dug-in')).toMatchObject([{ from, to }]);
     });

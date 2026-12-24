@@ -2,12 +2,11 @@
 import { daysBetween, monthOf, yearOf } from '../dates';
 import { overlapFraction } from '../geometry';
 import type { Crop, ISODate, Planting, Reason, RotationGroup, Shape, Variety } from '../types';
+import { groundSpan, growingSeason } from './ground';
 import { countsAs } from './groups';
 import {
   type BedHistory,
   bedHistory,
-  groundSpan,
-  growingSeason,
   type HistoryCrop,
   type RotationContext,
   type SoilDisease,

@@ -1,6 +1,7 @@
 /** Reading a bed's ledger of what was done to its soil. */
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
 import { contains, localBedShape, samplePoints, type Vec } from '../geometry';
+import { groundUseOn, wentInOn } from '../rotation/ground';
 import type {
   Amendment,
   Bed,
@@ -14,11 +15,11 @@ import type {
 } from '../types';
 
 /** A bed's live lines dated up to a day, oldest first. */
-export function ledgerFor(
+export function ledgerFor<A extends Amendment>(
   bedId: string,
-  amendments: readonly Amendment[],
+  amendments: readonly A[],
   until: ISODate,
-): Amendment[] {
+): A[] {
   return amendments
     .filter((a) => a.bedId === bedId && a.deletedAt === null && a.date <= until)
     .sort(
@@ -35,43 +36,16 @@ export interface SoilContext<B = Pick<Bed, 'id' | 'shape'>> {
   crops: (cropId: string) => Crop | undefined;
 }
 
-/** Once crops are on this much of its ground, no green manure worth speaking of is left. */
-const MOST_OF_GROUND = 0.6;
-
-/** Points spread evenly over a bed, or part of it, leaving out what other crops stand on. */
-export const groundBeside = (
-  standing: readonly (Shape | undefined)[],
-  bed: Pick<Bed, 'shape'>,
-  region: Shape = localBedShape(bed.shape),
-): Vec[] => samplePoints(region).filter((p) => !standing.some((s) => s && contains(s, p)));
-
-/** Whether crops take most of that ground between them. One with no region has the whole bed. */
-export const takesMost = (
-  crops: readonly (Shape | undefined)[],
-  ground: readonly Vec[],
-): boolean => {
-  const taken = ground.filter((p) => crops.some((c) => !c || contains(c, p)));
-  return taken.length >= MOST_OF_GROUND * ground.length;
-};
-
-/** The day a planting was logged as going in the ground. Pricking out does not count. */
-export const wentInOn = ({ plan, actual }: Planting): ISODate | undefined =>
-  actual.plantOut ?? (plan.plantOut ? undefined : actual.sowDirect);
-
-/** Whether a crop stood in its bed on a day. One with no start was there before the app was. */
-function stoodOn(date: ISODate, planting: Planting): boolean {
-  const { plan, actual, failed } = planting;
-  const isPlanned = plan.sowIndoors ?? plan.sowDirect ?? plan.plantOut;
-  const from = wentInOn(planting);
-  const to = actual.clear ?? plan.clear?.to;
-  return !failed && (from ? from <= date : !isPlanned) && (!to || to > date);
-}
-
 /** A line of the ledger, or one that was worked out from the plantings. */
 export type LedgerLine = Amendment & {
   /** The one green manure that this put an end to. Digging that was logged ends all there is. */
   ends?: string;
+  /** The part of the bed that a green manure is in, for one that was added as a planting. */
+  region?: Shape;
 };
+
+const isGreenManure = (p: Planting, crops: SoilContext['crops']) =>
+  crops(p.cropId)?.rotationGroup === 'green-manure';
 
 /**
  * The ledger with what the plantings say about the soil, which is what the rest of this folder
@@ -79,14 +53,13 @@ export type LedgerLine = Amendment & {
  * is cleared. And one is gone, whether or not anyone logged digging it in, once crops have gone into
  * most of its ground.
  */
-export function fullLedger({ beds, plantings, amendments, crops }: SoilContext): LedgerLine[] {
-  const live = plantings.filter((p) => p.bedId && p.deletedAt === null);
-  const isGreen = (p: Planting) => crops(p.cropId)?.rotationGroup === 'green-manure';
+export function fullLedger(ctx: SoilContext): LedgerLine[] {
+  const { beds, plantings, amendments, crops } = ctx;
   const line = (
     { id, createdAt, updatedAt, rev, bedId }: Amendment | Planting,
     kind: Amendment['kind'],
     date: ISODate,
-    { material, ends }: Pick<LedgerLine, 'material' | 'ends'>,
+    { material, ends, region }: Pick<LedgerLine, 'material' | 'ends' | 'region'>,
   ): LedgerLine => ({
     id: `${id}:${kind}`,
     createdAt,
@@ -96,17 +69,17 @@ export function fullLedger({ beds, plantings, amendments, crops }: SoilContext):
     bedId: bedId ?? '',
     date,
     kind,
-    ...(material ? { material } : {}),
-    ...(ends ? { ends } : {}),
+    ...(material && { material }),
+    ...(ends && { ends }),
+    ...(region && { region }),
   });
 
-  const regions = new Map<string, Shape>();
-  const planted = live.flatMap((p) => {
+  const planted = plantings.flatMap((p) => {
     const { sowDirect, clear } = p.actual;
-    if (!isGreen(p) || p.failed || !sowDirect) return [];
+    const isLive = p.bedId && p.deletedAt === null && !p.failed;
+    if (!isLive || !sowDirect || !isGreenManure(p, crops)) return [];
     const material = crops(p.cropId)?.name;
-    const sown = line(p, 'green-manure-sown', sowDirect, { material });
-    if (p.region) regions.set(sown.id, p.region);
+    const sown = line(p, 'green-manure-sown', sowDirect, { material, region: p.region });
     if (!clear) return [sown];
     return [sown, line(p, 'green-manure-dug-in', clear, { material, ends: sown.id })];
   });
@@ -117,20 +90,8 @@ export function fullLedger({ beds, plantings, amendments, crops }: SoilContext):
     if (sown.kind !== 'green-manure-sown' || !bed) return [];
     const here = lines.filter((a) => a.bedId === bed.id);
     if (turnedInOn(sown, here)) return [];
-
-    const others = live.filter((p) => p.bedId === bed.id && !isGreen(p));
-    const beside = others.filter((p) => stoodOn(sown.date, p)).map((p) => p.region);
-    const ground = groundBeside(beside, bed, regions.get(sown.id));
-    // The next green manure takes its place as well as any crop does.
-    const next = here.filter((a) => a.kind === 'green-manure-sown');
-    const since = [
-      ...others.map((p) => ({ day: wentInOn(p) ?? '', region: p.region })),
-      ...next.map((a) => ({ day: a.date, region: regions.get(a.id) })),
-    ]
-      .filter((use) => use.day > sown.date)
-      .sort((a, b) => a.day.localeCompare(b.day));
-    const regionsUpTo = (i: number) => since.slice(0, i + 1).map((use) => use.region);
-    const last = since.find((_, i) => takesMost(regionsUpTo(i), ground));
+    const { ground, since } = greenManureGround(sown, bed, here, ctx);
+    const last = since.find((_, i) => takesMost(since.slice(0, i + 1), ground));
     if (!last) return [];
     // Nobody knows the day it was dug in, so it gets the benefit of the doubt.
     const inTime = addDays(last.day, -GREEN_MANURE_RESTS_DAYS);
@@ -138,6 +99,54 @@ export function fullLedger({ beds, plantings, amendments, crops }: SoilContext):
     return [line(sown, 'green-manure-dug-in', date, { material: sown.material, ends: sown.id })];
   });
   return [...lines, ...overtaken];
+}
+
+/** Something that takes up ground. With no region it has the whole bed. */
+interface OnGround {
+  region?: Shape | undefined;
+}
+
+/** Once crops are on this much of its ground, no green manure worth speaking of is left. */
+const MOST_OF_GROUND = 0.6;
+
+/** Whether these take most of some ground between them. */
+export function takesMost(uses: readonly OnGround[], ground: readonly Vec[]): boolean {
+  const isTaken = (p: Vec) => uses.some(({ region }) => !region || contains(region, p));
+  return ground.filter(isTaken).length >= MOST_OF_GROUND * ground.length;
+}
+
+/**
+ * The ground that a green manure was sown on, as points spread over it, and what has gone into the
+ * bed since, in order. It was sown beside what stood there that day. But if that had most of the
+ * ground, it was undersown, or nobody had logged the clearing, and it is everywhere. `here` is the
+ * bed's lines.
+ */
+export function greenManureGround(
+  sown: LedgerLine,
+  bed: Pick<Bed, 'id' | 'shape'>,
+  here: readonly LedgerLine[],
+  { plantings, crops }: Pick<SoilContext, 'plantings' | 'crops'>,
+): { ground: Vec[]; since: (OnGround & { day: ISODate })[] } {
+  const others = plantings.filter(
+    (p) => p.bedId === bed.id && p.deletedAt === null && !isGreenManure(p, crops),
+  );
+  const stood = others.filter((p) => {
+    const crop = crops(p.cropId);
+    const use = crop && !p.failed && groundUseOn(sown.date, p, crop);
+    return use && use.state === 'in' && (!use.to || use.to > sown.date);
+  });
+  const all = samplePoints(sown.region ?? localBedShape(bed.shape));
+  const isFree = (p: Vec) => !stood.some(({ region }) => region && contains(region, p));
+
+  // The next green manure takes its place as well as any crop does.
+  const greens = here.filter((a) => a.kind === 'green-manure-sown');
+  const since = [
+    ...others.map((p) => ({ day: wentInOn(p) ?? '', region: p.region })),
+    ...greens.map((a) => ({ day: a.date, region: a.region })),
+  ]
+    .filter((use) => use.day > sown.date)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  return { ground: takesMost(stood, all) ? all : all.filter(isFree), since };
 }
 
 /** The latest line of some kinds, if it is less than `withinDays` old on a day. */
@@ -293,22 +302,31 @@ export function turnedInOn(sown: Amendment, ledger: readonly LedgerLine[]): Ledg
 }
 
 /**
- * A green manure that is still growing, in any part of the bed, or was dug in less than a month ago.
- * One with no digging-in on record is taken as gone after a year.
+ * The green manures that are growing in a bed on a day, in the order they were sown. One with no
+ * digging-in on record is taken as gone after a year.
  */
+export function greenManuresOn(ledger: readonly LedgerLine[], on: ISODate): LedgerLine[] {
+  const past = ledger.filter((a) => a.date <= on);
+  const isRecent = (a: LedgerLine) => daysBetween(a.date, on) < 365;
+  return past.filter((a) => a.kind === 'green-manure-sown' && isRecent(a) && !turnedInOn(a, past));
+}
+
+/** The last green manure that is still growing, or else one that was dug in under a month ago. */
 export function greenManureOn(
-  ledger: readonly Amendment[],
+  ledger: readonly LedgerLine[],
   on: ISODate,
 ):
   | { state: 'growing'; sown: Amendment }
   | { state: 'resting'; until: ISODate; dugIn: Amendment }
   | null {
-  const past = ledger.filter((a) => a.date <= on);
-  const all = past.filter((a) => a.kind === 'green-manure-sown' && daysBetween(a.date, on) < 365);
-  const sown = all.findLast((a) => !turnedInOn(a, past));
+  const sown = greenManuresOn(ledger, on).at(-1);
   if (sown) return { state: 'growing', sown };
-  const ends = all.flatMap((a) => turnedInOn(a, past) ?? []);
-  const dugIn = [...past.filter((a) => a.kind === 'green-manure-dug-in'), ...ends]
+  const past = ledger.filter((a) => a.date <= on && daysBetween(a.date, on) < 365);
+  const dugIn = past
+    .flatMap((a) => {
+      if (a.kind === 'green-manure-sown') return turnedInOn(a, past) ?? [];
+      return a.kind === 'green-manure-dug-in' ? a : [];
+    })
     .sort((a, b) => a.date.localeCompare(b.date))
     .at(-1);
   if (!dugIn) return null;

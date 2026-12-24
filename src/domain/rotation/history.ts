@@ -1,6 +1,6 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
-import { turnedInOn, wentInOn } from '../condition/ledger';
-import { addDays, daysBetween, monthOf, yearOf } from '../dates';
+import { turnedInOn } from '../condition/ledger';
+import { addDays, daysBetween, yearOf } from '../dates';
 import type {
   Amendment,
   Crop,
@@ -12,6 +12,7 @@ import type {
   RotationGroup,
   Shape,
 } from '../types';
+import { groundSpan, growingSeason, seasonAfter, wentInOn } from './ground';
 import { type CropLookup, countsAs, greenManureCountsAs } from './groups';
 
 /** Everything the rotation rules read. Rows may cover every bed; each function picks its own. */
@@ -50,55 +51,6 @@ export interface BedYear {
 
 /** Newest year first. Years with nothing in them are left out. */
 export type BedHistory = BedYear[];
-
-/**
- * When a planting takes up ground in its bed: what happened if known, otherwise what is planned.
- * A crop raised elsewhere (indoors, or in a seedbed) starts when it is planted out. A perennial
- * stays until it is cleared, however often it is picked.
- */
-export function groundSpan(
-  { plan, actual }: Pick<Planting, 'plan' | 'actual'>,
-  crop?: Pick<Crop, 'lifecycle'>,
-): { from: ISODate | null; to: ISODate | null } {
-  const picked = crop?.lifecycle !== 'perennial';
-  return {
-    from:
-      actual.plantOut ?? plan.plantOut?.from ?? actual.sowDirect ?? plan.sowDirect?.from ?? null,
-    to:
-      actual.clear ??
-      (picked ? actual.lastHarvest : undefined) ??
-      plan.clear?.to ??
-      (picked ? plan.lastHarvest?.to : undefined) ??
-      null,
-  };
-}
-
-/** Days from March to October of a year that fall within a span. */
-function growingDays(from: ISODate, to: ISODate, year: number): number {
-  const [start, end] = [`${year}-03-01`, `${year}-11-01`];
-  return Math.max(0, daysBetween(from > start ? from : start, to < end ? to : end));
-}
-
-/**
- * The growing season that an annual or biennial mostly used, which is what a rotation counts by.
- * That is the harvest year (`Planting.seasonYear`) for nearly everything, garlic planted in October
- * included. Broccoli planted in June and picked the next April belongs to the year it was planted,
- * so that potatoes can follow it and the next brassicas come three years after it, as in the RHS
- * plans.
- */
-export function growingSeason(
-  { from, to }: { from: ISODate | null; to?: ISODate | null | undefined },
-  seasonYear: number,
-): number {
-  if (!from) return seasonYear;
-  const before = to
-    ? growingDays(from, to, seasonYear - 1) > growingDays(from, to, seasonYear)
-    : seasonAfter(from) < seasonYear;
-  return before ? seasonYear - 1 : seasonYear;
-}
-
-/** The first growing season for something planted on a date. September is too late for this one. */
-const seasonAfter = (date: ISODate) => yearOf(date) + (monthOf(date) > 8 ? 1 : 0);
 
 /** This long after coming up, seedlings have grown into plants with roots. */
 const SEEDLING_DAYS = 42;

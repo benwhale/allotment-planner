@@ -3,15 +3,9 @@ import { addDays, daysBetween } from '../dates';
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Crop, ISODate, Planting } from '../types';
 import { type RotationCheck, type RotationLevel, rotationCheck, worstLevel } from './check';
+import { groundSpan, growingSeason } from './ground';
 import { countsAs } from './groups';
-import {
-  bedHistory,
-  groundSpan,
-  growingSeason,
-  type HistoryCrop,
-  type RotationContext,
-  soilDiseases,
-} from './history';
+import { bedHistory, type HistoryCrop, type RotationContext, soilDiseases } from './history';
 import { courseFor, type RotationScheme, rotatingBeds, rotatingGroups } from './scheme';
 
 export interface CropMove {
