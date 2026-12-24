@@ -486,25 +486,30 @@ describe('what really happened', () => {
     expect(plantOut).toEqual(planting.plan.plantOut);
   });
 
-  it('leaves the dates that the user chose alone when the sowing was early', () => {
+  it('leaves the dates that the user chose alone while they can be kept', () => {
     const own = {
       firstHarvest: { from: '2027-10-01', to: '2027-10-10' },
       lastHarvest: { from: '2027-11-20', to: '2027-11-30' },
       clear: { from: '2027-12-05', to: '2027-12-12' },
     };
     const plan = { ...nextPlan(choice(parsnip), frost, '2027-04-01'), ...own };
-    const pinned = { firstHarvest: 0, lastHarvest: 0, clear: 0 };
-    const start = plan.sowDirect as DateWindow;
+    const pinned = (['firstHarvest', 'lastHarvest', 'clear'] as const).map((stage) => ({
+      stage,
+      sooner: 0,
+    }));
     const sownOn = (sowDirect: string) => {
       const planting = aPlanting(parsnip, { plan, actual: { sowDirect } });
       return reflow({ ...planting, pinned }, { crop: parsnip, frost, today: sowDirect });
     };
-    expect(sownOn(addDays(start.from, -9))).toMatchObject(own);
-    expect(sownOn(start.from)).toMatchObject(own);
-    // Sowing late puts back the first harvest, which cannot be hurried. The rest still stays.
-    const late = sownOn(addDays(start.to, 9));
-    expect((late.firstHarvest?.from ?? '') > own.firstHarvest.from).toBe(true);
-    expect(late).toMatchObject({ lastHarvest: own.lastHarvest, clear: own.clear });
+    expect(plan.sowDirect).toEqual({ from: '2027-04-01', to: '2027-04-15' });
+    for (const date of ['2027-03-23', '2027-04-01', '2027-04-24']) {
+      expect(sownOn(date), date).toMatchObject(own);
+    }
+    // Sown on the 10th of May, they are not ready before the 7th of October. The rest still stays.
+    expect(sownOn('2027-05-10')).toMatchObject({
+      ...own,
+      firstHarvest: { from: '2027-10-07', to: '2027-10-16' },
+    });
   });
 
   it('puts the harvest back on its planned dates after an early sowing', () => {
@@ -525,10 +530,11 @@ describe('what really happened', () => {
     for (const { method } of [choice(leek), choice(kale)]) {
       const crop = method === leek.methods[0] ? leek : kale;
       for (const from of [soonest, until]) {
-        const plan = planForGap({ crop, method }, frost, { from, to: null }, today)?.plan as Plan;
+        const gap = { from, to: null };
+        const { plan, pinned } = planForGap({ crop, method }, frost, gap, today) as GapPlan;
         for (const daysEarly of [3, 14, 30]) {
           const sowIndoors = addDays(plan.sowIndoors?.from as string, -daysEarly);
-          const next = aPlanting(crop, { plan, actual: { sowIndoors } });
+          const next = { ...aPlanting(crop, { plan, actual: { sowIndoors } }), pinned };
           const period = groundPeriod(next, { crop, frost, today: sowIndoors });
           expect((period?.from ?? '') >= from, `${crop.id} sown ${sowIndoors}`).toBe(true);
         }
@@ -778,12 +784,49 @@ describe('changing dates', () => {
     expect(plan.sowIndoors).toEqual(planting.plan.sowIndoors);
   });
 
-  it('keeps a harvest window that the user chose when an earlier stage moves', () => {
-    const planned = aPlanting(tomato);
-    const chosen = editWindow(planned, 'firstHarvest', day('2027-08-20'), early);
-    const late = { ...planned, ...chosen, actual: { sowIndoors: '2027-04-13' } };
-    // Ten days late, and so is the day that was chosen.
-    expect(reflow(late, ctx).firstHarvest).toEqual(day('2027-08-30'));
+  it('puts back a harvest date that the user chose only when the crop cannot be ready', () => {
+    const planned = aPlanting(tomato, { plan: nextPlan(choice(tomato), frost, '2027-01-01') });
+    const harvestFor = (wanted: DateWindow, sown: string) => {
+      const chosen = { ...planned, ...editWindow(planned, 'firstHarvest', wanted, early) };
+      const done = reflow({ ...chosen, actual: { sowIndoors: sown } }, { ...ctx, today: sown });
+      // It makes no difference whether a sowing is planned for a day or was done on it.
+      const moved = { ...chosen, ...editWindow(chosen, 'sowIndoors', day(sown), early) };
+      expect(reflow(moved, early).firstHarvest?.from).toBe(done.firstHarvest?.from);
+      return done.firstHarvest;
+    };
+    expect(planned.plan.firstHarvest).toEqual({ from: '2027-07-21', to: '2027-08-29' });
+    // Sown ten days late, they are ready from the 7th of August.
+    expect(harvestFor(day('2027-08-20'), '2027-04-13')).toEqual(day('2027-08-20'));
+    expect(harvestFor(day('2027-08-01'), '2027-04-13')).toEqual(day('2027-08-07'));
+    // Someone who counts on having them four days sooner than the app thinks still gets that.
+    const wanted = { from: '2027-07-17', to: '2027-08-25' };
+    for (const early of ['2027-03-10', '2027-03-20'])
+      expect(harvestFor(wanted, early)).toEqual(wanted);
+    expect(harvestFor(wanted, '2027-04-03')).toEqual({ from: '2027-07-24', to: '2027-08-25' });
+    expect(harvestFor(wanted, '2027-04-13')).toEqual({ from: '2027-08-03', to: '2027-09-04' });
+  });
+
+  it('forgets no date that the user chose, whatever is moved or logged after that', () => {
+    const planned = aPlanting(parsnip, { plan: nextPlan(choice(parsnip), frost, '2027-01-01') });
+    const start = planned.plan.sowDirect as DateWindow;
+    const now = { crop: parsnip, frost, today: '2027-01-05' };
+    const wanted = { from: '2027-09-05', to: '2027-09-20' };
+    const chosen = { ...planned, ...editWindow(planned, 'firstHarvest', wanted, now) };
+    // The sowing is put off for months, or until next year, and then moved back.
+    for (const by of [80, 365]) {
+      const later = day(addDays(start.from, by));
+      const putOff = { ...chosen, ...editWindow(chosen, 'sowDirect', later, now) };
+      expect((reflow(putOff, now).firstHarvest?.from ?? '') > wanted.from).toBe(true);
+      const back = { ...putOff, ...editWindow(putOff, 'sowDirect', start, now) };
+      expect(reflow(back, now)).toEqual(reflow(chosen, now));
+    }
+    // It was sown on time but not logged, so in late April it looks far too late. Then that is put right.
+    const inApril = { ...now, today: '2027-04-25' };
+    expect((reflow(chosen, inApril).firstHarvest?.from ?? '') > wanted.from).toBe(true);
+    const clear = { from: '2027-12-01', to: '2027-12-08' };
+    const cleared = { ...chosen, ...editWindow(chosen, 'clear', clear, inApril) };
+    const logged = { ...cleared, actual: { sowDirect: start.from } };
+    expect(reflow(logged, inApril)).toMatchObject({ firstHarvest: wanted, clear });
   });
 
   it('moves planting out, and hardening off with it', () => {
@@ -799,28 +842,6 @@ describe('changing dates', () => {
       const moved = editWindow(hardening, 'plantOut', { from, to: '2027-06-19' }, now);
       expect(reflow({ ...hardening, ...moved }, now).plantOut?.from).toBe(from);
     }
-    // And later hardening off needs later planting.
-    const slow = editWindow(planned, 'hardenOff', { from: '2027-06-01', to: '2027-06-08' }, early);
-    expect(slow.plan.plantOut).toEqual({ from: '2027-06-15', to: '2027-06-22' });
-  });
-
-  it('moves hardening off by a few days when the plants were sown late', () => {
-    const late = aPlanting(tomato, {
-      plan: nextPlan(choice(tomato), frost, '2027-01-01'),
-      actual: { sowIndoors: '2027-04-13' },
-    });
-    const { hardenOff, plantOut } = reflow(late, ctx);
-    expect([hardenOff?.from, plantOut?.from]).toEqual(['2027-05-25', '2027-06-08']);
-    const start = (date: string) => {
-      const wanted = { from: date, to: addDays(date, 7) };
-      const now = reflow({ ...late, ...editWindow(late, 'hardenOff', wanted, ctx) }, ctx);
-      expect(now.hardenOff).toEqual(wanted);
-      return now.plantOut?.from;
-    };
-    // Starting sooner gives them longer. Starting later puts planting out back by as much.
-    expect(start('2027-05-24')).toBe('2027-06-08');
-    expect(start('2027-05-19')).toBe('2027-06-08');
-    expect(start('2027-05-28')).toBe('2027-06-11');
   });
 
   it('has the picking done by the day that the user wants the bed cleared', () => {
@@ -836,7 +857,7 @@ describe('changing dates', () => {
     // Putting it back puts the harvest back too, and so does letting it follow the harvest again.
     const undone = editWindow(edited, 'clear', before.clear as DateWindow, now);
     expect(reflow({ ...edited, ...undone }, now)).toEqual(before);
-    expect(resetWindow(edited, 'clear', now)).toEqual({ plan: planting.plan, pinned: {} });
+    expect(resetWindow(edited, 'clear', now)).toEqual({ plan: planting.plan, pinned: [] });
   });
 
   it('keeps the day chosen for clearing when the harvest is moved, unless it is moved past it', () => {
@@ -862,6 +883,11 @@ describe('changing dates', () => {
       lastHarvest: past,
       clear: past,
     });
+    // Moved right over it, it comes to the same as if no day had been chosen.
+    const over = shift(clear, daysBetween(clear.from, clear.to) + 1);
+    const beyond = { ...cleared, ...editWindow(cleared, 'lastHarvest', over, now) };
+    const plain = { ...planting, ...editWindow(planting, 'lastHarvest', over, now) };
+    expect(reflow(beyond, now)).toEqual(reflow(plain, now));
   });
 
   it('keeps the dates that the user chose when the sowing is planned for another day', () => {
@@ -876,28 +902,33 @@ describe('changing dates', () => {
     const firstHarvest = { from: '2027-09-28', to: '2027-10-20' };
     expect(moved).toEqual({
       plan: { ...fresh, firstHarvest, lastHarvest: clear, clear },
-      pinned: { sowDirect: 0, clear: 0 },
+      pinned: [
+        { stage: 'clear', sooner: 0, start: planting.plan.sowDirect?.from },
+        { stage: 'sowDirect', sooner: 0, start: '2027-05-01' },
+      ],
     });
     expect(editWindow(before, 'sowDirect', day('2027-05-01'), now)).toEqual({
       plan: fresh,
-      pinned: { sowDirect: 0 },
+      pinned: [{ stage: 'sowDirect', sooner: 0, start: '2027-05-01' }],
     });
   });
 
   it('keeps plants waiting for their bed when the sowing is planned for another day', () => {
-    const today = '2027-01-05';
+    const now = { crop: leek, frost, today: '2027-01-05' };
     const gap = { from: '2027-08-04', to: null };
-    const { plan, pinned } = planForGap(choice(leek), frost, gap, today) as GapPlan;
-    expect(pinned).toEqual({ plantOut: 0 });
-    const planting = { ...aPlanting(leek, { plan }), pinned };
-    const now = { crop: leek, frost, today };
+    const { plan, pinned } = planForGap(choice(leek), frost, gap, now.today) as GapPlan;
     const sowFrom = plan.sowIndoors?.from as string;
-    const { plan: sooner } = editWindow(planting, 'sowIndoors', day(addDays(sowFrom, -10)), now);
-    expect(sooner.plantOut).toEqual(plan.plantOut);
+    expect(pinned).toEqual([{ stage: 'plantOut', sooner: 0, start: sowFrom }]);
+    const planting = { ...aPlanting(leek, { plan }), pinned };
+    const plantedOut = (daysEarly: number) => {
+      const start = day(addDays(sowFrom, -daysEarly));
+      const moved = { ...planting, ...editWindow(planting, 'sowIndoors', start, now) };
+      expect(moved.plan.plantOut).toEqual(plan.plantOut);
+      return reflow(moved, now).plantOut;
+    };
+    expect(plantedOut(10)).toEqual(plan.plantOut);
     // Not when they are sown a year sooner, because that is another plan altogether.
-    const lastYear = editWindow(planting, 'sowIndoors', day(addDays(sowFrom, -365)), now);
-    expect((lastYear.plan.plantOut?.from ?? '') < '2027-01-01').toBe(true);
-    expect(lastYear.pinned).toEqual({ sowIndoors: 0 });
+    expect((plantedOut(365)?.from ?? '') < '2027-01-01').toBe(true);
   });
 
   it('lets a date that the user chose go once events have overtaken it', () => {
@@ -943,53 +974,25 @@ describe('changing dates', () => {
     expect(reflow(back, now).clear).toEqual(clear);
   });
 
-  it('moves a harvest date that the user chose only by what a start costs it', () => {
-    const planned = aPlanting(tomato, { plan: nextPlan(choice(tomato), frost, '2027-01-01') });
-    const wanted = { from: '2027-07-20', to: '2027-08-20' };
-    const planting = { ...planned, ...editWindow(planned, 'firstHarvest', wanted, early) };
-    const harvestWith = (stage: 'sowIndoors' | 'plantOut', date: string) => {
-      const dates = editWindow(planting, stage, day(date), early);
-      return reflow({ ...planting, ...dates }, early).firstHarvest;
-    };
-    const { sowIndoors, plantOut } = planned.plan;
-    // Any day of its window is on time, and an earlier one makes no difference to the frost.
-    expect(harvestWith('sowIndoors', sowIndoors?.to as string)).toEqual(wanted);
-    expect(harvestWith('sowIndoors', addDays(sowIndoors?.from as string, -14))).toEqual(wanted);
-    expect(harvestWith('plantOut', plantOut?.to as string)).toEqual(wanted);
-    // Ten days after that, it is ten days late.
-    expect(harvestWith('plantOut', addDays(plantOut?.to as string, 10))).toEqual({
-      from: '2027-07-30',
-      to: '2027-08-30',
-    });
-  });
-
   it('goes by new frost dates for everything that the user did not choose', () => {
     const planted = aPlanting(tomato, { plan: nextPlan(choice(tomato), frost, '2027-01-01') });
     const pocket = { crop: tomato, frost: colder(12), today: '2027-01-05' };
     const start = day(addDays(planted.plan.sowIndoors?.from as string, 7));
+    // They wait for the frost to be over in the new place, whether or not anything is moved.
+    expect(reflow(planted, pocket).plantOut?.from).toBe('2027-06-03');
     const { plan } = editWindow(planted, 'sowIndoors', start, pocket);
     expect(plan).toEqual(planFrom(choice(tomato), start, colder(12)));
-    expect(plan.plantOut?.from).toBe('2027-06-03');
+    // A day that the user chose stays, frost or not.
+    const chosen = { ...planted, ...editWindow(planted, 'plantOut', day('2027-05-25'), early) };
+    expect(reflow(chosen, pocket).plantOut).toEqual(day('2027-05-25'));
   });
 
   it('lets a stage follow the others again', () => {
     const planned = aPlanting(tomato);
     const later = editWindow(planned, 'plantOut', day('2027-07-01'), early);
+    expect(later.plan.hardenOff).toEqual(day('2027-06-17'));
     const own = { ...planned, ...later };
-    expect(own.pinned).toEqual({ plantOut: 0 });
-    expect(resetWindow(own, 'plantOut', early)).toEqual({ plan: planned.plan, pinned: {} });
-    // Hardening off that starts sooner, or later, which takes planting out with it.
-    for (const [date, pinned] of [
-      ['2027-04-20', {}],
-      ['2027-06-01', { plantOut: 0 }],
-    ] as const) {
-      const hardened = { ...planned, ...editWindow(planned, 'hardenOff', day(date), early) };
-      expect(hardened.pinned.hardenOff).toBe(0);
-      const reset = resetWindow(hardened, 'hardenOff', early);
-      expect(reset.pinned).toEqual(pinned);
-      const { hardenOff, plantOut } = reset.plan;
-      expect(daysBetween(hardenOff?.from as string, plantOut?.from as string)).toBe(14);
-    }
+    expect(resetWindow(own, 'plantOut', early)).toEqual({ plan: planned.plan, pinned: [] });
   });
 
   it('forgets a clearing that only the user could want when it is let go', () => {
@@ -1000,26 +1003,9 @@ describe('changing dates', () => {
       const ending = { ...bed, ...editWindow(bed, 'clear', when, now) };
       expect(groundPeriod(ending, now)?.until).toBe('2028-07-25');
       const staying = { ...ending, ...resetWindow(ending, 'clear', now) };
-      expect(staying.pinned).toEqual({});
+      expect(staying.pinned).toEqual([]);
       expect(groundPeriod(staying, now)?.until).toBeNull();
     }
-  });
-
-  it('goes back to the full time for hardening off when planting out is moved nearer', () => {
-    const planned = aPlanting(tomato);
-    const hardenOff = day('2027-05-01');
-    const longer = { ...planned, ...editWindow(planned, 'hardenOff', hardenOff, early) };
-    const leadFor = (date: string) => {
-      const moved = { ...longer, ...editWindow(longer, 'plantOut', day(date), early) };
-      const { hardenOff, plantOut } = reflow(moved, early);
-      return [hardenOff?.from, plantOut?.from];
-    };
-    expect(leadFor('2027-05-18')).toEqual(['2027-05-01', '2027-05-18']);
-    expect(leadFor('2027-05-12')).toEqual(['2027-04-28', '2027-05-12']);
-    // Any day of the window for planting out will do. A week after that, it starts a week later.
-    expect(planned.plan.plantOut?.to).toBe('2027-06-05');
-    expect(leadFor('2027-06-05')).toEqual(['2027-05-01', '2027-06-05']);
-    expect(leadFor('2027-06-12')).toEqual(['2027-05-08', '2027-06-12']);
   });
 
   it('means the same after an edit for a crop that was started in another way', () => {
@@ -1100,12 +1086,9 @@ describe('growth', () => {
 
   it('shows a transplant in its bed from planting out, with leaves', () => {
     const plan = aPlanting(tomato).plan as Required<Plan>;
-    expect(growthOn(aPlanting(tomato), addDays(plan.plantOut.from, -1), ctx)).toBeNull();
-    const first = growthOn(aPlanting(tomato), plan.plantOut.from, {
-      crop: tomato,
-      frost,
-      today: '2027-01-01',
-    });
+    const now = { crop: tomato, frost, today: '2027-01-01' };
+    expect(growthOn(aPlanting(tomato), addDays(plan.plantOut.from, -1), now)).toBeNull();
+    const first = growthOn(aPlanting(tomato), plan.plantOut.from, now);
     expect(first?.stage).toBeGreaterThanOrEqual(1);
   });
 

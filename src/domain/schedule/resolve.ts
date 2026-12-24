@@ -28,17 +28,29 @@ import {
 /** Windows by stage. Each is the range of days on which to do (or to start) that stage. */
 export type Plan = Planting['plan'];
 
+/** The stages with a date of their own. Pricking out and hardening off follow the others. */
+export type MovableStage = Exclude<StageKey, 'prickOut' | 'hardenOff'>;
+
+export const isMovable = (stage: StageKey): stage is MovableStage =>
+  stage !== 'prickOut' && stage !== 'hardenOff';
+
 /**
- * The stages of a plan that stay where they are: those the user set a date for, and planting out
- * that waits for a bed. The number is how many days the starts had cost it by then, so that only a
- * delay after that puts it back. Every other stage follows from how the crop was started.
+ * A date in a plan that stays where it is, because the user set it or because it waits for a bed.
+ * The plan keeps it as it was set, whatever happens. What it comes to is up to `expectationOf`.
  */
-export type Pins = Partial<Record<StageKey, number>>;
+export interface Pin {
+  stage: MovableStage;
+  /** Days by which it is sooner than the crop would be ready. It keeps that lead when that gets later. */
+  sooner: number;
+  /** The first day for starting the crop then. A pin made for another season's start does not count. */
+  start?: ISODate | undefined;
+}
 
 /** What to store of a plan that somebody has had a hand in. */
 export interface StoredPlan {
   plan: Plan;
-  pinned: Pins;
+  /** In the order in which they were set. Every other stage is where the engine puts it. */
+  pinned: Pin[];
 }
 
 /** Sowing jobs planned from a window longer than this get a slot inside it instead of all of it. */
@@ -578,7 +590,7 @@ function fitFrom(
   const end = plan.clear && midpoint(plan.clear);
   return {
     plan,
-    pinned: lead > 0 ? { plantOut: 0 } : {},
+    pinned: lead > 0 ? [{ stage: 'plantOut', sooner: 0, start: start.from }] : [],
     clearBy: null,
     holdDays,
     idleDays: Math.max(0, daysBetween(free, ground.from)),

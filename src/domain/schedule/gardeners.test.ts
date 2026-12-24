@@ -1,14 +1,16 @@
 /** Gardeners who log things and move dates in any order, on any day. */
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween } from '../dates';
+import { addDays } from '../dates';
 import type { DateWindow, ISODate, StageKey } from '../types';
 import {
   editWindow,
   expectationOf,
   frostUnderCover,
   groundPeriod,
+  isMovable,
   isPerennial,
   logStage,
+  type MovableStage,
   nextPlan,
   type Plan,
   type Scheduled,
@@ -48,8 +50,12 @@ function season(seed: number): { edits: number; faults: string[] } {
     if (!isRight) faults.push(`${fault}: ${story.join(', ')}`);
   };
   const outlook = () => expectationOf(planting, { crop, frost: climate, today });
-  /** The dates that this gardener chose, for as long as nothing they do later lets them go. */
-  let own: Plan = {};
+  const move = (stage: MovableStage, when: DateWindow) => {
+    const ctx = { crop, frost: climate, today };
+    planting = { ...planting, ...editWindow(planting, stage, when, ctx) };
+  };
+  /** The dates that this gardener chose. */
+  const own: Plan = {};
   let edits = 0;
 
   for (let step = 0; step < 8; step++) {
@@ -62,31 +68,46 @@ function season(seed: number): { edits: number; faults: string[] } {
       story.push(`${stage} done ${today}`);
     } else {
       const open = now.stages.filter((s) => s.state === 'next' || s.state === 'later');
-      const { stage, due } = oneOf(open);
-      const from = addDays(due.from, between(-20, 25));
-      const wanted = { from, to: addDays(from, daysBetween(due.from, due.to)) };
-      if (from <= earliest(stage, now, today)) continue;
-      const ctx = { crop, frost: climate, today };
-      planting = { ...planting, ...editWindow(planting, stage, wanted, ctx) };
-      story.push(`${stage} moved to ${from}`);
+      const { stage, due } = oneOf(open.filter((s) => isMovable(s.stage)));
+      if (!isMovable(stage)) continue;
+      const shifted = (days: number) => ({
+        from: addDays(due.from, days),
+        to: addDays(due.to, days),
+      });
+      if (between(0, 3) === 0 && due.from > earliest(stage, now, today)) {
+        // They pick the wrong day, or the wrong year, and put it right at once.
+        move(stage, shifted(oneOf([between(1, 90), 365])));
+        move(stage, due);
+        own[stage] = due;
+        story.push(`${stage} moved and moved back`);
+        const [was, is] = [now, outlook()].map((e) =>
+          e.stages.filter((s) => s.state !== 'done').map((s) => [s.stage, s.due]),
+        );
+        check(JSON.stringify(was) === JSON.stringify(is), 'a slip that was put right is not');
+      }
+      const wanted = shifted(between(-20, 25));
+      if (wanted.from <= earliest(stage, now, today)) continue;
+      move(stage, wanted);
+      own[stage] = wanted;
+      story.push(`${stage} moved to ${wanted.from}`);
       edits++;
       const got = outlook().get(stage)?.due as DateWindow;
-      const isAsked = got.from === wanted.from && got.to === wanted.to;
+      // The last of it cannot be picked before the first, once that is not cut short any more.
+      const first = stage === 'lastHarvest' ? outlook().get('firstHarvest')?.expected.from : '';
+      const isAsked = got.from === later(wanted.from, first ?? '') && got.to === wanted.to;
       check(isAsked, `${stage} is due ${got.from} to ${got.to}, not to ${wanted.to}`);
-      own = { ...own, [stage]: wanted };
-      for (const other of alongWith(stage)) delete own[other];
     }
-    const pinned = planting.pinned ?? {};
-    const isCutShort = 'lastHarvest' in pinned || 'clear' in pinned;
+    const isCutShort = outlook().stages.some(
+      (x) => x.pinned && (x.stage === 'lastHarvest' || x.stage === 'clear'),
+    );
     for (const x of outlook().stages) {
       const chosen = own[x.stage];
-      if (!chosen || !(x.stage in pinned) || x.state === 'done' || x.state === 'skipped') continue;
+      if (!chosen) continue;
+      const kept = planting.plan[x.stage] as DateWindow;
+      check(kept.from === chosen.from && kept.to === chosen.to, `${x.stage} is stored otherwise`);
+      if (!x.pinned || x.state === 'done' || x.state === 'skipped') continue;
       if (['firstHarvest', 'lastHarvest'].includes(x.stage) && isCutShort) continue;
       check(x.due.from >= chosen.from, `${x.stage} came forward to ${x.due.from}`);
-      // Nothing puts back the end of picking or the clearing, unless it can no longer be then.
-      if (['lastHarvest', 'clear'].includes(x.stage) && x.pinned) {
-        check(x.due.to === chosen.to, `${x.stage} went back to ${x.due.to}`);
-      }
     }
     const [first, last, clear] = (['firstHarvest', 'lastHarvest', 'clear'] as const).map(
       (stage) => outlook().get(stage)?.expected.from ?? '',
@@ -101,22 +122,13 @@ function season(seed: number): { edits: number; faults: string[] } {
   return { edits, faults };
 }
 
-/** The stages whose own dates may have to give way when the gardener moves this one. */
-function alongWith(stage: StageKey): StageKey[] {
-  if (stage === 'hardenOff') return ['plantOut'];
-  if (stage === 'plantOut') return ['hardenOff'];
-  if (stage === 'firstHarvest') return ['lastHarvest', 'clear'];
-  return stage === 'lastHarvest' ? ['clear'] : [];
-}
-
 /** The day after which a stage can still be asked for: not in the past, or before what it needs. */
 function earliest(stage: StageKey, now: ReturnType<typeof expectationOf>, today: ISODate): ISODate {
   const start = now.get('sowIndoors') ?? now.get('sowDirect');
   const ground = (now.get('plantOut') ?? start)?.expected.from ?? today;
   const needs: Partial<Record<StageKey, ISODate>> = {
-    prickOut: start?.expected.from,
-    hardenOff: start?.expected.from,
     plantOut: later(start?.expected.from ?? today, now.get('hardenOff')?.expected.from ?? today),
+    firstHarvest: ground,
     lastHarvest: now.get('firstHarvest')?.expected.from,
     clear: later(ground, now.get('firstHarvest')?.expected.from ?? ground),
   };

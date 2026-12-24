@@ -4,10 +4,12 @@ import { addDays, daysBetween, yearOf } from '../dates';
 import type { DateWindow, FrostDates, ISODate, StageKey } from '../types';
 import {
   type CropChoice,
+  type Expectation,
   editWindow,
   expectationOf,
   frostUnderCover,
   groundPeriod,
+  isMovable,
   isPerennial,
   lastStartDate,
   nextPlan,
@@ -16,11 +18,12 @@ import {
   reflow,
   resetWindow,
   resolveMethod,
+  type Scheduled,
   STAGES,
   type StoredPlan,
   startWindow,
 } from '.';
-import { earlier } from './anchors';
+import { earlier, later } from './anchors';
 import { plantingAgeDays } from './resolve';
 import { allCrops, aPlanting, colder, frost } from './test-crops';
 
@@ -72,6 +75,11 @@ function faults(plan: Plan, isForYears: boolean): string[] {
   if (wait > 400 && !isForYears) found.push('a year too long in the ground');
   return found;
 }
+
+const shift = (w: DateWindow, days: number): DateWindow => ({
+  from: addDays(w.from, days),
+  to: addDays(w.to, days),
+});
 
 describe.each(ways)('$name', ({ choice, climate }) => {
   const { crop, method } = choice;
@@ -156,7 +164,7 @@ describe.each(ways)('$name', ({ choice, climate }) => {
       const e = expectationOf(planting, ctx);
       const picked = e.get('firstHarvest')?.expected.from ?? '';
       for (const { stage, state, due } of e.stages) {
-        if (state === 'done') continue;
+        if (state === 'done' || !isMovable(stage)) continue;
         for (const by of [-10, -4, -1, 3, 21]) {
           const wanted = { from: addDays(due.from, by), to: addDays(due.to, by) };
           // Nobody can have the past, or a last harvest before the first.
@@ -175,10 +183,6 @@ describe.each(ways)('$name', ({ choice, climate }) => {
   it('comes out as asked when one stage is moved after another', () => {
     const plan = nextPlan(choice, climate, '2027-01-01');
     const { stage: root, open } = startOf(plan);
-    const shift = (w: DateWindow, days: number) => ({
-      from: addDays(w.from, days),
-      to: addDays(w.to, days),
-    });
     for (const early of [-10, 0, 10]) {
       const sown = addDays(early > 0 ? open.to : open.from, early);
       const planting = aPlanting(crop, { methodId: method.id, plan, actual: { [root]: sown } });
@@ -222,7 +226,7 @@ describe.each(ways)('$name', ({ choice, climate }) => {
       const planting = aPlanting(crop, { methodId: method.id, plan, actual });
       const ctx = { crop, frost: climate, today: sown ?? '2027-01-01' };
       for (const { stage, state, due } of expectationOf(planting, ctx).stages) {
-        if (state === 'done') continue;
+        if (state === 'done' || !isMovable(stage)) continue;
         const edited = { ...planting, ...editWindow(planting, stage, due, ctx) };
         const label = `${stage}, started ${late} days late`;
         expect(expectationOf(edited, ctx).get(stage)?.pinned, label).toBe(true);
@@ -233,41 +237,69 @@ describe.each(ways)('$name', ({ choice, climate }) => {
     }
   });
 
-  it('moves the dates that the user chose as much for a start that is planned as for one done', () => {
+  /** A planting in which the user has moved every date there is, some sooner and some later. */
+  const allChosen = () => {
     const plan = nextPlan(choice, climate, '2027-01-01');
-    const { stage: root, open } = startOf(plan);
-    const own = {
-      prickOut: 2,
-      hardenOff: -4,
-      plantOut: 1,
-      firstHarvest: 5,
-      lastHarvest: 6,
-      clear: 9,
-    };
-    const pinned = STAGES.filter((s) => s in own && plan[s] && s !== root);
-    const chosen = pinned.map((s) => {
-      const { from, to } = plan[s] as DateWindow;
-      const by = own[s as keyof typeof own];
-      return [s, { from: addDays(from, by), to: addDays(to, by) }];
-    });
-    const planting = {
-      ...aPlanting(crop, { methodId: method.id, plan: { ...plan, ...Object.fromEntries(chosen) } }),
-      pinned: Object.fromEntries(pinned.map((s) => [s, 0])),
-    };
+    const { stage: root } = startOf(plan);
+    const by = { plantOut: 3, firstHarvest: -5, lastHarvest: 6, clear: 9 };
+    const bare = aPlanting(crop, { methodId: method.id, plan });
+    const ctx = { crop, frost: climate, today: '2026-12-01' };
+    let planting: Scheduled = bare;
+    for (const [stage, days] of Object.entries(by) as [keyof typeof by, number][]) {
+      const due = expectationOf(planting, ctx).get(stage)?.due;
+      if (!due || stage === root) continue;
+      planting = { ...planting, ...editWindow(planting, stage, shift(due, days), ctx) };
+    }
+    return { planting, bare, ctx, ...startOf(plan) };
+  };
+
+  it('has the same dates for a start that is planned as for one that was done', () => {
+    const { planting, ctx, stage: root, open } = allChosen();
     const length = daysBetween(open.from, open.to);
-    for (const late of [-20, -3, 0, length, length + 1, length + 12, length + 45]) {
+    for (const late of [-20, -3, 0, length, length + 12, length + 45]) {
       const date = addDays(open.from, late);
-      const ctx = { crop, frost: climate, today: earlier(date, '2027-01-01') };
       const done = expectationOf({ ...planting, actual: { [root]: date } }, ctx);
       const edited = editWindow(planting, root, { from: date, to: date }, ctx);
       const planned = expectationOf({ ...planting, ...edited }, ctx);
-      for (const stage of pinned) {
-        const [a, b] = [planned.get(stage), done.get(stage)];
-        const label = `${stage}, started ${late} days after ${open.from}`;
-        expect([a?.pinned, a?.due], label).toEqual([b?.pinned, b?.due]);
-        const isWaiting = stage === 'plantOut'; // until they are old enough
-        if (late <= length && !isWaiting) expect(a?.due, label).toEqual(planting.plan[stage]);
-      }
+      const dates = (e: Expectation) => e.stages.slice(1).map((s) => [s.stage, s.due, s.pinned]);
+      expect(dates(planned), `started on ${date}`).toEqual(dates(done));
+    }
+  });
+
+  it('puts back a date that the user chose no further than it takes to be ready', () => {
+    const { planting, bare, ctx, stage: root, open } = allChosen();
+    const { plan, pinned = [] } = planting;
+    const chosen = plan.firstHarvest;
+    const lead = pinned.find((p) => p.stage === 'firstHarvest')?.sooner ?? 0;
+    if (!chosen) return;
+    // On its own, so that nothing else holds the harvest up or cuts it short.
+    const own = {
+      plan: { ...bare.plan, firstHarvest: chosen },
+      pinned: pinned.filter((p) => p.stage === 'firstHarvest'),
+    };
+    for (const late of [-20, 0, 10, 30, 60]) {
+      const started = { ...bare, actual: { [root]: addDays(open.from, late) } };
+      const readyFrom = (p: Scheduled) => expectationOf(p, ctx).get('firstHarvest')?.due.from ?? '';
+      const soonest = addDays(readyFrom(started), -lead);
+      expect(readyFrom({ ...started, ...own }), `${late} days late`).toBe(
+        later(chosen.from, soonest),
+      );
+    }
+  });
+
+  it('forgets none of them when the start is put off and moved back, in one go or in steps', () => {
+    const { planting, ctx, stage: root, open } = allChosen();
+    const startOn = (from: Scheduled, days: number): Scheduled => ({
+      ...from,
+      ...editWindow(from, root, shift(open, days), ctx),
+    });
+    for (const by of [-10, 8, 28, 82, 200, 365]) {
+      const away = startOn(planting, by);
+      expect(reflow(startOn(away, 0), ctx), `${by} days and back`).toEqual(reflow(planting, ctx));
+      const steps = [0.25, 0.5, 0.75, 1].map((part) => Math.round(by * part));
+      expect(reflow(steps.reduce(startOn, planting), ctx), `${by} days in steps`).toEqual(
+        reflow(away, ctx),
+      );
     }
   });
 
@@ -279,7 +311,9 @@ describe.each(ways)('$name', ({ choice, climate }) => {
     const { stage, open } = startOf(planting.plan);
     for (const other of Object.values(climates)) {
       const ctx = { crop, frost: other, today: '2027-01-01' };
-      expect(editWindow(planting, stage, open, ctx).plan).toEqual(planFrom(choice, open, other));
+      const fresh = planFrom(choice, open, other);
+      expect(editWindow(planting, stage, open, ctx).plan).toEqual(fresh);
+      expect(reflow(planting, ctx)).toEqual(fresh);
     }
   });
 });
