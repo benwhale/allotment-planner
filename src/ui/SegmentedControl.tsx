@@ -43,7 +43,9 @@ export function SegmentedControl<T extends string>({
             key={o.value}
             ref={o.value === value ? chosen : undefined}
             className={cn(
-              'relative flex min-h-12 flex-1 cursor-pointer items-center justify-center border-(length:--stroke) border-control-line px-3 text-small font-semibold whitespace-nowrap',
+              'relative flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-(length:--stroke) border-control-line px-3 text-small font-semibold whitespace-nowrap',
+              // As wide as a word, and with the padding never less than 48 px, for a single figure.
+              'before:h-0 before:w-6',
               'not-first:-ml-(--stroke) first:rounded-l-control last:rounded-r-control',
               'has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-water',
               o.value === value ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',

@@ -56,5 +56,15 @@ export const misfits = (page: Page) =>
       .map((el) => ({ el, box: (el.closest('label') ?? el).getBoundingClientRect() }))
       .filter(({ box }) => box.width > 1 && (box.height < 47.5 || box.width < 44))
       .map(({ el, box }) => `${el.outerHTML.slice(0, 80)} ${box.width}×${box.height}`);
+    // The cells of a choice strip that are too narrow for the word in them.
+    const cramped = [...document.querySelectorAll('fieldset label')].filter((cell) => {
+      const word = [...cell.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+      if (!word || !cell.checkVisibility()) return false;
+      const range = document.createRange();
+      range.selectNode(word);
+      const [outer, inner] = [cell.getBoundingClientRect(), range.getBoundingClientRect()];
+      return Math.min(inner.left - outer.left, outer.right - inner.right) < 8;
+    });
+    small.push(...cramped.map((cell) => `“${cell.textContent}” does not fit in its cell`));
     return { width: document.documentElement.scrollWidth, small };
   });

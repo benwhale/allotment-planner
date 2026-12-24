@@ -3,7 +3,7 @@
  * Stock icons are thin outlines. These have solid parts, so that they hold in glare. Each one is
  * a Lucide icon in everything but its drawing, and goes wherever a Lucide icon is asked for.
  */
-import { createLucideIcon, type LucideIcon } from 'lucide-react';
+import { icon, solid } from './draw';
 
 /**
  * The line of every icon in the app, in px on screen at any size (docs/02-design.md §5.1 and §6).
@@ -11,16 +11,6 @@ import { createLucideIcon, type LucideIcon } from 'lucide-react';
  * drawn small.
  */
 export const ICON_STROKE = 2.5;
-
-type Shape = Parameters<typeof createLucideIcon>[1][number];
-
-const solid = { fill: 'currentColor' };
-
-const icon = (name: string, shapes: Shape[]): LucideIcon =>
-  createLucideIcon(
-    name,
-    shapes.map(([tag, attributes], i) => [tag, { ...attributes, key: `${name}-${i}` }]),
-  );
 
 /** Today: the sun. */
 export const TodayIcon = icon('today', [
