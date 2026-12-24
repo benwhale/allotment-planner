@@ -79,8 +79,8 @@ export function usualMonths(
   today: ISODate,
 ): number[] {
   const months = (method ? [method] : crop.methods).flatMap((way) => {
-    const { window, bestUntil } = nextStart({ crop, variety, method: way }, frost, today);
-    return monthsIn({ from: window.from, to: bestUntil });
+    const { window: days, bestUntil } = nextStart({ crop, variety, method: way }, frost, today);
+    return monthsIn({ from: days.from, to: bestUntil });
   });
   return [...new Set(months)].sort((a, b) => a - b);
 }

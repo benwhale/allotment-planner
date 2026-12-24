@@ -51,6 +51,11 @@ export interface BottomSheetProps {
   peek?: ReactNode;
   /** Says what the content is about. When it changes, the content scrolls back to its top. */
   about?: string;
+  /**
+   * What is open in place of that content for a while, such as a form. It starts at its top, and
+   * afterwards the content is where it was.
+   */
+  instead?: string | undefined;
   size: SheetSize;
   onSizeChange: (size: SheetSize) => void;
   /** How many pixels at the bottom of the screen are covered. 0 on wide screens and when closed. */
@@ -89,19 +94,34 @@ function useOpener(open: boolean): () => void {
   }, []);
 }
 
-/** Back to the top when the content changes to something else. */
-function useScrollToTop(element: RefObject<HTMLElement | null>, about: string | undefined): void {
+/**
+ * Back to the top when the content changes to something else, or when something opens in place of
+ * it. When that closes, the content is where it was. Returns what to do when the element scrolls.
+ */
+function usePlaceInSheet(
+  element: RefObject<HTMLElement | null>,
+  { about, instead }: Pick<BottomSheetProps, 'about' | 'instead'>,
+): () => void {
+  const place = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
-  useEffect(() => {
-    if (element.current) element.current.scrollTop = 0;
-  }, [about, element]);
+  useLayoutEffect(() => {
+    place.current = 0;
+  }, [about]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
+  useLayoutEffect(() => {
+    if (element.current) element.current.scrollTop = instead === undefined ? place.current : 0;
+  }, [about, instead, element]);
+  return () => {
+    // What opens in its place can be shorter, which scrolls it too, and does not count.
+    if (instead === undefined && element.current) place.current = element.current.scrollTop;
+  };
 }
 
 function SidePanel(props: BottomSheetProps) {
-  const { open, onClose, title, peek, about, onHeightChange, children } = props;
+  const { open, onClose, title, peek, about, instead, onHeightChange, children } = props;
   const panel = useRef<HTMLElement>(null);
   const giveFocusBack = useOpener(open);
-  useScrollToTop(panel, about);
+  const keepPlace = usePlaceInSheet(panel, { about, instead });
   useEffect(() => onHeightChange?.(0), [onHeightChange]);
   // The panel takes the focus and gives it back, as the sheet on a phone does.
   useEffect(() => {
@@ -128,6 +148,7 @@ function SidePanel(props: BottomSheetProps) {
       data-side-panel
       tabIndex={-1}
       aria-label={title}
+      onScroll={keepPlace}
       className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface px-5 pt-4 pb-8 outline-none"
     >
       <Heading title={<h2 className="text-heading">{title}</h2>} peek={peek} onClose={onClose} />
@@ -143,6 +164,7 @@ function PhoneSheet({
   title,
   peek,
   about,
+  instead,
   size,
   onSizeChange,
   onHeightChange,
@@ -152,7 +174,7 @@ function PhoneSheet({
   const viewport = useViewportHeight() - floorPx;
   const giveFocusBack = useOpener(open);
   const content = useRef<HTMLDivElement>(null);
-  useScrollToTop(content, about);
+  const keepPlace = usePlaceInSheet(content, { about, instead });
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
 
@@ -263,6 +285,7 @@ function PhoneSheet({
               <Drawer.Content
                 ref={content}
                 inert={size === 'peek'}
+                onScroll={keepPlace}
                 onFocus={(e) => {
                   if (size !== 'full' && e.target.matches(TYPED_INTO)) onSizeChange('full');
                 }}

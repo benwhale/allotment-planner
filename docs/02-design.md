@@ -63,7 +63,7 @@ In the Add palette the user sees one list; in the data model they split three wa
 
 ### 3.5 The bottom sheet
 
-Three heights: peek (about 96 px), half and full. Never stacked. It has a visible close button and responds to Back.
+Three heights: peek (about 96 px), half and full. Never stacked. It has a visible close button and responds to Back. An action that needs choices shows them in place of the sections, from their top and at half height or more. When it closes, the sheet is as high and scrolled as far as it was.
 
 **Bed sheet**
 
