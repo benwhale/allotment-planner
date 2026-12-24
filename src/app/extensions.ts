@@ -69,6 +69,9 @@ interface SheetActionBase extends ForTargets {
  * A large button in the sheet, also listed in the long-press menu. It either acts at once with
  * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot. When `run`
  * throws or rejects, the shell tells the user that it did not work.
+ *
+ * Call `onDone` when the work is finished, however long it took: it goes back to the sheet only if
+ * the user has not moved on. An action may delete its target, which closes the sheet.
  */
 export type SheetAction = SheetActionBase &
   (

@@ -1,18 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { showExamples } from './helpers';
-
-const tab = (page: Page, name: string) =>
-  page.getByRole('navigation').getByRole('link', { name, exact: true });
-const heading = (page: Page, name: string | RegExp) =>
-  page.getByRole('heading', { level: 1, name });
-const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
-const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
-/** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
-const openList = async (page: Page) => {
-  await page.goto('./#/plot');
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-};
+import { beds, heading, openList, sheet, showExamples, tab } from './helpers';
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { defaultTab } from './default-tab';
-import { sheetPath } from './shell';
+import { sheetPath } from './sheet/navigation';
 import { resolveTheme } from './theme';
 
 it('opens on Plan in winter and Today from March to October, unless a tab is pinned', () => {

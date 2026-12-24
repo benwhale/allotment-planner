@@ -191,6 +191,7 @@ function Specimens() {
 function Overlays() {
   const [open, setOpen] = useState<'dialog' | 'confirm' | 'sheet' | null>(null);
   const [size, setSize] = useState<SheetSize>('half');
+  const [asking, setAsking] = useState(false);
   const close = () => setOpen(null);
   return (
     <Card title="Opens over the page">
@@ -238,7 +239,15 @@ function Overlays() {
         onSizeChange={setSize}
         peek={<p className="text-small text-ink-muted">This line shows at every height.</p>}
       >
-        Drag it, or press its handle.
+        <div className="flex flex-col items-start gap-3">
+          <p>Drag it, or press its handle.</p>
+          <Button variant="secondary" onClick={() => setAsking(true)}>
+            Dialog on top
+          </Button>
+          <Dialog open={asking} onClose={() => setAsking(false)} title="A dialog over a sheet">
+            The page and the sheet are dimmed. Closing this leaves the sheet as it was.
+          </Dialog>
+        </div>
       </BottomSheet>
     </Card>
   );

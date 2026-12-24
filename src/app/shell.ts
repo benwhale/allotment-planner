@@ -3,7 +3,6 @@
  * part of `src/app` that a feature imports.
  */
 import { useEffect, useState } from 'react';
-import { type NavigateFunction, useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
@@ -11,6 +10,7 @@ import type { ISODate } from '../domain/types';
 import { showToast } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
+import { useSheetNavigation } from './sheet/navigation';
 
 export { ErrorBoundary } from './ErrorBoundary';
 export { Screen } from './Screen';
@@ -84,75 +84,16 @@ export const useShellStore = create<ShellState>((set) => ({
   setTabBarHidden: (tabBarHidden) => set({ tabBarHidden }),
 }));
 
-export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
-  `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
-
-/** Kept with each sheet's entry in the browser history, so that closing takes all of it away. */
-interface SheetEntry {
-  /** How many entries the sheet has added so far: a second one while an action is open. */
-  depth: number;
-  /** Whether the bare plot is right underneath them. */
-  onPlot: boolean;
-}
-
-let isGoingBack = false;
-
-/**
- * Goes back, and then does the rest from there. That takes a moment. A second tap in the meantime
- * must not go back twice.
- */
-function goBack(navigate: NavigateFunction, steps: number, then?: () => void): void {
-  if (isGoingBack) return;
-  isGoingBack = true;
-  const arrive = () => {
-    clearTimeout(timer);
-    window.removeEventListener('popstate', arrive);
-    isGoingBack = false;
-    then?.();
-  };
-  const timer = setTimeout(arrive, 1000); // in case the browser had nowhere to go back to
-  window.addEventListener('popstate', arrive);
-  navigate(-steps);
-}
-
 /**
  * Opens and closes the sheet. Its state is the address, so Back closes it, and so does its cross:
  * both end at the same entry of the history.
  */
 export function useSheet() {
-  const navigate = useNavigate();
-  const { pathname, state } = useLocation();
-  const here = state as SheetEntry | null; // null when the address was typed or followed
-  const isOpen = /^\/plot\/(bed|tree|structure|area)\//.test(pathname);
-  const isDeep = (here?.depth ?? 1) > 1;
-
+  const { open, close } = useSheetNavigation();
   return {
     /** Shows something, in place of what the sheet shows now. `action` opens its choices. */
-    open: (target: MapTarget, { action }: { action?: string } = {}) => {
-      const onPlot = isOpen ? (here?.onPlot ?? false) : pathname === '/plot';
-      const show = () =>
-        navigate(sheetPath(target, action), {
-          replace: isOpen,
-          state: { depth: 1, onPlot } satisfies SheetEntry,
-        });
-      if (isDeep) goBack(navigate, 1, show);
-      else show();
-    },
-    close: () => {
-      const toPlot = () => navigate('/plot', { replace: true });
-      if (here?.onPlot) goBack(navigate, here.depth);
-      else if (isDeep) goBack(navigate, 1, toPlot);
-      else toPlot();
-    },
-    /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
-    openAction: (target: MapTarget, action: string) =>
-      navigate(sheetPath(target, action), {
-        state: { depth: 2, onPlot: here?.onPlot ?? false } satisfies SheetEntry,
-      }),
-    closeAction: (target: MapTarget) => {
-      if (isDeep) goBack(navigate, 1);
-      else navigate(sheetPath(target), { replace: true, state: here });
-    },
+    open: (target: MapTarget, { action }: { action?: string } = {}) => open(target, action),
+    close,
   };
 }
 

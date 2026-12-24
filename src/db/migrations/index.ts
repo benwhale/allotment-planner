@@ -12,5 +12,9 @@ export interface Migration {
   upgradeRow?: (table: string, row: Record<string, unknown>) => Record<string, unknown>;
 }
 
-/** Only contract PRs add to this list, one at a time (docs/04-build-plan.md §2.2). */
+/**
+ * Only contract PRs add to this list, one at a time (docs/04-build-plan.md §2.2). A new optional
+ * field needs a step too, though an empty one (`stores: {}`): an older app then knows a backup that
+ * uses it for one from a newer version, instead of calling it damaged.
+ */
 export const migrations: readonly Migration[] = [initial];
