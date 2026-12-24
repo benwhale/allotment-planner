@@ -105,6 +105,10 @@ export const TOKEN = {
   timber: { light: '#8a6a45', dark: '#6b5236', sun: '#6f5130' },
   hedge: { light: '#3e6b3a', dark: '#2a4a29', sun: '#2a5526' },
   canopy: { light: '#5e9a55', dark: '#47783f', sun: '#4a8a40' },
+  // The ink line round built things, and the white of the plates that names sit on. A cover over
+  // a bed and the frame of a greenhouse are drawn in the plate colour.
+  key: { light: '#0e1a14', dark: '#0b0f0d', sun: '#000000' },
+  plate: { light: '#ffffff', dark: '#eef3ee', sun: '#ffffff' },
 } as const satisfies Record<string, Record<Theme, string>>;
 export type TokenColour = keyof typeof TOKEN;
 
@@ -148,6 +152,13 @@ export type Alpha = (typeof ALPHA)[AlphaName];
  * vector (x right, y down), and the side of a plant or roof that faces against it is the lit side.
  */
 export const SUN = { x: 0.6, y: 0.8 } as const;
+
+/**
+ * The key line of docs/02-design.md §5.2: how wide it is on screen, at every zoom. On a page the
+ * `art-key` class makes it half as thick again in Bright sun, as `--stroke` is.
+ */
+export const KEY_PX = 1.2;
+export const KEY_CLASS = 'art-key';
 
 /** How far a shadow falls from something this tall, in the same units as the height. */
 export function shadowReach(height: number): number {
@@ -251,5 +262,6 @@ export function artCss(): string {
         (name) => `${paintVar(name)}:${forTheme(ART[name], theme)}`,
       ),
     ].join(';');
-  return `:root,[data-theme="light"],[data-theme="sun"]{${block('light')}}[data-theme="dark"]{${block('dark')}}`;
+  const key = `.${KEY_CLASS}{stroke-width:calc(var(--stroke,2px)*${KEY_PX / 2})}`;
+  return `:root,[data-theme="light"],[data-theme="sun"]{${block('light')}}[data-theme="dark"]{${block('dark')}}${key}`;
 }

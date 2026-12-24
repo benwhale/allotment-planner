@@ -8,6 +8,7 @@ export { commandCount, splitArt } from './core/art';
 export { type ArtContext, paintArt } from './core/canvas';
 export type { Glyph as GlyphInfo, HarvestStyle, LastStage, Stage, Weight } from './core/glyph';
 export { COMMAND_BUDGET, STAGES, stageName, weightForPixels, weightOf } from './core/glyph';
+export { type Form, type Placing, placingOf } from './core/sketch';
 export { artDataUrl, artDocument, artMarkup, pathAttrs } from './core/svg';
 export { GLYPH_VARIANTS, glyphVariant, groundId, variantId, variantSeed } from './core/variants';
 export { drawGlyph, glyphFor, glyphs, stageToDraw } from './glyphs';
@@ -20,11 +21,26 @@ export {
   GlyphSymbols,
 } from './react/Glyph';
 export {
+  GroundPaths,
+  TextureDefs,
+  TexturePattern,
+  textureFill,
+  textureId,
+} from './react/Textures';
+export {
+  buttLevel,
+  drawStructure,
+  type StructureKind,
+  type StructureLook,
+  WALK_IN_KINDS,
+} from './structures';
+export {
   ALPHA,
   ART,
   type ArtColour,
   artCss,
   DASH,
+  KEY_PX,
   type Paint,
   paintCss,
   paintHex,
@@ -34,3 +50,22 @@ export {
   shadowReach,
   type Theme,
 } from './style';
+export {
+  type BedGround,
+  bedGround,
+  coverTexture,
+  type Ground,
+  hedgeGround,
+  pondGround,
+  surfaceGround,
+  TEXTURE_KEYS,
+  type TextureKey,
+  textures,
+} from './textures';
+export {
+  CANOPY_STATES,
+  type CanopyState,
+  canopyName,
+  canopyStateOn,
+  drawCanopy,
+} from './trees/canopy';

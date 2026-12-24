@@ -28,6 +28,11 @@ export interface Layer {
   dash?: Dash;
   /** Left out when the layer is opaque. */
   alpha?: Alpha;
+  /**
+   * The ink line round a built thing. It has no width of its own: it is drawn `KEY_PX` wide on
+   * screen however far the map is zoomed, with square corners.
+   */
+  key?: true;
   /** How many path commands `d` holds. */
   commands: number;
 }
@@ -86,9 +91,14 @@ export class Canvas {
     return this.add(draw, { stroke: paint, width: STROKE[width], dash: DASH[dash] }, alpha);
   }
 
+  /** The ink line round a built thing, or along a ridge or a joint in it. */
+  key(draw: (pen: Pen) => void): this {
+    return this.add(draw, { stroke: 'key', key: true }, 'full');
+  }
+
   private add(
     draw: (pen: Pen) => void,
-    paint: Pick<Layer, 'fill' | 'stroke' | 'width' | 'dash'>,
+    paint: Pick<Layer, 'fill' | 'stroke' | 'width' | 'dash' | 'key'>,
     alpha: AlphaName,
   ): this {
     const pen = new Pen();
