@@ -51,15 +51,12 @@ const textPairs: [string, string][] = [
 /**
  * Marks drawn on a map plate or on its colour: the drop of a quiet state, a root-zone ring on its casing,
  * the north point, the scale bar and the line round what is chosen. A plate is light in every theme,
- * so the interface's own blue cannot be used on it in the dark theme. `map-label` and its halo are no
- * longer drawn with, and are held to the rule until they go.
+ * so the interface's own blue cannot be used on it in the dark theme.
  */
 const platePairs: [string, string][] = [
   ['map-plate-water', 'map-plate'],
   ['map-key', 'map-plate'],
   ['map-selection', 'map-plate'],
-  ['map-selection', 'map-label-halo'],
-  ['map-label', 'map-label-halo'],
 ];
 
 /** Words are one ink: there is no grey text, so the secondary ink is held well above the minimum. */
@@ -114,6 +111,14 @@ describe('design tokens', () => {
       .map(([fg, bg]) => ({ fg, bg, ratio: contrast(t[fg] ?? '', t[bg] ?? '') }))
       .filter((p) => !(p.ratio >= minimum));
     expect(failures).toEqual([]);
+  });
+
+  it.each(['light', 'dark', 'sun'])('%s steps the Sun layer from light to dark', (name) => {
+    const [full = 0, part = 0, shade = 0] = ['full', 'part', 'shade'].map((step) =>
+      luminance(theme(name)[`sun-${step}`] ?? ''),
+    );
+    const steps = [(full + 0.05) / (part + 0.05), (part + 0.05) / (shade + 0.05)];
+    expect(Math.min(...steps)).toBeGreaterThan(1.7);
   });
 
   it.each(['light', 'dark', 'sun'])('%s outlines and rules can be seen', (name) => {

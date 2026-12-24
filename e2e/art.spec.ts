@@ -17,6 +17,7 @@ import {
   TOKEN,
   type TokenColour,
 } from '../src/art/style';
+import { TEXTURE_KEYS } from '../src/art/textures';
 import type { Crop } from '../src/domain/types';
 import { misfits } from './helpers';
 
@@ -283,8 +284,8 @@ test('the art gallery shows every glyph, in the three themes', async ({ page }, 
   await expect(page.getByRole('heading', { level: 1, name: 'Art gallery' })).toBeVisible();
   await expect(page.locator('[data-glyph]')).toHaveCount(glyphs.length);
   // The ground, the structures and the trees are there too, and every texture has its pattern.
-  await expect(page.locator('[data-texture]')).toHaveCount(18);
-  await expect(page.locator('pattern')).toHaveCount(18);
+  await expect(page.locator('[data-texture]')).toHaveCount(TEXTURE_KEYS.length);
+  await expect(page.locator('pattern')).toHaveCount(TEXTURE_KEYS.length);
   await expect(page.locator('[data-structure]')).toHaveCount(16);
   await expect(page.locator('[data-canopy]')).toHaveCount(5);
   // A key line is as wide on screen at every zoom.

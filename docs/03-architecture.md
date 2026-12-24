@@ -73,7 +73,7 @@ src/
                     <PlotMap> component, layer and tool interfaces (§6). Not a feature.
   features/
     today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
-    suggest/  structures/  observe/  settings/  onboarding/
+    suggest/  structures/  observe/  settings/  records/  onboarding/
 e2e/                Playwright specs, one per feature
 server/             sync server (Release 3)
 docs/               this folder
@@ -124,7 +124,7 @@ interface Plot extends SyncMeta {
   widthCm: number; heightCm: number;
   boundary?: Polygon;                 // defaults to the rectangle
   northBearingDeg: number;            // 0 = north is up
-  ground: 'grass' | 'soil' | 'woodchip' | 'gravel' | 'paving';
+  ground: 'grass' | 'soil' | 'woodchip' | 'gravel' | 'paving' | 'fabric';   // 'fabric' = woven sheet against weeds
   location?: { lat: number; lon: number; elevationM?: number; label?: string; timezone: string };
   frost?: FrostSettings;              // §4.7; user overrides and microclimate
   rotationScheme?: { years: 3 | 4; startYear: number; groups: string[][] };   // optional template; beds point at it with rotationSlot
@@ -156,7 +156,7 @@ interface Bed extends SyncMeta {
 interface Area extends SyncMeta {     // non-growing ground and linear features
   plotId: string; name?: string; shape: Shape; z: number;
   kind: 'path' | 'grass' | 'hedge' | 'fence' | 'pond' | 'other';
-  surface?: 'grass' | 'woodchip' | 'gravel' | 'paving' | 'soil';
+  surface?: 'grass' | 'woodchip' | 'gravel' | 'paving' | 'soil' | 'fabric';
   heightCm?: number;                  // hedges and fences: shade, rain shadow, root strip
   evergreen?: boolean;
   needsConfirm?: boolean; locked?: boolean;
@@ -177,7 +177,9 @@ interface Structure extends SyncMeta {
   kind: 'shed' | 'greenhouse' | 'polytunnel' | 'coldframe' | 'compost' | 'waterbutt' | 'tap'
       | 'fruitcage' | 'bench' | 'gate' | 'stump' | 'other';
   heightCm?: number;
-  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number; levelAt: ISODate };
+  butt?: { capacityL: number; roofStructureId?: string; roofAreaM2?: number; levelL: number;
+           levelAt: ISODate; levelHour?: number };      // the hour, 0 to 23 at the plot, in which the level was seen: rain from
+                                                        // then on is added. Without it, that day's rain is taken to be in it
   needsConfirm?: boolean; locked?: boolean;
 }
 ```
@@ -461,6 +463,8 @@ interface PlanAdjustment { key: string;                                // derive
   title: string; changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
   create?: { cropId: string; methodId: string; bedId: string; window?: DateWindow }[]; reasons: Reason[] }
 ```
+
+A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
 
 Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
 

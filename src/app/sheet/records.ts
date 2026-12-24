@@ -1,6 +1,6 @@
 import { useRow } from '../../db';
 import { nameOf } from '../../domain/names';
-import type { MapState } from '../../map';
+import type { MapState, MapTurn } from '../../map';
 import { formatLength, formatSize, type LengthUnit } from '../../ui/format';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 
@@ -35,12 +35,13 @@ export function applies(
   return shownIn === mode && kinds.includes(kind) && (onlyIf?.(record) ?? true);
 }
 
-export function describeTarget(record: TargetRecord, unit: LengthUnit) {
+/** Its name and its size, which with `turn` is across and down as they are seen on the map. */
+export function describeTarget(record: TargetRecord, unit: LengthUnit, turn?: MapTurn) {
   if ('canopyRadiusCm' in record) {
     return {
       name: nameOf(record),
       size: `${formatLength(record.canopyRadiusCm * 2, unit)} wide, ${formatLength(record.heightCm, unit)} tall`,
     };
   }
-  return { name: nameOf(record), size: formatSize(record.shape, unit) };
+  return { name: nameOf(record), size: formatSize(record.shape, unit, turn) };
 }

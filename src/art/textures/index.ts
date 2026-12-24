@@ -4,7 +4,7 @@
  */
 import type { Cover, Mulch, Surface } from '../../domain/types';
 import { fleece, glass, mesh } from './covers';
-import { grass, gravel, hedge, paving, water, woodchip } from './ground';
+import { fabric, grass, gravel, hedge, paving, water, woodchip } from './ground';
 import { membrane, mulchCompost, mulchStraw, mulchWoodchip } from './mulch';
 import { manured, soil, soilDry, soilWet, weedy } from './soil';
 import type { BasePaint, Texture } from './tile';
@@ -26,6 +26,7 @@ export const textures = {
   woodchip,
   gravel,
   paving,
+  fabric,
   hedge,
   water,
 } as const;

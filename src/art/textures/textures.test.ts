@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SurfaceSchema } from '../../domain/types';
 import { commandCount } from '../core/art';
 import { contrast } from '../core/contrast';
 import { isPaint, paintHex, STROKE, THEMES } from '../style';
@@ -103,7 +104,7 @@ describe('the ground of a bed', () => {
   });
 
   it('gives every surface, a hedge and a pond their own colour and marks', () => {
-    for (const surface of ['grass', 'woodchip', 'gravel', 'paving', 'soil'] as const) {
+    for (const surface of SurfaceSchema.options) {
       expect(surfaceGround(surface)).toEqual({ base: surface, marks: [surface] });
     }
     expect(hedgeGround.base).toBe('hedge');

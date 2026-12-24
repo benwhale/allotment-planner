@@ -63,6 +63,7 @@
   --map-woodchip: #c9a46b;
   --map-gravel: #b9b5a9;
   --map-paving: #c8c2b4;
+  --map-fabric: #373e41;
   --map-timber: #8a6a45;
   --map-hedge: #3e6b3a;
   --map-canopy: #5e9a55;
@@ -74,14 +75,18 @@
   --map-plate: #ffffff;
   --map-plate-ink: #0e1a14;
   --map-plate-water: #1259b5;
-  --map-label: #0e1a14;
-  --map-label-halo: #ffffff;
   --map-selection: #0e1a14;
 
   --moist-wet: #0a2e63;
   --moist-fine: #3f86bb;
   --moist-soon: #f2a100;
   --moist-today: #c0221a;
+
+  /* Direct sun on a bed on a clear day: 6 hours or more, 3 to 6, and fewer. They step from light to
+     dark, so they can be told apart in grey. */
+  --sun-full: #ffd940;
+  --sun-part: #a8a077;
+  --sun-shade: #4a5470;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
@@ -143,6 +148,7 @@
   --map-woodchip: #86704b;
   --map-gravel: #76746c;
   --map-paving: #7f7b72;
+  --map-fabric: #232a2c;
   --map-timber: #6b5236;
   --map-hedge: #2a4a29;
   --map-canopy: #47783f;
@@ -151,14 +157,16 @@
   --map-plate: #eef3ee;
   --map-plate-ink: #0f1512;
   --map-plate-water: #1b4f96;
-  --map-label: #0f1512;
-  --map-label-halo: #eef3ee;
   --map-selection: #0b0f0d;
 
   --moist-wet: #1b4f96;
   --moist-fine: #5fa8dc;
   --moist-soon: #ffc24a;
   --moist-today: #f0665c;
+
+  --sun-full: #f0c52e;
+  --sun-part: #8c865f;
+  --sun-shade: #3f4964;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
@@ -221,6 +229,7 @@
   --map-woodchip: #dcb573;
   --map-gravel: #cfcbc0;
   --map-paving: #dcd7ca;
+  --map-fabric: #2a3033;
   --map-timber: #6f5130;
   --map-hedge: #2a5526;
   --map-canopy: #4a8a40;
@@ -229,14 +238,16 @@
   --map-plate: #ffffff;
   --map-plate-ink: #000000;
   --map-plate-water: #0a3f8a;
-  --map-label: #000000;
-  --map-label-halo: #ffffff;
   --map-selection: #000000;
 
   --moist-wet: #06224d;
   --moist-fine: #1f6fa8;
   --moist-soon: #ffb300;
   --moist-today: #a01208;
+
+  --sun-full: #ffe200;
+  --sun-part: #a39a62;
+  --sun-shade: #2f3853;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
