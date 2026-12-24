@@ -11,6 +11,8 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 
 /** PR previews set VITE_PREVIEW=1: isolated database, no service worker. */
 const isPreview = process.env.VITE_PREVIEW === '1';
+/** Shown in Settings, to tell which build a phone is running. */
+const version = `${new Date().toISOString().slice(0, 10)} ${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}`;
 const outDir = process.env.BUILD_OUT_DIR ?? 'dist';
 
 /** Publishes docs/design/concept.html at design/concept.html beside the app. */
@@ -40,6 +42,7 @@ function buildMarker(): Plugin {
 export default defineConfig({
   // Relative URLs, so the same build works under any sub-path.
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@': resolve(root, 'src') } },
   build: { outDir, target: 'es2022' },
   plugins: [

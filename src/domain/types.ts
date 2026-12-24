@@ -178,6 +178,7 @@ export type GlyphKey = z.infer<typeof GlyphKeySchema>;
 
 /** Things a grower can see that say how far along a crop is. */
 export const MilestoneKeySchema = z.enum([
+  'bud-burst', // the start of a fruit tree's year
   'germinated',
   'true-leaves',
   'established',
@@ -188,6 +189,7 @@ export const MilestoneKeySchema = z.enum([
   'bulbing',
   'heading',
   'tasselling',
+  'silking', // the best sign of when sweetcorn will be ready
   'tops-falling',
   'dying-back',
   'colouring',
@@ -377,6 +379,16 @@ export const CropMethodSchema = z.strictObject({
   minSoilTempC: z.number().optional(),
   lastSowWeeks: z.number().optional(), // relative to FIRST autumn frost (negative = before)
   lastSowDate: MonthDaySchema.optional(),
+  /** The latest planting out for a worthwhile crop: like the two above, but for plants. */
+  lastPlantWeeks: z.number().optional(),
+  lastPlantDate: MonthDaySchema.optional(),
+  /** How long a plant can wait in a bigger pot past planting age. 0 = do not hold. */
+  holdDaysMax: z.number().nonnegative().optional(),
+  /**
+   * What sets its timing. Absent = 'warmth'. 'calendar' is for overwintered crops and fruit,
+   * 'daylength' for onions, shallots and garlic that bulb up.
+   */
+  pace: z.enum(['warmth', 'calendar', 'daylength']).optional(),
   /**
    * A label, not an extra shift, because the anchor already does it. A later last frost moves
    * 'last-frost' windows later (with-frost), an earlier first frost moves 'first-frost' windows
@@ -443,9 +455,13 @@ export const CropSchema = z.strictObject({
   daysToMaturity: Range,
   maturityFrom: z.enum(['sow', 'transplant']),
   harvest: z.strictObject({
-    style: z.enum(['once', 'pick-over', 'cut-and-come-again', 'store']),
+    /** 'stand' = keeps in the ground and is taken as needed, such as leeks, parsnips and kale. */
+    style: z.enum(['once', 'pick-over', 'cut-and-come-again', 'store', 'stand']),
     durationDays: z.number().nonnegative(),
     readyWhen: z.string().optional(), // the signs to look for, for the harvest job
+    pickEveryDays: z.number().positive().optional(), // the rhythm of picking over
+    keepsDays: z.number().nonnegative().optional(), // stays good on the plant once ready
+    endsWith: z.array(z.enum(['frost', 'bolting', 'blight', 'heat', 'mildew'])).optional(),
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
@@ -509,12 +525,23 @@ export const CropSchema = z.strictObject({
         key: MilestoneKeySchema,
         label: z.string().min(1),
         daysToFirstHarvest: Range,
+        /** The same in growing degree days above `thermal.baseC`, where a source gives it. */
+        gddToFirstHarvest: Range.optional(),
         note: z.string().optional(),
       }),
     )
     .optional(),
   /** Growing degree days from sowing or transplanting (see maturityFrom) to first harvest. */
-  thermal: z.strictObject({ baseC: z.number(), gddToMaturity: Range }).optional(),
+  thermal: z
+    .strictObject({
+      baseC: z.number(),
+      capC: z.number().optional(), // warmth above this adds nothing
+      gddToMaturity: Range,
+    })
+    .optional(),
+  observeHeight: z.boolean().optional(), // its height says how far along it is, so ask for it
+  /** How long the seed usually keeps, cool and dry: [short, typical] in years. */
+  seedLifeYears: Range.optional(),
   varieties: z.array(VarietySchema),
   notes: z.string(),
   sources: z.array(z.string()),
@@ -547,6 +574,7 @@ export const PlantingSchema = stored({
   cropId: Kebab,
   varietyId: Kebab.optional(),
   varietyName: z.string().optional(),
+  seedPacketId: Id.optional(), // which packet it was sown from
   methodId: CropMethodSchema.shape.id,
   /**
    * Part of the bed in BED-LOCAL centimetres: 0,0 is the top-left of the bed's bounding box
@@ -577,14 +605,24 @@ export type CustomCrop = z.infer<typeof CustomCropSchema>;
 export const CustomVarietySchema = stored({ cropId: Kebab, variety: VarietySchema });
 export type CustomVariety = z.infer<typeof CustomVarietySchema>;
 
-/** The seed box. */
+/** The seed box. How much is left is `amount`, or `count` for those who count. */
 export const SeedPacketSchema = stored({
   cropId: Kebab,
-  varietyName: z.string(),
+  varietyId: Kebab.optional(), // a variety in the catalogue or one of the user's own
+  varietyName: z.string(), // always set, and all there is for a variety that has no id
   supplier: z.string().optional(),
+  packedYear: z.int().optional(), // on the packet, or the year it was bought
   sowBy: ISODateSchema.optional(),
-  quantity: z.string().optional(),
+  quantity: z.string().optional(), // as printed: 'about 300 seeds'
+  amount: z.enum(['full', 'most', 'some', 'empty']).optional(),
+  count: z.number().nonnegative().optional(),
+  unit: z.enum(['seeds', 'g', 'sets', 'tubers', 'cloves', 'plants']).optional(),
+  testedOn: ISODateSchema.optional(), // passed a germination test on this day
+  finishedOn: ISODateSchema.optional(), // used up
   notes: z.string().optional(),
+}).refine((p) => p.count === undefined || p.unit !== undefined, {
+  error: 'Say what is counted',
+  path: ['unit'],
 });
 export type SeedPacket = z.infer<typeof SeedPacketSchema>;
 
@@ -678,6 +716,9 @@ export const ObservationSchema = stored({
   bedId: Id.optional(),
   date: ISODateSchema,
   milestone: MilestoneKeySchema.optional(),
+  notYet: z.boolean().optional(), // looked for the milestone, and it was not there yet
+  extent: z.enum(['some', 'half', 'most']).optional(), // how much of the crop shows the milestone
+  readiness: z.enum(['not-yet', 'nearly', 'ready']).optional(), // the crop's `readyWhen` signs
   heightCm: z.number().nonnegative().optional(),
   vigour: z.enum(['behind', 'on-track', 'ahead']).optional(),
   photoIds: z.array(Id).optional(),
@@ -688,9 +729,18 @@ export const ObservationSchema = stored({
       o.milestone !== undefined ||
       o.heightCm !== undefined ||
       o.vigour !== undefined ||
+      o.readiness !== undefined ||
       Boolean(o.notes),
-    { error: 'An observation needs a milestone, a height, a vigour or a note' },
+    { error: 'An observation needs a milestone, a height, a vigour, a readiness or a note' },
   )
+  .refine((o) => o.milestone !== undefined || (!o.notYet && o.extent === undefined), {
+    error: 'Say which milestone this is about',
+    path: ['milestone'],
+  })
+  .refine((o) => !o.notYet || o.extent === undefined, {
+    error: 'A milestone that is not there yet has no extent',
+    path: ['extent'],
+  })
   .refine((o) => (o.plantingId === undefined) !== (o.treeId === undefined), {
     error: 'An observation belongs to one planting or one tree',
   });

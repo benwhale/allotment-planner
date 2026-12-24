@@ -72,6 +72,32 @@
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/*
+ * Room that the shell takes at the edges. Screens pad with --chrome-bottom; toasts sit above it.
+ * The sheet sets --sheet-lift while it is open.
+ */
+:root {
+  --tab-bar: calc(4rem + env(safe-area-inset-bottom));
+  --chrome-bottom: var(--tab-bar);
+  --sheet-lift: 0px;
+  --panel-width: 24rem;
+}
+
+:root:has([data-tabs="hidden"]) {
+  --chrome-bottom: env(safe-area-inset-bottom);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --chrome-bottom: 0px;
+  }
+
+  /* The map gives way to the panel beside it. */
+  :root[data-panel] [data-tabs] {
+    padding-right: var(--panel-width);
+  }
+}
+
 @layer base {
   html {
     background: var(--parchment);
@@ -88,6 +114,7 @@
     line-height: 1.5rem;
     font-weight: var(--weight-text);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
     overscroll-behavior-y: none;
   }
 
@@ -113,13 +140,22 @@
     outline-offset: 2px;
   }
 
+  /* The in-app Calm switch does the same as the system setting below. */
+  [data-calm] *,
+  [data-calm] ::before,
+  [data-calm] ::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      animation-duration: 0.01ms !important;
+      animation-duration: 0s !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
     }
   }
 }

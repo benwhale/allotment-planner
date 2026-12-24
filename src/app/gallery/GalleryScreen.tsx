@@ -1,0 +1,245 @@
+import { Droplets, Leaf, Plus, Sprout, Trash2, TriangleAlert } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
+import { Button, IconButton } from '../../ui/Button';
+import { Card, List, ListRow } from '../../ui/Card';
+import { Chip, ChipRow, Tag } from '../../ui/Chip';
+import { ConfirmDialog, Dialog } from '../../ui/Dialog';
+import { EmptyState, Loading } from '../../ui/EmptyState';
+import { SearchField, SelectField, Stepper, SwitchRow, TextField } from '../../ui/Fields';
+import { Section } from '../../ui/Section';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { showToast } from '../../ui/Toast';
+import { StateBadge } from '../../ui/Water';
+import { examplesOn, setExamplesOn } from '../registry';
+import { Screen } from '../Screen';
+import { useHideTabBar } from '../shell';
+import type { ThemeName } from '../theme';
+
+const themes: { name: ThemeName; label: string }[] = [
+  { name: 'light', label: 'Light' },
+  { name: 'dark', label: 'Dark' },
+  { name: 'sun', label: 'Bright sun' },
+];
+
+/** Every shared component in every theme. */
+export function GalleryScreen() {
+  const [examples, setExamples] = useState(examplesOn);
+  useHideTabBar(true);
+  return (
+    <Screen title="Gallery" subtitle="Every shared component, in each theme" back="/settings">
+      <Card>
+        <SwitchRow
+          label="Show the example feature"
+          detail="Reloads the app with src/features/example switched on"
+          checked={examples}
+          onChange={(on) => {
+            setExamples(on);
+            setExamplesOn(on);
+            window.location.reload();
+          }}
+        />
+      </Card>
+      <Overlays />
+      {themes.map(({ name, label }) => (
+        <section
+          key={name}
+          data-theme={name}
+          aria-label={label}
+          className="-mx-4 flex flex-col gap-5 bg-parchment px-4 py-6 text-ink"
+        >
+          <h2 className="text-title">{label}</h2>
+          <Specimens />
+        </section>
+      ))}
+    </Screen>
+  );
+}
+
+function Specimen({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-label text-ink-muted">{name}</h3>
+      {children}
+    </div>
+  );
+}
+
+function Specimens() {
+  const [crop, setCrop] = useState('beans');
+  const [span, setSpan] = useState('week');
+  const [litres, setLitres] = useState(10);
+  const [on, setOn] = useState(true);
+  const [text, setText] = useState('');
+  const [bed, setBed] = useState('a');
+  return (
+    <>
+      <Specimen name="Type">
+        <div>
+          <p className="font-display text-title font-semibold">Title</p>
+          <p className="font-display text-heading font-semibold">Heading</p>
+          <p className="text-lead">Lead text</p>
+          <p className="text-body">Body text</p>
+          <p className="text-small text-ink-muted">Small, muted text</p>
+          <p className="text-numeral">18 litres</p>
+        </div>
+      </Specimen>
+      <Specimen name="Button">
+        <div className="flex flex-wrap gap-3">
+          <Button>Save</Button>
+          <Button variant="water" icon={Droplets}>
+            Water
+          </Button>
+          <Button variant="secondary">Cancel</Button>
+          <Button variant="quiet">Skip</Button>
+          <Button variant="destructive" icon={Trash2}>
+            Delete
+          </Button>
+          <Button disabled>Not yet</Button>
+          <IconButton icon={Plus} label="Add" raised />
+        </div>
+      </Specimen>
+      <Specimen name="Chip and tag">
+        <ChipRow label="Crop">
+          {['beans', 'peas', 'leeks', 'beetroot', 'potatoes'].map((c) => (
+            <Chip key={c} selected={crop === c} onClick={() => setCrop(c)}>
+              {c}
+            </Chip>
+          ))}
+        </ChipRow>
+        <div className="flex flex-wrap gap-2">
+          <Tag>Neutral</Tag>
+          <Tag tone="leaf" icon={Leaf}>
+            Growing
+          </Tag>
+          <Tag tone="water" icon={Droplets}>
+            Watered
+          </Tag>
+          <Tag tone="amber">Check me</Tag>
+          <Tag tone="alert" icon={TriangleAlert}>
+            Frost
+          </Tag>
+        </div>
+      </Specimen>
+      <Specimen name="State badge and droplet gauge">
+        <div className="flex flex-wrap gap-2">
+          <StateBadge level="wet" fill={1} />
+          <StateBadge level="fine" fill={0.7} />
+          <StateBadge level="soon" fill={0.4} />
+          <StateBadge level="today" fill={0.1} detail="about 18 litres" />
+        </div>
+      </Specimen>
+      <Specimen name="Segmented control">
+        <SegmentedControl
+          label="Span"
+          value={span}
+          onChange={setSpan}
+          options={[
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
+          ]}
+        />
+      </Specimen>
+      <Specimen name="Stepper">
+        <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
+      </Specimen>
+      <Specimen name="Fields">
+        <TextField label="Name" hint="What you call it" defaultValue="Bean bed" />
+        <TextField label="Length" error="Type a number" defaultValue="long" />
+        <SelectField
+          label="Bed"
+          value={bed}
+          onChange={setBed}
+          options={[
+            { value: 'a', label: 'Bean bed' },
+            { value: 'b', label: 'Leek bed' },
+          ]}
+        />
+        <SearchField label="Find a crop" value={text} onChange={setText} />
+        <SwitchRow label="Frost warnings" detail="From April" checked={on} onChange={setOn} />
+      </Specimen>
+      <Specimen name="Card and list row">
+        <Card title="Card">
+          <List label="Jobs">
+            <ListRow
+              icon={Sprout}
+              title="Sow broad beans"
+              detail="Bean bed, 3 rows"
+              onSelect={() => showToast({ title: 'Row pressed' })}
+            />
+            <ListRow title="A row that only tells" detail="It has no action" />
+          </List>
+        </Card>
+      </Specimen>
+      <Specimen name="Section">
+        <Section title="Soil" defaultOpen>
+          Manured about 3 weeks ago.
+        </Section>
+      </Specimen>
+      <Specimen name="Empty state and loading">
+        <EmptyState icon={Sprout} title="Nothing growing yet" action={<Button>Add a crop</Button>}>
+          Crops you add will show here.
+        </EmptyState>
+        <Loading />
+      </Specimen>
+    </>
+  );
+}
+
+/** These open over the page, so they take the theme from Settings. */
+function Overlays() {
+  const [open, setOpen] = useState<'dialog' | 'confirm' | 'sheet' | null>(null);
+  const [size, setSize] = useState<SheetSize>('half');
+  const close = () => setOpen(null);
+  return (
+    <Card title="Opens over the page">
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" onClick={() => setOpen('dialog')}>
+          Dialog
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen('confirm')}>
+          Confirm
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen('sheet')}>
+          Sheet
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            showToast({ title: 'Watered 3 beds', action: { label: 'Undo', run: () => {} } })
+          }
+        >
+          Toast
+        </Button>
+      </div>
+      <Dialog
+        open={open === 'dialog'}
+        onClose={close}
+        title="A dialog"
+        actions={<Button onClick={close}>Done</Button>}
+      >
+        For a short choice that needs an answer.
+      </Dialog>
+      <ConfirmDialog
+        open={open === 'confirm'}
+        onClose={close}
+        onConfirm={close}
+        title="Delete this bed?"
+        confirmLabel="Delete bed"
+      >
+        For things that can’t be undone.
+      </ConfirmDialog>
+      <BottomSheet
+        open={open === 'sheet'}
+        onClose={close}
+        title="A sheet"
+        size={size}
+        onSizeChange={setSize}
+        peek={<p className="text-small text-ink-muted">This line shows at every height.</p>}
+      >
+        Drag it, or press its handle.
+      </BottomSheet>
+    </Card>
+  );
+}
