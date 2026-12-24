@@ -54,6 +54,20 @@ describe('structures', () => {
     }
   });
 
+  it('fills no pane of anything that stands over a bed, whatever its size', () => {
+    for (const kind of WALK_IN_KINDS) {
+      for (const [w, h] of [
+        [130, 65],
+        [65, 130],
+        [300, 500],
+      ] as const) {
+        const art = drawStructure({ kind, shape: rect(w, h) });
+        expect([kind, art.layers.filter((l) => l.fill).length]).toEqual([kind, 0]);
+        expect(art.layers.some((l) => l.key)).toBe(true);
+      }
+    }
+  });
+
   it('is centred on its footprint, which says where it goes', () => {
     const shape = rect(240, 180, 30);
     expect(drawStructure({ kind: 'shed', shape }).box).toEqual([-120, -90, 240, 180]);

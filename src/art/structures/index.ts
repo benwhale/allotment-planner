@@ -21,7 +21,12 @@ export interface StructureLook {
 }
 
 /** Beds can lie inside these, so they are drawn as a frame with nothing filled in. */
-export const WALK_IN_KINDS: readonly StructureKind[] = ['greenhouse', 'polytunnel', 'fruitcage'];
+export const WALK_IN_KINDS: readonly StructureKind[] = [
+  'greenhouse',
+  'polytunnel',
+  'coldframe',
+  'fruitcage',
+];
 
 /** How full a butt is, from 0 to 1, or nothing when that is not known. */
 export function buttLevel(butt: StructureLook['butt']): number | undefined {
@@ -100,28 +105,29 @@ const polytunnel: Draw = (s) => {
   s.key((p) => s.trace(p));
 };
 
-/** A timber frame with glass lights. */
+/**
+ * A frame with glass lights: its bars and the glint on each pane, with nothing filled in, because
+ * a cold frame stands over a bed and what grows in it has to show.
+ */
 const coldframe: Draw = (s) => {
   const { long, short } = s.lie;
-  const edge = Math.min(5, short / 5);
   const lights = Math.max(1, Math.round(long / 65));
-  const wide = (long - edge) / lights;
+  const wide = long / lights;
   const panes = (draw: (along: number) => void) => {
-    for (let i = 0; i < lights; i++) draw(-long / 2 + edge / 2 + wide * (i + 0.5));
+    for (let i = 0; i < lights; i++) draw(-long / 2 + wide * (i + 0.5));
   };
-  s.fill('timber', (p) => s.trace(p));
-  s.fill('glass', (p) => panes((along) => s.slab(p, along, 0, wide - edge, short - edge * 2)));
-  s.stroke('plate', 'fine', (p) =>
+  s.stroke('plate', 'fine', (p) => {
+    for (let i = 1; i < lights; i++) {
+      s.run(p, -long / 2 + wide * i, -short / 2, -long / 2 + wide * i, short / 2);
+    }
     panes((along) => {
       const reach = Math.min(wide, short) * 0.22;
       s.run(p, along - reach, reach * 0.6, along + reach * 0.4, -reach * 0.8);
       s.run(p, along - reach * 0.2, reach * 0.8, along + reach, -reach * 0.4);
-    }),
-  );
-  s.key((p) => {
-    s.trace(p);
-    panes((along) => s.slab(p, along, 0, wide - edge, short - edge * 2));
+    });
   });
+  s.stroke('plate', 'light', (p) => s.trace(p, -2));
+  s.key((p) => s.trace(p));
 };
 
 /** Slatted bays in a row: the first is fresh, with straw and greens on top, and the rest dark. */

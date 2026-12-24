@@ -9,7 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { ArtStyle } from '../art';
+import { ArtStyle, TextureDefs } from '../art';
 import type { Rect, Shape } from '../domain/types';
 import { canopyOf, shapeOf } from './hit-test';
 import { createLabelLayout, type MeasureText, NAME_PX, roughWidth } from './labels';
@@ -91,6 +91,10 @@ export function SceneView(props: SceneViewProps) {
         <clipPath id={plotClip}>
           <path d={shapePath(plotShape(layout.plot))} />
         </clipPath>
+        {/* The marks of the ground, each tile turned back so that grass still grows up the screen. */}
+        <defs>
+          <TextureDefs turnDeg={turn} />
+        </defs>
         <g ref={props.ref}>
           <g transform={matrix} {...drawing}>
             {drawn(planBands)}
