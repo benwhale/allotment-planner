@@ -1,0 +1,406 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { mapAtRest, misfits, openSection, sheet, sheetAtRest } from './helpers';
+
+const map = (page: Page) => page.getByRole('group', { name: /^Map of/ });
+const thing = (page: Page, name: string) =>
+  map(page).getByRole('button', { name: new RegExp(`^${name}\\b`) });
+const bar = (page: Page) => page.getByRole('group', { name: 'Edit layout' });
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const field = (page: Page, name: string) =>
+  sheet(page).getByRole('textbox', { name: new RegExp(`^${name}`) });
+
+const middleOf = async (item: Locator) => {
+  const box = await item.boundingBox();
+  if (!box) throw new Error('Not on the page');
+  return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
+};
+
+async function startEditing(page: Page) {
+  await page.goto('./#/plot');
+  await press(page, 'Edit layout');
+  await expect(bar(page)).toBeVisible();
+}
+
+/** The map makes room for the sheet, so it comes to rest after it. */
+async function atRest(page: Page) {
+  await sheetAtRest(page);
+  await mapAtRest(page);
+}
+
+/** Selects something in Edit layout, and waits for the map to come close. */
+async function choose(page: Page, name: string) {
+  await thing(page, name).press('Enter');
+  await expect(sheet(page).getByRole('heading', { name })).toBeVisible();
+  await expect(thing(page, name)).toHaveAttribute('aria-pressed', 'true');
+  await atRest(page);
+}
+
+/** The handle that is seen furthest out in a direction. The plot can lie either way round. */
+async function handleTowards(page: Page, x: number, y: number): Promise<Locator> {
+  const handles = page.locator('[data-handle^="size"]');
+  const furthest = await handles.evaluateAll(
+    (all, way) => {
+      const reach = all.map((el) => {
+        const box = el.getBoundingClientRect();
+        return (box.x + box.width / 2) * way.x + (box.y + box.height / 2) * way.y;
+      });
+      return reach.indexOf(Math.max(...reach));
+    },
+    { x, y },
+  );
+  return handles.nth(furthest);
+}
+
+/** Drags by hand: a small move first, which a finger makes before the drag counts. */
+async function drag(page: Page, item: Locator, dx: number, dy: number) {
+  const { midX, midY } = await middleOf(item);
+  await page.mouse.move(midX, midY);
+  await page.mouse.down();
+  await page.mouse.move(midX + Math.sign(dx) * 9, midY + Math.sign(dy) * 9);
+  await page.mouse.move(midX + dx, midY + dy, { steps: 6 });
+}
+
+/** From half its height by way of the whole of it, which is what its one button does. */
+async function lowerSheet(page: Page) {
+  await press(page, 'Show more');
+  await press(page, 'Make smaller');
+  await atRest(page);
+}
+
+const names = ['Across', 'Down', 'From the left', 'From the top', 'Turned'] as const;
+/** The numbers in the sheet, in centimetres and degrees. */
+async function numbers(page: Page) {
+  await press(page, 'Show more');
+  const read = async (name: string) => Number(await field(page, name).inputValue());
+  const [w, d, x, y, deg] = await Promise.all(names.map(read));
+  await lowerSheet(page);
+  const cm = (m = 0) => Math.round(m * 100);
+  return { across: cm(w), down: cm(d), left: cm(x), top: cm(y), turned: deg };
+}
+
+test('a bed is dragged to another place, and Undo puts it back', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  const from = await middleOf(thing(page, 'Bed 5'));
+  await drag(page, thing(page, 'Bed 5'), 43, 57);
+  // The label beside the finger says where the bed is now.
+  await expect(page.getByTestId('live-size')).toHaveText(
+    /^[\d.]+ m from the left[\d.]+ m from the top$/,
+  );
+  // It is under the finger, or in line with something close by.
+  const to = await middleOf(thing(page, 'Bed 5'));
+  expect(Math.abs(to.midX - from.midX - 43)).toBeLessThan(14);
+  expect(Math.abs(to.midY - from.midY - 57)).toBeLessThan(14);
+  await page.mouse.up();
+  await expect(page.getByTestId('live-size')).toBeHidden();
+  const after = await numbers(page);
+  expect(after).toMatchObject({ across: before.across, down: before.down });
+  expect(after.left).toBeGreaterThan(before.left);
+  expect(after.top).toBeGreaterThan(before.top);
+
+  await press(page, 'Undo');
+  await expect.poll(() => numbers(page)).toEqual(before);
+  await press(page, 'Redo');
+  await expect.poll(() => numbers(page)).toEqual(after);
+});
+
+test('a bed is resized and turned by its handles', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  await drag(page, await handleTowards(page, 1, 1), 30, 30);
+  await expect(page.getByTestId('live-size')).toHaveText(/^[\d.]+ × [\d.]+ m/);
+  await page.mouse.up();
+  const larger = await numbers(page);
+  expect(larger.across + larger.down).toBeGreaterThan(before.across + before.down);
+
+  // The handle stands above the bed. Dragged to the right of its middle, it is a quarter turn on.
+  const handle = await middleOf(page.locator('[data-handle="turn"]'));
+  const bed = await middleOf(thing(page, 'Bed 5'));
+  const reach = bed.midY - handle.midY;
+  await drag(page, page.locator('[data-handle="turn"]'), reach, reach);
+  await expect(page.getByTestId('live-size')).toHaveText('Turned 90°');
+  await page.mouse.up();
+  const turned = await numbers(page);
+  expect(turned).toMatchObject({ across: larger.down, down: larger.across, turned: 90 });
+});
+
+test('what a tape says is typed, to the centimetre, and is still there tomorrow', async ({
+  page,
+}) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  for (const [name, value] of [
+    ['Across', '1.37'],
+    ['Down', '282'], // centimetres, because no bed is 282 m long
+    ['From the left', '4.05'],
+    ['From the top', '3.11'],
+    ['Turned', '0'],
+  ] as const) {
+    await field(page, name).fill(value);
+    await field(page, name).press('Enter');
+  }
+  await expect(field(page, 'Down')).toHaveValue('2.82');
+  await press(page, 'Done');
+  await expect(bar(page)).toBeHidden();
+  await page.reload();
+  await press(page, 'Edit layout');
+  await choose(page, 'Bed 5');
+  expect(await numbers(page)).toEqual({ across: 137, down: 282, left: 405, top: 311, turned: 0 });
+});
+
+test('every drag has a button', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  for (const way of ['right', 'right', 'down', 'down', 'left', 'up'])
+    await press(page, `Move ${way} by 10 cm`);
+  await expect
+    .poll(() => numbers(page))
+    .toMatchObject({ left: before.left + 10, top: before.top + 10 });
+  await press(page, 'Turn by 90 degrees');
+  const after = await numbers(page);
+  expect(after).toMatchObject({ across: before.down, down: before.across, turned: 90 });
+  await press(page, 'Show more');
+  await press(page, 'More: Across');
+  await expect(field(page, 'Across')).toHaveValue(String((before.down + 10) / 100));
+  await press(page, 'Make smaller');
+
+  // All of it can be undone. Quick presses are one step, so their number depends on the pace.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await expect(async () => {
+    if (await undo.isEnabled()) await undo.click();
+    await expect(undo).toBeDisabled({ timeout: 200 });
+  }).toPass();
+  expect(await numbers(page)).toEqual(before);
+});
+
+test('a deleted bed comes back with its crops, even after the app was closed', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 8');
+  await press(page, 'Show more');
+  await press(page, 'Delete');
+  await expect(page.getByText('Bed 8 and its 1 crop deleted')).toBeVisible();
+  await expect(thing(page, 'Bed 8')).toBeHidden();
+  await expect(sheet(page)).toBeHidden();
+  await page.reload();
+  await expect(thing(page, 'Bed 5')).toBeVisible();
+  await expect(thing(page, 'Bed 8')).toBeHidden();
+  await press(page, 'Edit layout');
+  await press(page, 'Undo');
+  await expect(thing(page, 'Bed 8')).toBeVisible();
+  await press(page, 'Done');
+  await thing(page, 'Bed 8').press('Enter');
+  await expect(
+    sheet(page)
+      .getByText(/^Leeks?\b/)
+      .first(),
+  ).toBeVisible();
+});
+
+test('a locked bed stays where it is until it is unlocked', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await expect(page.getByTestId('edit-handles')).toBeVisible();
+  await press(page, 'Show more');
+  await press(page, 'Lock');
+  await expect(sheet(page).getByText(/^Locked, so that it stays as it is/)).toBeVisible();
+  await lowerSheet(page);
+  await expect(page.getByTestId('edit-handles')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeHidden();
+  await press(page, 'Show more');
+  await press(page, 'Unlock');
+  await expect(page.getByTestId('edit-handles')).toBeVisible();
+});
+
+test('a tree gets its real spread, and the stump its real place', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Apple tree');
+  await expect(sheet(page).getByText('4 m wide, 3.5 m tall', { exact: true })).toBeVisible();
+  await drag(page, await handleTowards(page, -1, 0), 40, 0);
+  await expect(page.getByTestId('live-size')).toHaveText(/m across/);
+  await page.mouse.up();
+  await expect(sheet(page).getByText('4 m wide, 3.5 m tall', { exact: true })).toBeHidden();
+  await press(page, 'Show more');
+  // Whoever changes a thing has looked at it.
+  await expect(sheet(page).getByText(/read from a picture/)).toBeHidden();
+  await field(page, 'Across').fill('3.2');
+  await field(page, 'Across').press('Enter');
+  await expect(sheet(page).getByText('3.2 m wide, 3.5 m tall')).toBeVisible();
+
+  await choose(page, 'Tree stump');
+  await expect(sheet(page).getByText(/read from a picture/)).toBeVisible();
+  await field(page, 'From the left').fill('5');
+  await field(page, 'From the left').press('Enter');
+  await expect(sheet(page).getByText(/read from a picture/)).toBeHidden();
+});
+
+test('a bed in the wrong place is moved from its own sheet, on the map or in the list', async ({
+  page,
+}) => {
+  await page.goto('./#/plot');
+  await thing(page, 'Bed 5').press('Enter');
+  await press(page, 'Show more');
+  await press(page, 'Move or resize');
+  await expect(bar(page)).toBeVisible();
+  // The sheet makes way for the map, with the arrows where the thumb is.
+  await sheetAtRest(page);
+  await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeInViewport();
+  const room = await sheet(page).boundingBox();
+  expect(room?.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  await expect(page.getByTestId('edit-handles')).toBeInViewport();
+  await press(page, 'Done');
+
+  await press(page, 'Show as a list');
+  await page.getByRole('button', { name: /^Bed 6\b/ }).click();
+  await press(page, 'Show more');
+  await press(page, 'Move or resize');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 6' })).toBeVisible();
+  await expect(thing(page, 'Bed 6')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Done');
+  await expect(page.getByRole('button', { name: 'Show the map' })).toBeVisible();
+});
+
+test('the map comes close to a bed, until someone moves it themselves', async ({ page }) => {
+  await startEditing(page);
+  const width = async () => (await middleOf(thing(page, 'Bed 5'))).width;
+  const far = await width();
+  await choose(page, 'Bed 5');
+  await expect.poll(width).toBeGreaterThan(far * 1.5);
+  await press(page, 'Done');
+  await expect.poll(width).toBeLessThan(far * 1.1);
+
+  await press(page, 'Edit layout');
+  await choose(page, 'Bed 5');
+  await expect.poll(width).toBeGreaterThan(far * 1.5);
+  await press(page, 'Show the whole plot');
+  await expect.poll(width).toBeLessThan(far * 1.1);
+  const out = await width();
+  await drag(page, thing(page, 'Bed 5'), 20, 60);
+  await page.mouse.up();
+  await expect(page.getByTestId('edit-handles')).toBeVisible();
+  expect(await width()).toBeCloseTo(out, 0);
+});
+
+test('a handle beside the edge of the map gives a bed no more than the finger asks for', async ({
+  page,
+}) => {
+  await startEditing(page);
+  // From one side of the plot to the other, the map moves only as far as it has to.
+  await choose(page, 'Bed 3');
+  await choose(page, 'Bed 5');
+  const size = page.getByTestId('live-size');
+  const handle = await handleTowards(page, -1, 0);
+  const { midX, midY } = await middleOf(handle);
+  expect(midX).toBeLessThan(44); // so close that the map would move along
+  await drag(page, handle, -24, 0);
+  const asked = await size.innerText();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame);
+  });
+  expect(await size.innerText()).toBe(asked);
+  // A finger that goes on from there does bring the map along.
+  await page.mouse.move(1, midY);
+  const further = await size.innerText();
+  await expect(size).not.toHaveText(further);
+  await page.mouse.up();
+});
+
+test('a bed stays in sight, whatever moves it', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const width = page.viewportSize()?.width ?? 0;
+  const isInSight = async () => {
+    await mapAtRest(page);
+    const { x, width: w } = await middleOf(page.getByTestId('edit-handles'));
+    return x >= 0 && x + w <= width;
+  };
+  expect(await isInSight()).toBe(true);
+  for (let i = 0; i < 40; i++) await press(page, 'Move right by 10 cm');
+  await expect.poll(isInSight).toBe(true);
+  await press(page, 'Undo');
+  await expect.poll(isInSight).toBe(true);
+});
+
+test('a number counts once it is typed to its end, and a name also when Back is pressed', async ({
+  page,
+}) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await press(page, 'Show more');
+
+  // Somebody rings in the middle of it: the page is hidden, and the field hears of a blur.
+  const across = field(page, 'Across');
+  await across.fill('0.');
+  await across.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(across).toHaveValue('0.');
+  await across.pressSequentially('9');
+  await across.press('Enter');
+  await expect(across).toHaveValue('0.9');
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+  await expect(undo).toBeDisabled(); // it was one step
+
+  // A field that is rubbed out figure by figure takes its number back, and the bed stays put.
+  await across.press('End');
+  for (const _ of '1.2') await across.press('Backspace');
+  await expect(across).toHaveValue('');
+  await press(page, 'More: Across');
+  await expect(across).toHaveValue(String((before.across + 10) / 100));
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+
+  // An emptied one goes along with the bed again.
+  const left = field(page, 'From the left');
+  await left.fill('');
+  await left.press('Enter');
+  await expect(left).toHaveValue(String(before.left / 100));
+  await expect(undo).toBeDisabled();
+  await press(page, 'Make smaller'); // a field that is typed in has the sheet all the way up
+  await atRest(page);
+  await press(page, 'Move right by 10 cm');
+  await press(page, 'Show more');
+  await expect(left).toHaveValue(String((before.left + 10) / 100));
+
+  await openSection(page, 'Name');
+  await field(page, 'Name').fill('Bean bed');
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await expect(thing(page, 'Bean bed')).toBeVisible();
+});
+
+test('nothing moves before Edit layout is on, or after Done', async ({ page }) => {
+  await page.goto('./#/plot');
+  const wayIn = page.getByRole('button', { name: 'Edit layout', exact: true });
+  await expect(thing(page, 'Bed 5')).toBeVisible();
+  await press(page, 'Edit layout');
+  await choose(page, 'Bed 5');
+  const before = await numbers(page);
+  await press(page, 'Done');
+  await expect(sheet(page)).toBeHidden();
+  await expect(wayIn).toBeFocused();
+
+  await thing(page, 'Bed 5').press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await expect(page.getByTestId('edit-handles')).toBeHidden();
+  await drag(page, thing(page, 'Bed 5'), 60, 40);
+  await page.mouse.up();
+  await press(page, 'Edit layout');
+  expect(await numbers(page)).toEqual(before);
+});
+
+test('it fits a phone, in reach of a thumb', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  const { width, small } = await misfits(page);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  expect(small).toEqual([]);
+});
