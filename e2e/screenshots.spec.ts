@@ -66,6 +66,16 @@ const screens: Picture[] = [
       await choose(page, /^Leek/);
     },
   },
+  {
+    // It was there before the app was used, and it is picked every year.
+    name: 'planting-perennial',
+    path: './#/plot',
+    fullPage: true,
+    steps: async (page) => {
+      await openBed(page, /^Rhubarb bed\b/);
+      await choose(page, /^Rhubarb/);
+    },
+  },
   { name: 'plan', path: './#/plan' },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
