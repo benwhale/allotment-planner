@@ -154,6 +154,8 @@ export interface ColumnDay extends Gone {
   supply: number;
   /** How much of the bed this column stands for. Changes when plantings come and go. */
   areaM2: number;
+  /** What the sun took from the top layer that day. */
+  topUseMm: number;
   /** Watering so far that day. */
   pouredMm: number;
   /** What it was like just before the first can of the day. Null until there is one. */
@@ -244,6 +246,7 @@ export function startDay(
     cropMm: cropMm * supply,
     supply,
     areaM2,
+    topUseMm: evaporated,
     pouredMm: 0,
     beforeWatering: null,
     // Filled in by `endDay` and `countDown`.
@@ -289,7 +292,9 @@ export function isThirsty(gone: Gone, day: ColumnDay): boolean {
 /** Whole days until it runs short, at the rate of the past week. 0 when it is short already. */
 function lastsFor(gone: Gone, day: ColumnDay): number {
   if (drynessOf(gone, day) >= 1) return 0;
-  return Math.max(1, Math.ceil(((1 - gone.easy) * day.rawMm) / day.drinkMm));
+  const roots = ((1 - gone.easy) * day.rawMm) / day.drinkMm;
+  const surface = ((TOP_LAYER.comfortableShare - gone.top) * day.topMm) / day.topUseMm;
+  return Math.max(1, Math.ceil(day.demand.young ? Math.min(roots, surface) : roots));
 }
 
 /**

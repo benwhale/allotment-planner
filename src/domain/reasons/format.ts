@@ -1,4 +1,4 @@
-/** Dates as people write them. Done by hand so that every device words them the same way. */
+/** Dates and counts as people write them. Done by hand so that every device words them the same way. */
 import { daysBetween, monthOf, yearOf } from '../dates';
 import type { ISODate } from '../types';
 
@@ -48,4 +48,9 @@ export function formatRelative(date: ISODate, today: ISODate): string {
   if (days === 1) return 'tomorrow';
   if (days === -1) return 'yesterday';
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/** '1 day', '3 days', '1,200 litres' */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${String(count).replace(/\B(?=(\d{3})+$)/g, ',')} ${count === 1 ? one : many}`;
 }

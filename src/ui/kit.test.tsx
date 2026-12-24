@@ -11,6 +11,7 @@ import * as icons from './icons';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
 import { DropletGauge, StateBadge } from './Water';
+import { WaterChart, type WaterChartDay } from './WaterChart';
 
 describe('stamps', () => {
   it('say a water state in a word, with what is known about it', () => {
@@ -231,5 +232,125 @@ describe('our own icons', () => {
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
     expect(svg?.children.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the water chart', () => {
+  const day = (
+    date: string,
+    { dryness = 0.5, ...over }: Partial<WaterChartDay> = {},
+  ): WaterChartDay => ({
+    date,
+    when: 'past',
+    state: dryness >= 1 ? 'today' : 'fine',
+    rainMm: 0,
+    wateredMm: 0,
+    dryness,
+    ...over,
+  });
+  const heights = (container: HTMLElement, of: string) =>
+    [...container.querySelectorAll<HTMLElement>(`[data-bar="${of}"]`)].map((bar) =>
+      Number.parseFloat(bar.style.height),
+    );
+
+  it('is one picture with a name to a screen reader', () => {
+    render(<WaterChart label="Rain and soil water since Monday" days={[day('2026-06-08')]} />);
+    expect(screen.getByRole('img', { name: 'Rain and soil water since Monday' })).toBeTruthy();
+  });
+
+  it('gives the rain and watering of a day as one figure, and leaves drizzle out', () => {
+    const { container } = render(
+      <WaterChart
+        label="Water"
+        days={[
+          day('2026-06-08', { rainMm: 0.4 }),
+          day('2026-06-09', { rainMm: 3.2, wateredMm: 9.1 }),
+          day('2026-06-10', { rainMm: 6 }),
+        ]}
+      />,
+    );
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.getByText('12')).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+    // Both on one scale, on which the wettest day is the tallest.
+    const [three, six] = heights(container, 'rain');
+    expect(six).toBeGreaterThan(three as number);
+    expect(heights(container, 'watering')).toHaveLength(1);
+  });
+
+  it('does not make a storm of a shower', () => {
+    const { container } = render(
+      <WaterChart label="Water" days={[day('2026-06-08', { rainMm: 2 })]} />,
+    );
+    expect(heights(container, 'rain')[0]).toBeLessThan(1);
+  });
+
+  it('stands the water to spare on the line, and hangs what is short below it', () => {
+    const { container } = render(
+      <WaterChart
+        label="Water"
+        days={[
+          day('2026-06-08', { dryness: 0 }),
+          day('2026-06-09', { dryness: 0.6 }),
+          day('2026-06-10', { dryness: 1 }),
+          day('2026-06-11', { dryness: 1.5 }),
+          day('2026-06-12', { dryness: 2 }),
+        ]}
+      />,
+    );
+    const [full, some] = heights(container, 'spare');
+    expect(some).toBeCloseTo((full as number) * 0.4);
+    const [none, half, all] = heights(container, 'short');
+    expect(none).toBe(0);
+    expect(half).toBeCloseTo((all as number) / 2);
+  });
+
+  it('asks for no water on a day when the bed did not, however dry it was', () => {
+    const { container } = render(
+      <WaterChart
+        label="Water"
+        days={[
+          day('2026-07-08', { dryness: 1.5, state: 'fine' }), // onions that are ripening
+          day('2026-07-09', { dryness: 1.5, state: 'today' }),
+        ]}
+      />,
+    );
+    expect(heights(container, 'short')).toHaveLength(1);
+    expect(heights(container, 'spare')).toHaveLength(0);
+  });
+
+  it('puts rain that is due later today on top of what has fallen', () => {
+    const today = { when: 'today', rainMm: 4, rainLaterMm: 14 } as const;
+    const { container } = render(<WaterChart label="Water" days={[day('2026-06-08', today)]} />);
+    expect(screen.getByText('18')).toBeTruthy();
+    const [fallen, later] = ['rain', 'rain-later'].map((of) => heights(container, of)[0] ?? 0);
+    expect(later).toBeCloseTo(((fallen ?? 0) * 14) / 4, 1);
+    // Only what has not fallen yet is dashed.
+    const dashed = [...container.querySelectorAll('.border-dashed')];
+    expect(dashed.map((bar) => bar.getAttribute('data-bar'))).toEqual(['rain-later']);
+  });
+
+  it('names only what is in it', () => {
+    const { rerender } = render(<WaterChart label="Water" days={[day('2026-06-08')]} />);
+    expect(screen.getByText('mm of rain')).toBeTruthy();
+    expect(screen.queryByText('mm of watering')).toBeNull();
+    expect(screen.queryByText('If you don’t water')).toBeNull();
+    rerender(
+      <WaterChart
+        label="Water"
+        days={[
+          day('2026-06-08', { wateredMm: 5, when: 'today' }),
+          day('2026-06-09', { when: 'forecast' }),
+        ]}
+      />,
+    );
+    expect(screen.getByText('mm of watering')).toBeTruthy();
+    expect(screen.getByText('If you don’t water')).toBeTruthy();
+  });
+
+  it('gives each day its letter', () => {
+    render(<WaterChart label="Water" days={[day('2026-06-08'), day('2026-06-10')]} />);
+    expect(screen.getByText('M')).toBeTruthy();
+    expect(screen.getByText('W')).toBeTruthy();
   });
 });

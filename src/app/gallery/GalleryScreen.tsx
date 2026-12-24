@@ -24,6 +24,7 @@ import { Stamp } from '../../ui/Stamp';
 import { TickBox } from '../../ui/TickBox';
 import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
+import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
 import { Mode, ModeButton, ModeSheet, useHideTabBar } from '../shell';
@@ -34,6 +35,39 @@ const themes: { name: ThemeName; label: string }[] = [
   { name: 'dark', label: 'Dark' },
   { name: 'sun', label: 'Bright sun' },
 ];
+
+/**
+ * A dry week with a shower and a can in it, then a forecast, which starts with rain later today. As
+ * rain, watering and dryness.
+ */
+const fortnight = (
+  [
+    [0, 0, 0.8],
+    [0, 0, 1.1],
+    [0, 0, 1.6],
+    [0, 11, 0.2],
+    [1, 0, 0.5],
+    [3, 4, 0.1],
+    [0, 0, 0.4],
+    [2, 0, 0.7],
+    [0, 0, 0.8],
+    [0, 0, 1.3],
+    [8, 0, 0.3],
+    [0, 0, 0.6],
+    [0, 0, 0.9],
+    [0, 0, 1.2],
+  ] as const
+).map(
+  ([rainMm, wateredMm, dryness], i): WaterChartDay => ({
+    date: `2026-06-${String(8 + i).padStart(2, '0')}`,
+    when: i < 7 ? 'past' : i === 7 ? 'today' : 'forecast',
+    state: dryness >= 1 ? 'today' : 'fine',
+    rainMm,
+    ...(i === 7 ? { rainLaterMm: 3 } : {}),
+    wateredMm,
+    dryness,
+  }),
+);
 
 /** Every shared component in every theme. */
 export function GalleryScreen() {
@@ -177,6 +211,9 @@ function Specimens() {
           <StateBadge level="soon" />
           <StateBadge level="today" detail="about 18 litres" />
         </div>
+      </Specimen>
+      <Specimen name="Water chart">
+        <WaterChart days={fortnight} label="A bed’s water over a fortnight" />
       </Specimen>
       <Specimen name="Stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">

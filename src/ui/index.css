@@ -212,4 +212,13 @@
     );
     background: var(--surface);
   }
+
+  /* Slanted lines in the colour of the text, for a fill that must differ from a solid one. */
+  .hatch {
+    background: repeating-linear-gradient(
+      135deg,
+      currentColor 0 var(--stroke),
+      transparent 0 calc(var(--stroke) * 3)
+    );
+  }
 }

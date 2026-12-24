@@ -24,6 +24,13 @@ describe('resolveWatering', () => {
     });
   });
 
+  it('minutes belong to the hose, unless the user waters with a drip line', () => {
+    const method = (wateringMethod: 'can' | 'hose' | 'drip') =>
+      resolveWatering({ kind: 'minutes', minutes: 5 }, water, { ...defaults, wateringMethod })
+        .method;
+    expect([method('can'), method('hose'), method('drip')]).toEqual(['hose', 'hose', 'drip']);
+  });
+
   it('a soak is what the bed asks for, when it asks for less than all of it', () => {
     expect(resolveWatering({ kind: 'soak' }, { ...water, needLitres: 13 }, defaults).litres).toBe(
       13,

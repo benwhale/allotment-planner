@@ -5,7 +5,7 @@ import { addDays } from '@/domain/dates';
 import type { ISODate, WeatherDay } from '@/domain/types';
 import { steady } from '@/domain/water/fixtures/build';
 import { aBed, aPlot } from '@/test/db';
-import { useBedWater, usePlotWater } from './hooks';
+import { readBedWater, useBedWater, usePlotWater } from './hooks';
 import { logWatering } from './log';
 
 /** Midday on a summer's day in the UK. */
@@ -88,6 +88,28 @@ describe('usePlotWater', () => {
     expect(renderHook(() => useBedWater('another')).result.current).toEqual({ status: 'ready' });
   });
 
+  it('can be read once, without a screen, and is the same answer', async () => {
+    await db.weatherDays.bulkPut(kept());
+    const { bed } = await aPlotWithABed();
+    const { result, rerender } = renderHook(() => useBedWater(bed.id));
+    await waitFor(() => expect(result.current.water?.planted).toBe(true));
+    const shown = result.current.water;
+    expect(await readBedWater(bed.id)).toEqual(shown);
+    expect(await readBedWater('another')).toBeUndefined();
+    // Reading it does not make the screens work it out again.
+    rerender();
+    expect(result.current.water).toBe(shown);
+
+    // It does not wait for a screen to catch up.
+    for (const [felt, state] of [
+      ['dry', 'today'],
+      ['wet', 'wet'],
+    ] as const) {
+      await repo.add('soilChecks', { bedId: bed.id, date: TODAY, state: felt });
+      expect((await readBedWater(bed.id))?.state).toBe(state);
+    }
+  });
+
   it('says what is missing', async () => {
     const { plot } = await aPlotWithABed({});
     const { result } = renderHook(() => usePlotWater());
@@ -95,5 +117,7 @@ describe('usePlotWater', () => {
     await repo.update('plots', plot.id, { location });
     await waitFor(() => expect(result.current.status).toBe('no-weather'));
     expect(result.current.beds.size).toBe(0);
+    const [bed] = await db.beds.toArray();
+    expect(await readBedWater(bed?.id ?? '')).toBeUndefined();
   });
 });

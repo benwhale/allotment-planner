@@ -4,7 +4,7 @@
  */
 import { cropsOf } from '../rotation/groups';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason } from '../types';
-import { formatDay, formatMonth } from './format';
+import { formatDay, formatMonth, plural } from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
 export interface ReasonNames {
@@ -74,7 +74,6 @@ const milestones: Record<MilestoneKey, string> = {
 /** What was seen: 'First flowers'. */
 export const milestoneName = (key: MilestoneKey): string => milestones[key];
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Whole numbers, with one decimal place only where a small amount needs it. */
 const amount = (n: number) => (n < 1 ? Math.round(n * 10) / 10 : Math.round(n));
 const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
@@ -169,10 +168,49 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
   }
 }
 
-/** Several reasons as one line: "No rain in the last 9 days. Mulch is holding water in." */
-export function describeReasons(reasons: readonly Reason[], names?: ReasonNames): string {
+type ReasonOf<K extends Reason['kind']> = Extract<Reason, { kind: K }>;
+type Drinker = ReasonOf<'tree' | 'hedge'>;
+
+/** Rain says little without what was used up over the same days. */
+function rainAgainstUse(rain: ReasonOf<'rain'>, use: ReasonOf<'et'>): string {
+  const fell = describeReason(rain);
+  const used = amount(use.mm);
+  if (used === 0) return fell;
+  const joint = amount(rain.mm) === 0 ? ', and' : ', against';
+  return `${fell}${joint} about ${used} mm used by sun, wind and plants`;
+}
+
+function allDrinkers(drinkers: readonly Drinker[], names: ReasonNames): string {
+  const nameOf = (r: Drinker) =>
+    r.kind === 'tree' ? names.tree?.(r.treeId) : names.area?.(r.areaId);
+  const [first, second] = drinkers.map(nameOf);
+  const others = drinkers.length - 1;
+  const who =
+    others === 1 && first && second && first !== second
+      ? `${first} and ${second}`
+      : first
+        ? `${first} and ${plural(others, 'other')}`
+        : 'Nearby trees and hedges';
+  const sharePct = drinkers.reduce((sum, r) => sum + r.sharePct, 0);
+  return `${who} take about ${Math.round(sharePct)}% of the water`;
+}
+
+/**
+ * Several reasons as one line: "No rain in the last 9 days, and about 31 mm used by sun, wind and
+ * plants. Mulch is holding water in." Facts that only mean something together share a sentence.
+ */
+export function describeReasons(reasons: readonly Reason[], names: ReasonNames = {}): string {
+  const rain = reasons.find((r) => r.kind === 'rain');
+  const use = rain && reasons.find((r) => r.kind === 'et' && r.days === rain.days);
+  const drinkers = reasons.filter((r) => r.kind === 'tree' || r.kind === 'hedge');
+  const told = new Set<Reason>([...(use ? [use] : []), ...drinkers.slice(1)]);
   return reasons
-    .map((r) => describeReason(r, names).trim())
+    .filter((r) => !told.has(r))
+    .map((r) => {
+      if (r === rain && use?.kind === 'et') return rainAgainstUse(rain, use);
+      if (r === drinkers[0] && drinkers.length > 1) return allDrinkers(drinkers, names);
+      return describeReason(r, names).trim();
+    })
     .filter(Boolean)
     .map((s) => (/[.!?…]["'’”)]*$/.test(s) ? s : `${s}.`))
     .join(' ');

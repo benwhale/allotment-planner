@@ -6,6 +6,7 @@ import { influencesOnBed } from '../influences';
 import { tasksForPlanting } from '../schedule';
 import type { Crop, ISODate, Planting, Plot, Tree } from '../types';
 import {
+  type BedWater,
   type BedWaterInput,
   byDryness,
   computeBedWater,
@@ -1027,12 +1028,23 @@ describe('rain still to come today', () => {
   });
 
   it('is told apart from what has fallen', () => {
-    const day = seen({}, 20, 90).series.find((d) => d.when === 'today');
-    expect(day).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 90 } });
+    const today = (mm: number, probPct: number) =>
+      seen({}, mm, probPct).series.find((d) => d.when === 'today');
+    expect(today(20, 90)).toMatchObject({
+      rainMm: 0,
+      rainLaterMm: 20,
+      forecast: { rainMm: 20, probPct: 90 },
+    });
+    // Only what is likely is counted on.
+    expect(today(20, 60)).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 60 } });
+    expect(today(20, 60)).not.toHaveProperty('rainLaterMm');
+    expect(today(0, 90)).not.toHaveProperty('rainLaterMm');
   });
 });
 
 describe('stateOn', () => {
+  const lastDaysOf = (water: BedWater) => [4, 3, 2, 1].map((d) => stateOn(water, ago(d)));
+
   it('looks back, and ahead for as long as there is a forecast', () => {
     const water = run({ weather: dryFor(6) });
     const on = (days: number) => stateOn(water, addDays(TODAY, days));
@@ -1057,12 +1069,44 @@ describe('stateOn', () => {
     const first = spells.find((w) => w.state === 'today' && stateOn(w, ago(1)) === 'soon');
     if (!first) throw new Error('no such spell');
     const weather = dryFor(5 + spells.indexOf(first));
-    const watered = run({ weather, waterings: [pouring(TODAY, first.needLitres)] });
-    expect(['wet', 'fine']).toContain(watered.state);
-    const lastDays = [4, 3, 2, 1].map(ago);
-    expect(lastDays.map((d) => stateOn(watered, d))).toEqual(
-      lastDays.map((d) => stateOn(first, d)),
-    );
+    // In one go, or can by can: it is the bed before the first can that counts.
+    for (const cans of [1, 2, 5]) {
+      const can = () => pouring(TODAY, first.needLitres / cans);
+      const watered = run({ weather, waterings: Array.from({ length: cans }, can) });
+      expect(['wet', 'fine']).toContain(watered.state);
+      expect(lastDaysOf(watered)).toEqual(lastDaysOf(first));
+    }
+  });
+
+  it('nor that new plants did, whose soil is only dry at the top', () => {
+    const actual = { plantOut: ago(10) };
+    const plantings = [makePlanting({ cropId: 'lettuce', methodId: 'plants', actual })];
+    // Cool and dry since a downpour on the day they went in.
+    const weather = steady({ ...MONTH, et0Mm: 0.8, rain: { [ago(10)]: 60 } });
+    const dry = run({ plantings, weather });
+    const watered = run({ plantings, weather, waterings: [pouring(TODAY, dry.needLitres)] });
+    expect(lastDaysOf(dry).slice(-2)).toEqual(['soon', 'soon']);
+    expect(lastDaysOf(watered)).toEqual(lastDaysOf(dry));
+  });
+
+  it('nor makes a bed that was watered early look as if it had been due', () => {
+    const early = (planting: Planting, since: number) => {
+      const over = {
+        plantings: [planting],
+        weather: steady({ ...MONTH, et0Mm: 0.8, rain: { [ago(since)]: 80 } }),
+      };
+      // Most of the easy water has gone, but in cool weather the rest lasts for about a week.
+      const dry = run(over);
+      expect(dry.dryness).toBeGreaterThan(0.7);
+      expect(dry.daysUntilWater).toBeGreaterThan(5);
+      return lastDaysOf(run({ ...over, waterings: [pouring(TODAY, dry.soakLitres)] }));
+    };
+    const allFine = ['fine', 'fine', 'fine', 'fine'];
+    expect(early(potatoes, 26)).toEqual(allFine);
+    // The ground between half-grown carrots is dry on top, which no longer matters to them.
+    const actual = { sowDirect: ago(40) };
+    const carrots = makePlanting({ cropId: 'carrot', methodId: 'direct-sow', actual });
+    expect(early(carrots, 20)).toEqual(allFine);
   });
 });
 
