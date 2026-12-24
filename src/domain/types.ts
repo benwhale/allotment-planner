@@ -602,8 +602,9 @@ export const PlantingSchema = stored({
    */
   region: ShapeSchema.optional(),
   /**
-   * The planting that this one grows among, such as the sweetcorn for beans that climb it. Both
-   * have the same region. That one has no `hostId` of its own.
+   * The planting that this one grows among, such as the sweetcorn for beans that climb it. It gets
+   * the same bed and region as that one, which has no `hostId` of its own. Ask `growTogether` in
+   * domain/spacing whether they still stand together.
    */
   hostId: Id.optional(),
   layout: z.enum(['rows', 'block', 'single', 'broadcast']),
@@ -935,6 +936,7 @@ export type SharingFact =
   | 'covers' // the soil below a tall host, with big leaves
   | 'undersown' // scattered below a host that is up, and still there after it
   | 'in-time' // picked before the host needs the room
+  | 'cooler' // does well in the shade that the host gives in summer
   | 'too-soon' // the host has to be further on first
   | 'crowded' // the host needs the room while it is still there
   | 'shaded' // by the host

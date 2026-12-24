@@ -181,7 +181,11 @@ describe('describeReason', () => {
         'Picked before they are in the way of the parsnips',
       ],
       [
-        { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12', cm: 30 },
+        { kind: 'sharing', fact: 'cooler', cropId: 'sweetcorn' },
+        'The sweetcorn will shade them in summer, which suits them',
+      ],
+      [
+        { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12', cm: 29.7 },
         'Wait for the sweetcorn to be about 30 cm tall, around mid Jun',
       ],
       [

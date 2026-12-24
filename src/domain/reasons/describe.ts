@@ -195,9 +195,11 @@ function describeSharing(
       return `They cover the soil below the ${host}, and stay on after the harvest`;
     case 'in-time':
       return `Picked${day ? ` by about ${day},` : ''} before they are in the way of the ${host}`;
+    case 'cooler':
+      return `The ${host} will shade them in summer, which suits them`;
     case 'too-soon':
       return cm
-        ? `Wait for the ${host} to be about ${cm} cm tall${day ? `, around ${day}` : ''}`
+        ? `Wait for the ${host} to be about ${Math.round(cm)} cm tall${day ? `, around ${day}` : ''}`
         : `Give the ${host} a head start${day ? `, until about ${day}` : ''}`;
     case 'crowded':
       return `In the way of the ${host}${fromDay}`;
