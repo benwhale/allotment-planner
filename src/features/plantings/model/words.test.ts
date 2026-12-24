@@ -120,6 +120,12 @@ describe('how a planting is doing', () => {
     expect(says('2027-08-01', garlic, { actual })).toBe('Cleared Aug 2026.');
     expect(says('2026-09-01', garlic, { failed: true })).toBe('It failed.');
   });
+
+  it('does not make up a day for a crop from before the app, of which only the year is known', () => {
+    const kept = (clear: string) => ({ seasonYear: 2025, plan: {}, actual: { clear } });
+    expect(says('2026-09-01', garlic, kept('2025-10-31'))).toBe('Grew here in 2025.');
+    expect(says('2026-09-01', garlic, kept('2025-08-02'))).toBe('Cleared Aug 2025.');
+  });
 });
 
 describe('a proposal in a sentence or two', () => {

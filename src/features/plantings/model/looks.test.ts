@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contains, localBedShape } from '@/domain/geometry';
-import { methodOf, planFrom } from '@/domain/schedule';
+import { growthOn, methodOf, planFrom } from '@/domain/schedule';
 import { frost, leek, lettuce, phacelia, rhubarb } from '@/domain/schedule/test-crops';
 import type { Shape } from '@/domain/types';
 import type { Grown } from './grown';
@@ -21,8 +21,8 @@ describe('what the map draws', () => {
     );
     expect(june?.positions).toHaveLength(80);
     expect(june?.positions.slice(0, 2)).toEqual([
-      { x: 7.5, y: 15 },
-      { x: 22.5, y: 15 },
+      { x: 7.5, y: 15, row: 0 },
+      { x: 22.5, y: 15, row: 0 },
     ]);
     expect(june).toMatchObject({ cropName: 'Leeks', bedId: 'bed' });
     expect(june?.planned).toBeUndefined();
@@ -70,6 +70,13 @@ describe('what the map draws', () => {
     expect(looks[0]?.stage).toBeGreaterThan(looks[1]?.stage ?? 9);
     expect(looks[1]?.stage).toBe(0);
     expect(looks[2]?.cropName).toBe('Hearting lettuce in June');
+  });
+
+  it('draws a crop as it looks while it is picked, not as it looks when that is over', () => {
+    const stageOf = (date: string, grown: Grown) => on(date, grown)[0]?.stage;
+    const lettuces = aGrown('2027-07-01', lettuce, { actual: { sowDirect: '2027-04-01' } });
+    expect(growthOn(lettuces.planting, '2027-07-01', lettuces.ctx)?.stage).toBe(4);
+    expect(stageOf('2027-07-01', lettuces)).toBe(3); // its last stage is a lettuce that has bolted
   });
 
   it('scatters a green manure over its ground, always in the same way', () => {

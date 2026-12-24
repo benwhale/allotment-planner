@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { sheet, sheetAtRest, showExamples } from './helpers';
+import { mapAtRest, sheet, sheetAtRest, showExamples } from './helpers';
 
 // How the map moves is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
@@ -32,20 +32,163 @@ test.beforeEach(async ({ page }) => {
   await expect(bed(page, 'Bed 5')).toBeVisible();
 });
 
-test('the starter plot is drawn to scale', async ({ page }) => {
-  const [five, fruit] = [await settled(bed(page, 'Bed 5')), await boxOf(bed(page, 'Fruit bed'))];
+const northPoint = (page: Page) => page.getByRole('button', { name: /^Turn the map/ });
+
+test('the starter plot is drawn to scale, whichever way round it lies', async ({ page }) => {
   // Both beds have the same scale: the sizes in the list are the sizes on the map.
   const metres = async (name: string) => {
     const row = page.getByRole('list', { name: 'Beds' }).getByRole('button', { name });
     const [, w, h] = /([\d.]+)(?: m)? (?:by|×) ([\d.]+) m/.exec(await row.innerText()) ?? [];
     return { w: Number(w), h: Number(h) };
   };
+  const measure = async () => {
+    const five = await settled(bed(page, 'Bed 5'));
+    return { five, fruit: await boxOf(bed(page, 'Fruit bed')) };
+  };
+  const onItsSide = await measure();
+  await northPoint(page).click();
+  await northPoint(page).click();
+  await northPoint(page).click();
+  await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+  const level = await measure();
   await page.getByRole('button', { name: 'Show as a list' }).click();
   const [fiveM, fruitM] = [await metres('Bed 5'), await metres('Fruit bed')];
-  const pxPerMetre = five.width / fiveM.w;
-  expect(five.height / fiveM.h).toBeCloseTo(pxPerMetre, 0);
-  expect(fruit.width / fruitM.w).toBeCloseTo(pxPerMetre, 0);
-  expect(fruit.height / fruitM.h).toBeCloseTo(pxPerMetre, 0);
+
+  const pxPerMetre = level.five.width / fiveM.w;
+  expect(level.five.height / fiveM.h).toBeCloseTo(pxPerMetre, 0);
+  expect(level.fruit.width / fruitM.w).toBeCloseTo(pxPerMetre, 0);
+  expect(level.fruit.height / fruitM.h).toBeCloseTo(pxPerMetre, 0);
+  // On its side the same metres have more room.
+  const larger = onItsSide.five.height / fiveM.w;
+  expect(onItsSide.five.width / fiveM.h).toBeCloseTo(larger, 0);
+  expect(onItsSide.fruit.height / fruitM.w).toBeCloseTo(larger, 0);
+  expect(larger).toBeGreaterThan(pxPerMetre * 1.15);
+});
+
+test('the map lies the way round that fills the screen, or as it was left', async ({ page }) => {
+  await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
+  await northPoint(page).click();
+  await expect(northPoint(page)).toHaveAccessibleName(/North is down/);
+  await page.reload();
+  await expect(northPoint(page)).toHaveAccessibleName(/North is down/);
+});
+
+test('the map lies as it did at the last visit, whatever room there is', async ({ page }) => {
+  // The bars of a phone's browser fold away on one page and are back on the next.
+  const [low, high] = [
+    { width: 375, height: 547 },
+    { width: 375, height: 629 },
+  ];
+  for (const [first, next, north] of [
+    [low, high, /North is up/],
+    [high, low, /North is to the right/],
+  ] as const) {
+    await page.setViewportSize(first);
+    await page.reload();
+    await expect(northPoint(page)).toHaveAccessibleName(north);
+    for (const size of [next, first]) {
+      await page.getByRole('link', { name: 'Today' }).click();
+      await expect(northPoint(page)).toBeHidden();
+      await page.setViewportSize(size);
+      await page.getByRole('link', { name: 'Plot' }).click();
+      await settled(bed(page, 'Bed 5'));
+      await expect(northPoint(page)).toHaveAccessibleName(north);
+    }
+  }
+});
+
+test('at rest, nothing on the plot is hidden behind the controls', async ({ page }) => {
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(bed(page, 'Bed 5'));
+    const things = await page.locator('.map-target').all();
+    const boxes = await Promise.all(things.map(boxOf));
+    const controls = [
+      northPoint(page),
+      page.getByRole('img', { name: /^Scale bar/ }),
+      ...['Zoom in', 'Zoom out', 'Show the whole plot'].map((name) =>
+        page.getByRole('button', { name }),
+      ),
+    ];
+    for (const control of controls) {
+      const c = await boxOf(control);
+      const hidden = boxes.filter(
+        (b) =>
+          b.x < c.x + c.width &&
+          c.x < b.x + b.width &&
+          b.y < c.y + c.height &&
+          c.y < b.y + b.height,
+      );
+      expect(hidden).toEqual([]);
+    }
+  }
+});
+
+test('the controls stay on the map when the sheet leaves little of it', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 }); // a small phone, held sideways
+  await page.goto('./#/dev/gallery');
+  await showExamples(page); // brings the layer strip, which takes some of the height
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  await sheetAtRest(page);
+  const map = await boxOf(page.getByRole('group', { name: /^Map of/ }));
+  const { y: sheetTop } = await boxOf(sheet(page));
+  const controls = page
+    .getByRole('img', { name: /^Scale bar/ })
+    .or(page.getByRole('button', { name: /^(Turn the map|Zoom|Show the whole plot)/ }));
+  await expect(controls).toHaveCount(5);
+  for (const control of await controls.all()) {
+    const c = await settled(control);
+    expect(c.y).toBeGreaterThanOrEqual(map.y);
+    expect(c.y + c.height).toBeLessThanOrEqual(sheetTop);
+  }
+});
+
+test('every name lies on its own bed and on no other, with the fonts of the app', async ({
+  page,
+}) => {
+  await page.goto('./#/dev/gallery');
+  await showExamples(page); // gives every bed its square
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const strays = () =>
+    page.evaluate(() => {
+      const boxes = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((el) => ({
+          name: el.getAttribute('aria-label') ?? el.textContent,
+          box: el.getBoundingClientRect(),
+        }));
+      const beds = boxes('.map-target[data-target="bed"]');
+      const plates = boxes('.map-label[data-water]');
+      const found = plates.flatMap(({ name, box }) => {
+        const touched = beds.filter(
+          ({ box: b }) =>
+            Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 &&
+            Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1,
+        );
+        return touched.length === 1 ? [] : [`${name} on ${touched.map((t) => t.name).join('; ')}`];
+      });
+      return { plates: plates.length, beds: beds.length, found };
+    });
+  for (const _ of ['on its side', 'upside down', 'on its other side', 'level']) {
+    for (const zoom of ['whole', 'closer', 'closer still']) {
+      if (zoom !== 'whole') await page.getByRole('button', { name: 'Zoom in' }).click();
+      await settled(bed(page, 'Bed 5'));
+      const { plates, beds, found } = await strays();
+      expect(plates).toBe(beds);
+      expect(found).toEqual([]);
+    }
+    await northPoint(page).click();
+  }
 });
 
 test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
@@ -67,6 +210,31 @@ test('a tap selects a bed, and the sheet never covers it', async ({ page }) => {
   await page.goBack();
   await expect(sheet(page)).toBeHidden();
   await expect(bed(page, 'Bed 4')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('on a wide screen a tap leaves the plot as large as it was, and the same way round', async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1024, 768], // a tablet held sideways, where the panel leaves a map that is taller than wide
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const before = await settled(bed(page, 'Bed 9'));
+    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+    await page.mouse.click(before.midX, before.midY);
+    const panel = page.getByRole('complementary', { name: 'Bed 9' });
+    await expect(panel).toBeVisible();
+    const open = await settled(bed(page, 'Bed 9'));
+    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
+    expect(open.width).toBeCloseTo(before.width, 1);
+    expect(open.x + open.width).toBeLessThanOrEqual((await boxOf(panel)).x);
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toBeHidden();
+    const after = await settled(bed(page, 'Bed 9'));
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.width).toBeCloseTo(before.width, 1);
+  }
 });
 
 test('a link to a bed opens with it selected', async ({ page }) => {
@@ -166,7 +334,7 @@ const range = (length: number) => Array.from({ length }, (_, i) => i + 1);
 test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
-  await page.waitForTimeout(500);
+  await mapAtRest(page);
   // One finger for the first half, then a second one joins for a pinch.
   const found = await drive(
     page,
@@ -185,8 +353,9 @@ test('a long pinch paints ahead of itself, so that it seldom has to', async ({ p
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
   await page.locator('.map-surface').focus();
+  const whole = await mapAtRest(page);
   for (let i = 0; i < 4; i++) await page.keyboard.press('+');
-  await page.waitForTimeout(500);
+  await mapAtRest(page, whole * 1.4 ** 4);
   // Out to three eighths of the scale, which runs past the painted edges at once.
   const found = await drive(
     page,
@@ -226,6 +395,7 @@ test('tabbing brings each thing into view, and taps still land where they look',
       expect(at.midY).toBeLessThan(map.y + map.height);
     }).toPass({ intervals: [20, 50, 100], timeout: 5000 });
   }
+  await bed(page, 'Rhubarb bed').focus();
   const at = await settled(bed(page, 'Rhubarb bed'));
   await page.touchscreen.tap(at.midX, at.midY);
   await expect(sheet(page).getByRole('heading', { name: 'Rhubarb bed' })).toBeVisible();
@@ -338,9 +508,35 @@ test('a double tap brings a bed close', async ({ page }) => {
     .toBeGreaterThan(at.width * 2);
 });
 
+test('the sheet of a tree tells how far its roots reach, and which beds they drink from', async ({
+  page,
+}) => {
+  const rings = () => page.locator('.map-surface path[stroke="var(--map-plate-water)"]').count();
+  expect(await rings()).toBe(0);
+  await page.locator('.map-target[data-target="tree"]').first().press('Enter');
+  await expect(sheet(page).getByText(/^Roots, about [\d.]+ m past the leaves$/)).toBeVisible();
+  expect(await rings()).toBe(1);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await sheetAtRest(page);
+  await sheet(page)
+    .getByRole('button', { name: /^Bed 1\b/ })
+    .click();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
+  await expect(sheet(page).getByText(/^Roots of /)).toBeVisible();
+  expect(await rings()).toBeGreaterThan(0);
+});
+
 test('a feature folder alone can say something about each bed on the map', async ({ page }) => {
   await page.goto('./#/dev/gallery');
   await showExamples(page);
   await page.goto('./#/plot');
-  await expect(page.getByRole('button', { name: 'Bed 5, example words' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Bed 5, empty, water today, example words' }),
+  ).toBeVisible();
+
+  // It can add a way of looking at the plot as well, which has a key while it is on.
+  await expect(page.getByText('Green: every bed')).toBeHidden();
+  await page.getByText('Example', { exact: true }).click();
+  await expect(page.getByText('Green: every bed')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Example' })).toBeChecked();
 });
