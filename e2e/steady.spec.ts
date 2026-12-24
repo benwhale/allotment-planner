@@ -60,9 +60,14 @@ function setUpCamera(stillMs: number) {
     });
 }
 
-/** What changed after the first picture that shows anything. The first few tell enough. */
+/**
+ * What changed after the first picture that shows anything. The first few tell enough. A slow start
+ * says that the plot is being opened, and nothing else, until all of the page is there.
+ */
 function changesIn(pictures: Picture[]): string[] {
-  const [first, ...later] = pictures.filter((picture) => picture.things.length > 0);
+  const isOpening = ({ things }: Picture) =>
+    things.every((thing) => thing.includes('Opening your plot'));
+  const [first, ...later] = pictures.filter((picture) => !isOpening(picture));
   if (!first) return ['nothing was shown'];
   const changes = later.flatMap(({ ms, things }) => [
     ...things.filter((t) => !first.things.includes(t)).map((t) => `came after ${ms} ms: ${t}`),

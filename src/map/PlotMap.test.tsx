@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Vec } from '../domain/geometry';
 import { layoutWith, plantsOf } from './dev/fixtures';
@@ -81,6 +82,25 @@ describe('PlotMap', () => {
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(['Bed 1, empty', 'Bed 2, empty', 'Apple tree']);
+  });
+
+  it('fits its names in the same picture in which it is turned', () => {
+    const { store, container } = show();
+    const zoomOfNames = () => {
+      const [, scale] =
+        /scale\(([\d.]+)\)/.exec(
+          container.querySelector('.map-label')?.getAttribute('transform') ?? '',
+        ) ?? [];
+      return 1 / Number(scale);
+    };
+    const { zoom } = store.getState().camera;
+    expect(zoomOfNames()).toBeCloseTo(zoom);
+    act(() => {
+      flushSync(() => store.getState().setTurn(90));
+      // What React puts off until later has not been done yet.
+      expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 1.2);
+      expect(zoomOfNames()).toBeCloseTo(store.getState().camera.zoom);
+    });
   });
 
   it('selects what is tapped, and clears on empty ground', () => {
