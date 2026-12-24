@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
-import type { Crop, CropMethod, Planting, WeatherDay } from '../types';
-import { cropNoun, logStage, nextPlan, tasksForPlanting, tasksForTree } from '.';
-import { nextOccurrence, type TaskContext } from './tasks';
+import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
+import {
+  cropCount,
+  cropNoun,
+  expectationOf,
+  logStage,
+  methodOf,
+  nextPlan,
+  STAGES,
+  stageWords,
+  tasksForPlanting,
+  tasksForTree,
+} from '.';
+import { nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
   aDay,
@@ -17,6 +28,7 @@ import {
   phacelia,
   rhubarb,
   runnerBean,
+  sproutingBroccoli,
   strawberry,
   tomato,
 } from './test-crops';
@@ -466,6 +478,66 @@ describe('every year', () => {
     expect(nextOccurrence(['04-01', '07-15'], '2027-08-01').from).toBe('2028-04-01');
   });
 
+  describe('the season in which a perennial is picked next', () => {
+    const season = (
+      today: string,
+      actual: Planting['actual'] = {},
+      { crop = rhubarb, variety }: Partial<TaskContext> = {},
+    ) => {
+      const ctx = { crop, variety, frost, today };
+      const when = seasonAhead(expectationOf(aPlanting(crop, { plan: {}, actual }), ctx), ctx);
+      return when && `${when.from} to ${when.to}`;
+    };
+    const next = '2027-04-01 to 2027-07-15';
+
+    it('is this year’s while that is open, and otherwise the one to come', () => {
+      expect(season('2026-12-23')).toBe(next);
+      expect(season('2027-06-01')).toBe(next);
+      expect(season('2027-07-15')).toBe(next);
+      expect(season('2027-07-16')).toBe('2028-04-01 to 2028-07-15');
+    });
+
+    it('comes round every year, whether or not the first picking was noted', () => {
+      expect(season('2026-12-23', { plantOut: '2023-11-15' })).toBe(next);
+      const picked = { plantOut: '2023-11-15', firstHarvest: '2025-05-02' };
+      expect(season('2026-12-23', picked)).toBe(next);
+      expect(season('2027-06-01', picked)).toBe(next);
+    });
+
+    it('waits until new plants have settled in', () => {
+      // A crown is left alone in its first spring.
+      const planted = { plantOut: '2026-11-15' };
+      expect(season('2027-03-01', planted)).toBe('2028-04-01 to 2028-07-15');
+      // A herb can be cut in its first year, once it has grown.
+      const herb = {
+        ...rhubarb,
+        perennial: { ...rhubarb.perennial, yearsToFirstHarvest: 0, yearlyCare: [] },
+      } as Crop;
+      const settling = season('2027-04-10', { plantOut: '2027-04-10' }, { crop: herb });
+      expect(settling).toBe('2027-06-09 to 2027-07-15');
+    });
+
+    it('is the first to come of several, and the variety’s own', () => {
+      const twice = {
+        ...rhubarb.perennial,
+        harvestWindows: [
+          ['09-01', '10-15'],
+          ['04-01', '05-15'],
+        ],
+      };
+      const crop = { ...rhubarb, perennial: twice } as Crop;
+      expect(season('2027-03-01', {}, { crop })).toBe('2027-04-01 to 2027-05-15');
+      expect(season('2027-06-01', {}, { crop })).toBe('2027-09-01 to 2027-10-15');
+      const variety = { id: 'early', name: 'Early', harvestDates: ['02-01', '05-31'] } as Variety;
+      expect(season('2026-12-23', {}, { variety })).toBe('2027-02-01 to 2027-05-31');
+    });
+
+    it('is nothing for a crop that is sown every year, even with a season of its own', () => {
+      const variety = { id: 'late', name: 'Late', harvestDates: ['11-01', '02-28'] } as Variety;
+      expect(season('2027-06-01', { plantOut: '2027-05-20' }, { crop: leek, variety })).toBeNull();
+    });
+  });
+
   it('looks after established rhubarb', () => {
     const old = aPlanting(rhubarb, { plan: {} });
     const tasks = tasksForPlanting(old, { crop: rhubarb, frost, today: '2026-12-23' });
@@ -577,5 +649,50 @@ describe('words', () => {
     ['Chilli', 'chillies'],
   ])('%s reads as %s', (name, noun) => {
     expect(cropNoun(aCrop({ ...parsnip, name }))).toBe(noun);
+  });
+
+  it.each([
+    ['Leek', leek, 24, '24 leeks'],
+    ['Carrot', parsnip, 1, '1 carrot'],
+    ['Carrot', parsnip, 1200, '1,200 carrots'],
+    // A plant gives many of these, so it is the plants that are counted.
+    ['Tomato', tomato, 6, '6 tomato plants'],
+    ['Courgette', { ...tomato, glyph: 'cucurbit' } as const, 1, '1 courgette plant'],
+    ['Potato, first early', firstEarlyPotato, 18, '18 first early potato plants'],
+    ['Garlic', garlic, 40, '40 garlic plants'],
+    ['Purple sprouting broccoli', sproutingBroccoli, 1, '1 purple sprouting broccoli plant'],
+    ['Apple', apple, 1, '1 apple tree'],
+    ['Plum', apple, 2, '2 plum trees'],
+  ])('counts %s', (name, like, count, words) => {
+    expect(cropCount(aCrop({ ...like, name }), count)).toBe(words);
+  });
+
+  it('names a stage for what is done to that crop, before and after', () => {
+    const say = (crop: Crop, methodId?: CropMethod['id']) => {
+      const method = methodOf(crop, methodId ?? (crop.methods[0] as CropMethod).id);
+      return STAGES.flatMap((stage) =>
+        nextPlan({ crop, method }, frost, '2027-01-01')[stage]
+          ? [Object.values(stageWords(stage, crop, method)).join(' / ')]
+          : [],
+      );
+    };
+    expect(say(tomato)).toEqual([
+      'Sow indoors / Sown indoors',
+      'Prick out / Pricked out',
+      'Start hardening off / Began hardening off',
+      'Plant out / Planted out',
+      'Start picking / First picked',
+      'Finish picking / Last picked',
+      'Clear the ground / Cleared',
+    ]);
+    expect(say(leek, 'direct-sow').slice(0, 3)).toEqual([
+      'Sow in a seedbed / Sown in a seedbed',
+      'Plant out / Planted out',
+      'Start lifting / First lifted',
+    ]);
+    expect(say(lettuce)[0]).toBe('Sow outdoors / Sown outdoors');
+    expect(say(firstEarlyPotato)[0]).toBe('Plant / Planted');
+    expect(say(rhubarb).at(-1)).toBe('Start pulling / First pulled');
+    expect(say(phacelia).at(-1)).toBe('Dig in / Dug in');
   });
 });
