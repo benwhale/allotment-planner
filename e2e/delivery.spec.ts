@@ -47,6 +47,31 @@ test('manifest and icons load', async ({ page, request }) => {
   }
 });
 
+// WebKit's rules are in LocalFrameView::fixedContainerEdges. Only an iPhone shows what comes of them.
+test('gives iOS a colour to put under the status bar, in place of its blur', async ({ page }) => {
+  await page.goto('./#/settings');
+  for (const theme of ['Light', 'Dark', 'Bright sun']) {
+    await page.getByRole('radio', { name: theme }).click();
+    const edge = await page.locator('[data-status-bar]').evaluate((el) => {
+      const { top, width, height } = el.getBoundingClientRect();
+      const { position, backgroundColor } = getComputedStyle(el);
+      const page = getComputedStyle(document.documentElement).backgroundColor;
+      // WebKit asks what is there without regard to `pointer-events`.
+      el.style.pointerEvents = 'auto';
+      const isOnTop = document.elementFromPoint(window.innerWidth / 2, 4) === el;
+      el.style.pointerEvents = '';
+      return {
+        isFixed: position === 'fixed' && top === 0,
+        isWide: width === window.innerWidth,
+        isHigh: height > 10,
+        isColouredLikeThePage: backgroundColor === page,
+        isOnTop,
+      };
+    });
+    expect(Object.entries(edge).filter(([, isRight]) => !isRight)).toEqual([]);
+  }
+});
+
 test('production build registers a worker that works offline and leaves previews alone', async ({
   page,
   context,

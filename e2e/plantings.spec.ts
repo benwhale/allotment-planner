@@ -7,7 +7,9 @@ const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T
 async function openBed(page: Page, name: string) {
   await page.goto('./#/plot');
   await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
-  await page.getByRole('button', { name: 'Show more' }).click();
+  // With a key, because the sheet grows by a line when it knows whose roots reach the bed. A tap in
+  // that moment ends beside the button.
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
 }
 
 /** Opens the form for a crop in a bed. */

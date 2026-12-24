@@ -489,6 +489,7 @@ Minimum germination temperatures from the Oregon State / UC extension tables (�
 
 - **Yield**: `litres = roof plan area (m²) × rain (mm) × runoff coefficient × filter efficiency`. Coefficients found: pitched roof 0.85–0.9, flat/gravel 0.55–0.8; filter/diverter efficiency 0.8–0.9. UK rule of thumb: deduct 20% overall. **Default 0.8 combined.** Add a first-flush loss of 0.5 mm per rain day ⚠️ (wetting the roof).
 - Example: a 1.8 × 2.4 m shed (4.3 m²) in 763 mm/year gives about 2,600 L/year — but only ~35 L from a 10 mm summer storm. A 6 × 8 ft greenhouse (4.5 m²) is similar. One 200 L butt per small roof is enough to catch most events; a second linked butt matters mainly for carrying winter rain into spring.
+- **Size**: British Standard 8515 stores the lesser of 5% of a year's yield and 5% of a year's need, about 18 days' worth. For the shed above that is about 120 L, so a 200 L butt. Butts as sold: 100 L is about 32 × 36 cm on the ground, 200 to 210 L 65 to 68 cm across, 300 L 59 to 82 cm, 500 L from 61 cm. A second-hand 1,000 L bulk tank is about 1.2 × 1.0 m ⚠️ (not checked).
 - **Level tracking**:
   ```text
   level = clamp(level + roofArea * max(0, rain - 0.5) * 0.8 - litresDrawn, 0, capacity)
@@ -566,6 +567,8 @@ Found via search (summaries read, pages not opened individually):
 - Root spread 2–3× dripline (University of Florida): https://hort.ifas.ufl.edu/woody/root-growth-lateral4.shtml
 - Roots 1.5–3× canopy (UC ANR, Kourik): https://ucanr.edu/sites/Mendocino/files/301338.pdf
 - Rainwater harvesting coefficients: https://www.designingbuildings.co.uk/wiki/Rainwater_recycling
+- Tank sizing under BS 8515 (University of the West of England): https://uwe-repository.worktribe.com/OutputFile/817829
+- Sizes of water butts: https://store.jdpipes.co.uk/100ltr-water-butt/, https://southeastwater.co.uk/help/save-water/discounted-water-butts, https://www.graf.info/en/rainwaterharvesting/tanks-overground-design/nordic-water-tank.html
 - Soil temperature for germination (Oregon State): https://extension.oregonstate.edu/gardening/soil-compost/soil-temperature-conditions-vegetable-seed-germination
 - Met Office DataHub site-specific pricing: https://datahub.metoffice.gov.uk/pricing/site-specific
 - Ground frost / grass minimum: https://en.wikipedia.org/wiki/Ground_frost

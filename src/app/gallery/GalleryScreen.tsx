@@ -35,6 +35,7 @@ import {
   TodayIcon,
   WaterIcon,
 } from '../../ui/icons';
+import { MonthField } from '../../ui/MonthField';
 import { Notice } from '../../ui/Notice';
 import { Section } from '../../ui/Section';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -188,6 +189,7 @@ function Specimens() {
   const [on, setOn] = useState(true);
   const [text, setText] = useState('');
   const [bed, setBed] = useState('a');
+  const [month, setMonth] = useState<number | null>(4);
   const [sown, setSown] = useState(false);
   const [picked, setPicked] = useState<Harvest['quantity']>({ kind: 'rough', size: 'bowl' });
   const [lifted, setLifted] = useState<Harvest['quantity']>({ kind: 'count', n: 3 });
@@ -383,6 +385,7 @@ function Specimens() {
             { value: 'b', label: 'Leek bed' },
           ]}
         />
+        <MonthField label="Sow in" value={month} usual={[3, 4]} onChange={setMonth} />
         <SearchField label="Find a crop" value={text} onChange={setText} />
         <SwitchRow label="Frost warnings" detail="From April" checked={on} onChange={setOn} />
         <SwitchRow label="A setting that is fixed" checked disabled onChange={() => {}} />
@@ -403,6 +406,21 @@ function Specimens() {
               onSelect={() => showToast({ title: 'Row pressed' })}
             />
             <ListRow title="A row that only tells" detail="It has no action" />
+            <ListRow
+              picture={<Glyph glyph="beet" size={48} />}
+              title="Beetroot"
+              detail="With a control of its own at the end"
+              onSelect={() => showToast({ title: 'Row pressed' })}
+              action={
+                <IconButton
+                  raised
+                  icon={sown ? Check : Plus}
+                  label="Beetroot on the list"
+                  pressed={sown}
+                  onClick={() => setSown(!sown)}
+                />
+              }
+            />
             <ListRow
               title="Leek bed"
               aside={<StateBadge level="today" inColumn />}

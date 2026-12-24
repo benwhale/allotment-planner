@@ -33,15 +33,18 @@ const github = (path, ...args) =>
 /** It measures time, and any other test beside it would slow it down. */
 const speedTest = 'map-frames.spec.ts';
 
-/** One more try, to tell a real fault from a hiccup. What needed it is listed as shaky. */
-const browserStep = (name, port, report, options) => ({
+/**
+ * One more try, to tell a real fault from a hiccup. What needed it is listed as shaky. Each run
+ * empties its folder first, so each has one of its own.
+ */
+const browserStep = (name, id, { port, work }, options) => ({
   name,
-  command: `npm run e2e -- --trace off --forbid-only --retries 1 --max-failures 10 --reporter line,json ${options}`,
-  env: { PORT: String(port), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
-  report: () => browserTests(readJson(report)),
+  command: `npm run e2e -- --trace off --forbid-only --retries 1 --max-failures 10 --reporter line,json --output test-results/${id} ${options}`,
+  env: { PORT: String(port), PLAYWRIGHT_JSON_OUTPUT_FILE: join(work, `${id}.json`) },
+  report: () => browserTests(readJson(join(work, `${id}.json`))),
 });
 
-const stepsFor = ({ port, work }) => [
+const stepsFor = (place) => [
   { name: 'Packages', command: 'npm ci --prefer-offline --no-audit --no-fund' },
   // Cloud sandboxes come without the browser of the iPhone tests. A laptop gets its own once.
   ...(existsSync('/opt/pw-browsers')
@@ -51,21 +54,16 @@ const stepsFor = ({ port, work }) => [
   {
     name: 'Format, types and unit tests',
     // The options go to Vitest, which comes last in `check`.
-    command: `npm run check -- --reporter=default --reporter=json --outputFile.json=${join(work, 'unit.json')}`,
-    report: () => unitTests(readJson(join(work, 'unit.json'))),
+    command: `npm run check -- --reporter=default --reporter=json --outputFile.json=${join(place.work, 'unit.json')}`,
+    report: () => unitTests(readJson(join(place.work, 'unit.json'))),
   },
   browserStep(
     'Build and browser tests on both phones',
-    port,
-    join(work, 'browser.json'),
+    'browser',
+    place,
     `--workers ${Math.min(4, availableParallelism())} --grep-invert ${speedTest}`,
   ),
-  browserStep(
-    'Speed of the map, on its own',
-    port,
-    join(work, 'speed.json'),
-    `--workers 1 ${speedTest}`,
-  ),
+  browserStep('Speed of the map, on its own', 'speed', place, `--workers 1 ${speedTest}`),
 ];
 
 /** Undefined when the step did not get as far as writing it. */

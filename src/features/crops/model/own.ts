@@ -1,5 +1,5 @@
 /** Crops and varieties of the user's own, made from what the back of a seed packet says. */
-import { addWeeks, daysBetween, onYear, yearOf } from '@/domain/dates';
+import { addWeeks, daysBetween, monthsIn, onYear, yearOf } from '@/domain/dates';
 import { formatAbout } from '@/domain/reasons';
 import {
   firstStage,
@@ -9,7 +9,7 @@ import {
   startWindow,
 } from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, ISODate, Variety } from '@/domain/types';
-import { datesOf, inMonths, monthsIn, monthsOf, spellsOf, yearlyWindow } from './months';
+import { datesOf, inMonths, monthsOf, spellsOf, yearlyWindow } from './months';
 import { faultsOf, type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
 import { capital } from './words';
 

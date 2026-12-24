@@ -711,6 +711,8 @@ export const SeedPacketSchema = stored({
   path: ['unit'],
 });
 export type SeedPacket = z.infer<typeof SeedPacketSchema>;
+/** What a packet holds. A packet that does not say holds seed, or whatever the crop is grown from. */
+export type SeedUnit = NonNullable<SeedPacket['unit']>;
 
 // ── 4.3 Events (append-only facts) ───────────────────────────────────────────
 
@@ -1031,6 +1033,28 @@ export type Reason =
    * this one is picked. `cm` is how tall the host has to be first.
    */
   | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }
+  /** `ageYears` at its next sowing, when the packet has a year. `keepsYears` is [short, typical]. */
+  | {
+      kind: 'seed-age';
+      cropId: string;
+      ageYears?: number;
+      keepsYears: [number, number];
+      general?: boolean; // the crop has no figure of its own, so this is what most seed does
+    }
+  /** Sets, tubers, cloves and plants do not keep as seed does. They are for one planting season. */
+  | {
+      kind: 'seed-season';
+      cropId: string;
+      unit: Exclude<SeedUnit, 'seeds' | 'g'>;
+      plantBy?: ISODate;
+      over?: boolean; // whether that season has gone by, when the packet has a year to tell it by
+    }
+  /** 'soon': it is still to come, but before the next sowing. */
+  | { kind: 'seed-sow-by'; date: ISODate; when: 'past' | 'soon' | 'ahead' }
+  | { kind: 'seed-stock'; unit: SeedUnit; left: NonNullable<SeedPacket['amount']> | number }
+  /** What the plan still sows or plants. `count` only when it can be worked out. */
+  | { kind: 'seed-need'; unit: SeedUnit; sowings: number; count?: number; inBox: boolean }
+  | { kind: 'seed-test'; date: ISODate } // the user found it still fine
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {
