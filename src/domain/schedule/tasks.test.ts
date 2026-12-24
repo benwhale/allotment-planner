@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
 import { addDays, daysBetween } from '../dates';
 import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
 import {
@@ -750,6 +751,26 @@ describe('every year', () => {
       ['Cut off old leaves', '2027-07-20'],
       ['Mulch with compost', '2028-02-01'],
     ]);
+  });
+
+  it.each([
+    ['summer-raspberry', 'Cut new canes to 25 cm', 0],
+    ['blackberry', 'Cut new plants to 25 cm', 0],
+    ['blackcurrant', 'Cut new bushes right down', 0],
+    ['globe-artichoke', 'Take off the first buds', 60],
+  ])('does what is for a new %s once, and never to one that was there already', (id, job, days) => {
+    const crop = builtInCatalogue.crop(id) as Crop;
+    const jobs = (today: string, actual: Planting['actual']) =>
+      tasksForPlanting(aPlanting(crop, { plan: {}, actual }), { crop, frost, today })
+        .filter((t) => t.title === job)
+        .map((t) => t.window.from);
+    const planted = '2027-03-10';
+    const due = addDays(planted, days);
+    expect(jobs(due, { plantOut: planted })).toEqual([due]);
+    for (const today of ['2027-12-24', '2028-03-10', '2028-06-20', '2029-02-01']) {
+      expect(jobs(today, { plantOut: planted })).toEqual([]);
+      expect(jobs(today, {})).toEqual([]);
+    }
   });
 
   it('keeps two yearly jobs of the same name apart, whichever comes next', () => {

@@ -509,6 +509,10 @@ aubergine                  plants             Leave five or six fruits          
 basil                      indoor-sow         Pinch out the tips                     9 Jun to 24 Jul
 basil                      plants             Pinch out the tips                     9 Jun to 17 Jul
 beetroot                   direct-sow         Thin the seedlings                     24 Apr to 14 Aug
+blackberry                 bare-root          Cut new plants to 25 cm                1 Nov to 20 Mar'28
+blackberry                 plants             Cut new plants to 25 cm                1 Oct to 30 Apr'28
+blackcurrant               bare-root          Cut new bushes right down              1 Nov to 15 Mar'28
+blackcurrant               plants             Cut new bushes right down              1 Oct to 30 Apr'28
 broad-bean                 direct-sow         Stake and string the rows              17 Apr to 11 Jul
 broad-bean                 direct-sow         Pinch out the tips                     12 May to 5 Aug
 broad-bean                 indoor-sow         Stake and string the rows              19 Apr to 18 Jun
@@ -599,6 +603,8 @@ garlic                     autumn-sets        Stop watering                     
 garlic                     sets               Weed carefully                         16 Apr to 22 May
 garlic                     sets               Snap off flower stalks                 24 Jun to 30 Jul
 garlic                     sets               Stop watering                          1 Jul to 6 Aug
+globe-artichoke            indoor-sow         Take off the first buds                21 Jul to 25 Aug
+globe-artichoke            plants             Take off the first buds                9 Jun to 18 Aug
 grazing-rye                autumn-direct-sow  Cut down and dig in                    1 Mar'28 to 25 Apr'28
 greenhouse-cucumber        indoor-sow         Train up a string                      8 Jun to 13 Jul
 greenhouse-cucumber        indoor-sow         Start a high-potash feed               26 Jun to 31 Jul
@@ -701,6 +707,8 @@ spring-onion               autumn-direct-sow  Weed between the rows             
 summer-cabbage             indoor-sow         Feed if growth is slow                 8 May to 7 Aug
 summer-cabbage             direct-sow         Feed if growth is slow                 12 Jun to 7 Aug
 summer-cabbage             plants             Feed if growth is slow                 15 May to 7 Aug
+summer-raspberry           bare-root          Cut new canes to 25 cm                 1 Nov to 20 Mar'28
+summer-raspberry           plants             Cut new canes to 25 cm                 1 Oct to 30 Apr'28
 sunflower                  indoor-sow         Stake tall kinds                       16 Jun to 10 Jul
 sunflower                  direct-sow         Stake tall kinds                       12 Jun to 10 Jul
 swede                      direct-sow         Thin in stages                         29 May to 17 Jul

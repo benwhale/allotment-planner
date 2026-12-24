@@ -95,7 +95,14 @@ export default {
       why: 'Birds strip ripening fruit',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Cut new canes to 25 cm',
+      afterStage: 'plantOut',
+      offsetDays: 0,
+      note: 'For strong new growth. Do it only once: older canes, and plants sold as long canes, would lose their next crop.',
+    },
+  ],
   milestones: [
     {
       key: 'bud-burst',
@@ -118,11 +125,6 @@ export default {
     harvestWindows: [['06-22', '08-05']],
     yearsToFirstHarvest: 1.5,
     yearlyCare: [
-      {
-        name: 'Cut new canes to 25 cm',
-        window: ['11-01', '03-20'],
-        note: 'In the first winter only, straight after planting.',
-      },
       {
         name: 'Feed and mulch the row',
         window: ['03-01', '04-15'],
