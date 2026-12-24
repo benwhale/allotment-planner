@@ -36,7 +36,7 @@ export default {
     style: 'store',
     durationDays: 21,
     pickEveryDays: 7,
-    keepsDays: 60,
+    keepsDays: 14,
     readyWhen:
       'Cup the apple, lift and twist gently: a ripe one comes away with its stalk. Windfalls are a hint too.',
   },
@@ -49,7 +49,7 @@ export default {
     stageDays: [20, 50, 110, 40],
     rootDepthCm: 100,
     depletionP: 0.5,
-    criticalStages: ['first two summers', 'fruit swelling'],
+    criticalStages: ['the first two summers', 'while the fruit swells'],
   },
   perennial: {
     harvestWindows: [['08-15', '10-31']],

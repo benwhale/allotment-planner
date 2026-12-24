@@ -64,7 +64,7 @@ export default {
     stageDays: [20, 30, 65, 10],
     rootDepthCm: 40,
     depletionP: 0.45,
-    criticalStages: ['water the soil, not the leaves'],
+    criticalStages: ['dry spells, at the roots so that the leaves stay dry'],
   },
   feed: 'light',
   manure: 'ok',

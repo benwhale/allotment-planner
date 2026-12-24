@@ -74,7 +74,7 @@ export default {
     stageDays: [30, 40, 65, 20],
     rootDepthCm: 50,
     depletionP: 0.3,
-    criticalStages: ['flowering', 'fruit swelling'],
+    criticalStages: ['flowering', 'while the fruit swells'],
   },
   feed: 'heavy',
   manure: 'wants',

@@ -6,12 +6,18 @@ import { type CropChoice, firstStage } from './crop';
 import { lastStartDate, nextPlan, startWindow } from './resolve';
 import { stageWords } from './words';
 
-/** The season for starting a crop that is open on a day, or else the next one. */
-export function nextWindow(choice: CropChoice, frost: FrostDates, today: ISODate): DateWindow {
+/** The season that is open on a day, or else the next one: its best time, and its very last day. */
+function nextSeason(choice: CropChoice, frost: FrostDates, today: ISODate) {
   for (let year = yearOf(today) - 1; ; year++) {
     const last = lastStartDate(choice, frost, year);
-    if (last >= today) return { from: startWindow(choice, frost, year).from, to: last };
+    if (last >= today) return { best: startWindow(choice, frost, year), last };
   }
+}
+
+/** The days on which starting a crop is worth doing, in the season that is open or opens next. */
+export function nextWindow(choice: CropChoice, frost: FrostDates, today: ISODate): DateWindow {
+  const { best, last } = nextSeason(choice, frost, today);
+  return { from: best.from, to: last };
 }
 
 /** A way of growing that can begin this soon is taken over a better one that cannot. */
@@ -45,6 +51,8 @@ export interface Start {
   method: CropMethod;
   /** The days on which that is worth doing, in the season that is open or opens next. */
   window: DateWindow;
+  /** The best time for it ends on this day, as on a seed packet. After that it is late. */
+  bestUntil: ISODate;
   isOpen: boolean;
 }
 
@@ -55,20 +63,31 @@ export function nextStart(
   today: ISODate,
 ): Start {
   const way = method ?? usualMethod({ crop, variety }, frost, today);
-  const { from, to } = nextWindow({ crop, variety, method: way }, frost, today);
-  return { method: way, window: { from, to }, isOpen: from <= today };
+  const { best, last } = nextSeason({ crop, variety, method: way }, frost, today);
+  return {
+    method: way,
+    window: { from: best.from, to: last },
+    bestUntil: best.to,
+    isOpen: best.from <= today,
+  };
 }
 
 /** From here on the exact last day matters more than the time of the month. */
 const CLOSING_DAYS = 14;
 
-/** 'Sow outdoors now, until late Mar' or 'Sow indoors from mid Feb' */
-export function startWords(crop: Crop, { method, window, isOpen }: Start, today: ISODate): string {
+/** 'Sow outdoors now, until late Mar', 'Sow indoors from mid Feb' */
+export function startWords(
+  crop: Crop,
+  { method, window: { from, to }, bestUntil, isOpen }: Start,
+  today: ISODate,
+): string {
   const { todo } = stageWords(firstStage(method), crop, method);
-  const { from, to } = window;
   if (!isOpen) return `${todo} from ${withYear(formatAbout(from), from, today)}`;
-  const isClosing = daysBetween(today, to) <= CLOSING_DAYS;
-  return `${todo} now, until ${isClosing ? formatDay(to) : withYear(formatAbout(to), to, today)}`;
+  const isLate = bestUntil < today;
+  const until = isLate ? to : bestUntil;
+  const isClosing = daysBetween(today, until) <= CLOSING_DAYS;
+  const end = isClosing ? formatDay(until) : withYear(formatAbout(until), until, today);
+  return isLate ? `${todo} now, by ${end} at the latest` : `${todo} now, until ${end}`;
 }
 
 /** Nearly a year ahead, a month without its year would be taken for the one just gone. */

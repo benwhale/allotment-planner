@@ -16,12 +16,12 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 |---|---|---|
 | **Today** | Operate | Weather strip, frost banner, "Needs water" card, jobs (overdue, today, this week), ready to harvest, suggestions |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
-| **Plan** | Plan the year | Crop timeline by bed or crop, sowing calendar, rotation table, seed box |
+| **Plan** | Plan the year | Draft my plan, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/seeds`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -100,6 +100,10 @@ In the bed's sheet, "Growing now and next" lists the same plantings, each with t
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
+**From the crop.** The Crops view of the Plan tab is the library. One search finds crops, their other names and their varieties. A strip picks the kind of crop, or what can be started now, and vegetables stand under a heading for each family. Each row has the crop's picture and when it can be started next. What the search does not find can be added there and then. The search and the strip are kept in the address, so Back returns to the same place in the list.
+
+The page of a crop opens with one sentence: when to start it and when to pick it. "Plant it" lists the beds, the best first, with what is free and what is too soon after the same family in words, and then opens the planting form of the chosen bed. Below it are the year chart, what the crop needs, and when it is ready. Everything that is looked up now and then is folded under its own heading: other ways to grow it, signs to watch for, jobs, varieties, what can go wrong, and the sources. A crop of the user's own starts from the crop that it grows most like, so that only what its packet says has to be filled in: its months are kept as they are typed, and the form says so when they do not add up. From then on it is a crop like any other, marked as your own. It can be changed at any time, and deleted while nothing is planted from it.
+
 ### 4.3 Bed condition
 
 "Condition" on the bed sheet opens a row of large chips: Manured, Composted, Mulched, Limed, Green manure sown, Dug, Weeded, Covered, Uncovered, Fed, pH tested. One tap logs it today; a second line allows amount, material and date. The ledger shows as a dated list, and derived badges show on the bed ("Manured Nov '26", "Limed Feb '26", "Covered"). Rules warn at the right moment, for example choosing carrots for a bed manured this winter, or liming within three months of manure.
@@ -115,7 +119,7 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 1. "Where is your plot?" Search a place name, use device location, or type coordinates. Skippable. This sets weather and frost dates.
 2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
 3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
-4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup.
+4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup, draft a plan for the season (4.10).
 
 ### 4.6 Suggestions and gaps
 
@@ -127,12 +131,137 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 - **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, and when it stops applying, with Done, Snooze and Dismiss. Frost tonight is the only alert promoted to a banner.
 - **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
-- Each catalogue problem has a page: signs, what to do, prevention, which of your beds have had it.
+- Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
 
 ### 4.8 Crops and the seed box
 
-The Plan tab has a segmented control: Timeline, Calendar, Rotation, Gaps, Crops. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" is the same catalogue component.
+The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
+
+**Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
+
+1. **In the box: what do I have?** Every packet, grouped by crop: the variety, the year on the packet, how much is left (Full, Most, Some or Empty) and its state in words: Good, Use this year, Test first or Replace. Tapping a packet opens its sheet, which gives the reason for the state and the actions Sow from this, Change amount, Edit and Remove.
+2. **Sow now: what could I sow from it?** Packets with seed left, sorted by when they can be sown on this plot: "Sow now" (with "indoors" or "direct" and the closing date, "until about 20 Mar"), "In the next four weeks", "Later this year" and "Too late this year". Each row says whether the plan already uses the packet ("In plan: Bed 4, about 12 Mar") or not ("Not in the plan"), and "Plan it" asks for the bed and opens the planting form (4.2) filled in from the packet. In midwinter the segment says when the first sowing opens: "Nothing to sow from your box until about 14 Feb. First: broad beans, indoors."
+3. **Replace: what should I buy?** One list for the seed order, each line with its reason:
+   - an empty packet: "Leek 'Musselburgh': empty";
+   - seed too old for the crop: "Parsnip 'Gladiator', 2026: parsnip seed rarely keeps beyond a year. Buy fresh";
+   - sets, tubers or cloves left from an earlier season, which do not keep as seed does: "Potato 'Charlotte', 2026: seed potatoes don't keep until the next spring. Buy fresh";
+   - seed past the sow-by date on the packet, or at the end of the crop's usual seed life: "Carrot 'Nantes 2', 2024: carrot seed keeps about three years. Test a few on damp paper, or replace";
+   - too little left for what the plan sows from it: "About 60 leeks planned, about 40 seeds left" when the seeds were counted, or "Three sowings of lettuce planned, only some seed left";
+   - a crop in the plan with no packet at all: "In the plan, not in the box: French beans".
+
+   Each line offers Bought it (adds a fresh packet in one tap, dated for the crop's next sowing) and Not growing it, and a line about a packet offers Still fine as well (hides the line for this season and, for old seed, records that a test passed). "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
+
+Rules for the seed box:
+
+- **Adding a packet** needs a crop and a variety (picked from the catalogue, or typed) and nothing else, except one tap on "Seed" or "Sets" for a crop that is grown from both, such as onions. The year defaults to this year and the amount to Full; both are set with steppers and chips, never typed. For sets, tubers, cloves and plants the app fills in the year of their next planting instead, and the last day to plant them by. "Add another" keeps the sheet open, for emptying a whole box of packets into the app. The sow-by date, supplier, a seed count and notes are optional.
+- **Using a packet.** In the planting flow (4.2), varieties with seed in the box are listed first, with their state. Choosing one ties the sowing to the packet. When that sowing is logged as done, one question follows: "How much is left? Most, Some, Empty". It can be skipped, and the answer can be undone.
+- **Age is a judgement, not a verdict.** A state comes from the year on the packet, the sow-by date and how long that crop's seed usually keeps. Sets, tubers, cloves and plants are good for one planting season. The app never calls seed dead or expired: it says "test first" or "replace", says "about", and shows its reason. A packet with no year counts as good and asks for its year once.
+- **Today** shows at most one seed card at a time, and only when it helps: "3 packets to replace before you order" between November and January, and "From your box: sow broad beans this week" when a window opens for a packet that the plan does not use.
+- Left out on purpose: prices, suppliers' catalogues, barcode scanning and ordering.
+
+### 4.9 Watching growth, forecasting harvest and adjusting the plan
+
+The evidence and the per-crop numbers are in [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The idea in one line: **the forecast counts from the latest thing the grower has seen**, so it gets firmer as the season goes on, and the final call is a ten-second readiness test, not a date.
+
+**Observing.** Every planting (and every fruit tree and bush) has an "Observe" action, on its row in the bed sheet and under "Log". It opens one screen of large chips, with the most likely one for that crop and week first:
+
+- **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap logs it today; the date can be changed.
+- **How much of the crop**, only where it matters: tops fallen (some, about half, most), seedlings up (patchy, most).
+- **"How is it doing?"** Behind, On track, Ahead.
+- **"How tall?"** Offered only for crops where height says something (peas, beans, broad beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
+- Optional photo and note. Photos sit on the planting's timeline so that next year can be compared with this one.
+
+The app also asks at the right moment, as a Today job: "Are the broad beans flowering yet?" with **Yes**, **Not yet** and **Skip**. "Not yet" is recorded and moves the forecast, so the answer is never wasted. Limits: one prompt per planting per week, two prompts a day at most, only inside the window when the milestone is expected, and never a leaf count or a growth-stage code.
+
+**Sowings that have not come up.** Each direct sowing gets an expected emergence date from the crop and the soil temperature. If it has passed with no "Up", Today asks "Any sign of the carrots in Bed 7?" with Up, Patchy, Nothing yet. After about one and a half times the expected wait it offers "Re-sow?" and says whether a re-sow is still worth it ("still worth re-sowing until about 5 Jul").
+
+**Forecast.** Each planting row shows its forecast in words, never as a single date:
+
+> **Picking from about 10 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
+> Counted from first flowers on 6 May; pods usually follow 5 to 7 weeks later. A cool April put it about 8 days behind plan.
+> *Tell me when the pods start to fill and I can narrow this to about a week.*
+
+- Three confidence words set by the width of the window, shown with a bar of matching length: **Firm** (10 days or less), **Rough** (up to three weeks), **Early guess** (wider).
+- Crops driven by warmth (sweetcorn, beans, tomatoes, courgettes, peas) are counted in warmth since the milestone, so a cold spell visibly moves them. Crops driven by day length or by winter (onions, garlic, overwintered beans and brassicas, fruit) are counted on the calendar and say so.
+- After a season or two the forecast uses the plot's own record: "On your plot peas have run about a week slower than the book."
+- On the timeline the planned harvest bar is an outline and the forecast is solid, so drift is visible at a glance.
+
+**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower) say so: "Pick within about 5 days."
+
+**While it crops.** Pick-over crops remind at their own rhythm only while they are cropping ("Runner beans: pick every 2 to 3 days, or they stop flowering"). The end of cropping is forecast from the crop's usual run, cut short by first frost, blight or bolting, and stretched while pickings are still being logged ("Still cropping: extended a week"). After about ten quiet days it asks "Finished?". "That was the last of it" on a harvest log closes the planting and frees the bed.
+
+**Late or early, and why.** When a milestone has not appeared by its cautious date, or arrives well off the likely date, the app says so once and names the most likely cause from what it already knows, in this order: temperature ("the last three weeks ran 2 °C cool"), water (the bed was dry at a critical stage), light (the bed is shaded by the apple tree), a check at planting out (plants were held too long in pots), day length (the date will not move), then logged pests and disease.
+
+**Adjusting.** When a forecast moves a bed's free date by more than about a week and something depends on it, one card appears on Today and on the bed sheet:
+
+> **Broad beans in Bed 4 are running about 10 days late.**
+> The leeks were due to follow on 1 Jul. Leeks are happy to wait: **pot them on and plant on 11 Jul**.
+> [Accept] [Other options] [Dismiss]
+
+The proposal depends on how long the follow-on can wait and its latest worthwhile planting date:
+
+1. It can wait: hold it, with a "pot on" job ("Kale can wait about two weeks in a bigger pot").
+2. It cannot wait (courgettes, squash, sweetcorn, cauliflower and fennel dislike holding), or the latest date would be missed: "Other options" ranks what an experienced grower would do, each with its consequence: plant between the rows now (leeks or brassicas between early potatoes as they are dug); clear part of the bed and plant there; use another bed that is free; switch to a crop that still fits ("too late for calabrese; kale, chard or lettuce still fit"); or sow a green manure.
+3. The first crop is early: bring the follow-on forward, or fit a 4 to 6 week catch crop (radish, salad leaves, turnips).
+4. A crop has failed or bolted: clear it and offer what fits now.
+
+Later sowings in a succession are nudged the same way so that pickings stay evenly spaced. Accepting changes the plan and can be undone. A dismissed proposal does not come back unless the forecast moves by another week. **The app never changes the plan by itself.**
+
+**Fruit and perennials.** A tree or bush gets a yearly diary of up to seven taps (bud burst, full blossom, fruit set, June drop over, colouring, first pick, last pick). Blossom date forecasts picking for apples, plums and strawberries, and a blossom frost warning appears only for plants logged as in bloom or inside their usual bloom window. Young plants follow establishment rules ("No rhubarb pulled in year one"; "Asparagus: cut for six weeks this year").
+
+**Short-season guard rails** for tender crops, worked out from the first autumn frost: "Stop the outdoor tomatoes at four trusses", "A squash that sets after about 10 Aug will not ripen", "Sweetcorn needs silks by about 20 Aug".
+
+### 4.10 Draft my plan: a starter plan for the whole plot
+
+The owner asked for "some form of automatic planting suggestion if I give you a list of what I'm interested in growing": "easily tweakable, but a starter for ten based on previous crops and manure and stuff as well" (R29). The result is a proposal and never a decision: nothing becomes a planting until the owner accepts it.
+
+**Where it starts.** "Draft my plan" is a button at the top of the Plan tab's Timeline whenever the coming season has free beds, an entry in the Plan tab's Add menu at any time, and the last step of first run (4.5). From October it offers next year as well as this one.
+
+**Step 1: what do you want to grow?** One screen, and no typing is needed.
+
+- Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew last year" and "Popular on allotments". Search finds anything else in the catalogue.
+- Each chosen crop takes a rough amount in one tap: A little, Some or A lot. The row then says what that means for this crop on this plot: "Some: about half a bed, 10 plants". Crops with a natural unit use it (courgettes: 1, 2 or 4 plants).
+- Two optional switches per crop: "Keep it coming" (succession sowings, offered only for crops that suit them) and a star for "must have", which is placed first when space is short.
+- A running line compares what is asked for with what there is: "About 31 m² wanted, 32 m² free across 9 beds". When the list is too long it reads "About 6 m² more than you have". Asking for too much is allowed, because the draft says what did not fit and why.
+- The list is kept for the season, so the owner can come back to it, and next year's list starts from this year's.
+
+**Step 2: the draft.** "Draft" answers at once, because it is worked out on the phone.
+
+- The map shows the proposal as it would stand at midsummer. Proposed crops are drawn in their beds as dashed drills with a dashed plate (5.2), and what is already there (overwintering crops, perennials) is drawn as normal. Spring, Summer and Autumn change the date that the map shows, so that follow-on crops can be seen. (The season scrubber of 3.3 comes later, and is not needed for this.)
+- Under the map come a summary line ("18 of 20 crops placed. 2 did not fit.") and one card per bed in map order. A card says what goes there and when ("Bed 4: early potatoes, Mar to Jul, then leeks, Jul to Feb") and shows its two strongest reasons as chips ("Manured in November", "No potatoes here for 3 years"). Cautions are worded and marked as cautions: "Thirsty crop near the apple tree: expect to water more".
+- Tapping a card, or a bed on the map, opens the placement sheet: every reason as a sentence, then the actions in the table below.
+- "Did not fit" lists the crops left over, each with the reason and one-tap ways out: "Halve the potatoes", "Follow the broad beans in July", "Grow in pots at home", "Leave it out".
+- Where the app knows too little, the draft says so and offers the fix: "No record of what grew in Beds 2, 3 and 5 before 2026, so rotation is not checked there. Add last year's crops (about a minute)."
+
+**Tweaking.** Every change redraws the draft at once and can be undone. Anything the owner moves or resizes stays where they put it.
+
+| Action | What it does |
+|---|---|
+| Move | Lists the other beds ranked for this crop, each with its consequence ("Bed 7: fine, but brassicas were here 2 years ago", "Bed 2: swaps with the onions"). Tapping one moves the crop. Dragging the crop to another bed on the map does the same. |
+| More or less | Steps the amount. Neighbours in the bed make room, or the crop moves to the next best bed that fits. |
+| Earlier or later | Shifts the dates within the crop's window and shows the knock-on for whatever follows in that bed. |
+| Remove | Takes the crop out of the draft. It stays on the list, marked "left out". |
+| Lock | Keeps a placement that the app chose exactly as it is. |
+| Redraft | Works everything else out again around what is locked or moved. |
+| Try another | Shows a different arrangement that scores nearly as well, keeping what is locked or moved. "Back to the first" returns. |
+
+**Accepting.** "Use this plan" turns the draft into planned plantings with their dates and jobs, in one step that a single Undo reverses. "Use for some beds" accepts only the beds that are ticked. Accepted plantings are ordinary plantings: they can be edited, moved and deleted like any other. The list stays, so the draft can be reopened later to fill what is left. What was accepted is marked "In your plan" on it and is not proposed again, unless its planting is deleted.
+
+**What it weighs.** Reasons are shown in this order:
+
+1. The season: whether the crop can be sown or planted on this plot in a window when the ground is free, from the frost dates.
+2. What grew there before: the family, the years since, and soil-borne problems that were logged.
+3. The bed's condition, from the ledger: hungry crops on manured or composted ground, roots away from fresh manure, brassicas after lime.
+4. Water: thirsty crops away from tree and hedge roots, and nearer the tap or butt where there is a choice.
+5. Sun and shelter: shade from the trees and the hedge, tall crops where they will not shade their neighbours, low crops in exposed beds.
+6. Keeping a family together, so that next year's rotation stays simple and one net or mesh covers the lot.
+7. Crops that follow each other well in the same bed.
+8. Seed that is already in the box.
+
+Every placement carries its reasons. A caution is always shown, never hidden behind a good score.
+
+**Limits, said plainly in the app.** It is a starter. It places crops in whole, half, third or quarter beds, it does not interplant, and it leaves perennials and anything already planted where they are.
 
 ## 5. Visual design: "Living Plot"
 

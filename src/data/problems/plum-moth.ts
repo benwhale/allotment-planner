@@ -9,7 +9,7 @@ export default {
   riskWindows: [['05-01', '08-31']],
   prevention: [
     'Hang a pheromone trap in early May.',
-    'Water nematodes onto the trunk and soil in September or October.',
+    'Spray nematodes on the trunk, the branches and the soil under them in September or October.',
   ],
   signs:
     'Pink caterpillars and brown droppings inside ripening plums. The first ones ripen early and fall.',

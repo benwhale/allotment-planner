@@ -67,7 +67,7 @@ export default {
     stageDays: [20, 30, 50, 10],
     rootDepthCm: 30,
     depletionP: 0.35,
-    criticalStages: ['hot days, but water in the morning'],
+    criticalStages: ['hot days, and always in the morning'],
   },
   feed: 'moderate',
   manure: 'ok',

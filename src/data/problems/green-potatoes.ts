@@ -12,6 +12,6 @@ export default {
   ],
   signs: 'Green patches on the skin, where the light has got to it.',
   whatToDo:
-    'Throw them away, because green potatoes can be poisonous. The rest of the crop is fine.',
+    'Throw them away, because green potatoes can be poisonous. Cover the rest, so that no more light gets to them.',
   sources: ['https://www.rhs.org.uk/vegetables/potatoes/grow-your-own'],
 } satisfies Problem;

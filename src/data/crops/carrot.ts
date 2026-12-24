@@ -41,7 +41,7 @@ export default {
     stageDays: [25, 35, 40, 20],
     rootDepthCm: 50,
     depletionP: 0.35,
-    criticalStages: ['until seedlings show', 'roots swelling'],
+    criticalStages: ['until the seedlings show', 'while the roots swell'],
   },
   feed: 'light',
   manure: 'avoid-fresh',

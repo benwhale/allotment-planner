@@ -59,7 +59,7 @@ export default {
     stageDays: [20, 30, 30, 10],
     rootDepthCm: 60,
     depletionP: 0.5,
-    criticalStages: ['roots swelling'],
+    criticalStages: ['while the roots swell'],
   },
   feed: 'moderate',
   manure: 'ok',
