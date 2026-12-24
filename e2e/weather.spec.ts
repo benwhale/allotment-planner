@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
-import { archiveReply, forecastReply } from '../src/test/weather';
+import { serveWeather, setLocation } from './helpers';
 
-// A page that a service worker controls would not show its requests to page.route.
+// Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
 
 /** Ten in the morning in Britain, in summer time. */
@@ -9,31 +9,17 @@ const NOW = Date.UTC(2026, 3, 20, 9);
 const HOUR_MS = 3_600_000;
 
 /** Rain on the day of the test, dry on the others. */
-async function serveWeather(page: Page) {
-  await page.route('https://api.open-meteo.com/**', (route) =>
-    route.fulfill({
-      json: forecastReply(route.request().url(), { today: '2026-04-20', summer: true }, (day) =>
-        day === 0 ? { rainMm: 6, rainProb: 90, code: 61 } : {},
-      ),
-    }),
+const serveRain = (page: Page) =>
+  serveWeather(page, '2026-04-20', (day) =>
+    day === 0 ? { rainMm: 6, rainProb: 90, code: 61 } : {},
   );
-  await page.route('https://archive-api.open-meteo.com/**', (route) =>
-    route.fulfill({ json: archiveReply(route.request().url()) }),
-  );
-}
-
-async function setLocation(page: Page) {
-  await page.getByRole('button', { name: 'Type coordinates' }).click();
-  await page.getByRole('textbox', { name: 'Latitude, longitude' }).fill('52.5, -1.9');
-  await page.getByRole('button', { name: 'Use these' }).click();
-}
 
 const card = (page: Page, name: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name }) });
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(NOW);
-  await serveWeather(page);
+  await serveRain(page);
   await page.goto('./#/settings');
 });
 
@@ -87,7 +73,7 @@ test('without a connection the last weather stays, and says how old it is', asyn
   await expect(frost).toContainText('the last frost came by 5 May.');
 
   await page.unrouteAll();
-  await serveWeather(page);
+  await serveRain(page);
   await weather.getByRole('button', { name: 'Refresh' }).click();
   await expect(weather).toContainText('Updated just now');
 });

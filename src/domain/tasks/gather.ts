@@ -1,0 +1,152 @@
+/** Every job on the plot: from the plantings, the soil, the trees and the user's own list. */
+import { conditionTasks } from '../condition';
+import { addDays } from '../dates';
+import { AIR_FROST_C, frostOutlook } from '../frost';
+import {
+  frostUnderCover,
+  type TaskContext,
+  tasksForPlanting,
+  tasksForTree,
+  withHarvests,
+} from '../schedule';
+import type {
+  Amendment,
+  Bed,
+  Cover,
+  Crop,
+  CustomTask,
+  FrostDates,
+  FrostSettings,
+  Harvest,
+  ISODate,
+  Planting,
+  Task,
+  Tree,
+  Variety,
+  WeatherDay,
+} from '../types';
+import { customJobs } from './custom';
+
+/** The library, with the user's own crops in it. `Catalogue` fits. */
+export interface CropLibrary {
+  crop: (cropId: string) => Crop | undefined;
+  variety: (cropId: string, varietyId: string | undefined) => Variety | undefined;
+}
+
+export interface PlotRecords {
+  beds: readonly Bed[];
+  plantings: readonly Planting[];
+  trees: readonly Tree[];
+  harvests: readonly Harvest[];
+  amendments: readonly Amendment[];
+  customTasks: readonly CustomTask[];
+}
+
+export interface PlotOutlook {
+  library: CropLibrary;
+  today: ISODate;
+  /** The plot's own dates, before any cover. */
+  frost: FrostDates;
+  frostSettings?: FrostSettings | undefined;
+  /** Without it nothing waits for the weather. */
+  weather?: readonly WeatherDay[] | undefined;
+  /** The hour now at the plot. */
+  hour?: number | undefined;
+}
+
+/** A planting with all that its dates depend on where it stands. */
+export interface Placed {
+  /** With its harvest log folded in. */
+  planting: Planting;
+  cover: Cover;
+  ctx: TaskContext;
+}
+
+/** Leaves out plantings whose crop is no longer in the library. */
+export function placePlantings(
+  { beds, plantings, harvests }: Pick<PlotRecords, 'beds' | 'plantings' | 'harvests'>,
+  { library, frost, ...outlook }: PlotOutlook,
+): Placed[] {
+  const coverOf = new Map(beds.map((bed) => [bed.id, bed.cover]));
+  const picked = latestPicking(harvests);
+  return plantings.flatMap((row) => {
+    const crop = library.crop(row.cropId);
+    if (!crop) return [];
+    const cover = coverOf.get(row.bedId ?? '') ?? 'open';
+    const ctx: TaskContext = {
+      ...outlook,
+      crop,
+      variety: library.variety(row.cropId, row.varietyId),
+      frost: frostUnderCover(frost, cover),
+      bed: { cover },
+      lastPicked: picked.get(row.id),
+    };
+    return [{ planting: withHarvests(row, harvests), cover, ctx }];
+  });
+}
+
+/** All of them, done or not and however far ahead. `agenda` picks what to show. */
+export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
+  const { beds, plantings, trees, harvests, amendments, customTasks } = records;
+  const { library, today } = outlook;
+  const planted = placePlantings(records, outlook).flatMap(({ planting, ctx }) =>
+    tasksForPlanting(planting, ctx),
+  );
+  const picked = latestPicking(harvests);
+  const ended = latestPicking(harvests.filter((h) => h.final));
+  const orchard = trees.flatMap((tree) => {
+    const crop = tree.cropId ? library.crop(tree.cropId) : undefined;
+    const log = { picked: picked.get(tree.id) ?? null, ended: ended.get(tree.id) ?? null };
+    return crop ? tasksForTree(tree, crop, today, log) : [];
+  });
+  const soil = conditionTasks({ beds, plantings, amendments, crops: library.crop }, today);
+  return [
+    ...onFrostyNights([...planted, ...orchard], outlook),
+    ...soil,
+    ...customJobs(customTasks, today),
+  ];
+}
+
+/**
+ * Jobs such as 'Protect blossom from frost' stand in the library for a whole season. They are worth
+ * a line only when a frost is coming, and then once for each frost: tonight, or tomorrow night.
+ * Without a forecast they stay as they are.
+ */
+function onFrostyNights(
+  tasks: readonly Task[],
+  { weather, today, hour, frostSettings }: PlotOutlook,
+): Task[] {
+  if (!weather?.some((day) => day.date > today)) return [...tasks];
+  const nights = frostOutlook(weather, today, {
+    ...(hour !== undefined && { hour }),
+    ...(frostSettings && { frost: frostSettings }),
+  }).filter((night) => night.date > today && night.date <= addDays(today, 2));
+  return tasks.flatMap((task) => {
+    const isYearly = task.kind === 'care' || task.kind === 'tree-care';
+    if (!isYearly || !/\bfrosty?\b/i.test(task.title)) return [task];
+    const { from, to } = task.window;
+    // Cold air has to reach a branch, while flowers near the ground are caught by a ground frost.
+    const night = nights.find(
+      ({ date, tMinC }) =>
+        date > from && date <= addDays(to, 1) && (!task.treeId || tMinC <= AIR_FROST_C),
+    );
+    if (!night) return [];
+    const evening = addDays(night.date, -1);
+    return {
+      ...task,
+      key: `${task.key}:${night.date}`,
+      window: { from: today, to: evening },
+      reasons: [...night.reasons, ...task.reasons],
+    };
+  });
+}
+
+/** The day of the latest harvest from each planting and each tree, by id. */
+export function latestPicking(harvests: readonly Harvest[]): Map<string, ISODate> {
+  const latest = new Map<string, ISODate>();
+  for (const { plantingId, treeId, date } of harvests) {
+    const id = plantingId ?? treeId ?? '';
+    if (date > (latest.get(id) ?? '')) latest.set(id, date);
+  }
+  return latest;
+}

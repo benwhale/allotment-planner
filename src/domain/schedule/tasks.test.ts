@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays } from '../dates';
+import { addDays, daysBetween } from '../dates';
 import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
 import {
   asPlanned,
@@ -17,7 +17,7 @@ import {
   tasksForTree,
   titleOf,
 } from '.';
-import { nextOccurrence, seasonAhead, type TaskContext } from './tasks';
+import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
   aDay,
@@ -237,7 +237,10 @@ describe('jobs for a planting', () => {
         { type: 'mesh' as const, why: 'Keeps leek moth off', fromStage: 'hardenOff' as const },
       ],
     };
-    const covers = tasksForPlanting(aPlanting(crop), { crop, frost, today: '2027-01-05' }).filter(
+    const planting = aPlanting(crop, {
+      actual: { hardenOff: '2027-05-22', plantOut: '2027-06-01' },
+    });
+    const covers = tasksForPlanting(planting, { crop, frost, today: '2027-06-01' }).filter(
       (t) => t.kind === 'protect',
     );
     expect(covers).toHaveLength(1);
@@ -245,16 +248,34 @@ describe('jobs for a planting', () => {
     expect(covers[0]?.window.from).toBe('2027-05-22'); // from the earlier of the two
   });
 
-  it('asks for mesh over leeks unless the bed has it', () => {
-    const planting = aPlanting(leek);
-    const ctx = { crop: leek, frost, today: '2027-01-05' };
-    const protect = tasksForPlanting(planting, ctx).find((t) => t.kind === 'protect');
-    expect(protect).toMatchObject({
+  it('asks for mesh over leeks once they are in, unless the bed has it', () => {
+    const protect = (actual: Planting['actual'], cover: 'open' | 'mesh' = 'open') =>
+      tasksForPlanting(aPlanting(leek, { actual }), {
+        crop: leek,
+        frost,
+        today: '2027-06-02',
+        bed: { cover },
+      }).find((t) => t.kind === 'protect');
+    expect(protect({ plantOut: '2027-06-01' })).toMatchObject({
       title: 'Cover the leeks with insect mesh',
-      window: { from: '2027-05-29' },
+      window: { from: '2027-06-01' },
     });
-    const covered = tasksForPlanting(planting, { ...ctx, bed: { cover: 'mesh' } });
-    expect(covered.some((t) => t.kind === 'protect')).toBe(false);
+    expect(protect({ plantOut: '2027-06-01' }, 'mesh')).toBeUndefined();
+    expect(protect({ sowIndoors: '2027-03-01' })).toBeUndefined();
+  });
+
+  it('says what to bring along to cover them with', () => {
+    const reasons = (stage: string, cover: 'open' | 'mesh' = 'open') =>
+      tasksForPlanting(aPlanting(leek), {
+        crop: leek,
+        frost,
+        today: '2027-01-05',
+        bed: { cover },
+      }).find((t) => t.key === `p1:${stage}`)?.reasons;
+    const mesh = { kind: 'text', text: 'Have insect mesh ready to cover them' };
+    expect(reasons('plantOut')).toContainEqual(mesh);
+    expect(reasons('plantOut', 'mesh')).not.toContainEqual(mesh);
+    expect(reasons('sowIndoors')).not.toContainEqual(mesh);
   });
 });
 
@@ -408,14 +429,20 @@ describe('harvest jobs', () => {
     );
 
   it('comes round again every few days while the crop lasts', () => {
-    expect(pick('2027-08-11')).toMatchObject({
-      key: 'p1:pick:2027-08-13',
-      window: { from: '2027-08-13' },
-    });
+    expect(pick('2027-08-11')?.window.from).toBe('2027-08-13');
     expect(pick('2027-08-11')?.action).toBeUndefined();
-    expect(pick('2027-08-20')?.key).toBe('p1:pick:2027-08-19');
-    expect(pick('2027-08-20', '2027-08-19')?.key).toBe('p1:pick:2027-08-22');
+    expect(pick('2027-08-20')?.window.from).toBe('2027-08-19');
+    expect(pick('2027-08-20', '2027-08-19')?.window.from).toBe('2027-08-22');
     expect(pick('2027-12-01')).toBeUndefined();
+  });
+
+  it('is the same job until something is picked, so that “not ready yet” lasts', () => {
+    const keys = ['2027-08-11', '2027-08-14', '2027-08-20'].map((today) => pick(today)?.key);
+    expect(new Set(keys)).toEqual(new Set(['p1:pick:2027-08-10']));
+    const next = pick('2027-08-20', '2027-08-19');
+    expect(next?.key).toBe('p1:pick:2027-08-19');
+    expect(next && lastPickedOf(next)).toBe('2027-08-19');
+    expect(lastPickedOf({ key: 'p1:firstHarvest' })).toBeUndefined();
   });
 
   it('asks whether the last of a lifted crop is out once its season is over', () => {
@@ -438,6 +465,29 @@ describe('harvest jobs', () => {
       ...logStage(logged, 'lastHarvest', '2028-05-01', leek).actual,
     };
     expect(at('2028-05-02', { ...logged, actual })).toEqual([]);
+  });
+
+  it('asks the same of one that nobody logged lifting', () => {
+    const plan = nextPlan(
+      { crop: leek, method: leek.methods[0] as CropMethod },
+      frost,
+      '2027-01-01',
+    );
+    const actual = { sowIndoors: '2027-03-01', plantOut: '2027-06-01' };
+    const harvest = (today: string) =>
+      tasksForPlanting(aPlanting(leek, { plan, actual }), { crop: leek, frost, today }).find(
+        (t) => t.kind === 'harvest',
+      );
+    expect(harvest('2027-12-01')).toMatchObject({
+      title: 'Lift leeks',
+      action: { stage: 'firstHarvest' },
+    });
+    const late = harvest('2028-06-20');
+    expect(late).toMatchObject({
+      title: 'Lift the last of the leeks',
+      action: { stage: 'lastHarvest' },
+    });
+    expect((late?.window.to ?? '') < '2028-06-20').toBe(true);
   });
 
   it('does not ask for garlic to be lifted again once it is up', () => {
@@ -628,6 +678,37 @@ describe('every year', () => {
     expect(jobs('2027-06-10', '2027-08-01')).toEqual([clear]);
   });
 
+  it('pulls rhubarb again some days after the last time, until the season ends', () => {
+    const old = aPlanting(rhubarb, { plan: {}, actual: { firstHarvest: '2025-04-20' } });
+    const pull = (today: string, lastPicked: string) =>
+      tasksForPlanting(old, { crop: rhubarb, frost, today, lastPicked }).find(
+        (t) => t.kind === 'harvest',
+      );
+    const every = daysBetween('2027-04-20', pull('2027-04-20', '2027-04-20')?.window.from ?? '');
+    expect(every).toBeGreaterThan(2);
+    const next = addDays('2027-04-20', every);
+    expect(pull('2027-04-22', '2027-04-20')).toMatchObject({
+      key: 'p1:pick:2027-04-20',
+      window: { from: next, to: '2027-07-15' },
+    });
+    // What was picked last year says nothing about this one.
+    expect(pull('2027-04-22', '2026-06-20')?.key).toBe('p1:harvest:2027-04-01');
+    expect(pull('2027-07-12', '2027-07-10')?.key).toBe('p1:harvest:2028-04-01');
+  });
+
+  it('leaves rhubarb alone until next spring once the last of it was pulled', () => {
+    const over = aPlanting(rhubarb, {
+      plan: {},
+      actual: { firstHarvest: '2025-04-20', lastHarvest: '2027-05-30' },
+    });
+    const pull = (today: string) =>
+      tasksForPlanting(over, { crop: rhubarb, frost, today, lastPicked: '2027-05-30' }).find(
+        (t) => t.kind === 'harvest',
+      );
+    expect(pull('2027-06-10')?.window.from).toBe('2028-04-01');
+    expect(pull('2028-04-02')?.window).toEqual({ from: '2028-04-01', to: '2028-07-15' });
+  });
+
   it('does not offer a harvest in the year a crown goes in', () => {
     const young = aPlanting(rhubarb, { actual: { plantOut: '2027-03-01' } }, 2026);
     const tasks = tasksForPlanting(young, { crop: rhubarb, frost, today: '2027-03-10' });
@@ -701,6 +782,17 @@ describe('every year', () => {
     ]);
     const young = tasksForTree({ ...tree, plantedYear: 2026 }, apple, '2026-12-23');
     expect(young.some((t) => t.kind === 'harvest')).toBe(false);
+  });
+
+  it('goes back to the apple tree every week or so, until the last of it is in', () => {
+    const pick = (today: string, log?: { picked?: string; ended?: string }) =>
+      tasksForTree({ id: 't1' }, apple, today, log).find((t) => t.kind === 'harvest')?.window.from;
+    expect(pick('2027-09-05')).toBe('2027-09-01');
+    const next = pick('2027-09-05', { picked: '2027-09-04' }) ?? '';
+    expect(next > '2027-09-05').toBe(true);
+    expect(pick(next, { picked: '2027-09-04' })).toBe(next);
+    expect(pick('2027-09-20', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
+    expect(pick('2028-09-02', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
   });
 
   it('knows a tree that takes two years and a quarter to crop', () => {

@@ -14,7 +14,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 
 | Tab | Job | Key content |
 |---|---|---|
-| **Today** | Operate | Weather strip, frost banner, "Needs water" card, jobs (overdue, today, this week), ready to harvest, suggestions |
+| **Today** | Operate | The day in a sentence, frost banner, weather, "Needs water", jobs (overdue, today, this week), ready to harvest, suggestions |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
 | **Plan** | Plan the year | Draft my plan, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
@@ -81,11 +81,17 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
 
 ## 4. Key flows
 
-### 4.1 Watering (two taps)
+### 4.1 The Today screen, and watering in two taps
 
-- Today → "Needs water" card lists thirsty beds as chips with litres or cans needed. Tap **Water all** or one bed's chip, and it is logged as a good soak. A toast offers "Undo" and "Change amount" (light, good soak, number of cans).
-- If rain is forecast: "Hold off: about 9 mm expected Thursday (80% likely)". Seedlings, new transplants and covered beds ignore the hold-off and are listed separately.
-- The same action is on the bed sheet and on long-press.
+Today opens with what the day comes to, in a sentence or two: "5 beds need water and 3 jobs are due. 3 more can wait and 2 crops are ready." A block for each thing follows. One with nothing to say is not there. Other features add blocks of their own (03 §3).
+
+- **Frost.** Only for a frost that would harm something that is out, and it says what: "Cover the courgettes in Bed 3 with fleece before dark." Tonight's is the full-width block in `--alert` above everything else. One that is further off, or one of last night to look at in the morning, is a plain notice. One button says that it has been dealt with.
+- **Weather.** What the day is like and how cold tonight gets on the plot. That is the same night, and the same figure, as in the frost warning. Until dawn, "tonight" is the night that is still going on. The week ahead is a tap away. When beds are thirsty, bars compare the rain of the last week with what sun and wind took and with the rain to come. On other days a sentence is enough. An old forecast says how old it is.
+- **Needs water.** The thirsty beds, driest first, each with the cans (or minutes) that it wants. A tick logs a good soak for one of them, and **Water all** for all that are left. The toast says how much that was and offers "Undo" and "Change amount" (light, good soak, number of cans). Once that is closed, the toast comes again with the amount as it is then, so that all of it can still be undone. Beds that the same rain matters to stand together under one sentence: "Rain is on its way, but young plants can’t wait for it." The beds that can wait come last: "Hold off: about 9 mm of rain is expected on Thu 14 May (80% likely)." Seedlings, new transplants and covered beds never hold off. The same action is on the bed sheet and on long-press.
+- **Jobs.** Overdue, for today, and coming up this week: about seven at first, with the others behind "Show more". The user's own jobs for later are there as well, because nothing else lists them. Each job says where, by when, and why in one sentence. A tick means "done today". A tap on the row opens the job: it was on another day, only some of the beds, show it again (tomorrow, on Saturday, in a week or in two), or not needed. A job that is still to come offers only the days after it starts. Pulling the row to the right is a shortcut for done, and to the left for the first of those days, which is mostly tomorrow. The same job in several beds, or for several trees, is one row. A few jobs have a question before they are done, such as what a bed was covered with. What cannot be ticked off yet has an hourglass in place of its box: a sowing that waits for warmer soil, a planting that waits for the last frost, and a crop that is not ready. Whoever did it all the same says so with a tap on the row. "Add a job" is for the user's own, once or every week, month or year.
+- **Ready to harvest.** The crops with their pictures, and first those that spoil soonest. A tap asks how much, with last time's amount chosen already, so a harvest is two taps. "That was the last of it" ends the crop, or for one that stays, its season. "Not ready yet" asks again in four days.
+
+What is ticked stays where it is for two seconds, so that nothing moves under a thumb that is about to tick the next one. A second tap takes a slip back. Everything that is saved can be undone from its toast. While something is being saved, the buttons that save it are off, so a quick second press does not write it down twice.
 
 ### 4.2 Adding a planting
 

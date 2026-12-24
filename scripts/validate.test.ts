@@ -275,6 +275,24 @@ describe('a run', () => {
     expect(p.git('worktree', 'list').split('\n')).toHaveLength(1);
   });
 
+  it('keeps what was on the page in both runs of the browser tests', async () => {
+    // As Playwright does, each empties the folder that it is given first.
+    const p = project({
+      e2e: `${browserReport('flaky')}
+            while [ "$1" != --output ]; do shift; done
+            rm -rf "$2"; mkdir -p "$2"; echo page > "$2/page.md"`,
+    });
+    const { printed } = await validate(p, '7');
+    const log = /What it printed is in (.*)/.exec(printed)?.[1] ?? '';
+    const kept = join(log, '../test-results');
+    expect(readdirSync(kept, { recursive: true }).toSorted()).toEqual([
+      'browser',
+      'browser/page.md',
+      'speed',
+      'speed/page.md',
+    ]);
+  });
+
   it('stops at the step that fails', async () => {
     const p = project({ check: 'exit 1' });
     await validate(p, '7');
