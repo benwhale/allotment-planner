@@ -11,6 +11,7 @@ import type { Cover, Crop, New, Planting } from '../types';
 import { frostWatch } from './frost-watch';
 import { placePlantings } from './gather';
 import { aBed, aRow, forecast, namesOf, outlook, records } from './test-plot';
+import { skyWords } from './weather-words';
 import { frostWords } from './words';
 
 const today = '2027-05-12';
@@ -129,11 +130,25 @@ describe('which night it warns of', () => {
     );
   });
 
+  it('means the same night by "tonight" as the weather does, at every hour', () => {
+    const minC = { [today]: 5, [tonight]: -1 };
+    for (let hour = 0; hour < 24; hour++) {
+      const title = watch([out], { minC, hour })?.title;
+      const night = skyWords(forecast(today, minC), { date: today, hour })?.night;
+      expect([title, night], `at ${hour}`).toEqual(
+        hour < 6
+          ? ['Frost on the night of Wed 12 May', 'Down to about 5 °C tonight.']
+          : ['Frost tonight', 'Down to about −1 °C tonight.'],
+      );
+    }
+  });
+
   it('still warns in the small hours, and after dawn says what to look at', () => {
     const cold = { minC: { [today]: -1 } };
     expect(watch([out], { ...cold, hour: 2 })).toMatchObject({
       when: 'tonight',
       title: 'Frost tonight',
+      text: 'Down to about −1 °C. Cover the outdoor tomatoes in Bed 1 with fleece.',
     });
     expect(watch([out], { ...cold, hour: 7 })).toMatchObject({
       when: 'last-night',

@@ -28,49 +28,46 @@ export function WaterCard() {
 
   const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
 
+  /** Says what was poured. Returns the way back. */
+  const sayPoured = (round: Round) =>
+    say(round.said, round.steps, {
+      detail: () => pouredWords(round.events, plot.defaults),
+      otherAction: { label: 'Change amount', run: () => setChanging(round) },
+      onUndone: ticks.letGo,
+    });
+
   const water = (...beds: AdvisedBedWater[]) => {
     const [first] = beds;
     if (!first) return;
     const said = `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`;
-    let round: Round = { said, events: [], steps: [] };
-    const saving = save(
-      said,
-      async () => {
-        const options = { date: today, defaults: plot.defaults };
-        const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
-        round = { said, events: result, steps: historyId === null ? [] : [historyId] };
-        return historyId;
-      },
-      {
-        detail: () => pouredWords(round.events, plot.defaults),
-        otherAction: { label: 'Change amount', run: () => setChanging(round) },
-        onUndone: ticks.letGo,
-      },
-    );
-    const takeBack = async (bedId: string) => {
-      const undo = await saving;
-      const event = round.events.find((e) => e.bedId === bedId);
-      if (beds.length === 1 || !event) return undo();
-      // All of them, but not this one.
-      await save(`Not watered: ${nameOf(bedId)}`, async (label) => {
-        const { historyId } = await repo.remove('wateringEvents', event.id, label);
-        return historyId;
+    const pour = async () => {
+      const options = { date: today, defaults: plot.defaults };
+      const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
+      const undo = sayPoured({
+        said,
+        events: result,
+        steps: historyId === null ? [] : [historyId],
       });
+      return async (bedId: string) => {
+        const event = result.find((e) => e.bedId === bedId);
+        if (beds.length === 1 || !event) return undo();
+        // All of them, but not this one.
+        await save(`Not watered: ${nameOf(bedId)}`, async (label) => {
+          const { historyId } = await repo.remove('wateringEvents', event.id, label);
+          return historyId;
+        });
+      };
     };
     ticks.tick(
       beds.map((bed) => bed.bedId),
-      saving.then(() => takeBack),
+      pour(),
     );
   };
 
-  /** Says it again with the amount that it is now, so that it can still be undone. */
-  const onAmountClose = (round: Round, isChanged: boolean) => {
+  /** Its message went when the dialog opened, and the way back with it. So it is said again. */
+  const onAmountClose = async (latest: Promise<Round>) => {
     setChanging(null);
-    if (!isChanged) return;
-    say(round.said, round.steps, {
-      detail: () => pouredWords(round.events, plot.defaults),
-      otherAction: { label: 'Change amount', run: () => setChanging(round) },
-    });
+    sayPoured(await latest);
   };
 
   const rest = thirsty.filter((bed) => !ticks.isTicked(bed.bedId));
@@ -136,7 +133,9 @@ export function WaterCard() {
           )}
         </Card>
       )}
-      {changing && <AmountDialog round={changing} onClose={onAmountClose} />}
+      {changing && (
+        <AmountDialog round={changing} onClose={(latest) => void onAmountClose(latest)} />
+      )}
     </>
   );
 }

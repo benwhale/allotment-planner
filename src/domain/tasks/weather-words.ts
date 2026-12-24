@@ -11,7 +11,7 @@ import {
   type PlotTime,
   type RainAhead,
 } from '../weather';
-import { DAWN_HOUR } from './frost-watch';
+import { endOfTonight } from './frost-watch';
 
 /** From this hour on, the day that matters is tomorrow. */
 const EVENING_HOUR = 18;
@@ -35,16 +35,15 @@ export interface SkyWords {
 /** Null when there is no weather for the day. The night is as cold as the frost warning says. */
 export function skyWords(
   days: readonly WeatherDay[],
-  { date: today, hour }: PlotTime,
+  now: PlotTime,
   frost?: FrostSettings,
 ): SkyWords | null {
-  const tomorrow = addDays(today, 1);
-  const isEvening = hour >= EVENING_HOUR;
+  const isEvening = now.hour >= EVENING_HOUR;
   const on = (date: ISODate) => days.find((day) => day.date === date);
-  const day = on(isEvening ? tomorrow : today);
+  const day = on(isEvening ? addDays(now.date, 1) : now.date);
   if (!day) return null;
   const conditions = conditionsOf(day);
-  const night = on(hour < DAWN_HOUR ? today : tomorrow);
+  const night = on(endOfTonight(now));
   return {
     conditions,
     day: `${conditionLabels[conditions]}${isEvening ? ' tomorrow' : ''}, up to ${degrees(day.tMaxC)}`,

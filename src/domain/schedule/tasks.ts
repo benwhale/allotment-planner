@@ -74,9 +74,9 @@ const daysBetweenPickings = (crop: Crop): number =>
   crop.harvest.pickEveryDays ?? (isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style]);
 
 /**
- * A job to pick again has the day of the last picking in its key. Each picking makes a new job, so
- * ticking one off does not silence the rest of the season. Until then the key stays as it is while
- * the dates move on, so that "not ready yet" lasts.
+ * A job to pick again has the day of the last picking in its key, so each picking makes a new job.
+ * Until then the key stays as it is while the dates move on, and "not ready yet" lasts. For the same
+ * reason such a job is never to be marked as done: that would silence it until the next picking.
  */
 const againKey = (id: string, picked: ISODate): string => `${id}:pick:${picked}`;
 

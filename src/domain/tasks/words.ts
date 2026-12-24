@@ -257,13 +257,15 @@ export function frostWords(
   const inPots = plants.filter((p) => p.isHardeningOff);
   const inBeds = plants.filter((p) => !p.isHardeningOff);
   const isAutumn = monthOf(night.date) >= 8;
+  // In the small hours it is dark already.
+  const beforeDark = night.date === today ? '' : ' before dark';
   const advice: string[] = [];
   if (inBeds.length > 0) {
     const them = plantsList(inBeds, names);
     if (when === 'last-night') advice.push(`Check ${them}.`);
     else if (when === 'later') advice.push(`Have fleece ready for ${them}.`);
-    else if (isAutumn) advice.push(`Pick what is ripe before dark, and cover ${them}.`);
-    else advice.push(`Cover ${them} with fleece before dark.`);
+    else if (isAutumn) advice.push(`Pick what is ripe${beforeDark}, and cover ${them}.`);
+    else advice.push(`Cover ${them} with fleece${beforeDark}.`);
   }
   if (inPots.length > 0) {
     const them = plantsList(inPots, names);

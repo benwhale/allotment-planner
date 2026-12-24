@@ -1,4 +1,4 @@
-import { frostWords } from '@/domain/tasks';
+import { type FrostWatch, frostWords } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { FrostIcon } from '@/ui/icons';
 import { Notice } from '@/ui/Notice';
@@ -7,11 +7,17 @@ import { save } from './save';
 import { useSaving } from './use-saving';
 import { settle } from './writes';
 
-/** The frost that would harm something on the plot. Only one for the coming night is urgent. */
+/** The frost that would harm something on the plot. */
 export function FrostCard() {
-  const { frost, names, records, today } = useDay();
-  const [isSaving, saveOnce] = useSaving();
-  if (!frost) return null;
+  const { frost } = useDay();
+  // Each warning has a button of its own, which stays off once it was pressed.
+  return frost && <Warning key={frost.key} frost={frost} />;
+}
+
+/** Only a frost tonight is urgent. */
+function Warning({ frost }: { frost: FrostWatch }) {
+  const { names, records, today } = useDay();
+  const [isSaving, saveOnce, letAgain] = useSaving();
   const { title, text } = frostWords(frost, names, today);
   const dealtWith = {
     tonight: frost.plants.every((plant) => plant.isHardeningOff)
@@ -21,9 +27,11 @@ export function FrostCard() {
     'last-night': 'I’ve checked',
   }[frost.when];
   const onDone = () =>
-    saveOnce(async () => {
-      await save(`${title}: dealt with`, (label) => settle(label, frost.key, today, records));
-    });
+    saveOnce(() =>
+      save(`${title}: dealt with`, (label) => settle(label, frost.key, today, records), {
+        onUndone: letAgain,
+      }),
+    );
   return (
     <Notice
       icon={FrostIcon}

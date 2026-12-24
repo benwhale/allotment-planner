@@ -104,9 +104,10 @@ function JobRow({
   const { today, names } = useDay();
   const title = jobTitle(job, names);
   const words = jobWords(job, today, names);
-  // There is nothing to tick off while the weather says to wait, or before a crop is ready.
-  const [{ kind, window }] = job.tasks;
-  const isWaiting = kind === 'wait' || (kind === 'harvest' && window.from > today);
+  // There is nothing to tick off while the weather says to wait, or before a crop is ready. That is
+  // the day in the job, which is later than the one in its task when it was put off.
+  const [{ kind }] = job.tasks;
+  const isWaiting = kind === 'wait' || (kind === 'harvest' && job.window.from > today);
   return (
     <ListRow
       lead={

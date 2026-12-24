@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { WateringEvent } from '@/domain/types';
 import { aboutLitres, type WateringChoice } from '@/domain/water';
 import { changeWatering } from '@/services/water';
@@ -21,30 +21,34 @@ export function AmountDialog({
   onClose,
 }: {
   round: Round;
-  onClose: (round: Round, isChanged: boolean) => void;
+  /** Gets the round as it is once the last change has been saved. */
+  onClose: (round: Promise<Round>) => void;
 }) {
   const { plot, records, names } = useDay();
-  const [round, setRound] = useState(before);
-  const { events } = round;
+  const [{ events }, setRound] = useState(before);
   const [first] = events;
   const litres = events.reduce((sum, event) => sum + event.litres, 0);
 
-  const change = async (choice: WateringChoice) => {
-    const known = events.flatMap((event) => {
-      const bed = records.beds.find(({ id }) => id === event.bedId);
-      return bed ? [{ event, bed }] : [];
+  // One after the other: a good soak takes longer to work out than a number of cans.
+  const latest = useRef(Promise.resolve(before));
+  const change = (choice: WateringChoice) => {
+    const known = latest.current;
+    const saving = known.then(async (round): Promise<Round> => {
+      const poured = round.events.flatMap((event) => {
+        const bed = records.beds.find(({ id }) => id === event.bedId);
+        return bed ? [{ event, bed }] : [];
+      });
+      const { result, historyId } = await changeWatering(poured, choice, plot.defaults);
+      const steps = historyId === null ? round.steps : [...round.steps, historyId];
+      return { ...round, events: result, steps };
     });
-    const { result, historyId } = await changeWatering(known, choice, plot.defaults);
-    setRound((was) => ({
-      ...was,
-      events: result,
-      steps: historyId === null ? was.steps : [...was.steps, historyId],
-    }));
+    latest.current = saving.catch(() => known);
+    void saving.then(setRound);
   };
   return (
     <Dialog
       open
-      onClose={() => onClose(round, round.steps.length > before.steps.length)}
+      onClose={() => onClose(latest.current)}
       title={
         events.length === 1 && first
           ? `How much did ${names.bed(first.bedId) ?? 'it'} get?`
@@ -52,11 +56,7 @@ export function AmountDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <WaterAmount
-          value={first}
-          defaults={plot.defaults}
-          onChange={(choice) => void change(choice)}
-        />
+        <WaterAmount value={first} defaults={plot.defaults} onChange={change} />
         <p role="status">
           That is {aboutLitres(litres)}
           {events.length > 1 && ' in all'}.

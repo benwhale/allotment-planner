@@ -12,6 +12,7 @@ import {
 } from '../schedule';
 import { isPlantedDormant } from '../schedule/crop';
 import type { Crop, ISODate } from '../types';
+import type { PlotTime } from '../weather';
 import type { Placed, PlotOutlook } from './gather';
 
 export interface PlantAtRisk {
@@ -37,12 +38,16 @@ const KEYS: Record<FrostWatch['when'], string> = {
   'last-night': 'alert:frost-after',
 };
 
-/** A frost is at its worst about dawn. Before this hour it is still tonight. */
-export const DAWN_HOUR = 6;
+/** A frost is at its worst about dawn. */
+const DAWN_HOUR = 6;
 /** Seedlings are up in about a week, for a crop that does not say. */
 const UP_DAYS = 7;
 /** Tender crops go on for as long as the weather lets them, which may be longer than planned. */
 const LINGERS_DAYS = 28;
+
+/** The morning on which tonight ends. Until dawn it is still the night that began yesterday. */
+export const endOfTonight = ({ date, hour }: PlotTime): ISODate =>
+  hour < DAWN_HOUR ? date : addDays(date, 1);
 
 /** Null when no frost is forecast, or none that would harm what is out. */
 export function frostWatch(
@@ -54,12 +59,11 @@ export function frostWatch(
     hour,
     ...(frostSettings && { frost: frostSettings }),
   });
+  const tonight = endOfTonight({ date: today, hour });
   const watches = nights.flatMap((night): FrostWatch[] => {
     const plants = plantings.flatMap((placed) => atRisk(placed, night) ?? []);
     if (plants.length === 0) return [];
-    const isOver = night.date === today && hour >= DAWN_HOUR;
-    const isNext = night.date <= addDays(today, 1);
-    const when = isOver ? 'last-night' : isNext ? 'tonight' : 'later';
+    const when = night.date < tonight ? 'last-night' : night.date > tonight ? 'later' : 'tonight';
     return [{ key: `${KEYS[when]}:${night.date}`, night, plants, when }];
   });
   return watches.find(({ when }) => when === 'tonight') ?? watches[0] ?? null;
