@@ -1,10 +1,10 @@
 /** What a crop needs, in plain sentences. For dates see `ways.ts`. */
-import { onYear } from '@/domain/dates';
 import { formatRange } from '@/domain/reasons';
 import { countsAs, cropsOf, rotationGroups, rotationRules } from '@/domain/rotation';
 import { cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
 import type { Crop, CropMethod, MonthDay, RotationGroup, StageKey, Variety } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
+import { yearlyWindow } from './months';
 
 /** What to know in a few words, and what goes with it. */
 export interface Fact {
@@ -13,6 +13,8 @@ export interface Fact {
 }
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** The same the other way round, to go on in the middle of a sentence. */
+export const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** 'garlic, broad beans or leeks'. A comma sets apart what has an 'and' of its own. */
 export function listOf(words: readonly string[], joint: 'and' | 'or'): string {
@@ -296,17 +298,14 @@ export function resistWords(
 ): string {
   const names = resistances.flatMap((id) => {
     const name = nameOf(id);
-    return name ? [name.charAt(0).toLowerCase() + name.slice(1)] : [];
+    return name ? [small(name)] : [];
   });
   return names.length > 0 ? `Resists ${listOf(names, 'and')}.` : '';
 }
 
 /** Dates that come round every year: 'mid Aug to late Sep' */
-export const seasonWords = ([from, to]: readonly [MonthDay, MonthDay]): string =>
-  formatRange(
-    { from: onYear(from, 2026), to: onYear(to, from <= to ? 2026 : 2027) },
-    { about: true },
-  );
+export const seasonWords = (dates: readonly [MonthDay, MonthDay]): string =>
+  formatRange(yearlyWindow(dates, 2026), { about: true });
 
 /** 'Its seed keeps for about 2 to 3 years.' */
 export const seedLifeWords = ([short, typical]: readonly [number, number]): string =>

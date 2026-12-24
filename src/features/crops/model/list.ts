@@ -78,14 +78,18 @@ export function cropGroups(
 
 const filled = (groups: Group[]) => groups.filter(({ entries }) => entries.length > 0);
 
-/** What closes first comes first, and then what opens first. */
+/** What closes first comes first, by the day that its row names, and then what opens first. */
 function startingSoon(all: readonly Entry[], today: ISODate): Group[] {
-  const by = (end: 'from' | 'to') => (a: Entry, b: Entry) =>
-    a.start.window[end].localeCompare(b.start.window[end]);
+  const by = (dateOf: (start: Start) => ISODate) => (a: Entry, b: Entry) =>
+    dateOf(a.start).localeCompare(dateOf(b.start));
+  const closing = ({ bestUntil, window }: Start) => (bestUntil < today ? window.to : bestUntil);
   const isSoon = ({ start }: Entry) =>
     !start.isOpen && daysBetween(today, start.window.from) <= SOON_DAYS;
   return [
-    { title: 'Start now', entries: all.filter(({ start }) => start.isOpen).sort(by('to')) },
-    { title: 'In the next four weeks', entries: all.filter(isSoon).sort(by('from')) },
+    { title: 'Start now', entries: all.filter(({ start }) => start.isOpen).sort(by(closing)) },
+    {
+      title: 'In the next four weeks',
+      entries: all.filter(isSoon).sort(by(({ window }) => window.from)),
+    },
   ];
 }

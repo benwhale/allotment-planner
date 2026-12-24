@@ -1,4 +1,6 @@
 /** The addresses of the crop screens, and the way from them to a bed. */
+import { useNavigate } from 'react-router';
+
 const within = (path: string, params: Record<string, string | undefined>) => {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
@@ -32,3 +34,14 @@ export const pathToPlant = (bedId: string, cropId: string, varietyId?: string) =
     crop: cropId,
     variety: varietyId,
   });
+
+/** Goes back past pages about something that is gone. Where there are none before them, to `instead`. */
+export function useLeave() {
+  const navigate = useNavigate();
+  return (pages: number, instead: string) => {
+    // The router numbers the pages that it has shown, from 0.
+    const { idx = 0 } = (window.history.state ?? {}) as { idx?: number };
+    if (idx >= pages) navigate(-pages);
+    else navigate(instead, { replace: true });
+  };
+}

@@ -27,12 +27,20 @@ import {
   roomFact,
   rotationWords,
   seedLifeWords,
+  small,
   soilFact,
   successionWords,
   varietyWords,
   waterFact,
 } from '../model/words';
-import { CROPS, type CropDialog, pathToCrop, pathToEditCrop, pathToProblem } from '../paths';
+import {
+  CROPS,
+  type CropDialog,
+  pathToCrop,
+  pathToEditCrop,
+  pathToProblem,
+  useLeave,
+} from '../paths';
 import { BedChooser } from './BedChooser';
 import { CropTile } from './CropTile';
 import { OwnVarietyDialog } from './OwnVarietyDialog';
@@ -70,6 +78,7 @@ const ON_PAGE = { isOnPage: true };
 function Page({ library, crop }: { library: Library; crop: Crop }) {
   const { frost, today } = library;
   const navigate = useNavigate();
+  const leave = useLeave();
   const [params] = useSearchParams();
   const { isOnPage } = (useLocation().state ?? {}) as { isOnPage?: boolean };
   const ways = useMemo(() => waysToGrow({ crop }, frost, today), [crop, frost, today]);
@@ -107,7 +116,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
       {others.length > 0 && (
         <div>
           {others.map((way) => (
-            <Section key={way.method.id} title={`Or: ${way.method.label.toLowerCase()}`}>
+            <Section key={way.method.id} title={`Or: ${small(way.method.label)}`}>
               <WayPart way={way} today={today} />
             </Section>
           ))}
@@ -130,7 +139,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
           crop={crop}
           row={ownRow}
           onSaved={close}
-          onDeleted={() => navigate(pathToCrop(crop.id), { replace: true })}
+          onDeleted={() => leave(isOnPage ? 2 : 1, pathToCrop(crop.id))}
           onClose={close}
         />
       ) : (

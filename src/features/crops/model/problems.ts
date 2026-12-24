@@ -1,11 +1,11 @@
 /** What a problem does, when and to what: for its row under a crop, and for its own page. */
 import { affectsCrop, type CropProblem } from '@/data/problems';
-import { monthOf, onYear, yearOf } from '@/domain/dates';
+import { monthOf, yearOf } from '@/domain/dates';
 import { soilDiseases } from '@/domain/rotation';
 import type { Bed, Crop, ISODate, Problem } from '@/domain/types';
 import type { YearBar } from '@/ui/YearChart';
 import { type Records, rotationContext } from './beds';
-import { datesOf, MONTHS, monthWords, spellsOf } from './months';
+import { datesOf, MONTHS, monthWords, spellsOf, yearlyWindow } from './months';
 import { capital, seasonWords } from './words';
 
 const HARM: Record<CropProblem['severity'], string> = {
@@ -26,10 +26,7 @@ export const KINDS: Record<Problem['kind'], string> = {
 
 /** When it is about, and when to keep it off, over the year. */
 export function problemBars({ activeMonths, riskWindows }: Problem, today: ISODate): YearBar[] {
-  const inYear = ([from, to]: readonly [string, string]) => {
-    const year = yearOf(today);
-    return { from: onYear(from, year), to: onYear(to, from <= to ? year : year + 1) };
-  };
+  const inYear = (dates: readonly [string, string]) => yearlyWindow(dates, yearOf(today));
   const about: YearBar = {
     label: 'Look out for it',
     when: monthWords(activeMonths),

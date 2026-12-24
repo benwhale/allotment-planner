@@ -1,5 +1,5 @@
 /** Months as they are printed on the back of a seed packet, and as dates. */
-import { addDays, daysBetween, monthOf } from '@/domain/dates';
+import { addDays, daysBetween, monthOf, onYear } from '@/domain/dates';
 import type { DateWindow, MonthDay } from '@/domain/types';
 
 export const MONTHS =
@@ -30,13 +30,21 @@ export const datesOf = ([first, last]: readonly [number, number]): [MonthDay, Mo
   `${two(last)}-${two(DAYS[last - 1] ?? 28)}`,
 ];
 
+/** Dates that come round every year, as those that open in one year. They may run over new year. */
+export const yearlyWindow = (
+  [from, to]: readonly [MonthDay, MonthDay],
+  year: number,
+): DateWindow => ({ from: onYear(from, year), to: onYear(to, from <= to ? year : year + 1) });
+
 /** So few days at either end of a window do not make it that month's. */
 const FEW_DAYS = 6;
 /** What runs for this long leaves no month out. */
 const ALL_YEAR_DAYS = 350;
 
-/** The months that a packet would print for a window. */
-export function monthsIn({ from, to }: DateWindow): number[] {
+/** The months that a packet would print for a window, if there is one. */
+export function monthsIn(window: DateWindow | undefined): number[] {
+  if (!window) return [];
+  const { from, to } = window;
   const length = daysBetween(from, to);
   if (length >= ALL_YEAR_DAYS) return MONTHS.map((_, i) => i + 1);
   const margin = Math.min(FEW_DAYS, Math.floor(length / 2));
@@ -48,15 +56,23 @@ export function monthsIn({ from, to }: DateWindow): number[] {
 
 /** The same for dates that come round every year, such as a harvest season. */
 export const monthsOf = ([from, to]: readonly [MonthDay, MonthDay]): number[] =>
-  monthsIn({ from: `2026-${from}`, to: `${from <= to ? 2026 : 2027}-${to}` });
+  monthsIn(yearlyWindow([from, to], 2026));
+
+const nameOf = (month: number) => MONTHS[month - 1] ?? '';
+
+/** 'May', 'March to April', 'all year' */
+export function spellWords([first, last]: readonly [number, number]): string {
+  if (after(last) === first) return 'all year';
+  return first === last ? nameOf(first) : `${nameOf(first)} to ${nameOf(last)}`;
+}
+
+/** 'in May', 'from March to April', 'all year' */
+export function inMonths(spell: readonly [number, number]): string {
+  const words = spellWords(spell);
+  if (words === 'all year') return words;
+  return spell[0] === spell[1] ? `in ${words}` : `from ${words}`;
+}
 
 /** 'June to September', 'March, and August to September', 'all year' */
-export function monthWords(months: readonly number[]): string {
-  const spells = spellsOf(months);
-  if (new Set(months).size === 12) return 'all year';
-  return spells
-    .map(([first, last]) =>
-      first === last ? MONTHS[first - 1] : `${MONTHS[first - 1]} to ${MONTHS[last - 1]}`,
-    )
-    .join(', and ');
-}
+export const monthWords = (months: readonly number[]): string =>
+  spellsOf(months).map(spellWords).join(', and ');

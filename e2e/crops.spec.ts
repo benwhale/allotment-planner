@@ -148,6 +148,45 @@ test('a crop of the user’s own works like any other', async ({ page }) => {
   await expect(page.getByText('It has to stay while it is planted')).toBeVisible();
 });
 
+test('a crop of the user’s own can be changed and deleted', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/plan/crops');
+  await press(page, 'Add your own crop');
+  await press(page, /^Tomato, outdoor/);
+  await page.getByLabel('Name').fill('tomatillo');
+  await press(page, 'Save');
+  await expect(heading(page, 'Tomatillo')).toBeVisible();
+
+  // Months that do not add up are not saved, and the rest are kept as they are typed.
+  await press(page, 'Change or delete it');
+  const planting = months(page, 'Plant out');
+  await expect(planting).toContainText('May');
+  await planting.getByRole('button', { name: 'May' }).click();
+  await planting.getByRole('button', { name: 'March' }).click();
+  await press(page, 'Save');
+  await expect(planting.getByRole('alert')).toHaveText(
+    'It is sown from March to April, so planting out has to last as long.',
+  );
+  await planting.getByRole('button', { name: 'March' }).click();
+  await planting.getByRole('button', { name: 'June' }).click();
+  await page.getByLabel('Name').fill('Ground cherry');
+  await press(page, 'Save');
+  await expect(heading(page, 'Ground cherry')).toBeVisible();
+  await expect(page.getByText('early Jun to late Jun')).toBeVisible();
+
+  // Deleting it leads back to the list, and Undo brings it back.
+  await press(page, 'Change or delete it');
+  await press(page, /^Delete /);
+  await expect(page.getByText('Ground cherry deleted')).toBeVisible();
+  await expect(page).toHaveURL(/#\/plan\/crops$/);
+  await expect(page.getByText('Yours', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.getByText('Yours', { exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Yours' }).getByRole('button')).toHaveText([
+    /^Ground cherry/,
+  ]);
+});
+
 test('a variety of the user’s own can be changed, deleted and planted', async ({ page }) => {
   await goToDate(page, '2027-03-01');
   await page.goto('./#/crops/leek');

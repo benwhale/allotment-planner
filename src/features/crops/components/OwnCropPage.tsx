@@ -11,8 +11,9 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SearchField, SelectField, Stepper, TextField } from '@/ui/Fields';
 import { type Library, useIsInUse, useLibrary, useOwnCrop, useOwnVarieties } from '../data';
-import { cropFrom, faultsOf, idFor, type Packet, packetOf } from '../model/own';
-import { CROPS, pathToCrop, pathToNewCrop } from '../paths';
+import { cropFrom, idFor } from '../model/own';
+import { faultsOf, isRaised, isSeedbed, type Packet, packetOf } from '../model/packet';
+import { CROPS, pathToCrop, pathToNewCrop, useLeave } from '../paths';
 import { deleteCrop, saveCrop } from '../writes';
 import { CropTile } from './CropTile';
 import { InUse } from './InUse';
@@ -88,7 +89,8 @@ function PacketForm({
     return row ? given : { ...given, name, notes: '' };
   });
   const [isTried, setTried] = useState(false);
-  const faults = isTried ? faultsOf(packet) : {};
+  const [isSaving, setSaving] = useState(false);
+  const faults = isTried ? faultsOf(packet, like) : {};
   const set = (change: Partial<Packet>) => setPacket((before) => ({ ...before, ...change }));
 
   const form = useRef<HTMLDivElement>(null);
@@ -99,10 +101,12 @@ function PacketForm({
     );
   };
   const save = async () => {
-    if (Object.keys(faultsOf(packet)).length > 0) return showFault();
+    if (Object.keys(faultsOf(packet, like)).length > 0) return showFault();
+    setSaving(true);
     const id = row?.crop.id ?? idFor(packet.name, (taken) => catalogue.crop(taken) !== undefined);
-    const crop = cropFrom(packet, like, id);
-    if (!(await saved(`${crop.name} ${row ? 'changed' : 'added'}`, saveCrop(crop, row)))) return;
+    const crop = cropFrom(packet, like, id, frost);
+    const title = `${crop.name} ${row ? 'changed' : 'added'}`;
+    if (!(await saved(title, saveCrop(crop, row)))) return setSaving(false);
     if (row && state?.isOnPage) navigate(-1);
     else navigate(pathToCrop(id), { replace: true });
   };
@@ -135,8 +139,8 @@ function PacketForm({
         {...(faults.name && { error: faults.name })}
       />
       {months('indoors', 'Sow indoors')}
-      {months('outdoors', 'Sow outdoors')}
-      {months('planting', packet.indoors.length > 0 ? 'Plant out' : 'Plant')}
+      {months('outdoors', isSeedbed(like) ? 'Sow in a seedbed' : 'Sow outdoors')}
+      {months('planting', isRaised(packet, like) ? 'Plant out' : 'Plant')}
       {months('picking', like.category === 'green-manure' ? 'Dig in' : harvestWords(like).verb)}
       <Stepper
         label="Between plants"
@@ -166,7 +170,9 @@ function PacketForm({
         value={packet.notes}
         onChange={(e) => set({ notes: e.target.value })}
       />
-      <Button onClick={() => void save()}>Save</Button>
+      <Button disabled={isSaving} onClick={() => void save()}>
+        Save
+      </Button>
     </div>
   );
 }
@@ -200,21 +206,24 @@ export function EditCropPage() {
 }
 
 function Removal({ row }: { row: CustomCrop }) {
-  const navigate = useNavigate();
+  const leave = useLeave();
+  const { state } = useLocation();
+  const [isDeleting, setDeleting] = useState(false);
   const isInUse = useIsInUse(row.crop.id);
   const varieties = useOwnVarieties(row.crop.id);
   const { name } = row.crop;
   const remove = async () => {
+    setDeleting(true);
     if (await saved(`${name} deleted`, deleteCrop(row, varieties ?? []))) {
-      navigate(CROPS, { replace: true });
-    }
+      leave(state?.isOnPage ? 2 : 1, CROPS);
+    } else setDeleting(false);
   };
   return (
     <Card title="Delete it">
       {isInUse ? (
         <InUse />
       ) : (
-        <Button variant="destructive" onClick={() => void remove()}>
+        <Button variant="destructive" disabled={isDeleting} onClick={() => void remove()}>
           Delete {cropNoun(row.crop)}
         </Button>
       )}

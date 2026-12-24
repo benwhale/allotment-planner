@@ -7,7 +7,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Stepper, TextField } from '@/ui/Fields';
 import { More } from '@/ui/More';
 import { useIsInUse } from '../data';
-import { goesBySeason, idFor, varietyFrom, varietyPacketOf } from '../model/own';
+import { goesBySeason, idFor, varietyFaultsOf, varietyFrom, varietyPacketOf } from '../model/own';
 import { deleteVariety, saveVariety } from '../writes';
 import { InUse } from './InUse';
 import { MonthsField } from './MonthsField';
@@ -28,20 +28,26 @@ export function OwnVarietyDialog({
 }) {
   const [packet, setPacket] = useState(() => varietyPacketOf(row?.variety));
   const [isTried, setTried] = useState(false);
+  const [isSaving, setSaving] = useState(false);
   const set = (change: Partial<typeof packet>) => setPacket((before) => ({ ...before, ...change }));
   const { verb, doing } = harvestWords(crop);
   const isInUse = useIsInUse(crop.id, row?.variety.id);
 
+  const faults = isTried ? varietyFaultsOf(packet, crop) : {};
   const save = async () => {
-    if (!packet.name.trim()) return setTried(true);
+    if (Object.keys(varietyFaultsOf(packet, crop)).length > 0) return setTried(true);
+    setSaving(true);
     const isTaken = (id: string) => crop.varieties.some((variety) => variety.id === id);
     const id = row?.variety.id ?? idFor(packet.name, isTaken);
     const variety = varietyFrom(packet, crop, id);
     const title = `${variety.name} ${row ? 'changed' : 'added'}`;
     if (await saved(title, saveVariety(crop.id, variety, row))) onSaved(id);
+    else setSaving(false);
   };
   const remove = async (own: CustomVariety) => {
+    setSaving(true);
     if (await saved(`${own.variety.name} deleted`, deleteVariety(own))) onDeleted();
+    else setSaving(false);
   };
   return (
     <Dialog
@@ -50,9 +56,11 @@ export function OwnVarietyDialog({
       title={row ? `Change ${row.variety.name}` : 'Add a variety'}
       actions={
         <>
-          <Button onClick={() => void save()}>Save</Button>
+          <Button disabled={isSaving} onClick={() => void save()}>
+            Save
+          </Button>
           {row && !isInUse && (
-            <Button variant="destructive" onClick={() => void remove(row)}>
+            <Button variant="destructive" disabled={isSaving} onClick={() => void remove(row)}>
               Delete it
             </Button>
           )}
@@ -65,7 +73,7 @@ export function OwnVarietyDialog({
           value={packet.name}
           autoComplete="off"
           onChange={(e) => set({ name: e.target.value })}
-          {...(isTried && !packet.name.trim() && { error: 'Give it a name.' })}
+          {...(faults.name && { error: faults.name })}
         />
         <More
           label="Say when it is ready"
@@ -75,6 +83,7 @@ export function OwnVarietyDialog({
             <MonthsField
               label={verb}
               months={packet.picking}
+              error={faults.picking}
               onChange={(picking) => set({ picking })}
             />
           ) : (

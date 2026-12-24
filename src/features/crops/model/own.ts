@@ -1,146 +1,14 @@
 /** Crops and varieties of the user's own, made from what the back of a seed packet says. */
-import { addDays, yearOf } from '@/domain/dates';
-import { isPerennial, perennialSeasons, resolveMethod } from '@/domain/schedule';
-import {
-  type Crop,
-  type CropMethod,
-  type FrostDates,
-  firstStageOf,
-  type ISODate,
-  type RotationGroup,
-  type Variety,
-} from '@/domain/types';
-import { datesOf, monthsIn, monthsOf, spellsOf } from './months';
+import { daysBetween, yearOf } from '@/domain/dates';
+import { firstStage, isPerennial, plantingAgeDays, startWindow } from '@/domain/schedule';
+import type { Crop, CropMethod, FrostDates, ISODate, Variety } from '@/domain/types';
+import { datesOf, inMonths, monthsIn, monthsOf, spellsOf, yearlyWindow } from './months';
+import { type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
 import { capital } from './words';
 
-/** What a packet says. Months go from 1 to 12. */
-export interface Packet {
-  name: string;
-  indoors: number[];
-  outdoors: number[];
-  /** Planting out what was sown indoors, or planting what was bought. */
-  planting: number[];
-  picking: number[];
-  inRowCm: number;
-  betweenRowCm: number;
-  group: RotationGroup;
-  notes: string;
-}
-
-const later = (a: ISODate, b: ISODate) => (a > b ? a : b);
-
-/** What a crop would say on its packet, to start from. */
-export function packetOf(crop: Crop, frost: FrostDates): Packet {
-  const months = { indoors: [], outdoors: [], planting: [], picking: [] } as Record<
-    'indoors' | 'outdoors' | 'planting' | 'picking',
-    number[]
-  >;
-  const year = yearOf(frost.lastSafe);
-  for (const method of crop.methods) {
-    const plan = resolveMethod({ crop, method }, frost, year);
-    const { sowIndoors, sowDirect, plantOut, firstHarvest, lastHarvest, clear } = plan;
-    if (sowIndoors) months.indoors.push(...monthsIn(sowIndoors));
-    if (sowDirect) months.outdoors.push(...monthsIn(sowDirect));
-    if (plantOut && sowIndoors) {
-      // The plan gives the last of them another week. Taking it off keeps the months as typed.
-      const to = addDays(plantOut.to, -7);
-      months.planting.push(...monthsIn({ from: plantOut.from, to: later(plantOut.from, to) }));
-    } else if (plantOut && !sowDirect) months.planting.push(...monthsIn(plantOut));
-    const season = firstHarvest
-      ? { from: firstHarvest.from, to: (lastHarvest ?? firstHarvest).to }
-      : clear;
-    if (season && !isPerennial(crop)) months.picking.push(...monthsIn(season));
-  }
-  if (isPerennial(crop)) {
-    months.picking.push(...perennialSeasons(crop, undefined).flatMap(monthsOf));
-  }
-  const once = (list: number[]) => [...new Set(list)].sort((a, b) => a - b);
-  return {
-    name: crop.name,
-    indoors: once(months.indoors),
-    outdoors: once(months.outdoors),
-    planting: once(months.planting),
-    picking: once(months.picking),
-    inRowCm: crop.spacing.inRowCm,
-    betweenRowCm: crop.spacing.betweenRowCm,
-    group: crop.rotationGroup,
-    notes: crop.notes,
-  };
-}
-
-/** Spells of months that a crop can be sown in, or planted in, as separate ways of growing it. */
-const WAYS = {
-  indoors: { ids: ['indoor-sow', 'autumn-indoor-sow'], label: 'Sow indoors, plant out' },
-  outdoors: { ids: ['direct-sow', 'autumn-direct-sow'], label: 'Sow outdoors' },
-  planting: { ids: ['plants', 'autumn-plants'], label: 'Plant out' },
-} as const;
-type Start = keyof typeof WAYS;
-const MOST_SPELLS = 2;
-
-type Spell = readonly [first: number, last: number];
-const monthsUntil = (from: number, to: number) => (to - from + 12) % 12;
-const middleOf = ([first, last]: Spell) => first + monthsUntil(first, last) / 2;
-/** The spell that opens soonest from a month on. */
-const spellFrom = (month: number, spells: readonly Spell[]): Spell | undefined =>
-  [...spells].sort((a, b) => monthsUntil(month, a[0]) - monthsUntil(month, b[0]))[0];
-
-const WEEKS_IN_MONTH = 4.35;
-/** Nothing is worth planting out sooner after sowing than this. */
-const LEAST_WEEKS = 2;
-
-/** What cannot be saved as it is, by field. */
-export function faultsOf(packet: Packet): Partial<Record<keyof Packet, string>> {
-  const { name, indoors, outdoors, planting } = packet;
-  const faults: ReturnType<typeof faultsOf> = {};
-  if (!name.trim()) faults.name = 'Give it a name.';
-  if ([indoors, outdoors, planting].every((months) => months.length === 0)) {
-    faults.outdoors = 'Tap the months in which it is sown or planted.';
-  }
-  for (const key of ['indoors', 'outdoors', 'planting', 'picking'] as const) {
-    if (spellsOf(packet[key]).length > MOST_SPELLS) {
-      faults[key] = 'This can hold two spells in a year. Join some of them up.';
-    }
-  }
-  return faults;
-}
-
 /** A crop of the user's own. What the packet leaves out is taken from the crop that it is like. */
-export function cropFrom(packet: Packet, like: Crop, id: string): Crop {
-  const { indoors, planting, picking, inRowCm, betweenRowCm, group, notes } = packet;
-  const seasons = spellsOf(picking);
-  const starts: Start[] = indoors.length > 0 ? ['indoors', 'outdoors'] : ['outdoors', 'planting'];
-  const methods = starts.flatMap((start) =>
-    spellsOf(packet[start])
-      .slice(0, MOST_SPELLS)
-      .map((spell, i): CropMethod => {
-        const usual = like.methods.find((m) => firstStageOf[m.id] === STAGE[start]);
-        const { depthCm, germinationDays, minSoilTempC, hardenOffDays, holdDaysMax, pace } =
-          usual ?? {};
-        const out = spellFrom(spell[0], spellsOf(planting));
-        const weeks =
-          out && Math.round(((middleOf(out) - middleOf(spell) + 12) % 12) * WEEKS_IN_MONTH);
-        const season = isPerennial(like) ? undefined : spellFrom(spell[0], seasons);
-        return defined({
-          // Tubers, sets and crowns are planted as those of the crop that it is like.
-          id: start === 'planting' && usual && i === 0 ? usual.id : WAYS[start].ids[i as 0 | 1],
-          label: WAYS[start].label,
-          anchor: 'fixed',
-          sowDates: datesOf(spell),
-          frostShift: 'none',
-          depthCm,
-          germinationDays,
-          minSoilTempC,
-          hardenOffDays,
-          holdDaysMax,
-          pace,
-          weeksToTransplant:
-            start === 'indoors'
-              ? Math.max(LEAST_WEEKS, weeks ?? usual?.weeksToTransplant ?? 5)
-              : undefined,
-          harvestDates: season && datesOf(season),
-        });
-      }),
-  );
+export function cropFrom(packet: Packet, like: Crop, id: string, frost: FrostDates): Crop {
+  const { picking, inRowCm, betweenRowCm, group, notes } = packet;
   const isKin = group === like.rotationGroup;
   const { binomial: _binomial, thermal: _thermal, perennial, ...rest } = like;
   return defined({
@@ -150,11 +18,11 @@ export function cropFrom(packet: Packet, like: Crop, id: string): Crop {
     aliases: [],
     rotationGroup: group,
     family: isKin ? like.family : 'other',
-    methods,
+    methods: methodsFrom(waysIn(packet, like), like, frost),
     spacing: { inRowCm, betweenRowCm },
     perennial:
-      perennial && seasons.length > 0
-        ? { ...perennial, harvestWindows: seasons.map(datesOf) }
+      perennial && picking.length > 0
+        ? { ...perennial, harvestWindows: spellsOf(picking).map(datesOf) }
         : perennial,
     goodAfter: isKin ? like.goodAfter : [],
     goodBefore: isKin ? like.goodBefore : [],
@@ -167,6 +35,121 @@ export function cropFrom(packet: Packet, like: Crop, id: string): Crop {
 }
 
 const STAGE = { indoors: 'sowIndoors', outdoors: 'sowDirect', planting: 'plantOut' } as const;
+type MethodId = CropMethod['id'];
+
+function methodsFrom(ways: readonly PacketWay[], like: Crop, frost: FrostDates): CropMethod[] {
+  const starts = [...new Set(ways.map(({ start }) => start))];
+  return starts.flatMap((start) => {
+    const those = ways.filter((way) => way.start === start);
+    const kin = like.methods.filter((method) => firstStage(method) === STAGE[start]);
+    const ids = idsFor(start, those, kin, { like, frost });
+    return those.flatMap((way, i): CropMethod[] => {
+      const id = ids[i];
+      if (!id) return [];
+      const usual = kin.find((method) => method.id === id) ?? kin[0];
+      const { depthCm, germinationDays, minSoilTempC, hardenOffDays, holdDaysMax, pace } =
+        usual ?? {};
+      const method = defined<CropMethod>({
+        id,
+        label: labelOf(way, those.length > 1),
+        anchor: 'fixed',
+        sowDates: datesOf(way.spell),
+        frostShift: 'none',
+        depthCm,
+        germinationDays,
+        minSoilTempC,
+        hardenOffDays,
+        holdDaysMax,
+        pace,
+        harvestDates: way.season && datesOf(way.season),
+      });
+      return [way.isMoved ? { ...method, ...movingOut(way, usual, frost) } : method];
+    });
+  });
+}
+
+/** 'Sow outdoors', or 'Sow outdoors from March to April' where there is another spell of it. */
+function labelOf({ start, spell, isMoved }: PacketWay, isOneOfTwo: boolean): string {
+  const when = isOneOfTwo ? ` ${inMonths(spell)}` : '';
+  if (start === 'planting') return `Plant${when}`;
+  const where = start === 'indoors' ? 'indoors' : isMoved ? 'in a seedbed' : 'outdoors';
+  return `Sow ${where}${when}${isMoved ? ', plant out' : ''}`;
+}
+
+/** For a spell that the likeness has no way of growing for: one for spring and one for autumn. */
+const SPARE: Record<Start | 'dormant', readonly [MethodId, MethodId]> = {
+  indoors: ['indoor-sow', 'autumn-indoor-sow'],
+  outdoors: ['direct-sow', 'autumn-direct-sow'],
+  planting: ['plants', 'autumn-plants'],
+  dormant: ['sets', 'autumn-sets'],
+};
+const middleOf = ([first, last]: Spell) => first + ((last - first + 12) % 12) / 2;
+const monthsApart = (a: number, b: number) => {
+  const apart = Math.abs(a - b) % 12;
+  return Math.min(apart, 12 - apart);
+};
+
+/**
+ * An id for each spell, no two of them the same. What the likeness starts at about that time of year
+ * lends its id. So a crop whose months are changed later keeps the ways that its plantings point at.
+ */
+function idsFor(
+  start: Start,
+  ways: readonly PacketWay[],
+  kin: readonly CropMethod[],
+  { like, frost }: { like: Crop; frost: FrostDates },
+): (MethodId | undefined)[] {
+  const ids: (MethodId | undefined)[] = ways.map(() => undefined);
+  const pairs = kin.flatMap((method) => {
+    const window = startWindow({ crop: like, method }, frost, yearOf(frost.lastSafe));
+    const [spell = [1, 12]] = spellsOf(monthsIn(window));
+    return ways.map((way, i) => ({
+      i,
+      id: method.id,
+      apart: monthsApart(middleOf(way.spell), middleOf(spell)),
+    }));
+  });
+  for (const { i, id } of pairs.sort((a, b) => a.apart - b.apart)) {
+    if (!ids[i] && !ids.includes(id)) ids[i] = id;
+  }
+  const isDormant = kin.some(({ id }) => id === 'tubers' || id.endsWith('sets'));
+  const [spring, autumn] = SPARE[isDormant ? 'dormant' : start];
+  for (const [i, { spell }] of ways.entries()) {
+    const spare = middleOf(spell) % 12 < 6.5 ? [spring, autumn] : [autumn, spring];
+    ids[i] ??= spare.find((id) => !ids.includes(id));
+  }
+  return ids;
+}
+
+/** Nothing is worth planting out sooner after sowing than this. */
+const LEAST_WEEKS = 2;
+const USUAL_WEEKS = 5;
+
+/** The packet's months for planting out. They are kept in weeks from the frost, as for every crop. */
+function movingOut(
+  { spell, out }: PacketWay,
+  usual: CropMethod | undefined,
+  frost: FrostDates,
+): Pick<CropMethod, 'weeksToTransplant' | 'plantOutWeeks'> {
+  if (!out) {
+    return { weeksToTransplant: usual ? Math.round(plantingAgeDays(usual) / 7) : USUAL_WEEKS };
+  }
+  const year = yearOf(frost.lastSafe);
+  const sown = yearlyWindow(datesOf(spell), year);
+  const sameYear = yearlyWindow(datesOf(out), year);
+  const moved = sameYear.from >= sown.from ? sameYear : yearlyWindow(datesOf(out), year + 1);
+  // As old as usual, unless the packet leaves no time for that.
+  const usualAge = usual && plantingAgeDays(usual);
+  const age =
+    usualAge && usualAge <= daysBetween(sown.from, moved.to)
+      ? usualAge
+      : (daysBetween(sown.from, moved.from) + daysBetween(sown.to, moved.to)) / 2;
+  const weeks = (date: ISODate) => Math.round((daysBetween(frost.lastSafe, date) / 7) * 100) / 100;
+  return {
+    weeksToTransplant: Math.max(LEAST_WEEKS, Math.round(age / 7)),
+    plantOutWeeks: [weeks(moved.from), weeks(moved.to)],
+  };
+}
 
 /** Leaves out what is not known, because the database keeps a missing field and an empty one apart. */
 const defined = <T extends object>(record: { [K in keyof T]: T[K] | undefined }): T =>
@@ -196,6 +179,20 @@ export interface VarietyPacket {
 /** Whether the time of year brings the crop on, rather than its age: fruit, leeks and garlic. */
 export const goesBySeason = (crop: Crop): boolean =>
   isPerennial(crop) || crop.methods.some((m) => m.harvestDates !== undefined);
+
+/** What cannot be saved as it is, by field. */
+export function varietyFaultsOf(
+  { name, picking }: VarietyPacket,
+  crop: Crop,
+): Partial<Record<keyof VarietyPacket, string>> {
+  return defined<Partial<Record<keyof VarietyPacket, string>>>({
+    name: name.trim() ? undefined : 'Give it a name.',
+    picking:
+      goesBySeason(crop) && spellsOf(picking).length > 1
+        ? 'This can hold one season. Join the months up.'
+        : undefined,
+  });
+}
 
 export function varietyFrom(packet: VarietyPacket, crop: Crop, id: string): Variety {
   const [season] = goesBySeason(crop) ? spellsOf(packet.picking) : [];

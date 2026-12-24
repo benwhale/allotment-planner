@@ -32,11 +32,20 @@ describe('the crop list', () => {
   });
 
   it('puts what closes first at the top of what can be started now', () => {
+    for (const day of [today, '2027-05-10']) {
+      const [now] = cropGroups(builtInCatalogue, { show: 'now', search: '' }, frost, day);
+      const starts = now?.entries.map(({ start }) => start) ?? [];
+      // Each row names the end of its best time or, once that is over, the very last day.
+      const ends = starts.map((s) => (s.bestUntil < day ? s.window.to : s.bestUntil));
+      expect(ends).toEqual([...ends].sort());
+      expect(ends[0] && ends[0] >= day).toBe(true);
+      expect(starts.some((s) => s.bestUntil < day)).toBe(day !== today);
+    }
+  });
+
+  it('goes on with what can be started soon', () => {
     const [now, soon] = groups('now');
     expect(now?.title).toBe('Start now');
-    const ends = now?.entries.map((e) => e.start.window.to) ?? [];
-    expect(ends).toEqual([...ends].sort());
-    expect(ends[0] && ends[0] >= today).toBe(true);
     expect(soon?.title).toBe('In the next four weeks');
     for (const { start } of soon?.entries ?? []) {
       expect(start.window.from > today && start.window.from <= '2027-04-07').toBe(true);

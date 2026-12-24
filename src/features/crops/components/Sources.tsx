@@ -18,7 +18,7 @@ export function Sources({ pages }: { pages: readonly string[] }) {
                 rel="noreferrer"
                 aria-label={i > 0 ? `${name}, page ${i + 1}` : undefined}
                 className={cn(
-                  'inline-flex min-h-12 min-w-11 items-center font-semibold text-leaf underline underline-offset-4',
+                  'inline-flex min-h-12 min-w-12 items-center font-semibold text-leaf underline underline-offset-4',
                   i > 0 && 'justify-center',
                 )}
               >
