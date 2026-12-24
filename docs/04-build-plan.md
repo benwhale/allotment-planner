@@ -94,18 +94,20 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** the kit draws the look in 02 §5, so that a screen built from it has the look without its author choosing it. Delivers R19 and R20 for everything that is not the map.
 
-**Owns:** how `src/ui/` and `src/app/TabBar.tsx` are drawn. **Needs:** F0 PR 3 and the design in 02 §5, both merged. Component names and props stay as F0 made them, so that no screen has to change to take the new look. A prop is added only where the vocabulary needs one.
+**Owns:** how `src/ui/` and `src/app/TabBar.tsx` are drawn. **Needs:** F0 PR 3 and the design in 02 §5, both merged. Component names and props stay as F0 made them, so that no screen has to change to take the new look. A prop or a component is added only where the vocabulary needs one.
 
-**Scope:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks. `SegmentedControl`, and a `Chip` that picks, as the choice strip. `Tag`, and a `Chip` that states a fact, as labels. `StateBadge` with `DropletGauge` as the stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost, the drop that empties) drawn properly in `src/ui/icons/`. `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own once nothing uses them. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1, and K1 supplies the stamp's square as a drawing that the map can share.
+**Scope, first PR:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks, with `tall` on `Button` for the row of main actions. `SegmentedControl` as the choice strip. `Chip` as a small block that is its own switch, and `Tag` as a label. `Stamp`, new, with `StateBadge` and `DropletGauge` as the water stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `TickBox`, new, and `SwitchRow` as a tick box. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState`, `Loading` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost) in `src/ui/icons`, with the drop that empties as plain numbers and a path in `src/ui/icons/drop.ts`, so that the map can draw the same drop on its plates. The line of every icon, ours and Lucide's, set once in `main.tsx`.
+
+**Scope, second PR:** what the shell still draws for itself moves onto the kit: the row of main actions and the "check me" notice in the sheet, the long-press menu, the demo line and the error box. `Notice`, the month strip and the balance bars join the kit when the first screen needs them. Then `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own, and the look test also fails on a soft tint in a screen. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1.
 
 **Acceptance**
 - The gallery at 390 px in the light, dark and Bright sun themes, attached as screenshots and checked by the reviewer against 02 §5.5 line by line.
 - A greyscale screenshot of the gallery in which every stamp can be told from every block, and every chosen item from the ones not chosen.
-- No component in `src/ui/` uses `rounded-full` for anything that is not round, a soft tint as the only sign of a state, or a shadow.
-- A test over `src/features/` and `src/app/` that fails on emoji, raw colour values, capital-letter and letter-spacing utilities, and `rounded-full`.
+- No component in `src/ui/` uses `rounded-full` for anything that is not round, a soft tint as the only sign of a state, or a shadow other than the hard rule along the top of a sheet.
+- A test over `src/features/` and `src/app/` that fails on emoji, raw colour values, capital-letter and letter-spacing utilities, and `rounded-full`: `src/test/look.test.ts`.
 - Every screen already on `main` passes its Playwright tests unchanged, with its screenshots attached before and after.
 
-**Until K1 merges**, screens are built from the kit as it stands, and a reviewer judges a screen on what it draws for itself (02 §7). A pill-shaped `Chip`, a tinted `StateBadge` or a rounded `Card` that comes straight from the kit is K1's to fix, in one place. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is a finding.
+**Until the second PR merges**, a tinted box or a grey-outlined button that comes from the shell in `src/app/` is K1's to fix, and is not a finding against a screen. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is.
 
 ---
 

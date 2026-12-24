@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
 import { cn } from './cn';
 
-/** One choice out of a few. Radio buttons underneath, so arrow keys and screen readers work. */
+/**
+ * One choice out of a few, as a strip of joined blocks that share their outlines. The chosen one
+ * is ink reversed to white. Radio buttons underneath, so arrow keys and screen readers work.
+ */
 export function SegmentedControl<T extends string>({
   label,
   value,
@@ -33,18 +36,16 @@ export function SegmentedControl<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className={showLabel ? 'mb-1 text-small font-semibold' : 'sr-only'}>{label}</legend>
-      <div
-        ref={track}
-        className="relative flex gap-1 overflow-x-auto rounded-control border-(length:--stroke) border-control-line bg-parchment p-1 [scrollbar-width:none]"
-      >
+      <div ref={track} className="relative flex overflow-x-auto [scrollbar-width:none]">
         {options.map((o) => (
           <label
             key={o.value}
             ref={o.value === value ? chosen : undefined}
             className={cn(
-              'relative flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-tag px-2 text-small font-semibold whitespace-nowrap',
-              'has-focus-visible:outline-3 has-focus-visible:outline-water',
-              o.value === value ? 'bg-leaf text-on-leaf' : 'text-ink',
+              'relative flex min-h-12 flex-1 cursor-pointer items-center justify-center border-(length:--stroke) border-control-line px-3 text-small font-semibold whitespace-nowrap',
+              'not-first:-ml-(--stroke) first:rounded-l-control last:rounded-r-control',
+              'has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-water',
+              o.value === value ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',
             )}
           >
             <input
