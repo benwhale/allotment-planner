@@ -23,6 +23,14 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
+  it('lies level again on a tablet held sideways, though that shows it little larger', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(700, 930);
+    expect(store().turn).toBe(90);
+    turnOnScreen(760, 700);
+    expect(store().turn).toBe(0);
+  });
+
   it('keeps the place and the zoom when the phone is turned close up', () => {
     turnOnScreen(390, 650);
     renderHook(useTurnThatFits);

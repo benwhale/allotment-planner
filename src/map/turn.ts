@@ -5,11 +5,10 @@ import { type Frame, fitCamera } from './view';
 /** North up is what people expect of a plan, so the plot is only turned to gain at least this much. */
 const WORTH_TURNING = 1.15;
 
-/** The turn that shows the whole plot larger, or the one it has when that makes little difference. */
-export function roomiestTurn(frame: Frame): MapTurn {
-  const other: MapTurn = frame.turn === 90 || frame.turn === 270 ? 0 : 90;
+/** On its side when that shows the whole plot larger, and otherwise north up. How it lies now has no say. */
+export function roomiestTurn(frame: Omit<Frame, 'turn'>): MapTurn {
   const zoom = (turn: MapTurn) => fitCamera({ ...frame, turn }).zoom;
-  return zoom(other) >= zoom(frame.turn) * WORTH_TURNING ? other : frame.turn;
+  return zoom(90) >= zoom(0) * WORTH_TURNING ? 90 : 0;
 }
 
 /** A quarter further round, clockwise. */

@@ -53,7 +53,7 @@ export function turnMap(): void {
   const s = useMapStore.getState();
   const turn = nextTurn(s.turn);
   s.setTurn(turn);
-  const isOwnWay = turn === roomiestTurn({ ...homeFrame(s), turn: 0 });
+  const isOwnWay = turn === roomiestTurn(homeFrame(s));
   try {
     if (isOwnWay) localStorage.removeItem(TURN_KEY);
     else localStorage.setItem(TURN_KEY, String(turn));
