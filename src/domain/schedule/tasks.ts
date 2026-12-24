@@ -29,6 +29,7 @@ import {
   withVariety,
 } from './crop';
 import {
+  asPlanned,
   choiceOf,
   type Expectation,
   expectationOf,
@@ -153,7 +154,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       kind: KIND[stage],
       title: titleOf(stage, noun, planting, crop),
       window: due,
-      reasons: stageReasons(planting, stage, e, ctx.today),
+      reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
     };
     const waitFor = due.from <= ctx.today ? reasonsToWait(planting, stage, ctx) : null;
@@ -196,6 +197,12 @@ function titleOf(stage: StageKey, noun: string, planting: TaskPlanting, crop: Cr
   }
 }
 
+/** Days by which a job has moved out of the window planned for it. A window that narrows is on time. */
+function movedOutOf(planned: DateWindow, due: DateWindow): number {
+  if (due.to > planned.to) return daysBetween(planned.to, due.to);
+  return Math.min(0, daysBetween(planned.from, due.from));
+}
+
 /** Nobody needs telling that a crop is a day or two behind. */
 const isNotable = (driftDays: number) => Math.abs(driftDays) >= 3;
 
@@ -222,12 +229,12 @@ function stageReasons(
   planting: TaskPlanting,
   stage: StageKey,
   e: Expectation,
-  today: ISODate,
+  ctx: TaskContext,
 ): Reason[] {
   const reasons: Reason[] = [];
-  const planned = planting.plan[stage];
+  const planned = asPlanned(planting, ctx)[stage];
   const due = e.get(stage)?.due;
-  const drift = planned && due ? daysBetween(planned.to, due.to) : 0;
+  const drift = planned && due ? movedOutOf(planned, due) : 0;
   if (stage === 'hardenOff') {
     const out = e.get('plantOut')?.expected;
     if (out)
@@ -239,7 +246,7 @@ function stageReasons(
     reasons.push({ kind: 'season', note: `Best done ${formatRange(due)} here` });
   }
   const hardening = stage === 'plantOut' ? e.get('hardenOff') : undefined;
-  if (hardening && hardening.state !== 'done' && hardening.due.from <= today) {
+  if (hardening && hardening.state !== 'done' && hardening.due.from <= ctx.today) {
     reasons.push({ kind: 'text', text: 'They have not been logged as hardening off' });
   }
   if (isNotable(drift)) reasons.push({ kind: 'drift', days: drift, plantingId: planting.id });

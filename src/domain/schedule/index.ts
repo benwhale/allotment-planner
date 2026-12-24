@@ -13,6 +13,7 @@ export {
 export * from './edit';
 export * from './growth';
 export {
+  asPlanned,
   choiceOf,
   type Expectation,
   expectationOf,
@@ -32,6 +33,7 @@ export {
   type GapPlan,
   isMovable,
   isSeasonTooShort,
+  type Lead,
   lastStartDate,
   type MovableStage,
   type NextPlanOptions,

@@ -1,16 +1,16 @@
 /** What to store when the user moves a date, or says that something has happened. */
 import { daysBetween } from '../dates';
 import type { Crop, DateWindow, ISODate, Planting, StageKey } from '../types';
-import { isLifted, isPerennial, rootStage, STAGES } from './crop';
+import { hardenOffDays, isLifted, isPerennial, rootStage, STAGES } from './crop';
 import {
+  asPlanned,
   basePlan,
   expectationOf,
   modelled,
-  reflow,
   type ScheduleContext,
   type Scheduled,
 } from './reflow';
-import type { MovableStage, Pin, Plan, StoredPlan } from './resolve';
+import type { Lead, MovableStage, Pin, Plan, StoredPlan } from './resolve';
 
 /**
  * The dates to store so that `stage` is due in `when`, and stays there. All else that the user set is
@@ -28,16 +28,21 @@ export function editWindow(
   const root = rootStage(plan);
   const start = root && !isPerennial(ctx.crop) ? plan[root]?.from : undefined;
   const others = base.pins.filter((pin) => pin.stage !== stage);
-  const pinnedBy = (sooner: number): Pin[] => [
-    ...others,
-    { stage, sooner, ...(start && { start }) },
-  ];
+  const pinnedBy = (lead: Lead): Pin[] => [...others, { stage, ...lead, ...(start && { start }) }];
   // The lead it needs is what it would be put back by without one, if nothing after it cut it short.
-  const pinned = pinnedBy(0).filter((pin) => STAGES.indexOf(pin.stage) <= STAGES.indexOf(stage));
+  const bare = pinnedBy({ sooner: 0, hardenDays: 0 });
+  const pinned = bare.filter((pin) => STAGES.indexOf(pin.stage) <= STAGES.indexOf(stage));
   const plain = expectationOf({ ...planting, plan, pinned }, ctx).get(stage)?.due;
   const hasLead = stage === 'plantOut' || stage === 'firstHarvest';
   const sooner = hasLead && plain ? Math.max(0, daysBetween(when.from, plain.from)) : 0;
-  return filledIn(planting, ctx, { plan, pinned: pinnedBy(sooner) });
+  const begun = stage === 'plantOut' ? planting.actual.hardenOff : undefined;
+  const hardenDays = begun ? Math.max(0, daysBetween(begun, when.from)) : Infinity;
+  const isCutShort = hardenDays < hardenOffDays(base.choice);
+  return filledIn(ctx, {
+    plan,
+    pinned: pinnedBy({ sooner, ...(isCutShort && { hardenDays }) }),
+    methodId: planting.methodId,
+  });
 }
 
 /**
@@ -58,19 +63,18 @@ export function resetWindow(
     const when = modelled(stage, plan, base.choice, base.frost);
     if (when) plan[stage] = when;
   }
-  return filledIn(planting, ctx, { plan, pinned });
+  return filledIn(ctx, { plan, pinned, methodId: planting.methodId });
 }
 
 /** Gives every stage that is not pinned the date that it has when the crop is started on time. */
-function filledIn(planting: Scheduled, ctx: ScheduleContext, stored: StoredPlan): StoredPlan {
-  const plan = { ...stored.plan };
-  const root = rootStage(plan);
-  const onTime = { ...ctx, today: root ? (plan[root] as DateWindow).from : ctx.today };
-  const { methodId } = planting;
-  const due = reflow({ methodId, ...stored, actual: {} }, onTime);
-  const isPinned = (stage: StageKey) => stored.pinned.some((pin) => pin.stage === stage);
-  for (const s of STAGES) if (plan[s] && due[s] && !isPinned(s)) plan[s] = due[s];
-  return { plan, pinned: stored.pinned };
+function filledIn(
+  ctx: ScheduleContext,
+  { methodId, plan, pinned }: StoredPlan & Pick<Planting, 'methodId'>,
+): StoredPlan {
+  const due = asPlanned({ methodId, plan, pinned, actual: {} }, ctx);
+  const isPinned = (stage: StageKey) => pinned.some((pin) => pin.stage === stage);
+  const fresh = Object.entries(due).filter(([stage]) => !isPinned(stage as StageKey));
+  return { plan: { ...plan, ...Object.fromEntries(fresh) }, pinned };
 }
 
 /**

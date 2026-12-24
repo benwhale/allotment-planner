@@ -22,10 +22,12 @@ import {
   STAGES,
   type StoredPlan,
   startWindow,
+  tasksForPlanting,
 } from '.';
 import { earlier, later } from './anchors';
+import { hardenOffDays } from './crop';
 import { plantingAgeDays } from './resolve';
-import { allCrops, aPlanting, colder, frost } from './test-crops';
+import { allCrops, aPlanting, colder, frost, type TestPlanting } from './test-crops';
 
 const climates: Record<string, FrostDates> = {
   ordinary: frost,
@@ -300,6 +302,68 @@ describe.each(ways)('$name', ({ choice, climate }) => {
       expect(reflow(steps.reduce(startOn, planting), ctx), `${by} days in steps`).toEqual(
         reflow(away, ctx),
       );
+    }
+  });
+
+  it('gets its full time to harden off, unless the user cuts that short once it has begun', () => {
+    const plan = nextPlan(choice, climate, '2027-01-01');
+    if (!plan.sowIndoors || !plan.plantOut || !plan.hardenOff) return;
+    const { from: sown } = plan.sowIndoors;
+    const today = '2026-12-01';
+    const ctx = { crop, frost: climate, today };
+    const bare = aPlanting(crop, { methodId: method.id, plan });
+    for (const by of [0, -3, -7, -14]) {
+      const wanted = shift(plan.plantOut, by);
+      if (wanted.from <= addDays(sown, hardenOffDays(choice))) continue;
+      const planting = { ...bare, ...editWindow(bare, 'plantOut', wanted, ctx) };
+      const outOf = (dates: Partial<StoredPlan>, begun: ISODate) => {
+        const actual = { sowIndoors: sown, hardenOff: begun };
+        return reflow({ ...planting, ...dates, actual }, ctx).plantOut as DateWindow;
+      };
+      const { hardenOff } = reflow({ ...planting, actual: { sowIndoors: sown } }, ctx);
+      const { from, to } = hardenOff as DateWindow;
+      for (const begun of [from, addDays(from, 7), to, addDays(to, 10)]) {
+        const label = `planting out moved ${by} days, hardening off from ${begun}`;
+        const ready = addDays(begun, hardenOffDays(choice));
+        expect(outOf({}, begun).from, label).toBe(later(wanted.from, ready));
+        const nearer = { from: addDays(begun, 2), to: addDays(begun, 5) };
+        const actual = { sowIndoors: sown, hardenOff: begun };
+        const cut = editWindow({ ...planting, actual }, 'plantOut', nearer, ctx);
+        expect(outOf(cut, begun), label).toEqual(nearer);
+        // It was two days, whichever day that was counted from.
+        expect(outOf(cut, addDays(begun, 4)).from, label).toBe(addDays(begun, 6));
+      }
+    }
+  });
+
+  it('is called late only by the days that its harvest moves, and not at all while it is on time', () => {
+    const { planting: chosen, bare, ctx, stage: root, open } = allChosen();
+    const nextYear = editWindow(chosen, root, shift(open, 365), ctx);
+    const plans: Scheduled[] = [bare, chosen, { ...chosen, ...nextYear }];
+    for (const planting of plans) {
+      const start = planting.plan[root] as DateWindow;
+      const onDay = (date: ISODate) =>
+        ({ ...bare, ...planting, actual: { [root]: date } }) as TestPlanting & Scheduled;
+      for (const place of [climate, colder(12)]) {
+        const at = (today: ISODate) => ({ crop, frost: place, today });
+        const readyOnDay = (date: ISODate) => {
+          const e = expectationOf(onDay(date), at(date));
+          return (e.get('firstHarvest') ?? e.get('clear'))?.due.from ?? '';
+        };
+        for (const date of [start.from, start.to]) {
+          expect(expectationOf(onDay(date), at(date)).driftDays).toBe(0);
+          const picked = {
+            ...onDay(date),
+            actual: { [root]: date, firstHarvest: readyOnDay(date) },
+          };
+          expect(expectationOf(picked, at(date)).driftDays).toBe(0);
+          const jobs = tasksForPlanting(onDay(date), at(date));
+          expect(jobs.flatMap((t) => t.reasons.filter((r) => r.kind === 'drift'))).toEqual([]);
+        }
+        const late = addDays(start.to, 12);
+        const moved = daysBetween(readyOnDay(start.to), readyOnDay(late));
+        expect(expectationOf(onDay(late), at(late)).driftDays).toBe(moved);
+      }
     }
   });
 

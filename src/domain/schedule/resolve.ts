@@ -38,12 +38,18 @@ export const isMovable = (stage: StageKey): stage is MovableStage =>
  * A date in a plan that stays where it is, because the user set it or because it waits for a bed.
  * The plan keeps it as it was set, whatever happens. What it comes to is up to `expectationOf`.
  */
-export interface Pin {
+export interface Pin extends Lead {
   stage: MovableStage;
-  /** Days by which it is sooner than the crop would be ready. It keeps that lead when that gets later. */
-  sooner: number;
   /** The first day for starting the crop then. A pin made for another season's start does not count. */
   start?: ISODate | undefined;
+}
+
+/** What the user asked of a crop when they chose a date for it that it would not be ready for. */
+export interface Lead {
+  /** Days by which the date is sooner than that. It keeps this lead when the crop gets later. */
+  sooner: number;
+  /** For planting out: the days of hardening off to make do with, once that had begun. */
+  hardenDays?: number | undefined;
 }
 
 /** What to store of a plan that somebody has had a hand in. */

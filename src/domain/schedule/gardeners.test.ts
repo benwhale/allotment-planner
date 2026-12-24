@@ -17,6 +17,7 @@ import {
   tasksForPlanting,
 } from '.';
 import { later } from './anchors';
+import { hardenOffDays } from './crop';
 import { allCrops, aPlanting, colder, frost, type TestPlanting } from './test-crops';
 
 const climates = [frost, colder(28), colder(-60), frostUnderCover(frost, 'polytunnel')];
@@ -50,9 +51,12 @@ function season(seed: number): { edits: number; faults: string[] } {
     if (!isRight) faults.push(`${fault}: ${story.join(', ')}`);
   };
   const outlook = () => expectationOf(planting, { crop, frost: climate, today });
+  /** Whether they moved planting out once the plants were hardening off. */
+  let isCutShort = false;
   const move = (stage: MovableStage, when: DateWindow) => {
     const ctx = { crop, frost: climate, today };
     planting = { ...planting, ...editWindow(planting, stage, when, ctx) };
+    if (stage === 'plantOut' && planting.actual.hardenOff) isCutShort = true;
   };
   /** The dates that this gardener chose. */
   const own: Plan = {};
@@ -97,7 +101,12 @@ function season(seed: number): { edits: number; faults: string[] } {
       const isAsked = got.from === later(wanted.from, first ?? '') && got.to === wanted.to;
       check(isAsked, `${stage} is due ${got.from} to ${got.to}, not to ${wanted.to}`);
     }
-    const isCutShort = outlook().stages.some(
+    const { hardenOff, plantOut } = planting.actual;
+    if (hardenOff && !plantOut && !isCutShort) {
+      const ready = addDays(hardenOff, hardenOffDays({ crop, method }));
+      check((outlook().get('plantOut')?.due.from ?? ready) >= ready, 'not hardened off for long');
+    }
+    const isEndSet = outlook().stages.some(
       (x) => x.pinned && (x.stage === 'lastHarvest' || x.stage === 'clear'),
     );
     for (const x of outlook().stages) {
@@ -106,7 +115,7 @@ function season(seed: number): { edits: number; faults: string[] } {
       const kept = planting.plan[x.stage] as DateWindow;
       check(kept.from === chosen.from && kept.to === chosen.to, `${x.stage} is stored otherwise`);
       if (!x.pinned || x.state === 'done' || x.state === 'skipped') continue;
-      if (['firstHarvest', 'lastHarvest'].includes(x.stage) && isCutShort) continue;
+      if (['firstHarvest', 'lastHarvest'].includes(x.stage) && isEndSet) continue;
       check(x.due.from >= chosen.from, `${x.stage} came forward to ${x.due.from}`);
     }
     const [first, last, clear] = (['firstHarvest', 'lastHarvest', 'clear'] as const).map(
