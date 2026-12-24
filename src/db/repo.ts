@@ -106,6 +106,7 @@ const LASTING: readonly RecordTable[] = [
   'trees',
   'structures',
   'plantings',
+  'growItems',
 ];
 
 /** Fields that make sense only together, so undo takes back both or neither. */
@@ -113,6 +114,8 @@ const TOGETHER = [
   ['bedId', 'region', 'hostId'], // measured from that bed, and shared with that planting
   ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
   ['plan', 'pinned'],
+  ['start', 'methodId'], // the day on which that way of growing begins
+  ['start', 'seasonYear'], // and the season in which that is
   ['kind', 'butt'],
 ];
 

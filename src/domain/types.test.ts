@@ -3,6 +3,7 @@ import { builtInCrops } from '../data/crops';
 import {
   AreaSchema,
   CropSchema,
+  GrowItemSchema,
   ObservationSchema,
   PlantingSchema,
   SeedPacketSchema,
@@ -129,8 +130,32 @@ it('a planting can say what holds it up, and a crop what suits it', () => {
   expect(care.safeParse([job]).success).toBe(true);
 });
 
-it('a planting can say which packet it came from', () => {
+describe('a crop on the grow list', () => {
+  const item = { ...row, plotId: 'p', seasonYear: 2027, cropId: 'leek' };
+
+  it('needs no bed, date or amount', () => {
+    expect(problems(GrowItemSchema.safeParse(item))).toEqual([]);
+  });
+
+  it('can say when and how it is started: on a day, or some time in a month', () => {
+    for (const start of [
+      { from: '2027-03-14', to: '2027-03-14' },
+      { from: '2027-04-01', to: '2027-04-30' },
+    ]) {
+      const dated = { ...item, start, methodId: 'plants', amount: 'little', succession: true };
+      expect(problems(GrowItemSchema.safeParse(dated))).toEqual([]);
+    }
+    const backwards = { from: '2027-04-30', to: '2027-04-01' };
+    expect(problems(GrowItemSchema.safeParse({ ...item, start: backwards }))).toEqual([
+      'The last day comes before the first',
+    ]);
+    expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
+  });
+});
+
+it('a planting can say which packet it came from, and which crop on the grow list', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
+  expect(PlantingSchema.shape.growItemId.safeParse('leeks-2027').success).toBe(true);
 });
 
 it("a planting can say which of its dates are the user's own", () => {

@@ -838,7 +838,7 @@ describe('undo where a bed and its crops both changed', () => {
     });
     const sown = { sowDirect: { from: '2027-04-01', to: '2027-04-14' } };
     const butt = { capacityL: 200, levelL: 0, levelAt: '2027-01-01' };
-    const refuses = async <T extends 'plantings' | 'structures'>(
+    const refuses = async <T extends 'plantings' | 'structures' | 'growItems'>(
       table: T,
       id: string,
       first: RecordPatch<T>,
@@ -856,6 +856,35 @@ describe('undo where a bed and its crops both changed', () => {
     const pinned: Pin[] = [{ stage: 'sowDirect', sooner: 0 }];
     await refuses('plantings', near, { plan: sown }, { pinned });
     await refuses('structures', barrel.id, { kind: 'waterbutt' }, { butt });
+    const { result: item } = await repo.add('growItems', {
+      plotId: plot.id,
+      seasonYear: 2027,
+      cropId: 'leek',
+    });
+    const start = { from: '2027-03-01', to: '2027-03-31' };
+    await refuses('growItems', item.id, { start }, { methodId: 'plants' });
+    const later = { from: '2028-03-01', to: '2028-03-31' };
+    await refuses('growItems', item.id, { seasonYear: 2028 }, { start: later });
+  });
+
+  it('takes back one crop of the grow list, or one decision about it, and leaves the rest', async () => {
+    const { db, repo, plot } = await plotAndBed();
+    const wanted = { plotId: plot.id, seasonYear: 2027 };
+    const { result: leek, historyId: added } = await repo.add('growItems', {
+      ...wanted,
+      cropId: 'leek',
+    });
+    const { result: garlic } = await repo.add('growItems', { ...wanted, cropId: 'garlic' });
+    const start = { from: '2026-10-01', to: '2026-10-31' };
+    const { historyId } = await repo.update('growItems', garlic.id, { start });
+    await repo.update('growItems', garlic.id, { amount: 'lots' });
+    expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
+    expect(await db.growItems.get(garlic.id)).toMatchObject({ amount: 'lots' });
+    expect(await db.growItems.get(garlic.id)).not.toHaveProperty('start');
+
+    expect(await repo.undo({ historyId: added ?? -1 })).toMatchObject({ ok: true });
+    expect((await db.growItems.get(leek.id))?.deletedAt).not.toBeNull();
+    expect((await db.growItems.get(garlic.id))?.deletedAt).toBeNull();
   });
 
   it('takes a line in a log back whole or not at all', async () => {
