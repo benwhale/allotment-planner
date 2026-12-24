@@ -15,6 +15,6 @@ export default {
   signs:
     'Fine pale speckles on the leaves, then a dull bronze look and thin webbing. The mites under the leaves are only just visible.',
   whatToDo:
-    'Damp the floor and mist the leaves twice a day. Take off the worst leaves, and order the predatory mite Phytoseiulus early.',
+    'Mist the leaves and damp the floor often, which slows it but does not stop it. Take out the worst plants, and order the predatory mite Phytoseiulus early.',
   sources: ['https://www.rhs.org.uk/biodiversity/glasshouse-red-spider-mite'],
 } satisfies Problem;

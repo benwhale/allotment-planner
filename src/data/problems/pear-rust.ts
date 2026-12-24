@@ -7,7 +7,7 @@ export default {
   affects: ['pear'],
   activeMonths: [6, 7, 8, 9, 10],
   prevention: [
-    'Clear fallen leaves.',
+    'Prune out any sunken patches on the branches.',
     'It spends the winter on ornamental junipers, so look for swollen orange patches on any nearby.',
   ],
   signs:

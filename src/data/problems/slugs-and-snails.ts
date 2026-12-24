@@ -50,7 +50,7 @@ export default {
     'Plant out sturdy young plants rather than sowing where slugs are bad.',
     'Clear boards, pots and long grass near seedlings, where they hide by day.',
     'Water nematodes into warm moist soil from spring.',
-    'Lift maincrop potatoes by the end of September.',
+    'Lift maincrop potatoes as soon as they are ready.',
   ],
   signs:
     'Ragged holes in leaves, seedlings gone overnight, and silvery slime. Slugs also bore round holes into potatoes and carrots.',

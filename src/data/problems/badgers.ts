@@ -7,7 +7,8 @@ export default {
   affects: ['sweetcorn'],
   activeMonths: [7, 8, 9],
   prevention: [
-    'Put a low electric fence or stout wire mesh round sweetcorn before the cobs fill.',
+    'Put stout wire mesh round sweetcorn before the cobs fill, dug in at least 50 cm deep.',
+    'Ask your local badger group before you use an electric fence, because it can kill smaller animals.',
     'Pick cobs as soon as they are ready.',
   ],
   signs:

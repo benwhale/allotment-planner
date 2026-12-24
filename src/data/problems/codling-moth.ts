@@ -9,12 +9,12 @@ export default {
   riskWindows: [['05-01', '08-15']],
   prevention: [
     'Hang a pheromone trap in early May.',
-    'Water nematodes onto the trunk and the soil below it in September or October.',
-    'Leave the earwigs, which eat the eggs.',
+    'Spray nematodes onto the trunk, the branches and the soil below in September or October.',
+    'Make room for birds, wasps and ground beetles, which eat them.',
   ],
   signs:
     'A small hole in the apple, often with brown droppings, and a tunnel to the core with a pale caterpillar.',
   whatToDo:
-    'Cut out the damage and eat the rest. Pick up fallen fruit every few days, so that the caterpillars go with it.',
+    'Cut out the damage and eat the rest. Most years only some of the crop is hit, so a few holes are nothing to act on.',
   sources: ['https://www.rhs.org.uk/biodiversity/codling-moth'],
 } satisfies Problem;

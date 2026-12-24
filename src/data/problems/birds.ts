@@ -41,5 +41,7 @@ export default {
     'https://www.rhs.org.uk/fruit/strawberries/grow-your-own',
     'https://www.rhs.org.uk/fruit/raspberries/grow-your-own',
     'https://www.rhs.org.uk/fruit/cherries/grow-your-own',
+    'https://www.rhs.org.uk/fruit/gooseberries/grow-your-own',
+    'https://www.rhs.org.uk/vegetables/onions/grow-your-own',
   ],
 } satisfies Problem;

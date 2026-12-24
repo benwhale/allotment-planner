@@ -4,7 +4,7 @@ export default {
   id: 'gooseberry-sawfly',
   name: 'Gooseberry sawfly',
   kind: 'pest',
-  affects: ['blackcurrant', 'gooseberry', 'redcurrant'],
+  affects: ['gooseberry', 'redcurrant'],
   activeMonths: [4, 5, 6, 7, 8, 9],
   riskWindows: [['04-15', '09-15']],
   prevention: [

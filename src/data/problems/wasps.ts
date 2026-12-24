@@ -12,7 +12,6 @@ export default {
     'Leave wasps alone earlier in summer, when they feed on caterpillars and aphids.',
   ],
   signs: 'Neat holes eaten into ripe plums, pears and apples, with wasps inside.',
-  whatToDo:
-    'Pick ripe fruit every day and clear windfalls, watching your hands. Damaged fruit is fine for cooking.',
+  whatToDo: 'Pick ripe fruit every day and clear windfalls, watching your hands.',
   sources: ['https://www.rhs.org.uk/fruit/plums/grow-your-own'],
 } satisfies Problem;

@@ -68,7 +68,7 @@ export default {
   sun: 'full',
   goodAfter: [],
   goodBefore: [],
-  problems: [],
+  problems: [{ problemId: 'rosemary-beetle', severity: 1 }],
   protection: [],
   care: [],
   seedLifeYears: [1, 3],

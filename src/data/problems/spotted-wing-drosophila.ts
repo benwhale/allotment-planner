@@ -7,8 +7,11 @@ export default {
   affects: [
     'autumn-raspberry',
     'blackberry',
+    'blackcurrant',
     'blueberry',
     'cherry',
+    'gooseberry',
+    'redcurrant',
     'summer-raspberry',
     'strawberry',
     'plum',
@@ -17,7 +20,7 @@ export default {
   riskWindows: [['07-01', '10-31']],
   prevention: [
     'Pick as soon as fruit is ripe, and leave none on the plant or the ground.',
-    'Cover with very fine mesh once the flowers have set.',
+    'Cover with very fine mesh, with holes smaller than 1 mm, once the fruit has set.',
     'Keep bushes open and airy.',
   ],
   signs:

@@ -13,6 +13,7 @@ export default {
     'Do not save seed from plants that had it.',
   ],
   signs: 'Small dusty dark brown spots on leaves and stems, each with a pale ring.',
-  whatToDo: 'It usually comes too late to matter. Finish picking, then clear the plants away.',
+  whatToDo:
+    'It usually comes too late to matter. Finish picking, then pull the plants up and bin or burn them.',
   sources: ['https://www.rhs.org.uk/disease/broad-bean-rust'],
 } satisfies Problem;

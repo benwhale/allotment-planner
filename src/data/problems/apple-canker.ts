@@ -13,6 +13,6 @@ export default {
   signs:
     'Sunken, cracked patches of dead bark, often in rings, with the branch swollen round them. The branch above may die.',
   whatToDo:
-    'Cut off small branches well below the patch. On a large one, pare away all the brown bark until you reach green.',
+    'Cut off small branches well below the patch. On a large one, pare away all the brown bark until you reach green. Paint the cut with wound paint at once.',
   sources: ['https://www.rhs.org.uk/disease/apple-canker'],
 } satisfies Problem;

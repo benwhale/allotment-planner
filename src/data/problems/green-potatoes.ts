@@ -12,6 +12,6 @@ export default {
   ],
   signs: 'Green patches on the skin, where the light has got to it.',
   whatToDo:
-    'Throw away any that are green all over or taste bitter, because they are poisonous. Cut small green patches off generously.',
+    'Throw them away, because green potatoes can be poisonous. The rest of the crop is fine.',
   sources: ['https://www.rhs.org.uk/vegetables/potatoes/grow-your-own'],
 } satisfies Problem;

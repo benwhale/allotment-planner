@@ -10,10 +10,10 @@ export default {
   prevention: [
     'Hang a raspberry beetle trap when the first flowers open.',
     'Grow autumn raspberries, which mostly escape.',
-    'Fork lightly round the canes in winter, so that birds can find the grubs.',
+    'Make room for birds, hedgehogs and ground beetles, which eat them.',
   ],
   signs: 'Dry grey patches at the stalk end of the berries, and small pale brown grubs inside.',
   whatToDo:
-    'Pick over the fruit and discard the bad berries. A soak in cold salty water brings out the grubs.',
+    'Pick over the fruit and discard the bad berries. Only a small part of the crop is usually hit, and later berries less.',
   sources: ['https://www.rhs.org.uk/biodiversity/raspberry-beetle'],
 } satisfies Problem;

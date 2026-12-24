@@ -14,6 +14,7 @@ export default {
   ],
   signs:
     'Soft brown rot spreading through the fruit, with rings of cream spots. Some fruit dries up and hangs on the tree.',
-  whatToDo: 'Pick off and remove every rotten fruit, on the tree and on the ground.',
+  whatToDo:
+    'Take away every rotten fruit, on the tree and on the ground. Bury it at least 30 cm deep or put it in the garden waste bin.',
   sources: ['https://www.rhs.org.uk/disease/brown-rot'],
 } satisfies Problem;

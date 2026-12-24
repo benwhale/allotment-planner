@@ -13,7 +13,7 @@ export default {
   signs:
     'Leaves mottled, crinkled or rolled upwards, on plants that stay small and give few tubers.',
   whatToDo:
-    'Dig up the plant and its tubers and bin them. The tubers are safe to eat, but never plant them.',
+    'There is no cure. Dig up the worst plants and bin them, wash your hands and tools, and never save the tubers for seed.',
   sources: [
     'https://www.rhs.org.uk/disease/plant-viruses',
     'https://www.rhs.org.uk/vegetables/potatoes/grow-your-own',

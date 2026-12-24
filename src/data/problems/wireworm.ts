@@ -13,14 +13,13 @@ export default {
   ],
   activeMonths: [3, 4, 5, 6, 7, 8, 9, 10],
   prevention: [
-    'Expect it in the first few years after digging up grass, and grow something else there first.',
+    'Expect it in the first two years after digging up grass, and grow something other than potatoes and carrots there first.',
     'Turn the soil over in winter, so that birds can find the grubs.',
-    'Lift potatoes by early September.',
   ],
   signs:
     'Narrow deep tunnels in potatoes and carrots, sometimes with a thin stiff orange-brown grub inside.',
   whatToDo:
     'Lift maincrop potatoes as soon as they are ready. Use damaged ones first, as they do not store.',
-  soilPersistenceYears: 3,
+  soilPersistenceYears: 2,
   sources: ['https://www.rhs.org.uk/biodiversity/wireworms'],
 } satisfies Problem;

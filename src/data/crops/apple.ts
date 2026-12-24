@@ -101,6 +101,7 @@ export default {
     { problemId: 'winter-moth', severity: 2 },
     { problemId: 'woolly-aphid', severity: 1 },
     { problemId: 'apple-sawfly', severity: 1 },
+    { problemId: 'fireblight', severity: 1 },
   ],
   protection: [],
   care: [],

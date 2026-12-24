@@ -10,6 +10,7 @@ export default {
     'blackcurrant',
     'cherry',
     'climbing-french-bean',
+    'courgette',
     'dwarf-french-bean',
     'globe-artichoke',
     'marrow',

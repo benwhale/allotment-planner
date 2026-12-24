@@ -13,7 +13,7 @@ export default {
   signs:
     'Pale twisted shoots in spring, then orange, yellow and black dusty spots under the leaves.',
   whatToDo:
-    'Dig the clump out with every bit of root and bin it. Start again with a new plant somewhere else.',
+    'Dig the clump out with every bit of root before the spots turn black, and bin it. Start again with a new plant somewhere else.',
   soilPersistenceYears: 3,
   sources: ['https://www.rhs.org.uk/disease/mint-rust'],
 } satisfies Problem;

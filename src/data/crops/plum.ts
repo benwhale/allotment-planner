@@ -93,6 +93,8 @@ export default {
     { problemId: 'wasps', severity: 1 },
     { problemId: 'frost-damage', severity: 2 },
     { problemId: 'winter-moth', severity: 1 },
+    { problemId: 'bacterial-canker', severity: 2 },
+    { problemId: 'spotted-wing-drosophila', severity: 1 },
   ],
   protection: [{ type: 'fleece', why: 'Blossom opens in March and April and frost kills it' }],
   care: [],

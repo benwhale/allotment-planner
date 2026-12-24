@@ -13,6 +13,7 @@ export default {
   ],
   signs:
     'Sunken patches of dead bark that ooze gum in spring. Leaves have small holes, as if hit by shot, and buds fail to open.',
-  whatToDo: 'In July or August, cut the branch back to clean wood and take it away.',
+  whatToDo:
+    'In July or August, cut the branch back to clean wood and paint the cut with wound paint. Burn or bin the wood.',
   sources: ['https://www.rhs.org.uk/disease/bacterial-canker'],
 } satisfies Problem;

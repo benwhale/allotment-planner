@@ -11,8 +11,9 @@ export default {
     'Keep plants growing steadily with water in dry spells.',
   ],
   signs:
-    'Kernels swell into large grey lumps that burst into black sooty dust. Plants may be stunted.',
-  whatToDo: 'Cut off the lumps before they burst, and bin them. Do not compost any of the plant.',
+    'Kernels swell into large grey lumps that burst into black sooty dust. Blisters can come on the leaves and stems too, and plants may be stunted.',
+  whatToDo:
+    'Pull the plant up before the lumps burst, and bin or burn all of it. Do not compost it.',
   soilPersistenceYears: 4,
   sources: ['https://www.rhs.org.uk/disease/smuts'],
 } satisfies Problem;

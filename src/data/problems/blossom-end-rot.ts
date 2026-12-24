@@ -4,7 +4,7 @@ export default {
   id: 'blossom-end-rot',
   name: 'Blossom end rot',
   kind: 'disorder',
-  affects: ['chilli', 'sweet-pepper', 'tomato-greenhouse', 'tomato'],
+  affects: ['aubergine', 'chilli', 'sweet-pepper', 'tomato-greenhouse', 'tomato'],
   activeMonths: [6, 7, 8, 9, 10],
   trigger: 'dry-spell',
   prevention: [

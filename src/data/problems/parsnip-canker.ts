@@ -15,6 +15,5 @@ export default {
   ],
   signs: 'Orange-brown, purple or black rough patches, usually on the shoulder of the root.',
   whatToDo: 'Lift the crop, cut the bad parts out and use it soon.',
-  soilPersistenceYears: 3,
   sources: ['https://www.rhs.org.uk/vegetables/parsnips/grow-your-own'],
 } satisfies Problem;

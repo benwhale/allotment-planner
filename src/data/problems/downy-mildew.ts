@@ -26,7 +26,7 @@ export default {
     'Thin early and give plants room.',
     'Water in the morning, onto the soil.',
     'Open up tunnels and cloches on dry days.',
-    'Choose resistant varieties of lettuce, spinach and peas.',
+    'Choose a resistant variety where there is one, as there is of lettuce.',
   ],
   signs:
     'Yellow patches on top of the leaves, with white, grey or purple fuzz underneath, in cool wet weather.',

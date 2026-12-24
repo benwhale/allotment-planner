@@ -17,17 +17,18 @@ export default {
   ],
   activeMonths: [4, 5, 6, 7, 8, 9],
   prevention: [
-    'Test each load. Sow broad beans in half manure and half compost, and in plain compost, and compare them for four weeks.',
+    'Test each load. Sow broad beans in a pot of it and in a pot of garden soil, and compare them after three weeks.',
     'Ask the supplier whether the hay, straw or pasture was sprayed for weeds.',
-    'Stack doubtful manure for at least a year.',
+    'Weedkiller can last two years or more in a heap, so test old manure too.',
   ],
   signs:
     'New leaves come out narrow, cupped and fern-like, with bold veins, a few weeks after planting into manured ground or bought compost.',
   whatToDo:
-    'Use no more of that manure. Dig the bed over several times while the soil is warm, so that it breaks down, and grow sweetcorn there next.',
+    'Rake off what lies on top, then dig the bed over several times while the soil is warm. Test it before you plant beans or potatoes there again. Never compost the manure or the damaged plants. The crop is safe to eat.',
   soilPersistenceYears: 1,
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/weedkiller-in-manure',
+    'https://www.rhs.org.uk/prevention-protection/weedkiller-damage',
     'https://www.hse.gov.uk/pesticides/using-pesticides/general/issues-associated-with-the-use-of-farm-yard-manure-containing.htm',
   ],
 } satisfies Problem;

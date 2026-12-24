@@ -9,7 +9,7 @@ export default {
   riskWindows: [['04-01', '05-31']],
   prevention: [
     'Clear fallen fruitlets every day or two.',
-    'Hoe lightly under the tree in June to bring the grubs up for birds.',
+    'Hoe round the foot of the tree in dry weather in June and July, to disturb the grubs in the soil.',
   ],
   signs:
     'Tiny pears swell too fast, turn black from the flower end and drop in June, with small maggots inside.',

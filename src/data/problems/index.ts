@@ -8,7 +8,9 @@
  * - `riskWindows` are the dates to keep a crop covered or a trap out, in an ordinary year in the
  *   middle of England. They come from the flight times in `sources`.
  * - `soilPersistenceYears` is how long to keep the crops it affects out of a bed that had it. One
- *   year means that the pest winters in the soil and would hatch under next year's cover.
+ *   year means that the pest winters in the soil and would hatch under next year's cover. The
+ *   sources of crown rot and sweetcorn smut only say "several years", and that of mint rust gives
+ *   no time at all, so those three figures are our own judgement.
  */
 import type { Crop, Problem } from '../../domain/types';
 

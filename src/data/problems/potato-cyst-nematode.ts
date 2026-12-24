@@ -12,9 +12,9 @@ export default {
     'Choose a variety that resists the golden kind, such as Maris Piper, Rocket or Nadine.',
   ],
   signs:
-    'Patches of weak yellow plants that die early and give few potatoes. Pinhead-sized white, yellow or brown cysts on the roots from late June.',
+    'Patches of weak yellow plants that die early and give few potatoes. Pinhead-sized white, yellow or brown cysts on the roots.',
   whatToDo:
-    'Lift what there is. Do not move soil, plants or seed potatoes from that bed to another one.',
+    'Lift the crop as soon as it is ready. Bin the roots and tops and never compost them, and clean your boots and tools before you go to another bed.',
   soilPersistenceYears: 10,
   sources: ['https://www.rhs.org.uk/biodiversity/potato-cyst-nematodes'],
 } satisfies Problem;

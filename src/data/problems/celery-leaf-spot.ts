@@ -4,13 +4,13 @@ export default {
   id: 'celery-leaf-spot',
   name: 'Celery leaf spot',
   kind: 'disease',
-  affects: ['celeriac', 'celery', 'parsley'],
+  affects: ['celeriac', 'celery'],
   activeMonths: [6, 7, 8, 9, 10],
   trigger: 'wet-mild',
   prevention: [
     'Buy fresh seed from a good supplier, because it travels on the seed.',
     'Water the soil and not the leaves.',
-    'Move celery and celeriac to a new bed each year.',
+    'Do not grow celery or celeriac where either grew in the past few years.',
   ],
   signs:
     'Small brown spots with tiny black dots in them, on leaves and stalks, spreading in wet weather.',

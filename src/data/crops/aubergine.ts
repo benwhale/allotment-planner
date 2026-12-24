@@ -99,6 +99,7 @@ export default {
       severity: 1,
     },
     { problemId: 'damping-off', severity: 1 },
+    { problemId: 'blossom-end-rot', severity: 1 },
   ],
   protection: [
     {

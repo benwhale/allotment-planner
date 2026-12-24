@@ -10,6 +10,7 @@ export default {
   prevention: [
     'Thin new canes in spring, so that air moves between them.',
     'Prune on a dry day, and do not nick the canes you keep.',
+    'Plant new canes in fresh ground, not in an old raspberry bed.',
     'Choose a variety with some resistance, such as Glen Moy or Leo.',
   ],
   signs:

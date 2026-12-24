@@ -112,10 +112,6 @@ export default {
       problemId: 'downy-mildew',
       severity: 1,
     },
-    {
-      problemId: 'pea-moth',
-      severity: 1,
-    },
     { problemId: 'thrips', severity: 1 },
   ],
   protection: [

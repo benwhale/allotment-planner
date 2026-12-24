@@ -14,7 +14,7 @@ export default {
   signs:
     'A leafy bush that gives less fruit every year. The flower buds are smooth and bright instead of grey and downy.',
   whatToDo:
-    'There is no cure. Dig the bush out once it has fruited, bin it, and plant a new one somewhere else.',
+    'There is no cure. Dig the bush out as soon as you are sure, bin it, and plant a certified one somewhere else.',
   sources: [
     'https://fruitdisease.hutton.ac.uk/pestsdisease/blackcurrant-reversion',
     'https://www.rhs.org.uk/biodiversity/blackcurrant-big-bud-mite',

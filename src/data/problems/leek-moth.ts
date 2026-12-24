@@ -15,6 +15,6 @@ export default {
   signs:
     'White patches and tunnels in the leaves, and small caterpillars in the heart. Young plants may rot.',
   whatToDo:
-    'Squash the caterpillars and the net-like cocoons on the leaves. Leeks cut back hard often regrow clean.',
+    'Squash the caterpillars, and the white net-like cocoons on the leaves. Pull up young plants that have rotted.',
   sources: ['https://www.rhs.org.uk/biodiversity/leek-moth'],
 } satisfies Problem;

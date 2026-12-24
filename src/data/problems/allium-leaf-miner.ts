@@ -13,7 +13,6 @@ export default {
   prevention: [
     'Cover with fine insect mesh in March and April, and again from September to November.',
     'Only cover ground that did not grow onions, garlic or leeks last year, or the flies hatch inside.',
-    'Plant leeks out after April.',
   ],
   signs:
     'Lines of white dots on the leaves, then twisted growth. Small maggots or brown pupae between the layers, followed by rot.',
