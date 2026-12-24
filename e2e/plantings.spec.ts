@@ -135,6 +135,21 @@ test('what is picked every year stays until it is cleared', async ({ page }) => 
   await expect(sheet(page).getByRole('checkbox')).toHaveCount(0);
 
   await growing(page).click();
+  // It was there before the app. Whoever knows since when can still say so.
+  await step(page, 'Planted Not noted').click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await page.getByLabel('Done on').fill('2019-03-10');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Planted Mar 2019\. Start pulling from about/)).toBeVisible();
+
+  // Once it is to go before it can be picked again, nobody asks about picking it.
+  await step(page, 'Clear the ground Not planned').click();
+  await page.getByRole('radio', { name: 'Change the plan' }).check();
+  await page.getByLabel('From').fill('2027-01-04');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Planted Mar 2019. Clear the ground from Mon 4 Jan.')).toBeVisible();
+  await expect(page.getByText('Start pulling')).toHaveCount(0);
+
   await page.getByRole('checkbox', { name: 'Clear the ground: done today' }).click();
   await expect(page.getByText('Cleared Thu 24 Dec.')).toBeVisible();
   await page.getByRole('button', { name: 'Show Rhubarb bed' }).click();

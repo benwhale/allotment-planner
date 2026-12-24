@@ -14,7 +14,7 @@ import {
   stepDue,
   stepsOf,
 } from './steps';
-import { aGrown } from './test-grown';
+import { aGrown, toBeCleared } from './test-grown';
 
 const labels = (grown: Grown, today: string) => stepsOf(grown, today).map((s) => s.label);
 const stepOf = (grown: Grown, today: string, stage: string) =>
@@ -48,6 +48,7 @@ describe('the steps of a planting', () => {
   it('says when a step before the last one that was done has no date', () => {
     const planted = aGrown('2027-06-10', leek, { actual: { plantOut: '2027-06-02' } });
     expect(stepOf(planted, '2027-06-10', 'sowIndoors')).toMatchObject({
+      label: 'Sown indoors',
       state: 'skipped',
       when: 'Not noted',
     });
@@ -92,6 +93,51 @@ describe('the steps of a crop that is picked every year', () => {
     });
     expect(steps[1]).toMatchObject({ state: 'done', label: 'First pulled' });
     expect(due).toBeUndefined();
+  });
+
+  it('stop at a clearing that is planned', () => {
+    const until = (day: string, today: string, actual: Planting['actual'] = planted.actual) =>
+      on(today, toBeCleared(day, rhubarb, actual));
+    const clearing = { stage: 'clear', state: 'next', label: 'Clear the ground', when: '1 Mar' };
+    // It is gone before there is anything to pull, so nobody is asked about the pulling.
+    expect(until('2027-03-01', '2026-12-24').steps).toMatchObject([
+      { stage: 'plantOut', state: 'done' },
+      clearing,
+    ]);
+    expect(until('2027-03-01', '2026-12-24').due).toBeUndefined();
+    expect(until('2027-03-01', '2027-02-20').due).toMatchObject(clearing);
+    expect(until('2027-03-01', '2027-05-10').due).toMatchObject(clearing);
+
+    // A last season comes first, whether or not the pulling was ever noted.
+    const last = until('2027-06-10', '2027-05-10');
+    expect(last.steps[1]).toMatchObject({ ...picking, when: 'early Apr to early Jun' });
+    expect(last.due).toMatchObject(picking);
+    expect(until('2027-06-10', '2027-06-01').due).toMatchObject({ stage: 'clear' });
+    const noted = { ...planted.actual, firstHarvest: '2025-04-20' };
+    expect(until('2027-06-10', '2027-05-10', noted).due).toBeUndefined();
+    expect(until('2027-06-10', '2027-06-01', noted).due).toMatchObject({ stage: 'clear' });
+  });
+
+  it('are the same for what was always there, and its start can still be told', () => {
+    const { steps, due } = on('2027-05-10', { plan: {}, actual: {} });
+    expect(steps).toMatchObject([
+      { stage: 'plantOut', state: 'skipped', label: 'Planted', when: 'Not noted' },
+      { ...picking, state: 'next', window: { from: '2027-04-01', to: '2027-07-15' } },
+      { stage: 'clear', when: 'Not planned', isPlanned: false },
+    ]);
+    expect(due).toMatchObject(picking);
+    const pulled = on('2027-05-10', { plan: {}, actual: { firstHarvest: '2027-04-20' } });
+    expect(pulled.steps.map((s) => s.state)).toEqual(['skipped', 'done', 'later']);
+    expect(pulled.due).toBeUndefined();
+  });
+
+  it('have no date to change for a season that comes round by itself', () => {
+    const [, old] = on('2026-12-24').steps;
+    expect(old && canMove(old)).toBe(false);
+    // The first one can be put off, to give the plants another year.
+    const [, first] = on('2026-12-24', { plan: {}, actual: { plantOut: '2026-11-15' } }).steps;
+    expect(first).toMatchObject({ ...picking, window: { from: '2028-04-01', to: '2028-07-15' } });
+    expect(first && canMove(first)).toBe(true);
   });
 
   it('do not have clearing among them before it is in the ground', () => {
@@ -159,14 +205,10 @@ describe('moving a step', () => {
   });
 
   it('offers to take away the day for clearing what would otherwise stay', () => {
-    const actual = { plantOut: '2024-03-10' };
-    const grown = aGrown(today, rhubarb, { plan: {}, actual });
-    const day = { from: '2027-09-01', to: '2027-09-01' };
-    const change = editWindow(grown.planting, 'clear', day, grown.ctx);
-    const clear = stepOf(aGrown(today, rhubarb, { ...change, actual }), today, 'clear');
-    expect(clear).toMatchObject({
+    const change = toBeCleared('2027-09-01', rhubarb, { plantOut: '2024-03-10' });
+    expect(stepOf(aGrown(today, rhubarb, change), today, 'clear')).toMatchObject({
       isPlanned: true,
-      window: day,
+      window: { from: '2027-09-01', to: '2027-09-01' },
       reset: { todo: 'Take the date away', said: 'It stays for now' },
     });
   });

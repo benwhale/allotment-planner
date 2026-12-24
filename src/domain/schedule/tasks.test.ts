@@ -51,16 +51,36 @@ const summary = (tasks: ReturnType<typeof tasksForPlanting>) =>
 
 describe('jobs for a planting', () => {
   it('hands out windows of its own, which a caller may change', () => {
-    const planting = aPlanting(tomato, { actual: { plantOut: '2027-05-25' } });
-    const ctx = { crop: tomato, frost, today: '2027-06-01' };
-    const kept = structuredClone(expectationOf(planting, ctx).stages);
-    const all = [
-      ...tasksForPlanting(planting, ctx).map((t) => t.window),
-      ...Object.values(reflow(planting, ctx)),
-      ...Object.values(asPlanned(planting, ctx)),
+    const planted = { plantOut: '2027-06-10' };
+    const netTwice: Crop = {
+      ...leek,
+      protection: [{ type: 'mesh', why: 'Rust', fromStage: 'firstHarvest' }, ...leek.protection],
+    };
+    const cases: [string, Crop, Planting['actual'], string][] = [
+      ['Plant out the outdoor tomatoes', tomato, { sowIndoors: '2027-03-20' }, '2027-05-20'],
+      ['Cover the leeks with insect mesh', leek, planted, '2027-06-20'],
+      ['Cover the leeks with insect mesh', netTwice, planted, '2027-06-20'],
+      [
+        'Lift the last of the leeks',
+        leek,
+        { ...planted, firstHarvest: '2027-12-01' },
+        '2028-04-20',
+      ],
     ];
-    for (const window of all) window.from = window.to = '1999-01-01';
-    expect(expectationOf(planting, ctx).stages).toEqual(kept);
+    for (const [title, crop, actual, today] of cases) {
+      const planting = aPlanting(crop, { actual });
+      const ctx = { crop, frost, today };
+      const kept = structuredClone(expectationOf(planting, ctx).stages);
+      const tasks = tasksForPlanting(planting, ctx);
+      expect(tasks.map((t) => t.title)).toContain(title);
+      const all = [
+        ...tasks.map((t) => t.window),
+        ...Object.values(reflow(planting, ctx)),
+        ...Object.values(asPlanned(planting, ctx)),
+      ];
+      for (const window of all) window.from = window.to = '1999-01-01';
+      expect(expectationOf(planting, ctx).stages, title).toEqual(kept);
+    }
   });
 
   it('lists the whole chain for a tomato, in order', () => {

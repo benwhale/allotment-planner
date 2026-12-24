@@ -542,7 +542,7 @@ function yearlyTasks(
     // A job that was already in season when it was planted is for plants that have been there a year.
     const isNew = planted !== null && next.from < planted;
     const year = isNew ? yearlyWindow(c.window, yearOf(next.from) + 1) : next;
-    // Nobody mulches what is about to be dug up.
+    // Until the day before it goes: some jobs, such as pegging down runners, are for what follows.
     const when = whileThere(year, gone, today);
     if (!when) return [];
     return [

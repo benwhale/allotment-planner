@@ -36,11 +36,16 @@ export function Steps({ grown, series }: { grown: Grown; series: Series | null }
           const isDone = step.state === 'done';
           return (
             <li key={step.stage} className="flex items-center gap-1">
-              <TickBox
-                label={isDone ? step.label : `${step.label}: done today`}
-                checked={isDone}
-                onChange={(is) => void log(step.stage, is ? today : null)}
-              />
+              {step.state === 'skipped' ? (
+                // It was done before today, so only its date is left to say.
+                <span aria-hidden className="-ml-2.5 size-12 shrink-0" />
+              ) : (
+                <TickBox
+                  label={isDone ? step.label : `${step.label}: done today`}
+                  checked={isDone}
+                  onChange={(is) => void log(step.stage, is ? today : null)}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => setOpen(step)}
@@ -88,19 +93,25 @@ function StepDialog({
   const movable = canMove(step) ? step : null;
   const [isPlan, setPlan] = useState(movable !== null && step.isPlanned);
   const [from, setFrom] = useState<ISODate>(step.window.from);
-  const [doneOn, setDoneOn] = useState<ISODate>(step.state === 'done' ? step.window.from : today);
+  // Nothing is filled in for what was done before anybody noted it: today would be wrong.
+  const [doneOn, setDoneOn] = useState<ISODate | ''>(
+    { done: step.window.from, skipped: '', next: today, later: today }[step.state],
+  );
   const [isWithLater, setWithLater] = useState(false);
   const along = series ? movedAlong(series, step.stage) : [];
   const days = daysBetween(step.window.from, from);
 
   const move = isPlan ? movable : null;
+  const isBlank = !move && !doneOn;
   const problem = move
     ? planProblem(step, from, today)
-    : dateProblem(grown, step.stage, doneOn, today);
+    : isBlank
+      ? undefined
+      : dateProblem(grown, step.stage, doneOn, today);
   const change = move
     ? editWindow(planting, move.stage, shifted(step.window, days), ctx)
-    : logStage(planting, step.stage, doneOn, crop);
-  const effect = problem ? undefined : effectWords(grown, change, today);
+    : logStage(planting, step.stage, doneOn || null, crop);
+  const effect = problem || isBlank ? undefined : effectWords(grown, change, today);
 
   const save = async () => {
     const those = isWithLater ? along : [grown];
@@ -125,7 +136,7 @@ function StepDialog({
       title={step.label}
       actions={
         <>
-          <Button disabled={Boolean(problem)} onClick={() => void save()}>
+          <Button disabled={isBlank || Boolean(problem)} onClick={() => void save()}>
             Save
           </Button>
           {move && step.reset && (
