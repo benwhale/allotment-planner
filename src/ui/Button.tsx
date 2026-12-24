@@ -68,14 +68,17 @@ export interface IconButtonProps extends Omit<ComponentProps<'button'>, 'childre
   icon: LucideIcon;
   /** Read aloud, and shown as a tooltip by desktop browsers. */
   label: string;
-  /** A white block with an outline, for buttons that sit over the map. */
+  /** A white block with an outline, for buttons that sit over the map or at the end of a row. */
   raised?: boolean;
+  /** For one that is a switch. While it is on, it is ink reversed to white. */
+  pressed?: boolean;
 }
 
 export function IconButton({
   icon: Icon,
   label,
   raised,
+  pressed,
   className,
   type = 'button',
   ...props
@@ -84,10 +87,13 @@ export function IconButton({
     <button
       type={type}
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       className={cn(
-        'inline-flex size-12 shrink-0 items-center justify-center rounded-control border-(length:--stroke) text-ink',
-        raised ? 'border-control-line bg-surface' : 'border-transparent',
+        'inline-flex size-12 shrink-0 items-center justify-center rounded-control border-(length:--stroke)',
+        pressed
+          ? 'border-control-line bg-ink text-ground'
+          : cn('text-ink', raised ? 'border-control-line bg-surface' : 'border-transparent'),
         dashedWhenDisabled,
         inkWhenPressed,
         className,

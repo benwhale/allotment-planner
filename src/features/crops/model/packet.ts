@@ -1,5 +1,5 @@
 /** What the back of a seed packet says, and what that means for growing the crop. */
-import { addDays, addWeeks, yearOf } from '@/domain/dates';
+import { addDays, addWeeks, monthsIn, yearOf } from '@/domain/dates';
 import {
   firstStage,
   isPerennial,
@@ -8,7 +8,7 @@ import {
   resolveMethod,
 } from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, RotationGroup } from '@/domain/types';
-import { datesOf, inMonths, monthsIn, monthsOf, spellsOf, spellWords } from './months';
+import { datesOf, inMonths, monthsOf, spellsOf, spellWords } from './months';
 
 /** What a packet says. Months go from 1 to 12. */
 export interface Packet {

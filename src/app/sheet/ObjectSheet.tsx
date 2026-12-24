@@ -99,6 +99,7 @@ export function ObjectSheet() {
       onHeightChange={onHeightChange}
       floorPx={modeBarPx}
       about={shownKey ?? undefined}
+      instead={shown?.actionId ?? undefined}
       peek={
         shown && (
           <div className="flex flex-col gap-1">
