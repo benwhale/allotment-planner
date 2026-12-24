@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { beds, heading, sheet, showExamples, tab } from './helpers';
+import { beds, heading, openBed, sheet, sheetAtRest, showExamples, tab } from './helpers';
+
+// The sheet's movement is part of what this file tests.
+test.use({ reducedMotion: 'no-preference' });
 
 /** Today, then the plot, with the example feature on: one step back from the plot is Today. */
 async function openPlot(page: Page) {
@@ -12,7 +15,7 @@ async function openPlot(page: Page) {
 }
 
 async function openAction(page: Page, bed: number, action: string) {
-  await beds(page).nth(bed).click();
+  await openBed(page, bed);
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: action, exact: true }).click();
 }
@@ -79,6 +82,8 @@ test.describe('a slow save moves nothing once the user has', () => {
 
   test('gone back and on to another bed', async ({ page }) => {
     await page.goBack();
+    await expect(field(page)).toBeHidden();
+    await sheetAtRest(page);
     await beds(page).nth(1).click();
     await letSaveEnd(page);
     await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
@@ -119,6 +124,7 @@ test('two taps before the screen can follow count as one', async ({ page }) => {
         el.click();
       });
   await tapTwice('Fruit bed');
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Show more' }).click();
   await tapTwice('Example note');
   await expect(field(page)).toBeVisible();
@@ -135,6 +141,7 @@ test('an address with an action that has no choices here becomes the sheet', asy
   await expect(page).toHaveURL(/#\/plot\/bed\//);
   await page.goto(`${page.url()}?do=example-weed`);
   await expect(page).toHaveURL(/#\/plot\/bed\/[^?]+$/);
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await expect(field(page)).toBeVisible();
 });
@@ -158,9 +165,32 @@ test('quick actions that do not fit on a sideways phone scroll', async ({ page }
   await expect(field(page)).toBeVisible();
 });
 
+test('an action chosen again while it is open starts afresh', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await showExamples(page);
+  await page.goto('./#/plot');
+  const bed = page.getByRole('button', { name: /^Bed 5\b/ });
+  const choose = async () => {
+    const box = await bed.boundingBox();
+    if (!box) throw new Error('No bed');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.mouse.up();
+    await page.getByRole('menuitem', { name: 'Example note' }).click();
+  };
+  await choose();
+  await field(page).fill('Half a thought');
+  await page.getByRole('button', { name: 'Make smaller' }).click(); // the map is in view again
+  await sheetAtRest(page);
+  await choose();
+  await expect(field(page)).toHaveValue('');
+});
+
 test('a dialog over a sheet dims both, and closes alone', async ({ page }) => {
   await page.goto('./#/dev/gallery');
   await page.getByRole('button', { name: 'Sheet', exact: true }).click();
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Dialog on top' }).click();
   const dialog = page.getByRole('dialog', { name: 'A dialog over a sheet' });
   await expect(dialog).toBeVisible();

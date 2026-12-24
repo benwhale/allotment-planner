@@ -43,6 +43,12 @@ function whereNow() {
 /** The moves that came in while the browser was going back, which takes it a moment. */
 let waiting: (() => void)[] | null = null;
 
+/** What to do when the browser has arrived. */
+let onArrival: (() => void) | null = null;
+// Added before the router adds its own, which would draw the stop on the way. Capturing would not
+// do: Chromium calls the listeners of the window in the order in which they were added.
+window.addEventListener('popstate', () => onArrival?.());
+
 /** Makes a move at once, or as soon as the browser has arrived. */
 function whenArrived(move: () => void): void {
   if (waiting) waiting.push(move);
@@ -54,15 +60,14 @@ function goBack(navigate: NavigateFunction, steps: number, then: () => void): vo
   waiting = [];
   const arrive = () => {
     clearTimeout(timer);
-    window.removeEventListener('popstate', arrive, true);
+    onArrival = null;
     const moves = waiting ?? [];
     waiting = null;
     then();
     for (const move of moves) whenArrived(move);
   };
   const timer = setTimeout(arrive, 1000); // in case the browser had nowhere to go back to
-  // Captured, so that it comes before the router, which would draw the stop on the way.
-  window.addEventListener('popstate', arrive, true);
+  onArrival = arrive;
   navigate(-steps);
 }
 

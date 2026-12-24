@@ -1,6 +1,8 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { BottomSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
@@ -93,7 +95,26 @@ describe('rows', () => {
     ]);
     expect(screen.getByText('Fine')).toBeTruthy();
   });
+
+  it('a row that opens something has an arrow, unless something else is at its end', () => {
+    const isDry = false;
+    const { container } = render(
+      <List label="Beds">
+        <ListRow title="Leek bed" aside={isDry && <StateBadge level="soon" />} onSelect={vi.fn()} />
+        <ListRow title="Bean bed" aside={0} onSelect={vi.fn()} />
+      </List>,
+    );
+    const [leeks, beans] = container.querySelectorAll('button');
+    expect(leeks?.querySelector('svg')).toBeTruthy();
+    expect(beans?.querySelector('svg')).toBeNull();
+    expect(beans?.textContent).toBe('Bean bed0');
+  });
 });
+
+function Width({ onCommit }: { onCommit: (value: number) => void }) {
+  const [value, setValue] = useState(300);
+  return <Stepper label="Width" value={value} onChange={setValue} onCommit={onCommit} />;
+}
 
 describe('steppers', () => {
   it('at the end of its range, the cell that would go further cannot be pressed', () => {
@@ -103,6 +124,78 @@ describe('steppers', () => {
     const more = screen.getByRole('button', { name: 'More: Rows' });
     expect((less as HTMLButtonElement).disabled).toBe(true);
     expect((more as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a number that is typed is ready to save when the typing ends, not at every figure', () => {
+    const [onChange, onCommit] = [vi.fn(), vi.fn()];
+    render(<Stepper label="Width" value={90} onChange={onChange} onCommit={onCommit} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '1' } });
+    fireEvent.change(field, { target: { value: '125' } });
+    expect(onChange).toHaveBeenLastCalledWith(125);
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.blur(field);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
+  });
+
+  it('a field that is left empty goes back to the number it had', () => {
+    const onCommit = vi.fn();
+    render(<Width onCommit={onCommit} />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
+    const type = (...figures: string[]) => {
+      fireEvent.focus(field);
+      for (const value of figures) fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    type('30', '3', '');
+    expect(field.value).toBe('300');
+    expect(onCommit).not.toHaveBeenCalled();
+    type('30', '3', '', '9', '95');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(95);
+    type('');
+    expect(field.value).toBe('95');
+  });
+
+  it('Enter ends the typing', () => {
+    const onCommit = vi.fn();
+    render(<Stepper label="Width" value={90} onChange={vi.fn()} onCommit={onCommit} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    field.focus();
+    fireEvent.change(field, { target: { value: '125' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
+    expect(document.activeElement).not.toBe(field);
+  });
+});
+
+describe('sheets', () => {
+  it('beside each other on a wide screen, the one opened last is on top', () => {
+    const onClose = vi.fn();
+    const panel = (title: string, open: boolean) => (
+      <BottomSheet
+        open={open}
+        title={title}
+        size="half"
+        onSizeChange={vi.fn()}
+        onClose={() => onClose(title)}
+      >
+        {null}
+      </BottomSheet>
+    );
+    const page = (isAdding: boolean) => (
+      <>
+        {panel('Add', isAdding)}
+        {panel('Bed 4', true)}
+      </>
+    );
+    const { rerender } = render(page(false));
+    rerender(page(true));
+    const panels = screen.getAllByRole('complementary');
+    expect(panels.map((p) => p.getAttribute('aria-label'))).toEqual(['Bed 4', 'Add']);
+    // One Escape closes one of them.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('Add');
   });
 });
 

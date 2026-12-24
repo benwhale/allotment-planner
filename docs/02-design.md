@@ -21,7 +21,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -36,7 +36,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 ### 3.2 Edit mode
 
-Entered from an "Edit layout" button. The top bar tints, a grid appears, and a "Done" button replaces the tab bar.
+Entered from an "Edit layout" button. The title bar turns to ink and says "Edit layout", a grid appears, and Undo, Redo, Add and "Done" take the place of the tab bar. The sheet rests on those four buttons, so they stay in reach while it is open.
 
 - Select first, then drag. Dragging an unselected object pans the map.
 - Handles have a hit area of at least 48 px regardless of zoom. The rotate handle sits outside the box. A live dimension label ("1.2 m × 3.0 m") floats above the finger.
@@ -87,13 +87,18 @@ Three heights: peek (about 96 px), half and full. Never stacked. It has a visibl
 
 ### 4.2 Adding a planting
 
-1. From a bed ("Plant") or from the Plan tab ("Add crop").
-2. Pick a crop: search, recents, "good here now" suggestions first (rotation- and season-aware), families as filters.
-3. The app proposes everything else on one summary card: variety (optional), method (for example "sow indoors, plant out"), where in the bed (the free part is highlighted; the user drags a rectangle or accepts "fill free space"), rows or block with plant count, and the dated chain: "Sow indoors 12 to 26 Mar → harden off from 8 May → plant out 22 May → harvest late Jul to Oct".
-4. Optional: "Repeat sowings" (every N days, how many, automatic last date).
-5. Save. Tasks appear on Today when due.
+1. From a bed ("Plant"), or from the Plan tab ("Add crop").
+2. Pick a crop. What is good to start now comes first, then the rest by when their time comes, each with that time ("Sow outdoors now, until mid Jul"). A crop that was in the bed too recently says so with a stamp and the reason. One search finds crops, other names and varieties. Kinds of crop become filters once the library is too long to scroll.
+3. One screen then has everything filled in: variety (optional), how to start it (for example "sow indoors, plant out"), when, where in the bed (the free part, or a rectangle that the user draws), rows or a block, and how many plants. It opens with the plan in a sentence ("80 leeks. Sow in a seedbed from 6 to 20 Mar, and lift from about late Sep."), with the dated chain below it. The map shows the plants in the bed at their true spacing while the user changes things. Warnings on rotation, condition and room stand there as stamps with their reasons, and never stop anyone.
+4. If the bed is full, the plan starts when ground comes free, and says what has to be out by when. "Growing now" is for a crop that was there before the app. It opens with a guess, and the day that the user gives decides which way of growing it was: beans sown in November are for early summer. A day that cannot be right is refused at its field.
+5. Optional: "Repeat sowings" (every so many days, how many, and no more than the season has time for).
+6. Save, with undo. Jobs appear on Today when they are due.
 
-Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared, and each step is one tap ("Done today", or pick a date). Each actual date re-flows the later ones.
+**A planting has a screen of its own.** It says how the crop is doing in a sentence, then lists its steps from sowing to clearing. A tick means "done today", and a tap on the date opens it: to say on which day it was done, or to move the plan. The dialog says what the change does to the harvest before it is saved. Each date that is logged re-flows the later ones. A crop that is picked every year shows its next season, is never late for one that is over, and stays until the user clears it. Repeat sowings are linked: a new date can be for this one or for this and the later ones, the variety for one or for all, and any one of them or all can be deleted.
+
+In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. What is over is folded away.
+
+Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.
 
 ### 4.3 Bed condition
 

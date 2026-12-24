@@ -1,7 +1,28 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+const openBed = async (page: Page, name: RegExp) => {
+  await page.getByRole('button', { name }).press('Enter');
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.waitForTimeout(400);
+};
+const choose = async (page: Page, name: string | RegExp) => {
+  await page.getByRole('dialog').getByRole('button', { name }).click();
+  await page.waitForTimeout(400);
+};
+
+interface Picture {
+  name: string;
+  path: string;
+  list?: boolean;
+  sheet?: boolean;
+  select?: RegExp;
+  fullPage?: boolean;
+  /** Whatever else it takes to get there. */
+  steps?: (page: Page) => Promise<void>;
+}
 
 // Pictures of key screens for reviewers. CI uploads screenshots/ in the "playwright" artifact.
-const screens = [
+const screens: Picture[] = [
   { name: 'today', path: './#/today' },
   { name: 'plot', path: './#/plot' },
   { name: 'plot-list', path: './#/plot', list: true },
@@ -9,16 +30,50 @@ const screens = [
   // What is chosen must show on every ground: a tree over soil and grass, a hedge at the plot's edge.
   { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
   { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
+  {
+    // The title bar and the buttons that a mode such as "Edit layout" has, under a sheet.
+    name: 'mode',
+    path: './#/dev/gallery',
+    steps: async (page) => {
+      for (const name of ['Mode', 'Add']) await page.getByRole('button', { name }).last().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'plant',
+    path: './#/plot',
+    steps: async (page) => {
+      await openBed(page, /^Bed 5\b/);
+      await choose(page, 'Plant');
+    },
+  },
+  {
+    name: 'plant-leek',
+    path: './#/plot',
+    steps: async (page) => {
+      await openBed(page, /^Bed 5\b/);
+      await choose(page, 'Plant');
+      await choose(page, /^Leek/);
+      await choose(page, 'Musselburgh');
+    },
+  },
+  {
+    name: 'planting',
+    path: './#/plot',
+    fullPage: true,
+    steps: async (page) => {
+      await openBed(page, /^Bed 8\b/);
+      await choose(page, /^Leek/);
+    },
+  },
   { name: 'plan', path: './#/plan' },
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
 ];
-// Colours change at once, so no picture catches them half-way.
-test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
 const themes = ['light', 'dark', 'sun'];
 
-for (const { name, path, list, sheet, select, fullPage } of screens) {
+for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
   test(`screenshots of ${name}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
@@ -28,11 +83,8 @@ for (const { name, path, list, sheet, select, fullPage } of screens) {
       await page.getByRole('button', { name: select }).press('Enter');
       await page.waitForTimeout(400);
     }
-    if (sheet) {
-      await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
-      await page.getByRole('button', { name: 'Show more' }).click();
-      await page.waitForTimeout(400);
-    }
+    if (sheet) await openBed(page, /^Bed 5\b/);
+    await steps?.(page);
     await page.evaluate(() => document.fonts.ready);
     for (const theme of themes) {
       await page.evaluate((t) => {

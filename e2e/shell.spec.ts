@@ -1,6 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { beds, heading, openList, sheet, showExamples, tab } from './helpers';
+import {
+  beds,
+  heading,
+  misfits,
+  openBed,
+  openList,
+  sheet,
+  sheetAtRest,
+  showExamples,
+  tab,
+} from './helpers';
+
+// The sheet's movement is part of what this file tests.
+test.use({ reducedMotion: 'no-preference' });
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');
@@ -22,44 +35,61 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
 
 const top = async (page: Page) => Math.round((await sheet(page).boundingBox())?.y ?? 0);
 
-/** The same once the sheet has come up and stopped moving. */
+/** The same once the sheet has stopped moving. */
 async function restingTop(page: Page): Promise<number> {
-  const { height } = page.viewportSize() ?? { height: 0 };
-  let now = height;
-  await expect
-    .poll(async () => {
-      const before = now;
-      now = await top(page);
-      return now < height - 40 && now === before;
-    })
-    .toBe(true);
-  return now;
+  await sheetAtRest(page);
+  return top(page);
 }
 
-/**
- * Waits until the sheet has stopped. For the last frame of a movement, WebKit takes the sheet to be
- * where the movement began, so that a press then lands on the page behind it.
- */
-const settled = (page: Page) =>
-  sheet(page).evaluate(async (el) => {
-    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
-    await new Promise(requestAnimationFrame);
-  });
-
-/** Drags the sheet by its header: as fast as it goes for a flick, or over some time. */
-async function pull(page: Page, by: number, ms = 0) {
-  await settled(page);
+/** Drags the sheet by its header, with the mouse. */
+async function drag(page: Page, by: number, ms: number) {
+  await sheetAtRest(page);
   const box = await sheet(page).boundingBox();
   if (!box) throw new Error('No sheet');
   const [x, y] = [box.x + 120, box.y + 30];
-  const steps = ms ? Math.round(ms / 25) : 4;
+  const steps = Math.round(ms / 25);
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let i = 1; i <= steps; i++) {
     await page.mouse.move(x, y + (by * i) / steps);
-    if (ms) await page.waitForTimeout(ms / steps);
+    await page.waitForTimeout(ms / steps);
   }
   await page.mouse.up();
+}
+
+/**
+ * Flicks the sheet by its header, in five frames. What makes a flick is its speed, and a slow
+ * machine can take so long to pass on the mouse's moves that it gets a drag. So the page makes the
+ * events itself, and their times are always those of a phone that keeps up.
+ */
+async function flick(page: Page, by: number) {
+  await sheetAtRest(page);
+  await sheet(page)
+    .getByRole('heading')
+    .first()
+    .evaluate(async (el, by) => {
+      const { x, y } = el.getBoundingClientRect();
+      const start = performance.now();
+      const send = async (type: string, frame: number, buttons: number) => {
+        const event = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x + 20,
+          clientY: y + 10 + by * Math.min(frame / 4, 1),
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          buttons,
+        });
+        Object.defineProperty(event, 'timeStamp', { value: start + frame * 16 });
+        el.dispatchEvent(event);
+        await new Promise(requestAnimationFrame);
+      };
+      await send('pointerdown', 0, 1);
+      for (const frame of [1, 2, 3, 4]) await send('pointermove', frame, 1);
+      await send('pointerup', 5, 0);
+    }, by);
 }
 
 test('the sheet opens, grows, and closes with Back', async ({ page }) => {
@@ -99,19 +129,19 @@ test('a flick or a drag moves the sheet one height at a time', async ({ page }) 
     expect.poll(async () => Math.abs((await top(page)) - height / 2)).toBeLessThan(3);
   const isFull = () => expect.poll(() => top(page)).toBeLessThan(60);
 
-  await pull(page, -100);
+  await flick(page, -100);
   await isHalf();
-  await pull(page, -100);
+  await flick(page, -100);
   await isFull();
-  await pull(page, 100);
+  await flick(page, 100);
   await isHalf();
-  await pull(page, -height * 0.4, 700);
+  await drag(page, -height * 0.4, 700);
   await isFull();
-  await pull(page, height * 0.4, 700);
+  await drag(page, height * 0.4, 700);
   await isHalf();
-  await pull(page, 100);
+  await flick(page, 100);
   await expect.poll(() => top(page)).toBe(peek);
-  await pull(page, 50);
+  await flick(page, 50);
   await expect(sheet(page)).toBeHidden();
 });
 
@@ -120,13 +150,13 @@ test('closing sheets with the cross leaves nothing to go back through', async ({
   await tab(page, 'Plot').click();
   await page.getByRole('button', { name: 'Show as a list' }).click();
   for (const i of [0, 1, 2]) {
-    await beds(page).nth(i).click();
+    await openBed(page, i);
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(sheet(page)).toBeHidden();
   }
   // Going forward to a sheet that was closed brings it back, and it closes again.
   await page.goForward();
-  await expect(sheet(page)).toBeVisible();
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
   await page.goBack();
@@ -164,13 +194,17 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(page.getByText('Example card')).toBeVisible();
 
   await openList(page);
-  await beds(page).first().click();
+  await openBed(page);
   await expect(page.getByText('Example peek line')).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
+  // Only the first section starts open, and the example's comes after those of the app itself.
+  const notes = page.getByRole('button', { name: 'Example notes' });
+  await notes.click();
   await expect(page.getByText('No example notes.')).toBeVisible();
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Example note' }).fill('Slugs about');
   await page.getByRole('button', { name: 'Save note' }).click();
+  await notes.click();
   await expect(page.getByText('Slugs about')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('No example notes.')).toBeVisible();
@@ -183,7 +217,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await page.goto('./#/dev/gallery');
   await showExamples(page);
   await openList(page);
-  await beds(page).first().click();
+  await openBed(page);
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.reload();
@@ -257,7 +291,7 @@ test('opens even when the browser never answers about storage', async ({ page })
 
 test('a backup brings everything back on a new phone', async ({ page, browser, baseURL }) => {
   await openList(page);
-  await beds(page).first().click();
+  await openBed(page);
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: 'It’s right' }).click();
   await expect(page.getByText('Marked as right')).toBeVisible();
@@ -326,7 +360,7 @@ test.describe('location', () => {
     await page.addInitScript(() => {
       navigator.geolocation.getCurrentPosition = (found) => {
         const coords = { latitude: 51.5, longitude: -1.5 };
-        setTimeout(() => found({ coords } as GeolocationPosition), 1200);
+        window.addEventListener('fix', () => found({ coords } as GeolocationPosition));
       };
     });
     // The longest place name in Britain also has to fit.
@@ -340,7 +374,8 @@ test.describe('location', () => {
     await page.getByRole('searchbox', { name: 'Village or town' }).fill('Llanfair');
     await page.getByRole('button', { name }).click();
     await expect(page.getByText('50.10, -1.90')).toBeVisible();
-    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.dispatchEvent(new Event('fix')));
+    await page.waitForTimeout(400); // nothing should come of it
     await expect(page.getByText('50.10, -1.90')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
@@ -367,16 +402,65 @@ test('nothing is wider than a phone, and every control is big enough', async ({ 
     await expect(
       page.getByRole('heading', { level: path === 'sheet' ? 2 : 1 }).first(),
     ).toBeVisible();
-    const found = await page.evaluate(() => {
-      const small = [...document.querySelectorAll('button, a[href], input, select')]
-        .filter((el) => el.checkVisibility() && !el.closest('p'))
-        .map((el) => ({ el, box: (el.closest('label') ?? el).getBoundingClientRect() }))
-        .filter(({ box }) => box.width > 1 && (box.height < 47.5 || box.width < 44))
-        .map(({ el, box }) => `${el.outerHTML.slice(0, 80)} ${box.width}×${box.height}`);
-      return { width: document.documentElement.scrollWidth, small };
-    });
-    expect(found, path).toEqual({ width: 390, small: [] });
+    expect(await misfits(page), path).toEqual({ width: 390, small: [] });
   }
+});
+
+test('a mode’s buttons stay in reach under a sheet of any height', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('button', { name: 'Mode', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'A mode' });
+  await expect(page.getByRole('heading', { level: 1, name: 'A mode' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Add' }).click();
+  const top = (await bar.boundingBox())?.y ?? 0;
+  for (const next of ['Show more', 'Make smaller']) {
+    await sheetAtRest(page);
+    await page.getByRole('button', { name: next }).click();
+    // The end of the sheet is behind the bar, so its header must be clear above it.
+    const heading = page.getByRole('heading', { name: 'A sheet' });
+    await expect
+      .poll(async () => {
+        const box = await heading.boundingBox();
+        return box !== null && box.y > 0 && box.y + box.height < top;
+      })
+      .toBe(true);
+    // Not covered: a press on each of them arrives.
+    await bar.getByRole('button', { name: 'Undo' }).click({ trial: true });
+    await bar.getByRole('button', { name: 'Done' }).click({ trial: true });
+  }
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
+  // A toast stays clear of them too, on a screen that has no tabs.
+  await page.getByRole('button', { name: 'Toast', exact: true }).click();
+  const toast = page.getByRole('dialog', { name: 'Watered 3 beds' });
+  await expect
+    .poll(async () => {
+      const box = await toast.boundingBox();
+      return box !== null && box.y + box.height < top;
+    })
+    .toBe(true);
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gallery' })).toBeVisible();
+});
+
+test('a mode’s buttons fit on the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('button', { name: 'Mode', exact: true }).click();
+  const buttons = page.getByRole('group', { name: 'A mode' }).getByRole('button');
+  const boxes = await buttons.evaluateAll((all) =>
+    all.map((b) => ({
+      ...b.getBoundingClientRect().toJSON(),
+      over: b.scrollWidth - b.clientWidth,
+    })),
+  );
+  expect(boxes).toHaveLength(4);
+  for (const [i, box] of boxes.entries()) {
+    expect(box.left - (boxes[i - 1]?.right ?? 0)).toBeGreaterThanOrEqual(12);
+    expect(box.width).toBeGreaterThanOrEqual(48);
+    expect(box.over).toBeLessThanOrEqual(0);
+  }
+  expect(boxes.at(-1)?.right).toBeLessThanOrEqual(320 - 12);
 });
 
 test('the water chart fits a narrow phone with its figures whole', async ({ page }) => {
