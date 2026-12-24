@@ -95,13 +95,33 @@ export function askedOn({ own, variety }: Filled, opened: Filled): Asked {
     own.start?.from !== known.start?.from ||
     own.start?.to !== known.start?.to ||
     (known.kept !== undefined && own.kept === undefined);
+  // A way of growing that is picked for another time counts, also when it is the one that a plan had
+  // before. The app can have chosen that, and then the list has never heard of it.
+  const isWayAsked = own.method?.id !== known.method?.id || (isRetimed && own.method !== undefined);
   const isRepeated = own.repeat !== undefined;
   return {
     ...(isRenamed && { varietyId: variety.id, varietyName: variety.name }),
     ...(isRetimed && { start: own.start }),
-    ...(own.method?.id !== known.method?.id && { methodId: own.method?.id }),
+    ...(isWayAsked && { methodId: own.method?.id }),
     ...(isRepeated !== (known.repeat !== undefined) && { succession: isRepeated || undefined }),
   };
+}
+
+/**
+ * What changes on the list when a crop is planned for another season than it says there. The time
+ * that it was wanted at goes too, unless the plan is for that very time: leeks for August are a crop
+ * for the year after once they are of a variety that stands into spring.
+ */
+export function seasonChange(
+  { seasonYear: before, start }: Pick<GrowItem, 'seasonYear' | 'start'>,
+  crop: Crop,
+  planned: Pick<Planting, 'plan' | 'actual' | 'methodId' | 'seasonYear'>,
+): { seasonYear?: number; start?: undefined } {
+  const seasonYear = seasonFor(crop, planned);
+  if (seasonYear === before) return {};
+  const day = planned.plan[firstStage(methodOf(crop, planned.methodId))]?.from;
+  const isThen = start && day && start.from <= day && day <= start.to;
+  return { seasonYear, ...(!isThen && { start: undefined }) };
 }
 
 /**

@@ -7,7 +7,7 @@ import { cropNoun, titleOf } from '@/domain/schedule';
 import type { Crop, GrowItem, Variety } from '@/domain/types';
 import { type Library, usePlanLookup } from '../data';
 import type { InPlan } from '../model/in-plan';
-import { listedWords } from '../model/want';
+import { listedWords, namedAs } from '../model/want';
 import { capital, isMany } from '../model/words';
 import { changeItem, listCrop, unlistCrops } from '../writes';
 
@@ -47,14 +47,18 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | nu
         return same ?? undecided(crop) ?? (variety ? undefined : items[0]);
       },
       add(crop, variety) {
-        const seasonYear = nextSeason({ crop, variety }, frost, today);
-        const names = { varietyId: variety?.id, varietyName: variety?.name };
-        const title = variety
-          ? listedWords(titleOf(crop, variety.name), false, seasonYear)
-          : listedWords(capital(cropNoun(crop)), isMany(crop), seasonYear);
+        const growing = { crop, variety };
         const known = variety && undecided(crop);
-        if (known) return saved(title, changeItem(known, names, title));
-        return saved(title, listCrop({ plotId, cropId: crop.id, seasonYear, ...names }, title));
+        const fields = namedAs(
+          known ?? { seasonYear: nextSeason(growing, frost, today) },
+          growing,
+          { frost, today },
+        );
+        const title = variety
+          ? listedWords(titleOf(crop, variety.name), false, fields.seasonYear)
+          : listedWords(capital(cropNoun(crop)), isMany(crop), fields.seasonYear);
+        if (known) return saved(title, changeItem(known, fields, title));
+        return saved(title, listCrop({ plotId, cropId: crop.id, ...fields }, title));
       },
       takeOff(crop, items) {
         const title = `${capital(cropNoun(crop))} off your grow list`;

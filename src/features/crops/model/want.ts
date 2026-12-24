@@ -116,6 +116,16 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
   };
 }
 
+/**
+ * What a variety changes for a crop that is on the list without one. With one that stands into
+ * spring, leeks for August are a crop for the year after.
+ */
+export const namedAs = (item: Item, { crop, variety }: Growing, { frost, today }: Now) => ({
+  varietyId: variety?.id,
+  varietyName: variety?.name,
+  seasonYear: outlookFor({ crop, variety }, item, frost, today).seasonYear,
+});
+
 /** A time that somebody asked for can be well outside the season for the crop. */
 function seasonCaution(
   growing: Growing,

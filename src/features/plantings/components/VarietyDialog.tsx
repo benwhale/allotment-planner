@@ -27,9 +27,11 @@ export function VarietyDialog({
   const [isAll, setAll] = useState(true);
   const save = async () => {
     const title = `Now ${titleOf(crop, choice.name)}`;
-    if (await saved(title, setVariety(series && isAll ? series.all : [grown], choice, title))) {
-      onClose();
-    }
+    const write =
+      series && !isAll
+        ? setVariety([grown], choice, title)
+        : setVariety(series?.all ?? [grown], choice, title, row.growItemId);
+    if (await saved(title, write)) onClose();
   };
   return (
     <Dialog

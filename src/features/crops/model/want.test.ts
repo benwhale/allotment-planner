@@ -9,6 +9,7 @@ import {
   draftOf,
   type Item,
   listedWords,
+  namedAs,
   TYPED,
   whenWords,
 } from './want';
@@ -53,6 +54,22 @@ describe('the form for a crop on the list', () => {
     );
     // Somebody typed it, so the library does not know it.
     expect(draft('leek', {}, item({ varietyName: 'Grandad’s' })).varietyId).toBe(TYPED);
+  });
+
+  it('makes a crop one for the season that its variety is for', () => {
+    const leeks = crop('leek');
+    const seasonOf = (id: string, month: string) => {
+      const start = { from: `2027-${month}-01`, to: `2027-${month}-30` };
+      const variety = leeks.varieties.find((v) => v.id === id);
+      return namedAs(item({ start }), { crop: leeks, variety }, now);
+    };
+    expect(seasonOf('musselburgh', '04')).toEqual({
+      varietyId: 'musselburgh',
+      varietyName: 'Musselburgh',
+      seasonYear: 2027,
+    });
+    // Sown this late, it stands into the next spring.
+    expect(seasonOf('bandit', '08').seasonYear).toBe(2028);
   });
 
   it('stores nothing for what is left as it is', () => {

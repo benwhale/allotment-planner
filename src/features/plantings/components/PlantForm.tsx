@@ -192,7 +192,12 @@ export function PlantForm({
         </p>
       </Part>
 
-      <RepeatFields proposal={proposal} place={place} onChange={change} />
+      <RepeatFields
+        proposal={proposal}
+        place={place}
+        dropped={plan?.plantings.slice(sowings.length) ?? []}
+        onChange={change}
+      />
 
       <SaveBar>
         <Button block disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
@@ -310,10 +315,13 @@ function AmountFields({
 function RepeatFields({
   proposal,
   place,
+  dropped,
   onChange,
 }: {
   proposal: Proposal;
   place: Place;
+  /** Sowings of the plan that are left out by now. */
+  dropped: readonly Grown[];
   onChange: (part: Own) => void;
 }) {
   const { crop, wish } = proposal;
@@ -358,6 +366,9 @@ function RepeatFields({
             </p>
           )}
         </>
+      )}
+      {dropped.some(({ row }) => row.notes) && (
+        <p>A sowing that is left out has a note, which is not kept.</p>
       )}
     </Part>
   );

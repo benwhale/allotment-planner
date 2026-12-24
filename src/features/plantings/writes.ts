@@ -1,6 +1,5 @@
 /** Everything this feature saves. Each call is one step that can be undone, and returns its id. */
 import { type RecordPatch, repo, type Tx } from '@/db';
-import { seasonFor } from '@/domain/grow-list';
 import {
   editWindow,
   logStage,
@@ -12,7 +11,7 @@ import {
 } from '@/domain/schedule';
 import type { Bed, Crop, GrowItem, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
-import { type Asked, listedFor, type VarietyChoice, wishOf } from './model/known';
+import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
 
@@ -106,14 +105,8 @@ async function noteWish(
   if (!growItemId || !first || wish.started) return;
   const item = await tx.get('growItems', growItemId);
   if (!item) return;
-  const seasonYear = seasonFor(crop, first);
-  // In another season, the time that it was wanted at before says nothing any more.
-  const isMoved = item.seasonYear !== seasonYear;
-  await tx.update('growItems', growItemId, {
-    seasonYear,
-    ...(isMoved && { start: undefined }),
-    ...asked,
-  });
+  const planned = { ...first, methodId: wish.method.id };
+  await tx.update('growItems', growItemId, { ...seasonChange(item, crop, planned), ...asked });
 }
 
 /** Every field that a proposal decides, also those that it leaves empty. */
@@ -224,11 +217,26 @@ export const confirmPlanting = (grown: Grown, label: string): Saved =>
 export const setNotes = (grown: Grown, notes: string, label: string): Saved =>
   change(label, [grown], () => ({ notes: notes.trim() || undefined }));
 
-export const setVariety = (
+/**
+ * Says which variety it is, for one sowing or for several. With the id of the crop on the grow list
+ * that they are for, it is noted there as well.
+ */
+export async function setVariety(
   plantings: readonly Grown[],
   { id, name }: VarietyChoice,
   label: string,
-): Saved => change(label, plantings, () => ({ varietyId: id, varietyName: name }));
+  growItemId?: string,
+): Saved {
+  const names = { varietyId: id, varietyName: name };
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const { row } of plantings) {
+      if (await tx.get('plantings', row.id)) await tx.update('plantings', row.id, names);
+    }
+    const listed = growItemId && (await tx.get('growItems', growItemId));
+    if (listed) await tx.update('growItems', listed.id, names);
+  });
+  return historyId;
+}
 
 /** Takes plantings away, and with an item also the crop on the grow list that they were for. */
 export async function removePlantings(
@@ -262,9 +270,6 @@ export async function takeOut(
   const [first] = plantings;
   if (!first) return null;
   const { row, crop, ctx } = first;
-  const { varietyId, varietyName } = row;
-  const isNamed = varietyId !== undefined || varietyName !== undefined;
-  const seasonYear = seasonFor(crop, row);
   const { historyId } = await repo.transaction(label, async (tx) => {
     await removeAll(tx, plantings);
     const listed = item && (await tx.get('growItems', item.id));
@@ -273,13 +278,9 @@ export async function takeOut(
       await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
       return;
     }
-    // It says what was asked for already. A plan that has moved to another season since, because
-    // it was missed, takes the crop along, but not the time that has gone by.
-    const isMoved = listed.seasonYear !== seasonYear;
-    await tx.update('growItems', listed.id, {
-      ...(isNamed && { varietyId, varietyName }),
-      ...(isMoved && { seasonYear, start: undefined }),
-    });
+    // It says what was asked for already. Only the season can have changed since, because the plan
+    // was missed and made again.
+    await tx.update('growItems', listed.id, seasonChange(listed, crop, row));
   });
   return historyId;
 }

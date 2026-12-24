@@ -175,8 +175,15 @@ describe('what was asked for on a form', () => {
   it('is another time once a plan does not keep its dates', () => {
     const opened = { own: plannedAs(planned(leek), aBed, aBed, at()), variety: {} };
     expect(askedOn(opened, opened)).toEqual({});
-    const { kept: _, ...anew } = opened.own;
-    expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({ start: undefined });
+    const { kept: _, method, ...anew } = opened.own;
+    expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({
+      start: undefined,
+      methodId: undefined,
+    });
+    // The way that the app had chosen for the plan is now one that somebody picked.
+    const picked = { own: { ...anew, start: april, method }, variety: {} };
+    expect(method).toBeDefined();
+    expect(askedOn(picked, opened)).toStrictEqual({ start: april, methodId: method?.id });
   });
 });
 
