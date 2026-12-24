@@ -298,6 +298,36 @@ test('the selection stays in view when the map changes size', async ({ page }) =
   await isWhole('Strawberry bed');
 });
 
+test('two double taps on a tree go in and out, even when the app lags behind', async ({ page }) => {
+  const tree = page.locator('.map-target[data-target="tree"]').first();
+  const name = (await tree.getAttribute('aria-label')) ?? '';
+  const whole = await settled(tree);
+  /** All four events at once, so that nothing can be drawn between the taps. */
+  const doubleTap = async () => {
+    const { midX: x, midY: y } = await settled(tree);
+    await page.evaluate(
+      ([x, y]) => {
+        for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup']) {
+          const place = { bubbles: true, pointerId: 1, clientX: x, clientY: y };
+          document
+            .querySelector('.map-surface')
+            ?.dispatchEvent(new PointerEvent(type, { ...place, pointerType: 'touch' }));
+        }
+      },
+      [x, y],
+    );
+    await expect(sheet(page).getByRole('heading', { name })).toBeVisible();
+    await expect(tree).toHaveAttribute('aria-pressed', 'true');
+    return settled(tree);
+  };
+  // There is a bed beneath it, which the first of two taps selects.
+  expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
+  expect((await doubleTap()).width).toBeCloseTo(whole.width, 0);
+  expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+});
+
 test('a double tap brings a bed close', async ({ page }) => {
   const at = await settled(bed(page, 'Bed 5'));
   await page.mouse.dblclick(at.midX, at.midY);

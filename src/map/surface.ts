@@ -296,6 +296,7 @@ export function createSurface(
   }
 
   function onDown(e: PointerEvent) {
+    endWheel(); // whatever the press does starts from where the wheel has brought the map
     if (e.button !== 0) return;
     const at = place(e);
     isLongPress = false;
@@ -386,10 +387,14 @@ export function createSurface(
   /** A wheel has no end, so the movement is over when it has been quiet for a moment. */
   function settleSoon() {
     window.clearTimeout(wheelTimer);
-    wheelTimer = window.setTimeout(() => {
-      wheelTimer = 0;
-      store.getState().moveTo(live, 'jump');
-    }, WHEEL_REST_MS);
+    wheelTimer = window.setTimeout(endWheel, WHEEL_REST_MS);
+  }
+
+  function endWheel() {
+    if (wheelTimer === 0) return;
+    window.clearTimeout(wheelTimer);
+    wheelTimer = 0;
+    store.getState().moveTo(live, 'jump');
   }
 
   function onWheel(e: WheelEvent) {

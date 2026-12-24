@@ -203,6 +203,15 @@ describe('PlotMap', () => {
     expect(store.getState().isFitted).toBe(true);
   });
 
+  it('a click straight after the wheel keeps what the wheel did', () => {
+    const { store, surface } = show();
+    const { zoom } = store.getState().camera;
+    fireEvent.wheel(surface, { deltaY: -400, clientX: 195, clientY: 300 });
+    expect(store.getState().camera.zoom).toBeCloseTo(zoom); // the wheel may not be done yet
+    tap(store, surface, { x: 1200, y: 600 });
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 1.5);
+  });
+
   it('offers quick actions on a long press', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();

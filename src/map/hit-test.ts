@@ -1,11 +1,16 @@
 /** What is under a finger. Pure: works on records, not on what is drawn. */
 import { bounds, distanceToShape, type Vec } from '../domain/geometry';
-import type { Area, Shape, Tree } from '../domain/types';
+import type { Area, Shape, Structure, Tree } from '../domain/types';
 import type { MapLayout, MapState, MapTarget, MapTargetKind } from './types';
 
 /** Paths and grass are background in View mode: tapping them clears the selection. */
 export const isBackground = (area: Area): boolean =>
   area.kind === 'path' || area.kind === 'grass' || area.kind === 'other';
+
+const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
+
+/** Beds may stand inside these, so they are see-through and lie under the beds for a finger. */
+export const isWalkIn = (structure: Structure): boolean => walkIn.includes(structure.kind);
 
 /** What a tap may select in a mode. */
 export function selectable(layout: MapLayout, mode: MapState['mode']): MapLayout {
@@ -42,7 +47,8 @@ export function shapeOf(layout: MapLayout, target: MapTarget): Shape | null {
 }
 
 /**
- * Everything at a point, topmost first: trees, then structures, beds, and hedges or other areas.
+ * Everything at a point, topmost first: trees, structures, beds, what the beds stand inside, and
+ * hedges or other areas.
  * When nothing is right there, the nearest thing within a finger's reach, so that thin beds and
  * small structures can still be tapped on a zoomed-out map.
  */
@@ -63,8 +69,12 @@ export function hitTest(
     'tree',
     layout.trees.map((t) => ({ id: t.id, shape: canopyOf(t) })),
   );
-  add('structure', layout.structures);
+  add(
+    'structure',
+    layout.structures.filter((s) => !isWalkIn(s)),
+  );
   add('bed', layout.beds);
+  add('structure', layout.structures.filter(isWalkIn));
   add('area', layout.areas);
 
   const near = candidates.map((c) => ({ ...c, gapPx: distanceToShape(c.shape, at) * zoom }));

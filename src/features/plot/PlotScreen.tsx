@@ -136,6 +136,8 @@ function useSelectionInAddress(): void {
       useMapStore.subscribe(({ selection }, before) => {
         const { target, sheet } = latest.current;
         if (selection === before.selection || isSame(selection, target)) return;
+        // The next tap may come before the new address has been drawn.
+        latest.current = { target: selection, sheet };
         if (selection) sheet.open(selection);
         else sheet.close();
       }),

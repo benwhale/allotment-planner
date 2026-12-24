@@ -34,6 +34,20 @@ describe('hitTest', () => {
     expect(tap(660, 60, 2)).toEqual([]);
   });
 
+  it('reaches a bed inside a tunnel before the tunnel', () => {
+    const inside = layoutWith({
+      beds: [{ shape: { type: 'rect', x: 50, y: 50, w: 100, h: 300 } }],
+      structures: [
+        { kind: 'polytunnel', shape: { type: 'rect', x: 0, y: 0, w: 300, h: 400 } },
+        { kind: 'waterbutt', shape: { type: 'circle', cx: 60, cy: 60, r: 30 } },
+      ],
+    });
+    expect(ids(hitTest(inside, { x: 100, y: 200 }, 1))).toEqual(['bed-0', 'structure-0']);
+    expect(ids(hitTest(inside, { x: 250, y: 200 }, 1))).toEqual(['structure-0']);
+    // Other structures stand on top of a bed.
+    expect(ids(hitTest(inside, { x: 60, y: 60 }, 1))[0]).toBe('structure-1');
+  });
+
   it('makes a small thing easier to hit when the map is zoomed out', () => {
     // At this zoom the butt is 10 px across, and this point is 5 px outside it.
     expect(tap(320, 240, 0.25)[0]).toBe('structure-0');

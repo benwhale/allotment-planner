@@ -13,7 +13,7 @@ import {
 } from '../domain/geometry';
 import type { Area, Bed, ISODate, Plot, Shape, Structure, Surface, Tree } from '../domain/types';
 import { isDeepEqual } from './equal';
-import { canopyOf } from './hit-test';
+import { canopyOf, isWalkIn } from './hit-test';
 import {
   type Band,
   type BedLook,
@@ -139,12 +139,8 @@ function bedNodes(bed: Bed, look: BedLook, cropNames: readonly string[]): SceneN
   ];
 }
 
-/** There may be beds inside these. */
-const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
-
 function structureNodes(structure: Structure): SceneNode[] {
   const key = `structure:${structure.id}`;
-  const isWalkIn = walkIn.includes(structure.kind);
   const body: SceneNode = {
     key,
     band: 'structures',
@@ -156,7 +152,7 @@ function structureNodes(structure: Structure): SceneNode[] {
     cornerCm: 4,
   };
   return [
-    ...(isWalkIn
+    ...(isWalkIn(structure)
       ? [
           {
             ...body,
