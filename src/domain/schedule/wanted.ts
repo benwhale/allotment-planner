@@ -1,11 +1,11 @@
 /** When somebody wants to start a crop: on a day, some time in a month, or whenever is best. */
-import { addDays, daysBetween, monthOf, yearOf } from '../dates';
+import { addDays, daysBetween, monthOf, monthsIn, yearOf } from '../dates';
 import { formatAbout, formatDay, formatRange, monthName } from '../reasons/format';
 import type { Crop, CropMethod, DateWindow, FrostDates, ISODate } from '../types';
 import { earlier, later } from './anchors';
 import { type CropChoice, firstStage } from './crop';
 import { seasonOf, startWindow } from './resolve';
-import { nextWindow, withYear } from './start';
+import { nextStart, nextWindow, withYear } from './start';
 import { stageWords } from './words';
 
 /** All of a month from 1 to 12, the next time that it comes. One that has begun still counts. */
@@ -70,6 +70,19 @@ export function methodFor(
     first as NonNullable<typeof first>,
   );
   return best.method;
+}
+
+/** The months in which a crop is usually started, in one way of growing or in any. */
+export function usualMonths(
+  { crop, variety, method }: Growing & { method?: CropMethod | undefined },
+  frost: FrostDates,
+  today: ISODate,
+): number[] {
+  const months = (method ? [method] : crop.methods).flatMap((way) => {
+    const { window, bestUntil } = nextStart({ crop, variety, method: way }, frost, today);
+    return monthsIn({ from: window.from, to: bestUntil });
+  });
+  return [...new Set(months)].sort((a, b) => a - b);
 }
 
 export interface OffSeason {

@@ -11,6 +11,7 @@ import {
   monthAhead,
   offSeason,
   offSeasonWords,
+  usualMonths,
   wantedWords,
 } from './wanted';
 
@@ -116,6 +117,13 @@ describe('a time outside the season', () => {
     const season = [1, 2, 3, 4].map((m) => timing(leek, monthAhead(m, '2027-01-01')));
     expect(season.at(-1)).toBeNull();
   });
+});
+
+it('marks the months in which a crop is usually started, in any way or in one', () => {
+  const months = (method?: CropMethod) =>
+    usualMonths({ crop: sweetcorn, variety: undefined, method }, frost, '2026-12-24');
+  expect(months()).toEqual([4, 5, 6]);
+  expect(months(indoors)).toEqual([4, 5]);
 });
 
 it('says when in as few words as the owner did', () => {

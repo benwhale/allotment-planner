@@ -1,5 +1,5 @@
 /** Months as they are printed on the back of a seed packet, and as dates. */
-import { addDays, daysBetween, monthOf, onYear } from '@/domain/dates';
+import { monthsIn, onYear } from '@/domain/dates';
 import { MONTH_NAMES } from '@/domain/reasons';
 import type { DateWindow, MonthDay } from '@/domain/types';
 
@@ -34,25 +34,7 @@ export const yearlyWindow = (
   year: number,
 ): DateWindow => ({ from: onYear(from, year), to: onYear(to, from <= to ? year : year + 1) });
 
-/** So few days at either end of a window do not make it that month's. */
-const FEW_DAYS = 6;
-/** What runs for this long leaves no month out. */
-const ALL_YEAR_DAYS = 350;
-
-/** The months that a packet would print for a window, if there is one. */
-export function monthsIn(window: DateWindow | undefined): number[] {
-  if (!window) return [];
-  const { from, to } = window;
-  const length = daysBetween(from, to);
-  if (length >= ALL_YEAR_DAYS) return MONTHS.map((_, i) => i + 1);
-  const margin = Math.min(FEW_DAYS, Math.floor(length / 2));
-  const last = monthOf(addDays(to, -margin));
-  const months = [monthOf(addDays(from, margin))];
-  while (months.at(-1) !== last) months.push(after(months.at(-1) ?? last));
-  return months;
-}
-
-/** The same for dates that come round every year, such as a harvest season. */
+/** The months of dates that come round every year, such as a harvest season. */
 export const monthsOf = ([from, to]: readonly [MonthDay, MonthDay]): number[] =>
   monthsIn(yearlyWindow([from, to], 2026));
 
