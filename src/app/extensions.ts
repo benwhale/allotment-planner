@@ -77,22 +77,27 @@ interface SheetActionBase extends ForTargets {
   primary?: boolean;
 }
 
+type RunAction = (
+  props: SheetProps & {
+    /** The date at the plot. */
+    today: ISODate;
+    /** Opens `Component`, for `otherAction: { label: 'Change amount', run: choose }` in a toast. */
+    choose: () => void;
+  },
+) => void | Promise<void>;
+type ActionChoices = ComponentType<SheetProps & { onDone: () => void }>;
+
 /**
  * A large button in the sheet, also listed in the long-press menu. It either acts at once with
- * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot. When `run`
- * throws or rejects, the shell tells the user that it did not work.
+ * `run`, or opens `Component` in the sheet for choices. One with both acts at once, and `Component`
+ * is where to change what it did: "Watered" logs a good soak, and its toast offers the amounts.
  *
- * Call `onDone` when the work is finished, however long it took: it goes back to the sheet only if
- * the user has not moved on. An action may delete its target, which closes the sheet.
+ * When `run` throws or rejects, the shell tells the user that it did not work. Call `onDone` when
+ * the work is finished, however long it took: it goes back to the sheet only if the user has not
+ * moved on. An action may delete its target, which closes the sheet.
  */
 export type SheetAction = SheetActionBase &
-  (
-    | {
-        run: (props: SheetProps & { today: ISODate }) => void | Promise<void>;
-        Component?: undefined;
-      }
-    | { Component: ComponentType<SheetProps & { onDone: () => void }>; run?: undefined }
-  );
+  ({ run: RunAction; Component?: ActionChoices } | { Component: ActionChoices; run?: undefined });
 
 /** A block in Settings. */
 export interface SettingsSection extends Ordered {

@@ -3,7 +3,7 @@ import { addDays } from '../dates';
 import { describeReasons, formatDay, plural, type ReasonNames } from '../reasons';
 import type { ISODate, Plot, WateringEvent, WateringMethod } from '../types';
 import type { WateringAdvice } from './advice';
-import { cansFor } from './amounts';
+import { cansFor, howMany, minutesOf } from './amounts';
 import type { BedWater, WaterDay } from './bed-water';
 import type { LeaveDry } from './crop-demand';
 import { LIKELY_PCT } from './timeline';
@@ -62,7 +62,7 @@ export function adviceWords(advice: WateringAdvice, today: ISODate): string | nu
     const { mm, probPct } = rain;
     return `About ${mm} mm of rain is possible ${rainWhen(rain, today)} (${Math.round(probPct)}% likely). If it stays dry, water then.`;
   }
-  if (cannotWait === 'dry') return 'Rain is on its way, but this bed is too dry to wait for it.';
+  if (cannotWait === 'dry') return 'Rain is on its way, but it’s too dry here to wait for it.';
   // Young plants never wait, so this is all that asks how likely the rain is.
   const isLikely = reasons.some((r) => r.kind === 'forecast-rain' && r.probPct >= LIKELY_PCT);
   if (cannotWait === 'young' && isLikely) {
@@ -100,13 +100,8 @@ export const leaveDryWords = (why: LeaveDry): string => leaveDry[why];
 /** What was poured, as the user put it: '4 cans, 40 litres', 'A good soak, about 40 litres'. */
 export function wateringWords(
   { kind, litres, method }: Pick<WateringEvent, 'kind' | 'litres' | 'method'>,
-  { canLitres, hoseLitresPerMin }: Defaults,
+  defaults: Defaults,
 ): string {
-  /** How many of something it was, unless the size of that something has changed since. */
-  const count = (each: number) => {
-    const n = Math.round(litres / each);
-    return n > 0 && Math.round(n * each) === Math.round(litres) ? n : null;
-  };
   const exactly = plural(Math.round(litres), 'litre');
   switch (kind) {
     case 'soak':
@@ -116,11 +111,11 @@ export function wateringWords(
     case 'litres':
       return exactly;
     case 'cans': {
-      const cans = count(canLitres);
+      const cans = howMany(litres, defaults.canLitres); // unless the user has another can by now
       return cans === null ? exactly : `${plural(cans, 'can')}, ${exactly}`;
     }
     case 'minutes': {
-      const minutes = count(hoseLitresPerMin);
+      const minutes = minutesOf({ litres, method }, defaults);
       const what = method === 'drip' ? 'The drip line' : 'The hose';
       return `${minutes === null ? what : minutesWords(minutes, method)}, ${aboutLitres(litres)}`;
     }
@@ -129,9 +124,10 @@ export function wateringWords(
 
 /** A day of the balance in words: '3 mm of rain. Watered, about 40 litres. You found it dry.' */
 export function dayWords(day: WaterDay): string {
-  const { when, rainMm, rainSource, forecast, wateredLitres, soilCheck } = day;
+  const { when, rainMm, rainSource, isCovered, forecast, wateredLitres, soilCheck } = day;
   const words: string[] = [];
   if (rainSource === 'filled') words.push('No weather data for this day');
+  else if (isCovered) words.push('Under cover, so no rain');
   else if (when !== 'forecast') {
     if (rainMm >= NOTABLE_MM) {
       const where = rainSource === 'gauge' ? 'in your rain gauge' : 'of rain';
@@ -145,7 +141,9 @@ export function dayWords(day: WaterDay): string {
     words.push(
       `About ${Math.round(forecast.rainMm)} mm ${what} ${chance} (${Math.round(probPct)}%)`,
     );
-  } else if (when === 'forecast' && rainSource !== 'filled') words.push('No rain expected');
+  } else if (when === 'forecast' && rainSource !== 'filled' && !isCovered) {
+    words.push('No rain expected');
+  }
   if (wateredLitres > 0) words.push(`Watered, ${aboutLitres(wateredLitres)}`);
   if (soilCheck) words.push(`You found it ${soilCheck}`);
   return words.map((w) => `${w}.`).join(' ');

@@ -3,10 +3,11 @@
  * part of `src/app` that a feature imports.
  */
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import type { ISODate } from '../domain/types';
-import { showToast } from '../ui/Toast';
+import { showToast, type ToastOptions } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
 import { useSheetNavigation } from './sheet/navigation';
@@ -53,10 +54,19 @@ export function reportUndo(result: UndoResult): void {
  *
  *   const { historyId } = await repo.transaction('Water', …);
  *   toastUndo('Watered 3 beds', historyId);
+ *
+ * When the app chose something for the user, `detail` says what, and `otherAction` offers to choose
+ * again.
  */
-export function toastUndo(title: string, historyId: number | null): void {
+export function toastUndo(
+  title: string,
+  historyId: number | null,
+  { detail, otherAction }: Pick<ToastOptions, 'detail' | 'otherAction'> = {},
+): void {
   showToast({
     title,
+    detail,
+    otherAction,
     action:
       historyId === null
         ? undefined
@@ -89,6 +99,12 @@ export function useSheet() {
     close,
   };
 }
+
+/**
+ * The action whose choices are open in the sheet. A `Peek` whose lines come and go can stay out of
+ * its way, so that nothing moves under the thumb.
+ */
+export const useOpenAction = (): string | null => useSearchParams()[0].get('do');
 
 /** Pixels of the map that the sheet covers, so that the map can keep the selection in view. */
 export const useSheetHeight = (): number => useShellStore((s) => s.sheetHeightPx);

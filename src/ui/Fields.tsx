@@ -1,7 +1,7 @@
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId, useRef } from 'react';
+import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
 import { cn } from './cn';
 import { Tick, tickSquare } from './TickBox';
 
@@ -146,7 +146,10 @@ export function SearchField({
   );
 }
 
-/** A number with large minus and plus buttons. It can be typed as well. */
+/**
+ * A number with large minus and plus buttons. It can be typed as well. For one that is in the user's
+ * records, use `SavedStepper`.
+ */
 export function Stepper({
   label,
   value,
@@ -273,3 +276,50 @@ export function SwitchRow({
     </label>
   );
 }
+
+/**
+ * A stepper for a number in the user's records, saved each time a button is let go or the typing
+ * ends. A step shows at once, while those before it are still being saved. Otherwise the number is
+ * the one in the records, so it follows an undo.
+ */
+export function SavedStepper({
+  value,
+  decimals = 0,
+  onSave,
+  ...props
+}: Omit<ComponentProps<typeof Stepper>, 'onChange' | 'onCommit'> & {
+  /** How exact it is saved. */
+  decimals?: number;
+  onSave: (value: number) => void;
+}) {
+  const saved = rounded(value, decimals);
+  const [held, setHeld] = useState<number | null>(null);
+  const [saving, setSaving] = useState<readonly number[]>([]);
+  const latest = saving.at(-1) ?? saved;
+
+  const [known, setKnown] = useState(saved);
+  if (saved !== known) {
+    setKnown(saved);
+    // One of its own has arrived, and those after it are still to come. Anything else is news.
+    const arrived = saving.lastIndexOf(saved);
+    setSaving(arrived < 0 ? [] : saving.slice(arrived + 1));
+    if (arrived < 0) setHeld(null);
+  }
+
+  return (
+    <Stepper
+      {...props}
+      value={held ?? latest}
+      onChange={setHeld}
+      onCommit={(next) => {
+        const exact = rounded(next, decimals);
+        setHeld(null);
+        if (exact === latest) return;
+        setSaving([...saving, exact]);
+        onSave(exact);
+      }}
+    />
+  );
+}
+
+const rounded = (value: number, decimals: number) => Number(value.toFixed(decimals));
