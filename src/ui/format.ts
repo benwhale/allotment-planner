@@ -3,7 +3,10 @@
  * worded by `domain/reasons`.
  */
 import { areaM2, unrotatedBounds } from '../domain/geometry';
+import { plural } from '../domain/reasons';
 import type { Settings, Shape } from '../domain/types';
+
+export { plural };
 
 export type LengthUnit = Settings['lengthUnit'];
 
@@ -31,11 +34,6 @@ export function formatSize(shape: Shape, unit: LengthUnit = 'm'): string {
 
 export function formatArea(shape: Shape): string {
   return `${number(areaM2(shape), 1)} m²`;
-}
-
-/** "3 days", "1 day". */
-export function plural(count: number, one: string, many = `${one}s`): string {
-  return `${number(count, 0)} ${count === 1 ? one : many}`;
 }
 
 /** How long ago a moment was: "just now", "5 hours ago", "3 days ago". */

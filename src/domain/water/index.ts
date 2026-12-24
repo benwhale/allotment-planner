@@ -22,3 +22,4 @@ export {
   spreadGaugeTotal,
   type Timeline,
 } from './timeline';
+export * from './words';
