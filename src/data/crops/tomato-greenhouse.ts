@@ -7,7 +7,6 @@ export default {
     'greenhouse tomato',
     'indoor tomato',
     'polytunnel tomato',
-    'tomatoes',
     'cordon tomato',
     'beef tomato',
     'beefsteak tomato',

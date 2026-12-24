@@ -3,14 +3,7 @@ import type { Crop } from '../../domain/types';
 export default {
   id: 'greenhouse-cucumber',
   name: 'Cucumber, greenhouse',
-  aliases: [
-    'greenhouse cucumber',
-    'indoor cucumber',
-    'polytunnel cucumber',
-    'cucumber',
-    'cucumbers',
-    'mini cucumber',
-  ],
+  aliases: ['greenhouse cucumber', 'indoor cucumber', 'polytunnel cucumber', 'mini cucumber'],
   binomial: 'Cucumis sativus',
   family: 'cucurbitaceae',
   rotationGroup: 'cucurbit',

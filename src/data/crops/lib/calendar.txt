@@ -23,7 +23,7 @@ broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                  
 brussels-sprouts           indoor-sow         6 Mar to 24 Apr      1 May to 19 Jun         15 Oct to 28 Feb'28
 brussels-sprouts           direct-sow         20 Mar to 24 Apr     22 May to 26 Jun        15 Oct to 28 Feb'28
 brussels-sprouts           plants             1 May to 19 Jun                              15 Oct to 28 Feb'28
-buckwheat                  direct-sow         22 May to 21 Aug                             17 Jul to 13 Nov
+buckwheat                  direct-sow         22 May to 31 Jul                             17 Jul to 23 Oct
 calabrese                  indoor-sow         27 Feb to 24 Apr     3 Apr to 29 May         28 May to 11 Oct
 calabrese                  direct-sow         24 Apr to 3 Jul                              23 Jul to 20 Dec
 calabrese                  plants             10 Apr to 26 Jun                             9 Jun to 3 Nov
@@ -128,9 +128,9 @@ outdoor-cucumber           direct-sow         29 May to 12 Jun                  
 outdoor-cucumber           plants             29 May to 26 Jun                             16 Jul to 15 Oct
 pak-choi                   direct-sow         15 May to 20 Aug                             29 Jun to 10 Nov
 pak-choi                   indoor-sow         17 Apr to 7 Aug      15 May to 4 Sep         8 Jun to 2 Nov
-parsley                    indoor-sow         13 Feb to 15 May     10 Apr to 10 Jul        8 May to 24 Apr'28
-parsley                    direct-sow         3 Apr to 31 Jul                              26 Jun to 10 Jul'28
-parsley                    plants             17 Apr to 7 Aug                              10 Jul to 17 Jul'28
+parsley                    indoor-sow         13 Feb to 15 May     10 Apr to 10 Jul        8 May to 10 Mar'28
+parsley                    direct-sow         3 Apr to 31 Jul                              26 Jun to 26 May'28
+parsley                    plants             17 Apr to 7 Aug                              10 Jul to 2 Jun'28
 parsnip                    direct-sow         13 Mar to 8 May                              20 Aug to 2 May'28
 pea                        direct-sow         17 Mar to 19 Jun                             9 Jun to 27 Oct
 pea                        indoor-sow         13 Feb to 27 Mar     17 Mar to 24 Apr        26 May to 14 Aug
@@ -524,7 +524,7 @@ brussels-sprouts           direct-sow         Take off yellow leaves            
 brussels-sprouts           plants             Feed in early summer                   5 Jun to 24 Jul
 brussels-sprouts           plants             Draw soil up and stake                 30 Jul to 17 Sep
 brussels-sprouts           plants             Take off yellow leaves                 1 Oct to 6 Nov
-buckwheat                  direct-sow         Cut down and dig in                    17 Jul to 13 Nov
+buckwheat                  direct-sow         Cut down and dig in                    17 Jul to 23 Oct
 calabrese                  indoor-sow         Feed as the head forms                 7 May to 6 Aug
 calabrese                  direct-sow         Feed as the head forms                 2 Jul to 15 Oct
 calabrese                  plants             Feed as the head forms                 19 May to 29 Aug
