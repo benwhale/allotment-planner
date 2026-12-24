@@ -10,7 +10,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Glyph } from '../../art';
+import { CropTile, Glyph } from '../../art';
+import { builtInCrops } from '../../data/crops';
 import type { Harvest } from '../../domain/types';
 import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
@@ -41,6 +42,7 @@ import { Section } from '../../ui/Section';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
 import { TickBox } from '../../ui/TickBox';
+import { Tile, TileRow } from '../../ui/Tile';
 import { showToast } from '../../ui/Toast';
 import { StateBadge } from '../../ui/Water';
 import { WaterAmount } from '../../ui/WaterAmount';
@@ -99,6 +101,16 @@ const fortnight = (
     dryness,
   }),
 );
+
+/** Short names, long ones, and one with a variety under it. */
+const ON_TILES = [
+  'carrot',
+  'leek',
+  'lettuce-loose-leaf',
+  'mangetout',
+  'purple-sprouting-broccoli',
+  'winter-squash',
+];
 
 /** The last frost of thirty made-up springs. */
 const lastFrosts = [
@@ -183,6 +195,7 @@ function Specimen({ name, children }: { name: string; children: ReactNode }) {
 
 function Specimens() {
   const [crop, setCrop] = useState('beans');
+  const [tile, setTile] = useState('leek');
   const [span, setSpan] = useState('week');
   const [litres, setLitres] = useState(10);
   const [rows, setRows] = useState(1);
@@ -285,6 +298,24 @@ function Specimens() {
           <Tag tone="alert" icon={TriangleAlert}>
             Frost
           </Tag>
+        </div>
+      </Specimen>
+      <Specimen name="Tiles">
+        <div className="-mx-4">
+          <TileRow label="Crop to put in a bed">
+            {builtInCrops
+              .filter(({ id }) => ON_TILES.includes(id))
+              .map((c) => (
+                <Tile
+                  key={c.id}
+                  picture={<CropTile crop={c} />}
+                  name={c.name}
+                  detail={c.id === 'leek' ? 'Musselburgh' : undefined}
+                  selected={tile === c.id}
+                  onClick={() => setTile(c.id)}
+                />
+              ))}
+          </TileRow>
         </div>
       </Specimen>
       <Specimen name="State badge and droplet gauge">

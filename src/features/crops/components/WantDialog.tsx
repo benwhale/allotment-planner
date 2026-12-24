@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { saved } from '@/app/shell';
+import { amountWords, whenWords } from '@/domain/grow-list/words';
+import { capital } from '@/domain/reasons';
 import { cropNoun, usualMonths } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, GrowItem } from '@/domain/types';
@@ -9,17 +11,8 @@ import { SelectField, SwitchRow, TextField } from '@/ui/Fields';
 import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Library } from '../data';
-import {
-  type Amount,
-  amountWords,
-  answerTo,
-  type Draft,
-  draftOf,
-  TYPED,
-  type When,
-  whenWords,
-} from '../model/want';
-import { capital, successionWords } from '../model/words';
+import { type Amount, answerTo, type Draft, draftOf, TYPED, type When } from '../model/want';
+import { successionWords } from '../model/words';
 import { changeItem } from '../writes';
 import { CautionStamp } from './CautionStamp';
 

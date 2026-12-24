@@ -65,6 +65,18 @@ export function listOf(words: readonly string[], joint: 'and' | 'or'): string {
   return `${words.slice(0, -1).join(', ')}${comma} ${joint} ${last}`;
 }
 
+/** 'every 3 days', 'every week', 'every 2 weeks' */
+export function formatEvery(days: number): string {
+  if (days % 7 !== 0) return `every ${plural(days, 'day')}`;
+  return days === 7 ? 'every week' : `every ${days / 7} weeks`;
+}
+
+/** With a capital letter, to begin a sentence. */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The same the other way round, to go on in the middle of a sentence. */
+export const small = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** '1 day', '3 days', '1,200 litres' */
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${String(count).replace(/\B(?=(\d{3})+$)/g, ',')} ${count === 1 ? one : many}`;

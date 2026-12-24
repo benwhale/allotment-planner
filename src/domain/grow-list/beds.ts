@@ -8,9 +8,11 @@ import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
 import {
   type CropChoice,
   cropNoun,
+  firstStage,
   frostUnderCover,
   groundPeriod,
   isPerennial,
+  methodOf,
   type Plan,
   planForGap,
   seasonYearOf,
@@ -50,6 +52,21 @@ export type PlotRecords = Records & Surroundings;
 /** What is wanted: a crop, with what the grow list knows about it. */
 export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
   Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'>;
+
+/** What a planting that is only planned asks of another bed, in the words of the grow list. */
+export function wantedBy(
+  { plan, methodId, seasonYear, varietyId }: Planting,
+  crop: Crop,
+): Pick<GrowItem, 'start' | 'methodId' | 'seasonYear' | 'varietyId'> {
+  return { start: plan[firstStage(methodOf(crop, methodId))], methodId, seasonYear, varietyId };
+}
+
+type InSeries = Pick<Planting, 'id' | 'successionGroupId'>;
+
+/** Whether two plantings are repeat sowings of the same crop, which move together, or are one. */
+export const isSameSeries = (a: InSeries, b: InSeries): boolean =>
+  a.id === b.id ||
+  (a.successionGroupId !== undefined && a.successionGroupId === b.successionGroupId);
 
 export interface Warning {
   id: string;

@@ -13,6 +13,7 @@ export { artDataUrl, artDocument, artMarkup, pathAttrs } from './core/svg';
 export { GLYPH_VARIANTS, glyphVariant, groundId, variantId, variantSeed } from './core/variants';
 export { drawGlyph, glyphFor, glyphs, stageToDraw } from './glyphs';
 export { ArtLayers, ArtStyle } from './react/ArtLayers';
+export { CropTile } from './react/CropTile';
 export {
   Glyph,
   type GlyphProps,

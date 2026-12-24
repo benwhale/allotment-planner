@@ -2,17 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
-import {
-  amountWords,
-  answerTo,
-  type Draft,
-  draftOf,
-  type Item,
-  listedWords,
-  namedAs,
-  TYPED,
-  whenWords,
-} from './want';
+import { answerTo, type Draft, draftOf, type Item, listedWords, namedAs, TYPED } from './want';
 
 const now = { frost: referenceFrost(2027), today: '2026-12-24' };
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
@@ -126,30 +116,7 @@ describe('the form for a crop on the list', () => {
   });
 });
 
-describe('the words', () => {
-  const words = (id: string, over: Partial<Draft> = {}) =>
-    whenWords(crop(id), answer(id, over).outlook, now.today);
-
-  it('say when it is started and when it is ready', () => {
-    expect(words('leek')).toBe('Sow in a seedbed from early Mar, and lift from about late Aug.');
-    expect(words('sweetcorn', { when: 'month', month: 4 })).toMatch(
-      /^Sow indoors in April, and pick from about (early|mid|late) (Jul|Aug|Sep)\.$/,
-    );
-    expect(words('phacelia', { when: 'month', month: 4 })).toMatch(
-      /^Sow outdoors in April, and dig in from about /,
-    );
-    expect(words('rhubarb')).toMatch(/\. The first crop is in about .* 2\d{3}\.$/);
-  });
-
-  it('say how much of a bed it takes', () => {
-    expect(amountWords(crop('leek'), {})).toBe('About half a bed.');
-    expect(amountWords(crop('radish'), { succession: true, amount: 'lots' })).toBe(
-      'About half a bed at a time, every 2 weeks.',
-    );
-  });
-
-  it('say which season’s list it is on', () => {
-    expect(listedWords('Leeks', true, 2027)).toBe('Leeks are on your grow list for 2027');
-    expect(listedWords('Garlic', false, 2028)).toBe('Garlic is on your grow list for 2028');
-  });
+it('says which season’s list it is on', () => {
+  expect(listedWords('Leeks', true, 2027)).toBe('Leeks are on your grow list for 2027');
+  expect(listedWords('Garlic', false, 2028)).toBe('Garlic is on your grow list for 2028');
 });

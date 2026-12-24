@@ -1,12 +1,18 @@
 import { useNavigate } from 'react-router';
+import {
+  amountWords,
+  placedWords,
+  saidOf,
+  varietyNameOf,
+  whenWords,
+} from '@/domain/grow-list/words';
 import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import type { Library } from '../data';
-import { type InPlan, placedWords, varietyNameOf } from '../model/in-plan';
-import { amountWords, saidOf, whenWords } from '../model/want';
+import type { InPlan } from '../model/in-plan';
 import { type CropDialog, pathToPlanting, pathToTree } from '../paths';
 import { CautionStamp } from './CautionStamp';
 import type { GrowList } from './use-grow-list';
