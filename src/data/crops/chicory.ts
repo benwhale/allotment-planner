@@ -1,0 +1,170 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'chicory',
+  name: 'Chicory and radicchio',
+  aliases: [
+    'chicory',
+    'radicchio',
+    'chicons',
+    'sugarloaf',
+    'forcing chicory',
+    'italian chicory',
+    'belgian endive',
+  ],
+  binomial: 'Cichorium intybus',
+  family: 'asteraceae',
+  rotationGroup: 'flexible',
+  category: 'veg',
+  lifecycle: 'biennial',
+  hardiness: 'hardy',
+  glyph: 'salad',
+  colour: '#8E2F4A',
+  methods: [
+    {
+      id: 'direct-sow',
+      label: 'Sow in the ground',
+      anchor: 'last-frost',
+      sowWeeks: [2, 10],
+      depthCm: 1,
+      germinationDays: [6, 14],
+      minSoilTempC: 12,
+      lastSowDate: '07-31',
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'indoor-sow',
+      label: 'Sow in modules, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-3, 9],
+      depthCm: 1,
+      germinationDays: [5, 10],
+      weeksToTransplant: 4,
+      hardenOffDays: 6,
+      plantOutWeeks: [1, 13],
+      lastPlantDate: '08-20',
+      holdDaysMax: 7,
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [84, 112],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'once',
+    durationDays: 42,
+    keepsDays: 28,
+    endsWith: ['bolting', 'frost'],
+    readyWhen:
+      'The heart is firm when squeezed. Cold nights turn radicchio red. Cut the head and leave the root to sprout again.',
+  },
+  spacing: {
+    inRowCm: 30,
+    betweenRowCm: 30,
+    blockCm: 30,
+  },
+  height: {
+    cm: 30,
+    needsSupport: false,
+  },
+  spreadCm: 30,
+  water: {
+    need: 'medium',
+    kc: [0.7, 1, 0.95],
+    stageDays: [25, 30, 30, 15],
+    rootDepthCm: 50,
+    depletionP: 0.4,
+    criticalStages: ['dry spells in summer'],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: ['legume', 'potato-first-early', 'garlic'],
+  goodBefore: ['legume', 'spring-onion'],
+  problems: [
+    {
+      problemId: 'slugs-and-snails',
+      severity: 2,
+    },
+    {
+      problemId: 'bolting',
+      severity: 2,
+    },
+    {
+      problemId: 'grey-mould',
+      severity: 1,
+    },
+  ],
+  protection: [
+    {
+      type: 'cloche',
+      why: 'Keeps heads sound after the first frosts',
+    },
+  ],
+  care: [],
+  milestones: [
+    {
+      key: 'heading',
+      label: 'Middle leaves fold into a heart',
+      daysToFirstHarvest: [14, 28],
+    },
+  ],
+  seedLifeYears: [4, 5],
+  varieties: [
+    {
+      id: 'palla-rossa',
+      name: 'Palla Rossa',
+      type: 'Radicchio, round',
+      agm: true,
+    },
+    {
+      id: 'rossa-di-verona',
+      name: 'Rossa di Verona',
+      type: 'Radicchio, round',
+      daysToMaturity: [90, 118],
+    },
+    {
+      id: 'rossa-di-treviso',
+      name: 'Rossa di Treviso',
+      type: 'Radicchio, long',
+      daysToMaturity: [90, 118],
+    },
+    {
+      id: 'variegata-di-castelfranco',
+      name: 'Variegata di Castelfranco',
+      type: 'Radicchio, speckled',
+      daysToMaturity: [90, 118],
+    },
+    {
+      id: 'pan-di-zucchero',
+      name: 'Pan di Zucchero',
+      type: 'Sugarloaf',
+      agm: true,
+      notes: 'Large, pale and mild. It blanches itself.',
+    },
+    {
+      id: 'witloof',
+      name: 'Witloof',
+      type: 'Forcing',
+      daysToMaturity: [150, 185],
+      overrides: {
+        spacing: {
+          inRowCm: 15,
+          betweenRowCm: 30,
+        },
+      },
+      notes:
+        'Lift the roots in November, trim the tops, pot them up and keep them dark for four weeks.',
+    },
+  ],
+  notes:
+    'Three crops under one name: red radicchio and pale sugarloaf are cut in autumn, while Witloof roots are lifted and forced in the dark for winter chicons.',
+  sources: [
+    'https://www.rhs.org.uk/vegetables/chicory/grow-your-own',
+    'https://www.kingsseeds.com/11602-Chicory-Palla-Rossa',
+    'https://www.kingsseeds.com/V134-Chicory-Rossa-di-Treviso',
+    'https://www.kingsseeds.com/11609-Chicory-Rossa-di-Verona',
+    'https://www.kingsseeds.com/11601-Chicory-Brussels-Witloof',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;
