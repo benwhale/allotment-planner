@@ -63,7 +63,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
 | R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
 | R23 | Run on Tailscale in about a week | Same static build served from a home machine (H1, Release 1), then an optional small sync server (S1) | 03 §8 | H1, S1 |
-| R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every PR, CI gates, squash merge | 04 §2 | process |
+| R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every feature, all tests before every merge, squash merge | 04 §2 | process |
 | R25 | Observe growth: when flowers start, how tall plants are | One-tap growth observations per planting (milestones such as first flower, pods filling, tops falling; height; "behind / on track / ahead"), prompted at the right time, with photos | 02 §4.9, 03 §4.3 | C1, D8, U9 |
 | R26 | Predict when harvest starts and how long it lasts | A live harvest forecast per planting, refined by observations, warmth so far and actual pickings; cropping period ends are forecast and confirmed by "that was the last of it" | 02 §4.9, 03 §5.10 | D8, U9 |
 | R27 | Suggest adjustments to the plan when something runs late (or early) | When a forecast drifts enough to collide with what follows, the app proposes concrete changes (shift the follow-on, hold a sowing, re-sow, swap crop, clear early), each with reasons, accepted or dismissed in one tap | 02 §4.9, 03 §5.10 | D8, U9 |
