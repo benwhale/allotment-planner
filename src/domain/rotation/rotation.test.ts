@@ -158,6 +158,21 @@ describe('bedHistory', () => {
     expect(years('parsnip', { actual: { sowDirect, clear: '2027-07-01' } })).toEqual([2027]);
   });
 
+  it('allows for how long the seed takes, where the crop says', () => {
+    const parsnip = mustCrop('parsnip');
+    const years = (germinationDays?: [number, number]) => {
+      const methods = parsnip.methods.map((m) => ({
+        ...m,
+        ...(germinationDays && { germinationDays }),
+      }));
+      const actual = { sowDirect: '2027-03-01', clear: '2027-05-01' };
+      const lost = testPlanting('bed', 'parsnip', 2027, { failed: true, actual });
+      return bedHistory('bed', context([lost], { crops: () => ({ ...parsnip, methods }) }), 2028);
+    };
+    expect(years()).toHaveLength(1);
+    expect(years([14, 28])).toHaveLength(0);
+  });
+
   it('counts a clover ley in every summer it stood', () => {
     const clover = (dugIn: string) =>
       context([], {

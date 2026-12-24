@@ -18,14 +18,15 @@ import type {
 } from '../types';
 import {
   beforeItFlowers,
-  fillsBed,
   fullLedger,
   greenManureOn,
+  groundBeside,
   latest,
   ledgerFor,
   PH_SETTLES_DAYS,
   type SoilContext,
   surfaceOn,
+  takesMost,
   turnedInOn,
   upsetsPh,
   wentInOn,
@@ -207,16 +208,29 @@ function make(
 
 // ── Green manure ─────────────────────────────────────────────────────────────
 
+/**
+ * The first crop that a green manure has to be dug in for. Garlic in part of the bed can stand
+ * beside it, until crops take most of the ground between them or the time comes when it has to go
+ * anyway. What goes in from then on is better off in ground that has been dug already.
+ */
+function needsItGone({ bed, growing, coming }: Job, goes: ISODate): Coming | undefined {
+  const standing = growing.filter((g) => g.crop.rotationGroup !== 'green-manure');
+  const ground = groundBeside(
+    standing.map((g) => g.region),
+    bed,
+  );
+  const regionsUpTo = (i: number) => coming.slice(0, i + 1).map((u) => u.planting.region);
+  const last = coming.find((u, i) => u.from >= goes || takesMost(regionsUpTo(i), ground));
+  return last && coming.find((u) => u.from >= digInWindow(last.from).from);
+}
+
 function digInJob(job: Job): Task[] {
   const { bed, ledger, today } = job;
   const green = greenManureOn(ledger, today);
   // One that was added as a planting gets its clearing job with the rest of its dates.
   if (green?.state !== 'growing' || green.sown.id.endsWith(':green-manure-sown')) return [];
   const flowers = beforeItFlowers(green.sown.date);
-  // Garlic or beans in part of the bed can stand beside it until it has to go.
-  const next = job.coming.find(
-    (u) => fillsBed(bed, u.planting.region) || digInWindow(u.from).to >= flowers.from,
-  );
+  const next = needsItGone(job, flowers.from);
   const inTime = next && digInWindow(next.from);
   // Once the day has passed the job stays, overdue, for as long as the green manure does.
   const window = inTime && inTime.to < flowers.to ? inTime : flowers;
