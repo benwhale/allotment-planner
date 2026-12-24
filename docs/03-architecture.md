@@ -46,7 +46,7 @@ Versions were the npm `latest` on 23 Dec 2026 and were smoke-tested together. Th
 | Map rendering | React-managed SVG with an imperative camera and native Pointer Events (§6) |
 | Tests | Vitest 5 (+ `fake-indexeddb`, Testing Library), Playwright 1.66 with iPhone (WebKit) and Pixel (Chromium) projects |
 | Lint, format | Biome 2.6 |
-| CI, deploy | GitHub Actions: `ci`, `deploy` (main → `gh-pages`), `preview` (each PR → `gh-pages/pr-preview/pr-N/`) |
+| Checks, deploy | `npm run validate` before every merge, on the machine of whoever merges (04 §2.2). GitHub Actions: `deploy` (quick checks, then main → `gh-pages`), `preview` (each PR → `gh-pages/pr-preview/pr-N/`) |
 
 Adding a dependency needs its own PR, because `package-lock.json` is the likeliest merge conflict.
 
@@ -710,13 +710,13 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - A dragged shape does go through React, on every step. So a record's nodes, label and button are made again only when something they are made from has changed, and everything else keeps the same objects. Features should keep what their hooks return stable for the same reason.
 - Text and badges keep their size on screen, so they are drawn at `1 / zoom` and redrawn when the map comes to rest at a new scale. Outlines with a width in pixels use `vector-effect: non-scaling-stroke` and need no redrawing.
 - No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. Glyphs are `<use>` instances of shared `<symbol>`s. A glyph is never rotated, because its shadow and lit side would turn with it and the map has one sun: each planting gets a few symbol variants instead, shared out among its plants (`GlyphSymbols` and `glyphVariant` in `src/art`). Below a zoom threshold glyphs collapse to swatches.
-- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. It runs in Chromium only: WebKit on the build machines has no graphics chip to move the picture with. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
+- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. It runs in Chromium only: WebKit on Linux has no graphics chip to move the picture with. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
 - The editor surface sets `touch-action: none`; the rest of the page scrolls normally.
 - **Early risk check:** the first map PR must be opened on the owner's phone through its preview link with a stress scene (60 beds, 400 glyphs, textures on). `#/dev/stress` counts slow frames live, and its "Drag beds" button shows what the editor will have to work with.
 
 ## 7. Delivery and phone access
 
-- `deploy.yml` builds `main` and publishes `dist/` to the root of the `gh-pages` branch. `preview.yml` publishes every PR to `gh-pages/pr-preview/pr-<n>/` with its own database namespace, and comments the link on the PR. `ci.yml` runs Biome, `tsc`, Vitest, build and Playwright.
+- `deploy.yml` checks the types, the unit tests and the privacy of every new `main`, builds it, and publishes `dist/` to the root of the `gh-pages` branch. If something fails, the app stays at the last good version and GitHub emails the owner. `preview.yml` publishes every PR to `gh-pages/pr-preview/pr-<n>/` with its own database namespace, and comments the link on the PR. No workflow runs the browser tests: `npm run validate` does, before every merge (04 §2.2).
 - **Primary address (needs one setting from the owner):** `https://benwhale.github.io/allotment-planner/`, once GitHub Pages is set to "Deploy from a branch: `gh-pages` / root" in the repository settings. This gives a proper origin, so the PWA installs to the home screen and storage persists.
 - **Fallback that needs nothing:** `https://raw.githack.com/benwhale/allotment-planner/gh-pages/index.html`. Look-only: it shares an origin with other projects and cannot run a service worker, so data there should be treated as disposable.
 - `.github/scripts/publish.sh` does all writes to `gh-pages`. It retries when two jobs publish at once, because GitHub cancels queued jobs that share a concurrency group and that would drop previews.
@@ -739,11 +739,11 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 
 - Every domain function has unit tests, including worked examples from the research docs (for example the apple-tree uptake example: 2 m canopy, 5 m roots, 4 mm ET0 gives about 0.75 mm a day extra under the canopy).
 - Each feature has at least one Playwright path at phone size on both projects, run against a build served under a sub-path.
-- **Browser tests must not depend on speed.** CI shares slow machines, where a test that presses something in the wrong frame fails now and then. So they run with reduced motion (`playwright.config.ts`), and nothing slides away under a press. A file that tests movement itself asks for motion with `test.use({ reducedMotion: 'no-preference' })`, waits with `sheetAtRest` before it presses anything in or behind a sheet that has moved, and makes gestures whose speed matters inside the page, with fixed times. Wait for something to show, not for time to pass: only a check that nothing happens has to wait a moment.
+- **Browser tests must not depend on speed.** They run side by side on machines of any speed, where a test that presses something in the wrong frame fails now and then. So they run with reduced motion (`playwright.config.ts`), and nothing slides away under a press. A file that tests movement itself asks for motion with `test.use({ reducedMotion: 'no-preference' })`, waits with `sheetAtRest` before it presses anything in or behind a sheet that has moved, and makes gestures whose speed matters inside the page, with fixed times. Wait for something to show, not for time to pass: only a check that nothing happens has to wait a moment.
 - The iPhone project is WebKit and finds things that Chromium does not. `scripts/get-webkit.sh` puts it into a cloud sandbox.
 - Crop data is validated against the Zod schema in a test; every crop must resolve to a sensible calendar for a sample frost date (a snapshot table that reviewers can read).
 - Every schema change ships with a Dexie migration and a migration test.
-- Playwright captures screenshots of key screens on every PR for the reviewer.
+- Playwright takes pictures of the key screens for the reviewer. `npm run validate` leaves them in `screenshots/`.
 
 ## 10. Risks
 
