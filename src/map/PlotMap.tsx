@@ -174,7 +174,9 @@ export function PlotMap({
 
     let owner: MapTool | null = null;
     /** What a double tap goes to, from its first tap; null when a tool used that one. */
-    let first: { target: MapTarget | undefined; zoom: number } | null = null;
+    let first: { target: MapTarget | undefined; zoom: number; isNext: boolean } | null = null;
+    /** What the last double tap brought close, and how close that was. */
+    let near: { target: MapTarget; zoom: number } | null = null;
     const tapAt = (at: Vec): MapTap => {
       const ctx = context();
       const world = ctx.toWorld(at);
@@ -196,9 +198,12 @@ export function PlotMap({
         const ctx = context();
         first = null;
         if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-        const { selection, camera } = store.getState();
-        const selected = tap.hits.find((h) => isDeepEqual(h, selection));
-        first = { target: selected ?? tap.hits[0], zoom: camera.zoom };
+        const { selection, camera, placedBy } = store.getState();
+        const target = tap.hits.find((h) => isDeepEqual(h, selection)) ?? tap.hits[0];
+        const last = selection ?? near?.target;
+        // On a map that is close to one thing already, a double tap on another goes on to that.
+        const isNext = placedBy !== 'nobody' && last !== undefined && !isDeepEqual(target, last);
+        first = { target, zoom: camera.zoom, isNext };
         ctx.select(nextSelection(tap.hits, selection));
       },
       doubleTap(at) {
@@ -207,17 +212,23 @@ export function PlotMap({
           // To a tool, two quick taps are two taps.
           const tap = tapAt(at);
           if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-          first = { target: tap.hits[0], zoom: store.getState().camera.zoom };
+          first = { target: tap.hits[0], zoom: store.getState().camera.zoom, isNext: false };
         }
         // The first tap may have moved the selection on to what is beneath, or opened a sheet and
         // set the map moving. The thing to go to is what was under the finger before that.
-        const { target, zoom } = first;
+        const { target, zoom, isNext } = first;
         const shape = target && shapeOf(latest.current.scene.layout, target);
         if (target) ctx.select(target);
         if (shape) ctx.reveal(shape, { zoom: true });
-        // Already there, or nothing to go to: back out to the whole plot, as it was before.
-        if (!shape || isNearly(zoom, store.getState().camera.zoom)) {
-          store.getState().goHome();
+        const { camera, goHome, moveTo } = store.getState();
+        // A sheet that has come or gone since the last time leaves another amount of room for it.
+        const close = near && isDeepEqual(near.target, target) ? near.zoom : camera.zoom;
+        if (target && shape && (isNext || zoom < close * 0.92)) {
+          near = { target, zoom: camera.zoom };
+          moveTo(camera, 'ease'); // the user's own move, so it outlasts the sheet
+        } else {
+          near = null;
+          goHome(); // out to the whole plot, as it was before
           if (shape) ctx.reveal(shape);
         }
       },
@@ -360,7 +371,6 @@ export function PlotMap({
 }
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
-const isNearly = (a: number, b: number) => Math.abs(a / b - 1) < 0.08;
 
 // ── Running plug-ins' hooks ──────────────────────────────────────────────────
 

@@ -14,13 +14,4 @@ export const sheetSections: SheetSection[] = [
     Component: RootsSection,
     Peek: RootsPeek,
   },
-  {
-    id: 'roots',
-    order: 80,
-    appliesTo: ['tree', 'area'],
-    onlyIf: (record) => !('kind' in record) || record.kind === 'hedge',
-    title: 'Roots',
-    Component: RootsSection,
-    Peek: RootsPeek,
-  },
 ];

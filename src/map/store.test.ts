@@ -136,10 +136,51 @@ describe('map store', () => {
     expect(getState().toScreen({ x: 1500, y: 0 }).y).toBeLessThanOrEqual(300);
     getState().goHome();
     expect(getState().camera).toEqual(home);
-    // Close to a bed is where the user went, so a sheet that closes changes nothing.
-    getState().reveal({ type: 'rect', x: 1100, y: 0, w: 300, h: 120 }, { zoom: true });
+  });
+
+  it('keeps what an action brought close until nothing is selected, or for good if the user moves it', () => {
+    const { getState } = ready();
+    const home = getState().camera;
+    const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
+    const plantIn = () => {
+      getState().select({ kind: 'bed', id: 'bed-0' });
+      getState().setInsets('sheet', { bottom: 300 });
+      getState().reveal(bed, { zoom: true });
+      expect(getState().camera.zoom).toBeGreaterThan(home.zoom * 1.9);
+      return getState().camera.zoom;
+    };
+    const close = plantIn();
+    getState().setTurn(90);
+    getState().setTurn(0);
+    getState().setViewport(390, 540);
+    getState().setInsets('sheet', { bottom: 200 });
+    getState().reveal(bed);
+    expect(getState().camera.zoom).toBe(close);
+    getState().setViewport(390, 600);
+    getState().select({ kind: 'bed', id: 'bed-1' });
+    expect(getState().camera.zoom).toBe(close);
+    getState().select(null);
+    expect(getState().camera).toEqual(home);
+
+    plantIn();
+    getState().panBy(10, 0);
+    // What an action brings close on a map that the user has moved stays as well.
+    getState().reveal(bed, { zoom: true });
     const { camera } = getState();
+    getState().select(null);
     getState().setInsets('sheet', null);
+    expect(getState().camera).toBe(camera);
+  });
+
+  it('stays where it is behind a sheet that is all the way up', () => {
+    const { getState } = ready();
+    const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
+    getState().setInsets('sheet', { bottom: 300 });
+    getState().reveal(bed, { zoom: true });
+    const { camera } = getState();
+    getState().setInsets('sheet', { bottom: 640 });
+    getState().reveal(bed, { zoom: true });
+    getState().reveal(bed);
     expect(getState().camera).toBe(camera);
   });
 

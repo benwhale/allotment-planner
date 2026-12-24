@@ -41,6 +41,8 @@ export const noInsets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const MARGIN_PX = 16;
 const MIN_FIT_PX = 160;
+/** A strip narrower than a finger shows nothing. */
+const MIN_CLEAR_PX = 48;
 /** One centimetre is never drawn larger than this many pixels. */
 const MAX_ZOOM = 4;
 
@@ -191,13 +193,18 @@ export function keepOnPlot(camera: Camera, frame: Frame): Camera {
   return { zoom: camera.zoom, x: x - at.x / camera.zoom, y: y - at.y / camera.zoom };
 }
 
-/** Moves just enough to show a shape in the clear area; `zoom` also brings it close. */
+/**
+ * Moves just enough to show a shape in the clear area; `zoom` also brings it close. Behind a sheet
+ * that is all the way up there is nowhere to show it, and the map stays where it is.
+ */
 export function revealCamera(
   camera: Camera,
   shape: Shape,
   frame: Frame,
   options: { zoom?: boolean } = {},
 ): Camera {
+  const clear = clearArea(frame);
+  if (Math.min(clear.w, clear.h) < MIN_CLEAR_PX) return camera;
   const box = bounds(turnShape(shape, frame.plot, frame.turn));
   if (options.zoom) {
     const limits = zoomLimits(frame);
@@ -205,7 +212,6 @@ export function revealCamera(
     const close = frameBox(box, frame, MARGIN_PX * 2.5, { min: limits.min, max: 1.6 });
     return keepOnPlot(close, frame);
   }
-  const clear = clearArea(frame);
   const corner = worldToScreen(camera, box);
   const shift = (start: number, size: number, from: number, room: number) => {
     if (size > room - MARGIN_PX * 2) return from + room / 2 - (start + size / 2);
