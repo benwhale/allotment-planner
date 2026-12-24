@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { builtInCrops } from '../data/crops';
+import { CropSchema, ObservationSchema, PlantingSchema, SeedPacketSchema } from './types';
+
+const row = { id: 'a', createdAt: 1, updatedAt: 1, deletedAt: null, rev: 1 };
+const problems = (result: { error?: { issues: { message: string }[] } }) =>
+  result.error?.issues.map((i) => i.message) ?? [];
+
+describe('an observation', () => {
+  const seen = { ...row, plantingId: 'p', date: '2027-07-20' };
+
+  it('may say that a milestone has not come yet, or how much of the crop shows it', () => {
+    for (const extra of [
+      { milestone: 'silking', notYet: true },
+      { milestone: 'tops-falling', extent: 'half' },
+      { milestone: 'bud-burst' },
+      { readiness: 'nearly' },
+    ]) {
+      expect(problems(ObservationSchema.safeParse({ ...seen, ...extra }))).toEqual([]);
+    }
+  });
+
+  it('must name the milestone it is about', () => {
+    const vague = ['Say which milestone this is about'];
+    expect(problems(ObservationSchema.safeParse({ ...seen, notes: 'No', notYet: true }))).toEqual(
+      vague,
+    );
+    expect(
+      problems(ObservationSchema.safeParse({ ...seen, vigour: 'ahead', extent: 'some' })),
+    ).toEqual(vague);
+  });
+
+  it('cannot be both absent and showing', () => {
+    const both = { ...seen, milestone: 'silking', notYet: true, extent: 'some' };
+    expect(problems(ObservationSchema.safeParse(both))).toHaveLength(1);
+  });
+});
+
+describe('a seed packet', () => {
+  const packet = { ...row, cropId: 'leek', varietyName: 'Madeup' };
+
+  it('is still valid as it was before stock was kept', () => {
+    expect(problems(SeedPacketSchema.safeParse({ ...packet, quantity: 'about 300' }))).toEqual([]);
+  });
+
+  it('holds a rough amount or an exact count with its unit', () => {
+    const rough = { ...packet, packedYear: 2025, amount: 'some', testedOn: '2027-02-01' };
+    expect(problems(SeedPacketSchema.safeParse(rough))).toEqual([]);
+    const exact = { ...packet, varietyId: 'madeup', count: 40, unit: 'sets' };
+    expect(problems(SeedPacketSchema.safeParse(exact))).toEqual([]);
+    expect(problems(SeedPacketSchema.safeParse({ ...packet, count: 40 }))).toEqual([
+      'Say what is counted',
+    ]);
+  });
+});
+
+it('a crop can carry what harvest forecasts and the seed box need', () => {
+  const [crop] = builtInCrops;
+  if (!crop) throw new Error('No crops');
+  const [method] = crop.methods;
+  const fuller = {
+    ...crop,
+    methods: [{ ...method, pace: 'daylength', holdDaysMax: 0, lastPlantDate: '07-15' }],
+    harvest: { ...crop.harvest, style: 'stand', keepsDays: 60, endsWith: ['bolting', 'frost'] },
+    milestones: [
+      {
+        key: 'silking',
+        label: 'Silks showing',
+        daysToFirstHarvest: [18, 24],
+        gddToFirstHarvest: [200, 260],
+      },
+    ],
+    thermal: { baseC: 10, capC: 30, gddToMaturity: [800, 1000] },
+    observeHeight: true,
+    seedLifeYears: [1, 1],
+  };
+  expect(problems(CropSchema.safeParse(fuller))).toEqual([]);
+});
+
+it('a planting can say which packet it came from', () => {
+  expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
+});

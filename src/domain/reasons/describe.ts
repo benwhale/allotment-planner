@@ -52,6 +52,7 @@ const amendments: Record<Amendment['kind'], string> = {
 export const amendmentName = (kind: Amendment['kind']): string => amendments[kind];
 
 const milestones: Record<MilestoneKey, string> = {
+  'bud-burst': 'Buds opening',
   germinated: 'Seedlings up',
   'true-leaves': 'First true leaves',
   established: 'Growing away',
@@ -62,6 +63,7 @@ const milestones: Record<MilestoneKey, string> = {
   bulbing: 'Bulbs swelling',
   heading: 'Heads forming',
   tasselling: 'Tassels out',
+  silking: 'Silks showing',
   'tops-falling': 'Tops falling over',
   'dying-back': 'Leaves dying back',
   colouring: 'Fruit colouring',
