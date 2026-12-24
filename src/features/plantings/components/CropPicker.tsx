@@ -3,13 +3,14 @@ import { type ReactNode, useMemo, useState } from 'react';
 import type { Catalogue } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
+import { startWords } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { historyOf, type Records } from '../model/advice';
-import { type CropOption, cropOptions, startWords } from '../model/choices';
+import { type CropOption, cropOptions } from '../model/choices';
 import { titleOf } from '../model/grown';
 import type { Place } from '../model/propose';
 
@@ -111,7 +112,7 @@ function CropRow({
       title={titleOf(crop, variety?.name)}
       detail={
         <>
-          {startWords(option, today)}
+          {startWords(crop, option, today)}
           {isTooSoon && (
             <span className="mt-1 block">
               <Stamp

@@ -49,6 +49,7 @@ export {
   seasonYearOf,
   startWindow,
 } from './resolve';
+export * from './start';
 export * from './succession';
 export * from './tasks';
 export * from './words';

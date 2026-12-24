@@ -1,0 +1,49 @@
+import { useEffect } from 'react';
+import { useLocation, useNavigationType } from 'react-router';
+
+/** How far down each page in the history was left, by the key that the router gives it. */
+const places = new Map<string, number>();
+
+/** Long enough for a list to be read from the database. */
+const WAIT_MS = 2000;
+
+/** Goes down the page, waiting for it to be long enough. Stops when the user starts to scroll. */
+function scrollBackTo(y: number): () => void {
+  const isThere = () => {
+    window.scrollTo(0, y); // newer browsers return a promise here, which must not reach React
+    return window.scrollY >= y - 1;
+  };
+  if (isThere()) return () => {};
+
+  const page = new ResizeObserver(() => isThere() && stop());
+  const timer = setTimeout(stop, WAIT_MS);
+  const takeOver = ['wheel', 'touchstart', 'keydown'] as const;
+  function stop() {
+    page.disconnect();
+    clearTimeout(timer);
+    for (const type of takeOver) window.removeEventListener(type, stop);
+  }
+  for (const type of takeOver) window.addEventListener(type, stop, { passive: true });
+  page.observe(document.documentElement);
+  return stop;
+}
+
+/** A new page starts at the top. Going back returns to where that page was left. */
+export function useScrollPlace(page: string): void {
+  const { key } = useLocation();
+  const isBack = useNavigationType() === 'POP';
+
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual';
+    const note = () => {
+      // The address changes a moment before the page does. What moves in between is neither's.
+      const current: unknown = window.history.state?.key ?? 'default';
+      if (current === key) places.set(key, window.scrollY);
+    };
+    window.addEventListener('scroll', note, { passive: true });
+    return () => window.removeEventListener('scroll', note);
+  }, [key]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
+  useEffect(() => scrollBackTo((isBack && places.get(key)) || 0), [page]);
+}

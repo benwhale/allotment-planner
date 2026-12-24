@@ -21,6 +21,7 @@ import {
   seasonAhead,
   seasonYearOf,
   successionPlan,
+  usualMethod,
   withVariety,
 } from '@/domain/schedule';
 import {
@@ -139,31 +140,6 @@ type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
 // ── What to start from ───────────────────────────────────────────────────────
 
-/** A way of growing that can begin this soon is taken over a better one that cannot. */
-const SOON_DAYS = 14;
-/** Ways of growing that crop within about this long of each other are for the same season. */
-const SAME_SEASON_DAYS = 120;
-
-/**
- * How the crop is best started from now on: in the way that the library puts first, unless that has
- * to wait for another season, or another way can begin now.
- */
-export function usualMethod(
-  { crop, variety }: Growing,
-  { frost, today }: Pick<Place, 'frost' | 'today'>,
-): CropMethod {
-  const ways = crop.methods.map((method) => {
-    const plan = nextPlan({ crop, variety, method }, frost, today);
-    const start = plan[firstStage(method)]?.from ?? today;
-    const ready = (plan.firstHarvest ?? plan.clear)?.from ?? start;
-    return { method, ready, isOpen: daysBetween(today, start) <= SOON_DAYS };
-  });
-  const soonest = ways.map((w) => w.ready).sort()[0] ?? today;
-  const inSeason = ways.filter((w) => daysBetween(soonest, w.ready) <= SAME_SEASON_DAYS);
-  const best = inSeason.find((w) => w.isOpen) ?? inSeason[0];
-  return (best?.method ?? crop.methods[0]) as CropMethod;
-}
-
 /** Sweetcorn is pollinated by the wind, so it goes in a block. Green manures are scattered. */
 export function usualLayout(crop: Crop): Layout {
   if (crop.category === 'green-manure') return 'broadcast';
@@ -181,7 +157,9 @@ export const usualWish = (
   place: Pick<Place, 'frost' | 'today'>,
   started?: Started,
 ): Wish => ({
-  method: started ? startedMethod(growing, started, place.frost) : usualMethod(growing, place),
+  method: started
+    ? startedMethod(growing, started, place.frost)
+    : usualMethod(growing, place.frost, place.today),
   layout: usualLayout(growing.crop),
   amount: usualAmount(growing.crop),
 });

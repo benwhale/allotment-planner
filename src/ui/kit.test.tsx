@@ -20,6 +20,7 @@ import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
 import { WaterChart, type WaterChartDay } from './WaterChart';
 import { WeatherIcon } from './WeatherIcon';
+import { YearChart, yearSpans } from './YearChart';
 
 describe('stamps', () => {
   it('say a water state in a word, with what is known about it', () => {
@@ -772,5 +773,47 @@ describe('toasts', () => {
     expect(change).toHaveBeenCalledOnce();
     expect(undo).not.toHaveBeenCalled();
     await waitFor(() => expect(words.isConnected).toBe(false));
+  });
+});
+
+describe('the year chart', () => {
+  const span = (from: string, to: string) =>
+    yearSpans({ from, to }).map((ends) => ends.map((share) => Math.round(share * 1200) / 100));
+
+  it('gives each month the same room, and counts the last day in full', () => {
+    expect(span('2026-02-01', '2026-02-28')).toEqual([[1, 2]]);
+    expect(span('2026-03-16', '2026-04-15')).toEqual([[2.48, 3.5]]);
+  });
+
+  it('ends at the end of December, and carries on in January', () => {
+    expect(span('2026-10-01', '2026-12-31')).toEqual([[9, 12]]);
+    expect(span('2026-11-01', '2027-02-28')).toEqual([
+      [0, 2],
+      [10, 12],
+    ]);
+  });
+
+  it('is full for a window of a year or more', () => {
+    expect(span('2026-04-01', '2027-04-01')).toEqual([[0, 12]]);
+  });
+
+  it('says every date in words, and hides the bars from a screen reader', () => {
+    const { container } = render(
+      <YearChart
+        today="2026-05-14"
+        bars={[
+          {
+            label: 'Sow indoors',
+            when: 'mid Feb to early Apr',
+            look: 'indoors',
+            windows: [{ from: '2026-02-15', to: '2026-04-05' }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('Sow indoorsmid Feb to early Apr');
+    const drawn = [...container.querySelectorAll('[style]')];
+    expect(drawn.length).toBe(2); // the bar and today
+    expect(drawn.every((el) => el.closest('[aria-hidden]'))).toBe(true);
   });
 });
