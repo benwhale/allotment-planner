@@ -13,7 +13,7 @@ This is a personal, phone-first allotment planner built by several AI threads in
 
 - `npm run dev`: local dev server
 - `npm run check`: Biome, `tsc --noEmit`, Vitest. Must pass before opening a PR.
-- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Run the tests you touched on both before every push, because each red run sends the owner an email.
+- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Run it before every push, because each red run sends the owner an email.
 - `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project.
 - `npm run build`: production build into `dist/`
 - `npm run preview`: serves the build under `/allotment-planner/`, as GitHub Pages does
