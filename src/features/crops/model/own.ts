@@ -1,6 +1,6 @@
 /** Crops and varieties of the user's own, made from what the back of a seed packet says. */
 import { addWeeks, daysBetween, monthsIn, onYear, yearOf } from '@/domain/dates';
-import { formatAbout } from '@/domain/reasons';
+import { capital, formatAbout } from '@/domain/reasons';
 import {
   firstStage,
   isPerennial,
@@ -11,7 +11,6 @@ import {
 import type { Crop, CropMethod, FrostDates, ISODate, Variety } from '@/domain/types';
 import { datesOf, inMonths, monthsOf, spellsOf, yearlyWindow } from './months';
 import { faultsOf, type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
-import { capital } from './words';
 
 /** No crop that is grown afresh takes longer than this from its first day to its first picking. */
 const LONGEST_SEASON_DAYS = 400;

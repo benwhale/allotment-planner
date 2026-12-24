@@ -65,6 +65,7 @@ src/
     problems/       one file per problem
     tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts, amounts.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface),
+                    plan/ (what is on the grow list and in the beds, for the screens that plan),
                     water/ (every bed's water, worked out once for the whole app), sync/ (later)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
@@ -652,6 +653,7 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
 `alerts(plantings, crops, problems, weather, frost, today) → Alert[]`, always gated on what is actually planted: Hutton blight periods (two consecutive days with minimum 10 °C or more and at least six hours of 90% humidity) for potatoes and tomatoes; carrot fly, allium leaf miner, leek moth and cabbage white flight windows ("cover now", "safe to uncover"); wind for staking and netting; heat and dry spells for bolting and blossom end rot.
 
 ### 5.8 `suggest` and `tasks`
+- The grow list is in `domain/grow-list`, for every screen that shows it. `outlookFor` and `seasonFor` say when a crop on it is started and which season that is for. `seasonList(rows, season, lookup)` in `season` has everything for one season: what is only wanted, what has lost its bed and what is in one. `words` has the sentences: `whenWords`, `groundWords`, `amountWords`, `placedWords`, and `saidOf` for a time that does not suit. `usePlanRows()` and `usePlotRecords(catalogue)` from `@/services/plan` read the rows that they need.
 - `bedsFor(wanted, records, frost, today) → BedChoice[]` in `domain/grow-list/beds` ranks the beds for one crop at one time, for "Choose a bed" and for sketching. Each is a good place, one that could work or one that is better left, with what is free then, what speaks for it, and its warnings. A crop without a day of its own can wait until the ground comes free, but not until after the season that it is wanted for. `keptFor(bed, trees)` is what a bed is kept for by its `use`: any crop, those that stay, seedlings, or nothing this year. One for crops that stay is its trees', if any stand in it (`treesIn`). `warningsAt(bed, around, { crop, from, today })` puts that into words for a crop, with the trees and hedges that drink from the bed. The planting form shows the same warnings.
 - `suggestForBed(bed, date, context) → Suggestion[]` ranks crops that can be sown or planted in the free window, scoring season fit, rotation, condition, water demand versus the bed's influences, sun, and what the user has seeds for. Each suggestion lists its reasons.
 - `gaps(beds, plantings, year)` finds empty bed-windows of three weeks or more and proposes fillers and follow-ons, back-scheduling module sowings so plants are ready when the bed clears.

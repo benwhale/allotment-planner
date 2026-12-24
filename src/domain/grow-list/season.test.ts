@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { builtInCatalogue } from '@/data/crops';
-import { monthAhead, nextPlan, referenceFrost } from '@/domain/schedule';
-import type { Crop, GrowItem, Planting } from '@/domain/types';
-import { seasonList, seasonsOf } from './season-list';
+import { builtInCatalogue } from '../../data/crops';
+import { monthAhead, nextPlan, referenceFrost } from '../schedule';
+import type { Crop, GrowItem, Planting } from '../types';
+import { seasonList, seasonsOf } from './season';
 
 const { crop, variety } = builtInCatalogue;
 const lookup = { crop, variety, frost: referenceFrost(2027), today: '2026-12-24' };

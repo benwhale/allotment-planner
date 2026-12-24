@@ -27,11 +27,12 @@ There is one glyph for each `GlyphKey` in the data model, in `glyphs/`. Each has
 stage").
 
 ```tsx
-import { Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } from '@/art';
+import { CropTile, Glyph, GlyphSymbols, glyphVariant, groundId, variantId, drawGlyph } from '@/art';
 
-// The crop tile of docs/02-design.md §5.3, in a list or on a crop page: the plant on a square of
-// soil. `size` is in CSS pixels. Beside the crop's name it needs no label.
-<Glyph glyph={crop.glyph} accent={crop.colour} size={48} />;
+// The crop tile of docs/02-design.md §5.3, in a list or on a crop page: the crop as it looks when it
+// is ready to pick, on a square of soil. `size` is in CSS pixels, 48 unless set. Beside the crop's
+// name it needs no label.
+<CropTile crop={crop} />;
 
 // Where there is soil behind it already, or the picture stands without a name beside it.
 <Glyph glyph={crop.glyph} accent={crop.colour} size={28} ground="none" label={crop.name} />;

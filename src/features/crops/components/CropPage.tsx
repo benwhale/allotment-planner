@@ -2,9 +2,10 @@ import { RotateCcw, Ruler, Shovel, Sprout, Sun } from 'lucide-react';
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen } from '@/app/shell';
+import { CropTile } from '@/art';
 import { problemsOf } from '@/data/problems';
 import { useRow, useSetting } from '@/db';
-import { listOf } from '@/domain/reasons';
+import { listOf, small } from '@/domain/reasons';
 import { countsAs, rotationGroups } from '@/domain/rotation';
 import { isPerennial, startWords } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
@@ -27,7 +28,6 @@ import {
   roomFact,
   rotationWords,
   seedLifeWords,
-  small,
   soilFact,
   successionWords,
   varietyWords,
@@ -43,7 +43,6 @@ import {
   useLeave,
 } from '../paths';
 import { BedChooser } from './BedChooser';
-import { CropTile } from './CropTile';
 import { InPlanPart } from './InPlanPart';
 import { OwnVarietyDialog } from './OwnVarietyDialog';
 import { Sources } from './Sources';

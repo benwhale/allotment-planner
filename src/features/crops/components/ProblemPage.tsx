@@ -2,17 +2,18 @@ import { Bug } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Screen } from '@/app/shell';
+import { CropTile } from '@/art';
 import { problemById } from '@/data/problems';
 import type { Problem } from '@/domain/types';
+import { usePlotRecords } from '@/services/plan';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { EmptyState } from '@/ui/EmptyState';
 import { Section } from '@/ui/Section';
 import { YearChart } from '@/ui/YearChart';
-import { type Library, useLibrary, useRecords } from '../data';
+import { type Library, useLibrary } from '../data';
 import { KINDS, outbreaksOf, outbreakWords, problemBars, victimsOf } from '../model/problems';
 import { CROPS, pathToBed, pathToCrop } from '../paths';
-import { CropTile } from './CropTile';
 import { Sources } from './Sources';
 
 /** A pest, disease or disorder: how to know it, what to do and how to keep it away. */
@@ -56,7 +57,7 @@ export function ProblemPage() {
 function OnThisPlot({ problem, library }: { problem: Problem; library: Library }) {
   const { catalogue, today } = library;
   const navigate = useNavigate();
-  const records = useRecords(catalogue);
+  const records = usePlotRecords(catalogue);
   const outbreaks = useMemo(() => records && outbreaksOf(problem, records), [problem, records]);
   const victims = useMemo(() => victimsOf(problem, catalogue.crops), [problem, catalogue]);
   return (
