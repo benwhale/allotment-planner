@@ -1,32 +1,33 @@
-/** The painted picture: the scene's nodes in order, then what can be focused, then text. */
+/** The painted picture: the scene's nodes in order, then what can be focused, then names. */
 import {
   type KeyboardEvent,
   memo,
   type ReactNode,
   type Ref,
   useEffect,
+  useId,
   useMemo,
   useState,
 } from 'react';
+import { ArtStyle } from '../art';
 import type { Rect, Shape } from '../domain/types';
 import { canopyOf, shapeOf } from './hit-test';
-import { createLabelLayout, type MeasureText, roughWidth } from './labels';
+import { createLabelLayout, type MeasureText, NAME_PX, roughWidth } from './labels';
 import { isDetailedAt, LabelView, MarkView, WorldNodeView } from './NodeView';
-import { shapePath } from './scene';
+import { cornersOf, grow, shapePath } from './outline';
+import { bedWords, plotShape } from './scene';
 import {
   type Band,
-  type BedLook,
   bands,
   type LabelNode,
   type MapLayout,
   type MapTarget,
   type MapTurn,
   type MarkNode,
+  type Scene,
   type SceneNode,
 } from './types';
 import { toTurned, turnMatrix, turnShape } from './view';
-
-const FAR_CM = 100_000;
 
 /** Pictures only: `Targets` says the same in words. */
 const drawing = { 'aria-hidden': true } as const;
@@ -39,10 +40,12 @@ interface SceneViewProps {
   nodes: readonly SceneNode[];
   /** What can be selected in this mode. */
   layout: MapLayout;
-  bedLooks: Readonly<Record<string, BedLook>>;
+  /** What the nodes were made from, for the words of each bed. */
+  scene: Scene;
   zoom: number;
   turn: MapTurn;
-  isFaded: boolean;
+  /** Edit mode has handles of its own where the pegs would be. */
+  hasPegs: boolean;
   selection: MapTarget | null;
   onSelect(target: MapTarget): void;
   /** A keyboard has reached something, which may be off screen. */
@@ -54,6 +57,7 @@ interface SceneViewProps {
 export function SceneView(props: SceneViewProps) {
   const { nodes, layout, zoom, turn, selection } = props;
   const measure = useTextMeasure();
+  const plotClip = useId();
   const matrix = turnMatrix(layout.plot, turn);
 
   const layoutLabels = useMemo(
@@ -69,75 +73,97 @@ export function SceneView(props: SceneViewProps) {
     [nodes, zoom],
   );
   const selected = selection && shapeOf(layout, selection);
-  const nodesIn = (band: Band) => nodes.filter((n) => n.band === band).filter(isWorldNode);
+  const drawn = (from: readonly Band[]) =>
+    from.map((band) => (
+      <BandView
+        key={band}
+        nodes={nodes.filter((n) => n.band === band).filter(isWorldNode)}
+        zoom={zoom}
+        turn={turn}
+        plotClip={plotClip}
+      />
+    ));
 
   return (
-    <svg width={props.width} height={props.height} role="presentation">
-      <g ref={props.ref}>
-        <g transform={matrix} {...drawing}>
-          {plotBands.map((band) => (
-            <BandView key={band} nodes={nodesIn(band)} zoom={zoom} />
-          ))}
+    <>
+      <ArtStyle />
+      <svg width={props.width} height={props.height} role="presentation">
+        <clipPath id={plotClip}>
+          <path d={shapePath(plotShape(layout.plot))} />
+        </clipPath>
+        <g ref={props.ref}>
+          <g transform={matrix} {...drawing}>
+            {drawn(planBands)}
+            {selected && <StringLine shape={selected} zoom={zoom} hasPegs={props.hasPegs} />}
+          </g>
+          <g transform={matrix}>
+            <Targets {...props} />
+            <g {...drawing}>{props.children}</g>
+          </g>
+          <g transform={matrix} {...drawing}>
+            {drawn(nameBands)}
+          </g>
+          <g {...drawing}>
+            {labels.map(({ key, placed }) => (
+              <LabelView key={key} placed={placed} zoom={zoom} />
+            ))}
+            {marks.map((n) => (
+              <MarkView key={n.key} node={n} at={toTurned(n.at, layout.plot, turn)} zoom={zoom} />
+            ))}
+          </g>
         </g>
-        {props.isFaded && (
-          // Far past every edge, because the same colour on the page around the plot does not show.
-          <rect
-            x={-FAR_CM}
-            y={-FAR_CM}
-            width={FAR_CM * 2}
-            height={FAR_CM * 2}
-            fill="var(--parchment)"
-            opacity={0.55}
-            {...drawing}
-          />
-        )}
-        <g transform={matrix} {...drawing}>
-          {dataBands.map((band) => (
-            <BandView key={band} nodes={nodesIn(band)} zoom={zoom} />
-          ))}
-          {selected && (
-            <g data-testid="map-selection">
-              <path className="map-selection-halo" d={shapePath(selected, 10)} />
-              <path className="map-selection" d={shapePath(selected, 10)} />
-            </g>
-          )}
-        </g>
-        <g transform={matrix}>
-          <Targets {...props} />
-          <g {...drawing}>{props.children}</g>
-        </g>
-        <g {...drawing}>
-          {labels.map(({ key, placed }) => (
-            <LabelView key={key} placed={placed} zoom={zoom} />
-          ))}
-          {marks.map((n) => (
-            <MarkView key={n.key} node={n} at={toTurned(n.at, layout.plot, turn)} zoom={zoom} />
-          ))}
-        </g>
-      </g>
-    </svg>
+      </svg>
+    </>
+  );
+}
+
+/** From the edge of what is chosen to the string round it, on screen. */
+const STRING_GAP_PX = 5;
+
+/** What is chosen is marked out as a bed is: a string line, with a peg at each corner. */
+function StringLine({ shape, zoom, hasPegs }: { shape: Shape; zoom: number; hasPegs: boolean }) {
+  const around = grow(shape, STRING_GAP_PX / zoom);
+  const line = shapePath(around);
+  // Each is a stroke with square ends that goes nowhere, so it is as large at every zoom. A round
+  // thing is marked out from one peg in its middle.
+  const pegs = cornersOf(around);
+  if (shape.type === 'circle') pegs.push({ x: shape.cx, y: shape.cy });
+  const dots = pegs.map((p) => `M${p.x} ${p.y}h0.01`).join('');
+  return (
+    <g data-testid="map-selection">
+      <path className="map-string-casing" d={line} />
+      <path className="map-string" d={line} />
+      {hasPegs && <path className="map-peg-casing" d={dots} />}
+      {hasPegs && <path className="map-peg" d={dots} />}
+    </g>
   );
 }
 
 type WorldNode = Exclude<SceneNode, LabelNode | MarkNode>;
 const isWorldNode = (n: SceneNode): n is WorldNode => n.type !== 'label' && n.type !== 'mark';
 
-const dataBands: readonly Band[] = ['zones', 'overlay'];
-const plotBands = bands.filter((b) => !dataBands.includes(b));
+/** Drawn over the string line and over tools, as names are. */
+const nameBands: readonly Band[] = ['labels', 'badges'];
+const planBands = bands.filter((b) => !nameBands.includes(b));
 
 interface BandViewProps {
   nodes: readonly WorldNode[];
   zoom: number;
+  turn: MapTurn;
+  plotClip: string;
 }
 
 /** Drawn again only when one of its own nodes changed. */
 const BandView = memo(
-  function BandView({ nodes, zoom }: BandViewProps) {
+  function BandView({ nodes, zoom, ...rest }: BandViewProps) {
     return nodes.map((n) => (
-      <WorldNodeView key={n.key} node={n} isDetailed={isDetailedAt(n, zoom)} />
+      <WorldNodeView key={n.key} node={n} isDetailed={isDetailedAt(n, zoom)} {...rest} />
     ));
   },
-  (before, after) => before.zoom === after.zoom && isSameList(before.nodes, after.nodes),
+  (before, after) =>
+    before.zoom === after.zoom &&
+    before.turn === after.turn &&
+    isSameList(before.nodes, after.nodes),
 );
 
 const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
@@ -145,12 +171,13 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
 
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
-function Targets({ layout, bedLooks, selection, onSelect, onFocus }: SceneViewProps) {
+function Targets({ layout, scene, selection, onSelect, onFocus }: SceneViewProps) {
+  const words = useMemo(() => bedWords(scene), [scene]);
   const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
     ...layout.beds.map(({ id, name, shape }) => ({
       kind: 'bed' as const,
       id,
-      name: [name, ...(bedLooks[id]?.spoken ?? [])].join(', '),
+      name: words.get(id) ?? name,
       shape,
     })),
     ...layout.trees.map((tree) => ({
@@ -193,7 +220,7 @@ interface TargetProps extends MapTarget {
 
 const Target = memo(function Target(props: TargetProps) {
   const { kind, id, name, shape, isSelected, onSelect, onFocus } = props;
-  const d = shapePath(shape, kind === 'bed' ? 10 : 0);
+  const d = shapePath(shape);
   const select = () => onSelect({ kind, id });
   return (
     // biome-ignore lint/a11y/useSemanticElements: an SVG shape cannot be a <button>
@@ -225,17 +252,15 @@ const Target = memo(function Target(props: TargetProps) {
 function canvasMeasure(): MeasureText {
   const context = document.createElement('canvas').getContext?.('2d');
   if (!context) return roughWidth;
-  const { fontFamily } = getComputedStyle(document.body);
+  context.font = `700 ${NAME_PX}px ${getComputedStyle(document.body).fontFamily}`;
   const widths = new Map<string, number>();
-  return (text, px, weight) => {
-    const key = `${weight} ${text}`;
-    let at100 = widths.get(key);
-    if (at100 === undefined) {
-      context.font = `${weight} 100px ${fontFamily}`;
-      at100 = context.measureText(text).width;
-      widths.set(key, at100);
+  return (text) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      width = context.measureText(text).width;
+      widths.set(text, width);
     }
-    return (at100 * px) / 100;
+    return width;
   };
 }
 

@@ -1,10 +1,11 @@
 /** What the map draws of the plantings on a day. */
-import { area, contains, localBedShape, type Vec } from '@/domain/geometry';
+import { stageToDraw } from '@/art';
+import { area, contains, localBedShape } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
 import { type Growth, growthOn, withVariety } from '@/domain/schedule';
 import { type FitOptions, fitPlants, type Spacing, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, ISODate, Planting, Shape } from '@/domain/types';
-import type { PlantLook } from '@/map/types';
+import type { PlantLook, PlantSpot } from '@/map/types';
 import type { Grown } from './grown';
 import { cropLabel, monthName } from './words';
 
@@ -62,6 +63,9 @@ export function lookOf(
   cropName: string,
 ): PlantLook {
   const { region } = planting;
+  const ground = region ?? localBedShape(bed.shape);
+  // A perennial fills out over the years, and each year's plant is grown for its age.
+  const grownCm = crop.perennial ? sizeCm : crop.spreadCm;
   return {
     plantingId: planting.id,
     bedId: bed.id,
@@ -69,18 +73,26 @@ export function lookOf(
     cropName,
     glyph: crop.glyph,
     colour: crop.colour,
-    positions: positionsOf(planting, crop, region ?? localBedShape(bed.shape)),
-    plantCm: Math.round(sizeCm * 10) / 10,
-    stage,
+    positions: positionsOf(planting, crop, ground),
+    plantCm: tenth(sizeCm),
+    // Patches that are set further apart than usual are wider too, so that they still meet.
+    spreadCm: tenth(
+      planting.layout === 'broadcast'
+        ? Math.max(grownCm, scatterCm(ground, crop.spreadCm) / PATCH_SHARE)
+        : grownCm,
+    ),
+    stage: stageToDraw(crop, stage),
     seed: planting.seed,
   };
 }
 
+const tenth = (cm: number) => Math.round(cm * 10) / 10;
+
 const KEEP = 1000;
-const known = new Map<string, readonly Vec[]>();
+const known = new Map<string, readonly PlantSpot[]>();
 
 /** Where each plant stands. Kept, because it stays the same while the seasons are scrubbed through. */
-function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly Vec[] {
+function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly PlantSpot[] {
   const { layout, rowDirectionDeg, plantCount, seed } = planting;
   const spacing = spacingOf(crop, planting);
   // Only what is scattered goes by the seed, so beds that are set out alike share one answer.
@@ -95,7 +107,7 @@ function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly Vec[
   const positions =
     layout === 'broadcast'
       ? scattered(ground, crop.spreadCm, seed)
-      : fitPlants(ground, spacing, layout, options).positions.map(({ x, y }) => ({ x, y }));
+      : fitPlants(ground, spacing, layout, options).positions;
   if (known.size >= KEEP) known.delete(known.keys().next().value as string);
   known.set(key, positions);
   return positions;
@@ -103,9 +115,14 @@ function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly Vec[
 
 /** Enough of a scattered crop to look like one, without drawing every seedling. */
 const MOST_SCATTERED = 240;
+/** Patches this much of their width apart join into one even cover. */
+const PATCH_SHARE = 0.7;
 
-function scattered(ground: Shape, spreadCm: number, seed: number): Vec[] {
-  const apartCm = Math.max(spreadCm * 0.7, Math.sqrt(area(ground) / MOST_SCATTERED));
+const scatterCm = (ground: Shape, spreadCm: number): number =>
+  Math.max(spreadCm * PATCH_SHARE, Math.sqrt(area(ground) / MOST_SCATTERED));
+
+function scattered(ground: Shape, spreadCm: number, seed: number): PlantSpot[] {
+  const apartCm = scatterCm(ground, spreadCm);
   const spacing: Spacing = { inRowCm: apartCm, betweenRowCm: apartCm };
   return fitPlants(ground, spacing, 'block').positions.map(({ x, y }, n) => {
     const turn = random(seed, n * 2) * 2 * Math.PI;
