@@ -53,7 +53,7 @@ export default {
     stageDays: [60, 60, 60, 30],
     rootDepthCm: 30,
     depletionP: 0.3,
-    criticalStages: ['bulbs swelling in late spring'],
+    criticalStages: ['late spring, while the bulbs swell'],
   },
   feed: 'moderate',
   manure: 'avoid-fresh',

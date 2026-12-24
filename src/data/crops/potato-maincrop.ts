@@ -57,7 +57,7 @@ export default {
     stageDays: [30, 35, 55, 25],
     rootDepthCm: 50,
     depletionP: 0.35,
-    criticalStages: ['tubers forming, just before flowering', 'dry spells in July and August'],
+    criticalStages: ['just before flowering, as the tubers form', 'dry spells in July and August'],
   },
   feed: 'heavy',
   manure: 'wants',

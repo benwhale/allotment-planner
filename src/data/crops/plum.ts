@@ -49,7 +49,7 @@ export default {
     stageDays: [20, 50, 90, 40],
     rootDepthCm: 100,
     depletionP: 0.5,
-    criticalStages: ['fruit setting and swelling'],
+    criticalStages: ['while the fruit sets and swells'],
   },
   perennial: {
     harvestWindows: [['08-01', '09-30']],

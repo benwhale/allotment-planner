@@ -47,7 +47,7 @@ export default {
     stageDays: [25, 45, 90, 50],
     rootDepthCm: 30,
     depletionP: 0.35,
-    criticalStages: ['fruit swelling in June and July'],
+    criticalStages: ['June and July, while the fruit swells'],
   },
   feed: 'light',
   manure: 'avoid-fresh',

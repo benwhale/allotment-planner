@@ -48,7 +48,7 @@ export default {
     stageDays: [30, 45, 90, 60],
     rootDepthCm: 20,
     depletionP: 0.2,
-    criticalStages: ['new plants settling in', 'flowering to fruiting'],
+    criticalStages: ['while new plants settle in', 'from flowering to fruiting'],
   },
   perennial: {
     harvestWindows: [['06-05', '08-05']],
