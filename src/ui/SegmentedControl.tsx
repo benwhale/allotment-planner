@@ -43,7 +43,8 @@ export function SegmentedControl<T extends string>({
             key={o.value}
             ref={o.value === value ? chosen : undefined}
             className={cn(
-              'relative flex min-h-12 flex-1 cursor-pointer items-center justify-center border-(length:--stroke) border-control-line px-3 text-small font-semibold whitespace-nowrap',
+              // The column is what makes a target of 48 px out of a single figure and the padding.
+              'relative grid min-h-12 flex-1 cursor-pointer grid-cols-[minmax(1.5rem,auto)] place-content-center border-(length:--stroke) border-control-line px-3 text-center text-small font-semibold whitespace-nowrap',
               'not-first:-ml-(--stroke) first:rounded-l-control last:rounded-r-control',
               'has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-water',
               o.value === value ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',
@@ -57,8 +58,7 @@ export function SegmentedControl<T extends string>({
               checked={o.value === value}
               onChange={() => onChange(o.value)}
             />
-            {/* With the padding, a single figure still makes a target of 48 px. */}
-            <span className="min-w-6 text-center">{o.label}</span>
+            {o.label}
           </label>
         ))}
       </div>
