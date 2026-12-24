@@ -2,8 +2,8 @@ import { Fragment, useState } from 'react';
 import { useSheet } from '@/app/shell';
 import { repo } from '@/db';
 import { describeReasons } from '@/domain/reasons';
-import { nameList, pourFigure, soakWords } from '@/domain/tasks';
-import type { ISODate, WateringEvent } from '@/domain/types';
+import { nameList, pouredWords, pourFigure } from '@/domain/tasks';
+import type { ISODate } from '@/domain/types';
 import { type AdvisedBedWater, adviceWords } from '@/domain/water';
 import { logWatering } from '@/services/water';
 import { Button } from '@/ui/Button';
@@ -13,9 +13,9 @@ import { WaterIcon } from '@/ui/icons';
 import { RainIcon } from '@/ui/icons/weather';
 import { TickBox } from '@/ui/TickBox';
 import { StateBadge } from '@/ui/Water';
-import { AmountDialog } from './AmountDialog';
+import { AmountDialog, type Round } from './AmountDialog';
 import { useDay } from './day';
-import { save } from './save';
+import { save, say } from './save';
 
 /** The driest beds stand here. The others are a tap away, and "Water all" is for every one. */
 const LISTED = 6;
@@ -23,7 +23,7 @@ const LISTED = 6;
 /** Which beds to water, how much each one wants, and which can wait for the rain. */
 export function WaterCard() {
   const { today, plot, names, thirsty, waiting, ticks } = useDay();
-  const [round, setRound] = useState<WateringEvent[] | null>(null);
+  const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
 
   const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
@@ -31,24 +31,25 @@ export function WaterCard() {
   const water = (...beds: AdvisedBedWater[]) => {
     const [first] = beds;
     if (!first) return;
-    let events: WateringEvent[] = [];
+    const said = `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`;
+    let round: Round = { said, events: [], steps: [] };
     const saving = save(
-      `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`,
+      said,
       async () => {
         const options = { date: today, defaults: plot.defaults };
         const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
-        events = result;
+        round = { said, events: result, steps: historyId === null ? [] : [historyId] };
         return historyId;
       },
       {
-        detail: () => soakWords(events),
-        otherAction: { label: 'Change amount', run: () => setRound(events) },
+        detail: () => pouredWords(round.events, plot.defaults),
+        otherAction: { label: 'Change amount', run: () => setChanging(round) },
         onUndone: ticks.letGo,
       },
     );
     const takeBack = async (bedId: string) => {
       const undo = await saving;
-      const event = events.find((e) => e.bedId === bedId);
+      const event = round.events.find((e) => e.bedId === bedId);
       if (beds.length === 1 || !event) return undo();
       // All of them, but not this one.
       await save(`Not watered: ${nameOf(bedId)}`, async (label) => {
@@ -60,6 +61,16 @@ export function WaterCard() {
       beds.map((bed) => bed.bedId),
       saving.then(() => takeBack),
     );
+  };
+
+  /** Says it again with the amount that it is now, so that it can still be undone. */
+  const onAmountClose = (round: Round, isChanged: boolean) => {
+    setChanging(null);
+    if (!isChanged) return;
+    say(round.said, round.steps, {
+      detail: () => pouredWords(round.events, plot.defaults),
+      otherAction: { label: 'Change amount', run: () => setChanging(round) },
+    });
   };
 
   const rest = thirsty.filter((bed) => !ticks.isTicked(bed.bedId));
@@ -125,7 +136,7 @@ export function WaterCard() {
           )}
         </Card>
       )}
-      {round && <AmountDialog round={round} onClose={() => setRound(null)} />}
+      {changing && <AmountDialog round={changing} onClose={onAmountClose} />}
     </>
   );
 }

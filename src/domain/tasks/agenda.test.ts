@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates';
 import { leek, lettuce, parsnip, strawberry, tomato } from '../schedule/test-crops';
 import type { Crop, Task, TaskState } from '../types';
-import { agenda, type JobLists, laterDays, shortList } from './agenda';
+import { agenda, comesUpOn, type JobLists, laterDays, shortList } from './agenda';
 import type { PlotNames } from './names';
 
 const today = '2027-05-12';
@@ -76,6 +77,33 @@ describe('which list a job is in', () => {
     // Something that was put off comes on the day that the user chose.
     const putOff = decided('late', { state: 'snoozed', until: '2027-05-26' });
     expect(next([late], [putOff])).toEqual(['late', '2027-05-26']);
+  });
+
+  it('keeps a list of the user’s own jobs that are further ahead', () => {
+    const own = (key: string, due: string) => task(key, due, due, { kind: 'custom' });
+    const jobs = [
+      own('rent', '2028-04-08'),
+      own('seed potatoes', '2027-05-20'),
+      own('in a week', '2027-05-19'),
+      task('prune', '2027-07-01', '2027-07-31'),
+    ];
+    const { later, week } = day(jobs);
+    expect(later.map((job) => job.id)).toEqual(['seed potatoes', 'rent']);
+    expect(week.map((job) => job.id)).toEqual(['in a week']);
+    // One that was put off for longer than a week is there too.
+    const putOff = decided('in a week', { state: 'snoozed', until: '2027-05-26' });
+    expect(day(jobs, [putOff]).later.map((job) => job.id)).toEqual([
+      'seed potatoes',
+      'in a week',
+      'rent',
+    ]);
+  });
+
+  it('knows the day on which a job comes up', () => {
+    const due = '2027-06-20';
+    const on = (today: string) =>
+      agenda([task('own', due, due, { kind: 'custom' })], [], today, names).week.length;
+    expect([on(addDays(comesUpOn(due), -1)), on(comesUpOn(due))]).toEqual([0, 1]);
   });
 
   it('puts what has the least time left first, and what can still be put right', () => {
@@ -230,6 +258,14 @@ describe('the short list', () => {
     expect(listed(2, 3, 3)).toEqual([2, 3, 3, 0]);
   });
 
+  it('counts the user’s own jobs that are further ahead, and does not show them at first', () => {
+    const own = task('own', '2027-08-01', '2027-08-01', { kind: 'custom' });
+    const few = shortList(day([...jobs(2, '2027-05-01', '2027-05-31', 'now'), own]));
+    expect([few.today.length, few.later, few.more]).toEqual([2, [], 1]);
+    const many = shortList(day([...jobs(9, '2027-05-01', '2027-05-31', 'now'), own]));
+    expect([many.today.length, many.later, many.more]).toEqual([7, [], 3]);
+  });
+
   it('leaves room for today, however much is late', () => {
     expect(listed(20, 5, 2)).toEqual([4, 3, 0, 20]);
     expect(listed(20, 1, 2)).toEqual([6, 1, 0, 16]);
@@ -248,6 +284,14 @@ describe('laterDays', () => {
       ['In a week', '2027-05-19'],
       ['In two weeks', '2027-05-26'],
     ]);
+  });
+
+  it('offers only days that make a difference to a job that is still to come', () => {
+    const labels = (from: string) => laterDays('2027-05-12', { from }).map(({ label }) => label);
+    expect(labels('2027-05-01')).toEqual(['Tomorrow', 'On Saturday', 'In a week', 'In two weeks']);
+    expect(labels('2027-05-13')).toEqual(['On Saturday', 'In a week', 'In two weeks']);
+    expect(labels('2027-05-18')).toEqual(['In a week', 'In two weeks']);
+    expect(labels('2027-05-26')).toEqual([]);
   });
 
   it('does not offer the same day twice, nor today', () => {

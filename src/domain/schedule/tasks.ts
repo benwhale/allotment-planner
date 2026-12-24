@@ -73,6 +73,17 @@ const PICK_EVERY: Record<Crop['harvest']['style'], number> = {
 const daysBetweenPickings = (crop: Crop): number =>
   crop.harvest.pickEveryDays ?? (isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style]);
 
+/**
+ * A job to pick again has the day of the last picking in its key. Each picking makes a new job, so
+ * ticking one off does not silence the rest of the season. Until then the key stays as it is while
+ * the dates move on, so that "not ready yet" lasts.
+ */
+const againKey = (id: string, picked: ISODate): string => `${id}:pick:${picked}`;
+
+/** The day of the last picking, for a job to pick again. Undefined for any other job. */
+export const lastPickedOf = ({ key }: Pick<Task, 'key'>): ISODate | undefined =>
+  /:pick:(\d{4}-\d\d-\d\d)$/.exec(key)?.[1];
+
 /** The day to pick again: some days after the last time, and again after as many if nobody did. */
 function nextPicking(crop: Crop, picked: ISODate, today: ISODate): ISODate {
   const every = daysBetweenPickings(crop);
@@ -353,7 +364,6 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
       action: { stage: 'firstHarvest' },
     };
   }
-  // A new job every few days, so that ticking one off does not silence the rest of the season.
   const picked = ctx.lastPicked ?? first.expected.from;
   const from = nextPicking(crop, picked, ctx.today);
   // Garlic, onions and maincrop potatoes come up all together. What is left is the last of them.
@@ -367,7 +377,7 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
   }
   return {
     ...base,
-    key: `${planting.id}:pick:${from}`,
+    key: againKey(planting.id, picked),
     window: { from, to: until },
     reasons: [...signs, { kind: 'season', note: `Last picked ${formatDay(picked)}` }],
   };
@@ -600,7 +610,7 @@ function yearlyTasks(
     return [
       {
         ...owner,
-        key: isPicked && !isOver ? `${id}:pick:${from}` : `${id}:harvest:${season.from}`,
+        key: isPicked && !isOver ? againKey(id, picked) : `${id}:harvest:${season.from}`,
         kind: 'harvest',
         title: harvestTitle(cropNoun(crop), crop),
         window: when,

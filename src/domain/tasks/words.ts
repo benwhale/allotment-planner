@@ -1,5 +1,5 @@
 /** What Today says about the day, its jobs and the frost. */
-import { addDays, daysBetween, monthOf } from '../dates';
+import { addDays, daysBetween, monthOf, yearOf } from '../dates';
 import {
   describeReasons,
   formatAbout,
@@ -8,9 +8,9 @@ import {
   formatRelative,
   plural,
 } from '../reasons';
-import { cropNoun } from '../schedule';
+import { cropNoun, lastPickedOf } from '../schedule';
 import type { ISODate, Plot, Task, WateringEvent } from '../types';
-import { aboutLitres, cansFor } from '../water';
+import { aboutLitres, cansFor, wateringWords } from '../water';
 import type { Agenda, Job } from './agenda';
 import { ANY_TIME_DAYS } from './custom';
 import type { FrostWatch, PlantAtRisk } from './frost-watch';
@@ -22,8 +22,11 @@ const NAMED_BEDS = 6;
 const unique = <T>(values: readonly T[]): T[] => [...new Set(values)];
 const known = (names: readonly (string | undefined)[]): string[] =>
   names.filter((name) => name !== undefined);
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** A title in the middle of a sentence. It starts with a verb. An abbreviation keeps its capitals. */
+export const midSentence = (title: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title;
 
 /** 'Sow broad beans', or 'Cover 6 beds for the winter' for a job in several beds. */
 export function jobTitle({ tasks: [first, ...others] }: Job, names: PlotNames): string {
@@ -59,17 +62,26 @@ function whenWords({ tasks: [first], window: { from, to } }: Job, today: ISODate
 
 /** Beyond this, the part of the month is as exact as it needs to be. */
 const NEAR_DAYS = 14;
+/** Beyond this, a day could be taken for that of another year. */
+const SAME_YEAR_DAYS = 300;
+
+/** 'tomorrow', 'Sat 20 Jun', and 'Sat 20 Jun 2028' for one that is most of a year away. */
+export function dayAhead(day: ISODate, today: ISODate): string {
+  const days = daysBetween(today, day);
+  if (days === 1) return 'tomorrow';
+  return days > SAME_YEAR_DAYS ? `${formatDay(day)} ${yearOf(day)}` : formatDay(day);
+}
 
 /**
- * 'from tomorrow', 'from about Sat 20 Jun' for a crop, 'from late Oct' when that is far off, and 'by
- * Sat 20 Jun' for a job that the user wants done by then.
+ * 'from tomorrow', 'from about Sat 20 Jun' for a crop, and 'from late Oct' when that is far off. A
+ * job of the user's own goes by the very day they gave it: 'by Sat 20 Jun'.
  */
 function fromWords({ kind, window: { to } }: Task, from: ISODate, today: ISODate): string {
-  const isNear = daysBetween(today, from) <= NEAR_DAYS;
-  const near = from === addDays(today, 1) ? 'tomorrow' : formatDay(from);
-  const day = isNear ? near : formatAbout(from);
-  if (kind === 'custom' && from === to) return `by ${day}`;
-  return `from ${kind === 'harvest' && isNear ? 'about ' : ''}${day}`;
+  if (kind === 'custom' && from === to) return `by ${dayAhead(from, today)}`;
+  if (kind === 'custom') return `from ${dayAhead(from, today)}`;
+  const days = daysBetween(today, from);
+  if (days > NEAR_DAYS) return `from ${formatAbout(from)}`;
+  return `from ${kind === 'harvest' && days > 1 ? 'about ' : ''}${dayAhead(from, today)}`;
 }
 
 function whereWords({ tasks }: Job, names: PlotNames): string {
@@ -118,13 +130,10 @@ const ENDS_SOON_DAYS = 14;
 const JUST_READY_DAYS = 3;
 
 /** What stands under a crop that is ready: 'Bed 1, ready since about Tue 22 Sep', or 'mid Apr'. */
-export function harvestWords(
-  task: Task,
-  lastPicked: ISODate | undefined,
-  today: ISODate,
-  names: PlotNames,
-): RowWords {
+export function harvestWords(task: Task, today: ISODate, names: PlotNames): RowWords {
   const { from, to } = task.window;
+  // This season. That a tree was picked last year says nothing about its fruit now.
+  const lastPicked = lastPickedOf(task);
   const days = daysBetween(from, today);
   const since = days > NEAR_DAYS ? formatAbout(from) : `about ${formatDay(from)}`;
   const ready = days < JUST_READY_DAYS ? 'ready about now' : `ready since ${since}`;
@@ -149,9 +158,14 @@ export function pourFigure(
 }
 
 /** What was poured: 'A good soak, about 40 litres', and for several beds 'About 310 litres in all'. */
-export function soakWords(events: readonly Pick<WateringEvent, 'litres'>[]): string {
-  const litres = aboutLitres(events.reduce((sum, event) => sum + event.litres, 0));
-  return events.length === 1 ? `A good soak, ${litres}` : `${upperFirst(litres)} in all`;
+export function pouredWords(
+  events: readonly Pick<WateringEvent, 'kind' | 'litres' | 'method'>[],
+  defaults: Plot['defaults'],
+): string {
+  const [first, ...others] = events;
+  if (first && others.length === 0) return wateringWords(first, defaults);
+  const litres = events.reduce((sum, event) => sum + event.litres, 0);
+  return `${upperFirst(aboutLitres(litres))} in all`;
 }
 
 const areMany = (n: number, one: string, does: string, do_: string) =>
@@ -186,7 +200,7 @@ export function leadSentence(
   ];
   if (needs.length === 0 && chances.length === 0) {
     const nextUp =
-      next && ` Next: ${lowerFirst(next.task.title)} ${fromWords(next.task, next.from, today)}.`;
+      next && ` Next: ${midSentence(next.task.title)} ${fromWords(next.task, next.from, today)}.`;
     return `Nothing to do today.${nextUp ?? ''}`;
   }
   const first = needs.length > 0 ? joined(needs) : 'Nothing is pressing';

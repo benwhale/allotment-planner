@@ -1,7 +1,9 @@
 /** How a crop is counted and written down when it is picked. */
+import { addDays } from '../dates';
 import { cropNoun } from '../schedule';
+import { later } from '../schedule/anchors';
 import { canLiftAll } from '../schedule/crop';
-import type { Crop, Harvest } from '../types';
+import type { Crop, Harvest, ISODate, Task } from '../types';
 
 /** Plants that stand this far apart give pieces that are big enough to count. */
 const BIG_PLANT_CM = 15;
@@ -35,3 +37,10 @@ export function usualAmount(
   if (latest) return latest.quantity;
   return countedAs(crop) ? { kind: 'count', n: 1 } : { kind: 'rough', size: 'bowl' };
 }
+
+/** Nobody has to look at a crop again before this many days have passed. */
+const LOOK_AGAIN_DAYS = 4;
+
+/** The day to ask again about a crop that was not ready. One still to come is not due before that. */
+export const lookAgainOn = ({ window: { from } }: Pick<Task, 'window'>, today: ISODate): ISODate =>
+  addDays(later(today, from), LOOK_AGAIN_DAYS);

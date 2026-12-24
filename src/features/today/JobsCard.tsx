@@ -1,16 +1,16 @@
 import { Clock, Hourglass, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { addDays } from '@/domain/dates';
-import { type Job, jobTitle, jobWords, shortList } from '@/domain/tasks';
+import { type Job, jobTitle, jobWords, laterDays, shortList } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
+import { plural } from '@/ui/format';
 import { LogIcon } from '@/ui/icons';
 import { TickBox } from '@/ui/TickBox';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { HarvestDialog } from './HarvestDialog';
 import { JobDialog } from './JobDialog';
-import { doneWords, laterWords } from './said';
+import { doneWords, laterWords, whereWords } from './said';
 import { save } from './save';
 import { Words } from './Words';
 import { finish, putOff, questionOf } from './writes';
@@ -22,7 +22,7 @@ export function JobsCard() {
   const [open, setOpen] = useState<Job | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const short = shortList(agenda);
-  const { overdue, today: now, week } = isAll ? agenda : short;
+  const { overdue, today: now, week, later } = isAll ? agenda : short;
 
   const onDone = (job: Job) => {
     // A few have to be asked something first.
@@ -30,14 +30,17 @@ export function JobsCard() {
     const saving = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
-      { onUndone: ticks.letGo },
+      { detail: () => whereWords(job, today, names), onUndone: ticks.letGo },
     );
     ticks.tick([job.id], saving);
   };
   const onLater = (job: Job) => {
-    const until = addDays(today, 1);
-    void save(laterWords(jobTitle(job, names), until, today), (label) =>
-      putOff(label, job.tasks, until, records),
+    const [soonest] = laterDays(today, job.window);
+    if (!soonest) return setOpen(job);
+    void save(
+      laterWords(jobTitle(job, names), soonest.until, today),
+      (label) => putOff(label, job.tasks, soonest.until, records),
+      { detail: () => whereWords(job, today, names) },
     );
   };
 
@@ -63,13 +66,14 @@ export function JobsCard() {
       {list('Overdue jobs', overdue)}
       {list('Jobs for today', now)}
       {list('Coming up this week', week)}
+      {list('Later', later)}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="secondary" icon={Plus} onClick={() => setIsAdding(true)}>
           Add a job
         </Button>
         {short.more > 0 && (
           <Button variant="quiet" className="-mr-4" onClick={() => setIsAll(!isAll)}>
-            {isAll ? 'Show fewer' : `Show ${short.more} more jobs`}
+            {isAll ? 'Show fewer' : `Show ${plural(short.more, 'more job')}`}
           </Button>
         )}
       </div>
@@ -99,6 +103,7 @@ function JobRow({
 }) {
   const { today, names } = useDay();
   const title = jobTitle(job, names);
+  const words = jobWords(job, today, names);
   // There is nothing to tick off while the weather says to wait, or before a crop is ready.
   const [{ kind, window }] = job.tasks;
   const isWaiting = kind === 'wait' || (kind === 'harvest' && window.from > today);
@@ -110,11 +115,16 @@ function JobRow({
             <Hourglass aria-hidden className="size-6" />
           </span>
         ) : (
-          <TickBox label={`Done: ${title}`} checked={isTicked} onChange={onTick} />
+          // Several rows can have the same title, such as "Thin the seedlings".
+          <TickBox
+            label={`Done: ${[title, words.where].filter(Boolean).join(', ')}`}
+            checked={isTicked}
+            onChange={onTick}
+          />
         )
       }
       title={title}
-      detail={<Words {...jobWords(job, today, names)} />}
+      detail={<Words {...words} />}
       // Nothing more is to be said of one that is ticked off, until it goes.
       onSelect={() => !isTicked && onOpen()}
       swipe={{

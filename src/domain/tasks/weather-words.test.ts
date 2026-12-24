@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WeatherDay } from '../types';
+import type { FrostSettings, WeatherDay } from '../types';
 import { buildTimeline } from '../water';
 import {
   momentWords,
@@ -45,6 +45,19 @@ describe('skyWords', () => {
     expect(skyWords(days, { date: '2027-06-11', hour: 12 })?.night).toBe(
       'Down to about 0 °C tonight.',
     );
+  });
+  it('gives the low of the night itself, as cold as the plot is', () => {
+    // The day after tomorrow's evening is colder than its morning.
+    const cold = [aDay('2027-06-10'), aDay('2027-06-11', { tMinC: -3, night: { minC: 7 } })];
+    const tonight = (frost?: FrostSettings) =>
+      skyWords(cold, { date: '2027-06-10', hour: 9 }, frost)?.night;
+    expect(tonight()).toBe('Down to about 7 °C tonight.');
+    expect(tonight({ microclimate: 'frost-pocket' })).toBe('Down to about 5 °C tonight.');
+  });
+  it('takes the small hours to be the same night', () => {
+    const at = (hour: number) => skyWords(days, { date: '2027-06-11', hour })?.night;
+    expect(at(3)).toBe('Down to about 3 °C tonight.');
+    expect(at(6)).toBe('Down to about 0 °C tonight.');
   });
   it('says only what is known', () => {
     expect(skyWords(days, { date: '2027-06-12', hour: 9 })?.night).toBe('');
@@ -144,6 +157,14 @@ describe('weekAhead', () => {
       [1, 64],
       [0, undefined],
     ]);
+  });
+
+  it('is as cold as the plot is, and never colder at noon than at night', () => {
+    const days = [aDay('2027-06-11', { tMinC: 1 }), aDay('2027-06-12', { tMinC: 7, tMaxC: 7.2 })];
+    const sky = (microclimate: FrostSettings['microclimate']) =>
+      weekAhead(days, '2027-06-10', { microclimate }).map((day) => day.sky);
+    expect(sky('frost-pocket')).toEqual(['Sunny spells, −1 to 18 °C', 'Sunny spells, 5 to 7 °C']);
+    expect(sky('sheltered')).toEqual(['Sunny spells, 2 to 18 °C', 'Sunny spells, 7 to 7 °C']);
   });
 
   it('leaves out the days that nobody knows yet', () => {

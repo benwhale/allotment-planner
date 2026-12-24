@@ -12,7 +12,7 @@ const LISTED = 5;
 
 /** What is ready to pick, most pressing first. A tap asks how much there was. */
 export function HarvestCard() {
-  const { agenda, lastPicked, names, today } = useDay();
+  const { agenda, names, today } = useDay();
   const [open, setOpen] = useState<Task | null>(null);
   const [isAll, setIsAll] = useState(false);
   const ready = agenda.harvest;
@@ -24,7 +24,6 @@ export function HarvestCard() {
         <Card title="Ready to harvest">
           <List label="Ready to harvest">
             {shown.map((task) => {
-              const picked = lastPicked.get(task.plantingId ?? task.treeId ?? '');
               const crop = names.crop(task);
               return (
                 <ListRow
@@ -40,7 +39,7 @@ export function HarvestCard() {
                     )
                   }
                   title={task.title}
-                  detail={<Words {...harvestWords(task, picked, today, names)} />}
+                  detail={<Words {...harvestWords(task, today, names)} />}
                   onSelect={() => setOpen(task)}
                 />
               );

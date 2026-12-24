@@ -63,10 +63,13 @@ describe('which plants a frost would harm', () => {
     expect(frostWatch(placePlantings(plot, view), view)).toBeNull();
   });
 
-  it('asks for plants that are hardening off to be brought in', () => {
+  it('asks for plants that are hardening off to be brought in, also when their bed is covered', () => {
     const hardening = planted(tomato, {
       actual: { sowIndoors: '2027-03-22', hardenOff: '2027-05-05' },
     });
+    const mild = { minC: { [tonight]: 1 }, cover: 'polytunnel' } as const;
+    expect(watch([hardening], mild)?.plants).toMatchObject([{ isHardeningOff: true }]);
+    expect(watch([out], mild)).toBeNull();
     expect(watch([hardening])).toMatchObject({
       plants: [{ isHardeningOff: true }],
       text: 'Down to about −1 °C. Bring in the outdoor tomatoes that you are hardening off.',

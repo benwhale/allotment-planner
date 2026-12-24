@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { apple, leek, strawberry, tomato } from '../schedule/test-crops';
-import type { Crop, Task, TaskState } from '../types';
+import type { Crop, Task, TaskState, WateringEvent } from '../types';
 import { type Agenda, agenda } from './agenda';
+import { plotTasks } from './gather';
 import { nameList, type PlotNames, titleWith } from './names';
-import { harvestWords, jobTitle, jobWords, leadSentence, placeWords, soakWords } from './words';
+import { aHarvest, aTree, namesOf, outlook, records } from './test-plot';
+import { harvestWords, jobTitle, jobWords, leadSentence, placeWords, pouredWords } from './words';
 
 const today = '2027-05-12';
 const crops: Record<string, Crop> = { leek, strawberry, tomato };
@@ -104,8 +106,8 @@ describe('the line under a job', () => {
     const when = (from: string, to: string, until?: string) => {
       const own = task({ key: 'own', kind: 'custom', window: { from, to } });
       const state = { taskKey: 'own', state: 'snoozed', until } as TaskState;
-      const { today: now, week } = agenda([own], until ? [state] : [], today, names);
-      const [job] = [...now, ...week];
+      const { today: now, week, later } = agenda([own], until ? [state] : [], today, names);
+      const [job] = [...now, ...week, ...later];
       return job && jobWords(job, today, names).when;
     };
     expect(when('2027-05-12', '2028-05-11')).toBe('any time');
@@ -113,6 +115,9 @@ describe('the line under a job', () => {
     expect(when('2027-05-15', '2027-05-15')).toBe('by Sat 15 May');
     expect(when('2027-05-12', '2028-05-11', '2027-05-15')).toBe('from Sat 15 May');
     expect(when('2027-05-13', '2027-05-13', '2027-05-15')).toBe('from Sat 15 May');
+    // To the day however far off, and with its year when it could be taken for that of this one.
+    expect(when('2027-08-20', '2027-08-20')).toBe('by Fri 20 Aug');
+    expect(when('2028-04-20', '2028-04-20')).toBe('by Thu 20 Apr 2028');
   });
 
   it('names the crop when the title does not', () => {
@@ -181,16 +186,16 @@ describe('one row for several alike', () => {
 });
 
 describe('the line under a crop that is ready', () => {
-  const words = (from: string, to: string, lastPicked?: string) =>
+  const words = (from: string, to: string, key = 'leek:firstHarvest') =>
     harvestWords(
       task({
+        key,
         kind: 'harvest',
         title: 'Lift leeks',
         plantingId: 'leek',
         bedId: 'b1',
         window: { from, to },
       }),
-      lastPicked,
       today,
       names,
     );
@@ -203,7 +208,22 @@ describe('the line under a crop that is ready', () => {
     });
     expect(words('2027-04-20', '2027-07-20').when).toBe('ready since mid Apr');
     expect(words('2027-05-11', '2027-07-20').when).toBe('ready about now');
-    expect(words('2027-05-11', '2027-07-20', '2027-05-09').when).toBe('last picked 3 days ago');
+    expect(words('2027-05-11', '2027-07-20', 'leek:pick:2027-05-09').when).toBe(
+      'last picked 3 days ago',
+    );
+  });
+
+  it('forgets last year’s pickings when a new season starts', () => {
+    const tree = aTree('apple', { plantedYear: 2020 });
+    const on = '2027-09-20';
+    const picked = (...dates: string[]) => {
+      const harvests = dates.map((date) => aHarvest({ treeId: 'apple', date }));
+      const plot = records({ trees: [tree], harvests });
+      const jobs = plotTasks(plot, outlook({ today: on })).filter((t) => t.kind === 'harvest');
+      return jobs.map((job) => harvestWords(job, on, namesOf(plot)).when);
+    };
+    expect(picked('2026-09-28')).toEqual(['ready since early Sep']);
+    expect(picked('2026-09-28', '2027-09-16')).toEqual(['last picked 4 days ago']);
   });
 
   it('says when it is nearly over', () => {
@@ -212,10 +232,20 @@ describe('the line under a crop that is ready', () => {
 });
 
 it('says how much was poured, for a round of beds all together', () => {
-  expect(soakWords([{ litres: 41 }])).toBe('A good soak, about 40 litres');
-  expect(soakWords([{ litres: 96 }, { litres: 96 }, { litres: 117 }])).toBe(
-    'About 310 litres in all',
-  );
+  const defaults = {
+    soil: 'loam',
+    wateringMethod: 'can',
+    canLitres: 10,
+    hoseLitresPerMin: 12,
+  } as const;
+  const said = (kind: WateringEvent['kind'], ...litres: number[]) =>
+    pouredWords(
+      litres.map((n) => ({ kind, litres: n, method: 'can' })),
+      defaults,
+    );
+  expect(said('soak', 41)).toBe('A good soak, about 40 litres');
+  expect(said('cans', 20)).toBe('2 cans, 20 litres');
+  expect(said('soak', 96, 96, 117)).toBe('About 310 litres in all');
 });
 
 describe('leadSentence', () => {
@@ -226,7 +256,7 @@ describe('leadSentence', () => {
   });
   const lead = (over: Partial<Agenda>, thirsty = 0) =>
     leadSentence(
-      { overdue: [], today: [], week: [], harvest: [], next: null, ...over },
+      { overdue: [], today: [], week: [], later: [], harvest: [], next: null, ...over },
       thirsty,
       today,
     );
@@ -243,6 +273,13 @@ describe('leadSentence', () => {
     expect(lead({ today: [urgent] }, 1)).toBe('1 bed needs water and 1 job is due.');
     expect(lead({ today: [open], harvest: [ready] }, 1)).toBe(
       '1 bed needs water. 1 job can be done and 1 crop is ready.',
+    );
+  });
+
+  it('takes a job to be due when it cannot wait for a visit in a week', () => {
+    expect(lead({ today: [job('a', '2027-05-18')] })).toBe('1 job is due.');
+    expect(lead({ today: [job('a', '2027-05-19')] })).toBe(
+      'Nothing is pressing. 1 job can be done.',
     );
   });
 
@@ -280,6 +317,9 @@ describe('leadSentence', () => {
       window: { from: '2027-05-21', to: '2027-05-21' },
     });
     expect(next(own, '2027-05-21')).toBe('Nothing to do today. Next: mend the gate by Fri 21 May.');
+    expect(next({ ...own, title: 'RHS show tickets' }, '2027-05-21')).toBe(
+      'Nothing to do today. Next: RHS show tickets by Fri 21 May.',
+    );
     expect(lead({})).toBe('Nothing to do today.');
   });
 });

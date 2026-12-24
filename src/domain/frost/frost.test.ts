@@ -8,6 +8,7 @@ import {
   frostDates,
   frostOutlook,
   frostRanges,
+  nightLow,
   rollingLastFrost,
 } from '.';
 import history from './fixtures/daily-minimum-1996-2025.json';
@@ -236,6 +237,13 @@ describe('frostOutlook', () => {
     expect(frostOutlook(days, today)).toEqual([]);
     expect(frostOutlook(days, today, { hour: 14 })).toEqual([]);
     expect(frostOutlook(days, today, { hour: 5 })).toMatchObject([{ date: today }]);
+  });
+
+  it('gives the low of any night, as cold as the plot is', () => {
+    const day = aDay(tonight, { tMinC: -3, night: { minC: 7.04 } });
+    expect(nightLow(day)).toBe(7);
+    expect(nightLow(day, { microclimate: 'frost-pocket' })).toBe(5);
+    expect(nightLow(aDay(tonight, { tMinC: -3 }))).toBe(-3);
   });
 
   it('prefers the night to the calendar day', () => {

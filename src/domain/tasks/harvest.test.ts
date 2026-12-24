@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import type { Crop } from '../types';
-import { countedAs, usualAmount } from './harvest';
+import { countedAs, lookAgainOn, usualAmount } from './harvest';
 
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
 
@@ -28,6 +28,12 @@ describe('countedAs', () => {
   ])('nobody counts %s', (id) => {
     expect(countedAs(crop(id))).toBeUndefined();
   });
+});
+
+it('asks again four days after a crop was not ready, or after it is due', () => {
+  const ready = (from: string) => ({ window: { from, to: '2027-08-31' } });
+  expect(lookAgainOn(ready('2027-06-15'), '2027-06-18')).toBe('2027-06-22');
+  expect(lookAgainOn(ready('2027-06-21'), '2027-06-18')).toBe('2027-06-25');
 });
 
 describe('usualAmount', () => {

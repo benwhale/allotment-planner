@@ -119,8 +119,12 @@ export function isDugUp({ glyph, harvest }: Crop): boolean {
   return DUG_UP.has(glyph) && harvest.style !== 'cut-and-come-again';
 }
 
-/** Harvesting takes the whole plant, so the last harvest also clears the ground. */
+/**
+ * Harvesting takes the whole plant, so the last harvest also clears the ground. A perennial, such as
+ * Jerusalem artichokes, comes up again from what is left there.
+ */
 export function isLifted(crop: Crop): boolean {
+  if (isPerennial(crop)) return false;
   return isDugUp(crop) || (crop.glyph === 'salad' && crop.harvest.style === 'once');
 }
 

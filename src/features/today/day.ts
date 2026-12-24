@@ -8,7 +8,6 @@ import {
   agenda,
   type FrostWatch,
   frostWatch,
-  latestPicking,
   type PlotNames,
   type PlotOutlook,
   placePlantings,
@@ -31,8 +30,6 @@ export interface Day {
   /** The same names, for the sentences that give reasons. */
   reasonNames: ReasonNames;
   agenda: Agenda;
-  /** By the id of a planting or a tree. */
-  lastPicked: ReadonlyMap<string, ISODate>;
   frost: FrostWatch | null;
   /** The beds to water, driest first. */
   thirsty: AdvisedBedWater[];
@@ -83,7 +80,6 @@ export function useWorkedOutDay(): Day | undefined {
       names,
       reasonNames: { ...reasonNamesIn(records, names), today },
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
-      lastPicked: latestPicking(records.harvests),
       frost: isDealtWith ? null : frosty,
     };
   }, [records, today, hour, frost, weather.days]);

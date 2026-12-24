@@ -17,7 +17,7 @@ import {
   tasksForTree,
   titleOf,
 } from '.';
-import { nextOccurrence, seasonAhead, type TaskContext } from './tasks';
+import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
   aDay,
@@ -429,14 +429,20 @@ describe('harvest jobs', () => {
     );
 
   it('comes round again every few days while the crop lasts', () => {
-    expect(pick('2027-08-11')).toMatchObject({
-      key: 'p1:pick:2027-08-13',
-      window: { from: '2027-08-13' },
-    });
+    expect(pick('2027-08-11')?.window.from).toBe('2027-08-13');
     expect(pick('2027-08-11')?.action).toBeUndefined();
-    expect(pick('2027-08-20')?.key).toBe('p1:pick:2027-08-19');
-    expect(pick('2027-08-20', '2027-08-19')?.key).toBe('p1:pick:2027-08-22');
+    expect(pick('2027-08-20')?.window.from).toBe('2027-08-19');
+    expect(pick('2027-08-20', '2027-08-19')?.window.from).toBe('2027-08-22');
     expect(pick('2027-12-01')).toBeUndefined();
+  });
+
+  it('is the same job until something is picked, so that “not ready yet” lasts', () => {
+    const keys = ['2027-08-11', '2027-08-14', '2027-08-20'].map((today) => pick(today)?.key);
+    expect(new Set(keys)).toEqual(new Set(['p1:pick:2027-08-10']));
+    const next = pick('2027-08-20', '2027-08-19');
+    expect(next?.key).toBe('p1:pick:2027-08-19');
+    expect(next && lastPickedOf(next)).toBe('2027-08-19');
+    expect(lastPickedOf({ key: 'p1:firstHarvest' })).toBeUndefined();
   });
 
   it('asks whether the last of a lifted crop is out once its season is over', () => {
@@ -682,7 +688,7 @@ describe('every year', () => {
     expect(every).toBeGreaterThan(2);
     const next = addDays('2027-04-20', every);
     expect(pull('2027-04-22', '2027-04-20')).toMatchObject({
-      key: `p1:pick:${next}`,
+      key: 'p1:pick:2027-04-20',
       window: { from: next, to: '2027-07-15' },
     });
     // What was picked last year says nothing about this one.

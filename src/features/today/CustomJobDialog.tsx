@@ -5,7 +5,9 @@ import { Dialog } from '@/ui/Dialog';
 import { SelectField, TextField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { useDay } from './day';
+import { comesUpWords } from './said';
 import { save } from './save';
+import { useSaving } from './use-saving';
 import { saveCustomJob } from './writes';
 
 type Repeat = NonNullable<CustomTask['repeat']>;
@@ -24,7 +26,9 @@ export function CustomJobDialog({ row, onClose }: { row?: CustomTask; onClose: (
   const [due, setDue] = useState(row?.due ?? '');
   const [repeat, setRepeat] = useState<Repeat | 'once'>(row?.repeat ?? 'once');
   const [bedId, setBedId] = useState(row?.bedId ?? '');
+  const [isSaving, saveOnce] = useSaving();
   const said = title.trim();
+  const canSave = said !== '' && !isSaving;
 
   const onSave = async () => {
     const fields = {
@@ -34,8 +38,10 @@ export function CustomJobDialog({ row, onClose }: { row?: CustomTask; onClose: (
       repeat: repeat === 'once' ? undefined : repeat,
       bedId: bedId || undefined,
     };
-    await save(`${row ? 'Changed' : 'Added'}: ${said}`, (label) =>
-      saveCustomJob(label, fields, row?.id),
+    await save(
+      `${row ? 'Changed' : 'Added'}: ${said}`,
+      (label) => saveCustomJob(label, fields, row?.id),
+      { detail: () => comesUpWords(fields.due, today) },
     );
     onClose();
   };
@@ -45,7 +51,7 @@ export function CustomJobDialog({ row, onClose }: { row?: CustomTask; onClose: (
       onClose={onClose}
       title={row ? 'Change the job' : 'Add a job'}
       actions={
-        <Button disabled={!said} onClick={() => void onSave()}>
+        <Button disabled={!canSave} onClick={() => saveOnce(onSave)}>
           Save
         </Button>
       }
@@ -54,7 +60,7 @@ export function CustomJobDialog({ row, onClose }: { row?: CustomTask; onClose: (
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (said) void onSave();
+          if (canSave) saveOnce(onSave);
         }}
       >
         <TextField

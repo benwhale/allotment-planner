@@ -37,6 +37,9 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const title = (page: Page, name: string) =>
   page.getByRole('heading', { level: 2, name, exact: true });
 const box = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true });
+/** The box of a job. Its place comes after its title. */
+const jobBox = (page: Page, job: string) =>
+  page.getByRole('checkbox', { name: new RegExp(`^Done: ${job}(,|$)`) });
 const said = (page: Page, words: string) => page.getByText(words, { exact: true });
 const jobs = (page: Page) =>
   page
@@ -131,11 +134,14 @@ test('how much the beds got can be put right', async ({ page }) => {
   await expect(total).not.toHaveText(soaked);
   await dialog.getByRole('button', { name: 'Close' }).tap();
   await expect(dialog).toBeHidden();
+  await expect(said(page, 'Watered 5 beds')).toBeVisible();
+  await button(page, 'Undo').tap();
+  await expect(button(page, 'Water all 5')).toBeVisible();
 });
 
 test('a job is ticked off, and Undo brings it back', async ({ page }) => {
   await openToday(page, JUNE);
-  const job = box(page, 'Done: Clear the purple sprouting broccoli');
+  const job = jobBox(page, 'Clear the purple sprouting broccoli');
   await job.tap();
   await expect(said(page, 'Done: clear the purple sprouting broccoli')).toBeVisible();
   await expect(job).toBeHidden();
@@ -205,13 +211,13 @@ test('a job is pulled aside: to the right when it is done, to the left for later
 
 test('covering beds for the winter asks for how many, and with what', async ({ page }) => {
   await openToday(page, '2026-11-09');
-  await box(page, 'Done: Cover 6 beds for the winter').tap();
+  await jobBox(page, 'Cover 6 beds for the winter').tap();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Bed 9' }).tap();
   await dialog.getByText('Straw', { exact: true }).tap();
   await dialog.getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(said(page, 'Done: cover 5 beds for the winter')).toBeVisible();
-  await expect(box(page, 'Done: Cover Bed 9 for the winter')).toBeVisible();
+  await expect(jobBox(page, 'Cover Bed 9 for the winter')).toBeVisible();
 });
 
 test('a harvest is logged in two taps', async ({ page }) => {
@@ -239,8 +245,8 @@ test('a job of my own is added, changed and ticked off', async ({ page }) => {
   await button(page, 'Save').tap();
   await expect(jobs(page).filter({ hasText: 'Mend the gate' })).toContainText('By tomorrow.');
 
-  await box(page, 'Done: Mend the gate').tap();
-  await expect(box(page, 'Done: Mend the gate')).toBeHidden();
+  await jobBox(page, 'Mend the gate').tap();
+  await expect(jobBox(page, 'Mend the gate')).toBeHidden();
 });
 
 /** A clear, still night with the air just above freezing, so that the ground freezes. */

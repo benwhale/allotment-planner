@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { addDays } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
 import { cropNoun, isLifted, isPerennial } from '@/domain/schedule';
-import { countedAs, usualAmount } from '@/domain/tasks';
+import { countedAs, lookAgainOn, usualAmount } from '@/domain/tasks';
 import type { Crop, Task } from '@/domain/types';
 import { logHarvest } from '@/services/harvest';
 import { Button } from '@/ui/Button';
@@ -14,10 +13,8 @@ import { More } from '@/ui/More';
 import { useDay } from './day';
 import { laterWords } from './said';
 import { save } from './save';
+import { useSaving } from './use-saving';
 import { putOff } from './writes';
-
-/** Nobody has to look at a crop again before this many days have passed. */
-const LOOK_AGAIN_DAYS = 4;
 
 /** Asks how much was picked. An amount is chosen already, so "Log harvest" can be the next tap. */
 export function HarvestDialog({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -41,6 +38,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   const asksForLast = task.action && 'stage' in task.action && task.action.stage === 'lastHarvest';
   const [isLast, setIsLast] = useState(asksForLast ?? false);
   const [pickedOn, setPickedOn] = useState(today);
+  const [isSaving, saveOnce] = useSaving();
   const isFuture = pickedOn > today;
   const noun = cropNoun(crop);
 
@@ -53,7 +51,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
     onClose();
   };
   const onNotReady = async () => {
-    const until = addDays(today, LOOK_AGAIN_DAYS);
+    const until = lookAgainOn(task, today);
     await save(laterWords(task.title, until, today), (label) =>
       putOff(label, [task], until, records),
     );
@@ -66,10 +64,13 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
       title={task.title}
       actions={
         <>
-          <Button disabled={isFuture || isNoAmount(quantity)} onClick={() => void onSave()}>
+          <Button
+            disabled={isSaving || isFuture || isNoAmount(quantity)}
+            onClick={() => saveOnce(onSave)}
+          >
             Log harvest
           </Button>
-          <Button variant="secondary" onClick={() => void onNotReady()}>
+          <Button variant="secondary" disabled={isSaving} onClick={() => saveOnce(onNotReady)}>
             Not ready yet
           </Button>
           {plantingId && (

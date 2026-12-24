@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { describeReasons } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
-import { customIdOf, type Job, jobTitle, jobWords, laterDays, placeWords } from '@/domain/tasks';
+import {
+  customIdOf,
+  type Job,
+  jobTitle,
+  jobWords,
+  laterDays,
+  midSentence,
+  placeWords,
+} from '@/domain/tasks';
 import type { Mulch, Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
@@ -12,8 +20,9 @@ import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
-import { doneWords, inside, laterWords } from './said';
+import { doneWords, laterWords, whereWords } from './said';
 import { save } from './save';
+import { useSaving } from './use-saving';
 import { Words } from './Words';
 import { type Answers, drop, finish, putOff, questionOf } from './writes';
 
@@ -34,25 +43,31 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const [doneOn, setDoneOn] = useState(today);
   const [answers, setAnswers] = useState<Answers>(() => usualAnswers(records.amendments));
   const [isChanging, setIsChanging] = useState(false);
+  const [isSaving, saveOnce] = useSaving();
 
   const own = records.customTasks.find((row) => row.id === customIdOf(first));
   if (isChanging && own) return <CustomJobDialog row={own} onClose={onClose} />;
 
   const title = jobTitle(job, names);
-  /** Of the places that are ticked, which may be fewer. */
-  const said = () => jobTitle({ ...job, tasks: chosen as Job['tasks'] }, names);
   const words = jobWords(job, today, names);
   const question = questionOf(first);
   const crop = names.crop(first);
   const isWaiting = first.kind === 'wait';
   const isFuture = doneOn > today;
+  const days = laterDays(today, job.window);
 
-  const act = async (words: string, write: (label: string) => Promise<number | null>) => {
-    await save(words, write);
-    onClose();
+  /** Does it for the places that are ticked, which may be fewer. */
+  const act = (
+    words: (title: string) => string,
+    write: (label: string) => Promise<number | null>,
+  ) => {
+    const part = { ...job, tasks: chosen as Job['tasks'] };
+    saveOnce(async () => {
+      const detail = () => whereWords(part, today, names);
+      await save(words(jobTitle(part, names)), write, { detail });
+      onClose();
+    });
   };
-  const onDone = () =>
-    act(doneWords(said()), (label) => finish(label, chosen, doneOn, records, answers));
 
   return (
     <Dialog
@@ -62,30 +77,36 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
       actions={
         <>
           <Button
-            disabled={chosen.length === 0 || isFuture}
+            disabled={isSaving || chosen.length === 0 || isFuture}
             variant={isWaiting ? 'secondary' : 'primary'}
-            onClick={() => void onDone()}
+            onClick={() =>
+              act(doneWords, (label) => finish(label, chosen, doneOn, records, answers))
+            }
           >
             {isWaiting ? 'I did it anyway' : 'Done'}
           </Button>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-small font-semibold">Or show it again</legend>
-            <div className="grid grid-cols-2 gap-3">
-              {laterDays(today).map(({ label, until }) => (
-                <Button
-                  key={until}
-                  variant="secondary"
-                  onClick={() =>
-                    void act(laterWords(said(), until, today), (words) =>
-                      putOff(words, chosen, until, records),
-                    )
-                  }
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
+          {days.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-small font-semibold">Or show it again</legend>
+              <div className="grid grid-cols-2 gap-3">
+                {days.map(({ label, until }) => (
+                  <Button
+                    key={until}
+                    variant="secondary"
+                    disabled={isSaving || chosen.length === 0}
+                    onClick={() =>
+                      act(
+                        (title) => laterWords(title, until, today),
+                        (words) => putOff(words, chosen, until, records),
+                      )
+                    }
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="flex flex-wrap justify-between gap-x-3">
             {first.plantingId && crop && first.kind !== 'condition' && (
               <Button
@@ -104,9 +125,11 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
             <Button
               variant="quiet"
               className="-mx-4"
+              disabled={isSaving || chosen.length === 0}
               onClick={() =>
-                void act(`${own ? 'Deleted' : 'Not needed'}: ${inside(said())}`, (label) =>
-                  drop(label, chosen, records),
+                act(
+                  (title) => `${own ? 'Deleted' : 'Not needed'}: ${midSentence(title)}`,
+                  (label) => drop(label, chosen, records),
                 )
               }
             >

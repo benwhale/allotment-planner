@@ -1,7 +1,8 @@
 /** The weather as a gardener asks for it: what it is like out there, tonight's low, and the rain. */
 import { addDays, daysBetween } from '../dates';
+import { nightLow } from '../frost';
 import { formatDay } from '../reasons';
-import type { ISODate, WeatherDay } from '../types';
+import type { FrostSettings, ISODate, WeatherDay } from '../types';
 import { NOTABLE_MM, type Timeline } from '../water';
 import {
   type Conditions,
@@ -10,6 +11,7 @@ import {
   type PlotTime,
   type RainAhead,
 } from '../weather';
+import { DAWN_HOUR } from './frost-watch';
 
 /** From this hour on, the day that matters is tomorrow. */
 const EVENING_HOUR = 18;
@@ -19,7 +21,8 @@ const LOOK_BACK_DAYS = 7;
 /** A forecast that covers less than this of the next two days says too little about them. */
 const ENOUGH_HOURS = 36;
 
-const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
+const figure = (c: number) => `${Math.round(c) || 0}`.replace('-', '−');
+const degrees = (c: number) => `${figure(c)} °C`;
 
 export interface SkyWords {
   conditions: Conditions;
@@ -29,10 +32,11 @@ export interface SkyWords {
   night: string;
 }
 
-/** Null when there is no weather for the day. */
+/** Null when there is no weather for the day. The night is as cold as the frost warning says. */
 export function skyWords(
   days: readonly WeatherDay[],
   { date: today, hour }: PlotTime,
+  frost?: FrostSettings,
 ): SkyWords | null {
   const tomorrow = addDays(today, 1);
   const isEvening = hour >= EVENING_HOUR;
@@ -40,12 +44,11 @@ export function skyWords(
   const day = on(isEvening ? tomorrow : today);
   if (!day) return null;
   const conditions = conditionsOf(day);
-  // The lowest temperature of a date is that of its early morning.
-  const low = on(tomorrow)?.tMinC;
+  const night = on(hour < DAWN_HOUR ? today : tomorrow);
   return {
     conditions,
     day: `${conditionLabels[conditions]}${isEvening ? ' tomorrow' : ''}, up to ${degrees(day.tMaxC)}`,
-    night: low === undefined ? '' : `Down to about ${degrees(low)} tonight.`,
+    night: night ? `Down to about ${degrees(nightLow(night, frost))} tonight.` : '',
   };
 }
 
@@ -62,19 +65,24 @@ export interface DayAhead {
   probPct: number | undefined;
 }
 
-/** The seven days from tomorrow, as far as they are known. */
-export function weekAhead(days: readonly WeatherDay[], today: ISODate): DayAhead[] {
+/** The seven days from tomorrow, as far as they are known, each with the night before it. */
+export function weekAhead(
+  days: readonly WeatherDay[],
+  today: ISODate,
+  frost?: FrostSettings,
+): DayAhead[] {
   return Array.from({ length: 7 }, (_, n) => addDays(today, n + 1)).flatMap((date, n) => {
     const day = days.find((d) => d.date === date);
     if (!day) return [];
     const conditions = conditionsOf(day);
     const isDry = day.rainMm < NOTABLE_MM;
+    const low = Math.min(nightLow(day, frost), day.tMaxC);
     return [
       {
         date,
         name: n === 0 ? 'Tomorrow' : formatDay(date),
         conditions,
-        sky: `${conditionLabels[conditions]}, ${Math.round(day.tMinC) || 0} to ${degrees(day.tMaxC)}`,
+        sky: `${conditionLabels[conditions]}, ${figure(low)} to ${degrees(day.tMaxC)}`,
         rainMm: isDry ? 0 : Math.max(1, Math.round(day.rainMm)),
         probPct: isDry || day.rainProb === undefined ? undefined : Math.round(day.rainProb),
       },

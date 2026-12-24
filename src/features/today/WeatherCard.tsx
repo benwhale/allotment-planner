@@ -19,7 +19,7 @@ const STALE_MS = 12 * 3_600_000;
 
 /** What it is like out there, and the rain of the last week and the next two days. */
 export function WeatherCard() {
-  const { today, hour, records, thirsty, waiting } = useDay();
+  const { today, hour, plot, records, thirsty, waiting } = useDay();
   const { status, days, problem, age, updatedAt } = useWeather();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -38,7 +38,7 @@ export function WeatherCard() {
   }
 
   const now = { date: today, hour };
-  const sky = skyWords(days, now);
+  const sky = skyWords(days, now, plot.frost);
   const timeline = buildTimeline({
     weather: days,
     rainReadings: records.rainReadings,
@@ -90,29 +90,31 @@ export function WeatherCard() {
       )}
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="The week ahead">
         <List label="The week ahead">
-          {weekAhead(days, today).map(({ date, name, conditions, sky, rainMm, probPct }) => (
-            <ListRow
-              key={date}
-              lead={<WeatherIcon conditions={conditions} />}
-              title={name}
-              detail={sky}
-              aside={
-                <span className="shrink-0 text-right">
-                  {rainMm > 0 ? (
-                    <>
-                      <span className="font-display text-heading">{rainMm}</span>{' '}
-                      <span className="text-small font-semibold">mm</span>
-                    </>
-                  ) : (
-                    <span className="text-small">Dry</span>
-                  )}
-                  {probPct !== undefined && (
-                    <span className="block text-small text-ink-muted">{probPct}% likely</span>
-                  )}
-                </span>
-              }
-            />
-          ))}
+          {weekAhead(days, today, plot.frost).map(
+            ({ date, name, conditions, sky, rainMm, probPct }) => (
+              <ListRow
+                key={date}
+                lead={<WeatherIcon conditions={conditions} />}
+                title={name}
+                detail={sky}
+                aside={
+                  <span className="shrink-0 text-right">
+                    {rainMm > 0 ? (
+                      <>
+                        <span className="font-display text-heading">{rainMm}</span>{' '}
+                        <span className="text-small font-semibold">mm</span>
+                      </>
+                    ) : (
+                      <span className="text-small">Dry</span>
+                    )}
+                    {probPct !== undefined && (
+                      <span className="block text-small text-ink-muted">{probPct}% likely</span>
+                    )}
+                  </span>
+                }
+              />
+            ),
+          )}
         </List>
         <div className="mt-3 text-small text-ink-muted">
           {age && <p>Updated {age}.</p>}

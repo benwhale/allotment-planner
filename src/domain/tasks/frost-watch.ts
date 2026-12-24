@@ -37,8 +37,8 @@ const KEYS: Record<FrostWatch['when'], string> = {
   'last-night': 'alert:frost-after',
 };
 
-/** A frost is at its worst about dawn. Before this hour there is still something to be done. */
-const DAWN_HOUR = 6;
+/** A frost is at its worst about dawn. Before this hour it is still tonight. */
+export const DAWN_HOUR = 6;
 /** Seedlings are up in about a week, for a crop that does not say. */
 const UP_DAYS = 7;
 /** Tender crops go on for as long as the weather lets them, which may be longer than planned. */

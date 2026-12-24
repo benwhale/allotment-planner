@@ -26,6 +26,8 @@ export interface JobLists {
   today: Job[];
   /** What has to wait, then what starts this week. */
   week: Job[];
+  /** The user's own that are further ahead, because nothing else lists them. */
+  later: Job[];
 }
 
 export interface Agenda extends JobLists {
@@ -35,7 +37,7 @@ export interface Agenda extends JobLists {
   next: { task: Task; from: ISODate } | null;
 }
 
-type List = keyof JobLists | 'harvest' | 'later';
+type List = keyof JobLists | 'harvest';
 
 /** A job with the day it can start, or on which the user wants to hear of it again. */
 interface Dated {
@@ -72,6 +74,7 @@ export function agenda(
     overdue: together(lists.overdue.sort(byEnd).reverse(), names),
     today: together(lists.today.sort(byEnd), names),
     week: together(lists.week.sort(byStart), names),
+    later: together(lists.later.filter(({ task }) => task.kind === 'custom').sort(byStart), names),
     harvest: lists.harvest
       .sort((a, b) => urgency(a) - urgency(b) || byEnd(a, b))
       .map(({ task }) => task),
@@ -137,31 +140,41 @@ function likeness(task: Task, names: PlotNames): string {
   return `${task.kind} ${task.treeId ? 'trees' : names.crop(task)?.id}: ${task.title}`;
 }
 
-/** The first few jobs, and how many more there are. */
+/** The first few jobs, and how many more there are. None of them is further ahead than this week. */
 export function shortList(
-  { overdue, today, week }: JobLists,
+  { overdue, today, week, later }: JobLists,
   limit = SHORT_LIST,
 ): JobLists & { more: number } {
   const all = overdue.length + today.length + week.length;
   // A button for one more job would take up as much room as the job.
-  if (all <= limit + 1) return { overdue, today, week, more: 0 };
+  if (all <= limit + 1) return { overdue, today, week, later: [], more: later.length };
   // However much is late, what can be done today is not pushed out by it.
   const late = overdue.slice(0, Math.max(limit - today.length, Math.ceil(limit / 2)));
   const now = today.slice(0, limit - late.length);
   const soon = week.slice(0, limit - late.length - now.length);
-  return { overdue: late, today: now, week: soon, more: all - limit };
+  return { overdue: late, today: now, week: soon, later: [], more: all - limit + later.length };
 }
 
-/** The days that a job can be put off to, soonest first. */
-export function laterDays(today: ISODate): { label: string; until: ISODate }[] {
+/** The day on which a job with a date joins those of the week. */
+export const comesUpOn = (due: ISODate): ISODate => addDays(due, -SOON_DAYS);
+
+/**
+ * The days that a job can be put off to, soonest first. For one that is still to come, only those
+ * after the day it starts, because the others would change nothing.
+ */
+export function laterDays(
+  today: ISODate,
+  { from }: { from: ISODate } = { from: today },
+): { label: string; until: ISODate }[] {
   const tomorrow = addDays(today, 1);
   // 3 January 2026 was a Saturday.
   const toSaturday = ((-daysBetween('2026-01-03', today) % 7) + 7) % 7;
   const saturday = addDays(today, toSaturday);
-  return [
+  const days = [
     { label: 'Tomorrow', until: tomorrow },
     ...(saturday > tomorrow ? [{ label: 'On Saturday', until: saturday }] : []),
     { label: 'In a week', until: addDays(today, 7) },
     { label: 'In two weeks', until: addDays(today, 14) },
   ];
+  return days.filter(({ until }) => until > from);
 }
