@@ -76,17 +76,22 @@ async function chardIn(...names: string[]) {
 const waterings = async () =>
   (await db.wateringEvents.toArray()).filter((row) => row.deletedAt === null);
 
-const press = async (name: string | RegExp) =>
-  fireEvent.click(await screen.findByRole('button', { name }));
+/**
+ * Presses something as soon as it can be pressed. To find it first and press it then would now and
+ * then press what has just been drawn anew elsewhere, which does nothing.
+ */
+const pressOn = (find: () => HTMLElement, times = 1) =>
+  waitFor(() => {
+    const target = find() as HTMLButtonElement;
+    expect(target.disabled).toBe(false);
+    for (let n = 0; n < times; n++) fireEvent.click(target);
+  });
+const press = (name: string | RegExp) => pressOn(() => screen.getByRole('button', { name }));
+/** As with a wet thumb. */
+const pressTwice = (name: string) => pressOn(() => screen.getByRole('button', { name }), 2);
+const tick = (name: string) => pressOn(() => screen.getByRole('checkbox', { name }));
 const write = async (label: string, value: string) =>
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
-/** As with a wet thumb. */
-const pressTwice = async (name: string) => {
-  const button = await screen.findByRole('button', { name });
-  fireEvent.click(button);
-  fireEvent.click(button);
-};
-
 /** The row on which something is said, with all that stands on it. */
 const rowOf = async (name: RegExp) =>
   (await screen.findByRole('button', { name })).closest('li') as HTMLElement;
@@ -144,11 +149,11 @@ describe('watering from Today', () => {
     comeOn('2026-06-18');
     const beds = await chardIn('Bed 1', 'Bed 2', 'Bed 3');
     await open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Water all 3' }));
+    await press('Water all 3');
     await screen.findByText('Watered 3 beds');
     expect(await waterings()).toHaveLength(3);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Watered: Bed 2' }));
+    await tick('Watered: Bed 2');
     await screen.findByText('Not watered: Bed 2');
     const left = (await waterings()).map((row) => row.bedId);
     expect(new Set(left)).toEqual(new Set([beds.get('Bed 1'), beds.get('Bed 3')]));
@@ -269,8 +274,7 @@ describe('a job on Today', () => {
     await grow(bed, { ...sown, cropId: 'carrot', actual: { sowDirect: '2026-04-20' } });
     await open();
     await screen.findByRole('checkbox', { name: 'Done: Thin the seedlings, Carrots in Bed 1' });
-    const name = 'Done: Thin the seedlings, Parsnips in Bed 1';
-    fireEvent.click(screen.getByRole('checkbox', { name }));
+    await tick('Done: Thin the seedlings, Parsnips in Bed 1');
     const said = await screen.findByText('Done: thin the seedlings');
     expect(said.parentElement?.textContent).toContain('Parsnips in Bed 1');
   });
@@ -406,10 +410,11 @@ describe('the nights on Today', () => {
     await repo.add('customTasks', { title: 'Mend the gate' });
     await open();
     // A tick holds the day as it is for a moment, so the warning stands there after it is saved.
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Done: Mend the gate' }));
+    await tick('Done: Mend the gate');
     await press('They’re covered');
     await screen.findByText('Frost tonight: dealt with');
-    await press('They’re covered');
+    const button = screen.getByRole('button', { name: 'They’re covered' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
     await press('Undo');
     await waitFor(async () => {
       const rows = (await db.taskStates.toArray()).filter((row) => row.deletedAt === null);
