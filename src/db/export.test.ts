@@ -167,6 +167,23 @@ describe('backup', () => {
     expect(problem(backup, migrations.slice(0, 3))).toBe('newer-version');
   });
 
+  it('keeps the grow list, and reads a backup from before there was one', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const start = { from: '2027-04-01', to: '2027-04-30' };
+    const leeks = { plotId: plot.id, seasonYear: 2027, cropId: 'leek', start };
+    const { result: item } = await repo.add('growItems', leeks);
+    const backup = await exportBackup(db, 0);
+    expect(readBackup(JSON.stringify(backup)).rows.growItems).toEqual([item]);
+    expect(problem(JSON.stringify(backup), migrations.slice(0, 4))).toBe('newer-version');
+    // From this version on, a file without the list has lost it.
+    const { growItems: _, ...tables } = backup.tables;
+    expect(problem(JSON.stringify({ ...backup, tables }))).toBe('damaged');
+    const { rows } = readBackup(JSON.stringify({ ...backup, schemaVersion: 4, tables }));
+    expect(rows.growItems ?? []).toEqual([]);
+    expect(rows.plots).toHaveLength(1);
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);
