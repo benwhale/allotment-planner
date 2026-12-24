@@ -126,9 +126,9 @@ export function takesMost(uses: readonly OnGround[], ground: readonly Vec[]): bo
 /**
  * The ground that a green manure is on, as points spread over it, and what has gone into the bed
  * since, in order. One that was added as a planting has its own ground. Any other was sown beside
- * what stood in the bed that day, or was due in by then. It is also beside a crop that comes too
- * soon to dig it in for. When either would leave next to nothing for it, that was not so: it was
- * undersown, or nobody logged the clearing, or the new crop took its place. `here` is the bed's
+ * what stood in the bed that day, or was due in by then, and is beside what comes too soon to dig
+ * it in for. When either would leave next to nothing of the bed for it, that was not so: it was
+ * undersown, or nobody logged the clearing, or the new crop takes its place. `here` is the bed's
  * lines.
  */
 export function greenManureGround(
@@ -143,19 +143,22 @@ export function greenManureGround(
   const [stood, soon]: [OnGround[], OnGround[]] = [[], []];
   for (const p of others) {
     const crop = crops(p.cropId);
-    const use = crop && !p.failed ? groundUseOn(sown.date, p, crop) : undefined;
-    if (!use || use.state === 'gone' || (use.to && use.to <= sown.date)) continue;
-    // Going by when it was due as well, so that nothing changes when a late one is logged.
-    const due = dueInOn(p);
+    const use = crop && groundUseOn(sown.date, p, crop);
+    const isOver = !use || use.state === 'gone' || (use.to !== null && use.to <= sown.date);
+    const wentIn = wentInOn(p);
+    // What went in after the sowing counts, even if it has failed since or was planned to be over.
+    if ((isOver || p.failed) && !(wentIn && wentIn > sown.date)) continue;
+    // By the day it was due as well, so that nothing changes when somebody logs a late one.
+    const due = isOver ? wentIn : dueInOn(p);
     if (!due || due <= sown.date) stood.push(p);
-    else if (!canFollow(sown, due)) soon.push(p);
+    else if (digInWindow(due).from <= sown.date) soon.push(p);
   }
   const all = samplePoints(sown.region ?? localBedShape(bed.shape));
   const beside = (ground: Vec[], uses: OnGround[]) => {
     const free = ground.filter((spot) => !uses.some((use) => isOn(use, spot)));
     return free.length < NEXT_TO_NOTHING * all.length ? ground : free;
   };
-  const ground = beside(isFromPlanting(sown) ? all : beside(all, stood), soon);
+  const ground = isFromPlanting(sown) ? all : beside(beside(all, stood), soon);
 
   // The next green manure takes its place as well as any crop does.
   const greens = here.filter((a) => a.kind === 'green-manure-sown');
@@ -305,10 +308,6 @@ export const digInWindow = (ready: ISODate): DateWindow => ({
   from: addDays(ready, -GREEN_MANURE_RESTS_DAYS - 14),
   to: addDays(ready, -GREEN_MANURE_RESTS_DAYS),
 });
-
-/** Whether there is time to dig in a green manure for a crop, going by when each was put in. */
-export const canFollow = (sown: Amendment, cropDue: ISODate): boolean =>
-  digInWindow(cropDue).from > sown.date;
 
 const endsGreenManure: Amendment['kind'][] = ['green-manure-dug-in', 'dug', 'forked'];
 

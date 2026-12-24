@@ -19,7 +19,6 @@ import type {
 } from '../types';
 import {
   beforeItFlowers,
-  canFollow,
   digInWindow,
   fullLedger,
   greenManureGround,
@@ -204,7 +203,9 @@ function greenManureIn(job: Job): GreenManure | undefined {
   const next = needsItGone(job, sown, { ground, since, goes: flowers.from });
   const inTime = next && digInWindow(dueIn(next));
   // Once the day has passed the job stays, overdue, for as long as the green manure does.
-  const window = inTime && inTime.to < flowers.to ? inTime : flowers;
+  const { from, to } = inTime && inTime.to < flowers.to ? inTime : flowers;
+  // For a crop that comes soon after the sowing there was never time enough.
+  const window = { from: later(from, sown.date), to: later(to, sown.date) };
   return { sown, ground, window, next };
 }
 
@@ -223,7 +224,7 @@ function needsItGone(
 ): Coming | undefined {
   const follows = (p: Planting) => {
     const due = dueInOn(p);
-    return due !== null && canFollow(sown, due) && ground.some((spot) => isOn(p, spot));
+    return due !== null && due > sown.date && ground.some((spot) => isOn(p, spot));
   };
   const coming = planned
     .filter((u) => follows(u.planting))
@@ -274,10 +275,11 @@ function gapsBefore(
   // What grows in the other half of the bed is not in the way, unless the job would harm it.
   const isClear = (crop: Crop, region: Shape | undefined) =>
     apart(region, use.planting.region) && !bothers(crop);
-  // A green manure has to be dug in before anything else can be done to its ground.
+  // Where a green manure grows, it has to be dug in first: all of it, or for this crop at least.
   const { green, today } = job;
   const isGreen = green?.ground.some((spot) => isOn(use.planting, spot));
-  let free = green && isGreen ? later(green.window.from, today) : today;
+  const dug = green && isGreen && sooner(green.window.from, digInWindow(dueIn(use)).from);
+  let free = dug ? later(dug, today) : today;
   for (const { crop, region, to } of job.growing) {
     if (isClear(crop, region)) continue;
     if (!to) return [];

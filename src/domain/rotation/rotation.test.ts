@@ -28,6 +28,7 @@ import {
   slotScorer,
   soilDiseases,
 } from '.';
+import { dueInOn } from './ground';
 
 const problem = (id: string, soilPersistenceYears: number, affects: string[]): Problem => ({
   id,
@@ -63,6 +64,26 @@ const check = (cropId: string, year: number, ctx: RotationContext, from?: string
     bedHistory('bed', ctx, year),
     soilDiseases('bed', ctx),
   );
+
+describe('dueInOn', () => {
+  const kale = (plan: Planting['plan'], actual: Planting['actual'] = {}) =>
+    dueInOn(testPlanting('bed', 'cabbage', 2027, { plan, actual }));
+  const plantOut = { from: '2027-06-01', to: '2027-06-15' };
+
+  it('is the day a crop was due, or the day it went in if that was sooner', () => {
+    expect(kale({ plantOut })).toBe('2027-06-01');
+    expect(kale({ plantOut }, { plantOut: '2027-06-20' })).toBe('2027-06-01');
+    expect(kale({ plantOut }, { plantOut: '2027-05-20' })).toBe('2027-05-20');
+    expect(kale({}, { sowDirect: '2027-04-03' })).toBe('2027-04-03');
+    expect(kale({})).toBeNull();
+  });
+
+  it('does not count a seedbed elsewhere', () => {
+    const sowDirect = { from: '2027-04-01', to: '2027-04-15' };
+    expect(kale({ sowDirect, plantOut }, { sowDirect: '2027-04-03' })).toBe('2027-06-01');
+    expect(kale({ sowDirect })).toBe('2027-04-01');
+  });
+});
 
 describe('groundUseOn', () => {
   const potatoes = (over: Partial<Planting> = {}) =>
