@@ -300,7 +300,7 @@ The studies linked here were read on 24 December 2026, most of them as abstracts
 
 **How far roots go**
 
-- **Against the crown.** One study dug out young nursery trees. Their roots reached 2.9 times as far as the crown on average, from 1.7 times in green ash to 3.8 times in southern magnolia (Gilman 1988, in the review by [Day and others 2010](https://auf.isa-arbor.com/content/36/4/149)). The [Forestry Commission's Information Note 78](https://cdn.forestresearch.gov.uk/2005/11/fcin078.pdf) quotes the same trees. I found nothing like it for grown fruit trees. The review warns that the crown is a poor guide unless it has been worked out for the species. Trunk diameter is the best one: about 38 cm of root for each centimetre, levelling off at 25 to 30 cm.
+- **Against the crown.** One study dug out young nursery trees. Their roots reached 2.9 times as far as the crown on average, from 1.7 times in green ash to 3.8 times in southern magnolia (Gilman 1988, in the review by [Day and others 2010](https://auf.isa-arbor.com/content/36/4/149)). The [Forestry Commission's Information Note 78](https://cdn.forestresearch.gov.uk/2005/11/fcin078.pdf) quotes the same trees. Pears and apples in orchards reached 2 to 3 times as far as the crown, says [the study itself](https://auf.isa-arbor.com/content/14/4/85), after work from 1933. The review warns that the crown is a poor guide unless it has been worked out for the species. Trunk diameter is the best one: about 38 cm of root for each centimetre, levelling off at 25 to 30 cm.
 - **Dwarf apples stay closer.** On M9, 80% of the roots were in the top 70 cm and within a width of 1.2 m ([Acta Horticulturae 1261](https://doi.org/10.17660/ActaHortic.2019.1261.16), abstract).
 
 **How deep they are**
@@ -355,7 +355,7 @@ Worked example: Rc = 2 m, Rr = 5 m, ET0 = 4 mm, Kc = 1.0. Demand ≈ 50 L/day. I
 | Hedge | half its width | root strip = 2 × height each side ⚠️ | 1.0 | Apr → Nov, or all year when evergreen | below |
 | Fence / shed wall | — | — | — | — | rain × 0.5 within 0.3–0.5 m on the lee (default NE) side ⚠️ |
 
-The root factors are a choice from the range in §3.1, lower for the two smallest rootstocks because M9 keeps its roots close. That a hedge's roots reach as far as it lowers yields is an inference too.
+The root factors are a choice within the 2 to 3 of orchard trees in §3.1, at the low end for the two smallest rootstocks because M9 keeps its roots close. That a hedge's roots reach as far as it lowers yields is an inference too.
 
 **Sizes by rootstock**, for a tree that is grown and stands free. The [RHS](https://www.rhs.org.uk/fruit/fruit-trees/rootstocks) gives a width for apples, and half of that is the radius. For M116, which it does not list, [Frank P Matthews](https://www.frankpmatthews.com/advice/fruit_rootstocks/) says that it is 10% less vigorous than MM106, and for Wavit that it is about 10% less vigorous than St Julien A. No source gives a width for the other fruits, so theirs is half the usual distance between trees, which is the middle of what the RHS and [Orange Pippin Trees](https://www.orangepippintrees.co.uk/articles/how-to-choose-fruit-trees/fruit-tree-rootstock-tree-sizes) say. For apples that comes to about the same as the width.
 
