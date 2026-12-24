@@ -65,7 +65,12 @@ describe('buildScene', () => {
     });
     const isKeyed = (key: string) => (node(nodes, key) as { keyLine?: boolean }).keyLine === true;
     expect([0, 1, 2, 3].map((i) => isKeyed(`area:area-${i}`))).toEqual([false, true, false, true]);
-    expect(isKeyed('structure:structure-0')).toBe(true);
+    // A structure is a drawing from the art library, which carries its own key line.
+    const built = node(nodes, 'structure:structure-0');
+    expect(built?.type === 'art' && 'layers' in built.art).toBe(false);
+    expect(
+      built?.type === 'art' && !('layers' in built.art) && built.art[0].layers.some((l) => l.key),
+    ).toBe(true);
     // The boards have it. A bed without boards has it round its soil, and lies flat.
     expect(isKeyed('bed:bed-0:boards')).toBe(true);
     expect(isKeyed('bed:bed-0')).toBe(false);
@@ -144,8 +149,119 @@ describe('buildScene', () => {
     expect(wall).not.toHaveProperty('opacity');
     expect(wall?.type === 'path' && wall.d.match(/M/g)).toHaveLength(2);
     expect(node(nodes, 'structure:structure-0:shadow')).toBeUndefined();
-    expect(node(nodes, 'structure:structure-1')).toMatchObject({ fill: 'var(--map-timber)' });
+    expect(node(nodes, 'structure:structure-1')).toMatchObject({ type: 'art', turnDeg: 0 });
     expect(node(nodes, 'structure:structure-1:shadow')).toBeDefined();
+  });
+
+  it('prints the marks of the ground over its flat colour, and leaves them out under a layer', () => {
+    const worn = layoutWith({
+      areas: [{ kind: 'hedge' }, { kind: 'fence' }, { kind: 'path' }, { kind: 'pond' }],
+      beds: [{ mulch: 'straw' }, { cover: 'mesh' }],
+    });
+    const bedLooks = {
+      'bed-0': { weedy: true },
+      'bed-1': { moisture: 'today', manured: true },
+    } as const;
+    const { nodes } = buildScene({ layout: worn, date, bedLooks });
+    const marks = keys(nodes).filter((key) => key.includes(':marks:'));
+    expect(marks).toEqual([
+      'plot:marks:grass',
+      'area:area-2:marks:woodchip',
+      'area:area-3:marks:water',
+      'bed:bed-0:marks:mulchStraw',
+      'bed:bed-0:marks:weedy',
+      'bed:bed-1:marks:manured',
+      'area:area-0:marks:hedge',
+      'bed:bed-1:cover:marks:mesh',
+    ]);
+    // Each is the same shape again, filled with a pattern, and quiet when the plot is far off.
+    const straw = node(nodes, 'bed:bed-0:marks:mulchStraw');
+    expect(straw).toMatchObject({ fill: 'url(#art-mulch-straw)', minZoom: 0.3, band: 'beds' });
+    expect(straw).toMatchObject({ shape: (node(nodes, 'bed:bed-0') as { shape: unknown }).shape });
+    // The soil keeps its key and its tone, which a layer replaces.
+    expect(node(nodes, 'bed:bed-1')).toMatchObject({ fill: 'var(--map-soil-dry)' });
+    // A cover lies over the crops.
+    const at = (key: string) => keys(nodes).indexOf(key);
+    const planted = buildScene({
+      layout: worn,
+      date,
+      plants: [plantsOf({ bedId: 'bed-1' })],
+    }).nodes;
+    expect(keys(planted).indexOf('plants:planting')).toBeLessThan(
+      keys(planted).indexOf('bed:bed-1:cover:marks:mesh'),
+    );
+    expect(at('bed:bed-1:cover:marks:mesh')).toBeGreaterThan(at('bed:bed-1'));
+    for (const crops of ['none', 'rows'] as const) {
+      const flat = buildScene({ layout: worn, date, bedLooks, crops }).nodes;
+      expect(keys(flat).filter((key) => key.includes(':marks:'))).toEqual([]);
+    }
+  });
+
+  it('shows the cover a bed had on the day, when its look says so', () => {
+    const covered = layoutWith({ beds: [{ cover: 'fleece' }] });
+    const marks = (bedLooks: Parameters<typeof buildScene>[0]['bedLooks']) =>
+      keys(buildScene({ layout: covered, date, ...(bedLooks && { bedLooks }) }).nodes).filter((k) =>
+        k.includes(':cover:'),
+      );
+    expect(marks(undefined)).toEqual(['bed:bed-0:cover:marks:fleece']);
+    expect(marks({ 'bed-0': { cover: 'open' } })).toEqual([]);
+    expect(marks({ 'bed-0': { cover: 'cloche' } })).toEqual(['bed:bed-0:cover:marks:glass']);
+  });
+
+  it('draws a structure where its footprint lies, lit for each way the map can be turned', () => {
+    const shape = { type: 'rect', x: 100, y: 200, w: 240, h: 180, rotationDeg: 30 } as const;
+    const built = layoutWith({ structures: [{ kind: 'shed', shape }, { kind: 'stump' }] });
+    const { nodes } = buildScene({ layout: built, date });
+    const shed = node(nodes, 'structure:structure-0');
+    expect(shed).toMatchObject({ type: 'art', at: { x: 220, y: 290 }, widthCm: 240, turnDeg: 30 });
+    const arts = shed?.type === 'art' && !('layers' in shed.art) ? shed.art : undefined;
+    expect(Object.keys(arts ?? {})).toEqual(['0', '90', '180', '270']);
+    // The paler pitch of the roof changes sides when the map is turned right round.
+    expect(arts?.[0].layers[1]?.d).not.toBe(arts?.[180].layers[1]?.d);
+    expect(arts?.[0].layers.some((l) => l.fill === 'shadow')).toBe(false);
+    expect(node(nodes, 'structure:structure-0:shadow')).toBeDefined();
+    expect(node(nodes, 'structure:structure-1:shadow')).toBeUndefined();
+  });
+
+  it('lays the frame of a greenhouse over what grows inside, but not over a layer', () => {
+    const glass = layoutWith({ structures: [{ kind: 'greenhouse' }], beds: [{}] });
+    const plants = [plantsOf({ bedId: 'bed-0' })];
+    const { nodes } = buildScene({ layout: glass, date, plants });
+    const at = (key: string) => keys(nodes).indexOf(key);
+    expect(node(nodes, 'structure:structure-0:frame')).toMatchObject({
+      type: 'art',
+      band: 'trees',
+    });
+    expect(at('structure:structure-0:frame')).toBeGreaterThan(at('plants:planting'));
+    expect(at('structure:structure-0')).toBeLessThan(at('plants:planting'));
+    const layered = buildScene({ layout: glass, date, plants, crops: 'rows' }).nodes;
+    expect(node(layered, 'structure:structure-0:frame')).toBeUndefined();
+    expect(node(layered, 'structure:structure-0')).toMatchObject({ className: 'map-wall' });
+  });
+
+  it('gives a tree the canopy of the season, and one that bears nothing no blossom', () => {
+    const orchard = layoutWith({ trees: [{ cropId: 'apple' }, {}, { evergreen: true }] });
+    const canopies = (on: string) => {
+      const { nodes } = buildScene({ layout: orchard, date: on });
+      return [0, 1, 2].map((i) => {
+        const canopy = node(nodes, `tree:tree-${i}`);
+        const art = canopy?.type === 'art' && 'layers' in canopy.art ? canopy.art : undefined;
+        return art?.layers.map((l) => l.fill ?? l.stroke).join(' ');
+      });
+    };
+    const [apple, plain, evergreen] = canopies('2027-04-20');
+    expect(apple).toContain('blossom');
+    expect(plain).not.toContain('blossom');
+    expect(evergreen).toBe(plain);
+    const winter = canopies('2027-01-10');
+    expect(winter[0]).toContain('woodDeep');
+    expect(winter[2]).toBe(evergreen);
+    expect(canopies('2027-09-01')[0]).toContain('accent');
+    // A tree is made again when its season changes, and not for every day.
+    const build = createSceneBuilder();
+    const tree = (on: string) => node(build({ layout: orchard, date: on }).nodes, 'tree:tree-0');
+    expect(tree('2027-06-01')).toBe(tree('2027-07-01'));
+    expect(tree('2027-07-01')).not.toBe(tree('2027-09-01'));
   });
 
   it('draws a tree see-through and without a shadow, with its trunk solid', () => {
@@ -153,9 +269,9 @@ describe('buildScene', () => {
     const canopy = node(nodes, 'tree:tree-0');
     expect(canopy).toMatchObject({ type: 'art', opacity: 0.7, at: { x: 850, y: 50 } });
     expect(node(nodes, 'tree:tree-0:shadow')).toBeUndefined();
-    expect(canopy?.type === 'art' && canopy.art.layers.some((l) => l.fill === 'shadow')).toBe(
-      false,
-    );
+    const layers = canopy?.type === 'art' && 'layers' in canopy.art ? canopy.art.layers : [];
+    expect(layers.length).toBeGreaterThan(0);
+    expect(layers.some((l) => l.fill === 'shadow')).toBe(false);
     expect(node(nodes, 'tree:tree-0:trunk')).not.toHaveProperty('opacity');
   });
 
@@ -296,7 +412,11 @@ describe('reuse', () => {
       scene.nodes.filter((n) => !last.nodes.includes(n)).map((n) => n.key);
     const wet = build({ layout, plants, date, bedLooks: { 'bed-1': { moisture: 'wet' } } });
     expect(new Set(madeAgain(wet, before))).toEqual(
-      new Set(['', ':shadow', ':boards', ':empty', ':label'].map((part) => `bed:bed-1${part}`)),
+      new Set(
+        ['', ':shadow', ':boards', ':empty', ':label', ':marks:soilWet'].map(
+          (part) => `bed:bed-1${part}`,
+        ),
+      ),
     );
 
     // Dragging a bed takes its plants with it, and leaves everything else alone.
@@ -306,7 +426,7 @@ describe('reuse', () => {
     const moved = build({ layout: withDrafts(layout, drafts), stored: layout, plants, date });
     expect(new Set(madeAgain(moved, still))).toEqual(
       new Set([
-        ...['', ':shadow', ':boards', ':label'].map((part) => `bed:bed-0${part}`),
+        ...['', ':shadow', ':boards', ':label', ':marks:soil'].map((part) => `bed:bed-0${part}`),
         'plants:planting',
       ]),
     );

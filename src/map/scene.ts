@@ -2,7 +2,21 @@
  * Turns records into a flat, ordered list of things to draw. Pure: the same input always gives the
  * same nodes, and components only draw what is in the list (docs/03-architecture.md §6).
  */
-import { drawGlyph, splitArt } from '../art';
+import {
+  bedGround,
+  type CanopyState,
+  canopyStateOn,
+  coverTexture,
+  drawCanopy,
+  drawStructure,
+  type Ground,
+  hedgeGround,
+  placingOf,
+  pondGround,
+  surfaceGround,
+  type TextureKey,
+  textureFill,
+} from '../art';
 import {
   centroid,
   contains,
@@ -64,20 +78,47 @@ const EMPTY_INSET_CM = 16;
 export const plotShape = ({ boundary, widthCm: w, heightCm: h }: Plot): Shape =>
   boundary ?? { type: 'rect', x: 0, y: 0, w, h };
 
-function groundNodes(plot: Plot): SceneNode[] {
+/**
+ * The marks of a texture are drawn from this many pixels to the centimetre. Below it they are
+ * specks, and the flat colour beneath says all there is to say.
+ */
+export const MARKS_MIN_ZOOM = 0.3;
+
+/** The printed marks that lie over a flat colour: one more fill of the same shape for each. */
+function marksOf(
+  key: string,
+  band: Band,
+  shape: Shape,
+  marks: readonly TextureKey[],
+  hasMarks: boolean,
+): SceneNode[] {
+  if (!hasMarks) return [];
+  return marks.map((texture) => ({
+    key: `${key}:marks:${texture}`,
+    band,
+    type: 'shape',
+    shape,
+    fill: textureFill(texture),
+    minZoom: MARKS_MIN_ZOOM,
+  }));
+}
+
+function groundNodes(plot: Plot, hasMarks: boolean): SceneNode[] {
+  const shape = plotShape(plot);
   return [
     {
       key: 'plot',
       band: 'ground',
       type: 'shape',
-      shape: plotShape(plot),
+      shape,
       fill: surfaceFill[plot.ground],
       keyLine: true,
     },
+    ...marksOf('plot', 'ground', shape, surfaceGround(plot.ground).marks, hasMarks),
   ];
 }
 
-function areaNodes(area: Area): SceneNode[] {
+function areaNodes(area: Area, hasMarks: boolean): SceneNode[] {
   const key = `area:${area.id}`;
   // Hedges and fences stand over the beds beside them, but a stump or gate in one still shows.
   const isTall = area.kind === 'hedge' || area.kind === 'fence';
@@ -104,9 +145,19 @@ function areaNodes(area: Area): SceneNode[] {
     fill,
     ...(isBuilt && { keyLine: true }),
   };
+  // A fence is plain timber.
+  const ground: Ground | undefined =
+    area.kind === 'hedge'
+      ? hedgeGround
+      : area.kind === 'pond'
+        ? pondGround
+        : area.kind === 'fence'
+          ? undefined
+          : surfaceGround(surface);
+  const marks = marksOf(key, band, area.shape, ground?.marks ?? [], hasMarks);
   return isTall
-    ? [shadowOf(key, area.shape, band, area.kind === 'hedge' ? TALL : SHADOW), body]
-    : [body];
+    ? [shadowOf(key, area.shape, band, area.kind === 'hedge' ? TALL : SHADOW), body, ...marks]
+    : [body, ...marks];
 }
 
 function shadowOf(key: string, shape: Shape, band: Band, offset = SHADOW): SceneNode {
@@ -157,10 +208,22 @@ export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   ...(boardsOf(bed) === 0 && { keyLine: true }),
 });
 
-function bedNodes(bed: Bed, look: BedLook, isFree: boolean): SceneNode[] {
+/** What has been done to a bed, as the marks on its soil. Its tone is its water and nothing else. */
+const bedMarks = (bed: Bed, look: BedLook): readonly TextureKey[] =>
+  bedGround({
+    ...(look.moisture && { moisture: look.moisture }),
+    ...(look.manured && { manured: true }),
+    ...(look.weedy && { weedy: true }),
+    mulch: look.mulch ?? bed.mulch,
+  }).marks;
+
+function bedNodes(bed: Bed, look: BedLook, isFree: boolean, hasMarks: boolean): SceneNode[] {
   const key = `bed:${bed.id}`;
   const boards = boardsOf(bed);
-  const soil = paintBed(bed, soilTones[look.moisture ?? 'fine']);
+  const soil = [
+    paintBed(bed, soilTones[look.moisture ?? 'fine']),
+    ...marksOf(key, 'beds', soilOf(bed), bedMarks(bed, look), hasMarks),
+  ];
   return [
     ...(boards > 0
       ? [
@@ -173,9 +236,9 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean): SceneNode[] {
             fill: bed.edging === 'brick' ? 'var(--map-paving)' : 'var(--map-timber)',
             keyLine: true,
           } satisfies SceneNode,
-          soil,
+          ...soil,
         ]
-      : [soil]),
+      : soil),
     // Not yet real is dashed, and so is the space that is still free.
     ...(isFree
       ? [
@@ -203,10 +266,41 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean): SceneNode[] {
   ];
 }
 
+/**
+ * A cover is a hatch in the plate colour over whatever grows in the bed, so it is drawn after the
+ * plants. Fleece, mesh and glass each have a hatch of their own.
+ */
+function coverNodes(bed: Bed, look: BedLook): SceneNode[] {
+  const texture = coverTexture(look.cover ?? bed.cover);
+  return texture ? marksOf(`bed:${bed.id}:cover`, 'plants', soilOf(bed), [texture], true) : [];
+}
+
 /** How thick the wall of a greenhouse, a tunnel or a cage is drawn. */
 const WALL_CM = 10;
 
-function structureNodes(structure: Structure): SceneNode[] {
+/** The drawing of a structure, which lies as its footprint does and is lit for the map's turn. */
+function structureArt(structure: Structure, key: string, band: Band): SceneNode {
+  const { x, y, rotationDeg, form } = placingOf(structure.shape);
+  const { kind, shape, butt } = structure;
+  const look = { kind, shape, ...(butt && { butt }) };
+  const seed = seedOf(structure.id);
+  return {
+    key,
+    band,
+    type: 'art',
+    art: {
+      0: drawStructure(look, 0, seed),
+      90: drawStructure(look, 90, seed),
+      180: drawStructure(look, 180, seed),
+      270: drawStructure(look, 270, seed),
+    },
+    at: { x, y },
+    widthCm: form.w,
+    turnDeg: rotationDeg,
+  };
+}
+
+function structureNodes(structure: Structure, hasFrames: boolean): SceneNode[] {
   const key = `structure:${structure.id}`;
   const { shape } = structure;
   const look = { key, band: 'structures', keyLine: true } as const;
@@ -220,15 +314,14 @@ function structureNodes(structure: Structure): SceneNode[] {
           fill: 'var(--map-plate)',
           className: 'map-wall',
         },
+        // Its glazing bars, hoops or net go over what grows inside, and are left out under a
+        // layer, where they would be printed across the colours that tell a bed's state.
+        ...(hasFrames ? [structureArt(structure, `${key}:frame`, 'trees')] : []),
       ]
-    : [
-        shadowOf(key, shape, 'structures'),
-        {
-          ...look,
-          type: 'shape',
-          shape,
-          fill: structure.kind === 'waterbutt' ? 'var(--art-water)' : 'var(--map-timber)',
-        },
+    : // A stump lies low and casts no shadow to speak of.
+      [
+        ...(structure.kind === 'stump' ? [] : [shadowOf(key, shape, 'structures')]),
+        structureArt(structure, key, 'structures'),
       ];
   return [
     ...body,
@@ -252,7 +345,7 @@ const CANOPY_SHARE = 0.94;
 const seedOf = (id: string): number =>
   [...id].reduce((sum, c) => (Math.imul(sum, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
 
-function treeNodes(tree: Tree, isOutline: boolean): SceneNode[] {
+function treeNodes(tree: Tree, isOutline: boolean, state: CanopyState): SceneNode[] {
   const key = `tree:${tree.id}`;
   const canopy = canopyOf(tree);
   const widthCm = tree.canopyRadiusCm * 2;
@@ -260,14 +353,13 @@ function treeNodes(tree: Tree, isOutline: boolean): SceneNode[] {
     if (isOutline) return cased({ key, band: 'trees', type: 'shape', shape: canopy }, INK);
     // The beds under a tree matter, so it is see-through. A shadow seen through it would only muddy
     // them, so it casts none.
-    const { standing } = splitArt(drawGlyph('tree', 3, widthCm, seedOf(tree.id)));
     const at = { x: tree.x, y: tree.y };
     return [
       {
         key,
         band: 'trees',
         type: 'art',
-        art: standing,
+        art: drawCanopy(state, seedOf(tree.id)),
         at,
         widthCm: widthCm / CANOPY_SHARE,
         opacity: 0.7,
@@ -379,20 +471,34 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
       .filter((p) => p.planned && !p.region && p.positions.length > 0)
       .map((p) => p.bedId);
     const isFree = (bed: Bed) => !full.has(bed.id) && !promised.includes(bed.id);
+    // Under a layer the beds are flat colours that tell their state, and marks would read as data.
+    const isDrawn = crops === 'drawn';
+    const lookOf = (bed: Bed) => bedLooks[bed.id] ?? noLook;
     const nodes: SceneNode[] = [
-      ...reuse('plot', groundNodes, layout.plot),
-      ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a)),
+      ...reuse('plot', groundNodes, layout.plot, isDrawn),
+      ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a, isDrawn)),
       ...layout.beds.flatMap((b) =>
-        reuse(b.id, bedNodes, b, bedLooks[b.id] ?? noLook, crops !== 'none' && isFree(b)),
+        reuse(b.id, bedNodes, b, lookOf(b), crops !== 'none' && isFree(b), isDrawn),
       ),
-      ...layout.structures.flatMap((s) => reuse(s.id, structureNodes, s)),
+      ...layout.structures.flatMap((s) => reuse(s.id, structureNodes, s, isDrawn)),
       ...(crops === 'none' ? [] : plants).flatMap((look) => {
         const bed = beds.get(look.bedId);
         if (!bed) return [];
         const was = before.get(look.bedId) ?? bed.shape;
         return reuse(look.plantingId, plantNodes, look, bed, was, crops === 'rows');
       }),
-      ...layout.trees.flatMap((t) => reuse(t.id, treeNodes, t, crops !== 'drawn')),
+      ...(isDrawn ? layout.beds : []).flatMap((b) =>
+        reuse(`${b.id}:cover`, coverNodes, b, lookOf(b)),
+      ),
+      ...layout.trees.flatMap((t) =>
+        reuse(
+          t.id,
+          treeNodes,
+          t,
+          !isDrawn,
+          canopyStateOn(date, { evergreen: t.evergreen, bears: Boolean(t.cropId) }),
+        ),
+      ),
     ];
     known = now;
     return { layout, plants, bedLooks, date, nodes: inBandOrder(nodes) };
