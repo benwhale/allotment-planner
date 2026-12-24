@@ -20,6 +20,8 @@ import {
   reflow,
   resetWindow,
   resolveMethod,
+  type ScheduleContext,
+  type Scheduled,
   seasonYearOf,
   statusOf,
   successionPlan,
@@ -574,6 +576,35 @@ describe('what really happened', () => {
     expect(expectationOf(planting, at('2027-06-01')).driftDays).toBe(0);
     const picked = { ...planting, actual: { ...planting.actual, firstHarvest: '2027-09-05' } };
     expect(expectationOf(picked, at('2027-09-06')).driftDays).toBe(7);
+  });
+
+  it('is worked out once for each planting, until something it goes by is different', () => {
+    const planting = aPlanting(tomato, { actual: { sowIndoors: '2027-03-25' } });
+    const first = expectationOf(planting, at('2027-04-01'));
+    expect(expectationOf(planting, at('2027-04-01'))).toBe(first);
+    const dueOut = (ctx: ScheduleContext) => expectationOf(planting, ctx).get('plantOut')?.due.from;
+    const usual = dueOut(at('2027-04-01')) as string;
+    expect(dueOut({ ...at('2027-04-01'), frost: colder(14) })).toBe(addDays(usual, 14));
+    expect(dueOut(at('2027-04-01'))).toBe(usual);
+    expect(expectationOf(planting, at('2027-08-20')).next?.stage).toBe('firstHarvest');
+    expect(expectationOf({ ...planting, actual: {} }, at('2027-04-01')).next?.stage).toBe(
+      'sowIndoors',
+    );
+  });
+
+  it('allows for the days that plants still need after a sowing late in its window', () => {
+    const plan = nextPlan(choice(tomato), frost, '2027-01-01');
+    const sown = aPlanting(tomato, { plan, actual: { sowIndoors: '2027-04-03' } });
+    const driftWhenOut = (planting: Scheduled, plantOut: string) => {
+      const out = { ...planting, actual: { ...planting.actual, plantOut } };
+      return expectationOf(out, at(plantOut)).driftDays;
+    };
+    // They were to go out from 22 May, so a day soon after that is no change of plan.
+    expect(driftWhenOut(sown, '2027-05-24')).toBe(0);
+    // The week that was chosen is over by 5 June, but these plants were not ready for it.
+    const chosen = { from: '2027-05-22', to: '2027-05-29' };
+    const dates = editWindow({ ...sown, actual: {} }, 'plantOut', chosen, at('2027-01-01'));
+    expect(driftWhenOut({ ...sown, ...dates }, '2027-06-05')).toBe(0);
   });
 
   it('takes plants that were raised to be in their bed when nobody logged it', () => {

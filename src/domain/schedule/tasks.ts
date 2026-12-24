@@ -33,12 +33,13 @@ import {
   choiceOf,
   type Expectation,
   expectationOf,
+  isInBed,
   type ScheduleContext,
   type Scheduled,
   statusOf,
 } from './reflow';
 import { cropsBeforeFrost } from './resolve';
-import { cropNoun } from './words';
+import { cropNoun, harvestWords } from './words';
 
 export interface TaskContext extends ScheduleContext {
   /** Observed and forecast days, in any order. Without them nothing waits for the weather. */
@@ -112,12 +113,6 @@ export function tasksForTree(
 }
 
 const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
-
-/** In its bed, whether or not anybody logged when it went there. */
-const isInBed = (e: Expectation): boolean => {
-  const state = (e.get('plantOut') ?? e.get('sowDirect'))?.state;
-  return e.established || state === 'done' || state === 'skipped';
-};
 
 /** When it went, or will go, into its bed. */
 const inGroundFrom = (e: Expectation): DateWindow | undefined =>
@@ -206,24 +201,7 @@ function movedOutOf(planned: DateWindow, due: DateWindow): number {
 /** Nobody needs telling that a crop is a day or two behind. */
 const isNotable = (driftDays: number) => Math.abs(driftDays) >= 3;
 
-/** How the kitchen's share leaves the plant, where it is not simply picked. */
-const HARVEST_VERB: Partial<Record<Crop['glyph'], string>> = {
-  salad: 'Cut',
-  brassica: 'Cut',
-  herb: 'Cut',
-  flower: 'Cut',
-  asparagus: 'Cut',
-  artichoke: 'Cut',
-  rhubarb: 'Pull',
-};
-
-function harvestVerb(crop: Crop): string {
-  if (isDugUp(crop)) return 'Lift';
-  const isWholeSquash = crop.glyph === 'cucurbit' && crop.harvest.style !== 'pick-over';
-  return isWholeSquash ? 'Cut' : (HARVEST_VERB[crop.glyph] ?? 'Pick');
-}
-
-const harvestTitle = (noun: string, crop: Crop): string => `${harvestVerb(crop)} ${noun}`;
+const harvestTitle = (noun: string, crop: Crop): string => `${harvestWords(crop).verb} ${noun}`;
 
 function stageReasons(
   planting: TaskPlanting,
@@ -365,7 +343,7 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
     return {
       ...base,
       key: `${planting.id}:lastHarvest`,
-      title: `${harvestVerb(crop)} the last of the ${noun}`,
+      title: `${harvestWords(crop).verb} the last of the ${noun}`,
       window: isAllAtOnce ? { from: picked, to: later(until, picked) } : last.expected,
       reasons: [
         { kind: 'text', text: 'Log it as the last harvest, and the ground counts as free' },
