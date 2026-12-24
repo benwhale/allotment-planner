@@ -75,7 +75,10 @@ export interface PlantingWater {
 export interface WaterDay {
   date: ISODate;
   when: 'past' | 'today' | 'forecast';
-  /** The bed's on that day, from whatever grew there then. For days to come: if nobody waters. */
+  /**
+   * The bed's on that day, from whatever grew there then. For days to come: if nobody waters. "Water
+   * soon" fades out over the last five days, because what comes after them is not known.
+   */
   state: WaterState;
   /** Rain counted, before trees and covers took their share: for today, what has fallen so far. */
   rainMm: number;
@@ -121,7 +124,8 @@ export interface BedWater {
   horizonDays: number;
   /**
    * Litres to pour when the bed is due a watering, otherwise 0. A good soak for the plants that are
-   * due and for others that are at least half-way there. See `plantings[].needLitres`.
+   * due and for others that are thirsty: at least half-way there, down to their last day's drink, or
+   * new. See `plantings[].needLitres`.
    */
   needLitres: number;
   /**

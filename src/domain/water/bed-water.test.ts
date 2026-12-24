@@ -15,6 +15,7 @@ import {
   stateOn,
   wateringAdvice,
 } from '.';
+import { type ColumnDay, isThirsty } from './column';
 import {
   amend,
   at,
@@ -278,6 +279,7 @@ describe('watering', () => {
     expect(fine).toMatchObject({ plantingId: tomatoes.id, state: 'fine', needLitres: 0 });
     expect(dry.needLitres).toBeCloseTo(thirsty?.needLitres ?? 0, 5);
     expect(dry.needLitres).toBeLessThan(dry.soakLitres / 3);
+    expect(dry.wateredAreaM2).toBeCloseTo(thirsty?.areaM2 ?? 0, 5);
 
     const given = (litres: number) =>
       run({ plantings, weather: dryFor(4), waterings: [pouring(TODAY, litres)] });
@@ -580,11 +582,29 @@ describe('what grows there', () => {
       actual: { plantOut: ago(40) },
       region: { ...half, x: 150 },
     });
-    const water = run({ plantings: [tubers, lettuces], weather: dryFor(18) });
-    expect(water).toMatchObject({ state: 'today', planted: true });
-    expect(water.plantings.map((p) => p.plantingId)).toEqual([lettuces.id, tubers.id]);
-    expect(water.plantings[1]).toMatchObject({ state: 'fine', needLitres: 0 });
-    expect(water.wateredAreaM2).toBeCloseTo(1.8, 5);
+    const water = (days: number, litres = 0) =>
+      run({
+        plantings: [tubers, lettuces],
+        weather: dryFor(days),
+        waterings: litres > 0 ? [pouring(TODAY, litres)] : [],
+      });
+    const order = [lettuces.id, tubers.id];
+    const dry = water(18);
+    expect(dry).toMatchObject({ state: 'today', planted: true });
+    expect(dry.plantings.map((p) => p.plantingId)).toEqual(order);
+    expect(dry.plantings[1]).toMatchObject({ state: 'fine', needLitres: 0 });
+    expect(dry.wateredAreaM2).toBeCloseTo(1.8, 5);
+
+    // The lettuces come first in the list and at the can, even when the potatoes are the drier.
+    for (const [days, litres] of [
+      [18, dry.needLitres],
+      [2, 8],
+    ] as const) {
+      const [before, after] = [water(days), water(days, litres)];
+      expect(after.plantings.map((p) => p.plantingId)).toEqual(order);
+      expect(after.plantings[0]?.dryness).toBeLessThan(before.plantings[0]?.dryness ?? 0);
+      expect(after.plantings[1]?.dryness).toBe(before.plantings[1]?.dryness);
+    }
   });
 
   it('bulbs are left dry from the day of the job that says so', () => {
@@ -1030,6 +1050,37 @@ describe('stateOn', () => {
     expect(stateOn(cleared, ago(4))).toBe('today');
     expect(stateOn(cleared, ago(3))).toBe('fine');
   });
+
+  it('does not forget that a bed needed water soon once it has been watered', () => {
+    // One of them asks for water today for the first time.
+    const spells = [5, 6, 7, 8, 9, 10, 11, 12].map((days) => run({ weather: dryFor(days) }));
+    const first = spells.find((w) => w.state === 'today' && stateOn(w, ago(1)) === 'soon');
+    if (!first) throw new Error('no such spell');
+    const weather = dryFor(5 + spells.indexOf(first));
+    const watered = run({ weather, waterings: [pouring(TODAY, first.needLitres)] });
+    expect(['wet', 'fine']).toContain(watered.state);
+    const lastDays = [4, 3, 2, 1].map(ago);
+    expect(lastDays.map((d) => stateOn(watered, d))).toEqual(
+      lastDays.map((d) => stateOn(first, d)),
+    );
+  });
+});
+
+describe('isThirsty', () => {
+  it('is half-way there, down to the last day’s drink, or new, but never best left dry', () => {
+    const grown = { young: null, leaveDry: null };
+    const thirsty = (easy: number, over: { drinkMm?: number; demand?: object } = {}) =>
+      isThirsty({ easy, rest: 0, top: 0 }, {
+        rawMm: 10,
+        drinkMm: 3,
+        ...over,
+        demand: { ...grown, ...over.demand },
+      } as ColumnDay);
+    expect([0.4, 0.5].map((easy) => thirsty(easy))).toEqual([false, true]);
+    expect(thirsty(0.4, { drinkMm: 6 })).toBe(true);
+    expect(thirsty(0.1, { demand: { young: 'planted' } })).toBe(true);
+    expect(thirsty(0.9, { demand: { leaveDry: 'ripening' } })).toBe(false);
+  });
 });
 
 describe('any bed at all', () => {
@@ -1089,10 +1140,17 @@ describe('any bed at all', () => {
 
   it('looks back on yesterday as it was seen then', () => {
     const yesterday = ago(1);
+    let wereDue = 0;
     for (const input of beds) {
       // The forecast came true.
-      expect(stateOn(run(input), yesterday)).toBe(run({ ...input, today: yesterday }).state);
+      const seen = run({ ...input, today: yesterday }).state;
+      const water = run(input);
+      expect(stateOn(water, yesterday)).toBe(seen);
+      const poured = pouring(TODAY, Math.ceil(water.needLitres || water.soakLitres));
+      expect(stateOn(run({ ...input, waterings: [poured] }), yesterday)).toBe(seen);
+      if (seen === 'soon') wereDue++;
     }
+    expect(wereDue).toBeGreaterThan(5);
   });
 
   it('turns a tap into something to pour, and a light watering never beats a soak', () => {

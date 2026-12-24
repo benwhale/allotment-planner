@@ -156,8 +156,13 @@ export interface ColumnDay extends Gone {
   areaM2: number;
   /** Watering so far that day. */
   pouredMm: number;
-  /** Whether it was worth watering before the first can of the day. Null until there is one. */
-  wasThirsty: boolean | null;
+  /** What it was like just before the first can of the day. Null until there is one. */
+  beforeWatering: {
+    /** Whether it was worth watering. */
+    isThirsty: boolean;
+    /** Whole days that it would have lasted without. */
+    lasts: number;
+  } | null;
   /** Millimetres gone from within reach of the roots. */
   depletionMm: number;
   /** 0 = plenty, 1 = the easy water has gone, 2 = nothing left. */
@@ -240,7 +245,7 @@ export function startDay(
     supply,
     areaM2,
     pouredMm: 0,
-    wasThirsty: null,
+    beforeWatering: null,
     // Filled in by `endDay` and `countDown`.
     ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0, daysUntilWater: null },
   });
@@ -281,27 +286,37 @@ export function isThirsty(gone: Gone, day: ColumnDay): boolean {
   return demand.young !== null || isShort || drynessOf(gone, day) >= WORTH_WATERING;
 }
 
+/** Whole days until it runs short, at the rate of the past week. 0 when it is short already. */
+function lastsFor(gone: Gone, day: ColumnDay): number {
+  if (drynessOf(gone, day) >= 1) return 0;
+  return Math.max(1, Math.ceil(((1 - gone.easy) * day.rawMm) / day.drinkMm));
+}
+
 /**
  * Shares poured water out over columns, as someone watering plants does. The thirsty ones get a
  * good soak first, starting with what they are waiting for, and then the others. What is left goes
- * to the subsoil and then runs through, wetting the top on its way. Ten cans logged one by one come
- * to the same as ten logged together.
+ * to the subsoil, and to plants best left dry, and then runs through, wetting the top on its way.
+ * Ten cans logged one by one come to the same as ten logged together.
  */
 export function pour(columns: Column[], usefulLitres: number): void {
   const spots = columns.map((column) => ({ column, day: latest(column), mm: 0 }));
   const areaM2 = spots.reduce((sum, { day }) => sum + day.areaM2, 0);
   if (areaM2 === 0) return;
-  for (const { column, day } of spots) day.wasThirsty ??= isThirsty(column, day);
+  for (const { column, day } of spots) {
+    day.beforeWatering ??= { isThirsty: isThirsty(column, day), lasts: lastsFor(column, day) };
+  }
 
   type Spot = (typeof spots)[number];
   /** What is lacking of one session's worth, on top of what it had earlier in the day. */
   const soak = ({ day }: Spot, gap: number) =>
     Math.min(MAX_SOAK_MM, gap + day.pouredMm) - day.pouredMm;
+  const isFirst = ({ day }: Spot) => day.beforeWatering?.isThirsty === true;
+  const isNext = ({ day }: Spot) => !day.demand.leaveDry;
   const rounds: ((spot: Spot) => number)[] = [
-    (s) => (s.day.wasThirsty ? soak(s, gaps(s.column, s.day).urgent) : 0),
-    (s) => (s.day.wasThirsty ? soak(s, gaps(s.column, s.day).all) : 0),
-    (s) => soak(s, gaps(s.column, s.day).urgent),
-    (s) => soak(s, gaps(s.column, s.day).all),
+    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
+    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).all) : 0),
+    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
+    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).all) : 0),
     (s) => gaps(s.column, s.day).all,
   ];
   let left = usefulLitres;
@@ -361,6 +376,8 @@ export function countDown(column: Column): void {
   for (const day of column.days.toReversed()) {
     if (day.dryness >= 1 && !day.demand.leaveDry) due = day.index;
     day.daysUntilWater = due === null ? null : due - day.index;
+    // On the days before it was watered, nobody knew that it would be.
+    if (day.beforeWatering && !day.demand.leaveDry) due = day.index + day.beforeWatering.lasts;
   }
 }
 
