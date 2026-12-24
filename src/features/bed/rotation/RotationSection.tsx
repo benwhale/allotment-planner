@@ -1,44 +1,29 @@
 import { TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { SheetProps } from '@/app/extensions';
 import { useToday } from '@/app/shell';
 import { useRow } from '@/db';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
-import {
-  bedHistory,
-  checkPlanting,
-  cropsOf,
-  type HistoryCrop,
-  type RotationContext,
-  rotationGroups,
-} from '@/domain/rotation';
+import { cropsOf, type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { Stamp } from '@/ui/Stamp';
 import { useReasonNames } from '../names';
-import { isToCome } from '../plantings';
 import { BeforeDialog } from './BeforeDialog';
-import { useRotationContext } from './data';
+import { type BedRotation, useRotation } from './data';
 import { nounList } from './words';
-import { groupsToWait, yearRows } from './years';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
 export function RotationSection({ target }: SheetProps) {
-  const today = useToday();
-  const season = yearOf(today);
+  const season = yearOf(useToday());
   const bed = useRow('beds', target.id);
-  const ctx = useRotationContext(target.id);
+  const rotation = useRotation(target.id);
   const [isAdding, setAdding] = useState(false);
-  const history = useMemo(
-    () => ctx && bedHistory(target.id, ctx, season + 1),
-    [target.id, ctx, season],
-  );
-  if (!bed || !ctx || !history) return <Loading />;
+  if (!bed || !rotation) return <Loading />;
 
-  const rows = yearRows(history, season);
-  const waiting = groupsToWait(history, today);
+  const { ctx, rows, waiting, tooSoon } = rotation;
   return (
     <div className="flex flex-col gap-4">
       {rows.length === 0 && (
@@ -47,7 +32,7 @@ export function RotationSection({ target }: SheetProps) {
           back.
         </p>
       )}
-      <TooSoon ctx={ctx} />
+      <TooSoon all={tooSoon} />
       {waiting.length > 0 && (
         <p>
           Leave these out for now:{' '}
@@ -87,16 +72,12 @@ export function RotationSection({ target }: SheetProps) {
 }
 
 /** Crops that are planned here before their family should be back. */
-function TooSoon({ ctx }: { ctx: RotationContext }) {
+function TooSoon({ all }: { all: BedRotation['tooSoon'] }) {
   const names = useReasonNames();
-  const found = ctx.plantings.filter(isToCome).flatMap((planting) => {
-    const check = checkPlanting(planting, ctx);
-    return check && check.level !== 'ok' ? { planting, ...check } : [];
-  });
-  if (found.length === 0) return null;
+  if (all.length === 0) return null;
   return (
     <ul aria-label="Too soon" className="flex flex-col gap-3">
-      {found.map(({ planting, level, reasons, season }) => (
+      {all.map(({ planting, level, reasons, season }) => (
         <li key={planting.id}>
           <Stamp
             tone={level === 'avoid' ? 'today' : 'soon'}

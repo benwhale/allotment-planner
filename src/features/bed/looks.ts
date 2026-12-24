@@ -31,13 +31,14 @@ export function bedLook(
 export const useBedLooks: MapSource['useLooks'] = (layout, date) => {
   const { beds: water } = usePlotWater();
   const amendments = useRows('amendments');
-  const plantings = usePlantings();
+  const sorted = usePlantings();
   const crops = useCatalogue()?.crop;
   const { beds } = layout;
-  const ledger = useMemo(
-    () => amendments && plantings && crops && fullLedger({ beds, plantings, amendments, crops }),
-    [beds, plantings, amendments, crops],
-  );
+  const ledger = useMemo(() => {
+    if (!amendments || !sorted || !crops) return undefined;
+    const plantings = [...sorted.been, ...sorted.toCome];
+    return fullLedger({ beds, plantings, amendments, crops });
+  }, [beds, sorted, amendments, crops]);
   return useMemo(
     () =>
       ledger

@@ -71,7 +71,7 @@ export function buildTimeline(input: {
   }
 
   const gauge = new Map<ISODate, RainReading>();
-  for (const r of [...rainReadings].sort((a, b) => a.updatedAt - b.updatedAt)) {
+  for (const r of [...rainReadings].sort((a, b) => a.createdAt - b.createdAt)) {
     if (r.date <= today) gauge.set(r.date, r);
   }
 
@@ -152,7 +152,8 @@ function withGauge(day: DayWeather, reading: RainReading, timeZone: string): Day
   };
   // Without the hours there is no telling how much of a day's forecast is still to come.
   if (!hours) return measured;
-  const readAt = hourOn(date, reading.updatedAt, timeZone) ?? 24;
+  // A new reading is a new row, and an undo brings the old one back as it was made.
+  const readAt = hourOn(date, reading.createdAt, timeZone) ?? 24;
   const [before, after] = [hours.slice(0, readAt), hours.slice(readAt)];
   measured.fallenMm = reading.mm + total(after);
   measured.rainMm = measured.fallenMm;

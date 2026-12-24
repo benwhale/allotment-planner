@@ -4,10 +4,20 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
-import { wentInOn } from '@/domain/rotation';
-import { expectationOf, frostUnderCover, withHarvests } from '@/domain/schedule';
+import { expectationOf, frostUnderCover, isInBed, withHarvests } from '@/domain/schedule';
 import type { Bed, FrostDates, Harvest, ISODate, Planting } from '@/domain/types';
 import { useFrostDates } from '@/services/weather';
+
+/**
+ * Plantings by what has become of them. A plan that was never carried out and now comes too late is
+ * in neither list: it has not grown anywhere, nor will it.
+ */
+export interface Sorted {
+  /** In the ground, now or once, whether or not anyone ticked that it went in. And what failed. */
+  been: Planting[];
+  /** Still to go in. */
+  toCome: Planting[];
+}
 
 interface Known {
   catalogue: Pick<Catalogue, 'crop' | 'variety'>;
@@ -17,43 +27,38 @@ interface Known {
   today: ISODate;
 }
 
-/** Leaves out what was never started and now comes too late: it has not grown here, nor will it. */
-export function withoutLapsed(plantings: readonly Planting[], known: Known): Planting[] {
+export function sorted(plantings: readonly Planting[], known: Known): Sorted {
   const { catalogue, beds, harvests, frost, today } = known;
-  return plantings.filter((planting) => {
+  const lists: Sorted = { been: [], toCome: [] };
+  for (const planting of plantings) {
     const crop = catalogue.crop(planting.cropId);
-    if (!crop) return true;
     const cover = beds.find((bed) => bed.id === planting.bedId)?.cover ?? 'open';
-    return !expectationOf(withHarvests(planting, harvests), {
-      crop,
-      variety: catalogue.variety(planting.cropId, planting.varietyId),
-      frost: frostUnderCover(frost, cover),
-      today,
-    }).lapsed;
-  });
+    const expected =
+      crop &&
+      expectationOf(withHarvests(planting, harvests), {
+        crop,
+        variety: catalogue.variety(planting.cropId, planting.varietyId),
+        frost: frostUnderCover(frost, cover),
+        today,
+      });
+    if (expected?.lapsed) continue;
+    const isToCome = expected && !planting.failed && !isInBed(expected);
+    lists[isToCome ? 'toCome' : 'been'].push(planting);
+  }
+  return lists;
 }
 
-export function usePlantings(): Planting[] | undefined {
+/** All of them, or those of one bed. */
+export function usePlantings(bedId?: string): Sorted | undefined {
   const today = useToday();
   const catalogue = useCatalogue();
   const beds = useRows('beds');
   const harvests = useRows('harvests');
   const plantings = useRows('plantings');
   const frost = useFrostDates(yearOf(today));
-  return useMemo(
-    () =>
-      catalogue &&
-      beds &&
-      harvests &&
-      plantings &&
-      withoutLapsed(plantings, { catalogue, beds, harvests, frost, today }),
-    [catalogue, beds, harvests, plantings, frost, today],
-  );
+  return useMemo(() => {
+    if (!catalogue || !beds || !harvests || !plantings) return undefined;
+    const asked = plantings.filter((p) => bedId === undefined || p.bedId === bedId);
+    return sorted(asked, { catalogue, beds, harvests, frost, today });
+  }, [bedId, catalogue, beds, harvests, plantings, frost, today]);
 }
-
-/** It has a day to go in, and has not gone in. */
-export const isToCome = (planting: Planting): boolean => {
-  const { plan, actual, failed } = planting;
-  const hasDay = Boolean(plan.plantOut ?? plan.sowDirect);
-  return hasDay && !failed && !actual.clear && !wentInOn(planting);
-};

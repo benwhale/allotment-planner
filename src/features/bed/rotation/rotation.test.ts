@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bedHistory, checkPlanting, isOnlyAYear, type RotationContext } from '@/domain/rotation';
 import type { Planting } from '@/domain/types';
 import { mustCrop, testBed, testCrops, testPlanting } from '@/test/growing';
+import { rotationOf } from './data';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
 import { nounList } from './words';
 import { groupsToWait, yearRows } from './years';
@@ -71,10 +72,40 @@ describe('what to leave out for now', () => {
     }
   });
 
-  it('does not count what is only planned', () => {
-    const planned = historyOf(inYear('carrot', 2027));
-    expect(groupsToWait(planned, '2027-01-10')).toEqual([]);
-    expect(groupsToWait(planned, '2027-04-10')).toEqual([{ group: 'umbellifer', backIn: 2030 }]);
+  it('does not count what is only planned, which is judged by itself', () => {
+    const early = inYear('potato', 2025);
+    const main = testPlanting(bed.id, 'potato', 2026, {
+      plan: { plantOut: { from: '2026-04-10', to: '2026-04-30' } },
+    });
+    const on = (today: string, been: Planting[], toCome: Planting[]) =>
+      rotationOf(bed.id, { been, toCome }, { crops: testCrops }, today);
+
+    // Due today, and not in yet.
+    const due = on('2026-04-15', [early], [main]);
+    expect(due.waiting).toEqual([{ group: 'solanaceae', backIn: 2028 }]);
+    expect(due.tooSoon).toMatchObject([{ planting: main, lastYear: 2025 }]);
+    expect(due.rows.map((r) => [r.year, r.groups.length])).toEqual([
+      [2026, 1],
+      [2025, 1],
+    ]);
+
+    const planted = { ...main, actual: { plantOut: '2026-04-15' } };
+    const after = on('2026-04-16', [early, planted], []);
+    expect(after.waiting).toEqual([{ group: 'solanaceae', backIn: 2029 }]);
+    expect(after.tooSoon).toEqual([]);
+  });
+
+  it('says nothing about a plan where nothing has grown', () => {
+    const carrots = testPlanting(bed.id, 'carrot', 2026, {
+      plan: { sowDirect: { from: '2026-05-05', to: '2026-05-19' } },
+    });
+    const { waiting, tooSoon } = rotationOf(
+      bed.id,
+      { been: [], toCome: [carrots] },
+      { crops: testCrops },
+      '2026-05-05',
+    );
+    expect([waiting, tooSoon]).toEqual([[], []]);
   });
 });
 

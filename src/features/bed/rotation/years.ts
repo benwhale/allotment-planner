@@ -36,11 +36,9 @@ export function groupsToWait(
   history: BedHistory,
   today: ISODate,
 ): { group: RotationGroup; backIn: number }[] {
-  // Not what is only planned: that can still change.
-  const isIn = ({ from }: HistoryCrop) => from === null || from <= today;
   return typedEntries(rotationRules)
     .flatMap(([group, { minGapYears }]) => {
-      const latest = history.find((h) => h.crops.some((c) => c.group === group && isIn(c)));
+      const latest = history.find((h) => h.groups.includes(group));
       return latest ? { group, backIn: latest.year + minGapYears } : [];
     })
     .filter(({ backIn }) => backIn > seasonAfter(today))

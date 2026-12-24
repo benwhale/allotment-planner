@@ -15,7 +15,8 @@ const gauge = (date: ISODate, mm: number, readAt: number): RainReading => ({
   plotId: 'plot',
   date,
   mm,
-  updatedAt: readAt,
+  createdAt: readAt,
+  updatedAt: readAt + 8 * 3_600_000, // brought back by an undo that evening, which changes nothing
 });
 
 function dayOf(date: ISODate, input: Partial<Parameters<typeof buildTimeline>[0]>) {
