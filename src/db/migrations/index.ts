@@ -3,7 +3,7 @@ import { pinnedDates } from './002-pinned-dates';
 import { locks } from './003-locks';
 import { sharedGround } from './004-shared-ground';
 import { growList } from './005-grow-list';
-import { levelHour } from './006-level-hour';
+import { levelHourAndFabric } from './006-level-hour-and-fabric';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -19,8 +19,8 @@ export interface Migration {
 
 /**
  * Only contract PRs add to this list, one at a time (docs/04-build-plan.md §2.2). A new optional
- * field needs a step too, though an empty one (`stores: {}`): an older app then knows a backup that
- * uses it for one from a newer version, instead of calling it damaged.
+ * field, or a new word in a list, needs a step too, though an empty one (`stores: {}`): an older app
+ * then knows a backup that uses it for one from a newer version, instead of calling it damaged.
  */
 export const migrations: readonly Migration[] = [
   initial,
@@ -28,5 +28,5 @@ export const migrations: readonly Migration[] = [
   locks,
   sharedGround,
   growList,
-  levelHour,
+  levelHourAndFabric,
 ];

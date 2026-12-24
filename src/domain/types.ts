@@ -84,7 +84,8 @@ export const SoilTypeSchema = z.enum([
 ]);
 export type SoilType = z.infer<typeof SoilTypeSchema>;
 
-export const SurfaceSchema = z.enum(['grass', 'woodchip', 'gravel', 'paving', 'soil']);
+/** 'fabric' is the woven sheet, usually black, that is laid over the ground against weeds. */
+export const SurfaceSchema = z.enum(['grass', 'woodchip', 'gravel', 'paving', 'soil', 'fabric']);
 export type Surface = z.infer<typeof SurfaceSchema>;
 
 export const CoverSchema = z.enum([

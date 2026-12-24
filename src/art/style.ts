@@ -102,6 +102,7 @@ export const TOKEN = {
   woodchip: { light: '#c9a46b', dark: '#86704b', sun: '#dcb573' },
   gravel: { light: '#b9b5a9', dark: '#76746c', sun: '#cfcbc0' },
   paving: { light: '#c8c2b4', dark: '#7f7b72', sun: '#dcd7ca' },
+  fabric: { light: '#373e41', dark: '#232a2c', sun: '#2a3033' },
   timber: { light: '#8a6a45', dark: '#6b5236', sun: '#6f5130' },
   hedge: { light: '#3e6b3a', dark: '#2a4a29', sun: '#2a5526' },
   canopy: { light: '#5e9a55', dark: '#47783f', sun: '#4a8a40' },
