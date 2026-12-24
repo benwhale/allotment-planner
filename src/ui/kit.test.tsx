@@ -571,9 +571,9 @@ describe('sheets', () => {
   });
 
   it('show a form from its top, and are back where they were when it closes', () => {
-    const sheet = (about: string, instead?: string) => (
+    const sheet = (about: string, instead?: string, open = true) => (
       <BottomSheet
-        open
+        open={open}
         title="Bed"
         size="half"
         about={about}
@@ -585,19 +585,25 @@ describe('sheets', () => {
       </BottomSheet>
     );
     const { rerender } = render(sheet('bed 4'));
-    const panel = screen.getByRole('complementary');
+    const panel = () => screen.getByRole('complementary');
     const scrollTo = (y: number) => {
-      panel.scrollTop = y;
-      fireEvent.scroll(panel);
+      panel().scrollTop = y;
+      fireEvent.scroll(panel());
     };
     const placeIn = (about: string, instead?: string) => {
       rerender(sheet(about, instead));
-      return panel.scrollTop;
+      return panel().scrollTop;
     };
     scrollTo(300);
     expect(placeIn('bed 4', 'plant')).toBe(0);
     scrollTo(500);
     expect(placeIn('bed 4')).toBe(300);
+    expect(placeIn('bed 5')).toBe(0);
+    expect(placeIn('bed 5', 'plant')).toBe(0);
+    expect(placeIn('bed 5')).toBe(0);
+    // Closed and opened again, it starts at its top, and has nowhere else to go back to.
+    scrollTo(260);
+    rerender(sheet('bed 5', undefined, false));
     expect(placeIn('bed 5')).toBe(0);
     expect(placeIn('bed 5', 'plant')).toBe(0);
     expect(placeIn('bed 5')).toBe(0);

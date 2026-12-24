@@ -2,20 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { addDays } from '../dates';
 import { bedHistory } from '../rotation';
+import { monthAhead, nextPlan, referenceFrost, seasonYearOf, usualMethod } from '../schedule';
+import type { Crop, GrowItem, ISODate, Planting } from '../types';
 import {
-  firstStage,
-  monthAhead,
-  nextPlan,
-  referenceFrost,
-  seasonYearOf,
-  usualMethod,
-} from '../schedule';
-import type { Crop, DateWindow, GrowItem, ISODate, Planting } from '../types';
-import {
-  backOnList,
   itemFor,
   nextSeason,
-  type Outlook,
   outlookFor,
   plantedItems,
   seasonFor,
@@ -218,23 +209,24 @@ describe('a crop on the list and what is in the beds', () => {
     const next = item('next', { seasonYear: 2028 });
     const garlic = item('garlic', { cropId: 'garlic' });
     const found = (items: GrowItem[], plantings: { growItemId: string }[] = []) =>
-      itemFor(wanted, items, plantings)?.id;
+      itemFor(wanted, items, plantings, '2026-12-24')?.id;
     expect(found([other, next, garlic])).toBeUndefined();
     expect(found([other, any, same])).toBe('same');
     expect(found([any, same], [{ growItemId: 'same' }])).toBe('any');
     // Which variety it is has not been decided yet.
     const undecided = { cropId: 'leek', seasonYear: 2027, start: march };
-    expect(itemFor(undecided, [other], [])?.id).toBe('other');
+    expect(itemFor(undecided, [other], [], '2026-12-24')?.id).toBe('other');
   });
 
   it('are matched by the time of the year when it is wanted at two', () => {
     const spring = item('spring', { cropId: 'carrot', start: monthAhead(4, '2026-12-24') });
     const summer = item('summer', { cropId: 'carrot', start: monthAhead(7, '2026-12-24') });
-    const found = (from: ISODate, items = [spring, summer]) =>
+    const found = (from: ISODate, items = [spring, summer], today = '2026-12-24') =>
       itemFor(
         { cropId: 'carrot', seasonYear: 2027, start: { from, to: addDays(from, 14) } },
         items,
         [],
+        today,
       )?.id;
     expect(found('2027-07-05')).toBe('summer');
     expect(found('2027-04-05')).toBe('spring');
@@ -245,103 +237,8 @@ describe('a crop on the list and what is in the beds', () => {
     const whenever = item('whenever', { cropId: 'carrot' });
     expect(found('2027-07-05', [whenever, spring])).toBe('whenever');
     expect(found('2027-04-05', [whenever, spring])).toBe('spring');
-  });
-});
-
-describe('a crop that is taken out of its bed again', () => {
-  const planted = (
-    id: string,
-    { start, method, plan }: Pick<Outlook, 'start' | 'method' | 'plan'>,
-  ): Parameters<typeof backOnList>[0] => ({
-    plan: { ...plan, [firstStage(method)]: start },
-    methodId: method.id,
-    seasonYear: seasonYearOf(plan) ?? 0,
-    varietyId: id === 'leek' ? 'musselburgh' : undefined,
-    varietyName: id === 'leek' ? 'Musselburgh' : undefined,
-  });
-  type Before = Pick<GrowItem, 'seasonYear' | 'start' | 'methodId'>;
-  const outlook = (id: string, before: Before, today: ISODate) =>
-    outlookFor(growing(id), before, frost, today);
-
-  it('is on the list as it was, however long ago that is', () => {
-    for (const { id } of builtInCatalogue.crops) {
-      for (let month = 1; month <= 12; month++) {
-        const today = `2027-${String(month).padStart(2, '0')}-10`;
-        const later = addDays(today, 40);
-        const seasonYear = nextSeason(growing(id), frost, today);
-        // In the month to come: the one that has begun would be nearly over by then.
-        const start = monthAhead((month % 12) + 1, today);
-        const wishes: Before[] = [
-          { seasonYear, start: undefined, methodId: undefined },
-          { seasonYear, start, methodId: undefined },
-          { seasonYear, start: day(start.from), methodId: crop(id).methods.at(-1)?.id },
-        ];
-        for (const before of wishes) {
-          const planting = planted(id, outlook(id, before, today));
-          const back = backOnList(planting, growing(id), before, frost, later);
-          expect(back, `${id} on ${today}`).toMatchObject(before);
-        }
-      }
-    }
-  });
-
-  it('keeps a month that had begun when it was planned', () => {
-    const april = { seasonYear: 2027, start: monthAhead(4, '2027-04-24'), methodId: undefined };
-    const planting = planted('leek', outlook('leek', april, '2027-04-24'));
-    // There was a week left of it, which could have been asked for as a day.
-    expect(planting.plan.sowDirect).toEqual({ from: '2027-04-24', to: '2027-04-30' });
-    expect(backOnList(planting, growing('leek'), april, frost, '2027-04-26')).toMatchObject(april);
-  });
-
-  it('takes along the time that was asked for since', () => {
-    const today = '2026-12-24';
-    const april: Before = { seasonYear: 2027, start: monthAhead(4, today), methodId: undefined };
-    const moved = (id: string, start: DateWindow, before?: Before) =>
-      backOnList(
-        planted(id, outlook(id, { seasonYear: 2027, start, methodId: undefined }, today)),
-        growing(id),
-        before,
-        frost,
-        today,
-      );
-    expect(moved('carrot', day('2027-04-18'), april)).toMatchObject({ start: day('2027-04-18') });
-    expect(moved('carrot', monthAhead(6, today), april)).toMatchObject({
-      start: monthAhead(6, today),
-      seasonYear: 2027,
-    });
-    // It was put straight into a bed, so the list has nothing on it yet.
-    expect(moved('carrot', day('2027-04-18'))).toMatchObject({ start: day('2027-04-18') });
-    // In October it is for the year after.
-    expect(moved('garlic', monthAhead(10, today)).seasonYear).toBe(2028);
-  });
-
-  it('only has a way of growing that was a choice', () => {
-    const today = '2027-01-10';
-    const back = (id: string, methodId?: Planting['methodId']) => {
-      const planting = planted(id, outlook(id, { seasonYear: 2027, methodId }, today));
-      return backOnList(planting, growing(id), undefined, frost, today);
-    };
-    expect(back('leek')).toMatchObject({ seasonYear: 2027, start: undefined, methodId: undefined });
-    const { id: usual } = usualMethod(growing('leek'), frost, today);
-    const other = crop('leek').methods.find(({ id }) => id !== usual)?.id;
-    expect(other).toBeDefined();
-    expect(back('leek', other)).toMatchObject({ start: undefined, methodId: other });
-  });
-
-  it('is one that can still be planted this season', () => {
-    // It was planned in October, and by now garlic goes in in February.
-    const autumn = planted('garlic', outlook('garlic', { seasonYear: 2027 }, '2026-10-15'));
-    expect(autumn.methodId).toMatch(/^autumn/);
-    const back = backOnList(autumn, growing('garlic'), undefined, frost, '2026-12-24');
-    expect(back).toMatchObject({ seasonYear: 2027, start: undefined, methodId: undefined });
-  });
-
-  it('keeps the variety that was planted', () => {
-    const planting = planted('leek', outlook('leek', { seasonYear: 2027 }, '2027-01-10'));
-    const before = { seasonYear: 2027, start: undefined, methodId: undefined };
-    expect(backOnList(planting, growing('leek'), before, frost, '2027-01-10')).toMatchObject({
-      varietyId: 'musselburgh',
-      varietyName: 'Musselburgh',
-    });
+    // Nobody got round to it in April, so by June it is wanted as soon as may be.
+    expect(found('2027-06-10', [spring], '2027-06-10')).toBe('spring');
+    expect(found('2027-06-10', [spring, summer], '2027-06-10')).toBe('summer');
   });
 });

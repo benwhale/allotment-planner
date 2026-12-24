@@ -100,13 +100,14 @@ function useOpener(open: boolean): () => void {
  */
 function usePlaceInSheet(
   element: RefObject<HTMLElement | null>,
-  { about, instead }: Pick<BottomSheetProps, 'about' | 'instead'>,
+  { open, about, instead }: Pick<BottomSheetProps, 'open' | 'about' | 'instead'>,
 ): () => void {
   const place = useRef(0);
+  // A sheet that opens again is new, and starts at its top.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
   useLayoutEffect(() => {
     place.current = 0;
-  }, [about]);
+  }, [open, about]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
   useLayoutEffect(() => {
     if (element.current) element.current.scrollTop = instead === undefined ? place.current : 0;
@@ -121,7 +122,7 @@ function SidePanel(props: BottomSheetProps) {
   const { open, onClose, title, peek, about, instead, onHeightChange, children } = props;
   const panel = useRef<HTMLElement>(null);
   const giveFocusBack = useOpener(open);
-  const keepPlace = usePlaceInSheet(panel, { about, instead });
+  const keepPlace = usePlaceInSheet(panel, { open, about, instead });
   useEffect(() => onHeightChange?.(0), [onHeightChange]);
   // The panel takes the focus and gives it back, as the sheet on a phone does.
   useEffect(() => {
@@ -174,7 +175,7 @@ function PhoneSheet({
   const viewport = useViewportHeight() - floorPx;
   const giveFocusBack = useOpener(open);
   const content = useRef<HTMLDivElement>(null);
-  const keepPlace = usePlaceInSheet(content, { about, instead });
+  const keepPlace = usePlaceInSheet(content, { open, about, instead });
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
 

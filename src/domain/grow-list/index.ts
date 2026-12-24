@@ -6,7 +6,6 @@ import {
   daysFor,
   firstStage,
   isPerennial,
-  isWholeMonth,
   methodFor,
   methodOf,
   nextPlan,
@@ -149,7 +148,8 @@ const daysApart = (a: DateWindow, b: DateWindow) =>
 /**
  * The crop on the list that a new planting is for: the same one, for that season and about that
  * time, which has none yet. One of the same variety goes before one that names none, and then the
- * one that is wanted nearest to when it is started.
+ * one that is wanted nearest to when it is started. Once its time has gone by, it is wanted at the
+ * next good one, which can be any.
  */
 export function itemFor(
   {
@@ -160,10 +160,12 @@ export function itemFor(
   }: Pick<GrowItem, 'cropId' | 'varietyId' | 'seasonYear'> & { start: DateWindow },
   items: readonly GrowItem[],
   plantings: readonly Planted[],
+  today: ISODate,
 ): GrowItem | undefined {
   const planted = plantedItems(plantings);
+  const hasTime = (item: GrowItem) => item.start !== undefined && item.start.to >= today;
   const distance = (item: GrowItem) =>
-    item.start ? daysApart(item.start, start) : SAME_TIME_DAYS + 1;
+    item.start && hasTime(item) ? daysApart(item.start, start) : SAME_TIME_DAYS + 1;
   const isOther = (item: GrowItem) => Number(item.varietyId !== varietyId);
   return items
     .filter(
@@ -172,65 +174,7 @@ export function itemFor(
         item.seasonYear === seasonYear &&
         !planted.has(item.id) &&
         (!item.varietyId || !varietyId || item.varietyId === varietyId) &&
-        (!item.start || distance(item) <= SAME_TIME_DAYS),
+        (!hasTime(item) || distance(item) <= SAME_TIME_DAYS),
     )
     .sort((a, b) => isOther(a) - isOther(b) || distance(a) - distance(b))[0];
-}
-
-/**
- * The time that was asked for when these days were planned, as far as they show it: all of a month,
- * or a single day, which opens a week. Any others were chosen by the app, and so were those that it
- * would choose itself.
- */
-function askedIn(
-  { from, to }: DateWindow,
-  choice: CropChoice,
-  frost: FrostDates,
-): DateWindow | undefined {
-  const usual = nextPlan(choice, frost, from)[firstStage(choice.method)];
-  if (usual?.from === from && usual.to === to) return undefined;
-  if (isWholeMonth({ from, to })) return { from, to };
-  return daysFor({ from, to: from }, from).to === to ? { from, to: from } : undefined;
-}
-
-/** Whether these days were planned for that month, which may have begun by then, or that day. */
-const isFor = (asked: DateWindow, planned: DateWindow) =>
-  asked.from === asked.to
-    ? planned.from === asked.from
-    : planned.from >= asked.from && planned.to === asked.to;
-
-/**
- * What the list says about a crop that is taken out of its bed again. It says what it said before,
- * however long ago that was, unless the owner has asked for another month or day since. Its variety
- * is the one that was planted.
- */
-export function backOnList(
-  planting: Pick<Planting, 'plan' | 'methodId' | 'seasonYear'> &
-    Pick<GrowItem, 'varietyId' | 'varietyName' | 'seedPacketId'>,
-  growing: Growing,
-  before: Pick<GrowItem, 'seasonYear' | 'start' | 'methodId'> | undefined,
-  frost: FrostDates,
-  today: ISODate,
-): Pick<
-  GrowItem,
-  'seasonYear' | 'start' | 'methodId' | 'varietyId' | 'varietyName' | 'seedPacketId'
-> {
-  const { plan, methodId, varietyId, varietyName, seedPacketId } = planting;
-  const named = { varietyId, varietyName, seedPacketId };
-  const method = methodOf(growing.crop, methodId);
-  const planned = plan[firstStage(method)];
-  const isAsBefore = planned && before?.start && isFor(before.start, planned);
-  const start =
-    planned && !isAsBefore ? askedIn(planned, { ...growing, method }, frost) : undefined;
-  if (before && !start) {
-    const { seasonYear, start, methodId } = before;
-    return { ...named, seasonYear, start, methodId };
-  }
-  const seasonYear = seasonFor(growing.crop, planting);
-  const inWay = (way: Planting['methodId'] | undefined) =>
-    outlookFor(growing, { start, methodId: way, seasonYear }, frost, today);
-  // The way of growing was a choice when another one suits the time and this one is still possible.
-  const isChosen =
-    inWay(undefined).method.id !== methodId && inWay(methodId).seasonYear === seasonYear;
-  return { ...named, seasonYear, start, methodId: isChosen ? methodId : undefined };
 }
