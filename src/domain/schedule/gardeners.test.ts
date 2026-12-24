@@ -145,7 +145,8 @@ function earliest(stage: StageKey, now: ReturnType<typeof expectationOf>, today:
 }
 
 describe('gardeners who log and move dates in any order', () => {
-  it('get the date they ask for, and stages that stay in order', () => {
+  // All those seasons take 3 to 6 seconds on the build machines, which is more than the usual limit.
+  it('get the date they ask for, and stages that stay in order', { timeout: 30_000 }, () => {
     const seasons = Array.from({ length: 500 }, (_, seed) => season(seed));
     expect(seasons.flatMap((s) => s.faults).slice(0, 5)).toEqual([]);
     expect(seasons.reduce((n, s) => n + s.edits, 0)).toBeGreaterThan(700);
