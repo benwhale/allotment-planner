@@ -205,16 +205,19 @@ async function main() {
   if (number !== undefined && !/^\d+$/.test(number)) {
     throw new Error('Give the number of a pull request, or nothing.');
   }
+  let branch;
   if (number) {
     const { head, base } = github(`pulls/${number}`);
     if (head.repo?.full_name !== base.repo.full_name) {
       throw new Error('This comes from a fork, and its code would run with your access to GitHub.');
     }
+    branch = head.ref;
   } else if (git('status', '--porcelain')) {
     console.log('Only what is committed is tested, and there are changes here that are not.');
   }
   const mainSha = fetched('refs/heads/main');
-  const head = number ? fetched(`refs/pull/${number}/head`) : git('rev-parse', 'HEAD');
+  // Not `refs/pull/<n>/head`, which stays at the commit before for some seconds after a push.
+  const head = branch ? fetched(`refs/heads/${branch}`) : git('rev-parse', 'HEAD');
 
   const work = mkdtempSync(join(tmpdir(), 'validate-'));
   const folder = join(work, 'app');
