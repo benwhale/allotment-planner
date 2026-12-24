@@ -139,6 +139,34 @@ describe('backup', () => {
     expect(readBackup(JSON.stringify(old)).rows.plantings).toEqual([older]);
   });
 
+  it('keeps who shares ground and what holds a crop up, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const planting = {
+      plotId: plot.id,
+      bedId: null,
+      methodId: 'direct-sow' as const,
+      layout: 'block' as const,
+      seasonYear: 2027,
+      plan: {},
+      actual: { sowDirect: '2027-05-20' },
+      seed: 1,
+    };
+    const { result: host } = await repo.add('plantings', { ...planting, cropId: 'sweetcorn' });
+    const guest = {
+      ...planting,
+      cropId: 'winter-squash',
+      hostId: host.id,
+      support: 'arch' as const,
+    };
+    const { result: squash } = await repo.add('plantings', guest);
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    const { plantings } = readBackup(backup).rows;
+    const { hostId, support } = guest;
+    expect(plantings?.find((p) => p.id === squash.id)).toMatchObject({ hostId, support });
+    expect(problem(backup, migrations.slice(0, 3))).toBe('newer-version');
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);

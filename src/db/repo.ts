@@ -110,7 +110,7 @@ const LASTING: readonly RecordTable[] = [
 
 /** Fields that make sense only together, so undo takes back both or neither. */
 const TOGETHER = [
-  ['bedId', 'region'], // measured from that bed
+  ['bedId', 'region', 'hostId'], // measured from that bed, and shared with that planting
   ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
   ['plan', 'pinned'],
   ['kind', 'butt'],
