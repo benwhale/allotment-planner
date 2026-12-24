@@ -23,7 +23,7 @@ export default {
   ],
   activeMonths: [1, 2, 3, 4, 5, 6, 7],
   prevention: [
-    'Use new seed compost, and scrub old pots and trays before you use them again.',
+    'Use new seed compost, and scrub old pots and trays before you use them again. Never sow in any that have had it.',
     'Sow thinly, and give seedlings light and moving air.',
     'Water trays from the tap rather than an open butt, and only when they need it.',
   ],

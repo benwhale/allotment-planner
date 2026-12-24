@@ -42,6 +42,7 @@ describe('when a crop can next be started', () => {
     const open = start(leek, '2027-03-20');
     expect(open.isOpen).toBe(true);
     expect(open.window.from <= '2027-03-20' && open.window.to >= '2027-03-20').toBe(true);
+    expect(open.bestUntil <= open.window.to).toBe(true);
 
     const over = start(leek, '2027-08-01');
     expect(over.isOpen).toBe(false);
@@ -64,6 +65,9 @@ describe('when a crop can next be started', () => {
     expect(words('2027-03-20', leek)).toBe('Sow indoors now, until early May');
     // With little time left, the day counts.
     expect(words('2027-04-28', leek)).toMatch(/^Sow indoors now, until \w{3} \d May$/);
+    // The best time ends in July, and there is still time for a crop a week later.
+    expect(words('2027-07-20', lettuce)).toBe('Sow outdoors now, until Sat 31 Jul');
+    expect(words('2027-08-02', lettuce)).toBe('Sow outdoors now, by Fri 6 Aug at the latest');
     expect(words('2027-06-01', garlic)).toMatch(/^Plant from /);
   });
 
@@ -72,7 +76,7 @@ describe('when a crop can next be started', () => {
     const [method] = leek.methods;
     if (!method) throw new Error('leek has no method');
     const words = (today: string) =>
-      startWords(leek, { method, window: { from, to }, isOpen: false }, today);
+      startWords(leek, { method, window: { from, to }, bestUntil: to, isOpen: false }, today);
     expect(words('2027-03-10')).toBe('Sow indoors from mid Feb 2028');
     expect(words('2027-06-10')).toBe('Sow indoors from mid Feb');
   });

@@ -78,7 +78,7 @@ export default {
     stageDays: [20, 35, 70, 30],
     rootDepthCm: 30,
     depletionP: 0.3,
-    criticalStages: ['until bulbs have swollen in midsummer'],
+    criticalStages: ['until the bulbs have swollen in midsummer'],
   },
   feed: 'moderate',
   manure: 'avoid-fresh',

@@ -23,7 +23,7 @@ export default {
   signs:
     'Brown patches spreading in from the leaf edges, with white fluff underneath in damp weather. Dark marks on stems and brown rot on tomatoes. A whole row can collapse in days.',
   whatToDo:
-    'Potatoes: cut the tops off at the ground, and lift the crop two weeks later, when the skins have set. Tomatoes: pick the fruit and cook it at once, because much of it will rot. Bin, burn or bury the plants deep, and never compost them.',
+    'Potatoes: cut the tops off at the ground, lift the crop two weeks later and eat it soon, because it may rot in store. Tomatoes: pick the fruit, cook what is sound at once and throw the rest away. Bin, burn or bury the plants deep, and never compost them.',
   soilPersistenceYears: 4,
   sources: [
     'https://www.rhs.org.uk/disease/potato-blight',

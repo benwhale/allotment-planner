@@ -49,7 +49,7 @@ export default {
     stageDays: [25, 30, 40, 15],
     rootDepthCm: 45,
     depletionP: 0.35,
-    criticalStages: ['tubers forming, just before flowering'],
+    criticalStages: ['just before flowering, as the tubers form'],
   },
   feed: 'heavy',
   manure: 'wants',
