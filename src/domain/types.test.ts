@@ -57,6 +57,26 @@ it('anything on the map can be locked in its place', () => {
   expect(problems(TreeSchema.safeParse(tree))).toEqual([]);
 });
 
+it('a water butt can say in which hour of the day its level was seen', () => {
+  const shape = { type: 'circle', cx: 0, cy: 0, r: 30 };
+  const seen = (butt: object) =>
+    problems(
+      StructureSchema.safeParse({
+        ...row,
+        plotId: 'p',
+        name: 'Butt',
+        shape,
+        z: 0,
+        kind: 'waterbutt',
+        butt: { capacityL: 200, levelL: 100, levelAt: '2026-06-15', ...butt },
+      }),
+    );
+  expect(seen({})).toEqual([]);
+  expect(seen({ levelHour: 0 })).toEqual([]);
+  expect(seen({ levelHour: 23 })).toEqual([]);
+  expect(seen({ levelHour: 24 })).toHaveLength(1);
+});
+
 describe('a seed packet', () => {
   const packet = { ...row, cropId: 'leek', varietyName: 'Madeup' };
 

@@ -84,7 +84,8 @@ export const SoilTypeSchema = z.enum([
 ]);
 export type SoilType = z.infer<typeof SoilTypeSchema>;
 
-export const SurfaceSchema = z.enum(['grass', 'woodchip', 'gravel', 'paving', 'soil']);
+/** 'fabric' is the woven sheet, usually black, that is laid over the ground against weeds. */
+export const SurfaceSchema = z.enum(['grass', 'woodchip', 'gravel', 'paving', 'soil', 'fabric']);
 export type Surface = z.infer<typeof SurfaceSchema>;
 
 export const CoverSchema = z.enum([
@@ -352,6 +353,11 @@ export const StructureSchema = stored({
       roofAreaM2: z.number().positive().optional(),
       levelL: z.number().nonnegative(),
       levelAt: ISODateSchema,
+      /**
+       * The hour at the plot in which the level was seen. Rain from that hour on is added to it.
+       * Without it, all the rain of that day is taken to be in it.
+       */
+      levelHour: z.number().int().min(0).max(23).optional(),
     })
     .optional(),
   needsConfirm: z.boolean().optional(),
