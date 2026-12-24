@@ -112,6 +112,33 @@ describe('backup', () => {
     );
   });
 
+  it('reads a backup from before pinned dates, and tells an older app that one with them is newer', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const { result: planting } = await repo.add('plantings', {
+      plotId: plot.id,
+      bedId: null,
+      cropId: 'leek',
+      methodId: 'indoor-sow',
+      layout: 'rows',
+      seasonYear: 2027,
+      plan: {
+        sowIndoors: { from: '2027-03-01', to: '2027-03-14' },
+        plantOut: { from: '2027-05-10', to: '2027-05-24' },
+      },
+      pinned: [{ stage: 'plantOut', sooner: 0 }],
+      actual: {},
+      seed: 1,
+    });
+    const backup = await exportBackup(db, 0);
+    expect(readBackup(JSON.stringify(backup)).rows.plantings).toEqual([planting]);
+    const before = migrations.slice(0, 1);
+    expect(problem(JSON.stringify(backup), before)).toBe('newer-version');
+    const { pinned: _, ...older } = planting;
+    const old = { ...backup, schemaVersion: 1, tables: { ...backup.tables, plantings: [older] } };
+    expect(readBackup(JSON.stringify(old)).rows.plantings).toEqual([older]);
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);
