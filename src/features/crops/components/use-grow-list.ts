@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import { saved } from '@/app/shell';
 import { usePlot } from '@/db';
 import { nextSeason } from '@/domain/grow-list';
+import { capital } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, titleOf } from '@/domain/schedule';
 import type { Crop, GrowItem, Variety } from '@/domain/types';
 import { type Library, usePlanLookup } from '../data';
 import type { InPlan } from '../model/in-plan';
 import { listedWords, namedAs } from '../model/want';
-import { capital, isMany } from '../model/words';
+import { isMany } from '../model/words';
 import { changeItem, listCrop, unlistCrops } from '../writes';
 
 export interface GrowList {

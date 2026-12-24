@@ -4,10 +4,10 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
-import type { PlotRecords } from '@/domain/grow-list/beds';
 import type { CustomCrop, CustomVariety, FrostDates, ISODate } from '@/domain/types';
+import { usePlanRows } from '@/services/plan';
 import { useFrostDates } from '@/services/weather';
-import { type InPlan, type PlanRows, planLookup } from './model/in-plan';
+import { type InPlan, planLookup } from './model/in-plan';
 
 /** Every crop, and what decides when each of them can be started. */
 export interface Library {
@@ -21,31 +21,6 @@ export function useLibrary(): Library | undefined {
   const catalogue = useCatalogue();
   const frost = useFrostDates(yearOf(today));
   return useMemo(() => catalogue && { catalogue, frost, today }, [catalogue, frost, today]);
-}
-
-/** What is on record about the beds, to say which of them suits a crop. */
-export function useRecords(catalogue: Catalogue): PlotRecords | undefined {
-  const layout = useLayout();
-  const plantings = useRows('plantings');
-  const harvests = useRows('harvests');
-  const amendments = useRows('amendments');
-  const problemLogs = useRows('problemLogs');
-  return useMemo(() => {
-    if (!layout || !plantings || !harvests || !amendments || !problemLogs) return undefined;
-    const { crop, variety } = catalogue;
-    return { ...layout, plantings, harvests, amendments, problemLogs, crop, variety };
-  }, [catalogue, layout, plantings, harvests, amendments, problemLogs]);
-}
-
-/** What is on the grow list and what is planted. */
-export function usePlanRows(): PlanRows | undefined {
-  const items = useRows('growItems');
-  const plantings = useRows('plantings');
-  const beds = useRows('beds');
-  return useMemo(
-    () => items && plantings && beds && { items, plantings, beds },
-    [items, plantings, beds],
-  );
 }
 
 /** What the plan has of any crop, for a season and those after it. */

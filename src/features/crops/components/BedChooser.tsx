@@ -1,18 +1,25 @@
-import { RotateCcw, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
-import { type BedChoice, bedsFor, type Suits, type Wanted } from '@/domain/grow-list/beds';
-import { cropNoun, firstStage, methodOf } from '@/domain/schedule';
+import {
+  type BedChoice,
+  bedsFor,
+  isSameSeries,
+  type Suits,
+  type Wanted,
+  wantedBy,
+} from '@/domain/grow-list/beds';
+import { groundWords } from '@/domain/grow-list/words';
+import { cropNoun } from '@/domain/schedule';
 import type { Crop, GrowItem, Planting, Variety } from '@/domain/types';
+import { usePlotRecords } from '@/services/plan';
+import { BedReasons } from '@/ui/BedReasons';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
 import { More } from '@/ui/More';
-import { Stamp } from '@/ui/Stamp';
-import { type Library, useRecords } from '../data';
-import { groundWords } from '../model/want';
+import type { Library } from '../data';
 import { pathToPlant } from '../paths';
 
 /**
@@ -40,9 +47,9 @@ export function BedChooser({
 }) {
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
-  const records = useRecords(catalogue);
+  const records = usePlotRecords(catalogue);
   const wanted = useMemo((): Wanted => {
-    const wish = moving ? plannedAs(moving, crop) : item;
+    const wish = moving ? wantedBy(moving, crop) : item;
     if (!wish) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
     const { start, methodId, seasonYear, varietyId } = wish;
     return {
@@ -122,18 +129,6 @@ export function BedChooser({
   );
 }
 
-/** What a planned planting asks for, in the words of the grow list. */
-function plannedAs(
-  { plan, methodId, seasonYear, varietyId }: Planting,
-  crop: Crop,
-): Pick<GrowItem, 'start' | 'methodId' | 'seasonYear' | 'varietyId'> {
-  return { start: plan[firstStage(methodOf(crop, methodId))], methodId, seasonYear, varietyId };
-}
-
-const isSameSeries = (a: Planting, b: Planting) =>
-  a.id === b.id ||
-  (a.successionGroupId !== undefined && a.successionGroupId === b.successionGroupId);
-
 function Group({ title, children }: { title: string; children: ReactNode[] }) {
   if (children.length === 0) return null;
   return (
@@ -147,27 +142,7 @@ function Group({ title, children }: { title: string; children: ReactNode[] }) {
 }
 
 function BedRow({ choice, onSelect }: { choice: BedChoice; onSelect: () => void }) {
-  const { bed, roomWords, goodWords, warnings } = choice;
   return (
-    <ListRow
-      title={bed.name}
-      detail={
-        <>
-          {[roomWords, ...goodWords].filter(Boolean).join(' ')}
-          {warnings.map(({ id, level, title, detail }) => (
-            <span key={id} className="mt-1 block">
-              <Stamp
-                tone={level === 'avoid' ? 'today' : 'soon'}
-                icon={id === 'rotation' ? RotateCcw : TriangleAlert}
-                detail={detail}
-              >
-                {title}.
-              </Stamp>
-            </span>
-          ))}
-        </>
-      }
-      onSelect={onSelect}
-    />
+    <ListRow title={choice.bed.name} detail={<BedReasons choice={choice} />} onSelect={onSelect} />
   );
 }

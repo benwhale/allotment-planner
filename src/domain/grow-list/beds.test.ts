@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { nextPlan, referenceFrost } from '@/domain/schedule';
+import { firstStage, nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { type BedChoice, bedsFor, type PlotRecords } from './beds';
+import { type BedChoice, bedsFor, isSameSeries, type PlotRecords, wantedBy } from './beds';
 
 const frost = referenceFrost(2027);
 const today = '2027-02-20';
@@ -81,6 +81,32 @@ const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
   heightCm: 300,
   evergreen: false,
   ...over,
+});
+
+describe('a plan that goes to another bed', () => {
+  it('asks for the time and the way of growing that it has', () => {
+    const row = planting('leek', 'bed-1', 2027, { varietyId: 'musselburgh' });
+    const method = crop('leek').methods[0] as Crop['methods'][number];
+    const start = row.plan[firstStage(method)];
+    expect(start).toBeDefined();
+    expect(wantedBy(row, crop('leek'))).toEqual({
+      start,
+      methodId: method.id,
+      seasonYear: 2027,
+      varietyId: 'musselburgh',
+    });
+  });
+
+  it('takes its repeat sowings along, and nothing else', () => {
+    const lone = planting('radish', 'bed-1', 2027);
+    const [first, second] = [0, 1].map((n) =>
+      planting('radish', 'bed-1', 2027, { successionGroupId: 'group', successionIndex: n }),
+    ) as [Planting, Planting];
+    expect(isSameSeries(first, second)).toBe(true);
+    expect(isSameSeries(lone, lone)).toBe(true);
+    expect(isSameSeries(lone, first)).toBe(false);
+    expect(isSameSeries(lone, planting('radish', 'bed-1', 2027))).toBe(false);
+  });
 });
 
 describe('the beds for a crop', () => {

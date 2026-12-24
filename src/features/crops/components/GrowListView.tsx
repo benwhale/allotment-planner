@@ -1,19 +1,19 @@
 import { ClipboardList } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
+import { CropTile } from '@/art';
+import { type Planted, seasonList, seasonsOf, type Wish } from '@/domain/grow-list/season';
+import { amountWords, placedWords, varietyNameOf } from '@/domain/grow-list/words';
 import { seasonAfter } from '@/domain/rotation';
 import { titleOf } from '@/domain/schedule';
+import { usePlanRows } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { type Library, useLibrary, usePlanRows } from '../data';
-import { placedWords, varietyNameOf } from '../model/in-plan';
-import { type Planted, seasonList, seasonsOf, type Wish } from '../model/season-list';
-import { amountWords } from '../model/want';
+import { type Library, useLibrary } from '../data';
 import { CROPS, pathToCrop, pathToPlanting } from '../paths';
 import { CautionStamp } from './CautionStamp';
-import { CropTile } from './CropTile';
 import { useKept } from './use-kept';
 
 /** The season's list, as a view of Plan: what has no bed yet, and what is in one. */

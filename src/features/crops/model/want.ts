@@ -1,21 +1,9 @@
 /** What the owner says about a crop on the grow list: when, how, which variety and how much. */
 import { monthOf } from '@/domain/dates';
-import { nextSeason, type Outlook, outlookFor, shareWords } from '@/domain/grow-list';
-import { formatAbout, formatDay, monthName } from '@/domain/reasons';
-import {
-  type CropChoice,
-  harvestWords,
-  isPerennial,
-  isWholeMonth,
-  monthAhead,
-  offSeason,
-  offSeasonWords,
-  stageWords,
-  withYear,
-} from '@/domain/schedule';
-import { isForBeds } from '@/domain/spacing';
-import type { Crop, CropMethod, FrostDates, GrowItem, ISODate } from '@/domain/types';
-import { capital, everyWords, small } from './words';
+import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
+import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
+import { type CropChoice, isWholeMonth, monthAhead } from '@/domain/schedule';
+import type { Crop, CropMethod, GrowItem, ISODate } from '@/domain/types';
 
 export type When = 'best' | 'month' | 'day';
 export type Amount = NonNullable<GrowItem['amount']>;
@@ -43,10 +31,6 @@ export type Item = Pick<
   'seasonYear' | 'start' | 'methodId' | 'varietyId' | 'varietyName' | 'amount' | 'succession'
 >;
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
-export interface Now {
-  frost: FrostDates;
-  today: ISODate;
-}
 
 /** The form as it opens, with what the list knows. */
 export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Draft {
@@ -61,11 +45,6 @@ export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Dr
     amount: amount ?? 'some',
     succession: succession ?? false,
   };
-}
-
-export interface Caution {
-  title: string;
-  detail: string;
 }
 
 export interface Answer {
@@ -125,75 +104,6 @@ export const namedAs = (item: Item, { crop, variety }: Growing, { frost, today }
   varietyName: variety?.name,
   seasonYear: outlookFor({ crop, variety }, item, frost, today).seasonYear,
 });
-
-/** A time that somebody asked for can be well outside the season for the crop. */
-function seasonCaution(
-  growing: Growing,
-  methodId: CropMethod['id'] | undefined,
-  { method, start }: Outlook,
-  { frost, today }: Now,
-): Caution | null {
-  const off = offSeason({ ...growing, method: methodId && method }, start, frost);
-  return off && offSeasonWords(off, growing.crop, today);
-}
-
-/** What the list says about a crop on it. */
-export interface Said {
-  outlook: Outlook;
-  caution: Caution | null;
-}
-
-export function saidOf(item: Item, growing: Growing, { frost, today }: Now): Said {
-  const { start, methodId, seasonYear } = item;
-  const outlook = outlookFor(growing, item, frost, today);
-  if (outlook.seasonYear > seasonYear) {
-    const detail = 'These are the next good dates.';
-    return { outlook, caution: { title: `Too late for ${seasonYear}`, detail } };
-  }
-  if (start && outlook.isPast) {
-    const when = isWholeMonth(start) ? monthName(start.from) : formatDay(start.from);
-    return {
-      outlook,
-      caution: { title: `${when} has gone by`, detail: 'This is the next chance.' },
-    };
-  }
-  const caution = start ? seasonCaution(growing, methodId, outlook, { frost, today }) : null;
-  return { outlook, caution };
-}
-
-// ── In words ─────────────────────────────────────────────────────────────────
-
-/** 'Sow indoors in March, and lift from about mid Nov.' */
-export function whenWords(crop: Crop, { words, method, plan }: Outlook, today: ISODate): string {
-  const end = plan.firstHarvest ?? plan.clear;
-  if (!end) return `${words}.`;
-  const from = `about ${withYear(formatAbout(end.from), end.from, today)}`;
-  // What comes back every year is not picked in its first.
-  if (isPerennial(crop)) return `${words}. The first crop is in ${from}.`;
-  const job = plan.firstHarvest ? harvestWords(crop).verb : stageWords('clear', crop, method).todo;
-  return `${words}, and ${small(job)} from ${from}.`;
-}
-
-/** 'In the ground from about early Jun to late Nov.' */
-export function groundWords(crop: Crop, { plan }: Outlook, today: ISODate): string {
-  const start = plan.plantOut ?? plan.sowDirect;
-  if (!start) return '';
-  const from = withYear(formatAbout(start.from), start.from, today);
-  const end = (plan.clear ?? plan.lastHarvest)?.to;
-  if (isPerennial(crop) || !end) return `In the ground from about ${from}, for years.`;
-  return `In the ground from about ${from} to ${withYear(formatAbout(end), end, today)}.`;
-}
-
-/** 'About half a bed.' or 'About a quarter of a bed at a time, every 2 weeks.' */
-export function amountWords(
-  crop: Crop,
-  { amount, succession }: Pick<GrowItem, 'amount' | 'succession'>,
-): string {
-  if (!isForBeds(crop)) return '';
-  const share = capital(shareWords(crop, amount));
-  const every = succession && crop.succession;
-  return every ? `${share} at a time, ${everyWords(every.intervalDays)}.` : `${share}.`;
-}
 
 /** 'Leeks are on your grow list for 2027' */
 export const listedWords = (label: string, isMany: boolean, seasonYear: number): string =>
