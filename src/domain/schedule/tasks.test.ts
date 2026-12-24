@@ -14,6 +14,7 @@ import {
   leek,
   lettuce,
   parsnip,
+  phacelia,
   rhubarb,
   runnerBean,
   strawberry,
@@ -71,6 +72,20 @@ describe('jobs for a planting', () => {
     const out = tasks.find((t) => t.kind === 'plant-out');
     expect(out?.window.from).toBe('2027-06-08');
     expect(out?.reasons).toContainEqual({ kind: 'drift', days: 10, plantingId: 'p1' });
+  });
+
+  it('calls a job early only when it comes before the days planned for it', () => {
+    const [method] = phacelia.methods as [CropMethod];
+    const plan = nextPlan({ crop: phacelia, method }, frost, '2027-03-01');
+    const driftOf = (sowDirect: string) => {
+      const planting = aPlanting(phacelia, { plan, actual: { sowDirect } });
+      const tasks = tasksForPlanting(planting, { crop: phacelia, frost, today: sowDirect });
+      const dig = tasks.find((t) => t.kind === 'clear');
+      return dig?.reasons.filter((r) => r.kind === 'drift');
+    };
+    const { from = '', to = '' } = plan.sowDirect ?? {};
+    expect([from, to].map(driftOf)).toEqual([[], []]);
+    expect(driftOf(addDays(from, -10))).toEqual([{ kind: 'drift', days: -10, plantingId: 'p1' }]);
   });
 
   it('has nothing to say about a crop that is over, failed or never happened', () => {

@@ -568,6 +568,22 @@ export type Problem = z.infer<typeof ProblemSchema>;
 
 // ── 4.2 Growing ──────────────────────────────────────────────────────────────
 
+/**
+ * A date in a plan that stays as it was set, because the user chose it or because it waits for a
+ * bed. What it comes to is up to `schedule.expectationOf`.
+ */
+export const PinSchema = z.strictObject({
+  /** Pricking out and hardening off have no date of their own: they follow the other stages. */
+  stage: StageKeySchema.exclude(['prickOut', 'hardenOff']),
+  /** Days by which the date is sooner than the crop would be ready. It keeps this lead. */
+  sooner: z.int().nonnegative(),
+  /** For planting out: the days of hardening off to make do with, once that had begun. */
+  hardenDays: z.int().nonnegative().optional(),
+  /** The first day for starting the crop then. A pin for another season's start does not count. */
+  start: ISODateSchema.optional(),
+});
+export type Pin = z.infer<typeof PinSchema>;
+
 export const PlantingSchema = stored({
   plotId: Id,
   bedId: Id.nullable(), // null = planned but unplaced, or in pots at home
@@ -591,6 +607,7 @@ export const PlantingSchema = stored({
   successionGroupId: Id.optional(),
   successionIndex: z.int().nonnegative().optional(),
   plan: z.partialRecord(StageKeySchema, z.strictObject({ from: ISODateSchema, to: ISODateSchema })),
+  pinned: z.array(PinSchema).optional(), // the dates in plan that stay as set, in the order set
   actual: z.partialRecord(StageKeySchema, ISODateSchema),
   failed: z.boolean().optional(), // status is derived: schedule.statusOf(planting, today)
   seed: z.int(), // for stable glyph variation

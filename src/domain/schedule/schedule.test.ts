@@ -844,6 +844,32 @@ describe('changing dates', () => {
     }
   });
 
+  it('tells plants that go out young from plants that were not hardened off for long', () => {
+    const planned = aPlanting(tomato);
+    const start = planned.plan.sowIndoors?.from;
+    const wanted = { from: '2027-05-23', to: '2027-05-30' };
+    // Eight weeks old by then, but put outside only three days before.
+    const actual = { sowIndoors: '2027-03-25', hardenOff: '2027-05-20' };
+    const cut = editWindow({ ...planned, actual }, 'plantOut', wanted, {
+      ...ctx,
+      today: '2027-05-21',
+    });
+    expect(cut.pinned).toEqual([{ stage: 'plantOut', sooner: 0, hardenDays: 3, start }]);
+    // Sown three weeks later, they would be five weeks old, with all their time to harden off.
+    const young = { ...planned, actual: { sowIndoors: '2027-04-15' } };
+    const now = { ...ctx, today: '2027-04-15' };
+    expect(editWindow(young, 'plantOut', wanted, now).pinned).toEqual([
+      { stage: 'plantOut', sooner: 18, start },
+    ]);
+  });
+
+  it('has no plants out before they are sown, whatever day is asked for', () => {
+    const planned = aPlanting(tomato);
+    const { from } = planned.plan.sowIndoors as DateWindow;
+    const moved = editWindow(planned, 'plantOut', day(addDays(from, -5)), early);
+    expect(reflow({ ...planned, ...moved }, early).plantOut?.from).toBe(from);
+  });
+
   it('has the picking done by the day that the user wants the bed cleared', () => {
     const planting = aPlanting(parsnip, { plan: nextPlan(choice(parsnip), frost, '2027-01-01') });
     const now = { crop: parsnip, frost, today: '2027-01-05' };

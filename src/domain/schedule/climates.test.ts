@@ -362,7 +362,13 @@ describe.each(ways)('$name', ({ choice, climate }) => {
         }
         const late = addDays(start.to, 12);
         const moved = daysBetween(readyOnDay(start.to), readyOnDay(late));
-        expect(expectationOf(onDay(late), at(late)).driftDays).toBe(moved);
+        const { driftDays, stages } = expectationOf(onDay(late), at(late));
+        expect(driftDays).toBe(moved);
+        // Planting out on the day that it is due makes it no later, and no sooner.
+        const out = stages.find((s) => s.stage === 'plantOut' && s.state !== 'done')?.due.from;
+        if (!out) continue;
+        const planted = { ...onDay(late), actual: { [root]: late, plantOut: out } };
+        expect(expectationOf(planted, at(out)).driftDays).toBe(moved);
       }
     }
   });

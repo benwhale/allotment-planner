@@ -194,6 +194,7 @@ interface Planting extends SyncMeta {
   seasonYear: number;                         // the harvest year it belongs to for rotation
   successionGroupId?: string; successionIndex?: number;
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
+  pinned?: Pin[];                             // the dates in plan that stay as they were set, in the order set (§5.5)
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
   failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
   seed: number;                               // for stable glyph variation
@@ -202,6 +203,11 @@ interface Planting extends SyncMeta {
 }
 type StageKey = 'sowIndoors' | 'prickOut' | 'hardenOff' | 'plantOut' | 'sowDirect'
               | 'firstHarvest' | 'lastHarvest' | 'clear';
+interface Pin {
+  stage: Exclude<StageKey, 'prickOut' | 'hardenOff'>;   // those two follow the others
+  sooner: number; hardenDays?: number;        // days sooner than the crop would be ready; days of hardening off to make do with
+  start?: ISODate;                            // the first day for starting the crop when it was set
+}
 
 interface CustomCrop extends SyncMeta { crop: Crop }        // user-defined, same shape as built-in
 interface CustomVariety extends SyncMeta { cropId: string; variety: Variety }
@@ -445,7 +451,7 @@ A *choice* is `{ crop, variety?, method }`, and a `Plan` is `Planting['plan']`: 
 - `expectationOf(planting, ctx)` gives each stage's state (`done`, `skipped`, `next`, `later`), when it is `due` (the plan, moved by what happened before it) and when it is `expected` (never in the past for a start still to do), and `driftDays`, the days by which late starts put the first harvest back. Each start is compared with the nearest day that was planned for it, so there is no drift while its window is still open, and none that does not move a harvest the user chose. `reflow` returns just the expected windows.
 - `asPlanned(planting, ctx)` gives the dates as long as nothing is late, by the frost dates and crop data of today. Measure lateness against these and not against `plan`, which also keeps dates that do not hold at the moment.
 - **Planting out follows the age of the plants.** Once a sowing is logged, they are due out on the planned day or when they reach the usual age, whichever is later. A late sowing that would have waited for the frost anyway costs nothing. An early one does not bring planting out forward, because the plan may be waiting for the frost to pass or for the bed to come free. Starting to harden off late puts planting out back, so that plants still get their full time, also when the user wanted them out sooner. Only a day that the user chooses once it has begun cuts it short (`hardenDays`).
-- **Whose date is it?** The first stage is the plan itself. Every other stage is where the engine puts it, given that start and the frost dates and crop data of today, and narrows as dates become known. The exceptions are *pinned*: a date that the user set, and planting out in a plan from `planForGap`, which goes by the ground and not by the plants. `pinned` lists them as `{ stage, sooner, hardenDays?, start? }`, in the order in which they were set. (`Planting.pinned` joins the contract in its own small PR, before any screen moves dates.) Pricking out and hardening off have no date of their own (`isMovable`), because they follow the sowing and planting out.
+- **Whose date is it?** The first stage is the plan itself. Every other stage is where the engine puts it, given that start and the frost dates and crop data of today, and narrows as dates become known. The exceptions are *pinned*: a date that the user set, and planting out in a plan from `planForGap`, which goes by the ground and not by the plants. `Planting.pinned` lists them as `{ stage, sooner, hardenDays?, start? }`, in the order in which they were set. Pricking out and hardening off have no date of their own (`isMovable`), because they follow the sowing and planting out.
 - **A pinned date is never overwritten.** `plan` keeps it as it was set, whatever is moved or logged after that. So a slip and its correction change nothing, and moving a sowing by a week four times comes to the same as moving it by four weeks, or doing it on that day. What the date comes to is worked out each time, so read dates from `expectationOf` and not from `plan`:
   - Planting out and the first harvest stay where the user put them until the plants cannot be ready by then. Then they go back to the first day on which they can. If the user chose a day sooner than that to begin with, they keep that lead (`sooner`, in days, measured by what had been logged when they chose it). A sowing late in its own window counts too: what is sown on the last day planned is ready that much later than what is sown on the first.
   - The last harvest and the clearing stay put, and what comes before them is over by then. That goes for a clearing before the crop is ready as well, because people do clear a bed early, so a screen should say so when such a day is chosen.
