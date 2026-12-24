@@ -7,17 +7,20 @@ const places = new Map<string, number>();
 /** Long enough for a list to be read from the database. */
 const WAIT_MS = 2000;
 
-/** Goes down the page, waiting for it to be long enough. Stops when the user starts to scroll. */
+/**
+ * Goes down the page and holds that place while the page is being read, because what grows above it
+ * would push it away. Stops when the user starts to scroll.
+ */
 function scrollBackTo(y: number): () => void {
-  const isThere = () => {
+  const goThere = () => {
     window.scrollTo(0, y); // newer browsers return a promise here, which must not reach React
-    return window.scrollY >= y - 1;
   };
-  if (isThere()) return () => {};
+  goThere();
+  if (y === 0) return () => {};
 
-  const page = new ResizeObserver(() => isThere() && stop());
+  const page = new ResizeObserver(goThere);
   const timer = setTimeout(stop, WAIT_MS);
-  const takeOver = ['wheel', 'touchstart', 'keydown'] as const;
+  const takeOver = ['wheel', 'pointerdown', 'keydown'] as const;
   function stop() {
     page.disconnect();
     clearTimeout(timer);

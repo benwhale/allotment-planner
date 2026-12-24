@@ -98,6 +98,29 @@ describe('climateStats', () => {
   });
 });
 
+describe('frostRanges', () => {
+  const some = stats({
+    lastFrostDoy: [120, null, 90, 100],
+    firstFrostDoy: [null, 330, null, 320],
+  });
+
+  it('lists the date of each year that had a frost, earliest first', () => {
+    const ranges = frostRanges(some, 'average', 2027);
+    expect(ranges?.years).toBe(4);
+    expect(ranges?.last.dates).toEqual(['2027-03-31', '2027-04-10', '2027-04-30']);
+    expect(ranges?.first.dates).toEqual(['2027-11-16', '2027-11-26']);
+  });
+
+  it('moves the date of every year for the microclimate', () => {
+    const hollow = frostRanges(some, 'frost-pocket', 2027);
+    expect(hollow?.last.dates).toEqual(['2027-04-12', '2027-04-22', '2027-05-12']);
+    expect(hollow?.first.dates).toEqual(['2027-11-04', '2027-11-14']);
+    const town = frostRanges(some, 'sheltered', 2027);
+    expect(town?.last.dates).toEqual(['2027-03-25', '2027-04-04', '2027-04-24']);
+    expect(town?.first.dates).toEqual(['2027-11-22', '2027-12-02']);
+  });
+});
+
 describe('frostDates', () => {
   it('uses the median and the nine-years-in-ten dates', () => {
     expect(frostDates(thirtyYears, undefined, 2027)).toEqual({

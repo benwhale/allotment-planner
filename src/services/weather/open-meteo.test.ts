@@ -67,7 +67,7 @@ describe('a recorded forecast', () => {
       key: '1.23,2.35:2026-12-23',
       date: '2026-12-23',
       kind: 'forecast',
-      rainMm: 0.8,
+      rainMm: 0.7,
       et0Mm: 0.81,
       tMinC: 5.9,
       tMaxC: 12,
@@ -82,6 +82,14 @@ describe('a recorded forecast', () => {
       night: { minC: 5.9, cloudPct: expect.any(Number), windKmh: expect.any(Number) },
       fetchedAt: 1000,
     });
+  });
+
+  it('counts the rain of a day from midnight to midnight', () => {
+    // The source adds up 23:00 to 23:00, so it gives the last 0.1 of the 22nd to the 23rd.
+    const { time, precipitation_sum: given } = forecast.daily;
+    const start = Date.UTC(2026, 11, 22) / 1000;
+    expect(given.slice(time.indexOf(start)).slice(0, 2)).toEqual([0, 0.8]);
+    expect([day('2026-12-22')?.rainMm, day('2026-12-23')?.rainMm]).toEqual([0.1, 0.7]);
   });
 
   it('has hourly rain for past days, today and the next two days', () => {
@@ -111,7 +119,7 @@ describe('a recorded forecast', () => {
   });
 });
 
-describe('a recorded day when the clocks go back', () => {
+describe('days when the clocks change', () => {
   const days = parseForecast(clocksGoBack, place, { today: '2026-10-24', fetchedAt: 1 });
 
   it('reads hours in local time on both sides of the change', () => {
@@ -144,6 +152,30 @@ describe('a recorded day when the clocks go back', () => {
       { today: '2027-10-30', fetchedAt: 1 },
     );
     expect(sunday).toMatchObject({ date: '2027-10-31', night: { minC: -1 }, humidHours90: 1 });
+  });
+
+  it('counts the 23 hours of the day when they go forward as a whole day', () => {
+    // 28 March 2027 runs from 00:00 to 23:00 UTC, without an hour from one to two o'clock.
+    const start = Date.UTC(2027, 2, 28) / 1000;
+    const time = Array.from({ length: 24 }, (_, h) => start + h * 3600);
+    const [sunday] = parseForecast(
+      {
+        utc_offset_seconds: 0,
+        daily: {
+          time: [start],
+          temperature_2m_min: [3],
+          temperature_2m_max: [9],
+          precipitation_sum: [9.9],
+          et0_fao_evapotranspiration: [1],
+        },
+        // The first of these fell on the evening of the 27th.
+        hourly: { time, precipitation: time.map(() => 0.2) },
+      },
+      place,
+      { today: '2027-03-28', fetchedAt: 1 },
+    );
+    expect(sunday?.rainMm).toBe(4.6);
+    expect(sunday?.rainByHourMm?.slice(0, 3)).toEqual([0.2, 0, 0.2]);
   });
 });
 
