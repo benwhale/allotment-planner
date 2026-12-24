@@ -77,18 +77,41 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
+  it('follows the phone again once it has been turned all the way round', () => {
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    for (let i = 0; i < 4; i++) act(turnMap);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+    // Held this way, north up is how it lies by itself.
+    act(turnMap);
+    turnOnScreen(390, 650);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(90);
+    for (let i = 0; i < 3; i++) act(turnMap);
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+  });
+
   it('works where storage is blocked', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked');
-    });
+    for (const change of ['setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, change).mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    }
     turnOnScreen(390, 650);
     renderHook(useTurnThatFits);
     expect(store().turn).toBe(90);
     act(turnMap);
     expect(store().turn).toBe(180);
+    for (let i = 0; i < 3; i++) act(turnMap);
+    expect(store().turn).toBe(90);
     vi.restoreAllMocks();
   });
 });

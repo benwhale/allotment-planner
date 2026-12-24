@@ -3,7 +3,15 @@ import type { SheetProps } from '@/app/extensions';
 import { useExtensions, useSheet } from '@/app/shell';
 import { useLayout, useSetting } from '@/db';
 import { rootZones } from '@/domain/influences';
-import { cased, grow, RootsKey, type Scene, type SceneNode, useMapStore } from '@/map';
+import {
+  cased,
+  grow,
+  RootsKey,
+  type Scene,
+  type SceneNode,
+  shownLayerId,
+  useMapStore,
+} from '@/map';
 import { List, ListRow } from '@/ui/Card';
 import { formatLength } from '@/ui/format';
 import { drinkersAt } from './roots';
@@ -14,7 +22,7 @@ import { drinkersAt } from './roots';
  */
 export function useRootLines({ layout }: Scene): readonly SceneNode[] {
   const selection = useMapStore((s) => s.selection);
-  const layerId = useMapStore((s) => s.layerId);
+  const layerId = useMapStore(shownLayerId);
   const showsAll = useExtensions('mapLayers').some((l) => l.id === layerId && l.showsRoots);
   return useMemo(() => {
     const drinking =

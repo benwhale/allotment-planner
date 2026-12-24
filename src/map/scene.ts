@@ -17,7 +17,7 @@ import type { Area, Bed, ISODate, Plot, Shape, Structure, Surface, Tree } from '
 import { waterWords } from '../ui/Water';
 import { isDeepEqual } from './equal';
 import { canopyOf, isWalkIn } from './hit-test';
-import { grow } from './outline';
+import { grow, shapePath } from './outline';
 import {
   type Band,
   type BedLook,
@@ -153,6 +153,8 @@ export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   type: 'shape',
   shape: soilOf(bed),
   fill,
+  // Without boards, the edge of the soil is the edge of the bed.
+  ...(boardsOf(bed) === 0 && { keyLine: true }),
 });
 
 function bedNodes(bed: Bed, look: BedLook, isEmpty: boolean): SceneNode[] {
@@ -173,7 +175,7 @@ function bedNodes(bed: Bed, look: BedLook, isEmpty: boolean): SceneNode[] {
           } satisfies SceneNode,
           soil,
         ]
-      : [{ ...soil, keyLine: true } as SceneNode]),
+      : [soil]),
     // Not yet real is dashed, and so is the space that is still free.
     ...(isEmpty
       ? [
@@ -201,26 +203,42 @@ function bedNodes(bed: Bed, look: BedLook, isEmpty: boolean): SceneNode[] {
   ];
 }
 
+/** How thick the wall of a greenhouse, a tunnel or a cage is drawn. */
+const WALL_CM = 10;
+
 function structureNodes(structure: Structure): SceneNode[] {
   const key = `structure:${structure.id}`;
-  const body: SceneNode = {
-    key,
-    band: 'structures',
-    type: 'shape',
-    shape: structure.shape,
-    fill: structure.kind === 'waterbutt' ? 'var(--art-water)' : 'var(--map-timber)',
-    keyLine: true,
-  };
+  const { shape } = structure;
+  const look = { key, band: 'structures', keyLine: true } as const;
+  const body: SceneNode[] = isWalkIn(structure)
+    ? [
+        // Its wall alone, as a plan has it. The beds inside keep the colours that tell their state.
+        {
+          ...look,
+          type: 'path',
+          d: shapePath(shape) + shapePath(grow(shape, -WALL_CM)),
+          fill: 'var(--map-plate)',
+          className: 'map-wall',
+        },
+      ]
+    : [
+        shadowOf(key, shape, 'structures'),
+        {
+          ...look,
+          type: 'shape',
+          shape,
+          fill: structure.kind === 'waterbutt' ? 'var(--art-water)' : 'var(--map-timber)',
+        },
+      ];
   return [
-    ...(isWalkIn(structure)
-      ? [{ ...body, fill: 'var(--map-plate)', opacity: 0.25 }]
-      : [shadowOf(key, structure.shape, 'structures'), body]),
+    ...body,
     {
       key: `${key}:label`,
       band: 'labels',
       type: 'label',
       text: structure.name,
-      within: structure.shape,
+      within: shape,
+      edgeCm: isWalkIn(structure) ? WALL_CM : 0,
     },
   ];
 }

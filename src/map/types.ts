@@ -286,7 +286,7 @@ export interface MapState {
   /** Beds never move in 'view'. */
   mode: 'view' | 'edit';
   selection: MapTarget | null;
-  /** The chosen layer chip; null = Natural. */
+  /** The chosen layer chip; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
   /** The tool a feature has switched on, for tools that test it in `isActive`. */
   toolId: string | null;

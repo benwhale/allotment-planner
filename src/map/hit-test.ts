@@ -9,7 +9,7 @@ export const isBackground = (area: Area): boolean =>
 
 const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
 
-/** Beds may stand inside these, so they are see-through and lie under the beds for a finger. */
+/** Beds may stand inside these: only the wall is drawn, and a finger finds the beds first. */
 export const isWalkIn = (structure: Structure): boolean => walkIn.includes(structure.kind);
 
 /** What a tap may select in a mode. */

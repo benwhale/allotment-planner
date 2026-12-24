@@ -51,6 +51,11 @@
     vector-effect: non-scaling-stroke;
   }
 
+  /* An outline inside another one, with a hole in it. */
+  .map-wall {
+    fill-rule: evenodd;
+  }
+
   /* The room that each plant will need, before it is there. */
   .map-planned {
     fill: none;

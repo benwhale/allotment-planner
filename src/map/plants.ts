@@ -213,8 +213,11 @@ const isShade = ({ fill, stroke }: Layer) => (fill ?? stroke) === 'shadow';
  */
 function compile(look: PlantLook, turnDeg: number, choose: (n: number) => number): PlantPaths {
   const { glyph, stage, spreadCm, seed, colour, positions } = look;
-  const arts = Array.from({ length: GLYPH_VARIANTS }, (_, v) => {
-    const drawing = drawGlyph(glyph, stage, spreadCm, variantSeed(seed, v), colour);
+  const variantOf = (n: number) => Math.floor(choose(n * 2 + 1) * GLYPH_VARIANTS);
+  // Most plantings have only a few plants, so a drawing is made and written when a plant needs it.
+  const variants = [...new Set(positions.map((_, n) => variantOf(n)))];
+  const arts = variants.map((variant) => {
+    const drawing = drawGlyph(glyph, stage, spreadCm, variantSeed(seed, variant), colour);
     const { ground, standing } = splitArt(drawing);
     const only = (keep: (layer: Layer) => boolean): Art => ({
       ...ground,
@@ -222,9 +225,16 @@ function compile(look: PlantLook, turnDeg: number, choose: (n: number) => number
     });
     return { earth: only((layer) => !isShade(layer)), shade: only(isShade), standing };
   });
-  /** Each layer of each variant in each size, ready to be put down. */
-  const written = (part: Part) =>
-    arts.map((a) => SIZES.map((size) => a[part].layers.map(({ d }) => relativePath(d, size))));
+  const known = new Map<string, string[]>();
+  /** The layers of a drawing in one of the sizes, ready to be put down. */
+  const written = (part: Part, art: number, size: number): string[] => {
+    const key = `${part} ${art} ${size}`;
+    const layers =
+      known.get(key) ??
+      (arts[art]?.[part].layers ?? []).map(({ d }) => relativePath(d, SIZES[size]));
+    known.set(key, layers);
+    return layers;
+  };
 
   const plants = positions.map((p, n) => {
     const { x, y } = rotatePoint(p, { x: 0, y: 0 }, turnDeg);
@@ -232,18 +242,17 @@ function compile(look: PlantLook, turnDeg: number, choose: (n: number) => number
       x: (x / spreadCm) * 100,
       y: (y / spreadCm) * 100,
       size: Math.floor(choose(n * 2) * SIZES.length),
-      variant: Math.floor(choose(n * 2 + 1) * GLYPH_VARIANTS),
+      art: variants.indexOf(variantOf(n)),
     };
   });
 
   const paint = (part: Part, which: readonly number[]): PathAttrs[] => {
     const { slots, places } = shareSlots(arts.map((a) => a[part]));
-    const drawings = written(part);
     for (const n of which) {
-      const plant = plants[n] as (typeof plants)[number];
-      const from = `M${write([plant.x, plant.y])}`;
-      drawings[plant.variant]?.[plant.size]?.forEach((d, i) => {
-        places[plant.variant]?.[i]?.parts.push(from + d);
+      const { x, y, size, art } = plants[n] as (typeof plants)[number];
+      const from = `M${write([x, y])}`;
+      written(part, art, size).forEach((d, i) => {
+        places[art]?.[i]?.parts.push(from + d);
       });
     }
     return pathsOf(slots);

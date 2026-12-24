@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { sheet, sheetAtRest, showExamples } from './helpers';
+import { mapAtRest, sheet, sheetAtRest, showExamples } from './helpers';
 
 // How the map moves is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
@@ -105,6 +105,26 @@ test('at rest, nothing on the plot is hidden behind the controls', async ({ page
       );
       expect(hidden).toEqual([]);
     }
+  }
+});
+
+test('the controls stay on the map when the sheet leaves little of it', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 }); // a small phone, held sideways
+  await page.goto('./#/dev/gallery');
+  await showExamples(page); // brings the layer strip, which takes some of the height
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  await sheetAtRest(page);
+  const map = await boxOf(page.getByRole('group', { name: /^Map of/ }));
+  const { y: sheetTop } = await boxOf(sheet(page));
+  const controls = page
+    .getByRole('img', { name: /^Scale bar/ })
+    .or(page.getByRole('button', { name: /^(Turn the map|Zoom|Show the whole plot)/ }));
+  await expect(controls).toHaveCount(5);
+  for (const control of await controls.all()) {
+    const c = await settled(control);
+    expect(c.y).toBeGreaterThanOrEqual(map.y);
+    expect(c.y + c.height).toBeLessThanOrEqual(sheetTop);
   }
 });
 
@@ -265,7 +285,7 @@ const range = (length: number) => Array.from({ length }, (_, i) => i + 1);
 test('moving the busiest map redraws nothing until it comes to rest', async ({ page }) => {
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
-  await page.waitForTimeout(500);
+  await mapAtRest(page);
   // One finger for the first half, then a second one joins for a pinch.
   const found = await drive(
     page,
@@ -284,8 +304,9 @@ test('a long pinch paints ahead of itself, so that it seldom has to', async ({ p
   await page.goto('./#/dev/stress');
   await expect(page.locator('.map-target')).toHaveCount(66);
   await page.locator('.map-surface').focus();
+  const whole = await mapAtRest(page);
   for (let i = 0; i < 4; i++) await page.keyboard.press('+');
-  await page.waitForTimeout(500);
+  await mapAtRest(page, whole * 1.4 ** 4);
   // Out to three eighths of the scale, which runs past the painted edges at once.
   const found = await drive(
     page,

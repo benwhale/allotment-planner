@@ -18,7 +18,7 @@ import { isDeepEqual } from './equal';
 import { hitTest, nextSelection, selectable, shapeOf } from './hit-test';
 import { SceneView } from './SceneView';
 import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './scene';
-import { type MapStore, useMapStore } from './store';
+import { type MapStore, shownLayerId, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
   MapLayer,
@@ -72,7 +72,7 @@ export function PlotMap({
 }: PlotMapProps) {
   const drafts = store((s) => s.drafts);
   const date = store((s) => s.date) ?? today;
-  const layerId = store((s) => s.layerId);
+  const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
   const turn = store((s) => s.turn);
   const viewport = store((s) => s.viewport);

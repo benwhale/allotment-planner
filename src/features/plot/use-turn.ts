@@ -35,13 +35,15 @@ export function useTurnThatFits(): void {
   }, [isReady, isTall]);
 }
 
-/** Turns the map a quarter and remembers it. */
+/** Turns the map a quarter and remembers it, until it lies again as it would by itself. */
 export function turnMap(): void {
   const s = useMapStore.getState();
   const turn = nextTurn(s.turn);
   s.setTurn(turn);
+  const isOwnWay = turn === roomiestTurn({ ...homeFrame(s), turn: 0 });
   try {
-    localStorage.setItem(TURN_KEY, String(turn));
+    if (isOwnWay) localStorage.removeItem(TURN_KEY);
+    else localStorage.setItem(TURN_KEY, String(turn));
   } catch {
     // The map is then as it was when the app is next opened.
   }

@@ -133,7 +133,11 @@ describe('buildScene', () => {
       structures: [{ kind: 'polytunnel' }, { kind: 'shed' }],
     });
     const { nodes } = buildScene({ layout: inside, date });
-    expect(node(nodes, 'structure:structure-0')).toMatchObject({ opacity: 0.25 });
+    // Its wall alone, in full: a ring from its outline to a little further in.
+    const wall = node(nodes, 'structure:structure-0');
+    expect(wall).toMatchObject({ type: 'path', keyLine: true, className: 'map-wall' });
+    expect(wall).not.toHaveProperty('opacity');
+    expect(wall?.type === 'path' && wall.d.match(/M/g)).toHaveLength(2);
     expect(node(nodes, 'structure:structure-0:shadow')).toBeUndefined();
     expect(node(nodes, 'structure:structure-1')).toMatchObject({ fill: 'var(--map-timber)' });
     expect(node(nodes, 'structure:structure-1:shadow')).toBeDefined();
@@ -222,6 +226,12 @@ describe('extra nodes', () => {
     // The colour is over the boards of its own bed, as the soil was.
     expect(keys(all).indexOf('bed:bed-0')).toBe(keys(nodes).indexOf('bed:bed-0'));
     expect(node(all, 'bed:bed-0')).toMatchObject({ fill: 'var(--moist-wet)' });
+    // The boards have the key line, so a bed without them needs one round its colour.
+    expect(node(all, 'bed:bed-0')).not.toHaveProperty('keyLine');
+    expect(paintBed({ ...bed, edging: 'none' }, 'var(--moist-wet)')).toMatchObject({
+      keyLine: true,
+      shape: bed.shape,
+    });
     const zone = keys(all).indexOf('zone');
     expect(all[zone - 1]?.band).toBe('trees');
     expect(all[zone + 1]?.band).toBe('labels');

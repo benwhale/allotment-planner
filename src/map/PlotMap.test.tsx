@@ -380,6 +380,11 @@ describe('plug-ins from outside src/map', () => {
     expect([wet(), soil(), plantings()]).toEqual([0, 2, 1]);
     act(() => store.getState().setLayer('wet'));
     expect([wet(), soil(), plantings()]).toEqual([2, 0, 0]);
+    // Edit mode shows the plan itself: the key to the colours is not on the screen there.
+    act(() => store.getState().setMode('edit'));
+    expect([wet(), soil(), plantings()]).toEqual([0, 2, 1]);
+    act(() => store.getState().setMode('view'));
+    expect([wet(), soil(), plantings()]).toEqual([2, 0, 0]);
     act(() => store.getState().setLayer('gaps'));
     expect([wet(), soil(), plantings()]).toEqual([2, 0, 1]);
     act(() => store.getState().setLayer(null));

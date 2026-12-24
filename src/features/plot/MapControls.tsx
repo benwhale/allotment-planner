@@ -39,6 +39,7 @@ export function MapControls({
     width > 0 ? height > width : window.innerHeight > window.innerWidth,
   );
   const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
+  const isRow = isTall || isLow;
 
   useLayoutEffect(() => {
     // The plot keeps a margin of its own, which is the gap between it and the controls.
@@ -82,13 +83,12 @@ export function MapControls({
       className="pointer-events-auto"
     />,
   ];
-  const isRow = isTall || isLow;
   return (
     <div
       className="pointer-events-none absolute inset-x-3 flex items-end justify-between gap-2 transition-[bottom] duration-250 ease-ui"
       style={{ bottom: coveredPx + EDGE_PX }}
     >
-      <div className={cn('flex gap-2', isTall ? 'items-end' : 'flex-col items-start')}>
+      <div className={cn('flex gap-2', isRow ? 'items-end' : 'flex-col items-start')}>
         <div className="pointer-events-auto">
           <NorthPoint bearingDeg={northBearingDeg + turn} onPress={turnMap} />
         </div>
