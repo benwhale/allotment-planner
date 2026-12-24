@@ -1,8 +1,9 @@
 /** Seasonal jobs that get each bed's soil ready for what is planned in it. */
-import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
+import { addDays, monthOf, onYear, yearOf } from '../dates';
+import type { Vec } from '../geometry';
 import { formatAbout, formatMonth } from '../reasons/format';
 import { apart } from '../rotation/check';
-import { groundSpan, growingSeason } from '../rotation/history';
+import { dueInOn, groundUseOn } from '../rotation/ground';
 import type {
   Amendment,
   Bed,
@@ -18,18 +19,25 @@ import type {
 } from '../types';
 import {
   beforeItFlowers,
+  digInWindow,
   fullLedger,
+  greenManureGround,
   greenManureOn,
+  greenManuresOn,
+  isFromPlanting,
+  isOn,
+  type LedgerLine,
   latest,
   ledgerFor,
   PH_SETTLES_DAYS,
+  type SoilContext,
   surfaceOn,
+  takesMost,
+  turnedInOn,
   upsetsPh,
-  wentInOn,
 } from './ledger';
 import {
   conditionRules,
-  digInWindow,
   isPotato,
   isRoot,
   LIME_BEFORE_POTATOES_DAYS,
@@ -37,17 +45,8 @@ import {
   MANURE_BEFORE_ROOTS_DAYS,
 } from './rules';
 
-export interface ConditionTaskInput {
-  beds: readonly Bed[];
-  plantings: readonly Planting[];
-  amendments: readonly Amendment[];
-  crops: (cropId: string) => Crop | undefined;
-}
-
 /** How far ahead a crop has to be planned before its soil jobs appear. */
 const LOOK_AHEAD_DAYS = 365;
-/** A planned crop with nothing logged is taken as late up to here, and as planted after it. */
-const LATE_DAYS = 60;
 /** Lime acts slowly, so give it this long before planting if the bed is free. */
 const LIME_LEAD_DAYS = 42;
 /** Late lime, such as between early potatoes and broccoli, still does some good. */
@@ -61,6 +60,7 @@ interface Growing {
   crop: Crop;
   region?: Shape | undefined;
   /** Null = nobody knows. */
+  from: ISODate | null;
   to: ISODate | null;
 }
 /** A planting still to go in. */
@@ -85,19 +85,18 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
  * that would stand empty over winter. A job is listed before its window opens, and goes away once it
  * is logged. Keys stay the same from day to day. Sorted by when each can start.
  */
-export function conditionTasks(input: ConditionTaskInput, today: ISODate): Task[] {
-  const { beds, plantings, crops } = input;
-  const amendments = fullLedger(input.amendments, plantings, crops);
+export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
+  const { beds, plantings, crops } = ctx;
+  const amendments = fullLedger(ctx);
   const tasks = beds
     .filter((bed) => bed.deletedAt === null)
     .flatMap((bed) => {
-      const uses = bedUses(bed.id, plantings, crops, today);
       const ledger = ledgerFor(bed.id, amendments, today);
-      const job: Job = { bed, ledger, amendments, today, workable: today, ...uses };
+      const uses = bedUses(bed.id, plantings, crops, ledger, today);
+      const job: Job = { ctx, bed, ledger, amendments, today, ...uses };
+      job.green = greenManureIn(job);
       const dig = digInJob(job);
       if (bed.use === 'perennial') return dig;
-      // Nothing else can be done to the soil until the green manure is dug in.
-      if (dig[0]) job.workable = later(dig[0].window.from, today);
       const lime = limeJob(job);
       const feed = feedJob(job, lime[0]);
       // Manure or compost spread by the end of January protects the soil as well.
@@ -115,23 +114,24 @@ const isTest = ({ action }: Task) =>
   action !== undefined && 'amendment' in action && action.amendment === 'ph-test';
 
 interface Job {
+  ctx: SoilContext<Bed>;
   bed: Bed;
   /** Up to today. */
-  ledger: Amendment[];
-  amendments: readonly Amendment[];
+  ledger: LedgerLine[];
+  amendments: readonly LedgerLine[];
   today: ISODate;
-  /** The first day that the soil can be worked. */
-  workable: ISODate;
   growing: Growing[];
   /** Soonest first. */
   coming: Coming[];
+  green?: GreenManure | undefined;
 }
 
 /** What is in a bed today, and what is still to come. */
 function bedUses(
   bedId: string,
   plantings: readonly Planting[],
-  crops: ConditionTaskInput['crops'],
+  crops: SoilContext['crops'],
+  ledger: LedgerLine[],
   today: ISODate,
 ): { growing: Growing[]; coming: Coming[] } {
   const growing: Growing[] = [];
@@ -141,38 +141,15 @@ function bedUses(
     if (!crop || planting.bedId !== bedId || planting.deletedAt !== null || planting.failed) {
       continue;
     }
-    const { from, to } = groundSpan(planting, crop);
-    const { region } = planting;
-    const { clear } = planting.actual;
-    if (clear && clear <= today) continue;
-    const start = wentInOn(planting);
-    // Nobody logs everything: a crop with no end date is gone by the summer after its season.
-    const isGone =
-      to === null &&
-      from !== null &&
-      crop.lifecycle !== 'perennial' &&
-      today >= `${growingSeason({ from }, planting.seasonYear) + 1}-06-01`;
-    if (isGone) continue;
-    if (start) {
-      if (start <= today) growing.push({ crop, region, to });
-      else coming.push({ planting, crop, from: start, to });
-    } else if (from) {
-      const late = daysBetween(from, today);
-      if (late <= LATE_DAYS) coming.push({ planting, crop, from: later(from, today), to });
-      else if (!to || to >= today) growing.push({ crop, region, to });
-    } else if (isUndatedGrowing(planting, crop, today)) {
-      growing.push({ crop, region, to });
-    }
+    // A green manure is over when the ledger says so, whatever its own dates say.
+    const green = ledger.find((a) => a.id === `${planting.id}:green-manure-sown`);
+    if (green && turnedInOn(green, ledger)) continue;
+    const use = groundUseOn(today, planting, crop);
+    if (use.state === 'coming') coming.push({ ...use, planting, crop });
+    if (use.state === 'in') growing.push({ ...use, crop, region: planting.region });
   }
   coming.sort((a, b) => a.from.localeCompare(b.from));
   return { growing, coming };
-}
-
-/** Crops that were there before the app was have no dates. They count until the next spring. */
-function isUndatedGrowing({ seasonYear }: Planting, crop: Crop, today: ISODate): boolean {
-  const year = yearOf(today);
-  if (crop.lifecycle === 'perennial') return seasonYear <= year;
-  return seasonYear === year || (seasonYear === year - 1 && monthOf(today) <= 4);
 }
 
 const dueHere = ({ crop, from }: Coming): Reason => ({
@@ -203,21 +180,75 @@ function make(
 
 // ── Green manure ─────────────────────────────────────────────────────────────
 
-function digInJob(job: Job): Task[] {
-  const { bed, ledger, today } = job;
-  const green = greenManureOn(ledger, today);
-  // One that was added as a planting gets its clearing job with the rest of its dates.
-  if (green?.state !== 'growing' || green.sown.id.endsWith(':green-manure-sown')) return [];
-  const next = job.coming[0];
-  const flowers = beforeItFlowers(green.sown.date);
-  const inTime = next && digInWindow(next.from);
+interface GreenManure {
+  sown: LedgerLine;
+  /** The spots that it is on. */
+  ground: Vec[];
+  /** When to dig it in. */
+  window: DateWindow;
+  /** What it has to make way for. */
+  next?: Coming | undefined;
+}
+
+/**
+ * The green manure in a bed that has to be dug in. One that was added as a planting is not here,
+ * because it gets its clearing job with the rest of its dates.
+ */
+function greenManureIn(job: Job): GreenManure | undefined {
+  const { ctx, bed, ledger, today } = job;
+  const sown = greenManuresOn(ledger, today).findLast((a) => !isFromPlanting(a));
+  if (!sown) return undefined;
+  const { ground, since } = greenManureGround(sown, bed, ledger, ctx);
+  const flowers = beforeItFlowers(sown.date);
+  const next = needsItGone(job, sown, { ground, since, goes: flowers.from });
+  const inTime = next && digInWindow(dueIn(next));
   // Once the day has passed the job stays, overdue, for as long as the green manure does.
-  const window = inTime && inTime.to < flowers.to ? inTime : flowers;
+  const { from, to } = inTime && inTime.to < flowers.to ? inTime : flowers;
+  // For a crop that comes soon after the sowing there was never time enough.
+  const window = { from: later(from, sown.date), to: later(to, sown.date) };
+  return { sown, ground, window, next };
+}
+
+/** The day it was planned for, however late it is by now. */
+const dueIn = ({ planting, from }: Coming): ISODate => dueInOn(planting) ?? from;
+
+/**
+ * The first crop that a green manure has to be dug in for. Garlic in part of the bed can stand
+ * beside it, until crops take most of its ground between them or the time comes when it has to go
+ * anyway. What goes in from then on is better off in ground that has been dug already.
+ */
+function needsItGone(
+  { ctx, bed, coming: planned }: Job,
+  sown: LedgerLine,
+  { ground, since, goes }: ReturnType<typeof greenManureGround> & { goes: ISODate },
+): Coming | undefined {
+  const follows = (p: Planting) => {
+    const due = dueInOn(p);
+    return due !== null && due > sown.date && ground.some((spot) => isOn(p, spot));
+  };
+  const coming = planned
+    .filter((u) => follows(u.planting))
+    .sort((a, b) => dueIn(a).localeCompare(dueIn(b)));
+  // What must have gone in by now has taken its ground too, logged or not, and also once it is over.
+  const isPlanned = new Set(planned.map((u) => u.planting));
+  const wentIn = ctx.plantings.filter(
+    (p) =>
+      p.bedId === bed.id && p.deletedAt === null && !p.failed && !isPlanned.has(p) && follows(p),
+  );
+  const isTaken = (next: Coming[]) =>
+    takesMost([...since, ...wentIn, ...next.map((u) => u.planting)], ground);
+  const last = coming.find((u, i) => dueIn(u) >= goes || isTaken(coming.slice(0, i + 1)));
+  return last && coming.find((u) => dueIn(u) >= digInWindow(dueIn(last)).from);
+}
+
+function digInJob(job: Job): Task[] {
+  if (!job.green) return [];
+  const { sown, window, next } = job.green;
   return [
     make(
       job,
-      `dig-in:${green.sown.id}`,
-      `Dig in the green manure in ${bed.name}`,
+      `dig-in:${sown.id}`,
+      `Dig in the green manure in ${job.bed.name}`,
       window,
       'green-manure-dug-in',
       [
@@ -244,7 +275,11 @@ function gapsBefore(
   // What grows in the other half of the bed is not in the way, unless the job would harm it.
   const isClear = (crop: Crop, region: Shape | undefined) =>
     apart(region, use.planting.region) && !bothers(crop);
-  let free = job.workable;
+  // Where a green manure grows, it has to be dug in first: all of it, or for this crop at least.
+  const { green, today } = job;
+  const isGreen = green?.ground.some((spot) => isOn(use.planting, spot));
+  const dug = green && isGreen && sooner(green.window.from, digInWindow(dueIn(use)).from);
+  let free = dug ? later(dug, today) : today;
   for (const { crop, region, to } of job.growing) {
     if (isClear(crop, region)) continue;
     if (!to) return [];
@@ -290,18 +325,17 @@ function limeJob(job: Job): Task[] {
     // Neither works soon after manure: a test misleads, and lime wastes the nitrogen.
     const upset = latest(ledger, testing ? upsetsPh : ['manure'], today, PH_SETTLES_DAYS);
     const wait = upset ? addDays(upset.date, PH_SETTLES_DAYS) : today;
-    const bringsScab = ({ from }: DateWindow) =>
-      coming.some(
-        (u) =>
-          isPotato(u.crop) && u.from > from && u.from <= addDays(from, LIME_BEFORE_POTATOES_DAYS),
-      );
+    const beforeScab = ({ from, to }: DateWindow): DateWindow => {
+      const next = coming.find((u) => isPotato(u.crop) && u.from > from);
+      return { from, to: next ? sooner(to, addDays(next.from, -LIME_BEFORE_POTATOES_DAYS)) : to };
+    };
     // Soil can be tested with crops in it, but only limed when it is empty.
     const gaps = (lead: number) =>
       testing
         ? [{ from: wait, to: addDays(use.from, -lead) }]
-        : gapsBefore(job, use, lead, isPotato)
-            .filter((g) => !bringsScab(g))
-            .map((g) => ({ ...g, from: later(wait, g.from) }));
+        : gapsBefore(job, use, lead, isPotato).map((g) =>
+            beforeScab({ from: later(wait, g.from), to: g.to }),
+          );
     const inTime = season(use, ['11-01', '02-28'], gaps(LIME_LEAD_DAYS), today);
     const window =
       inTime ??

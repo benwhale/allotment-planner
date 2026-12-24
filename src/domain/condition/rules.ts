@@ -2,9 +2,8 @@
 import { addDays, daysBetween } from '../dates';
 import { formatMonth } from '../reasons/format';
 import { countsAs } from '../rotation/groups';
-import type { Amendment, Bed, Crop, DateWindow, ISODate, Reason } from '../types';
+import type { Amendment, Bed, Crop, ISODate, Reason } from '../types';
 import {
-  GREEN_MANURE_RESTS_DAYS,
   greenManureOn,
   isFresh,
   isOrganic,
@@ -337,9 +336,3 @@ export function amendmentRules(
   }
   return advice;
 }
-
-/** When to dig in a green manure so that the ground is ready on a date. */
-export const digInWindow = (ready: ISODate): DateWindow => ({
-  from: addDays(ready, -GREEN_MANURE_RESTS_DAYS - 14),
-  to: addDays(ready, -GREEN_MANURE_RESTS_DAYS),
-});
