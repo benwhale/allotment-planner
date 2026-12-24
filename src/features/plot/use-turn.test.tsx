@@ -1,0 +1,177 @@
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useMapStore } from '@/map';
+import { turnMap, useTurnThatFits } from './use-turn';
+
+const store = () => useMapStore.getState();
+const turnOnScreen = (width: number, height: number) =>
+  act(() => store().setViewport(width, height));
+
+beforeEach(() => {
+  localStorage.clear();
+  useMapStore.setState(useMapStore.getInitialState(), true);
+  store().setPlot({ widthCm: 1500, heightCm: 800, extent: { x: 0, y: 0, w: 1500, h: 800 } });
+});
+
+describe('useTurnThatFits', () => {
+  it('lays a wide plot on its side on a phone, and level when the phone is', () => {
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(0); // nothing is measured yet
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+  });
+
+  it('lies level again on a tablet held sideways, though that shows it little larger', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(700, 930);
+    expect(store().turn).toBe(90);
+    turnOnScreen(760, 700);
+    expect(store().turn).toBe(0);
+  });
+
+  it('stays as it lies from visit to visit, though there is more room one time than another', () => {
+    const visit = (height: number) => {
+      turnOnScreen(375, height);
+      const { unmount } = renderHook(useTurnThatFits);
+      const { turn } = store();
+      unmount();
+      return turn;
+    };
+    // The bars of a browser fold away on one page and are back on the next, and a layer has a key.
+    expect([400, 520, 300].map(visit)).toEqual([0, 0, 0]);
+    // Laying it on its side would have been worth it, had it opened like that.
+    useMapStore.setState({ laid: null });
+    expect([520, 300, 400].map(visit)).toEqual([90, 90, 90]);
+  });
+
+  it('comes out right when a turned phone has its new width before its new height', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+    turnOnScreen(390, 260);
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 650);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+  });
+
+  it('is worked out again when a folding phone is opened or closed, though it stays upright', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(344, 700);
+    expect(store().turn).toBe(90);
+    turnOnScreen(600, 640);
+    expect(store().turn).toBe(0);
+  });
+
+  it('is worked out again for a plot of another size', () => {
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+    const tall = { widthCm: 800, heightCm: 1500, extent: { x: 0, y: 0, w: 800, h: 1500 } };
+    act(() => store().setPlot(tall));
+    expect(store().turn).toBe(0);
+  });
+
+  it('keeps the place and the zoom when the phone is turned close up', () => {
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    act(() => store().zoomBy(4));
+    act(() => store().panBy(60, -200));
+    const [{ zoom }, middle] = [store().camera, store().centre()];
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+    expect(store().camera.zoom).toBe(zoom);
+    expect(store().centre().x).toBeCloseTo(middle.x);
+    expect(store().centre().y).toBeCloseTo(middle.y);
+  });
+
+  it('goes by the room without the sheet', () => {
+    turnOnScreen(390, 650);
+    act(() => store().setInsets('sheet', { bottom: 500 }));
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+  });
+
+  it('does not take a panel beside the map for a phone that is held the other way', () => {
+    turnOnScreen(928, 690);
+    renderHook(useTurnThatFits);
+    act(() => store().setViewport(544, 690, 384));
+    expect(store().turn).toBe(0);
+    turnOnScreen(928, 690);
+    expect(store().turn).toBe(0);
+  });
+
+  it('leaves the map alone while it is edited', () => {
+    turnOnScreen(844, 260);
+    renderHook(useTurnThatFits);
+    act(() => store().setMode('edit'));
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(0);
+    act(() => store().setMode('view'));
+    expect(store().turn).toBe(90);
+    // Coming back from it is no reason to turn, whatever room the bars above the map then leave.
+    act(() => store().setMode('edit'));
+    turnOnScreen(390, 400);
+    act(() => store().setMode('view'));
+    expect(store().turn).toBe(90);
+  });
+
+  it('goes by the choice that was made on this device, once there is one', () => {
+    turnOnScreen(390, 650);
+    const { unmount } = renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+    act(turnMap);
+    act(turnMap);
+    act(turnMap);
+    expect(store().turn).toBe(0);
+    unmount();
+    // As when the app is opened again.
+    useMapStore.setState({ turn: 0 });
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(0);
+    turnOnScreen(844, 260);
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(0);
+  });
+
+  it('follows the phone again once it has been turned all the way round', () => {
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    for (let i = 0; i < 4; i++) act(turnMap);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+    // Held this way, north up is how it lies by itself.
+    act(turnMap);
+    turnOnScreen(390, 650);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(90);
+    for (let i = 0; i < 3; i++) act(turnMap);
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(90);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(0);
+  });
+
+  it('works where storage is blocked', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    for (const change of ['setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, change).mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    }
+    turnOnScreen(390, 650);
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+    act(turnMap);
+    expect(store().turn).toBe(180);
+    for (let i = 0; i < 3; i++) act(turnMap);
+    expect(store().turn).toBe(90);
+    vi.restoreAllMocks();
+  });
+});

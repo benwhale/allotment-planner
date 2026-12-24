@@ -4,15 +4,23 @@
 //   npm run validate -- 52     tests pull request 52, and posts the result on it
 //   npm run validate           tests what is committed here, and posts nothing
 //
-// It takes about four minutes, and leaves pictures of the key screens in screenshots/. It ends with an
-// error unless everything passed at the first try and main is still what it was, so that a merge can
-// follow it with `&&`: docs/04-build-plan.md section 2.2.
+// It takes about five minutes, and leaves pictures of the key screens in screenshots/. It ends with an
+// error unless every test ran and passed at the first try and main is still what it was, so that a
+// merge can follow it with `&&`: docs/04-build-plan.md section 2.2.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
 const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
@@ -49,17 +57,23 @@ const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'ut
 
 /**
  * @param {{
- *   numPassedTests?: number,
  *   testResults?: { name: string, assertionResults: { status: string, fullName: string }[] }[],
  * }} [report] Vitest's
  */
-export function unitTests({ numPassedTests = 0, testResults = [] } = {}) {
-  const failed = testResults.flatMap(({ name, assertionResults }) =>
-    assertionResults
-      .filter(({ status }) => status === 'failed')
-      .map(({ fullName }) => `${name.replace(/^.*\/(?=(?:src|scripts)\/)/, '')} ${fullName}`),
+export function unitTests({ testResults = [] } = {}) {
+  const all = testResults.flatMap(({ name, assertionResults }) =>
+    assertionResults.map(({ fullName, status }) => ({
+      name: `${name.replace(/^.*\/(?=(?:src|scripts)\/)/, '')} ${fullName}`,
+      status,
+    })),
   );
-  return { passed: numPassedTests, failed, shaky: [] };
+  const ran = ['passed', 'failed'];
+  return {
+    passed: all.filter((t) => t.status === 'passed').length,
+    failed: all.filter((t) => t.status === 'failed').map((t) => t.name),
+    shaky: [],
+    skipped: all.filter((t) => !ran.includes(t.status)).map((t) => t.name),
+  };
 }
 
 /**
@@ -85,6 +99,7 @@ export function browserTests({ suites = [] } = {}) {
     passed: named('expected').length + named('flaky').length,
     failed: named('unexpected'),
     shaky: named('flaky'),
+    skipped: named('skipped'),
   };
 }
 
@@ -93,29 +108,45 @@ export function browserTests({ suites = [] } = {}) {
 const inWords = (seconds) =>
   seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 
-/** The comment on the pull request. Its first line is what a merge looks for. */
-export function comment({ head, main, steps }) {
-  const isPassed = steps.every((step) => step.isPassed);
+/** Whether a step leaves nothing to look into. */
+const isClean = ({ isPassed, shaky = [], skipped = [] }) =>
+  isPassed && shaky.length === 0 && skipped.length === 0;
+
+/** What there is to look into, by name. */
+function findings(steps) {
   const list = (title, names) =>
     names.length > 0 ? [title, ...names.map((name) => `- \`${name}\``), ''] : [];
   return [
-    `Validate: ${isPassed ? 'PASSED' : 'FAILED'} at ${head} with main ${main}`,
+    ...list(
+      'Failed:',
+      steps.flatMap((s) => s.failed ?? []),
+    ),
+    ...list(
+      'Needed a second try. The pull request waits until the cause is known:',
+      steps.flatMap((s) => s.shaky ?? []),
+    ),
+    ...list(
+      'Skipped. The pull request waits until they run:',
+      // After a failure the rest does not run, and that says nothing.
+      steps.flatMap((s) => (s.isPassed ? (s.skipped ?? []) : [])),
+    ),
+  ];
+}
+
+/** The comment on the pull request. Its first line is what a merge looks for. */
+export function comment({ head, main, steps }) {
+  return [
+    `Validate: ${steps.every(isClean) ? 'PASSED' : 'FAILED'} at ${head} with main ${main}`,
     '',
     '| | | |',
     '|---|---|---|',
     ...steps.map(({ name, isPassed, seconds, passed }) => {
       const result = isPassed ? 'Passed' : 'Failed';
-      return `| ${name} | ${passed ? `${result}, ${passed} tests` : result} | ${inWords(seconds)} |`;
+      const tests = passed ? `, ${passed} tests${isPassed ? '' : ' passed'}` : '';
+      return `| ${name} | ${result}${tests} | ${inWords(seconds)} |`;
     }),
     '',
-    ...list(
-      'Failed:',
-      steps.flatMap((step) => step.failed ?? []),
-    ),
-    ...list(
-      'Needed a second try. The pull request waits until the cause is known:',
-      steps.flatMap((step) => step.shaky ?? []),
-    ),
+    ...findings(steps),
     'Tested as main will be after the merge, in a clean folder.',
     '',
     '---',
@@ -144,9 +175,15 @@ const freePort = () =>
     });
   });
 
+/** The commit that a branch or a pull request stands at on GitHub. */
+const shaOf = (ref) => git('ls-remote', 'origin', ref).split('\t')[0];
+
+/** Gets that commit by its own name: FETCH_HEAD may be that of another run in the same repository. */
 function fetched(ref) {
-  git('fetch', '-q', 'origin', ref);
-  return git('rev-parse', 'FETCH_HEAD');
+  const sha = shaOf(ref);
+  if (!sha) throw new Error(`GitHub has no ${ref}.`);
+  git('fetch', '-q', '--no-write-fetch-head', 'origin', sha);
+  return sha;
 }
 
 async function main() {
@@ -154,29 +191,49 @@ async function main() {
   if (number !== undefined && !/^\d+$/.test(number)) {
     throw new Error('Give the number of a pull request, or nothing.');
   }
-  const mainSha = fetched('main');
+  if (number) {
+    const { head, base } = github(`pulls/${number}`);
+    if (head.repo?.full_name !== base.repo.full_name) {
+      throw new Error('This comes from a fork, and its code would run with your access to GitHub.');
+    }
+  } else if (git('status', '--porcelain')) {
+    console.log('Only what is committed is tested, and there are changes here that are not.');
+  }
+  const mainSha = fetched('refs/heads/main');
   const head = number ? fetched(`refs/pull/${number}/head`) : git('rev-parse', 'HEAD');
 
   const work = mkdtempSync(join(tmpdir(), 'validate-'));
   const folder = join(work, 'app');
-  let child;
   /** Whether there is something in the logs to look into. */
   let isKept = false;
-  const cleanUp = () => {
+  let isStopped = false;
+  let child;
+
+  /** To the command that runs, and to everything that it has started. */
+  const send = (signal) => {
     try {
-      if (child?.exitCode === null) process.kill(-child.pid);
+      if (child) process.kill(-child.pid, signal);
     } catch {
-      // It has just ended by itself.
+      // It has ended by itself.
     }
-    rmSync(isKept ? folder : work, { recursive: true, force: true });
-    git('worktree', 'prune');
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(signal, () => {
-      cleanUp();
-      process.exit(1);
+      isStopped = true;
+      send('SIGINT'); // the only one on which Playwright closes the app's server
+      setTimeout(send, 30_000, 'SIGKILL');
     });
   }
+
+  const cleanUp = () => {
+    send('SIGKILL');
+    rmSync(isKept ? folder : work, { recursive: true, force: true, maxRetries: 10 });
+    try {
+      git('worktree', 'remove', '--force', folder);
+    } catch {
+      // It was never made.
+    }
+  };
 
   /** Saves something from the clean folder before that goes. */
   const keep = (name, to) => {
@@ -192,9 +249,11 @@ async function main() {
         cwd: folder,
         shell: true,
         detached: true, // so that all that it has started can be stopped with it
-        env: { ...process.env, NO_COLOR: '1', ...env },
+        // CI makes Vitest fail on a snapshot that nobody has committed, where it would write one.
+        env: { ...process.env, CI: 'true', NO_COLOR: '1', ...env },
         stdio: ['ignore', out, out],
       });
+      closeSync(out);
       child.on('close', (code) => resolve(code === 0));
     });
 
@@ -218,20 +277,26 @@ async function main() {
       browserReport: join(work, 'browser.json'),
     });
     const steps = [];
-    for (const [i, step] of plan.entries()) {
+    for (const [i, { name, report, ...step }] of plan.entries()) {
       const log = join(work, `${i + 1}.log`);
       const start = Date.now();
-      const isPassed = await perform(step, log);
-      const seconds = Math.round((Date.now() - start) / 1000);
-      const { name, report } = step;
+      const hasSucceeded = !isStopped && (await perform(step, log));
+      if (isStopped) throw new Error('Stopped.');
       const tests = report?.();
-      steps.push({ name, isPassed, seconds, ...tests });
-      console.log(`${isPassed ? '✓' : '✗'} ${name}, ${inWords(seconds)}`);
-      if (!isPassed || tests?.shaky.length) {
+      const result = {
+        name,
+        // Without a report, nobody knows what ran.
+        isPassed: hasSucceeded && tests?.passed !== 0,
+        seconds: Math.round((Date.now() - start) / 1000),
+        ...tests,
+      };
+      steps.push(result);
+      console.log(`${result.isPassed ? '✓' : '✗'} ${name}, ${inWords(result.seconds)}`);
+      if (!isClean(result)) {
         isKept = true;
         console.log(`What it printed is in ${log}`);
       }
-      if (isPassed) continue;
+      if (result.isPassed) continue;
       const printed = stripVTControlCharacters(readFileSync(log, 'utf8')).trimEnd();
       console.log(printed.split('\n').slice(-60).join('\n'));
       break;
@@ -241,21 +306,16 @@ async function main() {
     if (isKept) keep('test-results', work); // what was on the page when a browser test failed
     const body = comment({ head, main: mainSha, steps });
     console.log(number ? `Posted: ${post(number, body)}` : 'Not posted, without a pull request.');
-    const problems = [
-      ...(steps.every((s) => s.isPassed) ? [] : ['It failed.']),
-      ...steps.flatMap(({ shaky = [] }) => shaky.map((name) => `Needed a second try: ${name}`)),
-      ...(git('ls-remote', 'origin', 'refs/heads/main').startsWith(mainSha)
-        ? []
-        : ['Main has moved on meanwhile. Run this again before merging.']),
-    ];
-    for (const problem of problems) console.log(problem);
-    return problems.length === 0;
+    console.log(findings(steps).join('\n'));
+    const isLatest = shaOf('refs/heads/main') === mainSha;
+    if (!isLatest) console.log('Main has moved on meanwhile. Run this again before merging.');
+    return isLatest && steps.every(isClean);
   } finally {
     cleanUp();
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   main().then(
     (isGood) => process.exit(isGood ? 0 : 1),
     (error) => {

@@ -46,18 +46,19 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 
 The owner asked for independent agents to review and merge autonomously.
 
-1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
+1. The author never reviews their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each feature.
+1a. **One full review per feature, then a short check of the fixes and nothing else.** There is a third round only if something could lose the owner's data or give wrong growing advice. A small tweak, such as moving a button, gets no review: its author merges it once `validate` has passed. Before asking for a review the author reads the whole diff through, so that the review is not spent on slips.
 2. The reviewer checks, in order: `validate` has passed at the head sha; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
 3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
    - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
    - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
-   - **`npm run validate -- <n>` runs every test, and nothing is merged without it.** It takes the PR as it is on GitHub, merges it with the latest `main` in a clean folder, and runs the privacy scan, Biome, `tsc`, all unit tests, the build and all browser tests on both phones there. It takes about four minutes, so allow it ten. The result goes on the PR as a comment whose first line is `Validate: PASSED at <head sha> with main <sha of main>`, or `FAILED`. The author runs it before asking for the review.
-   - After an approval for the current head sha, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`, provided that `validate` has passed at that sha with `main` as it is now. If `main` has moved on since, run it again first. That needs no new commit, unless the PR clashes with `main`. The command ends with an error if anything failed, needed a second try, or `main` moved on meanwhile, so the merge can follow it with `&&`.
+   - **`npm run validate -- <n>` runs every test, and nothing is merged without it.** It takes the PR as it is on GitHub, merges it with the latest `main` in a clean folder, and runs the privacy scan, Biome, `tsc`, all unit tests, the build and all browser tests on both phones there. It takes about five minutes, so allow it ten. The result goes on the PR as a comment whose first line is `Validate: PASSED at <head sha> with main <sha of main>`. It says `FAILED` instead unless every test ran and passed at the first try. The author runs it before asking for the review.
+   - After an approval for the current head sha, or without one for a small tweak, either party merges with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head sha>`, provided that `validate` has passed at that sha with `main` as it is now. If `main` has moved on since, run it again first. That needs no new commit, unless the PR clashes with `main`. The command ends with an error unless it passed and `main` is still the same, so the merge can follow it with `&&`.
    - A new commit invalidates the approval and the result of `validate`.
    - Contract PRs (types, schema, migrations, tokens, dependencies) are merged one at a time, so that migration numbers never collide.
-3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer re-checks only what changed.
-4. When the reviewer has approved and `validate` has passed with the latest `main`, the PR is squash-merged. Never merge with failing or skipped tests, and never disable a test to get there.
-4a. `validate` gives a browser test that fails one more try. If it then passes, the result lists it, and that is a finding: the PR waits until the cause is known, and the author fixes it in that PR or the next one. `npx playwright test <file> --project=<phone> --repeat-each=20 --trace on` shows what goes wrong in it.
+3a. Findings go to the author as PR review comments. The author fixes or answers each. The reviewer, or a fresh one that reads the first one's comment, checks only what changed.
+4. When the reviewer has approved, where a review is due, and `validate` has passed with the latest `main`, the PR is squash-merged. Never merge with failing or skipped tests, and never disable a test to get there.
+4a. `validate` gives a browser test that fails one more try. If it then passes, the result is still `FAILED`, and lists it as such: the PR waits until the cause is known, and the author fixes it in that PR or the next one. `npx playwright test <file> --project=<phone> --repeat-each=20 --trace on` shows what goes wrong in it.
 4b. After a merge, GitHub checks the types, the unit tests, the privacy scan and the build, and then publishes the app. If one of them fails, the live app stays as it was and the owner gets an email. That comes first then, for whoever merged.
 5. If author and reviewer disagree after two rounds, the reviewer's reading of these docs wins for correctness and rules; for taste, the design doc wins; if the docs are silent, pick the option that is easier to change later and note it in the PR.
 6. Anything that cannot be undone or that changes the product's goal (deleting user data on migration, adding a hosted service or account, publishing anything personal) is not merged autonomously; it is raised with the owner.
@@ -123,7 +124,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
 - The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
@@ -139,9 +140,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
 
-**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it. What waits for the second pull request of A1 (printed soil marks, hedge marks, structures and trees by season) goes into the map in a small pull request once that has landed.
 
-**From the print design (02 §5.2).** The map core draws names as haloed text from 13 px, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
+**From the print design (02 §5.2).** The map core drew names as haloed text, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
 
 **Acceptance**
 - A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (printed soil marks, timber edges with their key line, flat shadows, see-through canopies with trunk dots, hedge marks, glyphs at true spacing and drills below that, names on plates with state squares, a north point and a scale bar). It is attached in the three themes and once in greyscale, in which every bed's state can still be told.
@@ -507,7 +508,7 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 | 8 | D5, then U5, then D7 (draft plan slice first), then Draft my plan in U5, then the rest of D7 |
 | last | X3, by a thread that built none of the UI |
 
-F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every PR, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
+F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 all wait for it. Every feature, whichever thread wrote it, is reviewed by a fresh reviewer agent as in §2.2.
 
 ### Who builds which part of the sheets
 

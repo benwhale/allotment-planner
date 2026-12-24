@@ -1,23 +1,27 @@
 /** Saves what the user read from their rain gauge. It beats the weather service's rain that day. */
 import { type AllotmentDb, db, type Repo, repo, type TransactionResult } from '@/db';
-import type { ISODate } from '@/domain/types';
+import type { ISODate, RainReading } from '@/domain/types';
 
 /**
- * Writes one reading per day as a single undo step, and replaces any earlier reading for the same
- * day. Spread a total over several days first with `water.spreadGaugeTotal`.
+ * Writes one reading per day as a single undo step. They take the place of any for the same days,
+ * and of the rows in `instead`: those of a reading that this one puts right. Spread a total over
+ * several days first with `water.spreadGaugeTotal`.
  */
 export function saveRainReadings(
   plotId: string,
   readings: readonly { date: ISODate; mm: number }[],
-  { on = { db, repo } }: { on?: { db: AllotmentDb; repo: Repo } } = {},
+  {
+    instead = [],
+    on = { db, repo },
+  }: { instead?: readonly RainReading[]; on?: { db: AllotmentDb; repo: Repo } } = {},
 ): Promise<TransactionResult<void>> {
   return on.repo.transaction('Rain gauge', async (tx) => {
-    for (const { date, mm } of readings) {
-      const sameDay = await on.db.rainReadings.where({ plotId, date }).toArray();
-      const [current, ...extra] = sameDay.filter((r) => r.deletedAt === null);
-      if (current) await tx.update('rainReadings', current.id, { mm });
-      else await tx.add('rainReadings', { plotId, date, mm });
-      for (const reading of extra) await tx.remove('rainReadings', reading.id);
+    const isReplaced = ({ id, date }: RainReading) =>
+      readings.some((r) => r.date === date) || instead.some((r) => r.id === id);
+    for (const row of await on.db.rainReadings.where({ plotId }).toArray()) {
+      if (row.deletedAt === null && isReplaced(row)) await tx.remove('rainReadings', row.id);
     }
+    // New rows, so that all of a reading's rows tell when it was made.
+    for (const { date, mm } of readings) await tx.add('rainReadings', { plotId, date, mm });
   });
 }
