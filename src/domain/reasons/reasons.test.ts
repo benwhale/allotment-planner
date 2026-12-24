@@ -4,6 +4,7 @@ import {
   describeReason,
   describeReasons,
   formatAbout,
+  formatAgo,
   formatDay,
   formatMonth,
   formatRange,
@@ -264,6 +265,14 @@ describe('plural', () => {
 });
 
 describe('dates in words', () => {
+  it('says how long ago a moment was', () => {
+    const hour = 3_600_000;
+    expect(formatAgo(0, 1000)).toBe('just now');
+    expect(formatAgo(0, hour / 2)).toBe('30 minutes ago');
+    expect(formatAgo(0, hour)).toBe('1 hour ago');
+    expect(formatAgo(0, 72 * hour)).toBe('3 days ago');
+  });
+
   it('names the day', () => {
     expect(formatDay('2027-05-13')).toBe('Thu 13 May');
     expect(formatDay('2023-12-31')).toBe('Sun 31 Dec');

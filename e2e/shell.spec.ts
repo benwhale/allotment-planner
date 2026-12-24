@@ -168,6 +168,9 @@ test('a page opens at its top, and Back returns to where it was left', async ({ 
   await page.goto('./#/today');
   await page.getByRole('link', { name: 'Settings' }).first().click();
   await expect(heading(page, 'Settings')).toBeVisible();
+  // What stands above the place it scrolls to has to be there, or it pushes the page on as it loads.
+  await expect(page.getByRole('button', { name: 'Type coordinates' })).toBeVisible();
+  await expect(page.getByText('Use my own dates')).toBeVisible();
   // A few lines out is no matter: the page moves a little under Safari as the last of it loads.
   const isNear = async (y: number) => Math.abs((await place()) - y) < 40;
   await page.evaluate(() => window.scrollTo(0, 400));

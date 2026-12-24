@@ -84,6 +84,18 @@ it('waits for a page that is still being read', async () => {
   expect(place).toBe(400);
 });
 
+it('holds the place while more of the page is being read', async () => {
+  await go('/list');
+  scroll(400);
+  await go('/crop');
+  await back();
+  expect(place).toBe(400);
+  // Something above grows. The browser keeps what is on the screen, which is not what was there.
+  scroll(687);
+  resized();
+  expect(place).toBe(400);
+});
+
 it('leaves the page alone once the user moves it', async () => {
   await go('/list');
   scroll(400);

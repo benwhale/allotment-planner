@@ -3,10 +3,9 @@
  * worded by `domain/reasons`.
  */
 import { areaM2, unrotatedBounds } from '../domain/geometry';
-import { plural } from '../domain/reasons';
 import type { Settings, Shape } from '../domain/types';
 
-export { plural };
+export { formatAgo, plural } from '../domain/reasons';
 
 export type LengthUnit = Settings['lengthUnit'];
 
@@ -34,14 +33,4 @@ export function formatSize(shape: Shape, unit: LengthUnit = 'm'): string {
 
 export function formatArea(shape: Shape): string {
   return `${number(areaM2(shape), 1)} m²`;
-}
-
-/** How long ago a moment was: "just now", "5 hours ago", "3 days ago". */
-export function formatAgo(then: number, now: number): string {
-  const minutes = Math.floor((now - then) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${plural(hours, 'hour')} ago`;
-  return `${plural(Math.floor(hours / 24), 'day')} ago`;
 }
