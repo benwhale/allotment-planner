@@ -2,7 +2,7 @@
  * One small working example of every extension point, to copy from. It is left out of the app unless
  * "Show the example feature" is on in #/dev/gallery.
  */
-import { FlaskConical, NotebookPen } from 'lucide-react';
+import { FlaskConical, NotebookPen, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type {
   MapLayer,
@@ -75,6 +75,20 @@ function AddNote({ target, onDone }: SheetProps & { onDone: () => void }) {
   );
 }
 
+/** Deletes what the sheet is about, which closes the sheet. */
+function RemoveBed({ target, onDone }: SheetProps & { onDone: () => void }) {
+  const remove = async () => {
+    const { historyId } = await repo.remove('beds', target.id, 'Example removal');
+    toastUndo('Example: bed removed', historyId);
+    onDone();
+  };
+  return (
+    <Button variant="destructive" onClick={() => void remove()}>
+      Remove this bed
+    </Button>
+  );
+}
+
 export const sheetActions: SheetAction[] = [
   // Opens choices in the sheet …
   {
@@ -84,6 +98,14 @@ export const sheetActions: SheetAction[] = [
     label: 'Example note',
     icon: NotebookPen,
     Component: AddNote,
+  },
+  {
+    id: 'example-removal',
+    order: 905,
+    appliesTo: 'bed',
+    label: 'Example removal',
+    icon: Trash2,
+    Component: RemoveBed,
   },
   // … or acts at once.
   {

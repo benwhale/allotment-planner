@@ -52,7 +52,7 @@ export function QuickActions() {
           collisionPadding={16}
           className="z-50"
         >
-          <Menu.Popup className="min-w-56 rounded-card border-(length:--stroke) border-line bg-surface p-2 text-ink shadow-card outline-none">
+          <Menu.Popup className="max-h-(--available-height) min-w-56 overflow-y-auto overscroll-contain rounded-card border-(length:--stroke) border-line bg-surface p-2 text-ink shadow-card outline-none">
             <Menu.Group>
               <Menu.GroupLabel className="px-3 py-1 text-small text-ink-muted">
                 {describeTarget(record, unit).name}

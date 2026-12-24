@@ -1,18 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { showExamples } from './helpers';
-
-const tab = (page: Page, name: string) =>
-  page.getByRole('navigation').getByRole('link', { name, exact: true });
-const heading = (page: Page, name: string | RegExp) =>
-  page.getByRole('heading', { level: 1, name });
-const sheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
-const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
-/** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
-const openList = async (page: Page) => {
-  await page.goto('./#/plot');
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-};
+import { beds, heading, openList, sheet, showExamples, tab } from './helpers';
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');
@@ -48,8 +36,19 @@ async function restingTop(page: Page): Promise<number> {
   return now;
 }
 
+/**
+ * Waits until the sheet has stopped. For the last frame of a movement, WebKit takes the sheet to be
+ * where the movement began, so that a press then lands on the page behind it.
+ */
+const settled = (page: Page) =>
+  sheet(page).evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    await new Promise(requestAnimationFrame);
+  });
+
 /** Drags the sheet by its header: as fast as it goes for a flick, or over some time. */
 async function pull(page: Page, by: number, ms = 0) {
+  await settled(page);
   const box = await sheet(page).boundingBox();
   if (!box) throw new Error('No sheet');
   const [x, y] = [box.x + 120, box.y + 30];

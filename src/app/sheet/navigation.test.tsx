@@ -1,0 +1,178 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { HashRouter, useLocation, useNavigate } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { MapTarget } from '../extensions';
+import { sheetPath, useSheetNavigation } from './navigation';
+
+const one: MapTarget = { kind: 'bed', id: '1' };
+const two: MapTarget = { kind: 'bed', id: '2' };
+
+/** Starts at an address, as if it had just been typed, and then goes on through the others. */
+async function start(...addresses: string[]) {
+  window.history.replaceState(null, '', `#${addresses[0]}`);
+  const { result } = renderHook(
+    () => ({ ...useSheetNavigation(), key: useLocation().key, navigate: useNavigate() }),
+    { wrapper: HashRouter },
+  );
+  for (const address of addresses.slice(1)) act(() => void result.current.navigate(address));
+  const first = window.history.state.idx - addresses.length + 1;
+  return {
+    /** What is on the screen: it offers the moves, and knows its entry of the history. */
+    screen: () => result.current,
+    /** Makes moves, and waits until the browser has gone wherever they lead. */
+    async go(...moves: (() => void)[]) {
+      await act(async () => {
+        for (const move of moves) move();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    },
+    /** The address, and how many entries are underneath it. */
+    now: () => [window.location.hash.slice(1), window.history.state.idx - first],
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+it('closes an open action and its sheet in one go', async () => {
+  const { screen, go, now } = await start('/today', '/plot');
+  await go(() => screen().open(one));
+  expect(now()).toEqual(['/plot/bed/1', 2]);
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 3]);
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 1]);
+});
+
+it('takes the place of the first entry when the plot is not underneath', async () => {
+  const { screen, go, now } = await start('/today');
+  await go(() => screen().open(one));
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 1]);
+});
+
+it('shows something else in place of an open action', async () => {
+  const { screen, go, now } = await start('/plot');
+  await go(() => screen().open(one));
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  await go(() => screen().open(two, 'water'));
+  expect(now()).toEqual(['/plot/bed/2?do=water', 1]);
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 0]);
+});
+
+it('counts taps that come faster than the screen once', async () => {
+  const { screen, go, now } = await start('/today', '/plot');
+  const plot = screen();
+  await go(
+    () => plot.open(one),
+    () => plot.open(one),
+  );
+  expect(now()).toEqual(['/plot/bed/1', 2]);
+  const sheet = screen();
+  await go(
+    () => sheet.openAction(sheet.key, one, 'plant'),
+    () => sheet.openAction(sheet.key, one, 'plant'),
+  );
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 3]);
+  const action = screen();
+  await go(
+    () => action.closeAction(action.key, one),
+    () => action.closeAction(action.key, one),
+  );
+  expect(now()).toEqual(['/plot/bed/1', 2]);
+  await go(
+    () => action.close(),
+    () => action.close(),
+  );
+  expect(now()).toEqual(['/plot', 1]);
+});
+
+it('lets an action close only what it was opened in', async () => {
+  const { screen, go, now } = await start('/today', '/plot');
+  await go(() => screen().open(one));
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  const done = (
+    (key) => () =>
+      screen().closeAction(key, one)
+  )(screen().key);
+
+  await go(() => window.history.back());
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  await go(done);
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 3]);
+  await go(() => screen().open(two));
+  await go(done);
+  expect(now()).toEqual(['/plot/bed/2', 2]);
+  await go(() => screen().close());
+  await go(done);
+  expect(now()).toEqual(['/plot', 1]);
+});
+
+it('leaves something that was deleted while the browser is still going back', async () => {
+  const { screen, go, now } = await start('/today', '/plot');
+  await go(() => screen().open(one));
+  await go(() => screen().openAction(screen().key, one, 'remove'));
+  const { key, closeAction, closeIfAt } = screen();
+  await go(
+    () => closeAction(key, one),
+    () => closeIfAt(one),
+  );
+  expect(now()).toEqual(['/plot', 1]);
+  await go(() => screen().open(two));
+  await go(() => closeIfAt(one));
+  expect(now()).toEqual(['/plot/bed/2', 2]);
+});
+
+it('goes from an action to its own sheet, whatever took its place meanwhile', async () => {
+  const { screen, go, now } = await start('/plot');
+  // As after opening bed 1 and an action, Back, choosing another action in a menu, and Forward.
+  await go(() => screen().open(one, 'water'));
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 2]);
+  await go(() => screen().closeAction(screen().key, one));
+  expect(now()).toEqual(['/plot/bed/1', 1]);
+  // The same with another bed.
+  await go(() => screen().openAction(screen().key, two, 'plant'));
+  await go(() => screen().closeAction(screen().key, two));
+  expect(now()).toEqual(['/plot/bed/2', 1]);
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 0]);
+});
+
+it('copes with an address that was typed', async () => {
+  const { screen, go, now } = await start('/plot/bed/1/?do=plant');
+  await go(() => screen().closeAction(screen().key, one));
+  expect(now()).toEqual(['/plot/bed/1', 0]);
+  await go(() => screen().openAction(screen().key, one, 'plant'));
+  expect(now()).toEqual(['/plot/bed/1?do=plant', 1]);
+  await go(() => screen().close());
+  expect(now()).toEqual(['/plot', 0]);
+});
+
+it('does not wait for ever when there is nothing to go back to', async () => {
+  const { screen, go, now } = await start('/plot/bed/1?do=plant');
+  const { state } = window.history;
+  window.history.replaceState({ ...state, usr: { depth: 2, onPlot: true } }, '');
+  const back = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { key, closeAction, close } = screen();
+  act(() => closeAction(key, one));
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(now()[0]).toBe('/plot/bed/1');
+  act(() => close());
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(now()[0]).toBe('/plot');
+  back.mockRestore();
+  vi.useRealTimers();
+  await go(() => screen().open(two));
+  expect(now()[0]).toBe('/plot/bed/2');
+});
+
+it('gives everything on the map an address', () => {
+  expect(sheetPath({ kind: 'bed', id: 'a/b' })).toBe('/plot/bed/a%2Fb');
+  expect(sheetPath({ kind: 'tree', id: '1' }, 'water')).toBe('/plot/tree/1?do=water');
+});

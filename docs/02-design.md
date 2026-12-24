@@ -167,7 +167,7 @@ The app is used in full sun, in one hand. Sunlight squeezes every pair of colour
 | `--stroke` | `2px` | The thickness of every rule and outline that carries meaning. 3 px in Bright sun |
 | `--weight-text` | `400` | The weight of running text. 500 in Bright sun |
 | `--shadow-card` | `none` | There are no soft shadows. `--shadow-sheet` is a hard ink rule along the top of a sheet |
-| `--leaf-soft`, `--water-soft`, `--amber-soft`, `--alert-soft` | pale tints | Kept for the kit until it is restyled. A tint is never how a state is told |
+| `--leaf-soft`, `--water-soft`, `--amber-soft`, `--alert-soft` | pale tints | No longer used by the kit. They go, with `--parchment`, once the shell has stopped using them. A tint is never how a state is told |
 
 Dark theme: ground `#0F1512`, ink `#EEF3EE`, leaf `#8FD9A8`, water `#8FBCFF`, caution `#FFC24A`, alert `#FF8F80`, with dark text on the solid colours. **Bright sun**: pure white and pure black, a darker green, blue and red, `--stroke` at 3 px and running text at weight 500. Bright sun is a light theme and stays one, because light grounds read better in glare.
 
@@ -209,7 +209,7 @@ Text is left-aligned. No capitals, no letter-spacing, no centred paragraphs. A f
 
 **Motion.** Interface transitions 150 to 250 ms ease-out, growth morphs 400 ms. Motion only answers an action or shows time passing on the scrubber: no entrance animations, no hover lifts, no pulsing. Everything respects `prefers-reduced-motion` and an in-app "Calm" switch.
 
-**Icons.** The app's own actions and tabs (water, plant, log, condition, the four tabs, frost, the drop that empties) get our own icons: 24 px, strokes of about 2.4 px, with solid parts so that they hold in glare. The drop is drawn small, in a stamp or on a plate, so its line does not scale with it: 2 px on screen at any size. Lucide is kept for ordinary utility icons (close, back, search, settings), drawn at a stroke of 2.5. No emoji anywhere. Plants and map objects are our own procedural art (§5.2).
+**Icons.** The app's own actions and tabs (water, plant, log, condition, the four tabs, frost, the drop that empties) get our own icons, in `src/ui/icons`: drawn for 24 px, with solid parts so that they hold in glare. Lucide is kept for ordinary utility icons (close, back, search, settings). Every icon's line is 2.5 px on screen at any size, ours and Lucide's alike: `main.tsx` sets it once for the whole app, because a stock icon's line is 2 px and thins further when the icon is drawn small. The drop is drawn smallest of all, in a stamp or on a plate, and its line is 2 px on screen at any size. No emoji anywhere. Plants and map objects are our own procedural art (§5.2).
 
 ### 5.2 Map art
 
@@ -256,10 +256,10 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | Component | What it is for | Drawn as |
 |---|---|---|
 | **Label** | A fact about a bed, crop or packet: "Manured in November", "Onion family", "3 years since brassicas" | A pointed tag with an ink outline at `--stroke`, a white fill and `text-small` bold. Not pressable |
-| **Stamp** | A state in a word, with its mark: "Water today", "Fine", "Firm", "Test first" | A 24 px square with square corners and an ink outline at `--stroke`, holding the state's mark, then the word in `text-small` bold in ink. Quiet states: a white square, its mark in ink or, for water, in blue. States that ask for action: a solid `--caution` or solid `--alert` square. The word is never inside the fill. Not pressable. It is the square on a map plate (§5.2) |
-| **Block** | An action | Primary: solid `--leaf`. Water actions: solid `--water`. Others: white with a `--control-line` outline. `rounded-control`, 48 px high or more, and 64 px for the row of main actions on a sheet, with the icon above the word |
+| **Stamp** | A state in a word, with its mark: "Water today", "Fine", "Firm", "Test first" | A 24 px square with square corners and an ink outline at `--stroke`, holding the state's mark, then the word in `text-small` bold in ink. Quiet states: a white square, its mark in ink or, for water, in blue. States that ask for action: a solid `--caution` or solid `--alert` square. The word is never inside the fill. A tick is never the mark, because a tick in a square means done. Not pressable. It is the square on a map plate (§5.2) |
+| **Block** | An action | Primary: solid `--leaf`. Water actions: solid `--water`. Others: white with a `--control-line` outline. `rounded-control`, 48 px high or more, and 64 px for the row of main actions on a sheet, with the icon above the word. Pressing a block inks it. A block that cannot be pressed yet is dashed and empty: nothing is faded |
 | **Choice strip** | Pick one of a few: layers, Plan views, amounts | Joined blocks that share their outlines. The chosen one is ink reversed to white. It scrolls sideways when it does not fit |
-| **Tick box** | Mark a job done | A 28 px square, `rounded-tag`, with an ink outline at `--stroke`, in a 48 px target. Ticked: solid `--leaf` with a white tick. A tick box leads its row and is empty until ticked; a stamp never leads a row and is never empty, so the two squares are not confused |
+| **Tick box** | Mark a job done, or turn a setting on | A 28 px square, `rounded-tag`, with an ink outline at `--stroke`, in a 48 px target. Ticked: solid `--leaf` with a white tick. A tick box leads its row and is empty until ticked; a stamp never leads a row and is never empty, so the two squares are not confused. There is no sliding switch: a setting that is on or off is a tick box, as on a paper form |
 | **Section** | A group on a screen | An ink rule at `--stroke`, then a Besley heading. No box, no fill, no shadow |
 | **Row** | One item in a list | At least 56 px high. The name on the left in bold, a figure on the right, a stamp at the far right with the squares of a list in one column. A `--line` between rows |
 | **Sheet** | The bottom sheet | White and square-topped, with a hard ink rule along its top edge and a short ink bar as the handle |
@@ -270,11 +270,12 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | **Notice** | Something to know: frost tonight, blight weather | Urgent: a full-width solid `--alert` block. Otherwise a section with an icon. Never a card with a coloured stripe down one side |
 | **Toast** | A confirmation with Undo | Ink reversed to white, with the action in bold |
 | **Dialog and field** | | White with a `--control-line` outline at `--stroke`. Fields are 48 px high with their label above in `text-small` bold |
-| **Empty state** | | One sentence and one block |
+| **Empty state** | | An icon in ink, a heading, one sentence and one block, set left like everything else |
+| **Loading** | Holds the place of what is coming | Dashed outlines of the rows to come. Nothing pulses or shimmers |
 
-Buttons also come as quiet (text only, underlined) and destructive (outlined in `--alert`). The stepper, date picker (native), search field and timeline bar are built from the same parts. The droplet gauge is the stamp's mark for water: a drop that empties.
+Buttons also come as quiet (text only, underlined) and destructive (outlined in `--alert`). The stepper, date picker (native), search field and timeline bar are built from the same parts. A stepper is three joined cells, and the cell that has reached the end of its range is dashed off from the number. The droplet gauge is the stamp's mark for water: a drop that empties.
 
-**The kit today, and until package K1 merges (04 §3).** F0 built the kit before this vocabulary, and its components keep their names and props when K1 redraws them: `Button` and `IconButton` become blocks, `SegmentedControl` and a `Chip` that picks become the choice strip, `Tag` and a `Chip` that states a fact become labels, `StateBadge` with `DropletGauge` becomes the stamp, and `Card` with `List` and `ListRow` becomes a ruled section of rows. A screen built from the kit now therefore takes the new look when K1 merges, with no change of its own. Until then a screen is judged on what it draws for itself, not on how a kit component is drawn (§7).
+**The kit's names.** F0 named the components before this vocabulary, and package K1 (04 §3) redrew them without renaming them, so no screen had to change. `Button` and `IconButton` are blocks; `Button` takes `tall` for the row of main actions. `SegmentedControl` is the choice strip. A `Chip` is a small block that is its own switch, reversed to ink when chosen, and `ChipRow` sets several in a row that scrolls; for one choice out of a few, use `SegmentedControl`. `Tag` is a label, and its tone colours only its icon. `Stamp` is a stamp, and `StateBadge` is the water stamp, with `DropletGauge` as its mark; `inColumn` stands the squares of a list in one column. `Card` is a section, and `List` and `ListRow` are its rows. `TickBox` is a tick box, and `SwitchRow` is a setting with a tick box that is still a switch to a screen reader. A screen is judged on what it draws for itself (§7).
 
 Sections 3 and 4, and parts of 03 and 04, were written before this vocabulary. Read their words as follows.
 
@@ -287,7 +288,7 @@ Sections 3 and 4, and parts of 03 and 04, were written before this vocabulary. R
 | "Tinted", "faintly", "slightly lighter" | Outlined, dashed or hatched. A state is never told by a tint |
 | A red corner flag on a bed | A solid `--alert` square on the bed's plate |
 | A crop swatch, or glyphs that "collapse to swatches" (03 §6, package M1) | Drills (§5.2). Flat swatches are the map core's stopgap only |
-| The kit as listed for F0 in 04: chip, card, state badge, droplet gauge | The same components, redrawn by K1 as above |
+| The kit as listed for F0 in 04: chip, card, state badge, droplet gauge | The same components, as K1 redrew them (above) |
 
 The four seed states, when they arrive: Good and Use this year are outlined stamps, and Test first and Replace are solid yellow ones, each with its own word and mark. Red is kept for today and for problems, so that it stays rare.
 
@@ -357,4 +358,4 @@ A reviewer checking a UI package should ask:
 7. As a greyscale screenshot, can you still tell what needs doing and which control does it?
 8. Would it read in full sun: no grey text, no thin line carrying meaning, no text on a texture?
 
-Until package K1 has redrawn the kit (04 §3), questions 4 and 6 are asked of what the screen draws for itself. A pill-shaped `Chip`, a tinted `StateBadge` or a rounded `Card` that comes straight from `src/ui/` is K1's to fix, in one place, and is not a finding against the screen. A pill, card, tint, shadow, grey text or emoji that the screen makes for itself is.
+The kit carries the look, and `src/test/look.test.ts` fails on the defaults that a machine can spot: emoji, raw colours, capital-letter labels and pill shapes in a screen, and tints, shadows and fades in the kit. So questions 4 and 6 come down to what a screen draws for itself. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is a finding. If the kit lacks a shape a screen needs, the shape goes into the kit in its own PR (§5.6).
