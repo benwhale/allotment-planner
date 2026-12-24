@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
-import type { Crop, CropMethod, WeatherDay } from '../types';
+import type { Crop, CropMethod, Planting, WeatherDay } from '../types';
 import { cropNoun, logStage, nextPlan, tasksForPlanting, tasksForTree } from '.';
 import { nextOccurrence, type TaskContext } from './tasks';
 import {
@@ -376,6 +376,21 @@ describe('harvest jobs', () => {
     expect(at('2028-05-02', { ...logged, actual })).toEqual([]);
   });
 
+  it('does not ask for garlic to be lifted again once it is up', () => {
+    const planting = aPlanting(garlic, {
+      plan: nextPlan(
+        { crop: garlic, method: garlic.methods[0] as CropMethod },
+        frost,
+        '2026-10-01',
+      ),
+      actual: { plantOut: '2026-10-20', firstHarvest: '2027-06-20' },
+    });
+    const tasks = tasksForPlanting(planting, { crop: garlic, frost, today: '2027-06-21' });
+    expect(tasks.filter((t) => t.kind === 'harvest').map((t) => [t.key, t.title])).toEqual([
+      ['p1:lastHarvest', 'Lift the last of the garlic'],
+    ]);
+  });
+
   it('picks as often as the crop says', () => {
     const crop = { ...runnerBean, harvest: { ...runnerBean.harvest, pickEveryDays: 2 } };
     const [task] = tasksForPlanting(beans, { crop, frost, today: '2027-08-11' });
@@ -448,6 +463,18 @@ describe('every year', () => {
     const young = aPlanting(rhubarb, { actual: { plantOut: '2027-03-01' } }, 2026);
     const tasks = tasksForPlanting(young, { crop: rhubarb, frost, today: '2027-03-10' });
     expect(tasks.some((t) => t.kind === 'harvest')).toBe(false);
+  });
+
+  it('looks after rhubarb that was picked, even if nobody logged planting it', () => {
+    const jobs = (actual: Planting['actual']) =>
+      tasksForPlanting(aPlanting(rhubarb, { actual }, 2026), {
+        crop: rhubarb,
+        frost,
+        today: '2028-05-20',
+      }).map((t) => t.title);
+    const logged = jobs({ plantOut: '2027-03-01', firstHarvest: '2028-05-10' });
+    expect(logged).toContain('Pull rhubarb');
+    expect(jobs({ firstHarvest: '2028-05-10' })).toEqual(logged);
   });
 
   it('leaves the jobs of an established plant until its second year', () => {
@@ -530,6 +557,8 @@ describe('words', () => {
     ['Strawberry', 'strawberries'],
     ['Pea', 'peas'],
     ['Purple sprouting broccoli', 'purple sprouting broccoli'],
+    ['Beetroot', 'beetroot'],
+    ['Chilli', 'chillies'],
   ])('%s reads as %s', (name, noun) => {
     expect(cropNoun(aCrop({ ...parsnip, name }))).toBe(noun);
   });

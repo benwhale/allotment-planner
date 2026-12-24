@@ -26,7 +26,6 @@ import {
   isPlantedDormant,
   methodOf,
   perennialSeasons,
-  rootStage,
   withVariety,
 } from './crop';
 import {
@@ -86,7 +85,7 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
     ...stageTasks(planting, e, ctx),
     ...careTasks(planting, e, ctx),
     ...protectTasks(planting, e, ctx),
-    ...(isPerennial(ctx.crop) && hasSettled(planting, e)
+    ...(isPerennial(ctx.crop) && isInBed(e)
       ? yearlyTasks(
           { id: planting.id, plantingId: planting.id, ...bedOf(planting) },
           ctx.crop,
@@ -115,8 +114,11 @@ export function tasksForTree(
 
 const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
 
-const hasSettled = (planting: TaskPlanting, e: Expectation) =>
-  e.established || rootStage(planting.actual) !== null;
+/** In its bed, whether or not anybody logged when it went there. */
+const isInBed = (e: Expectation): boolean => {
+  const state = (e.get('plantOut') ?? e.get('sowDirect'))?.state;
+  return e.established || state === 'done' || state === 'skipped';
+};
 
 /** When it went, or will go, into its bed. */
 const inGroundFrom = (e: Expectation): DateWindow | undefined =>
@@ -350,7 +352,9 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
   const every = daysBetweenPickings(crop);
   const rounds = Math.max(1, Math.floor(daysBetween(picked, ctx.today) / every));
   const from = addDays(picked, rounds * every);
-  if (from > until) {
+  // Garlic, onions and maincrop potatoes come up all together. What is left is the last of them.
+  const isAllAtOnce = isLifted(crop) && crop.harvest.style === 'store';
+  if (from > until || isAllAtOnce) {
     // Other crops have a job for clearing the bed. Lifting is what clears it here.
     if (!last || !isLifted(crop)) return null;
     return {

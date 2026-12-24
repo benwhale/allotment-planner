@@ -5,7 +5,7 @@ const PROPER =
   /^(Brussels|French|Florence|Jerusalem|Chinese|New Zealand|Japanese|Swiss|Savoy|Welsh|Egyptian|English|Spanish|African|Mexican|Italian|Greek|Thai|Russian|Hamburg)\b/;
 
 const UNCOUNTED =
-  /(garlic|sweetcorn|rhubarb|kale|nero|spinach|lettuce|chard|celery|celeriac|rocket|asparagus|parsley|coriander|dill|chervil|fennel|broccoli|calabrese|endive|chicory|radicchio|purslane|claytonia|basil|mint|thyme|sage|rosemary|oregano|marjoram|phacelia|mustard|rye|clover|buckwheat|choi|mizuna|mangetout|chives|sprouts|tares|cosmos|calendula|cabbage greens|okra|sorrel|lovage|cress|komatsuna|tatsoi|raab)$/i;
+  /(garlic|beetroot|sweetcorn|rhubarb|kohlrabi|salsify|horseradish|corn salad|borage|comfrey|tarragon|savory|balm|lavender|trefoil|fenugreek|kale|nero|spinach|lettuce|chard|celery|celeriac|rocket|asparagus|parsley|coriander|dill|chervil|fennel|broccoli|calabrese|endive|chicory|radicchio|purslane|claytonia|basil|mint|thyme|sage|rosemary|oregano|marjoram|phacelia|mustard|rye|clover|buckwheat|choi|mizuna|mangetout|chives|sprouts|tares|cosmos|calendula|cabbage greens|okra|sorrel|lovage|cress|komatsuna|tatsoi|raab)$/i;
 
 /** 'Broad bean' becomes 'broad beans', and 'Garlic' stays 'garlic'. */
 export function cropNoun(crop: Pick<Crop, 'name'>): string {
@@ -20,7 +20,7 @@ export function cropNoun(crop: Pick<Crop, 'name'>): string {
 }
 
 function plural(word: string): string {
-  if (/(tomato|potato|mango)$/.test(word)) return `${word}es`;
+  if (/(tomato|potato|chilli)$/.test(word)) return `${word}es`;
   if (/(s|x|ch|sh)$/.test(word)) return `${word}es`;
   if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
   if (/leaf$/.test(word)) return `${word.slice(0, -4)}leaves`;

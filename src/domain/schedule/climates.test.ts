@@ -123,11 +123,26 @@ describe.each(ways)('$name', ({ choice, climate }) => {
     }
   });
 
+  it('goes to its bed no sooner than planned when it is sown early', () => {
+    for (const from of days('2027-01-01', 366, 40)) {
+      const plan = nextPlan(choice, climate, from);
+      const { stage, open } = startOf(plan);
+      if (stage === 'plantOut') return;
+      for (const early of [2, 10, 30]) {
+        const sown = addDays(open.from, -early);
+        const planting = aPlanting(crop, { methodId: method.id, plan, actual: { [stage]: sown } });
+        const { plantOut } = reflow(planting, { crop, frost: climate, today: sown });
+        expect(plantOut, `sown ${early} days early, planned from ${from}`).toEqual(plan.plantOut);
+      }
+    }
+  });
+
   it('comes out as asked when a stage still to come is moved', () => {
     const plan = nextPlan(choice, climate, '2027-01-01');
     const { stage: root, open } = startOf(plan);
     const logs: Partial<Record<StageKey, ISODate>>[] = [
       {},
+      { [root]: addDays(open.from, -10) },
       { [root]: open.from },
       { [root]: addDays(open.to, 5) },
       { [root]: addDays(open.to, 14) },
