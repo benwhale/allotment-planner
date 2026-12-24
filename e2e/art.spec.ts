@@ -17,6 +17,7 @@ import {
   TOKEN,
   type TokenColour,
 } from '../src/art/style';
+import type { Crop } from '../src/domain/types';
 import { misfits } from './helpers';
 
 // All of these but the first draw straight from src/art in a real browser, on a blank page: they do
@@ -26,15 +27,29 @@ const SOILS: TokenColour[] = ['soilWet', 'soil', 'soilDry'];
 /** The plants are painted alike in the light and Bright sun themes, so the sheets show just one. */
 const SHEET_THEMES: Theme[] = ['light', 'dark'];
 
+const modulesIn = (folder: string): string[] =>
+  readdirSync(folder)
+    .filter((file) => file.endsWith('.ts') && !file.includes('.test.') && file !== 'index.ts')
+    .sort();
+
 /** Every glyph file, found by name as the app finds them. */
 async function loadGlyphs(): Promise<Glyph[]> {
-  const files = readdirSync('src/art/glyphs').filter(
-    (file) => file.endsWith('.ts') && !file.includes('.test.'),
-  );
   const modules = await Promise.all(
-    files.sort().map((file) => import(`../src/art/glyphs/${file}`) as Promise<{ glyph: Glyph }>),
+    modulesIn('src/art/glyphs').map(
+      (file) => import(`../src/art/glyphs/${file}`) as Promise<{ glyph: Glyph }>,
+    ),
   );
   return modules.map((module) => module.glyph);
+}
+
+/** Every crop of the library, found the same way. */
+async function loadCrops(): Promise<Crop[]> {
+  const modules = await Promise.all(
+    modulesIn('src/data/crops').map(
+      (file) => import(`../src/data/crops/${file}`) as Promise<{ default: Crop }>,
+    ),
+  );
+  return modules.map((module) => module.default);
 }
 
 const icon = (glyph: Glyph, stage: Stage, px: number, seed = 1, accent?: string): Art =>
@@ -139,8 +154,8 @@ interface Job {
 }
 
 /**
- * Paints each job on its own small canvas, as the canvas renderer would, and measures it against
- * the bare ground: `seen` is the share of pixels that differ from the ground in lightness, which
+ * Paints each job on a small canvas, as the canvas renderer would, and measures it against the
+ * bare ground: `seen` is the share of pixels that differ from the ground in lightness, which
  * is what is left of a drawing for someone who cannot tell green from brown; `ink` is the share
  * that differ at all.
  *
@@ -158,12 +173,14 @@ async function measure(page: Page, jobs: Job[], px: number) {
           v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
       };
+      const canvas = document.createElement('canvas');
+      canvas.width = px;
+      canvas.height = px;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('No canvas');
       return jobs.map(({ layers, ground }) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = px;
-        canvas.height = px;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) throw new Error('No canvas');
+        ctx.resetTransform();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = ground;
         ctx.fillRect(0, 0, px, px);
         const [r0 = 0, g0 = 0, b0 = 0] = ctx.getImageData(0, 0, 1, 1).data;
@@ -192,19 +209,26 @@ async function measure(page: Page, jobs: Job[], px: number) {
         const steps = 5;
         const tones = new Array<number>(steps ** 3).fill(0);
         const lights = new Array<number>(9).fill(0);
-        const share = 1 / (px * px);
         /** The two steps a value lies between, and how much of it belongs to each. */
         const between = (value: number, count: number): [number, number, number] => {
           const at = (value / 255) * (count - 1);
           const low = Math.min(Math.floor(at), count - 2);
           return [low, low + 1, at - low];
         };
+        // The drawings are flat, so a picture has far fewer colours than pixels. Weigh each once.
+        const areas = new Map<number, number>();
         for (let i = 0; i < data.length; i += 4) {
           const [r = 0, g = 0, b = 0] = [data[i], data[i + 1], data[i + 2]];
+          const colour = (r << 16) | (g << 8) | b;
+          areas.set(colour, (areas.get(colour) ?? 0) + 1);
+        }
+        for (const [colour, pixels] of areas) {
+          const [r, g, b] = [colour >> 16, (colour >> 8) & 255, colour & 255];
+          const share = pixels / (px * px);
           const l = light(r, g, b);
           const contrast = (Math.max(l, base) + 0.05) / (Math.min(l, base) + 0.05);
-          if (contrast >= 1.3) seen++;
-          if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) > 36) ink++;
+          if (contrast >= 1.3) seen += share;
+          if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) > 36) ink += share;
           const [rs, gs, bs] = [between(r, steps), between(g, steps), between(b, steps)];
           for (const [ri, rw] of [
             [rs[0], 1 - rs[2]],
@@ -228,7 +252,7 @@ async function measure(page: Page, jobs: Job[], px: number) {
           lights[low] = (lights[low] ?? 0) + (1 - part) * share;
           lights[high] = (lights[high] ?? 0) + part * share;
         }
-        return { seen: seen * share, ink: ink * share, tones, lights };
+        return { seen, ink, tones, lights };
       });
     },
     { jobs, px },
@@ -372,22 +396,22 @@ function average(rows: readonly (readonly number[])[]): number[] {
 test('the last stage can be told from a mature plant at 16 px, in any crop colour', async ({
   page,
 }, info) => {
-  const glyphs = await loadGlyphs();
+  const [glyphs, crops] = await Promise.all([loadGlyphs(), loadCrops()]);
+  expect(crops.length).toBeGreaterThan(100);
   await page.setContent('<!doctype html><title>Measuring</title>');
   const px = 32;
   const theme: Theme = 'light';
   const seedsA = Array.from({ length: 10 }, (_, i) => 11 + i * 7919);
   const seedsB = Array.from({ length: 10 }, (_, i) => 500_009 + i * 104_729);
-  // Each glyph in its own colour, in the colours real crops give it, and in the worst case: a
-  // crop whose fruit or flower is the green of its own leaves, as a courgette, a gooseberry and
-  // a cooking apple are.
+  // Each glyph in its own colour, in the colour of every crop that it serves, and in the worst
+  // case: a crop whose fruit or flower is the green of its own leaves, as a courgette's is. A crop
+  // that the user adds can be any colour.
   const cases = glyphs.flatMap((glyph) =>
     [
       { crop: 'default', colour: undefined },
-      ...SAMPLE_CROPS.filter((c) => c.glyph === glyph.key).map((c) => ({
-        crop: c.name,
-        colour: c.colour as string | undefined,
-      })),
+      ...crops
+        .filter((c) => c.glyph === glyph.key)
+        .map((c) => ({ crop: c.name, colour: c.colour as string | undefined })),
       { crop: 'as green as its leaf', colour: ART.leaf as string | undefined },
     ].map(({ crop, colour }) => ({ glyph, crop, colour })),
   );
@@ -424,7 +448,7 @@ test('the last stage can be told from a mature plant at 16 px, in any crop colou
   writeFileSync(`screenshots/art-stages-${info.project.name}.json`, JSON.stringify(rows, null, 1));
   const where = (r: (typeof rows)[number]) =>
     `${r.glyph} as ${r.crop}: ${(r.change * 100).toFixed(1)}% changes, ${(r.chance * 100).toFixed(1)}% by chance; in lightness ${(r.lightChange * 100).toFixed(1)}% against ${(r.lightChance * 100).toFixed(1)}%`;
-  expect(rows.length).toBe(glyphs.length * 2 + SAMPLE_CROPS.length);
+  expect(rows.length).toBe(glyphs.length * 2 + crops.length);
   // A fortieth of the picture's make-up changes, and several times more than a different seed
   // changes it. Drawings that a person could not tell apart at this size measured under 2%
   // (three plain fruit dots on a tomato, 1.2%); every glyph now measures 3% or more in every

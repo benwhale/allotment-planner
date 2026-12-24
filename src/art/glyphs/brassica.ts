@@ -4,7 +4,8 @@
  * crop's colour: purple spears, a cream curd, a green heart.
  */
 import { defineGlyph } from '../core/glyph';
-import { polar } from '../core/pen';
+import { type Pen, polar } from '../core/pen';
+import { rng } from '../core/rng';
 
 export const glyph = defineGlyph({
   key: 'brassica',
@@ -51,8 +52,13 @@ export const glyph = defineGlyph({
     });
 
     if (stage === 4) {
-      // The head: a knobbly dome in the crop's colour, with a few highlights.
-      b.fill('accent', (p) => p.frill(0, 0, 17, 12, 6, b.turn, rand));
+      // The head: a knobbly dome in the crop's colour, with a few highlights. The leaves round it
+      // are pale, so it sits in a deep shade that shows a cauliflower as well as a red cabbage.
+      const knobs = rand.int(1, 1e6);
+      const dome = (edge: number) => (p: Pen) =>
+        p.frill(0, 0, 17 + edge, 12 + edge, 6, b.turn, rng(knobs));
+      b.fill('sageDeep', dome(b.by(7, 4, 3)));
+      b.fill('accent', dome(0));
       b.stroke(
         'white',
         b.w('fine'),

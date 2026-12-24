@@ -100,8 +100,9 @@ Things to know:
   by `paintHex`, which can only dim a hex colour.
 - **Nothing is told by colour alone.** Fruit, pods, cobs, roots and herb flowers have a pale edge,
   so they show even when the crop is as green as its own leaves, as a courgette, a gooseberry and
-  a cooking apple are. A browser test compares the last stage of every glyph with its mature stage
-  at 16 px, in the colours of `gallery/sample-crops.ts` and in leaf green.
+  a cooking apple are. The head of a brassica sits among pale leaves, so its edge is a deep one. A
+  browser test compares the last stage with the mature stage at 16 px, for every crop in
+  `src/data/crops` in its own colour and for every glyph in leaf green.
 
 | Glyph                                                      | Where the crop's colour goes                    |
 | ---------------------------------------------------------- | ----------------------------------------------- |
@@ -151,9 +152,9 @@ Add one file to `glyphs/` that exports `glyph = defineGlyph({ … })`. It is fou
 no list to edit. `glyphs.test.ts` then checks it without being told: five different stages, the
 same drawing for the same seed, only the shared style, under the command budget, a dark tone and a
 light one so that it reads on wet soil and on dry, its ground layers first, and the crop's colour
-at the last stage. Add a crop or two to `gallery/sample-crops.ts` in the colours the crop data
-gives them, and `e2e/art.spec.ts` will hold its last stage to being told from a mature plant at
-16 px. Look at it in `#/dev/art` at 16 px and at 120 px, and in a bed, before you believe it.
+at the last stage. `e2e/art.spec.ts` holds the last stage of every crop that uses it to being told
+from a mature plant at 16 px. Add a crop or two to `gallery/sample-crops.ts` in the colours the crop
+data gives them. Look at it in `#/dev/art` at 16 px and at 120 px, and in a bed, before you believe it.
 
 Paint anything that lies flat on the soil with `brush.ground(…)` and paint it first; shadows that
 come first count as ground too.
