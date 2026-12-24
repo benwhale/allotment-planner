@@ -1,9 +1,14 @@
 /**
  * Where the sheet is in the browser history. Its state is the address: `/plot/bed/<id>`, with
  * `?do=<action id>` while an action's choices are open.
+ *
+ * What is on the screen can be a step behind the address: a slow phone has yet to draw the last
+ * tap when the next one comes, and a slow save ends after the user has moved on. So every move
+ * looks at the address when it is made, and a tap says which entry of the history it was made in.
  */
-import { type NavigateFunction, parsePath, useNavigate } from 'react-router';
+import { matchPath, type NavigateFunction, parsePath, useNavigate } from 'react-router';
 import type { MapTarget } from '../extensions';
+import { parseTarget } from './records';
 
 export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
   `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
@@ -16,19 +21,19 @@ interface SheetEntry {
   onPlot: boolean;
 }
 
-/**
- * The address at this moment. What is on the screen can be a step behind: a slow phone has yet to
- * draw a tap that comes before the next one, and a slow save ends after the user has moved on.
- */
+/** The entry of the history that the browser is at. */
 function whereNow() {
   const { pathname = '/', search } = parsePath(window.location.hash.slice(1));
-  const isSheet = /^\/plot\/(bed|tree|structure|area)\//.test(pathname);
-  // React Router keeps the state of an entry under `usr`. An address that was typed has none.
-  const state = window.history.state as { usr?: SheetEntry | null } | null;
-  const entry = isSheet ? state?.usr : { depth: 0, onPlot: pathname === '/plot' };
+  const { kind, id } = matchPath('/plot/:kind/:id', pathname)?.params ?? {};
+  const target = parseTarget(kind, id);
+  // React Router's own shape. An address that was typed has none of it.
+  const state = window.history.state as { key?: string; usr?: SheetEntry | null } | null;
+  const entry = target ? state?.usr : { depth: 0, onPlot: pathname === '/plot' };
   return {
-    pathname,
-    isSheet,
+    /** The same as `useLocation().key`, once that has caught up. */
+    key: state?.key ?? 'default',
+    /** The sheet's address without its action; null when no sheet is open. */
+    sheet: target && sheetPath(target),
     action: new URLSearchParams(search).get('do'),
     depth: entry?.depth ?? 1,
     onPlot: entry?.onPlot ?? false,
@@ -38,7 +43,7 @@ function whereNow() {
 /** The moves that came in while the browser was going back, which takes it a moment. */
 let waiting: (() => void)[] | null = null;
 
-/** Makes a move at once, or as soon as the browser has arrived. It must look where it is then. */
+/** Makes a move at once, or as soon as the browser has arrived. */
 function whenArrived(move: () => void): void {
   if (waiting) waiting.push(move);
   else move();
@@ -49,14 +54,15 @@ function goBack(navigate: NavigateFunction, steps: number, then: () => void): vo
   waiting = [];
   const arrive = () => {
     clearTimeout(timer);
-    window.removeEventListener('popstate', arrive);
+    window.removeEventListener('popstate', arrive, true);
     const moves = waiting ?? [];
     waiting = null;
     then();
     for (const move of moves) whenArrived(move);
   };
   const timer = setTimeout(arrive, 1000); // in case the browser had nowhere to go back to
-  window.addEventListener('popstate', arrive);
+  // Captured, so that it comes before the router, which would draw the stop on the way.
+  window.addEventListener('popstate', arrive, true);
   navigate(-steps);
 }
 
@@ -65,19 +71,19 @@ export function useSheetNavigation() {
   const navigate = useNavigate();
 
   const show = (target: MapTarget, action?: string) => {
-    const { isSheet, onPlot } = whereNow();
+    const { sheet, onPlot } = whereNow();
     navigate(sheetPath(target, action), {
-      replace: isSheet,
+      replace: sheet !== null,
       state: { depth: 1, onPlot } satisfies SheetEntry,
     });
   };
   const close = () => {
-    const { isSheet, depth, onPlot } = whereNow();
-    if (!isSheet) return;
+    const { sheet, depth, onPlot } = whereNow();
+    if (!sheet) return;
     // To the plot if that is underneath. Otherwise the plot takes the place of the first entry.
     const steps = onPlot ? depth : depth - 1;
     const toPlot = () => {
-      if (whereNow().isSheet) navigate('/plot', { replace: true });
+      if (whereNow().sheet) navigate('/plot', { replace: true });
     };
     if (steps > 0) goBack(navigate, steps, toPlot);
     else toPlot();
@@ -95,26 +101,27 @@ export function useSheetNavigation() {
     /** Closes the sheet of something that has gone, unless it shows something else by now. */
     closeIfAt: (target: MapTarget) =>
       whenArrived(() => {
-        if (whereNow().pathname === sheetPath(target)) close();
+        if (whereNow().sheet === sheetPath(target)) close();
       }),
 
     /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
-    openAction: (target: MapTarget, action: string) =>
+    openAction: (from: string, target: MapTarget, action: string) =>
       whenArrived(() => {
-        const now = whereNow();
-        if (now.pathname !== sheetPath(target) || now.action) return;
+        const { key, depth, onPlot } = whereNow();
+        if (key !== from) return;
         navigate(sheetPath(target, action), {
-          state: { depth: now.depth + 1, onPlot: now.onPlot } satisfies SheetEntry,
+          state: { depth: depth + 1, onPlot } satisfies SheetEntry,
         });
       }),
 
-    /** Goes back from an action to its sheet, unless that action was left some other way. */
-    closeAction: (target: MapTarget, action: string) =>
+    /** Goes back from the action that is open in this entry to the sheet. */
+    closeAction: (from: string, target: MapTarget) =>
       whenArrived(() => {
-        const { pathname, action: openNow, depth } = whereNow();
-        if (pathname !== sheetPath(target) || openNow !== action) return;
+        const { key, depth } = whereNow();
+        if (key !== from) return;
         const toSheet = () => {
-          if (whereNow().pathname !== pathname || depth === 1) show(target);
+          const { sheet, action } = whereNow();
+          if (sheet !== sheetPath(target) || action) show(target);
         };
         if (depth > 1) goBack(navigate, 1, toSheet);
         else toSheet();

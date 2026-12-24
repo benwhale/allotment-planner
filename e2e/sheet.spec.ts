@@ -19,29 +19,36 @@ async function openAction(page: Page, bed: number, action: string) {
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'Example note' });
 
-/** Saves a note while the storage is busy, as it can be on a slow phone, so that it takes a while. */
+/** Saves a note while a second tab keeps the storage busy, so that the save has to wait. */
 async function saveSlowly(page: Page) {
   await field(page).fill('Slugs about');
-  await page.evaluate(async () => {
+  const other = await page.context().newPage();
+  await other.goto('./');
+  await other.evaluate(async () => {
     const [found] = (await indexedDB.databases()).filter((d) => d.name?.startsWith('allotment'));
     const opening = indexedDB.open(found?.name ?? '');
     await new Promise((resolve) => {
       opening.onsuccess = resolve;
     });
     const notes = opening.result.transaction('notes', 'readwrite').objectStore('notes');
-    const until = performance.now() + 1000;
-    const keepBusy = () => {
-      if (performance.now() < until) notes.count().onsuccess = keepBusy;
-      else opening.result.close();
-    };
-    keepBusy();
+    await new Promise<void>((resolve) => {
+      const keepBusy = () => {
+        notes.count().onsuccess = keepBusy;
+        resolve();
+      };
+      notes.count().onsuccess = keepBusy;
+    });
   });
+  await page.bringToFront();
   await page.getByRole('button', { name: 'Save note' }).click();
 }
 
-/** Waits for the slow save to end, and for whatever it might set off. */
-async function saved(page: Page) {
-  await expect(page.getByText('Example note added')).toBeVisible();
+/** Closes that tab, so that the save can end, and waits for whatever it might set off. */
+async function letSaveEnd(page: Page) {
+  const added = page.getByText('Example note added');
+  await expect(added).toBeHidden();
+  for (const other of page.context().pages()) if (other !== page) await other.close();
+  await expect(added).toBeVisible();
   await page.waitForTimeout(400);
 }
 
@@ -65,7 +72,7 @@ test.describe('a slow save moves nothing once the user has', () => {
 
   test('closed the sheet', async ({ page }) => {
     await page.getByRole('button', { name: 'Close' }).click();
-    await saved(page);
+    await letSaveEnd(page);
     await expect(page).toHaveURL(/#\/plot$/);
     await expect(sheet(page)).toBeHidden();
   });
@@ -73,14 +80,14 @@ test.describe('a slow save moves nothing once the user has', () => {
   test('gone back and on to another bed', async ({ page }) => {
     await page.goBack();
     await beds(page).nth(1).click();
-    await saved(page);
+    await letSaveEnd(page);
     await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
   });
 
   test('left the action and opened it again', async ({ page }) => {
     await page.goBack();
     await page.getByRole('button', { name: 'Example note', exact: true }).click();
-    await saved(page);
+    await letSaveEnd(page);
     await expect(field(page)).toHaveValue('');
   });
 });
@@ -120,6 +127,35 @@ test('two taps before the screen can follow count as one', async ({ page }) => {
   await expect(page).toHaveURL(/#\/plot$/);
   await page.goBack();
   await expect(heading(page, 'Today')).toBeVisible();
+});
+
+test('an address with an action that has no choices here becomes the sheet', async ({ page }) => {
+  await openPlot(page);
+  await beds(page).first().click();
+  await expect(page).toHaveURL(/#\/plot\/bed\//);
+  await page.goto(`${page.url()}?do=example-weed`);
+  await expect(page).toHaveURL(/#\/plot\/bed\/[^?]+$/);
+  await page.getByRole('button', { name: 'Example note', exact: true }).click();
+  await expect(field(page)).toBeVisible();
+});
+
+test('quick actions that do not fit on a sideways phone scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 280 });
+  await page.goto('./#/dev/gallery');
+  await showExamples(page);
+  await page.goto('./#/plot');
+  const box = await page.getByRole('button', { name: /^Bed 5\b/ }).boundingBox();
+  if (!box) throw new Error('No bed');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.mouse.up();
+  for (const item of await page.getByRole('menuitem').all()) {
+    await item.scrollIntoViewIfNeeded();
+    await expect(item).toBeInViewport({ ratio: 0.95 }); // it can stop at a part of a pixel
+  }
+  await page.getByRole('menuitem', { name: 'Example note' }).click();
+  await expect(field(page)).toBeVisible();
 });
 
 test('a dialog over a sheet dims both, and closes alone', async ({ page }) => {

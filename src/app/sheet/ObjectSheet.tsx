@@ -1,6 +1,6 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useMatch, useSearchParams } from 'react-router';
+import { useLocation, useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
@@ -21,6 +21,7 @@ export function ObjectSheet() {
   const unit = useSetting('lengthUnit') ?? 'm';
   const { close, closeIfAt, openAction, closeAction } = useSheetNavigation();
   const setSheetHeight = useShellStore((s) => s.setSheetHeight);
+  const { key } = useLocation();
   const [params] = useSearchParams();
   const actionId = params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
@@ -58,13 +59,9 @@ export function ObjectSheet() {
 
   // What it showed last stays while the sheet slides away, and until the next record has loaded.
   const [shown, setShown] = useState<Shown | null>(null);
-  if (
-    target &&
-    record &&
-    (shown?.record !== record || shown.target.id !== target.id || shown.actionId !== actionId)
-  ) {
-    setShown({ target, record, actionId });
-  }
+  const isShown =
+    shown?.record === record && shown?.actionId === actionId && shown?.historyKey === key;
+  if (target && record && !isShown) setShown({ target, record, actionId, historyKey: key });
   const [open, setOpen] = useState(false);
   const isLoading = record === undefined;
   const shouldOpen = Boolean(target) && (isLoading ? open : record !== null);
@@ -110,8 +107,8 @@ export function ObjectSheet() {
         <SheetBody
           key={shownKey}
           {...shown}
-          onOpenAction={(id) => openAction(shown.target, id)}
-          onCloseAction={(id) => closeAction(shown.target, id)}
+          onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
+          onCloseAction={() => closeAction(shown.historyKey, shown.target)}
         />
       )}
     </BottomSheet>
@@ -123,15 +120,18 @@ interface Shown {
   record: TargetRecord;
   /** The action whose choices are open. */
   actionId: string | null;
+  /** The entry of the browser history that all this belongs to. */
+  historyKey: string;
 }
 
 function SheetBody({
   target,
   record,
   actionId,
+  historyKey,
   onOpenAction,
   onCloseAction,
-}: Shown & { onOpenAction: (id: string) => void; onCloseAction: (id: string) => void }) {
+}: Shown & { onOpenAction: (id: string) => void; onCloseAction: () => void }) {
   const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record);
   const sections = useExtensions('sheetSections').filter(isMeant);
   const actions = useExtensions('sheetActions').filter(isMeant);
@@ -151,15 +151,30 @@ function SheetBody({
     button?.focus({ preventScroll: true });
   }, [actionId]);
 
+  // The address may name an action that is not offered here, or that its own save has ruled out.
+  const isLost = actionId !== null && !chosen?.Component;
+  const leaveAction = useEffectEvent(onCloseAction);
+  useEffect(() => {
+    if (isLost) leaveAction();
+  }, [isLost]);
+
   if (chosen?.Component) {
+    const { Component } = chosen;
     return (
-      <div ref={body}>
-        <OpenAction
-          key={chosen.id}
-          action={chosen}
-          target={target}
-          onClose={() => onCloseAction(chosen.id)}
-        />
+      <div ref={body} className="flex flex-col gap-3">
+        <button
+          type="button"
+          data-action={chosen.id}
+          onClick={onCloseAction}
+          className="flex min-h-12 items-center gap-2 text-lead font-semibold"
+        >
+          <ArrowLeft aria-hidden className="size-5" />
+          {chosen.label}
+        </button>
+        {/* Choosing the same action again starts it afresh. */}
+        <ErrorBoundary key={historyKey} inline>
+          <Component target={target} onDone={onCloseAction} />
+        </ErrorBoundary>
       </div>
     );
   }
@@ -189,43 +204,6 @@ function SheetBody({
           </Section>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** The choices of one action, in place of the rest of the sheet. */
-function OpenAction({
-  action,
-  target,
-  onClose,
-}: {
-  action: SheetAction;
-  target: MapTarget;
-  onClose: () => void;
-}) {
-  const { id, label, Component } = action;
-  // A slow save can end after this was closed, or even after it was opened again.
-  const isOpen = useRef(false);
-  useEffect(() => {
-    isOpen.current = true;
-    return () => {
-      isOpen.current = false;
-    };
-  }, []);
-  return (
-    <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        data-action={id}
-        onClick={onClose}
-        className="flex min-h-12 items-center gap-2 text-lead font-semibold"
-      >
-        <ArrowLeft aria-hidden className="size-5" />
-        {label}
-      </button>
-      <ErrorBoundary inline>
-        {Component && <Component target={target} onDone={() => isOpen.current && onClose()} />}
-      </ErrorBoundary>
     </div>
   );
 }
