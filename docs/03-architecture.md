@@ -572,6 +572,8 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 
 - Every domain function has unit tests, including worked examples from the research docs (for example the apple-tree uptake example: 2 m canopy, 5 m roots, 4 mm ET0 gives about 0.75 mm a day extra under the canopy).
 - Each feature has at least one Playwright path at phone size on both projects, run against a build served under a sub-path.
+- **Browser tests must not depend on speed.** CI shares slow machines, where a test that presses something in the wrong frame fails now and then. So they run with reduced motion (`playwright.config.ts`), and nothing slides away under a press. A file that tests movement itself asks for motion with `test.use({ reducedMotion: 'no-preference' })`, waits with `sheetAtRest` before it presses anything in or behind a sheet that has moved, and makes gestures whose speed matters inside the page, with fixed times. Wait for something to show, not for time to pass: only a check that nothing happens has to wait a moment.
+- The iPhone project is WebKit and finds things that Chromium does not. `scripts/get-webkit.sh` puts it into a cloud sandbox.
 - Crop data is validated against the Zod schema in a test; every crop must resolve to a sensible calendar for a sample frost date (a snapshot table that reviewers can read).
 - Every schema change ships with a Dexie migration and a migration test.
 - Playwright captures screenshots of key screens on every PR for the reviewer.

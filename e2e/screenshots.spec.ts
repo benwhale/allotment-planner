@@ -70,8 +70,6 @@ const screens: Picture[] = [
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
 ];
-// Colours change at once, so no picture catches them half-way.
-test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
 const themes = ['light', 'dark', 'sun'];
 

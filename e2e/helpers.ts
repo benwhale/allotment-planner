@@ -8,6 +8,33 @@ export const sheet = (page: Page) =>
   page.getByRole('dialog').filter({ has: page.getByLabel('Close') });
 export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
 
+/**
+ * Waits until the sheet has stood still for five frames. A test with motion needs this in two places:
+ * - before pressing something in a sheet that has just opened. The sheet waits a frame or two before
+ *   it slides up, which Playwright takes for standing still, and the button is gone by the time the
+ *   press ends.
+ * - before pressing something on the page behind it. In the last frame of a movement WebKit takes the
+ *   sheet to be where the movement began, so a press on what it has just uncovered goes to the sheet.
+ */
+export const sheetAtRest = (page: Page) =>
+  sheet(page).evaluate(async (el) => {
+    let before = Number.NaN;
+    let still = 0;
+    while (still < 5) {
+      await Promise.allSettled(el.getAnimations().map((movement) => movement.finished));
+      await new Promise(requestAnimationFrame);
+      const { top } = el.getBoundingClientRect();
+      still = top === before ? still + 1 : 0;
+      before = top;
+    }
+  });
+
+/** Opens a bed from the list, and waits for its sheet to come up. */
+export async function openBed(page: Page, n = 0): Promise<void> {
+  await beds(page).nth(n).click();
+  await sheetAtRest(page);
+}
+
 /** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
 export async function openList(page: Page): Promise<void> {
   await page.goto('./#/plot');
