@@ -19,6 +19,7 @@ export {
   expectationOf,
   type GroundPeriod,
   groundPeriod,
+  isInBed,
   reflow,
   type ScheduleContext,
   type Scheduled,
@@ -41,8 +42,10 @@ export {
   type Plan,
   planForGap,
   planFrom,
+  plantingAgeDays,
   resolveMethod,
   type StoredPlan,
+  seasonOf,
   seasonYearOf,
   startWindow,
 } from './resolve';

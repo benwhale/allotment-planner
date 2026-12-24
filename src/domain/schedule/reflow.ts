@@ -85,16 +85,16 @@ export interface StageExpectation {
   stage: StageKey;
   state: StageState;
   /** When it is due: the plan, moved by what happened before it. In the past when overdue. */
-  due: DateWindow;
+  due: Readonly<DateWindow>;
   /** When it will really be. Never in the past for a sowing or planting still to do. */
-  expected: DateWindow;
+  expected: Readonly<DateWindow>;
   /** It goes by a date that the user set, or that waits for a bed, and nothing has overtaken that. */
   pinned: boolean;
 }
 
 export interface Expectation {
   /** In order. Only the stages that this planting has. */
-  stages: StageExpectation[];
+  stages: readonly StageExpectation[];
   get(stage: StageKey): StageExpectation | undefined;
   /** The next stage to do. Null when finished, failed or lapsed. */
   next: StageExpectation | null;
@@ -302,12 +302,23 @@ function putBack(own: DateWindow, ready: DateWindow): DateWindow {
 
 type Timeline = Omit<Expectation, 'driftDays'>;
 
+/** The last answer for each planting: a map or a timeline asks for the same one again and again. */
+const answers = new WeakMap<Scheduled, { ctx: ScheduleContext; answer: Expectation }>();
+
 /** Works out every stage's dates from the plan and what has happened so far. */
 export function expectationOf(planting: Scheduled, ctx: ScheduleContext): Expectation {
+  const before = answers.get(planting);
+  if (before && isSame(before.ctx, ctx)) return before.answer;
   const base = basePlan(planting, ctx);
   const now = timelineOf(base, planting, ctx);
-  return { ...now, driftDays: driftOf(base, now, ctx) };
+  const answer = { ...now, driftDays: driftOf(base, now, ctx) };
+  const { crop, variety, frost, today } = ctx;
+  answers.set(planting, { ctx: { crop, variety, frost, today }, answer });
+  return answer;
 }
+
+const isSame = (a: ScheduleContext, b: ScheduleContext) =>
+  a.crop === b.crop && a.variety === b.variety && a.frost === b.frost && a.today === b.today;
 
 /**
  * When each stage is due as long as nothing is late: what the plan comes to with the frost dates and
@@ -531,6 +542,12 @@ export function statusOf(
   return did('sowIndoors') || did('sowDirect') ? 'sown' : 'planned';
 }
 
+/** In its bed, whether or not anybody logged when it went there. */
+export function isInBed(e: Expectation): boolean {
+  const state = (e.get('plantOut') ?? e.get('sowDirect'))?.state;
+  return e.established || state === 'done' || state === 'skipped';
+}
+
 export interface GroundPeriod {
   /** Null when it was already there before the app was used. */
   from: ISODate | null;
@@ -548,8 +565,7 @@ export function groundPeriod(planting: Scheduled, ctx: ScheduleContext): GroundP
   const e = expectationOf(planting, ctx);
   const { actual } = planting;
   const inGround = e.get('plantOut') ?? e.get('sowDirect');
-  const isIn =
-    e.established || Boolean(inGround && inGround.state !== 'next' && inGround.state !== 'later');
+  const isIn = isInBed(e);
   if ((planting.failed || e.lapsed) && !isIn) return null;
 
   const from = inGround?.expected.from ?? null;

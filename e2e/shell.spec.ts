@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { beds, heading, openList, sheet, showExamples, tab } from './helpers';
+import { beds, heading, misfits, openList, sheet, showExamples, tab } from './helpers';
 
 test('first run has the starter plot, and four tabs that work', async ({ page }) => {
   await page.goto('./');
@@ -167,10 +167,14 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await beds(page).first().click();
   await expect(page.getByText('Example peek line')).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
+  // Only the first section starts open, and the example's comes after those of the app itself.
+  const notes = page.getByRole('button', { name: 'Example notes' });
+  await notes.click();
   await expect(page.getByText('No example notes.')).toBeVisible();
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Example note' }).fill('Slugs about');
   await page.getByRole('button', { name: 'Save note' }).click();
+  await notes.click();
   await expect(page.getByText('Slugs about')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('No example notes.')).toBeVisible();
@@ -367,15 +371,7 @@ test('nothing is wider than a phone, and every control is big enough', async ({ 
     await expect(
       page.getByRole('heading', { level: path === 'sheet' ? 2 : 1 }).first(),
     ).toBeVisible();
-    const found = await page.evaluate(() => {
-      const small = [...document.querySelectorAll('button, a[href], input, select')]
-        .filter((el) => el.checkVisibility() && !el.closest('p'))
-        .map((el) => ({ el, box: (el.closest('label') ?? el).getBoundingClientRect() }))
-        .filter(({ box }) => box.width > 1 && (box.height < 47.5 || box.width < 44))
-        .map(({ el, box }) => `${el.outerHTML.slice(0, 80)} ${box.width}×${box.height}`);
-      return { width: document.documentElement.scrollWidth, small };
-    });
-    expect(found, path).toEqual({ width: 390, small: [] });
+    expect(await misfits(page), path).toEqual({ width: 390, small: [] });
   }
 });
 
