@@ -33,8 +33,10 @@ import {
   conditionsFor,
   EFFICIENCY,
   endDay,
+  isThirsty,
   LIGHT_RAIN_MM,
   newColumn,
+  noteForecast,
   pour,
   soakIn,
   soakMm,
@@ -60,6 +62,8 @@ export interface PlantingWater {
   young: 'sown' | 'planted' | null;
   /** The ground it has to itself. */
   areaM2: number;
+  /** Its part of the bed's `needLitres`. 0 = it can wait, whatever its neighbours want. */
+  needLitres: number;
 }
 
 export interface WaterDay {
@@ -76,6 +80,8 @@ export interface WaterDay {
   usedMm: number;
   /** At the end of the day, on the same scale as the bed's. */
   dryness: number;
+  /** For today, when rain is likely yet: how dry it will be after that. */
+  drynessIfRain?: number;
   /** Set on days when the user felt the soil. */
   soilCheck?: SoilCheck['state'];
 }
@@ -84,7 +90,10 @@ export interface BedWater {
   bedId: string;
   date: ISODate;
   state: WaterState;
-  /** False when nothing is in the ground: the bed can be dry but never asks for water. */
+  /**
+   * False when nothing here wants water: the bed is empty, or what is in it is best left dry, like
+   * seed potatoes that are not up yet and onions about to be lifted. It then never asks for any.
+   */
   planted: boolean;
   /**
    * 0 = plenty, 1 = the easy water has gone, 2 = nothing left. Past 1 it is the share of its daily
@@ -99,11 +108,17 @@ export interface BedWater {
   /** Whole days until something needs water: 0 = today, null = not within `horizonDays`. */
   daysUntilWater: number | null;
   horizonDays: number;
-  /** Litres to pour when the bed is due a watering, otherwise 0. */
+  /**
+   * Litres to pour when the bed is due a watering, otherwise 0. A good soak for the plants that are
+   * due and for others that are at least half-way there. See `plantings[].needLitres`.
+   */
   needLitres: number;
-  /** Litres for a good soak now: enough to fill the soil, up to one session's worth (25 mm). */
+  /**
+   * Litres for a good soak of everything here, due or not: enough to fill the soil, up to one
+   * session's worth (25 mm).
+   */
   soakLitres: number;
-  /** The ground that gets watered: the planted part, or all of an empty bed. */
+  /** The ground that `soakLitres` is for: the planted part, or all of an empty bed. */
   wateredAreaM2: number;
   /** Neediest first. */
   plantings: PlantingWater[];
@@ -152,6 +167,7 @@ const SOON_FROM = 0.7;
 /** With a slow forecast, a bed that is part-way there can wait to be mentioned. */
 const SOON_WITHIN_DAYS = 5;
 const URGENCY: Record<WaterState, number> = { wet: 0, fine: 1, soon: 2, today: 3 };
+const isDue = (state: WaterState) => state === 'soon' || state === 'today';
 
 /** As `computeBedWater`, for a timeline that several beds share. */
 export function bedWaterOver(
@@ -162,25 +178,30 @@ export function bedWaterOver(
   const { days, today, todayIndex } = timeline;
   const run = simulate(timeline, input, influences);
 
-  const present = run.patches
-    .filter((c) => c.days.some((d) => d.index === todayIndex))
-    .map((column) => ({ column, water: plantingWater(column, todayIndex) }))
+  const wants = run.patches
+    .flatMap((column) => {
+      const day = dayAt(column, todayIndex);
+      return day && !day.demand.leaveDry
+        ? [{ column, day, water: plantingWater(column, day) }]
+        : [];
+    })
     .sort(
       (a, b) =>
         URGENCY[b.water.state] - URGENCY[a.water.state] || b.water.dryness - a.water.dryness,
     );
-  const neediest = present[0];
+  const neediest = wants[0];
   const lead = neediest?.column ?? run.whole;
   const now = dayAt(lead, todayIndex) as ColumnDay;
   const state = neediest?.water.state ?? (now.dryness < WET_BELOW ? 'wet' : 'fine');
 
-  const targets = neediest ? present.map((p) => p.column) : [run.whole];
-  const soakLitres =
-    targets.reduce((sum, c) => {
-      const day = dayAt(c, todayIndex) as ColumnDay;
-      return sum + soakMm(day) * day.areaM2;
-    }, 0) / EFFICIENCY[method];
-  const waits = present.flatMap((p) => p.water.daysUntilWater ?? []);
+  const soakOf = (day: ColumnDay) => (soakMm(day) * day.areaM2) / EFFICIENCY[method];
+  if (isDue(state)) {
+    for (const { day, water } of wants) {
+      if (isDue(water.state) || isThirsty(day, day.dryness)) water.needLitres = soakOf(day);
+    }
+  }
+  const targets = neediest ? wants.map((w) => w.day) : [now];
+  const waits = wants.flatMap((w) => w.water.daysUntilWater ?? []);
 
   const series = days.map((weather, index): WaterDay => {
     // Before the neediest planting went in, the bed as a whole tells the story.
@@ -196,6 +217,9 @@ export function bedWaterOver(
       wateredLitres: run.watered[index]?.litres ?? 0,
       usedMm: day.cropMm + (run.conditions[index]?.treeMm ?? 0) * day.supply,
       dryness: day.dryness,
+      ...(index === todayIndex && weather.rainMm > weather.fallenMm
+        ? { drynessIfRain: day.drynessIfRain ?? day.dryness }
+        : {}),
       ...(soilCheck ? { soilCheck } : {}),
     };
   });
@@ -215,10 +239,10 @@ export function bedWaterOver(
     rawMm: now.rawMm,
     daysUntilWater: waits.length > 0 ? Math.min(...waits) : null,
     horizonDays: days.length - 1 - todayIndex,
-    needLitres: state === 'soon' || state === 'today' ? soakLitres : 0,
-    soakLitres,
-    wateredAreaM2: targets.reduce((sum, c) => sum + (dayAt(c, todayIndex) as ColumnDay).areaM2, 0),
-    plantings: present.map((p) => p.water),
+    needLitres: wants.reduce((sum, w) => sum + w.water.needLitres, 0),
+    soakLitres: targets.reduce((sum, day) => sum + soakOf(day), 0),
+    wateredAreaM2: targets.reduce((sum, day) => sum + day.areaM2, 0),
+    plantings: wants.map((w) => w.water),
     series,
     reasons: waterReasons({
       timeline,
@@ -345,8 +369,11 @@ function simulate(
     }
     rainTo(index <= todayIndex ? weather.fallenMm : weather.rainMm);
     for (const { column } of active) endDay(column);
-    // Rain that is likely later today is in the soil by tomorrow.
-    if (index === todayIndex) rainTo(weather.rainMm);
+    if (index === todayIndex) {
+      // Rain that is likely later today is in the soil by tomorrow.
+      rainTo(weather.rainMm);
+      for (const { column } of active) noteForecast(column);
+    }
 
     // A drenching settles the question, whatever was there before.
     const isFull = active.every(({ column }) => (column.days.at(-1)?.easy ?? 1) < 0.02);
@@ -383,11 +410,10 @@ function dayAt(column: Column, index: number): ColumnDay | undefined {
   return column.days[index - first];
 }
 
-function plantingWater(column: Column, todayIndex: number): PlantingWater {
+function plantingWater(column: Column, now: ColumnDay): PlantingWater {
   const patch = column.patch as Patch;
-  const now = dayAt(column, todayIndex) as ColumnDay;
-  const due = column.days.find((d) => d.index >= todayIndex && d.dryness >= 1);
-  const daysUntilWater = due ? due.index - todayIndex : null;
+  const due = column.days.find((d) => d.index >= now.index && d.dryness >= 1 && !d.demand.leaveDry);
+  const daysUntilWater = due ? due.index - now.index : null;
   return {
     plantingId: patch.planting.id,
     cropId: patch.planting.cropId,
@@ -396,6 +422,7 @@ function plantingWater(column: Column, todayIndex: number): PlantingWater {
     daysUntilWater,
     young: now.demand.young,
     areaM2: now.areaM2,
+    needLitres: 0,
   };
 }
 
@@ -404,6 +431,19 @@ function stateOf(dryness: number, daysUntilWater: number | null): WaterState {
   if (dryness < WET_BELOW) return 'wet';
   const wait = daysUntilWater ?? Number.POSITIVE_INFINITY;
   return wait <= 1 || (dryness >= SOON_FROM && wait <= SOON_WITHIN_DAYS) ? 'soon' : 'fine';
+}
+
+/**
+ * The state on another day, for looking back and ahead: what it was, or will be if nobody waters.
+ * Null for days beyond those worked out.
+ */
+export function stateOn(water: BedWater, date: ISODate): WaterState | null {
+  if (date === water.date) return water.state;
+  const day = water.series.find((d) => d.date === date);
+  if (!day) return null;
+  if (day.dryness < WET_BELOW) return 'wet';
+  if (!water.planted || day.dryness < SOON_FROM) return 'fine';
+  return day.dryness < 1 ? 'soon' : 'today';
 }
 
 function confidence(daysSinceSure: number | null, missingDays: number): BedWater['confidence'] {

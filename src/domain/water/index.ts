@@ -7,6 +7,7 @@ export {
   bedWaterOver,
   computeBedWater,
   type PlantingWater,
+  stateOn,
   type WaterDay,
   type WaterState,
 } from './bed-water';

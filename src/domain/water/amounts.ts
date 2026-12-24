@@ -1,5 +1,6 @@
 /** From what the user taps to litres, which is what gets stored. */
-import type { Plot, WateringEvent } from '../types';
+import { areaM2 } from '../geometry';
+import type { Bed, Plot, WateringEvent } from '../types';
 import type { BedWater } from './bed-water';
 import { EFFICIENCY } from './column';
 
@@ -12,11 +13,26 @@ export type WateringChoice =
 
 /** A quick freshen-up, and the least that a good soak can mean on soil that is nearly full. */
 export const LIGHT_MM = 5;
+/** Half-way between the 15 and 25 mm that research 03 §2.3 calls a proper soak. */
+const USUAL_SOAK_MM = 20;
 
-/** The fields of a `WateringEvent` that depend on the choice. */
+/** What has to be known about a bed to turn a tap into litres. */
+export type SoakSize = Pick<BedWater, 'bedId' | 'needLitres' | 'soakLitres' | 'wateredAreaM2'>;
+
+/** For a bed whose water is not known, because there is no weather to work it out from. */
+export function usualSoak(bed: Bed, { wateringMethod }: Plot['defaults']): SoakSize {
+  const wateredAreaM2 = areaM2(bed.shape);
+  const soakLitres = (USUAL_SOAK_MM * wateredAreaM2) / EFFICIENCY[wateringMethod];
+  return { bedId: bed.id, needLitres: 0, soakLitres, wateredAreaM2 };
+}
+
+/**
+ * The fields of a `WateringEvent` that depend on the choice. A soak is what the bed asks for. When
+ * it asks for nothing, it is a soak of everything in it.
+ */
 export function resolveWatering(
   choice: WateringChoice,
-  water: Pick<BedWater, 'soakLitres' | 'wateredAreaM2'>,
+  water: Omit<SoakSize, 'bedId'>,
   defaults: Plot['defaults'],
 ): Pick<WateringEvent, 'kind' | 'litres' | 'method'> {
   const method = choice.kind === 'minutes' ? 'hose' : defaults.wateringMethod;
@@ -24,7 +40,7 @@ export function resolveWatering(
   const litres = () => {
     switch (choice.kind) {
       case 'soak':
-        return Math.max(water.soakLitres, light);
+        return water.needLitres || Math.max(water.soakLitres, light);
       case 'light':
         return light;
       case 'cans':

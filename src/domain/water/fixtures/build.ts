@@ -67,7 +67,7 @@ export function cropOf(id: string): Crop | undefined {
   const found = waters[id];
   if (!found) return undefined;
   const { lifecycle = 'annual', ...rest } = found;
-  return { id, name: id, lifecycle, water: rest } as Crop; // the engine reads nothing else
+  return { id, name: id, lifecycle, water: rest, care: [] as Crop['care'] } as Crop; // all it reads
 }
 
 export function makePlanting(over: Partial<New<Planting>> = {}): Planting {

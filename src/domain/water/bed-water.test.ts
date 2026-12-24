@@ -10,6 +10,7 @@ import {
   computeBedWater,
   computePlotWater,
   plotInfluences,
+  stateOn,
   wateringAdvice,
 } from '.';
 import {
@@ -260,6 +261,60 @@ describe('watering', () => {
     }
   });
 
+  it('asks only for what the thirsty plants need, and gives it to them first', () => {
+    const tomatoes = makePlanting({ cropId: 'tomato', actual: { plantOut: ago(75) } });
+    const lettuces = makePlanting({
+      cropId: 'lettuce',
+      methodId: 'plants',
+      actual: { plantOut: ago(8) },
+      region: { type: 'rect', x: 0, y: 0, w: 60, h: 120 },
+    });
+    const plantings = [tomatoes, lettuces];
+    const dry = run({ plantings, weather: dryFor(4) });
+    const [thirsty, fine] = dry.plantings;
+    expect(thirsty).toMatchObject({ plantingId: lettuces.id, state: 'today' });
+    expect(fine).toMatchObject({ plantingId: tomatoes.id, state: 'fine', needLitres: 0 });
+    expect(dry.needLitres).toBeCloseTo(thirsty?.needLitres ?? 0, 5);
+    expect(dry.needLitres).toBeLessThan(dry.soakLitres / 3);
+
+    const given = (litres: number) =>
+      run({ plantings, weather: dryFor(4), waterings: [pouring(TODAY, litres)] });
+    const watered = given(dry.needLitres);
+    expect(['wet', 'fine']).toContain(watered.state);
+    expect(watered.needLitres).toBe(0);
+    const tomatoesThen = watered.plantings.find((p) => p.plantingId === tomatoes.id);
+    expect(tomatoesThen?.dryness).toBeCloseTo(fine?.dryness ?? 9, 5);
+    // What is over goes to the others.
+    const more = given(dry.needLitres + 20).plantings.find((p) => p.plantingId === tomatoes.id);
+    expect(more?.dryness).toBeLessThan(fine?.dryness ?? 0);
+  });
+
+  it('includes plants that are half-way to being thirsty, while the can is out', () => {
+    const half = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+    const lettuces = makePlanting({
+      cropId: 'lettuce',
+      actual: { plantOut: ago(50) },
+      region: half,
+    });
+    const parsnips = makePlanting({
+      cropId: 'parsnip',
+      actual: { sowDirect: ago(100) },
+      region: { ...half, x: 150 },
+    });
+    const needs = (days: number) => {
+      const water = run({ plantings: [lettuces, parsnips], weather: dryFor(days) });
+      const of = (id: string) => water.plantings.find((p) => p.plantingId === id);
+      return [of(lettuces.id), of(parsnips.id)] as const;
+    };
+    const [early, late] = [needs(3), needs(5)];
+    expect(early[0]?.state).toBe('soon');
+    expect(early[1]?.dryness).toBeLessThan(0.5);
+    expect(early[1]?.needLitres).toBe(0);
+    expect(late[1]?.state).toBe('fine');
+    expect(late[1]?.dryness).toBeGreaterThan(0.5);
+    expect(late[1]?.needLitres).toBeGreaterThan(20);
+  });
+
   it('on an empty bed gets the ground ready as well as rain does', () => {
     const yesterday = ago(1);
     const rain = { [ago(8)]: 80, [ago(7)]: 80 };
@@ -490,6 +545,37 @@ describe('what grows there', () => {
       daysUntilWater: null,
     });
     expect(empty.dryness).toBeGreaterThan(0.4);
+  });
+
+  it('seed potatoes ask for nothing until their shoots are up', () => {
+    const planted = (daysAgo: number) =>
+      run({
+        plantings: [makePlanting({ actual: { plantOut: ago(daysAgo) } })],
+        weather: dryFor(18),
+      });
+    expect(planted(17)).toMatchObject({ state: 'fine', planted: false, needLitres: 0 });
+    expect(planted(25)).toMatchObject({ state: 'today', planted: true });
+  });
+
+  it('onions are left dry before they are lifted, as their crop file says', () => {
+    const onions = (firstHarvest: string) =>
+      run({
+        plantings: [
+          makePlanting({
+            cropId: 'onion',
+            methodId: 'sets',
+            actual: { plantOut: ago(110) },
+            plan: { firstHarvest: { from: firstHarvest, to: addDays(firstHarvest, 14) } },
+          }),
+        ],
+        cropOf: (id) => builtInCrops.find((c) => c.id === id),
+        weather: dryFor(18),
+      });
+    expect(onions(addDays(TODAY, 20))).toMatchObject({ state: 'today', planted: true });
+    expect(onions(addDays(TODAY, 14))).toMatchObject({ planted: false, needLitres: 0 });
+    // Nor does the bed count down to a watering that will never come.
+    expect(onions(addDays(TODAY, 15)).daysUntilWater).toBe(0);
+    expect(onions(addDays(TODAY, 14)).daysUntilWater).toBeNull();
   });
 
   it('a plan nobody has carried out is not a crop yet', () => {
@@ -857,9 +943,38 @@ describe('rain still to come today', () => {
     expect(next(35)?.dryness).toBeGreaterThan(1);
   });
 
+  it('counts for the eve of a wet day, so rain through midnight is waited for', () => {
+    // 16 mm in all, starting this evening.
+    const splitAt = (today: number) => {
+      const weather = hourly(dryFor(11), TODAY, { 20: today }, { fetchedAt: at(TODAY, 8) });
+      const rest = hourly(weather, addDays(TODAY, 1), { 2: 16 - today }, { fetchedAt: 0 });
+      return run({ weather: rest, timeZone: 'UTC', hour: 9 });
+    };
+    for (const water of [splitAt(16), splitAt(8)]) {
+      expect(water.dryness).toBeGreaterThan(1.2);
+      expect(wateringAdvice(water)).toMatchObject({ action: 'hold-off', rain: { mm: 16 } });
+    }
+    const today = splitAt(8).series.find((d) => d.when === 'today');
+    expect(today?.drynessIfRain).toBeLessThan(0.9);
+    // A few drops tonight are no help until tomorrow.
+    expect(wateringAdvice(splitAt(1))).toMatchObject({ action: 'water', cannotWait: 'dry' });
+  });
+
   it('is told apart from what has fallen', () => {
     const day = seen({}, 20, 90).series.find((d) => d.when === 'today');
     expect(day).toMatchObject({ rainMm: 0, forecast: { rainMm: 20, probPct: 90 } });
+  });
+});
+
+describe('stateOn', () => {
+  it('looks back, and ahead for as long as there is a forecast', () => {
+    const water = run({ weather: dryFor(6) });
+    const on = (days: number) => stateOn(water, addDays(TODAY, days));
+    expect([-6, -4, 0, 3].map(on)).toEqual(['wet', 'fine', water.state, 'today']);
+    expect(on(-400)).toBeNull();
+    expect(on(40)).toBeNull();
+    const empty = run({ plantings: [], weather: dryFor(35) });
+    expect(stateOn(empty, addDays(TODAY, 10))).toBe('fine');
   });
 });
 

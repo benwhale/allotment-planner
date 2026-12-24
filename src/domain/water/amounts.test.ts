@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cansFor, resolveWatering, surfaceHistory } from '.';
+import { cansFor, resolveWatering, surfaceHistory, usualSoak } from '.';
 import { amend, makeBed } from './fixtures/build';
 
 const defaults = {
@@ -8,7 +8,7 @@ const defaults = {
   canLitres: 10,
   hoseLitresPerMin: 12,
 } as const;
-const water = { soakLitres: 72, wateredAreaM2: 3.6 };
+const water = { needLitres: 0, soakLitres: 72, wateredAreaM2: 3.6 };
 
 describe('resolveWatering', () => {
   it('turns what was tapped into litres', () => {
@@ -24,10 +24,24 @@ describe('resolveWatering', () => {
     });
   });
 
+  it('a soak is what the bed asks for, when it asks for less than all of it', () => {
+    expect(resolveWatering({ kind: 'soak' }, { ...water, needLitres: 13 }, defaults).litres).toBe(
+      13,
+    );
+  });
+
   it('a soak on full soil still means something was poured', () => {
     expect(resolveWatering({ kind: 'soak' }, { ...water, soakLitres: 0 }, defaults).litres).toBe(
       20,
     );
+  });
+});
+
+describe('usualSoak', () => {
+  it('is 20 mm over the whole bed, for want of any weather to go by', () => {
+    const soak = usualSoak(makeBed(), defaults);
+    expect(resolveWatering({ kind: 'soak' }, soak, defaults).litres).toBe(80); // 72 and the spills
+    expect(resolveWatering({ kind: 'light' }, soak, defaults).litres).toBe(20);
   });
 });
 

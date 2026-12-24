@@ -75,24 +75,23 @@ export interface Layout {
 }
 
 /** Everything drawn on the map apart from plantings, read together so it is never half-updated. */
+export const readLayout = (): Promise<Layout | null> =>
+  db.transaction('r', [db.plots, db.areas, db.beds, db.trees, db.structures], async () => {
+    const plot = (await db.plots.orderBy('id').toArray()).find(isLive);
+    if (!plot) return null;
+    const here = { plotId: plot.id };
+    const byZ = (a: { z: number }, b: { z: number }) => a.z - b.z;
+    return {
+      plot: repo.withLocation(plot),
+      areas: (await db.areas.where(here).toArray()).filter(isLive).sort(byZ),
+      beds: (await db.beds.where(here).toArray()).filter(isLive).sort(byZ),
+      trees: (await db.trees.where(here).toArray()).filter(isLive),
+      structures: (await db.structures.where(here).toArray()).filter(isLive).sort(byZ),
+    };
+  });
+
 export function useLayout(): Layout | null | undefined {
-  return useLiveQuery(
-    () =>
-      db.transaction('r', [db.plots, db.areas, db.beds, db.trees, db.structures], async () => {
-        const plot = (await db.plots.orderBy('id').toArray()).find(isLive);
-        if (!plot) return null;
-        const here = { plotId: plot.id };
-        const byZ = (a: { z: number }, b: { z: number }) => a.z - b.z;
-        return {
-          plot: repo.withLocation(plot),
-          areas: (await db.areas.where(here).toArray()).filter(isLive).sort(byZ),
-          beds: (await db.beds.where(here).toArray()).filter(isLive).sort(byZ),
-          trees: (await db.trees.where(here).toArray()).filter(isLive),
-          structures: (await db.structures.where(here).toArray()).filter(isLive).sort(byZ),
-        };
-      }),
-    [],
-  );
+  return useLiveQuery(readLayout, []);
 }
 
 /** A device setting with its default, or undefined while loading. */

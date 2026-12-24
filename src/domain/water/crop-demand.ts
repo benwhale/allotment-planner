@@ -45,6 +45,8 @@ export interface Demand {
   depletionP: number;
   /** Newly sown or planted out, and living in the top few centimetres. */
   young: 'sown' | 'planted' | null;
+  /** Best left dry for now, however dry that is. */
+  leaveDry: boolean;
 }
 
 export const FIRST_ROOTS_CM = 10;
@@ -60,6 +62,10 @@ const SET_DEEP: ReadonlySet<Planting['methodId']> = new Set([
 ]);
 /** Perennials wake up about now. */
 const SPRING = '03-15';
+/** Seed potatoes live on their own reserves until their shoots are up, which takes about this long. */
+const TUBERS_UP_DAYS = 21;
+/** The job in a crop file that says when bulbs are left to ripen off. */
+const STOP_WATERING = 'Stop watering';
 
 export function cropDemand(
   planting: Planting,
@@ -95,7 +101,17 @@ export function cropDemand(
         Math.min(1, age / Math.max(1, fullGrown)),
     depletionP: water.depletionP,
     young: age < YOUNG_DAYS && fromSurface ? (planting.actual.plantOut ? 'planted' : 'sown') : null,
+    leaveDry:
+      (planting.methodId === 'tubers' && age < TUBERS_UP_DAYS) || isRipening(planting, crop, date),
   };
+}
+
+/** Onions and the like store better if they are not watered in their last weeks. */
+function isRipening({ plan, actual }: Planting, crop: Crop | undefined, date: ISODate): boolean {
+  const job = crop?.care.find((c) => c.name === STOP_WATERING);
+  if (!job) return false;
+  const stage = actual[job.afterStage] ?? plan[job.afterStage]?.from;
+  return stage !== undefined && date >= addDays(stage, job.offsetDays);
 }
 
 type StageDays = Crop['water']['stageDays'];

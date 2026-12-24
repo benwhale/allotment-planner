@@ -75,5 +75,6 @@ export function wholeBedDemand(
     rootCm: mix((d) => d.rootCm, BARE.rootCm),
     depletionP: mix((d) => d.depletionP, BARE.depletionP),
     young: null,
+    leaveDry: false,
   };
 }
