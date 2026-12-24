@@ -1,6 +1,8 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { BottomSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
@@ -108,6 +110,11 @@ describe('rows', () => {
   });
 });
 
+function Width({ onCommit }: { onCommit: (value: number) => void }) {
+  const [value, setValue] = useState(300);
+  return <Stepper label="Width" value={value} onChange={setValue} onCommit={onCommit} />;
+}
+
 describe('steppers', () => {
   it('at the end of its range, the cell that would go further cannot be pressed', () => {
     const onChange = vi.fn();
@@ -129,6 +136,48 @@ describe('steppers', () => {
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.blur(field);
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
+  });
+
+  it('a field that is left empty goes back to the number it had', () => {
+    const onCommit = vi.fn();
+    render(<Width onCommit={onCommit} />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    for (const value of ['30', '3', '']) fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+    expect(field.value).toBe('300');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('Enter ends the typing', () => {
+    const onCommit = vi.fn();
+    render(<Stepper label="Width" value={90} onChange={vi.fn()} onCommit={onCommit} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    field.focus();
+    fireEvent.change(field, { target: { value: '125' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
+    expect(document.activeElement).not.toBe(field);
+  });
+});
+
+describe('sheets', () => {
+  it('beside each other on a wide screen, the one opened last is on top', () => {
+    const panel = (title: string, open: boolean) => (
+      <BottomSheet open={open} title={title} size="half" onSizeChange={vi.fn()} onClose={vi.fn()}>
+        {null}
+      </BottomSheet>
+    );
+    const page = (isAdding: boolean) => (
+      <>
+        {panel('Add', isAdding)}
+        {panel('Bed 4', true)}
+      </>
+    );
+    const { rerender } = render(page(false));
+    rerender(page(true));
+    const panels = screen.getAllByRole('complementary');
+    expect(panels.map((p) => p.getAttribute('aria-label'))).toEqual(['Bed 4', 'Add']);
   });
 });
 

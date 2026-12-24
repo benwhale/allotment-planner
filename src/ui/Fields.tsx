@@ -1,7 +1,7 @@
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { ChevronDown, Minus, Plus, Search, X } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { type ComponentProps, type ReactNode, useId, useRef } from 'react';
 import { cn } from './cn';
 import { Tick, tickSquare } from './TickBox';
 
@@ -169,6 +169,8 @@ export function Stepper({
   unit?: string;
 }) {
   const id = useId();
+  /** The number to go back to when the field is left empty. */
+  const settled = useRef(value);
   // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
   // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
@@ -185,7 +187,9 @@ export function Stepper({
         if (next !== null) onChange(next);
       }}
       onValueCommitted={(next) => {
-        if (next !== null) onCommit?.(next);
+        if (next === null) return onChange(settled.current);
+        settled.current = next;
+        onCommit?.(next);
       }}
       className="flex min-h-12 items-center justify-between gap-3"
     >
@@ -200,7 +204,16 @@ export function Stepper({
         >
           <Minus aria-hidden className="size-6" />
         </NumberField.Decrement>
-        <NumberField.Input className="h-12 w-14 bg-transparent text-center text-body font-semibold" />
+        <NumberField.Input
+          onFocus={() => {
+            settled.current = value;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          enterKeyHint="done"
+          className="h-12 w-14 bg-transparent text-center text-body font-semibold"
+        />
         <NumberField.Increment
           className={cn(button, 'rounded-r-tag border-l-(length:--stroke)')}
           aria-label={`More: ${label}`}

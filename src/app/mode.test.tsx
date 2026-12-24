@@ -9,18 +9,21 @@ import { TabBar } from './TabBar';
 
 afterEach(cleanup);
 
-function Plot() {
+function Plot({ isInTitle = false }: { isInTitle?: boolean }) {
   const [isEditing, setEditing] = useState(false);
+  const edit = (
+    <button type="button" onClick={() => setEditing(true)}>
+      Edit layout
+    </button>
+  );
   return (
     <>
       <Screen
         title="My plot"
         subtitle="15.2 m by 8.5 m"
-        aside={<button type="button">List</button>}
+        aside={isInTitle ? edit : <button type="button">List</button>}
       >
-        <button type="button" onClick={() => setEditing(true)}>
-          Edit layout
-        </button>
+        {!isInTitle && edit}
         {isEditing && (
           <Mode
             title="Edit layout"
@@ -57,4 +60,12 @@ it('a mode takes over the title bar and the tabs, and gives them back', () => {
   expect(title()).toBe('My plot');
   expect(shown('navigation', 'Main')).toBe(true);
   expect(shown('group', 'Edit layout')).toBe(false);
+});
+
+it('a mode takes the focus when the button that began it goes with the title bar', () => {
+  render(<Plot isInTitle />, { wrapper: MemoryRouter });
+  const button = screen.getByRole('button', { name: 'Edit layout' });
+  button.focus();
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Edit layout' }));
 });

@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { IconButton } from './Button';
 import { cn } from './cn';
 import { type SheetSize, sizeAfterPull, sizeAfterTap } from './sheet-size';
@@ -117,7 +118,8 @@ function SidePanel(props: BottomSheetProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // At the end of the page, so that of two panels the one opened last is on top.
+  return createPortal(
     <aside
       ref={panel}
       data-side-panel
@@ -127,7 +129,8 @@ function SidePanel(props: BottomSheetProps) {
     >
       <Heading title={<h2 className="text-heading">{title}</h2>} peek={peek} onClose={onClose} />
       <div className="mt-4">{children}</div>
-    </aside>
+    </aside>,
+    document.body,
   );
 }
 

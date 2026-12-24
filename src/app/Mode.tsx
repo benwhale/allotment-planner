@@ -21,7 +21,7 @@ export function Mode({
   title: string;
   /** What to do now, in one short sentence. */
   detail?: string;
-  /** Small controls opposite the title. */
+  /** Small controls opposite the title. An `IconButton` needs `raised` to show on the ink. */
   aside?: ReactNode;
   /** The mode's own buttons, as `ModeButton`s. One of them leaves the mode. */
   children: ReactNode;
@@ -49,10 +49,13 @@ export function Mode({
     };
   }, [setModeBar]);
 
-  // The button that turned the mode on has gone, and the focus with it.
+  // The button that turned the mode on may have gone with the old title bar, and the focus with it.
+  // That happens after this has mounted, when the new title bar has its place for the controls.
   useEffect(() => {
-    if (document.activeElement === document.body) bar.current?.focus({ preventScroll: true });
-  }, []);
+    if (asidePlace && document.activeElement === document.body) {
+      bar.current?.focus({ preventScroll: true });
+    }
+  }, [asidePlace]);
 
   return (
     <>
@@ -99,7 +102,7 @@ export function ModeButton({
       icon={icon}
       title={label}
       className={cn(
-        small ? 'w-12 shrink-0 px-0' : 'flex-1',
+        small ? 'w-12 shrink-0 max-lg:px-0' : 'flex-1 max-lg:px-1',
         'lg:min-h-16 lg:w-full lg:flex-none lg:flex-col lg:gap-1 lg:px-1 lg:text-small',
         className,
       )}

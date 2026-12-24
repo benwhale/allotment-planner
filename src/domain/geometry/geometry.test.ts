@@ -160,6 +160,36 @@ describe('a bed that grows or shrinks', () => {
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
   });
 
+  it('leaves them alone in a turned bed that only grew, whatever the rounding', () => {
+    for (let deg = 0; deg < 360; deg += 15) {
+      const turned = rect(100, 200, 300, 120, deg);
+      for (const longer of [5, 17, 100]) {
+        // One end stays, so the middle goes half as far as the other, and is kept in whole cm.
+        const middle = toWorld(turned, { x: (300 + longer) / 2, y: 60 });
+        const [x, y] = [middle.x - (300 + longer) / 2, middle.y - 60].map(Math.round) as [
+          number,
+          number,
+        ];
+        const grown = rect(x, y, 300 + longer, 120, deg);
+        expect(cornerShift(turned, grown)).toEqual(none);
+        expect(cornerShift(grown, turned)).toEqual(none);
+      }
+    }
+  });
+
+  it('gives the way back as exactly the other way', () => {
+    for (const deg of [0, 30, 90, 200]) {
+      const turned = rect(100, 200, 301, 120, deg);
+      // Both ends moved, by different amounts.
+      const middle = toWorld(turned, { x: 163, y: 60 });
+      const [x, y] = [middle.x - 177.5, middle.y - 60].map(Math.round) as [number, number];
+      const grown = rect(x, y, 355, 120, deg);
+      const shift = cornerShift(turned, grown);
+      expect(shift.x).toBeGreaterThan(10);
+      expect(cornerShift(grown, turned).x).toBe(-shift.x);
+    }
+  });
+
   it('takes its crops along when it also goes somewhere else, or turns', () => {
     expect(cornerShift(bed, rect(600, 200, 340, 120))).toEqual(none);
     expect(cornerShift(bed, rect(100, 260, 340, 120))).toEqual(none);

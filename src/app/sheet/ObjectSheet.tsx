@@ -31,13 +31,6 @@ export function ObjectSheet() {
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const allSections = useExtensions('sheetSections');
 
-  // Another mode has other things to show, about a map that must be in view.
-  const [sizedIn, setSizedIn] = useState(mode);
-  if (sizedIn !== mode) {
-    setSizedIn(mode);
-    setSize('peek');
-  }
-
   // An address left over from something deleted.
   const isGone = target !== null && record === null;
   const leave = useEffectEvent(() => target && closeIfAt(target));
@@ -45,8 +38,17 @@ export function ObjectSheet() {
     if (isGone) leave();
   }, [isGone]);
 
-  // Choices need room. Afterwards the sheet goes back to the height it had.
   const sizeBefore = useRef<SheetSize | null>(null);
+  // Another mode has other things to show, about a map that must be in view. An action that was open
+  // closes with it, and does not bring back the height that the sheet had.
+  const sizedIn = useRef(mode);
+  useEffect(() => {
+    if (sizedIn.current === mode) return;
+    sizedIn.current = mode;
+    sizeBefore.current = null;
+    setSize('peek');
+  }, [mode]);
+  // Choices need room. Afterwards the sheet goes back to the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
       sizeBefore.current = size === 'full' ? 'full' : 'half';

@@ -401,7 +401,37 @@ test('a mode’s buttons stay in reach under a sheet of any height', async ({ pa
     await bar.getByRole('button', { name: 'Undo' }).click({ trial: true });
     await bar.getByRole('button', { name: 'Done' }).click({ trial: true });
   }
-  await bar.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
+  // A toast stays clear of them too, on a screen that has no tabs.
+  await page.getByRole('button', { name: 'Toast', exact: true }).click();
+  const toast = page.getByRole('dialog', { name: 'Watered 3 beds' });
+  await expect
+    .poll(async () => {
+      const box = await toast.boundingBox();
+      return box !== null && box.y + box.height < top;
+    })
+    .toBe(true);
+  await bar.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Gallery' })).toBeVisible();
+});
+
+test('a mode’s buttons fit on the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('./#/dev/gallery');
+  await page.getByRole('button', { name: 'Mode', exact: true }).click();
+  const buttons = page.getByRole('group', { name: 'A mode' }).getByRole('button');
+  const boxes = await buttons.evaluateAll((all) =>
+    all.map((b) => ({
+      ...b.getBoundingClientRect().toJSON(),
+      over: b.scrollWidth - b.clientWidth,
+    })),
+  );
+  expect(boxes).toHaveLength(4);
+  for (const [i, box] of boxes.entries()) {
+    expect(box.left - (boxes[i - 1]?.right ?? 0)).toBeGreaterThanOrEqual(12);
+    expect(box.width).toBeGreaterThanOrEqual(48);
+    expect(box.over).toBeLessThanOrEqual(0);
+  }
+  expect(boxes.at(-1)?.right).toBeLessThanOrEqual(320 - 12);
 });

@@ -57,18 +57,28 @@ export function regionToWorld(bed: Shape, region: Shape): Shape {
  * along: zero.
  */
 export function cornerShift(before: Shape, after: Shape): Vec {
+  const still = { x: 0, y: 0 };
+  if (rotationOf(before) !== rotationOf(after)) return still;
   const [was, is] = [unrotatedBounds(before), unrotatedBounds(after)];
-  const corner = toBedLocal(after, toWorld(before, { x: 0, y: 0 }));
-  const isExplained = (shift: number, growth: number) =>
-    shift >= Math.min(0, growth) - 1 && shift <= Math.max(0, growth) + 1;
-  if (
-    rotationOf(before) !== rotationOf(after) ||
-    !isExplained(corner.x, is.w - was.w) ||
-    !isExplained(corner.y, is.h - was.h)
-  ) {
-    return { x: 0, y: 0 };
-  }
-  return { x: Math.round(corner.x), y: Math.round(corner.y) };
+  const corner = toBedLocal(after, toWorld(before, still));
+  const x = shiftAlong(corner.x, is.w - was.w);
+  const y = shiftAlong(corner.y, is.h - was.h);
+  return x === null || y === null ? still : { x, y };
+}
+
+/**
+ * How far the near side went along one axis: not at all, by the whole change of size, or by a part
+ * of it. Null when that does not explain it. A turned bed is kept in whole centimetres, which puts
+ * its corner up to 0.71 cm off, and that must not push a crop over the edge of a bed that only
+ * grew. Going back gives the same number with the other sign, so that undo is exact.
+ */
+function shiftAlong(exact: number, growth: number): number | null {
+  // Turned beds often land on a half, which must be the same half on the way back.
+  const shift = Math.round(exact * 1000) / 1000;
+  const whole = Math.abs(shift) <= Math.abs(shift - growth) ? 0 : growth;
+  if (Math.abs(shift - whole) < 1) return whole;
+  const isPart = shift > Math.min(0, growth) && shift < Math.max(0, growth);
+  return isPart ? Math.sign(shift) * Math.round(Math.abs(shift)) : null;
 }
 
 /**
