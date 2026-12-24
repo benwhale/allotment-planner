@@ -727,6 +727,8 @@ describe('words', () => {
     ['Purple sprouting broccoli', 'purple sprouting broccoli'],
     ['Beetroot', 'beetroot'],
     ['Chilli', 'chillies'],
+    ['Redcurrant and whitecurrant', 'redcurrants and whitecurrants'],
+    ['Mangetout and sugar snap pea', 'mangetout and sugar snap peas'],
   ])('%s reads as %s', (name, noun) => {
     expect(cropNoun(aCrop({ ...parsnip, name }))).toBe(noun);
   });

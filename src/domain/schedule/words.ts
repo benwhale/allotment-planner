@@ -17,9 +17,15 @@ function worded({ name }: Pick<Crop, 'name'>, inflect: (word: string) => string)
   return /^(sets|seed|from|grown)/.test(words) ? `${noun} (${words})` : `${words} ${noun}`;
 }
 
-/** 'Broad bean' becomes 'broad beans', and 'Garlic' stays 'garlic'. */
+const inPlural = (word: string) =>
+  UNCOUNTED.test(word) || word.endsWith('s') ? word : plural(word);
+
+/**
+ * 'Broad bean' becomes 'broad beans', and 'Garlic' stays 'garlic'. Of two in one, each is worded:
+ * 'redcurrants and whitecurrants'.
+ */
 export const cropNoun = (crop: Pick<Crop, 'name'>): string =>
-  worded(crop, (word) => (UNCOUNTED.test(word) || word.endsWith('s') ? word : plural(word)));
+  worded(crop, (words) => words.split(' and ').map(inPlural).join(' and '));
 
 /** Families in which one plant gives one of what the crop is called. */
 const ONE_EACH = new Set<Crop['glyph']>(['root', 'allium', 'leek', 'beet', 'brassica', 'salad']);
