@@ -2,7 +2,7 @@
 
 This is a personal, phone-first allotment planner built by several AI threads in parallel. Read these before writing code:
 
-1. `docs/01-product-scope.md`: what we are building, principles, and the requirement ids (R1 to R24).
+1. `docs/01-product-scope.md`: what we are building, principles, and the requirement ids (R1 to R29).
 2. `docs/02-design.md`: screens, flows, tokens, art direction. For any screen work read §5 first: the seven rules, the components and the defaults we refuse.
 3. `docs/03-architecture.md`: stack, folder layout, **the data model contract**, domain modules.
 4. `docs/04-build-plan.md`: your package, its folders, its acceptance criteria, and the review and merge protocol.

@@ -58,12 +58,12 @@ src/
   domain/           pure TS, one folder per module, each with index.ts + *.test.ts
     types.ts        entity types and Zod schemas (THE contract, §4)
     geometry/  schedule/  spacing/  water/  influences/  frost/  weather/  rotation/
-    condition/  problems/  suggest/  tasks/  reasons/
+    condition/  problems/  suggest/  tasks/  reasons/  seeds/  forecast/
   db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
   data/
     crops/          one file per crop (carrot.ts …), auto-registered
     problems/       one file per problem
-    tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts (default parameter tables)
+    tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts, amounts.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface),
                     water/ (every bed's water, worked out once for the whole app), sync/ (later)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
@@ -72,8 +72,8 @@ src/
   map/              shared map core: scene builder, camera, map store, pointer routing,
                     <PlotMap> component, layer and tool interfaces (§6). Not a feature.
   features/
-    today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/
-    suggest/  structures/  settings/  onboarding/
+    today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
+    suggest/  structures/  observe/  settings/  onboarding/
 e2e/                Playwright specs, one per feature
 server/             sync server (Release 3)
 docs/               this folder
@@ -188,6 +188,7 @@ interface Structure extends SyncMeta {
 interface Planting extends SyncMeta {
   plotId: string; bedId: string | null;      // null = planned but unplaced, or in pots at home
   cropId: string; varietyId?: string; varietyName?: string;
+  seedPacketId?: string;                      // which packet it was sown from
   methodId: string;                           // which CropMethod of the crop
   region?: Shape;                             // part of the bed, in BED-LOCAL coordinates (0,0 is the top-left of the bed's bounding box before rotation; convert with geometry's toBedLocal, toWorld and regionToWorld), so plantings travel with the bed; absent = whole bed
   layout: 'rows' | 'block' | 'single' | 'broadcast';
@@ -214,8 +215,15 @@ interface Pin {
 
 interface CustomCrop extends SyncMeta { crop: Crop }        // user-defined, same shape as built-in
 interface CustomVariety extends SyncMeta { cropId: string; variety: Variety }
-interface SeedPacket extends SyncMeta {                     // the seed box
-  cropId: string; varietyName: string; supplier?: string; sowBy?: ISODate; quantity?: string; notes?: string;
+interface SeedPacket extends SyncMeta {                     // the seed box (§5.11)
+  cropId: string; varietyId?: string;                       // a variety in the catalogue or one of the user's own
+  varietyName: string;                                      // always set, and all there is for a variety that has no id
+  packedYear?: number;                                      // the year on the packet, or the year it was bought
+  sowBy?: ISODate; testedOn?: ISODate;                      // the date on the packet; the day a germination test passed
+  amount?: 'full' | 'most' | 'some' | 'empty';              // rough stock, set without typing
+  count?: number; unit?: 'seeds' | 'g' | 'sets' | 'tubers' | 'cloves' | 'plants';   // for those who count; a count needs its unit
+  finishedOn?: ISODate;                                     // when it was used up
+  supplier?: string; quantity?: string; notes?: string;     // quantity as printed: 'about 300 seeds'
 }
 ```
 
@@ -244,13 +252,17 @@ interface Harvest extends SyncMeta {
   final?: boolean;                                        // "that was the last of it": repo also sets Planting.actual.lastHarvest
   notes?: string;
 }
-interface Observation extends SyncMeta {                  // growth observations: exactly one of plantingId or treeId, and at least one of milestone, heightCm, vigour, notes
+interface Observation extends SyncMeta {                  // growth observations: exactly one of plantingId or treeId, and at least one of milestone, readiness, heightCm, vigour, notes
   plantingId?: string; treeId?: string; bedId?: string; date: ISODate;
-  milestone?: MilestoneKey; heightCm?: number; vigour?: 'behind' | 'on-track' | 'ahead';
+  milestone?: MilestoneKey;
+  notYet?: boolean;                                       // looked for the milestone, and it was not there yet: such a row is not a sighting
+  extent?: 'some' | 'half' | 'most';                      // how much of the crop shows the milestone (onion tops fallen; patchy seedlings = 'some')
+  readiness?: 'not-yet' | 'nearly' | 'ready';             // the answer to the crop's readiness test (harvest.readyWhen)
+  heightCm?: number; vigour?: 'behind' | 'on-track' | 'ahead';
   photoIds?: string[]; notes?: string;
-}
-type MilestoneKey = 'germinated' | 'true-leaves' | 'established' | 'first-flower' | 'full-flower' | 'fruit-set'
-  | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing';
+}                                                         // notYet and extent say something about a milestone, so they need one, and never go together
+type MilestoneKey = 'bud-burst' | 'germinated' | 'true-leaves' | 'established' | 'first-flower' | 'full-flower' | 'fruit-set'
+  | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing';
 interface ProblemLog extends SyncMeta {
   bedId?: string; plantingId?: string; date: ISODate;
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
@@ -298,8 +310,11 @@ interface Crop {
   glyph: GlyphKey; colour: string;  // art archetype and accent
   methods: CropMethod[];            // at least one
   daysToMaturity: [number, number]; maturityFrom: 'sow' | 'transplant';
-  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store'; durationDays: number;
-             readyWhen?: string };          // the signs to look for
+  harvest: { style: 'once' | 'pick-over' | 'cut-and-come-again' | 'store' | 'stand'; durationDays: number;   // 'stand' = keeps in the ground and is taken as needed (leeks, parsnips)
+             readyWhen?: string;            // the signs to look for
+             pickEveryDays?: number;        // the rhythm of picking over, e.g. runner beans 3
+             keepsDays?: number;            // how long it stays good on the plant once ready; small = "pick within about N days"
+             endsWith?: ('frost' | 'bolting' | 'blight' | 'heat' | 'mildew')[] };   // what usually ends the picking before durationDays is over
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
   water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
@@ -314,8 +329,11 @@ interface Crop {
   problems: { problemId: string; severity: 1 | 2 | 3 }[];
   protection: { type: 'fleece' | 'mesh' | 'netting' | 'collar' | 'cloche'; why: string; fromStage?: StageKey }[];
   care: { name: string; afterStage: StageKey; offsetDays: number; note?: string }[];   // earth up, pinch out, stake, thin
-  milestones?: { key: MilestoneKey; label: string; daysToFirstHarvest: [number, number]; note?: string }[];   // e.g. broad bean first-flower: about 35 to 50 days before first picking
-  thermal?: { baseC: number; gddToMaturity: [number, number] };   // growing degree days, only where a sourced figure exists
+  milestones?: { key: MilestoneKey; label: string; daysToFirstHarvest: [number, number];   // e.g. broad bean first-flower: about 35 to 50 days before first picking
+                 gddToFirstHarvest?: [number, number]; note?: string }[];                  // the same in growing degree days above thermal.baseC, where a source gives it
+  thermal?: { baseC: number; capC?: number; gddToMaturity: [number, number] };   // growing degree days, only where a sourced figure exists; warmth above capC adds nothing
+  observeHeight?: boolean;                         // its height says how far along it is, so ask for it
+  seedLifeYears?: [number, number];                // how long its seed usually keeps, cool and dry: [short, typical] in years; parsnip [1, 1]
   varieties: Variety[];
   notes: string; sources: string[]; quality: 'reviewed' | 'unreviewed';
 }
@@ -332,6 +350,10 @@ interface CropMethod {
   minSoilTempC?: number;
   lastSowWeeks?: number;              // latest viable sowing, weeks relative to FIRST autumn frost (negative = before); or use lastSowDate
   lastSowDate?: string;               // 'MM-DD'
+  lastPlantWeeks?: number;            // latest planting out for a worthwhile crop, counted like lastSowWeeks; or use lastPlantDate
+  lastPlantDate?: string;             // 'MM-DD'
+  holdDaysMax?: number;               // how long a plant can wait in a bigger pot past planting age; 0 = do not hold
+  pace?: 'warmth' | 'calendar' | 'daylength';   // what sets its timing; absent = 'warmth'. 'calendar' for overwintered crops and fruit, 'daylength' for onions, shallots and garlic that bulb up
   frostShift: 'with-frost' | 'against-frost' | 'none';   // a label, not an extra shift: last-frost goes with with-frost, first-frost with against-frost, fixed with none, for custom crops too
   daysToMaturity?: [number, number];  // for a method that is slower or faster than the crop's own (autumn-sown broad beans)
   harvestDates?: [string, string];    // 'MM-DD', may run over new year: the season sets the harvest (garlic, purple sprouting broccoli)
@@ -421,43 +443,20 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
 | Soil jobs (manure, lime, pH test, green manure, winter cover) | `domain/condition` (D5): `conditionTasks`. U4 groups and shows them. |
 | Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
+| When a planting is ready, and when its bed is free | `domain/schedule` (D4), from the plan and what was logged. `domain/forecast` (D8) corrects the harvest dates with what was seen and with the weather. |
+| Harvest jobs | `domain/schedule` (D4): each picking round, the last harvest, clearing the bed. `domain/forecast` (D8) only asks: "Flowering yet?", the readiness test, "Finished?". |
+| Whether there is seed, and how good it is | `domain/seeds` (U10). `domain/suggest` and the planting form ask it. |
+| How well a crop suits a bed | `domain/suggest` (D7), with one scoring for single suggestions and for the draft |
 
-### 4.8 Additions requested, not yet in `types.ts`
+### 4.8 Still to come in `types.ts`
 
-These come from [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The contract PR that lands each one moves it into the sections above and deletes it here. All are optional fields or new enum values, so no stored data needs migrating.
+The fields for growth observations, harvest forecasts and seed stock are in the contract, and in the sections above. What follows is not there yet. The package named beside each piece lands it in a small contract PR of its own, moves it into the sections above and deletes it here. Anything stored needs the next numbered migration and its test. For a new field, or a new value in an old one, that can be an empty step (`src/db/migrations/index.ts` says why).
 
 ```ts
-// Stored
-MilestoneKey += 'silking' | 'bud-burst'          // sweetcorn's best predictor; the start of a fruit tree's year
-Observation.notYet?: boolean                     // looked for `milestone` on this date and it was not there yet: the forecast cannot be earlier
-Observation.extent?: 'some' | 'half' | 'most'    // how much of the crop shows the milestone (onion tops fallen; patchy emergence = 'some')
-Observation.readiness?: 'not-yet' | 'nearly' | 'ready'   // the answer to the crop's readiness test; counts towards "at least one of"
+// D8, stored: the yearly diary of a fruit tree (02 §4.9)
+MilestoneKey += 'june-drop'                      // the June drop is over
 
-// Reference data
-Crop.harvest.style += 'stand'                    // stands in the ground and is taken as needed (leeks, parsnips, kale)
-Crop.harvest.pickEveryDays?: number              // pick-over rhythm, e.g. runner beans 3
-Crop.harvest.keepsDays?: number                  // how long it stays good on the plant once ready; small = "pick within about N days"
-Crop.harvest.endsWith?: ('frost' | 'bolting' | 'blight' | 'heat' | 'mildew')[]
-Crop.milestones[].gddToFirstHarvest?: [number, number]   // growing degree days above thermal.baseC, where a sourced figure exists
-Crop.thermal.capC?: number                       // upper threshold for degree days
-Crop.observeHeight?: boolean                     // offer the height question for this crop
-CropMethod.pace?: 'warmth' | 'calendar' | 'daylength'   // what sets its timing; default 'warmth'. 'calendar' for overwintered methods and fruit, 'daylength' for bulbing onions, shallots and garlic
-CropMethod.holdDaysMax?: number                  // how long a plant can wait in a bigger pot past planting age; 0 = do not hold
-CropMethod.lastPlantWeeks?: number               // latest planting for a worthwhile crop, relative to FIRST autumn frost (negative = before)
-CropMethod.lastPlantDate?: MonthDay              // or a fixed date
-
-// Seed stock (R28)
-SeedPacket.varietyId?: string                    // set when the packet is a catalogue or custom variety; varietyName stays for free text
-SeedPacket.packedYear?: number                   // the year on the packet, or the year it was bought
-SeedPacket.amount?: 'full' | 'most' | 'some' | 'empty'   // rough stock, set without typing
-SeedPacket.count?: number                        // optional exact stock, in `unit`
-SeedPacket.unit?: 'seeds' | 'g' | 'sets' | 'tubers' | 'cloves' | 'plants'
-SeedPacket.finishedOn?: ISODate                  // when it was used up
-SeedPacket.testedOn?: ISODate                    // "Still fine": a germination test passed on this date
-Planting.seedPacketId?: string                   // which packet a sowing came from
-Crop.seedLifeYears?: [number, number]            // how long the seed usually keeps, cool and dry: [short, typical] in years; parsnip [1, 1]
-
-// Draft my plan (R29): one new table, `growLists`, with one row per plot and season
+// D7, stored: Draft my plan (R29). One new table, `growLists`, with one row per plot and season
 interface GrowList extends SyncMeta {
   plotId: string
   seasonYear: number
@@ -474,7 +473,7 @@ interface GrowListItem {
   succession?: boolean                           // "Keep it coming"
   mustHave?: boolean
   leftOut?: boolean                              // removed from the draft, kept on the list
-  pins?: {                                       // placements the owner locked, moved or resized
+  kept?: {                                       // placements the owner locked, moved or resized; Planting.pinned is another thing, about dates
     index: number                                // which sowing of the item, from 0
     bedId: string
     region?: Shape                               // bed-local, as Planting.region
@@ -484,9 +483,9 @@ interface GrowListItem {
 }
 ```
 
-The draft itself is derived and never stored: `draftPlan` (5.8) works it out again from the grow list, its pins and the plot's data. Package D7 adds the derived types `DraftPlan`, `DraftPlacement` and `DraftFix` and the `Reason` kinds it needs (`follows`, `family-together`, `near-water`, `tall-crop`, `shade`, `seed-in-box`, `no-history`, `no-room`, `pin-conflict`) in its own contract PR. Package U10 adds the `Reason` kinds for seed states (`seed-age`, `seed-sow-by`, `seed-stock`, `seed-need`, `seed-test`) in the same way.
+The draft itself is derived and never stored: `draftPlan` (5.8) works it out again from the grow list, the placements kept in it and the plot's data. Package D7 adds the derived types `DraftPlan`, `DraftPlacement` and `DraftFix` and the `Reason` kinds it needs (`follows`, `family-together`, `near-water`, `tall-crop`, `shade`, `seed-in-box`, `no-history`, `no-room`, `kept-conflict`) in the same contract PR as the table. Package U10 adds the `Reason` kinds for seed states (`seed-age`, `seed-sow-by`, `seed-stock`, `seed-need`, `seed-test`) in one of its own. Every new kind gets its sentence in `domain/reasons` in the same PR (5.0a).
 
-Package D8 refines the derived types in its own contract PR as it builds: `HarvestForecast` gains `likelyFirst: ISODate`, `status: 'on-track' | 'late' | 'early' | 'check'` and `nextMilestone?: { key: MilestoneKey; window: DateWindow }`; `PlanAdjustment.kind` gains `'hold-and-pot-on' | 'interplant' | 'part-clear' | 'move-bed' | 'bring-forward' | 'catch-crop' | 'green-manure'`, with `alternativeTo?: string` (the key of the proposal it is an option for) and `jobs?: { title: string; due: ISODate }[]`; `Reason` gains `{ kind: 'weather-pace'; days: number }`, `{ kind: 'own-record'; days: number; seasons: number }`, `{ kind: 'readiness'; answer: 'not-yet' | 'nearly' | 'ready'; date: ISODate }`, `{ kind: 'hold-limit'; cropId: string; days: number }` and `{ kind: 'latest-date'; cropId: string; date: ISODate }`.
+Package D8 refines the derived types in its own contract PR as it builds: `HarvestForecast` is for a planting or for a tree, so it gains `treeId?: string`, `plantingId` becomes optional, and exactly one of the two is set; it also gains `likelyFirst: ISODate`, `status: 'on-track' | 'late' | 'early' | 'check'` and `nextMilestone?: { key: MilestoneKey; window: DateWindow }`; `ClimateStats.normals` gains the temperatures of a cool and a warm year (5.10, step 2); `PlanAdjustment.kind` gains `'hold-and-pot-on' | 'interplant' | 'part-clear' | 'move-bed' | 'bring-forward' | 'catch-crop' | 'green-manure'`, with `alternativeTo?: string` (the key of the proposal it is an option for) and `jobs?: { title: string; due: ISODate }[]`; `Reason` gains `{ kind: 'weather-pace'; days: number }`, `{ kind: 'own-record'; days: number; seasons: number }`, `{ kind: 'readiness'; answer: 'not-yet' | 'nearly' | 'ready'; date: ISODate }`, `{ kind: 'hold-limit'; cropId: string; days: number }` and `{ kind: 'latest-date'; cropId: string; date: ISODate }`.
 
 ## 5. Domain modules
 
@@ -615,13 +614,13 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
 ### 5.8 `suggest` and `tasks`
 - `suggestForBed(bed, date, context) → Suggestion[]` ranks crops that can be sown or planted in the free window, scoring season fit, rotation, condition, water demand versus the bed's influences, sun, and what the user has seeds for. Each suggestion lists its reasons.
 - `gaps(beds, plantings, year)` finds empty bed-windows of three weeks or more and proposes fillers and follow-ons, back-scheduling module sowings so plants are ready when the bed clears.
-- `draftPlan(input) → DraftPlan` (R29) proposes a whole season for the plot. `input` is `{ plot, beds, areas, trees, structures, plantings, amendments, problemLogs, crops, growList, seedPackets, frost, clearDates?, today }`. `clearDates` optionally carries forecast clearing dates for standing crops (from 5.10), passed in as data so that this module does not depend on that one.
-  1. **Free ground.** For each bed with `use: 'annual'` that is not `locked`: the free windows of the season after existing plantings, from their actual or planned dates, or from `clearDates`. Perennial beds and standing crops are never moved.
-  2. **What each item needs.** `amountFor(crop, amount)` gives an area and a plant count from `data/tables/amounts.ts`. By default "little", "some" and "lots" are about a quarter, a half and the whole of a standard bed at the crop's spacing, with per-crop overrides (courgettes 1, 2 or 4 plants; sweetcorn never fewer than a block of nine). An item with `succession` becomes several sowings at the crop's interval, stopping at the last viable date. Candidate methods and stage windows come from `schedule`.
+- `draftPlan(input) → DraftPlan` (R29) proposes a whole season for the plot. `input` is `{ plot, beds, areas, trees, structures, plantings, harvests, amendments, problemLogs, problems, crops, growList, seedPackets, frost, clearDates?, today }`. `clearDates` optionally carries forecast clearing dates for standing crops (from 5.10), passed in as data so that this module does not depend on that one.
+  1. **Free ground.** For each bed with `use: 'annual'`: the ground and days that are free after existing plantings, from `groundPeriod`, `bedOccupancy` and `freeDuring` (5.5), with the plantings passed through `withHarvests` first. A date in `clearDates` takes the place of `until`. Perennial beds and standing crops are never moved. (A bed that is `locked` still takes part: the lock only fixes where the bed is in Edit layout.)
+  2. **What each item needs.** `amountFor(crop, amount)` gives an area and a plant count from `data/tables/amounts.ts`. By default "little", "some" and "lots" are about a quarter, a half and the whole of a standard bed at the crop's spacing, with per-crop overrides (courgettes 1, 2 or 4 plants; sweetcorn never fewer than a block of nine). An item with `succession` becomes several sowings from `successionPlan`, which stops at the last viable date. Dates come from `planForGap` for ground that has to come free first and from `nextPlan` otherwise, with `frostUnderCover` for a covered bed.
   3. **Where it can go.** Regions are whole, half, third or quarter beds, cut across the bed's long side, as bed-local shapes. A candidate is an item's sowing in a bed, region, method and start date whose time in the ground fits a free window.
-  4. **Score.** A weighted sum of terms, each of which also yields a `Reason`: the season margin; `rotationCheck` (an "avoid" is never placed unless pinned, a "caution" costs); `conditionRules` (manured or composted ground for crops with `manure: 'wants'` or `feed: 'heavy'`, no fresh manure for `avoid-fresh`, lime for `limeBefore`); the crop's water need against the bed's tree and hedge share (5.4), and the distance to the nearest tap or butt; `sun` against the bed's shade; tall crops (`height.cm` of 150 or more, or `needsSupport`) preferred where their shadow, worked out from `northBearingDeg`, falls off the beds, and kept out of beds marked exposed; one rotation group to a bed, and neighbouring beds for a group that needs more than one; `goodAfter` and `goodBefore` for follow-ons in the same bed; seed in the box as a tie-break. The weights sit in one table, each with a comment, and are marked as judgements to tune.
-  5. **Search.** Pins are placed first, then must-haves, then the largest and most constrained items. Each takes its best candidate; then single moves and pairwise swaps are tried until nothing improves, within a fixed budget of evaluations. Variant `n` is found by penalising the item-and-bed pairs used by the variants below `n`, so "Try another" is stable and different. The same input always gives the same output.
-  6. **Result.** `DraftPlan { seasonYear, variant, placements, unplaced, notes, askedM2, freeM2 }`. A `DraftPlacement` is `{ key, itemId, index, cropId, varietyId?, seedPacketId?, bedId, region?, methodId, plan, plantCount, follows?, pinned, score, reasons, cautions, alternatives }`: `plan` has the shape of `Planting.plan`, and `alternatives` holds the best three other beds with their reasons and what each would swap with. An `unplaced` entry carries its reasons and its `fixes` (`reduce`, `follow`, `pots`, `leave-out`). `notes` says what could not be checked, such as a bed with no history.
+  4. **Score.** A weighted sum of terms, each of which also yields a `Reason`: the season margin; `rotationCheck` with `soilDiseases` (an "avoid" is never placed unless the owner keeps it there, a "caution" costs); the bed's condition, which is `conditionRules` for what speaks against a crop (fresh manure for `avoid-fresh`, no lime for `limeBefore`) and the ledger itself for what speaks for one (`fullLedger`: manure or compost for crops with `manure: 'wants'` or `feed: 'heavy'`), because the rules only ever warn or advise; the crop's water need against the bed's tree and hedge share (5.4), and the distance to the nearest tap or butt when the plot has one; `sun` against the bed's shade; tall crops (`height.cm` of 150 or more, or `needsSupport`) preferred where their shadow, worked out from `northBearingDeg`, falls off the beds, and kept out of beds marked exposed; one rotation group to a bed, and neighbouring beds for a group that needs more than one; `goodAfter` and `goodBefore` for follow-ons in the same bed; seed in the box as a tie-break. The weights sit in one table, each with a comment, and are marked as judgements to tune.
+  5. **Search.** What the owner keeps is placed first, then must-haves, then the largest and most constrained items. Each takes its best candidate; then single moves and pairwise swaps are tried until nothing improves, within a fixed budget of evaluations. Variant `n` is found by penalising the item-and-bed pairs used by the variants below `n`, so "Try another" is stable and different. The same input always gives the same output.
+  6. **Result.** `DraftPlan { seasonYear, variant, placements, unplaced, notes, askedM2, freeM2 }`. A `DraftPlacement` is `{ key, itemId, index, cropId, varietyId?, seedPacketId?, bedId, region?, methodId, plan, pinned?, plantCount, follows?, kept, score, reasons, cautions, alternatives }`: `plan` and `pinned` are what a planting stores (5.5; `planForGap` pins planting out to the day the ground is free), `kept` says that the owner locked, moved or resized it, and `alternatives` holds the best three other beds with their reasons and what each would swap with. An `unplaced` entry carries its reasons and its `fixes` (`reduce`, `follow`, `pots`, `leave-out`). `notes` says what could not be checked, such as a bed with no history.
   7. `acceptDraft(draft, keys?) → New<Planting>[]` turns placements into plantings. It is pure: the Plan feature writes the result through `repo` in one transaction with one undo entry.
 - `tasks.today(allInputs, today) → { overdue, today, thisWeek }` merges planting tasks, watering, alerts, condition jobs, tree care and custom tasks, applies `TaskState`, and caps what is shown (the rest sit behind "Show more").
 
@@ -632,49 +631,51 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
 
 Method and numbers: [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md) §5 and §6. All functions are pure.
 
-**`harvestForecast(planting, crop, observations, harvests, weather, frost, calibration, today) → HarvestForecast`**
+**`harvestForecast({ planting, crop, variety?, observations, harvests, problemLogs, weather, climate, frost, calibration, today }) → HarvestForecast`**
 
-1. **Anchor on the latest evidence.** In rising order of trust: the planned first stage; the actual sowing or planting date; the latest logged milestone that the crop lists in `milestones`; a readiness answer; the first logged harvest. A later anchor replaces everything before it, so after "silks showing" the sowing date and the spring weather no longer matter.
-2. **Count forward from the anchor.** From a milestone, add its `daysToFirstHarvest` range, or its `gddToFirstHarvest` range turned into dates when the method's `pace` is `'warmth'` and the crop has `thermal`. From a sowing or planting date, use the harvest rule in §4.5 (`daysToMaturity` or `harvestDates`), or `thermal.gddToMaturity` when present. Degree days use observed temperatures up to today, then the forecast, then the monthly normals in `ClimateStats`; the early and late ends of the window use a warm and a cool year from the same statistics.
-3. **Scale gently where there are only days.** For `'warmth'` methods with no degree-day figure, stretch or shrink the remaining days by how warm it has been against normal, limited to between 0.75 and 1.5. For `'calendar'` methods do not scale. For `'daylength'` methods keep the result inside the method's harvest dates.
+1. **Anchor on the latest evidence.** In rising order of trust: the planned first stage; the actual sowing or planting date; the latest logged milestone that the crop lists in `milestones`; a readiness answer; the first logged harvest. A later anchor replaces everything before it, so after "silks showing" the sowing date and the spring weather no longer matter. The first two come from `expectationOf` (5.5) and not from `plan`: it gives the day that was logged, or else the day on which the start is now expected. For a crop that is picked year after year, only what was seen since its last season counts.
+2. **Count forward from the anchor.** From a milestone, add its `daysToFirstHarvest` range, or its `gddToFirstHarvest` range turned into dates when the method's `pace` is `'warmth'` and the crop has `thermal`. From a sowing or planting date, use the harvest rule in §4.5 (`daysToMaturity` or `harvestDates`), or `thermal.gddToMaturity` when present. Degree days use observed temperatures up to today, then the forecast, then the monthly normals in `ClimateStats`; the early and late ends of the window use a warm and a cool year. `ClimateStats` holds the mean of each month and nothing about the spread, so D8's contract PR adds those two years (the quartiles, from the archive that 5.2 already fetches), agreed with D2's owner. Without them the ends come from the range alone. The likely date starts in the middle of the window, because the crop files give a range and no most likely day.
+3. **Scale gently where there are only days.** For `'warmth'` methods with no degree-day figure, stretch or shrink the remaining days by how warm it has been against normal, limited to between 0.75 and 1.5. For `'calendar'` methods do not scale. For `'daylength'` methods keep the result inside the method's `harvestDates`, when it has them.
 4. **Use what has not been seen.** A `notYet` observation, or a milestone still missing after its own cautious date, pushes the early end of the window to at least that date plus the shortest remaining time. When the likely date has passed and the next milestone is not logged, set `status: 'check'` and ask; never let the forecast drift silently.
-5. **Nudge, do not jump.** `vigour` of behind or ahead moves the likely date by about 30% of the remaining time. Height does the same only when `observeHeight` is set, by comparing with the crop's mature height scaled by progress.
+5. **Nudge, do not jump.** `vigour` of behind or ahead moves the likely date by about 30% of the remaining time. Height does the same only when `observeHeight` is set, by comparing with the crop's mature height scaled by progress. No source gives height by date, so that scaling is a judgement and is marked as one.
 6. **Readiness answers override.** `not-yet` moves the early end to a few days on; `nearly` sets the window to roughly 2 to 10 days from the answer; `ready` sets first harvest to that day.
 7. **Learn the plot.** `calibration` is derived from past seasons (pure function `learnCalibration(plantings, observations, harvests, crops)`): for each crop and stage with both ends recorded, the ratio of actual to predicted, shrunk towards 1.0 with a weight of three seasons and limited to 0.6 to 1.6, with a whole-plot fallback. The reason list states it in days.
 8. **Honest width.** Values from an `unreviewed` crop widen the window by a quarter. `confidence` is `high` for a window of 10 days or less, `medium` up to 21, otherwise `low`; the UI calls these Firm, Rough and Early guess.
-9. **The end of cropping.** Start from first harvest plus `harvest.durationDays`; cut it at the first autumn frost for tender crops, at a blight or `dying-back` observation, or at `bolting`; extend it by a week whenever a harvest is logged inside its last week; a `final` harvest or `actual.clear` fixes it. For `'stand'` crops the end is when the crop spoils or the ground is needed, from the method's harvest dates.
-10. **Say why.** `basis` carries the anchor, the weather effect in days, the plot's own correction and the data quality, as structured reasons. `driftDays` compares the likely date with the plan.
+9. **The end of cropping.** Start from first harvest plus `harvest.durationDays`, and cut it short by whatever `harvest.endsWith` lists: the first autumn frost (the usual one until there has been one; it ends every tender crop, as in 5.5); a `bolting` observation; blight or mildew in a `ProblemLog` for the planting or its bed; a hot spell. A `cropping-slowing` observation says that the end is near for any crop. (`dying-back` says the opposite: the crop files have it shortly before the harvest of garlic, parsnips and maincrop potatoes.) Extend it by a week whenever a harvest is logged inside its last week. A `final` harvest or `actual.clear` fixes it. A `'stand'` crop ends when it spoils, and `groundPeriod` says how soon its ground could be had.
+10. **Say why.** `basis` carries the anchor, the weather effect in days, the plot's own correction and the data quality, as structured reasons. `driftDays` compares the likely date with `asPlanned` (5.5) and not with `plan`, which also keeps dates that do not hold at the moment.
 
-Trees and bushes are forecast the same way from `Observation.treeId` rows: bloom date plus the crop's (or variety's) usual interval, falling back to `perennial.harvestWindows`.
+A tree is forecast the same way from this year's `Observation.treeId` rows: blossom date plus the crop's usual interval, falling back to `perennial.harvestWindows`. `Tree` holds no variety, so the interval is the crop's. A bush in a bed is a planting like any other.
 
-**`lateCause(planting, forecast, weather, bedWater, influences, observations) → Reason[]`** names the most likely reason for drift, in this order: temperature since the anchor against normal; a dry bed during a critical stage (from the water engine); shade on the bed (from influences); a check at planting out (planted from pots held past `holdDaysMax`, or within the last fortnight); day length (`pace` is not `'warmth'`); a problem logged on the planting or bed.
+**`lateCause(planting, forecast, weather, bedWater, influences, observations, problemLogs) → Reason[]`** names the most likely reason for drift, in this order: temperature since the anchor against normal; a bed that ran dry since the anchor (from `series`, 5.3; the water engine does not know when a crop's critical stage comes, but an anchor such as first flowers does); shade on the bed (from influences); a check at planting out (planted from pots held past `holdDaysMax`, or within the last fortnight); day length (`pace` is not `'warmth'`); a problem logged on the planting or bed.
 
-**`observationPrompts(plantings, crops, observations, forecasts, today) → Task[]`** returns `observe` tasks: the next unlogged milestone once today is inside its expected window; the emergence check for direct sowings from `germinationDays` (stretched for cold soil); the readiness test when the harvest window opens; "Finished?" after ten days without a logged harvest on a cropping pick-over planting. At most one per planting per week and two a day in total, chosen by how much the answer would narrow a forecast.
+**`observationPrompts(plantings, crops, observations, harvests, forecasts, weather, taskStates, today) → Task[]`** returns `observe` tasks: the next unlogged milestone once today is inside its expected window; the emergence check for direct sowings from `germinationDays` (stretched for cold soil); the readiness test when the harvest window opens; "Finished?" after ten days without a logged harvest on a cropping pick-over planting, unless `schedule` already asks for its last harvest or its clearing (4.7). At most one per planting per week and two a day in total, chosen by how much the answer would narrow a forecast.
 
-**`planAdjustments(plantings, forecasts, crops, beds, frost, today) → PlanAdjustment[]`** applies the playbook in research 10 §6:
+**`planAdjustments({ plantings, forecasts, observations, crops, beds, amendments, problemLogs, problems, frost, today }) → PlanAdjustment[]`** applies the playbook in research 10 §6:
 
-- Trigger only when a forecast moves a bed's free date by more than about a week and another planting depends on that space, or when a sowing has failed, or a crop has bolted or been cleared early.
+- Trigger only when a forecast moves a bed's free date by more than about a week and another planting depends on that space, or when a sowing has failed, or a crop has bolted or been cleared early. Free dates start from `groundPeriod` and new dates come from `planForGap`, so that every proposal is one that the schedule can carry out.
 - First crop late, follow-on can wait (`gap ≤ holdDaysMax` and the new date is before the follow-on's latest planting date): propose holding, with a pot-on job.
 - Otherwise rank the options an experienced grower would weigh, each with its consequence: interplant now (for pairs on the compatible list, such as leeks or brassicas between early potatoes); clear part of the bed; move the follow-on to free space in another bed that passes the rotation check; switch to the best crop that still fits the remaining season (through `suggest`); a green manure.
 - First crop early: bring the follow-on forward if it is not yet sown, or offer a 4 to 6 week catch crop.
-- Failed germination: re-sow, with the date after which it is no longer worth it (`lastSowWeeks` or `lastSowDate`).
+- Failed germination: re-sow, with the date after which it is no longer worth it (`lastStartDate` in `schedule`).
 - Successions: hold or bring forward later sowings so that forecast harvests stay evenly spaced.
 - The best option is the proposal; the others carry `alternativeTo`. A dismissed proposal (a `TaskState` on its key) stays dismissed until the forecast moves by another week, which changes the key.
+- Accepting one stores what `editWindow` returns for each of its `changes`, both `plan` and `pinned` (5.5), in one transaction. Any date but the start goes back to the engine's own when it is only written to `plan`.
 
 **`seasonGuards(plantings, crops, frost, weather, today) → Task[]`** gives the short-season reminders for tender crops, worked out backwards from the median first frost: stop outdoor tomatoes at four trusses, the last date a newly set squash can ripen, silks-by for sweetcorn.
 
 ### 5.11 `seeds`: seed stock
 
-Pure functions over `SeedPacket`, crop data and the schedule (R28). Package U10 owns the module.
+Pure functions over `SeedPacket`, crop data and the schedule (R28). Package U10 owns the module. A packet goes with the methods that start from what is in it: the sowing methods, unless `unit` says sets, tubers, cloves or plants or the crop is only ever grown from those. Its *next sowing* is the first start those methods still have from today: this year, or next year once this year's last sowing date has passed.
 
-- `packetState(packet, crop, today) → { state: 'good' | 'use-this-year' | 'test-first' | 'replace', reasons }`. Rules, first match wins:
-  1. `amount: 'empty'` or a `finishedOn` date: replace.
+- `packetState(packet, crop, frost, today) → { state: 'good' | 'use-this-year' | 'test-first' | 'replace', reasons }`. Rules, first match wins:
+  1. `amount: 'empty'`, a `count` of 0 or a `finishedOn` date: replace.
   2. A `testedOn` date in the last twelve months: use-this-year.
   3. No `packedYear` and no `sowBy`: good, with a reason that asks for the year.
-  4. Otherwise the age is the year of the crop's next sowing (this year, or next year once this year's last sowing date has passed) minus `packedYear`, set against `Crop.seedLifeYears` `[short, typical]`: older than typical gives replace; equal to typical gives test-first; from short up to typical gives use-this-year; younger than short gives good. For a crop whose typical life is one year (parsnip), any packet from an earlier year is replace. A crop without `seedLifeYears` uses `[2, 3]` and its reason says that the figure is a general one.
-  5. A `sowBy` date that has passed moves the state one step towards replace.
-- `sowableFromBox(packets, crops, frost, plantings, today) → { now, soon, later, missed }`. Each row is `{ packetId, cropId, methodId, window, inPlan: plantingId[], reasons }`, from `schedule`'s sowing windows for every method of the packet's crop. Empty packets are left out. `soon` means the next 28 days.
-- `replaceList(packets, crops, plantings, today) → { packetId?, cropId, varietyName?, reasons, need? }[]`: packets whose state is replace or test-first; packets whose `count` is lower than the season's planned sowings from them need (plant count times seeds per station, plus a quarter), when both numbers are known; packets marked "some" that have two or more planned sowings; and planned crops with no packet. A line dismissed with "Still fine" sets `testedOn`. A line dismissed with "Not growing it" is a `TaskState` whose `taskKey` is `seed:<cropId>:<seasonYear>`, so it needs no stored field.
+  4. A `sowBy` date without a `packedYear`: good up to that date, then test-first.
+  5. Otherwise the age is the year of the next sowing minus `packedYear`, set against `Crop.seedLifeYears` `[short, typical]`: older than typical gives replace; equal to typical gives test-first; from short up to typical gives use-this-year; younger than short gives good. For a crop whose typical life is one year (parsnip), any packet from an earlier year is replace. A crop without `seedLifeYears` uses `[2, 3]` and its reason says that the figure is a general one. A `sowBy` date that has passed moves the state one step towards replace, and at least to test-first.
+- `sowableFromBox(packets, crops, frost, plantings, today) → { now, soon, later, missed }`. Each row is `{ packetId, cropId, methodId, window, inPlan: plantingId[], reasons }`, from `schedule`'s start windows for every method that the packet goes with. Empty and finished packets are left out. `soon` means the next 28 days.
+- `replaceList(packets, crops, plantings, taskStates, frost, today) → { packetId?, cropId, varietyName?, reasons, need? }[]`: packets whose state is replace or test-first; packets whose `count` is lower than the season's planned sowings from them need (plant count times seeds per station, plus a quarter), when both numbers are known; packets marked "some" that have two or more planned sowings; and planned crops with no packet, which are plantings still to be started by a method that starts from seed, sets, tubers or cloves. Bought plants, and what is in the ground already, need none. A packet has no line while another one of the same variety is good or use-this-year, so a fresh packet settles the old one's line.
+- What the three buttons on a line store. "Bought it" adds a full packet of the same variety and `unit`, with the year of the next sowing as its `packedYear`: parsnip seed bought in December is for next spring, and dated this year it would be due for replacing at once. "Still fine" sets `testedOn` when the line is about age or a sow-by date, and is otherwise a dismissed `TaskState` whose `taskKey` is `seed:<packetId>:<seasonYear>`. "Not growing it" is one whose `taskKey` is `seed:<cropId>:<seasonYear>`. So none of them needs a new stored field.
 - `stepDown(amount)`: full to most, most to some, some to empty.
 
 ## 6. Map rendering

@@ -21,7 +21,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab.
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - Desktop (at least 1024 px wide): the tab bar becomes a left rail, and the bed sheet becomes a right-hand panel beside the map. Same components, different container.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/planting/:id`, `#/plan`, `#/plan/rotation`, `#/journal`, `#/crops`, `#/crops/:id`, `#/seeds`, `#/settings`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something.
 
 ## 3. The Plot tab
 
@@ -115,7 +115,7 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 1. "Where is your plot?" Search a place name, use device location, or type coordinates. Skippable. This sets weather and frost dates.
 2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
 3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
-4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup.
+4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup, draft a plan for the season (4.10).
 
 ### 4.6 Suggestions and gaps
 
@@ -132,12 +132,12 @@ Status of a planting moves through planned → sown → (pricked out) → harden
 
 ### 4.8 Crops and the seed box
 
-The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" is the same catalogue component.
+The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
 
 **Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
 
 1. **In the box: what do I have?** Every packet, grouped by crop: the variety, the year on the packet, how much is left (Full, Most, Some or Empty) and its state in words: Good, Use this year, Test first or Replace. Tapping a packet opens its sheet, which gives the reason for the state and the actions Sow from this, Change amount, Edit and Remove.
-2. **Sow now: what could I sow from it?** Packets with seed left, sorted by when they can be sown on this plot: "Sow now" (with "indoors" or "direct" and the closing date, "until about 20 Mar"), "In the next four weeks", "Later this year" and "Too late this year". Each row says whether the plan already uses the packet ("In plan: Bed 4, about 12 Mar") or not ("Not in the plan"), and "Plan it" opens the planting summary card (4.2) filled in from the packet. In midwinter the segment says when the first sowing opens: "Nothing to sow from your box until about 14 Feb. First: broad beans, indoors."
+2. **Sow now: what could I sow from it?** Packets with seed left, sorted by when they can be sown on this plot: "Sow now" (with "indoors" or "direct" and the closing date, "until about 20 Mar"), "In the next four weeks", "Later this year" and "Too late this year". Each row says whether the plan already uses the packet ("In plan: Bed 4, about 12 Mar") or not ("Not in the plan"), and "Plan it" asks for the bed and opens the planting form (4.2) filled in from the packet. In midwinter the segment says when the first sowing opens: "Nothing to sow from your box until about 14 Feb. First: broad beans, indoors."
 3. **Replace: what should I buy?** One list for the seed order, each line with its reason:
    - an empty packet: "Leek 'Musselburgh': empty";
    - seed too old for the crop: "Parsnip 'Gladiator', 2026: parsnip seed rarely keeps beyond a year. Buy fresh";
@@ -145,7 +145,7 @@ The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Crops and S
    - too little left for what the plan sows from it, when the plan gives a number: "About 60 leeks planned, packet nearly empty";
    - a crop in the plan with no packet at all: "In the plan, not in the box: French beans".
 
-   Each line offers Bought it (adds a fresh packet dated this year in one tap), Still fine (hides the line for this season and, for old seed, records that a test passed) and Not growing it. "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
+   Each line offers Bought it (adds a fresh packet in one tap, dated for the crop's next sowing) and Not growing it, and a line about a packet offers Still fine as well (hides the line for this season and, for old seed, records that a test passed). "Copy list" puts the whole list on the clipboard as plain text, ready to paste into a seed order or a note.
 
 Rules for the seed box:
 
@@ -173,7 +173,7 @@ The app also asks at the right moment, as a Today job: "Are the broad beans flow
 
 **Forecast.** Each planting row shows its forecast in words, never as a single date:
 
-> **Picking from about 14 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
+> **Picking from about 10 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
 > Counted from first flowers on 6 May; pods usually follow 5 to 7 weeks later. A cool April put it about 8 days behind plan.
 > *Tell me when the pods start to fill and I can narrow this to about a week.*
 
@@ -182,7 +182,7 @@ The app also asks at the right moment, as a Today job: "Are the broad beans flow
 - After a season or two the forecast uses the plot's own record: "On your plot peas have run about a week slower than the book."
 - On the timeline the planned harvest bar is an outline and the forecast is solid, so drift is visible at a glance.
 
-**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower, hearting lettuce, garlic, fennel) say so: "Pick within about 5 days."
+**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower) say so: "Pick within about 5 days."
 
 **While it crops.** Pick-over crops remind at their own rhythm only while they are cropping ("Runner beans: pick every 2 to 3 days, or they stop flowering"). The end of cropping is forecast from the crop's usual run, cut short by first frost, blight or bolting, and stretched while pickings are still being logged ("Still cropping: extended a week"). After about ten quiet days it asks "Finished?". "That was the last of it" on a harvest log closes the planting and frees the bed.
 
@@ -223,7 +223,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 **Step 2: the draft.** "Draft" answers at once, because it is worked out on the phone.
 
-- The map shows the proposal with the season scrubber at midsummer. Proposed crops are drawn in their beds so that they are clearly proposals (their look is defined with the visual design in section 5), and what is already there (overwintering crops, perennials) is drawn as normal. Spring, Summer and Autumn chips move the scrubber, so that follow-on crops can be seen.
+- The map shows the proposal as it would stand at midsummer. Proposed crops are drawn in their beds as dashed drills with a dashed plate (5.2), and what is already there (overwintering crops, perennials) is drawn as normal. Spring, Summer and Autumn change the date that the map shows, so that follow-on crops can be seen. (The season scrubber of 3.3 comes later, and is not needed for this.)
 - Under the map come a summary line ("18 of 20 crops placed. 2 did not fit.") and one card per bed in map order. A card says what goes there and when ("Bed 4: early potatoes, Mar to Jul, then leeks, Jul to Feb") and shows its two strongest reasons as chips ("Manured in November", "No potatoes here for 3 years"). Cautions are worded and marked as cautions: "Thirsty crop near the apple tree: expect to water more".
 - Tapping a card, or a bed on the map, opens the placement sheet: every reason as a sentence, then the actions in the table below.
 - "Did not fit" lists the crops left over, each with the reason and one-tap ways out: "Halve the potatoes", "Follow the broad beans in July", "Grow in pots at home", "Leave it out".
