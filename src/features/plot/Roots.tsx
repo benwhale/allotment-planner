@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { SheetProps } from '@/app/extensions';
 import { useExtensions, useSheet } from '@/app/shell';
-import { useLayout, useSetting } from '@/db';
+import { useLayout } from '@/db';
 import { rootZones } from '@/domain/influences';
 import {
   cased,
@@ -13,8 +13,7 @@ import {
   useMapStore,
 } from '@/map';
 import { List, ListRow } from '@/ui/Card';
-import { formatLength } from '@/ui/format';
-import { drinkersAt } from './roots';
+import { drinkersOf } from './roots';
 
 /**
  * How far roots reach, as dashed lines: those of the tree or hedge that is selected, of all that
@@ -27,7 +26,7 @@ export function useRootLines({ layout }: Scene): readonly SceneNode[] {
   return useMemo(() => {
     const drinking =
       selection?.kind === 'bed'
-        ? drinkersAt(selection, layout.beds, layout).map(({ zone }) => zone.id)
+        ? drinkersOf(selection.id, layout).map(({ zone }) => zone.id)
         : [selection?.id];
     return rootZones(layout)
       .filter((zone) => showsAll || drinking.includes(zone.id))
@@ -46,9 +45,9 @@ export function useRootLines({ layout }: Scene): readonly SceneNode[] {
   }, [layout, selection, showsAll]);
 }
 
-function useDrinkers(target: SheetProps['target']) {
+function useDrinkers({ id }: SheetProps['target']) {
   const layout = useLayout();
-  return useMemo(() => (layout ? drinkersAt(target, layout.beds, layout) : []), [layout, target]);
+  return useMemo(() => (layout ? drinkersOf(id, layout) : []), [layout, id]);
 }
 
 /** One line, however many there are: "Apple tree and Plum tree", "Apple tree and 2 more". */
@@ -58,27 +57,15 @@ export const namesOf = (names: readonly string[]): string =>
 /** Beside the line as it is on the map, so that it explains itself. */
 export function RootsPeek({ target }: SheetProps) {
   const drinkers = useDrinkers(target);
-  const reach = useReach(target);
-  const words =
-    target.kind === 'bed'
-      ? drinkers.length > 0 && `Roots of ${namesOf(drinkers.map(({ zone }) => zone.name))}`
-      : reach && `Roots, ${reach} past the leaves`;
-  if (!words) return null;
+  if (drinkers.length === 0) return null;
   return (
     <p className="flex items-center gap-2 text-small">
       <RootsKey />
-      <span className="min-w-0 flex-1 truncate">{words}</span>
+      <span className="min-w-0 flex-1 truncate">
+        Roots of {namesOf(drinkers.map(({ zone }) => zone.name))}
+      </span>
     </p>
   );
-}
-
-function useReach({ id }: SheetProps['target']): string | null {
-  const layout = useLayout();
-  const unit = useSetting('lengthUnit') ?? 'm';
-  const zone = layout && rootZones(layout).find((z) => z.id === id);
-  if (!zone) return null;
-  // To the nearest half metre: nobody has seen where they end.
-  return `about ${formatLength(Math.max(50, Math.round(zone.spreadCm / 50) * 50), unit)}`;
 }
 
 /** To the nearest 5%, because it is an estimate. */
@@ -87,34 +74,24 @@ export function shareWords(sharePct: number): string {
   return `${about > 0 ? `About ${about}%` : 'Less than 5%'} of the water`;
 }
 
-/** What drinks from a bed, or the beds that a tree or hedge drinks from. */
+/** What drinks from a bed. The bed feature tells the other side, on the sheet of the tree or hedge. */
 export function RootsSection({ target }: SheetProps) {
   const drinkers = useDrinkers(target);
   const { open } = useSheet();
-  const isBed = target.kind === 'bed';
-  if (drinkers.length === 0) {
-    return <p>{isBed ? 'No tree or hedge roots reach this bed.' : 'Its roots reach no beds.'}</p>;
-  }
+  if (drinkers.length === 0) return <p>No tree or hedge roots reach this bed.</p>;
   return (
     <>
       <p>
-        {isBed
-          ? 'They reach in as far as the dashed lines on the map, and take part of the water that this bed loses in summer.'
-          : 'They reach as far as the dashed line on the map, and take part of the water that these beds lose in summer.'}
+        They reach in as far as the dashed lines on the map, and take part of the water that this
+        bed loses in summer.
       </p>
       <List>
-        {drinkers.map(({ zone, bed, sharePct }) => (
+        {drinkers.map(({ zone, sharePct }) => (
           <ListRow
-            key={`${zone.id}:${bed.id}`}
-            title={isBed ? zone.name : bed.name}
+            key={zone.id}
+            title={zone.name}
             detail={shareWords(sharePct)}
-            onSelect={() =>
-              open(
-                isBed
-                  ? { kind: zone.kind === 'tree' ? 'tree' : 'area', id: zone.id }
-                  : { kind: 'bed', id: bed.id },
-              )
-            }
+            onSelect={() => open({ kind: zone.kind === 'tree' ? 'tree' : 'area', id: zone.id })}
           />
         ))}
       </List>

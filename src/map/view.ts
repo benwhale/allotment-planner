@@ -41,6 +41,8 @@ export const noInsets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const MARGIN_PX = 16;
 const MIN_FIT_PX = 160;
+/** A strip narrower than a finger shows nothing. */
+const MIN_CLEAR_PX = 48;
 /** One centimetre is never drawn larger than this many pixels. */
 const MAX_ZOOM = 4;
 
@@ -147,6 +149,12 @@ export function clearArea({ viewport, insets }: Pick<Frame, 'viewport' | 'insets
   };
 }
 
+/** Behind a sheet that is all the way up nothing of the map can be seen, so it need not move. */
+export function isHidden(frame: Pick<Frame, 'viewport' | 'insets'>): boolean {
+  const { w, h } = clearArea(frame);
+  return Math.min(w, h) < MIN_CLEAR_PX;
+}
+
 export function clearCentre(frame: Pick<Frame, 'viewport' | 'insets'>): Vec {
   const c = clearArea(frame);
   return { x: c.x + c.w / 2, y: c.y + c.h / 2 };
@@ -198,6 +206,7 @@ export function revealCamera(
   frame: Frame,
   options: { zoom?: boolean } = {},
 ): Camera {
+  if (isHidden(frame)) return camera;
   const box = bounds(turnShape(shape, frame.plot, frame.turn));
   if (options.zoom) {
     const limits = zoomLimits(frame);

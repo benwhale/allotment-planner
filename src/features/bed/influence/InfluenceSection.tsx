@@ -4,6 +4,7 @@ import { useSheet } from '@/app/shell';
 import { type Layout, useLayout, useSetting } from '@/db';
 import { bedsDrawnOnBy, rootZones } from '@/domain/influences';
 import type { Bed } from '@/domain/types';
+import { RootsKey } from '@/map';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { HedgeFields, TreeFields } from './SizeFields';
@@ -51,12 +52,17 @@ export function InfluenceSection({ target }: SheetProps) {
   );
 }
 
-/** The beds a tree or hedge drinks from, on the sheet at its lowest. */
+/** The beds a tree or hedge drinks from, beside the line that shows its roots on the map. */
 export function InfluencePeek({ target }: SheetProps) {
   const layout = useLayout();
   const drawnOn = useMemo(() => layout && drawnOnBy(target.id, layout), [target.id, layout]);
   if (!drawnOn) return null;
-  return <p>{drinksFrom(drawnOn.map(({ bed }) => bed.name))}</p>;
+  return (
+    <p className="flex items-center gap-2 text-small">
+      <RootsKey />
+      <span className="min-w-0 flex-1">{drinksFrom(drawnOn.map(({ bed }) => bed.name))}</span>
+    </p>
+  );
 }
 
 interface DrawnOn {

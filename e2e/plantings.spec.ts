@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, sheet } from './helpers';
+import { heading, mapAtRest, misfits, sheet, sheetAtRest } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -42,6 +42,23 @@ test('a bed is planted in four taps, without a connection', async ({ page, conte
   await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow /]);
   await page.getByRole('button', { name: 'Undo' }).tap();
   await expect(growing(page)).toHaveCount(0);
+});
+
+test('the plot is as large as it was after planting through the search field', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await page.goto('./#/plot');
+  const whole = await mapAtRest(page);
+  await openBed(page, 'Bed 5');
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).tap();
+  // The bed is brought close, until the sheet comes all the way up for the keyboard.
+  await expect.poll(() => mapAtRest(page)).toBeGreaterThan(whole * 1.2);
+  await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill('leek');
+  await sheet(page).getByRole('button', { name: /^Leek/ }).tap();
+  await add(page).tap();
+  await expect(growing(page)).toHaveCount(1);
+  await sheetAtRest(page);
+  await sheet(page).getByLabel('Close').tap();
+  await mapAtRest(page, whole);
 });
 
 test('repeat sowings are changed one at a time or together', async ({ page }) => {

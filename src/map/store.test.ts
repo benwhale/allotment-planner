@@ -136,11 +136,41 @@ describe('map store', () => {
     expect(getState().toScreen({ x: 1500, y: 0 }).y).toBeLessThanOrEqual(300);
     getState().goHome();
     expect(getState().camera).toEqual(home);
-    // Close to a bed is where the user went, so a sheet that closes changes nothing.
-    getState().reveal({ type: 'rect', x: 1100, y: 0, w: 300, h: 120 }, { zoom: true });
+  });
+
+  it('brings something close until the sheet closes, or for good once the user moves the map', () => {
+    const { getState } = ready();
+    const home = getState().camera;
+    const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
+    const bringClose = () => {
+      getState().setInsets('sheet', { bottom: 300 });
+      getState().reveal(bed, { zoom: true });
+      expect(getState().camera.zoom).toBeGreaterThan(home.zoom * 1.9);
+    };
+    bringClose();
+    getState().setInsets('sheet', null);
+    expect(getState().camera).toEqual(home);
+
+    bringClose();
+    getState().panBy(10, 0);
     const { camera } = getState();
     getState().setInsets('sheet', null);
     expect(getState().camera).toBe(camera);
+  });
+
+  it('stays where it is behind a sheet that is all the way up', () => {
+    const { getState } = ready();
+    const home = getState().camera;
+    const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
+    getState().setInsets('sheet', { bottom: 300 });
+    getState().reveal(bed, { zoom: true });
+    const { camera } = getState();
+    getState().setInsets('sheet', { bottom: 640 });
+    getState().reveal(bed, { zoom: true });
+    getState().reveal(bed);
+    expect(getState().camera).toBe(camera);
+    getState().setInsets('sheet', null);
+    expect(getState().camera).toEqual(home);
   });
 
   it('turns about the middle of what is in view, or fits the plot again if it was fitted', () => {

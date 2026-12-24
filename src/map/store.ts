@@ -10,6 +10,7 @@ import {
   clearCentre,
   type Frame,
   fitCamera,
+  isHidden,
   keepOnPlot,
   noInsets,
   type PlotExtent,
@@ -150,7 +151,7 @@ export function createMapStore(): MapStore {
         );
         if (isSame) {
           set({ insetsByOwner });
-        } else if (s.isFitted) {
+        } else if (s.isFitted && !isHidden({ ...s, insets })) {
           reframe({ insetsByOwner, insets }, 'ease');
         } else {
           // A sheet sliding in must not drag the map with it. `reveal` moves it if needed.
@@ -176,9 +177,8 @@ export function createMapStore(): MapStore {
       reveal: (shape, options) => {
         const s = get();
         const next = revealCamera(s.camera, shape, frameOf(s), options);
-        if (next === s.camera) return;
-        // Moving aside is not the user's doing, so the plot goes back when the sheet has gone.
-        set({ camera: next, motion: 'ease', isFitted: s.isFitted && !options?.zoom });
+        // Not the user's doing, so `isFitted` stays and the plot goes back when the sheet has gone.
+        if (next !== s.camera) set({ camera: next, motion: 'ease' });
       },
       toWorld: (p) => screenToPlot(camera(), p, frameOf(get())),
       toScreen: (p) => plotToScreen(camera(), p, frameOf(get())),
@@ -196,7 +196,7 @@ export function createMapStore(): MapStore {
         // A panel sliding in must not drag the map with it, as a sheet does not.
         const isPanel = isSameHeight && width + panelPx === viewport.width + s.panelPx;
         if (isPanel && !s.isFitted) set(change);
-        else reframe(change, 'jump');
+        else reframe(change, isPanel ? 'ease' : 'jump');
       },
       moveTo: (next, motion) =>
         set({ camera: keepOnPlot(next, frameOf(get())), motion, isFitted: false }),

@@ -470,35 +470,38 @@ test('the selection stays in view when the map changes size', async ({ page }) =
   await isWhole('Strawberry bed');
 });
 
-test('two double taps on a tree go in and out, even when the app lags behind', async ({ page }) => {
-  const tree = page.locator('.map-target[data-target="tree"]').first();
-  const name = (await tree.getAttribute('aria-label')) ?? '';
-  const whole = await settled(tree);
-  /** All four events at once, so that nothing can be drawn between the taps. */
-  const doubleTap = async () => {
-    const { midX: x, midY: y } = await settled(tree);
-    await page.evaluate(
-      ([x, y]) => {
-        for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup']) {
-          const place = { bubbles: true, pointerId: 1, clientX: x, clientY: y };
-          document
-            .querySelector('.map-surface')
-            ?.dispatchEvent(new PointerEvent(type, { ...place, pointerType: 'touch' }));
-        }
-      },
-      [x, y],
-    );
-    await expect(sheet(page).getByRole('heading', { name })).toBeVisible();
-    await expect(tree).toHaveAttribute('aria-pressed', 'true');
-    return settled(tree);
-  };
-  // There is a bed beneath it, which the first of two taps selects.
-  expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
-  expect((await doubleTap()).width).toBeCloseTo(whole.width, 0);
-  expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
-  await page.goBack();
-  await expect(sheet(page)).toBeHidden();
-});
+// The first of two taps on the tree selects the bed beneath it. Bed 2 is so tall that the sheet
+// leaves less room to bring it close than there was before.
+for (const name of ['Apple tree', 'Bed 2']) {
+  test(`double taps on ${name} go in and out, even when the app lags behind`, async ({ page }) => {
+    const target = bed(page, name);
+    const whole = await settled(target);
+    /** All four events at once, so that nothing can be drawn between the taps. */
+    const doubleTap = async () => {
+      const { midX: x, midY: y } = await settled(target);
+      await page.evaluate(
+        ([x, y]) => {
+          for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup']) {
+            const place = { bubbles: true, pointerId: 1, clientX: x, clientY: y };
+            document
+              .querySelector('.map-surface')
+              ?.dispatchEvent(new PointerEvent(type, { ...place, pointerType: 'touch' }));
+          }
+        },
+        [x, y],
+      );
+      await expect(sheet(page).getByRole('heading', { name })).toBeVisible();
+      await expect(target).toHaveAttribute('aria-pressed', 'true');
+      await sheetAtRest(page);
+      return settled(target);
+    };
+    expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
+    expect((await doubleTap()).width).toBeCloseTo(whole.width, 0);
+    expect((await doubleTap()).width).toBeGreaterThan(whole.width * 2);
+    await page.goBack();
+    await expect(sheet(page)).toBeHidden();
+  });
+}
 
 test('a double tap brings a bed close', async ({ page }) => {
   const at = await settled(bed(page, 'Bed 5'));
@@ -508,16 +511,17 @@ test('a double tap brings a bed close', async ({ page }) => {
     .toBeGreaterThan(at.width * 2);
 });
 
-test('the sheet of a tree tells how far its roots reach, and which beds they drink from', async ({
+test('the map shows how far the roots of a tree reach, and so does a bed they drink from', async ({
   page,
 }) => {
   const rings = () => page.locator('.map-surface path[stroke="var(--map-plate-water)"]').count();
   expect(await rings()).toBe(0);
-  await page.locator('.map-target[data-target="tree"]').first().press('Enter');
-  await expect(sheet(page).getByText(/^Roots, about [\d.]+ m past the leaves$/)).toBeVisible();
+  await bed(page, 'Apple tree').press('Enter');
+  await expect(sheet(page).getByText(/^Drinks from /)).toBeVisible();
   expect(await rings()).toBe(1);
   await page.getByRole('button', { name: 'Show more' }).click();
   await sheetAtRest(page);
+  await expect(sheet(page).getByRole('heading', { level: 3, name: /roots/i })).toHaveCount(1);
   await sheet(page)
     .getByRole('button', { name: /^Bed 1\b/ })
     .click();
