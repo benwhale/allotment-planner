@@ -1,0 +1,103 @@
+/**
+ * How features plug in without touching each other (docs/03-architecture.md §3 rule 3).
+ *
+ * A feature may export any of these lists from `src/features/<name>/extensions.tsx`:
+ *
+ *   export const todayCards: TodayCard[] = [{ id: 'water', order: 20, Component: WaterCard }];
+ *
+ * and its routes from `src/features/<name>/routes.tsx`:
+ *
+ *   export const routes: AppRoute[] = [{ path: '/crops', Component: CropsScreen }];
+ *
+ * The shell finds them by file name. `src/features/example` has one working example of each.
+ * This file holds types only. Screens read the lists with `useExtensions` from `./shell`.
+ */
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
+import type { Area, Bed, ISODate, Structure, Tree } from '../domain/types';
+import type { MapLayer, MapSource, MapTarget, MapTargetKind, MapTool } from '../map/types';
+
+export type { MapLayer, MapSource, MapTarget, MapTool };
+
+/** A screen. `path` starts with a slash and may hold parameters: '/crops/:id'. */
+export interface AppRoute {
+  path: string;
+  Component: ComponentType;
+}
+
+interface Ordered {
+  /** Unique within its list. */
+  id: string;
+  /** Lower comes first. Leave gaps: 10, 20, 30. */
+  order: number;
+}
+
+/** A card on Today. Render null when it has nothing to say. */
+export interface TodayCard extends Ordered {
+  Component: ComponentType;
+}
+
+export interface SheetProps {
+  target: MapTarget;
+}
+
+export type TargetRecord = Bed | Tree | Structure | Area;
+
+interface ForTargets extends Ordered {
+  appliesTo: MapTargetKind | readonly MapTargetKind[];
+  /** Leaves some of those out: `(r) => 'kind' in r && r.kind === 'waterbutt'`. */
+  onlyIf?: (record: TargetRecord) => boolean;
+}
+
+/** A block in the sheet of a bed, tree, structure or area. */
+export interface SheetSection extends ForTargets {
+  title: string;
+  Component: ComponentType<SheetProps>;
+  /** One line that also shows while the sheet is at its lowest height. */
+  Peek?: ComponentType<SheetProps>;
+}
+
+interface SheetActionBase extends ForTargets {
+  /** A verb or a done thing: "Plant", "Watered". */
+  label: string;
+  icon: LucideIcon;
+  /** The one action that is drawn filled in. */
+  primary?: boolean;
+}
+
+/**
+ * A large button in the sheet, also listed in the long-press menu. It either acts at once with
+ * `run`, or opens `Component` in the sheet for choices. `today` is the date at the plot. When `run`
+ * throws or rejects, the shell tells the user that it did not work.
+ */
+export type SheetAction = SheetActionBase &
+  (
+    | {
+        run: (props: SheetProps & { today: ISODate }) => void | Promise<void>;
+        Component?: undefined;
+      }
+    | { Component: ComponentType<SheetProps & { onDone: () => void }>; run?: undefined }
+  );
+
+/** A block in Settings. */
+export interface SettingsSection extends Ordered {
+  title: string;
+  Component: ComponentType;
+}
+
+/** A view behind the segmented control on Plan. */
+export interface PlanView extends Ordered {
+  label: string;
+  Component: ComponentType;
+}
+
+export interface Extensions {
+  todayCards: TodayCard[];
+  sheetSections: SheetSection[];
+  sheetActions: SheetAction[];
+  mapSources: MapSource[];
+  mapLayers: MapLayer[];
+  mapTools: MapTool[];
+  settingsSections: SettingsSection[];
+  planViews: PlanView[];
+}

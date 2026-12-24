@@ -19,7 +19,14 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'iPhone', use: { ...devices['iPhone 15'] } },
+    {
+      name: 'iPhone',
+      use: { ...devices['iPhone 15'] },
+      // Frame times are for the Pixel project. WebKit on Linux draws without a graphics chip (moving
+      // even an empty sheet of the map's size takes it 30 ms a frame) and cannot be slowed down by a
+      // known amount. What the map itself costs per frame is checked on both, in map.spec.ts.
+      testIgnore: 'map-frames.spec.ts',
+    },
     { name: 'Pixel', use: { ...devices['Pixel 7'], launchOptions: { executablePath } } },
   ],
   webServer: {

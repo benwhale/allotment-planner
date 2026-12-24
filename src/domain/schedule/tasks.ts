@@ -62,13 +62,17 @@ const CARE_WINDOW_DAYS = 10;
 
 /** Leeks and roots stand until they are wanted, so there is no hurry between one and the next. */
 const LIFT_EVERY_DAYS = 14;
-/** Days between pickings, by how the crop is harvested. */
+/** Days between pickings when the crop does not say, by how it is harvested. */
 const PICK_EVERY: Record<Crop['harvest']['style'], number> = {
   'pick-over': 3,
   'cut-and-come-again': 10,
   once: 7,
   store: 7,
+  stand: LIFT_EVERY_DAYS,
 };
+
+const daysBetweenPickings = (crop: Crop): number =>
+  crop.harvest.pickEveryDays ?? (isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style]);
 
 /**
  * Every job still to do for a planting, in date order, from the ones that are overdue to next
@@ -86,7 +90,7 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
       ? yearlyTasks(
           { id: planting.id, plantingId: planting.id, ...bedOf(planting) },
           ctx.crop,
-          firstHarvestDay(e),
+          { planted: inGroundFrom(e)?.from ?? null, firstHarvest: firstHarvestDay(e) },
           ctx,
         )
       : []),
@@ -100,10 +104,11 @@ export function tasksForTree(
   crop: Crop,
   today: ISODate,
 ): Task[] {
-  const settled = tree.plantedYear
-    ? onYear('01-01', tree.plantedYear + (crop.perennial?.yearsToFirstHarvest ?? 0))
-    : null;
-  return yearlyTasks({ id: tree.id, treeId: tree.id }, crop, settled, { today }).sort((a, b) =>
+  const planted = tree.plantedYear ? onYear('01-01', tree.plantedYear) : null;
+  const years = crop.perennial?.yearsToFirstHarvest ?? 0; // not always a whole number
+  const firstHarvest = planted && addDays(planted, Math.round(years * 365));
+  const owner = { id: tree.id, treeId: tree.id };
+  return yearlyTasks(owner, crop, { planted, firstHarvest }, { today }).sort((a, b) =>
     a.window.from.localeCompare(b.window.from),
   );
 }
@@ -112,6 +117,10 @@ const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
 
 const hasSettled = (planting: TaskPlanting, e: Expectation) =>
   e.established || rootStage(planting.actual) !== null;
+
+/** When it went, or will go, into its bed. */
+const inGroundFrom = (e: Expectation): DateWindow | undefined =>
+  (e.get('plantOut') ?? e.get('sowDirect'))?.expected;
 
 const firstHarvestDay = (e: Expectation): ISODate | null =>
   e.get('firstHarvest')?.expected.from ?? null;
@@ -201,15 +210,13 @@ const HARVEST_VERB: Partial<Record<Crop['glyph'], string>> = {
   rhubarb: 'Pull',
 };
 
-function harvestTitle(noun: string, crop: Crop): string {
+function harvestVerb(crop: Crop): string {
+  if (isDugUp(crop)) return 'Lift';
   const isWholeSquash = crop.glyph === 'cucurbit' && crop.harvest.style !== 'pick-over';
-  const verb = isDugUp(crop)
-    ? 'Lift'
-    : isWholeSquash
-      ? 'Cut'
-      : (HARVEST_VERB[crop.glyph] ?? 'Pick');
-  return `${verb} ${noun}`;
+  return isWholeSquash ? 'Cut' : (HARVEST_VERB[crop.glyph] ?? 'Pick');
 }
+
+const harvestTitle = (noun: string, crop: Crop): string => `${harvestVerb(crop)} ${noun}`;
 
 function stageReasons(
   planting: TaskPlanting,
@@ -320,8 +327,7 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
 
   if (first.state !== 'done') {
     const { from } = first.expected;
-    const ground = (e.get('plantOut') ?? e.get('sowDirect'))?.expected;
-    const starts = { plantOut: ground, firstHarvest: first.expected };
+    const starts = { plantOut: inGroundFrom(e), firstHarvest: first.expected };
     const isTooLate = ctx.frost && !cropsBeforeFrost(choiceOf(planting, ctx), starts, ctx.frost);
     return {
       ...base,
@@ -341,10 +347,23 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
   }
   // A new job every few days, so that ticking one off does not silence the rest of the season.
   const picked = ctx.lastPicked ?? first.expected.from;
-  const every = isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style];
+  const every = daysBetweenPickings(crop);
   const rounds = Math.max(1, Math.floor(daysBetween(picked, ctx.today) / every));
   const from = addDays(picked, rounds * every);
-  if (from > until) return null;
+  if (from > until) {
+    // Other crops have a job for clearing the bed. Lifting is what clears it here.
+    if (!last || !isLifted(crop)) return null;
+    return {
+      ...base,
+      key: `${planting.id}:lastHarvest`,
+      title: `${harvestVerb(crop)} the last of the ${noun}`,
+      window: last.expected,
+      reasons: [
+        { kind: 'text', text: 'Log it as the last harvest, and the ground counts as free' },
+      ],
+      action: { stage: 'lastHarvest' },
+    };
+  }
   return {
     ...base,
     key: `${planting.id}:pick:${from}`,
@@ -427,6 +446,8 @@ const PROTECT_VERB: Record<Crop['protection'][number]['type'], (noun: string) =>
 };
 
 function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
+  // What a perennial needs comes round every year, so it is part of its yearly care.
+  if (isPerennial(ctx.crop)) return [];
   const cover = ctx.bed?.cover ?? 'open';
   const inGround: StageKey = e.get('plantOut') ? 'plantOut' : 'sowDirect';
   // One job for each cover, however many pests it keeps off.
@@ -472,17 +493,26 @@ export function nextOccurrence(when: readonly [string, string], today: ISODate):
   return occurrence.to >= today ? occurrence : yearlyWindow(when, start + 1);
 }
 
+interface Started {
+  /** Null when it was there before the app was used. */
+  planted: ISODate | null;
+  firstHarvest: ISODate | null;
+}
+
 function yearlyTasks(
   { id, ...owner }: Owner,
   crop: Crop,
-  firstHarvest: ISODate | null,
+  { planted, firstHarvest }: Started,
   { today, variety }: Pick<ScheduleContext, 'today' | 'variety'>,
 ): Task[] {
   const { perennial } = crop;
   if (!perennial) return [];
   const names = keyNames(perennial.yearlyCare.map((c) => c.name));
   const care = perennial.yearlyCare.map((c, i): Task => {
-    const when = nextOccurrence(c.window, today);
+    const next = nextOccurrence(c.window, today);
+    // A job that was already in season when it was planted is for plants that have been there a year.
+    const isNew = planted !== null && next.from < planted;
+    const when = isNew ? yearlyWindow(c.window, yearOf(next.from) + 1) : next;
     return {
       ...owner,
       key: `${id}:yearly:${names[i]}:${yearOf(when.from)}`,

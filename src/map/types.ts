@@ -89,7 +89,10 @@ export interface BedLook {
 export interface MapSource {
   id: string;
   order: number;
-  /** Called as a React hook. Keep the result stable while its inputs are unchanged. */
+  /**
+   * Called as a React hook. Keep the result stable while its inputs are unchanged. The layout is
+   * the stored one, without shapes that are being dragged, so dragging never recomputes this.
+   */
   useLooks(
     layout: MapLayout,
     date: ISODate,
@@ -97,8 +100,8 @@ export interface MapSource {
 }
 
 /**
- * Drawing order, bottom to top. `overlay` is where a layer paints beds; `labels` and above are
- * never covered by data.
+ * Drawing order, bottom to top. Hedges and fences are among the structures. `overlay` is where a
+ * layer paints beds; `labels` and above are never covered by data.
  */
 export const bands = [
   'ground',
@@ -130,7 +133,7 @@ interface Painted {
   strokeCm?: number;
   /** … or that stays the same on screen. */
   strokePx?: number;
-  /** Dash pattern in screen pixels. */
+  /** Dash pattern in screen pixels, for a `strokePx`. */
   dashPx?: readonly number[];
   opacity?: number;
 }
@@ -152,6 +155,8 @@ export interface PathNode extends NodeBase, Painted {
 export interface PlantsNode extends NodeBase {
   type: 'plants';
   look: PlantLook;
+  /** The planted ground, in world centimetres. */
+  ground: Shape;
   /** World centimetres. */
   items: readonly { x: number; y: number; sizeCm: number; turnDeg: number }[];
 }
@@ -160,6 +165,8 @@ export interface PlantsNode extends NodeBase {
 export interface LabelNode extends NodeBase {
   type: 'label';
   text: string;
+  /** Tried when the text does not fit, such as a letter or a number. */
+  short?: string;
   /** Shown under the text when there is room. */
   detail?: string;
   /** World centimetres. */
@@ -278,7 +285,8 @@ export interface MapLayer {
   kind?: 'choice' | 'always';
   /**
    * Returns what to draw on top of the scene. It is called as a React hook while the layer is on,
-   * so it may read data with other hooks.
+   * so it may read data with other hooks. A node with the key of one already in the scene, such as
+   * `bed:<id>:label`, takes its place.
    */
   useNodes(scene: Scene): readonly SceneNode[];
   /** Explains every mark in the layer. Always on screen while a 'choice' layer is on. */
@@ -314,6 +322,7 @@ export interface MapToolContext extends MapActions {
   scene: Scene;
   /** Pixels per centimetre on screen at this moment. */
   zoom(): number;
+  /** Topmost first. By default, what the current mode lets a tap select. */
   hitTest(world: Vec, kinds?: readonly MapTargetKind[]): readonly MapTarget[];
 }
 
@@ -327,9 +336,9 @@ export interface MapTool {
    * Return true from 'down' to take that finger: the map will not pan with it. If a second finger
    * then starts a pinch, the tool gets 'cancel' and the map takes over.
    *
-   * A taken finger that lifts without dragging is still a tap, and one that stays still is still a
-   * long press: after 'up' (or 'cancel' for a long press) the map calls `onTap` or `onLongPress`
-   * and, if that is not handled, selects as usual.
+   * A taken finger that lifts without dragging is still a tap: after 'up' the map calls `onTap`
+   * and, if that is not handled, selects as usual. One that rests for a moment and then drags is
+   * still a drag, unless `onLongPress` handles the press, which ends it with 'cancel'.
    */
   onPointer?(event: MapPointer, ctx: MapToolContext): boolean | undefined;
   /** Return true when handled; otherwise the map selects what was tapped. */
@@ -339,6 +348,6 @@ export interface MapTool {
   onKey?(event: KeyboardEvent, ctx: MapToolContext): boolean | undefined;
   /** SVG drawn above the scene in world centimetres. Divide by `zoom` for a constant screen size. */
   WorldOverlay?: ComponentType<{ zoom: number }>;
-  /** HTML over the map. */
+  /** HTML over the map. Touches pass through it except where `pointer-events: auto` is set. */
   ScreenOverlay?: ComponentType;
 }

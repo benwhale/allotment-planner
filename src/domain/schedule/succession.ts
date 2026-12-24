@@ -1,9 +1,16 @@
 /** Repeat sowings of one crop, so that it does not all come at once. */
-import { addDays, yearOf } from '../dates';
+import { addDays } from '../dates';
 import type { FrostDates, ISODate } from '../types';
 import { later } from './anchors';
 import type { CropChoice } from './crop';
-import { cropsBeforeFrost, lastStartDate, type Plan, planFrom, startWindow } from './resolve';
+import {
+  cropsBeforeFrost,
+  lastStartDate,
+  type Plan,
+  planFrom,
+  seasonOf,
+  startWindow,
+} from './resolve';
 
 /** Each sowing is planned over a few days, because nobody sows to the day. */
 const SOWING_DAYS = 6;
@@ -38,7 +45,9 @@ export function successionPlan(
     Math.round(intervalDays ?? choice.crop.succession?.intervalDays ?? DEFAULT_INTERVAL_DAYS),
   );
   const wanted = Math.max(1, count ?? choice.crop.succession?.maxSowings ?? MOST_SOWINGS);
-  const { opens, last } = seasonFor(choice, frost, firstSow);
+  const season = seasonOf(choice, frost, firstSow);
+  const opens = startWindow(choice, frost, season).from;
+  const last = lastStartDate(choice, frost, season);
   const sowings: Succession['sowings'] = [];
   let stoppedBySeason = false;
   let date = firstSow;
@@ -55,22 +64,6 @@ export function successionPlan(
     sowings.push({ index, date, plan });
   }
   return { sowings, intervalDays: interval, lastSowDate: last, stoppedBySeason };
-}
-
-/** When the season that a first sowing belongs to opens, and the last day worth sowing on. */
-function seasonFor(choice: CropChoice, frost: FrostDates, firstSow: ISODate) {
-  const year = yearOf(firstSow);
-  // A window that opened last autumn can still be running.
-  const [before, now] = [year - 1, year].map((y) => ({
-    opens: startWindow(choice, frost, y).from,
-    last: lastStartDate(choice, frost, y),
-  })) as [Season, Season];
-  return before.last >= firstSow && before.opens <= firstSow ? before : now;
-}
-
-interface Season {
-  opens: ISODate;
-  last: ISODate;
 }
 
 /** The most sowings worth offering, from a first date to the end of the season. */

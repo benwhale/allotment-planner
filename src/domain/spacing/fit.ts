@@ -1,5 +1,13 @@
 /** Where each plant goes: true positions in a region, for drawing, counting and buying seed. */
-import { bounds, outline, rotatePoint, rotationOf, type Vec } from '../geometry';
+import {
+  type Bounds,
+  bounds,
+  largestRectWhere,
+  outline,
+  rotatePoint,
+  rotationOf,
+  type Vec,
+} from '../geometry';
 import type { Crop, Planting, Rect, Shape } from '../types';
 
 export type Layout = Planting['layout'];
@@ -63,14 +71,12 @@ export function fitPlants(
   const perStation = spacing.perStation ?? 1;
   const upright = turned(region, direction);
   const box = boxOf(upright);
-  const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
   const base = { rowDirectionDeg: direction, tight: false };
 
   if (layout === 'single') {
-    const centre = innerPoint(upright) ?? middle;
     return {
       ...base,
-      positions: [{ ...rotatePoint(centre, ORIGIN, direction), row: 0 }],
+      positions: [{ ...rotatePoint(innerPoint(upright, box), ORIGIN, direction), row: 0 }],
       count: perStation,
       capacity: perStation,
       rows: 1,
@@ -110,7 +116,7 @@ export function fitPlants(
   }
 
   const tight = grid.length === 0;
-  if (tight) grid = [{ ...(innerPoint(upright) ?? middle), row: 0 }];
+  if (tight) grid = [{ ...innerPoint(upright, box), row: 0 }];
   const capacity = grid.length * perStation;
   const wanted =
     options.plantCount === undefined
@@ -145,7 +151,7 @@ function turned(region: Shape, directionDeg: number): Vec[] {
   return outline(region).map((p) => rotatePoint(p, ORIGIN, -directionDeg));
 }
 
-function boxOf(points: Vec[]) {
+function boxOf(points: Vec[]): Bounds {
   return bounds({ type: 'polygon', points: points.map((p): [number, number] => [p.x, p.y]) });
 }
 
@@ -200,10 +206,44 @@ function clearSpans(points: Vec[], top: number, bottom: number): Span[] {
     .reduce((a, b) => overlap(a, b));
 }
 
-/** Tries a few places for the first row and keeps the one that fits most plants. */
+/**
+ * Tries a few places for the first row and keeps the one that fits most plants. A bed that is not a
+ * rectangle never holds fewer than the largest rectangle inside it does: that is how a bed too
+ * narrow at one end for a full row still gets one down its middle.
+ */
 function bestGrid(
   points: Vec[],
-  box: { x: number; y: number; w: number; h: number },
+  box: Bounds,
+  along: number,
+  across: number,
+  stagger: number,
+): PlantPosition[] {
+  const grid = gridIn(points, box, along, across, stagger);
+  if (isRectangle(points, box)) return grid;
+  const inside = largestRectIn(points, box);
+  if (!inside) return grid;
+  const plain = gridIn(outline(inside), inside, along, across, stagger);
+  return plain.length > grid.length ? plain : grid;
+}
+
+/** Looks each level up once, because the search asks about thousands of points. */
+function largestRectIn(points: Vec[], box: Bounds): Rect | null {
+  const levels = new Map<number, Span[]>();
+  return largestRectWhere(box, ({ x, y }) => {
+    let spans = levels.get(y);
+    if (!spans) {
+      spans = spansAt(points, y);
+      levels.set(y, spans);
+    }
+    return spans.some(([from, to]) => x >= from && x <= to);
+  });
+}
+
+const isRectangle = (points: Vec[], box: Bounds) => shoelace(points) >= box.w * box.h * 0.999;
+
+function gridIn(
+  points: Vec[],
+  box: Bounds,
   along: number,
   across: number,
   stagger: number,
@@ -212,10 +252,11 @@ function bestGrid(
   const reach = (stagger > 0 ? along : across) / 2 - GIVE_CM / 2;
   const count = Math.floor((box.h - 2 * reach + HAIR) / across) + 1;
   const slack = box.h - 2 * reach - Math.max(0, count - 1) * across;
-  if (box.h + HAIR < 2 * reach) return singleRow(points, box, along);
+  if (box.h + HAIR < 2 * reach)
+    return isRectangle(points, box) ? singleRow(points, box, along) : [];
   // Centred first, so that an even bed gets even margins.
   const starts = [0.5, 0, 1, 0.25, 0.75].map((share) => box.y + reach + slack * share);
-  if (shoelace(points) < box.w * box.h * 0.999) {
+  if (!isRectangle(points, box)) {
     // Where the outline tapers, the best rows can start anywhere. Try one in the very middle too.
     const middle = box.y + box.h / 2;
     const top = box.y + reach;
@@ -280,17 +321,18 @@ function singleRow(points: Vec[], box: { y: number; h: number }, along: number):
   });
 }
 
-/** A point well inside an outline: the middle of its widest level span. */
-function innerPoint(points: Vec[]): Vec | null {
-  const box = boxOf(points);
-  let best: { x: number; y: number; w: number } | null = null;
-  for (const share of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-    const y = box.y + box.h * share;
-    for (const [from, to] of spansAt(points, y)) {
-      if (!best || to - from > best.w + HAIR) best = { x: (from + to) / 2, y, w: to - from };
-    }
-  }
-  return best && { x: best.x, y: best.y };
+const middleOf = ({ x, y, w, h }: Bounds): Vec => ({ x: x + w / 2, y: y + h / 2 });
+
+/** A point well inside an outline, for one plant: the middle of the bed, unless a corner is there. */
+function innerPoint(points: Vec[], box: Bounds): Vec {
+  const middle = middleOf(box);
+  const [aside, above] = [box.w / 10, box.h / 10];
+  const isInside = clearSpans(points, middle.y - above, middle.y + above).some(
+    ([from, to]) => from <= middle.x - aside && to >= middle.x + aside,
+  );
+  if (isInside) return middle;
+  const inside = largestRectIn(points, box);
+  return inside ? middleOf(inside) : middle;
 }
 
 /** Beds are measured to about this when a planting is marked out. */

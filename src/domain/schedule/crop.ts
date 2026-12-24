@@ -126,7 +126,7 @@ export function isLifted(crop: Crop): boolean {
 
 /** All of it can be had at once when the space is wanted, rather than only as it ripens. */
 export function canLiftAll(crop: Crop): boolean {
-  return isDugUp(crop) || crop.harvest.style === 'once' || crop.harvest.style === 'store';
+  return isDugUp(crop) || ['once', 'store', 'stand'].includes(crop.harvest.style);
 }
 
 export const STAGES: readonly StageKey[] = [

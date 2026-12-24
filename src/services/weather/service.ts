@@ -341,13 +341,15 @@ export function createWeatherService({
   }
 
   /**
-   * The connection came back, or the user did. A wait after a lost connection is over then, because
-   * a phone on a weak signal may never say that it was offline. A busy service still gets its rest.
+   * The connection came back, or the user did. A wait for the forecast is over then, because a phone
+   * on a weak signal may never say that it was offline. A busy service still gets its rest, and so
+   * does the long history after anything but a lost connection, because it costs the source a lot.
    */
   function comeBack(): void {
     if (isHidden()) return;
-    for (const retry of Object.values(session?.retries ?? {})) {
-      if (retry.kind !== 'busy') Object.assign(retry, { attempts: 0, at: now() });
+    for (const [job, retry] of Object.entries(session?.retries ?? {})) {
+      const isOver = retry.kind === 'offline' || (job === 'forecast' && retry.kind === 'failed');
+      if (isOver) Object.assign(retry, { attempts: 0, at: now() });
     }
     void refresh();
   }

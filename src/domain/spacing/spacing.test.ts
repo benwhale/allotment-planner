@@ -110,6 +110,43 @@ describe('rows', () => {
     expect(kale.count).toBeGreaterThanOrEqual(5);
   });
 
+  it('puts a single plant well inside the bed, whatever its shape', () => {
+    // The very middle of this one is its inner corner.
+    const corner: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [200, 0],
+        [200, 100],
+        [100, 100],
+        [100, 200],
+        [0, 200],
+      ],
+    };
+    const [plant] = fitPlants(corner, { inRowCm: 90, betweenRowCm: 90 }, 'single').positions;
+    expect(plant).toMatchObject({ x: 100, y: 50 });
+    const round: Shape = { type: 'circle', cx: 60, cy: 60, r: 60 };
+    const [middle] = fitPlants(round, { inRowCm: 90, betweenRowCm: 90 }, 'single').positions;
+    expect(middle?.x).toBeCloseTo(60);
+    expect(middle?.y).toBeCloseTo(60);
+  });
+
+  it('gives a tapered bed as many plants as a strip along its narrow width', () => {
+    // Too narrow for a full row of tomatoes at one end, but nobody would leave that end empty.
+    const tapered: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [300, 15],
+        [300, 75],
+        [0, 90],
+      ],
+    };
+    const fit = fitPlants(tapered, { inRowCm: 50, betweenRowCm: 75 }, 'rows');
+    expect(fit).toMatchObject({ count: 6, rows: 1, tight: false });
+    expect(fit.positions.every((p) => p.y === 45 && contains(tapered, p))).toBe(true);
+  });
+
   it('puts one row in a strip that is narrower than the row spacing', () => {
     expect(fitPlants(rect(0, 0, 300, 20), leeks, 'rows')).toMatchObject({ count: 20, rows: 1 });
   });

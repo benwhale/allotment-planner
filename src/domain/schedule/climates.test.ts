@@ -129,7 +129,8 @@ describe.each(ways)('$name', ({ choice, climate }) => {
     const logs: Partial<Record<StageKey, ISODate>>[] = [
       {},
       { [root]: open.from },
-      { [root]: addDays(open.to, 10) },
+      { [root]: addDays(open.to, 5) },
+      { [root]: addDays(open.to, 14) },
     ];
     for (const actual of logs) {
       const planting = aPlanting(crop, { methodId: method.id, plan, actual });
@@ -138,7 +139,7 @@ describe.each(ways)('$name', ({ choice, climate }) => {
       const picked = e.get('firstHarvest')?.expected.from ?? '';
       for (const { stage, state, due } of e.stages) {
         if (state === 'done') continue;
-        for (const by of [-10, 5, 21]) {
+        for (const by of [-10, -4, -1, 3, 21]) {
           const wanted = { from: addDays(due.from, by), to: addDays(due.to, by) };
           // Nobody can have the past, or a last harvest before the first.
           if (wanted.from <= ctx.today) continue;

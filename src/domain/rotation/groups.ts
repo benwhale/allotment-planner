@@ -112,9 +112,9 @@ export function countsAs(crop: Pick<Crop, 'rotationGroup' | 'family'>): Rotation
   return 'green-manure';
 }
 
-const GREEN_BRASSICAS = /mustard|\bradish|\brape|\bturnips?\b|\bkale\b|brassica/i;
+const GREEN_BRASSICAS = /mustard|caliente|\bradish|\brape|\bturnips?\b|\bkale\b|brassica/i;
 const GREEN_LEGUMES =
-  /clover|\btares?\b|vetch|\bbeans?\b|\bpeas?\b|trefoil|lupin|fenugreek|lucerne|alfalfa|medick|legume/i;
+  /clover|\btares?\b|vetch|\bbeans?\b|\bpeas?\b|trefoil|lupin|fenugreek|lucerne|alfalfa|medick|sainfoin|serradella|legume/i;
 
 /**
  * The same for a green manure that was only written in the bed's ledger ('Mustard'). A mix with any

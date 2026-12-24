@@ -1,0 +1,78 @@
+import { ArrowLeft, Settings } from 'lucide-react';
+import { type ReactNode, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { IconButton } from '../ui/Button';
+import { cn } from '../ui/cn';
+
+/** The frame of a screen: a title, the settings cog, and room for the tab bar. */
+export function Screen({
+  title,
+  subtitle,
+  aside,
+  back,
+  fill,
+  children,
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  /** Small controls beside the cog. */
+  aside?: ReactNode;
+  /** Shows a back button. It leads here when there is no earlier page in the app. */
+  back?: string;
+  /** Children fill the space under the title edge to edge, for the map. */
+  fill?: boolean;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  useEffect(() => {
+    document.title = `${title} · Allotment Planner`;
+  }, [title]);
+  return (
+    <main
+      data-fill={fill || undefined}
+      className={cn(
+        'mx-auto flex w-full flex-col',
+        fill
+          ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
+          : // Clear of the sheet too, so that the last row can always be brought into view.
+            'max-w-2xl px-4 pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+1.5rem)]',
+      )}
+    >
+      <header
+        className={cn(
+          'flex min-h-16 items-center gap-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2',
+          fill && 'px-4',
+        )}
+      >
+        {back && (
+          <IconButton
+            icon={ArrowLeft}
+            label="Back"
+            className="-ml-3"
+            onClick={() => (key === 'default' ? navigate(back, { replace: true }) : navigate(-1))}
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-title">{title}</h1>
+          {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
+        </div>
+        {aside}
+        {!back && (
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-full lg:hidden"
+          >
+            <Settings aria-hidden className="size-6" />
+          </Link>
+        )}
+      </header>
+      {fill ? (
+        <div className="relative min-h-0 flex-1">{children}</div>
+      ) : (
+        <div className="flex flex-col gap-4">{children}</div>
+      )}
+    </main>
+  );
+}

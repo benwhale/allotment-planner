@@ -24,10 +24,11 @@ export type Plan = Planting['plan'];
 const SHORT_WINDOW_DAYS = 28;
 const SLOT_DAYS = 14;
 /**
- * How long young plants can wait in their pots for ground to come free: about half as long again as
- * it took to raise them, so a fortnight for lettuces and five weeks for leeks.
+ * How long young plants can wait in their pots for ground to come free. Unless the crop says, about
+ * half as long again as it took to raise them: a fortnight for lettuces and five weeks for leeks.
  */
-const maxHoldDays = (leadDays: number) => Math.max(14, Math.round(leadDays / 2));
+export const maxHoldDays = (method: CropMethod): number =>
+  method.holdDaysMax ?? Math.max(14, Math.round(plantingAgeDays(method) / 2));
 /** What is left of a window that closes before it opens: a week in which to try all the same. */
 const SHORT_SEASON_DAYS = 6;
 const HALF_YEAR_DAYS = 183;
@@ -91,10 +92,35 @@ function guessedStart(choice: CropChoice, frost: FrostDates, year: number): Date
   return { from: addDays(lastSafe, from), to: addDays(lastSafe, from + 42) };
 }
 
+/** The last day worth starting on: for a crop that is moved, in time to be planted by its last day. */
 function writtenLastStart(method: CropMethod, frost: FrostDates, year: number): ISODate | null {
-  if (method.lastSowDate) return onYear(method.lastSowDate, year);
-  if (method.lastSowWeeks === undefined) return null;
-  return addDays(frostInYear(frost, year).firstMedian, method.lastSowWeeks * 7);
+  const sow = lastDate(method.lastSowDate, method.lastSowWeeks, frost, year);
+  const plant = lastPlantDate(method, frost, year);
+  const start = plant && isTransplanted(method) ? addDays(plant, -plantingAgeDays(method)) : plant;
+  return sow && start ? earlier(sow, start) : (sow ?? start);
+}
+
+/** The latest day in a year for planting out a worthwhile crop. Null when the crop does not say. */
+function lastPlantDate(method: CropMethod, frost: FrostDates, year: number): ISODate | null {
+  return lastDate(method.lastPlantDate, method.lastPlantWeeks, frost, year);
+}
+
+/** The latest day for planting out what was sown on a date. Null when the crop does not say. */
+export function plantBy(method: CropMethod, frost: FrostDates, sown: ISODate): ISODate | null {
+  const ready = addDays(sown, plantingAgeDays(method));
+  const dates = [0, 1].map((n) => lastPlantDate(method, frost, yearOf(ready) + n));
+  return dates.find((date) => date !== null && date >= ready) ?? null;
+}
+
+function lastDate(
+  date: string | undefined,
+  weeks: number | undefined,
+  frost: FrostDates,
+  year: number,
+): ISODate | null {
+  if (date) return onYear(date, year);
+  if (weeks === undefined) return null;
+  return addDays(frostInYear(frost, year).firstMedian, weeks * 7);
 }
 
 /** The whole period in which the method's first stage works, opening in `year`. */
@@ -161,10 +187,12 @@ export function plantOutWindow(
   for (const limit of [opens, outdoorFloor(choice, frost, yearOf(ready.from))])
     if (limit) from = later(from, limit);
   const waits = from > ready.from;
-  return {
-    from,
-    to: later(addDays(ready.to, PLANTING_DAYS), addDays(from, waits ? SLOT_DAYS : PLANTING_DAYS)),
-  };
+  const to = later(
+    addDays(ready.to, PLANTING_DAYS),
+    addDays(from, waits ? SLOT_DAYS : PLANTING_DAYS),
+  );
+  const last = plantBy(method, frost, start.to);
+  return { from, to: last ? later(from, earlier(to, last)) : to };
 }
 
 /** Two weeks after sowing for the quickest seedlings, up to three and a half for the slowest. */
@@ -505,7 +533,7 @@ function fitFrom(
   let holdDays = 0;
   if (lead > 0) {
     // Sowing may close before the ideal day. Then sow at the last moment, and let the plants wait.
-    const held = lastSowingToHold(choice, frost, ideal, lead);
+    const held = lastSowingToHold(choice, frost, ideal);
     if (held && held >= today && start.from > ideal) {
       start = { from: later(addDays(held, -7), today), to: held };
       holdDays = daysBetween(addDays(held, lead), free);
@@ -519,6 +547,8 @@ function fitFrom(
 
   const ground = plan.plantOut ?? plan.sowDirect;
   if (!ground) return null;
+  const last = lead > 0 ? plantBy(method, frost, start.from) : null;
+  if (last && ground.from > last) return null;
   if (freeTo !== null) {
     const picked = plan.firstHarvest ?? plan.clear;
     if (ground.from > freeTo || !picked || picked.from > freeTo) return null;
@@ -536,15 +566,10 @@ function fitFrom(
 }
 
 /** The last day for sowing plants that are to wait for the ground, or null if they could not. */
-function lastSowingToHold(
-  choice: CropChoice,
-  frost: FrostDates,
-  ideal: ISODate,
-  lead: number,
-): ISODate | null {
+function lastSowingToHold(choice: CropChoice, frost: FrostDates, ideal: ISODate): ISODate | null {
   const years = [yearOf(ideal), yearOf(ideal) - 1];
   const last = years.map((y) => lastStartDate(choice, frost, y)).find((date) => date < ideal);
-  return last && daysBetween(last, ideal) <= maxHoldDays(lead) ? last : null;
+  return last && daysBetween(last, ideal) <= maxHoldDays(choice.method) ? last : null;
 }
 
 /** The middle of a window: when something will probably happen. */
