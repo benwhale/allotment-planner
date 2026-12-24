@@ -12,7 +12,7 @@ export function StartCard() {
   return (
     <EmptyState
       icon={PlantIcon}
-      title="Nothing is growing yet"
+      title={records.trees.length > 0 ? 'Only your trees so far' : 'Nothing is growing yet'}
       action={<Button onClick={() => navigate('/plot')}>Open the plot</Button>}
     >
       Tap a bed there and choose Plant. Sowing, planting and picking then show here when their time

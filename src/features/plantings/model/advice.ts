@@ -1,6 +1,7 @@
 /** What to know before planting something in a bed. It advises and never stops anyone. */
 import { type ConditionAdvice, conditionRules, fullLedger } from '@/domain/condition';
-import { addDays, daysBetween } from '@/domain/dates';
+import { warningsAt } from '@/domain/grow-list/beds';
+import type { Surroundings } from '@/domain/influences';
 import { describeReasons } from '@/domain/reasons';
 import { bedHistory, type RotationCheck, rotationCheck, soilDiseases } from '@/domain/rotation';
 import {
@@ -10,12 +11,11 @@ import {
   firstStage,
   harvestWords,
   isPerennial,
-  seasonOf,
-  startWindow,
+  offSeason,
+  offSeasonWords,
 } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, Planting, ProblemLog } from '@/domain/types';
 import { plural } from '@/ui/format';
-import { nextWindow } from './choices';
 import type { Place, Proposal } from './propose';
 import { aboutWords, dayWords, nounsOf } from './words';
 
@@ -32,6 +32,8 @@ export interface Records {
   amendments: readonly Amendment[];
   problemLogs: readonly ProblemLog[];
   crops: (cropId: string) => Crop | undefined;
+  /** What stands around the beds, and in them. */
+  around: Surroundings;
 }
 
 export const historyOf = (bedId: string, records: Records, through: number) => ({
@@ -44,16 +46,19 @@ const levels: readonly Advice['level'][] = ['avoid', 'caution', 'tip'];
 /** Everything worth saying about a proposal, most serious first. */
 export function adviceFor(
   proposal: Proposal,
-  bed: Pick<Bed, 'id' | 'shape'>,
+  bed: Pick<Bed, 'id' | 'shape' | 'use'>,
   place: Place,
   records: Records,
 ): Advice[] {
   const { crop, sowings } = proposal;
-  const from = sowings.map((s) => s.from).sort()[0] ?? place.today;
+  const { today } = place;
+  const from = sowings.map((s) => s.from).sort()[0] ?? today;
   const ledger = fullLedger({ ...records, beds: [bed] });
-  // What was there when a crop went in is no help once it is growing.
-  const condition = proposal.wish.started ? [] : conditionRules(bed, ledger, crop, from);
+  // Whether a crop should go in is no help once it is growing, nor is what was there before it.
+  const isGrowing = proposal.wish.started !== undefined;
+  const condition = isGrowing ? [] : conditionRules(bed, ledger, crop, from);
   const advice = [
+    ...(isGrowing ? [] : warningsAt(bed, records.around, { crop, from, today })),
     ...roomAdvice(proposal, place),
     ...rotationAdvice(checkRotation(proposal, bed.id, records)),
     ...condition.map(({ rule, level, title, reasons }) => ({
@@ -140,9 +145,6 @@ function roomAdvice(
   return advice;
 }
 
-/** Days outside the season for starting a crop that nobody would notice. */
-const NEAR_DAYS = 10;
-
 function timingAdvice(
   { crop, variety, wish, sowings }: Proposal,
   { frost, today }: Place,
@@ -162,17 +164,9 @@ function timingAdvice(
       },
     ];
   }
-  if (!wish.from) return [];
-  const best = nextWindow(choice, frost, addDays(wish.from, -NEAR_DAYS));
-  if (daysBetween(wish.from, best.from) <= NEAR_DAYS) return [];
-  // Whichever season is nearer: the one to come, or the one that is over.
-  const nearest = startWindow(choice, frost, seasonOf(choice, frost, wish.from));
-  return [
-    {
-      id: 'season',
-      level: 'caution',
-      title: wish.from < nearest.from ? 'That is early to start' : 'That is late to start',
-      detail: `The next good time here is from ${aboutWords(best.from, today)}.`,
-    },
-  ];
+  // Only a time that somebody asked for can be out of season.
+  if (!wish.start) return [];
+  const method = wish.isMethodChosen ? wish.method : undefined;
+  const off = offSeason({ crop, variety, method }, start, frost);
+  return off ? [{ id: 'season', level: 'caution', ...offSeasonWords(off, crop, today) }] : [];
 }

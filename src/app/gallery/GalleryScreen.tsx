@@ -15,7 +15,7 @@ import type { Harvest } from '../../domain/types';
 import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
 import { BalanceBars } from '../../ui/BalanceBars';
-import type { SheetSize } from '../../ui/BottomSheet';
+import { type SheetSize, ShortSheet } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
 import { Card, List, ListRow } from '../../ui/Card';
 import { Chip, ChipRow, Tag } from '../../ui/Chip';
@@ -475,7 +475,8 @@ function Specimens() {
 
 /** These open over the page, so they take the theme from Settings. */
 function Overlays() {
-  const [open, setOpen] = useState<'dialog' | 'confirm' | 'sheet' | null>(null);
+  const [open, setOpen] = useState<'dialog' | 'confirm' | 'sheet' | 'short' | null>(null);
+  const [isTicked, setIsTicked] = useState(true);
   const [inMode, setInMode] = useState(false);
   const [size, setSize] = useState<SheetSize>('half');
   const [asking, setAsking] = useState(false);
@@ -491,6 +492,9 @@ function Overlays() {
         </Button>
         <Button variant="secondary" onClick={() => setOpen('sheet')}>
           Sheet
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen('short')}>
+          Short sheet
         </Button>
         <Button
           variant="secondary"
@@ -554,6 +558,14 @@ function Overlays() {
       >
         For things that can’t be undone.
       </ConfirmDialog>
+      <ShortSheet open={open === 'short'} onClose={close} title="A short sheet">
+        <SwitchRow
+          label="A choice about the page"
+          detail="Which stays in view, and shows what it does."
+          checked={isTicked}
+          onChange={setIsTicked}
+        />
+      </ShortSheet>
       <ModeSheet
         open={open === 'sheet'}
         onClose={close}

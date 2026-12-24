@@ -46,6 +46,15 @@ export function shapeOf(layout: MapLayout, target: MapTarget): Shape | null {
   }
 }
 
+/** The same for whatever has an id, as drafts are kept. */
+export function shapeById(layout: MapLayout, id: string): Shape | null {
+  for (const kind of ['bed', 'tree', 'structure', 'area'] as const) {
+    const shape = shapeOf(layout, { kind, id });
+    if (shape) return shape;
+  }
+  return null;
+}
+
 /**
  * Everything at a point, topmost first: trees, structures, beds, what the beds stand inside, and
  * hedges or other areas.

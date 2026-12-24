@@ -1,0 +1,217 @@
+import { expect, type Page, test } from '@playwright/test';
+import { heading, misfits, sheet } from './helpers';
+
+/** The app takes the date from the clock, so a test can visit any season. */
+const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
+
+const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click();
+const part = (page: Page, name: RegExp) => page.getByRole('radio', { name });
+const open = (page: Page, name: 'In the box' | 'Sow now' | 'Replace') =>
+  page.getByText(new RegExp(`^${name} \\d+$`)).click();
+const rows = (page: Page, list: string) =>
+  page.getByRole('list', { name: list, exact: true }).getByRole('listitem');
+
+/** From the search on: what was typed leads to one crop, and the rest is filled in. */
+async function find(page: Page, typed: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'What does it say on the packet?' }).fill(typed);
+  await page.getByRole('list', { name: 'What it may be' }).getByRole('button').first().click();
+  await expect(page.getByLabel('Variety', { exact: true })).toBeVisible();
+}
+
+test('packets go in by the name of their variety, and lead to a bed', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/seeds');
+  await expect(page.getByText('Your seed box is empty')).toBeVisible();
+  await press(page, 'Add a packet');
+  await find(page, 'musselburgh');
+  await expect(page.getByLabel('Variety', { exact: true })).toHaveValue('Musselburgh');
+  await press(page, 'Add it, then another');
+  await expect(page.getByText('Leek ‘Musselburgh’ added to the box')).toBeVisible();
+
+  // The year is one tap, and says at once what it means for the seed.
+  await find(page, 'nantes 2');
+  await expect(page.getByText('Good', { exact: true })).toBeVisible();
+  await press(page, '2024');
+  await expect(page.getByText('Test first', { exact: true })).toBeVisible();
+  await page.getByText('Some', { exact: true }).click();
+  await press(page, 'Add to the box');
+
+  // Back in the box, both are there with their state.
+  await expect(part(page, /^In the box 2$/)).toBeChecked();
+  await expect(rows(page, 'In the box')).toHaveText([
+    /^Carrot ‘Nantes 2’2024, some leftTest first$/,
+    /^Leek ‘Musselburgh’2027, fullGood$/,
+  ]);
+
+  await open(page, 'Sow now');
+  await expect(rows(page, 'Now')).toHaveText([
+    /^Leek ‘Musselburgh’Sow indoors now, until [^.]+\.(Plan it)?$/,
+  ]);
+  await expect(rows(page, 'Later this year')).toHaveText([/^Carrot ‘Nantes 2’/]);
+  await press(page, 'Plan it: Leek ‘Musselburgh’');
+  await page
+    .getByRole('dialog', { name: 'Where will the leeks go?' })
+    .getByRole('button', { name: /^Bed 5/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ leeks$/ })
+    .click();
+  await page.goto('./#/plan/seeds?show=sow');
+  await expect(rows(page, 'Now')).toHaveText([/In your plan: Bed 5, /]);
+  await expect(page.getByRole('button', { name: /^Plan it: Leek/ })).toBeHidden();
+});
+
+test('a variety that the library does not know goes in under the crop it belongs to', async ({
+  page,
+}) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/seeds/new');
+  const search = page.getByRole('searchbox', { name: 'What does it say on the packet?' });
+  await search.fill('carrot purple haze');
+  await expect(rows(page, 'What it may be')).toHaveText([/^Carrot ‘Purple Haze’/]);
+
+  await search.fill('blue moon');
+  await press(page, 'Choose its crop');
+  await expect(page.getByText('Which crop is ‘Blue Moon’?')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Find its crop' }).fill('kohlrabi');
+  await press(page, 'Kohlrabi');
+  await expect(page.getByLabel('Variety', { exact: true })).toHaveValue('Blue Moon');
+
+  // Back goes a step at a time.
+  await page.goBack();
+  await expect(page.getByText('Which crop is ‘Blue Moon’?')).toBeVisible();
+  await page.goForward();
+  await press(page, 'Add to the box');
+  await expect(rows(page, 'In the box')).toHaveText([/^Kohlrabi ‘Blue Moon’2027, full/]);
+});
+
+test('what runs out is bought again with a tick, and the list can be copied', async ({ page }) => {
+  // WebKit has no permission for it to be asked for, so the clipboard is a made-up one.
+  await page.addInitScript(() => {
+    const writeText = async (text: string) => {
+      document.documentElement.dataset.copied = text;
+    };
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText } });
+  });
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/seeds/new?crop=parsnip&variety=Gladiator');
+  await expect(page.getByText('Parsnip seed rarely keeps beyond a year')).toBeVisible();
+  await press(page, 'Add it, then another');
+  await find(page, 'musselburgh');
+  await press(page, 'Add to the box');
+
+  // One packet is used up.
+  await press(page, /^Leek ‘Musselburgh’/);
+  const packet = page.getByRole('dialog', { name: 'Leek ‘Musselburgh’' });
+  await packet.getByText('Empty', { exact: true }).click();
+  await expect(packet.getByRole('button', { name: 'Sow from this' })).toBeHidden();
+  await packet.getByRole('button', { name: 'Close' }).click();
+  await expect(rows(page, 'Used up')).toHaveText([/^Leek ‘Musselburgh’2026, used up/]);
+
+  await open(page, 'Replace');
+  const list = rows(page, 'To buy');
+  await expect(list.filter({ hasText: 'Leek seed' })).toHaveText([/None left\./]);
+  await press(page, 'Copy list');
+  const copied = await page.locator('html').getAttribute('data-copied');
+  expect(copied?.split('\n')).toEqual(
+    expect.arrayContaining(['Leek seed ‘Musselburgh’', 'Parsnip seed ‘Gladiator’']),
+  );
+
+  // A tick buys it, the line stays where it was, and taking the tick out undoes it.
+  const before = Number((await page.getByText(/^Replace \d+$/).textContent())?.slice(8));
+  const tick = page.getByRole('checkbox', { name: 'Bought: Parsnip seed ‘Gladiator’' });
+  await tick.check();
+  await expect(page.getByText('Parsnip seed ‘Gladiator’ added to the box')).toBeVisible();
+  await expect(part(page, new RegExp(`^Replace ${before - 1}$`))).toBeChecked();
+  await tick.uncheck();
+  await expect(part(page, new RegExp(`^Replace ${before}$`))).toBeChecked();
+  await tick.check();
+  // From its line it leads to the packet, for the year or the supplier.
+  await press(page, 'Parsnip seed ‘Gladiator’ Bought, and in the box.');
+  await expect(heading(page, 'Change packet')).toBeVisible();
+  await page.goBack();
+
+  // The new packet is for next spring, which is also its last, and by then the old one is too old.
+  await open(page, 'In the box');
+  await expect(rows(page, 'In the box').filter({ hasText: 'Parsnip' })).toHaveText([
+    /^Parsnip ‘Gladiator’2027, fullUse in 2027$/,
+    /^Parsnip ‘Gladiator’2026, fullReplace$/,
+  ]);
+});
+
+test('seeds that were counted go down by the number, and Undo puts it back', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/seeds/new?crop=courgette&variety=Defender');
+  await press(page, 'Sow-by date, count, supplier or notes');
+  await page.getByLabel('How many seeds').fill('8');
+  await press(page, 'Add to the box');
+  await press(page, /^Courgette ‘Defender’/);
+  const packet = page.getByRole('dialog', { name: 'Courgette ‘Defender’', exact: true });
+  await packet.getByRole('button', { name: 'Less: How many seeds are left' }).click();
+  await packet.getByRole('button', { name: 'Close' }).click();
+  await expect(rows(page, 'In the box')).toHaveText([/^Courgette ‘Defender’2026, 7 seeds left/]);
+  await press(page, /^Courgette ‘Defender’/);
+  await packet.getByRole('button', { name: 'None left' }).click();
+  await expect(rows(page, 'Used up')).toHaveText([/^Courgette ‘Defender’2026, used up$/]);
+  await press(page, 'Undo');
+  await expect(rows(page, 'In the box')).toHaveText([/^Courgette ‘Defender’2026, 7 seeds left/]);
+});
+
+test('a line can be settled without buying anything', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/seeds/new?crop=carrot&variety=Nantes 2');
+  await press(page, '2024');
+  await press(page, 'Add to the box');
+  await open(page, 'Replace');
+  await rows(page, 'Test first').getByRole('button').click();
+  const line = page.getByRole('dialog', { name: 'Carrot seed ‘Nantes 2’' });
+  await expect(line).toContainText('Roll ten seeds in damp kitchen paper');
+  await line.getByRole('button', { name: 'Still fine' }).click();
+  await expect(rows(page, 'Test first')).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await rows(page, 'Test first').getByRole('button').click();
+  await line.getByRole('button', { name: 'Not growing it' }).click();
+  await expect(page.getByText('Carrot seed ‘Nantes 2’ is off the list for 2027')).toBeVisible();
+  await expect(rows(page, 'Test first')).toBeHidden();
+});
+
+test('Today brings up the seed order in winter, until it is put away', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/seeds/new?crop=parsnip&variety=Gladiator');
+  await press(page, 'Add to the box');
+  await expect(rows(page, 'In the box')).toHaveCount(1);
+  await page.getByLabel('Dismiss').click();
+  await page.goto('./#/today');
+  await expect(page.getByRole('heading', { name: 'Before you order seed' })).toBeVisible();
+  await press(page, 'See the list');
+  await expect(part(page, /^Replace/)).toBeChecked();
+  await page.goBack();
+  await press(page, 'Not now');
+  await expect(page.getByRole('heading', { name: 'Before you order seed' })).toBeHidden();
+});
+
+test('the seed box fits a phone, and every target is big enough', async ({ page }) => {
+  const fits = { width: page.viewportSize()?.width, small: [] };
+  await goToDate(page, '2026-12-24');
+  for (const typed of ['leek', 'purple sprouting broccoli claret']) {
+    await page.goto('./#/seeds/new');
+    await find(page, typed);
+    await press(page, 'Sow-by date, count, supplier or notes');
+    await press(page, '2022');
+    await page.getByLabel('How many seeds').fill('a few');
+    await expect(page.getByRole('button', { name: 'Add to the box' })).toBeDisabled();
+    expect(await misfits(page), 'the form').toEqual(fits);
+    await page.getByLabel('How many seeds').fill('40');
+    await press(page, 'Add to the box');
+    await expect(heading(page, 'Plan')).toBeVisible();
+    await page.getByLabel('Dismiss').click();
+  }
+  for (const show of ['box', 'sow', 'replace']) {
+    await page.goto(`./#/plan/seeds?show=${show}`);
+    await expect(page.getByRole('listitem').first()).toBeVisible();
+    expect(await misfits(page), show).toEqual(fits);
+    await page.getByRole('listitem').first().getByRole('button').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await misfits(page), `${show}, one opened`).toEqual(fits);
+  }
+});

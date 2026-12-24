@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
 import { addDays, daysBetween } from '../dates';
 import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
 import {
@@ -16,6 +17,7 @@ import {
   tasksForPlanting,
   tasksForTree,
   titleOf,
+  treeSeason,
 } from '.';
 import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
@@ -751,6 +753,26 @@ describe('every year', () => {
     ]);
   });
 
+  it.each([
+    ['summer-raspberry', 'Cut new canes to 25 cm', 0],
+    ['blackberry', 'Cut new plants to 25 cm', 0],
+    ['blackcurrant', 'Cut new bushes right down', 0],
+    ['globe-artichoke', 'Take off the first buds', 60],
+  ])('does what is for a new %s once, and never to one that was there already', (id, job, days) => {
+    const crop = builtInCatalogue.crop(id) as Crop;
+    const jobs = (today: string, actual: Planting['actual']) =>
+      tasksForPlanting(aPlanting(crop, { plan: {}, actual }), { crop, frost, today })
+        .filter((t) => t.title === job)
+        .map((t) => t.window.from);
+    const planted = '2027-03-10';
+    const due = addDays(planted, days);
+    expect(jobs(due, { plantOut: planted })).toEqual([due]);
+    for (const today of ['2027-12-24', '2028-03-10', '2028-06-20', '2029-02-01']) {
+      expect(jobs(today, { plantOut: planted })).toEqual([]);
+      expect(jobs(today, {})).toEqual([]);
+    }
+  });
+
   it('keeps two yearly jobs of the same name apart, whichever comes next', () => {
     const { perennial } = apple as Required<Pick<typeof apple, 'perennial'>>;
     const prune = 'Prune the gooseberries';
@@ -793,6 +815,24 @@ describe('every year', () => {
     expect(pick(next, { picked: '2027-09-04' })).toBe(next);
     expect(pick('2027-09-20', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
     expect(pick('2028-09-02', { picked: '2027-09-18', ended: '2027-09-18' })).toBe('2028-09-01');
+  });
+
+  it('says when a tree is picked next: this year, next year, or once it is old enough', () => {
+    const season = (today: string, plantedYear?: number, ended?: string) =>
+      treeSeason({ plantedYear }, apple, today, { ended })?.from;
+    expect(season('2026-12-23')).toBe('2027-09-01');
+    expect(season('2027-09-20')).toBe('2027-09-01');
+    expect(season('2027-09-20', undefined, '2027-09-18')).toBe('2028-09-01');
+    expect(season('2028-08-20', undefined, '2027-09-18')).toBe('2028-09-01');
+    expect(season('2026-12-23', 2026)).toBe('2028-09-01');
+    // Old enough in the middle of a season.
+    const { perennial } = apple as Required<Pick<typeof apple, 'perennial'>>;
+    const slow = { ...apple, perennial: { ...perennial, yearsToFirstHarvest: 2.7 } };
+    expect(treeSeason({ plantedYear: 2025 }, slow, '2026-12-23')).toEqual({
+      from: '2027-09-14',
+      to: '2027-10-20',
+    });
+    expect(treeSeason({}, leek, '2026-12-23')).toBeNull();
   });
 
   it('knows a tree that takes two years and a quarter to crop', () => {

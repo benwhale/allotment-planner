@@ -45,6 +45,12 @@ export interface Surroundings {
   structures: Structure[];
 }
 
+/** The trees with their trunk in a bed. They grow there as much as anything that was sown. */
+export const treesIn = <T extends Pick<Tree, 'x' | 'y'>>(
+  bed: Pick<Bed, 'shape'>,
+  trees: readonly T[],
+): T[] => trees.filter((tree) => contains(bed.shape, tree));
+
 export interface RootSource {
   kind: 'tree' | 'hedge';
   id: string;
@@ -152,7 +158,7 @@ const CROP_ROOTS_CM = 50;
  */
 export function bedsDrawnOnBy(
   sourceId: string,
-  beds: Bed[],
+  beds: readonly Pick<Bed, 'id' | 'shape'>[],
   around: Surroundings,
 ): { bedId: string; sharePct: number }[] {
   const zone = rootZones(around).find((z) => z.id === sourceId);

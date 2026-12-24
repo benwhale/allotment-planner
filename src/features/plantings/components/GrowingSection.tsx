@@ -2,7 +2,7 @@ import { CircleHelp } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
-import { useToday } from '@/app/shell';
+import { useSheet, useToday } from '@/app/shell';
 import type { ISODate } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
@@ -10,48 +10,51 @@ import { Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
 import { Stamp } from '@/ui/Stamp';
 import { TickBox } from '@/ui/TickBox';
-import { useBedPlantings, usePlantings, useUnknownCrops } from '../data';
+import { useBedPlantings, usePlantings, useStandingTrees, useUnknownCrops } from '../data';
 import { byPhase, type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { stepDue } from '../model/steps';
-import { dayWords, peekWords, statusWords } from '../model/words';
+import type { StandingTree } from '../model/trees';
+import { dayWords, peekWords, statusWords, treeWords } from '../model/words';
 import { usePlantingLinks } from './use-planting-links';
 import { useStep } from './use-step';
 
 export function GrowingPeek({ target }: SheetProps) {
   const all = useBedPlantings(target.id);
+  const trees = useStandingTrees(target.id);
   // While an action's choices are open, they need the room.
   const [params] = useSearchParams();
-  if (!all || params.has('do')) return null;
-  return <p>{peekWords(byPhase(all))}</p>;
+  if (!all || !trees || params.has('do')) return null;
+  return <p>{peekWords(byPhase(all), trees)}</p>;
 }
 
-/** What is in a bed and what is on its way, each with its next job. */
+/** What is in a bed and what is on its way, each with its next job, and the trees that stand there. */
 export function GrowingSection({ target }: SheetProps) {
   const today = useToday();
   const all = usePlantings();
+  const trees = useStandingTrees(target.id);
   const unknown = useUnknownCrops(target.id);
-  if (!all) return <Loading />;
+  if (!all || !trees) return <Loading />;
   const here = all.filter((g) => g.row.bedId === target.id);
-  if (here.length + unknown === 0) {
+  if (here.length + trees.length + unknown === 0) {
     return <p>Nothing has been planted here yet. Tap Plant to add a crop.</p>;
   }
   const { now, next, past } = byPhase(here);
   // One that was never started needs a decision, so it is not put away with what is over.
   const missed = past.filter((g) => g.expectation.lapsed);
   const over = past.filter((g) => !g.expectation.lapsed);
-  const current = [...now, ...next, ...missed];
+  const rowsOf = (some: readonly Grown[]) =>
+    some.map((grown) => (
+      <PlantingRows key={grown.row.id} grown={grown} series={seriesOf(grown, all)} today={today} />
+    ));
   return (
     <div className="flex flex-col gap-4">
-      {current.length > 0 ? (
+      {now.length + trees.length + next.length + missed.length > 0 ? (
         <List label="Growing now and next">
-          {current.map((grown) => (
-            <PlantingRows
-              key={grown.row.id}
-              grown={grown}
-              series={seriesOf(grown, all)}
-              today={today}
-            />
+          {rowsOf(now)}
+          {trees.map((standing) => (
+            <TreeRow key={standing.tree.id} standing={standing} today={today} />
           ))}
+          {rowsOf([...next, ...missed])}
         </List>
       ) : (
         <p>Nothing is growing here, and nothing is planned.</p>
@@ -113,6 +116,18 @@ function PlantingRows({
         </li>
       )}
     </>
+  );
+}
+
+function TreeRow({ standing, today }: { standing: StandingTree; today: ISODate }) {
+  const { open } = useSheet();
+  const { id, name } = standing.tree;
+  return (
+    <ListRow
+      title={name}
+      detail={treeWords(standing, today) || undefined}
+      onSelect={() => open({ kind: 'tree', id })}
+    />
   );
 }
 

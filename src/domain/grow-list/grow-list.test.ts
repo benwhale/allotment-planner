@@ -216,6 +216,12 @@ describe('a crop on the list and what is in the beds', () => {
     // Which variety it is has not been decided yet.
     const undecided = { cropId: 'leek', seasonYear: 2027, start: march };
     expect(itemFor(undecided, [other], [], '2026-12-24')?.id).toBe('other');
+    // One that the library does not know goes by its name.
+    const own = item('own', { varietyName: 'From Dad' });
+    expect(found([own])).toBeUndefined();
+    expect(itemFor(undecided, [own], [], '2026-12-24')?.id).toBe('own');
+    const again = { ...undecided, varietyName: 'From Dad' };
+    expect(itemFor(again, [any, own], [], '2026-12-24')?.id).toBe('own');
   });
 
   it('are matched by the time of the year when it is wanted at two', () => {

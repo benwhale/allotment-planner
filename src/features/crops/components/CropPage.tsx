@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen } from '@/app/shell';
 import { problemsOf } from '@/data/problems';
-import { useSetting } from '@/db';
+import { useRow, useSetting } from '@/db';
+import { listOf } from '@/domain/reasons';
 import { countsAs, rotationGroups } from '@/domain/rotation';
 import { isPerennial, startWords } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
@@ -20,7 +21,6 @@ import { type Way, waysToGrow } from '../model/ways';
 import {
   firstCropWords,
   jobsOf,
-  listOf,
   milestoneFact,
   pickingWords,
   placeFact,
@@ -38,14 +38,18 @@ import {
   type CropDialog,
   pathToCrop,
   pathToEditCrop,
+  pathToPlanting,
   pathToProblem,
   useLeave,
 } from '../paths';
 import { BedChooser } from './BedChooser';
 import { CropTile } from './CropTile';
+import { InPlanPart } from './InPlanPart';
 import { OwnVarietyDialog } from './OwnVarietyDialog';
 import { Sources } from './Sources';
+import { useGrowList } from './use-grow-list';
 import { VarietyDialog } from './VarietyDialog';
+import { WantDialog } from './WantDialog';
 import { WayPart } from './WayPart';
 
 /** Everything the library knows about a crop, starting with when and how to start it. */
@@ -89,6 +93,8 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
   const [first, ...others] = ways;
   const variety = library.catalogue.variety(crop.id, params.get('variety') ?? undefined);
   const action = params.get('do');
+  const item = useRow('growItems', params.get('item') ?? undefined);
+  const moving = useRow('plantings', params.get('planting') ?? undefined);
   const ownRow = useOwnVarieties(crop.id)?.find((row) => row.variety.id === variety?.id) ?? null;
   // A dialog is in the address, so that Back closes it. One that was opened from the list of crops
   // has no page under it to go back to, so its address gives way to that of the page.
@@ -96,12 +102,19 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
     navigate(pathToCrop(crop.id, what), { state: { dialogs: dialogs + 1 } satisfies Opened });
   const close = () =>
     dialogs > 0 ? navigate(-1) : navigate(pathToCrop(crop.id), { replace: true });
+  const growList = useGrowList(library);
+  // It stands near the top. If it came later than the rest, that would move from under the finger.
+  if (growList === undefined) {
+    return (
+      <Screen title={crop.name} back={CROPS}>
+        <Loading />
+      </Screen>
+    );
+  }
   return (
     <Screen title={crop.name} back={CROPS}>
       <Head crop={crop} way={first} library={library} />
-      <Button className="self-stretch" onClick={() => open({ do: 'plant' })}>
-        Plant it
-      </Button>
+      {growList && <InPlanPart library={library} crop={crop} growList={growList} onOpen={open} />}
       {library.catalogue.isCustom(crop.id) && (
         <Button
           variant="secondary"
@@ -140,7 +153,28 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
         <About crop={crop} isOwn={library.catalogue.isCustom(crop.id)} />
       </div>
       {action === 'plant' ? (
-        <BedChooser library={library} crop={crop} variety={variety} onClose={close} />
+        item !== undefined &&
+        moving !== undefined && (
+          <BedChooser
+            library={library}
+            crop={crop}
+            variety={variety}
+            item={moving ? null : (item ?? growList?.meant(crop, variety) ?? null)}
+            moving={moving}
+            onClose={moving ? () => leave(1, pathToPlanting(moving.id)) : close}
+          />
+        )
+      ) : action === 'want' ? (
+        item && (
+          <WantDialog
+            key={item.id}
+            library={library}
+            crop={crop}
+            item={item}
+            onSaved={close}
+            onClose={close}
+          />
+        )
       ) : action === 'variety' ? (
         <OwnVarietyDialog
           key={ownRow?.id ?? 'new'}
@@ -156,7 +190,8 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
             library={library}
             crop={crop}
             variety={variety}
-            onPlant={() => open({ variety: variety.id, do: 'plant' })}
+            onListed={close}
+            onChooseBed={() => open({ do: 'plant', variety: variety.id })}
             onChange={ownRow ? () => open({ variety: variety.id, do: 'variety' }) : undefined}
             onClose={close}
           />

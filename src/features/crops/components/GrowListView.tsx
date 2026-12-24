@@ -1,0 +1,140 @@
+import { ClipboardList } from 'lucide-react';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router';
+import { seasonAfter } from '@/domain/rotation';
+import { titleOf } from '@/domain/schedule';
+import { Button } from '@/ui/Button';
+import { Card, List, ListRow } from '@/ui/Card';
+import { EmptyState, Loading } from '@/ui/EmptyState';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { type Library, useLibrary, usePlanRows } from '../data';
+import { placedWords, varietyNameOf } from '../model/in-plan';
+import { type Planted, seasonList, seasonsOf, type Wish } from '../model/season-list';
+import { amountWords } from '../model/want';
+import { CROPS, pathToCrop, pathToPlanting } from '../paths';
+import { CautionStamp } from './CautionStamp';
+import { CropTile } from './CropTile';
+import { useKept } from './use-kept';
+
+/** The season's list, as a view of Plan: what has no bed yet, and what is in one. */
+export function GrowListView() {
+  const library = useLibrary();
+  return library ? <SeasonLists library={library} /> : <Loading />;
+}
+
+function SeasonLists({ library }: { library: Library }) {
+  const { catalogue, frost, today } = library;
+  const navigate = useNavigate();
+  const { kept, keep } = useKept();
+  const rows = usePlanRows();
+  const lookup = useMemo(
+    () => ({ crop: catalogue.crop, variety: catalogue.variety, frost, today }),
+    [catalogue, frost, today],
+  );
+  const seasons = useMemo(() => rows && seasonsOf(rows, lookup), [rows, lookup]);
+  const usual = seasonAfter(today);
+  const season = seasons?.find((year) => `${year}` === kept.get('season')) ?? usual;
+  const list = useMemo(() => rows && seasonList(rows, season, lookup), [rows, season, lookup]);
+  if (!seasons || !list) return <Loading />;
+
+  const { wishes, homeless, inBeds } = list;
+  const hasUnplaced = wishes.length + homeless.length > 0;
+  const addCrops = () => navigate(CROPS);
+  const invitation = 'Add what you want to grow. When and where can wait.';
+  return (
+    <div className="flex flex-col gap-4">
+      {seasons.length > 1 && (
+        <SegmentedControl
+          label="Season"
+          value={`${season}`}
+          options={seasons.map((year) => ({ value: `${year}`, label: `${year}` }))}
+          onChange={(year) => keep('season', year === `${usual}` ? '' : year)}
+        />
+      )}
+      {!hasUnplaced && inBeds.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title={`Nothing on the list for ${season} yet`}
+          action={<Button onClick={addCrops}>Choose crops</Button>}
+        >
+          {invitation}
+        </EmptyState>
+      ) : (
+        <>
+          <Card title="No bed yet">
+            {hasUnplaced ? (
+              <List label="No bed yet">
+                {homeless.map((planted) => (
+                  <PlantedRow key={planted.row.id} planted={planted} library={library} />
+                ))}
+                {wishes.map((wish) => (
+                  <WishRow key={wish.item.id} wish={wish} />
+                ))}
+              </List>
+            ) : (
+              <p>{invitation}</p>
+            )}
+            <Button variant="secondary" className="mt-3" onClick={addCrops}>
+              Add crops
+            </Button>
+          </Card>
+          {inBeds.length > 0 && (
+            <Card title="In a bed">
+              <List label="In a bed">
+                {inBeds.map((planted) => (
+                  <PlantedRow key={planted.row.id} planted={planted} library={library} />
+                ))}
+              </List>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function WishRow({ wish: { item, crop, variety, outlook, caution } }: { wish: Wish }) {
+  const navigate = useNavigate();
+  return (
+    <ListRow
+      picture={<CropTile crop={crop} />}
+      title={titleOf(crop, varietyNameOf(item, variety))}
+      detail={
+        <>
+          {outlook.words}. {amountWords(crop, item)}
+          {caution && (
+            <span className="mt-1 block">
+              <CautionStamp {...caution} />
+            </span>
+          )}
+        </>
+      }
+      onSelect={() => navigate(pathToCrop(crop.id))}
+    />
+  );
+}
+
+function PlantedRow({
+  planted: { row, crop, variety, bedName, sowings },
+  library: { frost, today },
+}: {
+  planted: Planted;
+  library: Library;
+}) {
+  const navigate = useNavigate();
+  const words = placedWords(row, { crop, variety, frost, today });
+  return (
+    <ListRow
+      picture={<CropTile crop={crop} />}
+      title={titleOf(crop, varietyNameOf(row, variety))}
+      detail={[
+        bedName ? `${bedName}.` : 'Its bed is gone.',
+        words,
+        sowings > 1 && `${sowings} sowings in all.`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onSelect={() => navigate(pathToPlanting(row.id))}
+    />
+  );
+}

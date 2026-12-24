@@ -173,6 +173,27 @@ test('a flick or a drag moves the sheet one height at a time', async ({ page }) 
   await expect(sheet(page)).toBeHidden();
 });
 
+test('a short sheet is as high as what is in it, and a flick or a long pull closes it', async ({
+  page,
+}) => {
+  await page.goto('./#/dev/gallery');
+  const button = page.getByRole('button', { name: 'Short sheet' });
+  const choice = sheet(page).getByRole('switch', { name: 'A choice about the page' });
+  for (const pull of [() => flick(page, 60), () => drag(page, 110, 600)]) {
+    await button.press('Enter');
+    await sheetAtRest(page);
+    const box = await sheet(page).boundingBox();
+    expect(box?.height).toBeLessThan(200);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(page.viewportSize()?.height ?? 0, 0);
+    await button.click(); // which is on the page behind it
+    await flick(page, -60);
+    await expect(choice).toBeVisible();
+    await pull();
+    await expect(sheet(page)).toBeHidden();
+    await expect(button).toBeFocused();
+  }
+});
+
 test('closing sheets with the cross leaves nothing to go back through', async ({ page }) => {
   await page.goto('./#/today');
   await tab(page, 'Plot').click();

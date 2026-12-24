@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WateringEvent } from '../domain/types';
 import { type Conditions, conditionLabels } from '../domain/weather';
 import { BalanceBars } from './BalanceBars';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, ShortSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
 import { Chip, Tag } from './Chip';
@@ -461,6 +461,18 @@ describe('steppers', () => {
     expect(field.value).toBe('95');
   });
 
+  it('a field that is rubbed out figure by figure does not stand for the last one', () => {
+    const onCommit = vi.fn();
+    render(<Width onCommit={onCommit} />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    for (const value of ['30', '3', '']) fireEvent.change(field, { target: { value } });
+    expect(field.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'More: Width' }));
+    expect(field.value).toBe('301');
+    expect(onCommit).toHaveBeenLastCalledWith(301);
+  });
+
   it('Enter ends the typing', () => {
     const onCommit = vi.fn();
     render(<Stepper label="Width" value={90} onChange={vi.fn()} onCommit={onCommit} />);
@@ -568,6 +580,26 @@ describe('sheets', () => {
     // One Escape closes one of them.
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledExactlyOnceWith('Add');
+  });
+
+  it('a short one is the same panel on a wide screen, and one key closes one of them', () => {
+    const onClose = vi.fn();
+    const page = (isOpen: boolean) => (
+      <>
+        <BottomSheet open title="Bed 4" size="half" onSizeChange={vi.fn()} onClose={onClose}>
+          {null}
+        </BottomSheet>
+        <ShortSheet open={isOpen} title="View" onClose={() => onClose('View')}>
+          <Button>Turn left</Button>
+        </ShortSheet>
+      </>
+    );
+    const { rerender } = render(page(true));
+    expect(screen.getByRole('complementary', { name: 'View' }).textContent).toContain('Turn left');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('View');
+    rerender(page(false));
+    expect(screen.queryByRole('complementary', { name: 'View' })).toBeNull();
   });
 
   it('show a form from its top, and are back where they were when it closes', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtInCrops, searchCrops } from '..';
+import { asName, builtInCatalogue, builtInCrops, searchCrops, varietyIn } from '..';
 import { normalise } from './search';
 
 const find = (query: string) => searchCrops(builtInCrops, query).map((m) => m.crop.id);
@@ -98,5 +98,32 @@ describe('crop search', () => {
 
   it('returns everything for an empty search', () => {
     expect(find(' ')).toHaveLength(builtInCrops.length);
+  });
+});
+
+describe('a variety that the library does not know', () => {
+  const nameIn = (query: string, cropId: string) => {
+    const crop = builtInCatalogue.crop(cropId);
+    if (!crop) throw new Error(`No crop "${cropId}"`);
+    return varietyIn(query, crop);
+  };
+
+  it('is what was typed beside the name of its crop', () => {
+    expect(nameIn('carrot purple haze', 'carrot')).toBe('Purple Haze');
+    expect(nameIn('Purple Haze carrots', 'carrot')).toBe('Purple Haze');
+    expect(nameIn('zucchini  Nero di Milano', 'courgette')).toBe('Nero di Milano');
+    expect(nameIn('broad bean seeds De Monica', 'broad-bean')).toBe('De Monica');
+  });
+
+  it('is nothing while only the crop was typed, or part of its name', () => {
+    expect(nameIn('carrots', 'carrot')).toBeUndefined();
+    expect(nameIn('carr', 'carrot')).toBeUndefined();
+    expect(nameIn('carrot seed', 'carrot')).toBeUndefined();
+    expect(nameIn('bean', 'broad-bean')).toBeUndefined();
+  });
+
+  it('is written as on a packet, unless capitals were typed', () => {
+    expect(asName('purple haze')).toBe('Purple Haze');
+    expect(asName('Nero di Milano')).toBe('Nero di Milano');
   });
 });
