@@ -2,7 +2,9 @@ import { Menu } from '@base-ui/react/menu';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { useSetting } from '../../db';
-import { useExtensions, useSheet, useShellStore, useToday } from '../shell';
+import { useMapStore } from '../../map';
+import { useExtensions, useSheet, useToday } from '../shell';
+import { useShellStore } from '../store';
 import { applies, describeTarget, useTargetRecord } from './records';
 import { runAction } from './run-action';
 
@@ -14,6 +16,7 @@ export function QuickActions() {
   const record = useTargetRecord(menu?.target ?? null);
   const unit = useSetting('lengthUnit') ?? 'm';
   const all = useExtensions('sheetActions');
+  const mode = useMapStore((s) => s.mode);
   const today = useToday();
   const { key } = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: Back, or any other move, closes it
@@ -32,7 +35,7 @@ export function QuickActions() {
   if (!menu || !record) return null;
 
   const { target, at } = menu;
-  const actions = all.filter((a) => applies(a, target.kind, record));
+  const actions = all.filter((a) => applies(a, target.kind, record, mode));
   const item =
     'flex min-h-12 w-full items-center gap-3 rounded-tag px-3 text-left font-semibold outline-none data-highlighted:bg-leaf-soft';
 

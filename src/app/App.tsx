@@ -9,7 +9,8 @@ import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
-import { useShellStore, useToday } from './shell';
+import { useToday } from './shell';
+import { useShellStore } from './store';
 import { TabBar } from './TabBar';
 import { useAppearance, useKeepAwake } from './theme';
 import { useAppUpdates } from './update';
@@ -76,7 +77,8 @@ function Shell() {
   useKeepAwake();
   useAppUpdates();
   const { pathname } = useLocation();
-  const tabBarHidden = useShellStore((s) => s.tabBarHidden);
+  // A mode's buttons take the same room as the tabs, also where there are none.
+  const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
   // A new screen starts at the top, but opening a sheet over the plot does not move it.
@@ -88,7 +90,7 @@ function Shell() {
   return (
     <div
       className="group/shell flex min-h-dvh flex-col has-[>[data-fill]]:h-dvh lg:pl-24"
-      data-tabs={tabBarHidden ? 'hidden' : 'shown'}
+      data-tabs={hasBar ? 'shown' : 'hidden'}
     >
       {isDemoHost(window.location.hostname) && (
         <p className="bg-amber-soft px-4 py-2 text-center text-small font-semibold text-amber">

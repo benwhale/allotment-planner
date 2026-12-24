@@ -31,6 +31,15 @@ const screens: Picture[] = [
   { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
   { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
   {
+    // The title bar and the buttons that a mode such as "Edit layout" has, under a sheet.
+    name: 'mode',
+    path: './#/dev/gallery',
+    steps: async (page) => {
+      for (const name of ['Mode', 'Add']) await page.getByRole('button', { name }).last().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     name: 'plant',
     path: './#/plot',
     steps: async (page) => {
@@ -61,8 +70,6 @@ const screens: Picture[] = [
   { name: 'journal', path: './#/journal' },
   { name: 'settings', path: './#/settings', fullPage: true },
 ];
-// Colours change at once, so no picture catches them half-way.
-test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
 const themes = ['light', 'dark', 'sun'];
 
