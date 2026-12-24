@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import { showExamples } from './helpers';
 
+/** Starts Edit layout with this chosen, and waits for the map to come close to it. */
+const edit = async (page: Page, name: RegExp) => {
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await page.getByRole('button', { name }).press('Enter');
+  await page.waitForTimeout(400);
+};
 const openBed = async (page: Page, name: RegExp) => {
   await page.getByRole('button', { name }).press('Enter');
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -48,6 +54,32 @@ const screens: Picture[] = [
     steps: async (page) => {
       for (const name of ['Mode', 'Add']) await page.getByRole('button', { name }).last().click();
       await page.waitForTimeout(400);
+    },
+  },
+  { name: 'edit', path: './#/plot', steps: (page) => edit(page, /^Bed 5\b/) },
+  { name: 'edit-tree', path: './#/plot', steps: (page) => edit(page, /^Apple tree\b/) },
+  {
+    name: 'edit-numbers',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      await page.getByRole('button', { name: 'Show more' }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // In the hand: the guides, and the label beside the finger.
+    name: 'edit-drag',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      const box = await page.getByRole('button', { name: /^Bed 5\b/ }).boundingBox();
+      if (!box) return;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 9, y + 9);
+      await page.mouse.move(x + 30, y + 24, { steps: 6 });
     },
   },
   {

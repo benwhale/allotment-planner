@@ -15,12 +15,13 @@ import { useShallow } from 'zustand/shallow';
 import type { Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import { isDeepEqual } from './equal';
-import { hitTest, nextSelection, selectable, shapeOf } from './hit-test';
+import { hitTest, nextSelection, selectable, shapeById, shapeOf } from './hit-test';
 import { SceneView } from './SceneView';
 import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './scene';
 import { type MapStore, shownLayerId, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
+  MapActions,
   MapLayer,
   MapLayout,
   MapPointer,
@@ -77,6 +78,8 @@ export function PlotMap({
   store = useMapStore,
 }: PlotMapProps) {
   const drafts = store((s) => s.drafts);
+  const settling = store((s) => s.settling);
+  const drops = store((s) => s.drops);
   const date = store((s) => s.date) ?? today;
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
@@ -87,6 +90,21 @@ export function PlotMap({
   const [zoom, setZoom] = useState(() => store.getState().camera.zoom);
 
   const layout = useMemo(() => withDrafts(stored, drafts), [stored, drafts]);
+
+  // A saved draft goes when the stored layout has its shape. It also goes when that layout changes
+  // in another way, because the save is in it by then and something else has happened since.
+  const settledIn = useRef(new Map<string, MapLayout>());
+  useLayoutEffect(() => {
+    for (const id of settledIn.current.keys()) {
+      if (!settling.includes(id)) settledIn.current.delete(id);
+    }
+    for (const id of settling) {
+      const since = settledIn.current.get(id);
+      const isDrawn = isDeepEqual(shapeById(stored, id), store.getState().drafts[id]);
+      if (isDrawn || (since && since !== stored)) store.getState().setDraft(id, null);
+      else settledIn.current.set(id, stored);
+    }
+  }, [store, stored, settling]);
 
   // Sources and layers are hooks, so each runs in a component of its own and reports back.
   const [looks, reportLooks] = useReports<Looks>();
@@ -174,7 +192,9 @@ export function PlotMap({
 
     let owner: MapTool | null = null;
     /** What a double tap goes to, from its first tap; null when a tool used that one. */
-    let first: { target: MapTarget | undefined; zoom: number } | null = null;
+    let first: { target: MapTarget | undefined; zoom: number; isNext: boolean } | null = null;
+    /** What the last double tap brought close, and how close that was. */
+    let near: { target: MapTarget; zoom: number } | null = null;
     const tapAt = (at: Vec): MapTap => {
       const ctx = context();
       const world = ctx.toWorld(at);
@@ -185,10 +205,16 @@ export function PlotMap({
         const ctx = context();
         if (event.type === 'down') {
           owner = toolsNow().find((t) => t.onPointer?.(event, ctx)) ?? null;
+          store.setState({ isHeld: owner !== null });
           return owner !== null;
         }
         owner?.onPointer?.(event, ctx);
-        if (event.type !== 'move') owner = null;
+        if (event.type !== 'move') {
+          owner = null;
+          // After a cancelled one the finger may be busy moving the map.
+          const { drops } = store.getState();
+          store.setState({ isHeld: false, drops: event.type === 'up' ? drops + 1 : drops });
+        }
         return true;
       },
       tap(at) {
@@ -196,9 +222,12 @@ export function PlotMap({
         const ctx = context();
         first = null;
         if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-        const { selection, camera } = store.getState();
-        const selected = tap.hits.find((h) => isDeepEqual(h, selection));
-        first = { target: selected ?? tap.hits[0], zoom: camera.zoom };
+        const { selection, camera, placedBy } = store.getState();
+        const target = tap.hits.find((h) => isDeepEqual(h, selection)) ?? tap.hits[0];
+        const last = selection ?? near?.target;
+        // On a map that is close to one thing already, a double tap on another goes on to that.
+        const isNext = placedBy !== 'nobody' && last !== undefined && !isDeepEqual(target, last);
+        first = { target, zoom: camera.zoom, isNext };
         ctx.select(nextSelection(tap.hits, selection));
       },
       doubleTap(at) {
@@ -207,17 +236,23 @@ export function PlotMap({
           // To a tool, two quick taps are two taps.
           const tap = tapAt(at);
           if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
-          first = { target: tap.hits[0], zoom: store.getState().camera.zoom };
+          first = { target: tap.hits[0], zoom: store.getState().camera.zoom, isNext: false };
         }
         // The first tap may have moved the selection on to what is beneath, or opened a sheet and
         // set the map moving. The thing to go to is what was under the finger before that.
-        const { target, zoom } = first;
+        const { target, zoom, isNext } = first;
         const shape = target && shapeOf(latest.current.scene.layout, target);
         if (target) ctx.select(target);
         if (shape) ctx.reveal(shape, { zoom: true });
-        // Already there, or nothing to go to: back out to the whole plot, as it was before.
-        if (!shape || isNearly(zoom, store.getState().camera.zoom)) {
-          store.getState().goHome();
+        const { camera, goHome, moveTo } = store.getState();
+        // A sheet that has come or gone since the last time leaves another amount of room for it.
+        const close = near && isDeepEqual(near.target, target) ? near.zoom : camera.zoom;
+        if (target && shape && (isNext || zoom < close * 0.92)) {
+          near = { target, zoom: camera.zoom };
+          moveTo(camera, 'ease'); // the user's own move, so it outlasts the sheet
+        } else {
+          near = null;
+          goHome(); // out to the whole plot, as it was before
           if (shape) ctx.reveal(shape);
         }
       },
@@ -248,6 +283,7 @@ export function PlotMap({
       observer.disconnect();
       made.destroy();
       surface.current = null;
+      store.setState({ isHeld: false });
     };
   }, [store, context, toolsNow, isAtEdge]);
 
@@ -258,19 +294,20 @@ export function PlotMap({
   useLayoutEffect(() => surface.current?.sharpen(), [zoom]);
 
   const reveal = useCallback(
-    (target: MapTarget) => {
+    (target: MapTarget, options?: Parameters<MapActions['reveal']>[1]) => {
       const shape = shapeOf(latest.current.scene.layout, target);
-      if (shape) store.getState().reveal(shape);
+      if (shape) store.getState().reveal(shape, options);
     },
     [store],
   );
+  const onFocus = useCallback((target: MapTarget) => reveal(target, { centre: true }), [reveal]);
 
-  // Keep the selection in sight when it changes, and when a sheet covers part of the map or the
-  // map changes size or is turned.
+  // Keep the selection in sight when it changes, when a sheet covers part of the map, when the map
+  // changes size or is turned, and when a finger lets go of something.
   // biome-ignore lint/correctness/useExhaustiveDependencies: not when the shape itself is edited
   useEffect(() => {
     if (selection) reveal(selection);
-  }, [reveal, selection?.kind, selection?.id, insets, viewport, turn]);
+  }, [reveal, selection?.kind, selection?.id, insets, viewport, turn, drops]);
 
   function onKeyDown(e: KeyboardEvent) {
     const ctx = context();
@@ -338,10 +375,11 @@ export function PlotMap({
             hasPegs={mode === 'view'}
             selection={selection}
             onSelect={store.getState().select}
-            onFocus={reveal}
+            onFocus={onFocus}
           >
             {activeTools.map(
-              ({ id, WorldOverlay }) => WorldOverlay && <WorldOverlay key={id} zoom={zoom} />,
+              ({ id, WorldOverlay }) =>
+                WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
             )}
           </SceneView>
         </div>
@@ -350,7 +388,7 @@ export function PlotMap({
         ({ id, ScreenOverlay }) =>
           ScreenOverlay && (
             <div key={id} className="map-overlay">
-              <ScreenOverlay />
+              <ScreenOverlay scene={scene} />
             </div>
           ),
       )}
@@ -360,7 +398,6 @@ export function PlotMap({
 }
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
-const isNearly = (a: number, b: number) => Math.abs(a / b - 1) < 0.08;
 
 // ── Running plug-ins' hooks ──────────────────────────────────────────────────
 

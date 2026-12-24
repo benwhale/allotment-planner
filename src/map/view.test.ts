@@ -156,6 +156,25 @@ describe('moving about', () => {
     expect(worldToScreen(raised, { x: 100, y: 400 }).y).toBeCloseTo(600 - 400 - 16);
   });
 
+  it('leaves something too large to be seen whole where it is, while there is enough of it', () => {
+    const frame = phone();
+    const path: Shape = { type: 'rect', x: 100, y: 100, w: 900, h: 80 };
+    const camera: Camera = { x: 850, y: 50, zoom: 1 }; // 150 px of its end
+    expect(revealCamera(camera, path, frame)).toBe(camera);
+    expect(revealCamera(camera, path, frame, { centre: true }).x).toBe(100 + 450 - 195);
+    const lost: Camera = { x: 950, y: 50, zoom: 1 };
+    expect(revealCamera(lost, path, frame)).toMatchObject({ x: 100 + 450 - 195, y: 50 });
+  });
+
+  it('keeps still when a sheet leaves next to nothing of the map', () => {
+    const frame = phone({ insets: { ...noInsets, bottom: 550 } });
+    const camera: Camera = { x: 0, y: 0, zoom: 1 };
+    const shape: Shape = { type: 'rect', x: 300, y: 300, w: 300, h: 120 };
+    for (const options of [{}, { zoom: true }, { minZoom: 0.8 }]) {
+      expect(revealCamera(camera, shape, frame, options)).toBe(camera);
+    }
+  });
+
   it('brings a shape close when asked, within limits', () => {
     const frame = phone();
     const shape: Shape = { type: 'rect', x: 300, y: 300, w: 300, h: 120 };
@@ -164,6 +183,22 @@ describe('moving about', () => {
     close(screenToPlot(camera, { x: 195, y: 300 }, frame), { x: 450, y: 360 });
     const tiny: Shape = { type: 'circle', cx: 400, cy: 400, r: 5 };
     expect(revealCamera(camera, tiny, frame, { zoom: true }).zoom).toBe(1.6);
+  });
+
+  it('comes close enough to work on a shape, with all of it in view', () => {
+    const frame = phone();
+    const shape: Shape = { type: 'rect', x: 300, y: 300, w: 300, h: 120 };
+    const whole = fitCamera(frame); // 0.24 pixels per centimetre
+    const at = (camera: Camera, minZoom: number, what = shape) =>
+      revealCamera(camera, what, frame, { minZoom });
+    expect(at(whole, 0.8).zoom).toBeCloseTo(0.8);
+    // Close enough already, or nearly so: only as far as it must.
+    expect(at({ x: 270, y: 270, zoom: 0.7 }, 0.8)).toEqual({ x: 270, y: 270, zoom: 0.7 });
+    expect(at({ x: 280, y: 280, zoom: 1 }, 0.8).zoom).toBe(1);
+    // No closer than it has room for, and further off when it is too large to be seen whole.
+    expect(at(whole, 1.6).zoom).toBeCloseTo((390 - 32) / 300);
+    const hedge: Shape = { type: 'rect', x: 0, y: 0, w: 1500, h: 40 };
+    expect(at({ x: 0, y: 0, zoom: 1 }, 1.6, hedge).zoom).toBeCloseTo((390 - 32) / 1500);
   });
 
   it('keeps the middle in the middle when the screen changes size', () => {

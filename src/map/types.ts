@@ -323,14 +323,27 @@ export interface MapActions {
   /** Each owner, such as 'sheet' or 'scrubber', sets its own; null takes them away. */
   setInsets(owner: string, insets: Partial<Insets> | null): void;
   setDraft(id: string, shape: Shape | null): void;
+  /**
+   * Call this when a draft has been saved, in place of `setDraft(id, null)`. The draft goes when the
+   * map has the stored shape to draw, so nothing jumps back in between.
+   */
+  settleDraft(id: string): void;
   clearDrafts(): void;
   /** Whole plot in view. */
   fit(): void;
   /** Steps about the middle of what is visible: 1.5 zooms in, 1 / 1.5 zooms out. */
   zoomBy(factor: number): void;
   panBy(dxPx: number, dyPx: number): void;
-  /** Moves just enough to show a shape clear of the insets; `zoom` also brings it close. */
-  reveal(shape: Shape, options?: { zoom?: boolean }): void;
+  /**
+   * Moves just enough to show a shape clear of the insets. `zoom` also brings it close. `minZoom`
+   * shows all of it and brings it only so close, in pixels per centimetre, if it is much further off.
+   * Something too large to be seen whole stays where it is while there is enough of it in view,
+   * unless `centre` is set.
+   *
+   * None of this is a move of the user's own: a plot that was whole is so again once nothing is
+   * selected, or in Edit mode once that ends.
+   */
+  reveal(shape: Shape, options?: { zoom?: boolean; minZoom?: number; centre?: boolean }): void;
   /** For the camera on screen at this moment, also in the middle of a gesture. */
   toWorld(screen: Vec): Vec;
   toScreen(world: Vec): Vec;
@@ -426,7 +439,7 @@ export interface MapTool {
   /** Keys pressed while the map has focus. Return true when handled. */
   onKey?(event: KeyboardEvent, ctx: MapToolContext): boolean | undefined;
   /** SVG drawn above the scene in world centimetres. Divide by `zoom` for a constant screen size. */
-  WorldOverlay?: ComponentType<{ zoom: number }>;
+  WorldOverlay?: ComponentType<{ scene: Scene; zoom: number }>;
   /** HTML over the map. Touches pass through it except where `pointer-events: auto` is set. */
-  ScreenOverlay?: ComponentType;
+  ScreenOverlay?: ComponentType<{ scene: Scene }>;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Shape } from '@/domain/types';
 import { areaOf, bedOf, layoutWith, treeOf } from '@/map/dev/fixtures';
 import { namesOf, shareWords } from './Roots';
-import { drinkersAt } from './roots';
+import { drinkersOf } from './roots';
 
 const at = (x: number): Shape => ({ type: 'rect', x, y: 0, w: 120, h: 300 });
 /** An apple tree over the first bed, with roots into the second and none in the third. */
@@ -25,19 +25,15 @@ const layout = {
     areaOf({ id: 'path', name: 'Path', kind: 'path' }),
   ],
 };
-const drinkers = (kind: 'bed' | 'tree' | 'area', id: string) =>
-  drinkersAt({ kind, id }, layout.beds, layout).map(({ zone, bed }) => `${zone.id} ${bed.id}`);
 
-describe('drinkersAt', () => {
-  it('tells the beds that a tree or hedge drinks from, the most affected first', () => {
-    expect(drinkers('tree', 'apple')).toEqual(['apple under', 'apple near']);
-    expect(drinkers('area', 'hedge')).toEqual(['hedge near']);
-    expect(drinkers('area', 'path')).toEqual([]);
-  });
-
-  it('tells what drinks from a bed', () => {
-    expect(new Set(drinkers('bed', 'near'))).toEqual(new Set(['apple near', 'hedge near']));
-    expect(drinkers('bed', 'far')).toEqual([]);
+describe('drinkersOf', () => {
+  it('tells what drinks from a bed, the thirstiest first', () => {
+    const names = (bedId: string) => drinkersOf(bedId, layout).map(({ zone }) => zone.name);
+    expect(names('under')).toEqual(['Apple tree']);
+    expect(new Set(names('near'))).toEqual(new Set(['Apple tree', 'Hedge']));
+    expect(names('far')).toEqual([]);
+    const shares = drinkersOf('near', layout).map(({ sharePct }) => sharePct);
+    expect(shares).toEqual([...shares].sort((a, b) => b - a));
   });
 });
 
