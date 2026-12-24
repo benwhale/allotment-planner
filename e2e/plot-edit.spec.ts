@@ -348,7 +348,16 @@ test('a number counts once it is typed to its end, and a name also when Back is 
   await expect(across).toHaveValue(String(before.across / 100));
   await expect(undo).toBeDisabled(); // it was one step
 
-  // An emptied field takes its number back, and goes along with the bed again.
+  // A field that is rubbed out figure by figure takes its number back, and the bed stays put.
+  await across.press('End');
+  for (const _ of '1.2') await across.press('Backspace');
+  await expect(across).toHaveValue('');
+  await press(page, 'More: Across');
+  await expect(across).toHaveValue(String((before.across + 10) / 100));
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+
+  // An emptied one goes along with the bed again.
   const left = field(page, 'From the left');
   await left.fill('');
   await left.press('Enter');

@@ -6,6 +6,7 @@ import { type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { aBed, aPlot } from '@/test/db';
 import {
   adjust,
+  endTyping,
   flush,
   isTypingNow,
   remove,
@@ -193,6 +194,17 @@ describe('what buttons do', () => {
     await flush();
     expect((await thing(bed)).shape).toEqual({ ...shape, x: 120 });
     expect(await steps()).toEqual(['Move Bed 1']);
+  });
+
+  it('takes a field that is left for the end of the typing, whatever was in it', async () => {
+    adjust(await thing(bed), 'move', (now) => translate(now, 10, 0), { isTyping: true });
+    endTyping();
+    expect(isTypingNow()).toBe(false);
+    // Still to be saved, so that Undo can be pressed meanwhile.
+    expect(useEdits.getState().isPending).toBe(true);
+    await vi.waitFor(async () => expect(await steps()).toEqual(['Move Bed 1']), 2000);
+    endTyping(); // nothing to end
+    expect(useEdits.getState().isPending).toBe(false);
   });
 
   it('is a step for each sort of change, and for each thing', async () => {

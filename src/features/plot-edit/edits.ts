@@ -162,6 +162,15 @@ export function flush(): Promise<void> {
 export const isTypingNow = (): boolean => run?.isTyping ?? false;
 
 /**
+ * Somebody has left a field, also one that was emptied and has no number to commit. What there is
+ * by then is saved like a press. Not at once: `Undo` would go out under the finger that is on it.
+ */
+export function endTyping(): void {
+  if (!run?.isTyping) return;
+  run = { ...run, isTyping: false, timer: setTimeout(() => void flush(), PAUSE_MS) };
+}
+
+/**
  * For a draft that a drag has put back, because nothing came of it: the change that it belongs to
  * was saved meanwhile, and left the draft of the drag alone.
  */
