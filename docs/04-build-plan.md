@@ -220,7 +220,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - Logging a late actual sowing moves later windows; an early harvest closes the planting.
 - Succession for lettuce at a 14-day interval stops at the last viable sowing date; follow-on back-scheduling works for "leeks after first early potatoes".
 - Soil-temperature and frost gates produce "wait" tasks with reasons.
-- `spacing.fit` gives correct counts for rows and blocks in rectangles, rotated rectangles and polygons, and reports free space in a partly planted bed.
+- `fitPlants` gives correct counts for rows and blocks in rectangles, rotated rectangles and polygons, and `bedOccupancy` reports free space in a partly planted bed.
 
 ---
 
