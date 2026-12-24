@@ -1,0 +1,340 @@
+/**
+ * One column of soil and what a day does to it (research 03 §2.2).
+ *
+ * Roots draw freely on the first part of the water within reach (FAO-56's readily available water)
+ * and with growing difficulty on the rest. Drying out, a column loses the easy part and then the
+ * rest, exactly as in FAO-56. Rain and watering come in from the top, where most roots are, so they
+ * fill the easy part first: a good soak on parched ground is a drink at once, though the subsoil
+ * below is still dry. A sprinkle is not: until the easy part holds a day's drink, `dryness` still
+ * shows how dry the rest is. FAO's later model, AquaCrop, makes a like allowance (reference manual
+ * 7.3, section 3.2.2): stress eases once the topsoil has filled up, though the subsoil has not.
+ *
+ * Both parts are kept as shares gone, so they carry over when roots deepen or crops change. The line
+ * between them moves with the weather (FAO-56: stress starts sooner when a crop is drinking fast),
+ * but the water stays where it is.
+ */
+import type { Bed, Cover, SoilCheck, WateringMethod } from '../types';
+import type { Demand } from './crop-demand';
+import type { Patch } from './patches';
+import { type BedSurface, blocksRain } from './surface';
+import type { DayWeather } from './timeline';
+
+/** The most to ask for in one go. More is a chore and starts to run straight through. */
+export const MAX_SOAK_MM = 25;
+
+/** Share of poured water that reaches the roots. */
+export const EFFICIENCY: Record<WateringMethod, number> = { can: 0.9, hose: 0.8, drip: 0.95 };
+
+/** Drying under each cover, against the open. */
+const COVER_DRYING: Record<Cover, number> = {
+  open: 1,
+  fleece: 0.85,
+  mesh: 0.85,
+  cloche: 0.85,
+  coldframe: 0.85,
+  polytunnel: 0.7,
+  greenhouse: 0.7,
+};
+/** Share of rain that gets through fleece and mesh. */
+const POROUS_COVER_RAIN = 0.8;
+const EXPOSURE_DRYING: Record<Bed['exposure'], number> = {
+  sheltered: 0.95, // estimate: the research only gives a figure for exposed beds
+  normal: 1,
+  exposed: 1.1,
+};
+/** Drying saved by full shade. */
+const SHADE_SAVING = 0.4;
+/** Drying saved by mulch on ground with no leaves over it. */
+const MULCH_SAVING = 0.25;
+
+/** Showers below this wet the leaves and the crust, not the roots. */
+export const LIGHT_RAIN_MM = 2;
+/** On clay and slopes, half of the rain above this runs off. */
+const HEAVY_RAIN_MM = 25;
+
+/** Seeds and small plants live in the top few centimetres, which can dry past wilting point. */
+const TOP_LAYER = { sownCm: 5, plantedCm: 10, extraWater: 1.3, comfortableShare: 0.4 };
+
+/** Soil that feels dry is past the point of needing water, by at least this share of the rest. */
+const FELT_DRY = 0.05;
+
+/** Water coming in from above, in millimetres. */
+export interface Arriving {
+  /** What lands on the soil. */
+  soilMm: number;
+  /** The part of it that sinks to the roots. */
+  rootsMm: number;
+}
+
+/** The weather as it reaches one bed on one day. */
+export interface Conditions {
+  weather: DayWeather;
+  surface: BedSurface;
+  /** Multiplier on evapotranspiration from cover, roof, wind and shade. */
+  drying: number;
+  /** What a day with this much rain brings to the bed. */
+  reaching: (rainMm: number) => Arriving;
+  /** What keeps the rain off altogether, if anything does. */
+  shelter: Cover | null;
+  /** Tree and hedge roots, mm a day before the soil runs short. */
+  treeMm: number;
+  trees: { kind: 'tree' | 'hedge'; id: string; mm: number }[];
+}
+
+export function conditionsFor(input: {
+  weather: DayWeather;
+  bed: Pick<Bed, 'soil' | 'slope' | 'exposure'>;
+  surface: BedSurface;
+  around: {
+    uptakePerEt0: number;
+    rainLostFrac: number;
+    shadeFrac: number;
+    bySource: { kind: 'tree' | 'hedge'; id: string; uptakePerEt0: number }[];
+  };
+  roof: { cover: Cover; frac: number } | null;
+}): Conditions {
+  const { weather, bed, surface, around } = input;
+  const covered = blocksRain(surface.cover);
+  // A cover put on by hand inside a tunnel does not dry the bed twice.
+  const roof = covered ? null : input.roof;
+  const roofDrying = roof ? 1 - roof.frac * (1 - COVER_DRYING[roof.cover]) : 1;
+
+  let openTo = covered ? 0 : (1 - around.rainLostFrac) * (1 - (roof?.frac ?? 0));
+  if (surface.cover === 'fleece' || surface.cover === 'mesh') openTo *= POROUS_COVER_RAIN;
+  const shedsWater = bed.soil === 'clay' || bed.slope;
+  return {
+    weather,
+    surface,
+    reaching: (rainMm) => {
+      const soilMm = rainMm * openTo;
+      let rootsMm = soilMm < LIGHT_RAIN_MM ? 0 : soilMm;
+      if (rootsMm > HEAVY_RAIN_MM && shedsWater) {
+        rootsMm = HEAVY_RAIN_MM + (rootsMm - HEAVY_RAIN_MM) / 2;
+      }
+      return { soilMm, rootsMm };
+    },
+    drying:
+      COVER_DRYING[surface.cover] *
+      roofDrying *
+      EXPOSURE_DRYING[bed.exposure] *
+      (1 - SHADE_SAVING * around.shadeFrac),
+    shelter: covered ? surface.cover : roof && roof.frac > 0.5 ? roof.cover : null,
+    treeMm: around.uptakePerEt0 * weather.et0Mm,
+    trees: around.bySource.map((s) => ({
+      kind: s.kind,
+      id: s.id,
+      mm: s.uptakePerEt0 * weather.et0Mm,
+    })),
+  };
+}
+
+/** Shares gone, 0 to 1: of the easy water, of the rest, and from the top layer. */
+interface Gone {
+  easy: number;
+  rest: number;
+  top: number;
+}
+
+/** One day of a column. What is gone is as it stood at the end of the day. */
+export interface ColumnDay extends Gone {
+  index: number;
+  demand: Demand;
+  /** Water the soil can hold in reach of the roots, and the easy part of it. */
+  tawMm: number;
+  rawMm: number;
+  /** Water the top layer can hold. */
+  topMm: number;
+  /** What crop and trees drink on a usual day at the moment. */
+  drinkMm: number;
+  cropMm: number;
+  /** Share of what crop and trees wanted that the soil could give. */
+  supply: number;
+  /** How much of the bed this column stands for. Changes when plantings come and go. */
+  areaM2: number;
+  /** Watering so far that day. */
+  pouredMm: number;
+  /** Millimetres gone from within reach of the roots. */
+  depletionMm: number;
+  /** 0 = plenty, 1 = the easy water has gone, 2 = nothing left. */
+  dryness: number;
+}
+
+export interface Column extends Gone {
+  /** Null for the bed as a whole. */
+  patch: Patch | null;
+  /** Average daily use over about a week. Fast use brings stress on sooner. */
+  recentUseMm: number | null;
+  days: ColumnDay[];
+}
+
+export function newColumn(patch: Patch | null, from?: Column): Column {
+  const { easy = 0, rest = 0, top = 0 } = from ?? {};
+  return { patch, easy, rest, top, recentUseMm: null, days: [] };
+}
+
+/** Moves the line between the easy water and the rest, to a share of all the water in reach. */
+function moveLine(column: Column, easyShare: number): void {
+  const before = column.days.at(-1);
+  if (!before) return;
+  const was = before.rawMm / before.tawMm;
+  const goneEasy = column.easy * was;
+  const goneRest = column.rest * (1 - was);
+  // A slice of the rest that becomes easy brings along what is gone from it, and the other way round.
+  const moved =
+    easyShare > was ? Math.min(easyShare - was, goneRest) : Math.min(0, easyShare - goneEasy);
+  column.easy = clamp((goneEasy + moved) / easyShare, 0, 1);
+  column.rest = clamp((goneRest - moved) / (1 - easyShare), 0, 1);
+}
+
+/** Starts a day: what crop, trees and sun take out. Rain, watering and checks come after. */
+export function startDay(
+  column: Column,
+  index: number,
+  demand: Demand,
+  soil: { awcMmPerCm: number; depthCm: number },
+  areaM2: number,
+  day: Conditions,
+): void {
+  const tawMm = soil.awcMmPerCm * Math.min(demand.rootCm, soil.depthCm);
+  const topCm = demand.young === 'planted' ? TOP_LAYER.plantedCm : TOP_LAYER.sownCm;
+  const topMm = soil.awcMmPerCm * Math.min(topCm, soil.depthCm) * TOP_LAYER.extraWater;
+
+  const mulch = day.surface.mulch === 'none' ? 1 : 1 - MULCH_SAVING * (1 - demand.canopy);
+  const open = day.weather.et0Mm * day.drying * mulch;
+  const cropMm = open * demand.kc;
+  const recentUseMm = column.recentUseMm ?? cropMm;
+  column.recentUseMm = recentUseMm + (cropMm - recentUseMm) / 7;
+  const easyShare = clamp(demand.depletionP + 0.04 * (5 - column.recentUseMm), 0.1, 0.8);
+  moveLine(column, easyShare);
+  const rawMm = easyShare * tawMm;
+
+  // The easy water first. What is still wanted after that comes ever more slowly (FAO-56 eq. 84).
+  const wanted = cropMm + day.treeMm;
+  const fromEasy = Math.min(wanted, (1 - column.easy) * rawMm);
+  const fromRest = (wanted - fromEasy) * (1 - column.rest);
+  column.easy = fromEasy < wanted ? 1 : clamp(column.easy + fromEasy / rawMm, 0, 1);
+  column.rest = clamp(column.rest + fromRest / (tawMm - rawMm), 0, 1);
+  const supply = wanted > 0 ? (fromEasy + fromRest) / wanted : 1;
+
+  const dampness = Math.min(1, (1 - column.top) / (1 - TOP_LAYER.comfortableShare));
+  const evaporated = open * (1 - demand.canopy) * dampness;
+  column.top = clamp(column.top + evaporated / topMm, 0, 1);
+
+  column.days.push({
+    index,
+    demand,
+    tawMm,
+    rawMm,
+    topMm,
+    drinkMm: column.recentUseMm + day.treeMm,
+    cropMm: cropMm * supply,
+    supply,
+    areaM2,
+    pouredMm: 0,
+    // Filled in by `endDay`.
+    ...{ easy: 0, rest: 0, top: 0, depletionMm: 0, dryness: 0 },
+  });
+}
+
+/** Water from above: the easy part fills first, then the rest, and the surplus drains away. */
+export function soakIn(column: Column, { soilMm, rootsMm }: Arriving): void {
+  const { rawMm, tawMm, topMm } = latest(column);
+  const toEasy = Math.min(rootsMm, column.easy * rawMm);
+  column.easy = clamp(column.easy - toEasy / rawMm, 0, 1);
+  column.rest = clamp(column.rest - (rootsMm - toEasy) / (tawMm - rawMm), 0, 1);
+  column.top = clamp(column.top - soilMm / topMm, 0, 1);
+}
+
+/** Millimetres that would fill the soil again, and the part of that which plants are waiting for. */
+function gaps(gone: Gone, day: ColumnDay): { all: number; urgent: number } {
+  const easy = gone.easy * day.rawMm;
+  const rest = gone.rest * (day.tawMm - day.rawMm);
+  // Seedlings live in the top layer, and an empty bed is watered to get it ready for them.
+  const isTopWanted = day.demand.young !== null || day.demand.canopy === 0;
+  const top = isTopWanted ? gone.top * day.topMm : 0;
+  return { all: Math.max(easy + rest, top), urgent: Math.max(easy, top) };
+}
+
+/** Millimetres of a good soak at the end of a day: enough to fill the soil, up to one session's. */
+export function soakMm(day: ColumnDay): number {
+  return Math.min(MAX_SOAK_MM, gaps(day, day).all);
+}
+
+/**
+ * Shares poured water out over columns. It goes where it is needed, as it does when someone waters
+ * plants: first to what each planting is waiting for, then to a good soak for each, and then to
+ * the subsoil. Anything more runs through, wetting the top on its way. Ten cans logged one by one
+ * come to the same as ten logged together.
+ */
+export function pour(columns: Column[], usefulLitres: number): void {
+  const spots = columns.filter((column) => latest(column).areaM2 > 0);
+  const areaM2 = spots.reduce((sum, column) => sum + latest(column).areaM2, 0);
+  if (areaM2 === 0) return;
+  const mm = spots.map(() => 0);
+  let left = usefulLitres;
+  /** What a column still lacks of a session's worth, on top of what it had earlier in the day. */
+  const upToSoak = (gap: number, had: number) => Math.min(MAX_SOAK_MM, gap + had) - had;
+  const rounds: ((column: Column, had: number) => number)[] = [
+    (column, had) => upToSoak(gaps(column, latest(column)).urgent, had),
+    (column, had) => upToSoak(gaps(column, latest(column)).all, had),
+    (column) => gaps(column, latest(column)).all,
+  ];
+  for (const lacks of rounds) {
+    const asked = spots.map((column, i) => {
+      const given = mm[i] ?? 0;
+      return Math.max(0, lacks(column, latest(column).pouredMm) - given);
+    });
+    const litres = spots.reduce((sum, c, i) => sum + (asked[i] ?? 0) * latest(c).areaM2, 0);
+    if (litres <= 0) continue;
+    const share = Math.min(1, left / litres);
+    for (const [i, more] of asked.entries()) mm[i] = (mm[i] ?? 0) + more * share;
+    left = Math.max(0, left - litres * share);
+  }
+  for (const [i, column] of spots.entries()) {
+    const all = (mm[i] ?? 0) + left / areaM2;
+    soakIn(column, { soilMm: all, rootsMm: all });
+    latest(column).pouredMm += all;
+  }
+}
+
+/**
+ * The user felt the soil, which beats whatever was worked out. A finger does not reach the subsoil,
+ * so "moist" and "dry" leave that as it was, and "dry" never makes a parched bed wetter.
+ */
+export function applyCheck(column: Column, state: SoilCheck['state']): void {
+  if (state === 'dry') {
+    column.easy = 1;
+    column.rest = Math.max(column.rest, FELT_DRY);
+    column.top = Math.max(column.top, (1 + FELT_DRY) * TOP_LAYER.comfortableShare);
+    return;
+  }
+  column.easy = state === 'wet' ? 0 : 0.5;
+  column.top = column.easy * TOP_LAYER.comfortableShare;
+  if (state === 'wet') column.rest = 0;
+}
+
+/** Writes the state of the column down as the day's result. */
+export function endDay(column: Column): void {
+  const day = latest(column);
+  const { easy, rest, top } = column;
+  // With less than a day's drink in the easy part, plants feel how dry the rest is.
+  const daysLeft = easy < 1 ? ((1 - easy) * day.rawMm) / day.drinkMm : 0;
+  const roots = easy + rest * (1 - Math.min(1, daysLeft));
+  const spare = TOP_LAYER.comfortableShare;
+  const surface = top <= spare ? top / spare : 1 + (top - spare) / (1 - spare);
+  Object.assign(day, {
+    easy,
+    rest,
+    top,
+    depletionMm: easy * day.rawMm + rest * (day.tawMm - day.rawMm),
+    dryness: day.demand.young ? Math.max(roots, surface) : roots,
+  });
+}
+
+function latest(column: Column): ColumnDay {
+  const day = column.days.at(-1);
+  if (!day) throw new Error('This column of soil has no days yet');
+  return day;
+}
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

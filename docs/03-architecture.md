@@ -63,7 +63,7 @@ src/
   data/
     crops/          one file per crop (carrot.ts …), auto-registered
     problems/       one file per problem
-    tables/         soil.ts, kc.ts, trees.ts (default parameter tables)
+    tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface), sync/ (later)
   art/              glyphs/ (one file per family archetype), textures/, structures/
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
@@ -222,7 +222,7 @@ interface SeedPacket extends SyncMeta {                     // the seed box
 interface WateringEvent extends SyncMeta {
   bedId: string; date: ISODate;
   kind: 'soak' | 'light' | 'cans' | 'litres' | 'minutes';   // what the user tapped
-  litres: number;                                            // always stored, resolved at log time (a soak = litres to refill the bed then)
+  litres: number;                                            // always stored, resolved at log time (a soak = the litres of one good soak then, §5.3)
   method: 'can' | 'hose' | 'drip'; sourceButtId?: string;
 }
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
@@ -346,7 +346,7 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
 - **Deleting** marks a row with `deletedAt`. Deleting a bed also deletes its plantings, and undo brings both back. Events that pointed at them stay.
 - **Undo history** lives in `editHistory` (`{ id, at, label, scope, undoneSeq, before: Row[], after: Row[] }`, capped at 100 entries, not synced) and is written by `repo.transaction(label, fn, { scope })`. `repo.undo({ historyId })` takes back one step for a toast; `repo.undo({ scope })` and `repo.redo({ scope })` walk one screen's own steps, so undoing a layout edit never undoes a watering. Undo applies the same rules as any other write, and refuses with `changed-since` when a later change touched the same rows.
 - **Export** is one JSON file of all synced tables except photos, including deleted rows, plus an optional separate zip of photos, so a phone never has to hold every photo in memory as text.
-- **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise 30% depleted. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
+- **Water model start.** A bed's bucket starts at field capacity if its first computed day falls between November and March, otherwise with 60% of its easy water gone (about 30% of all of it for bare soil). Gaps of up to 7 days in the weather are bridged with average drying and no rain. If more than 92 days have passed since the last computed day, the service backfills from the archive API; if that fails, the bed restarts from the rule above and its reason line says the estimate was reset and invites a soil check.
 
 ### 4.7 Shared value types
 
@@ -423,16 +423,29 @@ Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled g
 - `domain/weather` answers common questions about the days: `rainAhead` (rain still to come, which leaves out what fell earlier today), `rainBetween`, `lastUsefulRain`, `conditionsOf` (one word for the day), `soilTemperature` (five-day mean at 09:00 and the coldest morning ahead, for sowing gates) and `usualTemperature` (from the normals, for dates beyond the forecast).
 
 ### 5.3 `water`
-The per-bed daily bucket from research 03 §2.2: `computeBedWater(bed, plantings, weatherDays, events, influences, today) → { series, depletionMm, tawMm, rawMm, state, daysUntilWater, needLitres, reasons[] }`.
-- Inputs in: rain (user gauge reading beats the API), watering events (1 litre on 1 m² is 1 mm), no rain for beds under a rain-blocking cover (§4.6).
+The per-bed daily bucket from research 03 §2.2. `computeBedWater(input) → BedWater | null` works out one bed; `computePlotWater(input)` works out every bed and adds `advice`. Null means there is no recent weather (no location yet, or nothing newer than 14 days).
+- **Easy water first.** Roots draw freely on the first part of the water in reach (FAO-56's readily available water) and with growing difficulty on the rest. Drying out follows FAO-56, which moves the line between the two with the weather: a crop runs short sooner in a hot week. Rain and watering come in from the top, where most roots are, so they fill the easy part first and the subsoil after. A single bucket would have to refill the parched subsoil before a crop counted as watered, and would say "Water today" straight after a good soak. FAO's AquaCrop makes a like allowance (reference manual 7.3, §3.2.2): stress eases once the topsoil has filled up, about 10 mm on dry loam, though the subsoil has not.
+- **One bucket per planting.** The bed as a whole has a bucket, and so does each planting on its own part of the bed, because lettuces beside parsnips run dry long before the parsnips do. The bed's `state` is that of its neediest planting; `plantings[]` holds them all. Ground under two plantings is split between them, so litres are never counted twice. Buckets keep the *share* of water gone, so nothing jumps when roots deepen or one crop follows another.
+- **Only what was logged is in the ground.** A planting counts from its actual sowing or planting-out date to its clearing (or last harvest). A plan nobody has carried out asks for no water. A planting with neither plan nor dates was there before the app and counts as growing.
+- In: rain (the user's gauge beats the API), watering events (1 litre on 1 m² is 1 mm, less 10% spilt from a can, 20% from a hose, 5% from drip), no rain for beds under a rain-blocking cover (§4.6) or a tunnel, greenhouse or frame drawn over them. Showers under 2 mm do not count for the roots. Watering goes on the planted part: first up to a good soak for what each planting is short of, then to the subsoil. All of it wets the top layer, so watering an empty bed gets the ground ready for sowing just as rain does. Ten cans logged one by one on a day come to the same as ten logged at once.
 - Out: reference evapotranspiration × crop coefficient by stage × stress factor × mulch factor, plus tree and hedge uptake.
-- A `SoilCheck` resets the state ("wet" to field capacity, "dry" to the stress point).
-- States from depletion relative to readily available water: Wet, Fine, Water soon, Water today. New sowings and transplants use a shallow surface bucket for their first fortnight.
-- `wateringAdvice(bedWater, forecast)` applies the hold-off rule when rain is likely.
-- `reasons[]` are structured facts (`{ kind: 'rain', mm, days }`, `{ kind: 'tree', treeId, sharePct }`) that the UI turns into sentences.
+- **`dryness`** is the one scale for charts and tone: 0 = plenty, 1 = the easy water has gone, 2 = nothing left. Past 1 it is the share of its daily drink that a crop goes without. A sprinkle on parched ground barely moves it: until the easy part holds a day's drink, `dryness` still shows how dry the rest is. Wet is below 0.25, Water today from 1. Water soon is due by tomorrow, or past 0.7 and due within five days. An empty bed is only ever Wet or Fine, with `planted: false`.
+- **Rain counts once it has fallen, or for the days ahead once it is at least 70% likely.** Less likely rain is in `series[].forecast` for display and in the advice, but not in the soil. "Now" is the end of today if no more rain falls, so a bed that will run short this afternoon says so in the morning, and a parched bed with a wet evening ahead says "Water today" with `hold-off` as the advice. Pass the `hour` at the plot: `rainByHourMm` then tells what has fallen today from what is to come. Hours since the last update are still only a forecast.
+- A `SoilCheck` resets the state: "wet" to full, "moist" to half of the easy water, "dry" to at least just past the point of needing water. Checks, waterings and rain count in the order they happened, by the hour each was logged. That lets a check in the evening overrule rain that missed the plot, and still counts the rain that falls after a check in the morning. Without hourly rain for a past day, rain is taken to have come after a "dry" check and before any other.
+- New sowings and transplants also have a surface bucket for their first fortnight (5 cm for seed, 10 cm for young plants). Tubers, sets, crowns and bare roots do not.
+- `needLitres` is one good soak: enough to fill the soil, up to 25 mm (25 litres on each square metre, a long job with cans). That always takes a bed out of "Water today". `resolveWatering(choice, water, plot.defaults)` turns a tap into the litres to store, and `cansFor` into cans.
+- `wateringAdvice(bedWater)` returns `water`, `hold-off`, `maybe-rain` or `none`, with the rain it rests on (`{ mm, from, to, probPct }`, where the chance is that of the least likely day). It waits for rain until the end of the day after tomorrow, but only as long as the plants are not too dry (1.2) on the eve of it; rain later today is soon enough for any grown crop. Young plants and covered beds never hold off. `cannotWait` says why rain on its way is no reason to wait.
+- `reasons[]` are structured facts (`{ kind: 'rain', mm, days }`, `{ kind: 'tree', treeId, sharePct }`) over the time since there was last plenty, at least a week and at most a fortnight. `sharePct` is the tree's part of all the water that went. `critical-stage` is only given for new sowings and new plants. The crop files' `criticalStages` are words with no dates, so the engine cannot tell when a later one has come.
+- `RainReading.mm` is what fell on that date up to when the reading was saved. Rain after that comes from the weather service. When a gauge was emptied after several days, the entry form stores one reading per day, shared out by `spreadGaugeTotal`.
+- `src/domain/water/fixtures/summer.txt` shows the starter plot through a recorded summer. Read it when changing the model.
 
 ### 5.4 Influences (trees, hedges, structures)
-`influencesOnBed(bed, trees, areas, structures, plot) → { extraUptakeMmPerEt0, interceptionFrac, shadeFrac, sources[] }` using the root-disc model in research 03 §3.2: root radius = factor × canopy radius, full uptake under the canopy with linear decay to the root edge, 60% of it taken from the vegetable root zone, leaf season only for deciduous trees. Hedges use a strip. Rain shadow applies within half a metre of the lee side of tall structures. Shade is a simple estimate from height, distance and bearing for the growing season and reduces evapotranspiration. The same geometry is drawn on the map as the influence zones.
+`influencesOnBed(bed, { plot, trees, areas, structures }) → { roots[], rainShadowFrac, roof, shadeByMonth }` depends only on the layout, so keep it and recompute when the layout changes. `influenceOn(influences, date)` gives one day's `{ uptakePerEt0, rainLostFrac, shadeFrac, bySource }`.
+- Root-disc model of research 03 §3.2: root radius = factor × canopy radius, full uptake under the canopy with linear decay to the root edge, 60% of it taken from the vegetable root zone, leaf season only for deciduous trees. The same formula serves hedges, with a strip in place of the ring.
+- Rain shadow applies within half a metre of the north-east (lee) side of fences, sheds, greenhouses and tunnels.
+- Shade is worked out from height, distance and bearing through the 15th of each month, weighted by how high the sun is, and cuts evapotranspiration by up to 40%. `sunDay(points, obstacles, plot, date)` gives hours of sun for the Sun layer.
+- `rootZones({ trees, areas })` is the geometry to draw as influence zones. `bedsDrawnOnBy(id, beds, around)` lists the beds a tree affects and by how much.
+- `northBearingDeg` turns north clockwise from straight up.
 
 ### 5.5 `schedule` and `spacing`
 A *choice* is `{ crop, variety?, method }`, and a `Plan` is `Planting['plan']`: each stage's window, which is the range of days on which to do that stage, or to start it. `today` and the frost dates always come in as arguments. For a covered bed, pass `frostUnderCover(frost, cover)`, which moves the frost dates by 7 days for fleece, 14 for a cloche or cold frame and 28 for a tunnel or greenhouse.

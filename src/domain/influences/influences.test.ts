@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import starter from '../../../docs/starter-plot.json';
+import type { Area, Bed, Rect, Structure, Tree } from '../types';
+import {
+  bedsDrawnOnBy,
+  influenceOn,
+  influencesOnBed,
+  leafFactor,
+  obstacles,
+  rootZones,
+  type Surroundings,
+  sunDay,
+  sunPosition,
+  uptakePerEt0,
+} from '.';
+
+const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot' };
+const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
+
+/** The worked example of research 03 §3.2: 2 m canopy, roots to 5 m. */
+const apple: Tree = {
+  ...meta,
+  id: 'apple',
+  name: 'Apple tree',
+  cropId: 'apple',
+  x: 0,
+  y: 0,
+  canopyRadiusCm: 200,
+  heightCm: 350,
+  evergreen: false,
+};
+const hedge: Area = {
+  ...meta,
+  id: 'hedge',
+  name: 'East hedge',
+  kind: 'hedge',
+  heightCm: 180,
+  z: 0,
+  shape: rect(1000, -2000, 40, 4000),
+};
+const structure = (kind: Structure['kind'], shape: Rect, heightCm?: number): Structure => ({
+  ...meta,
+  id: kind,
+  name: kind,
+  kind,
+  z: 0,
+  shape,
+  ...(heightCm ? { heightCm } : {}),
+});
+const around = (over: Partial<Surroundings> = {}): Surroundings => ({
+  plot: { northBearingDeg: 0 },
+  trees: [],
+  areas: [],
+  structures: [],
+  ...over,
+});
+const JULY = '2026-07-15';
+const JANUARY = '2026-01-15';
+
+describe('tree roots', () => {
+  it('reproduces the worked example: about 0.75 mm a day under the canopy at 4 mm of ET0', () => {
+    const under = influencesOnBed({ shape: rect(-50, -50, 100, 100) }, around({ trees: [apple] }));
+    const extra = influenceOn(under, JULY).uptakePerEt0 * 4;
+    expect(extra).toBeGreaterThan(0.75 * 0.9);
+    expect(extra).toBeLessThan(0.75 * 1.1);
+  });
+
+  it('leaves a bed six metres away alone', () => {
+    const far = influencesOnBed({ shape: rect(600, -60, 300, 120) }, around({ trees: [apple] }));
+    expect(far.roots).toEqual([]);
+    expect(influenceOn(far, JULY)).toMatchObject({ uptakePerEt0: 0, rainLostFrac: 0 });
+  });
+
+  it('fades between the canopy and the root edge', () => {
+    const [zone] = rootZones({ trees: [apple], areas: [] });
+    if (!zone) throw new Error('no zone');
+    const at = (x: number) => uptakePerEt0(zone, { x, y: 0 });
+    expect(at(0)).toBeCloseTo(at(199), 5);
+    expect(at(350)).toBeCloseTo(at(0) / 2, 5);
+    expect(at(500)).toBe(0);
+  });
+
+  it.each([
+    ['a tree', { trees: [apple], areas: [] }],
+    ['a hedge', { trees: [], areas: [{ ...hedge, shape: rect(-300, -50, 600, 100) }] }],
+  ])('takes in total what %s drinks from vegetable depth', (_, place) => {
+    const [zone] = rootZones(place);
+    if (!zone) throw new Error('no zone');
+    let litres = 0;
+    for (let x = -795; x < 800; x += 10) {
+      for (let y = -795; y < 800; y += 10) litres += uptakePerEt0(zone, { x, y }) * 0.01;
+    }
+    expect(litres / (zone.litresPerEt0 * 0.6)).toBeCloseTo(1, 1);
+  });
+
+  it('only counts while there are leaves', () => {
+    const bed = influencesOnBed({ shape: rect(-50, -50, 100, 100) }, around({ trees: [apple] }));
+    expect(influenceOn(bed, JULY).rainLostFrac).toBeCloseTo(0.15, 5);
+    expect(influenceOn(bed, JANUARY)).toMatchObject({ uptakePerEt0: 0, rainLostFrac: 0 });
+    const spring = influenceOn(bed, '2026-04-16').uptakePerEt0;
+    expect(spring).toBeGreaterThan(0);
+    expect(spring).toBeLessThan(influenceOn(bed, JULY).uptakePerEt0 * 0.6);
+  });
+
+  it('keeps an evergreen drinking all year', () => {
+    const bed = influencesOnBed(
+      { shape: rect(-50, -50, 100, 100) },
+      around({ trees: [{ ...apple, evergreen: true }] }),
+    );
+    expect(influenceOn(bed, JANUARY).uptakePerEt0).toBe(influenceOn(bed, JULY).uptakePerEt0);
+  });
+
+  it('opens and closes the leaf season gradually', () => {
+    const season = { evergreen: false, leafSeason: ['04-15', '11-05'] as const };
+    expect(leafFactor(season, '2026-04-14')).toBe(0);
+    expect(leafFactor(season, '2026-04-15')).toBe(0.5);
+    expect(leafFactor(season, '2026-06-01')).toBe(1);
+    expect(leafFactor(season, '2026-11-05')).toBe(0.5);
+    expect(leafFactor(season, '2026-11-06')).toBe(0);
+  });
+});
+
+describe('hedges', () => {
+  it('dry a strip beside them and catch rain close to them', () => {
+    const place = around({ areas: [hedge] });
+    const beside = influenceOn(influencesOnBed({ shape: rect(960, 0, 40, 300) }, place), JULY);
+    const twoMetres = influenceOn(influencesOnBed({ shape: rect(780, 0, 40, 300) }, place), JULY);
+    const far = influenceOn(influencesOnBed({ shape: rect(500, 0, 100, 300) }, place), JULY);
+    expect(beside.uptakePerEt0).toBeGreaterThan(twoMetres.uptakePerEt0);
+    expect(twoMetres.uptakePerEt0).toBeGreaterThan(0);
+    expect(far.uptakePerEt0).toBe(0);
+    expect(beside.rainLostFrac).toBeCloseTo(0.2, 5);
+    expect(twoMetres.rainLostFrac).toBe(0);
+  });
+});
+
+describe('walls and roofs', () => {
+  const shed = structure('shed', rect(0, 0, 240, 180), 220);
+
+  it('keep rain off the north-east side only', () => {
+    const place = around({ structures: [shed] });
+    const lost = (bed: Rect) => influencesOnBed({ shape: bed }, place).rainShadowFrac;
+    expect(lost(rect(245, 20, 30, 100))).toBeGreaterThan(0.3); // east side
+    expect(lost(rect(-35, 20, 30, 100))).toBe(0); // west side
+    expect(lost(rect(340, 20, 100, 100))).toBe(0); // a metre away
+  });
+
+  it('count however thin they are', () => {
+    const lost = (thick: number) =>
+      influencesOnBed(
+        { shape: rect(0, 0, 40, 300) },
+        around({
+          areas: [
+            { ...hedge, kind: 'fence', heightCm: 180, shape: rect(-3 - thick, -100, thick, 500) },
+          ],
+        }),
+      ).rainShadowFrac;
+    expect(lost(2)).toBeGreaterThan(0.3);
+    expect(lost(2)).toBeCloseTo(lost(10), 5);
+  });
+
+  it('are taken to be fence height when nobody has said', () => {
+    const { heightCm: _, ...unmeasured } = hedge;
+    const inJuly = (measured: { heightCm?: number }) =>
+      influencesOnBed(
+        { shape: rect(0, 0, 300, 100) },
+        around({
+          areas: [
+            // To the south.
+            { ...unmeasured, ...measured, kind: 'fence', shape: rect(-100, 110, 500, 5) },
+          ],
+        }),
+      ).shadeByMonth[6] ?? 0;
+    expect(inJuly({})).toBe(inJuly({ heightCm: 180 }));
+    expect(inJuly({})).toBeGreaterThan(inJuly({ heightCm: 90 }) + 0.1);
+  });
+
+  it('turn with the plot', () => {
+    // North points to the right of the map, so north-east is now below and to the right.
+    const place = around({ structures: [shed], plot: { northBearingDeg: 90 } });
+    expect(
+      influencesOnBed({ shape: rect(60, 185, 100, 30) }, place).rainShadowFrac,
+    ).toBeGreaterThan(0.3);
+    expect(influencesOnBed({ shape: rect(60, -35, 100, 30) }, place).rainShadowFrac).toBe(0);
+  });
+
+  it('a tunnel drawn over a bed is a roof', () => {
+    const place = around({ structures: [structure('polytunnel', rect(0, 0, 300, 600))] });
+    expect(influencesOnBed({ shape: rect(20, 20, 120, 300) }, place).roof).toEqual({
+      cover: 'polytunnel',
+      frac: 1,
+    });
+    const half = influencesOnBed({ shape: rect(240, 20, 120, 300) }, place).roof?.frac;
+    expect(half).toBeGreaterThan(0.4);
+    expect(half).toBeLessThan(0.6);
+    expect(influencesOnBed({ shape: rect(400, 20, 120, 300) }, place).roof).toBeNull();
+  });
+});
+
+describe('sun', () => {
+  it('is where an almanac puts it', () => {
+    const noon = sunPosition(53, '2026-06-21', 12);
+    expect(noon.azimuthDeg).toBeCloseTo(180, 0);
+    expect(noon.altitudeDeg).toBeCloseTo(90 - 53 + 23.4, 0);
+    expect(sunPosition(53, '2026-12-21', 12).altitudeDeg).toBeCloseTo(90 - 53 - 23.4, 0);
+    const morning = sunPosition(53, '2026-03-20', 6.5);
+    expect(morning.azimuthDeg).toBeGreaterThan(90);
+    expect(morning.azimuthDeg).toBeLessThan(110);
+  });
+
+  it('gives midsummer about seventeen hours and midwinter under eight', () => {
+    const day = (date: string) => sunDay([{ x: 0, y: 0 }], [], around().plot, date, 0.25);
+    expect(day('2026-06-21').daylightHours).toBeCloseTo(16.75, 0);
+    expect(day('2026-12-21').daylightHours).toBeCloseTo(7.5, 0);
+    expect(day('2026-06-21')).toMatchObject({ shadeFrac: 0 });
+  });
+
+  it('a hedge to the south shades more than one to the north, and most in winter', () => {
+    const shade = (hedgeY: number, date: string) =>
+      sunDay(
+        [{ x: 0, y: 0 }],
+        obstacles(
+          around({ areas: [{ ...hedge, evergreen: true, shape: rect(-1000, hedgeY, 2000, 40) }] }),
+        ),
+        around().plot,
+        date,
+      ).shadeFrac;
+    expect(shade(60, JULY)).toBeGreaterThan(shade(-100, JULY));
+    expect(shade(60, JANUARY)).toBeGreaterThan(shade(60, JULY));
+    expect(shade(60, JANUARY)).toBeGreaterThan(0.8);
+    expect(shade(-100, JANUARY)).toBeLessThan(0.05);
+  });
+
+  it('low sun passes under a tree and glass lets most of it through', () => {
+    const at = (things: Partial<Surroundings>, x: number) =>
+      sunDay([{ x, y: 0 }], obstacles(around(things)), around().plot, JULY).shadeFrac;
+    const underTree = at({ trees: [apple] }, 0);
+    expect(underTree).toBeGreaterThan(0.5);
+    expect(underTree).toBeLessThan(0.8);
+    expect(
+      at({ structures: [structure('greenhouse', rect(-100, -100, 200, 200))] }, 0),
+    ).toBeCloseTo(0.2, 1);
+  });
+});
+
+describe('the starter plot', () => {
+  const beds = starter.beds.map(
+    (b, i): Bed => ({
+      ...meta,
+      id: b.name,
+      use: 'annual',
+      z: i,
+      soil: 'loam',
+      soilDepthCm: null,
+      raised: false,
+      cover: 'open',
+      mulch: 'none',
+      exposure: 'normal',
+      slope: false,
+      ...(b as Pick<Bed, 'name' | 'shape'>),
+    }),
+  );
+  const trees = starter.trees.map(
+    (t, i): Tree => ({ ...meta, evergreen: false, ...t, id: `t${i}` }),
+  );
+
+  it('has the apple drawing on the beds nearest to it', () => {
+    const drawn = bedsDrawnOnBy('t0', beds, around({ trees }));
+    expect(drawn[0]?.bedId).toBe('Fruit bed');
+    expect(drawn.map((d) => d.bedId)).toContain('Bed 1');
+    expect(drawn.map((d) => d.bedId)).not.toContain('Bed 9');
+    expect(bedsDrawnOnBy('gone', beds, around({ trees }))).toEqual([]);
+  });
+});
