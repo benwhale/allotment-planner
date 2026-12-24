@@ -42,6 +42,10 @@ describe('describeReason', () => {
         { kind: 'watered', litres: 0.4, date: '2027-05-13' },
         'Watered on Thu 13 May, about 0.4 litres',
       ],
+      [
+        { kind: 'watered', litres: 0.04, date: '2027-05-13' },
+        'Watered on Thu 13 May, less than a litre',
+      ],
     ],
     'forecast-rain': [
       [
@@ -108,6 +112,7 @@ describe('describeReason', () => {
       [{ kind: 'soil-temp', c: 8.3, needC: 12 }, 'Soil is 8 °C and needs to be at least 12 °C'],
       [{ kind: 'soil-temp', c: 6.6, needC: 7 }, 'Soil is 6.6 °C and needs to be at least 7 °C'],
       [{ kind: 'soil-temp', c: 6.98, needC: 7 }, 'Soil is 6.9 °C and needs to be at least 7 °C'],
+      [{ kind: 'soil-temp', c: 7.2, needC: 7.4 }, 'Soil is 7.2 °C and needs to be at least 7.4 °C'],
       [{ kind: 'soil-temp', c: 9, needC: 7 }, 'Soil is warm enough at 9 °C'],
     ],
     'frost-risk': [

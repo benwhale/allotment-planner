@@ -104,6 +104,8 @@ export function readBackup(text: string, steps: readonly Migration[] = migration
     });
     counts[table] = rows[table]?.filter((r) => r.deletedAt === null).length ?? 0;
   }
+  // Replacing everything with nothing helps nobody.
+  if (!counts.plots) throw new ImportError('damaged', 'no plot');
   return { exportedAt: backup.exportedAt, rows, counts };
 }
 

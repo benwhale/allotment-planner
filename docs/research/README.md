@@ -13,13 +13,12 @@ Five research passes were run on 23 Dec 2026. Each file ends with "Implications 
 ## Where the decisions differ from a research file
 
 - **Storage in week one.** Research 04 recommends a server as the source of truth because of Safari storage eviction. Until the owner can self-host, the app is local-first with export, an install coach and backup nudges; the sync server follows in Release 3 (architecture §7 and §8).
-- **Icons and fonts.** Research 04 suggests Phosphor and Inter; we use Lucide and Figtree with Fraunces, which research 05 smoke-tested in the stack.
+- **Look, icons and fonts.** Research 04 recommended the first "Living Plot" look: parchment and ink, Fraunces with Inter or Figtree, and Phosphor icons. The first design took Fraunces with Figtree, and Lucide, which research 05 had smoke-tested in the stack. [Research 13](13-visual-identity.md) found that look to be Claude's documented default and unfit for sunlight, and replaced it: flat inks on white, Besley with Fira Sans, names on plates, and our own icons for the app's actions. The decision is 02 §5.
 - **Event sourcing.** Research 03 suggests replaying events for state; research 05 warns against full event sourcing. We store plain records plus append-only fact tables and compute derived state with pure functions.
 
 ## Known gaps to close during the build
 
-- Live Open-Meteo forecast and archive calls were blocked by a shared-IP quota during research; package D2 must verify the request URLs first.
-- Frost statistics were verified on NASA POWER data for a Midlands location, not on Open-Meteo for the owner's location; the app computes them for the real location at first run.
+- Frost statistics were verified on NASA POWER and Open-Meteo data for a Midlands location, not for the owner's; the app computes them for the real location at first run. (Package D2 checked the live Open-Meteo requests, which a shared quota had blocked during the research.)
 - Reddit and the main UK allotment forums could not be fetched; forum pain points are at search-snippet level.
 - Crop values marked ‡ and parameters marked ⚠️ in the research are from general knowledge and need a source or an "unreviewed" flag (package C1).
 - SVG pan and zoom smoothness on a real iPhone is unproven; package P1 includes an on-device check.

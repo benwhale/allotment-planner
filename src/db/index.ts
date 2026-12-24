@@ -8,6 +8,7 @@ export const repo = createRepo(db, {
   locationInMemoryOnly: isDemoHost(globalThis.location?.hostname ?? ''),
 });
 
+export { useCatalogue } from './catalogue';
 export * from './export';
 export * from './hooks';
 export type { NewRecord, RecordPatch, Repo, TransactionResult, Tx, UndoResult } from './repo';

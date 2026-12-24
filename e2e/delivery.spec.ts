@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { showExamples } from './helpers';
 
 const workerCount = (page: Page) =>
   page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
@@ -11,13 +12,29 @@ test('opens under a sub-path with every asset resolving', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('16px "Figtree Variable"'))).toBe(true);
+  // `fonts.check` is true for a family that nobody declared, so look at the faces that loaded.
+  const loaded = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((face) => face.status === 'loaded')
+      .map((face) => face.family.replaceAll('"', '')),
+  );
+  expect(loaded).toContain('Fira Sans');
+  expect(loaded).toContain('Besley Variable');
   expect(failed).toEqual([]);
 });
 
-test('keeps the design concept page reachable', async ({ page }) => {
+test('keeps the design concept page reachable, and it loads nothing from elsewhere', async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(r.url()));
   await page.goto('./design/concept.html');
   await expect(page).toHaveTitle(/design concept/);
+  await page.evaluate(() => document.fonts.ready);
+  const { origin } = new URL(page.url());
+  expect(requested.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual(
+    [],
+  );
 });
 
 test('manifest and icons load', async ({ page, request }) => {
@@ -55,6 +72,17 @@ test('production build registers a worker that works offline and leaves previews
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-build', 'production');
   }
+});
+
+test('a preview cannot change the real app', async ({ page }) => {
+  await page.goto('./pr-preview/pr-0/#/dev/gallery');
+  await showExamples(page);
+  await page.goto('./pr-preview/pr-0/#/today');
+  await expect(page.getByText('Example card')).toBeVisible();
+  await page.goto('./#/today');
+  await expect(page.locator('html')).toHaveAttribute('data-build', 'production');
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByText('Example card')).toHaveCount(0);
 });
 
 test('preview build registers no service worker', async ({ page }) => {

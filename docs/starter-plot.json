@@ -1,5 +1,5 @@
 {
-  "$comment": "Starter layout read from the owner's screenshot of their previous planner. Units are integer centimetres, origin top-left, x right, y down. Everything here is approximate and must stay editable. No site name or location belongs in this file.",
+  "$comment": "Starter layout read from the owner's screenshot of their previous planner. Units are integer centimetres, origin top-left, x right, y down. Everything here is approximate and must stay editable. Planting dates (startedAround) are guesses at the usual time for each crop. No site name or location belongs in this file.",
   "plot": {
     "name": "My plot",
     "widthCm": 1520,
@@ -36,10 +36,10 @@
     { "kind": "stump", "name": "Tree stump", "shape": { "type": "circle", "cx": 1400, "cy": 100, "r": 30 }, "needsConfirm": true }
   ],
   "plantings": [
-    { "bed": "Bed 1", "cropId": "parsnip", "variety": "Gladiator", "status": "growing", "layout": "rows" },
-    { "bed": "Bed 8", "cropId": "leek", "variety": "Musselburgh", "status": "growing", "layout": "rows" },
-    { "bed": "Bed 6", "cropId": "purple-sprouting-broccoli", "variety": "Claret", "status": "growing", "layout": "rows" },
-    { "bed": "Rhubarb bed", "cropId": "rhubarb", "status": "growing", "layout": "block" },
-    { "bed": "Strawberry bed", "cropId": "strawberry", "status": "growing", "layout": "rows" }
+    { "bed": "Bed 1", "cropId": "parsnip", "variety": "Gladiator", "status": "growing", "layout": "rows", "startedAround": "04-15" },
+    { "bed": "Bed 8", "cropId": "leek", "variety": "Musselburgh", "status": "growing", "layout": "rows", "startedAround": "06-25" },
+    { "bed": "Bed 6", "cropId": "purple-sprouting-broccoli", "variety": "Claret", "status": "growing", "layout": "rows", "startedAround": "06-25" },
+    { "bed": "Rhubarb bed", "cropId": "rhubarb", "status": "growing", "layout": "block", "startedAround": "11-15", "seasonsAgo": 3 },
+    { "bed": "Strawberry bed", "cropId": "strawberry", "status": "growing", "layout": "rows", "startedAround": "08-20", "seasonsAgo": 2 }
   ]
 }

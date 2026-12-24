@@ -1,35 +1,58 @@
 /*
- * Design tokens: the single home of colour, type, radius and motion values (docs/02-design.md §5.1).
+ * Design tokens: the single home of colour, weight, stroke and shadow values (docs/02-design.md §5.1).
  * This file is part of the shared contract: change it only in its own small PR.
  * Every theme defines the same names. tokens.test.ts checks completeness and contrast.
+ *
+ * The look is print, not glass: flat opaque inks on white, one ink for words, ruled lines
+ * in place of cards, and no soft shadows. Read the seven rules in §5 before adding a value here.
  */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  --parchment: #f6f1e7;
-  --surface: #fffdf8;
-  --ink: #1f2a22;
-  --ink-muted: #5a6b5e;
-  --leaf: #2f6b3c;
-  --leaf-soft: #ddebd9;
+  /* Paper and ink. `parchment` is the old name of `ground` and goes when nothing uses it. */
+  --ground: #ffffff;
+  --parchment: #ffffff;
+  --surface: #ffffff;
+  --wash: #eef1ec;
+  --ink: #0e1a14;
+  --ink-muted: #3b4a41;
+
+  /* Green is "do this". */
+  --leaf: #1f5a3a;
+  --leaf-soft: #dcebe0;
   --on-leaf: #ffffff;
-  --water: #1f6fa8;
-  --water-soft: #d6e8f5;
-  --water-deep: #0b3c5d;
+
+  /* Blue is water. */
+  --water: #1259b5;
+  --water-soft: #dbe7f8;
+  --water-deep: #0a2e63;
   --on-water: #ffffff;
-  --amber: #9a4b00;
-  --amber-soft: #fbe9cf;
-  --alert: #b3261e;
-  --alert-soft: #f9dedc;
+
+  /* Yellow is "soon". `caution` is the solid fill; `amber` is the same warning as text. */
+  --caution: #f2a100;
+  --on-caution: #0e1a14;
+  --amber: #7a4400;
+  --amber-soft: #fdebc8;
+
+  /* Red is "today" and "problem". */
+  --alert: #c0221a;
+  --alert-soft: #fbe0dd;
   --on-alert: #ffffff;
-  --line: #e3dccb;
-  --control-line: #7b8a7e;
-  --scrim: rgb(31 42 34 / 0.4);
-  --shadow-card: 0 1px 2px rgb(31 42 34 / 0.06), 0 4px 16px rgb(31 42 34 / 0.05);
-  --shadow-sheet: 0 -6px 24px rgb(31 42 34 / 0.12);
-  --stroke: 1px;
+
+  /* Lines. `rule` and `control-line` are ink; `line` only divides rows that spacing already separates. */
+  --rule: #0e1a14;
+  --control-line: #0e1a14;
+  --line: #8a958e;
+  --stroke: 2px;
+
+  /* The weight of running text. Bright sun sets it heavier. */
+  --weight-text: 400;
+
+  --scrim: rgb(14 26 20 / 0.55);
+  --shadow-card: none;
+  --shadow-sheet: 0 -3px 0 #0e1a14;
 
   --map-soil: #6b4a33;
   --map-soil-wet: #4a3223;
@@ -44,14 +67,21 @@
   --map-hedge: #3e6b3a;
   --map-canopy: #5e9a55;
   --map-shadow: rgb(31 20 10 / 0.28);
-  --map-label: #ffffff;
-  --map-label-halo: rgb(31 20 10 / 0.6);
-  --map-selection: #ffffff;
+  /* Names on the map sit on a plate, never on soil or grass. The key line edges built things.
+     `plate-water` is the blue of a drop or a root-zone ring drawn on the plate colour.
+     `selection` is the line round what is chosen, drawn over a casing in the plate colour. */
+  --map-key: #0e1a14;
+  --map-plate: #ffffff;
+  --map-plate-ink: #0e1a14;
+  --map-plate-water: #1259b5;
+  --map-label: #0e1a14;
+  --map-label-halo: #ffffff;
+  --map-selection: #0e1a14;
 
-  --moist-wet: #0b3c5d;
+  --moist-wet: #0a2e63;
   --moist-fine: #3f86bb;
-  --moist-soon: #d08a2e;
-  --moist-today: #b3261e;
+  --moist-soon: #f2a100;
+  --moist-today: #c0221a;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
@@ -68,28 +98,41 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --parchment: #121a15;
-  --surface: #1b2620;
-  --ink: #e8efe6;
-  --ink-muted: #a6b5a8;
-  --leaf: #7fcb8b;
-  --leaf-soft: #25402c;
-  --on-leaf: #0f1a12;
-  --water: #6db7e8;
-  --water-soft: #17354a;
-  --water-deep: #c2e2f8;
-  --on-water: #0a1a26;
-  --amber: #f0b354;
-  --amber-soft: #42300f;
-  --alert: #ff8a80;
-  --alert-soft: #4a201d;
-  --on-alert: #2a0a08;
-  --line: #2f3d34;
-  --control-line: #7d8f81;
-  --scrim: rgb(0 0 0 / 0.6);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-sheet: 0 -6px 24px rgb(0 0 0 / 0.5);
-  --stroke: 1px;
+  --ground: #0f1512;
+  --parchment: #0f1512;
+  --surface: #0f1512;
+  --wash: #1a2420;
+  --ink: #eef3ee;
+  --ink-muted: #bcc9c0;
+
+  --leaf: #8fd9a8;
+  --leaf-soft: #1d3a2a;
+  --on-leaf: #07140d;
+
+  --water: #8fbcff;
+  --water-soft: #14294a;
+  --water-deep: #cfe2ff;
+  --on-water: #061a3a;
+
+  --caution: #ffc24a;
+  --on-caution: #1a1200;
+  --amber: #ffc24a;
+  --amber-soft: #3d2c08;
+
+  --alert: #ff8f80;
+  --alert-soft: #4a1d19;
+  --on-alert: #2a0906;
+
+  --rule: #eef3ee;
+  --control-line: #eef3ee;
+  --line: #66756c;
+  --stroke: 2px;
+
+  --weight-text: 400;
+
+  --scrim: rgb(0 0 0 / 0.65);
+  --shadow-card: none;
+  --shadow-sheet: 0 -3px 0 #eef3ee;
 
   --map-soil: #553b29;
   --map-soil-wet: #38261a;
@@ -104,13 +147,17 @@
   --map-hedge: #2a4a29;
   --map-canopy: #47783f;
   --map-shadow: rgb(0 0 0 / 0.4);
-  --map-label: #ffffff;
-  --map-label-halo: rgb(0 0 0 / 0.7);
-  --map-selection: #ffffff;
+  --map-key: #0b0f0d;
+  --map-plate: #eef3ee;
+  --map-plate-ink: #0f1512;
+  --map-plate-water: #1b4f96;
+  --map-label: #0f1512;
+  --map-label-halo: #eef3ee;
+  --map-selection: #0b0f0d;
 
-  --moist-wet: #1b5f8f;
+  --moist-wet: #1b4f96;
   --moist-fine: #5fa8dc;
-  --moist-soon: #e0a048;
+  --moist-soon: #ffc24a;
   --moist-today: #f0665c;
 
   --rot-brassica: #0072b2;
@@ -125,32 +172,45 @@
   --rot-green-manure: #8fb046;
 }
 
-/* Bright sun: pure white, near-black text, heavier strokes, 7:1 text contrast. */
+/* Bright sun: black on white, heavier text and strokes, 7:1 for every text pair. */
 [data-theme="sun"] {
   color-scheme: light;
 
+  --ground: #ffffff;
   --parchment: #ffffff;
   --surface: #ffffff;
-  --ink: #0a0f0b;
-  --ink-muted: #38443b;
-  --leaf: #174d24;
-  --leaf-soft: #d3ebcf;
+  --wash: #e6ebe4;
+  --ink: #000000;
+  --ink-muted: #1c2420;
+
+  --leaf: #0f3d26;
+  --leaf-soft: #d3ebd9;
   --on-leaf: #ffffff;
-  --water: #0b4a78;
-  --water-soft: #cfe6f7;
-  --water-deep: #06283f;
+
+  --water: #0a3f8a;
+  --water-soft: #d3e2f8;
+  --water-deep: #06224d;
   --on-water: #ffffff;
-  --amber: #6b3300;
-  --amber-soft: #ffe6bf;
-  --alert: #8a120c;
-  --alert-soft: #ffe0dd;
+
+  --caution: #ffb300;
+  --on-caution: #000000;
+  --amber: #5c3300;
+  --amber-soft: #ffe6b3;
+
+  --alert: #8f1510;
+  --alert-soft: #ffdcd8;
   --on-alert: #ffffff;
-  --line: #6b756d;
-  --control-line: #2b352e;
-  --scrim: rgb(0 0 0 / 0.5);
+
+  --rule: #000000;
+  --control-line: #000000;
+  --line: #4c5650;
+  --stroke: 3px;
+
+  --weight-text: 500;
+
+  --scrim: rgb(0 0 0 / 0.6);
   --shadow-card: none;
-  --shadow-sheet: 0 -2px 0 rgb(10 15 11 / 1);
-  --stroke: 2px;
+  --shadow-sheet: 0 -4px 0 #000000;
 
   --map-soil: #5c3d28;
   --map-soil-wet: #38241a;
@@ -165,13 +225,17 @@
   --map-hedge: #2a5526;
   --map-canopy: #4a8a40;
   --map-shadow: rgb(0 0 0 / 0.35);
-  --map-label: #ffffff;
-  --map-label-halo: rgb(0 0 0 / 0.85);
-  --map-selection: #ffffff;
+  --map-key: #000000;
+  --map-plate: #ffffff;
+  --map-plate-ink: #000000;
+  --map-plate-water: #0a3f8a;
+  --map-label: #000000;
+  --map-label-halo: #ffffff;
+  --map-selection: #000000;
 
-  --moist-wet: #06283f;
+  --moist-wet: #06224d;
   --moist-fine: #1f6fa8;
-  --moist-soon: #c06a00;
+  --moist-soon: #ffb300;
   --moist-today: #a01208;
 
   --rot-brassica: #0072b2;

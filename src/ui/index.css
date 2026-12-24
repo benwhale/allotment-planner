@@ -9,8 +9,10 @@
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
+  --color-ground: var(--ground);
   --color-parchment: var(--parchment);
   --color-surface: var(--surface);
+  --color-wash: var(--wash);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-leaf: var(--leaf);
@@ -20,11 +22,14 @@
   --color-water-soft: var(--water-soft);
   --color-water-deep: var(--water-deep);
   --color-on-water: var(--on-water);
+  --color-caution: var(--caution);
+  --color-on-caution: var(--on-caution);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
   --color-alert: var(--alert);
   --color-alert-soft: var(--alert-soft);
   --color-on-alert: var(--on-alert);
+  --color-rule: var(--rule);
   --color-line: var(--line);
   --color-control-line: var(--control-line);
   --color-scrim: var(--scrim);
@@ -34,30 +39,32 @@
   --color-moist-today: var(--moist-today);
 
   --font-*: initial;
-  --font-display: "Fraunces Variable", Georgia, serif;
-  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Besley Variable", Rockwell, Georgia, serif;
+  --font-sans: "Fira Sans", system-ui, sans-serif;
+  /* Fira Sans has no 600 and Besley is drawn at 700, so "semibold" is the bold of both faces. */
+  --font-weight-semibold: 700;
 
   --text-*: initial;
-  --text-label: 0.8125rem;
+  --text-label: 0.875rem;
   --text-label--line-height: 1.125rem;
-  --text-small: 0.875rem;
-  --text-small--line-height: 1.25rem;
-  --text-body: 1rem;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.3125rem;
+  --text-body: 1.0625rem;
   --text-body--line-height: 1.5rem;
-  --text-lead: 1.125rem;
+  --text-lead: 1.25rem;
   --text-lead--line-height: 1.625rem;
-  --text-heading: 1.375rem;
-  --text-heading--line-height: 1.75rem;
-  --text-title: 1.75rem;
-  --text-title--line-height: 2.125rem;
-  --text-numeral: 2.25rem;
-  --text-numeral--line-height: 2.5rem;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.875rem;
+  --text-title: 1.875rem;
+  --text-title--line-height: 2.25rem;
+  --text-numeral: 2.5rem;
+  --text-numeral--line-height: 2.75rem;
 
   --radius-*: initial;
-  --radius-tag: 8px;
-  --radius-control: 12px;
-  --radius-card: 16px;
-  --radius-sheet: 20px;
+  --radius-tag: 3px;
+  --radius-control: 6px;
+  --radius-card: 6px;
+  --radius-sheet: 0px;
   --radius-full: 9999px;
 
   --shadow-*: initial;
@@ -67,11 +74,37 @@
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/*
+ * Room that the shell takes at the edges. Screens pad with --chrome-bottom; toasts sit above it.
+ * The sheet sets --sheet-lift while it is open.
+ */
+:root {
+  --tab-bar: calc(4rem + env(safe-area-inset-bottom));
+  --chrome-bottom: var(--tab-bar);
+  --sheet-lift: 0px;
+  --panel-width: 24rem;
+}
+
+:root:has([data-tabs="hidden"]) {
+  --chrome-bottom: env(safe-area-inset-bottom);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --chrome-bottom: 0px;
+  }
+
+  /* The map gives way to the panel beside it. */
+  :root[data-panel] [data-tabs] {
+    padding-right: var(--panel-width);
+  }
+}
+
 @layer base {
   html {
-    background: var(--parchment);
+    background: var(--ground);
     color: var(--ink);
-    font-family: "Figtree Variable", system-ui, sans-serif;
+    font-family: "Fira Sans", system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
@@ -79,18 +112,25 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    font-size: 1rem;
-    line-height: 1.5;
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    font-weight: var(--weight-text);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
     overscroll-behavior-y: none;
   }
 
+  /*
+   * Besley draws its bold tabular zero at the wrong weight, so display type always uses the
+   * font's own proportional figures. Text keeps tabular figures so that columns line up.
+   */
   h1,
   h2,
-  h3 {
-    font-family: "Fraunces Variable", Georgia, serif;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+  h3,
+  .font-display {
+    font-family: "Besley Variable", Rockwell, Georgia, serif;
+    font-weight: 700;
+    font-variant-numeric: normal;
   }
 
   button {
@@ -102,13 +142,22 @@
     outline-offset: 2px;
   }
 
+  /* The in-app Calm switch does the same as the system setting below. */
+  [data-calm] *,
+  [data-calm] ::before,
+  [data-calm] ::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      animation-duration: 0.01ms !important;
+      animation-duration: 0s !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
     }
   }
 }

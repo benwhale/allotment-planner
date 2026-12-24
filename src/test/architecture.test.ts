@@ -51,7 +51,9 @@ describe('architecture', () => {
   });
 
   it('domain never reads the clock or the page', () => {
-    const impure = /Date\.now\(|new Date\(\)|\bwindow\.|\bdocument\.|\blocalStorage\b|Math\.random/;
+    // `task.window.from` is a date range from the contract, not the browser's window.
+    const impure =
+      /Date\.now\(|new Date\(\)|(?<!\.)\bwindow\.|\bdocument\.|\blocalStorage\b|Math\.random/;
     const bad = files.filter((f) => f.path.startsWith('domain/') && impure.test(f.text));
     expect(bad.map((f) => f.path)).toEqual([]);
   });
@@ -66,9 +68,14 @@ describe('architecture', () => {
     ).toEqual([]);
   });
 
-  it('shared layers never import features', () => {
+  it('features use only the public part of the shell', () => {
+    const open = ['app/shell', 'app/extensions'];
+    expect(offenders('features/', (i) => i.startsWith('app/') && !open.includes(i))).toEqual([]);
+  });
+
+  it('shared layers never import features or the shell', () => {
     for (const layer of ['domain/', 'data/', 'db/', 'services/', 'art/', 'ui/', 'map/']) {
-      expect(offenders(layer, (i) => i.startsWith('features/'))).toEqual([]);
+      expect(offenders(layer, (i) => /^(features|app)\//.test(i))).toEqual([]);
     }
   });
 

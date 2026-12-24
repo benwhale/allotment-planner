@@ -6,6 +6,7 @@ How the work is cut so that independent threads can build in parallel, review ea
 
 ```
 Wave 0   F0 Foundations (three PRs: scaffold, contract, shell and kit)
+         K1 Kit in print (after F0's shell and kit, alongside wave 1)
 
 Wave 1   (parallel; start when F0's contract PR has merged)
          M1 Map core      A1 Plant art      C1 Crop data     D2 Weather + frost
@@ -36,7 +37,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. `npm run check` (Biome, `tsc`, Vitest) and `npm run e2e` must pass locally and in CI.
-4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in light and dark for anything visible, and the preview link.
+4. The PR description states: which requirement ids (R1 to R24) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -44,7 +45,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 The owner asked for independent agents to review and merge autonomously.
 
 1. The author never reviews or merges their own PR. A **separate reviewer agent with fresh context** (it gets the PR diff, these docs and the acceptance criteria, not the author's reasoning) reviews each PR.
-2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the five questions in 02 §7 for anything visible; no personal data (site name, coordinates) committed.
+2. The reviewer checks, in order: CI is green; the acceptance criteria are met by evidence (tests, screenshots, trying the preview build in a phone-sized browser), not by the author's say-so; correctness bugs; the rules in `CLAUDE.md`; the questions in 02 §7 for anything visible, with its note on the kit; no personal data (site name, coordinates) committed.
 3. **Mechanics.** All threads act through the owner's one GitHub identity, so GitHub's own "approve" cannot be used and `main` must not require approving reviews. Instead:
    - When a PR is ready, the authoring thread starts a fresh reviewer agent and gives it only the PR number, the repository and this section. It does not pass its own summary or reasoning. (The coordinator may run a standing review thread instead; the rule is only that the reviewer is not the author and starts without the author's context.)
    - The reviewer records its verdict as a PR comment whose first line is `Independent review: APPROVED at <head sha>` or `Independent review: CHANGES REQUESTED at <head sha>`, followed by findings.
@@ -59,7 +60,7 @@ The owner asked for independent agents to review and merge autonomously.
 
 - Acceptance criteria met and demonstrated.
 - Unit tests for all domain logic; one Playwright path per user-facing flow, on both phone projects.
-- Works offline after first load. Works at 390 px wide, one-handed. Light and dark themes.
+- Works offline after first load. Works at 390 px wide, one-handed. Light, dark and Bright sun themes.
 - Empty, loading and error states exist and say something useful.
 - No new lint or type errors; no `any` without a comment explaining why.
 
@@ -89,6 +90,23 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 - A stub feature can add a route, a Today card and a bed-sheet section without touching files outside its folder.
 - `CLAUDE.md` commands all work.
 
+### K1. Kit in print (as soon as this design has merged; one thread, the one that owns the look)
+
+**Goal:** the kit draws the look in 02 §5, so that a screen built from it has the look without its author choosing it. Delivers R19 and R20 for everything that is not the map.
+
+**Owns:** how `src/ui/` and `src/app/TabBar.tsx` are drawn. **Needs:** F0 PR 3 and the design in 02 §5, both merged. Component names and props stay as F0 made them, so that no screen has to change to take the new look. A prop is added only where the vocabulary needs one.
+
+**Scope:** each component redrawn as its entry in 02 §5.3. `Button` and `IconButton` as blocks. `SegmentedControl`, and a `Chip` that picks, as the choice strip. `Tag`, and a `Chip` that states a fact, as labels. `StateBadge` with `DropletGauge` as the stamp. `Card`, `List` and `ListRow` as a ruled section of rows. `Section`, `BottomSheet`, `Dialog`, `Toaster`, the fields, `EmptyState` and the tab bar as 02 §5.3 describes them. The app's own icons (water, plant, log, condition, the four tabs, frost, the drop that empties) drawn properly in `src/ui/icons/`. `--parchment` and the four soft tints leave `tokens.css` in a contract PR of their own once nothing uses them. On the map, names move from haloed text to plates with the state square (02 §5.2): that work belongs to P1, and K1 supplies the stamp's square as a drawing that the map can share.
+
+**Acceptance**
+- The gallery at 390 px in the light, dark and Bright sun themes, attached as screenshots and checked by the reviewer against 02 §5.5 line by line.
+- A greyscale screenshot of the gallery in which every stamp can be told from every block, and every chosen item from the ones not chosen.
+- No component in `src/ui/` uses `rounded-full` for anything that is not round, a soft tint as the only sign of a state, or a shadow.
+- A test over `src/features/` and `src/app/` that fails on emoji, raw colour values, capital-letter and letter-spacing utilities, and `rounded-full`.
+- Every screen already on `main` passes its Playwright tests unchanged, with its screenshots attached before and after.
+
+**Until K1 merges**, screens are built from the kit as it stands, and a reviewer judges a screen on what it draws for itself (02 §7). A pill-shaped `Chip`, a tinted `StateBadge` or a rounded `Card` that comes straight from the kit is K1's to fix, in one place. A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is a finding.
+
 ---
 
 ### M1. Map core (wave 1, on the critical path: give it its own thread)
@@ -97,7 +115,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/map/`. **Needs:** F0 PR 2 to start, F0 PR 3 to merge.
 
-**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
+**Scope:** 03 §6. `<PlotMap>`, the map store, the camera as a pure pointer-event reducer (pan, pinch, double-tap, wheel, buttons, fit), `buildScene` for ground, areas, beds, trees, structures and plantings (flat colours and crop swatches are enough here), labels with collision rules, selection and hit-testing, the `mapSources`, `mapLayers` and `mapTools` plumbing with one trivial example of each, focusable beds with spoken labels, and the stress scene (60 beds, 400 glyphs) at `#/dev/stress`.
 
 **Acceptance**
 - The starter plot renders to scale. Tapping a bed selects it and reports the selection through the store.
@@ -113,10 +131,12 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/features/plot/` (the Plot tab screen, layer chips, zoom buttons, the "list of beds" alternative) and the scene styling in `src/map/` in agreement with M1's owner. **Needs:** M1, A1.
 
-**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and droplet badge (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+**Scope:** textures, timber edges, shadows, tree canopies by season, hedge, moisture tone and the state square on each bed's plate (fed by a stub until D3 lands), level of detail, influence-zone drawing, opening the sheet on selection and keeping the selection visible above it.
+
+**From the print design (02 §5.2).** The map core draws names as haloed text from 13 px, a solid selection line, flat crop swatches, and a pale wash over the plot under a layer. P1 brings each to §5.2: names at `text-label` on plates with the state square, fitted by the rule there; the selection as a dashed string line with pegs; drills below the glyph threshold; layers that leave crops out with nothing faded; and the north point and scale bar on plates.
 
 **Acceptance**
-- A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (soil texture, timber edge, shadow, canopies, hedge texture, glyphs at true spacing, droplet badges, compass, scale).
+- A screenshot of the starter plot at 390 px wide is attached beside `design/concept.html`; it has the same elements (printed soil marks, timber edges with their key line, flat shadows, see-through canopies with trunk dots, hedge marks, glyphs at true spacing and drills below that, names on plates with state squares, a north point and a scale bar). It is attached in the three themes and once in greyscale, in which every bed's state can still be told.
 - The M1 frame-time test still passes with textures and glyphs on.
 - A test asserts no label's box intersects another bed.
 
@@ -162,9 +182,9 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** local weather, cached offline, and computed frost dates. Delivers R4, R18, part of R17.
 
-**Owns:** `src/services/weather/`, `src/domain/frost/`, a weather section in `src/features/settings/` via extension. **Needs:** F0.
+**Owns:** `src/services/weather/`, `src/domain/frost/`, `src/domain/weather/`, and `src/features/weather/` with the weather and frost section of Settings, plugged in as an extension. **Needs:** F0.
 
-**Scope:** 03 §5.2 in full. Verify the live forecast and archive request URLs against the Open-Meteo docs (the research could not call them because of a shared-IP quota) and record the working URLs in the code comments. Tests run against recorded fixtures, never the live API. Rain-gauge entry writes `RainReading`. Settings shows the frost dates with their range, the microclimate nudge and manual override. A small hook `useWeather()` exposes days, status and "updated N hours ago".
+**Scope:** 03 §5.2 in full. The live forecast and archive requests are verified, and their URLs are in `src/services/weather/open-meteo.ts`. Tests run against recorded fixtures, never the live API. Rain-gauge entry writes `RainReading`. Settings shows the frost dates with their range, the microclimate nudge and manual override. A small hook `useWeather()` exposes days, status and "updated N hours ago".
 
 **Acceptance**
 - With a location set, 92 past days and 16 forecast days are stored; with the network off the app still works from cache and says how old the data is.
@@ -239,7 +259,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** add and manage what grows where. Delivers R7, R8, R9, R11, R16, R17 in the UI.
 
-**Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region). **Needs:** D4, C1 (first PR), M1.
+**Owns:** `src/features/plantings/` (the "Growing now and next" sheet section, the "Plant" sheet action, a `mapTools` item for drawing a region, a `mapSources` item that says what grows where). **Needs:** D4, C1 (first PR), M1.
 
 **Scope:** 02 §4.2: crop picker, summary card with editable variety, method, region (drag a rectangle inside the bed, or fill free space), rows or block, count, dated chain; repeat sowings; status stepping with "done today"; move, resize, split and clear a planting; plantings drawn on the map at true spacing with growth stage by date; unplaced plantings (pots at home); rotation and condition warnings shown at the moment of choice (from D5 when merged).
 
@@ -254,7 +274,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Goal:** the bed's operating panel. Delivers R2, R3, R5 in the UI.
 
-**Owns:** `src/features/bed/` (sheet peek content; Water, Condition, Rotation and Bed settings sections; the "Watered" and "Condition" sheet actions; the tree sheet's size and influence section). **Needs:** D3, D5, D2, M1. It does not need U1: "Plant" and the growing list arrive through extension points.
+**Owns:** `src/features/bed/` (sheet peek content; Water, Condition, Rotation and Bed settings sections; the "Watered" and "Condition" sheet actions; the tree sheet's size and influence section; a `mapSources` item for each bed's moisture and condition). **Needs:** D3, D5, D2, M1. It does not need U1: "Plant" and the growing list arrive through extension points.
 
 **Scope:** 02 §3.5 and §4.3: Watered with amount options; 14-day water chart with rain, watering and soil water (follow the `dataviz` guidance: one chart, direct labels, not colour alone); the reason sentence built from `reasons`; soil check; rain-gauge entry; condition chips and ledger; rotation strip; bed settings.
 
