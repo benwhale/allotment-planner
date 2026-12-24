@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { GlyphKeySchema } from '@/domain/types';
+import { GlyphKeySchema, StructureSchema } from '@/domain/types';
 import { glyphFor } from '../glyphs';
+import { TextureDefs } from '../react/Textures';
+import { TEXTURE_KEYS } from '../textures';
+import { CANOPY_STATES } from '../trees/canopy';
 import { ArtGallery, BedStrip } from './ArtGallery';
 import { SAMPLE_CROPS } from './sample-crops';
 
@@ -41,6 +44,43 @@ describe('the art gallery', () => {
     for (const crop of SAMPLE_CROPS) expect(pictures(crop.name)).toBe(crop.matureOnly ? 2 : 4);
     const courgette = container.querySelector('[data-crop="Courgette"]');
     expect(courgette?.innerHTML).toContain('#3F7D3A');
+  });
+
+  it('shows every texture, every kind of structure and the five states of a tree', () => {
+    const { container } = render(<ArtGallery />);
+    const shown = (name: string) =>
+      [...container.querySelectorAll<HTMLElement>(`[data-${name}]`)].map((el) => el.dataset[name]);
+    expect(shown('texture')).toEqual(TEXTURE_KEYS);
+    expect(new Set(shown('structure'))).toEqual(new Set(StructureSchema.shape.kind.options));
+    expect(shown('canopy')).toEqual([...CANOPY_STATES]);
+    // One pattern for each texture, and every fill that names one finds it.
+    const ids = [...container.querySelectorAll('pattern')].map((p) => p.id);
+    expect(ids).toHaveLength(TEXTURE_KEYS.length);
+    const used = [...container.innerHTML.matchAll(/url\(#([\w-]+)\)/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(40);
+    for (const id of used) expect(ids).toContain(id);
+    expect(screen.getByRole('img', { name: 'Water butt, a third full' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Under mesh, water today' })).toBeTruthy();
+    expect(container.querySelector('filter')).toBeNull();
+  });
+
+  it('turns every tile back when the map is turned, but lets paving go round with the plot', () => {
+    const { container } = render(
+      <svg role="img" aria-label="Patterns">
+        <TextureDefs turnDeg={90} />
+      </svg>,
+    );
+    const turn = (id: string) =>
+      container.querySelector(`#${id}`)?.getAttribute('patternTransform') ?? null;
+    expect(turn('art-grass')).toBe('rotate(-90)');
+    expect(turn('art-soil-wet')).toBe('rotate(-90)');
+    expect(turn('art-paving')).toBeNull();
+    const still = render(
+      <svg role="img" aria-label="Patterns">
+        <TextureDefs only={['water']} />
+      </svg>,
+    );
+    expect(still.container.querySelector('pattern')?.hasAttribute('patternTransform')).toBe(false);
   });
 
   it('never shows chard with the root of a beetroot', () => {

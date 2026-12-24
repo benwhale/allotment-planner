@@ -159,6 +159,17 @@ export class Pen {
     );
   }
 
+  /** A slice of a circle, clockwise from one angle to another: a pie chart's wedge. */
+  sector(cx: number, cy: number, r: number, fromDeg: number, toDeg: number): this {
+    const span = Math.min(Math.max(toDeg - fromDeg, 0), 359.9);
+    const [ax, ay] = polar(cx, cy, fromDeg, r);
+    const [bx, by] = polar(cx, cy, fromDeg + span, r);
+    return this.raw(
+      `M${num(cx)} ${num(cy)}L${num(ax)} ${num(ay)}A${num(r)} ${num(r)} 0 ${span > 180 ? 1 : 0} 1 ${num(bx)} ${num(by)}z`,
+      4,
+    );
+  }
+
   /** Part of a circle's edge, as a stroke, clockwise from one angle to another. */
   ring(cx: number, cy: number, r: number, fromDeg: number, toDeg: number): this {
     const span = Math.min(Math.max(toDeg - fromDeg, 0), 359.9);
