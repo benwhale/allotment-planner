@@ -8,7 +8,7 @@ import { RootsKey } from '@/map';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { HedgeFields, TreeFields } from './SizeFields';
-import { drinksFrom, reachWords } from './words';
+import { aboutShare, drinksFrom, reachWords } from './words';
 
 /** How big a tree or a hedge is, and what that takes from the beds around it. */
 export function InfluenceSection({ target }: SheetProps) {
@@ -36,9 +36,7 @@ export function InfluenceSection({ target }: SheetProps) {
               <ListRow
                 key={bed.id}
                 title={bed.name}
-                aside={
-                  <span className="text-small font-semibold">about {Math.round(sharePct)}%</span>
-                }
+                aside={<span className="text-small font-semibold">{aboutShare(sharePct)}</span>}
                 onSelect={() => open({ kind: 'bed', id: bed.id })}
               />
             ))}

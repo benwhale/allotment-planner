@@ -1,22 +1,27 @@
-import { Sprout } from 'lucide-react';
 import { ErrorBoundary, Screen, useExtensions, useToday } from '@/app/shell';
 import { formatDay } from '@/domain/reasons';
-import { EmptyState } from '@/ui/EmptyState';
+import { Loading } from '@/ui/EmptyState';
+import { DayContext, useWorkedOutDay } from './day';
+import { useHeld } from './use-held';
 
-/** The frame of Today. Package U4 fills it; other features add cards through `todayCards`. */
+/** What needs doing today. Its blocks are cards, so that other features can add theirs. */
 export function TodayScreen() {
   const today = useToday();
   const cards = useExtensions('todayCards');
+  const [day, ticks] = useHeld(useWorkedOutDay());
   return (
     <Screen title="Today" subtitle={formatDay(today)}>
-      {cards.map(({ id, Component }) => (
-        <ErrorBoundary key={id} inline>
-          <Component />
-        </ErrorBoundary>
-      ))}
-      <EmptyState icon={Sprout} title="No jobs yet">
-        Watering, sowing and harvest jobs will show here once planting is ready.
-      </EmptyState>
+      {day ? (
+        <DayContext value={{ ...day, ticks }}>
+          {cards.map(({ id, Component }) => (
+            <ErrorBoundary key={id} inline>
+              <Component />
+            </ErrorBoundary>
+          ))}
+        </DayContext>
+      ) : (
+        <Loading label="Working out the day" />
+      )}
     </Screen>
   );
 }

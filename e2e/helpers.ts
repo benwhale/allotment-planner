@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { archiveReply, forecastReply, type MadeUpDay } from '../src/test/weather';
 
 export const tab = (page: Page, name: string) =>
   page.getByRole('navigation').getByRole('link', { name, exact: true });
@@ -109,3 +110,37 @@ export const misfits = (page: Page) =>
     small.push(...cramped.map((cell) => `“${cell.textContent}” does not fit in its cell`));
     return { width: document.documentElement.scrollWidth, small };
   });
+
+/**
+ * Answers for the weather service, as on the day `today`. `dayOf` says what is special about a day: 0
+ * is today, -1 yesterday. A file that uses this keeps the service worker away with
+ * `test.use({ serviceWorkers: 'block' })`, because requests of a page that has one do not pass here.
+ */
+export async function serveWeather(
+  page: Page,
+  today: string,
+  dayOf?: (day: number) => Partial<MadeUpDay>,
+): Promise<void> {
+  const month = Number(today.slice(5, 7));
+  const summer = month > 3 && month < 11;
+  await page.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: forecastReply(route.request().url(), { today, summer }, dayOf) }),
+  );
+  await page.route('https://archive-api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: archiveReply(route.request().url()) }),
+  );
+}
+
+/**
+ * Puts the plot at a made-up place, which brings its weather, and waits until that is stored. The
+ * frost dates tell: the app asks for them once it has put the forecast away. A page that goes any
+ * sooner takes the forecast with it.
+ */
+export async function setLocation(page: Page): Promise<void> {
+  await page.goto('./#/settings');
+  await page.getByRole('button', { name: 'Type coordinates' }).click();
+  await page.getByRole('textbox', { name: 'Latitude, longitude' }).fill('52.5, -1.9');
+  await page.getByRole('button', { name: 'Use these' }).click();
+  await expect(page.getByText('Location saved')).toBeVisible();
+  await expect(page.getByText('Each dot is one of the last 30 years')).toBeVisible();
+}

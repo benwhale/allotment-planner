@@ -1,0 +1,276 @@
+/** What Today says about the day, its jobs and the frost. */
+import { addDays, daysBetween, monthOf, yearOf } from '../dates';
+import {
+  describeReasons,
+  formatAbout,
+  formatDay,
+  formatRange,
+  formatRelative,
+  plural,
+} from '../reasons';
+import { cropNoun, lastPickedOf } from '../schedule';
+import type { ISODate, Plot, Task, WateringEvent } from '../types';
+import { aboutLitres, cansFor, wateringWords } from '../water';
+import type { Agenda, Job } from './agenda';
+import { ANY_TIME_DAYS } from './custom';
+import type { FrostWatch, PlantAtRisk } from './frost-watch';
+import { joined, nameList, type PlotNames, titleWith } from './names';
+
+/** More beds than this are counted and not named. */
+const NAMED_BEDS = 6;
+
+const unique = <T>(values: readonly T[]): T[] => [...new Set(values)];
+const known = (names: readonly (string | undefined)[]): string[] =>
+  names.filter((name) => name !== undefined);
+const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** A title in the middle of a sentence. It starts with a verb. An abbreviation keeps its capitals. */
+export const midSentence = (title: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title;
+
+/** 'Sow broad beans', or 'Cover 6 beds for the winter' for a job in several beds. */
+export function jobTitle({ tasks: [first, ...others] }: Job, names: PlotNames): string {
+  return others.length === 0 || first.kind !== 'condition'
+    ? first.title
+    : titleWith(plural(others.length + 1, 'bed'), first, names);
+}
+
+/** What stands under a title: 'Carrots in Bed 5, by Sat 20 Jun. To about 5 cm apart.' */
+export interface RowWords {
+  /** 'Beds 2 and 3', 'Tomatoes in Bed 4'. Empty when the title has said it, or nobody knows. */
+  where: string;
+  /** 'by Sun 31 Jan', 'due 3 days ago', 'from tomorrow'. */
+  when: string;
+  /** One sentence with its full stop, or nothing. */
+  why: string;
+}
+
+export function jobWords(job: Job, today: ISODate, names: PlotNames): RowWords {
+  return { where: whereWords(job, names), when: whenWords(job, today), why: whyWords(job, today) };
+}
+
+function whenWords({ tasks: [first], window: { from, to } }: Job, today: ISODate): string {
+  if (first.kind === 'wait' && from <= today) return 'not yet';
+  if (from > today) return fromWords(first, from, today);
+  const left = daysBetween(today, to);
+  // In weeks after a while, because by then a day more or less is no matter.
+  if (left <= -14) return `due ${plural(Math.round(-left / 7), 'week')} ago`;
+  if (left < 0) return `due ${formatRelative(to, today)}`;
+  if (left >= ANY_TIME_DAYS) return 'any time';
+  return left === 0 ? 'today' : `by ${left === 1 ? 'tomorrow' : formatDay(to)}`;
+}
+
+/** Beyond this, the part of the month is as exact as it needs to be. */
+const NEAR_DAYS = 14;
+/** Beyond this, a day could be taken for that of another year. */
+const SAME_YEAR_DAYS = 300;
+
+/** 'tomorrow', 'Sat 20 Jun', and 'Sat 20 Jun 2028' for one that is most of a year away. */
+export function dayAhead(day: ISODate, today: ISODate): string {
+  const days = daysBetween(today, day);
+  if (days === 1) return 'tomorrow';
+  return days > SAME_YEAR_DAYS ? `${formatDay(day)} ${yearOf(day)}` : formatDay(day);
+}
+
+/**
+ * 'from tomorrow', 'from about Sat 20 Jun' for a crop, and 'from late Oct' when that is far off. A
+ * job of the user's own goes by the very day they gave it: 'by Sat 20 Jun'.
+ */
+function fromWords({ kind, window: { to } }: Task, from: ISODate, today: ISODate): string {
+  if (kind === 'custom' && from === to) return `by ${dayAhead(from, today)}`;
+  if (kind === 'custom') return `from ${dayAhead(from, today)}`;
+  const days = daysBetween(today, from);
+  if (days > NEAR_DAYS) return `from ${formatAbout(from)}`;
+  return `from ${kind === 'harvest' && days > 1 ? 'about ' : ''}${dayAhead(from, today)}`;
+}
+
+function whereWords({ tasks }: Job, names: PlotNames): string {
+  const [first] = tasks;
+  const trees = unique(tasks.map((task) => task.treeId)).filter((id) => id !== undefined);
+  if (trees.length > 0) return nameList(known(trees.map(names.tree)));
+
+  const beds = unique(tasks.map((task) => task.bedId)).filter((id) => id !== undefined);
+  const bedNames = known(beds.map(names.bed));
+  // The title of a job for the soil has the name or the number of the beds in it.
+  if (first.kind === 'condition' && (beds.length === 1 || beds.length > NAMED_BEDS)) return '';
+  const inBeds = bedNames.length > NAMED_BEDS ? plural(bedNames.length, 'bed') : nameList(bedNames);
+  // What is sown on a windowsill is not in its bed yet.
+  const link = first.kind === 'sow-indoors' ? 'for' : 'in';
+  const only = inBeds && first.kind === 'sow-indoors' ? `For ${inBeds}` : inBeds;
+  const crop = names.crop(first);
+  if (!crop || first.kind === 'condition') return only;
+  // 'Net the strawberries' and 'Strawberry bed' have both said which crop it is.
+  const noun = cropNoun(crop);
+  const said = `${first.title} ${inBeds}`.toLowerCase();
+  if ([noun, crop.name].some((name) => said.includes(name.toLowerCase()))) return only;
+  return upperFirst([noun, inBeds].filter(Boolean).join(` ${link} `));
+}
+
+/** The first thing there is to say for it. The rest is a tap away. */
+function whyWords({ tasks: [first], window: { from } }: Job, today: ISODate): string {
+  const [reason] = first.reasons;
+  if (!reason && first.kind === 'custom') return '';
+  if (!reason && first.kind === 'clear') {
+    return from > today ? 'Its season ends then.' : 'Its season is over.';
+  }
+  if (!reason) return `Best from ${formatRange(first.window)}.`;
+  const [sentence = ''] = describeReasons([reason]).split(/(?<=[.!?])\s/);
+  return sentence;
+}
+
+/** Which of several alike a job is: its bed, or its tree. */
+export function placeWords(task: Task, names: PlotNames): string {
+  const name = task.treeId ? names.tree(task.treeId) : task.bedId && names.bed(task.bedId);
+  return name || task.title;
+}
+
+/** Days within which the last chance to pick is worth a word. */
+const ENDS_SOON_DAYS = 14;
+/** A crop is not said to have been ready since a day that has only just been. */
+const JUST_READY_DAYS = 3;
+
+/** What stands under a crop that is ready: 'Bed 1, ready since about Tue 22 Sep', or 'mid Apr'. */
+export function harvestWords(task: Task, today: ISODate, names: PlotNames): RowWords {
+  const { from, to } = task.window;
+  // This season. That a tree was picked last year says nothing about its fruit now.
+  const lastPicked = lastPickedOf(task);
+  const days = daysBetween(from, today);
+  const since = days > NEAR_DAYS ? formatAbout(from) : `about ${formatDay(from)}`;
+  const ready = days < JUST_READY_DAYS ? 'ready about now' : `ready since ${since}`;
+  const endsSoon = daysBetween(today, to) <= ENDS_SOON_DAYS;
+  return {
+    where: whereWords({ id: task.key, tasks: [task], window: task.window }, names),
+    when: lastPicked ? `last picked ${formatRelative(lastPicked, today)}` : ready,
+    why: endsSoon ? `The season ends about ${formatDay(to)}.` : '',
+  };
+}
+
+/** How much to pour, at a glance: ['4', 'cans'], or ['3', 'min'] with a hose or a drip line. */
+export function pourFigure(
+  litres: number,
+  { wateringMethod, canLitres, hoseLitresPerMin }: Plot['defaults'],
+): [figure: string, unit: string] {
+  if (wateringMethod !== 'can') {
+    return [String(Math.max(1, Math.round(litres / hoseLitresPerMin))), 'min'];
+  }
+  const cans = cansFor(litres, canLitres);
+  return [String(cans), cans === 1 ? 'can' : 'cans'];
+}
+
+/** What was poured: 'A good soak, about 40 litres', and for several beds 'About 310 litres in all'. */
+export function pouredWords(
+  events: readonly Pick<WateringEvent, 'kind' | 'litres' | 'method'>[],
+  defaults: Plot['defaults'],
+): string {
+  const [first, ...others] = events;
+  if (first && others.length === 0) return wateringWords(first, defaults);
+  const litres = events.reduce((sum, event) => sum + event.litres, 0);
+  return `${upperFirst(aboutLitres(litres))} in all`;
+}
+
+const areMany = (n: number, one: string, does: string, do_: string) =>
+  `${plural(n, one)} ${n === 1 ? does : do_}`;
+
+/** Someone who goes to the plot once a week has to know what cannot wait for the next time. */
+const PRESSING_DAYS = 7;
+
+/**
+ * The day in a sentence or two, with what cannot wait first: '2 beds need water and 1 job is due. 3
+ * more can wait and 2 crops are ready.'
+ */
+export function leadSentence(
+  { overdue, today: open, harvest, next }: Agenda,
+  thirstyBeds: number,
+  today: ISODate,
+): string {
+  const limit = addDays(today, PRESSING_DAYS);
+  const due = overdue.length + open.filter((job) => job.window.to < limit).length;
+  const others = overdue.length + open.length - due;
+  // Two plum trees are one crop.
+  const crops = unique(harvest.map((task) => task.title)).length;
+  const needs = [
+    ...(thirstyBeds > 0 ? [areMany(thirstyBeds, 'bed', 'needs water', 'need water')] : []),
+    ...(due > 0 ? [areMany(due, 'job', 'is due', 'are due')] : []),
+  ];
+  const chances = [
+    ...(others > 0
+      ? [due > 0 ? `${others} more can wait` : `${plural(others, 'job')} can be done`]
+      : []),
+    ...(crops > 0 ? [areMany(crops, 'crop', 'is ready', 'are ready')] : []),
+  ];
+  if (needs.length === 0 && chances.length === 0) {
+    const nextUp =
+      next && ` Next: ${midSentence(next.task.title)} ${fromWords(next.task, next.from, today)}.`;
+    return `Nothing to do today.${nextUp ?? ''}`;
+  }
+  const first = needs.length > 0 ? joined(needs) : 'Nothing is pressing';
+  return [first, joined(chances)]
+    .filter(Boolean)
+    .map((sentence) => `${sentence}.`)
+    .join(' ');
+}
+
+// ── Frost ────────────────────────────────────────────────────────────────────
+
+const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
+
+const frostNames: Record<FrostWatch['night']['level'], (when: string) => string> = {
+  'air-frost': (when) => `Frost ${when}`,
+  'ground-frost': (when) => `Ground frost ${when}`,
+  'ground-frost-possible': (when) => `Ground frost possible ${when}`,
+};
+
+/** 'the tomatoes in Beds 4 and 5, and the courgettes in Bed 2' */
+function plantsList(plants: readonly PlantAtRisk[], names: PlotNames): string {
+  const beds = new Map<string, (string | undefined)[]>();
+  for (const { crop, bedId, isHardeningOff } of plants) {
+    const noun = cropNoun(crop);
+    const bed = isHardeningOff ? undefined : bedId && names.bed(bedId);
+    beds.set(noun, [...(beds.get(noun) ?? []), bed || undefined]);
+  }
+  return joined(
+    [...beds].map(([noun, where]) => {
+      const inBeds = nameList(unique(known(where)));
+      return `the ${noun}${inBeds && ` in ${inBeds}`}`;
+    }),
+  );
+}
+
+/** What the frost warning says: which night, how cold, and what to do for which crops. */
+export function frostWords(
+  { night, when, plants }: FrostWatch,
+  names: PlotNames,
+  today: ISODate,
+): { title: string; text: string } {
+  const evening = addDays(night.date, -1);
+  const isTomorrow = evening === addDays(today, 1);
+  const at = {
+    'last-night': 'last night',
+    tonight: 'tonight',
+    later: isTomorrow ? 'tomorrow night' : `on the night of ${formatDay(evening)}`,
+  }[when];
+  const cold =
+    night.level === 'air-frost'
+      ? `Down to about ${degrees(night.tMinC)}.`
+      : `The air goes down to about ${degrees(night.tMinC)}, and the ground gets colder.`;
+
+  const inPots = plants.filter((p) => p.isHardeningOff);
+  const inBeds = plants.filter((p) => !p.isHardeningOff);
+  const isAutumn = monthOf(night.date) >= 8;
+  // In the small hours it is dark already.
+  const beforeDark = night.date === today ? '' : ' before dark';
+  const advice: string[] = [];
+  if (inBeds.length > 0) {
+    const them = plantsList(inBeds, names);
+    if (when === 'last-night') advice.push(`Check ${them}.`);
+    else if (when === 'later') advice.push(`Have fleece ready for ${them}.`);
+    else if (isAutumn) advice.push(`Pick what is ripe${beforeDark}, and cover ${them}.`);
+    else advice.push(`Cover ${them} with fleece${beforeDark}.`);
+  }
+  if (inPots.length > 0) {
+    const them = plantsList(inPots, names);
+    if (when === 'last-night') advice.push(`Check ${them} that you are hardening off.`);
+    else advice.push(`Bring in ${them} that you are hardening off.`);
+  }
+  return { title: frostNames[night.level](at), text: [cold, ...advice].join(' ') };
+}

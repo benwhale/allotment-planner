@@ -1,6 +1,6 @@
 /** The jobs that a planting or a tree gives rise to, each with its window and its reasons. */
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
-import { AIR_FROST_C, frostOutlook, GRASS_FROST_C } from '../frost';
+import { frostOutlook, isHarmedBy } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
 import type {
   Bed,
@@ -74,6 +74,24 @@ const daysBetweenPickings = (crop: Crop): number =>
   crop.harvest.pickEveryDays ?? (isDugUp(crop) ? LIFT_EVERY_DAYS : PICK_EVERY[crop.harvest.style]);
 
 /**
+ * A job to pick again has the day of the last picking in its key, so each picking makes a new job.
+ * Until then the key stays as it is while the dates move on, and "not ready yet" lasts. For the same
+ * reason such a job is never to be marked as done: that would silence it until the next picking.
+ */
+const againKey = (id: string, picked: ISODate): string => `${id}:pick:${picked}`;
+
+/** The day of the last picking, for a job to pick again. Undefined for any other job. */
+export const lastPickedOf = ({ key }: Pick<Task, 'key'>): ISODate | undefined =>
+  /:pick:(\d{4}-\d\d-\d\d)$/.exec(key)?.[1];
+
+/** The day to pick again: some days after the last time, and again after as many if nobody did. */
+function nextPicking(crop: Crop, picked: ISODate, today: ISODate): ISODate {
+  const every = daysBetweenPickings(crop);
+  const rounds = Math.max(1, Math.floor(daysBetween(picked, today) / every));
+  return addDays(picked, rounds * every);
+}
+
+/**
  * Every job still to do for a planting, in date order, from the ones that are overdue to next
  * year's. A job that has to wait for warmer soil or a frost-free forecast comes back as `wait`.
  */
@@ -93,6 +111,8 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
             planted: inGroundFrom(e)?.from ?? null,
             firstHarvest: firstHarvestDay(e),
             gone: clearingDay(e),
+            picked: ctx.lastPicked ?? null,
+            ended: planting.actual.lastHarvest ?? null,
           },
           ctx,
         )
@@ -101,17 +121,21 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
   return tasks.sort((a, b) => a.window.from.localeCompare(b.window.from));
 }
 
-/** Pruning, feeding, thinning and picking for a tree that is linked to a crop. */
+/**
+ * Pruning, feeding, thinning and picking for a tree that is linked to a crop. `picked` is the day of
+ * its latest harvest, and `ended` of the latest that was the last of a season.
+ */
 export function tasksForTree(
   tree: Pick<Tree, 'id' | 'plantedYear'>,
   crop: Crop,
   today: ISODate,
+  { picked = null, ended = null }: Partial<Pick<Stay, 'picked' | 'ended'>> = {},
 ): Task[] {
   const planted = tree.plantedYear ? onYear('01-01', tree.plantedYear) : null;
   const years = crop.perennial?.yearsToFirstHarvest ?? 0; // not always a whole number
   const firstHarvest = planted && addDays(planted, Math.round(years * 365));
   const owner = { id: tree.id, treeId: tree.id };
-  const times = { planted, firstHarvest, gone: null };
+  const times = { planted, firstHarvest, gone: null, picked, ended };
   return yearlyTasks(owner, crop, times, { today }).sort((a, b) =>
     a.window.from.localeCompare(b.window.from),
   );
@@ -235,6 +259,12 @@ function stageReasons(
   if (hardening && hardening.state !== 'done' && hardening.due.from <= ctx.today) {
     reasons.push({ kind: 'text', text: 'They have not been logged as hardening off' });
   }
+  if ((stage === 'plantOut' || stage === 'sowDirect') && !isPerennial(ctx.crop)) {
+    const covers = coversToBring(ctx.crop, stage, ctx.bed?.cover ?? 'open');
+    if (covers.length > 0) {
+      reasons.push({ kind: 'text', text: `Have ${covers.join(' and ')} ready to cover them` });
+    }
+  }
   if (isNotable(drift)) reasons.push({ kind: 'drift', days: drift, plantingId: planting.id });
   return reasons;
 }
@@ -245,16 +275,6 @@ function stageReasons(
 const COOL_SPELL_C = 1;
 /** Glass and plastic keep the soil warmer than the forecast for open ground says. */
 const WARMS_SOIL: readonly Cover[] = ['cloche', 'coldframe', 'polytunnel', 'greenhouse'];
-/** RHS: heavy fleece keeps off about 2 °C of frost. The rest are taken to do about the same. */
-const COVER_WARMTH_C: Record<Cover, number> = {
-  open: 0,
-  mesh: 0,
-  fleece: 2,
-  cloche: 2,
-  coldframe: 2,
-  polytunnel: 2,
-  greenhouse: 2,
-};
 
 const degrees = (c: number) => `${Math.round(c * 10) / 10 || 0} °C`.replace('-', '−');
 
@@ -286,14 +306,10 @@ function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext
   }
 
   // Seed is safe in the ground for longer than the forecast can see.
-  const { hardiness } = withVariety(crop, ctx.variety);
-  if (stage === 'plantOut' && hardiness !== 'hardy' && !isPlantedDormant(planting.methodId)) {
-    // Frost on the grass is enough to harm a tender plant in the open. The rest stand a little.
-    const isTender = hardiness === 'tender';
-    const limitC = (isTender ? GRASS_FROST_C : AIR_FROST_C) - COVER_WARMTH_C[cover];
-    const isBare = COVER_WARMTH_C[cover] === 0;
+  if (stage === 'plantOut' && !isPlantedDormant(planting.methodId)) {
+    const grown = withVariety(crop, ctx.variety);
     const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour })
-      .filter((night) => night.tMinC <= limitC || (isTender && isBare))
+      .filter((night) => isHarmedBy(night, grown, cover))
       .sort((a, b) => a.tMinC - b.tMinC);
     if (coldest) gate.blocks.push(...coldest.reasons);
   }
@@ -317,9 +333,19 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
   const signs: Reason[] = crop.harvest.readyWhen
     ? [{ kind: 'text', text: crop.harvest.readyWhen }]
     : [];
+  const lastOfIt = (window: DateWindow): Task => ({
+    ...base,
+    key: `${planting.id}:lastHarvest`,
+    title: `${harvestWords(crop).verb} the last of the ${noun}`,
+    window,
+    reasons: [{ kind: 'text', text: 'Log it as the last harvest, and the ground counts as free' }],
+    action: { stage: 'lastHarvest' },
+  });
 
   if (first.state !== 'done') {
     const { from } = first.expected;
+    // Nobody logged lifting any. By now they have been eaten, or are past eating.
+    if (isLifted(crop) && later(until, from) < ctx.today) return lastOfIt({ from, to: until });
     const starts = { plantOut: inGroundFrom(e), firstHarvest: first.expected };
     const isTooLate = ctx.frost && !cropsBeforeFrost(choiceOf(planting, ctx), starts, ctx.frost);
     return {
@@ -338,30 +364,20 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
       action: { stage: 'firstHarvest' },
     };
   }
-  // A new job every few days, so that ticking one off does not silence the rest of the season.
   const picked = ctx.lastPicked ?? first.expected.from;
-  const every = daysBetweenPickings(crop);
-  const rounds = Math.max(1, Math.floor(daysBetween(picked, ctx.today) / every));
-  const from = addDays(picked, rounds * every);
+  const from = nextPicking(crop, picked, ctx.today);
   // Garlic, onions and maincrop potatoes come up all together. What is left is the last of them.
   const isAllAtOnce = isLifted(crop) && crop.harvest.style === 'store';
   if (from > until || isAllAtOnce) {
     // Other crops have a job for clearing the bed. Lifting is what clears it here.
     if (!last || !isLifted(crop)) return null;
-    return {
-      ...base,
-      key: `${planting.id}:lastHarvest`,
-      title: `${harvestWords(crop).verb} the last of the ${noun}`,
-      window: isAllAtOnce ? { from: picked, to: later(until, picked) } : { ...last.expected },
-      reasons: [
-        { kind: 'text', text: 'Log it as the last harvest, and the ground counts as free' },
-      ],
-      action: { stage: 'lastHarvest' },
-    };
+    return lastOfIt(
+      isAllAtOnce ? { from: picked, to: later(until, picked) } : { ...last.expected },
+    );
   }
   return {
     ...base,
-    key: `${planting.id}:pick:${from}`,
+    key: againKey(planting.id, picked),
     window: { from, to: until },
     reasons: [...signs, { kind: 'season', note: `Last picked ${formatDay(picked)}` }],
   };
@@ -437,6 +453,23 @@ const SATISFIED_BY: Record<Crop['protection'][number]['type'], readonly Cover[]>
   collar: [],
 };
 
+const COVER_NOUN: Record<Crop['protection'][number]['type'], string> = {
+  fleece: 'fleece',
+  mesh: 'insect mesh',
+  netting: 'netting',
+  cloche: 'a cloche',
+  collar: 'collars',
+};
+
+/** What to bring along on the day that they go into the ground. The job itself comes after that. */
+function coversToBring(crop: Crop, stage: StageKey, cover: Cover): string[] {
+  const types = crop.protection
+    .filter((p) => !p.fromStage || p.fromStage === stage)
+    .filter((p) => !SATISFIED_BY[p.type].includes(cover))
+    .map((p) => COVER_NOUN[p.type]);
+  return [...new Set(types)];
+}
+
 const PROTECT_VERB: Record<Crop['protection'][number]['type'], (noun: string) => string> = {
   fleece: (noun) => `Cover the ${noun} with fleece`,
   mesh: (noun) => `Cover the ${noun} with insect mesh`,
@@ -446,8 +479,9 @@ const PROTECT_VERB: Record<Crop['protection'][number]['type'], (noun: string) =>
 };
 
 function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
-  // What a perennial needs comes round every year, so it is part of its yearly care.
-  if (isPerennial(ctx.crop)) return [];
+  // What a perennial needs comes round every year, so it is part of its yearly care. For the others
+  // there is nothing to cover until they are in the ground.
+  if (isPerennial(ctx.crop) || !isInBed(e)) return [];
   const cover = ctx.bed?.cover ?? 'open';
   const inGround: StageKey = e.get('plantOut') ? 'plantOut' : 'sowDirect';
   // One job for each cover, however many pests it keeps off.
@@ -526,12 +560,16 @@ interface Stay {
   firstHarvest: ISODate | null;
   /** Null when nobody has planned to clear it. */
   gone: ISODate | null;
+  /** The latest picking, if one was logged. */
+  picked: ISODate | null;
+  /** The latest picking that was said to be the last of its season. */
+  ended: ISODate | null;
 }
 
 function yearlyTasks(
   { id, ...owner }: Owner,
   crop: Crop,
-  { planted, firstHarvest, gone }: Stay,
+  { planted, firstHarvest, gone, picked, ended }: Stay,
   { today, variety }: Pick<ScheduleContext, 'today' | 'variety'>,
 ): Task[] {
   const { perennial } = crop;
@@ -557,15 +595,22 @@ function yearlyTasks(
     ];
   });
   const harvests = perennialSeasons(crop, variety).flatMap((w): Task[] => {
-    const season = nextOccurrence(w, today);
+    const open = nextOccurrence(w, today);
+    const isPicked = picked !== null && picked >= open.from;
+    const again = isPicked ? nextPicking(crop, picked, today) : null;
+    // Once the last of it is in, what comes next is next year's.
+    const isOver = (ended !== null && ended >= open.from) || (again !== null && again > open.to);
+    const season = isOver ? nextOccurrence(w, addDays(open.to, 1)) : open;
     if (firstHarvest && season.to < firstHarvest) return [];
-    const from = later(season.from, firstHarvest ?? season.from);
+    const from = (isOver ? null : again) ?? later(season.from, firstHarvest ?? season.from);
     const when = whileThere({ from, to: season.to }, gone, today);
     if (!when) return [];
+    const note =
+      isPicked && !isOver ? `Last picked ${formatDay(picked)}` : `In season ${formatRange(when)}`;
     return [
       {
         ...owner,
-        key: `${id}:harvest:${season.from}`,
+        key: isPicked && !isOver ? againKey(id, picked) : `${id}:harvest:${season.from}`,
         kind: 'harvest',
         title: harvestTitle(cropNoun(crop), crop),
         window: when,
@@ -573,7 +618,7 @@ function yearlyTasks(
           ...(crop.harvest.readyWhen
             ? [{ kind: 'text' as const, text: crop.harvest.readyWhen }]
             : []),
-          { kind: 'season', note: `In season ${formatRange(when)}` },
+          { kind: 'season', note },
         ],
       },
     ];

@@ -348,7 +348,7 @@ Each entry gives the goal, the folders it owns, what it needs, suggested PR cuts
 
 **Owns:** `src/domain/problems/`. **Needs:** D2, C1.
 
-**Acceptance:** Hutton periods detected from an hourly fixture and raised only when potatoes or tomatoes are planted; flight-window prompts for carrot fly, allium leaf miner, leek moth and cabbage white only when hosts are planted; wind, heat and dry-spell prompts; every alert carries what to do and when it stops applying.
+**Acceptance:** Hutton periods detected from an hourly fixture and raised only when potatoes or tomatoes are planted; flight-window prompts for carrot fly, allium leaf miner, leek moth and cabbage white only when hosts are planted; wind, heat and dry-spell prompts; every alert carries what to do and when it stops applying. Frost is not among them: Today has its banner from U4 (`frostWatch`).
 
 ---
 

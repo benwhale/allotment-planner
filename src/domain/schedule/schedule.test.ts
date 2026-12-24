@@ -1116,6 +1116,16 @@ describe('changing dates', () => {
       logStage(planting, 'lastHarvest', '2027-07-01', runnerBean).actual.clear,
     ).toBeUndefined();
   });
+
+  it('leaves a perennial in the ground with the last of its season, also one that is dug up', () => {
+    const artichoke = { ...rhubarb, name: 'Jerusalem artichoke', glyph: 'root' } as const;
+    const old = aPlanting(artichoke, { plan: {}, actual: { firstHarvest: '2025-11-20' } });
+    const done = { ...old, ...logStage(old, 'lastHarvest', '2027-03-02', artichoke) };
+    expect(done.actual).toEqual({ firstHarvest: '2025-11-20', lastHarvest: '2027-03-02' });
+    expect(statusOf(done, '2027-03-03', artichoke)).toBe('planted-out');
+    const today = '2027-03-03';
+    expect(groundPeriod(done, { crop: artichoke, frost, today })?.until).toBeNull();
+  });
 });
 
 describe('status', () => {
