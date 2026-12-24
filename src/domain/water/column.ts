@@ -13,6 +13,7 @@
  * between them moves with the weather (FAO-56: stress starts sooner when a crop is drinking fast),
  * but the water stays where it is.
  */
+import { rootsAbove } from '../influences';
 import type { Bed, Cover, SoilCheck, WateringMethod } from '../types';
 import type { Demand } from './crop-demand';
 import type { Patch } from './patches';
@@ -26,7 +27,7 @@ export const MAX_SOAK_MM = 25;
 export const EFFICIENCY: Record<WateringMethod, number> = { can: 0.9, hose: 0.8, drip: 0.95 };
 
 /** Drying under each cover, against the open. */
-const COVER_DRYING: Record<Cover, number> = {
+export const COVER_DRYING: Record<Cover, number> = {
   open: 1,
   fleece: 0.85,
   mesh: 0.85,
@@ -79,7 +80,7 @@ export interface Conditions {
   reaching: (rainMm: number) => Arriving;
   /** What keeps the rain off altogether, if anything does. */
   shelter: Cover | null;
-  /** Tree and hedge roots, mm a day before the soil runs short. */
+  /** What tree and hedge roots want, mm a day from every depth. */
   treeMm: number;
   trees: { kind: 'tree' | 'hedge'; id: string; mm: number }[];
 }
@@ -149,9 +150,9 @@ export interface ColumnDay extends Gone {
   topMm: number;
   /** What crop and trees drink on a usual day at the moment. */
   drinkMm: number;
+  /** What each of them got that day, from within reach of the crop's roots. */
   cropMm: number;
-  /** Share of what crop and trees wanted that the soil could give. */
-  supply: number;
+  treeMm: number;
   /** How much of the bed this column stands for. Changes when plantings come and go. */
   areaM2: number;
   /** What the sun took from the top layer that day. */
@@ -211,7 +212,8 @@ export function startDay(
   areaM2: number,
   day: Conditions,
 ): void {
-  const tawMm = soil.awcMmPerCm * Math.min(demand.rootCm, soil.depthCm);
+  const rootedCm = Math.min(demand.rootCm, soil.depthCm);
+  const tawMm = soil.awcMmPerCm * rootedCm;
   const topCm = demand.young === 'planted' ? TOP_LAYER.plantedCm : TOP_LAYER.sownCm;
   const topMm = soil.awcMmPerCm * Math.min(topCm, soil.depthCm) * TOP_LAYER.extraWater;
 
@@ -225,7 +227,8 @@ export function startDay(
   const rawMm = easyShare * tawMm;
 
   // The easy water first. What is still wanted after that comes ever more slowly (FAO-56 eq. 84).
-  const wanted = cropMm + day.treeMm;
+  const treeMm = day.treeMm * rootsAbove(rootedCm);
+  const wanted = cropMm + treeMm;
   const fromEasy = Math.min(wanted, (1 - column.easy) * rawMm);
   const fromRest = (wanted - fromEasy) * (1 - column.rest);
   column.easy = fromEasy < wanted ? 1 : clamp(column.easy + fromEasy / rawMm, 0, 1);
@@ -242,9 +245,9 @@ export function startDay(
     tawMm,
     rawMm,
     topMm,
-    drinkMm: column.recentUseMm + day.treeMm,
+    drinkMm: column.recentUseMm + treeMm,
     cropMm: cropMm * supply,
-    supply,
+    treeMm: treeMm * supply,
     areaM2,
     topUseMm: evaporated,
     pouredMm: 0,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SoilTypeSchema } from '../../domain/types';
+import { builtInCrops } from '../crops';
 import { kcFallback } from './kc-fallback';
 import { areaShade, structureShade } from './shade';
 import { soils } from './soil';
-import { fruitTree, hedgeDefaults, rootstocks, treeDefaults } from './trees';
+import { fruitTree, rootstocks, rootstocksOf, treeDefaults } from './trees';
 
 describe('soil table', () => {
   it('covers every soil type with a sensible capacity', () => {
@@ -16,7 +17,25 @@ describe('soil table', () => {
 
 describe('tree table', () => {
   it('finds a rootstock however it is typed', () => {
-    expect(treeDefaults({ rootstock: ' mm106 ', evergreen: false })).toEqual(rootstocks.MM106);
+    for (const rootstock of ['MM106', ' mm 106 ', 'MM.106']) {
+      expect(treeDefaults({ rootstock, evergreen: false })).toEqual(rootstocks.apple.MM106);
+    }
+    expect(treeDefaults({ rootstock: 'St. Julien A', evergreen: false })).toEqual(
+      rootstocks.plum['St Julien A'],
+    );
+  });
+
+  it('has the rootstocks of every fruit tree in the library, from small to large', () => {
+    for (const { id } of builtInCrops.filter((crop) => crop.glyph === 'tree')) {
+      const sizes = rootstocksOf(id).map(
+        (rootstock) => treeDefaults({ rootstock, evergreen: false }).canopyRadiusCm,
+      );
+      expect(sizes.length, id).toBeGreaterThan(1);
+      expect(sizes, id).toEqual([...sizes].sort((a, b) => a - b));
+    }
+    expect(rootstocksOf('carrot')).toEqual([]);
+    expect(rootstocksOf('constructor')).toEqual([]);
+    expect(rootstocksOf(undefined)).toEqual([]);
   });
 
   it('falls back to a general fruit tree', () => {
@@ -27,12 +46,6 @@ describe('tree table', () => {
   it('prefers what the user set', () => {
     const t = treeDefaults({ rootstock: 'M9', rootFactor: 3, evergreen: true });
     expect(t).toMatchObject({ rootFactor: 3, leafSeason: ['01-01', '12-31'] });
-  });
-
-  it('gives evergreen hedges a wider root strip', () => {
-    expect(hedgeDefaults({ evergreen: true }).rootStripFactor).toBeGreaterThan(
-      hedgeDefaults({}).rootStripFactor,
-    );
   });
 });
 

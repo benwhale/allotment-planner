@@ -55,6 +55,11 @@ export interface ListRowProps {
    * the arrow and is part of the target, so it must not be a control.
    */
   aside?: ReactNode;
+  /**
+   * A control of its own at the end of the row, outside the row's target: the plus that puts a crop
+   * on a list. It takes the place of the arrow.
+   */
+  action?: ReactNode;
   onSelect?: () => void;
   /** Shortcuts for a thumb. Whatever they do needs a button as well. */
   swipe?: Swipe;
@@ -68,6 +73,7 @@ export function ListRow({
   picture,
   lead,
   aside,
+  action,
   onSelect,
   swipe,
 }: ListRowProps) {
@@ -92,11 +98,9 @@ export function ListRow({
         >
           {body}
           {/* `false` is what `isDry && <Stamp … />` leaves behind. */}
-          {aside == null || aside === false ? (
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          ) : (
-            aside
-          )}
+          {aside != null && aside !== false
+            ? aside
+            : !action && <ChevronRight aria-hidden className="size-5 shrink-0" />}
         </button>
       ) : (
         <>
@@ -104,6 +108,7 @@ export function ListRow({
           {aside}
         </>
       )}
+      {action}
     </>
   );
   if (swipe) {

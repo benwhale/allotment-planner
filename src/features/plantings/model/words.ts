@@ -1,6 +1,12 @@
 /** Plantings in plain sentences. */
-import { daysBetween, monthOf, yearOf } from '@/domain/dates';
-import { formatAbout, formatDay, formatMonth, formatRange } from '@/domain/reasons/format';
+import { daysBetween, yearOf } from '@/domain/dates';
+import {
+  formatAbout,
+  formatDay,
+  formatMonth,
+  formatRange,
+  monthName,
+} from '@/domain/reasons/format';
 import { isOnlyAYear } from '@/domain/rotation';
 import {
   cropCount,
@@ -17,6 +23,8 @@ import type { Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
+
+export { monthName };
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -52,14 +60,6 @@ const jobWords = (date: ISODate, today: ISODate): string =>
   Math.abs(daysBetween(today, date)) <= NEAR_DAYS ? formatDay(date) : roughly(date, today);
 
 const roughly = (date: ISODate, today: ISODate) => `about ${aboutWords(date, today)}`;
-
-const MONTHS =
-  'January February March April May June July August September October November December'.split(
-    ' ',
-  );
-
-/** 'May' */
-export const monthName = (date: ISODate): string => MONTHS[monthOf(date) - 1] ?? '';
 
 const HARVESTING: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
 

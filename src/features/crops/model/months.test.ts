@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datesOf, monthsIn, monthsOf, monthWords, spellsOf } from './months';
+import { datesOf, monthsOf, monthWords, spellsOf } from './months';
 
 describe('months', () => {
   it('that follow one another make a spell, over the new year too', () => {
@@ -15,13 +15,6 @@ describe('months', () => {
   it('become dates from the first day to the last', () => {
     expect(datesOf([2, 2])).toEqual(['02-01', '02-28']);
     expect(datesOf([11, 1])).toEqual(['11-01', '01-31']);
-  });
-
-  it('of a window leave out a few days at either end', () => {
-    expect(monthsIn({ from: '2027-02-27', to: '2027-05-03' })).toEqual([3, 4]);
-    expect(monthsIn({ from: '2027-11-10', to: '2028-02-20' })).toEqual([11, 12, 1, 2]);
-    expect(monthsIn({ from: '2027-05-28', to: '2027-06-06' })).toEqual([6]);
-    expect(monthsIn({ from: '2027-05-20', to: '2028-06-10' })).toHaveLength(12);
   });
 
   it('go to dates and back', () => {

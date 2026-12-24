@@ -3,6 +3,10 @@ import { daysBetween, monthOf, yearOf } from '../dates';
 import type { ISODate } from '../types';
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+export const MONTH_NAMES: readonly string[] =
+  'January February March April May June July August September October November December'.split(
+    ' ',
+  );
 const WEEKDAYS = 'Mon Tue Wed Thu Fri Sat Sun'.split(' ');
 
 const month = (date: ISODate) => MONTHS[monthOf(date) - 1] ?? '';
@@ -14,6 +18,9 @@ export function formatDay(date: ISODate): string {
   const weekday = ((daysBetween('2024-01-01', date) % 7) + 7) % 7;
   return `${WEEKDAYS[weekday]} ${day(date)} ${month(date)}`;
 }
+
+/** 'November', for a sentence that names no day. */
+export const monthName = (date: ISODate): string => MONTH_NAMES[monthOf(date) - 1] ?? '';
 
 /** 'Nov '26' */
 export function formatMonth(date: ISODate): string {

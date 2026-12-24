@@ -246,7 +246,7 @@ test('a wider tree takes more from the beds around it', async ({ page }) => {
   await expect(sheet(page).getByText(/^Drinks from Fruit bed/)).toBeVisible();
   await openSection(page, 'Size and roots');
   const share = async () => {
-    const row = sheet(page).getByRole('button', { name: /^Bed 1 about/ });
+    const row = sheet(page).getByRole('button', { name: /^Bed 2 about/ });
     return Number(/about (\d+)%/.exec((await row.textContent()) ?? '')?.[1]);
   };
   const usual = await share();
@@ -256,9 +256,9 @@ test('a wider tree takes more from the beds around it', async ({ page }) => {
   await expect(sheet(page).getByText('5 m wide, 3.5 m tall')).toBeVisible();
 
   await sheet(page)
-    .getByRole('button', { name: /^Bed 1 about/ })
+    .getByRole('button', { name: /^Bed 2 about/ })
     .click();
-  await expect(sheet(page).getByRole('heading', { name: 'Bed 1', exact: true })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 2', exact: true })).toBeVisible();
 });
 
 test('a plot without a place says what it needs, and still keeps the log', async ({ page }) => {
