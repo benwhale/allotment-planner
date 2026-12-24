@@ -29,6 +29,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 30,
+    endsWith: ['blight'],
     readyWhen:
       'Flowers are open or the buds drop. Scrape back some soil: tubers should be about as big as an egg.',
   },
@@ -102,7 +103,7 @@ export default {
     { id: 'foremost', name: 'Foremost', type: 'White, waxy', agm: true },
   ],
   notes:
-    'Lifted before blight usually arrives, which frees the bed in time for leeks, winter brassicas or French beans.',
+    'Lifted before blight usually arrives, which frees the bed in time for leeks, winter brassicas or French beans. Throw away any tubers that have turned green, because they are poisonous.',
   sources: ['https://www.rhs.org.uk/vegetables/potatoes/grow-your-own'],
   quality: 'reviewed',
 } satisfies Crop;

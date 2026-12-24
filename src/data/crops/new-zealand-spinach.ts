@@ -1,0 +1,103 @@
+import type { Crop } from '../../domain/types';
+
+export default {
+  id: 'new-zealand-spinach',
+  name: 'New Zealand spinach',
+  aliases: ['tetragonia', 'warrigal greens'],
+  binomial: 'Tetragonia tetragonoides',
+  family: 'other',
+  rotationGroup: 'flexible',
+  category: 'veg',
+  lifecycle: 'annual',
+  hardiness: 'tender',
+  glyph: 'salad',
+  colour: '#5E9C66',
+  methods: [
+    {
+      id: 'indoor-sow',
+      label: 'Sow indoors, plant out',
+      anchor: 'last-frost',
+      sowWeeks: [-5, 1],
+      depthCm: 2,
+      germinationDays: [10, 24],
+      weeksToTransplant: 6,
+      hardenOffDays: 10,
+      plantOutWeeks: [1.5, 6],
+      holdDaysMax: 10,
+      frostShift: 'with-frost',
+    },
+    {
+      id: 'direct-sow',
+      label: 'Sow in the ground',
+      anchor: 'last-frost',
+      sowWeeks: [1, 5],
+      depthCm: 2,
+      germinationDays: [12, 28],
+      minSoilTempC: 13,
+      frostShift: 'with-frost',
+    },
+  ],
+  daysToMaturity: [70, 95],
+  maturityFrom: 'sow',
+  harvest: {
+    style: 'cut-and-come-again',
+    durationDays: 75,
+    pickEveryDays: 7,
+    keepsDays: 10,
+    endsWith: ['frost'],
+    readyWhen: 'Side shoots are about 10 cm long. Snip the tips with two or three leaves on.',
+  },
+  spacing: {
+    inRowCm: 45,
+    betweenRowCm: 60,
+  },
+  height: {
+    cm: 35,
+    needsSupport: false,
+  },
+  spreadCm: 70,
+  water: {
+    need: 'low',
+    kc: [0.5, 1, 0.9],
+    stageDays: [25, 35, 65, 15],
+    rootDepthCm: 50,
+    depletionP: 0.4,
+    criticalStages: [],
+  },
+  feed: 'light',
+  manure: 'ok',
+  ph: [6, 7.5],
+  sun: 'full',
+  goodAfter: ['legume', 'potato-first-early'],
+  goodBefore: ['garlic', 'broad-bean'],
+  problems: [
+    {
+      problemId: 'slugs-and-snails',
+      severity: 1,
+    },
+  ],
+  protection: [],
+  care: [
+    {
+      name: 'Pinch out the tips',
+      afterStage: 'plantOut',
+      offsetDays: 28,
+      note: 'When stems are 30 to 40 cm long, for more side shoots.',
+    },
+  ],
+  milestones: [
+    {
+      key: 'established',
+      label: 'Stems start to run along the ground',
+      daysToFirstHarvest: [14, 28],
+    },
+  ],
+  varieties: [],
+  notes:
+    'Not a true spinach, but it cooks like one and thrives in the heat and dry that make spinach bolt. Soak the hard seeds overnight before sowing.',
+  sources: [
+    'https://www.kingsseeds.com/14404-Spinach-New-Zealand',
+    'https://www.rhs.org.uk/vegetables/spinach/grow-your-own',
+  ],
+  quality: 'reviewed',
+} satisfies Crop;

@@ -24,6 +24,7 @@ export default {
       hardenOffDays: 12,
       plantOutWeeks: [1.5, 6],
       minSoilTempC: 12,
+      holdDaysMax: 7,
       frostShift: 'with-frost',
     },
     {
@@ -43,6 +44,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 63,
+    pickEveryDays: 3,
+    keepsDays: 3,
+    endsWith: ['frost'],
     readyWhen:
       'Pods are 20 to 25 cm long and snap cleanly, before the beans inside swell. Pick every two or three days.',
   },
@@ -80,11 +84,16 @@ export default {
     },
     {
       name: 'Tie in the first shoots',
-      afterStage: 'plantOut',
-      offsetDays: 10,
+      afterStage: 'firstHarvest',
+      offsetDays: -42,
       note: 'After that they climb by themselves.',
     },
-    { name: 'Pinch out at the top of the canes', afterStage: 'plantOut', offsetDays: 50 },
+    {
+      name: 'Pinch out at the top of the canes',
+      afterStage: 'firstHarvest',
+      offsetDays: 0,
+      note: 'So the plants put their strength into side shoots and beans.',
+    },
   ],
   milestones: [
     {
@@ -101,6 +110,8 @@ export default {
     },
   ],
   thermal: { baseC: 10, gddToMaturity: [360, 490] },
+  observeHeight: true,
+  seedLifeYears: [2, 3],
   varieties: [
     { id: 'scarlet-emperor', name: 'Scarlet Emperor', type: 'Red-flowered' },
     { id: 'white-lady', name: 'White Lady', type: 'White-flowered, stringless', agm: true },

@@ -2,7 +2,7 @@ import type { Crop } from '../../domain/types';
 
 export default {
   id: 'tomato',
-  name: 'Tomato',
+  name: 'Tomato, outdoor',
   aliases: ['tomatoes', 'outdoor tomato', 'cherry tomato', 'beefsteak'],
   binomial: 'Solanum lycopersicum',
   family: 'solanaceae',
@@ -24,6 +24,8 @@ export default {
       hardenOffDays: 14,
       plantOutWeeks: [1, 3],
       minSoilTempC: 12,
+      lastPlantWeeks: -17,
+      holdDaysMax: 18,
       frostShift: 'with-frost',
     },
     {
@@ -33,6 +35,7 @@ export default {
       sowWeeks: [1, 4],
       hardenOffDays: 14,
       minSoilTempC: 12,
+      lastPlantWeeks: -17,
       frostShift: 'with-frost',
     },
   ],
@@ -41,6 +44,9 @@ export default {
   harvest: {
     style: 'pick-over',
     durationDays: 75,
+    pickEveryDays: 3,
+    keepsDays: 5,
+    endsWith: ['blight', 'frost'],
     readyWhen: 'Fully coloured and slightly soft, and the fruit snaps off at the knuckle.',
   },
   spacing: { inRowCm: 50, betweenRowCm: 75 },
@@ -89,7 +95,7 @@ export default {
     },
   ],
   milestones: [
-    { key: 'first-flower', label: 'First flowers open', daysToFirstHarvest: [50, 70] },
+    { key: 'first-flower', label: 'First flowers open', daysToFirstHarvest: [50, 80] },
     {
       key: 'fruit-set',
       label: 'First tiny green fruits',
@@ -98,7 +104,9 @@ export default {
     },
     { key: 'colouring', label: 'First fruit changing colour', daysToFirstHarvest: [4, 10] },
   ],
-  thermal: { baseC: 10, gddToMaturity: [330, 490] },
+  thermal: { baseC: 7.2, capC: 33.3, gddToMaturity: [490, 730] },
+  observeHeight: true,
+  seedLifeYears: [3, 4],
   varieties: [
     { id: 'gardeners-delight', name: "Gardener's Delight", type: 'Cherry, cordon' },
     {
@@ -148,7 +156,7 @@ export default {
     'Outdoors, choose a warm sheltered spot and early or blight-resistant varieties. Water evenly: letting the soil swing between dry and wet causes blossom end rot and split fruit.',
   sources: [
     'https://www.rhs.org.uk/vegetables/tomatoes/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

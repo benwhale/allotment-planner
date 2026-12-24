@@ -75,6 +75,7 @@ export default {
     { key: 'true-leaves', label: 'First feathery leaves', daysToFirstHarvest: [58, 82] },
   ],
   thermal: { baseC: 4, gddToMaturity: [790, 1140] },
+  seedLifeYears: [3, 3],
   varieties: [
     {
       id: 'flyaway',
@@ -107,7 +108,7 @@ export default {
   sources: [
     'https://www.rhs.org.uk/vegetables/carrots/grow-your-own',
     'https://www.rhs.org.uk/biodiversity/carrot-fly',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

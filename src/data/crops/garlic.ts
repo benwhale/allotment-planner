@@ -20,6 +20,7 @@ export default {
       sowDates: ['10-01', '12-10'],
       depthCm: 2.5,
       germinationDays: [21, 60],
+      pace: 'daylength',
       frostShift: 'none',
       harvestDates: ['06-01', '07-15'],
     },
@@ -30,6 +31,7 @@ export default {
       sowDates: ['02-01', '03-20'],
       depthCm: 2.5,
       germinationDays: [14, 35],
+      pace: 'daylength',
       frostShift: 'none',
       harvestDates: ['07-15', '09-10'],
     },
@@ -82,6 +84,12 @@ export default {
       offsetDays: -21,
       note: 'Hardneck types only. The curly stalks (scapes) are good to eat.',
     },
+    {
+      name: 'Stop watering',
+      afterStage: 'firstHarvest',
+      offsetDays: -14,
+      note: 'Once the leaves start to yellow, so the bulbs dry and keep.',
+    },
   ],
   milestones: [
     {
@@ -94,7 +102,7 @@ export default {
       key: 'dying-back',
       label: 'Lower leaves turning yellow',
       daysToFirstHarvest: [5, 18],
-      note: 'Stop watering.',
+      note: 'It is nearly ready, so let the soil dry.',
     },
   ],
   varieties: [
@@ -105,6 +113,7 @@ export default {
       agm: true,
       notes: 'Suited to the British climate and stores well.',
     },
+    { id: 'mersley-wight', name: 'Mersley Wight', type: 'Softneck', agm: true },
     { id: 'germidour', name: 'Germidour', type: 'Softneck', agm: true },
     {
       id: 'cristo',
@@ -114,12 +123,20 @@ export default {
       notes: 'Strong flavour. Also does well from early spring planting.',
     },
     { id: 'arno', name: 'Arno', type: 'Softneck', notes: 'Stores well.' },
+    {
+      id: 'lautrec-wight',
+      name: 'Lautrec Wight',
+      type: 'Hardneck',
+      notes:
+        'Pink cloves in white skins. Use it first, as hardneck types keep only until midwinter.',
+    },
   ],
   notes:
     'A cold winter is what makes a bulb divide into cloves: below 10 °C for a month at the very least. That is why autumn planting is best. On heavy wet soil, start cloves in modules in a cold frame and plant out in spring.',
   sources: [
     'https://www.rhs.org.uk/vegetables/garlic/grow-your-own',
-    'https://www.charlesdowding.co.uk/education/sowing-timeline',
+    'https://www.rhs.org.uk/plants/333796/allium-sativum-var-ophioscorodon-lautrec-wight/details',
+    'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
   ],
   quality: 'reviewed',
 } satisfies Crop;

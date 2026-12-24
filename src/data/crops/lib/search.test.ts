@@ -21,10 +21,10 @@ describe('crop search', () => {
   });
 
   it('matches part of a word and words in any order', () => {
-    expect(find('pars')).toEqual(['parsnip']);
+    expect(find('pars').slice(0, 2).sort()).toEqual(['parsley', 'parsnip']);
     expect(find('bean broad')[0]).toBe('broad-bean');
     expect(find('beans')).toEqual(expect.arrayContaining(['broad-bean', 'runner-bean']));
-    expect(find('lettuce')).toHaveLength(2);
+    expect(find('lettuce').slice(0, 2).sort()).toEqual(['lettuce-hearting', 'lettuce-loose-leaf']);
   });
 
   it('finds a variety and says which one', () => {
@@ -47,7 +47,8 @@ describe('crop search', () => {
     expect(best('little gem lettuce')).toEqual(['lettuce-hearting', 'Little Gem']);
     expect(best('musselburgh leeks')).toEqual(['leek', 'Musselburgh']);
     expect(best('muselburgh leek')).toEqual(['leek', 'Musselburgh']); // one slip
-    expect(best('red f')).toEqual(['purple-sprouting-broccoli', 'Red Fire']); // still typing
+    const typing = searchCrops(builtInCrops, 'red f').map((m) => m.variety?.name);
+    expect(typing.slice(0, 3).sort()).toEqual(['Red Falstaff', 'Red Fire', 'Red Frills']);
     expect(best('scarlet e')).toEqual(['runner-bean', 'Scarlet Emperor']);
   });
 
@@ -70,8 +71,9 @@ describe('crop search', () => {
   });
 
   it("puts a crop's own name above other matches", () => {
-    // 'Victoria' is a plum and a rhubarb, and 'pea' starts 'Pearl', a parsnip.
-    expect(find('victoria').sort()).toEqual(['plum', 'rhubarb']);
+    // 'Victoria' names several varieties, and 'pea' starts 'Pearl', a parsnip.
+    expect(find('victoria')).toEqual(expect.arrayContaining(['plum', 'rhubarb']));
+    expect(find('pea')[0]).toBe('pea');
     expect(find('apple')[0]).toBe('apple');
     expect(searchCrops(builtInCrops, 'apple')[0]?.variety).toBeUndefined();
   });
@@ -84,6 +86,14 @@ describe('crop search', () => {
     expect(find('leak')[0]).toBe('leek');
     expect(find('zzz')).toEqual([]); // too short to guess at
     expect(find('sweet potato')).not.toContain('tomato'); // 'potato' is spelled correctly
+  });
+
+  it('does not take a short word for the start of an unrelated one', () => {
+    expect(find('mint')).toEqual(['mint']);
+    expect(find('pepper').slice(0, 2).sort()).toEqual(['chilli', 'sweet-pepper']);
+    expect(find('corn')[0]).toBe('sweetcorn');
+    expect(find('rosemarry')).toEqual(['rosemary']); // a slip part way through is still found
+    expect(find('tyme')).toEqual(['thyme']);
   });
 
   it('returns everything for an empty search', () => {
