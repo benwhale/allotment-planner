@@ -519,6 +519,34 @@ describe('plug-ins from outside src/map', () => {
     expect(store.getState().drafts['bed-0']).toMatchObject({ x: 50 });
   });
 
+  it('waits for the finger with showing what a sheet has covered', () => {
+    const { tools } = tool();
+    const { store, surface } = show({ tools });
+    act(() => {
+      store.getState().setTool('drag');
+      store.getState().zoomBy(2);
+      store.getState().select({ kind: 'bed', id: 'bed-0' });
+    });
+    const { camera } = store.getState();
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    const cover = (bottom: number) => act(() => store.getState().setInsets('sheet', { bottom }));
+    point(surface, 'pointerdown', at);
+    cover(300);
+    expect(store.getState().camera).toEqual(camera);
+    act(() => point(surface, 'pointerup', at));
+    const { y, zoom } = store.getState().camera;
+    expect(y).toBeGreaterThan(camera.y);
+    expect(zoom).toBe(camera.zoom);
+
+    // Two fingers move the map, so it goes nowhere by itself.
+    const shown = store.getState().camera;
+    const now = store.getState().toScreen({ x: 150, y: 360 });
+    point(surface, 'pointerdown', now, 1);
+    cover(400);
+    act(() => point(surface, 'pointerdown', { x: now.x + 50, y: now.y }, 2));
+    expect(store.getState().camera).toEqual(shown);
+  });
+
   it('a taken finger that does not drag is still a tap', () => {
     const { tools } = tool();
     const { store, surface } = show({ tools });
@@ -577,5 +605,52 @@ describe('plug-ins from outside src/map', () => {
     expect(store.getState().camera).toBe(camera);
     fireEvent.keyDown(surface, { key: '+' });
     expect(store.getState().camera).not.toBe(camera);
+  });
+
+  describe('a draft that has been saved', () => {
+    const moved = { type: 'rect', x: 50, y: 300, w: 300, h: 120 } as const;
+    const withShape = (shape: typeof moved) => ({
+      ...layout,
+      beds: layout.beds.map((bed, i) => (i === 0 ? { ...bed, shape } : bed)),
+    });
+    const drawn = () => {
+      const { store, rerender } = show();
+      const pass = (next: typeof layout) =>
+        rerender(<PlotMap layout={next} today="2027-07-12" store={store} />);
+      act(() => store.getState().setDraft('bed-0', moved));
+      return { store, pass, drafts: () => store.getState().drafts };
+    };
+
+    it('goes when the stored layout has its shape, so that nothing jumps back', () => {
+      const { store, pass, drafts } = drawn();
+      act(() => store.getState().settleDraft('bed-0'));
+      expect(drafts()).toEqual({ 'bed-0': moved });
+      pass(withShape({ ...moved }));
+      expect(drafts()).toEqual({});
+    });
+
+    it('goes at once when that layout came first', () => {
+      const { store, pass, drafts } = drawn();
+      pass(withShape({ ...moved }));
+      expect(drafts()).toEqual({ 'bed-0': moved });
+      act(() => store.getState().settleDraft('bed-0'));
+      expect(drafts()).toEqual({});
+    });
+
+    it('does not hide what was done to the layout since', () => {
+      const { store, pass, drafts } = drawn();
+      act(() => store.getState().settleDraft('bed-0'));
+      pass({ ...layout }); // saved and undone before the map heard of either
+      expect(drafts()).toEqual({});
+    });
+
+    it('stays when it has been drawn further', () => {
+      const { store, pass, drafts } = drawn();
+      act(() => store.getState().settleDraft('bed-0'));
+      const further = { ...moved, x: 90 };
+      act(() => store.getState().setDraft('bed-0', further));
+      pass(withShape({ ...moved }));
+      expect(drafts()).toEqual({ 'bed-0': further });
+    });
   });
 });

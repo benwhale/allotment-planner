@@ -1,5 +1,5 @@
 import { useRow } from '../../db';
-import type { Area } from '../../domain/types';
+import { nameOf } from '../../domain/names';
 import type { MapState } from '../../map';
 import { formatLength, formatSize, type LengthUnit } from '../../ui/format';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
@@ -35,22 +35,12 @@ export function applies(
   return shownIn === mode && kinds.includes(kind) && (onlyIf?.(record) ?? true);
 }
 
-const areaWords: Record<Area['kind'], string> = {
-  path: 'Path',
-  grass: 'Grass',
-  hedge: 'Hedge',
-  fence: 'Fence',
-  pond: 'Pond',
-  other: 'Area',
-};
-
 export function describeTarget(record: TargetRecord, unit: LengthUnit) {
   if ('canopyRadiusCm' in record) {
     return {
-      name: record.name,
+      name: nameOf(record),
       size: `${formatLength(record.canopyRadiusCm * 2, unit)} wide, ${formatLength(record.heightCm, unit)} tall`,
     };
   }
-  const name = record.name ?? ('kind' in record ? areaWords[record.kind as Area['kind']] : 'Area');
-  return { name, size: formatSize(record.shape, unit) };
+  return { name: nameOf(record), size: formatSize(record.shape, unit) };
 }

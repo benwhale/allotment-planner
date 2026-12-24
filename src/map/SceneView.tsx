@@ -102,7 +102,6 @@ export function SceneView(props: SceneViewProps) {
           </g>
           <g transform={matrix}>
             <Targets {...props} />
-            <g {...drawing}>{props.children}</g>
           </g>
           <g transform={matrix} {...drawing}>
             {drawn(nameBands)}
@@ -115,6 +114,9 @@ export function SceneView(props: SceneViewProps) {
               <MarkView key={n.key} node={n} at={toTurned(n.at, layout.plot, turn)} zoom={zoom} />
             ))}
           </g>
+          <g transform={matrix} {...drawing}>
+            {props.children}
+          </g>
         </g>
       </svg>
     </>
@@ -122,7 +124,7 @@ export function SceneView(props: SceneViewProps) {
 }
 
 /** From the edge of what is chosen to the string round it, on screen. */
-const STRING_GAP_PX = 5;
+export const STRING_GAP_PX = 5;
 
 /** What is chosen is marked out as a bed is: a string line, with a peg at each corner. */
 function StringLine({ shape, zoom, hasPegs }: { shape: Shape; zoom: number; hasPegs: boolean }) {
