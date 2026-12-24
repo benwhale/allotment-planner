@@ -176,6 +176,23 @@ export const GlyphKeySchema = z.enum([
 ]);
 export type GlyphKey = z.infer<typeof GlyphKeySchema>;
 
+/** What holds a crop up. */
+export const SupportSchema = z.enum([
+  'wigwam', // a ring of canes, tied together at the top
+  'double-row', // two rows of canes that lean against a cane along the top
+  'canes', // a cane or stake for each plant
+  'net', // a net or trellis on posts
+  'sticks', // twiggy pea sticks
+  'arch', // an arch or A-frame, with plants up both sides
+  'strings', // from a wire or bar overhead, one for each plant
+  'cage', // a cage or ring round each plant
+  'stakes-and-string', // round the outside of the whole planting
+  'wires', // posts and wires
+  'existing', // something that stays when the crop goes, such as a fence
+  'none',
+]);
+export type Support = z.infer<typeof SupportSchema>;
+
 /** Things a grower can see that say how far along a crop is. */
 export const MilestoneKeySchema = z.enum([
   'bud-burst', // the start of a fruit tree's year
@@ -469,6 +486,8 @@ export const CropSchema = z.strictObject({
   }),
   spacing: SpacingSchema,
   height: HeightSchema,
+  /** What suits it, the usual one first. `height.needsSupport` says whether it has to have one. */
+  supports: z.array(SupportSchema).optional(),
   spreadCm: z.number().positive(),
   water: z.strictObject({
     need: z.enum(['low', 'medium', 'high']),
@@ -487,6 +506,7 @@ export const CropSchema = z.strictObject({
           name: z.string(),
           window: z.tuple([MonthDaySchema, MonthDaySchema]),
           note: z.string().optional(),
+          putsUpSupport: z.boolean().optional(), // as for `care`
         }),
       ),
     })
@@ -520,6 +540,8 @@ export const CropSchema = z.strictObject({
       afterStage: StageKeySchema,
       offsetDays: z.number(),
       note: z.string().optional(),
+      /** The job of putting up what holds the crop up. It makes way when that is another support. */
+      putsUpSupport: z.boolean().optional(),
     }),
   ),
   /** What to look for, and how long after it the first harvest usually comes. */
@@ -613,6 +635,8 @@ export const PlantingSchema = stored({
     .optional(),
   rowDirectionDeg: z.number().optional(),
   plantCount: z.int().nonnegative().optional(),
+  /** Absent = the usual one for the crop, or the planting that it climbs. */
+  support: SupportSchema.optional(),
   seasonYear: z.int(), // the harvest year it belongs to for rotation
   successionGroupId: Id.optional(),
   successionIndex: z.int().nonnegative().optional(),

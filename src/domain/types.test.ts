@@ -116,6 +116,18 @@ it('a planting can grow among another one, on the same ground', () => {
   expect(PlantingSchema.safeParse({ ...planting, hostId: '' }).success).toBe(false);
 });
 
+it('a planting can say what holds it up, and a crop what suits it', () => {
+  const { support } = PlantingSchema.shape;
+  for (const kind of [undefined, 'wigwam', 'existing', 'none']) {
+    expect(support.safeParse(kind).success).toBe(true);
+  }
+  expect(support.safeParse('scaffolding').success).toBe(false);
+  const { supports, care } = CropSchema.shape;
+  expect(supports.safeParse(['double-row', 'wigwam']).success).toBe(true);
+  const job = { name: 'Put up canes', afterStage: 'plantOut', offsetDays: -7, putsUpSupport: true };
+  expect(care.safeParse([job]).success).toBe(true);
+});
+
 it('a planting can say which packet it came from', () => {
   expect(PlantingSchema.shape.seedPacketId.safeParse('packet-1').success).toBe(true);
 });

@@ -196,6 +196,7 @@ interface Planting extends SyncMeta {
   spacing?: { inRowCm: number; betweenRowCm: number };   // override of crop default
   rowDirectionDeg?: number;
   plantCount?: number;                        // computed default, overridable
+  support?: Support;                          // what holds it up; absent = what is usual for the crop, or the planting that it climbs (§4.6)
   seasonYear: number;                         // the harvest year it belongs to for rotation
   successionGroupId?: string; successionIndex?: number;
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
@@ -213,6 +214,8 @@ interface Pin {
   sooner: number; hardenDays?: number;        // days sooner than the crop would be ready; days of hardening off to make do with
   start?: ISODate;                            // the first day for starting the crop when it was set
 }
+type Support = 'wigwam' | 'double-row' | 'canes' | 'net' | 'sticks' | 'arch' | 'strings' | 'cage' | 'stakes-and-string' | 'wires'
+             | 'existing' | 'none';           // existing = something that stays when the crop goes, such as a fence
 
 interface CustomCrop extends SyncMeta { crop: Crop }        // user-defined, same shape as built-in
 interface CustomVariety extends SyncMeta { cropId: string; variety: Variety }
@@ -318,10 +321,11 @@ interface Crop {
              endsWith?: ('frost' | 'bolting' | 'blight' | 'heat' | 'mildew')[] };   // what usually ends the picking before durationDays is over
   spacing: { inRowCm: number; betweenRowCm: number; blockCm?: number; perStation?: number };
   height: { cm: number; needsSupport: boolean }; spreadCm: number;
+  supports?: Support[];                            // what suits it, the usual one first; needsSupport says whether it has to have one
   water: { need: 'low' | 'medium' | 'high'; kc: [number, number, number]; stageDays: [number, number, number, number];   // initial, development, mid, late
            rootDepthCm: number; depletionP: number; criticalStages: string[] };   // the crop file is the only home of Kc; data/tables holds per-group fallbacks used when a custom crop omits them
   perennial?: { harvestWindows: [string, string][];           // 'MM-DD' pairs each year, e.g. rhubarb ['04-01','07-31']
-                yearsToFirstHarvest: number; yearlyCare: { name: string; window: [string, string]; note?: string }[] };   // prune, feed, mulch, thin fruit
+                yearsToFirstHarvest: number; yearlyCare: { name: string; window: [string, string]; note?: string; putsUpSupport?: boolean }[] };   // prune, feed, mulch, thin fruit
   feed: 'light' | 'moderate' | 'heavy';
   manure: 'wants' | 'ok' | 'avoid-fresh'; ph?: [number, number]; limeBefore?: boolean;
   sun: 'full' | 'part';
@@ -329,7 +333,8 @@ interface Crop {
   goodAfter: string[]; goodBefore: string[];       // crop ids or rotation groups
   problems: { problemId: string; severity: 1 | 2 | 3 }[];
   protection: { type: 'fleece' | 'mesh' | 'netting' | 'collar' | 'cloche'; why: string; fromStage?: StageKey }[];
-  care: { name: string; afterStage: StageKey; offsetDays: number; note?: string }[];   // earth up, pinch out, stake, thin
+  care: { name: string; afterStage: StageKey; offsetDays: number; note?: string;       // earth up, pinch out, stake, thin
+          putsUpSupport?: boolean }[];             // the job of putting up what holds the crop up; it makes way when that is another support
   milestones?: { key: MilestoneKey; label: string; daysToFirstHarvest: [number, number];   // e.g. broad bean first-flower: about 35 to 50 days before first picking
                  gddToFirstHarvest?: [number, number]; note?: string }[];                  // the same in growing degree days above thermal.baseC, where a source gives it
   thermal?: { baseC: number; capC?: number; gddToMaturity: [number, number] };   // growing degree days, only where a sourced figure exists; warmth above capC adds nothing
@@ -378,6 +383,7 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
 - **Plantings follow their bed.** Regions are bed-local, so moving or rotating a bed carries its plantings. When a bed grows or shrinks, its plantings stay where they stand on the plot: if its left or top side moved, so did the corner that regions are measured from, and `repo` moves the regions the other way by as much. The regions in the undo history are measured from the same corner, so they move as well. Resizing a bed smaller than a region clips the region and sets `needsConfirm` on the planting; `repo` does this for every change to a bed's shape, including undo. In a bed that is not a rectangle the region becomes the largest rectangle still on the bed. A planting that lost all its ground becomes unplaced (`bedId: null`). The same trimming happens when a planting is brought back, or moved back, to a bed that has since changed; in a bed that has the outline it had then, the planting gets back exactly the ground it had. A step sets the shape of a bed once: with two changes in one step, undo cannot tell how far the corner went, and plantings in the undo history come back in the wrong place. Each growth observation belongs to exactly one planting or tree.
 - **Crops that share a bed.** Side by side, each planting has a `region` of its own. Crops that grow among each other, such as beans and squash among sweetcorn, are plantings of their own too, each with its dates, steps, spacing, count and harvest. The ones that fit round another name it in `hostId` and get the same `bedId` and `region` as it has. That one is their host, and has no `hostId`. One that joins later names the same host, also when that has gone by then. In a copy of the whole mix, for another year, they name the copy of the host. Whatever moves, resizes or splits one of them does it to all of them in one step.
 - **Ask `spacing.growTogether(a, b)`** whether two plantings grow among each other, and do not compare ids. The host can be cleared or deleted before the others, which still belong together. Undo of an older step, or a backup merged from another device, can move one without the others, which leaves each on ground of its own, or give a host a `hostId`. Two are together when one names the other, or both name the same one, and at least half of the smaller one's ground is shared. Code that takes a crop going into another's ground for the end of that one, or for what follows it, asks this first. Code that adds up the ground that crops take counts shared ground once.
+- **Supports belong to the planting.** `support` is what goes up for the crop and comes down after it: a wigwam, a double row of canes, a net. Absent means what the planting climbs, or else the first of the crop's `supports` if its height needs one, and otherwise none. It has no size or place of its own, because both follow from the rows and the number of plants. A fence, a trellis or an arch that stays from year to year is a `Structure`, and what grows up it has the support `existing`.
 - **Status is derived.** `schedule.statusOf(planting, today, crop?, variety?)` returns `planned | sown | pricked-out | hardening | planted-out | harvesting | cleared | failed` from `actual` and `failed`.
 - **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method. `seasonYear` is the year each is first picked, and the current season for perennials. The starter crops are already in the ground, so each gets a rough planting date from the file, and `needsConfirm`, which shows the "Check me" dot, until the owner has told us about it. A perennial without a date has always been there; anything else would read as a job still to do. When the owner puts a guess right, change the file and let `correctGuesses`, which runs at every start, do the same in plots that were set up with it. It leaves alone whatever the user has changed or confirmed.
 - **Time zone** defaults to `Europe/London` until a location is set.
