@@ -72,6 +72,8 @@ export interface EditHistoryEntry {
   scope: string;
   /** Null while in effect. Undone steps count up, so that redo starts with the latest one. */
   undoneSeq: number | null;
+  /** The crops that the step changed itself. Others in it only followed a change to their bed. */
+  touched?: string[];
   before: HistoryRow[];
   after: HistoryRow[];
 }
