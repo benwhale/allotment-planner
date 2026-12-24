@@ -333,7 +333,7 @@ function onTime(base: Base, ctx: ScheduleContext): Plan {
   const root = rootStage(base.stored);
   const today = root ? (base.stored[root] as DateWindow).from : ctx.today;
   const { stages } = timelineOf(base, { actual: {} }, { ...ctx, today });
-  return Object.fromEntries(stages.map((s) => [s.stage, s.due]));
+  return Object.fromEntries(stages.map((s) => [s.stage, { ...s.due }]));
 }
 
 /**
@@ -503,7 +503,7 @@ function lastUsefulStart(choice: CropChoice, planned: DateWindow, frost: FrostDa
 /** Every stage's expected window (03 §5.5 `reflow`): actual dates move everything after them. */
 export function reflow(planting: Scheduled, ctx: ScheduleContext): Plan {
   return Object.fromEntries(
-    expectationOf(planting, ctx).stages.map((s) => [s.stage, s.expected]),
+    expectationOf(planting, ctx).stages.map((s) => [s.stage, { ...s.expected }]),
   ) as Plan;
 }
 

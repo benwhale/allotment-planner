@@ -12,7 +12,7 @@ import {
 import type { Bed, Crop, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
 import type { Proposal, Sowing } from './model/propose';
-import { shifted } from './model/steps';
+import { shifted, stepsOf } from './model/steps';
 
 type Saved = Promise<number | null>;
 
@@ -97,10 +97,12 @@ export const moveStage = (
   days: number,
   label: string,
 ): Saved =>
-  change(label, plantings, (row, { ctx, expectation }) => {
-    // What nobody has planned yet can be done from today on.
-    const due = expectation.get(stage)?.due ?? { from: ctx.today, to: ctx.today };
-    return dated(ctx.crop, editWindow(row, stage, shifted(due, days), ctx));
+  change(label, plantings, (row, grown) => {
+    const { ctx } = grown;
+    // From the dates on the screen. What nobody has planned yet can be done from today on.
+    const { window = { from: ctx.today, to: ctx.today } } =
+      stepsOf(grown, ctx.today).find((step) => step.stage === stage) ?? {};
+    return dated(ctx.crop, editWindow(row, stage, shifted(window, days), ctx));
   });
 
 /** Lets a stage follow from the others again. */
