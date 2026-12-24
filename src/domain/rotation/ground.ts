@@ -55,6 +55,13 @@ export const seasonAfter = (date: ISODate) => yearOf(date) + (monthOf(date) > 8 
 export const wentInOn = ({ plan, actual }: Planting): ISODate | undefined =>
   actual.plantOut ?? (plan.plantOut ? undefined : actual.sowDirect);
 
+/** The day a planting was due in the ground, or went in if that was sooner. */
+export function dueInOn(planting: Planting): ISODate | null {
+  const planned = groundSpan({ plan: planting.plan, actual: {} }).from;
+  const logged = wentInOn(planting) ?? null;
+  return [planned, logged].filter((day) => day !== null).sort()[0] ?? null;
+}
+
 /** A planned crop with nothing logged is taken as late up to here, and as planted after it. */
 const LATE_DAYS = 60;
 

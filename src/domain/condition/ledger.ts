@@ -1,7 +1,7 @@
 /** Reading a bed's ledger of what was done to its soil. */
 import { addDays, daysBetween, monthOf, onYear, yearOf } from '../dates';
 import { contains, localBedShape, samplePoints, type Vec } from '../geometry';
-import { groundUseOn, wentInOn } from '../rotation/ground';
+import { dueInOn, groundUseOn, wentInOn } from '../rotation/ground';
 import type {
   Amendment,
   Bed,
@@ -43,6 +43,9 @@ export type LedgerLine = Amendment & {
   /** The part of the bed that a green manure is in, for one that was added as a planting. */
   region?: Shape;
 };
+
+/** Whether a line about a green manure stands for a planting. */
+export const isFromPlanting = (line: LedgerLine): boolean => line.id.endsWith(':green-manure-sown');
 
 const isGreenManure = (p: Planting, crops: SoilContext['crops']) =>
   crops(p.cropId)?.rotationGroup === 'green-manure';
@@ -111,7 +114,7 @@ export const isOn = ({ region }: OnGround, spot: Vec): boolean => !region || con
 
 /** Once crops are on this much of its ground, no green manure worth speaking of is left. */
 const MOST_OF_GROUND = 0.6;
-/** When crops left less of the ground free than this, a green manure was sown among them. */
+/** Nobody sows a green manure in the strip that is left when crops have all but this much. */
 const NEXT_TO_NOTHING = 0.1;
 
 /** Whether these take most of some ground between them. */
@@ -121,10 +124,12 @@ export function takesMost(uses: readonly OnGround[], ground: readonly Vec[]): bo
 }
 
 /**
- * The ground that a green manure was sown on, as points spread over it, and what has gone into the
- * bed since, in order. It was sown beside what stood there that day. But if that left next to
- * nothing free, it was undersown, or nobody had logged the clearing, and it is everywhere. `here`
- * is the bed's lines.
+ * The ground that a green manure is on, as points spread over it, and what has gone into the bed
+ * since, in order. One that was added as a planting has its own ground. Any other was sown beside
+ * what stood in the bed that day, or was due in by then. It is also beside a crop that comes too
+ * soon to dig it in for. When either would leave next to nothing for it, that was not so: it was
+ * undersown, or nobody logged the clearing, or the new crop took its place. `here` is the bed's
+ * lines.
  */
 export function greenManureGround(
   sown: LedgerLine,
@@ -135,15 +140,22 @@ export function greenManureGround(
   const others = plantings.filter(
     (p) => p.bedId === bed.id && p.deletedAt === null && !isGreenManure(p, crops),
   );
-  const stood = others.filter((p) => {
+  const [stood, soon]: [OnGround[], OnGround[]] = [[], []];
+  for (const p of others) {
     const crop = crops(p.cropId);
     const use = crop && !p.failed ? groundUseOn(sown.date, p, crop) : undefined;
-    if (!use || use.state === 'gone') return false;
-    // One that was due in by then counts, logged or not, as it does in the end (`groundUseOn`).
-    return (!use.from || use.from <= sown.date) && (!use.to || use.to > sown.date);
-  });
+    if (!use || use.state === 'gone' || (use.to && use.to <= sown.date)) continue;
+    // Going by when it was due as well, so that nothing changes when a late one is logged.
+    const due = dueInOn(p);
+    if (!due || due <= sown.date) stood.push(p);
+    else if (!canFollow(sown, due)) soon.push(p);
+  }
   const all = samplePoints(sown.region ?? localBedShape(bed.shape));
-  const free = all.filter((spot) => !stood.some((use) => isOn(use, spot)));
+  const beside = (ground: Vec[], uses: OnGround[]) => {
+    const free = ground.filter((spot) => !uses.some((use) => isOn(use, spot)));
+    return free.length < NEXT_TO_NOTHING * all.length ? ground : free;
+  };
+  const ground = beside(isFromPlanting(sown) ? all : beside(all, stood), soon);
 
   // The next green manure takes its place as well as any crop does.
   const greens = here.filter((a) => a.kind === 'green-manure-sown');
@@ -153,7 +165,7 @@ export function greenManureGround(
   ]
     .filter((use) => use.day > sown.date)
     .sort((a, b) => a.day.localeCompare(b.day));
-  return { ground: free.length < NEXT_TO_NOTHING * all.length ? all : free, since };
+  return { ground, since };
 }
 
 /** The latest line of some kinds, if it is less than `withinDays` old on a day. */
@@ -287,6 +299,16 @@ export function phFor(
 
 /** Green manure needs about a month to break down before anything is sown (RHS, green manures). */
 export const GREEN_MANURE_RESTS_DAYS = 28;
+
+/** When to dig in a green manure so that the ground is ready on a date. */
+export const digInWindow = (ready: ISODate): DateWindow => ({
+  from: addDays(ready, -GREEN_MANURE_RESTS_DAYS - 14),
+  to: addDays(ready, -GREEN_MANURE_RESTS_DAYS),
+});
+
+/** Whether there is time to dig in a green manure for a crop, going by when each was put in. */
+export const canFollow = (sown: Amendment, cropDue: ISODate): boolean =>
+  digInWindow(cropDue).from > sown.date;
 
 const endsGreenManure: Amendment['kind'][] = ['green-manure-dug-in', 'dug', 'forked'];
 
