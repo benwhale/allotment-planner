@@ -186,7 +186,7 @@ describe('describeReason', () => {
       ],
       [
         { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12', cm: 29.7 },
-        'Wait for the sweetcorn to be about 30 cm tall, around mid Jun',
+        'Wait for the sweetcorn to be 30 cm tall, about mid Jun',
       ],
       [
         { kind: 'sharing', fact: 'too-soon', cropId: 'sweetcorn', date: '2027-06-12' },

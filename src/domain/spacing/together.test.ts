@@ -24,13 +24,22 @@ describe('growTogether', () => {
   it('ends when one of them moves without the other', () => {
     expect(growTogether({ ...corn, bedId: 'another' }, beans)).toBe(false);
     expect(growTogether({ ...corn, region: strip(200, 100) }, beans)).toBe(false);
-    expect(growTogether({ ...corn, region: strip(150, 200) }, beans)).toBe(false);
   });
 
-  it('holds while one of them has part of the ground of the other', () => {
+  it('holds while they share at least half of the ground of the smaller one', () => {
     expect(growTogether(corn, { ...beans, region: strip(50, 80) })).toBe(true);
+    expect(growTogether(corn, { ...beans, region: strip(150, 80) })).toBe(true);
+    expect(growTogether(corn, { ...beans, region: strip(170, 80) })).toBe(false);
     const { region: _, ...everywhere } = corn;
     expect(growTogether(everywhere, beans)).toBe(true);
+  });
+
+  it('copes with a host that an undo has given a host of its own', () => {
+    // The beans were taken off the sweetcorn, squash went in among them, and that first step was undone.
+    const amongBeans = { ...squash, hostId: 'beans' };
+    expect(growTogether(amongBeans, beans)).toBe(true);
+    expect(growTogether(beans, corn)).toBe(true);
+    expect(growTogether(amongBeans, corn)).toBe(false);
   });
 
   it('keeps together what has no bed yet', () => {

@@ -199,7 +199,7 @@ function describeSharing(
       return `The ${host} will shade them in summer, which suits them`;
     case 'too-soon':
       return cm
-        ? `Wait for the ${host} to be about ${Math.round(cm)} cm tall${day ? `, around ${day}` : ''}`
+        ? `Wait for the ${host} to be ${Math.round(cm)} cm tall${day ? `, about ${day}` : ''}`
         : `Give the ${host} a head start${day ? `, until about ${day}` : ''}`;
     case 'crowded':
       return `In the way of the ${host}${fromDay}`;

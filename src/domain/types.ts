@@ -967,8 +967,9 @@ export type Reason =
   | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
   /**
-   * About a planting with a `hostId`. `cropId` is the host's crop, `date` the day on which that can
-   * take company, needs the room or shades the ground, and `cm` how tall it has to be first.
+   * About a planting with a `hostId`. `cropId` is the host's crop. `date` is the day from which the
+   * host can take company, needs the room or shades the ground, but for `in-time` the day by which
+   * this one is picked. `cm` is how tall the host has to be first.
    */
   | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
