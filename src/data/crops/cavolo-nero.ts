@@ -119,6 +119,7 @@ export default {
       problemId: 'aphids',
       severity: 1,
     },
+    { problemId: 'mealy-cabbage-aphid', severity: 2 },
   ],
   protection: [
     {

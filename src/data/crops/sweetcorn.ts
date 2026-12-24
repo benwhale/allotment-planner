@@ -74,6 +74,9 @@ export default {
     { problemId: 'birds', severity: 1 },
     { problemId: 'wind-damage', severity: 1 },
     { problemId: 'frost-damage', severity: 2 },
+    { problemId: 'rats', severity: 2 },
+    { problemId: 'squirrels', severity: 1 },
+    { problemId: 'sweetcorn-smut', severity: 1 },
   ],
   protection: [
     { type: 'fleece', why: 'Speeds growth and guards against a late frost', fromStage: 'plantOut' },

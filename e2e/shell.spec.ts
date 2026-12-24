@@ -219,6 +219,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await openList(page);
   await openBed(page);
   await page.getByRole('button', { name: 'Show more' }).click();
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.reload();
   const field = page.getByRole('textbox', { name: 'Example note' });

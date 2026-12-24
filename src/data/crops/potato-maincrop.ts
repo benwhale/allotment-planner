@@ -94,6 +94,9 @@ export default {
       problemId: 'blackleg',
       severity: 1,
     },
+    { problemId: 'green-potatoes', severity: 1 },
+    { problemId: 'potato-viruses', severity: 1 },
+    { problemId: 'weedkiller-in-manure', severity: 2 },
   ],
   protection: [
     {

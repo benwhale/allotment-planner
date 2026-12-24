@@ -103,6 +103,8 @@ export default {
       problemId: 'spotted-wing-drosophila',
       severity: 2,
     },
+    { problemId: 'winter-moth', severity: 1 },
+    { problemId: 'pear-slugworm', severity: 1 },
   ],
   protection: [
     {

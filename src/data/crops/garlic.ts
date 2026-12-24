@@ -66,6 +66,7 @@ export default {
     { problemId: 'onion-white-rot', severity: 3 },
     { problemId: 'allium-leaf-miner', severity: 2 },
     { problemId: 'birds', severity: 1 },
+    { problemId: 'leek-moth', severity: 2 },
   ],
   protection: [
     { type: 'netting', why: 'Birds pull up new cloves before they root', fromStage: 'plantOut' },

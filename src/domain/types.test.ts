@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCrops } from '../data/crops';
-import { CropSchema, ObservationSchema, PlantingSchema, SeedPacketSchema } from './types';
+import {
+  AreaSchema,
+  CropSchema,
+  ObservationSchema,
+  PlantingSchema,
+  SeedPacketSchema,
+  StructureSchema,
+  TreeSchema,
+} from './types';
 
 const row = { id: 'a', createdAt: 1, updatedAt: 1, deletedAt: null, rev: 1 };
 const problems = (result: { error?: { issues: { message: string }[] } }) =>
@@ -34,6 +42,18 @@ describe('an observation', () => {
     const both = { ...seen, milestone: 'silking', notYet: true, extent: 'some' };
     expect(problems(ObservationSchema.safeParse(both))).toHaveLength(1);
   });
+});
+
+it('anything on the map can be locked in its place', () => {
+  const place = { ...row, plotId: 'p', locked: true };
+  const shape = { type: 'circle', cx: 0, cy: 0, r: 30 };
+  const area = { ...place, shape, z: 0, kind: 'hedge' };
+  const structure = { ...place, name: 'Stump', shape, z: 0, kind: 'stump' };
+  const size = { x: 0, y: 0, canopyRadiusCm: 100, heightCm: 300 };
+  const tree = { ...place, ...size, name: 'Apple', evergreen: false };
+  expect(problems(AreaSchema.safeParse(area))).toEqual([]);
+  expect(problems(StructureSchema.safeParse(structure))).toEqual([]);
+  expect(problems(TreeSchema.safeParse(tree))).toEqual([]);
 });
 
 describe('a seed packet', () => {
