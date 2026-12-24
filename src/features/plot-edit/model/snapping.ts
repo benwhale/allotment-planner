@@ -258,17 +258,21 @@ export function linesAt(at: number, axis: Axis, part: Bounds, near: readonly Nei
 // ── Turning ──────────────────────────────────────────────────────────────────
 
 const STEP_DEG = 15;
-/** A quarter turn pulls this hard, and the angle of a neighbour a little less. */
-const RIGHT_REACH_DEG = 6;
+/** A quarter turn pulls from further off than the other steps do, and the angle of a neighbour less. */
+const RIGHT_REACH_DEG = 10;
 const LIKE_REACH_DEG = 4;
+
+const quarters = [0, 90, 180, 270, 360];
 
 /** An angle that is straight, the same as a neighbour's, or a multiple of 15 degrees. */
 export function snapTurn(deg: number, neighbours: readonly Neighbour[]): number {
-  const turns = (steps: number) => Array.from({ length: steps + 1 }, (_, i) => (i * 360) / steps);
-  const right = closest(deg, turns(4), RIGHT_REACH_DEG);
-  if (right !== null) return right % 360;
   const like = neighbours.flatMap((n) =>
-    n.like && n.like.deg % 90 !== 0 ? turns(4).map((q) => ((n.like?.deg ?? 0) % 90) + q) : [],
+    n.like && n.like.deg % 90 !== 0 ? quarters.map((q) => ((n.like?.deg ?? 0) % 90) + q) : [],
   );
-  return closest(deg, like, LIKE_REACH_DEG) ?? toGrid(deg, STEP_DEG) % 360;
+  const off = (angle: number) => Math.abs(angle - deg);
+  const same = closest(deg, like, LIKE_REACH_DEG);
+  const right = closest(deg, quarters, RIGHT_REACH_DEG);
+  // The beds of a plot that is a little out of square stand close to a quarter turn themselves.
+  const isSame = same !== null && (right === null || off(same) < off(right));
+  return (isSame ? same : (right ?? toGrid(deg, STEP_DEG))) % 360;
 }

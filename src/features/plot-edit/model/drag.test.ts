@@ -44,11 +44,17 @@ describe('dragging the whole of it', () => {
   });
 
   it('keeps its middle on the plot, and then shows no lines', () => {
-    const { shape, lines } = ok(
-      dragged({ type: 'move' }, bed, pull(-3000, 0), near(['Bed 2', { ...bed, y: 380 }])),
-    );
+    const inARow = near(['Bed 2', { ...bed, x: 600 }]);
+    expect(ok(dragged({ type: 'move' }, bed, pull(-40, 0), inARow)).lines).toHaveLength(2);
+    const { shape, lines } = ok(dragged({ type: 'move' }, bed, pull(-3000, 0), inARow));
     expect(shape).toEqual({ ...bed, x: -150 });
     expect(lines).toEqual([]);
+  });
+
+  it('puts the trunk of a tree on the grid, and not the edge of its leaves', () => {
+    const tree = { type: 'circle', cx: 505, cy: 300, r: 142 } as const;
+    const { shape } = ok(dragged({ type: 'move' }, tree, pull(23, 0), none, 'middle'));
+    expect(shape).toEqual({ ...tree, cx: 530 });
   });
 });
 
@@ -145,7 +151,9 @@ describe('dragging the turn handle', () => {
     const { shape, same } = ok(dragged(turn, bed, swing(24), others));
     expect(shape).toEqual({ ...bed, rotationDeg: 22 });
     expect(same).toBe('Bed 2');
-    expect(ok(dragged(turn, bed, swing(91), others)).same).toBeNull();
+    // Most beds stand straight, so that says nothing.
+    const straight = near(['Bed 2', { ...bed, x: 600, rotationDeg: 90 }]);
+    expect(ok(dragged(turn, bed, swing(91), straight)).same).toBeNull();
   });
 });
 

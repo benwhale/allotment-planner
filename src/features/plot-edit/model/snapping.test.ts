@@ -106,6 +106,9 @@ describe('a thing that is moved', () => {
     expect(rest(box(508, 560, 100, 100), [tree]).x).toBe(500);
     const snap = snapMove(box(508, 560, 100, 100), far, 'middle', around([tree]));
     expect(snap.by.x).toBe(-8);
+    // A trunk does not stand on the edge of a bed. It goes to the grid.
+    const bed = neighbour('Bed 1', 340, 400);
+    expect(snapMove(box(346, 560, 0, 0), far, 'middle', around([bed])).by.x).toBe(4);
   });
 });
 
@@ -156,6 +159,23 @@ describe('equal gaps', () => {
     expect(rest(box(340, 690), column).gaps).toEqual([]);
   });
 
+  it('does not draw a gap that the thing lies over', () => {
+    const post = neighbour('Post', 340, 400, 5);
+    const at = rest(box(270, 400, 100), [
+      neighbour('Bed 1', 0, 400),
+      post,
+      neighbour('Bed 2', 410, 400),
+    ]);
+    expect(at).toMatchObject({ x: 270, gaps: [] });
+  });
+
+  it('is not drawn to overlap, because others do or because there is no room', () => {
+    const over = [neighbour('Bed 1', 0, 400), neighbour('Bed 2', 277, 400)];
+    expect(rest(box(556, 400), over).x).toBe(560);
+    const tight = [neighbour('Bed 1', 0, 400), neighbour('Bed 2', 590, 400)];
+    expect(rest(box(297, 400), tight).x).toBe(300);
+  });
+
   it('says nothing about things that touch or overlap', () => {
     const touching = [neighbour('A', 0, 400), neighbour('B', 300, 400)];
     expect(rest(box(600, 400), touching).gaps).toEqual([]);
@@ -187,9 +207,10 @@ describe('an angle', () => {
     expect(snapTurn(5, [])).toBe(0);
     expect(snapTurn(355, [])).toBe(0);
     expect(snapTurn(95, [])).toBe(90);
-    expect(snapTurn(98, [])).toBe(105);
+    expect(snapTurn(99, [])).toBe(90);
+    expect(snapTurn(101, [])).toBe(105);
     expect(snapTurn(37, [])).toBe(30);
-    expect(snapTurn(353, [])).toBe(0);
+    expect(snapTurn(351, [])).toBe(0);
     expect(snapTurn(348, [])).toBe(345);
   });
 
@@ -198,5 +219,10 @@ describe('an angle', () => {
     expect(snapTurn(24, [turned])).toBe(22);
     expect(snapTurn(110, [turned])).toBe(112);
     expect(snapTurn(30, [turned])).toBe(30);
+    // Neither is out of reach when they are close to each other.
+    const skewed = { ...turned, like: { size: { w: 300, h: 120 }, deg: 5 } };
+    expect([1, 2, 3, 6, 9, 10, 91, 94].map((deg) => snapTurn(deg, [skewed]))).toEqual([
+      0, 0, 5, 5, 5, 0, 90, 95,
+    ]);
   });
 });

@@ -53,5 +53,7 @@ describe('a typed length', () => {
     expect(fromTyped(120, 'm', 1520)).toBe(120);
     expect(fromTyped(12, 'm', 1520)).toBe(1200);
     expect(fromTyped(5000, 'cm', 1520)).toBe(5000);
+    // Feet are told from centimetres by whoever types them.
+    expect(fromTyped(60, 'ft', 1520)).toBe(1829);
   });
 });

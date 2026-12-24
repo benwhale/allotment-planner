@@ -15,7 +15,6 @@ import type { Grip } from './handles';
 import {
   inFrame,
   keptOnPlot,
-  MIN_CM,
   outwardOf,
   resized,
   type Side,
@@ -141,11 +140,7 @@ function sized(base: Shape, sides: Sides, by: Vec, around: Around): Dragged {
       const fixed = face.side === 1 ? box[face.axis] : box[face.axis] + box[lengthOn[face.axis]];
       candidates.push(...edgesOn(near, face.axis).map((edge) => (edge - fixed) * face.side));
     }
-    return snapTo(
-      wanted,
-      candidates.filter((c) => c >= MIN_CM),
-      around,
-    );
+    return snapTo(wanted, candidates, around);
   };
 
   const size: Size = { w: along('x'), h: along('y') };

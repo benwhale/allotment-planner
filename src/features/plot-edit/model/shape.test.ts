@@ -89,6 +89,22 @@ describe('another size', () => {
   it('does not push the outermost corners of a polygon past the next ones', () => {
     const narrow = resized(ell, { w: 100, h: 340 }, { x: 1, y: 0 }) as Polygon;
     expect(narrow.points.map(([x]) => x)).toEqual([0, 310, 310, 300, 300, 0]);
+    const fromTheLeft = resized(ell, { w: 100, h: 340 }, { x: -1, y: 0 }) as Polygon;
+    expect(fromTheLeft.points.map(([x]) => x)).toEqual([290, 800, 800, 300, 300, 290]);
+  });
+
+  it('leaves a polygon alone that would fold over itself', () => {
+    const arrowhead: Polygon = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [300, 10],
+        [0, 100],
+        [200, 20],
+      ],
+    };
+    expect(sizeOf(resized(arrowhead, { w: 290, h: 100 }, { x: 1, y: 0 })).w).toBe(290);
+    expect(resized(arrowhead, { w: 210, h: 100 }, { x: 1, y: 0 })).toBe(arrowhead);
   });
 });
 
@@ -177,6 +193,9 @@ describe('a polygon', () => {
     expect(withEdgeMoved(ell, 3, -400)).toBeNull(); // the inner side, out through the left one
     expect(withEdgeMoved(ell, 3, -300)).toBeNull(); // onto the left one
     expect(withCornerMoved(ell, 0, { x: 900, y: 0 })).toBeNull();
+    // The step between the two arms, down to almost nothing.
+    expect(withEdgeMoved(ell, 2, 80)).not.toBeNull();
+    expect(withEdgeMoved(ell, 2, 87)).toBeNull();
     expect(isSound(ell.points)).toBe(true);
     // Two sides that cross like an X.
     expect(
@@ -230,5 +249,10 @@ describe('as it is seen', () => {
       expect(placeOf(after, plot, turn), `turned ${deg}`).toEqual(placeOf(shape, plot, turn));
       expect(bounds(after)).not.toEqual(bounds(shape));
     }
+  });
+
+  it('goes by the way that a side mostly faces', () => {
+    // The right side of the bed faces down now, and a little to the left. Its bottom faces left.
+    expect(farSides({ ...bed, rotationDeg: 100 }, 0)).toEqual({ x: 1, y: -1 });
   });
 });

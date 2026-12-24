@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec } from '@/domain/geometry';
 import type { Polygon, Rect, Shape } from '@/domain/types';
-import { cursorOf, gripAt, type Handle, handlesOf, spreadOf, type View } from './handles';
+import {
+  cursorOf,
+  gripAt,
+  type Handle,
+  handlesOf,
+  spreadOf,
+  type View,
+  withHandles,
+  workingZoom,
+} from './handles';
 
 const bed: Rect = { type: 'rect', x: 100, y: 200, w: 300, h: 120 };
 const upright: View = { zoom: 1, turn: 0 };
@@ -137,5 +146,24 @@ describe('a mouse', () => {
     expect(cursorOf({ x: -1, y: 1 }, 0)).toBe('nesw-resize');
     expect(cursorOf({ x: 1, y: 0 }, 90)).toBe('ns-resize');
     expect(cursorOf({ x: 1, y: 1 }, 270)).toBe('nesw-resize');
+  });
+});
+
+describe('the room to work in', () => {
+  it('is close enough for the handles to stand on the corners, but not too close to look around', () => {
+    expect(workingZoom(bed)).toBe(0.8);
+    expect(workingZoom({ type: 'circle', cx: 0, cy: 0, r: 15 })).toBe(1.6);
+  });
+
+  it('has the whole of every handle in it', () => {
+    // 52 pixels up to the turn handle, and half of its own 34.
+    expect(withHandles(bed, { zoom: 1, turn: 0 })).toEqual({
+      type: 'rect',
+      x: 83,
+      y: 131,
+      w: 334,
+      h: 206,
+    });
+    expect(withHandles(bed, { zoom: 2, turn: 0 })).toMatchObject({ x: 91.5, y: 165.5 });
   });
 });
