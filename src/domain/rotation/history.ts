@@ -42,6 +42,8 @@ export interface HistoryCrop {
   /** Absent for a green manure that was only written in the ledger. */
   cropId?: string;
   plantingId?: string;
+  /** The planting that it grew among, such as basil among tomatoes. */
+  hostId?: string;
   /** When it was, or is planned to be, in the ground. Null = not known. */
   from: ISODate | null;
   to: ISODate | null;
@@ -112,34 +114,44 @@ interface Entry {
   last: number;
 }
 
+/** How much of a season a crop used, from 0 to 1. */
+export const seasonShare = (from: ISODate, to: ISODate): number =>
+  Math.max(0, Math.min(1, daysBetween(from, to) / FULL_SEASON_DAYS));
+
 /** A crop that is still there, with nothing to say when it goes, is taken to stay this long. */
 const OPEN_END_DAYS = 180;
 
-const endOf = ({ from, to }: HistoryCrop): ISODate | null =>
-  to ?? (from && addDays(from, OPEN_END_DAYS));
+function endOf({ crop: { from, to }, first, last }: Entry): ISODate | null {
+  if (to || !from) return to;
+  // What stays for years has all of its seasons.
+  return first < last ? `${last}-12-31` : addDays(from, OPEN_END_DAYS);
+}
 
 /** For how much of its own time in the ground a crop had another one there. All of it if unknown. */
-function timeTogether(own: HistoryCrop, other: HistoryCrop): number {
+function timeTogether(own: Entry, other: Entry): number {
   const [ownEnd, otherEnd] = [endOf(own), endOf(other)];
-  if (!own.from || !ownEnd || !other.from || !otherEnd) return 1;
-  const [, start = own.from] = [own.from, other.from].sort();
+  const { from } = own.crop;
+  if (!from || !ownEnd || !other.crop.from || !otherEnd) return 1;
+  const [, start = from] = [from, other.crop.from].sort();
   const [end = ownEnd] = [ownEnd, otherEnd].sort();
-  return Math.max(0, daysBetween(start, end)) / Math.max(1, daysBetween(own.from, ownEnd));
+  return Math.max(0, daysBetween(start, end)) / Math.max(1, daysBetween(from, ownEnd));
 }
 
 /** How much of its ground and of a season a crop had to itself, given what else grew in the bed. */
-function filledBy({ crop, first, last }: Entry, all: readonly Entry[]): number {
+function filledBy(entry: Entry, all: readonly Entry[]): number {
+  const { crop, first, last } = entry;
   const company = all.reduce((sum, other) => {
     if (other.crop === crop || other.first > last || other.last < first) return sum;
-    const time = timeTogether(crop, other.crop);
+    // What grows among a crop makes do with the room that is left, and that one stays the main crop.
+    if (other.crop.hostId && other.crop.hostId === crop.plantingId) return sum;
+    const time = timeTogether(entry, other);
     if (time === 0) return sum;
     const { region, share = 1 } = other.crop;
     const ground = region && crop.region ? overlapFraction(crop.region, region) : share;
     return sum + time * ground;
   }, 0);
-  const end = endOf(crop);
-  const days = crop.from && end ? daysBetween(crop.from, end) : FULL_SEASON_DAYS;
-  return Math.max(0, Math.min(1, days / FULL_SEASON_DAYS)) / (1 + company);
+  const end = endOf(entry);
+  return (crop.from && end ? seasonShare(crop.from, end) : 1) / (1 + company);
 }
 
 /** A plan that nobody carried out, and that comes too late by now. It grew nowhere, nor will it. */
@@ -207,6 +219,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
       family: crop.family,
       cropId: crop.id,
       plantingId: planting.id,
+      ...(planting.hostId ? { hostId: planting.hostId } : {}),
       from,
       // The plan no longer says when a dead crop goes.
       to: failed ? (planting.actual.clear ?? null) : to,

@@ -656,3 +656,31 @@ it('does not mind potatoes or tomatoes before peppers and aubergines', () => {
     expect(said?.pros.map(({ kind }) => kind)).not.toContain('rotation-clear');
   }
 });
+
+describe('what stands in the bed already, of the same family', () => {
+  const kale = () => {
+    const start = { from: `${SEASON}-06-25`, to: `${SEASON}-06-30` };
+    return list(['kale', { ...lots, start }]);
+  };
+  const radish = (from: string, clear: string) =>
+    planned('radish', 'Bed 1', from, {
+      plan: {
+        sowDirect: { from, to: from },
+        clear: { from: clear, to: clear },
+      },
+    });
+
+  it('is told once, and is no warning after a few weeks of radishes', () => {
+    const plantings = [radish(`${SEASON}-03-25`, `${SEASON}-04-28`)];
+    const there = first(kale(), plot({ beds: oneBed, plantings }));
+    expect(consOf(there)).toEqual([]);
+    expect(there?.notes.filter(({ kind }) => kind === 'text')).toHaveLength(1);
+  });
+
+  it('is told once with a disease as well', () => {
+    const plantings = [radish(`${SEASON}-03-01`, `${SEASON}-06-20`)];
+    const problemLogs = [testProblemLog('2018-07-01', 'clubroot', { bedId: 'Bed 1' })];
+    const there = first(kale(), plot({ beds: oneBed, plantings, problemLogs }));
+    expect(consOf(there)).toEqual(['caution: Disease in the soil']);
+  });
+});

@@ -5,7 +5,7 @@ import { mustCrop, testBed, testPlanting, testRotation } from '@/test/growing';
 import { rotationOf } from './data';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
 import { nounList } from './words';
-import { groupsToWait, yearRows } from './years';
+import { groupsToWait, recordStart, yearRows } from './years';
 
 const bed = testBed('Bed 3');
 const context = (...plantings: Planting[]) => testRotation(plantings);
@@ -33,6 +33,12 @@ describe('the years of a bed', () => {
 
   it('are none when nothing is known', () => {
     expect(yearRows([], 2026)).toEqual([]);
+  });
+
+  it('have a record from the first with a crop in it, which a plan for next year is not', () => {
+    const start = (...rows: Planting[]) => recordStart(yearRows(historyOf(...rows), 2026), 2026);
+    expect(start(inYear('carrot', 2025), inYear('leek', 2027))).toBe(2025);
+    expect(start(inYear('leek', 2027))).toBeUndefined();
   });
 
   it('put two crops of a family under one letter', () => {

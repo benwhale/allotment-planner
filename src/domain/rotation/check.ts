@@ -87,16 +87,17 @@ export function worstLevel(all: Iterable<RotationLevel>): RotationLevel {
 }
 
 /** Its group had less of the bed, or of this ground, than a main crop has. */
-function noteWords(group: RotationGroup, { year, share, inBed }: Repeat): Reason[] {
+function noteWords(group: RotationGroup, { year, share, isBeside, isOnlyPart }: Repeat): Reason[] {
   const crops = cropsOf(group);
+  const minor = `The bed had ${crops} in ${year}, but not as a main crop`;
   const words = [
-    inBed < SMALL_PATCH
-      ? `Only a little of the bed had ${crops} in ${year}, so this is fine`
-      : share < NEXT_TO_NOTHING
-        ? `Another part of the bed had ${crops} in ${year}, so this part is fine`
-        : `Part of the bed had ${crops} in ${year}. It can go in, but another spot is a little better`,
+    isBeside
+      ? `Another part of the bed had ${crops} in ${year}, so this part is fine`
+      : share < LITTLE
+        ? `${minor}, so this is fine`
+        : `${minor}. It can go in, though another spot is a little better`,
   ];
-  if (group === 'umbellifer') {
+  if (group === 'umbellifer' && isOnlyPart) {
     // https://www.rhs.org.uk/biodiversity/carrot-fly
     words.push(
       'Leave that part out if you use insect netting, because carrot fly can come up under it',
@@ -105,12 +106,14 @@ function noteWords(group: RotationGroup, { year, share, inBed }: Repeat): Reason
   return words.map((text) => ({ kind: 'text', text }));
 }
 
-const SMALL_PATCH = 0.25;
-const NEXT_TO_NOTHING = 0.1;
+/** Less than this is not worth looking for another spot. */
+const LITTLE = 0.25;
+/** Two pieces of ground that share less than this barely touch. */
+const TOUCHING = 0.1;
 
 /** Two pieces of ground in one bed that barely touch. */
 export function apart(a: Shape | undefined, b: Shape | undefined): boolean {
-  return a !== undefined && b !== undefined && overlapFraction(a, b) < 0.1;
+  return a !== undefined && b !== undefined && overlapFraction(a, b) < TOUCHING;
 }
 
 /** What to call a check that is not ok. */
@@ -140,8 +143,10 @@ export interface Repeat {
   year: number;
   /** How much of the bed it had, or of the ground that the new crop is for, from 0 to 1. */
   share: number;
-  /** How much of the whole bed it had. */
-  inBed: number;
+  /** All of it was on other ground than the new crop is for. */
+  isBeside: boolean;
+  /** It was in a part of the bed that is known, and the new crop is not for that part. */
+  isOnlyPart: boolean;
   /** Sooner than the rule says. */
   isSoon: boolean;
   /** As `RotationCheck.repeat`. */
@@ -174,7 +179,10 @@ export function repeatsOf(
     const isSoon = gap < rule.minGapYears;
     const recency = gap === 1 || isLong ? 1 : 0.5;
     const strength = isSoon ? rule.weight * recency * Math.max(share, inBed * REST_OF_BED) : 0;
-    return { year, share, inBed, isSoon, strength };
+    const isBeside = region !== undefined && kin.every((h) => apart(region, h.region));
+    const isDrawn = kin.every((h) => h.region !== undefined && (h.share ?? 1) < 1);
+    const isOnlyPart = isBeside || (region === undefined && isDrawn);
+    return { year, share, isBeside, isOnlyPart, isSoon, strength };
   });
 }
 

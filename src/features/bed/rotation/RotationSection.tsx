@@ -14,6 +14,7 @@ import { useReasonNames } from '../names';
 import { BeforeDialog } from './BeforeDialog';
 import { type BedRotation, useRotation } from './data';
 import { nounList } from './words';
+import { recordStart } from './years';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
 export function RotationSection({ target }: SheetProps) {
@@ -24,10 +25,10 @@ export function RotationSection({ target }: SheetProps) {
   if (!bed || !rotation) return <Loading />;
 
   const { ctx, rows, waiting, tooSoon } = rotation;
-  const since = rows.at(-1)?.year;
+  const since = recordStart(rows, season);
   return (
     <div className="flex flex-col gap-4">
-      {rows.length === 0 && (
+      {since === undefined && (
         <p>
           Add what grew here in the last few years, and the app can say what is too soon to come
           back.

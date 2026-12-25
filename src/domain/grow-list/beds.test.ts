@@ -542,7 +542,9 @@ it('counts a small patch of the family as a word of advice', () => {
     ]),
   );
   expect(first).toMatchObject({ bed: { name: 'Bed 1' }, suits: 'good', warnings: [] });
-  expect(first?.noteWords).toMatch(/^Only a little of the bed had the carrot family in 2026/);
+  expect(first?.noteWords).toMatch(
+    /^The bed had the carrot family in 2026, but not as a main crop, so/,
+  );
   expect(second?.warnings.map(({ id, level }) => [id, level])).toEqual([['rotation', 'caution']]);
   expect(second?.noteWords).toBeUndefined();
 });
