@@ -145,7 +145,7 @@ function PlantedRow({
       picture={<CropTile crop={crop} />}
       title={titleOf(crop, varietyNameOf(row, variety))}
       detail={[
-        bedName ? `${bedName}.` : 'Its bed is gone.',
+        bedName ? `${bedName}.` : (row.bedId || row.needsConfirm) && 'Its bed is gone.',
         words,
         sowings > 1 && `${sowings} sowings in all.`,
       ]

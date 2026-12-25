@@ -229,7 +229,7 @@ export function PlantForm({
 
       <SupportPart ref={support} proposal={proposal} bed={bed} onChange={change} />
 
-      <AmountPart proposal={proposal} onChange={change} />
+      <AmountPart proposal={proposal} bed={bed} onChange={change} />
 
       <AmongPart sharing={sharing} proposal={proposal} bed={bed} />
 

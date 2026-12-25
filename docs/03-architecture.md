@@ -289,11 +289,11 @@ type MilestoneKey = 'bud-burst' | 'germinated' | 'true-leaves' | 'established' |
   | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing'
   | 'june-drop';                                            // only in a tree's yearly diary (02 §4.9): no crop file lists it
 interface ProblemLog extends SyncMeta {
-  bedId?: string; plantingId?: string; date: ISODate;
+  bedId?: string; plantingId?: string; treeId?: string; date: ISODate;
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
 }
-interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; photoIds?: string[] }
-interface Photo extends SyncMeta { blob: Blob; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
+interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; treeId?: string; photoIds?: string[] }
+interface Photo extends SyncMeta { jpeg: ArrayBuffer; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
 interface TaskState extends SyncMeta {                    // user decisions about generated tasks
   taskKey: string;                                        // stable key, e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
   state: 'done' | 'snoozed' | 'dismissed'; until?: ISODate; doneAt?: ISODate;
@@ -480,6 +480,10 @@ type Reason =                                                          // struct
   | { kind: 'near-water'; structureId: string } | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
   | { kind: 'taken'; cropId: string; until: ISODate | null }           // null = for years
   | { kind: 'no-room'; from: ISODate; until: ISODate }                 // in any bed, for as long as it needs it
+  // why there is an alert (§5.7)
+  | { kind: 'blight-weather'; from: ISODate; to: ISODate; minC: number; humidHours: number }   // each of those days had at least that
+  | { kind: 'gusts'; kmh: number; date: ISODate } | { kind: 'hot'; tMaxC: number; date: ISODate }
+  | { kind: 'pest-season'; problemId: string; window: DateWindow }     // when a pest is about that a cover keeps off
   | { kind: 'text'; text: string };                                    // escape hatch; prefer a structured kind
 interface Task { key: string;                                          // stable; matches TaskState.taskKey
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
@@ -850,7 +854,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 
 ## 8. Self-hosting and sync (Release 3)
 
-- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as blobs by id.
+- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as files by id.
 - Before sync exists, self-hosting is just serving `dist/`: package H1 ships a tiny static server script and Dockerfile with `tailscale serve` instructions, and data moves by export and import.
 - Run with `docker compose up` or `node server`, exposed with `tailscale serve` to get HTTPS on the tailnet (required for service workers). Access control is the tailnet plus a shared token.
 - Every row already carries `updatedAt` and tombstones, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".

@@ -54,6 +54,9 @@ export function addDays(date: ISODate, days: number): ISODate {
   return fromUtc(toUtc(date) + Math.round(days) * DAY_MS);
 }
 
+/** Whichever of two days is the later one. */
+export const laterOf = (a: ISODate, b: ISODate): ISODate => (a > b ? a : b);
+
 export function addWeeks(date: ISODate, weeks: number): ISODate {
   return addDays(date, weeks * 7);
 }

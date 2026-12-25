@@ -54,6 +54,18 @@ describe('the ground for a crop', () => {
     const [turned] = plotsFor(empty, 1, { ...drawn, isTurned: true }).plots;
     expect(turned?.fit).toMatchObject({ rowDirectionDeg: 90, rows: 5 });
   });
+
+  it('stays as it was drawn for fewer plants, and is shared by repeat sowings', () => {
+    const drawn = (count?: number) => ({ amount: { region: right, count } });
+    const few = plotsFor(empty, 1, drawn(12));
+    expect(few).toMatchObject({ mostPlants: 40, plots: [{ region: right, fit: { count: 12 } }] });
+    expect(plotsFor(empty, 1, drawn(500)).plots[0]?.fit.count).toBe(40);
+    const { plots } = plotsFor(empty, 2, drawn());
+    expect(plots.map(({ region }) => region)).toEqual([
+      { ...right, w: 75 },
+      { ...right, x: 225, w: 75 },
+    ]);
+  });
 });
 
 describe('the ground for as many plants as before', () => {
