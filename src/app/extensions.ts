@@ -111,6 +111,14 @@ export interface PlanView extends Ordered {
   Component: ComponentType;
 }
 
+/**
+ * Something that can come up over any page, such as a question about what has just been done. Render
+ * null until there is a reason for it, and use a `Dialog` with `isUnasked`.
+ */
+export interface Overlay extends Ordered {
+  Component: ComponentType;
+}
+
 export interface Extensions {
   todayCards: TodayCard[];
   sheetSections: SheetSection[];
@@ -120,4 +128,5 @@ export interface Extensions {
   mapTools: MapTool[];
   settingsSections: SettingsSection[];
   planViews: PlanView[];
+  overlays: Overlay[];
 }

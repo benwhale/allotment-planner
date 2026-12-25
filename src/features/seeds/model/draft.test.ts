@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { referenceFrost } from '@/domain/schedule';
-import {
-  countOf,
-  draftOf,
-  leftAs,
-  newDraft,
-  packetFrom,
-  withStock,
-  withYear,
-  yearsFor,
-} from './draft';
+import { countOf, draftOf, newDraft, packetFrom, withStock, withYear, yearsFor } from './draft';
 import { aPacket, cropOf, DECEMBER } from './test-packets';
 
 const clock = { frost: referenceFrost(2027), today: DECEMBER };
@@ -123,14 +114,5 @@ describe('a packet that is changed', () => {
       count: undefined,
       finishedOn: undefined,
     });
-  });
-
-  it('forgets a number that was counted before some was used, and the day of an empty one', () => {
-    expect(leftAs('some', DECEMBER)).toEqual({
-      amount: 'some',
-      count: undefined,
-      finishedOn: undefined,
-    });
-    expect(leftAs('empty', DECEMBER)).toMatchObject({ amount: 'empty', finishedOn: DECEMBER });
   });
 });

@@ -4,10 +4,12 @@
  */
 import { FlaskConical, NotebookPen, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import type {
   MapLayer,
   MapSource,
   MapTool,
+  Overlay,
   PlanView,
   SettingsSection,
   SheetAction,
@@ -20,6 +22,7 @@ import { repo, useRowsWhere } from '@/db';
 import { paintBed, useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { Dialog } from '@/ui/Dialog';
 import { TextField } from '@/ui/Fields';
 
 export const todayCards: TodayCard[] = [
@@ -185,3 +188,22 @@ export const planViews: PlanView[] = [
     Component: () => <p>This view came from the example feature.</p>,
   },
 ];
+
+/** Its reason to come up is in the address of whatever page is open: `?example=question`. */
+function ExampleQuestion() {
+  const [params, setParams] = useSearchParams();
+  const skip = () => setParams({}, { replace: true });
+  return (
+    <Dialog
+      open={params.get('example') === 'question'}
+      onClose={skip}
+      title="Example question"
+      closeLabel="Skip"
+      isUnasked
+    >
+      This question came from the example feature.
+    </Dialog>
+  );
+}
+
+export const overlays: Overlay[] = [{ id: 'example', order: 900, Component: ExampleQuestion }];
