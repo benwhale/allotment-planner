@@ -99,12 +99,19 @@ class Drawing extends Sketch {
 
 type Draw = (s: Drawing, form: SupportForm) => void;
 
+/**
+ * Which row something stands in. Rows often lie at half a centimetre, where a plain rounding would
+ * take the noise of turned rows for two of them.
+ */
+const levelOf = ({ y }: Place) => Math.round(y + 0.1);
+
 /** From the left end of each row to its right end. */
 function rowsOf(feet: readonly Place[]): { y: number; from: number; to: number }[] {
   const rows = new Map<number, { y: number; from: number; to: number }>();
-  for (const { x, y } of feet) {
-    const row = rows.get(Math.round(y));
-    if (!row) rows.set(Math.round(y), { y, from: x, to: x });
+  for (const foot of feet) {
+    const { x, y } = foot;
+    const row = rows.get(levelOf(foot));
+    if (!row) rows.set(levelOf(foot), { y, from: x, to: x });
     else {
       row.from = Math.min(row.from, x);
       row.to = Math.max(row.to, x);
@@ -212,12 +219,12 @@ const strings: Draw = (s, { feet }) => {
 
 /** How far apart plants stand in their rows, or the rows if that is less. */
 function apartIn(feet: readonly Place[]): number {
-  const inOrder = [...feet].sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x);
-  return inOrder.reduce((least, { x, y }, i) => {
+  const inOrder = [...feet].sort((a, b) => levelOf(a) - levelOf(b) || a.x - b.x);
+  return inOrder.reduce((least, foot, i) => {
     const last = inOrder[i - 1];
     if (!last) return least;
-    const down = Math.round(y) - Math.round(last.y);
-    return Math.min(least, down === 0 ? x - last.x : down);
+    const down = levelOf(foot) - levelOf(last);
+    return Math.min(least, down === 0 ? foot.x - last.x : down);
   }, 60);
 }
 
