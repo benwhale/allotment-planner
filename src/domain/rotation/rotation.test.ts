@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
+import { crop, grew } from '../../test/drafting';
 import {
   mustCrop,
   starterBeds,
@@ -953,5 +955,100 @@ describe('assign', () => {
     expect(assign([[5], [1], [9]])).toEqual([-1, 0, -1]);
     expect(assign([])).toEqual([]);
     expect(assign([[], []])).toEqual([-1, -1]);
+  });
+});
+
+describe('a small patch of a family', () => {
+  const parsley = { type: 'rect', x: 260, y: 0, w: 40, h: 120 } as const;
+  const quarter = { type: 'rect', x: 0, y: 0, w: 75, h: 120 } as const;
+  const other = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+  const beds = [testBed('bed')];
+  const grown = (cropId: string, region?: Rect, year = 2026) =>
+    testPlanting('bed', cropId, year, {
+      actual: { sowDirect: `${year}-04-05`, clear: `${year}-10-05` },
+      ...(region && { region }),
+    });
+  const carrots = (plantings: Planting[], region?: Rect, over: Partial<RotationContext> = {}) => {
+    const ctx = context(plantings, { beds, ...over });
+    return rotationCheck(
+      { crop: mustCrop('carrot'), year: 2027, ...(region && { region }) },
+      bedHistory('bed', ctx, 2027),
+      soilDiseases('bed', ctx),
+    );
+  };
+
+  it('does not hold up the rest of the bed, and is worth a word', () => {
+    for (const region of [undefined, other]) {
+      const { level, reasons, lastYear, smallPatch } = carrots([grown('parsnip', parsley)], region);
+      expect({ level, reasons, lastYear }).toEqual({ level: 'ok', reasons: [], lastYear: null });
+      expect(smallPatch?.[0]).toEqual({
+        kind: 'text',
+        text: 'Only a small patch had the carrot family in 2026, so the rest of the bed is fine',
+      });
+      expect(smallPatch).toHaveLength(2);
+    }
+    expect(carrots([grown('parsnip', parsley, 2024)]).smallPatch).toBeUndefined();
+  });
+
+  it('counts in full on the same ground, and when it was a real share of the bed', () => {
+    expect(carrots([grown('parsnip', parsley)], parsley).level).toBe('avoid');
+    expect(carrots([grown('parsnip', quarter)]).level).toBe('avoid');
+    expect(carrots([grown('parsnip')]).level).toBe('avoid');
+    // Two patches that make a quarter between them.
+    const patches = [parsley, { ...parsley, x: 200 }].map((region) => grown('parsnip', region));
+    expect(carrots(patches).level).toBe('avoid');
+  });
+
+  it('says nothing of it beside a real warning', () => {
+    const check = carrots([grown('parsnip', parsley), grown('parsnip', undefined, 2025)]);
+    expect(check.level).toBe('caution');
+    expect(check.smallPatch).toBeUndefined();
+  });
+
+  it('counts for nothing against a disease of the soil', () => {
+    const ctx = context([grown('cabbage', parsley)], {
+      beds,
+      problemLogs: [testProblemLog('2026-08-01', 'clubroot', { bedId: 'bed' })],
+    });
+    expect(check('cabbage', 2027, ctx).level).toBe('avoid');
+  });
+
+  it('leaves the group open for the bed', () => {
+    const level = (region?: Rect) =>
+      rankGroups('bed', context([grown('parsnip', region)], { beds }), 2027).find(
+        ({ group }) => group === 'umbellifer',
+      )?.level;
+    expect(level(parsley)).toBe('ok');
+    expect(level()).toBe('avoid');
+  });
+});
+
+describe('peppers and aubergines', () => {
+  const checkReal = (id: string, before: [string, number][]) => {
+    const plantings = before.map(([cropId, year]) => grew(cropId, 'bed', year));
+    const ctx = context(plantings, { crops: builtInCatalogue.crop });
+    return rotationCheck({ crop: crop(id), year: 2027 }, bedHistory('bed', ctx, 2027)).level;
+  };
+
+  it('can go anywhere, and hold up nothing', () => {
+    const potatoes: [string, number][] = [
+      ['potato-maincrop', 2025],
+      ['tomato', 2026],
+    ];
+    for (const id of ['aubergine', 'chilli', 'sweet-pepper']) {
+      expect(checkReal(id, potatoes), id).toBe('ok');
+      expect(
+        checkReal('potato-maincrop', [
+          [id, 2025],
+          [id, 2026],
+        ]),
+        id,
+      ).toBe('ok');
+    }
+  });
+
+  it('are not like tomatoes, which count as potatoes do', () => {
+    expect(checkReal('potato-maincrop', [['tomato', 2026]])).toBe('avoid');
+    expect(checkReal('tomato', [['potato-maincrop', 2026]])).toBe('avoid');
   });
 });

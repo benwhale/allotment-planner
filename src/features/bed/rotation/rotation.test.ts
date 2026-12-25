@@ -72,6 +72,15 @@ describe('what to leave out for now', () => {
     }
   });
 
+  it('leaves out a family that had only a small patch, such as some parsley', () => {
+    const patch = { type: 'rect', x: 260, y: 0, w: 40, h: 120 } as const;
+    const rows = [{ ...inYear('carrot', 2026), region: patch }, inYear('potato', 2026)];
+    const ctx = testRotation(rows, { beds: [bed] });
+    expect(groupsToWait(bedHistory(bed.id, ctx, 2027), '2026-12-25')).toEqual([
+      { group: 'solanaceae', backIn: 2029 },
+    ]);
+  });
+
   it('does not count what is only planned, which is judged by itself', () => {
     const early = inYear('potato', 2025);
     const main = testPlanting(bed.id, 'potato', 2026, {

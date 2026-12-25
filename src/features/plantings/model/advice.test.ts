@@ -4,9 +4,12 @@ import { planFrom } from '@/domain/schedule';
 import { firstEarlyPotato, frost, leek, parsnip, tomato } from '@/domain/schedule/test-crops';
 import { aTree } from '@/domain/tasks/test-plot';
 import type { Amendment, Bed, Crop, CropMethod } from '@/domain/types';
+import { testBed } from '@/test/growing';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
+import { proposalClear } from './subject';
 import { aBed, aRow, day, libraryCrop, recordsOn, threeSisters } from './test-grown';
+import type { Own } from './when';
 
 const today = '2027-01-05';
 const records = (over: Partial<Records> = {}) => recordsOn(today, over);
@@ -217,5 +220,45 @@ describe('what to know before planting', () => {
     const at = place({ neighbours: [there()] });
     const levels = advised(leek, { at, on: records({ plantings }) }).map((a) => a.level);
     expect(levels).toEqual(['avoid', 'caution']);
+  });
+});
+
+describe('a crop whose family had a small patch of the bed', () => {
+  // The form puts the first crop of a bed at this end, and the next one as well.
+  const region = { type: 'rect', x: 0, y: 0, w: 40, h: 120 } as const;
+  const bed = testBed('bed');
+  const on = {
+    ...records({
+      plantings: [
+        aRow(libraryCrop('parsley'), {
+          region,
+          seasonYear: 2026,
+          actual: { plantOut: '2026-05-15', clear: '2026-10-01' },
+        }),
+      ],
+    }),
+    beds: [bed],
+    crops: builtInCatalogue.crop,
+  };
+  const there = { ...place(), bed, records: on };
+  const carrots = { crop: libraryCrop('carrot'), variety: undefined };
+  const adviceOn = (own: Own) => {
+    const proposal = proposalClear(carrots, own, there);
+    const all = adviceFor(proposal, bed, there, on).filter(({ id }) => id === 'rotation');
+    return { region: proposal.sowings[0]?.region, all };
+  };
+
+  it('begins at the other end, as the list of beds says that it can', () => {
+    const { region: ground, all } = adviceOn({ amount: { share: 0.25 } });
+    expect(ground).toEqual({ type: 'rect', x: 225, y: 0, w: 75, h: 120 });
+    expect(all.map(({ level }) => level)).toEqual(['tip']);
+  });
+
+  it('stays where somebody puts it, and hears that the rest of the bed is fine', () => {
+    const { region: ground, all } = adviceOn({ amount: { share: 0.25 }, near: { x: 0, y: 0 } });
+    expect(ground).toMatchObject({ x: 0 });
+    expect(all).toMatchObject([
+      { level: 'avoid', detail: expect.stringContaining('another part of the bed is fine') },
+    ]);
   });
 });

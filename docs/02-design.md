@@ -285,7 +285,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 **Step 1: what do you want to grow?** One screen to fill the list quickly, and no typing is needed.
 
 - Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew last year" and "Popular on allotments". Search finds anything else in the catalogue.
-- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "Some: about half a bed, 10 plants". Crops with a natural unit use it (courgettes: 1, 2 or 4 plants).
+- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "Some: about half a bed, 10 plants". Of a herb that is a few plants, and each of several sowings is half of what a single one would be.
 - Two optional switches per crop: "Keep it coming" (repeat sowings, offered only for crops that suit them) and "Must have", which finds a place first when space is short.
 - A running line compares what is asked for with what there is: "Your list takes about 7 of your 8 beds". Asking for too much is allowed, because the draft says what did not fit and why.
 

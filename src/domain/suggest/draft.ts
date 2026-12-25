@@ -1,0 +1,228 @@
+/**
+ * "Draft my plan": a place in the plot and a time for every crop on the grow list, with reasons. A
+ * draft is only a proposal. Its places are kept on the grow list, and its dates follow from them.
+ */
+import { addDays, daysBetween } from '../dates';
+import type { Dated } from '../grow-list/slot';
+import { editWindow, frostUnderCover, groundPeriod } from '../schedule';
+import type { Bed, Crop, CropMethod, DateWindow, ISODate } from '../types';
+import type { Settled } from './arrange';
+import {
+  type Board,
+  boardOf,
+  type DraftInput,
+  type ItemId,
+  type Places,
+  placesIn,
+  sortOut,
+} from './board';
+import { type Judgement, judged } from './judge';
+import { type Move, movesFor } from './moves';
+import { PARTS, type Place } from './parts';
+import { search } from './search';
+import type { Site, Standing } from './sites';
+import { askedShare, type Plot, plotsFor } from './sizes';
+import type { Chance, Stay, Wanted } from './timing';
+import { type Unplaced, unplacedOf } from './unplaced';
+import { WEIGHTS } from './weights';
+
+/** One of the repeat sowings of a crop, or the only one, on its own ground. */
+export type Sowing = Dated & Plot;
+
+/** A crop of the draft in its bed. */
+export interface Placement extends Wanted, Judgement {
+  bed: Bed;
+  place: Place;
+  method: CropMethod;
+  /** Side by side in its part of the bed, the first of them first. */
+  sowings: Sowing[];
+  /** In the bed from one day to another, with all of its sowings. */
+  from: ISODate;
+  until: ISODate;
+  /** From the first picking to the last. */
+  harvest: DateWindow | null;
+  /** It goes in once this one is out. */
+  after: Crop | null;
+  /** The day by which it has to be out for the next crop, when that is sooner than usual. */
+  outBy: ISODate | null;
+}
+
+export interface BedDraft {
+  bed: Bed;
+  /** In the order in which they go in. */
+  placements: Placement[];
+  /** What is in the bed already, or is planned there. */
+  standing: readonly Standing[];
+  /** Nobody has noted what grew there before. */
+  isUnrecorded: boolean;
+}
+
+export interface Draft {
+  /** Every bed that is free for any crop, in the order of the beds. */
+  beds: BedDraft[];
+  unplaced: Unplaced[];
+  /** These stay for years, so only their owner can choose a bed for them. */
+  staying: Wanted[];
+  leftOut: Wanted[];
+  /** The ground that the crops ask for, and what there is for them, in beds that last all season. */
+  asked: number;
+  room: number;
+}
+
+export interface ProposeOptions {
+  /** Only these get a place, or a new one. Absent = all that nobody has locked. */
+  only?: ReadonlySet<ItemId>;
+  /** Other beds than now, wherever they do about as well. */
+  isAnother?: boolean;
+}
+
+export interface Drafting {
+  /** With the places that are on the grow list now. */
+  draft: Draft;
+  propose(options?: ProposeOptions): Places;
+  /** Every other bed that a crop can go in, the best first. */
+  movesFor(itemId: ItemId): Move[];
+}
+
+export function drafting(input: DraftInput): Drafting {
+  const { wanted, staying, leftOut } = sortOut(input);
+  const board = boardOf(wanted, input);
+  const { sites, plans, stored } = board;
+  return {
+    draft: {
+      beds: sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? [])),
+      unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
+      staying,
+      leftOut,
+      asked: askedIn(board),
+      room: roomIn(board),
+    },
+    propose: (options) => propose(board, options),
+    movesFor(itemId) {
+      const crop = wanted.findIndex(({ item }) => item.id === itemId);
+      return crop < 0 ? [] : movesFor(board, crop);
+    },
+  };
+}
+
+function propose(board: Board, { only, isAnother = false }: ProposeOptions = {}): Places {
+  const { wanted, sites, stored, arrangerFor, sizeOf, worthOf } = board;
+  const isFree = (crop: number) =>
+    only ? only.has((wanted[crop] as Wanted).item.id) : stored.get(crop)?.isLocked !== true;
+  const free = wanted.map((_, crop) => crop).filter(isFree);
+  const points = isAnother ? -WEIGHTS.seenBefore : only ? WEIGHTS.stay : 0;
+  const leaning = new Map(
+    [...stored].map(([crop, { site }]) => [crop, { bedId: (sites[site] as Site).bed.id, points }]),
+  );
+  const found = search(arrangerFor(isFree, { leaning }), {
+    sizeOf,
+    worthOf,
+    kept: new Map([...stored].filter(([crop]) => !isFree(crop))),
+    free,
+  });
+  return placesIn(board, found, free);
+}
+
+// ── What it says ─────────────────────────────────────────────────────────────
+
+function bedDraftOf(board: Board, site: Site, settled: readonly Settled[]): BedDraft {
+  return {
+    bed: site.bed,
+    placements: settled
+      .map((one) => placementOf(board, site, one))
+      .sort((a, b) => a.from.localeCompare(b.from) || a.place.from - b.place.from),
+    standing: site.standing,
+    isUnrecorded: site.since === null,
+  };
+}
+
+function placementOf(
+  board: Board,
+  site: Site,
+  { crop, part, chance, terms, after, outBy }: Settled,
+): Placement {
+  const { wanted } = board;
+  const wish = wanted[crop] as Wanted;
+  const { method, from, until } = chance;
+  const sowings = outBy ? endedBy(outBy, board, wish, site, chance) : chance.sowings;
+  const plots = plotsFor(wish, site, part, sowings.length);
+  return {
+    ...wish,
+    ...judged(terms),
+    bed: site.bed,
+    place: { ...wish.item.place, seasonYear: board.season, bedId: site.bed.id, ...part },
+    method,
+    sowings: sowings.map((dated, i) => ({ ...dated, ...(plots[i] as Plot) })),
+    from,
+    until: outBy ?? until,
+    harvest: harvestOf(sowings, outBy ?? until),
+    after: after && ('chance' in after ? (wanted[after.crop] as Wanted).crop : after.crop),
+    outBy,
+  };
+}
+
+/** The dates of a crop that has to be out by a day, for those of its sowings that were to stay longer. */
+function endedBy(
+  day: ISODate,
+  { frost: open, today }: Board,
+  { crop, variety }: Wanted,
+  { bed }: Site,
+  { method, sowings }: Chance,
+): Dated[] {
+  const ctx = { crop, variety, frost: frostUnderCover(open, bed.cover), today };
+  // The bed is cleared within a week of the last harvest, so that has to be sooner as well.
+  const last = { from: addDays(day, -14), to: addDays(day, -7) };
+  return sowings.map((dated) => {
+    const planting = { ...dated, methodId: method.id };
+    const until = groundPeriod(planting, ctx)?.until;
+    if (until && until <= day) return dated;
+    return { ...dated, ...editWindow(planting, 'lastHarvest', last, ctx) };
+  });
+}
+
+/** From the first picking to the last, or until it is out. */
+function harvestOf(sowings: readonly Dated[], until: ISODate): DateWindow | null {
+  const pickings = sowings.flatMap(({ plan: { firstHarvest, lastHarvest = firstHarvest } }) =>
+    firstHarvest && lastHarvest ? { from: firstHarvest.from, to: lastHarvest.to } : [],
+  );
+  const from = pickings.map((picking) => picking.from).sort()[0];
+  const last = pickings
+    .map((picking) => picking.to)
+    .sort()
+    .at(-1);
+  return from && last ? { from, to: until < last ? until : last } : null;
+}
+
+// ── How full the plot is ─────────────────────────────────────────────────────
+
+/** The part of the year in which most of a plot is in use. */
+const seasonOf = (year: number): Stay => ({ from: `${year}-04-01`, until: `${year}-10-01` });
+const SEASON_DAYS = 183;
+
+/** How much of the season something is in the ground, from 0 to 1. */
+function shareOfSeason({ from, until }: Stay, year: number): number {
+  const season = seasonOf(year);
+  const start = from > season.from ? from : season.from;
+  const end = until < season.until ? until : season.until;
+  return Math.max(0, daysBetween(start, end)) / SEASON_DAYS;
+}
+
+function askedIn({ wanted, known, season }: Board): number {
+  return wanted.reduce((sum, wish, crop) => {
+    const { best } = known.usual(crop);
+    return best ? sum + askedShare(wish) * shareOfSeason(best, season) : sum;
+  }, 0);
+}
+
+function roomIn({ sites, bedM2, season }: Board): number {
+  return sites.reduce((sum, { areaM2, standing }) => {
+    const taken = Array.from({ length: PARTS }, (_, n) => {
+      const there = standing.filter(({ mask }) => mask & (1 << n));
+      return Math.min(
+        1,
+        there.reduce((share, stay) => share + shareOfSeason(stay, season), 0),
+      );
+    });
+    return sum + (areaM2 / bedM2) * (1 - taken.reduce((a, b) => a + b, 0) / PARTS);
+  }, 0);
+}

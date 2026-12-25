@@ -1,0 +1,175 @@
+/** The grow list on the beds, as the draft has it now: what every question about it starts from. */
+import { plantedItems } from '../grow-list';
+import type { PlotRecords } from '../grow-list/beds';
+import { isPerennial } from '../schedule';
+import { isForBeds } from '../spacing';
+import type { Bed, FrostDates, GrowItem, ISODate } from '../types';
+import {
+  type Arrangement,
+  type Arranger,
+  type ArrangerOptions,
+  createArranger,
+  type Settled,
+} from './arrange';
+import { type Knowledge, knowledgeOf } from './knowledge';
+import type { Part, Place } from './parts';
+import { type Site, sitesFor } from './sites';
+import { type Amount, sizeIn, usualBedM2 } from './sizes';
+import { FOR_GOOD, type Wanted } from './timing';
+import { WEIGHTS } from './weights';
+
+/** Everything that a draft is made from. */
+export interface DraftInput {
+  /** The grow list. Crops for another season, and those that have a planting by now, do not count. */
+  items: readonly GrowItem[];
+  records: PlotRecords;
+  season: number;
+  /** The plot's own, before any cover. */
+  frost: FrostDates;
+  today: ISODate;
+}
+
+export type ItemId = GrowItem['id'];
+
+/** A place for each crop that was to get one. Null for one that there is no place for. */
+export type Places = ReadonlyMap<ItemId, Place | null>;
+
+/** The grow list with the places of a proposal. Crops that it says nothing about stay as they are. */
+export const withPlaces = (items: readonly GrowItem[], places: Places): GrowItem[] =>
+  items.map((item) => {
+    const place = places.get(item.id);
+    if (place === undefined) return item;
+    const { place: _, ...others } = item;
+    return place ? { ...others, place } : others;
+  });
+
+/** Crops and beds go by their number, in the order of `wanted` and `sites`. */
+export interface Board extends Pick<DraftInput, 'season' | 'frost' | 'today'> {
+  /** The crops that are to have a place. */
+  wanted: readonly Wanted[];
+  sites: readonly Site[];
+  known: Knowledge;
+  /** The size of an ordinary bed of the plot, in square metres. */
+  bedM2: number;
+  /** The places on the grow list, as far as they still hold. */
+  stored: ReadonlyMap<number, { site: number; part: Part; isLocked: boolean }>;
+  /** The same, bed by bed. */
+  now: Arrangement;
+  /** What the beds come to with that, and when each crop is there. */
+  plans: readonly { points: number; settled: readonly Settled[] }[];
+  /** Works out arrangements in which every crop that has a place stays there, but for these. */
+  arrangerFor(isFree: (crop: number) => boolean, options?: Omit<ArrangerOptions, 'held'>): Arranger;
+  /** How many twelfths of a bed a crop gets there. Null where it cannot go. */
+  sizeOf(crop: number, site: number, amount?: Amount): number | null;
+  canGoIn(crop: number, site: number): boolean;
+  /** What a place for it is worth. */
+  worthOf(crop: number): number;
+}
+
+/** They are grown under glass or in a tunnel, and nowhere else. */
+const UNDER_COVER: ReadonlySet<string> = new Set(['tomato-greenhouse', 'greenhouse-cucumber']);
+const COVERS: readonly Bed['cover'][] = ['greenhouse', 'polytunnel'];
+
+export const needsCover = ({ crop }: Pick<Wanted, 'crop'>): boolean => UNDER_COVER.has(crop.id);
+
+export function boardOf(wanted: readonly Wanted[], input: DraftInput): Board {
+  const sites = sitesFor(input);
+  const known = knowledgeOf(wanted, sites, input);
+  const { season, frost, today } = input;
+  const bedM2 = usualBedM2(sites);
+  const wishOf = (crop: number) => wanted[crop] as Wanted;
+  const siteAt = (site: number) => sites[site] as Site;
+  const canGoIn = (crop: number, site: number) =>
+    !needsCover(wishOf(crop)) || COVERS.includes(siteAt(site).bed.cover);
+
+  const sizes = new Map<string, number | null>();
+  const sizeOf = (crop: number, site: number, amount?: Amount): number | null => {
+    const key = `${crop} ${site} ${amount}`;
+    let size = sizes.get(key);
+    if (size === undefined) {
+      size = canGoIn(crop, site) ? sizeIn(wishOf(crop), siteAt(site), bedM2, amount) : null;
+      sizes.set(key, size);
+    }
+    return size;
+  };
+
+  const stored = new Map<number, { site: number; part: Part; isLocked: boolean }>();
+  for (const [crop, { item }] of wanted.entries()) {
+    if (item.place?.seasonYear !== season) continue;
+    const { bedId, from, to, kept: isLocked = false } = item.place;
+    const site = sites.findIndex(({ bed }) => bed.id === bedId);
+    // The bed is gone or has another use or cover by now, or it is too late to start.
+    if (site < 0 || !canGoIn(crop, site) || !known.timing(crop, site).best) continue;
+    stored.set(crop, { site, part: { from, to }, isLocked });
+  }
+  const now = sites.map((_, at) =>
+    [...stored].flatMap(([crop, { site, part }]) => (site === at ? { crop, part } : [])),
+  );
+  // They stay where the draft has them, whatever speaks against it by now.
+  const anyDay = new Map([...stored.keys()].map((crop) => [crop, FOR_GOOD]));
+  const reader = createArranger(known, { held: anyDay });
+  const plans = now.map((entries, at) => reader.settle(at, entries) ?? { points: 0, settled: [] });
+  const goesIn = plans.flatMap(({ settled }) =>
+    settled.map(({ crop, chance }) => [crop, chance.from] as const),
+  );
+  return {
+    season,
+    frost,
+    today,
+    wanted,
+    sites,
+    known,
+    bedM2,
+    stored,
+    now,
+    plans,
+    arrangerFor: (isFree, options = {}) => {
+      const held = new Map(goesIn.filter(([crop]) => !isFree(crop)));
+      return createArranger(known, { ...options, held });
+    },
+    sizeOf,
+    canGoIn,
+    worthOf: (crop) => (wishOf(crop).item.mustHave ? WEIGHTS.mustHave : WEIGHTS.placed),
+  };
+}
+
+/** A part of a bed, as the grow list has it. */
+export const placeIn = (
+  { season, sites }: Pick<Board, 'season' | 'sites'>,
+  site: number,
+  { from, to }: Part,
+): Place => ({ seasonYear: season, bedId: (sites[site] as Site).bed.id, from, to });
+
+/** The places that some of the crops have in an arrangement. */
+export function placesIn(board: Board, beds: Arrangement, crops: readonly number[]): Places {
+  const idOf = (crop: number) => (board.wanted[crop] as Wanted).item.id;
+  const places = new Map<ItemId, Place | null>(crops.map((crop) => [idOf(crop), null]));
+  for (const [site, entries] of beds.entries()) {
+    for (const { crop, part } of entries) {
+      if (!places.has(idOf(crop))) continue;
+      const place = placeIn(board, site, part);
+      // One that its owner locked can be asked for by name, and is still locked then.
+      const isLocked = board.stored.get(crop)?.isLocked;
+      places.set(idOf(crop), isLocked ? { ...place, kept: true } : place);
+    }
+  }
+  return places;
+}
+
+/** The crops of the season's grow list that have no planting yet, by what the draft does with them. */
+export function sortOut({ items, records, season }: DraftInput) {
+  const planted = plantedItems(records.plantings);
+  const all = items.flatMap((item): Wanted[] => {
+    const crop = records.crop(item.cropId);
+    if (!crop || item.seasonYear !== season || planted.has(item.id) || !isForBeds(crop)) return [];
+    return [{ item, crop, variety: records.variety(crop.id, item.varietyId) }];
+  });
+  const leftOut = all.filter(({ item }) => item.leftOut === season);
+  const others = all.filter(({ item }) => item.leftOut !== season);
+  return {
+    leftOut,
+    /** They stay for years, so only their owner can choose a bed for them. */
+    staying: others.filter(({ crop }) => isPerennial(crop)),
+    wanted: others.filter(({ crop }) => !isPerennial(crop)),
+  };
+}

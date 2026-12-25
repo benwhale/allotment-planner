@@ -121,7 +121,11 @@ export function checkRotation(
   return rotationCheck(candidate, history, diseases);
 }
 
-function rotationAdvice({ level, reasons, season }: RotationCheck): Advice[] {
+function rotationAdvice({ level, reasons, season, smallPatch }: RotationCheck): Advice[] {
+  if (smallPatch) {
+    const detail = describeReasons(smallPatch);
+    return [{ id: 'rotation', level: 'tip', title: 'A small patch had its family', detail }];
+  }
   if (level === 'ok') return [];
   const hasDisease = reasons.some((r) => r.kind === 'soil-disease');
   const title =

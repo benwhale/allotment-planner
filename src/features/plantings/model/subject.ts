@@ -1,9 +1,12 @@
 /** What goes into a bed: a crop, one from the grow list, or a plan that is changed or moved. */
+import { bounds, localBedShape } from '@/domain/geometry';
 import { nextSeason } from '@/domain/grow-list';
 import { settle } from '@/domain/grow-list/company';
 import { NEW, type Wanted, wantedBy, wantedFor } from '@/domain/grow-list/wanted';
+import type { RotationLevel } from '@/domain/rotation';
 import { isThereAmong } from '@/domain/sharing';
 import type { Bed, Crop, CropMethod, GrowItem } from '@/domain/types';
+import { checkRotation, type Records } from './advice';
 import type { Grown } from './grown';
 import { type Filled, listedAs, plannedAs } from './known';
 import { asPlanting, type UsualSharers } from './mix';
@@ -120,6 +123,34 @@ export function proposalFor(
   if (left?.length === around?.length) return proposal;
   const those = left?.length ? left : undefined;
   return proposalFor({ crop, variety }, { ...own, around: those }, place, from);
+}
+
+const LEVELS: readonly RotationLevel[] = ['ok', 'caution', 'avoid'];
+
+/**
+ * The same, but it begins at the other end of the bed when its family was at this one and only there.
+ * Where somebody has said where it goes, or it stands already, that is where it is.
+ */
+export function proposalClear(
+  growing: Pick<Proposal, 'crop' | 'variety'>,
+  own: Own,
+  {
+    bed,
+    records,
+    ...place
+  }: Omit<Place, 'bed'> & { bed: Pick<Bed, 'id' | 'shape'>; records: Records },
+  from?: Crop,
+): Proposal {
+  const there: Place = { ...place, bed };
+  const proposal = proposalFor(growing, own, there, from);
+  const { near, among, started, amount } = proposal.wish;
+  const isSettled = near || among || started || 'region' in amount || 'spots' in amount;
+  const levelOf = (one: Proposal) => LEVELS.indexOf(checkRotation(one, bed.id, records).level);
+  const level = levelOf(proposal);
+  if (isSettled || level === 0) return proposal;
+  const { x, y, w, h } = bounds(localBedShape(bed.shape));
+  const other = proposalFor(growing, { ...own, near: { x: x + w, y: y + h } }, there, from);
+  return levelOf(other) < level && other.space === proposal.space ? other : proposal;
 }
 
 /** Which of some crops in the bed can grow among this one as the main crop, at the time that it has. */

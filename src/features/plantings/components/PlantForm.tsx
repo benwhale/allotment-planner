@@ -5,13 +5,19 @@ import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { plural } from '@/ui/format';
 import { SaveBar } from '@/ui/SaveBar';
-import { adviceFor, bySeriousness, type Records, upsetAdvice } from '../model/advice';
+import {
+  adviceFor,
+  bySeriousness,
+  type Records,
+  recordsWithout,
+  upsetAdvice,
+} from '../model/advice';
 import type { Grown } from '../model/grown';
 import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import { takenFrom } from '../model/packet';
 import type { Place, Proposal } from '../model/propose';
-import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
+import { knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
 import { type Own, shareGround, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, doneWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
@@ -96,9 +102,10 @@ export function PlantForm({
   const variety = varietyIn(crop, taken.variety.id);
   const from = useMemo(() => (packet ? cropFrom(packet) : crop), [packet, crop]);
 
+  const before = useMemo(() => recordsWithout(records, plan?.plantings ?? []), [records, plan]);
   const proposal = useMemo(
-    () => proposalFor({ crop, variety }, own, place, from),
-    [crop, variety, own, place, from],
+    () => proposalClear({ crop, variety }, own, { ...place, bed, records: before }, from),
+    [crop, variety, own, place, bed, before, from],
   );
   const sharing = useSharing({ subject, own, from, proposal, bed, place, all, records, items });
   const { guests, companions, along, takenIn } = sharing;

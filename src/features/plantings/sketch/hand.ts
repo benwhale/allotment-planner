@@ -7,13 +7,21 @@ import type { Wanted } from '@/domain/grow-list/wanted';
 import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Bed, GrowItem } from '@/domain/types';
+import { type Records, recordsWithout } from '../model/advice';
 import { type Growing, type Grown, nameOf, placeIn } from '../model/grown';
 import { type Follower, following, usualSharers } from '../model/guests';
 import type { VarietyChoice } from '../model/known';
 import { besides, type UsualSharers } from '../model/mix';
 import { amongFor, plannedWith, type WayOut, wayOutOf } from '../model/plan';
 import { asMuchAs, type Proposal, plantsIn } from '../model/propose';
-import { knownFor, proposalFor, type Subject, varietyIn, wantedOf } from '../model/subject';
+import {
+  knownFor,
+  proposalClear,
+  proposalFor,
+  type Subject,
+  varietyIn,
+  wantedOf,
+} from '../model/subject';
 
 /**
  * A crop on the grow list that has no bed, a plan, or any crop of the library. The rest follows
@@ -43,6 +51,8 @@ export interface Sketched {
   items: readonly GrowItem[];
   beds: readonly Bed[];
   growing: Growing;
+  /** What the advice goes by. With it a crop that nobody points a place out for keeps clear of its family. */
+  advice?: Records;
 }
 
 /** Null when it is not there any more, or not to be moved any more: it was sown in the meantime. */
@@ -141,7 +151,7 @@ export function landIn(
   subject: Subject,
   bed: Bed,
   at: Vec | null,
-  { all, growing }: Pick<Sketched, 'all' | 'growing'>,
+  { all, growing, advice }: Pick<Sketched, 'all' | 'growing' | 'advice'>,
   sketched: number,
 ): Landing {
   const instead = ownOf(subject);
@@ -154,11 +164,11 @@ export function landIn(
   const [first] = instead;
   const isHere = first !== undefined && instead.every(({ row }) => row.bedId === bed.id);
   const moved = isHere && at ? { amount: asMuchAs(first.row, bed) } : {};
-  const proposal = proposalFor(
-    { crop: subject.crop, variety: varietyIn(subject.crop, variety.id) },
-    { ...own, ...moved, near },
-    place,
-  );
+  const wanted = { crop: subject.crop, variety: varietyIn(subject.crop, variety.id) };
+  const known = { ...own, ...moved, near };
+  const proposal = advice
+    ? proposalClear(wanted, known, { ...place, bed, records: recordsWithout(advice, instead) })
+    : proposalFor(wanted, known, place);
   const { sowings } = proposal;
   const isSame =
     isHere &&
