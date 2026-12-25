@@ -49,7 +49,8 @@ interface SceneViewProps {
   mode: MapState['mode'];
   hasGrid: boolean;
   selection: MapTarget | null;
-  onSelect(target: MapTarget): void;
+  /** A key or a screen reader has pressed something. */
+  onPress(target: MapTarget): void;
   /** A keyboard has reached something, which may be off screen. */
   onFocus(target: MapTarget): void;
   /** Tools' own drawings, in world space. */
@@ -189,7 +190,7 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
 
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
-function Targets({ layout, scene, selection, onSelect, onFocus }: SceneViewProps) {
+function Targets({ layout, scene, selection, onPress, onFocus }: SceneViewProps) {
   const words = useMemo(() => bedWords(scene), [scene]);
   const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
     ...layout.beds.map(({ id, name, shape }) => ({
@@ -222,7 +223,7 @@ function Targets({ layout, scene, selection, onSelect, onFocus }: SceneViewProps
       key={`${item.kind}:${item.id}`}
       {...item}
       isSelected={selection?.kind === item.kind && selection.id === item.id}
-      onSelect={onSelect}
+      onPress={onPress}
       onFocus={onFocus}
     />
   ));
@@ -232,14 +233,14 @@ interface TargetProps extends MapTarget {
   name: string;
   shape: Shape;
   isSelected: boolean;
-  onSelect(target: MapTarget): void;
+  onPress(target: MapTarget): void;
   onFocus(target: MapTarget): void;
 }
 
 const Target = memo(function Target(props: TargetProps) {
-  const { kind, id, name, shape, isSelected, onSelect, onFocus } = props;
+  const { kind, id, name, shape, isSelected, onPress, onFocus } = props;
   const d = shapePath(shape);
-  const select = () => onSelect({ kind, id });
+  const press = () => onPress({ kind, id });
   return (
     // biome-ignore lint/a11y/useSemanticElements: an SVG shape cannot be a <button>
     <g
@@ -250,13 +251,13 @@ const Target = memo(function Target(props: TargetProps) {
       aria-pressed={isSelected}
       data-target={kind}
       // Fingers are handled by the map itself; this is for keys and assistive technology.
-      onClick={select}
+      onClick={press}
       onFocus={(e) => e.currentTarget.matches(':focus-visible') && onFocus({ kind, id })}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         e.stopPropagation();
-        select();
+        press();
       }}
     >
       <path className="map-focus-halo" d={d} />
@@ -288,7 +289,7 @@ function measureNow() {
 }
 
 /** Measures again once the app's font has loaded, if the first pass had to use a stand-in. */
-function useTextMeasure(): MeasureText {
+export function useTextMeasure(): MeasureText {
   const [{ measure, isStandIn }, setPass] = useState(measureNow);
   useEffect(() => {
     if (!isStandIn) return;

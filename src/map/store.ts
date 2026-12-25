@@ -21,9 +21,12 @@ import {
   zoomLimits,
 } from './view';
 
-/** The layer that is on the map. Edit mode shows the plan itself, and the layer is back after it. */
-export const shownLayerId = ({ mode, layerId }: MapState): string | null =>
-  mode === 'edit' ? null : layerId;
+/**
+ * The layer that is on the map. Edit mode and a tool that was switched on show the plan itself, and
+ * the layer is back after them.
+ */
+export const shownLayerId = ({ mode, layerId, toolId }: MapState): string | null =>
+  mode === 'edit' || toolId !== null ? null : layerId;
 
 /** How the picture gets from where it is to `camera`. It swings when it is turned. */
 export type CameraMotion = 'jump' | 'ease' | 'glide' | 'swing';
@@ -228,7 +231,15 @@ export function createMapStore(): MapStore {
         const next = zoomAt(s.camera, clearCentre(frame), factor, zoomLimits(frame));
         get().moveTo(next, 'ease');
       },
-      panBy: (dx, dy) => get().moveTo(panBy(get().camera, dx, dy), 'ease'),
+      panBy: (dx, dy) => {
+        const s = get();
+        const next = panBy(s.camera, dx, dy);
+        if (!s.isHeld) return s.moveTo(next, 'ease');
+        // Nobody has moved the map: it goes along with what a finger carries. So it is still free to
+        // show that thing with room round it when the finger lets go, and all of the plot at the end.
+        const placedBy = s.placedBy === 'nobody' ? 'action' : s.placedBy;
+        set({ camera: keepOnPlot(next, frameOf(s)), motion: 'ease', placedBy });
+      },
       reveal: (shape, options) => {
         const s = get();
         if (s.isHeld) return;

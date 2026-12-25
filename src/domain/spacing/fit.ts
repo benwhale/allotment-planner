@@ -138,6 +138,12 @@ export function fitPlants(
 
 const ORIGIN: Vec = { x: 0, y: 0 };
 
+/** Sweetcorn is pollinated by the wind, so it goes in a block. Green manures are scattered. */
+export function usualLayout({ category, glyph }: Pick<Crop, 'category' | 'glyph'>): Layout {
+  if (category === 'green-manure') return 'broadcast';
+  return glyph === 'sweetcorn' ? 'block' : 'rows';
+}
+
 /** The way the longer side of a region runs, from 0 up to 180. */
 export function longSideDeg(region: Shape): number {
   const deg = rotationOf(region);
@@ -337,6 +343,13 @@ function innerPoint(points: Vec[], box: Bounds): Vec {
 
 /** Beds are measured to about this when a planting is marked out. */
 const MARK_CM = 5;
+
+/** The most plants that a rectangle has room for, whichever way the rows have to run for that. */
+export function mostPlants(ground: Rect, spacing: Spacing, layout: Layout): number {
+  const usual = fitPlants(ground, spacing, layout);
+  const rowDirectionDeg = (usual.rowDirectionDeg + 90) % 180;
+  return Math.max(usual.capacity, fitPlants(ground, spacing, layout, { rowDirectionDeg }).capacity);
+}
 
 /**
  * The part of a free rectangle that a number of plants needs, "I have twelve leeks", with the way

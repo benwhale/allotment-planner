@@ -149,7 +149,7 @@ describe('a proposal in a sentence or two', () => {
   it('says “now” only when the days that it gives are not over', () => {
     // A plan that nobody got round to, as it is when it is opened to change it.
     const kept = [{ plan: { sowDirect: { from: '2027-03-01', to: '2027-03-07' } }, pinned: [] }];
-    expect(words('2027-06-01', parsnip, { kept })).toMatch(
+    expect(words('2027-04-05', parsnip, { kept })).toMatch(
       /^80 parsnips\. Sow outdoors from 1 to 7 Mar\b/,
     );
     expect(words('2027-06-01', parsnip, { start: day('2027-06-01') })).toContain(

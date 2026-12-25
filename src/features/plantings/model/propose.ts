@@ -3,28 +3,36 @@
  * and how many. The user changes what they like, and the rest follows.
  */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
-import { area, largestFreeRect, localBedShape } from '@/domain/geometry';
-import { outlookFor } from '@/domain/grow-list';
+import { area, largestFreeRect, localBedShape, type Vec } from '@/domain/geometry';
+import { type Dates, outlookFor } from '@/domain/grow-list';
 import {
-  asPlanned,
+  type Dated,
+  type Follows,
+  type Neighbour,
+  type Period,
+  type Place,
+  planned,
+  type Slot,
+  type Space,
+  spaceIn,
+  strips,
+} from '@/domain/grow-list/slot';
+import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
+import {
   type CropChoice,
   daysFor,
   expectationOf,
   firstStage,
-  groundPeriod,
   isPerennial,
   isTransplanted,
   methodFor,
   mostSowings,
-  nextPlan,
   type Plan,
-  planForGap,
   planFrom,
   plantingAgeDays,
   resolveMethod,
   seasonAhead,
   seasonYearOf,
-  successionPlan,
   suitedWays,
   suitOf,
   usualMethod,
@@ -35,11 +43,11 @@ import {
   type Fit,
   type FreeSpace,
   fitPlants,
-  freeDuring,
   type Layout,
-  type Occupant,
+  mostPlants as mostPlantsIn,
   regionForCount,
   type Spacing,
+  usualLayout,
 } from '@/domain/spacing';
 import type {
   Bed,
@@ -55,26 +63,12 @@ import type {
   Variety,
 } from '@/domain/types';
 
-/** Another planting in the bed, for as long as it is there. */
-export interface Neighbour extends Occupant {
-  /** As it reads in a sentence: 'first early potatoes'. */
-  noun: string;
-  /** The day it could be out if the ground were wanted. */
-  soonest: ISODate | null;
-}
-
-/** The bed to plant in, as far as a new crop is concerned. */
-export interface Place {
-  bed: Pick<Bed, 'shape'>;
-  neighbours: readonly Neighbour[];
-  /** Already moved for what covers the bed. */
-  frost: FrostDates;
-  today: ISODate;
-}
+export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
+export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
 export type Amount =
-  /** Part of the ground that is free, for each sowing. */
-  | { share: number }
+  /** Part of the ground that is free, for each sowing. Room for `before` plants is enough of it. */
+  | { share: number; before?: number | undefined }
   /** Plants in each sowing. */
   | { plants: number }
   /** Drawn in the bed, for all sowings together. */
@@ -84,9 +78,6 @@ export type Amount =
 
 /** The ground of a planting. */
 export type Spot = Pick<Planting, 'region' | 'plantCount'>;
-
-/** The dates of a planting that has not been started. */
-export type Dates = Pick<Sowing, 'plan' | 'pinned'>;
 
 /** Something that has already been done. */
 export interface Started {
@@ -104,6 +95,12 @@ export interface Wish {
   amount: Amount;
   /** Rows run the other way from what suits the ground best. */
   isTurned?: boolean;
+  /**
+   * A place in the bed, bed-local. What does not need all the free ground goes to the end of it that
+   * is nearest to there, and to the first end when nobody has pointed at one. Free ground that is
+   * pointed at is taken, however small it is.
+   */
+  near?: Vec | undefined;
   /** When to sow or plant it: a day, or all of a month. Absent = at the next chance. */
   start?: DateWindow | undefined;
   /** The growing season that it is wanted for. Absent = the first that there is a chance for. */
@@ -115,7 +112,7 @@ export interface Wish {
   /** The dates that its sowings have, to stay as they are. */
   kept?: readonly Dates[] | undefined;
   /** Sow the same again later. Absent = once. */
-  repeat?: { everyDays: number; times: number } | undefined;
+  repeat?: Repeat | undefined;
 }
 
 /** One planting of the proposal, ready to be stored. */
@@ -134,14 +131,6 @@ export interface Sowing {
   seasonYear: number;
 }
 
-/** Crops that a new one waits for, and the day by which they have to be out. */
-export interface Follows {
-  neighbours: Neighbour[];
-  by: ISODate;
-  /** That is sooner than they would have been. */
-  isHurried: boolean;
-}
-
 export interface Proposal {
   crop: Crop;
   variety: Variety | undefined;
@@ -150,6 +139,8 @@ export interface Proposal {
   follows: Follows | null;
   /** Days that young plants wait in their pots for the ground. */
   holdDays: number;
+  /** How much ground it has there, for what is asked of it. */
+  space: Space;
   /** Crops that would still be on the same ground. */
   shares: Neighbour[];
   /** The largest piece of free ground, bed-local. Null when the bed is full all that time. */
@@ -161,12 +152,6 @@ export interface Proposal {
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
 // ── What to start from ───────────────────────────────────────────────────────
-
-/** Sweetcorn is pollinated by the wind, so it goes in a block. Green manures are scattered. */
-export function usualLayout(crop: Crop): Layout {
-  if (crop.category === 'green-manure') return 'broadcast';
-  return crop.glyph === 'sweetcorn' ? 'block' : 'rows';
-}
 
 /** Crops that are sown little and often get part of the free ground, and the rest all of it. */
 export const usualAmount = ({ succession }: Crop): Amount => ({
@@ -209,14 +194,8 @@ export function asMuchAs(
   bed: Pick<Bed, 'shape'> | undefined,
 ): Amount {
   if (plantCount && (region || !bed)) return { plants: plantCount };
-  if (!region || !bed) return { share: 1 };
+  if (!region || !bed) return { share: 1, before: plantCount };
   return { share: Math.min(1, area(region) / area(localBedShape(bed.shape))) };
-}
-
-/** How often to sow a crop again and how many times, as a first suggestion. */
-export function usualRepeat({ succession }: Crop): NonNullable<Wish['repeat']> {
-  const { intervalDays = 21, maxSowings = 4 } = succession ?? {};
-  return { everyDays: intervalDays, times: Math.min(4, maxSowings) };
 }
 
 // ── What is growing already ──────────────────────────────────────────────────
@@ -321,25 +300,26 @@ export function propose({ crop, variety }: Growing, wish: Wish, place: Place): P
   const choice: CropChoice = { crop, variety, method: wish.method };
   const { spacing } = withVariety(crop, variety);
   const brief: Brief = { choice, spacing, wish, place };
-  const slot = chooseSlot(brief);
-  const periods = repeated(slot.dated, brief).map((d) => ({ dated: d, ...periodOf(d, brief) }));
-  const free = periods.length > 1 ? freeThroughout(periods, slot.neighbours, place) : slot.free;
-  const { plots, mostPlants } = allot(free, periods.length, brief);
-  const sowings = periods.map(({ dated: d, from, until }, i): Sowing => {
+  const { whole, sowings: slots, space } = stand(brief);
+  const { plots, mostPlants } = allot(whole.free, slots.length, brief);
+  const sowings = slots.map(({ dated: d, from, until }, i): Sowing => {
     const { region, fit } = plots[i] as Plot;
     const seasonYear = seasonYearOf(d.plan) ?? yearOf(from);
     return { ...d, region, fit, from, until, harvest: harvestOf(d, brief), seasonYear };
   });
-  const others = sowings.flatMap((s) => sharing(s, slot.neighbours, place).map((n) => n.id));
+  const others = sowings.flatMap((s) => sharing(s, whole.neighbours, place).map((n) => n.id));
+  // Where somebody drew it or it stands already, it is there whether there is room or not.
+  const isPlaced = 'region' in wish.amount || 'spots' in wish.amount;
   return {
     crop,
     variety,
     wish,
     sowings,
-    follows: slot.follows,
-    holdDays: slot.holdDays,
+    follows: whole.follows,
+    holdDays: whole.holdDays,
+    space: isPlaced ? (others.length > 0 ? 'none' : 'enough') : space,
     shares: place.neighbours.filter((n) => others.includes(n.id)),
-    room: free.largest,
+    room: whole.free.largest,
     mostPlants,
   };
 }
@@ -357,72 +337,26 @@ export function mostTimes({ crop, variety, wish, sowings }: Proposal, frost: Fro
 
 // ── When ─────────────────────────────────────────────────────────────────────
 
-type Dated = Pick<Sowing, 'plan' | 'pinned' | 'actual'>;
-type Period = Pick<Sowing, 'from' | 'until'>;
-
-/** Dates for a crop, and the ground that is free for the whole of its time in the bed. */
-interface Slot extends Period {
-  dated: Dated;
-  neighbours: readonly Neighbour[];
-  free: FreeSpace;
-  follows: Follows | null;
-  holdDays: number;
-}
-
 const oneDay = (date: ISODate) => ({ from: date, to: date });
-const planned = (plan: Plan): Dated => ({ plan, pinned: [], actual: {} });
 
-/** The dates to go by, for the first sowing or the only one. */
-function chooseSlot(brief: Brief): Slot {
+/** The dates to go by, and the ground that is free then. */
+function stand(brief: Brief): Stand {
   const { choice, wish, place } = brief;
-  const { frost, today, neighbours } = place;
-  if (wish.started) return slotFor(alreadyStarted(choice, wish.started, frost), brief);
-  if (wish.start) {
-    return slotFor(planned(planFrom(choice, daysFor(wish.start, today), frost)), brief);
-  }
-  const [kept] = datesOf(wish);
-  if (kept) return slotFor(asBefore(kept, brief), brief);
-
-  const soonestStart = soonestDay(wish, place);
-  const next = slotFor(planned(nextPlan(choice, frost, soonestStart)), brief);
-  if (isRoomy(next, brief)) return next;
-  // Otherwise the first time that enough ground comes free.
-  let best = next;
-  const comesFree = new Set(neighbours.flatMap(({ until }) => until ?? []));
-  for (const day of [...comesFree].filter((date) => date > soonestStart).sort()) {
-    const leaving = neighbours.filter((n) => n.until === day);
-    // They can only be hurried as far as the slowest of them.
-    const soonest = leaving
-      .map((n) => n.soonest ?? day)
-      .sort()
-      .at(-1);
-    const gap = planForGap(choice, frost, { from: day, soonest, to: null }, today);
-    if (!gap) continue;
-    const by = gap.clearBy ?? day;
-    const follows = { neighbours: leaving, by, isHurried: gap.clearBy !== null };
-    // Planting out goes by the ground, unless the plants would not be ready until after it is free.
-    const isTied = (gap.plan.plantOut?.from ?? day) <= (gap.clearBy ? (soonest ?? day) : day);
-    const dated = { plan: gap.plan, pinned: isTied ? gap.pinned : [], actual: {} };
-    const slot = slotFor(dated, brief, { follows, holdDays: gap.holdDays });
-    if (isRoomy(slot, brief)) return slot;
-    if (slot.free.largest && slot.free.freeCm2 > best.free.freeCm2) best = slot;
-  }
-  return best;
-}
-
-function slotFor(
-  dated: Dated,
-  brief: Brief,
-  wait: Pick<Slot, 'follows' | 'holdDays'> = { follows: null, holdDays: 0 },
-): Slot {
-  const { place } = brief;
-  const { follows } = wait;
-  const neighbours = place.neighbours.map((n) =>
-    follows?.isHurried && follows.neighbours.includes(n) ? { ...n, until: follows.by } : n,
-  );
-  const period = periodOf(dated, brief);
-  const free = freeDuring(place.bed, neighbours, period.from, period.until);
-  return { ...wait, ...period, dated, neighbours, free };
+  const { start, started, kept, repeat, season, near } = wish;
+  const { frost, today } = place;
+  const dated = started
+    ? alreadyStarted(choice, started, frost)
+    : start && planned(planFrom(choice, daysFor(start, today), frost));
+  return standIn(choice, place, {
+    dated,
+    // The dates that its sowings keep, unless the user gives another time.
+    kept: dated ? [] : kept,
+    repeat,
+    from: soonestDay(wish, place),
+    season,
+    at: near,
+    spaceOf: (slot) => spaceFor(slot, brief),
+  });
 }
 
 const asked = (dated: Dated, { choice, place }: Brief) => {
@@ -433,11 +367,6 @@ const asked = (dated: Dated, { choice, place }: Brief) => {
     { crop, variety, frost, today },
   ] as const;
 };
-
-function periodOf(dated: Dated, brief: Brief): Period {
-  const ground = groundPeriod(...asked(dated, brief));
-  return { from: ground?.from ?? brief.place.today, until: ground?.until ?? null };
-}
 
 function harvestOf(dated: Dated, brief: Brief): DateWindow | null {
   const { firstHarvest: first, lastHarvest: last = first } = dated.plan;
@@ -458,79 +387,23 @@ function alreadyStarted(choice: CropChoice, { as, date }: Started, frost: FrostD
   return { plan: planFrom(choice, oneDay(sown), frost, oneDay(date)), pinned: [], actual };
 }
 
-/** The dates that its sowings keep, unless the user gives another time. */
-const datesOf = ({ kept, start, started }: Wish): readonly Dates[] =>
-  start || started ? [] : (kept ?? []);
-
-/** Dates that stay, with those that follow from them as they are in this bed. */
-function asBefore({ plan, pinned }: Dates, { choice, place }: Brief): Dated {
-  const { crop, variety, method } = choice;
-  const { frost, today } = place;
-  const stored = { plan, pinned, actual: {}, methodId: method.id };
-  const due = asPlanned(stored, { crop, variety, frost, today });
-  // What the user set stays as it was set, also while something else is in its way.
-  const own = pinned.flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
-  return { plan: { ...due, ...Object.fromEntries(own) }, pinned: [...pinned], actual: {} };
-}
-
-/** Closer together than this, sowings cannot be asked for. */
-export const LEAST_DAYS = 3;
-
-/** How many days there are between repeat sowings. Undefined when there are no two of them. */
-export function daysApart(
-  sowings: readonly Pick<Dates, 'plan'>[],
-  method: CropMethod,
-): number | undefined {
-  const starts = sowings.flatMap(({ plan }) => plan[firstStage(method)]?.from ?? []);
-  const [first = '', last = first] = [starts[0], starts.at(-1)];
-  if (starts.length < 2) return undefined;
-  return Math.max(LEAST_DAYS, Math.round(daysBetween(first, last) / (starts.length - 1)));
-}
-
-/** With the repeat sowings, as many as were asked for and the season has time for. */
-function repeated(first: Dated, brief: Brief): Dated[] {
-  const { choice, wish, place } = brief;
-  const start = first.plan[firstStage(choice.method)]?.from;
-  if (!wish.repeat || !start) return [first];
-  const { everyDays, times } = wish.repeat;
-  const options = { firstSow: start, intervalDays: everyDays, count: times };
-  const { sowings } = successionPlan(choice, place.frost, options);
-  // Some can have dates already. The first can also have been done, or be tied to the day that the
-  // ground comes free.
-  const isFixed = first.pinned.length > 0 || Object.keys(first.actual).length > 0;
-  const before = datesOf(wish);
-  // Once they are to be further apart than they were, or closer together, only the first stays.
-  const apart = daysApart(before, choice.method) ?? everyDays;
-  const kept = before.slice(0, apart === everyDays ? times : 1);
-  const known = kept.length > 0 ? kept.map((d) => asBefore(d, brief)) : isFixed ? [first] : [];
-  return [...known, ...sowings.slice(known.length).map(({ plan }) => planned(plan))];
-}
-
 // ── Where ────────────────────────────────────────────────────────────────────
 
-/** With this much of the bed there is no need to look for more, unless the user asked for it. */
-const ROOMY_SHARE = 0.25;
-const ROOMY_CM2 = 10_000;
 /** Areas are sampled, so an empty bed can seem to miss a sliver. */
 const WHOLE = 0.995;
 
-/** Whether there is ground for what the user wants, all the time that the crop is there. */
-function isRoomy(slot: Slot, { wish, spacing, place }: Brief): boolean {
+/** How much ground there is for what the user wants, all the time that the crop is there. */
+function spaceFor(slot: Slot, { choice, wish, place }: Brief): Space {
   const { amount, layout, repeat } = wish;
   const spots = 'region' in amount ? [amount] : 'spots' in amount ? amount.spots : undefined;
   if (spots) {
     const isTaken = ({ region }: Pick<Spot, 'region'>) =>
       sharing({ ...slot, region }, slot.neighbours, place).length > 0;
-    return !spots.some(isTaken);
+    return spots.some(isTaken) ? 'none' : 'enough';
   }
-  const { largest } = slot.free;
-  if (!largest) return false;
-  if ('plants' in amount) {
-    const wanted = amount.plants * (repeat?.times ?? 1);
-    return regionForCount(largest, spacing, layout, wanted) !== null;
-  }
-  const enough = Math.min(ROOMY_CM2, area(localBedShape(place.bed.shape)) * ROOMY_SHARE);
-  return area(largest) >= enough && !fitPlants(largest, spacing, layout).tight;
+  const plants = 'plants' in amount ? amount.plants : 'share' in amount ? amount.before : undefined;
+  const quantity = { plants, times: repeat?.times, fills: 'share' in amount, layout };
+  return spaceIn(slot, choice, place.bed, quantity);
 }
 
 /** Neighbours on the same ground at the same time. */
@@ -541,17 +414,6 @@ function sharing(
 ): Neighbour[] {
   const found = clashes(bed, neighbours, { id: '', region, from, until });
   return neighbours.filter((n) => found.some(({ id }) => id === n.id));
-}
-
-function freeThroughout(
-  periods: readonly Period[],
-  neighbours: readonly Neighbour[],
-  { bed }: Place,
-): FreeSpace {
-  const from = periods.map((p) => p.from).sort()[0] as ISODate;
-  const ends = periods.map((p) => p.until);
-  const until = ends.includes(null) ? null : (ends.sort().at(-1) as ISODate);
-  return freeDuring(bed, neighbours, from, until);
 }
 
 type Plot = Pick<Sowing, 'region' | 'fit'>;
@@ -566,7 +428,7 @@ function allot(
   brief: Brief,
 ): { plots: Plot[]; mostPlants: number } {
   const { wish, spacing, place } = brief;
-  const { amount, layout, isTurned = false } = wish;
+  const { amount, layout, isTurned = false, near } = wish;
   const whole = localBedShape(place.bed.shape);
   const fill = (region: Shape | undefined, count?: number): Plot => {
     const plantCount = count === undefined ? {} : { plantCount: count };
@@ -605,13 +467,14 @@ function allot(
   const parts = strips(ground, times);
   const [strip] = parts as [Rect, ...Rect[]];
   const most = roomIn(strip);
-  const mostPlants = isWhole ? roomIn(undefined) : most;
-  if (isAll && times === 1) return { plots: [fill(ground)], mostPlants };
+  const mostInRect = mostPlantsIn(strip, spacing, layout);
+  const mostPlants = isWhole ? Math.max(mostInRect, roomIn(undefined)) : mostInRect;
+  if (isAll) return { plots: parts.map((part) => fill(part)), mostPlants };
   const share = 'share' in amount ? Math.min(1, amount.share * times) : 1;
   const wanted =
     'plants' in amount ? Math.min(amount.plants, mostPlants) : Math.max(1, Math.ceil(most * share));
   // Beds that are not rectangles have corners where a few more can go.
-  if (isWhole && wanted > most) return { plots: [fill(undefined, wanted)], mostPlants };
+  if (isWhole && wanted > mostInRect) return { plots: [fill(undefined, wanted)], mostPlants };
   const picked = regionForCount(strip, spacing, layout, wanted);
   const rowDirectionDeg = acrossIf(isTurned, picked?.rowDirectionDeg ?? 0);
   const turned =
@@ -620,8 +483,12 @@ function allot(
       : picked;
   if (!turned) return { plots: parts.map((part) => fill(part)), mostPlants };
   const plantCount = 'plants' in amount ? { plantCount: wanted } : {};
+  const first =
+    near && isAtFarEnd(ground, near)
+      ? fromFarEnd(turned.region, ground, parts.length)
+      : turned.region;
   const plots = parts.map((_, i) => {
-    const region = shifted(turned.region, ground, i);
+    const region = shifted(first, ground, i);
     const options = { rowDirectionDeg: turned.rowDirectionDeg, ...plantCount };
     return { region, fit: fitPlants(region, spacing, layout, options) };
   });
@@ -632,12 +499,15 @@ const acrossIf = (isTurned: boolean, deg: number): number => (isTurned ? (deg + 
 
 const isLong = ({ w, h }: Rect) => w >= h;
 
-/** A rectangle cut into equal parts across its longer side. */
-function strips(ground: Rect, parts: number): Rect[] {
-  const length = Math.floor((isLong(ground) ? ground.w : ground.h) / parts);
-  const part = isLong(ground) ? { ...ground, w: length } : { ...ground, h: length };
-  return Array.from({ length: parts }, (_, i) => shifted(part, ground, i));
-}
+/** Whether a place is in the second half of a piece of ground, along its longer side. */
+const isAtFarEnd = (ground: Rect, { x, y }: Vec): boolean =>
+  isLong(ground) ? x > ground.x + ground.w / 2 : y > ground.y + ground.h / 2;
+
+/** The first of several equal strips that lie next to each other up to the far end of the ground. */
+const fromFarEnd = (strip: Rect, ground: Rect, times: number): Rect =>
+  isLong(ground)
+    ? { ...strip, x: ground.x + ground.w - strip.w * times }
+    : { ...strip, y: ground.y + ground.h - strip.h * times };
 
 /** The nth of several equal strips that lie next to each other. */
 function shifted(strip: Rect, ground: Rect, n: number): Rect {

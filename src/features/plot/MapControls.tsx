@@ -1,5 +1,5 @@
 import { Layers, Maximize, Minus, Plus } from 'lucide-react';
-import { type RefObject, useLayoutEffect } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
 import { homeFrame, NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
@@ -59,6 +59,7 @@ export function MapControls({
   });
   const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
   const isRow = isTall || isLow;
+  const isSeen = useIsSeen();
   const buttonCount = onPressView ? 5 : 4;
   const longestPx = useMapStore((s) =>
     isRow ? scaleRoom(s.viewport.width, buttonCount) : SCALE_PX,
@@ -109,7 +110,10 @@ export function MapControls({
   ];
   return (
     <div
-      className="pointer-events-none absolute inset-x-3 flex items-end justify-between gap-2 transition-[bottom] duration-250 ease-ui"
+      className={cn(
+        'pointer-events-none absolute inset-x-3 flex items-end justify-between gap-2',
+        isSeen && 'transition-[bottom] duration-250 ease-ui',
+      )}
       style={{ bottom: coveredPx + EDGE_PX }}
     >
       <div className={cn('flex gap-2', isRow ? 'items-end' : 'flex-col items-start')}>
@@ -139,4 +143,14 @@ export function MapControls({
       </div>
     </div>
   );
+}
+
+/** False until the first picture. A sheet that is there from the start moves nothing. */
+function useIsSeen(): boolean {
+  const [isSeen, setIsSeen] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setIsSeen(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return isSeen;
 }

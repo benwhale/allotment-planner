@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openView, showExamples, showLayer, showList } from './helpers';
+import { openSection, openView, showExamples, showLayer, showList } from './helpers';
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {
@@ -28,6 +28,16 @@ const list = async (page: Page, crop: string) => {
   await page.goto(`./#/crops/${crop}`);
   await page.getByRole('button', { name: 'Add to grow list' }).click();
   await dismiss(page);
+};
+
+/** Begins a sketch with three crops, of which garlic goes where onions have just been. */
+const sketch = async (page: Page) => {
+  for (const crop of ['leek', 'garlic', 'courgette']) await list(page, crop);
+  await page.goto('./#/plot?tool=sketch');
+  await page.getByRole('button', { name: 'Garlic', exact: true }).press('Enter');
+  await page.getByRole('button', { name: /^Bed 8\b/ }).press('Enter');
+  await expect(page.getByRole('button', { name: /^Bed 8, Garlic/ })).toBeVisible();
+  await page.waitForTimeout(400);
 };
 
 /** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
@@ -108,6 +118,26 @@ const screens: Picture[] = [
     steps: async (page) => {
       await edit(page, /^Bed 5\b/);
       await page.getByRole('button', { name: 'Show more' }).press('Enter');
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'edit-shape',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      await openSection(page, 'Shape');
+      await page.getByRole('radio', { name: 'L-shape' }).check();
+      await page.getByRole('textbox', { name: /^Side C/ }).focus();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'edit-plot',
+    path: './#/plot',
+    steps: async (page) => {
+      await page.getByRole('button', { name: 'Edit layout' }).click();
+      await page.getByRole('button', { name: 'The plot' }).click();
       await page.waitForTimeout(400);
     },
   },
@@ -229,6 +259,26 @@ const screens: Picture[] = [
       for (const crop of ['leek', 'garlic', 'courgette']) await list(page, crop);
       await page.goto('./#/plan/list');
       await expect(page.getByRole('list', { name: 'No bed yet' })).toBeVisible();
+    },
+  },
+  { name: 'sketch', path: './#/plan/list', steps: sketch },
+  {
+    // With a crop in hand every bed says how well it suits.
+    name: 'sketch-hand',
+    path: './#/plan/list',
+    steps: async (page) => {
+      await sketch(page);
+      await page.getByRole('button', { name: 'Leek', exact: true }).press('Enter');
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'sketch-plan',
+    path: './#/plan/list',
+    steps: async (page) => {
+      await sketch(page);
+      await page.getByRole('button', { name: /^Bed 8\b/ }).press('Enter');
+      await page.waitForTimeout(400);
     },
   },
   { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },

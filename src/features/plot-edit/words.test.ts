@@ -37,6 +37,24 @@ describe('beside the finger', () => {
     ]);
   });
 
+  it('says how long the two sides are that a corner or a side changes', () => {
+    const ell: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [300, 0],
+        [300, 100],
+        [120, 100],
+        [120, 200],
+        [0, 200],
+      ],
+    };
+    expect(words(ell, { type: 'corner', corner: 2, at })).toEqual(['Side B 1 m', 'Side C 1.8 m']);
+    expect(words(ell, { type: 'corner', corner: 0, at })).toEqual(['Side A 3 m', 'Side F 2 m']);
+    expect(words(ell, { type: 'edge', edge: 3, at })).toEqual(['Side C 1.8 m', 'Side E 1.2 m']);
+    expect(words(ell, { type: 'edge', edge: 5, at })).toEqual(['Side A 3 m', 'Side E 1.2 m']);
+  });
+
   it('says how far it is turned', () => {
     const turned = { ...bed, rotationDeg: 15 };
     expect(words(turned, { type: 'turn', at, from: at })).toEqual(['Turned 15°']);

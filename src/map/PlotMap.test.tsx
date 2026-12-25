@@ -103,6 +103,25 @@ describe('PlotMap', () => {
     });
   });
 
+  it('comes in with room for what lies over it, and glides when that changes later', () => {
+    delete document.documentElement.dataset.calm;
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const { store } = show();
+    const corner = () => store.getState().toScreen({ x: 0, y: 0 });
+    const cover = (bottom: number) => act(() => store.getState().setInsets('strip', { bottom }));
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+    cover(200);
+    const first = corner();
+    wait(500);
+    expect(corner()).toEqual(first);
+
+    cover(0);
+    expect(corner()).toEqual(first);
+    wait(500);
+    expect(corner()).not.toEqual(first);
+  });
+
   it('swings round from how it lay when someone turns it, and not by itself', () => {
     const { store, container } = show();
     const animate = vi.fn();
@@ -369,6 +388,47 @@ describe('PlotMap', () => {
     const next = new Event('touchend', { cancelable: true });
     surface.dispatchEvent(next);
     expect(next.defaultPrevented).toBe(false);
+  });
+
+  it('leaves the quick actions out while a tool is on', () => {
+    vi.useFakeTimers();
+    const onLongPress = vi.fn();
+    const { store, surface } = show({ onLongPress });
+    act(() => store.getState().setTool('sketch'));
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    point(surface, 'pointerdown', at);
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 10));
+    point(surface, 'pointerup', at);
+    expect(onLongPress).not.toHaveBeenCalled();
+  });
+
+  it('gives a key to the tool that is on, as a tap in the middle of the thing', () => {
+    const onTap = vi.fn<NonNullable<MapTool['onTap']>>(({ hits }) => hits[0]?.id === 'bed-0');
+    const tool: MapTool = {
+      id: 'sketch',
+      order: 1,
+      isActive: ({ toolId }) => toolId === 'sketch',
+      onTap,
+    };
+    const { store } = show({ tools: [tool] });
+    const press = (name: RegExp) =>
+      fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' });
+    press(/^Bed 1/);
+    expect(onTap).not.toHaveBeenCalled();
+    act(() => {
+      store.getState().select(null);
+      store.getState().setTool('sketch');
+    });
+    press(/^Bed 1/);
+    expect(onTap.mock.lastCall?.[0]).toMatchObject({
+      world: { x: 150, y: 360 },
+      hits: [{ kind: 'bed', id: 'bed-0' }],
+      isByKey: true,
+    });
+    expect(store.getState().selection).toBeNull();
+    // What the tool does not want is selected, as it is without one.
+    press(/^Bed 2/);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-1' });
   });
 
   it('a thumb that rests on empty ground can still pan and pinch', () => {

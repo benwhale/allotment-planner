@@ -15,8 +15,9 @@ import { useShellStore } from './store';
 
 export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
+export { useBackFirst, useUndoKeys } from './mode-keys';
 export { Screen, ScreenSheet } from './Screen';
-export { useSheetHeight } from './sheet/height';
+export { useReportedHeight, useSheetHeight } from './sheet/height';
 
 /** Everything features have plugged into one place, in order. */
 export function useExtensions<K extends keyof Extensions>(key: K): Extensions[K] {

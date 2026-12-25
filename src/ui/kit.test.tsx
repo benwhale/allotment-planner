@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { BedChoice } from '../domain/grow-list/beds';
 import type { WateringEvent } from '../domain/types';
 import { type Conditions, conditionLabels } from '../domain/weather';
 import { BalanceBars } from './BalanceBars';
+import { BedChoices } from './BedChoices';
 import { BedReasons } from './BedReasons';
 import { BottomSheet, ShortSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
@@ -144,6 +146,45 @@ describe('the reasons for a bed', () => {
       <BedReasons choice={{ roomWords: '', goodWords: ['Manured in November.'], warnings: [] }} />,
     );
     expect(container.textContent).toBe('Manured in November.');
+  });
+});
+
+describe('the beds to choose from', () => {
+  const choice = (name: string, suits: BedChoice['suits']): BedChoice => ({
+    bed: { id: name, name } as BedChoice['bed'],
+    suits,
+    isBest: false,
+    room: 'free',
+    roomWords: 'Nothing in it.',
+    goodWords: [],
+    warnings: [],
+  });
+  const names = () =>
+    screen
+      .queryAllByRole('listitem')
+      .map((row) => within(row).getByRole('button').textContent?.replace('Nothing in it.', ''));
+
+  it('stand under how well they suit, and those that are better left wait', () => {
+    const pick = vi.fn();
+    const choices = [choice('Bed 4', 'good'), choice('Bed 2', 'possible'), choice('Bed 1', 'poor')];
+    render(<BedChoices choices={choices} onPick={pick} />);
+    expect(
+      within(screen.getByRole('list', { name: 'Good places' })).getByText('Bed 4'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('list', { name: 'Could work' })).getByText('Bed 2'),
+    ).toBeTruthy();
+    expect(names()).toEqual(['Bed 4', 'Bed 2']);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 that are better left' }));
+    expect(names()).toEqual(['Bed 4', 'Bed 2', 'Bed 1']);
+    fireEvent.click(screen.getByRole('button', { name: /^Bed 1/ }));
+    expect(pick).toHaveBeenCalledExactlyOnceWith(choices[2]);
+  });
+
+  it('are all shown at once when none of them suits', () => {
+    render(<BedChoices choices={[choice('Bed 1', 'poor')]} onPick={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Better not' })).toBeTruthy();
+    expect(names()).toEqual(['Bed 1']);
   });
 });
 
@@ -802,7 +843,7 @@ describe('tick boxes', () => {
 describe('our own icons', () => {
   const drawn = Object.entries(icons).filter(([name]) => name.endsWith('Icon'));
 
-  it('there are nine, for the four tabs, the four main actions and frost', () => {
+  it('there are ten, for the four tabs, the four main actions, the sketch and frost', () => {
     expect(drawn.map(([name]) => name).sort()).toEqual([
       'ConditionIcon',
       'FrostIcon',
@@ -811,6 +852,7 @@ describe('our own icons', () => {
       'PlanIcon',
       'PlantIcon',
       'PlotIcon',
+      'SketchIcon',
       'TodayIcon',
       'WaterIcon',
     ]);

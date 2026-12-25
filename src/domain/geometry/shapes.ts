@@ -121,7 +121,8 @@ export function centroid(shape: Shape): Vec {
 export function contains(shape: Shape, p: Vec): boolean {
   if (shape.type === 'circle') return Math.hypot(p.x - shape.cx, p.y - shape.cy) <= shape.r;
   if (shape.type === 'rect') {
-    const q = rotatePoint(p, centroid(shape), -(shape.rotationDeg ?? 0));
+    // Free ground is found by asking this thousands of times, mostly of beds that lie straight.
+    const q = shape.rotationDeg ? rotatePoint(p, centroid(shape), -shape.rotationDeg) : p;
     const e = 1e-6;
     return (
       q.x >= shape.x - e &&
@@ -144,7 +145,7 @@ function isInRing(points: Vec[], p: Vec): boolean {
   return inside;
 }
 
-function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
+export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;

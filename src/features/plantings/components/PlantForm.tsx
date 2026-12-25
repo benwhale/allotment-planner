@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { saved } from '@/app/shell';
 import { useSetting } from '@/db';
-import type { Bed, Crop, GrowItem } from '@/domain/types';
+import type { Bed, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize, plural } from '@/ui/format';
@@ -9,43 +9,31 @@ import { SaveBar } from '@/ui/SaveBar';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
 import type { Grown } from '../model/grown';
-import {
-  askedOn,
-  type Filled,
-  listedAs,
-  listedFor,
-  plannedAs,
-  type VarietyChoice,
-} from '../model/known';
+import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import {
   type Amount,
   LEAST_DAYS,
   mostTimes,
   type Place,
   type Proposal,
-  propose,
   usualRepeat,
-  usualWish,
 } from '../model/propose';
+import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
 import { type Own, type When, whenProblem } from '../model/when';
-import { aboutWords, amountWords, fitWords, nounsOf, proposalWords } from '../model/words';
+import {
+  aboutWords,
+  amountWords,
+  doneWords,
+  fitWords,
+  nounsOf,
+  proposalWords,
+} from '../model/words';
 import { previewOf, usePreview } from '../preview';
-import { replan, savePlantings } from '../writes';
+import { replan, type Saved, type Steps, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
 import { DateChain } from './DateChain';
 import { VarietyPicker } from './VarietyPicker';
 import { MethodField, WhenFields } from './WhenFields';
-
-/** What the form starts from. */
-export interface Subject {
-  crop: Crop;
-  /** For a new planting, unless the grow list names another. */
-  varietyId?: string | undefined;
-  /** What the grow list says about it. */
-  item?: GrowItem | undefined;
-  /** A planting that is only planned so far, with its repeat sowings, to change or to move. */
-  plan?: { plantings: readonly Grown[]; bed: Bed | null } | undefined;
-}
 
 /**
  * Everything about a planting, filled in already: a new one, one from the grow list, or a plan that
@@ -54,12 +42,13 @@ export interface Subject {
  */
 export function PlantForm({
   bed,
-  subject: { crop, varietyId, item, plan },
+  subject,
   place,
   records,
   items,
   onChangeCrop,
   onSaved,
+  save: keep = (title, write) => saved(title, write()),
 }: {
   bed: Bed;
   subject: Subject;
@@ -69,41 +58,26 @@ export function PlantForm({
   items: readonly GrowItem[];
   onChangeCrop: () => void;
   onSaved: () => void;
+  /** Where a mode has a way of its own to say what was done and to undo it. */
+  save?: (title: string, write: (steps?: Steps) => Saved) => Promise<boolean>;
 }) {
+  const { crop, item, plan } = subject;
   const { today } = place;
   const unit = useSetting('lengthUnit') ?? 'm';
-  const varietyIn = (id: string | undefined) => crop.varieties.find((v) => v.id === id);
   // What was known about it before.
-  const [opened] = useState<Filled>(() => {
-    const said = plan?.plantings[0]?.row ?? item;
-    const found = varietyIn(said?.varietyId);
-    return {
-      variety: { id: found?.id, name: found?.name ?? said?.varietyName },
-      own: plan
-        ? plannedAs(plan.plantings, bed, plan.bed ?? undefined)
-        : item
-          ? listedAs(item, { crop, variety: found ?? varietyIn(varietyId) }, place)
-          : {},
-    };
-  });
+  const [opened] = useState<Filled>(() => knownFor(subject, bed, place));
   const [choice, setChoice] = useState<VarietyChoice>(() => {
-    const picked = varietyIn(varietyId);
+    const picked = varietyIn(crop, subject.varietyId);
     return opened.variety.name || !picked ? opened.variety : { id: picked.id, name: picked.name };
   });
-  const variety = varietyIn(choice.id);
+  const variety = varietyIn(crop, choice.id);
   const [own, setOwn] = useState<Own>(opened.own);
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
 
-  const { start, started, season, method: way } = own;
-  const usual = useMemo(
-    () => usualWish({ crop, variety }, place, { start, started, season, method: way }),
-    [crop, variety, place, start, started, season, way],
+  const proposal = useMemo(
+    () => proposalFor({ crop, variety }, own, place),
+    [crop, variety, own, place],
   );
-  const proposal = useMemo(() => {
-    const method = own.method ?? usual.method;
-    const wish = { ...usual, ...own, method, isMethodChosen: own.method !== undefined };
-    return propose({ crop, variety }, wish, place);
-  }, [crop, variety, usual, own, place]);
   const problem = whenProblem(proposal.wish, today);
   const advice = useMemo(
     // There is no point in advice on a day that has to change.
@@ -130,20 +104,17 @@ export function PlantForm({
   const { sowings, wish, follows } = proposal;
   const [first] = sowings;
   const amount = amountWords(proposal);
-  const listed = () => {
-    const { id: varietyId, name: varietyName } = choice;
-    const row = first && { ...first, methodId: wish.method.id, varietyId, varietyName };
-    return row && listedFor(crop, row, items, records.plantings, today);
-  };
   const save = async () => {
     setSaving(true);
     const asked = askedOn({ own, variety: choice }, opened);
     const chosen = { proposal, bed, variety: choice, asked };
     const title = doneWords(proposal, bed, plan);
-    const write = plan
-      ? replan(plan.plantings, chosen, title)
-      : savePlantings(chosen, (item ?? listed())?.id, title);
-    if (await saved(title, write)) onSaved();
+    const listed = item ?? listedWith(proposal, choice, items, records.plantings, today);
+    const write = (steps?: Steps) =>
+      plan
+        ? replan(plan.plantings, chosen, title, steps)
+        : savePlantings(chosen, listed?.id, title, steps);
+    if (await keep(title, write)) onSaved();
     else setSaving(false);
   };
 
@@ -236,15 +207,6 @@ function saveWords(what: string, { started }: Proposal['wish'], bed: Bed, plan: 
   if (plan) return isIn(bed, plan) ? 'Save the plan' : `Move ${what} here`;
   return `${started ? 'Add' : 'Plan'} ${what}`;
 }
-
-/** '80 leeks planned in Bed 5' */
-function doneWords(proposal: Proposal, bed: Bed, plan: Plan): string {
-  const amount = capital(amountWords(proposal));
-  if (!plan) return `${amount} ${proposal.wish.started ? 'added to' : 'planned in'} ${bed.name}`;
-  return isIn(bed, plan) ? `${amount}: plan changed` : `${amount} moved to ${bed.name}`;
-}
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (

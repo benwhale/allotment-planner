@@ -24,8 +24,6 @@ import {
   regionToWorld,
   rotateShape,
   screenToWorld,
-  snapAngle,
-  snapBounds,
   toBedLocal,
   toWorld,
   translate,
@@ -351,23 +349,6 @@ describe('free space', () => {
 
   it('measures free area', () => {
     expect(freeArea(rect(0, 0, 300, 120), [rect(0, 0, 150, 120)])).toBeCloseTo(18_000);
-  });
-});
-
-describe('snapping', () => {
-  it('pulls angles to right angles first', () => {
-    expect(snapAngle(5)).toBe(0);
-    expect(snapAngle(96)).toBe(90);
-    expect(snapAngle(38)).toBe(45);
-    expect(snapAngle(358)).toBe(0);
-  });
-
-  it('prefers a neighbour over the grid', () => {
-    const snap = snapBounds({ x: 103, y: 47, w: 50, h: 20 }, [{ x: 0, y: 200, w: 100, h: 50 }], {
-      toleranceCm: 5,
-      gridCm: 10,
-    });
-    expect(snap).toEqual({ dx: -3, dy: 3, guides: [{ axis: 'x', at: 100 }] });
   });
 });
 

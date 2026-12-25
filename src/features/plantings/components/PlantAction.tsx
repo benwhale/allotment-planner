@@ -5,9 +5,11 @@ import { useRow, useRows } from '@/db';
 import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
 import { useGrowing, usePlantings, useRecords } from '../data';
-import { type Grown, placeIn, seriesOf } from '../model/grown';
+import { type Grown, placeIn } from '../model/grown';
+import { plannedWith } from '../model/plan';
+import type { Subject } from '../model/subject';
 import { CropPicker, type Picked } from './CropPicker';
-import { PlantForm, type Subject } from './PlantForm';
+import { PlantForm } from './PlantForm';
 
 /**
  * Plans something for a bed: first which crop, then everything else on one screen. The address
@@ -100,7 +102,5 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
 function planOf(id: string | null, all: readonly Grown[] | undefined): Grown[] | undefined {
   if (!id || !all) return undefined;
   const planting = all.find((g) => g.row.id === id);
-  if (!planting) return [];
-  const sowings = seriesOf(planting, all)?.all ?? [planting];
-  return sowings.filter((g) => g.status === 'planned');
+  return planting ? plannedWith(planting, all) : [];
 }

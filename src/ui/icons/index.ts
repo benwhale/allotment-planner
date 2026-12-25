@@ -65,6 +65,19 @@ export const PlantIcon = icon('plant', [
   ],
 ]);
 
+/** Sketch: a bed that is only planned, with a seedling in it. Not yet real is dashed. */
+export const SketchIcon = icon('sketch', [
+  ['path', { d: 'M3 3h18v18H3z', strokeDasharray: '3.6 3.6', strokeDashoffset: 1.8 }],
+  ['path', { d: 'M12 18v-6' }],
+  [
+    'path',
+    {
+      d: 'M12 12.5C12 9.5 10 7.5 6.5 7.5c0 3 2 5 5.5 5zM12 14.5c0-2.5 1.8-4 5-4 0 2.5-1.8 4-5 4z',
+      ...solid,
+    },
+  ],
+]);
+
 /** Log: a tick, heavier than the stock one. */
 export const LogIcon = icon('log', [['path', { d: 'M4 12.5l5 5L20 6.5', strokeWidth: 3 }]]);
 
