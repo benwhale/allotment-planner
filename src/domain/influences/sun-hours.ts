@@ -103,10 +103,13 @@ export const sunThroughYear = (bed: Pick<Bed, 'shape'>, around: Surroundings): B
 export type SunLevel = 'full' | 'part' | 'shade';
 
 /**
- * What gardeners call it, by the hours of direct sun at midsummer: full sun from 6 hours and part
- * shade from 3 (https://www.rhs.org.uk/garden-design/shade-gardening).
+ * The hours of direct sun a day, at midsummer, from which it counts as full sun and as part shade
+ * (https://www.rhs.org.uk/garden-design/shade-gardening).
  */
+export const LEAST_SUN = { full: 6, part: 3 } as const;
+
+/** What gardeners call it. */
 export function sunLevel(hours: number): SunLevel {
   const shown = Math.round(hours);
-  return shown >= 6 ? 'full' : shown >= 3 ? 'part' : 'shade';
+  return shown >= LEAST_SUN.full ? 'full' : shown >= LEAST_SUN.part ? 'part' : 'shade';
 }
