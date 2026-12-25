@@ -7,7 +7,6 @@ import {
   formatAgo,
   formatDay,
   formatMonth,
-  formatPart,
   formatRange,
   formatRelative,
   listOf,
@@ -300,13 +299,10 @@ describe('describeReason', () => {
       [{ kind: 'seed-test', date: '2027-03-11' }, 'You found it still fine on Thu 11 Mar'],
     ],
     'rotation-clear': [
-      // In a plan for 2027 with a record of last year only, and then with a longer one.
-      [{ kind: 'rotation-clear', group: 'brassica', since: 2026 }, 'No brassicas here in 2026'],
       [
-        { kind: 'rotation-clear', group: 'solanaceae', since: 2026 },
-        'No potato family here in 2026',
+        { kind: 'rotation-clear', group: 'brassica', since: 2024 },
+        'No brassicas on record here, back to 2024',
       ],
-      [{ kind: 'rotation-clear', group: 'legume', since: 2026 }, 'No peas or beans here in 2026'],
     ],
     'no-history': [[{ kind: 'no-history' }, 'Nobody noted what grew here before']],
     follows: [
@@ -319,33 +315,42 @@ describe('describeReason', () => {
     spreads: [
       [
         { kind: 'spreads', problemId: 'clubroot', cropId: 'sweetcorn' },
-        'Clubroot spreads between it and sweetcorn',
+        'Clubroot can spread between it and sweetcorn',
       ],
       [
         { kind: 'spreads', problemId: 'mystery', cropId: 'mystery' },
-        'Disease spreads between it and what stands beside it',
+        'Disease can spread between it and what stands beside it',
       ],
     ],
     sun: [
-      [{ kind: 'sun', hours: 13.2, need: 'full' }, 'Full sun, about 13 hours in June'],
+      [{ kind: 'sun', hours: 13.2, need: 'full' }, 'Full sun, about 13 hours a day in June'],
       // What it says goes by the hours that it shows.
-      [{ kind: 'sun', hours: 5.6, need: 'full' }, 'Full sun, about 6 hours in June'],
+      [{ kind: 'sun', hours: 5.6, need: 'full' }, 'Full sun, about 6 hours a day in June'],
       [
-        { kind: 'sun', hours: 4.2, need: 'full' },
-        'About 4 hours of sun in June, and it likes 6 or more',
+        { kind: 'sun', hours: 5.4, need: 'full' },
+        'About 5 hours of sun a day in June, and it likes 6 or more',
       ],
       [
         { kind: 'sun', hours: 0.3, need: 'full' },
-        'Less than an hour of sun in June, and it likes 6 or more',
+        'Less than an hour of sun a day in June, and it likes 6 or more',
       ],
       [
-        { kind: 'sun', hours: 4.2, need: 'part' },
-        'About 4 hours of sun in June, which is enough for it',
+        { kind: 'sun', hours: 9.1, need: 'part' },
+        'About 9 hours of sun a day in June, which is enough for it',
+      ],
+      [
+        { kind: 'sun', hours: 2.5, need: 'part' },
+        'About 3 hours of sun a day in June, which is enough for it',
+      ],
+      // Shade is too much for lettuce as well.
+      [
+        { kind: 'sun', hours: 2.4, need: 'part' },
+        'About 2 hours of sun a day in June, and it likes 3 or more',
       ],
     ],
     'near-water': [
-      [{ kind: 'near-water', structureId: 's1' }, 'Close to Water butt 1, and it is thirsty'],
-      [{ kind: 'near-water', structureId: 'gone' }, 'Close to water, and it is thirsty'],
+      [{ kind: 'near-water', structureId: 's1' }, 'Thirsty, and close to Water butt 1'],
+      [{ kind: 'near-water', structureId: 'gone' }, 'Thirsty, and close to water'],
     ],
     'tall-crop': [
       [{ kind: 'tall-crop', effect: 'clear' }, 'Tall, and it shades no other bed here'],
@@ -358,18 +363,14 @@ describe('describeReason', () => {
     taken: [
       [
         { kind: 'taken', cropId: 'parsnip', until: '2027-04-12' },
-        'Taken by parsnips until about mid Apr',
+        'Taken by the parsnips until about mid Apr 2027',
       ],
       [{ kind: 'taken', cropId: 'mystery', until: null }, 'Taken by something else'],
     ],
     'no-room': [
       [
-        { kind: 'no-room', parts: 6, from: '2027-05-26', until: '2027-10-13' },
-        'No bed has half of it free from about late May to mid Oct',
-      ],
-      [
-        { kind: 'no-room', parts: 1, from: '2027-05-26', until: '2027-10-13' },
-        'No bed has a strip of it free from about late May to mid Oct',
+        { kind: 'no-room', from: '2027-05-26', until: '2028-02-13' },
+        'No bed has room for it from about late May 2027 to mid Feb 2028',
       ],
     ],
     text: [[{ kind: 'text', text: 'Anything else' }, 'Anything else']],
@@ -379,12 +380,48 @@ describe('describeReason', () => {
     expect(describeReason(reason, names)).toBe(sentence);
   });
 
-  it('says how far back a clean record goes when that is longer than last year', () => {
-    const reason: Reason = { kind: 'rotation-clear', group: 'brassica', since: 2024 };
-    expect(describeReason(reason, { year: 2027 })).toBe(
-      'No brassicas on record here, back to 2024',
+  it('names the year before the plan when nothing older is on record, and no other', () => {
+    const clear = (since: number, names?: ReasonNames) =>
+      describeReason({ kind: 'rotation-clear', group: 'brassica', since }, names);
+    expect(clear(2026, { year: 2027 })).toBe('No brassicas here in 2026');
+    expect(clear(2024, { year: 2027 })).toBe('No brassicas on record here, back to 2024');
+    // A bed with a plan for next year, and nothing before it.
+    expect(clear(2027, { year: 2027 })).toBe('No brassicas on record here, back to 2027');
+    expect(clear(2026)).toBe('No brassicas on record here, back to 2026');
+  });
+
+  it.each([
+    ['legume', 'No peas or beans here in 2026'],
+    ['allium', 'Nothing from the onion family here in 2026'],
+    ['asteraceae', 'Nothing from the lettuce family here in 2026'],
+    ['poaceae', 'No sweetcorn or grasses here in 2026'],
+    ['polygonaceae', 'Nothing from the rhubarb and buckwheat family here in 2026'],
+    ['perennial', 'No perennials here in 2026'],
+    ['flexible', 'Not grown here in 2026'],
+    ['other', 'Not grown here in 2026'],
+  ])('words a clean record of the group %s', (group, sentence) => {
+    const reason: Reason = { kind: 'rotation-clear', group, since: 2026 };
+    expect(describeReason(reason, { year: 2027 })).toBe(sentence);
+  });
+
+  it('says for a crop without a family how far back it is not on record', () => {
+    const reason: Reason = { kind: 'rotation-clear', group: 'flexible', since: 2024 };
+    expect(describeReason(reason, { year: 2027 })).toBe('Not on record here, back to 2024');
+  });
+
+  it('gives a month its year only when it could be taken for another one', () => {
+    const today = '2026-12-25';
+    const taken = (until: string): Reason => ({ kind: 'taken', cropId: 'parsnip', until });
+    expect(describeReason(taken('2027-03-14'), { ...names, today })).toBe(
+      'Taken by the parsnips until about mid Mar',
     );
-    expect(describeReason(reason, { year: 2025 })).toBe('No brassicas here in 2024');
+    expect(describeReason(taken('2028-03-14'), { ...names, today })).toBe(
+      'Taken by the parsnips until about mid Mar 2028',
+    );
+    const noRoom: Reason = { kind: 'no-room', from: '2027-05-26', until: '2027-10-13' };
+    expect(describeReason(noRoom, { today })).toBe(
+      'No bed has room for it from about late May to mid Oct',
+    );
   });
 
   it('says a long enough gap is fine when it knows the year being planned', () => {
@@ -548,22 +585,6 @@ describe('dates in words', () => {
       'late Jul to early Oct',
     );
     expect(formatRange({ from: '2027-07-22', to: '2027-07-30' }, { about: true })).toBe('late Jul');
-  });
-
-  it('names a part of a bed', () => {
-    const parts = [12, 11, 9, 8, 6, 5, 4, 3, 2, 1].map((n) => formatPart(n, 'Bed 3'));
-    expect(parts).toEqual([
-      'all of Bed 3',
-      'most of Bed 3',
-      'three quarters of Bed 3',
-      'two thirds of Bed 3',
-      'half of Bed 3',
-      'half of Bed 3',
-      'a third of Bed 3',
-      'a quarter of Bed 3',
-      'a strip of Bed 3',
-      'a strip of Bed 3',
-    ]);
   });
 
   it('counts days from today', () => {

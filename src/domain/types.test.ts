@@ -195,13 +195,13 @@ describe('a crop on the grow list', () => {
     expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
   });
 
-  it('can have a place in the draft of its season, as a part of a bed', () => {
+  it('can have a place in the draft of a season, as a part of a bed', () => {
     const problemsOf = (fields: object) =>
       problems(GrowItemSchema.safeParse({ ...item, ...fields }));
-    const place = { bedId: 'b', from: 6, to: 9 };
+    const place = { seasonYear: 2027, bedId: 'b', from: 6, to: 9 };
     expect(problemsOf({ place })).toEqual([]);
-    expect(problemsOf({ place: { bedId: 'b', from: 0, to: 12, kept: true } })).toEqual([]);
-    expect(problemsOf({ mustHave: true, leftOut: true })).toEqual([]);
+    expect(problemsOf({ place: { ...place, from: 0, to: 12, kept: true } })).toEqual([]);
+    expect(problemsOf({ mustHave: true, leftOut: 2027 })).toEqual([]);
     expect(problemsOf({ place: { ...place, to: 6 } })).toEqual(['The end comes before the start']);
     expect(problemsOf({ place: { ...place, to: 13 } })).toHaveLength(1);
     expect(problemsOf({ place: { ...place, from: 6.5 } })).toHaveLength(1);

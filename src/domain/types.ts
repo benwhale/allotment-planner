@@ -707,13 +707,15 @@ export const GrowItemSchema = stored({
   methodId: CropMethodSchema.shape.id.optional(), // absent = the way that suits the time
   succession: z.boolean().optional(), // sow it again and again, to keep it coming
   mustHave: z.boolean().optional(), // finds a place first when there is too little ground
-  leftOut: z.boolean().optional(), // stays on the list, but the draft gives it no place
+  leftOut: z.int().optional(), // the season whose draft gives it no place, though it stays on the list
   /**
-   * Where the draft of the season has it (docs/03 §5.8): a part of a bed, counted in twelfths of its
-   * longer side, so that it follows a bed that is moved or resized. It is a proposal and no planting.
+   * Where the draft of a season has it, and of that one only: a part of a bed (docs/03 §4.6). It is
+   * counted in twelfths of the bed's longer side, from its left end, or from the top of a bed that is
+   * taller than it is wide. So it follows a bed that is moved or resized.
    */
   place: z
     .strictObject({
+      seasonYear: z.int(),
       bedId: Id,
       from: z.int().min(0).max(11),
       to: z.int().min(1).max(12),
@@ -1102,7 +1104,7 @@ export type Reason =
   | { kind: 'rotation-clear'; group: string; since: number }
   | { kind: 'no-history' } // nobody knows what grew in the bed
   | { kind: 'follows'; cropId: string } // that one does the ground good for it
-  | { kind: 'family-together'; group: string } // with others that share its place in the rotation
+  | { kind: 'family-together'; group: string } // others of its group, which has a gap to keep
   | { kind: 'spreads'; problemId: string; cropId: string } // between it and what stands beside it
   /** Direct sun on a clear day in June, against what the crop needs. */
   | { kind: 'sun'; hours: number; need: Crop['sun'] }
@@ -1111,8 +1113,7 @@ export type Reason =
   | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
   /** Something else has the ground. `until` null = for years. */
   | { kind: 'taken'; cropId: string; until: ISODate | null }
-  /** No bed has this much free, in twelfths of a bed, for as long as the crop needs it. */
-  | { kind: 'no-room'; parts: number; from: ISODate; until: ISODate }
+  | { kind: 'no-room'; from: ISODate; until: ISODate } // in any bed, for as long as it needs it
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {
