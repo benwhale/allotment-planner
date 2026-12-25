@@ -1,10 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
 import { daysBetween } from '@/domain/dates';
 import { garlic, leek, lettuce, rhubarb } from '@/domain/schedule/test-crops';
-import type { Bed, Crop, GrowItem, Planting } from '@/domain/types';
+import type { Bed, Crop, CropMethod, GrowItem, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
-import { type Grown, grownFrom, placeIn } from './model/grown';
+import { type Growing, type Grown, grownFrom, placeIn } from './model/grown';
 import { askedOn, type Filled } from './model/known';
 import { propose, usualWish, type Wish } from './model/propose';
 import { stepsOf } from './model/steps';
@@ -62,7 +63,8 @@ function chosen(
   const place = placeIn(to, [], growing(today));
   const choice = { crop, variety: undefined };
   const proposal = propose(choice, { ...usualWish(choice, place, wish), ...wish }, place);
-  return { proposal, bed: to, variety, asked: askedOn({ own: wish, variety }, opened) };
+  const planted = { crop, methodId: proposal.wish.method.id, variety };
+  return { proposal, bed: to, variety, asked: askedOn({ own: wish, variety }, opened, planted) };
 }
 
 /** Plants in the empty bed and hands back what was stored. */
@@ -250,6 +252,101 @@ describe('changing a plan', () => {
     expect(rows[0]).toEqual(sown?.row);
     expect(rows.map((r) => r.successionIndex)).toEqual([0, 1, 2]);
     expect(rows.slice(1).map((r) => r.plan.sowDirect?.from)).toEqual(['2027-05-10', '2027-05-24']);
+  });
+});
+
+describe('a packet from the seed box', () => {
+  const { catalogue: madeUp } = growing(today);
+  const catalogue: Growing['catalogue'] = {
+    crop: (id) => madeUp.crop(id) ?? builtInCatalogue.crop(id),
+    variety: madeUp.variety,
+  };
+  const again = async () =>
+    (await live()).map((row) => grownFrom(row, growing(today, { catalogue })) as Grown);
+  // None of the made-up crops is grown from seed as well as from sets.
+  const onion = builtInCatalogue.crop('onion') as Crop;
+  const seed = { id: 'bedfordshire', name: 'Bedfordshire Champion', packetId: 'seed' };
+  const fields = { varietyId: seed.id, varietyName: seed.name, seedPacketId: 'seed' };
+  const wayOf = (id: CropMethod['id']) => onion.methods.find((m) => m.id === id) as CropMethod;
+  const bySeed = { method: wayOf('indoor-sow') };
+  const repeat = { everyDays: 14, times: 2 };
+
+  beforeEach(async () => {
+    await removePlantings(await again(), 'Start again');
+  });
+
+  it('is kept with each sowing and on the list, with the way of growing that it settles', async () => {
+    const item = await list(onion);
+    const plan = chosen(onion, { ...bySeed, repeat }, bed, seed);
+    // The way followed from the packet. Nobody asked for it.
+    const { methodId: _, ...asked } = plan.asked;
+    expect(asked).toMatchObject(fields);
+    await savePlantings(plan, item.id, 'Plant');
+    expect(await live()).toMatchObject([fields, fields]);
+    expect(await listed(item)).toMatchObject({ ...fields, methodId: 'indoor-sow' });
+  });
+
+  it('is not told to the list when the app took it by itself', async () => {
+    const item = await list(leek);
+    const none: Filled = { own: {}, variety: {} };
+    const plan = chosen(leek);
+    const variety = { name: 'Musselburgh', packetId: 'packet' };
+    const planted = { crop: leek, methodId: plan.proposal.wish.method.id, variety };
+    await savePlantings(
+      { ...plan, variety, asked: askedOn(none, none, planted) },
+      item.id,
+      'Plant',
+    );
+    expect(await live()).toMatchObject([{ seedPacketId: 'packet', varietyName: 'Musselburgh' }]);
+    expect(await listed(item)).not.toHaveProperty('seedPacketId');
+    // It is on the list once the plan is taken out of its bed, as the variety is.
+    await takeOut(await again(), item, bed, 'Out');
+    expect(await listed(item)).toMatchObject({
+      seedPacketId: 'packet',
+      varietyName: 'Musselburgh',
+    });
+    expect(await listed(item)).not.toHaveProperty('methodId');
+  });
+
+  it('stays with a plan that is changed, until that needs something else', async () => {
+    const item = await list(onion);
+    await savePlantings(chosen(onion, bySeed, bed, seed), item.id, 'Plant');
+    const opened = { own: bySeed, variety: seed };
+    const later = { ...bySeed, start: april };
+    await replan(await again(), chosen(onion, later, otherBed, seed, opened), 'Move');
+    expect(await live()).toMatchObject([{ ...fields, bedId: otherBed.id }]);
+    // From sets instead. The form does not offer the seed any more, and keeps the variety.
+    const sets = chosen(onion, { method: wayOf('sets') }, otherBed, seed, opened);
+    const variety = { id: seed.id, name: seed.name };
+    await replan(await again(), { ...sets, variety }, 'Sets');
+    const [row] = await live();
+    expect(row).toMatchObject({ methodId: 'sets', varietyId: seed.id });
+    expect(row).not.toHaveProperty('seedPacketId');
+    expect(await listed(item)).toMatchObject({ methodId: 'sets', varietyId: seed.id });
+    expect(await listed(item)).not.toHaveProperty('seedPacketId');
+  });
+
+  it('goes with the variety, for one sowing or for all of them', async () => {
+    const item = await list(lettuce);
+    const { all } = await plant(lettuce, { repeat }, item);
+    const packet = { name: 'Claret', packetId: 'claret' };
+    await setVariety(all.slice(0, 1), packet, 'Only this one');
+    expect((await live()).map((row) => row.seedPacketId)).toEqual(['claret', undefined]);
+    expect(await listed(item)).not.toHaveProperty('seedPacketId');
+    await setVariety(all, packet, 'All', item.id);
+    expect((await live()).map((row) => row.seedPacketId)).toEqual(['claret', 'claret']);
+    expect(await listed(item)).toMatchObject({ seedPacketId: 'claret', varietyName: 'Claret' });
+    await setVariety(all, { name: 'Claret', packetId: null }, 'Not from the box', item.id);
+    expect((await live()).map((row) => row.seedPacketId)).toEqual([undefined, undefined]);
+    expect(await listed(item)).not.toHaveProperty('seedPacketId');
+  });
+
+  it('is on the list when the crop was planned straight into a bed', async () => {
+    const before = await wishes();
+    await savePlantings(chosen(onion, bySeed, bed, seed), undefined, 'Plant');
+    await takeOut(await again(), undefined, bed, 'Out');
+    const added = (await wishes()).filter(({ id }) => !before.some((item) => item.id === id));
+    expect(added).toMatchObject([{ ...fields, methodId: 'indoor-sow' }]);
   });
 });
 

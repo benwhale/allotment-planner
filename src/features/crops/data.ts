@@ -4,6 +4,7 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import { type Packet, packetsIn } from '@/domain/seeds';
 import type { CustomCrop, CustomVariety, FrostDates, ISODate } from '@/domain/types';
 import { usePlanRows } from '@/services/plan';
 import { useFrostDates } from '@/services/weather';
@@ -21,6 +22,15 @@ export function useLibrary(): Library | undefined {
   const catalogue = useCatalogue();
   const frost = useFrostDates(yearOf(today));
   return useMemo(() => catalogue && { catalogue, frost, today }, [catalogue, frost, today]);
+}
+
+/** The packets in the seed box, by crop, and how good each of them still is. */
+export function usePackets({ catalogue, frost, today }: Library): Packet[] | undefined {
+  const packets = useRows('seedPackets');
+  return useMemo(
+    () => packets && packetsIn({ packets, crops: catalogue.crop, frost, today }),
+    [packets, catalogue, frost, today],
+  );
 }
 
 /** What the plan has of any crop, for a season and those after it. */

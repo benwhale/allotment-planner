@@ -237,6 +237,7 @@ function ChangePlan({ now, planting, bed, hands }: PlanProps) {
       place={place}
       records={now.advice}
       items={now.items}
+      box={now.box}
       onChangeCrop={() => {}}
       onSaved={() => {}}
       save={(title, write) => hands.keep(write(steps), say(`${title}.`, 'Plan changed.'))}

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { saved } from '@/app/shell';
 import { useSetting } from '@/db';
+import { cropFrom, type PacketBox, packetsFor, startsFrom } from '@/domain/seeds';
 import type { Bed, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Stepper, SwitchRow } from '@/ui/Fields';
@@ -10,6 +11,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
 import type { Grown } from '../model/grown';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
+import { takenFrom } from '../model/packet';
 import {
   type Amount,
   LEAST_DAYS,
@@ -46,6 +48,7 @@ export function PlantForm({
   place,
   records,
   items,
+  box,
   onChangeCrop,
   onSaved,
   save: keep = (title, write) => saved(title, write()),
@@ -56,6 +59,8 @@ export function PlantForm({
   records: Records;
   /** The grow list, for a crop that is on it but was not picked from it. */
   items: readonly GrowItem[];
+  /** The seed box, for what there is to start it from. */
+  box: PacketBox;
   onChangeCrop: () => void;
   onSaved: () => void;
   /** Where a mode has a way of its own to say what was done and to undo it. */
@@ -66,17 +71,37 @@ export function PlantForm({
   const unit = useSetting('lengthUnit') ?? 'm';
   // What was known about it before.
   const [opened] = useState<Filled>(() => knownFor(subject, bed, place));
+  const planted = plan?.plantings[0]?.row.seedPacketId;
+  const packets = useMemo(() => packetsFor(box, crop, planted), [box, crop, planted]);
+  /** A packet that is not for the way of growing changes that, and the dates that went with it. */
+  const startFrom = (packetId: string | null | undefined, known: Own): Own => {
+    const packet = packets.find(({ packet: { id } }) => id === packetId);
+    const isOther = packet && known.method && !startsFrom(packet, known.method);
+    return isOther ? { ...known, method: undefined, kept: undefined } : known;
+  };
   const [choice, setChoice] = useState<VarietyChoice>(() => {
+    const { variety } = opened;
     const picked = varietyIn(crop, subject.varietyId);
-    return opened.variety.name || !picked ? opened.variety : { id: picked.id, name: picked.name };
+    const named = variety.name || !picked ? {} : { id: picked.id, name: picked.name };
+    return { ...variety, ...named, packetId: subject.packetId ?? variety.packetId };
   });
-  const variety = varietyIn(crop, choice.id);
-  const [own, setOwn] = useState<Own>(opened.own);
+  const [own, setOwn] = useState<Own>(() => {
+    const known = startFrom(subject.packetId, opened.own);
+    return subject.method ? { ...known, method: known.method ?? subject.method } : known;
+  });
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
+  const taken = takenFrom(choice, crop, packets, {
+    method: own.method,
+    // What grows already is not from what is in the box now. A plan keeps the packet that it has.
+    mayPick: !own.started && (!plan || choice.packetId === undefined),
+  });
+  const { packet } = taken;
+  const variety = varietyIn(crop, taken.variety.id);
+  const from = useMemo(() => (packet ? cropFrom(packet) : crop), [packet, crop]);
 
   const proposal = useMemo(
-    () => proposalFor({ crop, variety }, own, place),
-    [crop, variety, own, place],
+    () => proposalFor({ crop, variety }, own, place, from),
+    [crop, variety, own, place, from],
   );
   const problem = whenProblem(proposal.wish, today);
   const advice = useMemo(
@@ -106,10 +131,14 @@ export function PlantForm({
   const amount = amountWords(proposal);
   const save = async () => {
     setSaving(true);
-    const asked = askedOn({ own, variety: choice }, opened);
-    const chosen = { proposal, bed, variety: choice, asked };
+    const asked = askedOn({ own, variety: choice }, opened, {
+      crop,
+      methodId: wish.method.id,
+      variety: taken.variety,
+    });
+    const chosen = { proposal, bed, variety: taken.variety, asked };
     const title = doneWords(proposal, bed, plan);
-    const listed = item ?? listedWith(proposal, choice, items, records.plantings, today);
+    const listed = item ?? listedWith(proposal, taken.variety, items, records.plantings, today);
     const write = (steps?: Steps) =>
       plan
         ? replan(plan.plantings, chosen, title, steps)
@@ -131,6 +160,7 @@ export function PlantForm({
         </header>
         <WhenFields
           proposal={proposal}
+          from={from}
           place={place}
           known={opened.own}
           ways={waysToSay(opened.own, plan)}
@@ -153,8 +183,15 @@ export function PlantForm({
         <VarietyPicker
           crop={crop}
           choice={choice}
+          taken={taken}
+          packets={packets}
+          box={box}
+          plants={plantsIn(sowings)}
           toStart={wish.started ? undefined : { ...place, method: wish.method }}
-          onChange={setChoice}
+          onChange={(next) => {
+            setChoice(next);
+            if (next.packetId !== choice.packetId) setOwn(startFrom(next.packetId, own));
+          }}
         />
       </Part>
 
@@ -216,6 +253,10 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
+
+/** How many plants are to come from a packet. What is scattered is not counted. */
+const plantsIn = (sowings: Proposal['sowings']): number =>
+  sowings.reduce((sum, { fit }) => (fit.pattern === 'scatter' ? sum : sum + fit.count), 0);
 
 // ── How much ─────────────────────────────────────────────────────────────────
 

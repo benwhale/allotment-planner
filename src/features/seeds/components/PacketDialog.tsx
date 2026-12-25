@@ -37,6 +37,7 @@ export function PacketDialog({
   const { crop, packet, stock, state, reasons } = kept;
   const title = packetTitle(crop, packet);
   const isGone = isUsedUp(packet);
+  const start = startOf(kept, frost, today);
 
   const test = async () => {
     const said = `${title} is still fine`;
@@ -62,7 +63,7 @@ export function PacketDialog({
         <>
           {!isGone && (
             <div className="grid auto-cols-fr grid-flow-col gap-3">
-              <Button onClick={() => navigate(pathToPlant(packet))}>
+              <Button onClick={() => navigate(pathToPlant(packet, start))}>
                 {stock === 'seeds' ? 'Sow from this' : 'Plant from this'}
               </Button>
               {!isUsable(kept) && (
@@ -92,8 +93,7 @@ export function PacketDialog({
             </div>
             {state === 'test-first' && <p>{HOW_TO_TEST}</p>}
             <p>
-              {startWords(crop, startOf(kept, frost, today), today)}.{' '}
-              {planWords(plannedIn(box)(kept), beds)}
+              {startWords(crop, start, today)}. {planWords(plannedIn(box)(kept), beds)}
             </p>
           </>
         )}

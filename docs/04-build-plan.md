@@ -430,7 +430,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 **Scope**
 1. `packetState`, `sowableFromBox`, `replaceList` and `stepDown` as in 03 §5.11, with the `Reason` kinds for seed states added in a small contract PR.
 2. The Seeds view with its three segments and counts; the packet sheet; adding a packet with "Add another"; Bought it, Still fine and Not growing it; Copy list.
-3. The link between plantings and packets, which U1 was built without. In a PR of its own in `src/features/plantings/`, agreed with that folder's owner: the form lists varieties with seed in the box first, with their state, and stores `seedPacketId`; its address takes the packet (`#/plot/bed/:id?do=plant&packet=…`), so that "Sow from this" and "Plan it" can fill it in; and logging a sowing that used a packet asks how much is left. States come from `src/domain/seeds/`, so no feature imports another.
+3. The link between plantings and packets, which U1 was built without. In a PR of its own in `src/features/plantings/`, agreed with that folder's owner: the form lists the packets of the crop first, with their state, and stores `seedPacketId`; its address takes the packet (`#/plot/bed/:id?do=plant&packet=…`), so that "Sow from this" and "Plan it" can fill it in; and logging a sowing that used a packet asks how much is left, in an overlay of the seed box. States come from `src/domain/seeds/`, so no feature imports another.
 4. The two Today cards, at most one showing at a time.
 
 Later (Release 2): quantities to buy worked out from plant counts and seeds per gram, buying-window prompts, germination results kept per packet, and last season's verdict beside each line.

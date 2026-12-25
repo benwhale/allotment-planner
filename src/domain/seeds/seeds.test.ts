@@ -6,19 +6,31 @@ import { nextPlan, nextStart, referenceFrost, seasonYearOf, startWords } from '.
 import type { Crop, GrowItem, ISODate, Planting, SeedPacket, TaskState } from '../types';
 import {
   boughtFor,
+  cropFrom,
   datesOfNew,
   enoughKey,
   leftAs,
   notGrowingKey,
+  type Packet,
+  packetAfter,
   packetState,
+  packetsFor,
+  packetsIn,
   replaceList,
   type SeedBox,
   type Sowable,
   seedNews,
   sowableFromBox,
+  startedFrom,
+  startsFrom,
   stepDown,
   stockName,
   stocksOf,
+  tooFewFor,
+  usedIn,
+  usualPacket,
+  varietyOn,
+  wayWith,
 } from '.';
 
 const DECEMBER = '2026-12-24';
@@ -289,6 +301,229 @@ describe('packetState for sets, tubers, cloves and plants', () => {
   });
 });
 
+describe('choosing a packet for a planting', () => {
+  const packetsOf = (cropId: string, packets: SeedPacket[], today = '2027-03-01') =>
+    packetsFor(boxOf({ packets, today }), cropOf(cropId));
+  const leeks = (varietyId: string, over: Partial<SeedPacket> = {}) =>
+    packet('leek', { varietyId, packedYear: 2027, ...over });
+
+  it('lists what can still be sown, the best of it first and the oldest of a variety before the rest', () => {
+    const [fresh, open, old, worn] = [
+      leeks('musselburgh'),
+      leeks('musselburgh', { packedYear: 2026 }),
+      leeks('bandit', { packedYear: 2025 }),
+      leeks('autumn-giant-3', { packedYear: 2019 }),
+    ];
+    const nameless = packet('leek', { packedYear: 2027 });
+    const others = [leeks('oarsman', { amount: 'empty' }), packet('onion', { packedYear: 2027 })];
+    const listed = packetsOf('leek', [worn, old, nameless, fresh, ...others, open] as SeedPacket[]);
+    expect(listed.map((p) => [p.packet.id, p.state])).toEqual([
+      [open?.id, 'use-this-year'],
+      [fresh?.id, 'good'],
+      [nameless.id, 'good'],
+      [old?.id, 'test-first'],
+      [worn?.id, 'replace'],
+    ]);
+  });
+
+  it('leaves out old sets, which do not keep', () => {
+    const sets = (packedYear: number) => packet('onion', { unit: 'sets', packedYear });
+    const [old, fresh] = [sets(2025), sets(2027)];
+    expect(packetsOf('onion', [old, fresh]).map((p) => p.packet.id)).toEqual([fresh.id]);
+  });
+
+  it('has the packet that something was sown from, whatever is left in it', () => {
+    const [fresh, empty] = [leeks('musselburgh'), leeks('bandit', { amount: 'empty' })];
+    const box = boxOf({ packets: [empty, fresh], today: '2027-03-01' });
+    const ids = (own?: string) => packetsFor(box, cropOf('leek'), own).map((p) => p.packet.id);
+    expect(ids()).toEqual([fresh.id]);
+    expect(ids(fresh.id)).toEqual([fresh.id]);
+    expect(new Set(ids(empty.id))).toEqual(new Set([fresh.id, empty.id]));
+  });
+
+  it('suggests one of the variety that is wanted, or of the only variety there is', () => {
+    const [open, fresh] = [leeks('musselburgh', { packedYear: 2026 }), leeks('musselburgh')];
+    const only = packetsOf('leek', [fresh, open]);
+    expect(usualPacket(only, '')?.packet.id).toBe(open.id);
+    expect(usualPacket(only, 'musselburgh')?.packet.id).toBe(open.id);
+    expect(usualPacket(only, 'bandit')).toBeUndefined();
+
+    const bandit = leeks('bandit');
+    const several = packetsOf('leek', [fresh, open, bandit]);
+    expect(usualPacket(several, '')).toBeUndefined();
+    expect(usualPacket(several, 'bandit')?.packet.id).toBe(bandit.id);
+  });
+
+  it('never suggests one that has to be tested first', () => {
+    const [old] = packetsOf('leek', [leeks('bandit', { packedYear: 2025 })]);
+    expect(old?.state).toBe('test-first');
+    expect(usualPacket(old ? [old] : [], 'bandit')).toBeUndefined();
+    expect(usualPacket([], '')).toBeUndefined();
+  });
+
+  it('knows which ways of growing start from it', () => {
+    const [sets] = packetsOf('onion', [packet('onion', { unit: 'sets', packedYear: 2027 })]);
+    const [seed] = packetsOf('onion', [packet('onion', { packedYear: 2027 })]);
+    if (!sets || !seed) throw new Error('No packets');
+    const ways = (from: typeof sets) =>
+      cropOf('onion').methods.flatMap((method) => (startsFrom(from, method) ? method.id : []));
+    expect(ways(sets)).toEqual(['sets', 'autumn-sets']);
+    expect(ways(seed)).toEqual(['indoor-sow', 'direct-sow', 'autumn-indoor-sow']);
+    expect(cropFrom(sets).methods.map(({ id }) => id)).toEqual(ways(sets));
+  });
+
+  it('settles the way of growing only where the crop also starts from something else', () => {
+    const seedPacketId = 'packet';
+    const [leek, onion] = [cropOf('leek'), cropOf('onion')];
+    expect(wayWith(leek, { methodId: 'indoor-sow', seedPacketId })).toEqual({});
+    expect(wayWith(onion, { methodId: 'indoor-sow', seedPacketId })).toEqual({
+      methodId: 'indoor-sow',
+    });
+    expect(wayWith(onion, { methodId: 'indoor-sow' })).toEqual({});
+  });
+
+  it('stays with what is started in another way, as long as that needs the same', () => {
+    const [leek, onion] = [cropOf('leek'), cropOf('onion')];
+    const seedPacketId = 'packet';
+    const row = { methodId: 'indoor-sow', seedPacketId } as const;
+    expect(packetAfter(leek, row, 'direct-sow')).toBe('packet');
+    expect(packetAfter(onion, row, 'autumn-indoor-sow')).toBe('packet');
+    expect(packetAfter(onion, row, 'sets')).toBeUndefined();
+    expect(packetAfter(leek, { seedPacketId }, 'direct-sow')).toBe('packet');
+    // Young plants were bought after all.
+    expect(leek.methods.map(({ id }) => id)).toContain('plants');
+    expect(packetAfter(leek, { seedPacketId }, 'plants')).toBeUndefined();
+    // Any way will do again, which leaves open whether onions are grown from sets.
+    expect(packetAfter(leek, row, undefined)).toBe('packet');
+    expect(packetAfter(onion, row, undefined)).toBeUndefined();
+  });
+
+  it('says when one that was counted holds too little', () => {
+    const [sets] = packetsOf('onion', [
+      packet('onion', { unit: 'sets', packedYear: 2027, count: 40 }),
+    ]);
+    const [seed] = packetsOf('leek', [leeks('bandit', { count: 40, unit: 'seeds' })]);
+    const [bag] = packetsOf('leek', [leeks('bandit')]);
+    if (!sets || !seed || !bag) throw new Error('No packets');
+    expect(tooFewFor(sets, 40)).toBeNull();
+    expect(why(tooFewFor(sets, 75) ?? [])).toBe(
+      'Your plan needs about 75 sets. About 40 sets left.',
+    );
+    // Not every seed comes up.
+    expect(why(tooFewFor(seed, 40) ?? [])).toBe(
+      'Your plan needs about 50 seeds. About 40 seeds left.',
+    );
+    expect(tooFewFor(bag, 400)).toBeNull();
+  });
+});
+
+describe('what has been taken from a packet', () => {
+  const seed = packet('leek', { varietyId: 'musselburgh', packedYear: 2026 });
+  const sets = packet('onion', { unit: 'sets', packedYear: 2027, count: 60 });
+  const leeks = planted('leek', '2027-03-01', { seedPacketId: seed.id, plantCount: 40 });
+  const onions = planted('onion', '2027-03-01', {
+    methodId: 'sets',
+    seedPacketId: sets.id,
+    plantCount: 45,
+  });
+  const used = (
+    changes: { before: Planting | null; after: Planting | null }[],
+    packets = [seed, sets],
+  ) =>
+    usedIn(changes, boxOf({ packets, today: '2027-03-12' })).map(({ packet: { packet }, left }) => [
+      packet.id,
+      left,
+    ]);
+
+  it('is what was started from it, and what that leaves of a number', () => {
+    expect(used([{ before: leeks, after: started(leeks, '2027-03-12') }])).toEqual([
+      [seed.id, undefined],
+    ]);
+    const plantedOut = started(onions, '2027-03-10');
+    expect(used([{ before: onions, after: plantedOut }])).toEqual([[sets.id, 15]]);
+    // Two beds were filled from one bag, in one step.
+    const both = [plantedOut, { ...plantedOut, id: 'other' }];
+    expect(used(both.map((after) => ({ before: null, after })))).toEqual([[sets.id, 0]]);
+  });
+
+  it('is no less of what was weighed, and not more than there was', () => {
+    const grams = { ...seed, unit: 'g' as const, count: 5 };
+    const sown = { before: leeks, after: started(leeks, '2027-03-12') };
+    expect(used([sown], [grams])).toEqual([[seed.id, 5]]);
+    expect(used([sown], [{ ...seed, unit: 'seeds', count: 200 }])).toEqual([[seed.id, 150]]);
+    expect(used([sown], [{ ...seed, unit: 'seeds', count: 30 }])).toEqual([[seed.id, 0]]);
+  });
+
+  it('is nothing when it was only planned, was started before, or is long ago', () => {
+    const sown = started(leeks, '2027-03-12');
+    const later = { ...sown, actual: { ...sown.actual, plantOut: '2027-05-20' } };
+    expect(used([{ before: null, after: leeks }])).toEqual([]);
+    expect(used([{ before: sown, after: later }])).toEqual([]);
+    expect(used([{ before: sown, after: leeks }])).toEqual([]);
+    expect(used([{ before: sown, after: null }])).toEqual([]);
+    expect(used([{ before: leeks, after: started(leeks, '2027-02-01') }])).toEqual([]);
+  });
+
+  it('is nothing without a packet, or from one that is gone or used up', () => {
+    const sown = { before: leeks, after: started(leeks, '2027-03-12') };
+    expect(used([sown], [sets])).toEqual([]);
+    expect(used([sown], [{ ...seed, amount: 'empty' }])).toEqual([]);
+  });
+
+  it('is from the only packet that it can be from, when it was planned without one', () => {
+    const { seedPacketId: _, ...loose } = leeks;
+    const sowing = (over: Partial<Planting> = {}) => [
+      { before: loose, after: started({ ...loose, ...over }, '2027-03-12') },
+    ];
+    expect(used(sowing())).toEqual([[seed.id, undefined]]);
+    expect(used(sowing({ varietyId: 'musselburgh' }))).toEqual([[seed.id, undefined]]);
+    expect(used(sowing({ varietyId: 'bandit' }))).toEqual([]);
+    // Nobody knows which of two it was, unless one of them is empty.
+    const other = { ...seed, id: 'other' };
+    expect(used(sowing(), [seed, other])).toEqual([]);
+    expect(used(sowing(), [seed, { ...other, amount: 'empty' }])).toEqual([[seed.id, undefined]]);
+    // The packet that it was planned with was finished, and another was bought.
+    const next = { before: leeks, after: started(leeks, '2027-03-12') };
+    expect(used([next], [{ ...seed, amount: 'empty' }, other])).toEqual([['other', undefined]]);
+    // Sets are not what seedlings come from.
+    const fromSeed = planted('onion', '2027-03-01', { methodId: 'indoor-sow' });
+    const onionsSown = { before: null, after: started(fromSeed, '2027-03-12') };
+    expect(used([onionsSown])).toEqual([]);
+  });
+});
+
+describe('what a packet says of something that was started from it', () => {
+  const [named, typed, bare] = [
+    { varietyId: 'musselburgh' },
+    { varietyName: 'musselburgh' },
+    { packedYear: 2026 },
+  ].map((over) => packetsIn(boxOf({ packets: [packet('leek', over)] }))[0] as Packet) as [
+    Packet,
+    Packet,
+    Packet,
+  ];
+  const musselburgh = { varietyId: 'musselburgh', varietyName: 'Musselburgh' };
+
+  it('is the variety, by its name in the library when it has one', () => {
+    expect(varietyOn(named)).toEqual(musselburgh);
+    expect(varietyOn(typed)).toEqual(musselburgh);
+    expect(varietyOn(bare)).toBeUndefined();
+    const own = packetsIn(boxOf({ packets: [packet('leek', { varietyName: 'Grandad’s' })] }));
+    expect(varietyOn(own[0] as Packet)).toEqual({ varietyName: 'Grandad’s' });
+  });
+
+  it('is the packet too, and only what was not known before', () => {
+    const seedPacketId = named.packet.id;
+    expect(startedFrom(named, {})).toEqual({ ...musselburgh, seedPacketId });
+    expect(startedFrom(named, { seedPacketId })).toEqual({ ...musselburgh, seedPacketId });
+    expect(startedFrom(named, musselburgh)).toEqual({ seedPacketId });
+    expect(startedFrom(named, { ...musselburgh, seedPacketId })).toBeUndefined();
+    // The packet that it was planned with has given way to the next.
+    expect(startedFrom(named, { ...musselburgh, seedPacketId: 'old' })).toEqual({ seedPacketId });
+    expect(startedFrom(bare, { seedPacketId: bare.packet.id })).toBeUndefined();
+  });
+});
+
 describe('sowableFromBox', () => {
   const today = '2027-03-01';
   const rowsOf = (over: Partial<SeedBox>): Sowable[] => {
@@ -411,6 +646,31 @@ describe('sowableFromBox', () => {
     expect(inPlan('leek')).toEqual([leeks.id, typed.id].sort());
     expect(inPlan('broad-bean')).toEqual([beans.id]);
     expect(inPlan('carrot')).toEqual([]);
+  });
+
+  it('has a planting wait for the packet that it names, as long as there is something in it', () => {
+    const [mine, other] = [2026, 2027].map((packedYear) =>
+      packet('leek', { varietyId: 'musselburgh', packedYear }),
+    ) as [SeedPacket, SeedPacket];
+    const plan = planted('leek', today, { varietyId: 'musselburgh', seedPacketId: mine.id });
+    const wish = listed('leek', { varietyId: 'musselburgh', seedPacketId: mine.id });
+    const uses = (over: Partial<SeedBox>) =>
+      Object.fromEntries(
+        rowsOf({ today, ...over }).map(({ packet: { id }, inPlan, underWay }) => [
+          id,
+          [inPlan.length, underWay.length],
+        ]),
+      );
+    const packets = [mine, other];
+    expect(uses({ packets, plantings: [plan] })).toEqual({ [mine.id]: [1, 0], [other.id]: [0, 0] });
+    expect(uses({ packets, growItems: [wish] })).toEqual({ [mine.id]: [1, 0], [other.id]: [0, 0] });
+    // Then the next packet of the variety will do, but what has been sown came from the first.
+    const isEmpty = [{ ...mine, amount: 'empty' as const }, other];
+    const sown = { ...started(plan, today), id: 'sown' };
+    expect(uses({ packets: isEmpty, plantings: [plan] })).toEqual({ [other.id]: [1, 0] });
+    expect(uses({ packets: isEmpty, growItems: [wish] })).toEqual({ [other.id]: [1, 0] });
+    expect(uses({ packets: isEmpty, plantings: [sown] })).toEqual({ [other.id]: [0, 0] });
+    expect(uses({ packets, plantings: [sown] })).toEqual({ [mine.id]: [0, 1], [other.id]: [0, 0] });
   });
 
   it('says what has been sown for this season already, as long as it grows', () => {

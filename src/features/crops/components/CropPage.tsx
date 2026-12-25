@@ -8,6 +8,7 @@ import { useRow, useSetting } from '@/db';
 import { listOf, small } from '@/domain/reasons';
 import { countsAs, rotationGroups } from '@/domain/rotation';
 import { isPerennial, startWords } from '@/domain/schedule';
+import { inOrder, isUsedUp } from '@/domain/seeds';
 import type { Crop } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -16,7 +17,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
 import { WaterIcon } from '@/ui/icons';
 import { Section } from '@/ui/Section';
-import { type Library, useLibrary, useOwnVarieties } from '../data';
+import { type Library, useLibrary, useOwnVarieties, usePackets } from '../data';
 import { harmWords } from '../model/problems';
 import { type Way, waysToGrow } from '../model/ways';
 import {
@@ -45,6 +46,7 @@ import {
 import { BedChooser } from './BedChooser';
 import { InPlanPart } from './InPlanPart';
 import { OwnVarietyDialog } from './OwnVarietyDialog';
+import { SeedsPart } from './SeedsPart';
 import { Sources } from './Sources';
 import { useGrowList } from './use-grow-list';
 import { VarietyDialog } from './VarietyDialog';
@@ -94,6 +96,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
   const action = params.get('do');
   const item = useRow('growItems', params.get('item') ?? undefined);
   const moving = useRow('plantings', params.get('planting') ?? undefined);
+  const packet = useRow('seedPackets', params.get('packet') ?? undefined);
   const ownRow = useOwnVarieties(crop.id)?.find((row) => row.variety.id === variety?.id) ?? null;
   // A dialog is in the address, so that Back closes it. One that was opened from the list of crops
   // has no page under it to go back to, so its address gives way to that of the page.
@@ -102,18 +105,23 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
   const close = () =>
     dialogs > 0 ? navigate(-1) : navigate(pathToCrop(crop.id), { replace: true });
   const growList = useGrowList(library);
-  // It stands near the top. If it came later than the rest, that would move from under the finger.
-  if (growList === undefined) {
+  const packets = usePackets(library);
+  // They stand near the top. If they came later than the rest, that would move from under the finger.
+  if (growList === undefined || !packets) {
     return (
       <Screen title={crop.name} back={CROPS}>
         <Loading />
       </Screen>
     );
   }
+  const kept = inOrder(
+    packets.filter((from) => from.crop.id === crop.id && !isUsedUp(from.packet)),
+  );
   return (
     <Screen title={crop.name} back={CROPS}>
       <Head crop={crop} way={first} library={library} />
       {growList && <InPlanPart library={library} crop={crop} growList={growList} onOpen={open} />}
+      {kept.length > 0 && <SeedsPart packets={kept} today={today} />}
       {library.catalogue.isCustom(crop.id) && (
         <Button
           variant="secondary"
@@ -153,12 +161,15 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
       </div>
       {action === 'plant' ? (
         item !== undefined &&
-        moving !== undefined && (
+        moving !== undefined &&
+        packet !== undefined && (
           <BedChooser
             library={library}
             crop={crop}
             variety={variety}
             item={moving ? null : (item ?? growList?.meant(crop, variety) ?? null)}
+            packet={packet?.cropId === crop.id ? packet : null}
+            method={crop.methods.find((method) => method.id === params.get('method'))}
             moving={moving}
             onClose={moving ? () => leave(1, pathToPlanting(moving.id)) : close}
           />
@@ -189,6 +200,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
             library={library}
             crop={crop}
             variety={variety}
+            packets={kept}
             onListed={close}
             onChooseBed={() => open({ do: 'plant', variety: variety.id })}
             onChange={ownRow ? () => open({ variety: variety.id, do: 'variety' }) : undefined}

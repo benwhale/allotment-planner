@@ -71,7 +71,7 @@ export default {
   feed: 'heavy',
   manure: 'wants',
   ph: [6.5, 7.5],
-  sun: 'full',
+  sun: 'part',
   goodAfter: ['legume', 'brassica', 'potato-first-early'],
   goodBefore: ['legume', 'lettuce-loose-leaf'],
   problems: [

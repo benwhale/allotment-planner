@@ -10,7 +10,8 @@ import {
 } from '@/domain/grow-list/beds';
 import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
-import type { Crop, GrowItem, Planting, Variety } from '@/domain/types';
+import { cropFrom, stockIn } from '@/domain/seeds';
+import type { Crop, CropMethod, GrowItem, Planting, SeedPacket, Variety } from '@/domain/types';
 import { usePlotRecords } from '@/services/plan';
 import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
@@ -30,6 +31,8 @@ export function BedChooser({
   crop,
   variety,
   item,
+  packet,
+  method,
   moving,
   onClose,
 }: {
@@ -39,6 +42,10 @@ export function BedChooser({
   variety: Variety | undefined;
   /** What the grow list says about it. */
   item: GrowItem | null;
+  /** The packet in the seed box that it is started from, where it was chosen there. */
+  packet: SeedPacket | null;
+  /** How it is started, where that was settled along with the packet. */
+  method: CropMethod | undefined;
   /** It is planned for a bed already, and goes to another one. */
   moving: Planting | null;
   onClose: () => void;
@@ -46,19 +53,27 @@ export function BedChooser({
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
   const records = usePlotRecords(catalogue);
+  // What the plan or the list says of when and how comes first.
+  const way = moving || item?.start || item?.methodId ? undefined : method;
+  // With only the ways of growing it that start from the packet, or with the one that is settled.
+  const from = useMemo(() => {
+    if (way) return { ...crop, methods: [way] };
+    return packet ? cropFrom({ crop, stock: stockIn(packet, crop) }) : crop;
+  }, [crop, way, packet]);
   const wanted = useMemo((): Wanted => {
     const wish = moving ? wantedBy(moving, crop) : item;
-    if (!wish) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
+    const season = () => nextSeason({ crop: from, variety }, frost, today);
+    if (!wish) return { crop: from, variety, seasonYear: season() };
     const { start, methodId, seasonYear, varietyId } = wish;
     return {
-      crop,
+      crop: from,
       variety: catalogue.variety(crop.id, varietyId) ?? (moving ? undefined : variety),
       start,
-      methodId,
+      methodId: from.methods.find(({ id }) => id === methodId)?.id,
       seasonYear,
       ...('plants' in wish && { plants: wish.plants, layout: wish.layout }),
     };
-  }, [catalogue, crop, variety, item, moving, frost, today]);
+  }, [catalogue, crop, from, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
     if (!records) return undefined;
     // It and its repeat sowings make way for themselves.
@@ -75,6 +90,8 @@ export function BedChooser({
       pathToPlant(bed.id, crop.id, {
         variety: moving ? undefined : variety?.id,
         item: item?.id,
+        packet: packet?.id,
+        method: way?.id,
         planting: moving?.id,
       }),
       { replace: true },
@@ -113,9 +130,12 @@ export function BedChooser({
           <p>
             {outlook.words}. {groundWords(crop, outlook, today)}
           </p>
-          <Button block variant="secondary" icon={SketchIcon} onClick={chooseOnPlot}>
-            Choose on the plot
-          </Button>
+          {/* The sketch knows nothing of packets, and would plan the crop as if there were none. */}
+          {!packet && (
+            <Button block variant="secondary" icon={SketchIcon} onClick={chooseOnPlot}>
+              Choose on the plot
+            </Button>
+          )}
           <BedChoices choices={beds} onPick={plantIn} />
         </div>
       )}

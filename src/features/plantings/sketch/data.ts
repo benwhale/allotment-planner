@@ -4,10 +4,11 @@ import type { Catalogue } from '@/data/crops';
 import { useLayout, useRows } from '@/db';
 import type { PlotRecords } from '@/domain/grow-list/beds';
 import { type PlanRows, type SeasonList, seasonList } from '@/domain/grow-list/season';
+import type { PacketBox } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
 import type { Plot } from '@/domain/types';
 import { usePlanRows, usePlotRecords } from '@/services/plan';
-import { useGrowing, usePlantings, useRecords } from '../data';
+import { useGrowing, usePacketBox, usePlantings, useRecords } from '../data';
 import type { Records } from '../model/advice';
 import type { Growing } from '../model/grown';
 import type { Sketched } from './hand';
@@ -19,6 +20,8 @@ export interface Now extends Sketched {
   records: PlotRecords;
   /** For the advice about a plan. */
   advice: Records;
+  /** For the packet that a plan is started from. */
+  box: PacketBox;
   rows: PlanRows;
 }
 
@@ -30,12 +33,15 @@ export function useNow(): Now | undefined {
   const layout = useLayout();
   const records = usePlotRecords(growing?.catalogue);
   const advice = useRecords();
+  const box = usePacketBox();
   const rows = usePlanRows();
   return useMemo(() => {
-    if (!growing || !all || !items || !layout || !records || !advice || !rows) return undefined;
+    if (!growing || !all || !items || !layout || !records || !advice || !box || !rows) {
+      return undefined;
+    }
     const { plot, beds } = layout;
-    return { growing, all, items, beds, plot, records, advice, rows };
-  }, [growing, all, items, layout, records, advice, rows]);
+    return { growing, all, items, beds, plot, records, advice, box, rows };
+  }, [growing, all, items, layout, records, advice, box, rows]);
 }
 
 /** The list of a season, without the trees, which are planted on the plot itself. */

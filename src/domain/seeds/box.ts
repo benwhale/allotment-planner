@@ -22,7 +22,7 @@ import type {
   TaskState,
 } from '../types';
 import { type Judgement, type Kept, packetState } from './state';
-import { stockFor, stockIn, varietyKey, varietyOf, waysFrom } from './stock';
+import { cropFrom, isUsedUp, stockFor, stockIn, varietyKey, varietyOf } from './stock';
 
 /** Everything that the rules for the seed box look at. */
 export interface SeedBox {
@@ -37,6 +37,9 @@ export interface SeedBox {
   today: ISODate;
 }
 
+/** The packets, and what they are judged by. */
+export type PacketBox = Pick<SeedBox, 'packets' | 'crops' | 'frost' | 'today'>;
+
 /** Whether the user has settled a line or a card, by the key that it goes by. */
 export const isDismissed = ({ taskStates }: Pick<SeedBox, 'taskStates'>, key: string): boolean =>
   taskStates.some(({ taskKey, state }) => taskKey === key && state === 'dismissed');
@@ -49,7 +52,7 @@ export interface Packet extends Kept, Judgement {
 }
 
 /** Every packet, by crop and then by variety. One of a crop that no longer exists is left out. */
-export function packetsIn({ packets, crops, frost, today }: SeedBox): Packet[] {
+export function packetsIn({ packets, crops, frost, today }: PacketBox): Packet[] {
   return packets
     .flatMap((packet): Packet[] => {
       const crop = crops(packet.cropId);
@@ -62,6 +65,10 @@ export function packetsIn({ packets, crops, frost, today }: SeedBox): Packet[] {
     .sort(byNameAndAge);
 }
 
+/** Whether anything can still be started from it. Old seed may come up, but old sets do not keep. */
+export const isOfUse = ({ packet, stock, state }: Packet): boolean =>
+  !isUsedUp(packet) && (stock === 'seeds' || state !== 'replace');
+
 const byNameAndAge = (a: Packet, b: Packet) =>
   a.crop.name.localeCompare(b.crop.name) ||
   a.variety.localeCompare(b.variety) ||
@@ -73,7 +80,7 @@ const byNameAndAge = (a: Packet, b: Packet) =>
  */
 export function startOf(kept: Kept, frost: FrostDates, today: ISODate): Start {
   const variety = varietyOf(kept.crop, kept);
-  const crop = { ...kept.crop, methods: [...waysFrom(kept.crop, kept.stock)] };
+  const crop = cropFrom(kept);
   const open = suitedWays({ crop, variety })
     .map((method) => nextStart({ crop, variety, method }, frost, today))
     .filter(({ isOpen }) => isOpen);
@@ -100,7 +107,7 @@ export interface Wish extends Kept {
   /** Where it goes, and how many. One on the grow list has neither yet. */
   planting?: Planting;
   item?: GrowItem;
-  /** The packet it was planned with, while that is in the box. */
+  /** The packet it was planned with, as long as something can be started from that. */
   packetId?: string | undefined;
   /** The same however the variety was written, or empty when none is named. */
   variety: string;
@@ -161,7 +168,9 @@ function plantingsIn(box: SeedBox): Placed[] {
     if (!first || !next || established) return [];
     const stock = stockFor(crop, methodOf(crop, planting.methodId));
     const start = first.expected.from;
-    return [{ planting, ...wanted(planting, crop, box), stock, start, isStarted: next !== first }];
+    const isStarted = next !== first;
+    const packetId = isStarted ? planting.seedPacketId : usableId(planting.seedPacketId, box);
+    return [{ planting, ...wanted(planting, crop), packetId, stock, start, isStarted }];
   });
 }
 
@@ -176,17 +185,20 @@ function listWaits(box: SeedBox): Wish[] {
     const { method, start, seasonYear } = outlookFor({ crop, variety }, item, frost, today);
     // It is too late for the season that it was wanted in, so nothing waits for it any more.
     if (seasonYear > item.seasonYear) return [];
-    return [{ item, ...wanted(item, crop, box), stock: stockFor(crop, method), start: start.from }];
+    const packetId = usableId(item.seedPacketId, box);
+    const stock = stockFor(crop, method);
+    return [{ item, ...wanted(item, crop), packetId, stock, start: start.from }];
   });
 }
 
+/** The packet that something waits for. Once it is used up, another one of its variety will do. */
+function usableId(id: string | undefined, box: PacketBox): string | undefined {
+  const [packet] = packetsIn({ ...box, packets: box.packets.filter((p) => p.id === id) });
+  return packet && isOfUse(packet) ? id : undefined;
+}
+
 /** What a planting and a crop on the list both say about what they are to be started from. */
-const wanted = (
-  row: Pick<Planting | GrowItem, 'varietyId' | 'varietyName' | 'seedPacketId'>,
-  crop: Crop,
-  { packets }: SeedBox,
-) => ({
-  packetId: packets.find(({ id }) => id === row.seedPacketId)?.id,
+const wanted = (row: Pick<Planting | GrowItem, 'varietyId' | 'varietyName'>, crop: Crop) => ({
   crop,
   varietyId: row.varietyId,
   variety: varietyKey(crop, row),
@@ -197,7 +209,10 @@ const wanted = (
  * Whether something in the plan could be started from a packet: the one it was planned with, or else
  * any of the same variety. Where either of them names no variety, every packet of the crop will do.
  */
-export function comesFrom(wish: Wish, from: Packet): boolean {
+export function comesFrom(
+  wish: Pick<Wish, 'packetId' | 'crop' | 'stock' | 'variety'>,
+  from: Packet,
+): boolean {
   if (wish.packetId) return wish.packetId === from.packet.id;
   return (
     wish.crop.id === from.crop.id &&

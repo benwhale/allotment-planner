@@ -8,6 +8,9 @@ const press = (page: Page, name: string | RegExp) => page.getByRole('button', { 
 const part = (page: Page, name: RegExp) => page.getByRole('radio', { name });
 const open = (page: Page, name: 'In the box' | 'Sow now' | 'Replace') =>
   page.getByText(new RegExp(`^${name} \\d+$`)).click();
+/** What is open of the box. The message about a packet is a dialog too, and names it as well. */
+const opened = (page: Page, title: string) =>
+  page.getByRole('dialog', { name: title, exact: true });
 const rows = (page: Page, list: string) =>
   page.getByRole('list', { name: list, exact: true }).getByRole('listitem');
 
@@ -103,7 +106,7 @@ test('what runs out is bought again with a tick, and the list can be copied', as
 
   // One packet is used up.
   await press(page, /^Leek ‘Musselburgh’/);
-  const packet = page.getByRole('dialog', { name: 'Leek ‘Musselburgh’' });
+  const packet = opened(page, 'Leek ‘Musselburgh’');
   await packet.getByText('Empty', { exact: true }).click();
   await expect(packet.getByRole('button', { name: 'Sow from this' })).toBeHidden();
   await packet.getByRole('button', { name: 'Close' }).click();
@@ -139,6 +142,89 @@ test('what runs out is bought again with a tick, and the list can be copied', as
     /^Parsnip ‘Gladiator’2027, fullUse in 2027$/,
     /^Parsnip ‘Gladiator’2026, fullReplace$/,
   ]);
+});
+
+test('a crop is planned from a packet, which is asked about once it is sown', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/seeds/new');
+  await find(page, 'musselburgh');
+  await press(page, 'Add it, then another');
+  await find(page, 'oarsman');
+  await press(page, 'Add to the box');
+  await putAway(page, 'Leek ‘Oarsman’ added to the box');
+  await open(page, 'Sow now');
+  await press(page, 'Plan it: Leek ‘Musselburgh’');
+  await page
+    .getByRole('dialog', { name: 'Where will the leeks go?' })
+    .getByRole('button', { name: /^Bed 5/ })
+    .click();
+
+  // The form has the packet ticked and starts it as the box said. The planting leads back to it.
+  await expect(sheet(page).getByText(/^\d+ leeks\. Sow indoors now, /)).toBeVisible();
+  const packet = (name: string) => sheet(page).getByRole('switch', { name });
+  await expect(packet('Musselburgh')).toBeChecked();
+  await expect(packet('Oarsman')).not.toBeChecked();
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ leeks$/ })
+    .click();
+  await sheet(page)
+    .getByRole('list', { name: 'Growing now and next' })
+    .getByRole('button', { name: /^Leek/ })
+    .click();
+  await expect(heading(page, 'Leek ‘Musselburgh’')).toBeVisible();
+  const planting = page.url();
+  await press(page, /^From your seed box/);
+  await expect(opened(page, 'Leek ‘Musselburgh’')).toBeVisible();
+  await page.goto(planting);
+
+  // To skip the question changes nothing, and it does not come up again for the same sowing.
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  const sown = page.getByRole('checkbox', { name: /^(Sow|Sown) indoors/ });
+  await sown.click();
+  await expect(question).toContainText('Leek seed ‘Musselburgh’ from 2027. It was full before.');
+  await question.getByRole('button', { name: 'Skip' }).click();
+  await expect(question).toBeHidden();
+  const seed = page.getByRole('button', { name: /^From your seed box/ });
+  await expect(seed).toContainText('2027, full');
+  await page.reload();
+  await expect(seed).toContainText('2027, full');
+  await expect(question).toBeHidden();
+
+  // An answer is kept, and what is used up is to be bought again.
+  await sown.click();
+  await expect(sown).not.toBeChecked();
+  await sown.click();
+  await question.getByRole('button', { name: 'Empty' }).click();
+  await expect(seed).toContainText('2027, used up');
+  await page.goto('./#/plan/seeds?show=replace');
+  await expect(page.getByText('Leek seed ‘Musselburgh’', { exact: true })).toBeVisible();
+});
+
+test('what is in the box is on the page of its crop, and on that of its variety', async ({
+  page,
+}) => {
+  await goToDate(page, '2027-01-10');
+  await page.goto('./#/plan/crops');
+  await expect(page.getByRole('radio', { name: 'Vegetables' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Seed box' })).toBeHidden();
+
+  // It goes in from the variety, and is there when that comes back.
+  await page.goto('./#/crops/leek?variety=musselburgh');
+  const variety = page.getByRole('dialog', { name: 'Musselburgh', exact: true });
+  await variety.getByRole('button', { name: 'Add to seed box' }).click();
+  await expect(page.getByLabel('Variety', { exact: true })).toHaveValue('Musselburgh');
+  await press(page, 'Add to the box');
+  await expect(rows(page, 'Seed')).toHaveText([/^In your seed box2027, fullGood$/]);
+  await expect(variety.getByRole('button', { name: 'Add to seed box' })).toBeHidden();
+  await variety.getByRole('button', { name: 'Close' }).click();
+  await expect(rows(page, 'In your seed box')).toHaveText([/^Musselburgh2027, fullGood$/]);
+
+  await page.goto('./#/plan/crops');
+  await page.getByText('Seed box', { exact: true }).click();
+  await expect(rows(page, 'Seed box')).toHaveText([/^Leek/]);
+  await rows(page, 'Seed box').getByRole('button', { name: /^Leek/ }).first().click();
+  await rows(page, 'In your seed box').getByRole('button').click();
+  await expect(opened(page, 'Leek ‘Musselburgh’')).toBeVisible();
 });
 
 test('seeds that were counted go down by the number, and Undo puts it back', async ({ page }) => {
