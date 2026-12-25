@@ -85,7 +85,10 @@ export function aboutWords(placement: Placement): string {
 }
 
 /** What to know about it that is neither for the place nor against it. */
-export function notesOf({ notes, outBy }: Placement, names: ReasonNames): string[] {
+export function notesOf(
+  { notes, outBy }: Pick<Placement, 'notes' | 'outBy'>,
+  names: ReasonNames,
+): string[] {
   // How long ago its family was there is no praise here, so it goes by the year.
   const { year: _, ...plain } = names;
   return [
@@ -96,12 +99,17 @@ export function notesOf({ notes, outBy }: Placement, names: ReasonNames): string
 
 /** What speaks for a place, and everything that speaks against it, as `BedReasons` shows it. */
 export function reasonsFor(
-  { pros, cons }: Pick<Judgement, 'pros' | 'cons'>,
+  { pros, cons, notes }: Judgement,
   names: ReasonNames,
   most = pros.length,
-): Pick<BedChoice, 'goodWords' | 'warnings'> {
+): Pick<BedChoice, 'goodWords' | 'noteWords' | 'warnings'> {
   return {
     goodWords: pros.slice(0, most).map((pro) => `${describeReason(pro, names)}.`),
+    // The bed says by itself that nobody knows what grew there.
+    noteWords: notesOf(
+      { notes: notes.filter(({ kind }) => kind !== 'no-history'), outBy: null },
+      names,
+    ).join(' '),
     warnings: cons.map(({ level, title, reasons }) => ({
       id: reasons.some(({ kind }) => kind === 'rotation') ? 'rotation' : title,
       level,

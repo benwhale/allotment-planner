@@ -343,7 +343,17 @@ describe('the bed that a crop gets', () => {
     expect(squashIn(2025)?.pros).toContainEqual({ ...since, lastYear: 2025 });
     expect(squashIn(2025)?.pros).not.toContainEqual(clear);
     expect(squashIn(2026)?.pros).toEqual([expect.objectContaining({ kind: 'sun' })]);
-    expect(squashIn(2026)?.notes).toContainEqual({ ...since, lastYear: 2026 });
+    expect(squashIn(2026)?.notes).toEqual([
+      { kind: 'text', text: expect.stringMatching(/^The squash family grew here in 2026 too\./) },
+    ]);
+  });
+
+  it('is another one than last year’s, for squash as well, also when that one has manure', () => {
+    const records = plot({
+      plantings: [grew('winter-squash', 'Bed 1'), grew('kale', 'Bed 2')],
+      amendments: [testAmendment('Bed 1', 'manure', '2026-11-08')],
+    });
+    expect(bedFor('courgette', records)).toBe('Bed 2');
   });
 
   it('is used without a record of what grew there, which it says', () => {

@@ -23,8 +23,8 @@ export const WEIGHTS = {
   rotationClear: 12,
   /** Nobody knows what grew there: better than a warning, and worse than a clean record. */
   noHistory: 0,
-  /** A family that needs no gap, but was there last year. */
-  againNextYear: 10,
+  /** A family that needs no gap, but was there last year. Manure alone does not make up for it. */
+  againNextYear: 30,
 
   /** A crop that wants manure in a bed that was fed, by how hungry it is, and in one that was not. */
   fed: { heavy: 30, moderate: 22, light: 15 },

@@ -24,6 +24,7 @@ import type {
   FrostDates,
   GrowItem,
   ISODate,
+  Reason,
   SeedPacket,
   Suggestion,
   Variety,
@@ -65,6 +66,8 @@ export interface BedSuggestion extends Suggestion {
   dated: Dated;
   /** What speaks against it, the most serious first. `cautions` has the reasons of all of them. */
   cons: Con[];
+  /** Small things against it, which are no warnings. */
+  notes: Reason[];
   /** The growing season that it is for. */
   season: number;
 }
@@ -310,10 +313,10 @@ function suggested(
     bedId: gap.bed.id,
     window,
     score,
-    // Where nothing speaks for it in particular, there may be a small thing to know.
-    reasons: pros.length > 0 ? pros : notes,
+    reasons: pros,
     cautions: cons.flatMap(({ reasons }) => reasons),
     cons,
+    notes,
     crop: some,
     variety,
     item: isListed ? item : null,

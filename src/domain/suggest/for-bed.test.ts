@@ -73,6 +73,22 @@ describe('what could go into a bed', () => {
     ]);
   });
 
+  it('does not say that a bed has had none of a family that is growing in it', () => {
+    const half = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+    const beans = planting('broad-bean', 'Bed 1', {
+      seasonYear: 2027,
+      region: half,
+      methodId: 'autumn-direct-sow',
+      actual: { sowDirect: '2026-11-05' },
+    });
+    const all = forBed(input({ plantings: [grew('kale', 'Bed 1'), beans] }), { most: 200 });
+    const peas = all?.suggestions.find(({ cropId }) => cropId === 'pea');
+    expect(peas).toBeDefined();
+    expect(peas?.reasons.map(({ kind }) => kind)).not.toContain('rotation-clear');
+    const onions = all?.suggestions.find(({ cropId }) => cropId === 'onion');
+    expect(onions?.reasons.map(({ kind }) => kind)).toContain('rotation-clear');
+  });
+
   it('is never what stays for years, a tree, or what needs a greenhouse', () => {
     const ids = idsOf(all(input()));
     for (const id of ['rhubarb', 'strawberry', 'apple', 'tomato-greenhouse']) {
