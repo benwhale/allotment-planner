@@ -1,7 +1,7 @@
 /**
- * Where the marks of the sketch stand in a bed: a tile for each crop, a sign for how well the bed
- * suits the crop in hand, and the bed's name. They keep their size on the screen while the beds
- * shrink, so with the whole plot in view there is only just room for them.
+ * Where the marks of a picture of a plan stand in a bed: a tile for each crop, a sign for how well
+ * the bed suits the crop in hand, and the bed's name. They keep their size on the screen while the
+ * beds shrink, so with the whole plot in view there is only just room for them.
  */
 import {
   bounds,
@@ -11,13 +11,13 @@ import {
   toWorld,
   unrotatedBounds,
   type Vec,
-} from '@/domain/geometry';
-import type { Bed, Planting, Rect, Shape } from '@/domain/types';
-import type { LabelNode, MapTurn } from '@/map';
-import { labelRoom, type MeasureText, placeLabel } from '@/map/labels';
+} from '../domain/geometry';
+import type { Bed, Planting, Rect, Shape } from '../domain/types';
+import { labelRoom, type MeasureText, placeLabel } from './labels';
+import type { LabelNode, MapTurn } from './types';
 
 /** How the map is seen. */
-export interface View {
+export interface SeenAs {
   /** Pixels to the centimetre. */
   zoom: number;
   turn: MapTurn;
@@ -50,7 +50,7 @@ export function marksIn(
   bed: Pick<Bed, 'shape'>,
   label: Pick<LabelNode, 'text' | 'short' | 'edgeCm'>,
   crops: readonly Pick<Planting, 'id' | 'region'>[],
-  { hasSign, ...view }: View & { hasSign: boolean },
+  { hasSign, ...view }: SeenAs & { hasSign: boolean },
 ): BedMarks {
   const seen = asSeen(bed.shape, view);
   const { length, breadth, isTall } = seen;
@@ -161,7 +161,7 @@ function widestGap(middles: readonly number[], px: number, { from, to }: Span): 
  * A bed as it lies on the screen, in pixels from the corner that is seen at the top left. One that
  * leans is taken for upright, because its marks and its name follow its sides.
  */
-function asSeen(shape: Shape, { zoom, turn, measure }: View) {
+function asSeen(shape: Shape, { zoom, turn, measure }: SeenAs) {
   const { w, h } = unrotatedBounds(shape);
   const quarters = (Math.round((rotationOf(shape) + turn) / 90) + 8) % 4;
   const [across, down] = quarters % 2 === 0 ? [w * zoom, h * zoom] : [h * zoom, w * zoom];

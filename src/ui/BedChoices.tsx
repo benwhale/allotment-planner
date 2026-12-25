@@ -4,17 +4,22 @@ import { BedReasons } from './BedReasons';
 import { List, ListRow } from './Card';
 import { More } from './More';
 
+type Shown = Pick<BedChoice, 'bed' | 'suits' | 'roomWords' | 'goodWords' | 'warnings'> & {
+  /** It is only there to say why not. */
+  isClosed?: boolean;
+};
+
 /**
  * The beds that a crop could go in, each with its reasons, under how well they suit it. The ones
  * that are better left wait behind a button, unless there is nothing else.
  */
-export function BedChoices({
+export function BedChoices<Choice extends Shown>({
   choices,
   onPick,
 }: {
   /** The best first. */
-  choices: readonly BedChoice[];
-  onPick: (choice: BedChoice) => void;
+  choices: readonly Choice[];
+  onPick: (choice: Choice) => void;
 }) {
   const rows = (suits: Suits) =>
     choices
@@ -24,7 +29,7 @@ export function BedChoices({
           key={choice.bed.id}
           title={choice.bed.name}
           detail={<BedReasons choice={choice} />}
-          onSelect={() => onPick(choice)}
+          onSelect={choice.isClosed ? undefined : () => onPick(choice)}
         />
       ));
   const [good, possible, poor] = [rows('good'), rows('possible'), rows('poor')];

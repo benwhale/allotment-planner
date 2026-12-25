@@ -197,6 +197,13 @@ describe('the beds to choose from', () => {
     expect(pick).toHaveBeenCalledExactlyOnceWith(choices[2]);
   });
 
+  it('can be there only to say why not', () => {
+    const full = { ...choice('Bed 1', 'poor'), roomWords: 'No room for it.', isClosed: true };
+    render(<BedChoices choices={[full]} onPick={vi.fn()} />);
+    expect(screen.getByRole('listitem').textContent).toBe('Bed 1No room for it.');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('are all shown at once when none of them suits', () => {
     render(<BedChoices choices={[choice('Bed 1', 'poor')]} onPick={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Better not' })).toBeTruthy();
