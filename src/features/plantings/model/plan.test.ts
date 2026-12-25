@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
+import { garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import { isWarning } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
 import { adviceFor, type Records, recordsWithout } from './advice';
@@ -18,7 +18,7 @@ import {
   wayOutOf,
 } from './plan';
 import { proposalFor } from './subject';
-import { aBed, aGrown, day, growing, onMixGround, threeSisters } from './test-grown';
+import { aBed, aGrown, day, growing, onMixGround, recordsOn, threeSisters } from './test-grown';
 import type { Own } from './when';
 
 const today = '2027-01-05';
@@ -150,13 +150,8 @@ describe('the next time for a crop that was missed', () => {
 
 describe('the advice on a plan', () => {
   const bed = { ...aBed, name: 'Bed 1' } as Bed;
-  const records = (all: ReturnType<typeof aGrown>[]): Records => ({
-    plantings: all.map(({ row }) => row),
-    amendments: [],
-    problemLogs: [],
-    crops: (id) => allCrops.find((crop) => crop.id === id),
-    around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
-  });
+  const records = (all: ReturnType<typeof aGrown>[]) =>
+    recordsOn(today, { plantings: all.map(({ row }) => row) });
   const advised = (plan: ReturnType<typeof aGrown>[], others: ReturnType<typeof aGrown>[]) => {
     const all = [...others, ...plan];
     return adviceOn(plan, bed, { all, growing: growing(today), records: records(all) });

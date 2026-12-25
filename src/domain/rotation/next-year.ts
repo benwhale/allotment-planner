@@ -5,7 +5,13 @@ import type { Bed, Crop, ISODate, Planting } from '../types';
 import { type RotationCheck, type RotationLevel, rotationCheck, worstLevel } from './check';
 import { groundSpan, growingSeason } from './ground';
 import { countsAs } from './groups';
-import { bedHistory, type HistoryCrop, type RotationContext, soilDiseases } from './history';
+import {
+  bedHistory,
+  type HistoryCrop,
+  hasLapsed,
+  type RotationContext,
+  soilDiseases,
+} from './history';
 import { courseFor, type RotationScheme, rotatingBeds, rotatingGroups } from './scheme';
 
 export interface CropMove {
@@ -68,9 +74,14 @@ export function planNextYear(
       if (crop.lifecycle === 'perennial') return false;
       return growingSeason(groundSpan(p, crop), p.seasonYear) === fromYear;
     });
-    // A sowing that failed is still wanted next year, but not twice if a later one came up.
+    // A sowing that failed, or that nobody got round to, is still wanted next year. But not twice, if
+    // another one came up.
+    const cameUp = (p: Planting) => {
+      const crop = ctx.crops(p.cropId);
+      return !p.failed && crop !== undefined && !hasLapsed(p, crop, ctx);
+    };
     const plantings = grown.filter(
-      (p) => !p.failed || !grown.some((q) => q !== p && !q.failed && q.cropId === p.cropId),
+      (p) => cameUp(p) || !grown.some((q) => cameUp(q) && q.cropId === p.cropId),
     );
     return plantings.length > 0 ? [{ bed, plantings }] : [];
   });

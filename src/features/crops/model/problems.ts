@@ -1,7 +1,7 @@
 /** What a problem does, when and to what: for its row under a crop, and for its own page. */
-import { affectsCrop, type CropProblem } from '@/data/problems';
+import { affectsCrop, type CropProblem, problemById } from '@/data/problems';
 import { monthOf, yearOf } from '@/domain/dates';
-import { type Records, rotationContext } from '@/domain/grow-list/beds';
+import type { Records } from '@/domain/grow-list/beds';
 import { capital, monthWords, spellsOf } from '@/domain/reasons';
 import { soilDiseases } from '@/domain/rotation';
 import type { Bed, Crop, ISODate, Problem } from '@/domain/types';
@@ -75,7 +75,8 @@ export interface Outbreak {
 /** The beds that have had it, the latest first. */
 export function outbreaksOf(problem: Problem, records: Records): Outbreak[] {
   const bedOf = new Map(records.plantings.map((row) => [row.id, row.bedId]));
-  const context = rotationContext(records);
+  const { plantings, problemLogs, crop } = records;
+  const context = { plantings, problemLogs, crops: crop, problems: problemById };
   return records.beds
     .flatMap((bed): Outbreak[] => {
       const seen = records.problemLogs

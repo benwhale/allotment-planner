@@ -1,28 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import {
-  allCrops,
-  firstEarlyPotato,
-  frost,
-  leek,
-  parsnip,
-  tomato,
-} from '@/domain/schedule/test-crops';
+import { planFrom } from '@/domain/schedule';
+import { firstEarlyPotato, frost, leek, parsnip, tomato } from '@/domain/schedule/test-crops';
 import { aTree } from '@/domain/tasks/test-plot';
 import type { Amendment, Bed, Crop, CropMethod } from '@/domain/types';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
-import { aBed, aRow, day, libraryCrop, threeSisters } from './test-grown';
+import { aBed, aRow, day, libraryCrop, recordsOn, threeSisters } from './test-grown';
 
 const today = '2027-01-05';
-const records = (over: Partial<Records> = {}): Records => ({
-  plantings: [],
-  amendments: [],
-  problemLogs: [],
-  crops: (id) => allCrops.find((c) => c.id === id),
-  around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
-  ...over,
-});
+const records = (over: Partial<Records> = {}) => recordsOn(today, over);
 const place = (over: Partial<Place> = {}): Place => ({
   bed: aBed,
   neighbours: [],
@@ -43,6 +30,7 @@ function advised(
   const proposal = propose(growing, { ...usualWish(growing, at, wish), ...wish }, at);
   return adviceFor(proposal, { ...aBed, use }, at, on);
 }
+const leeks = { crop: leek, method: leek.methods[0] as CropMethod };
 const there = (over: Partial<Neighbour> = {}): Neighbour => ({
   id: 'a',
   noun: 'strawberries',
@@ -87,6 +75,11 @@ describe('what to know before planting', () => {
     expect(advised(leek, { on: records({ plantings: older }) })).toMatchObject([
       { id: 'rotation', level: 'caution', title: 'A little soon for this bed' },
     ]);
+    // Leeks that were only ever planned are no reason to wait.
+    const never = [
+      aRow(leek, { seasonYear: 2026, plan: planFrom(leeks, day('2026-03-20'), frost) }),
+    ];
+    expect(advised(leek, { on: records({ plantings: never }) })).toEqual([]);
   });
 
   it('is that roots fork in fresh manure, unless they are growing already', () => {

@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { useToday } from '@/app/shell';
-import { useCatalogue, useRowsWhere } from '@/db';
+import { useRowsWhere } from '@/db';
 import { yearOf } from '@/domain/dates';
 import {
   bedHistory,
@@ -9,8 +8,8 @@ import {
   type RotationCheck,
   type RotationContext,
 } from '@/domain/rotation';
-import type { ISODate, Planting, RotationGroup } from '@/domain/types';
-import { type Sorted, usePlantings } from '../plantings';
+import type { Planting, RotationGroup } from '@/domain/types';
+import { type Sorted, useKnown, usePlantings } from '../plantings';
 import { groupsToWait, yearRows } from './years';
 
 export interface BedRotation {
@@ -25,11 +24,11 @@ export interface BedRotation {
 export function rotationOf(
   bedId: string,
   { been, toCome }: Sorted,
-  { crops, amendments = [] }: Omit<RotationContext, 'plantings'>,
-  today: ISODate,
+  known: Omit<RotationContext, 'plantings'>,
 ): BedRotation {
+  const { crops, today } = known;
   const season = yearOf(today);
-  const ctx = { plantings: [...been, ...toCome], crops, amendments };
+  const ctx = { ...known, plantings: [...been, ...toCome] };
   const tooSoon = toCome.flatMap((planting) => {
     const check = checkPlanting(planting, ctx);
     return check && check.level !== 'ok' ? { planting, ...check } : [];
@@ -53,16 +52,13 @@ export function rotationOf(
 }
 
 export function useRotation(bedId: string): BedRotation | undefined {
-  const today = useToday();
-  const crops = useCatalogue()?.crop;
+  const known = useKnown();
   const plantings = usePlantings(bedId);
   const amendments = useRowsWhere('amendments', 'bedId', bedId);
-  return useMemo(
-    () =>
-      crops &&
-      plantings &&
-      amendments &&
-      rotationOf(bedId, plantings, { crops, amendments }, today),
-    [bedId, crops, plantings, amendments, today],
-  );
+  return useMemo(() => {
+    if (!known || !plantings || !amendments) return undefined;
+    const { catalogue, beds, harvests, frost, today } = known;
+    const crops = catalogue.crop;
+    return rotationOf(bedId, plantings, { crops, amendments, beds, harvests, frost, today });
+  }, [bedId, known, plantings, amendments]);
 }
