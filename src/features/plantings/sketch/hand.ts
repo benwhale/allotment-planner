@@ -14,8 +14,9 @@ import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Bed, GrowItem } from '@/domain/types';
 import { type Growing, type Grown, nameOf, placeIn } from '../model/grown';
+import { type Follower, following } from '../model/guests';
 import type { VarietyChoice } from '../model/known';
-import { plannedWith, type WayOut, wayOutOf } from '../model/plan';
+import { amongFor, besides, plannedWith, type WayOut, wayOutOf } from '../model/plan';
 import { asMuchAs, type Proposal, plantsIn } from '../model/propose';
 import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
 
@@ -134,6 +135,8 @@ export interface Landing {
   variety: VarietyChoice;
   /** What it takes the place of: its plan as it was. */
   instead: readonly Grown[];
+  /** The plans that go along, because they are to grow among it. */
+  followers: readonly Follower[];
   /** It is in this very place already. */
   isSame: boolean;
   /** The growing season that it goes to, if that is not the one that it was for. */
@@ -154,9 +157,9 @@ export function landIn(
   sketched: number,
 ): Landing {
   const instead = ownOf(subject);
-  const others = all.filter((g) => !instead.includes(g));
-  const place = placeIn(bed, others, growing);
-  const { own, variety } = knownFor(subject, bed, place);
+  const place = placeIn(bed, besides(instead, all), growing);
+  const among = subject.among ?? amongFor(instead, bed, all);
+  const { own, variety } = knownFor({ ...subject, among }, bed, place);
   const [first] = instead;
   const isHere = first !== undefined && instead.every(({ row }) => row.bedId === bed.id);
   const moved = isHere && at ? { amount: asMuchAs(first.row, bed) } : {};
@@ -173,11 +176,13 @@ export function landIn(
     sowings.every(({ region }, i) => isEqual(region, instead[i]?.row.region));
   const season = sowings[0] ? seasonFor(subject.crop, sowings[0]) : sketched;
   const [fit, of] = [plantsIn(proposal), countOf(instead)];
+  const from = subject.plan?.bed ?? undefined;
   return {
     bed,
     proposal,
     variety,
     instead,
+    followers: following(instead, proposal, bed, from, all, place),
     isSame,
     newSeason: season === seasonBefore(subject, sketched) ? undefined : season,
     fewer: fit < of ? { fit, of } : undefined,

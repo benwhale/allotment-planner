@@ -42,7 +42,7 @@ describe('map store', () => {
   it('zooms about the middle of what can be seen, and adds up quick presses', () => {
     const store = ready();
     store.getState().setTurn(90);
-    store.getState().setInsets('sheet', { bottom: 300 });
+    store.getState().setInsets('sheet', { bottom: 300 }, null);
     const middle = store.getState().centre();
     const before = store.getState().camera.zoom;
     store.getState().zoomBy(1.5);
@@ -54,7 +54,7 @@ describe('map store', () => {
 
   it('keeps the largest inset on each edge, by owner', () => {
     const { getState } = ready();
-    getState().setInsets('sheet', { bottom: 120 });
+    getState().setInsets('sheet', { bottom: 120 }, null);
     getState().setInsets('scrubber', { bottom: 60, top: 10 });
     expect(getState().insets).toEqual({ top: 10, right: 0, bottom: 120, left: 0 });
     getState().setInsets('sheet', null);
@@ -63,11 +63,28 @@ describe('map store', () => {
     expect(getState().insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 
+  it('fits the plot clear of what is covered at home, whatever is covered for now', () => {
+    const { getState } = ready();
+    getState().setInsets('controls', { left: 110, right: 60 });
+    const home = getState().camera;
+    getState().setInsets('controls', { bottom: 60 }, { left: 110, right: 60 });
+    expect(getState().insets).toEqual({ top: 0, right: 0, bottom: 60, left: 0 });
+    expect(getState().camera).toEqual(home);
+    // The button goes by what is covered now.
+    getState().fit();
+    expect(getState().camera.zoom).toBeGreaterThan(home.zoom);
+    getState().goHome();
+    getState().setInsets('controls', { bottom: 60 });
+    expect(getState().camera.zoom).toBeGreaterThan(home.zoom);
+    getState().setInsets('controls', null);
+    expect(getState().homeInsetsByOwner).toEqual({});
+  });
+
   it('does not move a map the user has placed when a sheet opens, unless the selection is covered', () => {
     const { getState } = ready();
     getState().zoomBy(3);
     const { camera } = getState();
-    getState().setInsets('sheet', { bottom: 300 });
+    getState().setInsets('sheet', { bottom: 300 }, null);
     expect(getState().camera).toBe(camera);
 
     const at = getState().toWorld({ x: 195, y: 500 });
@@ -82,7 +99,7 @@ describe('map store', () => {
     getState().setTurn(90); // now its height fills the screen
     getState().setInsets('controls', { bottom: 60 });
     const home = getState().camera;
-    getState().setInsets('sheet', { bottom: 300 });
+    getState().setInsets('sheet', { bottom: 300 }, null);
     expect(getState().camera).toEqual(home);
 
     // What is chosen is under the sheet, so the map moves aside for it, but no further.
@@ -92,7 +109,7 @@ describe('map store', () => {
     expect(getState().camera.y).toBeGreaterThan(home.y);
     expect(getState().toScreen({ x: 1400, y: 60 }).y).toBeLessThanOrEqual(300);
 
-    getState().setInsets('sheet', { bottom: 0 });
+    getState().setInsets('sheet', { bottom: 0 }, null);
     expect(getState().camera).toEqual(home);
   });
 
@@ -130,7 +147,7 @@ describe('map store', () => {
     const { getState } = ready();
     getState().setTurn(90);
     const home = getState().camera;
-    getState().setInsets('sheet', { bottom: 300 });
+    getState().setInsets('sheet', { bottom: 300 }, null);
     getState().fit();
     expect(getState().camera.zoom).toBeLessThan(home.zoom * 0.7);
     expect(getState().toScreen({ x: 1500, y: 0 }).y).toBeLessThanOrEqual(300);
@@ -143,7 +160,7 @@ describe('map store', () => {
     store.getState().setTurn(90);
     const home = store.getState().camera;
     store.getState().setShowsWhole(true);
-    store.getState().setInsets('sheet', { bottom: 300 });
+    store.getState().setInsets('sheet', { bottom: 300 }, null);
     expect(store.getState().camera).toEqual(fitOf(store));
     expect(store.getState().camera.zoom).toBeLessThan(home.zoom);
     store.getState().setTurn(180);
@@ -168,7 +185,7 @@ describe('map store', () => {
     store.getState().zoomBy(3);
     const { camera } = store.getState();
     store.getState().setShowsWhole(true);
-    store.getState().setInsets('sheet', { bottom: 300 });
+    store.getState().setInsets('sheet', { bottom: 300 }, null);
     expect(store.getState().camera).toBe(camera);
     store.getState().setShowsWhole(false);
     store.getState().setInsets('sheet', null);
@@ -198,7 +215,7 @@ describe('map store', () => {
     const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
     const plantIn = () => {
       getState().select({ kind: 'bed', id: 'bed-0' });
-      getState().setInsets('sheet', { bottom: 300 });
+      getState().setInsets('sheet', { bottom: 300 }, null);
       getState().reveal(bed, { zoom: true });
       expect(getState().camera.zoom).toBeGreaterThan(home.zoom * 1.9);
       return getState().camera.zoom;
@@ -207,7 +224,7 @@ describe('map store', () => {
     getState().setTurn(90);
     getState().setTurn(0);
     getState().setViewport(390, 540);
-    getState().setInsets('sheet', { bottom: 200 });
+    getState().setInsets('sheet', { bottom: 200 }, null);
     getState().reveal(bed);
     expect(getState().camera.zoom).toBe(close);
     getState().setViewport(390, 600);
@@ -229,10 +246,10 @@ describe('map store', () => {
   it('stays where it is behind a sheet that is all the way up', () => {
     const { getState } = ready();
     const bed: Shape = { type: 'rect', x: 1100, y: 0, w: 300, h: 120 };
-    getState().setInsets('sheet', { bottom: 300 });
+    getState().setInsets('sheet', { bottom: 300 }, null);
     getState().reveal(bed, { zoom: true });
     const { camera } = getState();
-    getState().setInsets('sheet', { bottom: 640 });
+    getState().setInsets('sheet', { bottom: 640 }, null);
     getState().reveal(bed, { zoom: true });
     getState().reveal(bed);
     expect(getState().camera).toBe(camera);
@@ -243,7 +260,7 @@ describe('map store', () => {
     const home = getState().camera;
     getState().setMode('edit');
     getState().select({ kind: 'bed', id: 'bed-0' });
-    getState().setInsets('sheet', { bottom: 200 });
+    getState().setInsets('sheet', { bottom: 200 }, null);
     getState().reveal({ type: 'rect', x: 1100, y: 600, w: 300, h: 120 }, { minZoom: 0.8 });
     const { camera } = getState();
     expect(camera.zoom).toBeCloseTo(0.8);

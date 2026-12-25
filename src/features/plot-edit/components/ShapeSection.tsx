@@ -85,8 +85,8 @@ export function ShapeSection({ target }: SheetProps) {
             className={cn(
               'bg-surface py-1',
               // Where the sheet leaves the map in view, the map has the letters. So the picture stays
-              // only when nothing of the sheet is hidden below the screen.
-              hasRoom && 'sticky top-[calc(var(--sheet-hidden,0px)*-1)] z-10',
+              // only when nothing of the sheet is hidden below the screen, and under a title that stays.
+              hasRoom && 'sticky top-[calc(var(--sheet-title,0px)-var(--sheet-hidden,0px))] z-10',
             )}
           >
             <OutlinePicture shape={shape} turn={turn} side={marked} corner={corner} />

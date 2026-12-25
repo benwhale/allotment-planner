@@ -24,6 +24,13 @@ import type { MapStore, MapStoreState } from './store';
 import type { MapPointer } from './types';
 import { type Frame, keepOnPlot, turnedBox, turnPivot, zoomLimits } from './view';
 
+/**
+ * What the shell sends to the map when it has held a tap back (src/app/taps.ts): the second of two
+ * quick ones, of which the first was on the map and brought something else to that place, such as
+ * the sheet of a bed. A mouse event, for where it was.
+ */
+export const HELD_TAP = 'heldtap';
+
 export interface SurfaceElements {
   /** Receives the touches. */
   root: HTMLElement;
@@ -39,8 +46,11 @@ export interface SurfaceHandlers {
   /** Offers a finger to the tools. True from 'down' takes it. */
   toolPointer(event: MapPointer): boolean;
   tap(at: Vec): void;
-  /** The second of two quick taps. The first has already been a `tap`. */
-  doubleTap(at: Vec): void;
+  /**
+   * The second of two quick taps. The first has already been a `tap`. `isHeld` when it came down on
+   * what that one had brought over the map.
+   */
+  doubleTap(at: Vec, isHeld?: boolean): void;
   /** `isTaken` when a tool has the finger. True when something came of it. */
   longPress(at: Vec, isTaken: boolean): boolean;
   /**
@@ -114,6 +124,8 @@ export function createSurface(
   let isMouseWheel = false;
   /** The finger that is down has been used as a long press. */
   let isLongPress = false;
+  /** When the finger came down that `holdTimer` is for. */
+  let pressedAt = 0;
 
   const frame = (s: MapStoreState = store.getState()): Frame => ({
     plot: s.plot,
@@ -317,6 +329,11 @@ export function createSurface(
     time: e.timeStamp,
   });
 
+  function startHold({ timeStamp }: PointerEvent) {
+    pressedAt = timeStamp;
+    holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+  }
+
   function stopHold() {
     window.clearTimeout(holdTimer);
     holdTimer = 0;
@@ -342,11 +359,11 @@ export function createSurface(
       taken = null;
     } else if (gesture.fingers.length === 0 && handlers.toolPointer(pointerOf(e, 'down', at))) {
       taken = { id: e.pointerId, start: at, at, dragging: false };
-      holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+      startHold(e);
       return;
     }
     feed({ type: 'down', id: e.pointerId, at, t: e.timeStamp });
-    if (gesture.phase.kind === 'press') holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+    if (gesture.phase.kind === 'press') startHold(e);
   }
 
   function onMove(e: PointerEvent) {
@@ -369,7 +386,10 @@ export function createSurface(
     endWheel(); // it may have gone on while the button was down
     const at = place(e);
     const type = e.type === 'pointerup' ? 'up' : 'cancel';
+    // While the app is busy a finger can lift before the timer has had its turn.
+    const isLate = holdTimer !== 0 && e.timeStamp - pressedAt >= LONG_PRESS_MS;
     stopHold();
+    if (isLate && type === 'up') onHold();
     if (taken?.id === e.pointerId) {
       const wasTap = type === 'up' && !taken.dragging;
       handlers.toolPointer(pointerOf(e, type, at));
@@ -379,6 +399,12 @@ export function createSurface(
       feed({ type, id: e.pointerId, at, t: e.timeStamp });
     }
     resume();
+  }
+
+  function onHeldTap(e: Event) {
+    if (!gesture.lastTap || gesture.fingers.length > 0) return;
+    gesture = { ...gesture, lastTap: null };
+    handlers.doubleTap(place(e as MouseEvent), true);
   }
 
   /**
@@ -477,6 +503,7 @@ export function createSurface(
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', onUp);
+  root.addEventListener(HELD_TAP, onHeldTap);
   root.addEventListener('wheel', onWheel, { passive: false });
   root.addEventListener('contextmenu', onContextMenu);
   root.addEventListener('touchend', onTouchEnd, { passive: false });
@@ -507,6 +534,7 @@ export function createSurface(
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);
       root.removeEventListener('pointercancel', onUp);
+      root.removeEventListener(HELD_TAP, onHeldTap);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('contextmenu', onContextMenu);
       root.removeEventListener('touchend', onTouchEnd);

@@ -13,7 +13,7 @@ export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).get
  * Dismisses a message. Each stays for some seconds, and two of them reach so far up that they lie
  * over what a test presses next. It would wait for them, and run out of time when all is slow.
  */
-export const putAway = (page: Page, message: string) =>
+export const putAway = (page: Page, message: string | RegExp) =>
   page.getByRole('dialog', { name: message }).getByLabel('Dismiss').click();
 
 /**

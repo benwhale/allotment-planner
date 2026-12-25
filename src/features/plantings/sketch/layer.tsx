@@ -34,7 +34,7 @@ export const sketchMarks: MapLayer = {
       if (!isOn || !all) return none;
       const known = new Map(all.map((grown) => [grown.row.id, grown]));
       const picking = known.get((held?.kind === 'plan' ? held.id : picked) ?? '');
-      const chosen = picking && tileOf(picking);
+      const chosen = picking && tileOf(picking, all);
       const marks = marksOn(scene, all, { zoom, turn, measure, hasSigns: signs !== null });
       return marks.flatMap(({ bed, label, looks, name, px, tiles, sign }): SceneNode[] => {
         const { short: _, moisture: __, ...plate } = label;
@@ -59,7 +59,7 @@ export const sketchMarks: MapLayer = {
           ...tiles.flatMap(({ id, x, y }): SceneNode[] => {
             const [look, grown] = [looks.get(id), known.get(id)];
             if (!look || !grown) return [];
-            const isChosen = tileOf(grown) === chosen;
+            const isChosen = tileOf(grown, all) === chosen;
             const flag = grown.status === 'planned' ? flags[groupOf(grown.row)] : undefined;
             return [
               ...(isChosen
@@ -83,6 +83,7 @@ export const sketchMarks: MapLayer = {
                   <CropMark
                     crop={grown.crop}
                     px={px}
+                    others={look.others}
                     isPlanned={look.planned}
                     isInHand={isChosen}
                     // The signs of the beds are for what is in hand, and these are not.

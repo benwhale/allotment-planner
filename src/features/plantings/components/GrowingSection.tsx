@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { useSheet, useToday } from '@/app/shell';
+import { hostOf } from '@/domain/sharing';
 import type { ISODate } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
@@ -14,7 +15,7 @@ import { useBedPlantings, usePlantings, useStandingTrees, useUnknownCrops } from
 import { byPhase, type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { stepDue } from '../model/steps';
 import type { StandingTree } from '../model/trees';
-import { dayWords, peekWords, statusWords, treeWords } from '../model/words';
+import { amongWords, capital, dayWords, peekWords, statusWords, treeWords } from '../model/words';
 import { usePlantingLinks } from './use-planting-links';
 import { useStep } from './use-step';
 
@@ -44,7 +45,13 @@ export function GrowingSection({ target }: SheetProps) {
   const over = past.filter((g) => !g.expectation.lapsed);
   const rowsOf = (some: readonly Grown[]) =>
     some.map((grown) => (
-      <PlantingRows key={grown.row.id} grown={grown} series={seriesOf(grown, all)} today={today} />
+      <PlantingRows
+        key={grown.row.id}
+        grown={grown}
+        series={seriesOf(grown, all)}
+        host={hostOf(grown, here)}
+        today={today}
+      />
     ));
   return (
     <div className="flex flex-col gap-4">
@@ -74,10 +81,13 @@ export function GrowingSection({ target }: SheetProps) {
 function PlantingRows({
   grown,
   series,
+  host,
   today,
 }: {
   grown: Grown;
   series: Series | null;
+  /** What it grows among. */
+  host: Grown | undefined;
   today: ISODate;
 }) {
   const { open } = usePlantingLinks();
@@ -90,6 +100,7 @@ function PlantingRows({
         title={nameOf(grown)}
         detail={
           <>
+            {host && `${capital(amongWords([host]))}. `}
             {series && `Sowing ${series.nth} of ${series.all.length}. `}
             {statusWords(grown, today)}
             {row.needsConfirm && (

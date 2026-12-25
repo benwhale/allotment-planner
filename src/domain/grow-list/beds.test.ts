@@ -158,6 +158,21 @@ describe('a plan that goes to another bed', () => {
     expect(wanted).toMatchObject({ own: [first.id, second.id], repeat: { times: 2 } });
   });
 
+  it('finds no fault with a bed for what is planned among it, nor for what it is planned among', () => {
+    const corn = planting('sweetcorn', 'bed-1', 2027);
+    const squash = planting('winter-squash', 'bed-1', 2027, { hostId: corn.id });
+    const kale = planting('kale', 'bed-1', 2027, {
+      region: { type: 'rect', x: 0, y: 0, w: 60, h: 120 },
+    });
+    const found = (plan: Planting, all: Planting[]) => {
+      const r = records([bed('Bed 1')], all);
+      return bedsFor(wantedToMove(plan, r, today) as Wanted, r, frost, today)[0];
+    };
+    expect(found(corn, [corn, squash])).toMatchObject({ suits: 'good', room: 'free' });
+    expect(found(squash, [corn, squash])).toMatchObject({ room: 'free' });
+    expect(found(corn, [corn, squash, kale])).toMatchObject({ room: 'part' });
+  });
+
   it('leaves the sowings that have been made where they are, and has to do with the rest', () => {
     const found = (firstTakes: number) => {
       const [made, ...toCome] = [0, 1, 2].map((n) =>

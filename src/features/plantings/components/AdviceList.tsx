@@ -13,13 +13,17 @@ export function AdviceList({ advice }: { advice: readonly Advice[] }) {
   if (advice.length === 0) return null;
   return (
     <ul aria-label="Good to know" className="flex flex-col gap-3">
-      {advice.map(({ id, level, title, detail }) => (
-        <li key={id}>
-          <Stamp {...marks[level]} detail={detail}>
-            {title}.
-          </Stamp>
+      {advice.map((one) => (
+        <li key={one.id}>
+          <AdviceStamp advice={one} />
         </li>
       ))}
     </ul>
   );
 }
+
+export const AdviceStamp = ({ advice: { level, title, detail } }: { advice: Advice }) => (
+  <Stamp {...marks[level]} detail={detail}>
+    {title}.
+  </Stamp>
+);

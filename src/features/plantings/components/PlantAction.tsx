@@ -6,8 +6,10 @@ import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
 import { useGrowing, usePacketBox, usePlantings, useRecords } from '../data';
 import { type Grown, placeIn } from '../model/grown';
-import { plannedWith } from '../model/plan';
+import { amongOf } from '../model/mix';
+import { amongFor, besides, plannedWith } from '../model/plan';
 import type { Subject } from '../model/subject';
+import { AmongPicker } from './AmongPicker';
 import { CropPicker, type Picked } from './CropPicker';
 import { PlantForm } from './PlantForm';
 
@@ -20,6 +22,7 @@ import { PlantForm } from './PlantForm';
  *   #/plot/bed/<id>?do=plant&crop=leek&method=plants    to be started in this way
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
  *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed
+ *   #/plot/bed/<id>?do=plant&with=<id>                  something to grow among a planting
  */
 export function PlantAction({ target, onDone }: SheetProps & { onDone: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -32,11 +35,22 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   const box = usePacketBox();
   const planned = useMemo(() => planOf(params.get('planting'), all), [params, all]);
   const plannedBed = useRow('beds', planned?.[0]?.row.bedId ?? undefined);
+  const plan = useMemo(
+    () => planned && { plantings: planned, bed: plannedBed ?? null },
+    [planned, plannedBed],
+  );
   const place = useMemo(() => {
     // A plan that is moved or changed is not in its own way.
-    const others = all?.filter((g) => !planned?.includes(g));
+    const others = all && besides(planned ?? [], all);
     return bed && others && growing ? placeIn(bed, others, growing) : undefined;
   }, [bed, all, planned, growing]);
+  const hostId = params.get('with');
+  const among = useMemo(() => {
+    if (!bed || !all) return undefined;
+    if (planned) return amongFor(planned, bed, all);
+    const host = all.find(({ row }) => row.id === hostId && row.bedId === bed.id);
+    return host && amongOf(host, all);
+  }, [bed, all, planned, hostId]);
 
   // The bed stays in sight above the sheet, which grows to make room for the choices. They are still
   // here while the sheet slides away, when the bed is not selected any more.
@@ -48,7 +62,8 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     if (shape && isSelected) useMapStore.getState().reveal(shape, { zoom: true });
   }, [shape, isSelected, covered]);
 
-  const isLoading = !place || !growing || !records || !items || !box || plannedBed === undefined;
+  const isLoading =
+    !all || !place || !growing || !records || !items || !box || plannedBed === undefined;
   if (!bed || isLoading) return <Loading />;
   if (planned?.length === 0) {
     return (
@@ -76,7 +91,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   };
   const crop = planned?.[0]?.crop ?? growing.catalogue.crop(params.get('crop') ?? '');
   if (!crop) {
-    return (
+    const picker = (
       <CropPicker
         bedId={bed.id}
         catalogue={growing.catalogue}
@@ -86,6 +101,12 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
         onPick={choose}
       />
     );
+    if (!among) return picker;
+    return (
+      <AmongPicker {...{ among, bed, place, records, items }} onSaved={onDone}>
+        {picker}
+      </AmongPicker>
+    );
   }
   const subject: Subject = {
     crop,
@@ -93,7 +114,8 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     packetId: params.get('packet') ?? undefined,
     method: crop.methods.find(({ id }) => id === params.get('method')),
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
-    plan: planned && { plantings: planned, bed: plannedBed },
+    plan,
+    among,
   };
   return (
     <PlantForm
@@ -101,6 +123,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
       bed={bed}
       subject={subject}
       place={place}
+      all={all}
       records={records}
       items={items}
       box={box}

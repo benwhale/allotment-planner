@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
-import type { Bed, GrowItem } from '@/domain/types';
-import type { Records } from './advice';
-import { adviceOn, plannedWith, wayOutOf } from './plan';
-import { aBed, aGrown, growing } from './test-grown';
+import { isWarning } from '@/domain/sharing';
+import type { Bed, GrowItem, Planting } from '@/domain/types';
+import { adviceFor, type Records, recordsWithout } from './advice';
+import { type Grown, placeIn } from './grown';
+import { following } from './guests';
+import { companyFor } from './mix';
+import {
+  adviceAlong,
+  adviceOn,
+  amongFor,
+  besides,
+  leavingWith,
+  nextTime,
+  plannedWith,
+  wayOutOf,
+} from './plan';
+import { proposalFor } from './subject';
+import { aBed, aGrown, day, growing, onMixGround, threeSisters } from './test-grown';
+import type { Own } from './when';
 
 const today = '2027-01-05';
 const item = { id: 'lettuces', cropId: 'lettuce', seasonYear: 2027 } as GrowItem;
@@ -58,6 +74,80 @@ describe('the way out of a bed', () => {
   });
 });
 
+describe('a plan with others among it', () => {
+  const [corn, beans, squash] = threeSisters(today);
+  const leeks = onMixGround(today, 'leek');
+  const all = [corn, beans, squash, leeks];
+
+  it('is not in the way of itself, and nor is what goes along', () => {
+    expect(ids(besides([corn], all))).toEqual(['leek']);
+    // One of the others leaves the rest where they are.
+    expect(ids(besides([beans], all))).toEqual(['sweetcorn', 'winter-squash', 'leek']);
+  });
+
+  it('is what its guests are to grow among, for as long as they stay in that bed', () => {
+    expect(amongFor([beans], aBed, all)?.map(({ row }) => row.id)).toEqual([
+      'sweetcorn',
+      'winter-squash',
+    ]);
+    expect(amongFor([beans], { id: 'other' }, all)).toBeUndefined();
+    expect(amongFor([corn], aBed, all)).toBeUndefined();
+    const failed = onMixGround(today, 'sweetcorn', { ...corn.row, failed: true });
+    const gone = onMixGround(today, 'winter-squash', { ...squash.row, failed: true });
+    expect(amongFor([beans], aBed, [failed, beans, gone])).toBeUndefined();
+  });
+
+  it('leaves with what is only planned among it, each on its own way out', () => {
+    const wanted = { id: 'squash', cropId: 'winter-squash', seasonYear: 2027 } as GrowItem;
+    const listed = onMixGround(today, 'winter-squash', { ...squash.row, growItemId: wanted.id });
+    expect(leavingWith([corn], [corn, beans, listed], [wanted])).toEqual([
+      { plantings: [beans], wanted: undefined, isOpen: true },
+      { plantings: [listed], wanted, isOpen: true },
+    ]);
+    // What has been sown already stays where it is.
+    const sown = { ...squash.row, actual: { sowIndoors: '2027-01-02' } };
+    const pots = onMixGround(today, 'winter-squash', sown);
+    expect(leavingWith([corn], [corn, pots], [])).toEqual([]);
+    expect(leavingWith([beans], all, [])).toEqual([]);
+  });
+});
+
+describe('the next time for a crop that was missed', () => {
+  const late = '2027-08-01';
+  const bed = { ...aBed, plotId: 'plot' };
+  const on = (...some: ReturnType<typeof threeSisters>) =>
+    some.map(({ crop, row }) => onMixGround(late, crop.id, row));
+  const all = on(...threeSisters(today));
+  const [corn, beans] = all as [Grown, Grown];
+  const yearOf = (plan: Planting['plan']) => (plan.sowDirect ?? plan.plantOut)?.from.slice(0, 4);
+
+  it('is in another year, together with what is to grow among it', () => {
+    expect(all.map(({ expectation }) => expectation.lapsed)).toEqual([true, true, true]);
+    const { dates, followers } = nextTime(corn, bed, all);
+    expect(yearOf(dates.plan)).toBe('2028');
+    expect(followers.map(({ grown: { crop }, fields }) => [crop.id, yearOf(fields.plan)])).toEqual([
+      ['climbing-french-bean', '2028'],
+      ['winter-squash', '2028'],
+    ]);
+    const warnings = followers.flatMap(({ grown, among }) =>
+      companyFor(grown, among)?.reasons.filter(isWarning),
+    );
+    expect(warnings).toEqual([]);
+    expect(nextTime(corn, null, all).followers).toEqual([]);
+  });
+
+  it('waits for the main crop, if that is planned for then', () => {
+    const { dates } = nextTime(corn, bed, all);
+    const again = onMixGround(late, 'sweetcorn', { ...corn.row, ...dates });
+    const { plan } = nextTime(beans, bed, [again, beans]).dates;
+    const alone = nextTime(beans, bed, [beans]).dates.plan;
+    expect(yearOf(plan)).toBe('2028');
+    expect((plan.sowDirect?.from ?? '') > (alone.sowDirect?.from ?? '')).toBe(true);
+    const there = onMixGround(late, 'climbing-french-bean', { ...beans.row, plan });
+    expect(companyFor(there, [again, there])?.reasons.filter(isWarning)).toEqual([]);
+  });
+});
+
 describe('the advice on a plan', () => {
   const bed = { ...aBed, name: 'Bed 1' } as Bed;
   const records = (all: ReturnType<typeof aGrown>[]): Records => ({
@@ -84,6 +174,78 @@ describe('the advice on a plan', () => {
     expect(advised([leeks], [before])).toMatchObject([
       { id: 'rotation', level: 'avoid', title: 'Too soon for this bed' },
     ]);
+  });
+
+  it('tells what to look out for with each crop among it, by its name', () => {
+    const [corn, beans, squash] = threeSisters(today);
+    const early = { ...beans.row, plan: { ...beans.row.plan, sowDirect: day('2027-06-02') } };
+    const all = [corn, onMixGround(today, 'climbing-french-bean', early), squash];
+    const advice = adviceOn([corn], bed, {
+      all,
+      growing: growing(today, { catalogue: builtInCatalogue }),
+      records: { ...records(all), crops: builtInCatalogue.crop },
+    });
+    expect(advice).toMatchObject([
+      {
+        level: 'caution',
+        title: 'Climbing French beans',
+        detail: expect.stringMatching(/^Too soon for the sweetcorn\. /),
+      },
+      { level: 'tip', title: 'Add manure or compost first' },
+    ]);
+  });
+
+  it('is the same for each crop that goes along, while the form is still open', () => {
+    const [corn, ...guests] = threeSisters(today);
+    const site = {
+      bed,
+      place: placeIn(bed, [], growing(today)),
+      records: { ...records([corn, ...guests]), crops: builtInCatalogue.crop },
+    };
+    const saidFor = (own: Own) =>
+      following(
+        [corn],
+        proposalFor(corn, own, site.place),
+        { ...bed, plotId: 'plot' },
+        bed,
+        [corn, ...guests],
+        site.place,
+      ).map((follower) => [
+        follower.grown.crop.id,
+        adviceAlong(follower, site).map(({ title }) => title),
+      ]);
+    expect(saidFor({ kept: [{ plan: corn.row.plan, pinned: [] }] })).toEqual([
+      ['winter-squash', []],
+      ['climbing-french-bean', []],
+    ]);
+    expect(saidFor({ start: { from: '2027-06-01', to: '2027-06-30' } })).toEqual([
+      ['winter-squash', ['Too strong for the sweetcorn']],
+      ['climbing-french-bean', ['Too strong for the sweetcorn']],
+    ]);
+    expect(saidFor({ start: { from: '2027-11-01', to: '2027-11-30' } })).toEqual([
+      ['winter-squash', ['Without the sweetcorn']],
+      ['climbing-french-bean', ['Without the sweetcorn']],
+    ]);
+  });
+
+  it('does not hold the plan against itself when it goes to another year', () => {
+    const inMay = '2027-05-25';
+    const all = threeSisters(today).map(({ crop, row }) => onMixGround(inMay, crop.id, row));
+    const [corn] = all as [Grown];
+    const place = placeIn(bed, [], growing(inMay));
+    const april = { start: { from: '2028-04-01', to: '2028-04-30' } };
+    const proposal = proposalFor(corn, april, place);
+    const to = { ...bed, plotId: 'plot' };
+    const saidWith = (records: Records) =>
+      [
+        ...adviceFor(proposal, bed, place, records),
+        ...following([corn], proposal, to, bed, all, place).flatMap((follower) =>
+          adviceAlong(follower, { bed, place, records }),
+        ),
+      ].map(({ id }) => id);
+    const known = { ...records(all), crops: builtInCatalogue.crop };
+    expect(saidWith(known)).toContain('rotation');
+    expect(saidWith(recordsWithout(known, all))).not.toContain('rotation');
   });
 
   it('tells of another crop that has the same ground', () => {

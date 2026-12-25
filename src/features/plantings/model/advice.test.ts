@@ -12,7 +12,7 @@ import { aTree } from '@/domain/tasks/test-plot';
 import type { Amendment, Bed, Crop, CropMethod } from '@/domain/types';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
-import { aBed, aRow, day } from './test-grown';
+import { aBed, aRow, day, libraryCrop, threeSisters } from './test-grown';
 
 const today = '2027-01-05';
 const records = (over: Partial<Records> = {}): Records => ({
@@ -127,6 +127,23 @@ describe('what to know before planting', () => {
     const wish = { amount: { region }, start: day('2027-02-20') };
     expect(advised(leek, { at: place({ neighbours: [until] }), wish })).toMatchObject([
       { id: 'room', detail: 'This ground has the kale in it until about early Oct.' },
+    ]);
+  });
+
+  it('is what it has to put up with among others, each of them by its name', () => {
+    const among = threeSisters(today);
+    const on = records({ crops: builtInCatalogue.crop, amendments: [amended('compost', today)] });
+    const said = (cropId: string) =>
+      advised(libraryCrop(cropId), { wish: { among }, on }).map(({ title, detail }) => [
+        title,
+        detail.replace(/about .+\./, 'about then.'),
+      ]);
+    expect(said('potato-maincrop')).toEqual([
+      ['They would crowd each other', 'In the way of the winter squashes from about then.'],
+      ['Short of light later on', 'In the shade of the sweetcorn from about then.'],
+    ]);
+    expect(said('pumpkin')).toEqual([
+      ['No room left for them', 'There is less than they need among the sweetcorn.'],
     ]);
   });
 

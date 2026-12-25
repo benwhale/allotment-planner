@@ -31,6 +31,8 @@ export const shownLayerId = ({ mode, layerId, toolId }: MapState): string | null
 /** How the picture gets from where it is to `camera`. It swings when it is turned. */
 export type CameraMotion = 'jump' | 'ease' | 'glide' | 'swing';
 
+type InsetsByOwner = Readonly<Record<string, Partial<Insets>>>;
+
 /** Used by <PlotMap> and the Plot tab only. */
 interface MapInternals {
   plot: PlotExtent;
@@ -41,7 +43,9 @@ interface MapInternals {
    * and nothing is edited.
    */
   placedBy: 'nobody' | 'action' | 'user';
-  insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
+  insetsByOwner: InsetsByOwner;
+  /** The same for when nothing is open over the map or beside it. */
+  homeInsetsByOwner: InsetsByOwner;
   /** How much of its width the map has given to a panel beside it. */
   panelPx: number;
   /**
@@ -82,7 +86,12 @@ const frameOf = (s: MapStoreState): Frame => ({
 
 const isMeasured = (s: MapStoreState) => s.viewport.width > 0 && s.viewport.height > 0;
 
-function largestInsets(byOwner: MapInternals['insetsByOwner']): Insets {
+function withOwner(byOwner: InsetsByOwner, owner: string, own: Partial<Insets> | null) {
+  const { [owner]: _, ...others } = byOwner;
+  return own ? { ...others, [owner]: own } : others;
+}
+
+function largestInsets(byOwner: InsetsByOwner): Insets {
   const all = Object.values(byOwner);
   const edge = (side: keyof Insets) => Math.max(0, ...all.map((i) => i[side] ?? 0));
   return { top: edge('top'), right: edge('right'), bottom: edge('bottom'), left: edge('left') };
@@ -95,9 +104,8 @@ function largestInsets(byOwner: MapInternals['insetsByOwner']): Insets {
  * instead, just enough to show what is selected.
  */
 export function homeFrame(s: MapStoreState): Frame {
-  const { sheet: _, ...lasting } = s.insetsByOwner;
   const viewport = { width: s.viewport.width + s.panelPx, height: s.viewport.height };
-  return { ...frameOf(s), viewport, insets: largestInsets(lasting) };
+  return { ...frameOf(s), viewport, insets: largestInsets(s.homeInsetsByOwner) };
 }
 const homeCamera = (s: MapStoreState): Camera =>
   fitCamera(s.showsWhole ? frameOf(s) : homeFrame(s));
@@ -157,6 +165,7 @@ export function createMapStore(): MapStore {
       motion: 'jump',
       placedBy: 'nobody',
       insetsByOwner: {},
+      homeInsetsByOwner: {},
       panelPx: 0,
       showsWhole: false,
       laid: null,
@@ -187,22 +196,22 @@ export function createMapStore(): MapStore {
         const motion = isSeen ? 'swing' : 'jump';
         set({ turn, motion, ...(isMeasured(s) && { camera: next() }) });
       },
-      setInsets: (owner, own) => {
-        const { [owner]: _, ...others } = get().insetsByOwner;
-        const insetsByOwner = own ? { ...others, [owner]: own } : others;
-        const insets = largestInsets(insetsByOwner);
+      setInsets: (owner, own, atHome = own) => {
         const s = get();
-        const isSame = (Object.keys(insets) as (keyof Insets)[]).every(
-          (side) => insets[side] === s.insets[side],
-        );
-        if (isSame) {
-          set({ insetsByOwner });
-        } else if (s.placedBy === 'nobody') {
-          reframe({ insetsByOwner, insets }, 'ease');
-        } else {
-          // A sheet sliding in must not drag the map with it. `reveal` moves it if needed.
-          set({ insetsByOwner, insets });
-        }
+        const insetsByOwner = withOwner(s.insetsByOwner, owner, own);
+        const homeInsetsByOwner = withOwner(s.homeInsetsByOwner, owner, atHome);
+        const largest = largestInsets(insetsByOwner);
+        const change = {
+          insetsByOwner,
+          homeInsetsByOwner,
+          insets: isDeepEqual(largest, s.insets) ? s.insets : largest,
+        };
+        const isSame =
+          change.insets === s.insets &&
+          isDeepEqual(largestInsets(homeInsetsByOwner), largestInsets(s.homeInsetsByOwner));
+        // A sheet sliding in must not drag the map with it. `reveal` moves it if needed.
+        if (isSame || s.placedBy !== 'nobody') set(change);
+        else reframe(change, 'ease');
       },
       setDraft: (id, shape) => {
         const { [id]: _, ...drafts } = get().drafts;

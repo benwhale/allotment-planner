@@ -2,6 +2,22 @@
 @import "./tokens.css";
 
 /*
+ * `beside:` is for a screen with room beside the page: the tabs stand down its left, and a sheet
+ * opens at its right. That is a wide screen, and a phone on its side, where the page needs all the
+ * height there is. `below:` is for every other screen. BottomSheet.tsx asks the same.
+ */
+@custom-variant beside {
+  @media (min-width: 64rem), ((min-width: 41rem) and (max-height: 30rem)) {
+    @slot;
+  }
+}
+@custom-variant below {
+  @media not ((min-width: 64rem) or ((min-width: 41rem) and (max-height: 30rem))) {
+    @slot;
+  }
+}
+
+/*
  * Tailwind reads the tokens. The stock palette, type scale, radii and shadows are cleared
  * so that a class such as `bg-red-500` or `text-xs` does not exist: tokens only.
  */
@@ -87,28 +103,45 @@
 }
 
 /*
- * Room that the shell takes at the edges. Screens pad with --chrome-bottom; toasts sit above it.
- * The sheet sets --sheet-lift while it is open.
+ * Room that the shell and the phone itself take at the edges, such as the tabs, or the Dynamic Island
+ * of a phone on its side. The shell pads with --chrome-left and --chrome-right, and screens with
+ * --chrome-bottom; toasts keep clear of all three. The sheet sets --sheet-lift while it is open.
+ * --safe-top and --safe-right are the phone's part alone. Scripts can only ask for it this way.
  */
 :root {
   --tab-bar: calc(4rem + env(safe-area-inset-bottom));
+  --safe-top: env(safe-area-inset-top);
+  --safe-right: env(safe-area-inset-right);
+  --chrome-left: env(safe-area-inset-left);
+  --chrome-right: var(--safe-right);
   --chrome-bottom: var(--tab-bar);
   --sheet-lift: 0px;
-  --panel-width: 24rem;
 }
 
 :root:has([data-tabs="hidden"]) {
   --chrome-bottom: env(safe-area-inset-bottom);
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 64rem), ((min-width: 41rem) and (max-height: 30rem)) {
   :root {
-    --chrome-bottom: 0px;
+    --tab-rail: 4.5rem;
+    --rail-end: 0px;
+    --panel-width: calc(20rem + var(--safe-right));
+    --chrome-left: calc(var(--tab-rail) + env(safe-area-inset-left));
+    --chrome-bottom: env(safe-area-inset-bottom);
   }
 
-  /* The map gives way to the panel beside it. */
-  :root:has([data-side-panel]) [data-tabs] {
-    padding-right: var(--panel-width);
+  /* The page gives way to the panel beside it. */
+  :root:has([data-side-panel]) {
+    --chrome-right: var(--panel-width);
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --tab-rail: 6rem;
+    --rail-end: 1.5rem;
+    --panel-width: 24rem;
   }
 }
 
