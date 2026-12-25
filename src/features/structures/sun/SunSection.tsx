@@ -39,8 +39,11 @@ export function SunSection({ target }: SheetProps) {
         <SunChart label={`Sun on ${bed.name} in each month`} months={year} month={monthOf(today)} />
       )}
       <p className="text-small">
-        An estimate for level ground, from the heights on your plan and from north as the map shows
-        it. Low sun, under 10 degrees, is not counted, and neither is what stands outside the plot.
+        An estimate for level ground, as an average over the bed. It goes by the heights on your
+        plan and by north as the map shows it. Low sun, under 10 degrees, is not counted, and
+        neither is what stands outside the plot.
+        {shades.some(({ kind }) => kind === 'tree') &&
+          ' A tree is taken to have leaves from 75 cm up. Under one with a longer stem there is more sun.'}
         {!layout.plot.location &&
           ' Until you set where the plot is, it goes by the middle of England.'}
       </p>

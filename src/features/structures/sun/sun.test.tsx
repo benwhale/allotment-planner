@@ -84,12 +84,26 @@ it('says when things shade a bed at the same time, because their hours do not ad
 it('tells what the estimate rests on', async () => {
   showBed(open);
   const note = await screen.findByText(/^An estimate for level ground/);
-  expect(note.textContent).toMatch(/from north as the map shows it.*Low sun.*is not counted/);
+  expect(note.textContent).toMatch(
+    /an average over the bed.*by north as the map shows it.*Low sun.*is not counted/,
+  );
   expect(note.textContent).toMatch(/it goes by the middle of England\.$/);
+  expect(note.textContent).not.toContain('A tree is taken');
   await repo.update('plots', plotId, {
     location: { lat: 50, lon: 0, label: 'A made-up place', timezone: 'Europe/London' },
   });
   expect(await screen.findByText(/what stands outside the plot\.$/)).toBeTruthy();
+  // A tree that shades it has a stem as short as that of a bush, for all that the app knows.
+  await repo.add('trees', {
+    plotId,
+    name: 'Apple',
+    x: 1150,
+    y: 350,
+    canopyRadiusCm: 200,
+    heightCm: 350,
+    evergreen: false,
+  });
+  expect(await screen.findByText(/A tree is taken to have leaves from 75 cm up\./)).toBeTruthy();
 });
 
 it('lists the crops that do not mind part shade, but none that stay for years', async () => {

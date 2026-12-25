@@ -38,7 +38,7 @@ export const foliage = { inLeaf: 0.75, bare: 0.3 } as const;
  * How high up the crown of a tree starts, because low sun passes under it: above the 75 cm of clear
  * stem of a bush, the form that most fruit trees have however tall they grow
  * (https://www.rhs.org.uk/fruit/fruit-trees/choosing-the-best), and lower on a tree of less than 3 m.
- * The map does not ask for the form. A standard has 2 m of stem, so the ground under one gets a little
- * more sun than this says.
+ * The map does not ask for the form. A half-standard has 1.35 m of stem and a standard 2 m, and the
+ * ground under those gets hours more sun than this says, which is the safe side to be wrong on.
  */
 export const crownBaseCm = (treeHeightCm: number): number => Math.min(treeHeightCm / 4, 75);

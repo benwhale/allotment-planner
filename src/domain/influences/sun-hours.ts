@@ -1,5 +1,5 @@
 /** How many hours of direct sun a bed gets on a clear day, and what keeps the rest off it. */
-import { samplePoints } from '../geometry';
+import { pointsEvery } from '../geometry';
 import type { Bed, ISODate } from '../types';
 import type { Surroundings } from '.';
 import {
@@ -18,7 +18,8 @@ import {
  */
 const LOW_SUN_DEG = 10;
 const STEP_HOURS = 0.5;
-const CELLS = 4;
+/** So close that a row of trees can't stand on all of the points, or between them all. */
+const POINTS_CM = 60;
 /** What keeps off less than this is not worth a mention. */
 export const NOTABLE_HOURS = 0.5;
 /** The share of its shade that must fall in one part of the day to say that it is then. */
@@ -61,9 +62,10 @@ export function sunOnBed(
       kept: { morning: 0, midday: 0, afternoon: 0 },
     }))
     .filter(({ taken }) => taken > 0);
-  const points = samplePoints(shape, CELLS);
-  const share = STEP_HOURS / points.length;
-  let hours = 0;
+  const points = pointsEvery(shape, POINTS_CM);
+  /** From the sum over all points and steps to hours on the whole bed. */
+  const inHours = (sum: number) => (sum * STEP_HOURS) / Math.max(1, points.length);
+  let lit = 0;
   let openHours = 0;
   for (let hour = STEP_HOURS / 2; hour < 24; hour += STEP_HOURS) {
     const sun = sunPosition(location?.lat ?? DEFAULT_LATITUDE, date, hour);
@@ -75,10 +77,10 @@ export function sunOnBed(
       let left = 1;
       for (const { thing, taken, kept } of things) {
         if (!isBehind(thing, p, sun, dir)) continue;
-        kept[part] += taken * share;
+        kept[part] += taken;
         left *= 1 - taken;
       }
-      hours += left * share;
+      lit += left;
     }
   }
   const shades = things
@@ -87,11 +89,11 @@ export function sunOnBed(
       const most = (['morning', 'midday', 'afternoon'] as const).find(
         (part) => kept[part] >= total * MOSTLY,
       );
-      return { kind, id, name, hours: total, when: most ?? 'day' };
+      return { kind, id, name, hours: inHours(total), when: most ?? 'day' };
     })
     .filter((shade) => shade.hours >= NOTABLE_HOURS)
     .sort((a, b) => b.hours - a.hours);
-  return { hours, openHours, shades };
+  return { hours: inHours(lit), openHours, shades };
 }
 
 /** From January to December. */

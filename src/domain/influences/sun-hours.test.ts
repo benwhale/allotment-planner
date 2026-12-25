@@ -124,6 +124,22 @@ describe('sunOnBed', () => {
     expect(sunLevel(under(holly).hours)).toBe('shade');
   });
 
+  it('counts a long row of trees as it stands, not by a few places that all lie under one', () => {
+    // Five small apples, 3 m apart in a bed 13 m long. A fine grid gives 1.7 hours, and 5.9 if the
+    // row runs from north to south.
+    const row = [0, 1, 2, 3, 4].map((i) => ({
+      ...apple,
+      id: `apple ${i}`,
+      x: 50 + i * 300,
+      canopyRadiusCm: 135,
+      heightCm: 270,
+    }));
+    const along = (north: number) =>
+      sunOnBed({ shape: rect(0, 0, 1300, 120) }, around({ trees: row }, north), JUNE).hours;
+    expect(Math.abs(along(0) - 1.7)).toBeLessThan(0.3);
+    expect(Math.abs(along(90) - 5.9)).toBeLessThan(0.3);
+  });
+
   it('goes by what a gardener calls shade, however much light gets through', () => {
     const taken = (things: Partial<Surroundings>, date = '2026-07-15') =>
       obstacles(around(things)).map((thing) => thing.sunTaken(date));
