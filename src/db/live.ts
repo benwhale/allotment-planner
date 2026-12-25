@@ -26,6 +26,7 @@ interface Follower {
   tables: readonly TableName[];
   /** Has anyone ever asked? */
   isAsked(): boolean;
+  hasFailed(): boolean;
   /** From now on the answer is out of date. */
   fallBehind(): void;
   /** Reads the new answer, and gives back what tells everyone about it. */
@@ -51,6 +52,11 @@ Dexie.on('storagemutated', (changes) => {
     'all' in changes ||
     Object.keys(changes).some((part) => part.startsWith(`idb://${db.name}/${table}/`));
   readAgain(followers.filter((it) => it.isAsked() && it.tables.some(isChanged)));
+});
+
+// A phone may cut a read short when it puts the app away. It is done again when the app is back.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') readAgain(followers.filter((it) => it.hasFailed()));
 });
 
 /** The query sees these tables only. If it needs another one it fails, and does not miss changes. */
@@ -79,6 +85,7 @@ export function createLive<T>(tables: readonly TableName[], query: () => Promise
   const follower: Follower = {
     tables,
     isAsked: () => state !== 'unasked',
+    hasFailed: () => state === 'failed',
     fallBehind() {
       state = 'reading';
       turn++;

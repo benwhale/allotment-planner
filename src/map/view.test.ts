@@ -19,6 +19,7 @@ import {
   toTurned,
   turnedBox,
   turnMatrix,
+  turnPivot,
   turnShape,
   zoomLimits,
 } from './view';
@@ -90,6 +91,41 @@ describe('turning the plot', () => {
         expect(contains(turned, toTurned(p, plot, turn))).toBe(contains(shape, p));
       }
     }
+  });
+});
+
+describe('swinging round', () => {
+  it('turns one look into the other about a point that stays where it is', () => {
+    const looks = turns.map((turn, i) => ({
+      camera: { x: 40 * i - 60, y: 90 - 25 * i, zoom: 0.3 + 0.2 * i },
+      turn,
+    }));
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 1500, y: 0 },
+      { x: 700, y: 800 },
+    ];
+    for (const before of looks) {
+      for (const after of looks.filter((look) => look !== before)) {
+        const pivot = turnPivot(plot, before, after);
+        const size = before.camera.zoom / after.camera.zoom;
+        const rad = ((before.turn - after.turn) * Math.PI) / 180;
+        for (const corner of corners) {
+          const now = plotToScreen(after.camera, corner, { plot, turn: after.turn });
+          const [dx, dy] = [(now.x - pivot.x) * size, (now.y - pivot.y) * size];
+          // Turned and sized as CSS does it, the new picture lies exactly on the old one.
+          close(plotToScreen(before.camera, corner, { plot, turn: before.turn }), {
+            x: pivot.x + dx * Math.cos(rad) - dy * Math.sin(rad),
+            y: pivot.y + dx * Math.sin(rad) + dy * Math.cos(rad),
+          });
+        }
+      }
+    }
+  });
+
+  it('turns a map that shows the whole plot about its middle', () => {
+    const whole = (turn: MapTurn) => ({ camera: fitCamera(phone({ turn })), turn });
+    close(turnPivot(plot, whole(0), whole(90)), { x: 195, y: 300 });
   });
 });
 

@@ -52,4 +52,17 @@ describe('north point', () => {
     expect(at(40)).toBe('up and to the right');
     expect(at(-20)).toBe('up');
   });
+
+  it('goes the short way round with a plot that somebody turns, and is there at once otherwise', () => {
+    const { container, rerender } = render(<NorthPoint bearingDeg={270} onPress={vi.fn()} />);
+    const dial = (bearingDeg: number, isSwinging: boolean) => {
+      rerender(<NorthPoint bearingDeg={bearingDeg} isSwinging={isSwinging} onPress={vi.fn()} />);
+      const { transform, transition } = (container.querySelector('svg > g') as SVGElement).style;
+      return `${transform} ${transition === 'none' ? 'at once' : 'swinging'}`;
+    };
+    expect(dial(360, true)).toBe('rotate(360deg) swinging');
+    expect(dial(450, true)).toBe('rotate(450deg) swinging');
+    expect(dial(0, true)).toBe('rotate(360deg) swinging');
+    expect(dial(270, false)).toBe('rotate(270deg) at once');
+  });
 });

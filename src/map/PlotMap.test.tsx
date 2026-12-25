@@ -103,6 +103,27 @@ describe('PlotMap', () => {
     });
   });
 
+  it('swings round from how it lay when someone turns it, and not by itself', () => {
+    const { store, container } = show();
+    const animate = vi.fn();
+    (container.querySelector('.map-table') as HTMLElement).animate = animate;
+    delete document.documentElement.dataset.calm;
+    act(() => store.getState().setTurn(90));
+    expect(animate).not.toHaveBeenCalled();
+
+    const { zoom } = store.getState().camera;
+    act(() => store.getState().setTurn(180, true));
+    const [first] = animate.mock.lastCall ?? [];
+    expect(first.rotate).toEqual(['-90deg', '0deg']);
+    expect(Number(first.scale[0])).toBeCloseTo(zoom / store.getState().camera.zoom);
+    act(() => store.getState().setTurn(90, true));
+    expect(animate.mock.lastCall?.[0].rotate).toEqual(['90deg', '0deg']);
+
+    document.documentElement.dataset.calm = '';
+    act(() => store.getState().setTurn(180, true));
+    expect(animate).toHaveBeenCalledTimes(2);
+  });
+
   it('selects what is tapped, and clears on empty ground', () => {
     const { store, surface } = show();
     tap(store, surface, { x: 450, y: 350 });
@@ -386,7 +407,7 @@ describe('PlotMap', () => {
       plants: [plantsOf({ bedId: 'bed-0' })],
       beds: { 'bed-0': { spoken: ['manured'] } },
     };
-    const water = { beds: { 'bed-0': { moisture: 'soon' as const, spoken: ['shaded'] } } };
+    const water = { beds: { 'bed-0': { needsWater: 'soon' as const, spoken: ['shaded'] } } };
     const sources: MapSource[] = [
       { id: 'water', order: 20, useLooks: () => water },
       { id: 'plants', order: 10, useLooks: () => plants },

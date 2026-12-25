@@ -17,8 +17,8 @@ export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).get
  * - before pressing something on the page behind it. In the last frame of a movement WebKit takes the
  *   sheet to be where the movement began, so a press on what it has just uncovered goes to the sheet.
  */
-export const sheetAtRest = (page: Page) =>
-  sheet(page).evaluate(async (el) => {
+export const sheetAtRest = (page: Page, paper = sheet(page)) =>
+  paper.evaluate(async (el) => {
     let before = Number.NaN;
     let still = 0;
     while (still < 5) {
@@ -43,12 +43,13 @@ export async function mapAtRest(page: Page, zoom?: number): Promise<number> {
   });
   const found = await page.waitForFunction((wanted) => {
     const paper = document.querySelector<HTMLElement>('.map-paper');
+    const isTurning = paper?.parentElement?.getAnimations().length !== 0;
     const read = (selector: string, value: RegExp) =>
       Number(paper?.querySelector(selector)?.getAttribute('transform')?.match(value)?.[1]);
     const zoom = read('svg > g', /matrix\(([\d.]+)/);
     const isDrawn = Math.abs(zoom * read('.map-label', /scale\(([\d.]+)\)/) - 1) < 0.01;
     const isThere = wanted === undefined || Math.abs(zoom / wanted - 1) < 0.01;
-    return paper?.style.transform === 'none' && isDrawn && isThere && zoom;
+    return paper?.style.transform === 'none' && !isTurning && isDrawn && isThere && zoom;
   }, zoom);
   return Number(await found.jsonValue());
 }
@@ -77,10 +78,30 @@ export async function openSection(page: Page, title: string): Promise<void> {
   if ((await section.getAttribute('aria-expanded')) === 'false') await section.click();
 }
 
+/** Opens the choices about how the plot is looked at: a sheet, or a panel on a wide screen. */
+export async function openView(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'View options' }).click();
+  await expect(page.getByRole('heading', { name: 'View', exact: true })).toBeVisible();
+  const paper = page.getByRole('dialog', { name: 'View', exact: true });
+  if (await paper.isVisible()) await sheetAtRest(page, paper);
+}
+
+/** Puts a layer on the map, or 'Natural', which is none. The choices stay open. */
+export async function showLayer(page: Page, name: string): Promise<void> {
+  const layer = page.getByRole('radio', { name, exact: true });
+  if (!(await layer.isVisible())) await openView(page);
+  await layer.check();
+}
+
 /** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
+export async function showList(page: Page): Promise<void> {
+  await openView(page);
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+}
+
 export async function openList(page: Page): Promise<void> {
   await page.goto('./#/plot');
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
 }
 
 /** Switches the example feature on in the gallery. The app loads again, so wait for that. */

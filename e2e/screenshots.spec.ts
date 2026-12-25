@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { showExamples } from './helpers';
+import { openView, showExamples, showLayer, showList } from './helpers';
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {
@@ -70,6 +70,17 @@ const screens: Picture[] = [
   // What is chosen must show on every ground: a tree over soil and grass, a hedge at the plot's edge.
   { name: 'plot-tree', path: './#/plot', select: /^Apple tree\b/ },
   { name: 'plot-hedge', path: './#/plot', select: /^East hedge\b/ },
+  { name: 'view', path: './#/plot', steps: openView },
+  {
+    // A layer with its key above the map, and the choices with a layer among them.
+    name: 'view-layer',
+    path: './#/dev/gallery',
+    steps: async (page) => {
+      await showExamples(page);
+      await page.goto('./#/plot');
+      await showLayer(page, 'Example');
+    },
+  },
   {
     // Close enough for each plant to be drawn as itself.
     name: 'plot-near',
@@ -237,7 +248,7 @@ for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    if (list) await page.getByRole('button', { name: 'Show as a list' }).click();
+    if (list) await showList(page);
     if (select) {
       await page.getByRole('button', { name: select }).press('Enter');
       await page.waitForTimeout(400);
@@ -263,7 +274,7 @@ test('screenshots of the plot beside the design concept', async ({ page, context
   const phone = { width: 390, height: 844 };
   await page.setViewportSize(phone);
   await page.goto('./#/dev/gallery');
-  await showExamples(page); // gives each bed a square, in one of the four states
+  await showExamples(page); // gives each bed one of the two marks for water
   await page.goto('./#/plot');
   await expect(page.getByRole('button', { name: /^Bed 5\b/ })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

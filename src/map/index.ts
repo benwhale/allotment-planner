@@ -13,5 +13,5 @@ export {
   shownLayerId,
   useMapStore,
 } from './store';
-export { nextTurn, roomiestTurn } from './turn';
+export { roomiestTurn, turnBy } from './turn';
 export * from './types';
