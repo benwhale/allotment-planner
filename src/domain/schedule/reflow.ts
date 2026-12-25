@@ -25,6 +25,7 @@ import {
   hardenOffDays,
   isLifted,
   isPerennial,
+  isTransplanted,
   methodOf,
   perennialSeasons,
   rootStage,
@@ -129,6 +130,10 @@ const notBefore = (w: DateWindow, limit: DateWindow): DateWindow => ({
   to: later(w.to, limit.to),
 });
 
+/** The same for a date that the user chose. A day stays a day: the first that suits all of it. */
+const pushed = (w: DateWindow, limit: DateWindow): DateWindow =>
+  w.from === w.to ? day(later(w.from, limit.to)) : notBefore(w, limit);
+
 const endingBy = (w: DateWindow, limit: DateWindow): DateWindow => ({
   from: earlier(w.from, limit.from),
   to: earlier(w.to, limit.to),
@@ -177,11 +182,9 @@ export function basePlan(planting: Scheduled, ctx: ScheduleContext): Base {
   const frost = frostOr(ctx.frost, ctx.today);
   let stored = planting.plan;
   // A plan with no start in it did not come from the engine, so all of it is the user's.
-  let pins: readonly Pin[] = rootStage(stored)
-    ? (planting.pinned ?? [])
-    : STAGES.filter(isMovable)
-        .filter((stage) => stored[stage])
-        .map((stage) => ({ stage, sooner: 0 }));
+  const allOfIt = () => STAGES.filter(isMovable).filter((stage) => stored[stage]);
+  let pins: readonly Pin[] =
+    planting.pinned ?? (rootStage(stored) ? [] : allOfIt().map((stage) => ({ stage, sooner: 0 })));
   const started = rootStage(actual);
   const isAsPlanned = !started || Boolean(stored[started]);
   const choice = startedAs(choiceOf(planting, ctx), isAsPlanned ? rootStage(stored) : started);
@@ -200,6 +203,7 @@ export function basePlan(planting: Scheduled, ctx: ScheduleContext): Base {
 /**
  * What the pins come to, when those that were set later have had their way with the earlier ones.
  * Moving the harvest past the day for clearing takes that along, and moving it right over lets it go.
+ * In a plan without a start it always comes along, because nothing else says when it would be then.
  */
 function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
   const root = rootStage(plan);
@@ -214,8 +218,8 @@ function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
     for (const next of at < 0 ? [] : HARVEST_STAGES.slice(at + 1)) {
       const [set, asked] = [own[next], plan[next]];
       if (!set || !asked) continue;
-      if (asked.to < when.from) delete own[next];
-      else own[next] = { ...set, when: notBefore(set.when, when) };
+      if (root && asked.to < when.from) delete own[next];
+      else own[next] = { ...set, when: pushed(set.when, when) };
     }
   }
   return own;
@@ -498,6 +502,26 @@ function timelineOf(
 function lastUsefulStart(choice: CropChoice, planned: DateWindow, frost: FrostDates): ISODate {
   const grace = addDays(planned.to, LATE_START_DAYS);
   return later(grace, lastStartDate(choice, frost, seasonOf(choice, frost, planned.from)));
+}
+
+/** Plants that are ready for their bed keep in their pots for about this long. */
+const KEEPS_IN_POTS_DAYS = 21;
+
+/**
+ * Until when a crop can wait to go into its bed: the last day worth sowing on or, for plants that
+ * were raised, for as long as they keep. Null for one that is there, or that was never started.
+ */
+export function canWaitUntil(planting: Scheduled, ctx: ScheduleContext): ISODate | null {
+  const e = expectationOf(planting, ctx);
+  // One that was noted as sown without ever being planned has its start from that.
+  const { plan, choice, frost } = basePlan(planting, ctx);
+  const start = e.stages.find(({ stage }) => stage === rootStage(plan))?.due;
+  if (!start || isInBed(e)) return null;
+  const last = lastStartDate(choice, frost, seasonOf(choice, frost, start.from));
+  const out = isTransplanted(choice.method) ? e.get('plantOut')?.due : undefined;
+  if (!out) return last;
+  const grown = addDays(last, plantingAgeDays(choice.method));
+  return earlier(grown, addDays(out.to, KEEPS_IN_POTS_DAYS));
 }
 
 /** Every stage's expected window (03 §5.5 `reflow`): actual dates move everything after them. */

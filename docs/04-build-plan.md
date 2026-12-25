@@ -227,7 +227,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Goal:** dates, task chains, succession and true plant positions. Delivers engines for R7 to R10, R16, R17, R30, R31.
 
-**Owns:** `src/domain/schedule/` (including `tasksForPlanting`, `statusOf` and yearly care tasks for perennials and trees), `src/domain/spacing/`. **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
+**Owns:** `src/domain/schedule/` (including `tasksForPlanting`, `statusOf` and yearly care tasks for perennials and trees), `src/domain/spacing/`, `src/domain/sharing/` and `src/data/tables/sharing.ts`. **Needs:** F0 (works against the first five crops from C1 as fixtures; do not wait for the full dataset).
 
 **Acceptance**
 - Tomato sown indoors resolves to sow, prick out, harden off and plant out in the right order with hardening off starting 10 to 14 days before planting out, all after the safe frost date where they should be.

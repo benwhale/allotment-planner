@@ -773,10 +773,10 @@ chilli                     plants             Pinch out the growing tip         
 chilli                     plants             Start a high-potash feed               30 Jun to 23 Jul
 chinese-cabbage            direct-sow         Tie the leaves up                      14 Aug to 4 Nov
 chinese-cabbage            indoor-sow         Tie the leaves up                      24 Jul to 30 Oct
-climbing-french-bean       indoor-sow         Help them on to the canes              5 Jun to 3 Aug
-climbing-french-bean       indoor-sow         Pinch out at the top of the canes      7 Jul to 4 Sep
-climbing-french-bean       direct-sow         Help them on to the canes              29 Jun to 28 Aug
-climbing-french-bean       direct-sow         Pinch out at the top of the canes      31 Jul to 29 Sep
+climbing-french-bean       indoor-sow         Help them start to climb               5 Jun to 3 Aug
+climbing-french-bean       indoor-sow         Pinch out at the top                   7 Jul to 4 Sep
+climbing-french-bean       direct-sow         Help them start to climb               29 Jun to 28 Aug
+climbing-french-bean       direct-sow         Pinch out at the top                   31 Jul to 29 Sep
 cornflower                 direct-sow         Thin the seedlings                     26 Apr to 21 Jun
 cornflower                 direct-sow         Take off dead flowers                  25 Jun to 14 Sep
 cornflower                 autumn-direct-sow  Thin the seedlings                     3 Oct to 31 Oct
@@ -893,10 +893,10 @@ red-cabbage                plants             Feed if growth is slow            
 red-clover                 direct-sow         Cut back and leave the clippings       12 Jun to 12 Dec
 runner-bean                indoor-sow         Put up canes                           19 May to 19 Jun
 runner-bean                indoor-sow         Tie in the first shoots                27 May to 19 Jul
-runner-bean                indoor-sow         Pinch out at the top of the canes      8 Jul to 30 Aug
+runner-bean                indoor-sow         Pinch out at the top                   8 Jul to 30 Aug
 runner-bean                direct-sow         Put up canes                           12 May to 26 Jun
 runner-bean                direct-sow         Tie in the first shoots                26 Jun to 30 Aug
-runner-bean                direct-sow         Pinch out at the top of the canes      7 Aug to 11 Oct
+runner-bean                direct-sow         Pinch out at the top                   7 Aug to 11 Oct
 shallot                    sets               Hand weed                              26 Apr to 20 May
 shallot                    sets               Stop watering                          26 Jun to 20 Jul
 shallot                    autumn-sets        Hand weed                              6 Apr'28 to 13 Apr'28

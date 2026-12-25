@@ -2,6 +2,7 @@
 import { addDays } from '../dates';
 import { area, freeArea, intersectionArea, largestFreeRect, localBedShape } from '../geometry';
 import type { Bed, Crop, DateWindow, ISODate, Rect, Shape } from '../types';
+import { growTogether } from './together';
 
 /** Trees stand on the plot itself, so they take no ground in a bed. */
 export const isForBeds = (crop: Pick<Crop, 'glyph'>): boolean => crop.glyph !== 'tree';
@@ -9,6 +10,8 @@ export const isForBeds = (crop: Pick<Crop, 'glyph'>): boolean => crop.glyph !== 
 /** A planting's place in its bed over time. `schedule.groundPeriod` gives the dates. */
 export interface Occupant {
   id: string;
+  /** The one that it grows among. Those do not clash, nor do two that grow among the same. */
+  hostId?: string | undefined;
   /** Bed-local. Absent = the whole bed. */
   region?: Shape | undefined;
   /** Null = already there. */
@@ -101,7 +104,13 @@ export function occupancyTimeline(
   });
 }
 
-/** Plantings that would stand on the same ground at the same time as `candidate`. */
+/** All in one bed, whichever that is. */
+const bedId = 'here';
+
+/**
+ * Plantings that would stand on the same ground at the same time as `candidate`, other than those
+ * that it grows among.
+ */
 export function clashes(
   bed: Pick<Bed, 'shape'>,
   occupants: readonly Occupant[],
@@ -117,6 +126,7 @@ export function clashes(
     if (!overlapsInTime) return [];
     const theirs = o.region ?? local;
     const sharedCm2 = intersectionArea(mine, theirs);
+    if (growTogether({ ...o, bedId }, { ...candidate, bedId })) return [];
     // Regions that only touch can seem to share a sliver, because areas are sampled.
     const sliver = Math.min(area(mine), area(theirs)) * 0.02;
     return sharedCm2 > sliver ? [{ id: o.id, sharedCm2 }] : [];

@@ -19,6 +19,7 @@ export * from './edit';
 export * from './growth';
 export {
   asPlanned,
+  canWaitUntil,
   choiceOf,
   type Expectation,
   expectationOf,
