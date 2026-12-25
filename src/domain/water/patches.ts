@@ -38,7 +38,7 @@ export function patchesOf(
   return plantings.flatMap((planting) => {
     if (planting.bedId !== bed.id) return [];
     const crop = cropOf(planting.cropId);
-    const spell = groundSpell(planting, crop);
+    const spell = groundSpell(planting, crop, today);
     if (!spell) return [];
     const { region } = planting;
     const share = region ? Math.min(1, Math.max(LEAST_GROUND_CM2, area(region)) / whole) : 1;

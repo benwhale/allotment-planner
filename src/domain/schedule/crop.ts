@@ -214,6 +214,14 @@ export function isLifted(crop: Crop): boolean {
   return isDugUp(crop) || (crop.glyph === 'salad' && crop.harvest.style === 'once');
 }
 
+/**
+ * Leaves that are cut again and again, and that live for two years: chard, perpetual spinach and
+ * parsley. What comes through the winter crops again in spring, until it runs to seed.
+ */
+export function cropsAgain(crop: Crop): boolean {
+  return crop.lifecycle === 'biennial' && crop.harvest.style === 'cut-and-come-again';
+}
+
 /** All of it can be had at once when the space is wanted, rather than only as it ripens. */
 export function canLiftAll(crop: Crop): boolean {
   return isDugUp(crop) || ['once', 'store', 'stand'].includes(crop.harvest.style);

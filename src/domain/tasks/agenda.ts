@@ -1,6 +1,7 @@
 /** Which jobs to show today, under which heading, in which order, and how many of them at first. */
 import { addDays, daysBetween } from '../dates';
 import { earlier, later } from '../schedule/anchors';
+import { isAskingAfter } from '../schedule/tasks';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
 import { latestDecisions } from './decisions';
 import { type PlotNames, titleWith } from './names';
@@ -127,7 +128,7 @@ function together(dated: readonly Dated[], names: PlotNames): Job[] {
 
 /** The same for jobs that read as one: covering two beds, or thinning the fruit of two trees. */
 function likeness(task: Task, names: PlotNames): string {
-  if (task.kind === 'custom') return task.key;
+  if (task.kind === 'custom' || isAskingAfter(task)) return task.key;
   if (task.kind === 'condition') return `${task.kind}: ${titleWith('…', task, names)}`;
   return `${task.kind} ${task.treeId ? 'trees' : names.crop(task)?.id}: ${task.title}`;
 }
@@ -141,10 +142,23 @@ export function shortList(
   // A button for one more job would take up as much room as the job.
   if (all <= limit + 1) return { overdue, today, week, later: [], more: later.length };
   // However much is late, what can be done today is not pushed out by it.
-  const late = overdue.slice(0, Math.max(limit - today.length, Math.ceil(limit / 2)));
+  const most = Math.max(limit - today.length, Math.ceil(limit / 2));
+  const late = overdue.slice(0, isBehind({ overdue }) ? FEW : most);
   const now = today.slice(0, limit - late.length);
   const soon = week.slice(0, limit - late.length - now.length);
   return { overdue: late, today: now, week: soon, later: [], more: all - limit + later.length };
+}
+
+/** With so many overdue, somebody has been away, and would rather go through them in one go. */
+const MANY_OVERDUE = 5;
+export const isBehind = ({ overdue }: Pick<JobLists, 'overdue'>): boolean =>
+  overdue.length >= MANY_OVERDUE;
+/** They are not all to be looked at one by one. */
+const FEW = 3;
+
+/** The day that a job was most likely done, for one that is logged long after: halfway its time. */
+export function likelyDay({ window: { from, to } }: Pick<Task, 'window'>, today: ISODate): ISODate {
+  return earlier(today, addDays(from, Math.max(0, Math.round(daysBetween(from, to) / 2))));
 }
 
 /** The day on which a job with a date joins those of the week. */

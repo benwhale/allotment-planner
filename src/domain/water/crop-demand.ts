@@ -14,15 +14,35 @@ export interface GroundSpell {
   to: ISODate | null;
 }
 
+const LEAST_STAY_DAYS = 70;
+
+const varietyOf = ({ varietyId }: Planting, crop: Crop) =>
+  crop.varieties.find(({ id }) => id === varietyId);
+
+/** The day by which a crop that nobody has cleared must have been over, once that is long ago. */
+function longOver(planting: Planting, crop: Crop | undefined, today: ISODate): ISODate | null {
+  const start = planting.actual.plantOut ?? planting.actual.sowDirect;
+  // This is asked of every planting on every bed. No crop is over as soon as this.
+  if (!crop || crop.lifecycle === 'perennial' || !start) return null;
+  if (daysBetween(start, today) < LEAST_STAY_DAYS) return null;
+  return expectationOf(planting, { crop, variety: varietyOf(planting, crop), today }).gone;
+}
+
 /**
  * When a planting was really in the ground, from what was logged. A plan that nobody has marked as
  * done is not a crop yet, so it asks for no water. A planting with neither plan nor dates is one
- * that was growing before the app knew about it.
+ * that was growing before the app knew about it. One whose season ended long ago is gone by now.
  */
-export function groundSpell(planting: Planting, crop: Crop | undefined): GroundSpell | null {
+export function groundSpell(
+  planting: Planting,
+  crop: Crop | undefined,
+  today: ISODate,
+): GroundSpell | null {
   const { actual, plan } = planting;
   const gone =
-    actual.clear ?? (crop?.lifecycle === 'perennial' ? undefined : actual.lastHarvest) ?? null;
+    actual.clear ??
+    (crop?.lifecycle === 'perennial' ? undefined : actual.lastHarvest) ??
+    longOver(planting, crop, today);
   if (planting.failed && !gone) return null;
 
   const start = actual.plantOut ?? actual.sowDirect;
@@ -121,8 +141,7 @@ export function ripeningDay(
 ): ISODate | null {
   const job = crop?.care.find((c) => c.name === STOP_WATERING);
   if (!crop || !job) return null;
-  const variety = crop.varieties.find((v) => v.id === planting.varietyId);
-  return careDay(expectationOf(planting, { crop, variety, today }), job);
+  return careDay(expectationOf(planting, { crop, variety: varietyOf(planting, crop), today }), job);
 }
 
 type StageDays = Crop['water']['stageDays'];

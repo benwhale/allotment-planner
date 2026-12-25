@@ -267,9 +267,10 @@ describe('the short list', () => {
   });
 
   it('leaves room for today, however much is late', () => {
-    expect(listed(20, 5, 2)).toEqual([4, 3, 0, 20]);
-    expect(listed(20, 1, 2)).toEqual([6, 1, 0, 16]);
-    expect(listed(20, 0, 2)).toEqual([7, 0, 0, 15]);
+    expect(listed(4, 5, 2)).toEqual([4, 3, 0, 4]);
+    // So many are gone through in one go, and not one by one.
+    expect(listed(20, 5, 2)).toEqual([3, 4, 0, 20]);
+    expect(listed(20, 0, 2)).toEqual([3, 0, 2, 15]);
   });
 });
 

@@ -218,6 +218,8 @@ function finished({ planting, ctx, signs, forecast }: Foreseen, today: ISODate):
   const { style } = crop.harvest;
   if (!forecast || (style !== 'pick-over' && style !== 'cut-and-come-again')) return [];
   if (planting.actual.lastHarvest || signs.harvests.some((h) => h.final)) return [];
+  const { again } = expectationOf(planting, ctx);
+  if (again && today < again.from) return [];
   // Whoever writes down no harvests may well be picking every day.
   const last = signs.harvests
     .map((h) => h.date)

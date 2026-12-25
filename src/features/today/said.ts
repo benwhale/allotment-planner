@@ -1,4 +1,5 @@
 /** What Today says when something is saved. */
+import { cropNoun } from '@/domain/schedule';
 import {
   comesUpOn,
   dayAhead,
@@ -7,12 +8,15 @@ import {
   midSentence,
   type PlotNames,
 } from '@/domain/tasks';
-import type { ISODate } from '@/domain/types';
+import type { Crop, ISODate } from '@/domain/types';
 
 /** For something that can be found again there. */
 export const IN_SETTINGS = 'You can bring it back in Settings, under Jobs for the month.';
 
 export const doneWords = (title: string): string => `Done: ${midSentence(title)}`;
+
+/** For a crop that failed. */
+export const nothingWords = (crop: Crop): string => `Noted: nothing came of the ${cropNoun(crop)}`;
 
 /** 'Put off until April: turn the compost' */
 export const showAgainWords = (title: string, when: string): string =>

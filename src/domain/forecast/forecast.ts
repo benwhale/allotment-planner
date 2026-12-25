@@ -62,7 +62,7 @@ export function harvestForecast(
   const { crop, variety, today, frost } = ctx;
   const e = expectationOf(planting, ctx);
   const status = statusOf(planting, today, crop, variety);
-  if (status === 'failed' || status === 'cleared' || e.lapsed) return null;
+  if (status === 'failed' || status === 'cleared' || e.lapsed || e.gone) return null;
   const plantingId = planting.id;
   if (isPerennial(crop)) {
     const season = nextSeason(e, signs, ctx);

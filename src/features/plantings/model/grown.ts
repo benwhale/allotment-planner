@@ -118,7 +118,8 @@ export type Phase = 'now' | 'next' | 'past';
 
 /** Whether it is in its bed, on its way there, or over. */
 export function phaseOf({ status, expectation }: Pick<Grown, 'status' | 'expectation'>): Phase {
-  if (status === 'cleared' || status === 'failed' || expectation.lapsed) return 'past';
+  if (status === 'cleared' || status === 'failed' || expectation.lapsed || expectation.gone)
+    return 'past';
   return isInBed(expectation) ? 'now' : 'next';
 }
 

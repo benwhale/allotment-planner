@@ -64,11 +64,24 @@ function water(
   return { need: 'medium', kc, stageDays, rootDepthCm, depletionP, criticalStages: [] };
 }
 
+const ways = (['direct-sow', 'indoor-sow', 'plants', 'sets', 'tubers', 'crowns'] as const).map(
+  (method) => ({
+    id: method,
+    label: '',
+    anchor: 'last-frost',
+    sowWeeks: [-10, 10],
+    frostShift: 'none',
+  }),
+);
+
 export function cropOf(id: string): Crop | undefined {
   const found = waters[id];
   if (!found) return undefined;
   const { lifecycle = 'annual', ...rest } = found;
-  return { id, name: id, lifecycle, water: rest, care: [] as Crop['care'] } as Crop; // all it reads
+  // All it reads. It takes so long to ripen that none is ever taken to be long gone.
+  const harvest = { style: 'pick-over', durationDays: 365 };
+  const lists = { care: [], varieties: [], methods: ways, daysToMaturity: [365, 365] };
+  return { id, name: id, lifecycle, water: rest, harvest, ...lists } as unknown as Crop;
 }
 
 export function makePlanting(over: Partial<New<Planting>> = {}): Planting {

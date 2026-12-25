@@ -572,3 +572,53 @@ describe('the jobs of the month', () => {
     expect(inMonth()).toEqual(all);
   });
 });
+
+describe('coming back after a while', () => {
+  const plantings = async () => new Map((await db.plantings.toArray()).map((p) => [p.cropId, p]));
+
+  /** Crops of last year, none of which anybody has said anything about since. */
+  async function leftAlone(...crops: [string, string][]) {
+    const bed = await aBedOfOurs();
+    for (const [cropId, sowDirect] of crops) {
+      await grow(bed, { cropId, methodId: 'direct-sow', actual: { sowDirect } });
+    }
+    await open();
+  }
+
+  it('asks what became of a crop that should be over, and takes that it came to nothing', async () => {
+    comeOn('2026-12-28');
+    await leftAlone(['chinese-cabbage', '2026-08-05']);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /What became of the Chinese/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'It came to nothing' }));
+    await waitFor(async () =>
+      expect((await plantings()).get('chinese-cabbage')).toMatchObject({ failed: true }),
+    );
+    const { clear = '' } = (await plantings()).get('chinese-cabbage')?.actual ?? {};
+    expect(clear > '2026-10-01' && clear < '2026-12-10').toBe(true);
+    await waitFor(() => expect(screen.queryByText(/What became of/)).toBeNull());
+  });
+
+  it('settles all that is overdue in one go, and that can be undone', async () => {
+    comeOn('2027-01-10');
+    await leftAlone(
+      ['chinese-cabbage', '2026-08-05'],
+      ['chinese-cabbage', '2026-08-12'],
+      ['florence-fennel', '2026-08-08'],
+      ['florence-fennel', '2026-08-12'],
+      ['endive', '2026-08-15'],
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Catch up on all \d+$/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Catch up' }));
+    expect((dialog.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Used up the endive/ }));
+    fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Overdue jobs')).toBeNull());
+    const { lastHarvest = '' } = (await plantings()).get('endive')?.actual ?? {};
+    expect(lastHarvest > '2026-10-01' && lastHarvest < '2027-01-01').toBe(true);
+    expect((await plantings()).get('florence-fennel')?.actual.lastHarvest).toBeUndefined();
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByRole('button', { name: /^Catch up on all/ });
+    expect((await plantings()).get('endive')?.actual.lastHarvest).toBeUndefined();
+  });
+});

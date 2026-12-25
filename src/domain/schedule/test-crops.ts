@@ -118,7 +118,7 @@ export const leek = aCrop({
     },
   ],
   daysToMaturity: [170, 210],
-  harvest: { style: 'once', durationDays: 120 },
+  harvest: { style: 'stand', durationDays: 120 },
   spacing: { inRowCm: 15, betweenRowCm: 30 },
   protection: [{ type: 'mesh', why: 'Keeps leaf miner and leek moth off' }],
 });
@@ -163,7 +163,7 @@ export const parsnip = aCrop({
     { ...spring, id: 'direct-sow', label: 'Sow direct', sowWeeks: [-10, -2], minSoilTempC: 7 },
   ],
   daysToMaturity: [150, 200],
-  harvest: { style: 'once', durationDays: 120 },
+  harvest: { style: 'stand', durationDays: 120 },
   spacing: { inRowCm: 15, betweenRowCm: 30 },
 });
 

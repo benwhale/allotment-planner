@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import type { MadeUpDay } from '../src/test/weather';
 import { heading, misfits, serveWeather, setLocation, sheet } from './helpers';
+import { plotFrom } from './things';
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
@@ -416,6 +417,50 @@ test('fits narrow phones, with every control big enough', async ({ page }) => {
       await close(page);
     }
   }
+});
+
+test('after a while away, what is overdue is settled in one go', async ({ page }, info) => {
+  const crop = (cropId: string, sowDirect: string, n: number, bedId: unknown, plotId: unknown) => ({
+    ...{ id: `left-${n}`, plotId, bedId, cropId, methodId: 'direct-sow', layout: 'rows', plan: {} },
+    ...{ seasonYear: 2026, seed: n, actual: { sowDirect }, rev: 1 },
+    ...{ createdAt: 0, updatedAt: 0, deletedAt: null },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await plotFrom(
+    page,
+    ({ plots, beds, plantings }) => {
+      const five = beds?.find(({ name }) => name === 'Bed 5');
+      const left = ['chinese-cabbage', 'florence-fennel'].flatMap((id) => [
+        [id, '2026-08-08'],
+        [id, '2026-08-12'],
+      ]) as [string, string][];
+      left.push(['endive', '2026-08-15']);
+      plantings?.splice(
+        0,
+        plantings.length,
+        ...left.map(([id, day], n) => crop(id, day, n, five?.id, plots?.[0]?.id)),
+      );
+    },
+    {},
+    new Date(at('2027-01-10', 9)),
+  );
+  await page.goto('./#/today');
+  await button(page, /^Catch up on all 5$/).click();
+  const dialog = page.getByRole('dialog', { name: 'Catch up' });
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: /^Done: Used up the endive/ }).check();
+  await dialog.getByRole('radio', { name: 'Drop them' }).check();
+  for (const theme of ['light', 'dark', 'sun']) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await page.screenshot({ path: `screenshots/today-catch-up-${theme}-${info.project.name}.png` });
+  }
+  expect(await misfits(page)).toEqual({ width: 390, small: [] });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(title(page, 'Overdue jobs')).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(button(page, /^Catch up on all 5$/)).toBeVisible();
 });
 
 test.describe('pictures', () => {

@@ -21,6 +21,17 @@ export function questionOf({ action }: Task): keyof Answers | null {
   return action.amendment === 'ph-test' ? 'ph' : null;
 }
 
+/** The mulch that was used last. */
+export function usualAnswers(
+  amendments: readonly { date: string; mulch?: Answers['mulch'] }[],
+): Answers {
+  const last = amendments
+    .filter((a) => a.mulch !== undefined)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .at(-1);
+  return { mulch: last?.mulch ?? 'compost', ph: 6.5 };
+}
+
 /**
  * Writes down that jobs were done, all as one step: a stage in the life of a planting, something
  * done to a bed, the user's own job, or else only that it needs no more thought.
@@ -35,6 +46,40 @@ export async function finish(
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
     for (const task of tasks) await finishOne(tx, task, date, known, answers);
+  });
+  return historyId;
+}
+
+/** A crop that came to nothing. Its ground is free from that day, and it stays on record. */
+export async function giveUp(
+  label: string,
+  { plantingId }: Pick<Task, 'plantingId'>,
+  date: ISODate,
+  { library }: Pick<Known, 'library'>,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    const row = plantingId && (await tx.get('plantings', plantingId));
+    const crop = row && library.crop(row.cropId);
+    if (crop) {
+      const { actual } = logStage(row, 'clear', date, crop);
+      await tx.update('plantings', row.id, { actual, failed: true });
+    }
+  });
+  return historyId;
+}
+
+/** Goes through what was left lying: some was done on a day of its own, and some is let go. */
+export async function catchUp(
+  label: string,
+  { done, letGo }: { done: readonly (readonly [Task, ISODate])[]; letGo: readonly Task[] },
+  known: Known,
+  answers: Answers,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const [task, date] of done) await finishOne(tx, task, date, known, answers);
+    for (const task of letGo) await dropOne(tx, task, known);
   });
   return historyId;
 }
@@ -104,13 +149,15 @@ export async function drop(
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const task of tasks) {
-      const customId = customIdOf(task);
-      if (!customId) await decide(tx, known, task.key, { state: 'dismissed' });
-      else if (await tx.get('customTasks', customId)) await tx.remove('customTasks', customId);
-    }
+    for (const task of tasks) await dropOne(tx, task, known);
   });
   return historyId;
+}
+
+async function dropOne(tx: Tx, task: Keyed, known: Decided): Promise<void> {
+  const customId = customIdOf(task);
+  if (!customId) await decide(tx, known, task.key, { state: 'dismissed' });
+  else if (await tx.get('customTasks', customId)) await tx.remove('customTasks', customId);
 }
 
 /** Marks a warning as dealt with, or a general job of the month as done. */

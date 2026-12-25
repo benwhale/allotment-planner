@@ -151,6 +151,40 @@ describe('crops that share their ground', () => {
   });
 });
 
+describe('chard in winter', () => {
+  const chard: Planting = {
+    ...aRow(
+      aPlanting(builtInCatalogue.crop('chard') as Crop, {
+        bedId: '1',
+        methodId: 'direct-sow',
+        plan: {},
+        actual: { sowDirect: '2027-05-01', firstHarvest: '2027-07-15' },
+      }),
+    ),
+    id: 'chard',
+  };
+  const jobs = (today: string, others: Planting[] = []) =>
+    plotTasks(
+      records({ plantings: [chard, ...others] }),
+      outlook({ today, library: builtInCatalogue }),
+    ).filter(({ plantingId }) => plantingId === 'chard');
+  const clearing = (all: ReturnType<typeof jobs>) => all.find(({ kind }) => kind === 'clear');
+
+  it('is left to crop again in spring, and cleared when it runs to seed', () => {
+    expect(clearing(jobs('2027-12-25'))?.window).toEqual({ from: '2028-05-10', to: '2028-05-31' });
+    const picking = jobs('2027-12-25').find(({ kind }) => kind === 'harvest');
+    expect(picking?.window).toEqual({ from: '2028-03-15', to: '2028-05-31' });
+  });
+
+  it('makes way for what is planned in its place', () => {
+    const leek = builtInCatalogue.crop('leek') as Crop;
+    const plan = { plantOut: { from: '2028-04-10', to: '2028-04-20' } };
+    const next = aRow(aPlanting(leek, { bedId: '1', methodId: 'plants', plan, actual: {} }));
+    const window = clearing(jobs('2027-12-25', [{ ...next, id: 'next' }]))?.window;
+    expect((window?.to ?? '') < '2028-01-31').toBe(true);
+  });
+});
+
 describe('garlic that is still in the ground when it should have been lifted', () => {
   it('goes by the forecast, and is not taken for eaten', () => {
     const crop = builtInCatalogue.crop('garlic') as Crop;
@@ -172,7 +206,7 @@ describe('garlic that is still in the ground when it should have been lifted', (
           known ? [['garlic', { firstHarvest: window, lastHarvest: window, driftDays: 30 }]] : [],
         ),
       }).filter(({ kind }) => kind === 'harvest');
-    expect(jobs(false)).toMatchObject([{ title: 'Lift the last of the garlic' }]);
+    expect(jobs(false)).toMatchObject([{ title: 'What became of the garlic?' }]);
     expect(jobs(true)).toMatchObject([
       { key: 'garlic:firstHarvest', title: 'Lift garlic', window },
     ]);
