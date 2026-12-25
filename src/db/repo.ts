@@ -213,7 +213,11 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
   const now = options.now ?? (() => Date.now());
   const memoryLocations = new Map<string, PlotLocation>();
 
-  const allTables = () => [...recordTables.map((t) => db.table(t)), db.table('editHistory')];
+  const allTables = () => [
+    ...recordTables.map((t) => db.table(t)),
+    db.table('editHistory'),
+    db.table('settings'),
+  ];
 
   function parse<T extends RecordTable>(table: T, row: unknown): RecordOf<T> {
     const parsed = recordSchemas[table].safeParse(row);
@@ -529,6 +533,27 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     }
   }
 
+  async function getSetting<K extends SettingKey>(key: K): Promise<Settings[K]> {
+    const stored = await db.settings.get(key);
+    const parsed = SettingsSchema.shape[key].safeParse(stored?.value);
+    return (parsed.success ? parsed.data : defaultSettings[key]) as Settings[K];
+  }
+
+  async function setSetting<K extends SettingKey>(key: K, value: Settings[K]): Promise<void> {
+    await db.settings.put({ key, value: SettingsSchema.shape[key].parse(value) });
+  }
+
+  /**
+   * From here on the plot is somebody's, and the welcome never offers another layout in its place.
+   * It is written down with the first thing that they enter, because the history, which could tell
+   * as well, is cleared by a restored backup and by some updates.
+   */
+  async function endWelcome(): Promise<void> {
+    const checklist = await getSetting('onboardingChecklist');
+    if (checklist.welcome !== false) return;
+    await setSetting('onboardingChecklist', { ...checklist, welcome: true });
+  }
+
   async function transaction<R>(
     label: string,
     fn: (tx: Tx) => Promise<R> | R,
@@ -615,6 +640,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       });
       const surplus = (await db.editHistory.count()) - HISTORY_LIMIT;
       if (surplus > 0) await db.editHistory.orderBy('id').limit(surplus).delete();
+      await endWelcome();
       return { result, historyId };
     });
   }
@@ -821,19 +847,14 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
         );
         // Beds and ledger lines merge separately, so they may disagree until this runs.
         if (mode === 'merge') await settleLedger();
+        await endWelcome();
       });
     },
 
     // ── Settings and caches: no history, no sync ───────────────────────────────
 
-    async getSetting<K extends SettingKey>(key: K): Promise<Settings[K]> {
-      const stored = await db.settings.get(key);
-      const parsed = SettingsSchema.shape[key].safeParse(stored?.value);
-      return (parsed.success ? parsed.data : defaultSettings[key]) as Settings[K];
-    },
-    async setSetting<K extends SettingKey>(key: K, value: Settings[K]): Promise<void> {
-      await db.settings.put({ key, value: SettingsSchema.shape[key].parse(value) });
-    },
+    getSetting,
+    setSetting,
     async putWeatherDays(days: WeatherDay[]): Promise<void> {
       await db.weatherDays.bulkPut(days.map((d) => withoutUndefined(WeatherDaySchema.parse(d))));
     },

@@ -66,7 +66,8 @@ src/
     tables/         soil.ts, trees.ts, shade.ts, kc-fallback.ts, amounts.ts (default parameter tables)
   services/         weather/ (client, cache, provider interface),
                     plan/ (what is on the grow list and in the beds, for the screens that plan),
-                    water/ (every bed's water, worked out once for the whole app), sync/ (later)
+                    water/ (every bed's water, worked out once for the whole app),
+                    backup/ (makes the file and hands it to the phone), sync/ (later)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
@@ -94,7 +95,7 @@ Rules that keep parallel threads from colliding:
    | `mapSources` | The map | `{ id, order, useLooks(layout, date) → { plants?, beds?, structures? } }`, typed as `MapSource` in `src/map/types.ts`: what grows where, how each bed looks (moisture, condition, spoken words), and how full each water butt is |
    | `mapLayers` | The choices in View on the Plot tab | `{ id, order, label, kind?, crops?, showsRoots?, Legend, useNodes(scene) → SceneNode[] }`, typed as `MapLayer` in `src/map/types.ts`. `useNodes` is called as a hook, so a layer can read its own data. `paintBed(bed, fill)` gives a bed's soil one flat colour. Crops are left out while the layer is on, unless `crops: 'rows'` keeps them as drills. |
    | `mapTools` | Map pointer routing | `{ id, order, isActive(state), entry?, onPointer, onTap, onLongPress, onKey, WorldOverlay, ScreenOverlay }` (Edit mode, region drawing), typed as `MapTool` in `src/map/types.ts`. It is given the scene with what the layers add, so that a tap can find that too. `entry` is the button that switches the tool on: the Plot tab has it in its title bar, and gives it the focus back when the tool's mode ends. It opens `#/plot?tool=<id>`, unless the entry has an `onPress` of its own. That address has the tool on for as long as it is open, so any screen can link to it, and Back ends the mode. While a tool is on, the layers that View offers and the quick actions of a long press are off, and a press with a key or by a screen reader goes to the tool's `onTap` as a tap in the middle of the bed, with `isByKey` |
-   | `settingsSections` | Settings | `{ id, order, title, Component }` |
+   | `settingsSections` | Settings | `{ id, order, title, Component }`. `/settings#id` opens the page there. |
    | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
    | `overlays` | Over any page | `{ id, order, Component }`; it renders nothing until it has a reason to come up, such as the question after a sowing. One that nobody asked for is a `Dialog` with `isUnasked` |
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
@@ -473,7 +474,7 @@ interface PlanAdjustment { key: string;                                // derive
 
 A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
 
-Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
+Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. `onboardingChecklist.welcome` is false only on a plot in which nobody has entered anything yet. The repository makes it true together with the first step that can be undone, or with a restored backup. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
 
 Ownership of overlapping jobs, so that nothing is built twice:
 
