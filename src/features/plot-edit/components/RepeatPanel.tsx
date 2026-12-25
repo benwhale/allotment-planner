@@ -11,7 +11,7 @@ import { copiesOf, roomFor } from '../model/grid';
 import { isClear, PATH_CM } from '../model/place';
 import { footingOf, groundFor } from '../thing';
 import { useThing } from '../use-thing';
-import { LengthField } from './TypedNumber';
+import { LengthField, NumberGrid } from './TypedNumber';
 
 /** They stay as they were set last, because the paths of a plot are mostly alike. */
 const useGaps = create(() => ({ gapAcross: PATH_CM, gapDown: PATH_CM }));
@@ -93,11 +93,11 @@ function Repeat({
     />
   );
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <NumberGrid>
       {count(isBed ? 'Beds across' : 'Across', 'across', across)}
       {count(isBed ? 'Beds down' : 'Down', 'down', down)}
       {gap('Gap across', 'gapAcross')}
       {gap('Gap down', 'gapDown')}
-    </div>
+    </NumberGrid>
   );
 }
