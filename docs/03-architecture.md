@@ -36,7 +36,7 @@ Versions were the npm `latest` on 23 Dec 2026 and were smoke-tested together. Th
 | Language, build | TypeScript 7.1 (`strict`, `noUncheckedIndexedAccess`), Vite 8.4 with `base: './'` |
 | UI | React 19.3 single-page app, `react-router` 8.5 with `HashRouter` |
 | PWA | `vite-plugin-pwa` 2.0 (precache app shell, `registerType: 'prompt'`) |
-| Storage | Dexie 4.4 with `dexie-react-hooks` (`useLiveQuery`) |
+| Storage | Dexie 4.4, with live reads of our own (`src/db/live.ts`, §3) |
 | Validation | Zod 4.6 (entities, import files, crop data) |
 | UI state | Zustand 5.1 for transient state only (camera, selection, mode, scrubber date) |
 | Styling | Tailwind CSS 4.3 driven by CSS custom properties in `ui/tokens.css` |
@@ -59,7 +59,7 @@ src/
     types.ts        entity types and Zod schemas (THE contract, §4)
     geometry/  schedule/  spacing/  water/  influences/  frost/  weather/  rotation/
     condition/  problems/  suggest/  tasks/  reasons/  seeds/  forecast/  grow-list/
-  db/               schema.ts, migrations/NNN-*.ts, repo.ts, export.ts, seed.ts
+  db/               schema.ts, migrations/NNN-*.ts, repo.ts, hooks.ts, live.ts, export.ts, seed.ts
   data/
     crops/          one file per crop (carrot.ts …), auto-registered
     problems/       one file per problem
@@ -82,7 +82,7 @@ docs/               this folder
 
 Rules that keep parallel threads from colliding:
 
-1. **Dependency direction is one-way.** `features → map, ui, art, domain, db, services`; `map → ui, art, domain`. `domain` imports only from `domain` and `data`. Features never import each other; anything shared moves down in its own PR.
+1. **Dependency direction is one-way.** `features → map, ui, art, domain, db, services`; `map → ui, art, domain`. The shell in `app` uses the shared layers and names no feature. `domain` imports only from `domain` and `data`. Features never import each other; anything shared moves down in its own PR.
 2. **One file per crop, problem, glyph and route module**, registered with `import.meta.glob`. Adding one never edits a shared index. Database migrations are the exception: they are numbered, so only contract PRs add them, one at a time.
 3. **Features plug in through extension points, never by editing each other.** Each feature exports `routes` from `features/<name>/routes.tsx`; the shell globs them (and `src/**/dev-routes.tsx` for developer galleries such as `#/dev/art`). Each feature may also export any of the following from `features/<name>/extensions.tsx`, each item carrying an `order` number. The interfaces are in `src/app/extensions.ts`, and `src/features/example/` has one working example of each (shown in the app only when switched on in `#/dev/gallery`). From `src/app`, a feature imports only `@/app/extensions` (types) and `@/app/shell` (`Screen`, `useToday`, `useNow`, `toastUndo`, `useSheet`, `openQuickActions` and similar). The sheet's state is its address: `#/plot/bed/<id>`, with `?do=<action id>` for an open action. Open and close it with `useSheet()`, never with a bare link, so that Back closes it and nothing piles up in the history. Sections and actions say what they are for with `appliesTo`, and `onlyIf(record)` narrows that down, for example to water butts. They show while the plot is being looked at. Those with `mode: 'edit'` show in their place while the layout is being edited. A feature that needs the whole screen for a while, such as "Edit layout", puts a `<Mode>` on the page: the title bar turns to ink and names the mode, `ModeButton`s take the place of the tabs, and sheets rest on them (`ModeSheet` for one of the mode's own). When an action's `run` rejects, the shell says that it did not work. The shell gives every card, section and view its own error boundary, so a broken one leaves the rest of the screen working.
 
@@ -99,6 +99,7 @@ Rules that keep parallel threads from colliding:
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
 5. **World units are integer centimetres.** Display converts to metres.
 6. **Read crops through the catalogue.** `useCatalogue()` from `@/db` gives the built-in crops together with the user's own crops and varieties, with `crop(id)` and `variety(cropId, varietyId)`. Pure code takes the crops it needs as arguments. `searchCrops(catalogue.crops, text)` from `@/data/crops` is the one crop search: it knows other names, varieties, plurals and typing slips. Reading `builtInCrops` directly would miss what the user added.
+7. **A screen is complete in its first picture.** Nothing on it moves or comes late, because all that it shows is on the phone. So screens read through the hooks of `@/db`, which give their answer in the first render: a table that has been asked for stays in memory and follows every change, also when no screen shows it, and `src/app/start.ts` reads everything ahead before the first screen opens. A question that needs several tables at the same moment is `shared(tables, query)`. A hook gives undefined only while a change is being read that was made just before the screen opened, which takes a few milliseconds, so show `Loading` or nothing then and never an empty state. A screen that is already open keeps its last answer meanwhile. What the hooks give must not be copied into state by an effect, because that draws the screen twice. `e2e/steady.spec.ts` films the tabs, the sheets and the start frame by frame.
 
 ## 4. Data model (the contract)
 

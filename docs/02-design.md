@@ -429,7 +429,7 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | **Toast** | A confirmation with Undo, and now and then a second action ("Change amount") | Ink reversed to white, with the actions in bold. Two of them take a line of their own |
 | **Dialog and field** | | White with a `--control-line` outline at `--stroke`. Fields are 48 px high with their label above in `text-small` bold |
 | **Empty state** | | An icon in ink, a heading, one sentence and one block, set left like everything else |
-| **Loading** | Holds the place of what is coming | Dashed outlines of the rows to come. Nothing pulses or shimmers |
+| **Loading** | Holds the place of what is coming, where that takes longer than a moment | Dashed outlines of the rows to come, after 0.3 seconds. Nothing pulses or shimmers |
 
 Buttons also come as quiet (text only, underlined) and destructive (outlined in `--alert`). The stepper, date picker (native), search field and timeline bar are built from the same parts. A stepper is three joined cells, and the cell that has reached the end of its range is dashed off from the number. The droplet gauge is the stamp's mark for water: a drop that empties.
 
@@ -481,6 +481,7 @@ Generated interfaces drift to the same few looks, and the first version of this 
 | Thin outline icons at stock weight | Heavier strokes with solid parts |
 | An arrow on every link or button | A verb |
 | Sections that fade or slide in; hover lifts; pulsing dots; bouncy easing | Motion only in answer to an action |
+| A page that puts itself together while you look: placeholders, then text, then pictures | The finished page in its first picture, because everything it shows is on the phone already (03 §3) |
 | A monospace face for figures | Fira Sans, whose figures are tabular |
 | Text over a photo, a texture or a pattern | Text on a plate or on the ground |
 
