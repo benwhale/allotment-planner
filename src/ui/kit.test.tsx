@@ -554,6 +554,31 @@ describe('steppers', () => {
     expect(onCommit).toHaveBeenLastCalledWith(301);
   });
 
+  describe('under a finger that scrolls the page from a button', () => {
+    const hold = async (least: number) => {
+      const onCommit = vi.fn();
+      render(<Width onCommit={onCommit} />);
+      const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' });
+      const more = screen.getByRole('button', { name: 'More: Width' });
+      fireEvent.pointerDown(more, { pointerType: 'touch' });
+      await waitFor(() => expect(Number(field.value)).toBeGreaterThanOrEqual(least));
+      fireEvent.pointerCancel(more, { pointerType: 'touch' });
+      const left = Number(field.value);
+      fireEvent.pointerUp(document.body, { pointerType: 'touch' }); // another one, elsewhere
+      expect(Number(field.value)).toBe(left);
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith(left);
+      return left;
+    };
+
+    it('leave the number as it was', async () => {
+      expect(await hold(301)).toBe(300);
+    });
+
+    it('keep a number that it was held for before it slid off', async () => {
+      expect(await hold(303)).toBeGreaterThanOrEqual(303);
+    });
+  });
+
   it('tells how each number came', () => {
     const onChange = vi.fn();
     render(<Stepper label="Width" value={90} onChange={onChange} />);
@@ -1179,6 +1204,42 @@ describe('toasts', () => {
     expect(change).toHaveBeenCalledOnce();
     expect(undo).not.toHaveBeenCalled();
     await waitFor(() => expect(words.isConnected).toBe(false));
+  });
+
+  it('make way for the next one when there is nothing to press in them', async () => {
+    render(<Toaster />);
+    act(() => void showToast({ title: 'Backup saved' }));
+    const first = await screen.findByText('Backup saved');
+    act(() => void showToast({ title: 'List copied' }));
+    await waitFor(() => expect(first.isConnected).toBe(false));
+    expect(screen.getByText('List copied')).toBeTruthy();
+  });
+
+  it('keep an Undo for its whole time, but not more than that beside a newer one', async () => {
+    const undo = vi.fn();
+    render(<Toaster />);
+    act(
+      () =>
+        void showToast({
+          title: 'Watered 3 beds',
+          detail: 'About 54 litres',
+          action: { label: 'Undo', run: undo },
+          otherAction: { label: 'Change amount', run: () => {} },
+        }),
+    );
+    expect(await screen.findByText('About 54 litres')).toBeTruthy();
+    act(() => void showToast({ title: 'List copied', detail: 'Paste it into a note.' }));
+    const newer = await screen.findByText('List copied');
+    expect(screen.getByText('Paste it into a note.')).toBeTruthy();
+    expect(screen.getByText('Watered 3 beds')).toBeTruthy();
+    expect(screen.queryByText('About 54 litres')).toBeNull();
+    expect(screen.queryByText('Change amount')).toBeNull();
+    // It does not grow again under a thumb when the other one goes.
+    fireEvent.click(screen.getAllByLabelText('Dismiss')[0] as HTMLElement);
+    await waitFor(() => expect(newer.isConnected).toBe(false));
+    expect(screen.queryByText('About 54 litres')).toBeNull();
+    fireEvent.click(screen.getByText('Undo'));
+    expect(undo).toHaveBeenCalledOnce();
   });
 });
 
