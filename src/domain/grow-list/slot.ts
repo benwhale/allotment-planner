@@ -18,7 +18,7 @@ import {
   usualLayout,
 } from '../spacing';
 import type { Bed, FrostDates, ISODate, Pin, Planting } from '../types';
-import { seasonFor } from './index';
+import { type Dates, seasonFor } from './index';
 
 /** Another planting in the bed, for as long as it is there. */
 export interface Neighbour extends Occupant {
@@ -38,9 +38,7 @@ export interface Place {
 }
 
 /** The dates of a crop, and what has been done so far. */
-export interface Dated {
-  plan: Plan;
-  pinned: Pin[];
+export interface Dated extends Dates {
   actual: Planting['actual'];
 }
 
@@ -115,7 +113,7 @@ export function spaceIn(
 }
 
 /** Dates that nobody has done anything about yet. */
-export const planned = (plan: Plan): Dated => ({ plan, pinned: [], actual: {} });
+export const planned = (plan: Plan, pinned: Pin[] = []): Dated => ({ plan, pinned, actual: {} });
 
 /** A crop with these dates in a bed. */
 export function slotFor(
@@ -133,6 +131,17 @@ export function slotFor(
   return { dated, from, until, neighbours, free, follows, holdDays };
 }
 
+/** What is asked of the first time that a crop can go in. */
+export interface Chance {
+  /** The next chance is one on or after this day. */
+  from: ISODate;
+  /** The growing season that it is wanted for. Absent = any. */
+  season?: number | undefined;
+  /** A place in the bed that somebody pointed at, bed-local. */
+  at?: Vec | undefined;
+  spaceOf: (slot: Slot) => Space;
+}
+
 /**
  * When a crop without a day of its own goes in: at its next chance if it has room enough then, and
  * otherwise as soon as enough ground comes free. That can be too late for the season that it is
@@ -142,20 +151,7 @@ export function slotFor(
 export function firstSlot(
   choice: CropChoice,
   place: Place,
-  {
-    from,
-    season,
-    at,
-    spaceOf,
-  }: {
-    /** The next chance is one on or after this day. */
-    from: ISODate;
-    /** The growing season that it is wanted for. Absent = any. */
-    season?: number | undefined;
-    /** A place in the bed that somebody pointed at, bed-local. */
-    at?: Vec | undefined;
-    spaceOf: (slot: Slot) => Space;
-  },
+  { from, season, at, spaceOf }: Chance,
 ): Slot {
   const { frost, today, neighbours } = place;
   const next = slotFor(choice, planned(nextPlan(choice, frost, from)), place);

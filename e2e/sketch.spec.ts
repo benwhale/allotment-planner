@@ -269,6 +269,26 @@ test('it says so when a crop is too late for the season, and Undo brings that ba
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/Broad bean/);
 });
 
+test('a plan that is a few days late keeps its time, and the signs go by it', async ({ page }) => {
+  await sketch(page, 'Potato, maincrop');
+  await waiting(page).tap();
+  await tap(page, await tileIn(page, 'Bed 3'));
+  await says(page, /planned in Bed 3\.$/);
+  // Two days after the last of its planting time. It can still go in, and is not for next year yet.
+  await page.clock.setFixedTime('2027-05-10T10:00:00');
+  await page.reload();
+  await mapAtRest(page);
+  await openCrop(page, 'Bed 3');
+  await expect(sheet(page).getByText(/^Bed 3\. Plant soon\./)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Move' }).click();
+  await says(page, /^(Best|Good) in .*Tap/);
+  // Last year's crops are still in some of the beds.
+  await expect(bed(page, 'Bed 6')).toHaveAccessibleName(/, better not$/);
+  await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/, good$/);
+  await tap(page, await tileIn(page, 'Bed 5'));
+  await says(page, /moved to Bed 5\.$/);
+});
+
 test('the seasons show what is in the ground when', async ({ page }) => {
   await sketch(page, 'Kale');
   await waiting(page).tap();

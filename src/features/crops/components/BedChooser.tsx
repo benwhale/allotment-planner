@@ -4,9 +4,9 @@ import { nextSeason, outlookFor } from '@/domain/grow-list';
 import {
   type BedChoice,
   bedsFor,
-  isSameSeries,
   type Wanted,
-  wantedBy,
+  wantedFor,
+  wantedToMove,
 } from '@/domain/grow-list/beds';
 import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
@@ -46,28 +46,20 @@ export function BedChooser({
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
   const records = usePlotRecords(catalogue);
-  const wanted = useMemo((): Wanted => {
-    const wish = moving ? wantedBy(moving, crop) : item;
-    if (!wish) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
-    const { start, methodId, seasonYear, varietyId } = wish;
-    return {
-      crop,
-      variety: catalogue.variety(crop.id, varietyId) ?? (moving ? undefined : variety),
-      start,
-      methodId,
-      seasonYear,
-      ...('plants' in wish && { plants: wish.plants, layout: wish.layout }),
-    };
-  }, [catalogue, crop, variety, item, moving, frost, today]);
+  const wanted = useMemo((): Wanted | undefined => {
+    if (moving) return records && wantedToMove(moving, records, frost, today);
+    if (!item) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
+    const listed = catalogue.variety(crop.id, item.varietyId);
+    return wantedFor(item, { crop, variety: listed ?? variety });
+  }, [catalogue, records, crop, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
-    if (!records) return undefined;
-    // It and its repeat sowings make way for themselves.
-    const plantings = records.plantings.filter((row) => !moving || !isSameSeries(row, moving));
-    return bedsFor(wanted, { ...records, plantings }, frost, today).filter(
-      ({ bed }) => bed.id !== moving?.bedId,
-    );
+    if (!records || !wanted) return undefined;
+    return bedsFor(wanted, records, frost, today).filter(({ bed }) => bed.id !== moving?.bedId);
   }, [records, wanted, moving, frost, today]);
-  const outlook = useMemo(() => outlookFor(wanted, wanted, frost, today), [wanted, frost, today]);
+  const outlook = useMemo(
+    () => wanted && outlookFor(wanted, wanted, frost, today),
+    [wanted, frost, today],
+  );
 
   // In place of this question, so that Back from the bed leads to the page of the crop.
   const plantIn = ({ bed }: BedChoice) =>
@@ -79,13 +71,13 @@ export function BedChooser({
       }),
       { replace: true },
     );
-  const chooseOnPlot = () => {
+  const chooseOnPlot = (season: number) => {
     const first = moving
       ? { plan: moving.id }
       : item
         ? { item: item.id }
         : { crop: crop.id, variety: variety?.id };
-    navigate(pathToSketch(wanted.seasonYear, first), { replace: true });
+    navigate(pathToSketch(season, first), { replace: true });
   };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
@@ -100,7 +92,7 @@ export function BedChooser({
         )
       }
     >
-      {!beds ? (
+      {!beds || !wanted || !outlook ? (
         <Loading />
       ) : beds.length === 0 ? (
         <p>
@@ -113,7 +105,12 @@ export function BedChooser({
           <p>
             {outlook.words}. {groundWords(crop, outlook, today)}
           </p>
-          <Button block variant="secondary" icon={SketchIcon} onClick={chooseOnPlot}>
+          <Button
+            block
+            variant="secondary"
+            icon={SketchIcon}
+            onClick={() => chooseOnPlot(wanted.seasonYear)}
+          >
             Choose on the plot
           </Button>
           <BedChoices choices={beds} onPick={plantIn} />

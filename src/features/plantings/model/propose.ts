@@ -4,23 +4,20 @@
  */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import { area, largestFreeRect, localBedShape, type Vec } from '@/domain/geometry';
-import { outlookFor } from '@/domain/grow-list';
+import { type Dates, outlookFor } from '@/domain/grow-list';
 import {
   type Dated,
   type Follows,
-  firstSlot,
-  groundIn,
   type Neighbour,
   type Period,
   type Place,
   planned,
   type Slot,
   type Space,
-  slotFor,
   spaceIn,
 } from '@/domain/grow-list/slot';
+import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
 import {
-  asPlanned,
   type CropChoice,
   daysFor,
   expectationOf,
@@ -35,7 +32,6 @@ import {
   resolveMethod,
   seasonAhead,
   seasonYearOf,
-  successionPlan,
   suitedWays,
   suitOf,
   usualMethod,
@@ -66,6 +62,7 @@ import type {
 } from '@/domain/types';
 
 export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
+export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
 export type Amount =
   /** Part of the ground that is free, for each sowing. */
@@ -79,9 +76,6 @@ export type Amount =
 
 /** The ground of a planting. */
 export type Spot = Pick<Planting, 'region' | 'plantCount'>;
-
-/** The dates of a planting that has not been started. */
-export type Dates = Pick<Sowing, 'plan' | 'pinned'>;
 
 /** Something that has already been done. */
 export interface Started {
@@ -116,7 +110,7 @@ export interface Wish {
   /** The dates that its sowings have, to stay as they are. */
   kept?: readonly Dates[] | undefined;
   /** Sow the same again later. Absent = once. */
-  repeat?: { everyDays: number; times: number } | undefined;
+  repeat?: Repeat | undefined;
 }
 
 /** One planting of the proposal, ready to be stored. */
@@ -200,12 +194,6 @@ export function asMuchAs(
   if (plantCount && (region || !bed)) return { plants: plantCount };
   if (!region || !bed) return { share: 1 };
   return { share: Math.min(1, area(region) / area(localBedShape(bed.shape))) };
-}
-
-/** How often to sow a crop again and how many times, as a first suggestion. */
-export function usualRepeat({ succession }: Crop): NonNullable<Wish['repeat']> {
-  const { intervalDays = 21, maxSowings = 4 } = succession ?? {};
-  return { everyDays: intervalDays, times: Math.min(4, maxSowings) };
 }
 
 // ── What is growing already ──────────────────────────────────────────────────
@@ -310,26 +298,26 @@ export function propose({ crop, variety }: Growing, wish: Wish, place: Place): P
   const choice: CropChoice = { crop, variety, method: wish.method };
   const { spacing } = withVariety(crop, variety);
   const brief: Brief = { choice, spacing, wish, place };
-  const slot = chooseSlot(brief);
-  const periods = repeated(slot.dated, brief).map((d) => slotFor(choice, d, place));
-  const free = periods.length > 1 ? freeThroughout(periods, slot.neighbours, place) : slot.free;
-  const { plots, mostPlants } = allot(free, periods.length, brief);
-  const sowings = periods.map(({ dated: d, from, until }, i): Sowing => {
+  const { whole, sowings: slots, space } = stand(brief);
+  const { plots, mostPlants } = allot(whole.free, slots.length, brief);
+  const sowings = slots.map(({ dated: d, from, until }, i): Sowing => {
     const { region, fit } = plots[i] as Plot;
     const seasonYear = seasonYearOf(d.plan) ?? yearOf(from);
     return { ...d, region, fit, from, until, harvest: harvestOf(d, brief), seasonYear };
   });
-  const others = sowings.flatMap((s) => sharing(s, slot.neighbours, place).map((n) => n.id));
+  const others = sowings.flatMap((s) => sharing(s, whole.neighbours, place).map((n) => n.id));
+  // Where somebody drew it or it stands already, it is there whether there is room or not.
+  const isPlaced = 'region' in wish.amount || 'spots' in wish.amount;
   return {
     crop,
     variety,
     wish,
     sowings,
-    follows: slot.follows,
-    holdDays: slot.holdDays,
-    space: spaceFor({ ...slot, free }, brief),
+    follows: whole.follows,
+    holdDays: whole.holdDays,
+    space: isPlaced ? (others.length > 0 ? 'none' : 'enough') : space,
     shares: place.neighbours.filter((n) => others.includes(n.id)),
-    room: free.largest,
+    room: whole.free.largest,
     mostPlants,
   };
 }
@@ -349,20 +337,22 @@ export function mostTimes({ crop, variety, wish, sowings }: Proposal, frost: Fro
 
 const oneDay = (date: ISODate) => ({ from: date, to: date });
 
-/** The dates to go by, for the first sowing or the only one. */
-function chooseSlot(brief: Brief): Slot {
+/** The dates to go by, and the ground that is free then. */
+function stand(brief: Brief): Stand {
   const { choice, wish, place } = brief;
+  const { start, started, kept, repeat, season, near } = wish;
   const { frost, today } = place;
-  if (wish.started) return slotFor(choice, alreadyStarted(choice, wish.started, frost), place);
-  if (wish.start) {
-    return slotFor(choice, planned(planFrom(choice, daysFor(wish.start, today), frost)), place);
-  }
-  const [kept] = datesOf(wish);
-  if (kept) return slotFor(choice, asBefore(kept, brief), place);
-  return firstSlot(choice, place, {
+  const dated = started
+    ? alreadyStarted(choice, started, frost)
+    : start && planned(planFrom(choice, daysFor(start, today), frost));
+  return standIn(choice, place, {
+    dated,
+    // The dates that its sowings keep, unless the user gives another time.
+    kept: dated ? [] : kept,
+    repeat,
     from: soonestDay(wish, place),
-    season: wish.season,
-    at: wish.near,
+    season,
+    at: near,
     spaceOf: (slot) => spaceFor(slot, brief),
   });
 }
@@ -395,54 +385,6 @@ function alreadyStarted(choice: CropChoice, { as, date }: Started, frost: FrostD
   return { plan: planFrom(choice, oneDay(sown), frost, oneDay(date)), pinned: [], actual };
 }
 
-/** The dates that its sowings keep, unless the user gives another time. */
-const datesOf = ({ kept, start, started }: Wish): readonly Dates[] =>
-  start || started ? [] : (kept ?? []);
-
-/** Dates that stay, with those that follow from them as they are in this bed. */
-function asBefore({ plan, pinned }: Dates, { choice, place }: Brief): Dated {
-  const { crop, variety, method } = choice;
-  const { frost, today } = place;
-  const stored = { plan, pinned, actual: {}, methodId: method.id };
-  const due = asPlanned(stored, { crop, variety, frost, today });
-  // What the user set stays as it was set, also while something else is in its way.
-  const own = pinned.flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
-  return { plan: { ...due, ...Object.fromEntries(own) }, pinned: [...pinned], actual: {} };
-}
-
-/** Closer together than this, sowings cannot be asked for. */
-export const LEAST_DAYS = 3;
-
-/** How many days there are between repeat sowings. Undefined when there are no two of them. */
-export function daysApart(
-  sowings: readonly Pick<Dates, 'plan'>[],
-  method: CropMethod,
-): number | undefined {
-  const starts = sowings.flatMap(({ plan }) => plan[firstStage(method)]?.from ?? []);
-  const [first = '', last = first] = [starts[0], starts.at(-1)];
-  if (starts.length < 2) return undefined;
-  return Math.max(LEAST_DAYS, Math.round(daysBetween(first, last) / (starts.length - 1)));
-}
-
-/** With the repeat sowings, as many as were asked for and the season has time for. */
-function repeated(first: Dated, brief: Brief): Dated[] {
-  const { choice, wish, place } = brief;
-  const start = first.plan[firstStage(choice.method)]?.from;
-  if (!wish.repeat || !start) return [first];
-  const { everyDays, times } = wish.repeat;
-  const options = { firstSow: start, intervalDays: everyDays, count: times };
-  const { sowings } = successionPlan(choice, place.frost, options);
-  // Some can have dates already. The first can also have been done, or be tied to the day that the
-  // ground comes free.
-  const isFixed = first.pinned.length > 0 || Object.keys(first.actual).length > 0;
-  const before = datesOf(wish);
-  // Once they are to be further apart than they were, or closer together, only the first stays.
-  const apart = daysApart(before, choice.method) ?? everyDays;
-  const kept = before.slice(0, apart === everyDays ? times : 1);
-  const known = kept.length > 0 ? kept.map((d) => asBefore(d, brief)) : isFixed ? [first] : [];
-  return [...known, ...sowings.slice(known.length).map(({ plan }) => planned(plan))];
-}
-
 // ── Where ────────────────────────────────────────────────────────────────────
 
 /** Areas are sampled, so an empty bed can seem to miss a sliver. */
@@ -469,17 +411,6 @@ function sharing(
 ): Neighbour[] {
   const found = clashes(bed, neighbours, { id: '', region, from, until });
   return neighbours.filter((n) => found.some(({ id }) => id === n.id));
-}
-
-function freeThroughout(
-  periods: readonly Period[],
-  neighbours: readonly Neighbour[],
-  { bed }: Place,
-): FreeSpace {
-  const from = periods.map((p) => p.from).sort()[0] as ISODate;
-  const ends = periods.map((p) => p.until);
-  const until = ends.includes(null) ? null : (ends.sort().at(-1) as ISODate);
-  return groundIn({ bed, neighbours }, from, until);
 }
 
 type Plot = Pick<Sowing, 'region' | 'fit'>;

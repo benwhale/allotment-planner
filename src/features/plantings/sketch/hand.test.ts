@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { addDays } from '@/domain/dates';
 import type { BedChoice, PlotRecords } from '@/domain/grow-list/beds';
+import { firstStage, nextPlan, successionPlan, usualMethod } from '@/domain/schedule';
 import { garlic, kale, leek, lettuce } from '@/domain/schedule/test-crops';
-import { isForBeds } from '@/domain/spacing';
+import { isForBeds, usualLayout } from '@/domain/spacing';
 import type { Bed, Crop, GrowItem } from '@/domain/types';
-import type { Grown } from '../model/grown';
-import { aBed, aGrown, growing } from '../model/test-grown';
+import { type Grown, grownFrom } from '../model/grown';
+import { aBed, aGrown, aRow, growing } from '../model/test-grown';
 import {
   bedsForHand,
   type Hand,
@@ -179,14 +181,61 @@ function put({ proposal: { crop, wish, sowings } }: Landing, now: Sketched, day:
   return { ...now, all: [...now.all, ...rows] };
 }
 
+/** Plans for a crop in the other bed, also with repeat sowings, and days around their time. */
+function plansFor(crop: Crop) {
+  const { frost } = library(today);
+  const method = usualMethod({ crop, variety: undefined }, frost, '2027-01-02');
+  const choice = { crop, variety: undefined, method };
+  const next = nextPlan(choice, frost, '2027-01-02');
+  const { from, to } = next[firstStage(method)] ?? { from: today, to: today };
+  const row = (plan: Grown['row']['plan'], n: number, group?: string) => ({
+    id: n === 0 ? 'plan' : `plan-${n}`,
+    bedId: other.id,
+    methodId: method.id,
+    seasonYear: 2027,
+    plantCount: 12,
+    layout: usualLayout(crop),
+    plan,
+    ...(group && { successionGroupId: group, successionIndex: n }),
+  });
+  const options = { firstSow: from, count: 3, intervalDays: 14 };
+  const { sowings } = successionPlan(choice, frost, options);
+  const grown = (rows: ReturnType<typeof row>[]) => (day: string) =>
+    rows.map((over) => aGrown(day, crop, over, { catalogue: builtInCatalogue }));
+  return {
+    days: [-3, 4, 24].map((n) => addDays(to, n)),
+    plans: [
+      grown([row(next, 0)]),
+      ...(crop.succession ? [grown(sowings.map(({ plan }, n) => row(plan, n, 'again')))] : []),
+    ],
+  };
+}
+
+/** Garlic until the summer in one half of the bed, and leeks from then on in the other. */
+const inItsWay = (day: string) =>
+  [
+    aRow(known('garlic'), {
+      id: 'garlic',
+      methodId: 'autumn-sets',
+      plan: {},
+      actual: { plantOut: '2026-10-20' },
+      region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 },
+    }),
+    aRow(known('leek'), {
+      id: 'leeks',
+      plan: { plantOut: { from: '2027-06-10', to: '2027-06-20' } },
+      region: { type: 'rect', x: 150, y: 0, w: 130, h: 120 },
+    }),
+  ].map((row) => grownFrom(row, library(day)) as Grown);
+
 /** What the sign on a bed promises about its ground, and what a crop has there once it is in. */
 function promised({ room }: Pick<BedChoice, 'room'>): string {
   if (room === 'full') return 'no room';
   return room === 'little' ? 'little room' : room === 'later' ? 'later' : 'room';
 }
-function found({ proposal: { space, follows } }: Landing): string {
+function found({ proposal: { space, follows }, fewer }: Landing): string {
   if (space === 'none') return 'no room';
-  return space !== 'enough' ? 'little room' : follows ? 'later' : 'room';
+  return space !== 'enough' || fewer ? 'little room' : follows ? 'later' : 'room';
 }
 
 describe('a crop does what the sign on the bed says', () => {
@@ -195,9 +244,10 @@ describe('a crop does what the sign on the bed says', () => {
   const crops = builtInCatalogue.crops.filter(isForBeds);
   /** Hundreds of crops in several beds take a few seconds, and more on a busy machine. */
   const LONG_MS = 30_000;
-  /** Every crop, and besides that every variety with a season of its own. */
+  /** Every crop, also with repeat sowings, and every variety with a season of its own. */
   const wanted = crops.flatMap((crop) => [
     { crop, over: {}, name: crop.id },
+    ...(crop.succession ? [{ crop, over: { succession: true }, name: `${crop.id} again` }] : []),
     ...crop.varieties
       .filter(({ methods }) => methods)
       .map(({ id }) => ({ crop, over: { varietyId: id }, name: `${crop.id} ${id}` })),
@@ -230,6 +280,27 @@ describe('a crop does what the sign on the bed says', () => {
     },
     LONG_MS,
   );
+
+  it('also for a plan, on time or a few days late, and with repeat sowings', () => {
+    const differ: string[] = [];
+    for (const crop of crops) {
+      const { days, plans } = plansFor(crop);
+      for (const day of days) {
+        for (const all of plans) {
+          const now = sketched({ growing: library(day), all: [...inItsWay(day), ...all(day)] });
+          const hand = handFrom(plan, now);
+          if (!hand) throw new Error(`${crop.id} is not in hand on ${day}`);
+          const landing = landIn(hand.subject, bed, null, now, 2027);
+          const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
+          const name = `${crop.id} on ${day}, ${all(day).length} sowings`;
+          if (sign !== truth) differ.push(`${name}: ${sign}, but ${truth}`);
+          const late = lateFor(hand, 2027, now.growing)?.season;
+          if (landing.newSeason !== late) differ.push(`${name}: ${landing.newSeason}, not ${late}`);
+        }
+      }
+    }
+    expect(differ).toEqual([]);
+  }, 30_000);
 
   it('and stays in its season, although the bed would have more room for it a year later', () => {
     const day = '2026-12-23';

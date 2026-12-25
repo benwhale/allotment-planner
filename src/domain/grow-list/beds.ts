@@ -8,12 +8,14 @@ import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
 import {
   type CropChoice,
   cropNoun,
-  firstStage,
+  expectationOf,
   frostUnderCover,
   groundPeriod,
   isPerennial,
   methodOf,
+  type ScheduleContext,
   seasonYearOf,
+  statusOf,
   withHarvests,
   withVariety,
   withYear,
@@ -32,19 +34,17 @@ import type {
   Tree,
   Variety,
 } from '../types';
-import { outlookFor } from './index';
+import { type Asked, outlookFor, seasonFor } from './index';
 import {
-  firstSlot,
   type Neighbour,
   type Period,
-  type Place,
   planned,
   type Quantity,
   type Slot,
   type Space,
-  slotFor,
   spaceIn,
 } from './slot';
+import { daysApart, type Repeat, standIn, usualRepeat } from './stand';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -62,21 +62,72 @@ export type PlotRecords = Records & Surroundings;
 
 /** What is wanted: a crop, with what the grow list or its plan knows about it. */
 export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
-  Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'> &
-  Quantity;
+  Asked &
+  Quantity & {
+    /** Sow the same again later. Absent = once. */
+    repeat?: Repeat | undefined;
+    /** The plantings that it is by now, if it is a plan already. They make way for themselves. */
+    own?: readonly Planting['id'][] | undefined;
+  };
+
+/** What a crop on the grow list asks of a bed. */
+export const wantedFor = (
+  { start, methodId, seasonYear, succession }: Omit<GrowItem, 'id'>,
+  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
+): Wanted => ({
+  crop,
+  variety,
+  start,
+  methodId,
+  seasonYear,
+  repeat: succession ? usualRepeat(crop) : undefined,
+});
 
 /**
- * What a planting that is only planned asks of another bed, in the words of the grow list, with as
- * many repeat sowings as go with it.
+ * What a planting that is only planned asks of a bed, with its repeat sowings, the first of them
+ * first. It keeps its dates until it is too late for them.
  */
-export function wantedBy(
-  { plan, methodId, seasonYear, varietyId, plantCount, layout }: Planting,
-  crop: Crop,
-  sowings = 1,
-): Pick<GrowItem, 'start' | 'methodId' | 'seasonYear' | 'varietyId'> & Quantity {
-  const start = plan[firstStage(methodOf(crop, methodId))];
-  const plants = plantCount && plantCount * sowings;
-  return { start, methodId, seasonYear, varietyId, plants, layout };
+export function wantedBy(plan: readonly [Planting, ...Planting[]], ctx: ScheduleContext): Wanted {
+  const [first] = plan;
+  const { crop, variety } = ctx;
+  const { methodId, layout, plantCount } = first;
+  const dates = plan.map(({ plan, pinned = [] }) => ({ plan, pinned }));
+  const usual = usualRepeat(crop).everyDays;
+  const everyDays = daysApart(dates, methodOf(crop, methodId)) ?? usual;
+  return {
+    crop,
+    variety,
+    methodId,
+    seasonYear: seasonFor(crop, first),
+    kept: expectationOf(first, ctx).lapsed ? undefined : dates,
+    layout,
+    plants: plantCount && plantCount * plan.length,
+    repeat: plan.length > 1 ? { everyDays, times: plan.length } : undefined,
+    own: plan.map(({ id }) => id),
+  };
+}
+
+/** The same for one that goes to another bed, with the repeat sowings that nobody has made either. */
+export function wantedToMove(
+  planting: Planting,
+  { plantings, beds, crop: cropOf, variety: varietyOf }: Records,
+  openFrost: FrostDates,
+  today: ISODate,
+): Wanted | undefined {
+  const { cropId, varietyId, bedId } = planting;
+  const [crop, variety] = [cropOf(cropId), varietyOf(cropId, varietyId)];
+  if (!crop) return undefined;
+  const cover = beds.find(({ id }) => id === bedId)?.cover ?? 'open';
+  const isToCome = (row: Planting) => statusOf(row, today, crop, variety) === 'planned';
+  const [first = planting, ...later] = plantings
+    .filter((row) => isSameSeries(row, planting) && isToCome(row))
+    .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
+  return wantedBy([first, ...later], {
+    crop,
+    variety,
+    frost: frostUnderCover(openFrost, cover),
+    today,
+  });
 }
 
 type InSeries = Pick<Planting, 'id' | 'successionGroupId'>;
@@ -128,13 +179,16 @@ export const rotationContext = (records: Omit<Records, 'beds' | 'harvests' | 'va
 /** Every bed, the best for this crop at this time first. */
 export function bedsFor(
   wanted: Wanted,
-  records: PlotRecords,
+  all: PlotRecords,
   frost: FrostDates,
   today: ISODate,
 ): BedChoice[] {
-  const amendments = fullLedger({ ...rotationContext(records), beds: records.beds });
+  const { own = [] } = wanted;
+  const others = { ...all, plantings: all.plantings.filter(({ id }) => !own.includes(id)) };
+  const amendments = fullLedger({ ...rotationContext(others), beds: others.beds });
+  const records = { ...others, amendments };
   const judgements = records.beds
-    .map((bed) => bedFor({ bed, wanted, records: { ...records, amendments }, frost, today }))
+    .map((bed) => bedFor({ bed, wanted, records, frost, today }))
     .sort((a, b) => against(a) - against(b) || byName(a.bed.name, b.bed.name));
   const [best] = judgements;
   return judgements.map((judgement) => ({
@@ -173,19 +227,25 @@ interface Question {
  * way as for a crop that is put down in the bed, so that it does what its sign says.
  */
 function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Judgement {
-  const { crop, variety, start, plants, layout } = wanted;
+  const { crop, variety, start, kept, repeat, plants, layout } = wanted;
   const frost = frostUnderCover(openFrost, bed.cover);
   const neighbours = neighboursIn({ bed, wanted, records, frost, today });
-  const place: Place = { bed, neighbours, frost, today };
   const next = outlookFor(wanted, wanted, frost, today);
   const choice: CropChoice = { crop, variety, method: next.method };
-  const spaceOf = (slot: Slot) => spaceIn(slot, choice, bed, { plants, layout });
   // On a day that somebody chose, it does not wait for the ground.
-  const isDated = start !== undefined && !next.isPast;
-  const slot = isDated
-    ? slotFor(choice, planned(next.plan), place)
-    : firstSlot(choice, place, { from: next.start.from, season: next.seasonYear, spaceOf });
-  const space = spaceOf(slot);
+  const isDated = !kept && start !== undefined && !next.isPast;
+  const { whole: slot, space } = standIn(
+    choice,
+    { bed, neighbours, frost, today },
+    {
+      dated: isDated ? planned(next.plan) : undefined,
+      kept,
+      repeat,
+      from: next.start.from,
+      season: next.seasonYear,
+      spaceOf: (slot) => spaceIn(slot, choice, bed, { plants, layout }),
+    },
+  );
   const room = roomOf(slot, space);
 
   const { from, until: to, dated } = slot;

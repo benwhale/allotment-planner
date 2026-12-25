@@ -4,6 +4,7 @@ import { groundSpan, growingSeason, seasonAfter } from '../rotation';
 import {
   type CropChoice,
   daysFor,
+  expectationOf,
   firstStage,
   isPerennial,
   methodFor,
@@ -14,6 +15,7 @@ import {
   type Plan,
   planFrom,
   seasonYearOf,
+  stageWords,
   startWords,
   usualMethod,
   wantedWords,
@@ -25,6 +27,7 @@ import type {
   FrostDates,
   GrowItem,
   ISODate,
+  Pin,
   Planting,
 } from '../types';
 
@@ -65,13 +68,29 @@ export interface Outlook {
   isPast: boolean;
 }
 
+/** The dates of a planting that has not been started. */
+export interface Dates {
+  plan: Plan;
+  pinned: Pin[];
+}
+
+/** When a crop is wanted, as the grow list says it or a plan has it. */
+export type Asked = Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'> & {
+  /** The dates that a plan has, for each of its sowings. It keeps them, also when it is late. */
+  kept?: readonly Dates[] | undefined;
+};
+
 /** How and when a crop on the list would be started, and what follows from that. */
 export function outlookFor(
   { crop, variety }: Growing,
-  { start: asked, methodId, seasonYear }: Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'>,
+  { start: asked, methodId, seasonYear, kept }: Asked,
   frost: FrostDates,
   today: ISODate,
 ): Outlook {
+  if (kept?.[0] && methodId) {
+    const method = methodOf(crop, methodId);
+    return outlookOf({ crop, variety, method }, kept[0], seasonYear, frost, today);
+  }
   const isPast = asked !== undefined && asked.to < today;
   const seasonOfPlan = (plan: Plan) => seasonFor(crop, { plan, seasonYear });
   if (asked && !isPast) {
@@ -107,6 +126,31 @@ export function outlookFor(
   const inTime = day === today ? next : { ...next, isOpen: false, window: start };
   const words = startWords(crop, inTime, today);
   return { method, plan, start, words, seasonYear: best.seasonYear, isPast };
+}
+
+/** The same for a plan. When its time has gone by, it is still to be done, as soon as can be. */
+function outlookOf(
+  { crop, variety, method }: CropChoice,
+  { plan, pinned }: Dates,
+  seasonYear: number,
+  frost: FrostDates,
+  today: ISODate,
+): Outlook {
+  const stored = { plan, pinned, actual: {}, methodId: method.id };
+  const { stages } = expectationOf(stored, { crop, variety, frost, today });
+  const stage = firstStage(method);
+  const due = plan[stage] ?? { from: today, to: today };
+  const isLate = due.to < today;
+  return {
+    method,
+    plan: Object.fromEntries(stages.map(({ stage, expected }) => [stage, expected])),
+    start: isLate ? { from: today, to: today } : due,
+    words: isLate
+      ? `${stageWords(stage, crop, method).todo} soon`
+      : wantedWords(crop, method, due, today),
+    seasonYear: seasonFor(crop, { plan, seasonYear }),
+    isPast: false,
+  };
 }
 
 /** The season for a crop that goes on the list without a date: that of its next chance. */
