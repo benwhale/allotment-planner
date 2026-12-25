@@ -1,7 +1,7 @@
 /** What the list and the reminder are worked out from. */
 import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
-import { db, shared, usePlot, useRows, useSetting } from '@/db';
+import { db, plotDefaults, shared, usePlot, useRows, useSetting } from '@/db';
 import { DEFAULT_TIME_ZONE } from '@/domain/dates';
 import { useIsInstalled } from './install';
 import { BACKUP_KEY, isBackupDue } from './model/backup';
@@ -29,6 +29,7 @@ export function useSteps(): Step[] | undefined {
       beds,
       plantings,
       wanted: wanted.length,
+      firstSoil: plotDefaults.soil,
       checklist,
       lastBackupAt,
       isInstalled,

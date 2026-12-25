@@ -25,19 +25,24 @@ export function SetupCard() {
       action: { label: 'Undo', run: () => void check({ hidden: false }) },
     });
   };
+  const putAway = (
+    <Button variant="quiet" className="-ml-4 self-start" onClick={() => void hide()}>
+      Put this list away
+    </Button>
+  );
   return (
     <Card
       title="Set up"
       aside={<span className="text-small">{plural(left.length, 'thing')} to do</span>}
     >
       <Steps steps={[next]} />
-      {others.length > 0 && (
+      {others.length > 0 ? (
         <More label={`Show ${others.length} more`}>
           <Steps steps={others} />
-          <Button variant="quiet" className="-ml-4 self-start" onClick={() => void hide()}>
-            Put this list away
-          </Button>
+          {putAway}
         </More>
+      ) : (
+        putAway
       )}
     </Card>
   );

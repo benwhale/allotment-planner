@@ -1,6 +1,7 @@
 /** Whether the app is on the home screen of this device, and what this browser offers for that. */
 import { useSyncExternalStore } from 'react';
 import { type Way, wayFor } from './model/platform';
+import { check } from './writes';
 
 /** Chrome and its relatives send this once they are willing to install the app. */
 interface InstallPrompt extends Event {
@@ -24,6 +25,7 @@ window.addEventListener('appinstalled', () => {
   offer = null;
   wasInstalled = true;
   tell();
+  void check({ install: true });
 });
 
 /** Opened from the home screen, or put there a moment ago. */

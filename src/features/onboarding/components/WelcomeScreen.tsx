@@ -7,10 +7,12 @@ import { MapPicture } from '@/map';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
+import { showToast } from '@/ui/Toast';
 import { useIsInstalled, useWay } from '../install';
+import { keepsOwnRecords } from '../model/platform';
 import { bedsOf, type Template, templates } from '../model/templates';
 import { check, startFrom } from '../writes';
-import { InstallHelp } from './InstallHelp';
+import { InstallHelp, placeFor } from './InstallHelp';
 
 /** The first opening on a device: the home screen, where the plot is, and what to start from. */
 export function WelcomeScreen() {
@@ -24,19 +26,18 @@ export function WelcomeScreen() {
   if (checklist && isThrough === undefined) setIsThrough(checklist.welcome !== false);
   if (isThrough === undefined) return null;
   if (isThrough) return <Navigate to="/plot" replace />; // somebody went back a page
-  // Only there do the app and the browser keep separate records, so it matters which comes first.
-  const isApart = !isInstalled && (way === 'safari' || way === 'ios');
+  const isApart = !isInstalled && keepsOwnRecords(way);
   if (step === 'start') return <Start />;
-  if (isApart && step !== 'place') return <InstallFirst />;
+  if (isApart && step !== 'place') return <InstallFirst place={placeFor(way)} />;
   return <Place back={isApart ? '/welcome' : undefined} />;
 }
 
-function InstallFirst() {
+function InstallFirst({ place }: { place: string }) {
   const navigate = useNavigate();
   return (
-    <Screen title="Welcome" subtitle="First, put the app on your home screen.">
+    <Screen title="Welcome" subtitle={`First, put the app ${place}.`}>
       <p>
-        On an iPhone, the app on the home screen keeps its own records. So do this before you enter
+        There it keeps its own records, apart from those in the browser. So do this before you enter
         anything, and then open the app from there.
       </p>
       <InstallHelp hasRecords={false} />
@@ -72,10 +73,6 @@ function Place({ back }: { back: string | undefined }) {
 function Start() {
   const layout = useLayout();
   const navigate = useNavigate();
-  const leave = async (to: string) => {
-    navigate(to, { replace: true });
-    await check({ welcome: true });
-  };
   const isStarted = useRef(false);
   const start = async (template?: Template) => {
     if (isStarted.current) return; // Undo takes back one step, so a second tap must not make two
@@ -87,7 +84,15 @@ function Start() {
       isStarted.current = false;
       throw error;
     }
-    await leave('/plot');
+    navigate('/plot', { replace: true });
+    await check({ welcome: true });
+    if (template && historyId === null) {
+      showToast({
+        title: 'Nothing was changed',
+        detail: 'This plot is in use already. Edit layout changes its map.',
+      });
+      return;
+    }
     toastUndo(
       template?.beds.length === 0 ? 'Now add your beds' : 'Tap a bed to see it',
       historyId,
@@ -130,7 +135,8 @@ function Start() {
           }
           title="A backup"
           detail="From another device, or from the browser of this one"
-          onSelect={() => void leave('/settings#backup')}
+          // Restoring ends the welcome. Whoever comes back without that can still choose.
+          onSelect={() => navigate('/settings#backup')}
         />
       </List>
     </Screen>

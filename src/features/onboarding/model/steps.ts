@@ -4,7 +4,7 @@
  */
 import { plural } from '@/domain/reasons';
 import { statusOf } from '@/domain/schedule';
-import type { Bed, ISODate, Planting, Plot, Settings } from '@/domain/types';
+import type { Bed, ISODate, Planting, Plot, Settings, SoilType } from '@/domain/types';
 
 export type StepId = 'location' | 'map' | 'soil' | 'growing' | 'install' | 'backup' | 'plan';
 
@@ -26,6 +26,8 @@ export interface Known {
   plantings: readonly Planting[];
   /** How many crops are on the grow list. */
   wanted: number;
+  /** What a plot has until somebody says what is there. */
+  firstSoil: SoilType;
   checklist: Settings['onboardingChecklist'];
   lastBackupAt: number | null;
   isInstalled: boolean;
@@ -36,6 +38,7 @@ export interface Known {
 export function stepsFor(known: Known): Step[] {
   const { plot, things, beds, plantings, wanted, checklist, lastBackupAt, isInstalled, today } =
     known;
+  const soil = plot.defaults.soil;
   const unsure = things.filter((thing) => thing.needsConfirm).length;
   const statuses = plantings.map((p) => statusOf(p, today));
   const growing = plantings.filter(
@@ -55,7 +58,8 @@ export function stepsFor(known: Known): Step[] {
       title: 'Put it on your home screen',
       detail: 'It opens like any other app, and works without a signal.',
       to: '/install',
-      isDone: isInstalled,
+      // On Android the browser can tell that later only from the list. On an iPhone it never can.
+      isDone: isInstalled || checklist.install === true,
     },
     {
       id: 'map',
@@ -69,13 +73,17 @@ export function stepsFor(known: Known): Step[] {
       title: 'Say what your soil is like',
       detail: 'Clay holds water for longer than sand.',
       to: '/soil',
-      isDone: checklist.soil === true || beds.some(({ soil }) => soil !== plot.defaults.soil),
+      isDone:
+        checklist.soil === true ||
+        soil !== known.firstSoil ||
+        beds.some((bed) => bed.soil !== soil),
     },
     guessed > 0
       ? {
           id: 'growing',
           title: 'Check what is growing',
-          detail: `${plural(guessed, 'crop has', 'crops have')} dates that are a guess. Tap a bed to put them right.`,
+          // In its bed, where a crop that lost ground to a smaller bed says so too.
+          detail: `${plural(guessed, 'crop says', 'crops say')} “Check this”, because the dates or the space may be wrong. Tap the bed to see more.`,
           to: '/plot',
           isDone: false,
         }

@@ -11,6 +11,7 @@ const nothing: Known = {
   beds: [{ soil: 'loam' }],
   plantings: [],
   wanted: 0,
+  firstSoil: 'loam',
   checklist: {},
   lastBackupAt: null,
   isInstalled: false,
@@ -39,7 +40,12 @@ describe('what is left to set up', () => {
     const location = { lat: 1, lon: 1, timezone: 'Europe/London' };
     expect(left({ plot: { ...plot, location } })).not.toContain('location');
     expect(left({ isInstalled: true })).not.toContain('install');
+    // In the browser of an Android phone, after it was installed from there.
+    expect(left({ checklist: { install: true } })).not.toContain('install');
+    // The soil that every plot starts with says nothing, unless somebody has said that it is right.
     expect(left({ checklist: { soil: true } })).not.toContain('soil');
+    const clay = { ...plot, defaults: { ...plot.defaults, soil: 'clay' } } as const;
+    expect(left({ plot: clay, beds: [{ soil: 'clay' }] })).not.toContain('soil');
     expect(left({ beds: [{ soil: 'loam' }, { soil: 'clay' }] })).not.toContain('soil');
     expect(left({ wanted: 1 })).not.toContain('plan');
     expect(left({ lastBackupAt: 1 })).not.toContain('backup');
@@ -53,7 +59,7 @@ describe('what is left to set up', () => {
     expect(left({ things: [{}] })).not.toContain('map');
   });
 
-  it('asks for the crops that stand there, and then for the dates that are a guess', () => {
+  it('asks for the crops that stand there, and then for those to be checked', () => {
     const grown = { plan: {}, actual: { plantOut: '2026-10-20' } } as const;
     expect(left({ plantings: [planting(grown)] })).not.toContain('growing');
     const guessed = stepsFor({
@@ -63,6 +69,7 @@ describe('what is left to set up', () => {
     expect(guessed.find(({ id }) => id === 'growing')).toMatchObject({
       isDone: false,
       title: 'Check what is growing',
+      detail: expect.stringMatching(/^1 crop says “Check this”/),
     });
     // One that is only planned is not growing, but it is a plan.
     const planned = planting({

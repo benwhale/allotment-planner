@@ -6,21 +6,32 @@ import { List, ListRow } from '@/ui/Card';
 import { Notice } from '@/ui/Notice';
 import { showToast } from '@/ui/Toast';
 import { install, useIsInstalled, useWay } from '../install';
-import type { Way } from '../model/platform';
+import { keepsOwnRecords, type Way } from '../model/platform';
 
 const steps: Record<Exclude<Way, 'prompt'>, readonly { title: string; detail?: string }[]> = {
   safari: [
     {
       title: 'Tap the three dots, then Share',
-      detail: 'They are beside the address. Some phones show the Share button there right away.',
+      detail: 'They are beside the address. If the Share button is there itself, tap that.',
     },
     { title: 'Tap “Add to Home Screen”', detail: 'It is further down, so scroll the list.' },
     { title: 'Tap “Add”', detail: 'Leave “Open as Web App” switched on.' },
   ],
   ios: [
     { title: 'Tap the Share button', detail: 'It is beside the address, or in the menu.' },
-    { title: 'Tap “Add to Home Screen”', detail: 'It is further down, so scroll the list.' },
+    {
+      title: 'Tap “Add to Home Screen”',
+      detail:
+        'It is further down, so scroll the list. If it is not there, open this page in Safari.',
+    },
     { title: 'Tap “Add”' },
+  ],
+  dock: [
+    {
+      title: 'In the File menu, choose “Add to Dock”',
+      detail: 'The Share button of Safari has it too.',
+    },
+    { title: 'Click “Add”' },
   ],
   menu: [
     { title: 'Open the menu of your browser', detail: 'Mostly three dots, at the top or bottom.' },
@@ -31,6 +42,10 @@ const steps: Record<Exclude<Way, 'prompt'>, readonly { title: string; detail?: s
   ],
 };
 
+/** Where the app is to be found then. */
+export const placeFor = (way: Way): string =>
+  way === 'dock' ? 'in your Dock' : 'on your home screen';
+
 /** How the app gets onto the home screen, in the words of the browser that it is open in. */
 export function InstallHelp({ hasRecords }: { hasRecords: boolean }) {
   const isInstalled = useIsInstalled();
@@ -39,13 +54,15 @@ export function InstallHelp({ hasRecords }: { hasRecords: boolean }) {
     return (
       <p className="flex items-center gap-3">
         <Check aria-hidden className="size-6 shrink-0" />
-        It is on your home screen, and works there without a signal.
+        It is {placeFor(way)}, and works there without a signal.
       </p>
     );
   }
   return (
     <div className="flex flex-col gap-4">
-      <p>It then opens like any other app, fills the whole screen, and works without a signal.</p>
+      {/* Before the steps, because afterwards it is too late to do that first. */}
+      {hasRecords && keepsOwnRecords(way) && <SeparateRecords way={way} />}
+      <p>The app then opens like any other, fills the whole screen, and works without a signal.</p>
       {way === 'prompt' ? (
         <Button icon={Download} className="self-start" onClick={() => void install()}>
           Install the app
@@ -62,17 +79,17 @@ export function InstallHelp({ hasRecords }: { hasRecords: boolean }) {
           ))}
         </List>
       )}
-      {hasRecords && (way === 'safari' || way === 'ios') && <SeparateRecords />}
     </div>
   );
 }
 
-/** An app on the home screen of an iPhone does not see what was entered in the browser before. */
-function SeparateRecords() {
+/** The app there does not see what was entered in the browser before. */
+function SeparateRecords({ way }: { way: Way }) {
   const today = useToday();
+  const isMac = way === 'dock'; // whose share sheet cannot save a file
   const share = async () => {
     try {
-      if (await saveBackup(canShareFiles() ? 'share' : 'download', today)) {
+      if (await saveBackup(canShareFiles() && !isMac ? 'share' : 'download', today)) {
         showToast({ title: 'Backup made' });
       }
     } catch {
@@ -89,8 +106,8 @@ function SeparateRecords() {
         </Button>
       }
     >
-      The app on the home screen keeps its own records. Make a backup here first, save it to Files,
-      and restore it there, in Settings under Backup.
+      The app {placeFor(way)} keeps its own records. Make a backup here first
+      {isMac ? '' : ', save it to Files'}, and restore it there, in Settings under Backup.
     </Notice>
   );
 }

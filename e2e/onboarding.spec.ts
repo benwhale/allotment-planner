@@ -40,6 +40,9 @@ test('a plot can come out of a backup instead', async ({ page }) => {
   // Further down in Settings than one screen.
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Restore from a backup' })).toBeInViewport();
+  // Whoever does not have the file at hand can still start from something else.
+  await page.goBack();
+  await expect(heading(page, 'What is on it?')).toBeVisible();
 });
 
 test('the list on Today gets shorter with what is done', async ({ page }) => {

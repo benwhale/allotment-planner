@@ -244,11 +244,12 @@ export async function seedIfEmpty(
       for (const [z, structure] of starter.structures.entries()) {
         await tx.add('structures', { ...structure, plotId, z });
       }
+      // True again as soon as anything is entered, however somebody got past the welcome.
+      await repo.setSetting('onboardingChecklist', { welcome: false });
       return true;
     },
     { undoable: false },
   );
-  if (result) await repo.setSetting('onboardingChecklist', { welcome: false });
   return result;
 }
 

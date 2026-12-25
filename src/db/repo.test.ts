@@ -9,6 +9,7 @@ import {
 } from '../domain/geometry';
 import type { New, Pin, Planting, Rect, Shape } from '../domain/types';
 import { aBed, aPlot, testDb } from '../test/db';
+import { exportBackup, readBackup } from './export';
 import { InvalidRecordError, type RecordPatch, type Tx } from './repo';
 
 async function plotAndBed(options?: Parameters<typeof testDb>[0]) {
@@ -1094,6 +1095,44 @@ describe('failed transactions', () => {
     const { repo } = testDb();
     const location = { lat: 1.5, lon: 2.5, timezone: 'Mars/Olympus' };
     await expect(repo.add('plots', aPlot({ location }))).rejects.toThrow(/time zone/);
+  });
+});
+
+describe('the welcome', () => {
+  const asked = { welcome: false, hidden: true };
+  const over = { welcome: true, hidden: true };
+
+  it('is over with the first thing that anybody enters', async () => {
+    const { repo } = testDb();
+    await repo.setSetting('onboardingChecklist', asked);
+    const checklist = () => repo.getSetting('onboardingChecklist');
+    // Neither what the app writes itself, nor where the plot is, nor a step that failed.
+    const { result: plot } = await repo.add('plots', aPlot(), 'Plot', { undoable: false });
+    await expect(
+      repo.transaction('Broken', async (tx) => {
+        await tx.add('beds', aBed(plot.id));
+        throw new Error('No');
+      }),
+    ).rejects.toThrow('No');
+    expect(await checklist()).toEqual(asked);
+    const { historyId } = await repo.add('beds', aBed(plot.id));
+    expect(await checklist()).toEqual(over);
+    await repo.undo({ historyId: historyId ?? 0 });
+    expect(await checklist()).toEqual(over);
+  });
+
+  it.each(['replace', 'merge'] as const)('is over with a restored backup (%s)', async (mode) => {
+    const { db, repo } = testDb();
+    await repo.add('plots', aPlot(), 'Plot', { undoable: false });
+    await repo.setSetting('onboardingChecklist', asked);
+    await repo.importBackup(readBackup(JSON.stringify(await exportBackup(db, 0))), mode);
+    expect(await repo.getSetting('onboardingChecklist')).toEqual(over);
+  });
+
+  it('is nothing to a plot from before there was one', async () => {
+    const { repo } = testDb();
+    await repo.add('plots', aPlot());
+    expect(await repo.getSetting('onboardingChecklist')).toEqual({});
   });
 });
 

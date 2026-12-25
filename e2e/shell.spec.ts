@@ -433,6 +433,10 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
   await fresh.goto('./#/plot');
   await expect(beds(fresh).first()).toBeVisible();
   expect(await beds(fresh).allInnerTexts()).toEqual(confirmed);
+  // Nobody went through the welcome on that phone, and now it must not offer another layout.
+  await fresh.goto('about:blank');
+  await fresh.goto('./');
+  await expect(fresh.getByRole('navigation')).toBeVisible();
   await phone.close();
 });
 

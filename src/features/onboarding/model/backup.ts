@@ -19,8 +19,10 @@ export function isBackupDue(
   { since, backupAt, changeAt }: LastTimes,
   { today, zone, until }: { today: ISODate; zone: string; until?: ISODate | undefined },
 ): boolean {
-  if (until && today < until) return false;
-  const from = backupAt ?? since;
+  // Times that are still to come were written while the clock of the phone was wrong.
+  if (until && today < until && until <= nextReminder(today)) return false;
+  const isPast = (at: number | null) => at !== null && dateInZone(at, zone) <= today;
+  const from = [backupAt, since].find(isPast) ?? 0;
   return changeAt > from && today >= addDays(dateInZone(from, zone), EVERY_DAYS);
 }
 
