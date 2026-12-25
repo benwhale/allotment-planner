@@ -683,4 +683,20 @@ describe('what stands in the bed already, of the same family', () => {
     const there = first(kale(), plot({ beds: oneBed, plantings, problemLogs }));
     expect(consOf(there)).toEqual(['caution: Disease in the soil']);
   });
+
+  it('counts for as much whatever grows beside it, when it comes later', () => {
+    const later = planned('kale', 'Bed 1', `${SEASON}-08-20`, {
+      plan: {
+        plantOut: { from: `${SEASON}-08-20`, to: `${SEASON}-08-25` },
+        clear: { from: `${SEASON}-12-10`, to: `${SEASON}-12-20` },
+      },
+    });
+    const beside = ['lettuce-loose-leaf', 'spinach'].map((id) =>
+      planned(id, 'Bed 1', `${SEASON}-08-20`, { plan: later.plan }),
+    );
+    const consWith = (plantings: Planting[]) =>
+      consOf(first(list(['turnip', lots]), plot({ beds: oneBed, plantings })));
+    expect(consWith([later])).toEqual(['caution: Its family was here lately']);
+    expect(consWith([later, ...beside])).toEqual(consWith([later]));
+  });
 });

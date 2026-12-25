@@ -1170,6 +1170,24 @@ describe('mixed beds', () => {
     ]);
   });
 
+  it('say what the ground of the new crop had, where the family was on some of it', () => {
+    const on = (x: number, w: number): Rect => ({ type: 'rect', x, y: 0, w, h: 120 });
+    const words = (before: Rect, region: Rect) => {
+      const ctx = context([grown('parsnip', '2026-04-05', '2026-10-05', before)], { beds });
+      const history = bedHistory('bed', ctx, 2027);
+      const { note } = rotationCheck({ crop: mustCrop('carrot'), year: 2027, region }, history);
+      return note?.map((said) => said.kind === 'text' && said.text);
+    };
+    // It was a main crop of the bed, though not on this ground.
+    expect(words(on(0, 180), on(160, 140))).toEqual([
+      'Some of this ground had the carrot family in 2026, so this is fine',
+    ]);
+    // A small patch inside the new ground is not another part of the bed.
+    expect(words(on(60, 15), on(0, 240))).toEqual([
+      'The bed had the carrot family in 2026, but not as a main crop, so this is fine',
+    ]);
+  });
+
   it('are never ruled out for a repeat, only for a disease', () => {
     const every = ['cabbage', 'onion', 'potato', 'carrot', 'broad-bean', 'beetroot'];
     for (const id of every) {

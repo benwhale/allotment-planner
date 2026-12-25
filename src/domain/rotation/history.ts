@@ -121,10 +121,11 @@ export const seasonShare = (from: ISODate, to: ISODate): number =>
 /** A crop that is still there, with nothing to say when it goes, is taken to stay this long. */
 const OPEN_END_DAYS = 180;
 
-function endOf({ crop: { from, to }, first, last }: Entry): ISODate | null {
+function endOf({ crop: { from, to }, last }: Entry): ISODate | null {
   if (to || !from) return to;
   // What stays for years has all of its seasons.
-  return first < last ? `${last}-12-31` : addDays(from, OPEN_END_DAYS);
+  const [, later = from] = [`${last}-12-31`, addDays(from, OPEN_END_DAYS)].sort();
+  return later;
 }
 
 /** For how much of its own time in the ground a crop had another one there. All of it if unknown. */

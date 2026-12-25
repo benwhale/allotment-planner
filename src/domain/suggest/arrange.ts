@@ -364,7 +364,7 @@ function orderTerms(
     const [first, second] = isBefore ? [kin, own] : [own, kin];
     // It is over by the time that the other goes in.
     if (first.to > second.from) first.to = second.from;
-    const filled = known?.crop.filled ?? seasonShare(first.from, first.to);
+    const filled = (isBefore && known?.crop.filled) || seasonShare(first.from, first.to);
     return rotationCheck(
       {
         crop,

@@ -87,9 +87,14 @@ export function worstLevel(all: Iterable<RotationLevel>): RotationLevel {
 }
 
 /** Its group had less of the bed, or of this ground, than a main crop has. */
-function noteWords(group: RotationGroup, { year, share, isBeside, isOnlyPart }: Repeat): Reason[] {
+function noteWords(
+  group: RotationGroup,
+  { year, share, inBed, isBeside, isOnlyPart }: Repeat,
+): Reason[] {
   const crops = cropsOf(group);
-  const minor = `The bed had ${crops} in ${year}, but not as a main crop`;
+  const minor = isMain(inBed)
+    ? `Some of this ground had ${crops} in ${year}`
+    : `The bed had ${crops} in ${year}, but not as a main crop`;
   const words = [
     isBeside
       ? `Another part of the bed had ${crops} in ${year}, so this part is fine`
@@ -143,6 +148,8 @@ export interface Repeat {
   year: number;
   /** How much of the bed it had, or of the ground that the new crop is for, from 0 to 1. */
   share: number;
+  /** How much of the whole bed it had. */
+  inBed: number;
   /** All of it was on other ground than the new crop is for. */
   isBeside: boolean;
   /** It was in a part of the bed that is known, and the new crop is not for that part. */
@@ -179,10 +186,11 @@ export function repeatsOf(
     const isSoon = gap < rule.minGapYears;
     const recency = gap === 1 || isLong ? 1 : 0.5;
     const strength = isSoon ? rule.weight * recency * Math.max(share, inBed * REST_OF_BED) : 0;
-    const isBeside = region !== undefined && kin.every((h) => apart(region, h.region));
+    const isBeside =
+      region !== undefined && kin.every((h) => apart(region, h.region) && apart(h.region, region));
     const isDrawn = kin.every((h) => h.region !== undefined && (h.share ?? 1) < 1);
     const isOnlyPart = isBeside || (region === undefined && isDrawn);
-    return { year, share, isBeside, isOnlyPart, isSoon, strength };
+    return { year, share, inBed, isBeside, isOnlyPart, isSoon, strength };
   });
 }
 
