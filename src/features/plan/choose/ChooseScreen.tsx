@@ -1,5 +1,5 @@
 import { Check, Plus, TriangleAlert, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useSaving, useToday } from '@/app/shell';
 import { CropTile } from '@/art';
@@ -8,9 +8,10 @@ import { seasonList, type Wish } from '@/domain/grow-list/season';
 import { varietyNameOf } from '@/domain/grow-list/words';
 import { listOf } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
-import { cropNoun, titleOf } from '@/domain/schedule';
+import { cropNoun, isPerennial, titleOf } from '@/domain/schedule';
 import { packetsIn } from '@/domain/seeds';
-import { AMOUNTS } from '@/domain/suggest';
+import { AMOUNTS, type Need } from '@/domain/suggest';
+import type { Crop } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -41,19 +42,44 @@ export function ChooseScreen() {
   const season = asked > 2000 && asked < 2100 ? Math.round(asked) : seasonAfter(today);
   const drafted = useDraft(season);
   const plot = usePlot();
-  return (
-    <Screen
-      title="What to grow"
-      subtitle={`In ${season}. Tap what you would like, and change it whenever you want.`}
-      back={GROW_LIST}
-    >
-      {drafted && plot ? <Choices key={season} drafted={drafted} plotId={plot.id} /> : <Loading />}
-    </Screen>
+  if (!drafted || !plot) {
+    return (
+      <Frame season={season}>
+        <Loading />
+      </Frame>
+    );
+  }
+  return <Choices key={season} drafted={drafted} plotId={plot.id} />;
+}
+
+const Frame = ({
+  season,
+  ...rest
+}: { season: number } & Pick<Parameters<typeof Screen>[0], 'foot' | 'children'>) => (
+  <Screen
+    title="What to grow"
+    subtitle={`In ${season}. Tap what you would like, and change it whenever you want.`}
+    back={GROW_LIST}
+    {...rest}
+  />
+);
+
+const namesOf = (crops: readonly Crop[]) =>
+  listOf(
+    crops.map((crop) => cropNoun(crop)),
+    'and',
   );
+
+/** How far the list goes, in the line that is always in sight. */
+function soFarWords(wishes: readonly Wish[], need: Need): string {
+  if (wishes.length === 0) return 'Nothing on your list yet.';
+  const staying = wishes.some(({ crop }) => isPerennial(crop));
+  const notCounted = staying ? ' What stays for years is not counted.' : '';
+  return `${plural(wishes.length, 'crop')} so far. ${needWords(need)}${notCounted}`;
 }
 
 function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
-  const { input, need, isBlank } = drafted;
+  const { input } = drafted;
   const { season, records, items, frost, today } = input;
   const navigate = useNavigate();
   const catalogue = useCatalogue();
@@ -74,7 +100,15 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
     // What was tapped last is at the top, where it can be seen to come.
     return list.wishes.sort((a, b) => b.item.createdAt - a.item.createdAt);
   }, [records, items, season, frost, today]);
-  if (!crops || !offers) return <Loading />;
+  // What has gone takes the focus with it.
+  const heading = useRef<HTMLDivElement>(null);
+  if (!crops || !offers) {
+    return (
+      <Frame season={season}>
+        <Loading />
+      </Frame>
+    );
+  }
 
   const found = sought ? offersNamed(crops, sought) : [];
   const groups: OfferGroup[] = sought
@@ -82,18 +116,26 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
       ? [{ id: 'found', title: 'Crops found', offers: found }]
       : []
     : offers.groups;
+  const isDrafted = wishes.some(({ item }) => item.place?.seasonYear === season);
   const draft = () =>
     saveOnce(async () => {
       // A list without any places is drafted by the page of the draft.
-      const waiting = isBlank
-        ? []
-        : drafted.draft.unplaced.filter(({ why }) => why === 'untried').map(({ item }) => item.id);
-      if (waiting.length > 0) await tweaks.findPlaces(waiting);
+      if (isDrafted) await tweaks.placeNew();
       navigate(pathToDraft(season));
       letAgain();
     });
-  return (
+  const foot = (
     <>
+      <p aria-live="polite" className="mb-2 text-small">
+        {soFarWords(wishes, drafted.need)}
+      </p>
+      <Button block disabled={wishes.length === 0 || isSaving} onClick={draft}>
+        {isDrafted ? 'Open my draft' : 'Draft my plan'}
+      </Button>
+    </>
+  );
+  return (
+    <Frame season={season} foot={foot}>
       <SearchField label="Find a crop or variety" value={search} onChange={setSearch} />
       {groups.map((group) => (
         <Group key={group.id} group={group} input={input} tweaks={tweaks} plotId={plotId} />
@@ -112,13 +154,11 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
       )}
       {!sought && offers.planned.length > 0 && (
         <p>
-          In a bed for {season} already:{' '}
-          {listOf(
-            offers.planned.map((crop) => cropNoun(crop)),
-            'and',
-          )}
-          .
+          In a bed for {season} already: {namesOf(offers.planned)}.
         </p>
+      )}
+      {!sought && offers.homeless.length > 0 && (
+        <p>Planned, and in need of a new bed: {namesOf(offers.homeless)}.</p>
       )}
       {!sought && (
         <Button variant="quiet" className="-ml-4 self-start" onClick={() => navigate(CROPS)}>
@@ -126,34 +166,25 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
         </Button>
       )}
 
-      {wishes.length > 0 && (
-        <Card title={`Your list for ${season}`}>
-          <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
-            {wishes.map((wish) => (
-              <WishRow
-                key={wish.item.id}
-                wish={wish}
-                season={season}
-                plants={drafted.plantsOf(wish.item.id)}
-                tweaks={tweaks}
-              />
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {/* Over the foot of the page, where a thumb reaches it and every tap shows what it adds. */}
-      <div className="sticky bottom-(--chrome-bottom) z-10 -mx-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3">
-        <p aria-live="polite" className="mb-2 text-small">
-          {wishes.length > 0
-            ? `${plural(wishes.length, 'crop')} so far. ${needWords(need)}`
-            : 'Nothing on your list yet.'}
-        </p>
-        <Button block disabled={wishes.length === 0 || isSaving} onClick={draft}>
-          {isBlank || wishes.length === 0 ? 'Draft my plan' : 'Open my draft'}
-        </Button>
+      <div ref={heading} tabIndex={-1} className="outline-none">
+        {wishes.length > 0 && (
+          <Card title={`Your list for ${season}`}>
+            <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
+              {wishes.map((wish) => (
+                <WishRow
+                  key={wish.item.id}
+                  wish={wish}
+                  season={season}
+                  plants={drafted.plantsOf(wish.item.id)}
+                  tweaks={tweaks}
+                  onGone={() => heading.current?.focus({ preventScroll: true })}
+                />
+              ))}
+            </ul>
+          </Card>
+        )}
       </div>
-    </>
+    </Frame>
   );
 }
 
@@ -212,11 +243,13 @@ function WishRow({
   season,
   plants,
   tweaks,
+  onGone,
 }: {
   wish: Wish;
   season: number;
   plants: number | null;
   tweaks: Tweaks;
+  onGone: () => void;
 }) {
   const { item, crop, variety, outlook, caution } = wish;
   const name = titleOf(crop, varietyNameOf(item, variety));
@@ -241,7 +274,10 @@ function WishRow({
             icon={X}
             label={`Take off the list: ${name}`}
             className="-mr-3"
-            onClick={() => void tweaks.unlist(crop, [item])}
+            onClick={() => {
+              onGone();
+              void tweaks.unlist(crop, [item]);
+            }}
           />
         </div>
         <div className="mt-2 flex flex-col gap-2">

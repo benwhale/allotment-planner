@@ -29,7 +29,7 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await expect(need(page)).toContainText('3 crops so far. The list asks for about');
 
   const leek = row(page, 'Leek');
-  await expect(leek).toContainText(/bed, \d+ plants\./);
+  await expect(leek).toContainText(/bed, about \d+ plants\./);
   const before = await leek.textContent();
   await leek.getByText('A lot', { exact: true }).click();
   await expect(leek.getByRole('radio', { name: 'A lot' })).toBeChecked();
@@ -56,6 +56,10 @@ test('a crop is taken off again, and that can be undone', async ({ page }) => {
   await press(page, 'Undo');
   await expect(row(page, 'Leek')).toBeVisible();
   await press(page, 'Take off the list: Leek');
+  // The message about it leaves the foot of the page free.
+  const message = page.getByRole('dialog', { name: 'The leeks off your list' });
+  const [over, foot] = [await message.boundingBox(), await need(page).boundingBox()];
+  expect((over?.y ?? 0) + (over?.height ?? 0)).toBeLessThanOrEqual(foot?.y ?? 0);
   await expect(chip(page, 'Leek')).toHaveAttribute('aria-pressed', 'false');
 });
 

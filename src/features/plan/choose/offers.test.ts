@@ -88,6 +88,13 @@ describe('the crops to choose from', () => {
     expect(ids(found, 'usual')).not.toContain('leek');
   });
 
+  it('name apart what is planned and has lost its bed', () => {
+    const plantings = [planned('leek', 'Bed 1', '2027-03-20', { bedId: null })];
+    const found = offers({ records: { plantings } });
+    expect(found.planned).toEqual([]);
+    expect(found.homeless.map(({ id }) => id)).toEqual(['leek']);
+  });
+
   it('are found by name, also those of a variety, but never a tree', () => {
     expect(offersNamed(crops, 'celeriac')[0]).toEqual({ crop: crop('celeriac') });
     expect(offersNamed(crops, 'musselburgh')[0]).toMatchObject({
@@ -119,8 +126,8 @@ describe('what is on the list', () => {
 
 it('says how much an amount comes to', () => {
   const [leek] = [crop('leek')];
-  expect(howMuchWords({ crop: leek, item: {} }, 10)).toMatch(/^About .* bed, 10 plants\.$/);
+  expect(howMuchWords({ crop: leek, item: {} }, 10)).toMatch(/^About .* bed, about 10 plants\.$/);
   expect(howMuchWords({ crop: leek, item: {} }, null)).toMatch(/^About .* bed\.$/);
   const radish = { crop: crop('radish'), item: { succession: true } };
-  expect(howMuchWords(radish, 90)).toMatch(/every .*\. 90 plants in all\.$/);
+  expect(howMuchWords(radish, 90)).toMatch(/every .*\. In all about 90 plants\.$/);
 });

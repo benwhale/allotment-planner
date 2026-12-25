@@ -3,7 +3,7 @@ import { db, repo } from '@/db';
 import { type Draft, drafting } from '@/domain/suggest';
 import type { Bed, GrowItem } from '@/domain/types';
 import { aBed, aPlot } from '@/test/db';
-import { inputFor, list, placements, plot, SEASON } from '@/test/drafting';
+import { crop, inputFor, list, placements, plot, SEASON } from '@/test/drafting';
 import { tweaksOf } from './tweaks';
 
 let beds: Bed[];
@@ -33,7 +33,7 @@ async function open() {
 }
 const the = (draft: Draft, cropId: string) => {
   const all = [...placements(draft), ...draft.unplaced, ...draft.leftOut];
-  const found = all.find(({ crop }) => crop.id === cropId);
+  const found = all.find((one) => one.crop.id === cropId);
   if (!found) throw new Error(`No ${cropId}`);
   return found;
 };
@@ -172,4 +172,59 @@ it('turns the draft into plans once, linked to the list, which one undo takes ba
   for (const { id } of steps.reverse()) await repo.undo({ historyId: id as number });
   expect(await plantings()).toEqual([]);
   expect((await items()).map(({ place }) => place)).toEqual(drafted.map(({ place }) => place));
+});
+
+const ofCrop = async (cropId: string) => (await items()).filter((item) => item.cropId === cropId);
+const plotId = () => beds[0]?.plotId ?? '';
+
+it('never moves what is kept in a bed when more of it is asked for', async () => {
+  await begin('leek', 'carrot', 'garlic', 'beetroot');
+  let page = await open();
+  const crowded = page.draft.beds.find(({ placements: some }) => some.length > 1)?.placements[0];
+  if (!crowded) throw new Error('Two crops share a bed');
+  await page.tweaks.lock(crowded, true);
+  const before = await placeOf(crowded.crop.id);
+  page = await open();
+  await page.tweaks.ask(the(page.draft, crowded.crop.id), { amount: 'lots' });
+  const after = await placeOf(crowded.crop.id);
+  expect(after).toMatchObject({ bedId: before?.bedId, kept: true });
+  const [item] = await ofCrop(crowded.crop.id);
+  // Either it has all of the bed, or nothing was changed.
+  expect(item?.amount === 'lots' ? after?.to : after).toEqual(
+    item?.amount === 'lots' ? 12 : before,
+  );
+});
+
+it('lets more be asked for than there is room for, and says that it has no place', async () => {
+  await begin('winter-squash', ['sweetcorn', { amount: 'lots' }], ['tomato', { amount: 'little' }]);
+  const { draft, tweaks } = await open();
+  await tweaks.ask(the(draft, 'tomato'), { amount: 'lots' });
+  expect(await ofCrop('tomato')).toMatchObject([{ amount: 'lots' }]);
+  expect(await placeOf('tomato')).toBeUndefined();
+  expect(await placeOf('sweetcorn')).toBeDefined();
+});
+
+it('gives a new crop a place, and a must-have before the others', async () => {
+  await begin(['sweetcorn', { amount: 'lots' }], ['winter-squash', { amount: 'lots' }]);
+  let page = await open();
+  await page.tweaks.list([{ crop: crop('tomato') }], plotId());
+  page = await open();
+  await page.tweaks.ask(the(page.draft, 'tomato'), { amount: 'lots' });
+  await (await open()).tweaks.placeNew();
+  expect(await placeOf('tomato')).toBeUndefined();
+  page = await open();
+  await page.tweaks.ask(the(page.draft, 'tomato'), { mustHave: true });
+  await (await open()).tweaks.placeNew();
+  expect(await placeOf('tomato')).toBeDefined();
+});
+
+it('lists a crop once however often it is tapped, and takes all of it off', async () => {
+  const { tweaks } = await open();
+  const leek = { crop: crop('leek') };
+  await Promise.all([tweaks.list([leek], plotId()), tweaks.list([leek], plotId())]);
+  expect(await ofCrop('leek')).toHaveLength(1);
+  await tweaks.list([leek, { crop: crop('carrot') }], plotId());
+  expect(await items()).toHaveLength(2);
+  await tweaks.unlist(leek.crop, await ofCrop('leek'));
+  expect(await ofCrop('leek')).toEqual([]);
 });

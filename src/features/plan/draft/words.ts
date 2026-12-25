@@ -56,6 +56,8 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
 
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {
+  if (room === 0) return 'No bed is free for it yet.';
+  if (asked === 0) return `There is room for about ${bedsWords(room)}.`;
   const only = asked > room ? 'only ' : '';
   return `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
 }

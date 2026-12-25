@@ -27,6 +27,8 @@ export interface Offers {
   groups: OfferGroup[];
   /** They are in a bed for the season already, or are planned for one. */
   planned: Crop[];
+  /** They were, and the bed is gone. */
+  homeless: Crop[];
 }
 
 /** What the list has of it for the season, without what has become a planting. */
@@ -57,12 +59,14 @@ export function offersFor(
   { items, records, season, frost, today }: DraftInput,
 ): Offers {
   const { placed } = currentPlan({ ...records, items }, records.crop, today);
-  const planned = new Map(
-    placed.flatMap(({ crop, season: from }) =>
-      from === season || (isPerennial(crop) && from < season) ? [[crop.id, crop] as const] : [],
-    ),
+  const present = placed.filter(
+    ({ crop, season: from }) => from === season || (isPerennial(crop) && from < season),
   );
-  const seen = new Set(planned.keys());
+  const cropsIn = (some: typeof present) =>
+    [...new Map(some.map(({ crop }) => [crop.id, crop])).values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  const seen = new Set(present.map(({ crop }) => crop.id));
   const byName = (a: Offer, b: Offer) => a.crop.name.localeCompare(b.crop.name);
   const group = (id: OfferGroup['id'], title: string, offers: Offer[]): OfferGroup => {
     const fresh = offers.filter(({ crop }) => {
@@ -101,7 +105,8 @@ export function offersFor(
   ];
   return {
     groups: groups.filter(({ offers }) => offers.length > 0),
-    planned: [...planned.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    planned: cropsIn(present.filter(({ bedName }) => bedName !== null)),
+    homeless: cropsIn(present.filter(({ bedName }) => bedName === null)),
   };
 }
 
@@ -118,13 +123,13 @@ export const offersNamed = (crops: readonly Crop[], search: string): Offer[] =>
         : { crop },
     );
 
-/** 'About half a bed, 10 plants.' or 'About an eighth of a bed at a time, every 2 weeks. 40 plants in all.' */
+/** 'About half a bed, about 10 plants.', and with repeat sowings what they come to in all. */
 export function howMuchWords(
   { crop, item }: { crop: Crop; item: Pick<GrowItem, 'amount' | 'succession'> },
   plants: number | null,
 ): string {
   const ground = amountWords(crop, item);
   if (plants === null || !ground) return ground;
-  const count = plural(plants, 'plant');
-  return item.succession ? `${ground} ${count} in all.` : `${ground.slice(0, -1)}, ${count}.`;
+  const count = `about ${plural(plants, 'plant')}`;
+  return item.succession ? `${ground} In all ${count}.` : `${ground.slice(0, -1)}, ${count}.`;
 }

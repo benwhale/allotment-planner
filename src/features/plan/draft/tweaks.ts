@@ -11,6 +11,7 @@ import {
   type ItemId,
   type Move,
   type Placement,
+  type Places,
   type ProposeOptions,
 } from '@/domain/suggest';
 import type { Crop, GrowItem } from '@/domain/types';
@@ -92,6 +93,12 @@ export function tweaksOf(page: Page) {
   const placedIn = ({ draft }: Page, id: ItemId) =>
     draft.beds.flatMap(({ placements }) => placements).find(({ item }) => item.id === id);
   const the = (crop: Crop) => `the ${cropNoun(crop)}`;
+  /** Those that have a place now, and none among these. */
+  const lostIn = (now: Page, places: Places) =>
+    [...places].flatMap(([id, place]) => {
+      const there = place === null && placedIn(now, id);
+      return there ? the(there.crop) : [];
+    });
   const bedNamed = (id: string) => records.beds.find((bed) => bed.id === id)?.name ?? 'its bed';
 
   return {
@@ -162,10 +169,7 @@ export function tweaksOf(page: Page) {
         const title = `${crop.name}: ${mustHave ? 'a must' : 'no longer a must'}`;
         if (!mustHave || placedIn(now, item.id)) return save(title, changes);
         const places = proposeWith(now, changes);
-        const lost = [...places].flatMap(([id, place]) => {
-          const there = place === null && placedIn(now, id);
-          return there ? the(there.crop) : [];
-        });
+        const lost = lostIn(now, places);
         const detail = lost.length > 0 ? `No place now for ${listOf(lost, 'or')}.` : undefined;
         return save(title, changesFor(places, changes), { detail });
       }),
@@ -194,22 +198,49 @@ export function tweaksOf(page: Page) {
 
     /**
      * Changes how much of a crop is asked for, or how much it matters. More than there is room for
-     * can be asked for, so a crop that had a place and does not fit any more has none until the next
-     * draft. The others stay where they are.
+     * can be asked for, so a crop that does not fit any more has no place until there is one again.
+     * What its owner keeps in a bed never goes anywhere else. The others stay where they are.
      */
     ask: ({ item, crop }: Wish, fields: Asked) =>
       act(async (now) => {
         const changes: Changes = new Map([[item.id, fields]]);
         const there = placedIn(now, item.id);
-        if (!there || !('amount' in fields || 'succession' in fields)) {
-          await changeItems(changes, crop.name);
-          return true;
-        }
+        const title = `${capital(the(crop))} changed`;
+        const isSize = 'amount' in fields || 'succession' in fields;
+        if (!there || !isSize) return changeItems(changes, title).then(() => true);
         const next = proposeWith(now, changes, { only: new Set([item.id]) }).get(item.id);
-        const isKept = there.place.kept === true && next?.bedId === there.bed.id;
-        const place = next && isKept ? { ...next, kept: true } : next;
-        await changeItems(changesFor(new Map([[item.id, place ?? null]]), changes), crop.name);
-        return true;
+        if (there.place.kept && next?.bedId !== there.bed.id) {
+          const detail = `You keep ${the(crop)} there, so nothing was changed.`;
+          showToast({ title: `No room for that much in ${there.bed.name}`, detail });
+          return false;
+        }
+        const all = changesFor(new Map([[item.id, next ?? null]]), changes);
+        if (next) return changeItems(all, title).then(() => true);
+        return save(title, all, { detail: 'No bed in the draft has room for that much.' });
+      }),
+
+    /**
+     * Finds places for what came onto the list after the others got theirs. A must-have that is left
+     * without one gets it before the others, if that helps, which can cost another crop its own.
+     */
+    placeNew: () =>
+      act(async (now) => {
+        const { unplaced } = now.draft;
+        const isNew = ({ why }: { why: string }) => why === 'untried';
+        const musts = unplaced.filter((one) => one.item.mustHave && !isNew(one));
+        if (musts.length > 0) {
+          const places = now.propose();
+          if (musts.some(({ item }) => places.get(item.id))) {
+            const lost = lostIn(now, places);
+            const detail = lost.length > 0 ? `No place now for ${listOf(lost, 'or')}.` : undefined;
+            return save('Your must-haves have a place', changesFor(places), { detail });
+          }
+        }
+        const fresh = unplaced.filter(isNew).map(({ item }) => item.id);
+        if (fresh.length === 0) return false;
+        const places = now.propose({ only: new Set(fresh) });
+        const found = [...places.values()].filter(Boolean).length;
+        return found > 0 && save(`${plural(found, 'crop')} added to the draft`, changesFor(places));
       }),
 
     /** Puts crops on the list, but for those that are on it by now. Says so where it is several. */
@@ -232,7 +263,11 @@ export function tweaksOf(page: Page) {
       }),
 
     unlist: (crop: Crop, items: readonly GrowItem[]) => {
-      const title = `${capital(the(crop))} off your list`;
+      const { length } = items;
+      const title =
+        length > 1
+          ? `All ${length} entries of ${cropNoun(crop)} off your list`
+          : `${capital(the(crop))} off your list`;
       const ids = items.map(({ id }) => id);
       return inTurn(() => saved(title, unlistCrops(ids, title)));
     },
