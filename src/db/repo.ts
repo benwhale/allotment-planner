@@ -73,7 +73,8 @@ export interface TransactionResult<R> {
 }
 
 export type UndoResult =
-  { ok: true; label: string } | { ok: false; reason: 'nothing' | 'changed-since' };
+  | { ok: true; label: string; historyId: number }
+  | { ok: false; reason: 'nothing' | 'changed-since' };
 
 export class InvalidRecordError extends Error {
   readonly table: string;
@@ -730,7 +731,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       before: undo ? done.to : done.from,
       after: undo ? done.from : done.to,
     });
-    return { ok: true, label: entry.label };
+    return { ok: true, label: entry.label, historyId: entry.id };
   }
 
   async function dropIfStale(entry: EditHistoryEntry | undefined, result: UndoResult) {

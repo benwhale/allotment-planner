@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import type { Grown, Series } from '../model/grown';
 import { plannedWith, wayOutOf } from '../model/plan';
-import { cropLabel } from '../model/words';
+import { cropLabel, lostWords } from '../model/words';
 import { removePlantings, takeOut } from '../writes';
 import { usePlantingLinks } from './use-planting-links';
 
@@ -66,14 +66,14 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
     if (await saved(title, removePlantings([grown], title))) leave(grown.row.bedId);
   };
   const canTakeOut = bed !== null && isOpen;
-  const notes = sowings.filter(({ row }) => row.notes).length;
+  const lost = lostWords(sowings);
   return (
     <Card title="If you change your mind">
       <p>
         {canTakeOut
           ? 'Out of its bed, it goes back on your grow list until you know where. Dropping it takes it off the list as well.'
           : 'Nothing has been sown, so dropping it leaves no trace.'}
-        {notes > 0 && ` ${notes > 1 ? 'Its notes are' : 'Its note is'} not kept.`}
+        {lost && ` ${lost}`}
       </p>
       <div className="mt-3 flex flex-col gap-3">
         {canTakeOut && (

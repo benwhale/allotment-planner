@@ -56,6 +56,7 @@ export function BedChooser({
       start,
       methodId,
       seasonYear,
+      ...('plants' in wish && { plants: wish.plants, layout: wish.layout }),
     };
   }, [catalogue, crop, variety, item, moving, frost, today]);
   const beds = useMemo(() => {

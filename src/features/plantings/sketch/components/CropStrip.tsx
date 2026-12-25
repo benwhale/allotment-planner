@@ -10,6 +10,8 @@ import { Button } from '@/ui/Button';
 import { cn } from '@/ui/cn';
 import { plural } from '@/ui/format';
 import { Tile, TileRow } from '@/ui/Tile';
+import type { WayOut } from '../../model/plan';
+import { lostWords } from '../../model/words';
 import type { Hand, Held } from '../hand';
 import { wayOf } from '../pull';
 import { type Hands, show, take, useSketch } from '../store';
@@ -79,7 +81,7 @@ export function CropStrip({
       ) : (
         <>
           <Heading>No bed yet: nothing</Heading>
-          <Box>
+          <div className={cn(ROW, 'px-4')}>
             <p className="flex-1">
               {hasPlans
                 ? `Everything on your list for ${season} has a bed.`
@@ -88,7 +90,7 @@ export function CropStrip({
             <Button variant="secondary" onClick={() => show({ what: 'crops' })}>
               Add crops
             </Button>
-          </Box>
+          </div>
         </>
       )}
     </section>
@@ -100,43 +102,43 @@ const Heading = ({ children }: { children: ReactNode }) => (
 );
 
 /** As high as the row of tiles, so that the plot keeps its place whatever the strip shows. */
-const Box = ({ isOver = false, children }: { isOver?: boolean; children: ReactNode }) => (
-  <div
-    className={cn(
-      'mx-4 my-1 flex h-25.5 items-center gap-3 rounded-control border-(length:--stroke) border-dashed border-control-line px-3',
-      isOver && 'bg-ink text-ground',
-    )}
-  >
-    {children}
-  </div>
-);
+const ROW = 'my-1 flex h-25.5 items-center gap-3';
 
 /**
  * What is in hand and not among the crops, in place of them. That is a plan, which can be dropped
- * here to have it back among them, or a crop that the page of the crop has sent.
+ * here to have it out of its bed, or a crop that the page of the crop has sent.
  */
-function InHand({ hand: { name, subject } }: { hand: Hand }) {
+function InHand({ hand: { name, subject, way } }: { hand: Hand }) {
   const isOver = useSketch((s) => s.carried?.isOverStrip ?? false);
-  const from = subject.plan?.bed?.name;
+  const { bed, plantings = [] } = subject.plan ?? {};
   return (
     <>
       <Heading>
         In hand: {name}
-        {from && `, from ${from}`}
+        {bed && `, from ${bed.name}`}
       </Heading>
-      <Box isOver={isOver}>
+      <div
+        className={cn(
+          ROW,
+          'mx-4 rounded-control border-(length:--stroke) border-dashed border-control-line px-3',
+          isOver && 'bg-ink text-ground',
+        )}
+      >
         <span className="shrink-0">
           <CropTile crop={subject.crop} />
         </span>
         <p>
-          {from
-            ? 'Tap a bed, or drop it here to take it out of its bed.'
+          {way
+            ? `Tap a bed, or drag it here to ${outWords(way)}. ${lostWords(plantings) ?? ''}`
             : 'Tap the bed that it should go in.'}
         </p>
-      </Box>
+      </div>
     </>
   );
 }
+
+const outWords = ({ isOpen, hasBegun }: WayOut) =>
+  isOpen ? 'take it out of its bed' : hasBegun ? 'drop the sowings to come' : 'drop it';
 
 function WaitingTile({
   held,

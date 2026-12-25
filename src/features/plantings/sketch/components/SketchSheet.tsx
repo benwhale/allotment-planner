@@ -20,9 +20,9 @@ import { AdviceList } from '../../components/AdviceList';
 import { CropPicker, type Picked } from '../../components/CropPicker';
 import { PlantForm } from '../../components/PlantForm';
 import { type Grown, nameOf, placeIn } from '../../model/grown';
-import { adviceOn, plannedWith } from '../../model/plan';
+import { adviceOn, plannedWith, wayOutOf } from '../../model/plan';
 import { type Subject, varietyIn } from '../../model/subject';
-import { statusWords } from '../../model/words';
+import { lostWords, statusWords } from '../../model/words';
 import { listCrop, unlistCrop } from '../../writes';
 import type { Now } from '../data';
 import type { Hand } from '../hand';
@@ -143,8 +143,7 @@ function useAdvice({ now, planting, bed }: Omit<PlanProps, 'hands'>) {
 
 /** Where it is and how it is doing, and for a plan what can be done with it. */
 function PlanPeek(props: PlanProps) {
-  const { now, planting, bed, hands } = props;
-  const { id } = planting.row;
+  const { planting, bed, now } = props;
   const { warning } = useAdvice(props);
   return (
     <div className="flex flex-col gap-3">
@@ -152,28 +151,44 @@ function PlanPeek(props: PlanProps) {
         {bed.name}. {statusWords(planting, now.growing.today)}
       </p>
       <AdviceList advice={warning} />
-      {planting.status === 'planned' && (
-        <div className="flex gap-2">
-          <Button className="flex-1 px-1" onClick={() => take({ kind: 'plan', id })}>
-            Move
-          </Button>
-          <Button
-            variant="secondary"
-            className="flex-1 px-1"
-            onClick={() => show({ what: 'change', id })}
-          >
-            Change
-          </Button>
-          <Button
-            variant="secondary"
-            className="flex-1 px-1"
-            onClick={() => void hands.putBack(id)}
-          >
-            Take out
-          </Button>
-        </div>
-      )}
+      {planting.status === 'planned' && <PlanActions {...props} />}
     </div>
+  );
+}
+
+function PlanActions({ now, planting, hands }: PlanProps) {
+  const { id } = planting.row;
+  const plan = plannedWith(planting, now.all);
+  const { isOpen } = wayOutOf(plan, now.all, now.items);
+  const lost = lostWords(plan);
+  return (
+    <>
+      {lost && (
+        <p>
+          {isOpen ? 'Out of its bed' : 'When you drop it'}, {lost.charAt(0).toLowerCase()}
+          {lost.slice(1)}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button className="flex-1 px-1" onClick={() => take({ kind: 'plan', id })}>
+          Move
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1 px-1"
+          onClick={() => show({ what: 'change', id })}
+        >
+          Change
+        </Button>
+        <Button
+          variant={isOpen ? 'secondary' : 'destructive'}
+          className="flex-1 px-1"
+          onClick={() => void hands.putBack(id)}
+        >
+          {isOpen ? 'Take out' : 'Drop'}
+        </Button>
+      </div>
+    </>
   );
 }
 

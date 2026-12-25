@@ -31,7 +31,7 @@ export function Tile({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'flex w-22 shrink-0 flex-col items-center gap-1 rounded-control border-(length:--stroke) border-control-line px-1 pt-1.5 pb-1 text-center text-label font-semibold select-none',
+        'flex w-25 shrink-0 flex-col items-center gap-1 rounded-control border-(length:--stroke) border-control-line px-1 pt-1.5 pb-1 text-center text-label font-semibold select-none',
         selected ? 'bg-ink text-ground' : 'bg-surface text-ink',
         dashedWhenDisabled,
         inkWhenPressed,

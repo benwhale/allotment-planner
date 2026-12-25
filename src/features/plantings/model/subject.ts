@@ -40,7 +40,7 @@ export function knownFor(
   return {
     variety: { id: found?.id, name: found?.name ?? said?.varietyName },
     own: plan
-      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
+      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined)
       : item
         ? listedAs(item, { crop, variety: found ?? varietyIn(crop, varietyId) }, place)
         : {},
@@ -53,8 +53,7 @@ export function proposalFor(
   own: Own,
   place: Place,
 ): Proposal {
-  const { start, started, notBefore } = own;
-  const usual = usualWish({ crop, variety }, place, { start, started, notBefore });
+  const usual = usualWish({ crop, variety }, place, own);
   const method = own.method ?? usual.method;
   const wish = { ...usual, ...own, method, isMethodChosen: own.method !== undefined };
   return propose({ crop, variety }, wish, place);

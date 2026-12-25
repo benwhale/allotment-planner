@@ -4,12 +4,10 @@ import { contains, toBedLocal, type Vec } from '@/domain/geometry';
 import type { Bed } from '@/domain/types';
 import { hitTest, useMapStore, useTextMeasure } from '@/map';
 import type { MapTap, Scene } from '@/map/types';
-import { plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
 import { listedWith } from '../model/known';
 import { plannedWith, wayOutOf } from '../model/plan';
 import type { Subject } from '../model/subject';
-import { cropLabel } from '../model/words';
 import { previewOf, usePreview } from '../preview';
 import { removePlantings, replan, type Saved, type Steps, savePlantings, takeOut } from '../writes';
 import type { Now } from './data';
@@ -19,7 +17,7 @@ import { carriedTo } from './pull';
 import { dayFor, dayOf } from './season';
 import { atRest, type Hands, show, take, useSketch } from './store';
 import { type MarkedBed, marksOn, tileAt } from './tiles';
-import { landedLabel, landedWords, type Said, say } from './words';
+import { landedLabel, landedWords, leftWords, type Said } from './words';
 
 /** The sketch has an undo of its own. */
 export const steps = { scope: SKETCH } as const satisfies Steps;
@@ -68,8 +66,7 @@ export function useHands(
   const marks = (): MarkedBed[] => {
     const { camera, turn } = useMapStore.getState();
     const { signs } = useSketch.getState();
-    const rows = now.all.map(({ row }) => row);
-    return marksOn(scene, rows, { zoom: camera.zoom, turn, measure, hasSigns: signs !== null });
+    return marksOn(scene, now.all, { zoom: camera.zoom, turn, measure, hasSigns: signs !== null });
   };
 
   const bedAt = (world: Vec): Bed | undefined => {
@@ -97,7 +94,7 @@ export function useHands(
 
     async put(subject, bed, at) {
       if (isBusy()) return;
-      const landing = landIn(subject, bed, at, now);
+      const landing = landIn(subject, bed, at, now, season);
       const { proposal, variety, instead, isSame } = landing;
       if (isSame) {
         doing.letGo();
@@ -118,8 +115,14 @@ export function useHands(
       if (!(await doing.keep(write, landedWords(landing, plan)))) return;
       // A crop that is not in the ground on the day that is drawn would seem to have gone nowhere.
       const [first] = proposal.sowings;
+      if (!first) return;
       const { date, setDate } = useMapStore.getState();
-      if (first) setDate(dayFor(first, season, date ?? dayOf('summer', season)));
+      const before = date ?? dayOf('summer', season);
+      const after = dayFor(first, season, before);
+      setDate(after);
+      const step = await write;
+      if (step === null) return;
+      useSketch.setState(({ days }) => ({ days: { ...days, [step]: { before, after } } }));
     },
 
     async putBack(plantingId) {
@@ -127,14 +130,12 @@ export function useHands(
       const plan = planting ? plannedWith(planting, now.all) : [];
       const bed = now.beds.find(({ id }) => id === planting?.row.bedId);
       if (isBusy() || !planting || !bed) return;
-      const { wanted, isOpen } = wayOutOf(plan, now.all, now.items);
-      // Once the crop has been sown, only the sowings to come go, and the list has nothing to add.
-      const what = isOpen ? cropLabel(planting.crop) : plural(plan.length, 'sowing');
-      const label = `${what} taken out of ${bed.name}`;
-      const write = isOpen
-        ? takeOut(plan, wanted, bed, label, steps)
+      const way = wayOutOf(plan, now.all, now.items);
+      const { label, ...said } = leftWords(planting.crop, plan, bed, way);
+      const write = way.isOpen
+        ? takeOut(plan, way.wanted, bed, label, steps)
         : removePlantings(plan, label, undefined, steps);
-      await doing.keep(write, say(`${label}.`, `Taken out of ${bed.name}.`, 'Taken out.'));
+      await doing.keep(write, said);
       preview(null);
     },
 
@@ -162,16 +163,22 @@ export function useHands(
       const before = useSketch.getState();
       if (!isSame(before.held, held)) take(held);
       const at = carriedTo(from, finger, type);
-      const { viewport, toWorld } = useMapStore.getState();
+      const { viewport, toWorld, insetsByOwner } = useMapStore.getState();
       const isOverStrip = finger.y > viewport.height - (strip.current?.offsetHeight ?? 0);
-      const hand = handFrom(held, now);
+      // The strip of seasons and the title bar hide the beds that are below them.
+      const isOverPlot = !isOverStrip && at.y >= (insetsByOwner['sketch-top']?.top ?? 0);
       const world = toWorld(at);
-      const bed = isOverStrip ? undefined : bedAt(world);
-      useSketch.setState({ carried: { at, isOverStrip, bedId: bed?.id }, said: null });
+      const bed = isOverPlot ? bedAt(world) : undefined;
       const place = rounded(world);
       const key = bed ? `${bed.id} ${place.x} ${place.y}` : '';
-      if (key === shown.current) return;
-      preview(hand && bed ? landIn(hand.subject, bed, world, now) : null);
+      if (key === shown.current) {
+        useSketch.setState({ carried: { ...before.carried, at, isOverStrip }, said: null });
+        return;
+      }
+      const hand = handFrom(held, now);
+      const landing = hand && bed ? landIn(hand.subject, bed, world, now, season) : undefined;
+      useSketch.setState({ carried: { at, isOverStrip, landing }, said: null });
+      preview(landing ?? null);
       shown.current = key;
     },
 
@@ -182,11 +189,11 @@ export function useHands(
         doing.letGo();
         return;
       }
-      const world = useMapStore.getState().toWorld(carried.at);
-      const bed = carried.isOverStrip ? undefined : bedAt(world);
+      const { at, isOverStrip, landing } = carried;
       useSketch.setState({ carried: null });
-      if (bed) void doing.put(hand.subject, bed, world);
-      else if (carried.isOverStrip && hand.subject.plan?.bed) void doing.putBack(hand.held.id);
+      if (landing) {
+        void doing.put(hand.subject, landing.bed, useMapStore.getState().toWorld(at));
+      } else if (isOverStrip && hand.way) void doing.putBack(hand.held.id);
       else doing.letGo();
     },
 

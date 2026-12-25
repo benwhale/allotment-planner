@@ -298,7 +298,7 @@ describe('undo and redo', () => {
     const name = async () => (await db.beds.get(bed.id))?.name;
     await repo.update('beds', bed.id, { name: 'B' }, 'Rename', { scope });
     await repo.update('beds', bed.id, { name: 'C' }, 'Rename', { scope });
-    expect(await repo.undo({ scope })).toEqual({ ok: true, label: 'Rename' });
+    expect(await repo.undo({ scope })).toMatchObject({ ok: true, label: 'Rename' });
     expect(await name()).toBe('B');
     await repo.undo({ scope });
     expect(await name()).toBe('Bed 1');
@@ -319,6 +319,15 @@ describe('undo and redo', () => {
     await repo.undo({ scope });
     await repo.update('beds', bed.id, { name: 'C' }, 'Rename', { scope });
     expect(await repo.redo({ scope })).toEqual({ ok: false, reason: 'nothing' });
+  });
+
+  it('says which step it was, so that a screen can go back to how it was then', async () => {
+    const { repo, bed } = await plotAndBed();
+    const scope = 'layout';
+    const { historyId } = await repo.update('beds', bed.id, { name: 'B' }, 'Rename', { scope });
+    expect(historyId).not.toBeNull();
+    expect(await repo.undo({ scope })).toMatchObject({ historyId });
+    expect(await repo.redo({ scope })).toMatchObject({ historyId });
   });
 
   it('keeps scopes apart', async () => {
@@ -389,8 +398,8 @@ describe('undo and redo', () => {
     await add('C');
     await repo.undo({ historyId: a.historyId });
     await repo.undo({ scope });
-    expect(await repo.redo({ scope })).toEqual({ ok: true, label: 'C' });
-    expect(await repo.redo({ scope })).toEqual({ ok: true, label: 'A' });
+    expect(await repo.redo({ scope })).toMatchObject({ ok: true, label: 'C' });
+    expect(await repo.redo({ scope })).toMatchObject({ ok: true, label: 'A' });
     expect((await db.beds.get(a.id))?.deletedAt).toBeNull();
   });
 
@@ -495,7 +504,7 @@ describe('undo and redo', () => {
       scope,
     });
     expect(historyId).toBeNull();
-    expect(await repo.redo({ scope })).toEqual({ ok: true, label: 'Rename' });
+    expect(await repo.redo({ scope })).toMatchObject({ ok: true, label: 'Rename' });
   });
 
   it('steps past a stale step when undo is pressed again', async () => {
@@ -505,7 +514,7 @@ describe('undo and redo', () => {
     const { result } = await repo.add('beds', aBed(plot.id, { name: 'New' }), 'New', { scope });
     await repo.update('beds', result.id, { notes: 'From another screen' });
     expect(await repo.undo({ scope })).toEqual({ ok: false, reason: 'changed-since' });
-    expect(await repo.undo({ scope })).toEqual({ ok: true, label: 'Rename' });
+    expect(await repo.undo({ scope })).toMatchObject({ ok: true, label: 'Rename' });
     expect((await db.beds.get(bed.id))?.name).toBe('Bed 1');
   });
 

@@ -8,7 +8,7 @@ import { CropMark, SignMark } from './components/marks';
 import { groupOf } from './flags';
 import { signFills, signWords } from './signs';
 import { useSketch } from './store';
-import { marksOn } from './tiles';
+import { marksOn, tileOf } from './tiles';
 
 /** The id of the tool, which is also its name in the address. */
 export const SKETCH = 'sketch';
@@ -32,14 +32,10 @@ export const sketchMarks: MapLayer = {
     const picked = useSketch((s) => (s.open?.what === 'plan' ? s.open.id : undefined));
     return useMemo((): readonly SceneNode[] => {
       if (!isOn || !all) return none;
-      const rows = all.map(({ row }) => row);
       const known = new Map(all.map((grown) => [grown.row.id, grown]));
-      const seriesOf = (id = '') => {
-        const row = known.get(id)?.row;
-        return row && groupOf(row);
-      };
-      const chosen = seriesOf(held?.kind === 'plan' ? held.id : picked);
-      const marks = marksOn(scene, rows, { zoom, turn, measure, hasSigns: signs !== null });
+      const picking = known.get((held?.kind === 'plan' ? held.id : picked) ?? '');
+      const chosen = picking && tileOf(picking);
+      const marks = marksOn(scene, all, { zoom, turn, measure, hasSigns: signs !== null });
       return marks.flatMap(({ bed, label, looks, name, px, tiles, sign }): SceneNode[] => {
         const { short: _, moisture: __, ...plate } = label;
         const kind = signs?.[bed.id];
@@ -61,9 +57,10 @@ export const sketchMarks: MapLayer = {
               ]
             : []),
           ...tiles.flatMap(({ id, x, y }): SceneNode[] => {
-            const [look, crop, series] = [looks.get(id), known.get(id)?.crop, seriesOf(id)];
-            if (!look || !crop || !series) return [];
-            const isChosen = series === chosen;
+            const [look, grown] = [looks.get(id), known.get(id)];
+            if (!look || !grown) return [];
+            const isChosen = tileOf(grown) === chosen;
+            const flag = grown.status === 'planned' ? flags[groupOf(grown.row)] : undefined;
             return [
               ...(isChosen
                 ? cased(
@@ -84,12 +81,12 @@ export const sketchMarks: MapLayer = {
                 at: { x, y },
                 content: (
                   <CropMark
-                    crop={crop}
+                    crop={grown.crop}
                     px={px}
                     isPlanned={look.planned}
                     isInHand={isChosen}
                     // The signs of the beds are for what is in hand, and these are not.
-                    flag={signs ? undefined : flags[series]}
+                    flag={signs ? undefined : flag}
                   />
                 ),
               },

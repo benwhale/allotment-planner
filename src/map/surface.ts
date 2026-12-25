@@ -447,6 +447,13 @@ export function createSurface(
     handlers.longPress(place(e), false);
   }
 
+  /**
+   * A mouse that goes on over the title would select the words there, and the browser takes the next
+   * drag for one of that selection.
+   */
+  const onSelectStart = (e: Event) => e.preventDefault();
+
+  root.addEventListener('selectstart', onSelectStart);
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
@@ -475,6 +482,7 @@ export function createSurface(
       window.clearTimeout(wheelTimer);
       unsubscribe();
       store.getState().setLiveCamera(null);
+      root.removeEventListener('selectstart', onSelectStart);
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);

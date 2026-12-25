@@ -1,19 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import type { BedChoice, Suits } from '@/domain/grow-list/beds';
+import type { BedChoice, Suits, Warning } from '@/domain/grow-list/beds';
 import { leek } from '@/domain/schedule/test-crops';
 import { placeIn } from '../model/grown';
 import { proposalFor } from '../model/subject';
-import { aBed, growing } from '../model/test-grown';
-import { bestWords, fitting, handWords, idleWords, landedLabel, landedWords } from './words';
+import { aBed, aGrown, growing } from '../model/test-grown';
+import {
+  bestWords,
+  carriedWords,
+  fitting,
+  handWords,
+  idleWords,
+  landedLabel,
+  landedWords,
+  leftWords,
+  type Told,
+} from './words';
 
+const today = '2026-12-24';
 const choice = (name: string, suits: Suits, isBest = false) =>
   ({ bed: { id: name, name }, suits, isBest }) as BedChoice;
 const proposal = proposalFor(
   { crop: leek, variety: undefined },
   { amount: { plants: 80 } },
-  placeIn(aBed, [], growing('2026-12-24')),
+  placeIn(aBed, [], growing(today)),
 );
-const inBed = (name: string) => ({ proposal, bed: { id: name, name } });
+const inBed = (name: string, over: Partial<Told> = {}): Told => ({
+  proposal,
+  bed: { id: name, name },
+  newSeason: undefined,
+  fewer: undefined,
+  ...over,
+});
+const full: Partial<Told> = { proposal: { ...proposal, space: 'none' } };
+const waits: Partial<Told> = {
+  proposal: { ...proposal, follows: { by: '2027-07-14', isHurried: false, neighbours: [] } },
+};
+const cramped: Partial<Told> = { proposal: { ...proposal, space: 'little' } };
+const fewer: Partial<Told> = { fewer: { fit: 20, of: 40 } };
 
 describe('the line in the title bar', () => {
   it('names the best beds as long as they fit', () => {
@@ -39,6 +62,16 @@ describe('the line in the title bar', () => {
     expect(bestWords([])).toBe('No beds yet. Add some with Edit layout.');
   });
 
+  it('says that it is too late for the season before anything else', () => {
+    const late = { missed: 2027, season: 2028 };
+    const words = bestWords([choice('Bed 4', 'good', true)], late);
+    expect(words).toBe('Too late for 2027, so for 2028. Tap a bed.');
+    expect(fitting(words, '')).toBe(words);
+    expect(handWords('Kale', [choice('Bed 4', 'good', true)], late)).toBe(
+      'Kale in hand. Too late for 2027, so for 2028. Best in Bed 4.',
+    );
+  });
+
   it('says what to do when nothing is in hand', () => {
     expect(idleWords({ waiting: 2, beds: 9 })).toBe('Pick a crop below, or tap a bed.');
     expect(idleWords({ waiting: 0, beds: 9 })).toBe('Tap a bed to plan something for it.');
@@ -53,9 +86,56 @@ describe('the line in the title bar', () => {
         { bed: { id: name } },
         { bed: { id: 'x' } },
       ]) {
-        expect(landedWords(inBed(name), before).short.length).toBeLessThanOrEqual(42);
+        for (const over of [{}, full, waits, cramped, fewer, { newSeason: 2028 }]) {
+          const { short } = landedWords(inBed(name, over), before);
+          expect(short.length).toBeLessThanOrEqual(42);
+          if ('newSeason' in over) expect(short).toContain('for 2028');
+        }
       }
     }
+  });
+});
+
+describe('the line over a bed, before it is let go there', () => {
+  const warning = (title: string, level: Warning['level'] = 'caution'): Warning => ({
+    id: 'one',
+    level,
+    title,
+    detail: '',
+  });
+  const over = (told: Partial<Told>, warnings: Warning[] = [], name = 'Bed 4') =>
+    carriedWords(inBed(name, told), { warnings }, 'possible');
+
+  it('says how good the bed is, and what is wrong with it', () => {
+    expect(over({})).toBe('Bed 4: could work.');
+    expect(over({}, [warning('Trees stand in it')])).toBe('Bed 4: could work. Trees stand in it.');
+    expect(over({}, [warning('Kept for crops that stay')], 'The bed by the shed')).toBe(
+      'Could work. Kept for crops that stay.',
+    );
+  });
+
+  it('says what nobody would expect of the ground there', () => {
+    expect(over(full)).toBe('Bed 4: could work. No room for it.');
+    expect(over(waits)).toBe('Bed 4: could work. Free from mid Jul.');
+    expect(over(fewer)).toBe('Bed 4: could work. Room for 20 of 40.');
+    expect(over(cramped)).toBe('Bed 4: could work. Little room for it.');
+  });
+
+  it('says that before a caution, and after what speaks against the bed', () => {
+    expect(over(waits, [warning('Trees stand in it')])).toMatch(/Free from mid Jul\.$/);
+    const kept = warning('Kept for its trees', 'avoid');
+    expect(over(waits, [kept])).toBe('Bed 4: could work. Kept for its trees.');
+    expect(over(full, [kept])).toBe('Bed 4: could work. No room for it.');
+    const soon: Warning = { id: 'rotation', level: 'avoid', title: 'Too soon', detail: '' };
+    expect(over(waits, [soon])).toBe('Bed 4: could work. Too soon for this bed.');
+  });
+
+  it('names another season than the one that is sketched, whatever else there is to say', () => {
+    expect(over({ newSeason: 2028 })).toBe('Bed 4: could work, for 2028.');
+    expect(over({ ...full, newSeason: 2028 })).toBe('Could work, for 2028. No room for it.');
+    expect(over({ newSeason: 2028 }, [], 'The long bed by the greenhouse')).toBe(
+      'Could work, for 2028.',
+    );
   });
 });
 
@@ -70,6 +150,49 @@ describe('what was done', () => {
       short: 'Leeks planned in The long bed by the shed.',
       full: '80 leeks planned in The long bed by the shed.',
     });
+  });
+
+  it('is said with what nobody would expect of it', () => {
+    const said = (over: Partial<Told>, before = { bed: { id: 'Bed 2' } }) =>
+      landedWords(inBed('Bed 5', over), before);
+    expect(said({ newSeason: 2028 }).short).toBe('80 leeks moved to Bed 5 for 2028.');
+    expect(landedLabel(inBed('Bed 5', { newSeason: 2028 }), undefined)).toBe(
+      '80 leeks planned in Bed 5 for 2028',
+    );
+    expect(said(fewer)).toEqual({
+      short: 'Leeks moved to Bed 5. Room for 20 of 40.',
+      full: '80 leeks moved to Bed 5. Room for 20 of 40.',
+    });
+    expect(said(waits).short).toBe('Leeks moved to Bed 5. Free from mid Jul.');
+    expect(said(full).short).toBe('80 leeks moved to Bed 5. No room for it.');
+  });
+
+  it('is said of a plan that leaves its bed with what is lost and what stays', () => {
+    const sowing = (notes?: string) => aGrown(today, leek, { ...(notes && { notes }) });
+    const bed = { name: 'Bed 5' };
+    const [open, shared, begun] = [
+      { isOpen: true, hasBegun: false },
+      { isOpen: false, hasBegun: false },
+      { isOpen: false, hasBegun: true },
+    ];
+    expect(leftWords(leek, [sowing()], bed, open)).toEqual({
+      label: 'Leeks taken out of Bed 5',
+      short: 'Leeks taken out of Bed 5.',
+      full: 'Leeks taken out of Bed 5.',
+    });
+    expect(leftWords(leek, [sowing()], bed, shared).label).toBe('Leeks dropped from Bed 5');
+    expect(leftWords(leek, [sowing(), sowing()], bed, begun).label).toBe(
+      '2 sowings dropped from Bed 5',
+    );
+    expect(leftWords(leek, [sowing('By the path.')], bed, open)).toMatchObject({
+      label: 'Leeks taken out of Bed 5',
+      short: 'Taken out of Bed 5, without its note.',
+      full: 'Leeks taken out of Bed 5, without its note.',
+    });
+    const long = { name: 'The long bed by the old greenhouse' };
+    expect(leftWords(leek, [sowing('a'), sowing('b')], long, begun).short).toBe(
+      'Dropped, without its notes.',
+    );
   });
 
   it('tells a screen reader every bed that would do', () => {

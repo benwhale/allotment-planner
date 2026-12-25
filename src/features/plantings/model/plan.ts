@@ -35,6 +35,8 @@ export interface WayOut {
    * another planting is for the same crop on the list: what that is wanted for is settled then.
    */
   isOpen: boolean;
+  /** One of its sowings has been made, so that only those to come can leave. */
+  hasBegun: boolean;
 }
 
 /** How a plan, with all of its sowings that are to come, would leave its bed. */
@@ -44,10 +46,10 @@ export function wayOutOf(
   items: readonly GrowItem[],
 ): WayOut {
   const [first] = plan;
-  if (!first) return { wanted: undefined, isOpen: false };
+  if (!first) return { wanted: undefined, isOpen: false, hasBegun: false };
   const item = items.find(({ id }) => id === first.row.growItemId);
   const others = all.filter((g) => !plan.includes(g));
   const isShared = item !== undefined && others.some(({ row }) => row.growItemId === item.id);
   const hasBegun = others.some(({ row }) => isSameSeries(row, first.row));
-  return { wanted: isShared ? undefined : item, isOpen: !isShared && !hasBegun };
+  return { wanted: isShared ? undefined : item, isOpen: !isShared && !hasBegun, hasBegun };
 }

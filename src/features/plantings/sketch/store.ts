@@ -1,9 +1,10 @@
 /** What is going on in the sketch and is not saved: what is in hand, and what is open. */
 import { create } from 'zustand';
 import type { Vec } from '@/domain/geometry';
+import type { ISODate } from '@/domain/types';
 import type { MapTap, MapToolContext } from '@/map/types';
 import type { Flags } from './flags';
-import type { Held } from './hand';
+import type { Held, Landing } from './hand';
 import type { Sign } from './signs';
 import type { Said } from './words';
 
@@ -17,8 +18,8 @@ export interface Carried {
   at: Vec;
   /** Over the strip of crops, which takes a plan out of its bed. */
   isOverStrip: boolean;
-  /** The bed that it would land in. */
-  bedId?: string | undefined;
+  /** How it would stand in the bed that it is over. */
+  landing?: Landing | undefined;
 }
 
 /** What the overlay does with a touch on the map. It has everything that is stored at hand. */
@@ -42,6 +43,8 @@ interface SketchState {
   signs: Readonly<Record<string, Sign>> | null;
   /** The plans that are not in a good place. */
   flags: Flags;
+  /** The day that was on the map before a step, and the one that the step turned it to. */
+  days: Readonly<Record<number, { before: ISODate; after: ISODate }>>;
   hands: Hands | null;
 }
 
@@ -52,6 +55,7 @@ export const atRest: SketchState = {
   said: null,
   signs: null,
   flags: {},
+  days: {},
   hands: null,
 };
 

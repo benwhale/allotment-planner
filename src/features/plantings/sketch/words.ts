@@ -1,8 +1,13 @@
 /** The sketch in words: one short line in the title bar, and the whole story for a screen reader. */
-import type { BedChoice } from '@/domain/grow-list/beds';
+import type { BedChoice, Warning } from '@/domain/grow-list/beds';
+import { formatAbout } from '@/domain/reasons';
+import type { Bed, Crop } from '@/domain/types';
+import { plural } from '@/ui/format';
 import type { Grown } from '../model/grown';
+import type { WayOut } from '../model/plan';
 import type { Proposal } from '../model/propose';
-import { amountWords, cropLabel, doneWords, listOf } from '../model/words';
+import { amountWords, capital, cropLabel, listOf, notesOf } from '../model/words';
+import type { Landing, Late } from './hand';
 import { type Sign, signsFor, signWords } from './signs';
 
 /** What the line under the title has room for on a phone. Longer ones would wrap, and move the map. */
@@ -25,38 +30,101 @@ export const say = (full: string, ...shorter: readonly string[]): Said => ({
   full,
 });
 
-interface Landed {
-  proposal: Pick<Proposal, 'crop' | 'sowings' | 'wish'>;
-  bed: { id: string; name: string };
+// ── A crop that is put down ──────────────────────────────────────────────────
+
+/** As far as it is told. */
+export type Told = Pick<Landing, 'newSeason' | 'fewer'> & {
+  bed: Pick<Bed, 'id' | 'name'>;
+  proposal: Pick<Proposal, 'crop' | 'sowings' | 'space' | 'follows'>;
+};
+/** The plan that it was before, if it was one. */
+type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
+
+const seasonWords = ({ newSeason }: Pick<Told, 'newSeason'>) =>
+  newSeason === undefined ? '' : `for ${newSeason}`;
+
+/** What nobody would expect of its place, before it is let go there and after. */
+function roomWords({ proposal: { space, follows }, fewer }: Told): string | undefined {
+  if (space === 'none') return 'No room for it';
+  if (fewer) return `Room for ${fewer.fit} of ${fewer.of}`;
+  if (follows) return `Free from ${formatAbout(follows.by)}`;
+  return space === 'enough' ? undefined : 'Little room for it';
 }
 
-/** The label of what was done, for the history: '80 leeks moved within Bed 5'. */
-export function landedLabel(
-  { proposal, bed }: Landed,
-  before: { bed: { id: string } | null } | undefined,
+/** Beside a time of the year, too soon by itself would be taken for too early. */
+const placeWords = ({ id, title }: Warning): string =>
+  id === 'rotation' ? 'Too soon for this bed' : title;
+
+/** Over a bed, before the finger lets go: 'Bed 4: better not. Too soon for this bed.' */
+export function carriedWords(
+  landing: Told,
+  { warnings }: Pick<BedChoice, 'warnings'>,
+  sign: Sign,
 ): string {
-  if (before?.bed?.id !== bed.id) return doneWords(proposal, bed, before?.bed ? before : undefined);
-  const amount = amountWords(proposal);
-  return `${amount.charAt(0).toUpperCase()}${amount.slice(1)} moved within ${bed.name}`;
+  const { bed, proposal } = landing;
+  const [words, when] = [signWords[sign], seasonWords(landing)];
+  const [worst] = warnings;
+  const place = worst && placeWords(worst);
+  const isPlaceBad = worst?.level === 'avoid' && proposal.space !== 'none';
+  const why = isPlaceBad ? place : (roomWords(landing) ?? place);
+  const short = when ? `${words}, ${when}` : words;
+  const line = `${bed.name}: ${short.charAt(0).toLowerCase()}${short.slice(1)}`;
+  const reasons = why ? [`${line}. ${why}.`, `${short}. ${why}.`] : [];
+  return fitting(...reasons, `${line}.`, `${short}.`);
+}
+
+function deedOf({ bed }: Told, before: Before): string {
+  if (!before?.bed) return 'planned in';
+  return before.bed.id === bed.id ? 'moved within' : 'moved to';
+}
+
+/** What was done, for the history: '80 leeks moved to Bed 5'. */
+export function landedLabel(landing: Told, before: Before): string {
+  const [amount, when] = [amountWords(landing.proposal), seasonWords(landing)];
+  const label = `${capital(amount)} ${deedOf(landing, before)} ${landing.bed.name}`;
+  return when ? `${label} ${when}` : label;
 }
 
 /** The same once it is done. The name of a crop is short of its number, and the bed's of both. */
-export function landedWords(
-  landed: Landed,
-  before: { bed: { id: string } | null } | undefined,
-): Said {
-  const { proposal, bed } = landed;
-  const label = landedLabel(landed, before);
-  const [, deed = ''] = /(planned in|moved to|moved within) /.exec(label) ?? [];
+export function landedWords(landing: Told, before: Before): Said {
+  const { proposal, bed } = landing;
   const noun = cropLabel(proposal.crop);
-  const act = deed.charAt(0).toUpperCase() + deed.slice(1);
-  return say(
-    `${label}.`,
-    `${noun} ${deed} ${bed.name}.`,
-    `${act} ${bed.name}.`,
-    `${noun} ${deed.split(' ')[0]}.`,
-  );
+  const deed = deedOf(landing, before);
+  const [act] = deed.split(' ');
+  const [when, room] = [seasonWords(landing), roomWords(landing)];
+  const shorter = [
+    `${noun} ${deed} ${bed.name}`,
+    `${capital(deed)} ${bed.name}`,
+    `${noun} ${act}`,
+  ].map((line) => (when ? `${line} ${when}` : line));
+  const lines = [landedLabel(landing, before), ...shorter];
+  const [full = '', ...rest] = [
+    ...(room ? lines.map((line) => `${line}. ${room}.`) : []),
+    ...lines.map((line) => `${line}.`),
+  ];
+  return say(full, ...rest);
 }
+
+/** A plan that has left its bed, for the history and for the title bar. */
+export function leftWords(
+  crop: Crop,
+  plan: readonly Pick<Grown, 'row'>[],
+  bed: Pick<Bed, 'name'>,
+  { isOpen, hasBegun }: Pick<WayOut, 'isOpen' | 'hasBegun'>,
+): Said & { label: string } {
+  // Once the crop has been sown, only the sowings to come go.
+  const what = hasBegun ? plural(plan.length, 'sowing') : cropLabel(crop);
+  const [act, deed] = isOpen ? ['Taken out', 'taken out of'] : ['Dropped', 'dropped from'];
+  const notes = notesOf(plan);
+  const lost = notes === 0 ? '' : `, without its ${notes > 1 ? 'notes' : 'note'}`;
+  const label = `${what} ${deed} ${bed.name}`;
+  return {
+    label,
+    ...say(`${label}${lost}.`, `${capital(deed)} ${bed.name}${lost}.`, `${act}${lost}.`),
+  };
+}
+
+// ── Which beds there are ─────────────────────────────────────────────────────
 
 /** The beds under each sign, in the order that they came. */
 function bySign<T extends Pick<BedChoice, 'bed' | 'suits' | 'isBest'>>(
@@ -72,9 +140,15 @@ function bySign<T extends Pick<BedChoice, 'bed' | 'suits' | 'isBest'>>(
   };
 }
 
+const lateWords = ({ missed, season }: Late) => `Too late for ${missed}, so for ${season}.`;
+
 /** Which beds suit the crop in hand, best first: 'Best in Bed 4 or Bed 6. Tap a bed.' */
-export function bestWords(choices: readonly Pick<BedChoice, 'bed' | 'suits' | 'isBest'>[]): string {
+export function bestWords(
+  choices: readonly Pick<BedChoice, 'bed' | 'suits' | 'isBest'>[],
+  late?: Late | null,
+): string {
   if (choices.length === 0) return NO_BEDS;
+  if (late) return `${lateWords(late)} Tap a bed.`;
   const { best, good, possible } = bySign(choices);
   const names = (some: readonly Pick<BedChoice, 'bed'>[]) =>
     some.map(({ bed }) => bed.name).join(' or ');
@@ -97,20 +171,6 @@ export function bestWords(choices: readonly Pick<BedChoice, 'bed' | 'suits' | 'i
   return 'No bed suits it well. Tap any bed.';
 }
 
-/** Over a bed, before the finger lets go: 'Bed 4: better not. Too soon.' */
-export function carriedWords(
-  { bed, warnings }: Pick<BedChoice, 'bed' | 'warnings'>,
-  sign: Sign,
-): string {
-  const words = signWords[sign];
-  const [worst] = warnings;
-  return fitting(
-    ...(worst ? [`${bed.name}: ${words.toLowerCase()}. ${worst.title}.`] : []),
-    `${bed.name}: ${words.toLowerCase()}.`,
-    `${words}.`,
-  );
-}
-
 /** What to do with a crop that was picked on the plot. */
 export const pickedWords = ({ status }: Pick<Grown, 'status'>): string =>
   status === 'planned'
@@ -124,9 +184,10 @@ export const idleWords = ({ waiting, beds }: { waiting: number; beds: number }):
 };
 
 /** For a screen reader, when a crop is taken in hand: which beds there are for it. */
-export function handWords(name: string, choices: readonly BedChoice[]): string {
+export function handWords(name: string, choices: readonly BedChoice[], late?: Late | null): string {
+  const when = late ? ` ${lateWords(late)}` : '';
   const named = (words: string, some: readonly BedChoice[]) =>
     some.length > 0 ? ` ${words} ${listOf(some.map(({ bed }) => bed.name))}.` : '';
   const { best, good, possible } = bySign(choices);
-  return `${name} in hand.${named('Best in', best)}${named('Good in', good)}${named('Could work in', possible)}`;
+  return `${name} in hand.${when}${named('Best in', best)}${named('Good in', good)}${named('Could work in', possible)}`;
 }

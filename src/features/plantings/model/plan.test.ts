@@ -35,22 +35,26 @@ describe('what is planned together', () => {
 describe('the way out of a bed', () => {
   it('leads back to the crop on the list, or to a new entry', () => {
     const plan = sowings(0, item.id);
-    expect(wayOutOf(plan, plan, [item])).toEqual({ wanted: item, isOpen: true });
+    expect(wayOutOf(plan, plan, [item])).toEqual({ wanted: item, isOpen: true, hasBegun: false });
     const unlisted = sowings();
-    expect(wayOutOf(unlisted, unlisted, [item])).toEqual({ wanted: undefined, isOpen: true });
+    expect(wayOutOf(unlisted, unlisted, [item])).toMatchObject({ wanted: undefined, isOpen: true });
     expect(wayOutOf([], [], [item]).isOpen).toBe(false);
   });
 
   it('is closed once the crop has been started', () => {
     const all = sowings(1);
-    expect(wayOutOf(all.slice(1), all, [])).toEqual({ wanted: undefined, isOpen: false });
+    expect(wayOutOf(all.slice(1), all, [])).toEqual({
+      wanted: undefined,
+      isOpen: false,
+      hasBegun: true,
+    });
   });
 
   it('is closed while another planting is for the same crop on the list', () => {
     const plan = sowings(0, item.id);
     const elsewhere = aGrown(today, lettuce, { id: 'elsewhere', growItemId: item.id });
     const out = wayOutOf(plan, [...plan, elsewhere], [item]);
-    expect(out).toEqual({ wanted: undefined, isOpen: false });
+    expect(out).toEqual({ wanted: undefined, isOpen: false, hasBegun: false });
   });
 });
 

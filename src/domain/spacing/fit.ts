@@ -138,6 +138,12 @@ export function fitPlants(
 
 const ORIGIN: Vec = { x: 0, y: 0 };
 
+/** Sweetcorn is pollinated by the wind, so it goes in a block. Green manures are scattered. */
+export function usualLayout({ category, glyph }: Pick<Crop, 'category' | 'glyph'>): Layout {
+  if (category === 'green-manure') return 'broadcast';
+  return glyph === 'sweetcorn' ? 'block' : 'rows';
+}
+
 /** The way the longer side of a region runs, from 0 up to 180. */
 export function longSideDeg(region: Shape): number {
   const deg = rotationOf(region);

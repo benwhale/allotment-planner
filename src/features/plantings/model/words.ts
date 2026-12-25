@@ -27,7 +27,7 @@ import { type StandingTree, treeNoun } from './trees';
 
 export { monthName };
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** 'leeks', 'leeks and lettuce', 'leeks, peas and lettuce'. */
 export function listOf(words: readonly string[]): string {
@@ -304,3 +304,13 @@ export function fitWords(fit: Fit, unit: LengthUnit): string {
 
 /** 'Leeks' at the start of a label. */
 export const cropLabel = (crop: Parameters<typeof cropNoun>[0]): string => capital(cropNoun(crop));
+
+/** How many of these plantings have a note. The grow list has no place for one. */
+export const notesOf = (plantings: readonly Pick<Grown, 'row'>[]): number =>
+  plantings.filter(({ row }) => row.notes).length;
+
+/** What is lost with a plan that leaves its bed, or undefined when that is nothing. */
+export function lostWords(plan: readonly Pick<Grown, 'row'>[]): string | undefined {
+  const notes = notesOf(plan);
+  return notes === 0 ? undefined : `${notes > 1 ? 'Its notes are' : 'Its note is'} not kept.`;
+}

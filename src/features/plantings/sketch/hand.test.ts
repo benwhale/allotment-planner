@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { garlic, leek, lettuce } from '@/domain/schedule/test-crops';
-import type { Bed, GrowItem } from '@/domain/types';
+import { builtInCatalogue } from '@/data/crops';
+import type { BedChoice, PlotRecords } from '@/domain/grow-list/beds';
+import { garlic, kale, leek, lettuce } from '@/domain/schedule/test-crops';
+import { isForBeds } from '@/domain/spacing';
+import type { Bed, Crop, GrowItem } from '@/domain/types';
 import type { Grown } from '../model/grown';
 import { aBed, aGrown, growing } from '../model/test-grown';
-import { type Held, handFrom, landIn, type Sketched } from './hand';
+import {
+  bedsForHand,
+  type Hand,
+  type Held,
+  handFrom,
+  type Landing,
+  landIn,
+  lateFor,
+  type Sketched,
+} from './hand';
 
 const today = '2026-12-24';
 const bed = { ...aBed, name: 'Bed 1', plotId: 'plot' } as Bed;
@@ -71,7 +83,7 @@ describe('where it lands', () => {
     const hand = handFrom({ kind: 'item', id: 'leeks' }, now);
     if (!hand) throw new Error('nothing in hand');
     const regionAt = (x: number) =>
-      landIn(hand.subject, bed, { x, y: 120 }, now).proposal.sowings[0]?.region;
+      landIn(hand.subject, bed, { x, y: 120 }, now, 2027).proposal.sowings[0]?.region;
     const [left, right] = [regionAt(50), regionAt(330)];
     expect(left).toMatchObject({ x: 0 });
     expect(right).toMatchObject({ type: 'rect' });
@@ -83,7 +95,7 @@ describe('where it lands', () => {
     const now = sketched({ all: [planned] });
     const hand = handFrom(plan, now);
     if (!hand) throw new Error('nothing in hand');
-    const there = landIn(hand.subject, bed, { x: 330, y: 120 }, now);
+    const there = landIn(hand.subject, bed, { x: 330, y: 120 }, now, 2027);
     expect(there.isSame).toBe(false);
     expect(there.instead).toEqual([planned]);
     const [sowing] = there.proposal.sowings;
@@ -95,8 +107,8 @@ describe('where it lands', () => {
     const now = sketched({ all: [leeks()] });
     const hand = handFrom(plan, now);
     if (!hand) throw new Error('nothing in hand');
-    expect(landIn(hand.subject, bed, { x: 330, y: 120 }, now).isSame).toBe(true);
-    expect(landIn(hand.subject, other, { x: 330, y: 120 }, now).isSame).toBe(false);
+    expect(landIn(hand.subject, bed, { x: 330, y: 120 }, now, 2027).isSame).toBe(true);
+    expect(landIn(hand.subject, other, { x: 330, y: 120 }, now, 2027).isSame).toBe(false);
   });
 
   it('is beside what is there at that time', () => {
@@ -108,8 +120,192 @@ describe('where it lands', () => {
     });
     const hand = handFrom({ kind: 'item', id: 'leeks' }, now);
     if (!hand) throw new Error('nothing in hand');
-    const { proposal } = landIn(hand.subject, bed, { x: 60, y: 120 }, now);
+    const { proposal } = landIn(hand.subject, bed, { x: 60, y: 120 }, now, 2027);
     const region = proposal.sowings[0]?.region;
     expect(region?.type === 'rect' && region.x).toBeGreaterThanOrEqual(150);
+  });
+});
+
+// ── The sign on a bed, and what happens there ────────────────────────────────
+
+const library = (day: string) => growing(day, { catalogue: builtInCatalogue });
+const known = (id: string) => builtInCatalogue.crop(id) as Crop;
+
+/** Everything that the ranking of the beds goes by. */
+const recordsOf = ({ all, beds, growing: { catalogue } }: Sketched): PlotRecords => ({
+  plot: { northBearingDeg: 0 },
+  trees: [],
+  areas: [],
+  structures: [],
+  beds,
+  plantings: all.map(({ row }) => row),
+  harvests: [],
+  amendments: [],
+  problemLogs: [],
+  crop: catalogue.crop,
+  variety: catalogue.variety,
+});
+
+/** A crop on the grow list for 2027, which is sketched, in hand. */
+function inHand(crop: Crop, now: Sketched, over: Partial<GrowItem> = {}): Hand {
+  const items = [{ ...item, id: 'wanted', cropId: crop.id, ...over }];
+  const hand = handFrom({ kind: 'item', id: 'wanted' }, { ...now, items });
+  if (!hand) throw new Error(`${crop.id} is not in hand`);
+  return hand;
+}
+
+const choiceOf = (hand: Hand, now: Sketched, id = bed.id) =>
+  bedsForHand(hand, recordsOf(now), now.growing).find((c) => c.bed.id === id) as BedChoice;
+
+/** The same plot once what was in hand is stored. */
+function put({ proposal: { crop, wish, sowings } }: Landing, now: Sketched, day: string): Sketched {
+  const rows = sowings.map(({ plan, pinned, region, seasonYear, fit }, i) =>
+    aGrown(
+      day,
+      crop,
+      {
+        id: `${now.all.length + i}`,
+        methodId: wish.method.id,
+        layout: wish.layout,
+        plan,
+        pinned,
+        region,
+        seasonYear,
+        plantCount: fit.count,
+      },
+      { catalogue: builtInCatalogue },
+    ),
+  );
+  return { ...now, all: [...now.all, ...rows] };
+}
+
+/** What the sign on a bed promises about its ground, and what a crop has there once it is in. */
+function promised({ room }: Pick<BedChoice, 'room'>): string {
+  if (room === 'full') return 'no room';
+  return room === 'little' ? 'little room' : room === 'later' ? 'later' : 'room';
+}
+function found({ proposal: { space, follows } }: Landing): string {
+  if (space === 'none') return 'no room';
+  return space !== 'enough' ? 'little room' : follows ? 'later' : 'room';
+}
+
+describe('a crop does what the sign on the bed says', () => {
+  /** One after the other into the same bed, as somebody does who fills it. */
+  const FILLING = ['leek', 'garlic', 'carrot', 'beetroot', 'lettuce-loose-leaf', 'kale'];
+  const crops = builtInCatalogue.crops.filter(isForBeds);
+
+  it.each(['2026-12-23', '2027-04-20', '2027-07-24'])(
+    'for every crop, in a bed that is half full and in one that is full, on %s',
+    (day) => {
+      let now = sketched({ growing: library(day), beds: [bed] });
+      const differ: string[] = [];
+      const strays: string[] = [];
+      for (const [n, next] of [...FILLING, undefined].entries()) {
+        for (const crop of n === 3 || n === 6 ? crops : []) {
+          const hand = inHand(crop, now);
+          const landing = landIn(hand.subject, bed, null, now, 2027);
+          const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
+          if (sign !== truth) differ.push(`${crop.id} after ${n}: ${sign}, but ${truth}`);
+          // Out of the season that is sketched only when it is too late for that, which is said.
+          const late = lateFor(hand, 2027, now.growing)?.season;
+          if (landing.newSeason !== late) {
+            strays.push(`${crop.id} after ${n}: ${landing.newSeason}, not ${late ?? 2027}`);
+          }
+        }
+        if (!next) break;
+        const { subject } = inHand(known(next), now);
+        now = put(landIn(subject, bed, null, now, 2027), now, day);
+      }
+      expect(differ).toEqual([]);
+      expect(strays).toEqual([]);
+    },
+  );
+
+  it('and stays in its season, although the bed would have more room for it a year later', () => {
+    const day = '2026-12-23';
+    let now = sketched({ growing: library(day), beds: [bed] });
+    const signs: string[] = [];
+    for (const id of ['leek', 'garlic', 'carrot', 'beetroot']) {
+      const hand = inHand(known(id), now);
+      const choice = choiceOf(hand, now);
+      const landing = landIn(hand.subject, bed, null, now, 2027);
+      signs.push(`${id}: ${choice.suits}, ${promised(choice)}`);
+      expect(landing.newSeason).toBeUndefined();
+      expect(landing.proposal.sowings[0]?.seasonYear).toBe(2027);
+      now = put(landing, now, day);
+    }
+    expect(signs).toEqual([
+      'leek: good, room',
+      'garlic: good, room',
+      'carrot: good, room',
+      'beetroot: possible, little room',
+    ]);
+  });
+
+  it('goes to the next season when it is too late, and that is known before it is put down', () => {
+    const now = sketched({ growing: library('2027-07-24'), beds: [bed] });
+    const hand = inHand(known('broad-bean'), now);
+    expect(lateFor(hand, 2027, now.growing)).toEqual({ missed: 2027, season: 2028 });
+    expect(landIn(hand.subject, bed, null, now, 2027).newSeason).toBe(2028);
+    // A plan is for its own season, whichever one is on the screen.
+    const plans = sketched({ all: [leeks({ seasonYear: 2028 })] });
+    const planned = handFrom(plan, plans) as Hand;
+    const { season } = lateFor(planned, 2027, plans.growing) ?? {};
+    expect(landIn(planned.subject, other, null, plans, 2027).newSeason).toBe(season);
+  });
+});
+
+describe('a plan that is moved', () => {
+  const half = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+
+  it('does not stand in its own way', () => {
+    const now = sketched({ all: [leeks()] });
+    const hand = handFrom(plan, now) as Hand;
+    expect(choiceOf(hand, now)).toMatchObject({ room: 'free', suits: 'good' });
+    expect(choiceOf(hand, now, 'other')).toMatchObject({ room: 'free', suits: 'good' });
+    // It is in the way of any other crop.
+    const curly = handFrom({ kind: 'crop', id: 'kale' }, now) as Hand;
+    expect(choiceOf(curly, now).roomWords).toMatch(/leeks/);
+    expect(choiceOf(curly, now).room).not.toBe('free');
+  });
+
+  it('asks for room for all of its plants, and says how many there is room for', () => {
+    const stays = { bedId: 'other', plan: {}, actual: { plantOut: '2026-10-20' } };
+    const now = sketched({
+      all: [leeks({ plantCount: 80 }), aGrown(today, garlic, { ...stays, id: 'g', region: half })],
+    });
+    const hand = handFrom(plan, now) as Hand;
+    const choice = choiceOf(hand, now, 'other');
+    expect(choice).toMatchObject({ room: 'little', suits: 'possible' });
+    const { fewer, proposal } = landIn(hand.subject, other, null, now, 2027);
+    expect(fewer).toEqual({ fit: proposal.sowings[0]?.fit.count, of: 80 });
+    expect(choice.roomWords).toBe(`Room for ${fewer?.fit} of the 80, beside the garlic.`);
+    expect(landIn(hand.subject, bed, null, now, 2027).fewer).toBeUndefined();
+  });
+});
+
+describe('a finger on a piece of ground that is free', () => {
+  /** Kale until the winter in most of the bed, with 40 cm left at the end. */
+  const most = { type: 'rect', x: 0, y: 0, w: 260, h: 120 } as const;
+
+  it('means that piece, however small it is', () => {
+    const early = aGrown(today, garlic, {
+      id: 'garlic',
+      plan: {},
+      actual: { plantOut: '2026-10-20' },
+      region: most,
+    });
+    const now = sketched({ all: [early] });
+    const { subject } = inHand(kale, now);
+    const there = landIn(subject, bed, { x: 325, y: 120 }, now, 2027);
+    expect(there.proposal).toMatchObject({ space: 'little', follows: null });
+    const [sowing] = there.proposal.sowings;
+    expect(sowing?.region?.type === 'rect' && sowing.region.x).toBeGreaterThanOrEqual(260);
+    // Anywhere else it waits for the garlic, as when nobody points at anything.
+    for (const at of [null, { x: 100, y: 120 }]) {
+      const { proposal } = landIn(subject, bed, at, now, 2027);
+      expect(proposal.space).toBe('enough');
+      expect(proposal.follows?.neighbours).toMatchObject([{ id: 'garlic' }]);
+    }
   });
 });

@@ -4,6 +4,7 @@ import { firstStage, nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
 import { type BedChoice, bedsFor, isSameSeries, type PlotRecords, wantedBy } from './beds';
+import type { Quantity } from './slot';
 
 const frost = referenceFrost(2027);
 const today = '2027-02-20';
@@ -64,7 +65,7 @@ const manured = (bedId: string, date: string): Amendment => ({
 const choices = (
   cropId: string,
   r: PlotRecords,
-  asked: Partial<Pick<GrowItem, 'start' | 'methodId'>> = {},
+  asked: Partial<Pick<GrowItem, 'start' | 'methodId'> & Quantity> = {},
 ) =>
   bedsFor({ crop: crop(cropId), variety: undefined, seasonYear: 2027, ...asked }, r, frost, today);
 const names = (found: BedChoice[], suits: BedChoice['suits']) =>
@@ -94,7 +95,11 @@ describe('a plan that goes to another bed', () => {
       methodId: method.id,
       seasonYear: 2027,
       varietyId: 'musselburgh',
+      layout: 'rows',
     });
+    const counted = { ...row, plantCount: 20 };
+    expect(wantedBy(counted, crop('leek'))).toMatchObject({ plants: 20 });
+    expect(wantedBy(counted, crop('leek'), 3)).toMatchObject({ plants: 60 });
   });
 
   it('takes its repeat sowings along, and nothing else', () => {
@@ -207,6 +212,26 @@ describe('the beds for a crop', () => {
       room: 'part',
       roomWords: 'Part of it is free, beside the garlic.',
     });
+  });
+
+  it('say how much room there is when that is not enough', () => {
+    const most = planting('garlic', 'bed-1', 2027, {
+      plan: {},
+      actual: {},
+      region: { type: 'rect', x: 0, y: 0, w: 240, h: 120 },
+    });
+    const r = records([bed('Bed 1')], [most]);
+    expect(choices('beetroot', r)[0]).toMatchObject({
+      suits: 'possible',
+      room: 'little',
+      roomWords: 'Only a little of it is free, beside the garlic.',
+    });
+    expect(choices('pumpkin', r)[0]?.roomWords).toMatch(/^Hardly room for one plant, beside/);
+    // A few leeks have room enough, and a lot of them do not.
+    expect(choices('leek', r, { plants: 10 })[0]).toMatchObject({ suits: 'good', room: 'part' });
+    const many = choices('leek', r, { plants: 60 })[0];
+    expect(many).toMatchObject({ suits: 'possible', room: 'little' });
+    expect(many?.roomWords).toMatch(/^Room for \d\d of the 60, beside the garlic\.$/);
   });
 
   it('come first when they were manured for a hungry crop', () => {

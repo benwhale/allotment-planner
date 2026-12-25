@@ -55,7 +55,7 @@ test('Back returns to the same kind of crop and the same place in the list', asy
 
   await parsnip.click();
   await expect(heading(page, 'Parsnip')).toBeVisible();
-  expect(await place()).toBe(0);
+  await expect.poll(place).toBe(0);
   await page.goBack();
   await expect(page.getByRole('radio', { name: 'Vegetables' })).toBeChecked();
   await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThan(40);

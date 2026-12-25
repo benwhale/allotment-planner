@@ -10,7 +10,7 @@ import { useMapStore } from '@/map';
 import type { Scene } from '@/map/types';
 import { type Now, useNow, useSeason } from '../data';
 import { createFlags } from '../flags';
-import { bedsForHand, handFrom } from '../hand';
+import { bedsForHand, handFrom, lateFor } from '../hand';
 import { SKETCH } from '../layer';
 import { dayOf } from '../season';
 import { type Sign, signsFor } from '../signs';
@@ -57,6 +57,7 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
   );
   const hand = useMemo(() => held && handFrom(held, now), [held, now]);
   const choices = useMemo(() => hand && bedsForHand(hand, now.records, now.growing), [hand, now]);
+  const late = useMemo(() => hand && lateFor(hand, season, now.growing), [hand, season, now]);
   const list = useSeason(now, season);
   const hands = useHands(now, { season, scene, strip });
   useFirstInHand();
@@ -73,6 +74,7 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
     if (!result.ok) return;
     const done = way === 'undo' ? 'Undone' : 'Done again';
     useSketch.setState({ open: null, said: say(`${done}: ${result.label}.`, `${done}.`) });
+    showDayOf(result.historyId, way);
   };
   useUndoKeys({ undo: () => void step('undo'), redo: () => void step('redo') });
   useBackFirst(hand !== null, () => hands.letGo());
@@ -80,13 +82,13 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
 
   const waiting = list.homeless.length + list.wishes.length;
   const picked = open?.what === 'plan' ? now.all.find(({ row }) => row.id === open.id) : undefined;
-  const over = useSketch((s) => s.carried?.bedId);
-  const under = choices?.find(({ bed }) => bed.id === over);
+  const landing = useSketch((s) => s.carried?.landing);
+  const under = landing && choices?.find(({ bed }) => bed.id === landing.bed.id);
   const detail =
-    (under && carriedWords(under, signs?.[under.bed.id] ?? under.suits)) ??
+    (under && carriedWords(landing, under, signs?.[under.bed.id] ?? under.suits)) ??
     said?.short ??
     (picked && pickedWords(picked)) ??
-    (choices ? bestWords(choices) : idleWords({ waiting, beds: now.beds.length }));
+    (choices ? bestWords(choices, late) : idleWords({ waiting, beds: now.beds.length }));
   const leave = useLeave();
 
   return (
@@ -114,7 +116,7 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
         <ModeButton variant="primary" icon={Check} label="Done" onClick={leave} />
       </Mode>
       <span role="status" className="sr-only">
-        {said?.full ?? (hand && choices ? handWords(hand.name, choices) : '')}
+        {said?.full ?? (hand && choices ? handWords(hand.name, choices, late) : '')}
       </span>
       <SeasonStrip season={season} signs={signs} />
       <CropStrip
@@ -140,16 +142,28 @@ function useSeasonOnMap(season: number): void {
   }, [season]);
 }
 
+/**
+ * A step can have turned the map to another day, so taking it back turns it back, unless somebody
+ * has gone to look at another part of the season since.
+ */
+function showDayOf(step: number, way: 'undo' | 'redo'): void {
+  const days = useSketch.getState().days[step];
+  const { date, setDate } = useMapStore.getState();
+  if (!days) return;
+  if (way === 'redo') setDate(days.after);
+  else if (date === days.after) setDate(days.before);
+}
+
 /** Tells the map how well each bed suits what is in hand. */
 function useSignsOnMap(signs: Readonly<Record<string, Sign>> | null): void {
   useLayoutEffect(() => useSketch.setState({ signs }), [signs]);
 }
 
-/** Marks the plans that are not in a good place. That can wait until the step itself is drawn. */
+/** Marks the plans that are not in a good place. That can wait until all the rest is drawn. */
 function useFlagsOnMap(now: Now): void {
-  const settled = useDeferredValue(now);
+  const settled = useDeferredValue(now, null);
   const [flagsOn] = useState(createFlags);
-  const flags = useMemo(() => flagsOn(settled), [flagsOn, settled]);
+  const flags = useMemo(() => (settled ? flagsOn(settled) : {}), [flagsOn, settled]);
   useLayoutEffect(() => useSketch.setState({ flags }), [flags]);
 }
 

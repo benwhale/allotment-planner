@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bed, Shape } from '@/domain/types';
 import type { LabelNode, PlantLook, Scene } from '@/map/types';
+import type { Grown } from '../model/grown';
 import { aBed } from '../model/test-grown';
 import { marksOn, tileAt } from './tiles';
 
@@ -30,8 +31,10 @@ const third = (n: number): Shape => ({ type: 'rect', x: n * 100, y: 0, w: 100, h
 const scene = (plants: PlantLook[], beds = [bed]) =>
   ({ layout: { beds }, plants, nodes: beds.map(plate) }) as unknown as Scene;
 const view = { zoom: 1, turn: 0, hasSigns: false } as const;
-const alone = (...ids: string[]) => ids.map((id) => ({ id }));
-const lettuces = ['a', 'b'].map((id) => ({ id, successionGroupId: 'group' }));
+const planting = (id: string, status: Grown['status'] = 'planned', successionGroupId?: string) =>
+  ({ row: { id, successionGroupId }, status }) as Pick<Grown, 'row' | 'status'>;
+const alone = (...ids: string[]) => ids.map((id) => planting(id));
+const lettuces = ['a', 'b'].map((id) => planting(id, 'planned', 'group'));
 
 describe('the tiles on the plot', () => {
   it('are one for each crop, in its own bed', () => {
@@ -52,6 +55,18 @@ describe('the tiles on the plot', () => {
     // One of them has all of the bed, so that is where they are.
     const [whole] = marksOn(scene([look('a', third(0)), look('b')]), lettuces, view);
     expect(whole?.tiles[0]).toMatchObject({ id: 'a', x: 190 });
+  });
+
+  it('are two once some of the sowings have been made, because only the others can be moved', () => {
+    const plants = [0, 1, 2].map((n) => look(`sowing-${n}`, third(n)));
+    const sowings = plants.map(({ plantingId: id }, i) =>
+      planting(id, i === 0 ? 'sown' : 'planned', 'group'),
+    );
+    const [marks] = marksOn(scene(plants), sowings, view);
+    expect(marks?.tiles).toEqual([
+      { id: 'sowing-0', x: 90, y: 120 },
+      { id: 'sowing-1', x: 240, y: 120 },
+    ]);
   });
 
   it('are none for what is only shown to see where it would go', () => {

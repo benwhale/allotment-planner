@@ -23,11 +23,11 @@ export function listedAs(
   { crop, variety }: Pick<Grown, 'crop' | 'variety'>,
   { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Own {
-  const { start, methodId, amount, succession } = item;
+  const { start, methodId, seasonYear, amount, succession } = item;
   const next = outlookFor({ crop, variety }, item, frost, today);
   return {
     // Not a time that has gone by. The best time can be in a season that is still far off.
-    ...(start && !next.isPast ? { start } : { notBefore: next.start.from }),
+    ...(start && !next.isPast ? { start } : { season: seasonYear }),
     ...(methodId && { method: methodOf(crop, methodId) }),
     amount: { share: shareOfBed(crop, amount) },
     ...(succession && { repeat: usualRepeat(crop) }),
@@ -217,7 +217,6 @@ export function plannedAs(
   plantings: readonly Pick<Grown, 'row' | 'crop' | 'variety' | 'expectation'>[],
   to: Pick<Bed, 'id'>,
   from: Pick<Bed, 'shape'> | undefined,
-  { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Own {
   const [first] = plantings;
   if (!first) return {};
@@ -230,10 +229,9 @@ export function plannedAs(
   const everyDays = daysApart(dates, method) ?? usualRepeat(crop).everyDays;
   const spacing = spacingOf(withVariety(crop, variety), first.row);
   const usual = from && fitPlants(region ?? localBedShape(from.shape), spacing, layout);
-  // The best time for it is one in the season that it was planned for, if there still is any.
-  const best = outlookFor(first, { seasonYear: seasonFor(crop, first.row) }, frost, today);
   return {
-    notBefore: best.start.from,
+    // The best time for it is one in the season that it was planned for, if there still is any.
+    season: seasonFor(crop, first.row),
     method,
     layout,
     isTurned:

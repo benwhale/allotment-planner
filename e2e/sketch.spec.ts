@@ -118,26 +118,37 @@ test('a plan is dragged from bed to bed, and back to the crops without one', asy
   await drag(
     page,
     await middleOf(waiting(page).filter({ hasText: 'Garlic' })),
-    await tileIn(page, 'Bed 5'),
+    await tileIn(page, 'Bed 8'),
   );
-  // Before it is let go, the plot shows where it would be, and the title how good that is.
-  await says(page, 'Bed 5: good.');
+  // Before it is let go, the plot shows where it would be, and the title how good that is. There
+  // are leeks in Bed 8, which are of the same family.
+  await says(page, 'Bed 8: better not. Too soon for this bed.');
   await expect(page.getByTestId('carried')).toBeVisible();
+  const { x, y } = await tileIn(page, 'Bed 5');
+  await page.mouse.move(x, y, { steps: 4 });
+  await says(page, 'Bed 5: good.');
   await page.mouse.up();
   await expect(page.getByTestId('carried')).toHaveCount(0);
   await says(page, /^40 garlic plants planned in Bed 5\.$/);
   await expect(waiting(page)).toHaveText(['Leek']);
 
+  // A plan keeps its day, and the leeks are still there then.
   await drag(page, await tileIn(page, 'Bed 5'), await tileIn(page, 'Bed 8'));
-  await says(page, 'Bed 8: better not. Too soon.');
+  await says(page, 'Bed 8: better not. No room for it.');
   await page.mouse.up();
-  await says(page, '40 garlic plants moved to Bed 8.');
+  await says(page, 'Garlic moved to Bed 8. No room for it.');
   await expect(bed(page, 'Bed 5')).not.toHaveAccessibleName(/Garlic/);
 
-  // Beside the beds it is left where it was.
-  await drag(page, await tileIn(page, 'Bed 8'), { x: 380, y: 420 });
-  await page.mouse.up();
-  await expect(bed(page, 'Bed 8')).toHaveAccessibleName(/Garlic/);
+  // Beside the beds it is left where it was, and so it is over the title.
+  for (const nowhere of [
+    { x: 380, y: 420 },
+    { x: 200, y: 20 },
+  ]) {
+    await drag(page, await tileIn(page, 'Bed 8'), nowhere);
+    await page.mouse.up();
+    await expect(page.getByTestId('carried')).toHaveCount(0);
+    await expect(bed(page, 'Bed 8')).toHaveAccessibleName(/Garlic/);
+  }
 
   const strip = page.getByRole('region', { name: 'Crops without a bed' });
   await drag(page, await tileIn(page, 'Bed 8'), await middleOf(strip));
@@ -151,7 +162,8 @@ test('a tap on a crop says how it does there, and changes it', async ({ page }) 
   await sketch(page, 'Garlic');
   await waiting(page).tap();
   await tap(page, await tileIn(page, 'Bed 8'));
-  await says(page, '40 garlic plants planned in Bed 8.');
+  // The leeks that are there now have to go first.
+  await says(page, 'Planned in Bed 8. Free from mid Mar.');
   await openCrop(page, 'Bed 8');
   await expect(sheet(page).getByRole('heading', { name: 'Garlic' })).toBeVisible();
   // The onion family was there this year, which the sign on the tile stands for.
@@ -204,6 +216,57 @@ test('a bare bed is given a crop, and the list a few more', async ({ page }) => 
   await expect(add('Aubergine')).toHaveAttribute('aria-pressed', 'false');
   await sheet(page).getByLabel('Close').click();
   await expect(waiting(page)).toHaveText(['Basil']);
+});
+
+test('a crop stays in the season that is sketched, however full the bed is', async ({ page }) => {
+  const crops = ['Leek', 'Garlic', 'Carrot', 'Beetroot'];
+  await sketch(page, ...crops);
+  const summer = page.getByRole('radio', { name: 'Summer', exact: true });
+  for (const [crop, words] of [
+    ['Leek', '40 leeks planned in Bed 5.'],
+    ['Garlic', '20 garlic plants planned in Bed 5.'],
+    ['Carrot', '15 carrots planned in Bed 5.'],
+    // What is left is too little, and next year there would be a whole bed.
+    ['Beetroot', 'Planned in Bed 5. Little room for it.'],
+  ] as const) {
+    await waiting(page).filter({ hasText: crop }).tap();
+    await expect(bed(page, 'Bed 5')).toHaveAccessibleName(
+      crop === 'Beetroot' ? /, could work$/ : /, good$/,
+    );
+    await bed(page, 'Bed 5').press('Enter');
+    await says(page, words);
+    await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
+    await expect(summer).toBeChecked();
+  }
+  await expect(page.getByText('Everything on your list for 2027 has a bed.')).toBeVisible();
+});
+
+test('it says so when a crop is too late for the season, and Undo brings that back', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime('2027-07-24T10:00:00');
+  await page.goto('./#/plot?tool=sketch');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await mapAtRest(page);
+  await press(page, 'Crops');
+  await sheet(page).getByRole('searchbox').fill('broad bean');
+  await sheet(page)
+    .getByRole('button', { name: 'Broad bean on your list for 2027', exact: true })
+    .click();
+  await sheet(page).getByLabel('Close').click();
+  await waiting(page).tap();
+  await says(page, 'Too late for 2027, so for 2028. Tap a bed.');
+  const summer = page.getByRole('radio', { name: 'Summer', exact: true });
+  await tap(page, await tileIn(page, 'Bed 5'));
+  await says(page, /planned in Bed 5 for 2028\.$/);
+  // The plot turns to a day on which they are there, which is not one of the summer of 2027.
+  await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/Broad bean/);
+  await expect(summer).not.toBeChecked();
+  await press(page, 'Undo');
+  await expect(waiting(page)).toHaveText(['Broad bean']);
+  await expect(summer).toBeChecked();
+  await press(page, 'Redo');
+  await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/Broad bean/);
 });
 
 test('the seasons show what is in the ground when', async ({ page }) => {
