@@ -1,11 +1,10 @@
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
 import {
   type BedChoice,
   bedsFor,
   isSameSeries,
-  type Suits,
   type Wanted,
   wantedBy,
 } from '@/domain/grow-list/beds';
@@ -13,14 +12,13 @@ import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
 import type { Crop, GrowItem, Planting, Variety } from '@/domain/types';
 import { usePlotRecords } from '@/services/plan';
-import { BedReasons } from '@/ui/BedReasons';
+import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
-import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
-import { More } from '@/ui/More';
+import { SketchIcon } from '@/ui/icons';
 import type { Library } from '../data';
-import { pathToPlant } from '../paths';
+import { pathToPlant, pathToSketch } from '../paths';
 
 /**
  * Which bed a crop goes in, at the time that the grow list says or else at the best one. The beds
@@ -80,14 +78,14 @@ export function BedChooser({
       }),
       { replace: true },
     );
-  const rows = (suits: Suits) =>
-    beds
-      ?.filter((choice) => choice.suits === suits)
-      .map((choice) => (
-        <BedRow key={choice.bed.id} choice={choice} onSelect={() => plantIn(choice)} />
-      )) ?? [];
-  const [good, possible, poor] = [rows('good'), rows('possible'), rows('poor')];
-  const isAnyGood = good.length + possible.length > 0;
+  const chooseOnPlot = () => {
+    const first = moving
+      ? { plan: moving.id }
+      : item
+        ? { item: item.id }
+        : { crop: crop.id, variety: variety?.id };
+    navigate(pathToSketch(wanted.seasonYear, first), { replace: true });
+  };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
   return (
@@ -114,35 +112,12 @@ export function BedChooser({
           <p>
             {outlook.words}. {groundWords(crop, outlook, today)}
           </p>
-          <Group title="Good places">{good}</Group>
-          <Group title="Could work">{possible}</Group>
-          {isAnyGood && poor.length > 0 ? (
-            <More label={`Show ${poor.length} that are better left`}>
-              <Group title="Better not">{poor}</Group>
-            </More>
-          ) : (
-            <Group title="Better not">{poor}</Group>
-          )}
+          <Button block variant="secondary" icon={SketchIcon} onClick={chooseOnPlot}>
+            Choose on the plot
+          </Button>
+          <BedChoices choices={beds} onPick={plantIn} />
         </div>
       )}
     </Dialog>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode[] }) {
-  if (children.length === 0) return null;
-  return (
-    <section>
-      <h3 className="border-t-(length:--stroke) border-rule pt-3 pb-1 font-display text-lead">
-        {title}
-      </h3>
-      <List label={title}>{children}</List>
-    </section>
-  );
-}
-
-function BedRow({ choice, onSelect }: { choice: BedChoice; onSelect: () => void }) {
-  return (
-    <ListRow title={choice.bed.name} detail={<BedReasons choice={choice} />} onSelect={onSelect} />
   );
 }

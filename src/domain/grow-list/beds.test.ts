@@ -234,6 +234,29 @@ describe('the beds for a crop', () => {
   });
 });
 
+describe('the best beds for a crop', () => {
+  const best = (found: BedChoice[]) => found.filter((c) => c.isBest).map((c) => c.bed.name);
+  const beds = [bed('Bed 1'), bed('Bed 2'), bed('Bed 3')];
+
+  it('are all those that nothing puts before or behind each other', () => {
+    expect(best(choices('courgette', records(beds, [])))).toEqual(['Bed 1', 'Bed 2', 'Bed 3']);
+  });
+
+  it('are fewer when something speaks for one of them', () => {
+    const r = records(beds, [], [manured('bed-2', '2026-11-10')]);
+    expect(best(choices('courgette', r))).toEqual(['Bed 2']);
+  });
+
+  it('are none when no bed suits it well', () => {
+    const rhubarb = beds.map(({ id }) => planting('rhubarb', id, 2026, { plan: {}, actual: {} }));
+    expect(best(choices('courgette', records(beds, rhubarb)))).toEqual([]);
+    const kale = beds.map(({ id }) =>
+      planting('kale', id, 2026, { actual: { sowDirect: '2026-04-20', clear: '2026-12-01' } }),
+    );
+    expect(best(choices('calabrese', records(beds, kale)))).toEqual([]);
+  });
+});
+
 describe('trees and the beds for a crop', () => {
   const far = bed('Bed 2');
   const beds = [

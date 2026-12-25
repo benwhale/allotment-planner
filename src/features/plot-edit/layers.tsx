@@ -4,6 +4,7 @@ import { outline } from '@/domain/geometry';
 import type { Shape } from '@/domain/types';
 import { type MapLayer, type MapTurn, type SceneNode, useMapStore } from '@/map';
 import { toSeen } from './model/shape';
+import { toolId } from './tool';
 
 /** The corner that is seen at the bottom right. Names and water stamps stand at the top left. */
 function lowerRight(shape: Shape, turn: MapTurn) {
@@ -45,7 +46,10 @@ export const checkMe: MapLayer = {
   kind: 'always',
   useNodes({ layout }) {
     const turn = useMapStore((s) => s.turn);
+    // Whoever is at work with another tool cannot check anything just now.
+    const isBusy = useMapStore((s) => s.toolId !== null && s.toolId !== toolId);
     return useMemo(() => {
+      if (isBusy) return [];
       const { areas, beds, structures, trees } = layout;
       const shapes = [
         ...[...areas, ...beds, ...structures].filter((row) => row.needsConfirm),
@@ -65,7 +69,7 @@ export const checkMe: MapLayer = {
           content: question,
         }),
       );
-    }, [layout, turn]);
+    }, [layout, turn, isBusy]);
   },
 };
 

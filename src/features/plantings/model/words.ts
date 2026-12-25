@@ -19,7 +19,7 @@ import {
   stageWords,
 } from '@/domain/schedule';
 import type { Fit } from '@/domain/spacing';
-import type { Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
+import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
@@ -263,6 +263,21 @@ export function amountWords({ crop, sowings }: Pick<Proposal, 'crop' | 'sowings'
   const isScattered = first?.fit.pattern === 'scatter';
   const plants = isScattered || !first ? cropNoun(crop) : cropCount(crop, first.fit.count);
   return sowings.length > 1 ? `${sowings.length} sowings of ${plants}` : plants;
+}
+
+/** Where a plan that is changed or moved comes from. One without a bed is as good as new. */
+type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
+
+/** '80 leeks planned in Bed 5', '80 leeks moved to Bed 5' or '80 leeks: plan changed'. */
+export function doneWords(
+  proposal: Pick<Proposal, 'crop' | 'sowings' | 'wish'>,
+  bed: Pick<Bed, 'id' | 'name'>,
+  before?: Before,
+): string {
+  const amount = capital(amountWords(proposal));
+  if (!before) return `${amount} ${proposal.wish.started ? 'added to' : 'planned in'} ${bed.name}`;
+  if (before.bed?.id === bed.id) return `${amount}: plan changed`;
+  return `${amount} moved to ${bed.name}`;
 }
 
 // ── How many ─────────────────────────────────────────────────────────────────

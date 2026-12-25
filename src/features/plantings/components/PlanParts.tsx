@@ -1,10 +1,11 @@
 import { saved } from '@/app/shell';
-import { useRow } from '@/db';
+import { useRows } from '@/db';
 import { seasonFor } from '@/domain/grow-list';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import type { Grown, Series } from '../model/grown';
+import { plannedWith, wayOutOf } from '../model/plan';
 import { cropLabel } from '../model/words';
 import { removePlantings, takeOut } from '../writes';
 import { usePlantingLinks } from './use-planting-links';
@@ -14,10 +15,6 @@ interface PlanProps {
   bed: Bed | null;
   series: Series | null;
 }
-
-/** Its repeat sowings, itself included, that nobody has started on. They are planned together. */
-const planned = ({ grown, series }: Pick<PlanProps, 'grown' | 'series'>): readonly Grown[] =>
-  series?.all.filter(({ status }) => status === 'planned') ?? [grown];
 
 /** 'all 4 sowings', or 'the 2 sowings to come' when the others have been sown. */
 const sowingsWords = (sowings: readonly Grown[], series: Series | null) =>
@@ -29,7 +26,7 @@ const sowingsWords = (sowings: readonly Grown[], series: Series | null) =>
 export function ChangePlan(props: PlanProps) {
   const { grown, bed, series } = props;
   const { changePlan, chooseBed } = usePlantingLinks();
-  const sowings = planned(props);
+  const sowings = plannedWith(grown, series?.all ?? [grown]);
   if (!bed) return <Button onClick={() => chooseBed(grown)}>Choose a bed</Button>;
   return (
     <div className="flex flex-col gap-3">
@@ -47,14 +44,11 @@ export function ChangePlan(props: PlanProps) {
 export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
   const { grown, bed, series, all } = props;
   const { leave, showList } = usePlantingLinks();
-  const item = useRow('growItems', grown.row.growItemId);
-  const sowings = planned(props);
-  if (item === undefined) return null;
+  const items = useRows('growItems');
+  const sowings = plannedWith(grown, all);
+  if (!items) return null;
   const name = cropLabel(grown.crop);
-  // What the list has them for is not settled while another planting is for it too.
-  const isShared = all.some((g) => item && g.row.growItemId === item.id && !sowings.includes(g));
-  const wanted = item && !isShared ? item : undefined;
-  const hasBegun = series !== null && sowings.length < series.all.length;
+  const { wanted, isOpen } = wayOutOf(sowings, all, items);
   const isOne = sowings.length === 1;
   const take = async () => {
     if (!bed) return;
@@ -71,7 +65,7 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
     const title = `${name}: one sowing dropped`;
     if (await saved(title, removePlantings([grown], title))) leave(grown.row.bedId);
   };
-  const canTakeOut = bed !== null && !hasBegun && !isShared;
+  const canTakeOut = bed !== null && isOpen;
   const notes = sowings.filter(({ row }) => row.notes).length;
   return (
     <Card title="If you change your mind">

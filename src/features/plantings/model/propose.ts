@@ -3,7 +3,7 @@
  * and how many. The user changes what they like, and the rest follows.
  */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
-import { area, largestFreeRect, localBedShape } from '@/domain/geometry';
+import { area, largestFreeRect, localBedShape, type Vec } from '@/domain/geometry';
 import {
   asPlanned,
   type CropChoice,
@@ -101,6 +101,11 @@ export interface Wish {
   amount: Amount;
   /** Rows run the other way from what suits the ground best. */
   isTurned?: boolean;
+  /**
+   * A place in the bed, bed-local. What does not need all the free ground goes to the end of it that
+   * is nearest to there, and to the first end when nobody has pointed at one.
+   */
+  near?: Vec | undefined;
   /** When to sow or plant it: a day, or all of a month. Absent = at the next chance. */
   start?: DateWindow | undefined;
   /** The next chance is one after this day, for a crop that is only wanted later. */
@@ -548,7 +553,7 @@ function allot(
   brief: Brief,
 ): { plots: Plot[]; mostPlants: number } {
   const { wish, spacing, place } = brief;
-  const { amount, layout, isTurned = false } = wish;
+  const { amount, layout, isTurned = false, near } = wish;
   const whole = localBedShape(place.bed.shape);
   const fill = (region: Shape | undefined, count?: number): Plot => {
     const plantCount = count === undefined ? {} : { plantCount: count };
@@ -602,8 +607,12 @@ function allot(
       : picked;
   if (!turned) return { plots: parts.map((part) => fill(part)), mostPlants };
   const plantCount = 'plants' in amount ? { plantCount: wanted } : {};
+  const first =
+    near && isAtFarEnd(ground, near)
+      ? fromFarEnd(turned.region, ground, parts.length)
+      : turned.region;
   const plots = parts.map((_, i) => {
-    const region = shifted(turned.region, ground, i);
+    const region = shifted(first, ground, i);
     const options = { rowDirectionDeg: turned.rowDirectionDeg, ...plantCount };
     return { region, fit: fitPlants(region, spacing, layout, options) };
   });
@@ -613,6 +622,16 @@ function allot(
 const acrossIf = (isTurned: boolean, deg: number): number => (isTurned ? (deg + 90) % 180 : deg);
 
 const isLong = ({ w, h }: Rect) => w >= h;
+
+/** Whether a place is in the second half of a piece of ground, along its longer side. */
+const isAtFarEnd = (ground: Rect, { x, y }: Vec): boolean =>
+  isLong(ground) ? x > ground.x + ground.w / 2 : y > ground.y + ground.h / 2;
+
+/** The first of several equal strips that lie next to each other up to the far end of the ground. */
+const fromFarEnd = (strip: Rect, ground: Rect, times: number): Rect =>
+  isLong(ground)
+    ? { ...strip, x: ground.x + ground.w - strip.w * times }
+    : { ...strip, y: ground.y + ground.h - strip.h * times };
 
 /** A rectangle cut into equal parts across its longer side. */
 function strips(ground: Rect, parts: number): Rect[] {

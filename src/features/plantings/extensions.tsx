@@ -1,8 +1,10 @@
-import type { MapLayer, MapSource, SheetAction, SheetSection } from '@/app/extensions';
+import type { MapLayer, MapSource, MapTool, SheetAction, SheetSection } from '@/app/extensions';
 import { PlantIcon } from '@/ui/icons';
 import { GrowingPeek, GrowingSection } from './components/GrowingSection';
 import { PlantAction } from './components/PlantAction';
 import { outlines, plants } from './map';
+import { sketchMarks, sketchWords } from './sketch/layer';
+import { sketch } from './sketch/tool';
 
 export const sheetActions: SheetAction[] = [
   {
@@ -26,5 +28,6 @@ export const sheetSections: SheetSection[] = [
   },
 ];
 
-export const mapSources: MapSource[] = [plants];
-export const mapLayers: MapLayer[] = [outlines];
+export const mapSources: MapSource[] = [plants, sketchWords];
+export const mapLayers: MapLayer[] = [outlines, sketchMarks];
+export const mapTools: MapTool[] = [sketch];

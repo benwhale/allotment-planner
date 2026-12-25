@@ -97,6 +97,13 @@ export function createSurface(
   let taken: TakenFinger | null = null;
   let tween: Tween | null = null;
   let frameRequest = 0;
+  /** Nobody has seen this map yet. Whatever makes room for itself now does so at once. */
+  let isNew = true;
+  let firstPictures = requestAnimationFrame(() => {
+    firstPictures = requestAnimationFrame(() => {
+      isNew = false;
+    });
+  });
   let holdTimer = 0;
   let wheelTimer = 0;
   let lastWheelAt = Number.NEGATIVE_INFINITY;
@@ -222,7 +229,7 @@ export function createSurface(
   /** Straight to the store's camera, or there in steps. */
   function follow(s: MapStoreState) {
     const to = s.camera;
-    if (s.motion === 'jump' || isStill() || isSameCamera(live, to)) {
+    if (s.motion === 'jump' || isNew || isStill() || isSameCamera(live, to)) {
       tween = null;
       live = to;
       rest();
@@ -463,6 +470,7 @@ export function createSurface(
     },
     destroy() {
       cancelAnimationFrame(frameRequest);
+      cancelAnimationFrame(firstPictures);
       stopHold();
       window.clearTimeout(wheelTimer);
       unsubscribe();

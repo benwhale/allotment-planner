@@ -16,7 +16,12 @@ import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from 
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
 
-type Saved = Promise<number | null>;
+export type Saved = Promise<number | null>;
+
+/** A mode with an Undo of its own keeps its steps apart from all others. */
+export interface Steps {
+  scope?: string;
+}
 
 /** What to save, and which variety of the crop that is. */
 export interface Chosen {
@@ -35,9 +40,10 @@ export async function savePlantings(
   chosen: Chosen,
   growItemId: string | undefined,
   label: string,
+  steps: Steps = {},
 ): Saved {
   const { sowings } = chosen.proposal;
-  const { historyId } = await repo.transaction(label, async (tx) => {
+  const work = async (tx: Tx) => {
     let group: string | undefined;
     for (const [i, sowing] of sowings.entries()) {
       const linked = group ? { successionGroupId: group, successionIndex: i } : {};
@@ -48,8 +54,8 @@ export async function savePlantings(
       await tx.update('plantings', row.id, { successionGroupId: group, successionIndex: 0 });
     }
     await noteWish(tx, growItemId, chosen);
-  });
-  return historyId;
+  };
+  return (await repo.transaction(label, work, steps)).historyId;
 }
 
 /**
@@ -57,14 +63,19 @@ export async function savePlantings(
  * What else is known about each stays, such as its notes, and its variety unless the user chose
  * another one for all of them.
  */
-export async function replan(plantings: readonly Grown[], chosen: Chosen, label: string): Saved {
+export async function replan(
+  plantings: readonly Grown[],
+  chosen: Chosen,
+  label: string,
+  steps: Steps = {},
+): Saved {
   const { sowings } = chosen.proposal;
   const isRenamed = 'varietyId' in chosen.asked;
   const [first] = plantings;
   if (!first) return null;
   const { id, growItemId, successionGroupId, successionIndex = 0 } = first.row;
   const group = successionGroupId ?? (sowings.length > 1 ? id : undefined);
-  const { historyId } = await repo.transaction(label, async (tx) => {
+  const work = async (tx: Tx) => {
     for (const [i, sowing] of sowings.entries()) {
       const fields = {
         ...rowFor(sowing, chosen),
@@ -88,8 +99,8 @@ export async function replan(plantings: readonly Grown[], chosen: Chosen, label:
     }
     await removeAll(tx, plantings.slice(sowings.length));
     await noteWish(tx, growItemId, chosen);
-  });
-  return historyId;
+  };
+  return (await repo.transaction(label, work, steps)).historyId;
 }
 
 /**
@@ -244,12 +255,13 @@ export async function removePlantings(
   plantings: readonly Grown[],
   label: string,
   item?: GrowItem,
+  steps: Steps = {},
 ): Saved {
-  const { historyId } = await repo.transaction(label, async (tx) => {
+  const work = async (tx: Tx) => {
     await removeAll(tx, plantings);
     if (item && (await tx.get('growItems', item.id))) await tx.remove('growItems', item.id);
-  });
-  return historyId;
+  };
+  return (await repo.transaction(label, work, steps)).historyId;
 }
 
 async function removeAll(tx: Tx, plantings: readonly Grown[]): Promise<void> {
@@ -267,11 +279,12 @@ export async function takeOut(
   item: GrowItem | undefined,
   bed: Pick<Bed, 'shape'>,
   label: string,
+  steps: Steps = {},
 ): Saved {
   const [first] = plantings;
   if (!first) return null;
   const { row, crop, ctx } = first;
-  const { historyId } = await repo.transaction(label, async (tx) => {
+  const work = async (tx: Tx) => {
     await removeAll(tx, plantings);
     const listed = item && (await tx.get('growItems', item.id));
     if (!listed) {
@@ -289,6 +302,25 @@ export async function takeOut(
       ...seasonChange(listed, crop, row),
       ...(isNamed && { varietyId, varietyName }),
     });
-  });
-  return historyId;
+  };
+  return (await repo.transaction(label, work, steps)).historyId;
+}
+
+// ── The grow list ────────────────────────────────────────────────────────────
+
+/** Puts a crop on the grow list of a season. Where it goes can wait. */
+export async function listCrop(
+  crop: Pick<GrowItem, 'plotId' | 'cropId' | 'seasonYear' | 'varietyId' | 'varietyName'>,
+  label: string,
+  steps: Steps = {},
+): Saved {
+  return (await repo.transaction(label, (tx) => tx.add('growItems', crop), steps)).historyId;
+}
+
+/** Takes a crop that has no bed off the list again. */
+export async function unlistCrop({ id }: GrowItem, label: string, steps: Steps = {}): Saved {
+  const work = async (tx: Tx) => {
+    if (await tx.get('growItems', id)) await tx.remove('growItems', id);
+  };
+  return (await repo.transaction(label, work, steps)).historyId;
 }

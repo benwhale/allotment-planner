@@ -12,7 +12,7 @@ import {
 import { fitPlants, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
 import type { Grown } from './grown';
-import { asMuchAs, daysApart, type Place, type Spot, usualRepeat } from './propose';
+import { asMuchAs, daysApart, type Place, type Proposal, type Spot, usualRepeat } from './propose';
 import type { Own } from './when';
 
 // ── From the list to a bed ───────────────────────────────────────────────────
@@ -57,6 +57,19 @@ export function listedFor(
     seasonYear: seasonFor(crop, { plan, seasonYear }),
   };
   return itemFor({ ...wanted, start }, items, plantings, today);
+}
+
+/** The same for a proposal, which nobody has saved yet. */
+export function listedWith(
+  { crop, sowings, wish }: Pick<Proposal, 'crop' | 'sowings' | 'wish'>,
+  { id, name }: VarietyChoice,
+  items: readonly GrowItem[],
+  plantings: readonly Pick<Planting, 'growItemId'>[],
+  today: ISODate,
+): GrowItem | undefined {
+  const [first] = sowings;
+  const row = first && { ...first, methodId: wish.method.id, varietyId: id, varietyName: name };
+  return row && listedFor(crop, row, items, plantings, today);
 }
 
 // ── From a bed to the list ───────────────────────────────────────────────────

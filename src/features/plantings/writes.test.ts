@@ -11,6 +11,7 @@ import { stepsOf } from './model/steps';
 import { day, growing } from './model/test-grown';
 import {
   confirmPlanting,
+  listCrop,
   markStage,
   moveStage,
   planAgain,
@@ -22,9 +23,11 @@ import {
   setNotes,
   setVariety,
   takeOut,
+  unlistCrop,
 } from './writes';
 
 const today = '2027-01-05';
+const sketch = { scope: 'sketch' } as const;
 let bed: Bed;
 let otherBed: Bed;
 
@@ -326,6 +329,16 @@ describe('taking a plan out of its bed', () => {
     expect(await listed(item)).not.toHaveProperty('start');
   });
 
+  it('leaves the list alone when only the sowings to come are dropped', async () => {
+    const item = await list(lettuce);
+    const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 3 } }, item);
+    const historyId = await removePlantings(all.slice(1), 'Two dropped', undefined, sketch);
+    expect((await live()).map(({ id }) => id)).toEqual([all[0]?.row.id]);
+    expect(await listed(item)).toBeDefined();
+    await repo.undo({ historyId: historyId as number });
+    expect(await live()).toHaveLength(3);
+  });
+
   it('takes the crop off the list as well when it is dropped', async () => {
     const item = await list(leek);
     const { all } = await plant(leek, {}, item);
@@ -335,6 +348,44 @@ describe('taking a plan out of its bed', () => {
     await repo.undo({ historyId: historyId as number });
     expect(await live()).toHaveLength(1);
     expect(await listed(item)).toBeDefined();
+  });
+});
+
+describe('the steps of the sketch', () => {
+  it('have an undo of their own, which leaves everything else alone', async () => {
+    const item = await list(leek);
+    await plant(garlic);
+    const place = placeIn(otherBed, [], growing(today));
+    const choice = { crop: leek, variety: undefined };
+    const proposal = propose(choice, usualWish(choice, place, {}), place);
+    const there = { proposal, bed: otherBed, variety: {}, asked: {} };
+    await savePlantings(there, item.id, 'Leeks planned in Bed 2', sketch);
+    const leeks = async () => (await live()).filter(({ cropId }) => cropId === 'leek');
+    const [planned] = await leeks();
+    await replan([grown(planned)], { ...there, bed }, 'Leeks moved to Bed 1', sketch);
+    expect((await leeks()).map(({ bedId }) => bedId)).toEqual([bed.id]);
+    // Something that is done in between, elsewhere in the app, is not a step of the sketch.
+    await setNotes(grown((await live())[0]), 'Hardneck', 'Notes');
+    expect(await repo.undo(sketch)).toMatchObject({ ok: true, label: 'Leeks moved to Bed 1' });
+    expect((await leeks()).map(({ bedId }) => bedId)).toEqual([otherBed.id]);
+    expect(await repo.undo(sketch)).toMatchObject({ ok: true, label: 'Leeks planned in Bed 2' });
+    expect(await leeks()).toEqual([]);
+    expect((await live()).map(({ notes }) => notes)).toEqual(['Hardneck']);
+    expect(await repo.redo(sketch)).toMatchObject({ ok: true, label: 'Leeks planned in Bed 2' });
+    expect((await leeks()).map(({ bedId }) => bedId)).toEqual([otherBed.id]);
+  });
+
+  it('put a crop on the list, and take it off again', async () => {
+    const before = (await wishes()).length;
+    const wish = { plotId: bed.plotId, cropId: 'garlic', seasonYear: 2030, varietyId: undefined };
+    await listCrop(wish, 'Garlic on your grow list', sketch);
+    const added = (await wishes()).find(({ seasonYear }) => seasonYear === 2030);
+    expect(added).toMatchObject({ cropId: 'garlic', plotId: bed.plotId });
+    await unlistCrop(added as GrowItem, 'Garlic off your grow list', sketch);
+    expect(await wishes()).toHaveLength(before);
+    expect(await repo.undo(sketch)).toMatchObject({ label: 'Garlic off your grow list' });
+    expect(await repo.undo(sketch)).toMatchObject({ label: 'Garlic on your grow list' });
+    expect(await wishes()).toHaveLength(before);
   });
 });
 

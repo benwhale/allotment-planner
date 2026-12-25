@@ -84,6 +84,8 @@ type Room = 'free' | 'part' | 'later' | 'full';
 export interface BedChoice {
   bed: Bed;
   suits: Suits;
+  /** It suits, and no other bed suits better. There can be several of them. */
+  isBest: boolean;
   room: Room;
   /**
    * 'Free by then, after the garlic.' or 'Taken by the garlic until about mid Jul.' Nothing when
@@ -113,16 +115,25 @@ export function bedsFor(
   today: ISODate,
 ): BedChoice[] {
   const amendments = fullLedger({ ...rotationContext(records), beds: records.beds });
-  return records.beds
+  const judgements = records.beds
     .map((bed) => bedFor({ bed, wanted, records: { ...records, amendments }, frost, today }))
     .sort((a, b) => against(a) - against(b) || byName(a.bed.name, b.bed.name));
+  const [best] = judgements;
+  return judgements.map((judgement) => ({
+    ...judgement,
+    isBest:
+      judgement.suits === 'good' && best !== undefined && against(judgement) === against(best),
+  }));
 }
+
+/** What is known of a bed before it is compared with the others. */
+type Judgement = Omit<BedChoice, 'isBest'>;
 
 const SUITS: readonly Suits[] = ['good', 'possible', 'poor'];
 const ROOM_COSTS: Record<Room, number> = { free: 0, part: 1, later: 1.5, full: 3 };
 
 /** What speaks against a bed. What speaks for one decides between beds that are equally good. */
-const against = ({ suits, room, warnings, goodWords }: BedChoice): number =>
+const against = ({ suits, room, warnings, goodWords }: Judgement): number =>
   SUITS.indexOf(suits) * 100 +
   ROOM_COSTS[room] +
   warnings.reduce((sum, { level }) => sum + (level === 'avoid' ? 4 : 2), 0) -
@@ -145,7 +156,7 @@ interface Place {
   site: Site;
 }
 
-function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): BedChoice {
+function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Judgement {
   const { crop, variety } = wanted;
   const frost = frostUnderCover(openFrost, bed.cover);
   const question: Question = { bed, wanted, records, frost, today };
@@ -174,7 +185,7 @@ const LEAST_FREE = 0.1;
 const MOST_FREE = 0.95;
 
 /** How well a bed suits a crop that goes by these dates. */
-function judged(plan: Plan, { neighbours, site }: Place, question: Question): BedChoice {
+function judged(plan: Plan, { neighbours, site }: Place, question: Question): Judgement {
   const { bed, wanted, records, today } = question;
   const { crop, variety } = wanted;
   const period = periodOf(crop, plan, today);

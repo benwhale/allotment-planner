@@ -11,7 +11,7 @@ import {
   runnerBean,
   tomato,
 } from '@/domain/schedule/test-crops';
-import type { Crop, DateWindow, Pin, Shape } from '@/domain/types';
+import type { Crop, DateWindow, Pin, Rect, Shape } from '@/domain/types';
 import {
   asMuchAs,
   guessStarted,
@@ -219,6 +219,31 @@ describe('what the user can change', () => {
     const p = proposed(leek, place(), { amount: { share: 0.5 } });
     expect(plantsIn(p)).toBeGreaterThanOrEqual(40);
     expect(plantsIn(p)).toBeLessThanOrEqual(48);
+  });
+
+  it('goes to the end of the free ground that was pointed at', () => {
+    const half = { amount: { share: 0.5 } } as const;
+    const [region] = regions(proposed(leek, place(), half));
+    const { w } = region as Rect;
+    expect(region).toMatchObject({ x: 0, w });
+    const near = (x: number, over: Partial<Wish> = {}, at = place()) =>
+      regions(proposed(leek, at, { ...half, near: { x, y: 60 }, ...over })) as Rect[];
+    expect(near(20)).toEqual([region]);
+    expect(near(280)).toEqual([{ ...region, x: 300 - w }]);
+    // Up to what stands at that end already.
+    const beside = there({ region: { type: 'rect', x: 200, y: 0, w: 100, h: 120 }, until: null });
+    const [last] = near(180, {}, place({ neighbours: [beside] }));
+    expect(last && [last.x > 0, last.x + last.w]).toEqual([true, 200]);
+  });
+
+  it('keeps repeat sowings side by side at that end', () => {
+    const wish = { repeat: { everyDays: 14, times: 3 }, near: { x: 290, y: 10 } };
+    const [first, second, third] = regions(proposed(lettuce, place(), wish)) as Rect[];
+    expect(first && second && third && [second.x - first.x, third.x - second.x]).toEqual([
+      first?.w,
+      first?.w,
+    ]);
+    expect(third && third.x + third.w).toBe(300);
   });
 
   it('turns the rows', () => {

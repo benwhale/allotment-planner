@@ -110,6 +110,28 @@ test('so does the sheet of everything on the plot', async ({ page }) => {
   }
 });
 
+test('so does the sketch, which takes a part of the plot for its crops', async ({ page }) => {
+  const openWith = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true });
+    const pictures = await button.evaluate((el) =>
+      window.film('main', () => (el as HTMLElement).click()),
+    );
+    await expect(heading(page, /^Sketch/)).toBeVisible();
+    return changesIn(pictures);
+  };
+  await page.goto('./#/plan/crops');
+  const plus = page.getByRole('button', { name: 'Garlic on your grow list', exact: true });
+  await plus.click();
+  await expect(plus).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('./#/plan/list');
+  expect(await openWith('Sketch on the plot')).toEqual([]);
+
+  // With a crop in hand from the start there are signs on the beds as well.
+  await page.goto('./#/crops/garlic');
+  await page.getByRole('button', { name: 'Choose a bed', exact: true }).click();
+  expect(await openWith('Choose on the plot')).toEqual([]);
+});
+
 for (const [path, title] of [
   ['today', 'Today'],
   ['plot', /plot/i],

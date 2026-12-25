@@ -9,7 +9,7 @@ import {
 } from '@/domain/schedule/test-crops';
 import type { Crop, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
-import { askedOn, listedAs, listedFor, plannedAs, wishOf } from './known';
+import { askedOn, listedAs, listedFor, listedWith, plannedAs, wishOf } from './known';
 import { type Place, propose, usualWish } from './propose';
 import { aBed, aGrown, day } from './test-grown';
 import type { Own } from './when';
@@ -203,6 +203,18 @@ describe('a planting that was not picked from the grow list', () => {
     expect(found([item(leek, { start: april })], { start: april })).toBe('leek');
     const july = { from: '2027-07-01', to: '2027-07-31' };
     expect(found([item(leek, { start: july })], { start: april })).toBeUndefined();
+  });
+
+  it('is for it already while it is only proposed', () => {
+    const proposed = (own: Own, variety = {}) => {
+      const place = at();
+      const choice = { crop: leek, variety: undefined };
+      const proposal = propose(choice, { ...usualWish(choice, place, own), ...own }, place);
+      return listedWith(proposal, variety, [item(leek)], [], today)?.id;
+    };
+    expect(proposed({})).toBe('leek');
+    expect(proposed({}, { id: 'musselburgh', name: 'Musselburgh' })).toBe('leek');
+    expect(proposed({ start: { from: '2028-04-01', to: '2028-04-30' } })).toBeUndefined();
   });
 
   it('is for none when it has stood for years', () => {

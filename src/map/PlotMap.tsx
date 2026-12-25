@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/shallow';
-import type { Vec } from '../domain/geometry';
+import { centroid, type Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import { isDeepEqual } from './equal';
 import { hitTest, nextSelection, selectable, shapeById, shapeOf } from './hit-test';
@@ -262,7 +262,9 @@ export function PlotMap({
         if (toolsNow().some((t) => t.onLongPress?.(tap, ctx))) return true;
         const target = tap.hits[0];
         const { onLongPress } = latest.current;
-        if (!onLongPress || isTaken || !target || store.getState().mode === 'edit') return false;
+        const { mode, toolId } = store.getState();
+        // The quick actions belong to the plot as it is when nobody is working on it.
+        if (!onLongPress || isTaken || !target || mode === 'edit' || toolId !== null) return false;
         navigator.vibrate?.(10);
         const { left, top } = el.getBoundingClientRect();
         onLongPress(target, { x: at.x + left, y: at.y + top });
@@ -306,6 +308,17 @@ export function PlotMap({
     [store],
   );
   const onFocus = useCallback((target: MapTarget) => reveal(target, { centre: true }), [reveal]);
+  const onPress = useCallback(
+    (target: MapTarget) => {
+      const ctx = context();
+      const shape = shapeOf(latest.current.scene.layout, target);
+      if (!shape) return;
+      const world = centroid(shape);
+      const tap = { screen: ctx.toScreen(world), world, hits: [target], isByKey: true };
+      if (!toolsNow().some((t) => t.onTap?.(tap, ctx))) ctx.select(target);
+    },
+    [context, toolsNow],
+  );
 
   // Keep the selection in sight when it changes, when a sheet covers part of the map, when the map
   // changes size or is turned, and when a finger lets go of something.
@@ -379,7 +392,7 @@ export function PlotMap({
             turn={turn}
             hasPegs={mode === 'view'}
             selection={selection}
-            onSelect={store.getState().select}
+            onPress={onPress}
             onFocus={onFocus}
           >
             {activeTools.map(
