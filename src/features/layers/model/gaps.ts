@@ -1,0 +1,73 @@
+/** Which ground in a bed is free from a day on, and for how long. */
+import { addDays, daysBetween } from '@/domain/dates';
+import { area, intersectionArea } from '@/domain/geometry';
+import { keptFor } from '@/domain/grow-list/beds';
+import { groundIn, type Neighbour } from '@/domain/grow-list/slot';
+import { formatAbout, plural } from '@/domain/reasons/format';
+import { cropNoun } from '@/domain/schedule';
+import type { Bed, ISODate, Rect, Tree } from '@/domain/types';
+import type { Grown } from './grown';
+
+export interface Gap {
+  /** Bed-local. */
+  ground: Rect;
+  /** What comes next on some of that ground, and when. Null when nothing is planned there. */
+  next: { noun: string; from: ISODate } | null;
+}
+
+/** Ground that is free for less than this is no use to a crop. */
+const LEAST_DAYS = 21;
+/** A gap of this many weeks is as good as free for good. */
+const LONG_WEEKS = 26;
+
+/** What a bed's plantings take of its ground, and when. */
+export const neighboursIn = (bedId: string, grown: readonly Grown[]): Neighbour[] =>
+  grown.flatMap(({ planting, ctx, ground }) =>
+    planting.bedId === bedId && ground
+      ? [
+          {
+            id: planting.id,
+            hostId: planting.hostId,
+            region: planting.region,
+            noun: cropNoun(ctx.crop),
+            ...ground,
+          },
+        ]
+      : [],
+  );
+
+/** Beds for what stays, for trees or for seedlings are not looked at, nor are those that rest. */
+export const isForCrops = (bed: Bed, trees: readonly Tree[]): boolean =>
+  keptFor(bed, trees) === 'any';
+
+export function gapOn(
+  bed: Pick<Bed, 'shape'>,
+  neighbours: readonly Neighbour[],
+  date: ISODate,
+): Gap | null {
+  const { largest } = groundIn({ bed, neighbours }, date, addDays(date, LEAST_DAYS - 1));
+  if (!largest) return null;
+  const isOnIt = ({ region }: Neighbour) =>
+    !region || intersectionArea(region, largest) > area(largest) * 0.02;
+  const [next] = neighbours
+    .flatMap((n) => (n.from !== null && n.from > date && isOnIt(n) ? [{ ...n, from: n.from }] : []))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return { ground: largest, next: next ? { noun: next.noun, from: next.from } : null };
+}
+
+/** Whole weeks, or null for a gap that nothing ends soon. */
+export function weeksFree({ next }: Gap, date: ISODate): number | null {
+  const weeks = next ? Math.floor(daysBetween(date, next.from) / 7) : LONG_WEEKS;
+  return weeks < LONG_WEEKS ? weeks : null;
+}
+
+/** For a list: 'Free for 6 weeks, until leeks', 'Free, with nothing planned'. */
+export function gapWords(gap: Gap | null, date: ISODate): string {
+  if (!gap) return 'In use';
+  const { next } = gap;
+  if (!next) return 'Free, and nothing is planned';
+  const weeks = weeksFree(gap, date);
+  return weeks === null
+    ? `Free until ${next.noun} in ${formatAbout(next.from)}`
+    : `Free for ${plural(weeks, 'week')}, until ${next.noun}`;
+}

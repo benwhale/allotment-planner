@@ -14,16 +14,20 @@ export const shed: Thing = {
   shape: { type: 'rect', x: 1255, y: 300, w: 180, h: 240 },
 };
 
-/** Opens the plot with more things on it, which come out of a backup, as from another phone. */
-export async function plotWith(page: Page, things: Thing[], weather: MadeUpWeather = {}) {
+type Tables = Record<string, Record<string, unknown>[]>;
+
+/** Opens the starter plot with other records, which come out of a backup, as from another phone. */
+export async function plotFrom(
+  page: Page,
+  change: (tables: Tables) => void,
+  weather: MadeUpWeather = {},
+) {
   await summerWeather(page, weather);
   await setPlace(page);
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a backup' }).click();
   const backup = JSON.parse(await readFile(await (await saving).path(), 'utf8'));
-  const plotId = backup.tables.plots[0].id;
-  const row = { plotId, z: 9, createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
-  backup.tables.structures.push(...things.map((thing) => ({ ...row, ...thing })));
+  change(backup.tables);
   const buffer = Buffer.from(JSON.stringify(backup));
   const file = { name: 'backup.json', mimeType: 'application/json', buffer };
   await page.locator('input[type=file]').setInputFiles(file);
@@ -32,3 +36,14 @@ export async function plotWith(page: Page, things: Thing[], weather: MadeUpWeath
   await page.goto('./#/plot');
   await page.reload(); // without what was said on the way
 }
+
+/** Opens the plot with more things on it. */
+export const plotWith = (page: Page, things: Thing[], weather: MadeUpWeather = {}) =>
+  plotFrom(
+    page,
+    ({ plots, structures }) => {
+      const row = { plotId: plots?.[0]?.id, z: 9, createdAt: 0, updatedAt: 0, deletedAt: null };
+      structures?.push(...things.map((thing) => ({ ...row, rev: 1, ...thing })));
+    },
+    weather,
+  );
