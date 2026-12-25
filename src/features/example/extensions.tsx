@@ -10,6 +10,7 @@ import type {
   MapSource,
   MapTool,
   Overlay,
+  PlantingSection,
   PlanView,
   SettingsSection,
   SheetAction,
@@ -54,6 +55,14 @@ export const sheetSections: SheetSection[] = [
     title: 'Example notes',
     Component: ExampleNotes,
     Peek: () => <p className="text-small">Example peek line</p>,
+  },
+];
+
+export const plantingSections: PlantingSection[] = [
+  {
+    id: 'example',
+    order: 900,
+    Component: () => <Card title="Example block">This came from the example feature.</Card>,
   },
 ];
 

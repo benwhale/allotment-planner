@@ -49,6 +49,7 @@ export function collectExtensions(
     mapSources: [],
     mapLayers: [],
     mapTools: [],
+    plantingSections: [],
     settingsSections: [],
     planViews: [],
     overlays: [],
