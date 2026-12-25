@@ -1,0 +1,235 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { heading, mapAtRest, misfits, openView, sheet, sheetAtRest, tab } from './helpers';
+
+const upright = { width: 402, height: 874 };
+const sideways = { width: 874, height: 402 };
+/** What iOS keeps there: the Dynamic Island, which can be at either end, and the line to go home. */
+const KEPT = { top: 20, left: 62, bottom: 20, right: 62 };
+
+/** Has the browser say that the phone keeps those strips. Only Chromium can; else there are none. */
+async function keepStrips(page: Page, browserName: string): Promise<typeof KEPT> {
+  if (browserName !== 'chromium') return { top: 0, left: 0, bottom: 0, right: 0 };
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: KEPT });
+  return KEPT;
+}
+
+const bed = (page: Page, name: string) =>
+  page
+    .getByRole('group', { name: /^Map of/ })
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+const placeOf = async (thing: Locator) => {
+  const box = await thing.boundingBox();
+  if (!box) throw new Error('It is not on the screen');
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+};
+const controls = (page: Page) =>
+  page.getByRole('button', { name: /^(Turn the map|View options|Zoom|Show the whole plot)/ });
+
+test('nothing to read or to press is under what the phone keeps for itself', async ({
+  page,
+  browserName,
+}) => {
+  const kept = await keepStrips(page, browserName);
+  await page.setViewportSize(sideways);
+  /** What a grid of points in the strips at both ends hits. */
+  const inStrips = () =>
+    page.evaluate(({ left, right }) => {
+      const found = new Set<string>();
+      for (let y = 4; y < window.innerHeight; y += 8) {
+        for (let x = 4; x < window.innerWidth; x += 8) {
+          if (x >= left && x < window.innerWidth - right) continue;
+          const at = document.elementFromPoint(x, y);
+          const thing = at?.closest('a, button, input, label, h1, h2, h3, p, img, .map-root');
+          if (thing) found.add(`${thing.outerHTML.slice(0, 90)} at ${x}, ${y}`);
+        }
+      }
+      return [...found];
+    }, kept);
+  const isClear = async () => {
+    expect(await inStrips()).toEqual([]);
+    expect((await misfits(page)).width).toBeLessThanOrEqual(sideways.width);
+  };
+
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  await mapAtRest(page);
+  await isClear();
+  const lowest = sideways.height - kept.bottom;
+  for (const control of await controls(page).all()) {
+    expect((await placeOf(control)).bottom).toBeLessThanOrEqual(lowest);
+  }
+  expect((await placeOf(tab(page, 'Settings'))).bottom).toBeLessThanOrEqual(lowest);
+
+  await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await isClear();
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await sheet(page).getByRole('button', { name: /^Leek/ }).first().click();
+  await expect(sheet(page).getByRole('button', { name: /^Plan \d+ leeks/ })).toBeVisible();
+  await isClear();
+
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet(page)).toBeVisible();
+  await isClear();
+  expect((await placeOf(page.getByRole('button', { name: 'Done' }))).bottom).toBeLessThanOrEqual(
+    lowest,
+  );
+
+  for (const name of ['today', 'plan', 'plan/crops', 'journal', 'settings', 'crops/leek']) {
+    await page.goto(`./#/${name}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await isClear();
+  }
+});
+
+test('a sheet opens beside the plot, which keeps its size and shows what was tapped', async ({
+  page,
+  browserName,
+}) => {
+  await keepStrips(page, browserName);
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  const zoom = await mapAtRest(page);
+  for (const name of ['Bed 3', 'Strawberry bed', 'Bed 7']) {
+    await bed(page, name).press('Enter');
+    await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
+    expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+    const [paper, shape] = [await placeOf(sheet(page)), await placeOf(bed(page, name))];
+    expect([paper.y, paper.bottom, paper.right]).toEqual([0, sideways.height, sideways.width]);
+    expect(shape.right).toBeLessThanOrEqual(paper.x);
+    expect(shape.x).toBeGreaterThanOrEqual((await placeOf(tab(page, 'Plot'))).right);
+    for (const control of await controls(page).all()) {
+      const { y, right } = await placeOf(control);
+      expect(shape.bottom).toBeLessThanOrEqual(y);
+      expect(right).toBeLessThanOrEqual(paper.x);
+    }
+  }
+
+  // All of it is there from the start: there is nothing to pull up.
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeHidden();
+  await sheet(page).getByRole('button', { name: 'Watered', exact: true }).click();
+  const message = page.getByRole('dialog', { name: /^Watered Bed 7/ });
+  await expect(message).toBeVisible();
+  expect((await placeOf(message)).right).toBeLessThanOrEqual((await placeOf(sheet(page))).x);
+
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
+  expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+});
+
+test('the whole plot is in sight beside View', async ({ page }) => {
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await openView(page);
+  await mapAtRest(page);
+  const paper = await placeOf(sheet(page));
+  const top = Math.min(
+    ...(await Promise.all((await controls(page).all()).map(placeOf))).map((c) => c.y),
+  );
+  const beds = await page.locator('.map-target[data-target=bed]').all();
+  for (const place of await Promise.all(beds.map(placeOf))) {
+    expect(place.right).toBeLessThanOrEqual(paper.x);
+    expect(place.bottom).toBeLessThanOrEqual(top);
+  }
+});
+
+test('what has been typed and chosen in a sheet is still there after the phone was turned', async ({
+  page,
+}) => {
+  await page.setViewportSize(upright);
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  const search = sheet(page).getByPlaceholder('Find a crop or variety');
+  await search.fill('leek');
+  await page.setViewportSize(sideways);
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await expect(search).toHaveValue('leek');
+  await sheet(page).getByRole('button', { name: /^Leek/ }).first().click();
+  await sheet(page).getByText('A month', { exact: true }).click();
+  for (const size of [upright, sideways, upright]) {
+    await page.setViewportSize(size);
+    await expect(sheet(page).getByRole('radio', { name: 'A month' })).toBeChecked();
+    const { x, right, bottom } = await placeOf(sheet(page));
+    expect(right).toBe(size.width);
+    expect(bottom).toBeGreaterThanOrEqual(size.height);
+    expect(x > 0).toBe(size === sideways);
+  }
+  await expect(page.getByRole('button', { name: 'Make smaller' })).toBeVisible();
+
+  // It goes on from where it had been read to. Nothing has the focus after a tap on a phone. Here
+  // the choice has it, and WebKit would go back to that.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const first = sheet(page).getByRole('heading', { name: 'Leek' });
+  const last = sheet(page).getByRole('heading', { name: 'Again later' });
+  for (const size of [sideways, upright]) {
+    await last.scrollIntoViewIfNeeded();
+    await sheetAtRest(page); // the page hears of a scroll a frame later
+    await page.setViewportSize(size);
+    await expect(first).not.toBeInViewport();
+  }
+  await expect(last).toBeInViewport();
+});
+
+test('a sheet beside the plot is not flicked away, and closes with its button or a key', async ({
+  page,
+}) => {
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  const title = sheet(page).getByRole('heading', { name: 'Bed 5' });
+  await expect(title).toBeVisible();
+  const before = await placeOf(title);
+  for (const [dx, dy] of [
+    [180, 0],
+    [0, 250],
+  ] as const) {
+    await page.mouse.move(before.x + 20, before.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 20 + dx, before.y + 10 + dy, { steps: 4 });
+    await page.mouse.up();
+    expect(await placeOf(title)).toEqual(before);
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await openView(page);
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
+});
+
+for (const [width, height] of [
+  [667, 320],
+  [740, 340],
+  [956, 440],
+] as const) {
+  test(`every tab, and every button of Edit layout, fits down the side of ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('./#/today');
+    await expect(heading(page, 'Today')).toBeVisible();
+    for (const name of ['Today', 'Plot', 'Plan', 'Journal', 'Settings']) {
+      await expect(tab(page, name)).toBeInViewport({ ratio: 1 });
+    }
+    await tab(page, 'Plot').click();
+    await openView(page);
+    await mapAtRest(page);
+    const row = await Promise.all((await controls(page).all()).map(placeOf));
+    expect(row).toHaveLength(5);
+    row.sort((a, b) => a.x - b.x);
+    const { x: edge } = await placeOf(sheet(page));
+    for (const [i, { right }] of row.entries()) expect(right).toBeLessThan(row[i + 1]?.x ?? edge);
+    expect(await misfits(page)).toEqual({ width, small: [] });
+
+    await page.getByRole('button', { name: 'Edit layout' }).click();
+    for (const name of ['Undo', 'Redo', 'Add', 'Done']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    expect(await misfits(page)).toEqual({ width, small: [] });
+  });
+}

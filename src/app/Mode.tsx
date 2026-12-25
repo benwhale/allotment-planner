@@ -68,7 +68,10 @@ export function Mode({
           role="group"
           aria-label={title}
           tabIndex={-1}
-          className={cn(barFrame, 'z-40 items-center gap-3 px-4 outline-none lg:px-2')}
+          className={cn(
+            barFrame,
+            'z-40 items-center gap-3 px-4 outline-none beside:gap-2 beside:pt-[max(var(--rail-end),env(safe-area-inset-top),0.5rem)] beside:pr-1 beside:pl-[calc(env(safe-area-inset-left)+0.25rem)]',
+          )}
         >
           {children}
         </div>,
@@ -84,7 +87,7 @@ export function ModeSheet(props: Omit<BottomSheetProps, 'floorPx' | 'onHeightCha
   return <BottomSheet {...props} floorPx={floorPx} onHeightChange={useReportedHeight('mode')} />;
 }
 
-/** One of a mode's buttons: beside each other on a phone, below each other on a wide screen. */
+/** One of a mode's buttons: next to each other along the bottom, or below each other in a rail. */
 export function ModeButton({
   icon,
   label,
@@ -104,13 +107,13 @@ export function ModeButton({
       icon={icon}
       title={label}
       className={cn(
-        small ? 'w-12 shrink-0 max-lg:px-0' : 'flex-1 max-lg:px-1',
-        'lg:min-h-16 lg:w-full lg:flex-none lg:flex-col lg:gap-1 lg:px-1 lg:text-small',
+        small ? 'w-12 shrink-0 below:px-0' : 'flex-1 below:px-1',
+        'beside:min-h-12 beside:w-full beside:flex-[0_1_4rem] beside:flex-col beside:gap-1 beside:px-0.5 beside:text-small',
         className,
       )}
       {...props}
     >
-      <span className={small ? 'sr-only lg:not-sr-only' : undefined}>{label}</span>
+      <span className={small ? 'sr-only beside:not-sr-only' : undefined}>{label}</span>
     </Button>
   );
 }

@@ -184,7 +184,10 @@ export function PlotMap({
     const el = root.current;
     if (!el || !table.current || !paper.current || !group.current) return;
     const measure = () => {
-      const edge = document.documentElement.clientWidth;
+      const page = document.documentElement;
+      // A phone on its side keeps a strip there for itself, with a panel and without one.
+      const own = Number.parseFloat(getComputedStyle(page).getPropertyValue('--safe-right')) || 0;
+      const edge = page.clientWidth - own;
       const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
       store
         .getState()

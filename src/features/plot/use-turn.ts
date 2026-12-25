@@ -24,7 +24,7 @@ function roomOf(s: MapStoreState) {
   const frame = homeFrame(s);
   const { viewport, insets } = frame;
   const isLow = viewport.height - insets.top - insets.bottom < viewport.width * 0.75;
-  const { top = 0, right = 0, bottom = 0, left = 0 } = s.insetsByOwner.controls ?? {};
+  const { top = 0, right = 0, bottom = 0, left = 0 } = s.homeInsetsByOwner.controls ?? {};
   return { frame: isLow ? frame : { ...frame, insets: { top, right, bottom, left } }, isLow };
 }
 

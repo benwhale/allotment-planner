@@ -354,7 +354,9 @@ test('the sheet stays on the screen when the phone is turned', async ({ page }) 
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect(cross).toBeInViewport({ ratio: 1 });
-    await expect.poll(async () => height - (await top(page))).toBeLessThan(200);
+    if (width > height)
+      await expect.poll(() => top(page)).toBe(0); // beside the page
+    else await expect.poll(async () => height - (await top(page))).toBeLessThan(200);
   }
 });
 

@@ -53,6 +53,8 @@ export function QuickActions() {
           anchor={{ getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }}
           sideOffset={12}
           collisionPadding={16}
+          // Clear of tabs and panels beside the page, and of what a phone keeps at its edges.
+          collisionBoundary={document.querySelector('main') ?? undefined}
           className="z-50"
         >
           <Menu.Popup className="max-h-(--available-height) min-w-56 overflow-y-auto overscroll-contain rounded-card border-(length:--stroke) border-control-line bg-surface p-2 text-ink outline-none">

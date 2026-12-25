@@ -85,7 +85,7 @@ function Shell() {
 
   return (
     <div
-      className="group/shell flex min-h-dvh flex-col has-[>[data-fill]]:h-dvh lg:pl-24"
+      className="group/shell flex min-h-dvh flex-col pr-(--chrome-right) pl-(--chrome-left) has-[>[data-fill]]:h-dvh"
       data-tabs={hasBar ? 'shown' : 'hidden'}
     >
       {isDemoHost(window.location.hostname) && (

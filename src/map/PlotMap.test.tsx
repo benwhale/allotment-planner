@@ -209,11 +209,11 @@ describe('PlotMap', () => {
       layout: layoutWith({ beds: [{ shape: { type: 'rect', x: 600, y: 0, w: 120, h: 500 } }] }),
     });
     const whole = store.getState().camera;
-    act(() => store.getState().setInsets('sheet', { bottom: before }));
+    act(() => store.getState().setInsets('sheet', { bottom: before }, null));
     doubleTap(store, surface, { x: 660, y: 250 });
     const { zoom } = store.getState().camera;
     expect(zoom).toBeGreaterThan(whole.zoom * 1.5);
-    act(() => store.getState().setInsets('sheet', { bottom: after }));
+    act(() => store.getState().setInsets('sheet', { bottom: after }, null));
     expect(store.getState().camera.zoom).toBe(zoom);
     doubleTap(store, surface, { x: 660, y: 250 });
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -250,7 +250,7 @@ describe('PlotMap', () => {
     });
     const whole = store.getState().camera;
     tap(store, surface, { x: 150, y: 360 });
-    act(() => store.getState().setInsets('sheet', { bottom: 100 }));
+    act(() => store.getState().setInsets('sheet', { bottom: 100 }, null));
     doubleTap(store, surface, { x: 700, y: 780 });
     expect(store.getState().selection?.kind).toBe('area');
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -632,7 +632,8 @@ describe('plug-ins from outside src/map', () => {
     });
     const { camera } = store.getState();
     const at = store.getState().toScreen({ x: 150, y: 360 });
-    const cover = (bottom: number) => act(() => store.getState().setInsets('sheet', { bottom }));
+    const cover = (bottom: number) =>
+      act(() => store.getState().setInsets('sheet', { bottom }, null));
     point(surface, 'pointerdown', at);
     cover(300);
     expect(store.getState().camera).toEqual(camera);
