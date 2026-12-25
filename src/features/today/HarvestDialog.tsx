@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
 import { describeReasons } from '@/domain/reasons';
-import { cropNoun, isLifted, isPerennial } from '@/domain/schedule';
-import { countedAs, lookAgainOn, usualAmount } from '@/domain/tasks';
+import { cropNoun } from '@/domain/schedule';
+import { countedAs, lastPickWords, lookAgainOn, usualAmount } from '@/domain/tasks';
 import type { Crop, Task } from '@/domain/types';
 import { logHarvest } from '@/services/harvest';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
-import { SwitchRow, TextField } from '@/ui/Fields';
-import { HarvestAmount, isNoAmount } from '@/ui/HarvestAmount';
-import { More } from '@/ui/More';
+import { isNoAmount } from '@/ui/HarvestAmount';
+import { HarvestFields, type Picked } from '@/ui/HarvestFields';
 import { useDay } from './day';
 import { laterWords } from './said';
 import { save } from './save';
@@ -27,17 +26,18 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   const { today, records, reasonNames } = useDay();
   const navigate = useNavigate();
   const { plantingId, treeId, bedId } = task;
-  const [quantity, setQuantity] = useState(() =>
-    usualAmount(
+  const asksForLast = task.action && 'stage' in task.action && task.action.stage === 'lastHarvest';
+  const [picked, setPicked] = useState<Picked>(() => ({
+    quantity: usualAmount(
       crop,
       records.harvests.filter((h) =>
         plantingId ? h.plantingId === plantingId : h.treeId === treeId,
       ),
     ),
-  );
-  const asksForLast = task.action && 'stage' in task.action && task.action.stage === 'lastHarvest';
-  const [isLast, setIsLast] = useState(asksForLast ?? false);
-  const [pickedOn, setPickedOn] = useState(today);
+    isLast: asksForLast ?? false,
+    on: today,
+  }));
+  const { quantity, isLast, on: pickedOn } = picked;
   const [isSaving, saveOnce] = useSaving();
   const isFuture = pickedOn > today;
   const noun = cropNoun(crop);
@@ -87,29 +87,14 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
     >
       <div className="flex flex-col gap-4">
         <p>{describeReasons(task.reasons, reasonNames)}</p>
-        <HarvestAmount value={quantity} counted={countedAs(crop)} onChange={setQuantity} />
-        <SwitchRow
-          label="That was the last of it"
-          detail={lastWords(crop, treeId !== undefined)}
-          checked={isLast}
-          onChange={setIsLast}
+        <HarvestFields
+          value={picked}
+          today={today}
+          counted={countedAs(crop)}
+          lastWords={lastPickWords(crop, treeId !== undefined)}
+          onChange={setPicked}
         />
-        <More label="It was on another day">
-          <TextField
-            type="date"
-            label="Picked on"
-            max={today}
-            error={isFuture ? 'That day is still to come.' : undefined}
-            value={pickedOn}
-            onChange={(e) => e.target.value && setPickedOn(e.target.value)}
-          />
-        </More>
       </div>
     </Dialog>
   );
 }
-
-const lastWords = (crop: Crop, isTree: boolean): string => {
-  if (isTree || isPerennial(crop)) return 'There is no more until next year.';
-  return isLifted(crop) ? 'The ground then counts as free.' : 'Clearing the bed comes next.';
-};

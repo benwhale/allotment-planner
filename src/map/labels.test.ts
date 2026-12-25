@@ -85,6 +85,16 @@ describe('placeLabel', () => {
     expect(placed?.at.y).toBeCloseTo((23 - PLATE_PX) / 2 / 0.23);
   });
 
+  it('lies over the boards at both ends rather than leave a bed without its name', () => {
+    const berries = { text: 'Strawberry bed', short: 'Strawberry', edgeCm: 5 };
+    const long = roughWidth('Strawberry') + 10;
+    const bed = rect(0, 0, 50, long + 4);
+    const plate = placeLabel(bed, berries, 1);
+    expect(read(plate)).toBe('Strawberry up');
+    expect(plate?.at.y).toBeCloseTo(2);
+    expect(read(placeLabel(rect(0, 0, 50, long + 1), berries, 1))).toBeNull();
+  });
+
   it('keeps the square whole and in the middle of a bed that is smaller than it', () => {
     const placed = placeLabel(rect(0, 0, 60, 40), name, 0.2);
     expect(read(placed)).toBe(' ■');

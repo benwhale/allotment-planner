@@ -38,11 +38,14 @@ export function knowledgeOf(
   );
   const timing = (crop: number, site: number) => timingUnder(crop, at(site).bed.cover);
   const placeOf = remember((crop: number, site: number) => placeTerms(wish(crop), at(site)));
-  const times = new Map<string, Term[]>();
+  // A chance belongs to one crop.
+  const times = new Map<Chance, Map<number, Term[]>>();
   const timeOf = (crop: number, site: number, part: Part, chance: Chance): Term[] => {
-    const key = [crop, site, part.from, part.to, chance.from, chance.until].join(' ');
-    const found = times.get(key) ?? timeTerms(wish(crop), at(site), { part, chance, season });
-    times.set(key, found);
+    const byPlace = times.get(chance) ?? new Map<number, Term[]>();
+    times.set(chance, byPlace);
+    const place = (site * 16 + part.from) * 16 + part.to;
+    const found = byPlace.get(place) ?? timeTerms(wish(crop), at(site), { part, chance, season });
+    byPlace.set(place, found);
     return found;
   };
   const usual = (crop: number) => timingUnder(crop, 'open');

@@ -30,6 +30,14 @@ const list = async (page: Page, crop: string) => {
   await dismiss(page);
 };
 
+const draft = async (page: Page) => {
+  for (const crop of ['leek', 'garlic', 'courgette', 'tomato-greenhouse']) await list(page, crop);
+  await page.goto('./#/plan/list');
+  await page.getByRole('button', { name: 'Draft my plan' }).click();
+  await expect(page.getByRole('button', { name: 'Try another' })).toBeVisible();
+  await page.waitForTimeout(400);
+};
+
 /** Begins a sketch with three crops, of which garlic goes where onions have just been. */
 const sketch = async (page: Page) => {
   for (const crop of ['leek', 'garlic', 'courgette']) await list(page, crop);
@@ -307,6 +315,11 @@ const screens: Picture[] = [
     },
   },
   { name: 'plan', path: './#/plan' },
+  {
+    name: 'gaps',
+    path: './#/plan/gaps',
+    steps: (page) => page.getByRole('list', { name: 'For Bed 5' }).waitFor(),
+  },
   { name: 'crops', path: './#/plan/crops' },
   { name: 'crop', path: './#/crops/leek', fullPage: true },
   { name: 'crop-perennial', path: './#/crops/apple', fullPage: true },
@@ -348,6 +361,16 @@ const screens: Picture[] = [
       for (const crop of ['leek', 'garlic', 'courgette']) await list(page, crop);
       await page.goto('./#/plan/list');
       await expect(page.getByRole('list', { name: 'No bed yet' })).toBeVisible();
+    },
+  },
+  { name: 'draft', path: './#/plan/list', steps: draft, fullPage: true },
+  {
+    name: 'draft-crop',
+    path: './#/plan/list',
+    steps: async (page) => {
+      await draft(page);
+      await page.getByRole('button', { name: /^Leek .* of the bed/ }).click();
+      await page.waitForTimeout(400);
     },
   },
   { name: 'sketch', path: './#/plan/list', steps: sketch },

@@ -412,9 +412,12 @@ describe('a plan that is changed', () => {
     expect((covered?.plantOut?.from ?? '') < (open?.plantOut?.from ?? '')).toBe(true);
   });
 
-  it('gives way to another time', () => {
+  it('goes before the time that it was wanted at, until it is given up for that', () => {
     const start = { from: '2027-03-20', to: '2027-03-20' };
-    const p = proposed(leek, place(), { kept: kept(leek), start });
+    const [dates] = kept(leek);
+    const { sowings } = proposed(leek, place(), { kept: kept(leek), start });
+    expect(sowings[0]?.plan.sowIndoors).toEqual(dates?.plan.sowIndoors);
+    const p = proposed(leek, place(), { start });
     expect(p.sowings[0]?.plan.sowIndoors).toEqual({ from: '2027-03-20', to: '2027-03-26' });
   });
 

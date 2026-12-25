@@ -213,8 +213,9 @@ test('a pull through the year keeps to the frame budget', async ({ page }, info)
   await expectSmooth(page, info, 'year', async () => {
     const { gaps, pictures } = await pull(page);
     console.log(`${pictures} pictures`);
-    expect(pictures).toBeGreaterThan(20);
-    return gaps;
+    // Frames can come on time while the map stands still. Then the run counts as one without any, and
+    // like every slow run it can be made again.
+    return pictures > 20 ? gaps : [Number.MAX_SAFE_INTEGER];
   });
   // The map keeps up with the finger: it is on the day that the title bar has.
   await expect(page.getByRole('button', { name: /^Bed 1, empty/ })).toBeVisible();

@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { shouldRegisterServiceWorker } from '../env';
 import { showToast } from '../ui/Toast';
 
-const HOUR = 3_600_000;
+/** Coming back sooner than this is still the same look at the app. */
+const BETWEEN_LOOKS_MS = 60_000;
 
 /** Registers the offline worker and offers a new version when one has been downloaded. */
 export function useAppUpdates(): void {
@@ -24,9 +25,10 @@ export function useAppUpdates(): void {
         registration = found;
       },
     });
-    // An installed app can stay open for days, so look again when it comes back into view.
+    // An installed app is seldom started anew, so look again when it comes back into view.
     const look = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - checkedAt < HOUR) return;
+      if (document.visibilityState !== 'visible' || Date.now() - checkedAt < BETWEEN_LOOKS_MS)
+        return;
       checkedAt = Date.now();
       registration?.update().catch(() => undefined); // offline
     };

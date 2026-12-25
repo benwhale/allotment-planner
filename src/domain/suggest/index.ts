@@ -10,6 +10,9 @@ export {
   type Sowing,
 } from './draft';
 export type { Con } from './fits';
+export { type BedSuggestion, type SuggestInput, suggestForBed } from './for-bed';
+export type { Gap } from './free';
+export { type FilledGap, gaps } from './gaps';
 export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';

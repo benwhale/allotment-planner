@@ -23,8 +23,11 @@ export interface SearchOptions {
   budget?: number;
 }
 
-/** Enough for a large plot to come out well, and less than half a second on a phone. */
-const BUDGET = 7_000;
+/**
+ * Enough for a list to come out well. More than this finds next to nothing better, and a phone would
+ * need longer than a second for it.
+ */
+const budgetFor = (crops: number) => Math.min(7_000, 10 * crops ** 2);
 /** It stops when this many tries in a row have found nothing better. */
 const PATIENCE = 400;
 /** At first it also goes on from something that is this much worse, to get out of a dead end. */
@@ -39,7 +42,7 @@ const HAIR = 1e-6;
 
 export function search(
   arranger: Arranger,
-  { sizeOf, kept, free, worthOf, budget = BUDGET }: SearchOptions,
+  { sizeOf, kept, free, worthOf, budget = budgetFor(free.length) }: SearchOptions,
 ): Arrangement {
   const { sites, wanted } = arranger;
   const pointsOf = (beds: Arrangement) =>
@@ -94,7 +97,10 @@ export function search(
     } else {
       for (let n = MIN_OUT + Math.floor(random() * MORE_OUT); n > 0; n--) out.add(oneOf(free));
     }
-    const rest = now.map((entries) => entries.filter(({ crop }) => !out.has(crop)));
+    const isOut = ({ crop }: Entry) => out.has(crop);
+    const rest = now.map((entries) =>
+      entries.some(isOut) ? entries.filter((entry) => !isOut(entry)) : entries,
+    );
     const next = withAll(
       rest,
       inOrder(out, (n, crop) => (crop === first ? Infinity : n * (0.4 + 1.2 * random()))),
@@ -136,7 +142,7 @@ export function placeFor(
     const before = arranger.settle(site, entries)?.points ?? 0;
     for (const part of partsFor(arranger, site, entries, size)) {
       const entry = { crop, part };
-      const after = arranger.settle(site, [...entries, entry]);
+      const after = arranger.settleWith(site, entries, entry);
       if (!after) continue;
       const gain = after.points - before;
       if (!best || gain > best.gain + HAIR) best = { site, entry, gain };
