@@ -293,6 +293,8 @@ export interface Scene {
   structureLooks: Readonly<Record<string, StructureLook>>;
   /** The date drawn, which the season scrubber can move away from today. */
   date: ISODate;
+  /** What is drawn of the crops. A layer that adds to their drawings does so only while 'drawn'. */
+  crops: Crops;
   /** In drawing order. */
   nodes: readonly SceneNode[];
 }

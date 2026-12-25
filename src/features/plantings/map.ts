@@ -69,15 +69,16 @@ export const supports: MapLayer = {
   order: 5,
   label: 'Supports',
   kind: 'always',
-  useNodes: ({ plants, layout }) =>
+  useNodes: ({ plants, layout, crops }) =>
     useMemo(() => {
+      if (crops !== 'drawn') return [];
       const beds = new Map(layout.beds.map((bed) => [bed.id, bed]));
       // `plants` has the looks of every source, and only those of this one say what holds them up.
       return plants.flatMap((look: HeldLook) => {
         const bed = beds.get(look.bedId);
         return bed && look.held ? supportNodes(look, bed) : [];
       });
-    }, [plants, layout.beds]),
+    }, [plants, layout.beds, crops]),
 };
 
 /** Not yet real is dashed (docs/02-design.md §5.2). */
