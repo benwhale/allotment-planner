@@ -59,6 +59,8 @@ describe('a typed length', () => {
     expect(fromTyped(120, 'm', 1520)).toBe(120);
     expect(fromTyped(12, 'm', 1520)).toBe(1200);
     expect(fromTyped(5000, 'cm', 1520)).toBe(5000);
+    // On a plot of 4 m, 5 is a slip or a new size, but not the width of a hand.
+    expect(fromTyped(5, 'm', 400)).toBe(500);
     // Feet are told from centimetres by whoever types them.
     expect(fromTyped(60, 'ft', 1520)).toBe(1829);
   });

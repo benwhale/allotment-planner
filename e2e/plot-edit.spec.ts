@@ -311,6 +311,11 @@ test('a thing is repeated in rows, which the map shows before they are made', as
   await expect(page.getByTestId('edit-copies')).toBeInViewport();
   await page.getByRole('button', { name: /^Add [23] copies$/ }).click();
   await expect(page.getByTestId('edit-copies')).toBeHidden();
+  // The sheet has gone down again, to show them.
+  await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeInViewport();
+  await sheetAtRest(page);
+  const room = await sheet(page).boundingBox();
+  expect(room?.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
   await expect(thing(page, 'Compost bay 2')).toBeVisible();
   await expect(thing(page, 'Compost bay 3')).toBeVisible();
   // However many there are, they are one step.
@@ -318,6 +323,108 @@ test('a thing is repeated in rows, which the map shows before they are made', as
   await expect(thing(page, 'Compost bay 2')).toBeHidden();
   await expect(thing(page, 'Compost bay 3')).toBeHidden();
   await expect(thing(page, 'Compost bay')).toBeVisible();
+});
+
+/**
+ * Taps twice in one place, as a wet thumb does. The second tap meets what has come there once
+ * something has gone. To the page they are of one moment, however slow this computer is, and that
+ * moment is a second after all that was pressed before.
+ */
+async function tapTwice(page: Page, item: Locator, across = 0.5, gone = item) {
+  const { x, width, midY } = await middleOf(item);
+  await page.evaluate(() => {
+    const moment = Math.max(performance.now(), new Event('now').timeStamp) + 1000;
+    Object.defineProperty(Event.prototype, 'timeStamp', { get: () => moment, configurable: true });
+  });
+  await page.touchscreen.tap(x + width * across, midY);
+  await expect(gone).toBeHidden();
+  await page.touchscreen.tap(x + width * across, midY);
+  await atRest(page);
+}
+
+test('two quick taps are one, also where other buttons come up', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const [undo, redo] = ['Undo', 'Redo'].map((name) =>
+    page.getByRole('button', { name, exact: true }),
+  ) as [Locator, Locator];
+  // One step that Undo would take back, and one that Redo would bring again.
+  await press(page, 'Move right by 10 cm');
+  await press(page, 'Turn by 90 degrees');
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  const before = await numbers(page);
+  const isAsBefore = async () => {
+    expect(await numbers(page)).toEqual(before);
+    await expect(undo).toBeEnabled();
+    await expect(redo).toBeEnabled();
+  };
+  const copies = page.getByTestId('edit-copies');
+  const openRepeat = async () => {
+    await press(page, 'Show more');
+    await press(page, 'Repeat');
+    await expect(copies).toBeVisible();
+    await sheetAtRest(page);
+  };
+
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  for (const place of [0.1, 0.5]) {
+    await openRepeat();
+    await tapTwice(page, cancel, place);
+    await isAsBefore();
+  }
+  await openRepeat();
+  const back = sheet(page).getByRole('button', { name: 'Repeat', exact: true });
+  await tapTwice(page, back, 0.1, copies);
+  await lowerSheet(page);
+  await isAsBefore();
+
+  // "Done" is where the copy was asked for. The sheet makes way for what there is to see now.
+  await openRepeat();
+  await tapTwice(page, page.getByRole('button', { name: 'Add 1 bed' }), 0.8);
+  await expect(thing(page, 'Bed 10')).toBeVisible();
+  await expect(thing(page, 'Bed 11')).toBeHidden();
+  expect(await numbers(page)).toEqual(before);
+
+  // The list goes too. What was chosen from it stays chosen, whatever is under the finger then.
+  await press(page, 'Add');
+  const list = page.getByRole('dialog', { name: 'Add to the plot' });
+  await expect(list).toBeVisible();
+  await expect(sheet(page)).toHaveCount(1);
+  await sheetAtRest(page);
+  await tapTwice(page, list.getByRole('button', { name: /^Bed\b/ }));
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 11', exact: true })).toBeVisible();
+  await expect(thing(page, 'Bed 11')).toHaveAttribute('aria-pressed', 'true');
+  await expect(thing(page, 'Bed 12')).toBeHidden();
+});
+
+test('all the copies are in view while their number is chosen', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  await press(page, 'Repeat');
+  const copies = page.getByTestId('edit-copies');
+  await expect(copies).toBeVisible();
+  for (const way of ['Beds across', 'Beds down']) {
+    const more = page.getByRole('button', { name: `More: ${way}`, exact: true });
+    while (await more.isEnabled()) await more.tap();
+  }
+  await atRest(page);
+  const [shown, covered] = await Promise.all([middleOf(copies), middleOf(sheet(page))]);
+  expect(shown.x).toBeGreaterThanOrEqual(0);
+  expect(shown.x + shown.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  expect(shown.y).toBeGreaterThan(0);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(covered.y);
+});
+
+test('the list of what can be added makes way for what is chosen on the map', async ({ page }) => {
+  await startEditing(page);
+  await press(page, 'Add');
+  const list = page.getByRole('dialog', { name: 'Add to the plot' });
+  await expect(list).toBeVisible();
+  await thing(page, 'Bed 5').press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await expect(list).toBeHidden();
 });
 
 test('a hedge that is something else is put right', async ({ page }) => {
@@ -333,8 +440,10 @@ test('a hedge that is something else is put right', async ({ page }) => {
   await expect(
     sheet(page).getByRole('heading', { name: 'Fence (south-east corner)' }),
   ).toBeVisible();
-  await press(page, 'Undo');
-  await press(page, 'Undo');
+  // The message offers a way back too, for a slip in a long list.
+  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await expect(thing(page, name)).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Undo' }).click();
   await expect(thing(page, 'Hedge (south-east corner)')).toBeVisible();
 });
 

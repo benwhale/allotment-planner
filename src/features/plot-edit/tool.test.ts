@@ -117,6 +117,13 @@ describe('a finger on the map', () => {
     expect(touch('down', 650, 460)).toBe(false);
   });
 
+  it('moves the map, and nothing on it, while copies are laid out', () => {
+    useEdits.setState({ copying: { shapes: [] } as never });
+    expect(touch('down', 250, 260)).toBe(false);
+    useEdits.setState({ copying: null });
+    expect(touch('down', 250, 260)).toBe(true);
+  });
+
   it('takes a bed from under a tree, but a path only where nothing lies on it', () => {
     useMapStore.setState({ selection: bed('two') });
     expect(touch('down', 700, 262)).toBe(true);

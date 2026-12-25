@@ -77,7 +77,7 @@ interface SheetActionBase extends ForTargets {
   primary?: boolean;
   /**
    * What it does shows on the map, so the sheet makes room for that: it goes down to half its height
-   * for the choices of `Component`, and to its lowest once `run` is done.
+   * for the choices of `Component`, and to its lowest once they are made or `run` is done.
    */
   showsOnMap?: boolean;
 }

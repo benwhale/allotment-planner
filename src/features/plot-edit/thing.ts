@@ -5,7 +5,7 @@ import { nameOf } from '@/domain/names';
 import type { Area, Bed, Shape, Structure, Tree } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, shapeOf } from '@/map';
 import type { Sort } from './model/kinds';
-import type { Ground } from './model/place';
+import type { Footing, Ground } from './model/place';
 import type { Mark } from './model/shape';
 import type { Lines, Neighbour } from './model/snapping';
 
@@ -41,8 +41,8 @@ export const thingsOn = (layout: MapLayout): Thing[] =>
     layout[tables[kind]].flatMap(({ id }) => thingOf(layout, { kind, id }) ?? []),
   );
 
-/** Stands on the ground. There is room to walk under a tree, and paths are for walking. */
-const isSolid = ({ isGround, target }: Thing): boolean => !isGround && target.kind !== 'tree';
+export const footingOf = ({ isGround, target }: Thing): Footing =>
+  isGround ? 'ground' : target.kind === 'tree' ? 'tree' : 'solid';
 
 /** A tree has no edge to line up, or to measure to. */
 export const linesOf = (thing: Thing): Lines => (thing.target.kind === 'tree' ? 'middle' : 'all');
@@ -64,11 +64,12 @@ export function usualHeight({ record }: Thing): number | null {
 const isSameSort = (a: Thing, b: Thing): boolean =>
   a.target.kind === b.target.kind && sortOf(a) === sortOf(b);
 
-/** What stands in the way of something new. */
-export const groundOf = (layout: MapLayout): Ground => ({
+/** The plot for something new, with what is in its way there: things of the same footing. */
+export const groundFor = (layout: MapLayout, footing: Footing): Ground => ({
   plot: { w: layout.plot.widthCm, h: layout.plot.heightCm },
+  footing,
   taken: thingsOn(layout)
-    .filter(isSolid)
+    .filter((thing) => footingOf(thing) === footing)
     .map(({ shape }) => shape),
 });
 
@@ -85,7 +86,8 @@ export function neighboursOf(layout: MapLayout, thing: Thing): Neighbour[] {
           name: other.name,
           box: bounds(other.shape),
           lines: linesOf(other),
-          isSolid: isSolid(other),
+          // There is room to walk under a tree, and paths are for walking.
+          isSolid: footingOf(other) === 'solid',
           like: isSameSort(other, thing) ? { size: { w, h }, deg: rotationOf(other.shape) } : null,
         };
       }),

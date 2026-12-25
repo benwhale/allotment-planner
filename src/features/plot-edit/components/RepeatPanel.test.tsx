@@ -64,6 +64,17 @@ it('makes them once, also for a finger that taps twice', async () => {
   const onDone = vi.fn();
   await open(onDone);
   await Promise.all([copying()?.make(), copying()?.make()]);
+  // They are made by now, but the button can be there a moment longer.
+  await copying()?.make();
   expect(onDone).toHaveBeenCalledOnce();
+  expect(await names()).toEqual(['Bed 1', 'Bed 2', 'Bed 3']);
+});
+
+it('can be tried again when it did not work', async () => {
+  await open();
+  const failure = vi.spyOn(repo, 'transaction').mockRejectedValueOnce(new Error('Full'));
+  await expect(copying()?.make()).rejects.toThrow('Full');
+  failure.mockRestore();
+  await copying()?.make();
   expect(await names()).toEqual(['Bed 1', 'Bed 2', 'Bed 3']);
 });

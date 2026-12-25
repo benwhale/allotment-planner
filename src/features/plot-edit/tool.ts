@@ -257,7 +257,7 @@ function onKey(event: KeyboardEvent, ctx: MapToolContext): boolean {
   const thing = thingOf(layout, ctx.getState().selection);
   if (event.ctrlKey || event.metaKey) {
     if (!thing || event.key.toLowerCase() !== 'd') return false;
-    void duplicate(thing);
+    void duplicate(thing.target);
     return true;
   }
   if (event.key === 'Escape') {

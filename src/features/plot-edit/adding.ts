@@ -1,12 +1,13 @@
 /** Things that come to the plot: added from the list, copied, or turned into something else. */
-import { type NewRecord, type RecordPatch, readLayout, repo, type Tx } from '@/db';
-import type { Shape } from '@/domain/types';
+import { toastUndo } from '@/app/shell';
+import { type NewRecord, readLayout, repo, type Tx } from '@/db';
+import type { Area, Shape } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { change, flush, scope, useSaid } from './edits';
-import { type Kind, type Sort, shapeAs, sorts } from './model/kinds';
+import { type Kind, type Sort, shapeAs, sorts, usualSurfaces } from './model/kinds';
 import { nextName, renamedAs } from './model/naming';
-import { placedBeside, placedNear } from './model/place';
-import { groundOf, sortOf, type Thing, tables, thingsOn } from './thing';
+import { type Footing, placedBeside, placedNear } from './model/place';
+import { footingOf, groundFor, sortOf, type Thing, tables, thingOf, thingsOn } from './thing';
 
 /** Something to put on the plot, with its name and its place. */
 interface Item {
@@ -63,23 +64,26 @@ async function settledLayout(): Promise<MapLayout | null> {
   return (await readLayout()) ?? null;
 }
 
+/** A thing as it is stored by then, which may be more than the screen shows yet. */
+async function settled(target: MapTarget): Promise<{ thing: Thing; layout: MapLayout } | null> {
+  const layout = await settledLayout();
+  const thing = layout && thingOf(layout, target);
+  return thing && { thing, layout };
+}
+
 // ── Adding ───────────────────────────────────────────────────────────────────
 
-/** Paths and grass lie under everything, and a tree has room under it. */
-const canLieOver = ({ kind, fields }: Kind): boolean =>
-  kind === 'tree' || (kind === 'area' && isBackground(fields));
+function footingFor({ kind, fields }: Kind): Footing {
+  if (kind === 'tree') return 'tree';
+  return kind === 'area' && isBackground(fields) ? 'ground' : 'solid';
+}
 
 /** Puts something new where the user is looking, and selects it. */
 export async function add(kind: Kind): Promise<void> {
   const layout = await settledLayout();
   if (!layout) return;
   const { centre, select } = useMapStore.getState();
-  const ground = groundOf(layout);
-  const shape = placedNear(
-    kind.shape,
-    centre(),
-    canLieOver(kind) ? { ...ground, taken: [] } : ground,
-  );
+  const shape = placedNear(kind.shape, centre(), groundFor(layout, footingFor(kind)));
   const name = nextName(kind.name, namesOn(layout));
   const [target] = await putAll(`Add ${name}`, [{ ...kind, name, shape }], layout);
   if (target) select(target);
@@ -101,16 +105,17 @@ function fieldsOf({ record, target }: Thing): object {
 }
 
 /** Puts a copy beside a thing, and selects it. What grows in a bed is not copied. */
-export async function duplicate(thing: Thing): Promise<void> {
-  const layout = await settledLayout();
-  if (!layout) return;
+export async function duplicate(target: MapTarget): Promise<void> {
+  const found = await settled(target);
+  if (!found) return;
+  const { thing, layout } = found;
   const { turn, select } = useMapStore.getState();
   const name = nextName(thing.name, namesOn(layout));
   const item = {
-    kind: thing.target.kind,
+    kind: target.kind,
     fields: fieldsOf(thing),
     name,
-    shape: placedBeside(thing.shape, groundOf(layout), turn),
+    shape: placedBeside(thing.shape, groundFor(layout, footingOf(thing)), turn),
   };
   const [copy] = await putAll(`Duplicate ${thing.name}`, [item], layout);
   if (copy) select(copy);
@@ -118,14 +123,15 @@ export async function duplicate(thing: Thing): Promise<void> {
 }
 
 /** Puts copies of a thing in these places, numbered in this order. */
-export async function repeat(thing: Thing, shapes: readonly Shape[]): Promise<void> {
-  const layout = await settledLayout();
-  if (!layout || shapes.length === 0) return;
+export async function repeat(target: MapTarget, shapes: readonly Shape[]): Promise<void> {
+  const found = await settled(target);
+  if (!found || shapes.length === 0) return;
+  const { thing, layout } = found;
   const names = namesOn(layout);
   const items = shapes.map((shape): Item => {
     const name = nextName(thing.name, names);
     names.push(name);
-    return { kind: thing.target.kind, fields: fieldsOf(thing), name, shape };
+    return { kind: target.kind, fields: fieldsOf(thing), name, shape };
   });
   await putAll(`Repeat ${thing.name}`, items, layout);
   const [first, last] = [items[0]?.name, items.at(-1)?.name];
@@ -135,52 +141,66 @@ export async function repeat(thing: Thing, shapes: readonly Shape[]): Promise<vo
 // ── What it is ───────────────────────────────────────────────────────────────
 
 /** What it is called now that it is something else, unless something is called that already. */
-function newName(name: string, before: string, now: string, layout: MapLayout): string {
+function newName(name: string, before: readonly string[], now: string, layout: MapLayout): string {
   const next = renamedAs(name, before, now);
   return next === name ? name : nextName(next, namesOn(layout));
 }
 
+/** The wrong one in a list of kinds is easily chosen, and choosing the right one is no way back. */
+const tellOfChange = ({ name }: Thing, now: string, historyId: number | null): void =>
+  toastUndo(`${name} changed to ${now.toLowerCase()}`, historyId);
+
 /** Says which tree it is, or that it is none that the crop library knows. */
 export async function changeTree(
-  thing: Thing,
+  target: MapTarget,
   cropId: string | undefined,
-  words: { before: string; now: string },
+  /** What trees are called, and what this one is from now on. */
+  words: { trees: readonly string[]; now: string },
 ): Promise<void> {
-  const layout = await settledLayout();
-  if (!layout) return;
-  const name = newName(thing.name, words.before, words.now, layout);
-  await change(thing, { cropId, name }, `Change ${thing.name} to ${words.now.toLowerCase()}`);
+  const found = await settled(target);
+  if (!found) return;
+  const { thing, layout } = found;
+  const name = newName(thing.name, words.trees, words.now, layout);
+  // The rootstock and the leaves in winter were those of the old kind.
+  const patch = { cropId, name, rootstock: undefined, evergreen: false };
+  const label = `Change ${thing.name} to ${words.now.toLowerCase()}`;
+  tellOfChange(thing, words.now, await change(thing, patch, label));
 }
 
 /**
  * Turns a hedge into a fence, or into a tree stump, which is kept in another table and so becomes
  * another record. Whoever says what a thing is has looked at it.
  */
-export async function changeSort(thing: Thing, to: Sort): Promise<void> {
-  const layout = await settledLayout();
-  const from = sortOf(thing);
-  if (!layout || !from || from === to) return;
-  const { target, record } = thing;
+export async function changeSort(target: MapTarget, to: Sort): Promise<void> {
+  const found = await settled(target);
+  const from = found && sortOf(found.thing);
+  if (!from || from === to) return;
+  const { thing, layout } = found;
+  const { record } = thing;
   const { kind, word, fields, shape: usual, isRound } = sorts[to];
   const shape = shapeAs(thing.shape, usual, isRound);
-  const name = record.name && newName(record.name, sorts[from].word, word, layout);
+  const name = record.name && newName(record.name, [sorts[from].word], word, layout);
   const label = `Change ${thing.name} to ${word.toLowerCase()}`;
 
   if (kind === target.kind) {
     // What only the old kind had goes with it, and so does its height: each has one of its own.
     const own = ['surface', 'evergreen', 'butt', 'heightCm'].filter((key) => key in record);
     const none = Object.fromEntries(own.map((key) => [key, undefined]));
-    const patch = { ...none, ...fields, name, shape, needsConfirm: undefined };
-    await repo.update(tables[kind], target.id, patch as RecordPatch<'areas'>, label, { scope });
+    // Slabs are still slabs when they are no path.
+    const surface = usualSurfaces[to] && ((record as Area).surface ?? usualSurfaces[from]);
+    const patch = { ...none, ...fields, ...(surface && { surface }), name, shape };
+    tellOfChange(thing, word, await change(thing, patch, label));
     return;
   }
-  const { result } = await repo.transaction(
+  const { result, historyId } = await repo.transaction(
     label,
     async (tx) => {
       await tx.remove(tables[target.kind], target.id);
-      return await put(tx, { kind, fields, name: name ?? word, shape }, layout);
+      const own = { ...fields, ...(record.locked && { locked: true }) };
+      return await put(tx, { kind, fields: own, name: name ?? word, shape }, layout);
     },
     { scope },
   );
   useMapStore.getState().select(result);
+  tellOfChange(thing, word, historyId);
 }

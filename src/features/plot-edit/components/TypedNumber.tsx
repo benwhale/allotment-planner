@@ -3,7 +3,15 @@ import { Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
 import { endTyping } from '../edits';
 import type { Plot } from '../model/shape';
-import { fromTyped, toTyped, typedUnits } from '../model/typed';
+import { fromTyped, toCm, toTyped, typedUnits } from '../model/typed';
+
+/** How a number came into its field. */
+interface Entry {
+  /** It is not typed to its end yet. */
+  isTyping: boolean;
+  /** By typing, and not a step at a time. */
+  isTyped: boolean;
+}
 
 /**
  * A stepper whose number stays as it is typed until typing ends, even while what comes of it is
@@ -23,13 +31,13 @@ export function TypedNumber({
   step: number;
   value: number;
   min?: number;
-  onChange: (value: number, isTyping: boolean) => void;
+  onChange: (value: number, entry: Entry) => void;
   stacked?: boolean;
 }) {
   const [typed, setTyped] = useState<number | null>(null);
-  const change = (next: number, isTyping: boolean) => {
-    setTyped(isTyping ? next : null);
-    onChange(next, isTyping);
+  const change = (next: number, entry: Entry) => {
+    setTyped(entry.isTyping ? next : null);
+    onChange(next, entry);
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only hears of the field losing the focus
@@ -52,8 +60,8 @@ export function TypedNumber({
         min={min}
         stacked={stacked}
         value={typed ?? value}
-        onChange={(next) => change(next, true)}
-        onCommit={(next) => change(next, false)}
+        onChange={(next, isTyped) => change(next, { isTyping: true, isTyped })}
+        onCommit={(next, isTyped) => change(next, { isTyping: false, isTyped })}
       />
     </div>
   );
@@ -65,16 +73,18 @@ export function LengthField({
   cm,
   plot,
   unit,
+  longestCm = Math.max(plot.w, plot.h),
   onChange,
 }: {
   label: string;
   cm: number;
   plot: Plot;
   unit: LengthUnit;
+  /** A typed number of metres that comes to more than this was meant in centimetres. */
+  longestCm?: number;
   onChange: (cm: number, isTyping: boolean) => void;
 }) {
   const { label: unitLabel, step } = typedUnits[unit];
-  const toCm = (value: number) => fromTyped(value, unit, Math.max(plot.w, plot.h));
   return (
     <TypedNumber
       stacked
@@ -85,7 +95,9 @@ export function LengthField({
       // Below nought an iPhone brings up letters, because its number keys have no minus. Only what
       // stands off the plot has such a place.
       min={Math.min(0, toTyped(cm, unit))}
-      onChange={(value, isTyping) => onChange(toCm(value), isTyping)}
+      onChange={(value, { isTyping, isTyped }) =>
+        onChange(isTyped ? fromTyped(value, unit, longestCm) : toCm(value, unit), isTyping)
+      }
     />
   );
 }

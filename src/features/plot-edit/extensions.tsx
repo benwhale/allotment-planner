@@ -82,7 +82,7 @@ export const sheetActions: SheetAction[] = [
     label: 'Duplicate',
     icon: Copy,
     showsOnMap: true,
-    run: withThing(duplicate),
+    run: ({ target }) => duplicate(target),
   },
   {
     id: 'repeat',

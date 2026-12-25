@@ -65,6 +65,12 @@ export function ObjectSheet() {
     }
   });
   useEffect(() => onActionChange(actionId !== null), [actionId]);
+  /** For what an action has done on the map. */
+  const showMap = () => {
+    // Its choices close a moment later, which must not bring the sheet up again.
+    if (sizeBefore.current) sizeBefore.current = 'peek';
+    setSize('peek');
+  };
 
   // What it showed last stays while the sheet slides away, and until the next record has loaded.
   const [shown, setShown] = useState<Shown | null>(null);
@@ -120,7 +126,7 @@ export function ObjectSheet() {
           {...shown}
           onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
           onCloseAction={() => closeAction(shown.historyKey, shown.target)}
-          onShowMap={() => setSize('peek')}
+          onShowMap={showMap}
         />
       )}
     </BottomSheet>
@@ -169,10 +175,11 @@ function SheetBody({
     button?.focus({ preventScroll: true });
   }, [actionId]);
 
+  const finish = (action: SheetAction) => action.showsOnMap && onShowMap();
   const press = async (action: SheetAction) => {
     if (!action.run) return onOpenAction(action.id);
     await runAction(action, target);
-    if (action.showsOnMap) onShowMap();
+    finish(action);
   };
 
   // The address may name an action that is not offered here, or that its own save has ruled out.
@@ -197,7 +204,13 @@ function SheetBody({
         </button>
         {/* Choosing the same action again starts it afresh. */}
         <ErrorBoundary key={historyKey} inline>
-          <Component target={target} onDone={onCloseAction} />
+          <Component
+            target={target}
+            onDone={() => {
+              finish(chosen);
+              onCloseAction();
+            }}
+          />
         </ErrorBoundary>
       </div>
     );

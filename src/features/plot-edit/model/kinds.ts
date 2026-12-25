@@ -8,7 +8,18 @@
  */
 import { pivot, translate } from '@/domain/geometry';
 import { areaWords, structureWords } from '@/domain/names';
-import type { Area, Bed, Circle, New, Polygon, Rect, Shape, Structure, Tree } from '@/domain/types';
+import type {
+  Area,
+  Bed,
+  Circle,
+  New,
+  Polygon,
+  Rect,
+  Shape,
+  Structure,
+  Surface,
+  Tree,
+} from '@/domain/types';
 import type { MapLayout } from '@/map';
 
 const rect = (w: number, h: number): Rect => ({
@@ -78,6 +89,12 @@ export const sorts: Record<Sort, SortKind> = {
   'structure:gate': structure('gate', rect(100, 10)),
   'structure:stump': structure('stump', round(60)),
   'structure:other': structure('other', rect(100, 100)),
+};
+
+/** What the ground is made of where nobody has said. Only these kinds are made of something. */
+export const usualSurfaces: Partial<Record<Sort, Surface>> = {
+  'area:path': 'woodchip',
+  'area:other': 'grass',
 };
 
 /**

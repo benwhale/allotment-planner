@@ -133,6 +133,28 @@ describe('two shapes', () => {
     expect(overlaps(bed, rect(300, 0, 300, 120))).toBe(false);
     expect(overlaps(bed, rect(299, 0, 300, 120))).toBe(false);
     expect(overlaps(bed, rect(290, 0, 300, 120))).toBe(true);
+    // In the corner of an L, whichever of them is asked about.
+    const inCorner = rect(99, 99, 90, 90);
+    expect(overlaps(lShape, inCorner)).toBe(false);
+    expect(overlaps(inCorner, lShape)).toBe(false);
+  });
+
+  it('overlap in exactly the same place, whatever their shape and however they are turned', () => {
+    const odd: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [300, 0],
+        [240, 120],
+        [0, 120],
+      ],
+    };
+    const missed = [bed, odd, lShape].flatMap((shape) =>
+      Array.from({ length: 360 }, (_, deg) => rotateShape(shape, deg)).filter(
+        (turned) => !overlaps(turned, turned),
+      ),
+    );
+    expect(missed).toEqual([]);
   });
 
   it('are as far apart as where they are closest', () => {
