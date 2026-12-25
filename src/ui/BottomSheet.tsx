@@ -75,7 +75,7 @@ export function BottomSheet(props: BottomSheetProps) {
   return wide ? <SidePanel {...props} /> : <PhoneSheet {...props} />;
 }
 
-type ShortSheetProps = Pick<
+export type ShortSheetProps = Pick<
   BottomSheetProps,
   'open' | 'onClose' | 'title' | 'onHeightChange' | 'children'
 >;

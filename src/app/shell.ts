@@ -15,7 +15,8 @@ import { useShellStore } from './store';
 
 export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
-export { Screen } from './Screen';
+export { Screen, ScreenSheet } from './Screen';
+export { useSheetHeight } from './sheet/height';
 
 /** Everything features have plugged into one place, in order. */
 export function useExtensions<K extends keyof Extensions>(key: K): Extensions[K] {
@@ -114,9 +115,6 @@ export function useSheet() {
  * its way, so that nothing moves under the thumb.
  */
 export const useOpenAction = (): string | null => useSearchParams()[0].get('do');
-
-/** Pixels of the map that the sheet covers, so that the map can keep the selection in view. */
-export const useSheetHeight = (): number => useShellStore((s) => s.sheetHeightPx);
 
 /**
  * Opens the quick actions for something on the map, at a point on the screen. A long press may call

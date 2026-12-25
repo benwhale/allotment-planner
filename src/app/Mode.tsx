@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { BottomSheet, type BottomSheetProps } from '../ui/BottomSheet';
 import { Button, type ButtonProps } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { useReportedHeight } from './sheet/height';
 import { useShellStore } from './store';
 import { barFrame } from './TabBar';
 
@@ -78,8 +79,9 @@ export function Mode({
 }
 
 /** A sheet of a mode's own, such as what can be added to the plot. It rests on the mode's buttons. */
-export function ModeSheet(props: Omit<BottomSheetProps, 'floorPx'>) {
-  return <BottomSheet {...props} floorPx={useShellStore((s) => s.modeBarPx)} />;
+export function ModeSheet(props: Omit<BottomSheetProps, 'floorPx' | 'onHeightChange'>) {
+  const floorPx = useShellStore((s) => s.modeBarPx);
+  return <BottomSheet {...props} floorPx={floorPx} onHeightChange={useReportedHeight('mode')} />;
 }
 
 /** One of a mode's buttons: beside each other on a phone, below each other on a wide screen. */

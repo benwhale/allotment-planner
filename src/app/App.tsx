@@ -10,6 +10,7 @@ import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
 import { useScrollPlace } from './scroll';
+import { SheetLift } from './sheet/height';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
 import { useToday } from './shell';
@@ -102,6 +103,7 @@ function Shell() {
       </ErrorBoundary>
       <TabBar />
       <ObjectSheet />
+      <SheetLift />
       <QuickActions />
       <Toaster />
     </div>

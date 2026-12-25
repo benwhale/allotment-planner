@@ -75,6 +75,11 @@ export interface IconButtonProps extends Omit<ComponentProps<'button'>, 'childre
   raised?: boolean;
   /** For one that is a switch. While it is on, it is ink reversed to white. */
   pressed?: boolean;
+  /**
+   * Stands under an icon that says too little by itself, in a block of the same size. One short word
+   * that is in the label too, because somebody may say it to press the button.
+   */
+  word?: string;
 }
 
 export function IconButton({
@@ -82,6 +87,7 @@ export function IconButton({
   label,
   raised,
   pressed,
+  word,
   className,
   type = 'button',
   ...props
@@ -97,13 +103,15 @@ export function IconButton({
         pressed
           ? 'border-control-line bg-ink text-ground'
           : cn('text-ink', raised ? 'border-control-line bg-surface' : 'border-transparent'),
+        word && 'flex-col text-label font-semibold',
         dashedWhenDisabled,
         inkWhenPressed,
         className,
       )}
       {...props}
     >
-      <Icon aria-hidden className="size-6" />
+      <Icon aria-hidden className={word ? 'size-5' : 'size-6'} />
+      {word}
     </button>
   );
 }

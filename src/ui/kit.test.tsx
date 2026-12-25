@@ -74,9 +74,15 @@ describe('blocks', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Not yet' }).disabled).toBe(true);
   });
 
-  it('an icon button is named by its label', () => {
-    render(<IconButton icon={icons.PlantIcon} label="Plant" />);
-    expect(screen.getByRole('button', { name: 'Plant' })).toBeTruthy();
+  it('an icon button is named by its label, also with a word under its icon', () => {
+    render(
+      <>
+        <IconButton icon={icons.PlantIcon} label="Plant" />
+        <IconButton icon={icons.PlotIcon} label="View options" word="View" />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Plant' }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'View options' }).textContent).toBe('View');
   });
 
   it('a chip says whether it is chosen', () => {

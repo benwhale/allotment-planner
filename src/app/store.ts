@@ -3,9 +3,9 @@ import { create } from 'zustand';
 import type { MapTarget } from './extensions';
 
 interface ShellState {
-  /** How much of the bottom of the screen the sheet covers, in pixels; 0 when closed or beside. */
-  sheetHeightPx: number;
-  setSheetHeight(px: number): void;
+  /** How much of the bottom of the screen each sheet covers, in pixels; 0 when closed or beside. */
+  sheetHeights: Readonly<Record<string, number>>;
+  setSheetHeight(sheet: string, px: number): void;
   menu: { target: MapTarget; at: { x: number; y: number } } | null;
   setMenu(menu: ShellState['menu']): void;
   tabBarHidden: boolean;
@@ -22,8 +22,9 @@ interface ShellState {
 }
 
 export const useShellStore = create<ShellState>((set) => ({
-  sheetHeightPx: 0,
-  setSheetHeight: (sheetHeightPx) => set({ sheetHeightPx }),
+  sheetHeights: {},
+  setSheetHeight: (sheet, px) =>
+    set(({ sheetHeights }) => ({ sheetHeights: { ...sheetHeights, [sheet]: px } })),
   menu: null,
   setMenu: (menu) => set({ menu }),
   tabBarHidden: false,
