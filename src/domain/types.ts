@@ -908,7 +908,8 @@ export type Note = z.infer<typeof NoteSchema>;
 
 /** Resized to at most 1600 px before storage. */
 export const PhotoSchema = stored({
-  blob: z.instanceof(Blob),
+  /** The picture itself. Its bytes, because a private window on an iPhone cannot keep a Blob. */
+  jpeg: z.instanceof(ArrayBuffer),
   width: z.int().positive(),
   height: z.int().positive(),
   takenAt: z.number(),

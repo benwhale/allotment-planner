@@ -293,7 +293,7 @@ interface ProblemLog extends SyncMeta {
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
 }
 interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; treeId?: string; photoIds?: string[] }
-interface Photo extends SyncMeta { blob: Blob; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
+interface Photo extends SyncMeta { jpeg: ArrayBuffer; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
 interface TaskState extends SyncMeta {                    // user decisions about generated tasks
   taskKey: string;                                        // stable key, e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
   state: 'done' | 'snoozed' | 'dismissed'; until?: ISODate; doneAt?: ISODate;
@@ -854,7 +854,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 
 ## 8. Self-hosting and sync (Release 3)
 
-- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as blobs by id.
+- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as files by id.
 - Before sync exists, self-hosting is just serving `dist/`: package H1 ships a tiny static server script and Dockerfile with `tailscale serve` instructions, and data moves by export and import.
 - Run with `docker compose up` or `node server`, exposed with `tailscale serve` to get HTTPS on the tailnet (required for service workers). Access control is the tailnet plus a shared token.
 - Every row already carries `updatedAt` and tombstones, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".

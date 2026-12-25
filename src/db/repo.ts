@@ -243,7 +243,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     if (!row || row.deletedAt !== null) return { table, id, row: null };
     // Photo files never change, so the history keeps only the record around them.
     if (table !== 'photos') return { table, id, row };
-    const { blob: _, ...rest } = row;
+    const { jpeg: _, ...rest } = row;
     return { table, id, row: rest };
   }
 
@@ -711,7 +711,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
           ? { ...stored, ...stamp, deletedAt: stamp.updatedAt }
           : {
               ...row,
-              ...(table === 'photos' ? { blob: stored.blob } : {}),
+              ...(table === 'photos' ? { jpeg: stored.jpeg } : {}),
               ...(table === 'plots'
                 ? { location: memoryLocations.get(row.id) ?? row.location }
                 : {}),
