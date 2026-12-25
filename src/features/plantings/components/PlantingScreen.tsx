@@ -236,8 +236,14 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
         </div>
       ) : (
         <div className="flex flex-col items-start gap-3">
-          <p>It has no bed yet. In pots at home it can wait for one until it is planted out.</p>
-          {isStarted && <Button onClick={() => chooseBed(grown)}>Choose a bed</Button>}
+          <p>
+            {isStanding([grown])
+              ? 'No bed is noted for it.'
+              : 'It has no bed yet. In pots at home it can wait for one until it is planted out.'}
+          </p>
+          {isStarted && !isStanding([grown]) && (
+            <Button onClick={() => chooseBed(grown)}>Choose a bed</Button>
+          )}
         </div>
       )}
     </Card>

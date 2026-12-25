@@ -160,7 +160,7 @@ export function BedChooser({
         <div className="flex flex-col gap-4">
           <p>
             {isStanding
-              ? 'This puts a slip right, as if they had been there from the start. If you dig them up and move them, clear them here and plant them there as “Growing now”.'
+              ? 'This puts a slip right, as if that had been the bed from the start. After digging a crop up to move it, clear it here instead, and plant it there as “Growing now”.'
               : wanted.actual
                 ? 'What has been done so far stays noted, and its dates do too.'
                 : `${outlook.words}. ${groundWords(crop, outlook, today)}`}

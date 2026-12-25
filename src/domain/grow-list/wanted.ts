@@ -122,6 +122,12 @@ export function standsInBed(
   { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): boolean {
   if (!planting.bedId) return false;
+  const [own, itsVariety] = [
+    cropOf(planting.cropId),
+    varietyOf(planting.cropId, planting.varietyId),
+  ];
+  // A plan moves by itself, whatever it was to grow among.
+  if (!own || statusOf(planting, today, own, itsVariety) === 'planned') return false;
   return plantings.some((row) => {
     const crop = cropOf(row.cropId);
     if (!crop || (row.id !== planting.id && !growTogether(row, planting))) return false;

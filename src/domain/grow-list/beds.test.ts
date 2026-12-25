@@ -180,6 +180,8 @@ describe('a plan that goes to another bed', () => {
     expect(stands(pots, [pots])).toBe(false);
     expect(stands(corn, [corn])).toBe(true);
     expect(stands(pots, [pots, corn])).toBe(true);
+    const plan = { ...pots, actual: {} };
+    expect(stands(plan, [plan, corn])).toBe(false);
     const gone = { ...corn, actual: { ...corn.actual, clear: '2027-06-10' } };
     expect(stands(pots, [pots, gone])).toBe(false);
     expect(stands({ ...corn, bedId: null }, [{ ...corn, bedId: null }])).toBe(false);
