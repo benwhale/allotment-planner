@@ -1,13 +1,12 @@
 /** The warnings for today, and what it takes to put them into words. */
 import { useMemo } from 'react';
 import { builtInProblems, problemById } from '@/data/problems';
-import { useCatalogue, usePlot, useRows } from '@/db';
-import { yearOf } from '@/domain/dates';
+import { usePlot, useRows } from '@/db';
 import { alertPlants, alerts, meshedBeds } from '@/domain/problems';
 import { describeReasons } from '@/domain/reasons';
-import { latestDecisions, type PlotNames, type PlotOutlook, placePlantings } from '@/domain/tasks';
+import { latestDecisions, type PlotNames } from '@/domain/tasks';
 import type { Alert, ISODate, TaskState } from '@/domain/types';
-import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
+import { usePlaced } from '../data';
 
 export interface Warnings {
   today: ISODate;
@@ -22,65 +21,39 @@ export interface Warnings {
   taskStates: TaskState[];
 }
 
+const problem = (id: string) => problemById(id)?.name;
+
 /** Undefined while loading. */
 export function useWarnings(): Warnings | undefined {
-  const { date: today, hour } = usePlotTime();
-  const plot = usePlot();
-  const frost = useFrostDates(yearOf(today));
-  const { days } = useWeather();
-  const library = useCatalogue();
+  const plot = usePlaced();
+  const timeZone = usePlot()?.location?.timezone;
   const beds = useRows('beds');
-  const plantings = useRows('plantings');
-  const harvests = useRows('harvests');
   const taskStates = useRows('taskStates');
   const rainReadings = useRows('rainReadings');
-
   return useMemo(() => {
-    if (!library || !beds || !plantings || !harvests || !taskStates || !rainReadings)
-      return undefined;
-    const outlook: PlotOutlook = {
-      library,
-      today,
-      hour,
-      frost,
-      frostSettings: plot?.frost,
-      weather: days.length > 0 ? days : undefined,
-    };
-    const placed = placePlantings({ beds, plantings, harvests }, outlook);
+    if (!plot || !beds || !taskStates || !rainReadings) return undefined;
+    const { placed, outlook } = plot;
+    const { today } = outlook;
     const names: PlotNames = {
       bed: (id) => beds.find((bed) => bed.id === id)?.name,
       tree: () => undefined,
       crop: () => undefined,
     };
+    const decisions = latestDecisions(taskStates);
     return {
       today,
       taskStates,
       alerts: alerts(
         placed,
         builtInProblems,
-        { ...outlook, rainReadings, timeZone: plot?.location?.timezone },
-        latestDecisions(taskStates),
+        { ...outlook, rainReadings, timeZone },
+        decisions,
       ).map((alert) => ({
         alert,
         plants: alertPlants(alert, placed, names),
         meshedBedIds: meshedBeds(alert, placed),
-        why: describeReasons(alert.reasons, {
-          today,
-          problem: (id) => problemById(id)?.name,
-        }),
+        why: describeReasons(alert.reasons, { today, problem }),
       })),
     };
-  }, [
-    library,
-    beds,
-    plantings,
-    harvests,
-    taskStates,
-    rainReadings,
-    today,
-    hour,
-    frost,
-    plot,
-    days,
-  ]);
+  }, [plot, beds, taskStates, rainReadings, timeZone]);
 }

@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { saved, useSaving } from '@/app/shell';
+import { builtInProblems, problemById } from '@/data/problems';
+import { capital } from '@/domain/reasons';
+import { cropNoun } from '@/domain/schedule';
+import type { Crop, ISODate, Problem, ProblemLog } from '@/domain/types';
+import { Button } from '@/ui/Button';
+import { List, ListRow } from '@/ui/Card';
+import { Loading } from '@/ui/EmptyState';
+import { LongTextField, SearchField, SelectField, SwitchRow } from '@/ui/Fields';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { isGrowing, usePlaced } from '../data';
+import { type JournalRecords, type Place, SEVERITY } from '../model/entries';
+import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems';
+import { type PhotoDraft, saveProblem } from '../writes';
+import { placeOf } from './NoteForm';
+import { PhotoField } from './PhotoField';
+import { DayField, PlaceField } from './parts';
+
+interface Named {
+  title: string;
+  problem: Problem | undefined;
+}
+
+/** Logs a problem: a photo, what it is, and how bad. Or changes one that was logged. */
+export function ProblemForm({
+  journal,
+  today,
+  place: known,
+  before,
+  onDone,
+}: {
+  journal: JournalRecords;
+  today: ISODate;
+  place?: Place;
+  before?: ProblemLog;
+  onDone: () => void;
+}) {
+  const plot = usePlaced();
+  const [place, setPlace] = useState<Place | null>(known ?? placeOf(before));
+  const [photos, setPhotos] = useState<PhotoDraft[]>(
+    (before?.photoIds ?? []).map((id) => ({ id })),
+  );
+  const [named, setNamed] = useState<Named | null>(
+    before ? { title: before.title, problem: problemById(before.problemId ?? '') } : null,
+  );
+  const [severity, setSeverity] = useState<ProblemLog['severity']>(before?.severity ?? 1);
+  const [asked, setAsked] = useState<string | undefined>(before?.plantingId);
+  const [notes, setNotes] = useState(before?.notes ?? '');
+  const [date, setDate] = useState(before?.date ?? today);
+  const [isOver, setIsOver] = useState(before?.resolvedAt !== undefined);
+  const [isSaving, saveOnce, letAgain] = useSaving();
+
+  // Picked from far down a list, so what comes up in its place starts from its title.
+  const top = useRef<HTMLHeadingElement>(null);
+  const isPicked = named !== null && named.problem?.id !== before?.problemId;
+  useEffect(() => {
+    if (!isPicked) return;
+    top.current?.focus({ preventScroll: true });
+    top.current?.scrollIntoView({ block: 'center' });
+  }, [isPicked]);
+
+  const plants = useMemo(
+    () =>
+      place && 'bedId' in place
+        ? (plot?.placed ?? []).filter(
+            (one) =>
+              one.planting.bedId === place.bedId &&
+              (isGrowing(one) || one.planting.id === before?.plantingId),
+          )
+        : [],
+    [plot, place, before?.plantingId],
+  );
+  const tree = place && 'treeId' in place && journal.trees.find(({ id }) => id === place.treeId);
+  const treeCrop = tree ? journal.library.crop(tree.cropId ?? '') : undefined;
+  const crops: Crop[] = treeCrop ? [treeCrop] : plants.map(({ ctx }) => ctx.crop);
+  if (!plot) return <Loading />;
+
+  const placeField = !known && (
+    <PlaceField
+      value={place}
+      anywhere="Choose a bed or tree"
+      journal={journal}
+      onChange={(next) => {
+        setPlace(next);
+        setAsked(undefined);
+      }}
+    />
+  );
+  const photoField = <PhotoField value={photos} onChange={setPhotos} />;
+  if (!named) {
+    return (
+      <div className="flex flex-col gap-5">
+        {photoField}
+        {placeField}
+        <Picker crops={crops} today={today} onPick={setNamed} />
+      </div>
+    );
+  }
+
+  const { problem, title } = named;
+  // The only crop there that gets it is the one that has it.
+  const hosts = problem ? plants.filter(({ ctx }) => harmOf(problem, ctx.crop) > 0) : plants;
+  const usual = hosts.length === 1 ? hosts[0]?.planting.id : undefined;
+  const plantingId = (asked ?? usual) || undefined;
+  const save = async () => {
+    if (!place) return;
+    const said = before ? `${title}: changed` : `${title}: logged`;
+    const draft = {
+      date,
+      title,
+      severity,
+      problemId: problem?.id,
+      plantingId,
+      notes: notes.trim() || undefined,
+      place,
+      photos,
+      isOver,
+    };
+    const isDone = await saved(said, saveProblem(said, draft, today, before));
+    letAgain();
+    if (isDone) onDone();
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h3 ref={top} tabIndex={-1} className="text-lead font-semibold outline-none">
+          {title}
+        </h3>
+        {problem && (
+          <>
+            <p className="mt-1">{problem.signs}</p>
+            <p className="mt-2 font-semibold">What to do</p>
+            <p>{problem.whatToDo}</p>
+            <p className="mt-2 empty:hidden">
+              {place && 'bedId' in place && soilWords(problem, date)}
+            </p>
+          </>
+        )}
+        <Button variant="quiet" className="-ml-4" onClick={() => setNamed(null)}>
+          It’s something else
+        </Button>
+      </div>
+      {placeField}
+      <SegmentedControl
+        label="How bad is it?"
+        showLabel
+        value={`${severity}`}
+        options={([1, 2, 3] as const).map((n) => ({ value: `${n}`, label: SEVERITY[n] }))}
+        onChange={(n) => setSeverity(Number(n) as ProblemLog['severity'])}
+      />
+      {plants.length > 0 && (
+        <SelectField
+          label="On which plants"
+          value={plantingId ?? ''}
+          options={[
+            { value: '', label: 'The bed as a whole' },
+            ...plants.map(({ planting, ctx }) => ({
+              value: planting.id,
+              label: capital(cropNoun(ctx.crop)),
+            })),
+          ]}
+          onChange={setAsked}
+        />
+      )}
+      {photoField}
+      <LongTextField
+        label="Notes"
+        rows={2}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
+      {before && (
+        <SwitchRow
+          label="It is over"
+          detail="It stays in the journal, and in what the rotation knows."
+          checked={isOver}
+          onChange={setIsOver}
+        />
+      )}
+      <DayField label="Seen on" value={date} today={today} onChange={setDate} />
+      <Button disabled={isSaving || !place || date > today} onClick={() => saveOnce(save)}>
+        {before ? 'Save changes' : 'Log problem'}
+      </Button>
+      {!place && <p className="text-small">Say where it is first.</p>}
+    </div>
+  );
+}
+
+/** What is likely there at this time of the year, and a search through all the others. */
+function Picker({
+  crops,
+  today,
+  onPick,
+}: {
+  crops: readonly Crop[];
+  today: ISODate;
+  onPick: (named: Named) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const isSearching = query.trim() !== '';
+  const found = isSearching
+    ? searchProblems(builtInProblems, query)
+    : likelyNow(builtInProblems, crops, today);
+  const label = isSearching ? 'Found' : 'Likely now';
+  return (
+    <div className="flex flex-col gap-3">
+      <SearchField
+        label="Search all problems"
+        placeholder="Name it, or say what you see"
+        value={query}
+        onChange={setQuery}
+      />
+      {found.length > 0 && (
+        <div>
+          <h3 className="text-lead font-semibold">{label}</h3>
+          <List label={label}>
+            {found.map((problem) => (
+              <ListRow
+                key={problem.id}
+                title={problem.name}
+                detail={problem.signs}
+                onSelect={() => onPick({ title: problem.name, problem })}
+              />
+            ))}
+          </List>
+        </div>
+      )}
+      {isSearching ? (
+        <Button
+          variant="secondary"
+          onClick={() => onPick({ title: capital(query.trim()), problem: undefined })}
+        >
+          Log it as “{capital(query.trim())}”
+        </Button>
+      ) : (
+        <Button
+          variant="quiet"
+          className="-ml-4 self-start"
+          onClick={() => onPick({ title: 'Something else', problem: undefined })}
+        >
+          I don’t know what it is
+        </Button>
+      )}
+    </div>
+  );
+}
