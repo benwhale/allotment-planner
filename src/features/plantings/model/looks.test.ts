@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { contains, localBedShape } from '@/domain/geometry';
 import { growthOn, methodOf, planFrom } from '@/domain/schedule';
-import { frost, leek, lettuce, phacelia, rhubarb } from '@/domain/schedule/test-crops';
-import type { Shape } from '@/domain/types';
+import { frost, leek, lettuce, phacelia, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
+import type { Shape, Support } from '@/domain/types';
 import type { Grown } from './grown';
 import { looksOn } from './looks';
-import { aBed, aGrown } from './test-grown';
+import { aBed, aGrown, libraryCrop } from './test-grown';
 
 const today = '2027-01-05';
 const on = (date: string, ...all: Grown[]) => looksOn(all, [aBed], date);
@@ -49,6 +49,32 @@ describe('what the map draws', () => {
     expect(on(today, leeks, rhubarbs)).toMatchObject([
       { cropName: 'Rhubarb in March', planned: true },
     ]);
+  });
+
+  // The library's own, because the made-up crops have no heights.
+  const beansWith = (support?: Support): Grown => ({
+    ...aGrown(today, runnerBean, { id: 'beans', ...(support && { support }) }),
+    crop: libraryCrop('runner-bean'),
+  });
+  it('says what holds a crop up, from the day it is planned', () => {
+    const [usual] = on(today, beansWith());
+    expect(usual?.held?.kind).toBe('double-row');
+    expect(usual?.held?.pieces).toHaveLength(1);
+    const [round] = on(today, beansWith('wigwam'));
+    expect(round?.held?.pieces.length).toBeGreaterThan(1);
+    // The plants stand at the feet of the canes.
+    const feet = round?.held?.pieces.flatMap((piece) => piece.feet);
+    expect(feet).toHaveLength(round?.positions.length ?? 0);
+    for (const none of ['none', 'existing'] as const) {
+      expect(on(today, beansWith(none))[0]?.held).toBeUndefined();
+    }
+    expect(on(today, aGrown(today, leek))[0]?.held).toBeUndefined();
+  });
+
+  it('gives the same support again while only the day changes', () => {
+    const beans = beansWith();
+    expect(on(today, beans)[0]?.held).toBeDefined();
+    expect(on(today, beans)[0]?.held).toBe(on('2027-01-06', beans)[0]?.held);
   });
 
   it('shows sowings side by side, each at its own stage', () => {

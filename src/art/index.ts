@@ -51,6 +51,7 @@ export {
   shadowReach,
   type Theme,
 } from './style';
+export { drawSupport, type SupportForm, type SupportKind } from './supports';
 export {
   type BedGround,
   bedGround,
