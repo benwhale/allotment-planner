@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 /** How far down each page in the history was left, by the key that the router gives it. */
@@ -36,8 +36,9 @@ export function useScrollPlace(page: string): void {
   const { key } = useLocation();
   const isBack = useNavigationType() === 'POP';
 
+  // Before the page is painted, or it would show for a moment as far down as the last one was.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual';
     return scrollBackTo((isBack && places.get(key)) || 0);
   }, [page]);

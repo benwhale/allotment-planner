@@ -1,4 +1,5 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { HashRouter, type NavigateFunction, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useScrollPlace } from './scroll';
@@ -8,11 +9,22 @@ let place = 0;
 let furthest = 1000;
 let resized: () => void = () => {};
 let navigate: NavigateFunction;
+/** How far down each page was when it was about to be painted for the first time. */
+let painted: [page: string, place: number][];
 
 function Page() {
   navigate = useNavigate();
   useScrollPlace(useLocation().pathname);
   return null;
+}
+
+/** Its layout effects run after those of the page inside it, and before anything is painted. */
+function Screen() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    painted.push([pathname, place]);
+  }, [pathname]);
+  return <Page />;
 }
 
 const scroll = (y: number) => {
@@ -43,7 +55,8 @@ beforeEach(() => {
   );
   vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => place);
   vi.spyOn(window, 'scrollTo').mockImplementation(((_: number, y: number) => scroll(y)) as never);
-  render(<Page />, { wrapper: HashRouter });
+  painted = [];
+  render(<Screen />, { wrapper: HashRouter });
 });
 
 afterEach(() => {
@@ -51,6 +64,18 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('is in its place before a page is painted, so that none shows further down first', async () => {
+  await go('/list');
+  scroll(400);
+  await go('/crop');
+  await back();
+  expect(painted.slice(-3)).toEqual([
+    ['/list', 0],
+    ['/crop', 0],
+    ['/list', 400],
+  ]);
 });
 
 it('starts a new page at its top, and goes back to where the last was left', async () => {
