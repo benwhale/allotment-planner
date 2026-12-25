@@ -8,6 +8,7 @@ import {
   formatDay,
   formatDuration,
   formatMonth,
+  formatPart,
   formatRange,
   formatRelative,
   formatSpell,
@@ -731,6 +732,23 @@ describe('listOf', () => {
     expect(listOf(['leeks'], 'or')).toBe('leeks');
     expect(listOf(['garlic', 'peas', 'leeks'], 'and')).toBe('garlic, peas and leeks');
     expect(listOf(['peas and beans', 'leeks'], 'or')).toBe('peas and beans, or leeks');
+  });
+});
+
+describe('formatPart', () => {
+  it('names a number of twelfths', () => {
+    const parts = [1, 2, 3, 4, 6, 8, 9, 11, 12].map((n) => formatPart(n, 'it'));
+    expect(parts).toEqual([
+      'a strip of it',
+      'a strip of it',
+      'a quarter of it',
+      'a third of it',
+      'half of it',
+      'two thirds of it',
+      'three quarters of it',
+      'most of it',
+      'all of it',
+    ]);
   });
 });
 

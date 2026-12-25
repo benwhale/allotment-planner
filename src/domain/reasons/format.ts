@@ -95,6 +95,20 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${String(count).replace(/\B(?=(\d{3})+$)/g, ',')} ${count === 1 ? one : many}`;
 }
 
+const PARTS: readonly [least: number, words: string][] = [
+  [12, 'all'],
+  [10, 'most'],
+  [9, 'three quarters'],
+  [7, 'two thirds'],
+  [5, 'half'],
+  [4, 'a third'],
+  [3, 'a quarter'],
+];
+
+/** A number of twelfths of something: 'half of Bed 3', 'a quarter of it', 'a strip of Bed 1'. */
+export const formatPart = (twelfths: number, of: string): string =>
+  `${PARTS.find(([least]) => twelfths >= least)?.[1] ?? 'a strip'} of ${of}`;
+
 /** How long ago a moment was: "just now", "5 hours ago", "3 days ago". */
 export function formatAgo(then: number, now: number): string {
   const minutes = Math.floor((now - then) / 60_000);

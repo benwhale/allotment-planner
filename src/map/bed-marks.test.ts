@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { contains } from '@/domain/geometry';
-import type { Rect, Shape } from '@/domain/types';
-import type { MapTurn } from '@/map';
-import { type BedMarks, marksIn } from './marks';
+import { contains } from '../domain/geometry';
+import type { Rect, Shape } from '../domain/types';
+import { type BedMarks, marksIn } from './bed-marks';
+import type { MapTurn } from './types';
 
 const rect = (x: number, y: number, w: number, h: number, rotationDeg?: number): Rect => ({
   type: 'rect',

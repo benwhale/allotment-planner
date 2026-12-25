@@ -2,11 +2,11 @@
 import type { Vec } from '@/domain/geometry';
 import { bounds } from '@/domain/geometry';
 import type { Bed, Shape } from '@/domain/types';
+import { type BedMarks, marksIn, type SeenAs } from '@/map';
 import type { LabelNode, PlantLook, Scene } from '@/map/types';
 import type { Grown } from '../model/grown';
 import { leaderOf } from '../model/mix';
 import { groupOf } from './flags';
-import { type BedMarks, marksIn, type View } from './marks';
 
 type Marked = Pick<Grown, 'row' | 'status'>;
 
@@ -42,7 +42,7 @@ export function tileOf(planting: Marked, all: readonly Marked[]): string {
 export function marksOn(
   { layout, plants, nodes }: Pick<Scene, 'layout' | 'plants' | 'nodes'>,
   all: readonly Marked[],
-  { hasSigns, ...view }: View & { hasSigns: boolean },
+  { hasSigns, ...view }: SeenAs & { hasSigns: boolean },
 ): MarkedBed[] {
   const tiles = new Map(all.map((planting) => [planting.row.id, tileOf(planting, all)]));
   const guests = new Map(
