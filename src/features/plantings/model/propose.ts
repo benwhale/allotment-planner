@@ -120,7 +120,7 @@ export interface Wish {
   notBefore?: ISODate | undefined;
   /** It is growing already. */
   started?: Started | undefined;
-  /** The dates that its sowings have, to stay as they are. */
+  /** The dates that its sowings have, to stay as they are. They go before `start`. */
   kept?: readonly Dates[] | undefined;
   /** Sow the same again later. Absent = once. */
   repeat?: Repeat | undefined;
@@ -380,20 +380,19 @@ function stand(brief: Brief): Stand {
   const { choice, wish, place } = brief;
   const { start, started, kept, repeat, season, near, among } = wish;
   const { frost, today } = place;
+  const isKept = kept?.[0] !== undefined && !isTooLate(choice, kept[0], frost, today);
   const inTime = () => {
-    const isKept = kept?.[0] && !isTooLate(choice, kept[0], frost, today);
     if (!among || isKept) return undefined;
     const { plan, pinned } = whenAmong(among, joiningFor(brief), choice.method);
     return planned(plan, pinned);
   };
   const dated = started
     ? alreadyStarted(choice, started, frost)
-    : start
+    : start && !isKept
       ? planned(planFrom(choice, daysFor(start, today), frost))
       : inTime();
   return standIn(choice, place, {
     dated,
-    // The dates that its sowings keep, unless the user gives another time.
     kept: dated ? [] : kept,
     repeat,
     from: soonestDay(wish, place),

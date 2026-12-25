@@ -28,6 +28,7 @@ export function WhenFields({
   place,
   known,
   ways,
+  isSuggested,
   problem,
   onChange,
 }: FieldsProps & {
@@ -37,6 +38,8 @@ export function WhenFields({
   known: Own;
   /** The ways to say it that make sense here. */
   ways: readonly When[];
+  /** The dates that it began with are those of a suggestion, and not of a plan. */
+  isSuggested: boolean;
   problem: string | undefined;
 }) {
   const { crop, variety, wish } = proposal;
@@ -48,7 +51,10 @@ export function WhenFields({
       <SegmentedControl
         label="When"
         value={when}
-        options={ways.map((value) => ({ value, label: NAMES[value] }))}
+        options={ways.map((value) => ({
+          value,
+          label: value === 'kept' && isSuggested ? 'As suggested' : NAMES[value],
+        }))}
         onChange={(next) => onChange(sayWhen(next, proposal, place, known))}
       />
       {when === 'month' && start && (

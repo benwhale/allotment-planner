@@ -21,7 +21,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
 - With room beside the page, the tab bar becomes a rail at its left, with the settings cog at the end of it, and a sheet becomes a panel at its right. That is a screen at least 1024 px wide, and a phone on its side (at least 656 px wide and no more than 480 px high), which has no height to spare. Same components, different container. A sheet that is open while a phone is turned goes along, with what has been typed in it and at the place it was read to. Nothing to read or to press is under the Dynamic Island.
-- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/plot?sheet=view`, `#/plot?tool=date`, `#/planting/:id`, `#/plan`, `#/plan/list`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something. `packet` in it names a packet in the seed box, `method` a way of starting the crop, `item` a crop on the grow list, and `planting` a plan to change or to move to that bed.
+- Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/plot?sheet=view`, `#/plot?tool=date`, `#/planting/:id`, `#/plan`, `#/plan/list`, `#/plan/gaps`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something. `packet` in it names a packet in the seed box, `method` a way of starting the crop, `dates` the dates that were suggested, `item` a crop on the grow list, and `planting` a plan to change or to move to that bed.
 
 ## 3. The Plot tab
 
@@ -199,9 +199,10 @@ After that, **"Set up"** on Today says what is left: the home screen, things wit
 
 ### 4.6 Suggestions and gaps
 
-- **"What could go here?"** is an action on any bed with free space (and on a free region when adding a planting). It opens a list of up to eight crops, best first. Each row shows the crop glyph and name, the dated summary ("Sow direct now, harvest from late Sep") and one or two reason chips ("3 years since brassicas", "Limed in Feb", "Seeds in your box"). Cautions show in amber ("Thirsty crop beside the apple tree"). Tapping a row opens the normal planting summary card pre-filled; Save plants it.
-- **Gaps** is a view in the Plan tab: a list of free bed-windows of three weeks or more through the year ("Bed 9: free 8 Jul to spring"), each with its top two fillers and a "Plant" button.
-- Today shows at most two suggestion cards, and only when a bed is empty now or about to be.
+- **"What could go here?"** is a section in the sheet of every bed for crops, under what grows there. It opens with how much of the bed is free and until when. For a bed that is full, that is the next time it has room. Then come up to eight crops, best first: three at once and the rest behind "Show more". Each row has the crop's tile and name, when to start it and when to pick ("Sow outdoors now, and pick from about mid Jun"), and one or two reasons: "On your grow list", "In your seed box", "Does well after leeks". What speaks against it is a stamp ("Thirsty roots"). A tap on a row opens the planting form filled in, and Plan saves it: two taps.
+- What the rotation says to avoid is not on the list, nor is what stays for years, because its owner chooses a bed for that. No more than a few are of one family.
+- **Gaps** is a view in the Plan tab: the ground that is free for three weeks or more in the year ahead, bed by bed and the soonest first ("Free from about mid Jul, until the leeks in about early Sep"), each with its best two crops. The gaps get different crops, so that the list is a choice and not one answer nine times over.
+- **Today** has at most two of them, under "You have ground free", and only when a bed is empty now or within two weeks and the crop can go in by then. "Not now" puts that off for two weeks.
 
 ### 4.7 Problems and alerts
 
@@ -304,7 +305,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 **Step 2: the draft.** It is there at once, because it is worked out on the phone.
 
-- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. A tap on a bed goes to what is said about it below.
+- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. It has only what is in the ground on that day, which is why the words below it list all of them. A tap on a bed goes to what is said about it below.
 - Under the picture come a line that sums it up ("18 of your 20 crops have a place") and a section for each bed. It has a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, and every caution as a stamp. What is in the bed already has a row too.
 - A tap on a row opens the sheet of that crop: when it is sown, planted out and picked, everything that speaks for the place and against it, a sentence each, and the actions in the table below.
 - "No place yet" lists the crops that are left, each with the reason and what would help: a smaller amount and the bed that has room for it, a place before the others, or leaving it out this year. One that came onto the list after the draft says that there is room, and one tap puts it there with all the others left as they are.
@@ -318,12 +319,12 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Move | Lists the other beds, the best first, under how well they suit the crop, as "Choose a bed" does. Each says why, and what would have to make way: "The onions go to Bed 2". A tap moves the crop, which then stays where its owner put it. |
 | More or less | A little, some or a lot. The crop gets a place of the new size, in its bed if there is room, and the others stay. |
 | Earlier or later | Sets the time on the grow list. The crop keeps its place, and what follows it in the bed waits for it. |
-| Lock | Keeps a crop in the place that the draft chose. |
+| Keep it in Bed 3 | Locks a crop in the place that the draft chose. |
 | Leave out | Takes the crop out of the draft. It stays on the list. |
 | Try another | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
 | Draft again | Works out everything that is not locked from the start, such as after new crops or new records. |
 
-**Using it.** "Use this plan" turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
+**Using it.** "Use this plan", which is at the end of the page as well, as "Use all of it", turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
 
 **What it weighs.** First, that every crop finds a place, and the must-haves before the others. Then what would harm a crop, and last what does it good:
 

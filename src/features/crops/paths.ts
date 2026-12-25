@@ -83,6 +83,9 @@ export const pathToSketch = (
   } = {},
 ) => within('/plot', { tool: 'sketch', season: `${season}`, ...first });
 
+/** A place in the plot and a time for everything on the grow list of a season, as a proposal. */
+export const pathToDraft = (season: number) => within('/plan/draft', { season: `${season}` });
+
 /** Goes back past pages about something that is gone. Where there are none before them, to `instead`. */
 export function useLeave() {
   const navigate = useNavigate();

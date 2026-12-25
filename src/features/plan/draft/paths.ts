@@ -1,0 +1,16 @@
+/** The addresses that the draft leads to. */
+const id = encodeURIComponent;
+
+export const pathToDraft = (season: number) => `/plan/draft?season=${season}`;
+export const GROW_LIST = '/plan/list';
+export const CROPS = '/plan/crops';
+export const PLOT = '/plot';
+export const pathToBed = (bedId: string) => `/plot/bed/${id(bedId)}`;
+export const pathToPlanting = (plantingId: string) => `/planting/${id(plantingId)}`;
+/** When, how and in which variety a crop on the grow list is to be grown. */
+export const pathToWish = (cropId: string, itemId: string) =>
+  `/crops/${id(cropId)}?do=want&item=${id(itemId)}`;
+/** The beds for a crop on the grow list, to put it in one for good. */
+export const pathToBeds = (cropId: string, itemId: string) =>
+  `/crops/${id(cropId)}?do=plant&item=${id(itemId)}`;
+export const pathToSketch = (season: number) => `/plot?tool=sketch&season=${season}`;

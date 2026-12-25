@@ -12,7 +12,7 @@ import {
   type Wish,
 } from './propose';
 
-/** `kept` leaves the dates of a plan as they are. */
+/** `kept` leaves the dates of a plan, or of a suggestion, as they are. */
 export type When = 'kept' | 'best' | 'month' | 'day' | 'started';
 
 /** What the user has set, or what was known before. All else stays as it is proposed. */
@@ -22,8 +22,9 @@ export type Own = Partial<Omit<Wish, 'method' | 'isMethodChosen'>> & {
 
 export function whenOf({ start, started, kept }: Pick<Wish, 'start' | 'started' | 'kept'>): When {
   if (started) return 'started';
+  if (kept) return 'kept';
   if (start) return isWholeMonth(start) ? 'month' : 'day';
-  return kept ? 'kept' : 'best';
+  return 'best';
 }
 
 /**
@@ -50,7 +51,9 @@ export function sayWhen(
     kept: undefined,
     ...(isAnew && { method: undefined }),
   };
-  if (when === 'kept') return { ...none, kept: known.kept, method: known.method };
+  if (when === 'kept') {
+    return { ...none, kept: known.kept, start: known.start, method: known.method };
+  }
   if (when === 'month') return { ...none, start: monthAhead(monthOf(soonest), today) };
   if (when === 'day') return { ...none, start: { from: soonest, to: soonest } };
   if (when === 'best') return none;

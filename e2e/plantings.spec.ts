@@ -271,6 +271,8 @@ test('a crop starts in pots before it has a bed', async ({ page }) => {
   await page.getByRole('button', { name: 'Plan it without a bed' }).press('Enter');
   await expect(page.getByText(/not in a bed yet\./)).toBeVisible();
   await page.getByRole('checkbox', { name: /^Sow indoors.*done today/ }).click();
+  // Once that is saved, the button is in another place on the page.
+  await expect(page.getByRole('button', { name: 'It failed' })).toBeVisible();
   await page.getByRole('button', { name: 'Choose a bed' }).press('Enter');
   const where = page.getByRole('dialog', { name: 'Where will the outdoor tomatoes go?' });
   await where.getByRole('button', { name: /^Bed 5/ }).click();

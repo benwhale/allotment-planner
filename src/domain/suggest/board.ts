@@ -72,9 +72,46 @@ const COVERS: readonly Bed['cover'][] = ['greenhouse', 'polytunnel'];
 
 export const needsCover = ({ crop }: Pick<Wanted, 'crop'>): boolean => UNDER_COVER.has(crop.id);
 
-export function boardOf(wanted: readonly Wanted[], input: DraftInput): Board {
-  const sites = sitesFor(input);
-  const known = knowledgeOf(wanted, sites, input);
+/** What does not depend on where the crops are, or on which of them matter most. */
+export interface Groundwork extends Omit<DraftInput, 'items'> {
+  wanted: readonly Wanted[];
+  sites: readonly Site[];
+  known: Knowledge;
+  /** Filled in as sizes are asked for. */
+  sizes: Map<string, number | null>;
+}
+
+/** That of the last draft serves again if only the places have changed, because it is slow to make. */
+export function groundworkOf(
+  wanted: readonly Wanted[],
+  { records, season, frost, today }: DraftInput,
+  last?: Groundwork,
+): Groundwork {
+  const isSamePlot =
+    last?.records === records &&
+    last.season === season &&
+    last.frost === frost &&
+    last.today === today;
+  if (isSamePlot && groundworkKey(last.wanted) === groundworkKey(wanted)) return last;
+  const around = { records, season, frost, today };
+  const sites = isSamePlot ? last.sites : sitesFor(around);
+  return { ...around, wanted, sites, known: knowledgeOf(wanted, sites, around), sizes: new Map() };
+}
+
+/** All of the grow list but what the groundwork leaves out. The crops themselves are in the records. */
+const groundworkKey = (wanted: readonly Wanted[]): string =>
+  JSON.stringify(
+    wanted.map(({ item }) => {
+      const { place: _place, mustHave: _mustHave, updatedAt: _at, rev: _rev, ...rest } = item;
+      return Object.entries(rest).sort(([a], [b]) => a.localeCompare(b));
+    }),
+  );
+
+export function boardOf(
+  wanted: readonly Wanted[],
+  input: DraftInput,
+  { sites, known, sizes } = groundworkOf(wanted, input),
+): Board {
   const { season, frost, today } = input;
   const bedM2 = usualBedM2(sites);
   const wishOf = (crop: number) => wanted[crop] as Wanted;
@@ -82,7 +119,6 @@ export function boardOf(wanted: readonly Wanted[], input: DraftInput): Board {
   const canGoIn = (crop: number, site: number) =>
     !needsCover(wishOf(crop)) || COVERS.includes(siteAt(site).bed.cover);
 
-  const sizes = new Map<string, number | null>();
   const sizeOf = (crop: number, site: number, amount?: Amount): number | null => {
     const key = `${crop} ${site} ${amount}`;
     let size = sizes.get(key);

@@ -17,7 +17,7 @@ import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import { takenFrom } from '../model/packet';
 import type { Place, Proposal } from '../model/propose';
-import { knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
+import { begunWith, knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
 import { type Own, shareGround, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, doneWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
@@ -88,10 +88,13 @@ export function PlantForm({
     const named = variety.name || !picked ? {} : { id: picked.id, name: picked.name };
     return { ...variety, ...named, packetId: subject.packetId ?? variety.packetId };
   });
-  const [own, setOwn] = useState<Own>(() => {
-    const known = startFrom(subject.packetId, opened.own);
-    return subject.method ? { ...known, method: known.method ?? subject.method } : known;
-  });
+  const [begun] = useState<Filled>(() => ({
+    own: begunWith(startFrom(subject.packetId, opened.own), subject),
+    variety: choice,
+  }));
+  const [own, setOwn] = useState<Own>(begun.own);
+  /** Nobody asked for what comes with a suggestion, so it does not change what the grow list says. */
+  const setBefore = subject.dates && !plan ? begun : opened;
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
   const taken = takenFrom(choice, crop, packets, {
     method: own.method,
@@ -150,7 +153,7 @@ export function PlantForm({
       proposal,
       bed,
       variety: taken.variety,
-      asked: askedOn({ own, variety: choice }, opened, {
+      asked: askedOn({ own, variety: choice }, setBefore, {
         crop,
         methodId: wish.method.id,
         variety: taken.variety,
@@ -186,8 +189,9 @@ export function PlantForm({
           proposal={proposal}
           from={from}
           place={place}
-          known={opened.own}
-          ways={waysToSay(opened.own, plan)}
+          known={begun.own}
+          ways={waysToSay(begun.own, plan)}
+          isSuggested={!plan}
           problem={problem}
           onChange={change}
         />
@@ -255,13 +259,16 @@ type Plan = Subject['plan'];
 
 const isIn = (bed: Bed, plan: NonNullable<Plan>) => plan.bed?.id === bed.id;
 
-/** A plan that is changed can stay as it is, and one that is new can be for what grows already. */
+/**
+ * A plan that is changed can stay as it is, and so can the dates that were suggested. One that is new
+ * can also be for what grows already.
+ */
 const waysToSay = ({ kept }: Own, plan: Plan): When[] => [
   ...(kept ? (['kept'] as const) : []),
   'best',
   'month',
   'day',
-  ...(plan ? [] : (['started'] as const)),
+  ...(plan || kept ? [] : (['started'] as const)),
 ];
 
 /** '80 leeks', '4 sowings' or '3 crops' */
