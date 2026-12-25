@@ -45,14 +45,18 @@ export function useRows<T extends ListedTable>(table: T): RecordOf<T>[] | undefi
   return useAnswer(rowsOf(table) as Live<RecordOf<T>[]>);
 }
 
-const removedOf = onePer((table: ListedTable) =>
+/** What others say something about, and which can be removed all the same. */
+const placeTables = ['beds', 'trees', 'plantings'] as const;
+type PlaceTable = (typeof placeTables)[number];
+
+const removedOf = onePer((table: PlaceTable) =>
   createLive([table], async () =>
-    (await db.table<RecordOf<ListedTable>, string>(table).toArray()).filter((row) => !isLive(row)),
+    (await db.table<RecordOf<PlaceTable>, string>(table).toArray()).filter((row) => !isLive(row)),
   ),
 );
 
-/** The deleted rows of a table, for what was written down about them and still stands. */
-export function useRemoved<T extends ListedTable>(table: T): RecordOf<T>[] | undefined {
+/** What was removed from the plot. The harvests and notes about it still stand. */
+export function useRemoved<T extends PlaceTable>(table: T): RecordOf<T>[] | undefined {
   return useAnswer(removedOf(table) as Live<RecordOf<T>[]>);
 }
 
@@ -146,6 +150,10 @@ export const undoStateReady = (scope: string): Promise<void> => undoIn(scope).re
 export async function readAhead(): Promise<void> {
   const tables = recordTables.filter((table) => table !== 'photos');
   const settings = Object.keys(defaultSettings) as SettingKey[];
-  const answers = [...tables.map(rowsOf), ...settings.map(settingOf)];
+  const answers = [
+    ...tables.map(rowsOf),
+    ...placeTables.map(removedOf),
+    ...settings.map(settingOf),
+  ];
   await Promise.all([readShared(), ...answers.map((live) => live.ready())]);
 }
