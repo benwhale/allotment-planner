@@ -154,7 +154,11 @@ export default {
       name: 'Sweet Florence',
       type: 'Traditional',
       daysToMaturity: [90, 115],
-      notes: 'Best sown after midsummer.',
+      methods: [
+        { id: 'direct-sow', sowWeeks: [5, 9], lastSowDate: '07-18' },
+        { id: 'indoor-sow', sowWeeks: [5, 8] },
+      ],
+      notes: 'Quick to bolt, so sow it after midsummer.',
     },
   ],
   notes:

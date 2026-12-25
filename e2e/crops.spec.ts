@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, openBed, openList, openSection, sheet } from './helpers';
+import { heading, misfits, openBed, openList, openSection, putAway, sheet } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -137,12 +137,14 @@ test('a crop is planned for a month, goes into a bed, and comes out of it again'
   await goToDate(page, '2026-12-24');
   await page.goto('./#/crops/leek');
   await press(page, 'Add to grow list');
+  await putAway(page, 'Leeks are on your grow list for 2027');
   await press(page, 'When and how much');
   const want = dialog(page, 'When and how much');
   await want.getByRole('radio', { name: 'A month' }).check();
   await want.getByRole('radio', { name: 'April' }).check();
   await want.getByRole('button', { name: 'Save' }).click();
   await expect(want).toBeHidden();
+  await putAway(page, 'Leeks changed on your grow list');
 
   const wishes = rows(page, 'No bed yet');
   await page.goto('./#/plan/list');
@@ -222,6 +224,73 @@ test('what the list says about a crop counts, wherever it is planted from', asyn
   await expect(
     page.getByRole('button', { name: 'Leek ‘Oarsman’ on your grow list' }),
   ).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a variety with a season of its own is planned for it', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/broad-bean');
+  await section(page, 'Or: sow outdoors in autumn').click();
+  await expect(
+    page.getByText('such as Aquadulce Claudia, The Sutton or De Monica.', { exact: false }),
+  ).toBeVisible();
+  await section(page, /^\d+ varieties$/).click();
+  await page
+    .getByRole('list', { name: 'Varieties' })
+    .getByRole('button', { name: /^Aquadulce Claudia.*Best sown in November\./ })
+    .click();
+  await dialog(page, 'Aquadulce Claudia').getByRole('button', { name: 'Choose a bed' }).click();
+  await dialog(page, 'Where will the broad beans go?')
+    .getByRole('button', { name: /^Bed 7/ })
+    .click();
+
+  // It is Christmas, and beans are sown in spring. Not these.
+  const way = sheet(page).getByLabel('How to start it');
+  await expect(way).toHaveValue('autumn-direct-sow');
+  await expect(
+    sheet(page).getByText(/^\d+ broad bean plants\. Sow outdoors from .* Nov/),
+  ).toBeVisible();
+  await expect(sheet(page).getByText('Best sown in November. You can also sow it')).toBeVisible();
+
+  // A way that somebody picks stays picked, whatever the variety, with a word about it.
+  await way.selectOption('Sow outdoors in spring');
+  await sheet(page).getByRole('button', { name: 'Dreadnought' }).click();
+  await expect(way).toHaveValue('direct-sow');
+  await way.selectOption('Sow outdoors in autumn');
+  await expect(sheet(page).getByText('Not how Dreadnought is usually grown.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Aquadulce Claudia' }).click();
+  await expect(sheet(page).getByText(/^Not how/)).toBeHidden();
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ broad bean plants$/ })
+    .click();
+  await expect(growing(page)).toHaveText([/^Broad bean ‘Aquadulce Claudia’Sow outdoors .* Nov/]);
+});
+
+test('beans for next summer go in in spring, also when they are best sown in autumn', async ({
+  page,
+}) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/broad-bean');
+  await press(page, 'Add to grow list');
+  await press(page, 'When and how much');
+  const want = dialog(page, 'When and how much');
+  await want.getByLabel('Variety').selectOption('Aquadulce Claudia');
+  await expect(want.getByText('Best sown in November. You can also sow it')).toBeVisible();
+  await expect(want.getByText(/^Sow outdoors from (early|mid|late) Mar, and pick/)).toBeVisible();
+  await want.getByRole('button', { name: 'Save' }).click();
+  await expect(want).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'On your grow list for 2027', exact: true }),
+  ).toBeVisible();
+
+  // The bed and its form have it at the same time.
+  await press(page, 'Choose a bed');
+  const where = dialog(page, 'Where will the broad beans go?');
+  await expect(where.getByText(/^Sow outdoors from (early|mid|late) Mar/)).toBeVisible();
+  await where.getByRole('button', { name: /^Bed 7/ }).click();
+  await expect(sheet(page).getByLabel('How to start it')).toHaveValue('direct-sow');
+  await expect(
+    sheet(page).getByText(/^\d+ broad bean plants\. Sow outdoors from .* Mar/),
+  ).toBeVisible();
 });
 
 test('a bed of trees is left to them, unless its settings say otherwise', async ({ page }) => {
@@ -304,6 +373,7 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await page.getByLabel('Name').fill('tomatillo');
   await press(page, 'Save');
   await expect(heading(page, 'Tomatillo')).toBeVisible();
+  await putAway(page, 'Tomatillo added');
 
   // Months that do not add up are not saved, and the rest are kept as they are typed.
   await press(page, 'Change or delete it');
@@ -321,6 +391,7 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await press(page, 'Save');
   await expect(heading(page, 'Ground cherry')).toBeVisible();
   await expect(page.getByText('early Jun to late Jun')).toBeVisible();
+  await putAway(page, 'Ground cherry changed');
 
   // Deleting it leads back to the list, and Undo brings it back.
   await press(page, 'Change or delete it');

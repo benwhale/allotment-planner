@@ -28,8 +28,8 @@ describe('what a crop would say on its packet', () => {
   });
 
   it('is about the seed when a crop can be raised from it, and not about sets as well', () => {
-    // Onion sets go in from September to November, and in March and April.
-    expect(monthsOn('onion').planting).toEqual([3, 4]);
+    // Onion sets go in until November, and plants raised in late summer only until early October.
+    expect(monthsOn('onion').planting).toEqual([3, 4, 9, 10]);
     expect(monthsOn('garlic').planting).toContain(11);
   });
 

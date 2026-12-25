@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalogue, builtInCatalogue, builtInCrops } from '@/data/crops';
 import { nextPlan, referenceFrost, resolveMethod } from '@/domain/schedule';
 import { type Crop, CropSchema, VarietySchema } from '@/domain/types';
-import { checkPacket, cropFrom, idFor, varietyFaultsOf, varietyFrom, varietyPacketOf } from './own';
+import {
+  checkPacket,
+  cropFrom,
+  idFor,
+  type VarietyPacket,
+  varietyFaultsOf,
+  varietyFrom,
+  varietyPacketOf,
+} from './own';
 import { type Packet, packetOf } from './packet';
 
 const frost = referenceFrost(2027);
@@ -241,15 +249,23 @@ describe('an id', () => {
 });
 
 describe('a variety from a packet', () => {
+  const blank = (cropId: string) => varietyPacketOf(undefined, crop(cropId));
+
   it('goes by its age, or by its season when the crop does', () => {
     const lettuce = varietyFrom(
-      { name: ' Marvel ', picking: [6], weeks: 10, notes: '' },
+      { ...blank('lettuce-loose-leaf'), name: ' Marvel ', picking: [6], weeks: 10 },
       crop('lettuce-loose-leaf'),
       'marvel',
     );
     expect(lettuce).toEqual({ id: 'marvel', name: 'Marvel', daysToMaturity: [63, 77] });
     const apple = varietyFrom(
-      { name: 'Ellison’s Orange', picking: [9, 10], weeks: 10, notes: 'Aniseed.' },
+      {
+        ...blank('apple'),
+        name: 'Ellison’s Orange',
+        picking: [9, 10],
+        weeks: 10,
+        notes: 'Aniseed.',
+      },
       crop('apple'),
       'ellisons-orange',
     );
@@ -258,18 +274,34 @@ describe('a variety from a packet', () => {
     for (const variety of [lettuce, apple]) expect(VarietySchema.parse(variety)).toEqual(variety);
   });
 
-  it('has a name and one season', () => {
-    const packet = { name: ' ', picking: [6, 9], weeks: null, notes: '' };
-    expect(Object.keys(varietyFaultsOf(packet, crop('apple')))).toEqual(['name', 'picking']);
+  it('is only for the ways of growing that suit it, unless all of them do', () => {
+    const beans = crop('broad-bean');
+    const packet = { ...blank('broad-bean'), name: 'Grano Violetto' };
+    expect(packet.ways).toEqual(['direct-sow', 'indoor-sow', 'autumn-direct-sow']);
+    expect(varietyFrom(packet, beans, 'own')).toEqual({ id: 'own', name: 'Grano Violetto' });
+    const autumn = { ...packet, ways: ['autumn-direct-sow' as const] };
+    const variety = varietyFrom(autumn, beans, 'own');
+    expect(variety.methods).toEqual([{ id: 'autumn-direct-sow' }]);
+    expect(VarietySchema.parse(variety)).toEqual(variety);
+    expect(varietyPacketOf(variety, beans)).toEqual(autumn);
+  });
+
+  it('has a name, a way of growing and one season', () => {
+    const faults = (cropId: string, picking: number[], over = {}) =>
+      varietyFaultsOf({ ...blank(cropId), picking, ...over }, crop(cropId));
+    const noWays = { ways: [] };
+    expect(Object.keys(faults('apple', [6, 9], noWays))).toEqual(['name', 'ways', 'picking']);
     // Lettuces go by their age, so that field is not there.
-    expect(Object.keys(varietyFaultsOf(packet, crop('lettuce-loose-leaf')))).toEqual(['name']);
-    expect(varietyFaultsOf({ ...packet, name: 'Beth', picking: [8, 9] }, crop('pear'))).toEqual({});
+    expect(Object.keys(faults('lettuce-loose-leaf', [6, 9]))).toEqual(['name']);
+    expect(faults('pear', [8, 9], { name: 'Beth' })).toEqual({});
   });
 
   it('comes back as it was typed', () => {
-    const packet = { name: 'Bijou', picking: [], weeks: 8, notes: 'Red.' };
-    expect(varietyPacketOf(varietyFrom(packet, crop('radish'), 'bijou'))).toEqual(packet);
-    const pear = { name: 'Beth', picking: [8, 9], weeks: null, notes: '' };
-    expect(varietyPacketOf(varietyFrom(pear, crop('pear'), 'beth'))).toEqual(pear);
+    const again = (cropId: string, packet: VarietyPacket) =>
+      varietyPacketOf(varietyFrom(packet, crop(cropId), 'own'), crop(cropId));
+    const radish = { ...blank('radish'), name: 'Bijou', weeks: 8, notes: 'Red.' };
+    expect(again('radish', radish)).toEqual(radish);
+    const pear = { ...blank('pear'), name: 'Beth', picking: [8, 9] };
+    expect(again('pear', pear)).toEqual(pear);
   });
 });

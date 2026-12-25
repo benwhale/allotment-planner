@@ -164,9 +164,10 @@ function timingAdvice(
       },
     ];
   }
-  // Only a time that somebody asked for can be out of season.
-  if (!wish.start) return [];
   const method = wish.isMethodChosen ? wish.method : undefined;
   const off = offSeason({ crop, variety, method }, start, frost);
-  return off ? [{ id: 'season', level: 'caution', ...offSeasonWords(off, crop, today) }] : [];
+  // Only a time that somebody asked for can be out of season. A way of growing that is not for the
+  // variety is worth a word at any time.
+  if (!off || !(wish.start || off.why === 'unsuited')) return [];
+  return [{ id: 'season', level: 'caution', ...offSeasonWords(off, crop, today) }];
 }

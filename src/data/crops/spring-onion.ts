@@ -142,12 +142,14 @@ export default {
       name: 'White Lisbon',
       type: 'Standard',
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'The usual choice for spring and summer sowing.',
     },
     {
       id: 'white-lisbon-winter-hardy',
       name: 'White Lisbon Winter Hardy',
       type: 'Overwintering',
+      methods: [{ id: 'autumn-direct-sow' }, { id: 'direct-sow', secondBest: true }],
       notes: 'For late summer sowing, to pull from March.',
     },
     {
@@ -156,6 +158,7 @@ export default {
       type: 'Long, no bulb',
       daysToMaturity: [70, 98],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'Stays straight and can grow as thick as a thin leek.',
     },
     {
@@ -163,18 +166,21 @@ export default {
       name: 'Photon',
       type: 'Long, straight',
       daysToMaturity: [66, 90],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'apache',
       name: 'Apache',
       type: 'Red-purple',
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'lilia',
       name: 'Lilia',
       type: 'Red, small bulb',
       daysToMaturity: [66, 92],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
   ],
   notes:
