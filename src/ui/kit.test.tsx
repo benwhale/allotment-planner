@@ -29,6 +29,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { Stamp } from './Stamp';
 import { StepBetween } from './StepBetween';
 import { SunChart, type SunChartMonth } from './SunChart';
+import { SurenessStamp } from './SurenessStamp';
 import { TickBox } from './TickBox';
 import { Tile, TileRow } from './Tile';
 import { showToast, Toaster } from './Toast';
@@ -866,6 +867,21 @@ describe('tick boxes', () => {
     const notes = control.getAttribute('aria-describedby')?.split(' ') ?? [];
     const said = notes.map((id) => document.getElementById(id)?.textContent);
     expect(said).toEqual(['2023, some left', 'Test first']);
+  });
+});
+
+describe('how sure a forecast is', () => {
+  it('is a word, and as many solid bars', () => {
+    for (const [confidence, word, bars] of [
+      ['high', 'Firm', 3],
+      ['medium', 'Rough estimate', 2],
+      ['low', 'Early guess', 1],
+    ] as const) {
+      const { container, unmount } = render(<SurenessStamp confidence={confidence} />);
+      expect(screen.getByText(word)).toBeTruthy();
+      expect(container.querySelectorAll('rect[fill="currentColor"]')).toHaveLength(bars);
+      unmount();
+    }
   });
 });
 

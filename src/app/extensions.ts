@@ -105,6 +105,14 @@ type ActionChoices = ComponentType<SheetProps & { onDone: () => void }>;
 export type SheetAction = SheetActionBase &
   ({ run: RunAction; Component?: ActionChoices } | { Component: ActionChoices; run?: undefined });
 
+/**
+ * A block on the page of a planting, under how it is doing. It is a `Card`, or null when there is
+ * nothing to say, which is up to the block itself: the page has it for plantings that are over too.
+ */
+export interface PlantingSection extends Ordered {
+  Component: ComponentType<{ plantingId: string }>;
+}
+
 /** A block in Settings. */
 export interface SettingsSection extends Ordered {
   title: string;
@@ -132,6 +140,7 @@ export interface Extensions {
   mapSources: MapSource[];
   mapLayers: MapLayer[];
   mapTools: MapTool[];
+  plantingSections: PlantingSection[];
   settingsSections: SettingsSection[];
   planViews: PlanView[];
   overlays: Overlay[];

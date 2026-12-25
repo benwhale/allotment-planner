@@ -49,6 +49,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
 import { StepBetween } from '../../ui/StepBetween';
 import { SunChart } from '../../ui/SunChart';
+import { SurenessStamp } from '../../ui/SurenessStamp';
 import { TickBox } from '../../ui/TickBox';
 import { Tile, TileRow } from '../../ui/Tile';
 import { showToast } from '../../ui/Toast';
@@ -505,6 +506,13 @@ function Specimens() {
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(['good', 'use-this-year', 'test-first', 'replace'] as const).map((state) => (
             <SeedStamp key={state} judged={{ state, nextUse: '2026-06-01' }} today={TODAY} />
+          ))}
+        </div>
+      </Specimen>
+      <Specimen name="Sureness stamp">
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {(['high', 'medium', 'low'] as const).map((confidence) => (
+            <SurenessStamp key={confidence} confidence={confidence} />
           ))}
         </div>
       </Specimen>

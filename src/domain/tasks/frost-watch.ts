@@ -82,7 +82,7 @@ function atRisk({ planting, cover, ctx }: Placed, night: FrostNight): PlantAtRis
 }
 
 /** Whether there are leaves above ground on that day, and the plants have not come to their end. */
-function isUpInBed(
+export function isUpInBed(
   methodId: Placed['planting']['methodId'],
   crop: Crop,
   e: Expectation,
@@ -93,10 +93,20 @@ function isUpInBed(
   if (isPerennial(crop) && (monthOf(on) === 12 || monthOf(on) <= 2)) return false;
   const last = e.get('lastHarvest') ?? e.get('firstHarvest') ?? e.get('clear');
   if (!isPerennial(crop) && last && addDays(last.expected.to, LINGERS_DAYS) < on) return false;
+  const shows = showsFrom(methodId, crop, e);
+  return shows === null || shows <= on;
+}
+
+/** The first day with leaves above ground. Null when it was there before the app was. */
+export function showsFrom(
+  methodId: Placed['planting']['methodId'],
+  crop: Crop,
+  e: Expectation,
+): ISODate | null {
   const [out, sown] = [e.get('plantOut'), e.get('sowDirect')];
   const went = (out ?? sown)?.expected.from;
-  if (!went) return true; // It was there before the app was.
+  if (!went) return null;
   const showsAtOnce = out !== undefined && !isPlantedDormant(methodId);
   const daysToShow = methodOf(crop, methodId).germinationDays?.[0] ?? UP_DAYS;
-  return addDays(went, showsAtOnce ? 0 : daysToShow) <= on;
+  return addDays(went, showsAtOnce ? 0 : daysToShow);
 }

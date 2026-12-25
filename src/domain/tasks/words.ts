@@ -224,7 +224,7 @@ const frostNames: Record<FrostWatch['night']['level'], (when: string) => string>
 };
 
 /** 'the tomatoes in Beds 4 and 5, and the courgettes in Bed 2' */
-function plantsList(plants: readonly PlantAtRisk[], names: PlotNames): string {
+export function plantsList(plants: readonly PlantAtRisk[], names: PlotNames): string {
   const beds = new Map<string, (string | undefined)[]>();
   for (const { crop, bedId, isHardeningOff } of plants) {
     const noun = cropNoun(crop);

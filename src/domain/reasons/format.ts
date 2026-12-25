@@ -7,17 +7,20 @@ export const MONTH_NAMES: readonly string[] =
   'January February March April May June July August September October November December'.split(
     ' ',
   );
-const WEEKDAYS = 'Mon Tue Wed Thu Fri Sat Sun'.split(' ');
+const WEEKDAYS = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' ');
 
 const month = (date: ISODate) => MONTHS[monthOf(date) - 1] ?? '';
 const day = (date: ISODate) => Number(date.slice(8));
 
-/** 'Thu 14 May' */
-export function formatDay(date: ISODate): string {
+/** 'Thursday', for a day of the coming week. */
+export function weekdayName(date: ISODate): string {
   // 1 January 2024 was a Monday.
-  const weekday = ((daysBetween('2024-01-01', date) % 7) + 7) % 7;
-  return `${WEEKDAYS[weekday]} ${day(date)} ${month(date)}`;
+  return WEEKDAYS[((daysBetween('2024-01-01', date) % 7) + 7) % 7] ?? '';
 }
+
+/** 'Thu 14 May' */
+export const formatDay = (date: ISODate): string =>
+  `${weekdayName(date).slice(0, 3)} ${day(date)} ${month(date)}`;
 
 /** 'November', for a sentence that names no day. */
 export const monthName = (date: ISODate): string => MONTH_NAMES[monthOf(date) - 1] ?? '';
