@@ -169,7 +169,7 @@ export function pickingWords(crop: Crop): string {
   // How long each one stays good says more than how long the whole row takes to come ready.
   const soon = `within ${spell(keepsDays ?? durationDays)}${end && `, before ${end}`}`;
 
-  if (crop.category === 'green-manure') return `Then dig it in ${soon}.`;
+  if (crop.category === 'green-manure') return `Then cut it down ${soon}.`;
   return {
     once: `Once ready, ${job} ${them} ${soon}.`,
     store: `Once ready, ${job} ${them} ${soon}, and store what is sound.`,
@@ -247,6 +247,8 @@ export function careWhen({ afterStage, offsetDays }: Care, crop: Crop): string {
     lastHarvest: `${doing} ends`,
     clear: 'clearing the ground',
   }[afterStage];
+  // Nobody picks a green manure.
+  if (crop.category === 'green-manure' && afterStage === 'firstHarvest') return 'Once it is ready';
   if (offsetDays === 0) return `${afterStage.endsWith('Harvest') ? 'As' : 'When'} ${event}`;
   const time = spell(Math.abs(offsetDays));
   return `${capital(time)} ${offsetDays < 0 ? 'before' : 'after'} ${event}`;

@@ -124,7 +124,7 @@ export function stageWords(
       return { todo: `Finish ${harvest.doing}`, done: `Last ${harvest.done}` };
     case 'clear':
       return crop.category === 'green-manure'
-        ? { todo: 'Dig in', done: 'Dug in' }
+        ? { todo: 'Cut down', done: 'Cut down' }
         : { todo: 'Clear the ground', done: 'Cleared' };
   }
 }

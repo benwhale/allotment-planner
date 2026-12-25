@@ -1,6 +1,6 @@
 /** What a bed's condition means for a crop, and for the next thing done to the soil. */
 import { addDays, daysBetween } from '../dates';
-import { formatMonth } from '../reasons/format';
+import { formatMonth, plural } from '../reasons/format';
 import { countsAs } from '../rotation/groups';
 import type { Amendment, Bed, Crop, ISODate, Reason } from '../types';
 import {
@@ -13,6 +13,7 @@ import {
   PH_SETTLES_DAYS,
   phFor,
   phOn,
+  restDaysOf,
   upsetsPh,
 } from './ledger';
 
@@ -97,8 +98,11 @@ export function conditionRules(
     advice.push({
       rule: 'green-manure-growing',
       level: 'caution',
-      title: 'Dig in the green manure first',
-      reasons: [about(green.sown), text('It needs about a month to break down before sowing')],
+      title: 'Cut down the green manure first',
+      reasons: [
+        about(green.sown),
+        text('It takes six to eight weeks to rot on the bed, under cardboard'),
+      ],
       action: 'green-manure-dug-in',
     });
   }
@@ -108,8 +112,10 @@ export function conditionRules(
       level: 'caution',
       title: 'Let the green manure break down',
       reasons: [
-        about(green.dugIn),
-        text('Seeds and young plants struggle in it for about a month'),
+        about(green.ended),
+        text(
+          `Seeds and young plants struggle in it for about ${plural(restDaysOf(green.ended) / 7, 'week')}`,
+        ),
       ],
       until: green.until,
     });

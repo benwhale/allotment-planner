@@ -304,26 +304,28 @@ describe('leadSentence', () => {
     const pick = task({ kind: 'harvest', title: 'Pick chard' });
     const next = (task: Task, from: string) => lead({ next: { task, from } });
     expect(next(sow, '2027-05-13')).toBe(
-      'Nothing to do today. Next: sow broad beans from tomorrow.',
+      'Nothing is due today. Next: sow broad beans from tomorrow.',
     );
     expect(next(sow, '2027-05-21')).toBe(
-      'Nothing to do today. Next: sow broad beans from Fri 21 May.',
+      'Nothing is due today. Next: sow broad beans from Fri 21 May.',
     );
     expect(next(sow, '2027-10-27')).toBe(
-      'Nothing to do today. Next: sow broad beans from late Oct.',
+      'Nothing is due today. Next: sow broad beans from late Oct.',
     );
     expect(next(pick, '2027-05-21')).toBe(
-      'Nothing to do today. Next: pick chard from about Fri 21 May.',
+      'Nothing is due today. Next: pick chard from about Fri 21 May.',
     );
     const own = task({
       kind: 'custom',
       title: 'Mend the gate',
       window: { from: '2027-05-21', to: '2027-05-21' },
     });
-    expect(next(own, '2027-05-21')).toBe('Nothing to do today. Next: mend the gate by Fri 21 May.');
-    expect(next({ ...own, title: 'RHS show tickets' }, '2027-05-21')).toBe(
-      'Nothing to do today. Next: RHS show tickets by Fri 21 May.',
+    expect(next(own, '2027-05-21')).toBe(
+      'Nothing is due today. Next: mend the gate by Fri 21 May.',
     );
-    expect(lead({})).toBe('Nothing to do today.');
+    expect(next({ ...own, title: 'RHS show tickets' }, '2027-05-21')).toBe(
+      'Nothing is due today. Next: RHS show tickets by Fri 21 May.',
+    );
+    expect(lead({})).toBe('Nothing is due today.');
   });
 });

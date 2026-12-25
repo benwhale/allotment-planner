@@ -52,9 +52,9 @@ const isGreenManure = (p: Planting, crops: SoilContext['crops']) =>
 
 /**
  * The ledger with what the plantings say about the soil, which is what the rest of this folder
- * needs. A green manure can be added as a planting, and then counts as sown, and as dug in when it
- * is cleared. And one is gone, whether or not anyone logged digging it in, once crops have gone into
- * most of its ground. Digging that bed over afterwards does not bring it back.
+ * needs. A green manure can be added as a planting, and then counts as sown, and as cut down when it
+ * is cleared. And one is gone, whether or not anyone logged cutting it down, once crops have gone
+ * into most of its ground. Digging that bed over afterwards does not bring it back.
  */
 export function fullLedger(ctx: SoilContext): LedgerLine[] {
   const { beds, plantings, amendments, crops } = ctx;
@@ -95,11 +95,11 @@ export function fullLedger(ctx: SoilContext): LedgerLine[] {
     const { ground, since } = greenManureGround(sown, bed, here, ctx);
     const last = since.find((_, i) => takesMost(since.slice(0, i + 1), ground));
     if (!last) return [];
-    // Digging that was logged says when, but not if crops had the ground by then: that was later work.
+    // What was logged says when, but not if crops had the ground by then: that was later work.
     const logged = turnedInOn(sown, here);
     if (logged && logged.date <= last.day) return [];
-    // Nobody knows the day it was dug in, so it gets the benefit of the doubt.
-    const inTime = addDays(last.day, -GREEN_MANURE_RESTS_DAYS);
+    // Nobody knows the day it was cut down, so it gets the benefit of the doubt.
+    const inTime = addDays(last.day, -UNDER_COVER_DAYS);
     const date = inTime > sown.date ? inTime : addDays(sown.date, 1);
     return [line(sown, 'green-manure-dug-in', date, { material: sown.material, ends: sown.id })];
   });
@@ -128,8 +128,8 @@ export function takesMost(uses: readonly OnGround[], ground: readonly Vec[]): bo
 /**
  * The ground that a green manure is on, as points spread over it, and what has gone into the bed
  * since, in order. One that was added as a planting has its own ground. Any other was sown beside
- * what stood in the bed that day, or was due in by then, and is beside what comes too soon to dig
- * it in for. When either would leave next to nothing of the bed for it, that was not so: it was
+ * what stood in the bed that day, or was due in by then, and is beside what comes too soon to cut
+ * it down for. When either would leave next to nothing of the bed for it, that was not so: it was
  * undersown, or nobody logged the clearing, or the new crop takes its place. `here` is the bed's
  * lines.
  */
@@ -153,7 +153,7 @@ export function greenManureGround(
     // By the day it was due as well, so that nothing changes when somebody logs a late one.
     const due = isOver ? wentIn : dueInOn(p);
     if (!due || due <= sown.date) stood.push(p);
-    else if (digInWindow(due).from <= sown.date) soon.push(p);
+    else if (cutDownWindow(due).from <= sown.date) soon.push(p);
   }
   const all = samplePoints(sown.region ?? localBedShape(bed.shape));
   const beside = (ground: Vec[], uses: OnGround[]) => {
@@ -302,14 +302,25 @@ export function phFor(
   return readings.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
 }
 
-/** Green manure needs about a month to break down before anything is sown (RHS, green manures). */
-export const GREEN_MANURE_RESTS_DAYS = 28;
+/**
+ * The plot is not dug, so a green manure is cut down and left on the bed under cardboard. That takes
+ * six to eight weeks before the next crop goes in
+ * (https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs). The records call it
+ * 'green-manure-dug-in' all the same, from before that was so.
+ */
+const UNDER_COVER_DAYS = 42;
+/** One that was dug in after all has to be left for a month (RHS, green manures). */
+const DUG_IN_DAYS = 28;
 
-/** When to dig in a green manure so that the ground is ready on a date. */
-export const digInWindow = (ready: ISODate): DateWindow => ({
-  from: addDays(ready, -GREEN_MANURE_RESTS_DAYS - 14),
-  to: addDays(ready, -GREEN_MANURE_RESTS_DAYS),
+/** When to cut down a green manure so that the ground is ready on a date. */
+export const cutDownWindow = (ready: ISODate): DateWindow => ({
+  from: addDays(ready, -UNDER_COVER_DAYS - 14),
+  to: addDays(ready, -UNDER_COVER_DAYS),
 });
+
+/** For how long after its end nothing should be sown there. */
+export const restDaysOf = ({ kind }: Pick<Amendment, 'kind'>): number =>
+  kind === 'green-manure-dug-in' ? UNDER_COVER_DAYS : DUG_IN_DAYS;
 
 const endsGreenManure: Amendment['kind'][] = ['green-manure-dug-in', 'dug', 'forked'];
 
@@ -333,7 +344,7 @@ export function turnedInOn(sown: Amendment, ledger: readonly LedgerLine[]): Ledg
 
 /**
  * The green manures that are growing in a bed on a day, in the order they were sown. One with no
- * digging-in on record is taken as gone after a year.
+ * end on record is taken as gone after a year.
  */
 export function greenManuresOn(ledger: readonly LedgerLine[], on: ISODate): LedgerLine[] {
   const past = ledger.filter((a) => a.date <= on);
@@ -341,27 +352,27 @@ export function greenManuresOn(ledger: readonly LedgerLine[], on: ISODate): Ledg
   return past.filter((a) => a.kind === 'green-manure-sown' && isRecent(a) && !turnedInOn(a, past));
 }
 
-/** The last green manure that is still growing, or else one that was dug in under a month ago. */
+/** The last green manure that is still growing, or else one whose ground is not ready yet. */
 export function greenManureOn(
   ledger: readonly LedgerLine[],
   on: ISODate,
 ):
   | { state: 'growing'; sown: Amendment }
-  | { state: 'resting'; until: ISODate; dugIn: Amendment }
+  | { state: 'resting'; until: ISODate; ended: Amendment }
   | null {
   const sown = greenManuresOn(ledger, on).at(-1);
   if (sown) return { state: 'growing', sown };
   const past = ledger.filter((a) => a.date <= on && daysBetween(a.date, on) < 365);
-  const dugIn = past
+  const ended = past
     .flatMap((a) => {
       if (a.kind === 'green-manure-sown') return turnedInOn(a, past) ?? [];
       return a.kind === 'green-manure-dug-in' ? a : [];
     })
     .sort((a, b) => a.date.localeCompare(b.date))
     .at(-1);
-  if (!dugIn) return null;
-  const until = addDays(dugIn.date, GREEN_MANURE_RESTS_DAYS);
-  return until > on ? { state: 'resting', until, dugIn } : null;
+  if (!ended) return null;
+  const until = addDays(ended.date, restDaysOf(ended));
+  return until > on ? { state: 'resting', until, ended } : null;
 }
 
 /** Whether something put organic matter on the bed. */

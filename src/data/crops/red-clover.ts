@@ -30,7 +30,7 @@ export default {
     style: 'stand',
     durationDays: 300,
     readyWhen:
-      'Knee high and leafy. It can be cut and left to grow again, and dug in after a few months or up to two years.',
+      'Knee high and leafy. It can be cut and left to grow again, for a few months or up to two years.',
   },
   spacing: {
     inRowCm: 3,
@@ -71,12 +71,15 @@ export default {
       name: 'Cut back and leave the clippings',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'It grows back and keeps weeds down.',
+      note: 'It grows back and keeps weeds down. To end it, cut it to the ground and leave it under cardboard for six to eight weeks before you plant.',
     },
   ],
   varieties: [],
   notes:
     'For a bed you want to rest for a season or more. It feeds the soil with nitrogen and keeps bumblebees busy. Count it with the peas and beans in your rotation.',
-  sources: ['https://www.rhs.org.uk/soil-composts-mulches/green-manures'],
+  sources: [
+    'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
+  ],
   quality: 'reviewed',
 } satisfies Crop;

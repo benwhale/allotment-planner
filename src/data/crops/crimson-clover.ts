@@ -78,10 +78,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'At least two weeks before you sow or plant. Its roots feed the soil with nitrogen.',
+      note: 'Leave it on the bed under cardboard for six to eight weeks before you plant, or compost the tops and leave the roots in. Cut to the ground, it does not grow back.',
     },
   ],
   varieties: [],
@@ -89,6 +89,7 @@ export default {
     'Takes nitrogen from the air, so it suits a bed that cabbages, squash or sweetcorn will follow. Prefers lighter soils. Count it with the peas and beans in your rotation.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80508-Crimson-Clover-pack-for-30-sqm',
   ],
   quality: 'reviewed',

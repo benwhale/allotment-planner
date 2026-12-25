@@ -57,7 +57,7 @@ export function planNextYear(
   const year = fromYear + 1;
   const open = rotatingBeds(beds, ctx, year);
   const histories = new Map(open.map((bed) => [bed.id, bedHistory(bed.id, ctx, year)]));
-  // A green manure dug in by summer, or sown after it, leaves the bed free for the year's crop.
+  // A green manure cut down by summer, or sown after it, leaves the bed free for the year's crop.
   const summer = `${year}-06-30`;
   const holds = ({ failed, greenManure, from, to }: HistoryCrop) =>
     !failed && (!greenManure || ((from ?? '') <= summer && (to ?? '') > summer));

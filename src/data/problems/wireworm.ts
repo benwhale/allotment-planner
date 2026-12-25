@@ -14,7 +14,7 @@ export default {
   activeMonths: [3, 4, 5, 6, 7, 8, 9, 10],
   prevention: [
     'Expect it in the first two years after digging up grass, and grow something other than potatoes and carrots there first.',
-    'Dig the bed over now and then, so that birds can find the grubs.',
+    'Keep the bed clear of grass and weeds, which is where the beetles lay their eggs.',
   ],
   signs:
     'Narrow deep tunnels in potatoes and carrots, sometimes with a thin stiff orange-brown grub inside.',

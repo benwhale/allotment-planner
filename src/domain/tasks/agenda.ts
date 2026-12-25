@@ -2,6 +2,7 @@
 import { addDays, daysBetween } from '../dates';
 import { earlier, later } from '../schedule/anchors';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
+import { latestDecisions } from './decisions';
 import { type PlotNames, titleWith } from './names';
 
 /** What starts within this many days is on its way. */
@@ -80,15 +81,6 @@ export function agenda(
       .map(({ task }) => task),
     next: next ? { task: next.task, from: next.from } : null,
   };
-}
-
-function latestDecisions(states: readonly TaskState[]): Map<string, TaskState> {
-  const latest = new Map<string, TaskState>();
-  for (const state of states) {
-    const known = latest.get(state.taskKey);
-    if (!known || state.updatedAt >= known.updatedAt) latest.set(state.taskKey, state);
-  }
-  return latest;
 }
 
 function listFor({ task, from, to }: Dated, today: ISODate): List | null {

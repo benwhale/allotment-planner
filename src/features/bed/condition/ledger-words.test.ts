@@ -28,10 +28,10 @@ describe('what can be done to a bed', () => {
     ]);
   });
 
-  it('offers to take off what is on it, and to dig in what grows on it', () => {
+  it('offers to take off what is on it, and to cut down what grows on it', () => {
     const offered = labels({ ...bare, cover: 'fleece', mulch: 'straw', hasGreenManure: true });
     expect(offered).toEqual(expect.arrayContaining(['Uncovered', 'Mulch removed']));
-    expect(offered).toContain('Green manure dug in');
+    expect(offered).toContain('Green manure cut down');
   });
 
   it('keeps offering what was logged today, so that it can be opened again', () => {
