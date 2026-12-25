@@ -1,7 +1,7 @@
 import { CircleHelp, Sprout } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
-import { Screen, saved, useToday } from '@/app/shell';
+import { ErrorBoundary, Screen, saved, useExtensions, useToday } from '@/app/shell';
 import { useRow, useRows, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
 import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
@@ -82,6 +82,7 @@ function Planting({
   box,
 }: PartProps & { all: readonly Grown[]; box: PacketBox }) {
   const today = useToday();
+  const sections = useExtensions('plantingSections');
   const { row, crop, status } = grown;
   const isPlan = status === 'planned';
   const fit = bed && row.layout !== 'broadcast' ? fitOf(grown, bed, all) : null;
@@ -96,6 +97,11 @@ function Planting({
     >
       <p className="text-lead">{statusWords(grown, today)}</p>
       <ToDecide grown={grown} bed={bed} all={all} />
+      {sections.map(({ id, Component }) => (
+        <ErrorBoundary key={id} inline>
+          <Component plantingId={row.id} />
+        </ErrorBoundary>
+      ))}
       {isPlan && <ChangePlan grown={grown} bed={bed} series={series} />}
       <Card title="Steps">
         <Steps grown={grown} series={series} />

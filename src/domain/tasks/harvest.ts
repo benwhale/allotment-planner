@@ -1,6 +1,6 @@
 /** How a crop is counted and written down when it is picked. */
 import { addDays } from '../dates';
-import { cropNoun } from '../schedule';
+import { cropNoun, isLifted, isPerennial } from '../schedule';
 import { later } from '../schedule/anchors';
 import { canLiftAll } from '../schedule/crop';
 import type { Crop, Harvest, ISODate, Task } from '../types';
@@ -36,6 +36,12 @@ export function usualAmount(
   const [latest] = [...earlier].sort((a, b) => b.date.localeCompare(a.date));
   if (latest) return latest.quantity;
   return countedAs(crop) ? { kind: 'count', n: 1 } : { kind: 'rough', size: 'bowl' };
+}
+
+/** What it means for a crop that the last of it was picked. */
+export function lastPickWords(crop: Crop, isTree: boolean): string {
+  if (isTree || isPerennial(crop)) return 'There is no more until next year.';
+  return isLifted(crop) ? 'The ground then counts as free.' : 'Clearing the bed comes next.';
 }
 
 /** Nobody has to look at a crop again before this many days have passed. */
