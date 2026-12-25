@@ -263,7 +263,9 @@ svg.ic { width: 24px; height: 24px; flex: none; }
    tints the colour that carries the state. */
 .moist .glyphs, .moist .canopy { display: none; }
 .moist .canopy-line { display: block; }
-/* The state square on a plate. Wet and Fine are a blue drop on the plate. The two that ask for water are solid. */
+/* The mark on a plate: solid, and only on a bed that has to be watered. Moisture puts a drop on every plate. */
+.sq-wet, .sq-fine, .dr-wet, .dr-fine { display: none; }
+.moist .sq-wet, .moist .sq-fine, .moist .dr-wet, .moist .dr-fine { display: inline; }
 .sq-wet, .sq-fine { fill: var(--map-plate); }
 .sq-soon { fill: var(--caution); }
 .sq-today { fill: var(--alert); }
@@ -474,8 +476,8 @@ el('circle', { cx: 1400, cy: 300, r: 30, fill: 'var(--map-timber)', ...key() });
 el('circle', { cx: 1400, cy: 300, r: 17, fill: 'none', ...key() });
 el('circle', { cx: 1400, cy: 300, r: 6, fill: 'var(--map-key)' });
 
-// A bed's name is on a plate, and its water state is the square at the plate's end. Both stay the same size
-// on screen at any zoom: 20 px high, with the name at 14 px.
+// A bed's name is on a plate, and when it has to be watered the plate ends in a mark. Both stay the same
+// size on screen at any zoom: 20 px high, with the name at 14 px.
 const PLATE = 20 * PX, PAD = 5 * PX, BASE = 14.9 * PX, INSET = 5 + 2 * PX;
 function mark(g, x, y, st) {
   el('rect', { class: 'sq-' + st, x, y, width: PLATE, height: PLATE, ...key() }, g);

@@ -8,6 +8,7 @@ import {
   boughtFor,
   datesOfNew,
   enoughKey,
+  leftAs,
   notGrowingKey,
   packetState,
   replaceList,
@@ -133,6 +134,15 @@ describe('what is in a packet', () => {
     expect(stepDown('some')).toBe('empty');
     expect(stepDown('empty')).toBe('empty');
     expect(stepDown(undefined)).toBe('most');
+  });
+
+  it('forgets a number that was counted before some was used, and the day of an empty one', () => {
+    expect(leftAs('some', DECEMBER)).toEqual({
+      amount: 'some',
+      count: undefined,
+      finishedOn: undefined,
+    });
+    expect(leftAs('empty', DECEMBER)).toMatchObject({ amount: 'empty', finishedOn: DECEMBER });
   });
 });
 

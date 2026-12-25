@@ -28,8 +28,8 @@ import {
 export const shownLayerId = ({ mode, layerId, toolId }: MapState): string | null =>
   mode === 'edit' || toolId !== null ? null : layerId;
 
-/** How the picture gets from where it is to `camera`. */
-export type CameraMotion = 'jump' | 'ease' | 'glide';
+/** How the picture gets from where it is to `camera`. It swings when it is turned. */
+export type CameraMotion = 'jump' | 'ease' | 'glide' | 'swing';
 
 /** Used by <PlotMap> and the Plot tab only. */
 interface MapInternals {
@@ -44,6 +44,11 @@ interface MapInternals {
   insetsByOwner: Readonly<Record<string, Partial<Insets>>>;
   /** How much of its width the map has given to a panel beside it. */
   panelPx: number;
+  /**
+   * The whole plot is to be seen beside whatever covers part of the map, as it is while someone
+   * chooses how to look at it. Otherwise it keeps its size: see `homeFrame`.
+   */
+  showsWhole: boolean;
   /** For which screen and plot the way round was last worked out, and what came out. */
   laid: { by: string; turn: MapTurn } | null;
   /** Drafts that are saved, and wait for the stored layout to catch up. */
@@ -60,6 +65,7 @@ interface MapInternals {
   moveTo(camera: Camera, motion: CameraMotion): void;
   /** Back to how the map opens. With the sheet up that is larger than `fit`, and part of it hidden. */
   goHome(): void;
+  setShowsWhole(showsWhole: boolean): void;
   /** Lets `toWorld` and `toScreen` follow a gesture that the store does not know about yet. */
   setLiveCamera(read: (() => Camera) | null): void;
 }
@@ -93,7 +99,8 @@ export function homeFrame(s: MapStoreState): Frame {
   const viewport = { width: s.viewport.width + s.panelPx, height: s.viewport.height };
   return { ...frameOf(s), viewport, insets: largestInsets(lasting) };
 }
-const homeCamera = (s: MapStoreState): Camera => fitCamera(homeFrame(s));
+const homeCamera = (s: MapStoreState): Camera =>
+  fitCamera(s.showsWhole ? frameOf(s) : homeFrame(s));
 
 /** The same place at the same zoom on a map that is turned another way. */
 function turnedCamera(camera: Camera, before: Frame, after: Frame): Camera {
@@ -142,6 +149,7 @@ export function createMapStore(): MapStore {
       mode: 'view',
       selection: null,
       layerId: null,
+      hasGrid: true,
       toolId: null,
       date: null,
       drafts: {},
@@ -150,6 +158,7 @@ export function createMapStore(): MapStore {
       placedBy: 'nobody',
       insetsByOwner: {},
       panelPx: 0,
+      showsWhole: false,
       laid: null,
       settling: [],
       moves: 0,
@@ -165,16 +174,18 @@ export function createMapStore(): MapStore {
         goBack();
       },
       setLayer: (layerId) => set({ layerId }),
+      setGrid: (hasGrid) => set({ hasGrid }),
       setTool: (toolId) => set({ toolId }),
       setDate: (date) => set({ date }),
-      setTurn: (turn) => {
+      setTurn: (turn, isSeen) => {
         const s = get();
         const after = { ...s, turn };
         const next = () =>
           s.placedBy === 'nobody'
             ? homeCamera(after)
             : turnedCamera(camera(), frameOf(s), frameOf(after));
-        set({ turn, motion: 'jump', ...(isMeasured(s) && { camera: next() }) });
+        const motion = isSeen ? 'swing' : 'jump';
+        set({ turn, motion, ...(isMeasured(s) && { camera: next() }) });
       },
       setInsets: (owner, own) => {
         const { [owner]: _, ...others } = get().insetsByOwner;
@@ -208,6 +219,11 @@ export function createMapStore(): MapStore {
 
       fit: () => moved(fitCamera(frameOf(get())), 'ease', 'nobody'),
       goHome: () => moved(homeCamera(get()), 'ease', 'nobody'),
+      setShowsWhole: (showsWhole) => {
+        // Whoever has moved the map themselves finds it where they left it.
+        if (get().placedBy === 'nobody') reframe({ showsWhole }, 'ease');
+        else set({ showsWhole });
+      },
       zoomBy: (factor) => {
         const s = get();
         const frame = frameOf(s);

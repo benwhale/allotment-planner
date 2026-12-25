@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mapAtRest, misfits, openSection, sheet, sheetAtRest } from './helpers';
+import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showList } from './helpers';
 
 const map = (page: Page) => page.getByRole('group', { name: /^Map of/ });
 const thing = (page: Page, name: string) =>
@@ -253,7 +253,7 @@ test('a bed in the wrong place is moved from its own sheet, on the map or in the
   await expect(page.getByTestId('edit-handles')).toBeInViewport();
   await press(page, 'Done');
 
-  await press(page, 'Show as a list');
+  await showList(page);
   await page.getByRole('button', { name: /^Bed 6\b/ }).click();
   await press(page, 'Show more');
   await press(page, 'Move or resize');

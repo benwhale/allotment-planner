@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { ArtStyle, TextureDefs } from '../art';
 import type { Rect, Shape } from '../domain/types';
+import { Grid } from './Grid';
 import { canopyOf, shapeOf } from './hit-test';
 import { createLabelLayout, type MeasureText, NAME_PX, roughWidth } from './labels';
 import { isDetailedAt, LabelView, MarkView, WorldNodeView } from './NodeView';
@@ -21,6 +22,7 @@ import {
   bands,
   type LabelNode,
   type MapLayout,
+  type MapState,
   type MapTarget,
   type MapTurn,
   type MarkNode,
@@ -44,8 +46,8 @@ interface SceneViewProps {
   scene: Scene;
   zoom: number;
   turn: MapTurn;
-  /** Edit mode has handles of its own where the pegs would be. */
-  hasPegs: boolean;
+  mode: MapState['mode'];
+  hasGrid: boolean;
   selection: MapTarget | null;
   /** A key or a screen reader has pressed something. */
   onPress(target: MapTarget): void;
@@ -57,6 +59,7 @@ interface SceneViewProps {
 
 export function SceneView(props: SceneViewProps) {
   const { nodes, layout, zoom, turn, selection } = props;
+  const isEditing = props.mode === 'edit';
   const measure = useTextMeasure();
   const plotClip = useId();
   const matrix = turnMatrix(layout.plot, turn);
@@ -98,8 +101,12 @@ export function SceneView(props: SceneViewProps) {
         </defs>
         <g ref={props.ref}>
           <g transform={matrix} {...drawing}>
-            {drawn(planBands)}
-            {selected && <StringLine shape={selected} zoom={zoom} hasPegs={props.hasPegs} />}
+            {drawn(groundBands)}
+            {props.hasGrid && (
+              <Grid plot={layout.plot} turn={turn} zoom={zoom} isFine={isEditing} clip={plotClip} />
+            )}
+            {drawn(standingBands)}
+            {selected && <StringLine shape={selected} zoom={zoom} hasPegs={!isEditing} />}
           </g>
           <g transform={matrix}>
             <Targets {...props} />
@@ -127,7 +134,10 @@ export function SceneView(props: SceneViewProps) {
 /** From the edge of what is chosen to the string round it, on screen. */
 export const STRING_GAP_PX = 5;
 
-/** What is chosen is marked out as a bed is: a string line, with a peg at each corner. */
+/**
+ * What is chosen is marked out as a bed is: a string line, with a peg at each corner. Edit mode has
+ * handles of its own where the pegs would be.
+ */
 function StringLine({ shape, zoom, hasPegs }: { shape: Shape; zoom: number; hasPegs: boolean }) {
   const around = grow(shape, STRING_GAP_PX / zoom);
   const line = shapePath(around);
@@ -149,9 +159,11 @@ function StringLine({ shape, zoom, hasPegs }: { shape: Shape; zoom: number; hasP
 type WorldNode = Exclude<SceneNode, LabelNode | MarkNode>;
 const isWorldNode = (n: SceneNode): n is WorldNode => n.type !== 'label' && n.type !== 'mark';
 
+/** Lies flat, so the grid is printed over it. */
+const groundBands: readonly Band[] = ['ground', 'areas', 'beds'];
 /** Drawn over the string line and over tools, as names are. */
 const nameBands: readonly Band[] = ['labels', 'badges'];
-const planBands = bands.filter((b) => !nameBands.includes(b));
+const standingBands = bands.filter((b) => !groundBands.includes(b) && !nameBands.includes(b));
 
 interface BandViewProps {
   nodes: readonly WorldNode[];

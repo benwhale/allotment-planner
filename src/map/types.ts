@@ -87,8 +87,13 @@ export type Moisture = 'wet' | 'fine' | 'soon' | 'today';
 
 /** How a bed looks on one date. Anything left out is drawn from the bed's own record. */
 export interface BedLook {
-  /** Drawn as the tone of the soil and as the square on the bed's plate, and spoken. */
+  /** How wet the soil is, drawn as its tone. */
   moisture?: Moisture;
+  /**
+   * How soon somebody has to water the bed, for the beds that the Today screen asks to water. Drawn
+   * on the bed's plate as the mark of that stamp, and spoken. The others get no mark.
+   */
+  needsWater?: 'soon' | 'today';
   manured?: boolean;
   weedy?: boolean;
   /** What was on the bed on that date, when it differs from the bed's current value. */
@@ -96,7 +101,7 @@ export interface BedLook {
   mulch?: Mulch;
   /**
    * Words a screen reader adds after the bed's name, such as "manured". The map says by itself what
-   * grows in the bed and how much water it has.
+   * grows in the bed and whether it needs water.
    */
   spoken?: readonly string[];
 }
@@ -226,7 +231,7 @@ export interface LabelNode extends NodeBase {
   text: string;
   /** Tried when the text does not fit, such as a number. */
   short?: string;
-  /** Adds the square that shows how much water a bed has. It is drawn even where no name fits. */
+  /** Adds the square of a water stamp. It is drawn even where no name fits. */
   moisture?: Moisture;
   /** World centimetres. */
   within: Shape;
@@ -302,6 +307,8 @@ export interface MapState {
   selection: MapTarget | null;
   /** The chosen layer chip; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
+  /** Lines a metre apart over the ground in View mode. Edit mode always has them, and finer ones. */
+  hasGrid: boolean;
   /** The tool a feature has switched on, for tools that test it in `isActive`. */
   toolId: string | null;
   /** A date picked with the season scrubber; null = today. */
@@ -317,9 +324,11 @@ export interface MapActions {
   select(target: MapTarget | null): void;
   setMode(mode: MapState['mode']): void;
   setLayer(id: string | null): void;
+  setGrid(isOn: boolean): void;
   setTool(id: string | null): void;
   setDate(date: ISODate | null): void;
-  setTurn(turn: MapTurn): void;
+  /** Straight away, or `isSeen` for somebody who has just asked for it: then the plot swings round. */
+  setTurn(turn: MapTurn, isSeen?: boolean): void;
   /** Each owner, such as 'sheet' or 'scrubber', sets its own; null takes them away. */
   setInsets(owner: string, insets: Partial<Insets> | null): void;
   setDraft(id: string, shape: Shape | null): void;

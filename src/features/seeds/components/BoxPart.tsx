@@ -1,17 +1,17 @@
 import { PackageOpen, Plus } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { isUsedUp, type Packet } from '@/domain/seeds';
+import { isUsedUp, type Packet, packetWords } from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
+import { SeedStamp } from '@/ui/SeedStamp';
 import type { Box } from '../data';
 import { packetsNamed } from '../model/find';
-import { packetTitle, packetWords } from '../model/words';
+import { packetTitle } from '../model/words';
 import { pathToNewPacket } from '../paths';
 import { CropTile } from './CropTile';
-import { StateStamp } from './StateStamp';
 
 /** More than fit on a screen or two, so that looking for one takes longer than typing its name. */
 const MANY = 12;
@@ -51,7 +51,7 @@ export function BoxPart({
           detail={packetWords(packet.packet, packet.crop)}
           // What is used up has nothing in it that could be good or bad.
           aside={
-            !isUsedUp(packet.packet) && <StateStamp judged={packet} today={box.today} inColumn />
+            !isUsedUp(packet.packet) && <SeedStamp judged={packet} today={box.today} inColumn />
           }
           onSelect={() => onOpen(packet.packet.id)}
         />

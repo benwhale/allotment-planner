@@ -174,7 +174,7 @@ function shadowOf(key: string, shape: Shape, band: Band, offset = SHADOW): Scene
   };
 }
 
-/** Darker when wet and paler when dry. The square on the bed's plate says the same for certain. */
+/** Darker when wet and paler when dry. Whether to water it is for the bed's plate to say. */
 const soilTones: Record<Moisture, string> = {
   wet: 'var(--map-soil-wet)',
   fine: 'var(--map-soil)',
@@ -262,7 +262,7 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean, hasMarks: boolean): 
       type: 'label',
       text: bed.name,
       ...shortName(bed.name),
-      ...(look.moisture && { moisture: look.moisture }),
+      ...(look.needsWater && { moisture: look.needsWater }),
       within: bed.shape,
       edgeCm: boards,
     },
@@ -588,7 +588,7 @@ export function mergeLooks(
   return { plants: results.flatMap((r) => r.plants ?? []), bedLooks };
 }
 
-/** What a screen reader says of each bed: its name, what grows there, its water, and the rest. */
+/** What a screen reader says of each bed: its name, what grows there, whether to water it, and the rest. */
 export function bedWords({
   layout,
   plants,
@@ -597,13 +597,13 @@ export function bedWords({
   const full = bedsInUse(layout, plants);
   return new Map(
     layout.beds.map(({ id, name }) => {
-      const { moisture, spoken = [] } = bedLooks[id] ?? noLook;
+      const { needsWater, spoken = [] } = bedLooks[id] ?? noLook;
       const crops = new Set(plants.filter((p) => p.bedId === id).map((p) => p.cropName));
       const words = [
         name,
         ...(full.has(id) ? [] : ['empty']),
         ...crops,
-        ...(moisture ? [waterWords[moisture].toLowerCase()] : []),
+        ...(needsWater ? [waterWords[needsWater].toLowerCase()] : []),
         ...spoken,
       ];
       return [id, words.join(', ')];

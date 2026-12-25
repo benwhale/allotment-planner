@@ -138,6 +138,43 @@ describe('map store', () => {
     expect(getState().camera).toEqual(home);
   });
 
+  it('keeps the whole plot in sight while the way it is shown is chosen', () => {
+    const store = ready();
+    store.getState().setTurn(90);
+    const home = store.getState().camera;
+    store.getState().setShowsWhole(true);
+    store.getState().setInsets('sheet', { bottom: 300 });
+    expect(store.getState().camera).toEqual(fitOf(store));
+    expect(store.getState().camera.zoom).toBeLessThan(home.zoom);
+    store.getState().setTurn(180);
+    expect(store.getState().camera).toEqual(fitOf(store));
+    store.getState().setTurn(90);
+    // The sheet tells that it has gone a moment later. The plot is on its way back by then.
+    store.getState().setShowsWhole(false);
+    expect(store.getState().camera).toEqual(home);
+    store.getState().setInsets('sheet', null);
+    expect(store.getState().camera).toEqual(home);
+
+    // Beside a panel as well.
+    store.getState().setViewport(1200, 600);
+    store.getState().setTurn(0);
+    store.getState().setShowsWhole(true);
+    store.getState().setViewport(800, 600, 400);
+    expect(store.getState().camera).toEqual(fitOf(store));
+  });
+
+  it('leaves a map that the user has moved where it is meanwhile', () => {
+    const store = ready();
+    store.getState().zoomBy(3);
+    const { camera } = store.getState();
+    store.getState().setShowsWhole(true);
+    store.getState().setInsets('sheet', { bottom: 300 });
+    expect(store.getState().camera).toBe(camera);
+    store.getState().setShowsWhole(false);
+    store.getState().setInsets('sheet', null);
+    expect(store.getState().camera).toBe(camera);
+  });
+
   it('keeps what an action brought close until nothing is selected, or for good if the user moves it', () => {
     const { getState } = ready();
     const home = getState().camera;

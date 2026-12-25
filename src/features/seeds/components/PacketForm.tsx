@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from 'react';
-import { packetState, stocksOf } from '@/domain/seeds';
+import { countWord, packetState, stocksOf, stockWord, whyWords } from '@/domain/seeds';
 import type { Crop, New, SeedPacket } from '@/domain/types';
 import { Chip, ChipRow } from '@/ui/Chip';
 import { TextField } from '@/ui/Fields';
 import { More } from '@/ui/More';
+import { SeedStamp } from '@/ui/SeedStamp';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Box } from '../data';
 import {
@@ -15,9 +16,8 @@ import {
   withYear,
   yearsFor,
 } from '../model/draft';
-import { AMOUNTS, countWord, stockWord, whyWords } from '../model/words';
+import { AMOUNTS } from '../model/words';
 import { CropTile } from './CropTile';
-import { StateStamp } from './StateStamp';
 
 /** What is on a packet. Everything but its variety is filled in already, and most of it is hidden. */
 export function PacketForm({
@@ -104,7 +104,7 @@ export function PacketForm({
           ))}
         </ChipRow>
         <div className="mt-2 flex flex-col items-start gap-1">
-          <StateStamp judged={judged} today={today} />
+          <SeedStamp judged={judged} today={today} />
           <p>{whyWords(judged.reasons, box)}</p>
         </div>
       </div>

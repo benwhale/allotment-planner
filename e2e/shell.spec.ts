@@ -9,6 +9,7 @@ import {
   sheet,
   sheetAtRest,
   showExamples,
+  showList,
   tab,
 } from './helpers';
 
@@ -23,13 +24,13 @@ test('first run has the starter plot, and four tabs that work', async ({ page })
     await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
   }
   await tab(page, 'Plot').click();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
   await expect(beds(page).first()).toBeVisible();
   const count = await beds(page).count();
   expect(count).toBeGreaterThan(5);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
   await expect(beds(page)).toHaveCount(count);
 });
 
@@ -50,15 +51,13 @@ test('the title and the buttons beside it stay in one place from page to page', 
     await expect.poll(places).toEqual(first);
   }
 
-  // One button switches between the map and the list. Only the list has a second line in its title.
-  await tab(page, 'Plot').click();
-  const button = page.getByRole('button', { name: /^Show (as a list|the map)$/ });
-  await expect(button).toBeVisible();
-  const before = await button.boundingBox();
-  await button.click();
+  // Only the list has a second line in its title.
+  await openList(page);
   await expect(page.locator('header p')).toHaveText(/ by /);
   expect(await places()).toEqual(first);
-  expect(await button.boundingBox()).toEqual(before);
+  await page.getByRole('button', { name: 'Show the map' }).click();
+  await expect(page.getByRole('button', { name: 'View options' })).toBeVisible();
+  expect(await places()).toEqual(first);
 });
 
 const top = async (page: Page) => Math.round((await sheet(page).boundingBox())?.y ?? 0);
@@ -197,7 +196,7 @@ test('a short sheet is as high as what is in it, and a flick or a long pull clos
 test('closing sheets with the cross leaves nothing to go back through', async ({ page }) => {
   await page.goto('./#/today');
   await tab(page, 'Plot').click();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
   for (const i of [0, 1, 2]) {
     await openBed(page, i);
     await page.getByRole('button', { name: 'Close' }).click();
@@ -258,7 +257,9 @@ test('an address for something deleted closes the sheet', async ({ page }) => {
   await expect(sheet(page)).toBeHidden();
 });
 
-test('a feature folder alone adds a route, a card, and parts of the sheet', async ({ page }) => {
+test('a feature folder alone adds a route, a card, a question and parts of the sheet', async ({
+  page,
+}) => {
   await page.goto('./#/today');
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Example card')).toHaveCount(0);
@@ -269,6 +270,12 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(heading(page, 'Example')).toBeVisible();
   await page.goto('./#/today');
   await expect(page.getByText('Example card')).toBeVisible();
+
+  // It can come up over any page. The example has its reason for that in the address.
+  await page.goto('./#/plan/crops?example=question');
+  const question = page.getByRole('dialog', { name: 'Example question' });
+  await question.getByRole('button', { name: 'Skip' }).click();
+  await expect(question).toBeHidden();
 
   await openList(page);
   await openBed(page);
@@ -324,8 +331,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
 
   // Another bed takes the place of the sheet and its action, so Back closes that one too.
   await button.click();
-  await page.getByRole('button', { name: 'Show as a list' }).click(); // a map since the reload
-  await beds(page).nth(1).click();
+  await page.getByRole('button', { name: /^Bed 1\b/ }).press('Enter');
   await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
   await page.goBack();
   await expect(sheet(page)).toBeHidden();

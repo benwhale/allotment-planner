@@ -51,6 +51,7 @@ export function collectExtensions(
     mapTools: [],
     settingsSections: [],
     planViews: [],
+    overlays: [],
   };
   for (const [path, module] of visible(modules, examples)) {
     for (const key of Object.keys(found) as (keyof Extensions)[]) {
