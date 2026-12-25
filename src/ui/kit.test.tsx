@@ -1495,7 +1495,7 @@ function Strip({ isAtRest, from = christmas }: { isAtRest?: boolean; from?: stri
       label="Date shown on the plot"
       date={date}
       today={christmas}
-      flag={`Flag on ${date}`}
+      flagOn={(day) => `Flag on ${day}`}
       spoken={`${date} in words`}
       frost={[{ window: { from: '2026-11-05', to: '2027-04-20' }, risk: 'usual' }]}
       onChange={(day) => {

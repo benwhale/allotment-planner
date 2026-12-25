@@ -102,7 +102,7 @@ const Line = ({
 /** What all of them hold on the date that the map shows. The mark of each one is on the map. */
 function Total({ butts }: { butts: readonly ButtLevel[] }) {
   const today = useToday();
-  const date = useMapStore((s) => s.date) ?? today;
+  const date = useMapStore((s) => s.drawnDate ?? s.date) ?? today;
   const levels = butts.map((butt) => buttLook(butt, date, today).levelL ?? Number.NaN);
   const levelL = levels.reduce((sum, level) => sum + level, 0);
   const capacityL = butts.reduce((sum, butt) => sum + butt.capacityL, 0);

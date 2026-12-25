@@ -6,7 +6,7 @@ import { plural } from '@/domain/reasons/format';
 import type { Bed, ISODate } from '@/domain/types';
 import { type MapLayer, type Scene, type SceneNode, soilOf, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useKeyDate } from './data';
+import { useDrawnDate, useGrown } from './data';
 import {
   freeGround,
   type Gap,
@@ -14,6 +14,7 @@ import {
   gapWords,
   isForCrops,
   neighboursIn,
+  onGround,
   weeksFree,
 } from './model/gaps';
 import type { Grown } from './model/grown';
@@ -28,7 +29,8 @@ function askOf(bed: Bed, grown: readonly Grown[]) {
   if (last?.grown === grown) return last.ask;
   const neighbours = neighboursIn(bed.id, grown);
   const freeIn = freeGround(bed, neighbours);
-  const ask = (date: ISODate) => gapOn(bed, neighbours, date, freeIn);
+  const isOnGround = onGround();
+  const ask = (date: ISODate) => gapOn(bed, neighbours, date, freeIn, isOnGround);
   known.set(bed, { grown, ask });
   return ask;
 }
@@ -87,7 +89,7 @@ function useNodes({ layout, nodes, date }: Scene) {
 }
 
 function Legend() {
-  const gaps = useGaps(useLayout(), useKeyDate());
+  const gaps = useGaps(useLayout(), useDrawnDate());
   if (!gaps) return null;
   const free = [...gaps.values()].filter((gap) => gap !== null).length;
   if (free === 0) {

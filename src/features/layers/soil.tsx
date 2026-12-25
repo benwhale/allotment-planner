@@ -4,7 +4,7 @@ import { useLayout } from '@/db';
 import type { Bed, ISODate } from '@/domain/types';
 import { blankBed, type MapLayer, paintBed, type Scene, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useKeyDate, useLedger } from './data';
+import { useDrawnDate, useGrown, useLedger } from './data';
 import { type BedSoil, SOIL_KINDS, soilLooks, soilOn, soilWords } from './model/soil';
 
 function useSoils(
@@ -37,7 +37,7 @@ function useNodes({ layout, nodes, date }: Scene) {
 }
 
 function Legend() {
-  const soils = useSoils(useLayout()?.beds, useKeyDate());
+  const soils = useSoils(useLayout()?.beds, useDrawnDate());
   if (!soils) return null;
   const present = new Set([...soils.values()].map(({ kind }) => kind));
   if (present.size === 0 || (present.size === 1 && present.has(null))) {
