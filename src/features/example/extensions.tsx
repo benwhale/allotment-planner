@@ -132,14 +132,19 @@ export const mapSources: MapSource[] = [
   {
     id: 'example',
     order: 900,
-    // What the map should show and say about each bed: here the four water states in turn.
+    // What the map should show and say about each bed: here the four tones of the soil in turn, and
+    // the two marks that ask for water.
     useLooks: (layout) =>
       useMemo(
         () => ({
           beds: Object.fromEntries(
             layout.beds.map((b, i) => [
               b.id,
-              { moisture: moistures[i % 4], spoken: ['example words'] },
+              {
+                moisture: moistures[i % 4],
+                needsWater: i % 2 ? 'today' : 'soon',
+                spoken: ['example words'],
+              },
             ]),
           ),
         }),

@@ -87,6 +87,20 @@ describe('shared', () => {
     await waitFor(() => expect(result.current).toBeInstanceOf(Error));
   });
 
+  it('does a read again that was cut short when the phone put the app away', async () => {
+    const query = vi.fn(plotNames);
+    const { result } = follow(shared(['plots'], query));
+    await waitFor(() => expect(result.current).toBeTruthy());
+    query.mockRejectedValueOnce(Object.assign(new Error('Cut short'), { name: 'AbortError' }));
+    await act(async () => {
+      await addPlot('Just before');
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(result.current).not.toContain('Just before');
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(result.current).toContain('Just before'));
+  });
+
   it('keeps the answer while the browser puts the page away, and reads when it is back', async () => {
     const query = vi.fn(plotNames);
     const { result, seen } = follow(shared(['plots'], query));

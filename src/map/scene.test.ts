@@ -16,7 +16,15 @@ import {
   withDrafts,
   withExtraNodes,
 } from './scene';
-import { bands, type Moisture, type PlantsNode, type Scene, type SceneNode } from './types';
+import {
+  type BedLook,
+  bands,
+  type LabelNode,
+  type Moisture,
+  type PlantsNode,
+  type Scene,
+  type SceneNode,
+} from './types';
 
 const date = '2027-07-12';
 const layout = layoutWith({
@@ -121,6 +129,17 @@ describe('buildScene', () => {
     const all = (['wet', 'fine', 'soon', 'today'] as const).map(soil);
     expect(new Set(all).size).toBe(4);
     expect(soil()).toBe('var(--map-soil)');
+  });
+
+  it('marks the plate of a bed only when it is to be watered, however dry it is', () => {
+    const markOn = (look: BedLook) => {
+      const { nodes } = buildScene({ layout, date, bedLooks: { 'bed-1': look } });
+      return (node(nodes, 'bed:bed-1:label') as LabelNode).moisture;
+    };
+    expect(markOn({ moisture: 'wet' })).toBeUndefined();
+    expect(markOn({ moisture: 'today' })).toBeUndefined();
+    expect(markOn({ moisture: 'today', needsWater: 'today' })).toBe('today');
+    expect(markOn({ moisture: 'soon', needsWater: 'soon' })).toBe('soon');
   });
 
   it('skips the plants of a bed that has gone', () => {
@@ -319,14 +338,16 @@ describe('bedWords', () => {
   const wordsOf = (scene: Partial<Pick<Scene, 'plants' | 'bedLooks'>>) =>
     bedWords({ layout, plants: [], bedLooks: {}, ...scene }).get('bed-1');
 
-  it('says what grows in a bed once, its water, and then what sources add', () => {
+  it('says what grows in a bed once, that it needs water, and then what sources add', () => {
     const plants = [
       plantsOf({ bedId: 'bed-1' }),
       plantsOf({ bedId: 'bed-1', plantingId: 'p2' }),
       plantsOf({ bedId: 'bed-1', plantingId: 'p3', cropName: 'Beetroot' }),
     ];
-    const bedLooks = { 'bed-1': { moisture: 'soon' as const, spoken: ['manured'] } };
+    const bedLooks = { 'bed-1': { needsWater: 'soon' as const, spoken: ['manured'] } };
     expect(wordsOf({ plants, bedLooks })).toBe('Bed 2, Leek, Beetroot, water soon, manured');
+    // Dry ground that nobody has to water is seen, and not said.
+    expect(wordsOf({ bedLooks: { 'bed-1': { moisture: 'today' } } })).toBe('Bed 2, empty');
   });
 
   it('says that a bed is empty, and what comes next in it', () => {

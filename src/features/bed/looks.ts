@@ -3,29 +3,32 @@ import type { MapSource } from '@/app/extensions';
 import { useCatalogue, useRows } from '@/db';
 import { conditionOf, fullLedger } from '@/domain/condition';
 import type { Amendment, Bed, ISODate } from '@/domain/types';
-import { type BedWater, stateOn } from '@/domain/water';
+import { type AdvisedBedWater, stateOn, thirstOn } from '@/domain/water';
 import { usePlotWater } from '@/services/water';
-import { waterWords } from '@/ui/Water';
 import { usePlantings } from './plantings';
 
 type Looks = ReturnType<MapSource['useLooks']>;
 type BedLook = NonNullable<Looks['beds']>[string];
 
-/** How the map draws a bed on a date: how wet it is, and what is on it and in it. */
+/** How the map draws a bed on a date: how wet it is, whether to water it, and what is on and in it. */
 export function bedLook(
   bed: Bed,
-  water: BedWater | undefined,
+  water: AdvisedBedWater | undefined,
   ledger: readonly Amendment[],
   date: ISODate,
 ): BedLook {
   const { cover, mulch, manured, weedy } = conditionOf(bed, ledger, date);
   const moisture = water && stateOn(water, date);
-  const spoken = [
-    // Nobody waters an empty bed, so how wet it is can be seen but need not be said.
-    ...(moisture && water.plantings.length > 0 ? [waterWords[moisture].toLowerCase()] : []),
-    ...(cover !== 'open' ? ['covered'] : []),
-  ];
-  return { ...(moisture ? { moisture } : {}), cover, mulch, manured, weedy, spoken };
+  const needsWater = water && thirstOn(water, date);
+  return {
+    ...(moisture && { moisture }),
+    ...(needsWater && { needsWater }),
+    cover,
+    mulch,
+    manured,
+    weedy,
+    spoken: cover === 'open' ? [] : ['covered'],
+  };
 }
 
 export const useBedLooks: MapSource['useLooks'] = (layout, date) => {

@@ -149,6 +149,8 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 - The M1 frame-time test still passes with textures and glyphs on.
 - A test asserts no label's box intersects another bed.
 
+**After the first days of use (24 December).** Ben read the drop on every plate as "water these", and asked for a grid and for turning the plot, which the north point did already. So the state square became a mark that only a bed that needs water has (02 §5.2), the north point got its arrow, and the "View" button beside it opens the layers, the metre grid, turning and the list (02 §3.1). It replaces the layer strip under the title and the list button in it.
+
 ---
 
 ### A1. Plant and object art

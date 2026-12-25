@@ -1,32 +1,31 @@
 import { expect, it } from 'vitest';
-import type { BedWater } from '@/domain/water';
+import type { AdvisedBedWater } from '@/domain/water';
 import { testAmendment, testBed } from '@/test/growing';
 import { bedLook } from './looks';
 
 const TODAY = '2026-06-15';
 const bed = testBed('Bed 1');
 /** Fine today and in need of water in two days, with something growing or with nothing. */
-const water = (plantings: number) =>
+const water = (planted: boolean) =>
   ({
     date: TODAY,
-    state: 'fine',
-    plantings: Array.from({ length: plantings }, () => ({})),
+    planted,
+    advice: { action: 'none', reasons: [] },
     series: [
       { date: TODAY, state: 'fine' },
       { date: '2026-06-17', state: 'today' },
     ],
-  }) as unknown as BedWater;
+  }) as unknown as AdvisedBedWater;
 
 it('shows how wet a bed is, today and on the date the map is set to', () => {
-  expect(bedLook(bed, water(1), [], TODAY)).toMatchObject({ moisture: 'fine', spoken: ['fine'] });
-  expect(bedLook(bed, water(1), [], '2026-06-17')).toMatchObject({
-    moisture: 'today',
-    spoken: ['water today'],
-  });
+  expect(bedLook(bed, water(true), [], TODAY)).toMatchObject({ moisture: 'fine' });
+  expect(bedLook(bed, water(true), [], '2026-06-17')).toMatchObject({ moisture: 'today' });
 });
 
-it('draws an empty bed as wet as it is, without telling anyone to water it', () => {
-  expect(bedLook(bed, water(0), [], '2026-06-17')).toMatchObject({ moisture: 'today', spoken: [] });
+it('asks for water only when there is something to water, and when it is time', () => {
+  expect(bedLook(bed, water(true), [], TODAY)).not.toHaveProperty('needsWater');
+  expect(bedLook(bed, water(true), [], '2026-06-17')).toMatchObject({ needsWater: 'today' });
+  expect(bedLook(bed, water(false), [], '2026-06-17')).not.toHaveProperty('needsWater');
 });
 
 it('shows what is on the bed and in it, with or without weather', () => {

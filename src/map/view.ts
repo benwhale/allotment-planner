@@ -138,6 +138,32 @@ export function plotToScreen(camera: Camera, p: Vec, { plot, turn }: Placement):
   return worldToScreen(camera, toTurned(p, plot, turn));
 }
 
+/** Where the map is, and which way round the plot lies there. */
+interface Look {
+  camera: Camera;
+  turn: MapTurn;
+}
+
+/**
+ * The one point of the screen that stays where it is while the plot goes from one look to another
+ * by turning and growing about it. Only for two that lie differently.
+ */
+export function turnPivot(plot: PlotSize, before: Look, after: Look): Vec {
+  const cornerOf = ({ camera, turn }: Look) => plotToScreen(camera, { x: 0, y: 0 }, { plot, turn });
+  const a = cornerOf(before);
+  const b = cornerOf(after);
+  const size = before.camera.zoom / after.camera.zoom;
+  const rad = ((before.turn - after.turn) * Math.PI) / 180;
+  const cos = size * Math.cos(rad);
+  const sin = size * Math.sin(rad);
+  // Back from `after`, each point turns and shrinks about `b`, which itself goes to `a`. This solves
+  // that for the point that comes out where it went in.
+  const x = a.x - cos * b.x + sin * b.y;
+  const y = a.y - sin * b.x - cos * b.y;
+  const d = (1 - cos) ** 2 + sin ** 2;
+  return { x: ((1 - cos) * x - sin * y) / d, y: (sin * x + (1 - cos) * y) / d };
+}
+
 /** What the insets leave visible, in screen pixels. */
 export function clearArea({ viewport, insets }: Pick<Frame, 'viewport' | 'insets'>): Bounds {
   return {

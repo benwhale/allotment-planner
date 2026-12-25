@@ -1,4 +1,4 @@
-/** Two things that the map always shows: what nobody has checked yet, and a grid while editing. */
+/** What nobody has checked yet is marked on the map. */
 import { useMemo } from 'react';
 import { outline } from '@/domain/geometry';
 import type { Shape } from '@/domain/types';
@@ -66,50 +66,5 @@ export const checkMe: MapLayer = {
         }),
       );
     }, [layout, turn]);
-  },
-};
-
-const METRE_CM = 100;
-
-/** Lines one metre apart, counted from the left and the top as they are seen. */
-export function gridPath(plot: { w: number; h: number }, turn: MapTurn): string {
-  const lines = (length: number, isFromEnd: boolean) =>
-    Array.from({ length: Math.ceil(length / METRE_CM) - 1 }, (_, i) => {
-      const from = (i + 1) * METRE_CM;
-      return isFromEnd ? length - from : from;
-    });
-  const across = lines(plot.w, turn === 180 || turn === 270);
-  const down = lines(plot.h, turn === 90 || turn === 180);
-  return [...across.map((x) => `M${x} 0V${plot.h}`), ...down.map((y) => `M0 ${y}H${plot.w}`)].join(
-    '',
-  );
-}
-
-export const metreGrid: MapLayer = {
-  id: 'metre-grid',
-  order: 10,
-  label: 'Metre grid',
-  kind: 'always',
-  useNodes({ layout: { plot } }) {
-    const turn = useMapStore((s) => s.turn);
-    const isEditing = useMapStore((s) => s.mode === 'edit');
-    const { widthCm: w, heightCm: h } = plot;
-    return useMemo(
-      () =>
-        isEditing
-          ? [
-              {
-                key: 'metre-grid',
-                band: 'areas',
-                type: 'path',
-                d: gridPath({ w, h }, turn),
-                stroke: 'var(--map-key)',
-                strokePx: 1,
-                opacity: 0.35,
-              },
-            ]
-          : [],
-      [isEditing, turn, w, h],
-    );
   },
 };

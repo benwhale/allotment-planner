@@ -2,7 +2,9 @@
  * What a printed plan has in its corner, each on a plate of its own: a point to the north and a
  * bar to measure with (docs/02-design.md §5.2).
  */
+import { useState } from 'react';
 import { formatLength, type LengthUnit } from '../ui/format';
+import { SWING } from './surface';
 
 /** Eight ways, clockwise from the top of the screen. */
 const ways = [
@@ -16,21 +18,42 @@ const ways = [
   'up and to the left',
 ];
 
-/** From the middle of the plate to the middle of the N. */
-const LETTER_PX = 11.5;
+const mod = (n: number, by: number) => ((n % by) + by) % by;
 
-/** Points to the north, and turns the map a quarter when it is pressed. */
+/** From the middle of the plate to the middle of the N, which stands in the gap of the ring. */
+const RING_PX = 14.5;
+const onRing = (deg: number, px = RING_PX) => {
+  const a = (deg * Math.PI) / 180;
+  return `${(px * Math.sin(a)).toFixed(2)} ${(-px * Math.cos(a)).toFixed(2)}`;
+};
+/** Runs round from the N, clockwise as the map turns, and its head stops short of it. */
+const RING = `M${onRing(36)}A${RING_PX} ${RING_PX} 0 1 1 ${onRing(310)}`;
+const RING_HEAD = `M${onRing(295, RING_PX + 4.2)}L${onRing(310)}L${onRing(289, RING_PX - 3.2)}`;
+
+/**
+ * Points to the north, and turns the map a quarter when it is pressed: the ring round the needle is
+ * an arrow, because a compass alone does not look like something that turns the map.
+ */
 export function NorthPoint({
   bearingDeg,
+  isSwinging = false,
   onPress,
 }: {
   /** How far north is turned from the top of the screen, clockwise. */
   bearingDeg: number;
+  /** Turns along with the plot, which is being turned for somebody to see. */
+  isSwinging?: boolean;
   onPress: () => void;
 }) {
-  const bearing = ((bearingDeg % 360) + 360) % 360;
-  const a = (bearing * Math.PI) / 180;
-  const letter = { x: LETTER_PX * Math.sin(a), y: -LETTER_PX * Math.cos(a) };
+  const bearing = mod(bearingDeg, 360);
+  // Counted on from where it stands, so that it goes the short way round, as the plot does.
+  const [angle, setAngle] = useState(bearing);
+  const further = mod(bearing - angle + 180, 360) - 180;
+  if (Math.abs(further) > 0.01) setAngle(angle + further);
+  const turned = (deg: number) => ({
+    transform: `rotate(${deg}deg)`,
+    transition: isSwinging ? `transform ${SWING.duration}ms ${SWING.easing}` : 'none',
+  });
   return (
     <button
       type="button"
@@ -40,16 +63,18 @@ export function NorthPoint({
       onClick={onPress}
     >
       <svg aria-hidden="true" width="44" height="44" viewBox="-22 -22 44 44">
-        <g transform={`rotate(${bearing})`}>
-          <path className="map-north-lit" d="M0 -4 6.5 16 0 12.5Z" />
-          <path className="map-north-ink" d="M0 -4 -6.5 16 0 12.5Z" />
+        <g style={turned(angle)}>
+          <path className="map-north-needle" d="M0 -7 4.8 6.5 0 4 -4.8 6.5Z" />
+          <path className="map-north-line" d={RING + RING_HEAD} />
+          {/* The letter stays upright. It is drawn, so that it sits exactly on the ring. */}
+          <g transform={`translate(${onRing(0)})`}>
+            <path
+              className="map-north-line"
+              d="M-3.4 4.4V-4.4L3.4 4.4V-4.4"
+              style={turned(-angle)}
+            />
+          </g>
         </g>
-        {/* The letter stays upright. It is drawn, so that it sits exactly on the line. */}
-        <path
-          className="map-north-letter"
-          d="M-3.4 4.4V-4.4L3.4 4.4V-4.4"
-          transform={`translate(${letter.x} ${letter.y})`}
-        />
       </svg>
     </button>
   );
