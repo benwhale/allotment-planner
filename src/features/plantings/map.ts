@@ -4,9 +4,10 @@ import { type Art, drawSupport } from '@/art';
 import { cornerShift, rotationOf, toWorld } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
 import type { SupportPiece } from '@/domain/spacing';
+import type { Held, HeldLook } from '@/map';
 import type { MapLayer, MapSource, Scene, SceneNode } from '@/map/types';
 import { usePlantings } from './data';
-import { type Held, type HeldLook, looksOn } from './model/looks';
+import { looksOn } from './model/looks';
 import { usePreview } from './preview';
 
 export const plants: MapSource = {

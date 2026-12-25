@@ -1,6 +1,7 @@
 /** Everything that a hand does in the sketch: pick up, carry, put down, take out. */
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { contains, toBedLocal, type Vec } from '@/domain/geometry';
+import { dayFor, dayOf } from '@/domain/grow-list/season-days';
 import type { Bed } from '@/domain/types';
 import { hitTest, useMapStore, useTextMeasure } from '@/map';
 import type { MapTap, Scene } from '@/map/types';
@@ -14,7 +15,6 @@ import type { Now } from './data';
 import { type Hand, type Held, handFrom, type Landing, landIn } from './hand';
 import { SKETCH } from './layer';
 import { carriedTo } from './pull';
-import { dayFor, dayOf } from './season';
 import { atRest, type Hands, show, take, useSketch } from './store';
 import { type MarkedBed, marksOn, tileAt } from './tiles';
 import { landedLabel, landedWords, leftWords, type Said } from './words';

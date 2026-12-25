@@ -1,8 +1,9 @@
-/** The marks that stand on the plot while sketching: a tile for each crop, and a sign for a bed. */
-import { Glyph, stageToDraw } from '@/art';
-import type { Crop } from '@/domain/types';
-import type { Flag } from '../flags';
-import type { Sign } from '../signs';
+/** What stands on a picture of a plan: a tile for each crop, and a sign for how well a bed suits. */
+import { Glyph, stageToDraw } from '../art';
+import type { Crop } from '../domain/types';
+
+/** How well a bed suits a crop, from the best down. */
+export type Sign = 'best' | 'good' | 'possible' | 'poor';
 
 /** A white square with a key line, which stays white in every theme, as the names of the beds do. */
 function Plate({
@@ -63,7 +64,7 @@ export function CropMark({
   others?: number;
   isPlanned?: boolean | undefined;
   isInHand?: boolean;
-  flag?: Flag | undefined;
+  flag?: 'avoid' | 'caution' | undefined;
 }) {
   const inner = px - 2 * PLATE_EDGE_PX;
   return (
@@ -152,16 +153,3 @@ export function SignMark({
     </>
   );
 }
-
-/** The same sign beside its words, for the key. */
-export const SignPicture = ({ sign, size = 22 }: { sign: Sign; size?: number }) => (
-  <svg
-    aria-hidden
-    width={size}
-    height={size}
-    viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
-    className="shrink-0"
-  >
-    <SignMark sign={sign} px={size} />
-  </svg>
-);

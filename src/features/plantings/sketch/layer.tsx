@@ -1,10 +1,9 @@
 /** What the sketch adds to the plot: a tile for each crop, and a sign on each bed. */
 import { useMemo } from 'react';
 import { regionToWorld } from '@/domain/geometry';
-import { cased, paintBed, useMapStore, useTextMeasure } from '@/map';
+import { CropMark, cased, paintBed, SignMark, useMapStore, useTextMeasure } from '@/map';
 import type { MapLayer, MapSource, SceneNode } from '@/map/types';
 import { usePlantings } from '../data';
-import { CropMark, SignMark } from './components/marks';
 import { groupOf } from './flags';
 import { signFills, signWords } from './signs';
 import { useSketch } from './store';

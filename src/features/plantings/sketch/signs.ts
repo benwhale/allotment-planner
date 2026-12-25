@@ -1,9 +1,10 @@
 /** How well a bed suits the crop in hand, as a sign on the bed. */
 import type { BedChoice } from '@/domain/grow-list/beds';
+import type { Sign } from '@/map';
 
 /** From the best down. */
-export const SIGNS = ['best', 'good', 'possible', 'poor'] as const;
-export type Sign = (typeof SIGNS)[number];
+export const SIGNS: readonly Sign[] = ['best', 'good', 'possible', 'poor'];
+export type { Sign };
 
 type Judged = Pick<BedChoice, 'bed' | 'suits' | 'isBest'>;
 
