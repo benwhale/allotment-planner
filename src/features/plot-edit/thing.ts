@@ -4,7 +4,8 @@ import { bounds, rotationOf, unrotatedBounds } from '@/domain/geometry';
 import { nameOf } from '@/domain/names';
 import type { Area, Bed, Shape, Structure, Tree } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, shapeOf } from '@/map';
-import type { Sort } from './model/kinds';
+import { formOf } from './model/form';
+import { type Sort, sorts } from './model/kinds';
 import type { Footing, Ground } from './model/place';
 import type { Mark } from './model/shape';
 import type { Lines, Neighbour } from './model/snapping';
@@ -51,6 +52,15 @@ export const markOf = ({ kind }: MapTarget): Mark => (kind === 'tree' ? 'middle'
 /** What an area or a structure is. A bed or a tree is nothing else. */
 export const sortOf = ({ target, record }: Thing): Sort | null =>
   'kind' in record ? (`${target.kind}:${record.kind}` as Sort) : null;
+
+/** Whether its corners are its own, each to be moved by itself. Those of an L-shape stay square. */
+export const isFreed = ({ target, shape }: Thing, freed: string | null): boolean =>
+  shape.type === 'polygon' && (freed === target.id || formOf(shape) === 'own');
+
+export function canBeRound(thing: Thing): boolean {
+  const sort = sortOf(thing);
+  return !sort || sorts[sort].isRound !== false;
+}
 
 /** How tall such a thing mostly is, for whatever nobody has measured. Null when it is flat. */
 export function usualHeight({ record }: Thing): number | null {

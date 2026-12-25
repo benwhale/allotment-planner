@@ -9,9 +9,9 @@ import {
   unrotatedBounds,
   type Vec,
 } from '@/domain/geometry';
-import type { Shape } from '@/domain/types';
+import type { Polygon, Shape } from '@/domain/types';
 import type { MapTurn } from '@/map';
-import { edgeOf, type Sides } from './shape';
+import { edgeOf, type Sides, type Size, sizeOf } from './shape';
 
 /** `at` is in world centimetres. */
 export type Handle = { at: Vec } & (
@@ -93,6 +93,22 @@ export function withHandles(shape: Shape, view: View): Shape {
   };
 }
 
+/** So far off that only the handles take room, which are as far apart as from anywhere else. */
+const FAR_OFF = 0.001;
+
+/**
+ * What the map has to show for work on a shape, with this many pixels clear of the sheet: the
+ * handles as well, if there is room for them. Above a sheet on a small phone there may be none,
+ * however far off the map goes, and then the shape has to do.
+ */
+export function inReach(shape: Shape, view: View, clear: Size): Shape {
+  const { w, h } = sizeOf(withHandles(shape, { ...view, zoom: FAR_OFF }));
+  const isOnItsSide = view.turn === 90 || view.turn === 270;
+  const [across, down] = isOnItsSide ? [h, w] : [w, h];
+  const hasRoom = across * FAR_OFF <= clear.w && down * FAR_OFF <= clear.h;
+  return hasRoom ? withHandles(shape, view) : shape;
+}
+
 export function handlesOf(shape: Shape, { zoom, turn }: View): Handle[] {
   const box = unrotatedBounds(shape);
   const middle = pivot(shape);
@@ -127,18 +143,37 @@ export function handlesOf(shape: Shape, { zoom, turn }: View): Handle[] {
       turnHandle(),
     ];
   }
-  const spreadOut = ({ x, y }: Vec) => at((x - middle.x) * spread.x, (y - middle.y) * spread.y);
   return [
     ...shape.points.map(
-      ([x, y], corner): Handle => ({ type: 'corner', corner, at: spreadOut({ x, y }) }),
+      ([x, y], corner): Handle => ({
+        type: 'corner',
+        corner,
+        at: at((x - middle.x) * spread.x, (y - middle.y) * spread.y),
+      }),
     ),
-    ...shape.points.flatMap((_, edge): Handle[] => {
-      const [a, b] = edgeOf(shape, edge).map(spreadOut) as [Vec, Vec];
-      if (Math.hypot(b.x - a.x, b.y - a.y) * zoom < LONG_PX) return [];
-      return [{ type: 'edge', edge, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }];
-    }),
+    ...edgesOf(shape, zoom)
+      .filter(({ px }) => px >= LONG_PX)
+      .map(({ edge, at }): Handle => ({ type: 'edge', edge, at })),
     turnHandle(),
   ];
+}
+
+/** The middle of every side of a polygon, as far out as its handles, and its length on the screen. */
+export function edgesOf(shape: Polygon, zoom: number): { edge: number; at: Vec; px: number }[] {
+  const middle = pivot(shape);
+  const spread = spreadOf(shape, zoom);
+  const out = ({ x, y }: Vec) => {
+    const at = { x: middle.x + (x - middle.x) * spread.x, y: middle.y + (y - middle.y) * spread.y };
+    return rotatePoint(at, middle, rotationOf(shape));
+  };
+  return shape.points.map((_, edge) => {
+    const [a, b] = edgeOf(shape, edge).map(out) as [Vec, Vec];
+    return {
+      edge,
+      at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      px: Math.hypot(b.x - a.x, b.y - a.y) * zoom,
+    };
+  });
 }
 
 /** The side of the shape that is seen at the top, as a direction of its own. */

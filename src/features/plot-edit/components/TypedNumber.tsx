@@ -26,8 +26,11 @@ export function TypedNumber({
   min?: number;
   /** What a typed number means, where that can be something else than it says. */
   read?: (typed: number) => number;
-  /** `isTyping` while the number is not typed to its end, or a button is still held. */
-  onChange: (value: number, isTyping: boolean) => void;
+  /**
+   * `isTyping` while the number is not typed to its end, or a button is still held. Only then it
+   * matters which of the two it is.
+   */
+  onChange: (value: number, isTyping: boolean, entry?: NumberEntry) => void;
   stacked?: boolean;
 }) {
   const [typed, setTyped] = useState<number | null>(null);
@@ -38,7 +41,7 @@ export function TypedNumber({
     const ahead = entry === 'stepped' && typed !== null ? typed - read(typed) : 0;
     latest.current = entry === 'typed' ? read(says) : Math.max(says - ahead, min ?? -Infinity);
     setTyped(entry === 'typed' ? says : null);
-    onChange(latest.current, true);
+    onChange(latest.current, true, entry);
   };
   const end = () => {
     latest.current = null;
@@ -91,7 +94,7 @@ export function LengthField({
   unit: LengthUnit;
   /** A typed number of metres that comes to more than this was meant in centimetres. */
   longestCm?: number;
-  onChange: (cm: number, isTyping: boolean) => void;
+  onChange: (cm: number, isTyping: boolean, entry?: NumberEntry) => void;
 }) {
   const { label: unitLabel, step } = typedUnits[unit];
   return (
@@ -105,7 +108,7 @@ export function LengthField({
       // stands off the plot has such a place.
       min={Math.min(0, toTyped(cm, unit))}
       read={(typed) => meantBy(typed, unit, longestCm)}
-      onChange={(next, isTyping) => onChange(toCm(next, unit), isTyping)}
+      onChange={(next, ...how) => onChange(toCm(next, unit), ...how)}
     />
   );
 }

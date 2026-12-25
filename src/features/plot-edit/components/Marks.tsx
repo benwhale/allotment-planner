@@ -3,11 +3,12 @@ import { Lock, RotateCw } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useSetting } from '@/db';
 import { pivot, rotatePoint, rotationOf, unrotatedBounds, type Vec } from '@/domain/geometry';
-import type { Shape } from '@/domain/types';
+import type { Polygon, Shape } from '@/domain/types';
 import { type MapTurn, type Scene, STRING_GAP_PX, shapePath, useMapStore } from '@/map';
 import { formatLength } from '@/ui/format';
 import { useEdits } from '../edits';
-import { cursorOf, HANDLE_PX, type Handle, handlesOf, spreadOf } from '../model/handles';
+import { cursorOf, edgesOf, HANDLE_PX, type Handle, handlesOf, spreadOf } from '../model/handles';
+import { letterOf } from '../model/sides';
 import type { Gap, Line } from '../model/snapping';
 import { type Thing, thingOf } from '../thing';
 
@@ -25,8 +26,12 @@ export function Marks({ scene, zoom }: { scene: Scene; zoom: number }) {
   if (copying) return <Copies shapes={copying.shapes} />;
   if (thing.record.locked) return <LockedMark thing={thing} zoom={zoom} />;
   if (!drag) return <Handles thing={thing} zoom={zoom} turn={turn} />;
+  const isPart = drag.grip.type === 'corner' || drag.grip.type === 'edge';
   return (
     <g data-testid="edit-guides">
+      {isPart && thing.shape.type === 'polygon' && (
+        <Letters shape={thing.shape} zoom={zoom} turn={turn} />
+      )}
       {drag.lines.map((line) => (
         <GuideLine key={`${line.axis}${line.at}`} line={line} />
       ))}
@@ -69,8 +74,43 @@ function Handles({ thing, zoom, turn }: { thing: Thing; zoom: number; turn: MapT
           <Peg key={keyOf(handle)} handle={handle} zoom={zoom} deg={deg} thing={thing} />
         ),
       )}
+      {shape.type === 'polygon' && <Letters shape={shape} zoom={zoom} turn={turn} />}
     </g>
   );
+}
+
+/** Room for a letter between the handles on the corners of a side. */
+const LETTERED_PX = 40;
+const LETTER_PX = 22;
+
+/** The letter of every side, by which its length is found in the sheet. */
+function Letters({ shape, zoom, turn }: { shape: Polygon; zoom: number; turn: MapTurn }) {
+  return edgesOf(shape, zoom)
+    .filter(({ px }) => px >= LETTERED_PX)
+    .map(({ edge, at }) => (
+      <Still key={edge} at={at} zoom={zoom} deg={-turn}>
+        <rect
+          x={-LETTER_PX / 2}
+          y={-LETTER_PX / 2}
+          width={LETTER_PX}
+          height={LETTER_PX}
+          fill={ink}
+          stroke={plate}
+          strokeWidth={2}
+          pointerEvents="none"
+        />
+        <text
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={14}
+          fontWeight={700}
+          fill={plate}
+          pointerEvents="none"
+        >
+          {letterOf(edge)}
+        </text>
+      </Still>
+    ));
 }
 
 type SizeHandle = Exclude<Handle, { type: 'turn' }>;
@@ -94,8 +134,11 @@ function Peg({
   deg: number;
   thing: Thing;
 }) {
+  const corner = useEdits((s) => s.corner);
+  const isChosen = handle.type === 'corner' && handle.corner === corner;
   const along = barAngle(handle, thing);
-  const [w, h] = along === null ? [18, 18] : [30, 12];
+  // Long enough to be taken hold of on both sides of its letter.
+  const [w, h] = along === null ? [18, 18] : [handle.type === 'edge' ? 54 : 30, 12];
   return (
     <Still at={handle.at} zoom={zoom} deg={along ?? deg}>
       <rect
@@ -104,8 +147,8 @@ function Peg({
         y={-h / 2}
         width={w}
         height={h}
-        fill={plate}
-        stroke={ink}
+        fill={isChosen ? ink : plate}
+        stroke={isChosen ? plate : ink}
         strokeWidth={3}
         style={{ cursor: handle.type === 'size' ? cursorOf(handle.sides, deg) : 'move' }}
       />
