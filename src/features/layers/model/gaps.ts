@@ -66,18 +66,32 @@ export function freeGround(bed: Pick<Bed, 'shape'>, neighbours: readonly Neighbo
   };
 }
 
+/** Whether a crop will stand on a piece of ground. Each answer is kept, as those of `freeGround` are. */
+export function onGround() {
+  const known = new WeakMap<Rect, Map<string, boolean>>();
+  return ({ id, region }: Neighbour, ground: Rect): boolean => {
+    if (!region) return true;
+    const answers = known.get(ground) ?? new Map<string, boolean>();
+    known.set(ground, answers);
+    const isOnIt = answers.get(id) ?? intersectionArea(region, ground) > area(ground) * 0.02;
+    answers.set(id, isOnIt);
+    return isOnIt;
+  };
+}
+
 export function gapOn(
   bed: Pick<Bed, 'shape'>,
   neighbours: readonly Neighbour[],
   date: ISODate,
   freeIn = freeGround(bed, neighbours),
+  isOnGround = onGround(),
 ): Gap | null {
   const { largest } = freeIn(date, addDays(date, LEAST_DAYS - 1));
   if (!largest) return null;
-  const isOnIt = ({ region }: Neighbour) =>
-    !region || intersectionArea(region, largest) > area(largest) * 0.02;
   const [next] = neighbours
-    .flatMap((n) => (n.from !== null && n.from > date && isOnIt(n) ? [{ ...n, from: n.from }] : []))
+    .flatMap((n) =>
+      n.from !== null && n.from > date && isOnGround(n, largest) ? [{ ...n, from: n.from }] : [],
+    )
     .sort((a, b) => a.from.localeCompare(b.from));
   return {
     ground: largest,

@@ -7,7 +7,7 @@ import { latestPicking } from '@/domain/tasks';
 import type { Bed, ISODate, Tree } from '@/domain/types';
 import { blankBed, type MapLayer, paintBed, type Scene, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useKeyDate } from './data';
+import { useDrawnDate, useGrown } from './data';
 import {
   type BedPicking,
   type Picking,
@@ -80,7 +80,7 @@ function useNodes({ layout, nodes, date }: Scene) {
 }
 
 function Legend() {
-  const pickings = usePickings(useLayout(), useKeyDate());
+  const pickings = usePickings(useLayout(), useDrawnDate());
   if (!pickings) return null;
   const present = new Set([...pickings.values()].map((picking) => picking?.when));
   if (present.size === 0 || (present.size === 1 && present.has(undefined))) {
