@@ -564,13 +564,13 @@ describe('undo and redo', () => {
 
   it('keeps photo files out of the history but brings them back', async () => {
     const { db, repo } = testDb();
-    const blob = new Blob(['x'], { type: 'image/jpeg' });
-    const { result } = await repo.add('photos', { blob, width: 1, height: 1, takenAt: 0 });
+    const jpeg = new TextEncoder().encode('x').buffer;
+    const { result } = await repo.add('photos', { jpeg, width: 1, height: 1, takenAt: 0 });
     const { historyId } = await repo.remove('photos', result.id);
-    expect(JSON.stringify(await db.editHistory.toArray())).not.toContain('blob');
+    expect(JSON.stringify(await db.editHistory.toArray())).not.toContain('jpeg');
     expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
     expect(await db.photos.get(result.id)).toMatchObject({ deletedAt: null, width: 1 });
-    expect(await db.photos.get(result.id)).toHaveProperty('blob');
+    expect(await db.photos.get(result.id)).toHaveProperty('jpeg');
   });
 
   it('keeps the last 100 steps', async () => {

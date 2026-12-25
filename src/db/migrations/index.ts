@@ -7,6 +7,7 @@ import { levelHourAndFabric } from './006-level-hour-and-fabric';
 import { varietySeasons } from './007-variety-seasons';
 import { draftPlaces } from './008-draft-places';
 import { juneDropAndFirstDue } from './009-june-drop-and-first-due';
+import { treesInTheJournal } from './010-trees-in-the-journal';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -35,4 +36,5 @@ export const migrations: readonly Migration[] = [
   varietySeasons,
   draftPlaces,
   juneDropAndFirstDue,
+  treesInTheJournal,
 ];
