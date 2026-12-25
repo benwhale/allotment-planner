@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, mapAtRest, misfits, sheet, sheetAtRest } from './helpers';
+import { heading, mapAtRest, misfits, putAway, sheet, sheetAtRest } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -163,6 +163,45 @@ test('a plan is changed, moved to another bed, and dropped', async ({ page }) =>
   await expect(growing(page)).toHaveCount(0);
   await openBed(page, 'Bed 5');
   await expect(growing(page)).toHaveCount(0);
+});
+
+test('another support is picked for a plan, and for what has been sown', async ({ page }) => {
+  await goToDate(page, '2027-05-25');
+  await choose(page, 'Bed 5', 'Runner bean');
+  const support = page.getByRole('combobox', { name: 'Held up by' });
+  const takes = (what: string | RegExp) => expect(support).toHaveAccessibleDescription(what);
+  await expect(support).toHaveValue('double-row');
+  await takes('30 canes of 2.4 m, and 2 more to lie along the top.');
+  await support.selectOption('Wigwam');
+  await takes('18 canes of 2.4 m, tied together at the top, for 2 wigwams.');
+  await sheet(page).getByText('Half', { exact: true }).click();
+  await expect(sheet(page).getByText(/9 round a wigwam, 90 cm across\./)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Plan 9 runner bean plants' }).click();
+  await growing(page).click();
+  await expect(page.getByText('Wigwam. 9 canes of 2.4 m, tied together at the top.')).toBeVisible();
+
+  // The form opens at that question, and the plan keeps its number of plants.
+  await page.getByRole('button', { name: 'Change the support' }).click();
+  await expect(support).toBeInViewport();
+  await expect(support).toHaveValue('wigwam');
+  await support.selectOption('Double row of canes (usual)');
+  await takes(/^9 canes of 2\.4 m, and 1 more to lie along the top\.$/);
+  await sheet(page).getByRole('button', { name: 'Save the plan' }).click();
+  await putAway(page, '9 runner bean plants: plan changed');
+
+  // What has been sown stays on the ground that it has, so there is less room round a wigwam.
+  await growing(page).click();
+  await page.getByRole('checkbox', { name: 'Sow outdoors: done today' }).click();
+  await putAway(page, 'Runner beans sown outdoors today');
+  await page.getByRole('button', { name: 'Change the support' }).click();
+  await support.selectOption('Wigwam');
+  await expect(page.getByText(/^Room for \d of the 9 plants on the ground/)).toBeVisible();
+  await support.selectOption('Net or trellis');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Net or trellis\. About 1\.8 m long/)).toBeVisible();
+  const notice = page.getByRole('dialog', { name: 'Runner bean: net or trellis' });
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText(/^Double row of canes\. 9 canes/)).toBeVisible();
 });
 
 test('repeat sowings that nobody has started on move together', async ({ page }) => {

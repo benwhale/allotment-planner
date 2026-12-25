@@ -70,6 +70,7 @@ export default {
     cm: 200,
     needsSupport: true,
   },
+  supports: ['double-row', 'wigwam', 'arch', 'net'],
   spreadCm: 25,
   water: {
     need: 'medium',
@@ -129,7 +130,7 @@ export default {
       name: 'Help them start to climb',
       afterStage: 'firstHarvest',
       offsetDays: -32,
-      note: 'Wind the first shoots round their cane, anticlockwise from above. After that they climb by themselves.',
+      note: 'Wind the first shoots round what they climb, anticlockwise from above. After that they climb by themselves.',
     },
     {
       name: 'Pinch out at the top',

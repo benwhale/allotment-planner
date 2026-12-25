@@ -43,6 +43,12 @@ describe('what a crop needs', () => {
       title: '3.6 m apart, with 4 m between rows',
       detail: 'Grows about 3.5 m tall and needs support.',
     });
+    expect(roomFact(crop('runner-bean'), 'm').detail).toBe(
+      'Grows about 2.4 m tall and needs support: a double row of canes, a wigwam, an arch or netting.',
+    );
+    expect(roomFact(crop('winter-squash'), 'm').detail).toMatch(
+      /tall\. Needs no support, but can have an arch, netting or a wigwam\.$/,
+    );
     expect(roomFact(crop('leek'), 'ft').title).toBe('6 in apart, with 1 ft between rows');
     expect(roomFact(crop('phacelia'), 'm').title).toBe('Scattered, or in rows 15 cm apart');
   });

@@ -217,8 +217,9 @@ describe('other layouts', () => {
   });
 
   it("puts a planting's spacing before the crop's", () => {
-    const crop = { spacing: { ...leeks, blockCm: 20, perStation: 3 } };
-    expect(spacingOf(crop, {})).toBe(crop.spacing);
+    const height = { cm: 60, needsSupport: false };
+    const crop = { height, spacing: { ...leeks, blockCm: 20, perStation: 3 } };
+    expect(spacingOf(crop)).toEqual(crop.spacing);
     expect(spacingOf(crop, { spacing: { inRowCm: 10, betweenRowCm: 20 } })).toEqual({
       inRowCm: 10,
       betweenRowCm: 20,

@@ -8,6 +8,7 @@ import {
   referenceFrost,
   startWindow,
 } from '../../../domain/schedule';
+import { isForBeds } from '../../../domain/spacing';
 import {
   type Crop,
   CropSchema,
@@ -226,6 +227,25 @@ describe('crop library', () => {
         ),
       ).toEqual([]);
     }
+  });
+
+  it('names what can hold a crop up, the usual one first', () => {
+    expect(
+      problemsIn((crop) => {
+        const { height, varieties, supports = [], care, perennial } = crop;
+        const isTall = [height, ...varieties.map(({ overrides }) => overrides?.height)].some(
+          (one) => one?.needsSupport,
+        );
+        const jobs = [...care, ...(perennial?.yearlyCare ?? [])].filter((c) => c.putsUpSupport);
+        return [
+          // A young tree has a stake of its own.
+          isTall && isForBeds(crop) && supports.length === 0 && 'has nothing to hold it up',
+          new Set(supports).size < supports.length && 'names one twice',
+          jobs.length > 1 && 'is held up by two jobs',
+          jobs.length > 0 && supports.length === 0 && 'has a job for something it does not have',
+        ];
+      }),
+    ).toEqual([]);
   });
 
   it('keeps tender plants in until the safe frost date', () => {

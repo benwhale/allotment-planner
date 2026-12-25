@@ -97,6 +97,7 @@ describe('a plan that goes to another bed', () => {
       layout: 'rows',
       kept: [{ plan: row.plan, pinned: [] }],
     });
+    expect(wantedBy([{ ...row, support: 'net' }], leeks).support).toBe('net');
     const counted = { ...row, plantCount: 20 };
     expect(wantedBy([counted], leeks)).toMatchObject({ plants: 20 });
     expect(wantedBy([counted, counted, counted], leeks)).toMatchObject({

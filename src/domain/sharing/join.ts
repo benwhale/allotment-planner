@@ -116,6 +116,8 @@ export interface Joining {
   createdAt?: number | undefined;
   growing: Pick<CropChoice, 'crop' | 'variety'>;
   layout: Layout;
+  /** The one that was picked for it. */
+  support?: Planting['support'];
   /** Its own, for what was there before the main crop, as far as `groundAmong` lets it keep that. */
   ground?: Pick<Planting, 'region'> | undefined;
   frost: FrostDates;
@@ -160,7 +162,7 @@ export function joined(
   methodId: Planting['methodId'],
   dates: Pick<Planting, 'plan' | 'pinned' | 'actual' | 'plantCount'>,
 ): Standing {
-  const { id, createdAt, growing, layout, frost, today } = joining;
+  const { id, createdAt, growing, layout, support, frost, today } = joining;
   const { crop, variety } = growing;
   const { plotId, bedId, seasonYear } = among[0].planting;
   const planting = unsaved({
@@ -171,6 +173,7 @@ export function joined(
     varietyId: variety?.id,
     methodId,
     layout,
+    support,
     plotId,
     bedId,
     region: groundAmong(among, joining),

@@ -91,7 +91,7 @@ export function BottomSheet(props: BottomSheetProps) {
 
 export type ShortSheetProps = Pick<
   BottomSheetProps,
-  'open' | 'onClose' | 'title' | 'onHeightChange' | 'children'
+  'open' | 'onClose' | 'title' | 'onHeightChange' | 'floorPx' | 'children'
 >;
 
 /**
@@ -325,20 +325,27 @@ function useFocusAfterTurn(
   }, [isBeside, open, paper]);
 }
 
-function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: ShortSheetProps) {
+function ShortPhoneSheet({
+  open,
+  onClose,
+  title,
+  onHeightChange,
+  floorPx = 0,
+  children,
+}: ShortSheetProps) {
   const isBeside = useScreen(ON_ITS_SIDE);
   const isTurning = useTurning(isBeside);
   const giveFocusBack = useOpener(open);
   const [paper, setPaper] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!open || !paper || isBeside) return;
-    const observer = new ResizeObserver(() => onHeightChange?.(paper.offsetHeight));
+    const observer = new ResizeObserver(() => onHeightChange?.(paper.offsetHeight + floorPx));
     observer.observe(paper);
     return () => {
       observer.disconnect();
       onHeightChange?.(0);
     };
-  }, [open, paper, isBeside, onHeightChange]);
+  }, [open, paper, isBeside, floorPx, onHeightChange]);
   return (
     <Drawer.Root
       open={open}
@@ -348,7 +355,10 @@ function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: Sho
       disablePointerDismissal
     >
       <Drawer.Portal>
-        <Drawer.Viewport className={phoneFrame(isBeside)}>
+        <Drawer.Viewport
+          style={{ bottom: isBeside ? undefined : floorPx }}
+          className={phoneFrame(isBeside)}
+        >
           <Drawer.Popup
             ref={setPaper}
             {...(isBeside && besideMarks)}
@@ -370,9 +380,8 @@ function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: Sho
             <Drawer.Content
               className={cn(
                 'px-4',
-                isBeside
-                  ? 'pt-3'
-                  : 'min-h-0 touch-auto overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]',
+                isBeside ? 'pt-3' : 'min-h-0 touch-auto overflow-y-auto overscroll-contain',
+                !isBeside && (floorPx > 0 ? 'pb-4' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'),
               )}
             >
               {children}

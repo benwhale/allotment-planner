@@ -151,6 +151,24 @@ describe('a plan that is changed or moved', () => {
     expect(propose({ crop, variety }, wish, at()).sowings[0]?.plan).toEqual(plan);
   });
 
+  it('stays at its own end of its bed when it needs less ground', () => {
+    const [half] = planned(leek, {}, today, { region: other, plantCount: 40 }) as [Grown];
+    const fewer = (own: Own) => {
+      const wish = { ...usualWish(growing(leek), at(), own), ...own, amount: { plants: 20 } };
+      return propose(growing(leek), wish, at()).sowings[0]?.region;
+    };
+    expect(fewer(plannedAs([half], aBed, aBed, at()))).toMatchObject({ x: 225, w: 75 });
+    // In another bed it goes where there is room, from the first end on.
+    const moved = plannedAs([half], { id: 'elsewhere' }, aBed, at());
+    expect(fewer(moved)).toMatchObject({ x: 0, w: 75 });
+  });
+
+  it('keeps what holds it up, also in another bed', () => {
+    const [leeks] = planned(leek, {}, today, { support: 'net' }) as [Grown];
+    expect(plannedAs([leeks], aBed, aBed, at()).support).toBe('net');
+    expect(plannedAs([leeks], { id: 'elsewhere' }, aBed, at()).support).toBe('net');
+  });
+
   it('takes as many plants to another bed', () => {
     const [half] = planned(leek, {}, today, { region, plantCount: 40 }) as [Grown];
     expect(plannedAs([half], { id: 'elsewhere' }, aBed, at()).amount).toEqual({ plants: 40 });

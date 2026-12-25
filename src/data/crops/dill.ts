@@ -44,6 +44,7 @@ export default {
     cm: 90,
     needsSupport: true,
   },
+  supports: ['sticks'],
   spreadCm: 25,
   water: {
     need: 'medium',
@@ -123,6 +124,7 @@ export default {
   sources: [
     'https://www.rhs.org.uk/herbs/dill/grow-your-own',
     'https://www.kingsseeds.com/80218-Herb-Dill-Annual',
+    'https://www.gardenersworld.com/plants/growing-herbs/',
   ],
   quality: 'reviewed',
 } satisfies Crop;

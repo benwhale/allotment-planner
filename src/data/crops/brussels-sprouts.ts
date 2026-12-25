@@ -74,6 +74,7 @@ export default {
     cm: 90,
     needsSupport: true,
   },
+  supports: ['canes'],
   spreadCm: 60,
   water: {
     need: 'medium',
@@ -145,10 +146,17 @@ export default {
       note: 'A nitrogen-rich feed, once. Later feeding makes loose, leafy sprouts.',
     },
     {
-      name: 'Draw soil up and stake',
+      name: 'Draw soil up round the stems',
       afterStage: 'plantOut',
       offsetDays: 90,
-      note: 'Loose roots give loose sprouts, so firm the soil and tie tall plants before the gales.',
+      note: 'Loose roots give loose sprouts, so firm the soil before the gales.',
+    },
+    {
+      name: 'Stake tall plants',
+      afterStage: 'plantOut',
+      offsetDays: 90,
+      note: 'Before the gales. Tie the main stem to it.',
+      putsUpSupport: true,
     },
     {
       name: 'Take off yellow leaves',

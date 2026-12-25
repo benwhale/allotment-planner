@@ -55,6 +55,16 @@ const planSisters = async (page: Page) => {
   await choose(page, 'Plan 3 crops');
   await dismiss(page);
 };
+/** Opens the form for runner beans in a bed, and has them climb wigwams. */
+const pickWigwam = async (page: Page) => {
+  await openBed(page, /^Bed 5\b/);
+  await choose(page, 'Plant');
+  await choose(page, /^Runner bean/);
+  const support = page.getByLabel('Held up by');
+  await support.selectOption('Wigwam');
+  await support.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+};
 /** Plans one crop for a bed, as the form has it, and leaves the bed open. */
 const planAlone = async (page: Page, crop: RegExp) => {
   await openBed(page, /^Bed 5\b/);
@@ -206,6 +216,19 @@ const screens: Picture[] = [
       await choose(page, 'Plant');
       await choose(page, /^Leek/);
       await page.getByRole('radio', { name: 'A month' }).check();
+    },
+  },
+  // What holds a crop up: on the form, and on the page of what has been planned with it.
+  { name: 'plant-support', path: './#/plot', steps: pickWigwam },
+  {
+    name: 'planting-support',
+    path: './#/plot',
+    fullPage: true,
+    steps: async (page) => {
+      await pickWigwam(page);
+      await choose(page, /^Plan \d/);
+      await dismiss(page);
+      await choose(page, /^Runner bean/);
     },
   },
   {

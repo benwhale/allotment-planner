@@ -48,6 +48,7 @@ export default {
     cm: 140,
     needsSupport: true,
   },
+  supports: ['wires', 'stakes-and-string'],
   spreadCm: 60,
   water: {
     need: 'medium',

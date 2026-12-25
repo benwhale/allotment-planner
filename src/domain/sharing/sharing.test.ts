@@ -381,9 +381,14 @@ describe('when a crop can join another', () => {
 
     const runners = growing('runner-bean');
     const about = (tasks: ReturnType<typeof tasksForPlanting>) => tasks.map((t) => t.title);
-    expect(about(tasksForPlanting(runners.planting, runners.ctx))).toContain('Put up canes');
+    expect(about(tasksForPlanting(runners.planting, runners.ctx))).toEqual(
+      expect.arrayContaining([
+        'Put up a double row of canes',
+        'Clear the runner beans and take down the canes',
+      ]),
+    );
     const shared = { ...runners.ctx, company: companyOf(runners, corn) };
-    expect(about(tasksForPlanting(runners.planting, shared))).not.toContain('Put up canes');
+    expect(about(tasksForPlanting(runners.planting, shared)).join()).not.toMatch(/canes/);
   });
 });
 

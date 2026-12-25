@@ -51,6 +51,7 @@ export default {
   },
   spacing: { inRowCm: 50, betweenRowCm: 75 },
   height: { cm: 170, needsSupport: true },
+  supports: ['canes'],
   spreadCm: 50,
   water: {
     need: 'high',

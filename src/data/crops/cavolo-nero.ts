@@ -74,6 +74,7 @@ export default {
     cm: 90,
     needsSupport: true,
   },
+  supports: ['canes'],
   spreadCm: 45,
   water: {
     need: 'medium',
@@ -134,10 +135,17 @@ export default {
   ],
   care: [
     {
-      name: 'Stake and firm in',
+      name: 'Firm in before the gales',
       afterStage: 'plantOut',
       offsetDays: 90,
-      note: 'It grows tall and top-heavy, so tie it before the gales.',
+      note: 'It grows tall and top-heavy. Tread round the stems, so that the roots stay put.',
+    },
+    {
+      name: 'Stake each plant',
+      afterStage: 'plantOut',
+      offsetDays: 90,
+      note: 'Before the gales. Tie the main stem to it.',
+      putsUpSupport: true,
     },
   ],
   milestones: [

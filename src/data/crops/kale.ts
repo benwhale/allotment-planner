@@ -74,6 +74,7 @@ export default {
     cm: 75,
     needsSupport: false,
   },
+  supports: ['canes'],
   spreadCm: 45,
   water: {
     need: 'medium',
@@ -139,6 +140,13 @@ export default {
       afterStage: 'plantOut',
       offsetDays: 90,
       note: 'Tread round the stems, and stake the tall kinds.',
+    },
+    {
+      name: 'Stake the tall kinds',
+      afterStage: 'plantOut',
+      offsetDays: 90,
+      note: 'Before the gales. Tie the main stem to it.',
+      putsUpSupport: true,
     },
   ],
   milestones: [

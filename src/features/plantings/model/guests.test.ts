@@ -17,6 +17,7 @@ import {
   usualSharers,
 } from './guests';
 import { type Among, asPlanting } from './mix';
+import { heldUpBy } from './propose';
 import { knownFor, type Listed, proposalFor, type Subject } from './subject';
 import { aBed, aGrown, day, growing } from './test-grown';
 import type { Own } from './when';
@@ -365,6 +366,22 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
     expect(inBed({ start: day('2028-06-20') })).toEqual([undefined, '2028']);
     const started = { as: 'planted', date: '2026-06-01' } as const;
     expect(inBed({ started })).toEqual([undefined, '2026']);
+  });
+
+  it('keeps its number when something else holds it up', () => {
+    const { wish, company } = propose('pea', { among: [sweetcorn] });
+    // It has no region, as the sweetcorn has all of the bed.
+    const amount = { spots: [{ region: undefined, plantCount: 35 }] };
+    expect(heldUpBy('net', { wish: { ...wish, amount }, company }, aBed).amount).toEqual({
+      plants: 35,
+    });
+  });
+
+  it('holds up what climbs it, whatever was picked for that in a place of its own', () => {
+    const upWith = (own: Own) =>
+      propose('climbing-french-bean', { support: 'wigwam', ...own }).support;
+    expect(upWith({ among: [sweetcorn] })).toBe('none');
+    expect(upWith({})).toBe('wigwam');
   });
 
   it('is nothing where that has its drawbacks', () => {

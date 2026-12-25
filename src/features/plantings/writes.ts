@@ -187,6 +187,7 @@ function rowFor(
     seedPacketId: variety.packetId ?? undefined,
     methodId: wish.method.id,
     layout: wish.layout,
+    support: wish.support,
     plan,
     pinned: pinned.length > 0 ? pinned : undefined,
     actual,
@@ -282,6 +283,10 @@ export const setFailed = (grown: Grown, failed: boolean, label: string): Saved =
 /** The user has looked at a guess and says that it is right. */
 export const confirmPlanting = (grown: Grown, label: string): Saved =>
   change(label, [grown], () => ({ needsConfirm: undefined }));
+
+/** What holds it up from now on. Undefined for the usual one for the crop. */
+export const setSupport = (grown: Grown, support: Planting['support'], label: string): Saved =>
+  change(label, [grown], () => ({ support }));
 
 export const setNotes = (grown: Grown, notes: string, label: string): Saved =>
   change(label, [grown], () => ({ notes: notes.trim() || undefined }));

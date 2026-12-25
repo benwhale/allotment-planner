@@ -64,6 +64,7 @@ export default {
     cm: 120,
     needsSupport: true,
   },
+  supports: ['canes', 'cage'],
   spreadCm: 60,
   water: {
     need: 'medium',
@@ -111,9 +112,10 @@ export default {
     },
     {
       name: 'Stake and tie in',
-      afterStage: 'firstHarvest',
-      offsetDays: -28,
-      note: 'Three canes round each plant, with string between them.',
+      afterStage: 'plantOut',
+      offsetDays: 0,
+      note: 'One strong cane beside each, before the soil hides where a tuber lies. Tie the stems in as they grow. A big clump is steadier with three or four round it and string between them.',
+      putsUpSupport: true,
     },
     {
       name: 'Lift or cover the tubers',

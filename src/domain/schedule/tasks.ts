@@ -2,7 +2,7 @@
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
 import { frostOutlook, isHarmedBy } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
-import type { Way } from '../spacing';
+import { supportJobs, supportOf, type Way } from '../spacing';
 import type {
   Bed,
   Cover,
@@ -13,6 +13,7 @@ import type {
   Planting,
   Reason,
   StageKey,
+  Support,
   Task,
   Tree,
   WeatherDay,
@@ -62,9 +63,11 @@ export interface TaskContext extends ScheduleContext {
   lastPicked?: ISODate | undefined;
   /** For a crop that grows among another: `companyOf` in domain/sharing. */
   company?: Company | undefined;
+  /** How many supports go up for it, and what to have ready: `supportNeeds` in domain/spacing. */
+  putUp?: { pieces: number; needs: string } | undefined;
 }
 
-type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex'>;
+type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex' | 'support'>;
 
 /** A care job nobody ticked off stops being worth a line after this long. */
 const CARE_LINGER_DAYS = 14;
@@ -113,6 +116,7 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
   const tasks = [
     ...stageTasks(planting, e, ctx),
     ...careTasks(planting, e, ctx),
+    ...supportTasks(planting, e, ctx),
     ...protectTasks(planting, e, ctx),
     ...(isPerennial(ctx.crop) && isInBed(e)
       ? yearlyTasks(
@@ -126,6 +130,7 @@ export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task
             ended: planting.actual.lastHarvest ?? null,
           },
           ctx,
+          supportJobs(heldBy(planting, ctx)) !== undefined,
         )
       : []),
   ];
@@ -214,7 +219,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       ...base,
       key: `${planting.id}:${stage}`,
       kind: KIND[stage],
-      title: titleOf(stage, noun, planting, crop),
+      title: titleOf(stage, noun, planting, ctx),
       window: { ...due },
       reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
@@ -237,7 +242,13 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   return harvest ? [...tasks, harvest] : tasks;
 }
 
-function titleOf(stage: StageKey, noun: string, planting: TaskPlanting, crop: Crop): string {
+function titleOf(
+  stage: StageKey,
+  noun: string,
+  planting: TaskPlanting,
+  ctx: Pick<TaskContext, 'crop' | 'variety' | 'company'>,
+): string {
+  const { crop } = ctx;
   const nth = planting.successionIndex ? `, sowing ${planting.successionIndex + 1}` : '';
   switch (stage) {
     case 'sowIndoors':
@@ -252,8 +263,11 @@ function titleOf(stage: StageKey, noun: string, planting: TaskPlanting, crop: Cr
       return firstStage(methodOf(crop, planting.methodId)) === 'plantOut'
         ? `Plant ${noun}`
         : `Plant out the ${noun}`;
-    case 'clear':
-      return crop.category === 'green-manure' ? `Cut down the ${noun}` : `Clear the ${noun}`;
+    case 'clear': {
+      if (crop.category === 'green-manure') return `Cut down the ${noun}`;
+      const down = supportJobs(heldBy(planting, ctx))?.takeDown;
+      return `Clear the ${noun}${down ? ` and ${down}` : ''}`;
+    }
     default:
       return harvestTitle(noun, crop);
   }
@@ -473,12 +487,57 @@ export function careDay(e: Expectation, care: Crop['care'][number]): ISODate | n
   return anchor && addDays(anchor.from, care.offsetDays);
 }
 
+/** What holds it up. Beans that climb the sweetcorn need no canes. */
+const heldBy = (
+  planting: Pick<Planting, 'support'>,
+  { crop, variety, company }: Pick<TaskContext, 'crop' | 'variety' | 'company'>,
+): Support => supportOf(planting, withVariety(crop, variety), company?.way === 'climbs');
+
+/**
+ * Days from when a crop goes into the ground to when it needs holding up, unless its file says when.
+ * What it climbs is there before it. A cane goes in with its plant, so that it harms no roots later.
+ */
+const HELD_AFTER_DAYS: Partial<Record<Support, number>> = {
+  canes: 0,
+  cage: 0,
+  sticks: 28,
+  'stakes-and-string': 28,
+};
+const HELD_BEFORE_DAYS = 7;
+
+/** The job of putting up what holds it, with what that takes. */
+function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
+  const { care, perennial, supports = [] } = ctx.crop;
+  const support = heldBy(planting, ctx);
+  const jobs = supportJobs(support, ctx.putUp?.pieces);
+  // What is put up anew every year is one of the yearly jobs.
+  if (!jobs || perennial?.yearlyCare.some((c) => c.putsUpSupport)) return [];
+  const goesIn = anchorFor(e, 'plantOut')?.from ?? null;
+  const own = care.find((c) => c.putsUpSupport);
+  const after = HELD_AFTER_DAYS[support] ?? -HELD_BEFORE_DAYS;
+  const from = own ? careDay(e, own) : goesIn && addDays(goesIn, after);
+  if (!from) return [];
+  const to = goesIn && from < goesIn ? goesIn : addDays(from, CARE_WINDOW_DAYS);
+  // The crop's file is about the usual one.
+  const texts = [ctx.putUp?.needs, support === supports[0] ? own?.note : undefined];
+  const task: Task = {
+    // Another support is another job, also when the first one was put up already.
+    key: `${planting.id}:support:${support}`,
+    kind: 'care',
+    title: jobs.putUp,
+    window: { from, to },
+    plantingId: planting.id,
+    ...bedOf(planting),
+    reasons: texts.flatMap((text) => (text ? [{ kind: 'text', text }] : [])),
+  };
+  return [task].filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
+}
+
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const names = keyNames(ctx.crop.care.map((c) => c.name));
   const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
     const from = careDay(e, care);
-    // Beans that climb the sweetcorn need no canes.
-    if (!from || (care.putsUpSupport && ctx.company?.way === 'climbs')) return [];
+    if (!from || care.putsUpSupport) return [];
     return [
       {
         key: `${planting.id}:care:${names[i]}`,
@@ -637,11 +696,13 @@ function yearlyTasks(
   crop: Crop,
   { planted, firstHarvest, gone, picked, ended }: Stay,
   { today, variety }: Pick<ScheduleContext, 'today' | 'variety'>,
+  isHeldUp = false,
 ): Task[] {
   const { perennial } = crop;
   if (!perennial) return [];
   const names = keyNames(perennial.yearlyCare.map((c) => c.name));
   const care = perennial.yearlyCare.flatMap((c, i): Task[] => {
+    if (c.putsUpSupport && !isHeldUp) return [];
     const next = nextOccurrence(c.window, today);
     // A job that was already in season when it was planted is for plants that have been there a year.
     const isNew = planted !== null && next.from < planted;

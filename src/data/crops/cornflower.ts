@@ -52,6 +52,7 @@ export default {
     cm: 80,
     needsSupport: true,
   },
+  supports: ['sticks'],
   spreadCm: 25,
   water: {
     need: 'low',
@@ -133,6 +134,7 @@ export default {
   sources: [
     'https://www.kingsseeds.com/57901-Cornflower-Double-Blue',
     'https://www.kingsseeds.com/57905-Cornflower-Black-Ball',
+    'https://higgledygarden.com/2025/06/15/growing-cornflowers-from-seed-a-higgledy-ramble/',
   ],
   quality: 'reviewed',
 } satisfies Crop;

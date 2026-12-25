@@ -63,10 +63,10 @@ export function nextTime(
 ): NextTime {
   const { row, crop, ctx } = grown;
   const { variety, frost, today } = ctx;
-  const { id, createdAt, layout } = row;
+  const { id, createdAt, layout, support } = row;
   const method = methodOf(crop, row.methodId);
   const among = bed ? amongFor([grown], bed, all) : undefined;
-  const joining = { id, createdAt, growing: { crop, variety }, layout, frost, today };
+  const joining = { id, createdAt, growing: { crop, variety }, layout, support, frost, today };
   const { plan, pinned = [] } =
     among && isPossibleAmong(among, joining, method)
       ? whenAmong(among, joining, method)

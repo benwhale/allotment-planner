@@ -99,7 +99,9 @@ export function IconButton({
       aria-pressed={pressed}
       title={label}
       className={cn(
-        'inline-flex size-12 shrink-0 items-center justify-center rounded-control border-(length:--stroke)',
+        'inline-flex shrink-0 items-center justify-center rounded-control border-(length:--stroke)',
+        // An icon by itself does not grow with the letters, which have better use for the room.
+        word ? 'size-12' : 'size-[48px]',
         pressed
           ? 'border-control-line bg-ink text-ground'
           : cn('text-ink', raised ? 'border-control-line bg-surface' : 'border-transparent'),
