@@ -184,6 +184,18 @@ describe('backup', () => {
     expect(rows.plots).toHaveLength(1);
   });
 
+  it('keeps the season of a variety that was added, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    await repo.add('plots', aPlot());
+    const { result: row } = await repo.add('customVarieties', {
+      cropId: 'broad-bean',
+      variety: { id: 'own-saved', name: 'My own beans', methods: [{ id: 'autumn-direct-sow' }] },
+    });
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    expect(readBackup(backup).rows.customVarieties).toEqual([row]);
+    expect(problem(backup, migrations.slice(0, 6))).toBe('newer-version');
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);
