@@ -8,6 +8,7 @@ import {
   type RotationCheck,
   type RotationContext,
   rotationCheck,
+  rotationTitle,
   soilDiseases,
 } from '@/domain/rotation';
 import {
@@ -121,20 +122,14 @@ export function checkRotation(
   return rotationCheck(candidate, history, diseases);
 }
 
-function rotationAdvice({ level, reasons, season, smallPatch }: RotationCheck): Advice[] {
-  if (smallPatch) {
-    const detail = describeReasons(smallPatch);
-    return [{ id: 'rotation', level: 'tip', title: 'A small patch had its family', detail }];
+function rotationAdvice({ level, reasons, season, note }: RotationCheck): Advice[] {
+  if (note) {
+    const detail = describeReasons(note);
+    return [{ id: 'rotation', level: 'tip', title: 'Some of its family was here', detail }];
   }
   if (level === 'ok') return [];
-  const hasDisease = reasons.some((r) => r.kind === 'soil-disease');
-  const title =
-    level === 'avoid'
-      ? hasDisease
-        ? 'Not in this bed, because of disease'
-        : 'Too soon for this bed'
-      : 'A little soon for this bed';
-  return [{ id: 'rotation', level, title, detail: describeReasons(reasons, { year: season }) }];
+  const detail = describeReasons(reasons, { year: season });
+  return [{ id: 'rotation', level, title: rotationTitle(reasons), detail }];
 }
 
 /** What there is to say about its ground, and about those that it shares that with. */

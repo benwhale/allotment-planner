@@ -178,7 +178,7 @@ describe('the advice on a plan', () => {
       actual: { plantOut: '2025-11-01', clear: '2026-07-20' },
     });
     expect(advised([leeks], [before])).toMatchObject([
-      { id: 'rotation', level: 'avoid', title: 'Too soon for this bed' },
+      { id: 'rotation', level: 'caution', title: 'Its family was here lately' },
     ]);
   });
 
@@ -319,7 +319,13 @@ describe('the advice on a plan', () => {
         ...adviceFor(proposal, bed, place, records),
         ...along.flatMap((follower) => adviceAlong(follower, { bed, place, records })),
       ].map(({ id }) => id);
-    const known = { ...records(all), crops: builtInCatalogue.crop };
+    // The beans had nearly all of the bed, so they are what its rotation goes by.
+    const corner = { type: 'rect', x: 0, y: 0, w: 20, h: 20 } as const;
+    const grown = all.map((one) => {
+      const isBeans = one.crop.id === 'climbing-french-bean';
+      return isBeans ? one : { ...one, row: { ...one.row, region: corner } };
+    });
+    const known = { ...records(grown), crops: builtInCatalogue.crop };
     expect(saidWith(known)).toContain('rotation');
     expect(saidWith(recordsBeside([corn], along, known))).not.toContain('rotation');
     // What the main crop takes in while that is growing counts as before.

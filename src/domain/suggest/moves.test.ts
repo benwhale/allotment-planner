@@ -21,13 +21,13 @@ describe('the other beds for a crop', () => {
     const plantings = [grew('beetroot', 'Bed 1'), grew('parsnip', 'Bed 2'), grew('pea', 'Bed 3')];
     const items = list(['carrot', at('Bed 1', 0, 3)]);
     const moves = movesFor('carrot', items, plot({ beds: threeBeds, plantings }));
-    expect(moves.map(says)).toEqual(['Bed 3 good', 'Bed 2 poor']);
+    expect(moves.map(says)).toEqual(['Bed 3 good', 'Bed 2 possible']);
     expect(moves[0]?.pros).toContainEqual({
       kind: 'rotation-clear',
       group: 'umbellifer',
       since: 2026,
     });
-    expect(moves[1]?.cons[0]).toMatchObject({ level: 'avoid', reasons: [{ kind: 'rotation' }] });
+    expect(moves[1]?.cons[0]).toMatchObject({ level: 'caution', reasons: [{ kind: 'rotation' }] });
     expect(moves[1]).toMatchObject({ place: { bedId: 'Bed 2' }, from: expect.any(String) });
   });
 

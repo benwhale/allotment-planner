@@ -2,7 +2,13 @@
 import { addDays, daysBetween } from '../dates';
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Crop, ISODate, Planting } from '../types';
-import { type RotationCheck, type RotationLevel, rotationCheck, worstLevel } from './check';
+import {
+  costOfRepeat,
+  type RotationCheck,
+  type RotationLevel,
+  rotationCheck,
+  worstLevel,
+} from './check';
 import { groundSpan, growingSeason } from './ground';
 import { countsAs } from './groups';
 import {
@@ -16,7 +22,7 @@ import { courseFor, type RotationScheme, rotatingBeds, rotatingGroups } from './
 
 export interface CropMove {
   fromBedId: string;
-  /** Null when no bed is left for them, or only ones to avoid. */
+  /** Null when no bed is left for them, or only ones with a disease in the soil. */
   toBedId: string | null;
   /** This year's plantings that move together, to copy into the new bed. */
   plantings: Planting[];
@@ -35,8 +41,9 @@ export interface NextYearPlan {
   alreadyPlanned: string[];
 }
 
-const COST: Record<RotationLevel, number> = { ok: 0, caution: 40, avoid: 100 };
-/** The most that waiting for a full bed can cost: worse than a caution, better than an "avoid". */
+/** From 0 to 100 for a repeat, and three times that for a disease. */
+const costOf = (check: RotationCheck): number => 100 * costOfRepeat(check, 3);
+/** The most that waiting for a full bed can cost: better than following a bed full of its family. */
 const LONGEST_WAIT = 60;
 
 const nextYear = (date: ISODate) => addDays(date, 365);
@@ -112,7 +119,7 @@ export function planNextYear(
       for (const { id, ...candidate } of moved) {
         const check = rotationCheck(candidate, history, diseases);
         checks[id] = check;
-        cost += (COST[check.level] * 0.1) / moved.length;
+        cost += (costOf(check) * 0.1) / moved.length;
         const group = countsAs(candidate.crop);
         if (scheme && target.rotationSlot !== undefined && rotatingGroups.includes(group)) {
           const due = courseFor(scheme, target.rotationSlot, year);
@@ -120,7 +127,7 @@ export function planNextYear(
         }
       }
       const level = worstLevel(Object.values(checks).map((c) => c.level));
-      cost += COST[level];
+      cost += Math.max(0, ...Object.values(checks).map(costOf));
 
       const free = history
         .filter((h) => h.year >= fromYear)

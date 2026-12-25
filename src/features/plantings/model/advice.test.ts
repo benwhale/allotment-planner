@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { problemById } from '@/data/problems';
 import { planFrom } from '@/domain/schedule';
 import { firstEarlyPotato, frost, leek, parsnip, tomato } from '@/domain/schedule/test-crops';
 import { aTree } from '@/domain/tasks/test-plot';
 import type { Amendment, Bed, Crop, CropMethod } from '@/domain/types';
-import { testBed } from '@/test/growing';
+import { testBed, testProblemLog } from '@/test/growing';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
 import { proposalClear } from './subject';
@@ -67,7 +68,7 @@ describe('what to know before planting', () => {
       }),
     ];
     expect(advised(leek, { on: records({ plantings }) })).toMatchObject([
-      { id: 'rotation', level: 'avoid', title: 'Too soon for this bed' },
+      { id: 'rotation', level: 'caution', title: 'Its family was here lately' },
     ]);
     expect(advised(leek, { on: records({ plantings }) })[0]?.detail).toMatch(/2026/);
     const older = plantings.map((p) => ({
@@ -76,7 +77,7 @@ describe('what to know before planting', () => {
       actual: { plantOut: '2025-06-01', clear: '2025-12-20' },
     }));
     expect(advised(leek, { on: records({ plantings: older }) })).toMatchObject([
-      { id: 'rotation', level: 'caution', title: 'A little soon for this bed' },
+      { id: 'rotation', level: 'caution', title: 'Its family was here lately' },
     ]);
     // Leeks that were only ever planned are no reason to wait.
     const never = [
@@ -218,8 +219,11 @@ describe('what to know before planting', () => {
       }),
     ];
     const at = place({ neighbours: [there()] });
-    const levels = advised(leek, { at, on: records({ plantings }) }).map((a) => a.level);
-    expect(levels).toEqual(['avoid', 'caution']);
+    const problemLogs = [testProblemLog('2026-08-01', 'onion-white-rot', { bedId: 'bed' })];
+    const on = records({ plantings, problemLogs, problems: problemById });
+    const found = advised(leek, { at, on });
+    expect(found.map((a) => a.level)).toEqual(['avoid', 'caution']);
+    expect(found[0]?.title).toBe('Disease in the soil');
   });
 });
 
@@ -254,11 +258,11 @@ describe('a crop whose family had a small patch of the bed', () => {
     expect(all.map(({ level }) => level)).toEqual(['tip']);
   });
 
-  it('stays where somebody puts it, and hears that the rest of the bed is fine', () => {
+  it('stays where somebody puts it, and hears what was on that very ground', () => {
     const { region: ground, all } = adviceOn({ amount: { share: 0.25 }, near: { x: 0, y: 0 } });
     expect(ground).toMatchObject({ x: 0 });
     expect(all).toMatchObject([
-      { level: 'avoid', detail: expect.stringContaining('another part of the bed is fine') },
+      { level: 'caution', detail: expect.stringContaining('The carrot family last grew here') },
     ]);
   });
 });

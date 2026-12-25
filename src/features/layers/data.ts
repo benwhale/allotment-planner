@@ -1,5 +1,5 @@
 /** What the layers read about the beds, joined and kept up to date. Undefined while loading. */
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
 import { useCatalogue, useRows } from '@/db';
 import { fullLedger, type LedgerLine } from '@/domain/condition';
@@ -64,5 +64,11 @@ export function useShownDate(): ISODate {
   return useMapStore((s) => s.date) ?? today;
 }
 
-/** The same for the key of a layer, which can come after the finger that pulls through the year. */
-export const useKeyDate = (): ISODate => useDeferredValue(useShownDate());
+/**
+ * The day that the map has drawn, for all that is said about it. While a finger pulls through the
+ * year the map comes after it, and so do the title bar, the key of a layer and the sheet of a bed.
+ */
+export function useDrawnDate(): ISODate {
+  const today = useToday();
+  return useMapStore((s) => s.drawnDate ?? s.date) ?? today;
+}

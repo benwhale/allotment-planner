@@ -5,10 +5,11 @@ import { Mode, ModeButton, useToday, useToolSwitch } from '@/app/shell';
 import { useLayout, useRows } from '@/db';
 import { addDays, onYear, yearOf } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
+import { useMapStore } from '@/map';
 import { StepBetween } from '@/ui/StepBetween';
 import { useHeldPress } from '@/ui/use-held-press';
 import { nearestWeek } from '@/ui/year';
-import { useGrown, useShownDate } from '../data';
+import { useDrawnDate, useGrown } from '../data';
 import { emptyOn, type Span, spanOf } from './beds';
 import { DATE_TOOL, showDay, useFrostBands } from './data';
 import { frostWords } from './frost';
@@ -22,18 +23,28 @@ import { daySentence, dayTitle, shortDayTitle } from './words';
 export const DateMode = memo(
   function DateMode() {
     const today = useToday();
-    const date = useShownDate();
+    const date = useDrawnDate();
     const { years, sentence, shortSentence } = useDay(date, today);
     const { leave } = useToolSwitch(DATE_TOOL);
     useEscape(leave);
 
     const [first, last] = years;
     const year = yearOf(date);
-    /** Nothing when that is in a year that there is nothing to see of. */
-    const goTo = (day: ISODate) =>
-      yearOf(day) < first || yearOf(day) > last ? undefined : () => showDay(day, today);
-    const inYear = (other: number) => goTo(nearestWeek(onYear(date.slice(5), other), today));
-    const [back, on] = [goTo(addDays(date, -7)), goTo(addDays(date, 7))];
+    const isSeen = (day: ISODate) => yearOf(day) >= first && yearOf(day) <= last;
+    /**
+     * Nothing when that is in a year that there is nothing to see of. It goes from the day that is
+     * asked for, so that a quick press counts before the last one is drawn.
+     */
+    const by = (step: (from: ISODate) => ISODate) =>
+      isSeen(step(date))
+        ? () => {
+            const day = step(useMapStore.getState().date ?? today);
+            if (isSeen(day)) showDay(day, today);
+          }
+        : undefined;
+    const byYears = (n: number) => (from: ISODate) =>
+      nearestWeek(onYear(from.slice(5), yearOf(from) + n), today);
+    const [back, on] = [by((from) => addDays(from, -7)), by((from) => addDays(from, 7))];
     const title = dayTitle(date, today);
     return (
       <>
@@ -62,8 +73,8 @@ export const DateMode = memo(
               />
               <StepBetween
                 label="Year"
-                less={{ label: 'Year before', onPress: inYear(year - 1) }}
-                more={{ label: 'Year after', onPress: inYear(year + 1) }}
+                less={{ label: 'Year before', onPress: by(byYears(-1)) }}
+                more={{ label: 'Year after', onPress: by(byYears(1)) }}
               >
                 <span className="@max-[18.5rem]/mode:text-small">{year}</span>
               </StepBetween>

@@ -37,14 +37,14 @@ describe('the plans that are not in a good place', () => {
     const [leeks, salad] = [aGrown(today, leek, { id: 'leeks' }), aGrown(today, lettuce)];
     expect(flags([leeks])).toEqual({});
     // The onion family again, a year later.
-    expect(flags([lastYear, leeks])).toEqual({ leeks: 'avoid' });
+    expect(flags([lastYear, leeks])).toEqual({ leeks: 'caution' });
     expect(flags([lastYear, salad])).toEqual({});
   });
 
   it('are counted once for all the sowings of a crop, and only while they are plans', () => {
     const sowing = (id: string, over = {}) =>
       aGrown(today, leek, { id, successionGroupId: 'group', ...over });
-    expect(flags([lastYear, sowing('a'), sowing('b')])).toEqual({ group: 'avoid' });
+    expect(flags([lastYear, sowing('a'), sowing('b')])).toEqual({ group: 'caution' });
     const sown = { actual: { sowSeedbed: '2026-12-01', plantOut: '2026-12-10' } };
     expect(flags([lastYear, aGrown(today, leek, { id: 'leeks', ...sown })])).toEqual({});
   });
@@ -77,8 +77,8 @@ describe('the plans that are not in a good place', () => {
       vi.mocked(adviceOn).mockClear();
       return [flags(all, [bed, other], flagsOn), vi.mocked(adviceOn).mock.calls.length];
     };
-    expect(now([lastYear, leeks, salad])).toEqual([{ leeks: 'avoid' }, 2]);
-    expect(now([lastYear, leeks, salad])).toEqual([{ leeks: 'avoid' }, 0]);
+    expect(now([lastYear, leeks, salad])).toEqual([{ leeks: 'caution' }, 2]);
+    expect(now([lastYear, leeks, salad])).toEqual([{ leeks: 'caution' }, 0]);
     // The leeks move to the other bed, which changes both.
     const moved = aGrown(today, leek, { id: 'leeks', bedId: 'other', ...half(0) });
     expect(now([lastYear, moved, salad])).toEqual([{}, 2]);

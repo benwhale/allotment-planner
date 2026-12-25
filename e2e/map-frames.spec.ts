@@ -131,33 +131,37 @@ for (const gesture of ['pan', 'pinch'] as const) {
 
 /** Two crops in each of nine beds, one after the other, at days that differ from bed to bed. */
 const plantAll = (page: Page) =>
-  plotFrom(page, ({ beds, plots, plantings }) => {
-    const on = (month: number, day: number) => {
-      const date = `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      return { from: date, to: date };
-    };
-    const grow = (n: number, cropId: string, methodId: string, plan: Planting['plan']) =>
-      plantings?.push({
-        id: `bed ${n} ${cropId}`,
-        plotId: plots?.[0]?.id,
-        bedId: beds?.find(({ name }) => name === `Bed ${n}`)?.id,
-        cropId,
-        methodId,
-        layout: 'rows',
-        seasonYear: 2026,
-        plan,
-        actual: {},
-        seed: n,
-        createdAt: 0,
-        updatedAt: 0,
-        deletedAt: null,
-        rev: 1,
-      });
-    for (let n = 1; n <= 9; n++) {
-      grow(n, 'broad-bean', 'direct-sow', { sowDirect: on(3, 2 * n), clear: on(7, 3 * n) });
-      grow(n, 'leek', 'plants', { plantOut: on(8, 3 * n), clear: on(12, 2 * n) });
-    }
-  });
+  plotFrom(
+    page,
+    ({ beds, plots, plantings }) => {
+      const on = (month: number, day: number) => {
+        const date = `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        return { from: date, to: date };
+      };
+      const grow = (n: number, cropId: string, methodId: string, plan: Planting['plan']) =>
+        plantings?.push({
+          id: `bed ${n} ${cropId}`,
+          plotId: plots?.[0]?.id,
+          bedId: beds?.find(({ name }) => name === `Bed ${n}`)?.id,
+          cropId,
+          methodId,
+          layout: 'rows',
+          seasonYear: 2026,
+          plan,
+          actual: {},
+          seed: n,
+          createdAt: 0,
+          updatedAt: 0,
+          deletedAt: null,
+          rev: 1,
+        });
+      for (let n = 1; n <= 9; n++) {
+        grow(n, 'broad-bean', 'direct-sow', { sowDirect: on(3, 2 * n), clear: on(7, 3 * n) });
+        grow(n, 'leek', 'plants', { plantOut: on(8, 3 * n), clear: on(12, 2 * n) });
+      }
+    },
+    { hasRealFrames: true },
+  );
 
 /** Pulls the flag to December and back, in two seconds, and counts the pictures of the map. */
 function pull(page: Page) {

@@ -194,7 +194,63 @@ describe('another date', () => {
     fireEvent.pointerMove(paper, { clientX: 255 });
     expect([address(), shown()]).toEqual(['/plot?tool=date', '2026-09-18']);
     fireEvent.pointerMove(paper, { clientX: 195 });
+    fireEvent.pointerUp(paper);
     expect([title(), shown()]).toEqual(['17 July 2026', '2026-07-17']);
+  });
+
+  it('gives the map the newest day once it has drawn the last, and the flag never waits', async () => {
+    await makeBeds({});
+    await open();
+    // The date stands still in these tests, and the stopwatch with it.
+    let ms = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (ms += 16));
+    const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    const rest = async () => {
+      for (let i = 0; i < 6; i++) await frame();
+    };
+    const draw = () => act(() => useMapStore.setState({ drawnDate: shown() ?? '2026-12-25' }));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 360 }),
+    );
+    const paper = slider().closest('.touch-none') as HTMLElement;
+    const flag = () => paper.querySelector('[style*="left"] > :last-child')?.textContent;
+    const moveTo = (x: number) => fireEvent.pointerMove(paper, { clientX: x });
+    draw();
+    fireEvent.pointerDown(paper, { clientX: 354, isPrimary: true, button: 0 });
+    moveTo(255);
+    await rest();
+    expect(shown()).toBe('2026-09-18');
+    // The map is still busy with that.
+    moveTo(225);
+    moveTo(195);
+    await rest();
+    expect([shown(), flag()]).toEqual(['2026-09-18', 'Logged, 17 Jul']);
+    draw();
+    await rest();
+    expect([shown(), title()]).toEqual(['2026-07-17', '18 September 2026']);
+    // Where it is let go counts at once, busy or not.
+    moveTo(45);
+    expect(shown()).toBe('2026-07-17');
+    fireEvent.pointerUp(paper);
+    expect([shown(), flag()]).toEqual(['2026-02-13', 'Logged, 13 Feb']);
+  });
+
+  it('is over when it is left with the finger still on the flag', async () => {
+    await makeBeds({});
+    await open();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 360 }),
+    );
+    const paper = slider().closest('.touch-none') as HTMLElement;
+    fireEvent.pointerDown(paper, { clientX: 354, isPrimary: true, button: 0 });
+    fireEvent.pointerMove(paper, { clientX: 255 });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(address()).toBe('/plot'));
+    const flag = paper.querySelector('[style*="left"] > :last-child');
+    expect(flag?.textContent).toBe('Today, 25 Dec');
+    fireEvent.pointerMove(paper, { clientX: 195 });
+    fireEvent.pointerUp(paper);
+    expect([address(), shown()]).toEqual(['/plot', null]);
   });
 });
 

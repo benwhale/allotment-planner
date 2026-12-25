@@ -5,6 +5,7 @@ import { outlookFor, plantedItems } from '@/domain/grow-list';
 import {
   type BedHistory,
   type RotationCheck,
+  type RotationLevel,
   rotationCheck,
   type SoilDisease,
 } from '@/domain/rotation';
@@ -12,6 +13,9 @@ import { nextPlan, nextStart, type Plan, type Start, seasonYearOf } from '@/doma
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '@/domain/types';
 import type { Growing } from './grown';
+
+/** In the order in which the crops are offered. */
+const levels: readonly RotationLevel[] = ['ok', 'caution', 'avoid'];
 
 export interface CropOption extends Start {
   crop: Crop;
@@ -39,7 +43,7 @@ export function cropOptions(
   return options.sort(
     (a, b) =>
       Number(b.isOpen) - Number(a.isOpen) ||
-      Number(a.rotation.level === 'avoid') - Number(b.rotation.level === 'avoid') ||
+      levels.indexOf(a.rotation.level) - levels.indexOf(b.rotation.level) ||
       (a.isOpen ? 0 : a.window.from.localeCompare(b.window.from)) ||
       a.crop.name.localeCompare(b.crop.name, 'en-GB'),
   );

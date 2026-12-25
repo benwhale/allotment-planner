@@ -24,7 +24,7 @@ import {
   writePlate,
 } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useKeyDate, useKnown, useLedger } from './data';
+import { useDrawnDate, useGrown, useKnown, useLedger } from './data';
 import {
   type Families,
   familiesOn,
@@ -168,7 +168,7 @@ function lastYear(bed: Bed, text: string, turn: MapTurn): MarkNode {
 }
 
 function Legend() {
-  const families = useFamilies(useLayout(), useKeyDate());
+  const families = useFamilies(useLayout(), useDrawnDate());
   if (!families) return null;
   const all = [...families.values()];
   const now = presentIn(all.map((bed) => bed.now));
