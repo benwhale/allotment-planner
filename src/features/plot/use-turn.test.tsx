@@ -1,11 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { useMapStore } from '@/map';
 import { turnMap, useTurnThatFits } from './use-turn';
 
 const store = () => useMapStore.getState();
-const turnOnScreen = (width: number, height: number) =>
+/** Between a title bar and the tabs, which take 120 px of the screen. */
+const turnOnScreen = (width: number, height: number, screenHeight = height + 120) => {
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width);
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(screenHeight);
   act(() => store().setViewport(width, height));
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -44,6 +48,28 @@ describe('useTurnThatFits', () => {
     // Laying it on its side would have been worth it, had it opened like that.
     useMapStore.setState({ laid: null });
     expect([520, 300, 400].map(visit)).toEqual([90, 90, 90]);
+  });
+
+  it('comes out right when a turned tablet has its new width before its new height', () => {
+    renderHook(useTurnThatFits);
+    turnOnScreen(1180, 692);
+    expect(store().turn).toBe(0);
+    turnOnScreen(820, 692, 820);
+    turnOnScreen(820, 1052);
+    expect(store().turn).toBe(90);
+  });
+
+  it('lies as it lay whatever the height of the key of a layer, on the smallest phone', () => {
+    renderHook(useTurnThatFits);
+    for (const [width, screenHeight] of [
+      [375, 547],
+      [360, 560],
+    ] as const) {
+      turnOnScreen(width, screenHeight - 120);
+      const { turn } = store();
+      turnOnScreen(width, screenHeight - 120 - 120, screenHeight);
+      expect(store().turn).toBe(turn);
+    }
   });
 
   it('comes out right when a turned phone has its new width before its new height', () => {
@@ -121,19 +147,54 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
-  it('leaves the map alone while it is edited', () => {
+  it('follows the phone while the plot is edited too, and leaves its size for later', () => {
     turnOnScreen(844, 260);
     renderHook(useTurnThatFits);
     act(() => store().setMode('edit'));
     turnOnScreen(390, 650);
-    expect(store().turn).toBe(0);
-    act(() => store().setMode('view'));
     expect(store().turn).toBe(90);
     // Coming back from it is no reason to turn, whatever room the bars above the map then leave.
-    act(() => store().setMode('edit'));
-    turnOnScreen(390, 400);
+    turnOnScreen(390, 400, 770);
     act(() => store().setMode('view'));
     expect(store().turn).toBe(90);
+
+    act(() => store().setMode('edit'));
+    const tall = { widthCm: 800, heightCm: 1500, extent: { x: 0, y: 0, w: 800, h: 1500 } };
+    act(() => store().setPlot(tall));
+    expect(store().turn).toBe(90);
+    act(() => store().setMode('view'));
+    expect(store().turn).toBe(0);
+  });
+
+  it('waits for a finger that holds something, and for a number that is being typed', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const fields = [document.createElement('input'), document.createElement('input')] as const;
+    document.body.append(...fields);
+    onTestFinished(() => fields.forEach((field) => void field.remove()));
+    const focus = (field: HTMLElement | null) =>
+      act(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        field?.focus();
+        vi.runAllTimers();
+      });
+    turnOnScreen(844, 260);
+    renderHook(useTurnThatFits);
+    act(() => store().setMode('edit'));
+
+    act(() => useMapStore.setState({ isHeld: true }));
+    turnOnScreen(390, 650);
+    expect(store().turn).toBe(0);
+    act(() => useMapStore.setState({ isHeld: false }));
+    expect(store().turn).toBe(90);
+
+    focus(fields[0]);
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(90);
+    focus(fields[1]); // from one number to the next is not the end of it
+    expect(store().turn).toBe(90);
+    focus(null);
+    expect(store().turn).toBe(0);
   });
 
   it('goes by the choice that was made on this device, once there is one', () => {

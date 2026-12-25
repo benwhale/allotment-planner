@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   homeFrame,
   type MapStoreState,
@@ -16,6 +16,13 @@ const chosenTurn = (): MapTurn | null =>
   ([0, 90, 180, 270] as const).find((turn) => String(turn) === readKept(TURN)) ?? null;
 
 /**
+ * How the phone is held, or whether the window of a computer is taller than it is wide. The map can
+ * not say that by itself: what stands above it and below it takes some of its height, and there is
+ * more of that at one time than at another.
+ */
+export const isUpright = (): boolean => window.innerHeight > window.innerWidth;
+
+/**
  * The room that the plot is laid out in. What a tool puts over the map comes and goes with the tool,
  * so it counts only where it leaves no more than a low strip, as it can on a small phone. On its
  * side a wide plot would be tiny there.
@@ -23,39 +30,76 @@ const chosenTurn = (): MapTurn | null =>
 function roomOf(s: MapStoreState) {
   const frame = homeFrame(s);
   const { viewport, insets } = frame;
-  const isLow = viewport.height - insets.top - insets.bottom < viewport.width * 0.75;
-  const { top = 0, right = 0, bottom = 0, left = 0 } = s.homeInsetsByOwner.controls ?? {};
+  const { controls, ...ofTools } = s.homeInsetsByOwner;
+  const isLow =
+    Object.keys(ofTools).length > 0 &&
+    viewport.height - insets.top - insets.bottom < viewport.width * 0.75;
+  const { top = 0, right = 0, bottom = 0, left = 0 } = controls ?? {};
   return { frame: isLow ? frame : { ...frame, insets: { top, right, bottom, left } }, isLow };
 }
 
 /**
- * What the way round is worked out for: the width of the screen, which changes when a phone is held
- * the other way, and the size of the plot. A little more or less height is no reason to turn: the
- * bars of a browser and the key of a layer come and go, and the plot would have to be read afresh
- * each time. Only little height does count. A phone that is being turned can have its new width
- * before its new height.
+ * What the way round is worked out for: how the phone is held, the width of the screen and the size
+ * of the plot. A little more or less height is no reason to turn: the bars of a browser and the key
+ * of a layer come and go, and the plot would have to be read afresh each time. A phone or a tablet
+ * that is being turned can have its new width before its new height, and is asked about twice then.
  */
-function laidBy(s: MapStoreState): string {
+function laidFor(s: MapStoreState) {
   const { frame, isLow } = roomOf(s);
-  const screen = `${frame.viewport.width} px${isLow ? ' and low' : ''}`;
-  return `${screen}, ${s.plot.widthCm} × ${s.plot.heightCm} cm`;
+  const held = isLow ? 'low' : isUpright() ? 'upright' : 'level';
+  return {
+    screen: `${held}, ${frame.viewport.width} px`,
+    plot: `${s.plot.widthCm} × ${s.plot.heightCm} cm`,
+  };
+}
+
+/** While the plot is edited its size may change under the finger, which is no reason to turn it. */
+function isLaid(s: MapStoreState): boolean {
+  const { screen, plot } = laidFor(s);
+  return s.laid?.screen === screen && (s.laid.plot === plot || s.mode === 'edit');
 }
 
 /**
  * Lays the plot the way round that fills the screen, when the map first opens and when the phone is
- * held the other way, unless someone has turned it with the north point. Never while it is edited.
+ * held the other way, unless someone has turned it with the north point. While the plot is edited it
+ * waits for a finger that has something on it, and for a number that is being typed: "Across" is as
+ * the plot is seen, and must not become the other side of a bed halfway.
  */
 export function useTurnThatFits(): void {
-  const isReady = useMapStore((s) => s.viewport.width > 0 && s.mode === 'view');
-  const by = useMapStore(laidBy);
+  const isTyping = useIsTyping();
+  const isDue = useMapStore(
+    (s) => s.viewport.width > 0 && !s.isHeld && !isLaid(s) && !(s.mode === 'edit' && isTyping),
+  );
   useLayoutEffect(() => {
+    if (!isDue) return;
     const s = useMapStore.getState();
-    if (!isReady || s.laid?.by === by) return;
     const own = roomiestTurn(roomOf(s).frame);
-    useMapStore.setState({ laid: { by, turn: own } });
+    useMapStore.setState({ laid: { ...laidFor(s), turn: own } });
     const turn = chosenTurn() ?? own;
     if (turn !== s.turn) s.setTurn(turn);
-  }, [isReady, by]);
+  }, [isDue]);
+}
+
+const hasField = () => document.activeElement?.matches('input, textarea') ?? false;
+
+/** Between two fields there is a moment in which neither has the focus, so it asks a little later. */
+function useIsTyping(): boolean {
+  const [isTyping, setTyping] = useState(hasField);
+  useEffect(() => {
+    let timer = 0;
+    const ask = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setTyping(hasField()));
+    };
+    document.addEventListener('focusin', ask);
+    document.addEventListener('focusout', ask);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('focusin', ask);
+      document.removeEventListener('focusout', ask);
+    };
+  }, []);
+  return isTyping;
 }
 
 /**
