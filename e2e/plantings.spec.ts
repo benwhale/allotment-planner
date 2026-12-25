@@ -28,6 +28,11 @@ const growing = (page: Page) =>
 const step = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Steps' }).getByRole('button', { name });
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 test('a bed is planted in four taps, without a connection', async ({ page, context }) => {
   await goToDate(page, '2027-02-20');
   await openBed(page, 'Bed 5');
@@ -163,6 +168,126 @@ test('a plan is changed, moved to another bed, and dropped', async ({ page }) =>
   await expect(growing(page)).toHaveCount(0);
   await openBed(page, 'Bed 5');
   await expect(growing(page)).toHaveCount(0);
+});
+
+test('a space is marked out for a crop, on the map and in figures', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await choose(page, 'Bed 5', 'Leek');
+  await sheet(page).getByText('My own', { exact: true }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await expect(along).toHaveValue('300');
+  await along.fill('200');
+  await along.press('Enter');
+  await expect(sheet(page).getByText(/^They take 2 × 1\.2 m\./)).toBeVisible();
+
+  // The sheet is made as small as it gets, for the most room on the map.
+  await page.getByRole('button', { name: 'Make smaller' }).press('Enter');
+  await sheetAtRest(page);
+  await mapAtRest(page);
+  // The bed runs up the screen or across it, whichever way the map makes the most of the room.
+  const boxes = await Promise.all(
+    ['se', 'ne', 'sw'].map((name) => page.locator(`[data-corner="${name}"]`).boundingBox()),
+  );
+  const [from, ...others] = boxes.map((box) => {
+    if (!box) throw new Error('no corner');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }) as [Point, Point, Point];
+  const farFrom = ({ x, y }: Point) => Math.hypot(x - from.x, y - from.y);
+  const [end] = others.sort((a, b) => farFrom(b) - farFrom(a)) as [Point, Point];
+  const towards = (px: number): [number, number] => [
+    from.x + ((end.x - from.x) * px) / farFrom(end),
+    from.y + ((end.y - from.y) * px) / farFrom(end),
+  ];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(...towards(15), { steps: 3 });
+  await page.mouse.move(...towards(80), { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
+  await expect.poll(async () => Number(await along.inputValue())).toBeLessThan(180);
+  await along.fill('150');
+  await along.press('Enter');
+  // A number that was set stays when the space is moved.
+  const plants = page.getByRole('textbox', { name: 'Plants', exact: true });
+  await plants.fill('12');
+  await plants.press('Enter');
+  await page.getByRole('button', { name: 'More: From the end' }).click();
+  await expect(plants).toHaveValue('12');
+  await plants.fill('40');
+  await plants.press('Enter');
+  await save(page).press('Enter');
+  await putAway(page, '40 leeks planned in Bed 5');
+  await expect(page.locator('[data-corner]')).toHaveCount(0);
+
+  // The plan keeps that space when something else about it is changed.
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await expect(sheet(page).getByText(/^They take 1\.5 × 1\.2 m\./)).toBeVisible();
+});
+
+test('what is growing gets another space, and is split in two', async ({ page }) => {
+  await goToDate(page, '2027-06-20');
+  await openBed(page, 'Bed 8');
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Change the space' }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await along.fill('240');
+  await along.press('Enter');
+  await expect(sheet(page).getByText('64 leeks.')).toBeVisible();
+  await page.getByRole('switch', { name: 'Split it in two' }).click();
+  await expect(sheet(page).getByText('Second half: 32 leeks.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Split it in two' }).press('Enter');
+
+  await expect(growing(page)).toHaveCount(2);
+  const notice = page.getByRole('dialog', { name: /split in two/ });
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(growing(page)).toHaveCount(1);
+});
+
+test('the bed of what is growing is put right, and it can fail on a day', async ({ page }) => {
+  await goToDate(page, '2027-06-20');
+  await openBed(page, 'Bed 8');
+  await growing(page).click();
+  await page.getByRole('button', { name: 'It is in another bed' }).click();
+  const where = page.getByRole('dialog', { name: 'Which bed are the leeks in?' });
+  await expect(where.getByText('This puts a slip right')).toBeVisible();
+  await expect(where.getByRole('button', { name: /^Bed 8/ })).toHaveCount(0);
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await expect(sheet(page).getByText('80 leeks.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'This is the right bed' }).press('Enter');
+  await putAway(page, '80 leeks now in Bed 5');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+
+  await growing(page).click();
+  await page.getByRole('button', { name: 'It failed' }).press('Enter');
+  await page.getByLabel('Failed on').fill('2027-06-15');
+  await page.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'It is growing after all' })).toBeVisible();
+});
+
+test('a crop starts in pots before it has a bed', async ({ page }) => {
+  await goToDate(page, '2027-03-10');
+  await page.goto('/#/crops/tomato?do=plant');
+  await page.getByRole('button', { name: 'Plan it without a bed' }).press('Enter');
+  await expect(page.getByText(/not in a bed yet\./)).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Sow indoors.*done today/ }).click();
+  await page.getByRole('button', { name: 'Choose a bed' }).press('Enter');
+  const where = page.getByRole('dialog', { name: 'Where will the outdoor tomatoes go?' });
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await sheet(page).getByRole('button', { name: 'Put it here' }).press('Enter');
+  await expect(growing(page)).toHaveCount(1);
+
+  // Still in pots, it can go elsewhere, with a word when there is less room for it.
+  await growing(page).press('Enter');
+  await page.getByRole('button', { name: 'Move to another bed' }).press('Enter');
+  const other = page.getByRole('dialog', { name: 'Where will the outdoor tomatoes move to?' });
+  await other.getByRole('button', { name: /^Bed 7/ }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await along.fill('60');
+  await along.press('Enter');
+  await expect(sheet(page).getByText(/Room for \d+ of the \d+\./)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Move here' }).press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 7' })).toBeVisible();
 });
 
 test('another support is picked for a plan, and for what has been sown', async ({ page }) => {

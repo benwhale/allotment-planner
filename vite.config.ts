@@ -44,7 +44,22 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@': resolve(root, 'src') } },
-  build: { outDir, target: 'es2022' },
+  build: {
+    outDir,
+    target: 'es2022',
+    // Each file has to stay below 2 MB, or the service worker leaves it out and nothing works
+    // offline. What seldom changes is also kept on the phone when the rest is updated.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'crops', test: /src[\\/]data[\\/]crops[\\/]/ },
+            { name: 'vendor', test: /node_modules/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

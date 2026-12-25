@@ -1,5 +1,5 @@
 /** Everything the crop screens save. Each call is one step that can be undone, and returns its id. */
-import { repo } from '@/db';
+import { type NewRecord, repo } from '@/db';
 import type { Crop, CustomCrop, CustomVariety, GrowItem, Variety } from '@/domain/types';
 import type { Item } from './model/want';
 
@@ -59,6 +59,19 @@ export async function changeItem(item: GrowItem, fields: Partial<Item>, label: s
     tx.update('growItems', item.id, fields),
   );
   return historyId;
+}
+
+/** Plans a crop that is started in pots and gets its bed later. Returns its id too. */
+export async function planInPots(
+  planting: Omit<NewRecord<'plantings'>, 'seed' | 'bedId' | 'actual'>,
+  label: string,
+): Promise<{ id: string; historyId: number | null }> {
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  let id = '';
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    ({ id } = await tx.add('plantings', { ...planting, bedId: null, actual: {}, seed }));
+  });
+  return { id, historyId };
 }
 
 export async function unlistCrops(items: readonly GrowItem[], label: string): Saved {

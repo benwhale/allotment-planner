@@ -4,6 +4,7 @@ import type { Catalogue } from '@/data/crops';
 import { useLayout, useRows } from '@/db';
 import type { PlotRecords } from '@/domain/grow-list/beds';
 import { type PlanRows, type SeasonList, seasonList } from '@/domain/grow-list/season';
+import { statusOf } from '@/domain/schedule';
 import type { PacketBox } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
 import type { Plot } from '@/domain/types';
@@ -55,7 +56,11 @@ export function useSeason(
     const { wishes, homeless, inBeds } = seasonList(rows, season, lookup);
     return {
       wishes: wishes.filter(({ crop }) => isForBeds(crop)),
-      homeless: homeless.filter(({ crop }) => isForBeds(crop)),
+      // What has been sown already gets its bed from its own screen.
+      homeless: homeless.filter(
+        ({ row, crop, variety }) =>
+          isForBeds(crop) && statusOf(row, today, crop, variety) === 'planned',
+      ),
       inBeds,
     };
   }, [rows, growing, season]);
