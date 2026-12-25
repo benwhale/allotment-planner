@@ -3,9 +3,11 @@
  * Today, the Plan tab and suggestions all explain the same fact in the same way.
  */
 import { daysBetween } from '../dates';
+import { sunLevel } from '../influences/sun-hours';
+import { aboutHours } from '../influences/sun-words';
 import { cropsOf } from '../rotation/groups';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason, SeedUnit } from '../types';
-import { formatAbout, formatDay, formatMonth, formatRelative, plural } from './format';
+import { formatAbout, formatDay, formatMonth, formatPart, formatRelative, plural } from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
 export interface ReasonNames {
@@ -16,6 +18,7 @@ export interface ReasonNames {
   planting?: (plantingId: string) => string | undefined;
   tree?: (treeId: string) => string | undefined;
   area?: (areaId: string) => string | undefined;
+  structure?: (structureId: string) => string | undefined;
   problem?: (problemId: string) => string | undefined;
   /** What a packet holds: 'Leek seed', 'Onion sets', 'Seed potatoes'. */
   stock?: (cropId: string, unit: SeedUnit) => string | undefined;
@@ -88,6 +91,12 @@ const stocks: Record<SeedUnit, string> = {
   tubers: 'Tubers',
   cloves: 'Cloves',
   plants: 'Plants',
+};
+
+const tall: Record<ReasonOf<'tall-crop'>['effect'], string> = {
+  clear: 'Tall, and it shades no other bed here',
+  shades: 'Tall, and it takes some sun from the bed behind it',
+  windy: 'Tall, and this bed stands in the wind',
 };
 
 const isSeed = (unit: SeedUnit) => unit === 'seeds' || unit === 'g';
@@ -229,6 +238,40 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return `${plural(reason.sowings, isSeed(reason.unit) ? 'sowing' : 'planting')} planned from it`;
     case 'seed-test':
       return `You found it still fine ${on(reason.date, names.today)}`;
+    case 'rotation-clear': {
+      const crops = cropsOf(reason.group).replace(/^the /, '').replace(' and ', ' or ');
+      const last = names.year === undefined ? reason.since : names.year - 1;
+      return reason.since >= last
+        ? `No ${crops} here in ${last}`
+        : `No ${crops} on record here, back to ${reason.since}`;
+    }
+    case 'no-history':
+      return 'Nobody noted what grew here before';
+    case 'follows':
+      return `Does well after ${names.crops?.(reason.cropId) ?? 'what was here before'}`;
+    case 'family-together':
+      return `Together with ${cropsOf(reason.group)}`;
+    case 'spreads': {
+      const problem = names.problem?.(reason.problemId) ?? 'Disease';
+      return `${capital(problem)} spreads between it and ${names.crops?.(reason.cropId) ?? 'what stands beside it'}`;
+    }
+    case 'sun': {
+      const hours = aboutHours(reason.hours);
+      const isEnough = reason.need === 'part' || sunLevel(reason.hours) === 'full';
+      return isEnough && reason.need === 'full'
+        ? `Full sun, ${hours} in June`
+        : `${capital(hours)} of sun in June, ${isEnough ? 'which is enough for it' : 'and it likes 6 or more'}`;
+    }
+    case 'near-water':
+      return `Close to ${names.structure?.(reason.structureId) ?? 'water'}, and it is thirsty`;
+    case 'tall-crop':
+      return tall[reason.effect];
+    case 'taken': {
+      const until = reason.until ? ` until about ${formatAbout(reason.until)}` : '';
+      return `Taken by ${names.crops?.(reason.cropId) ?? 'something else'}${until}`;
+    }
+    case 'no-room':
+      return `No bed has ${formatPart(reason.parts, 'it')} free from about ${formatAbout(reason.from)} to ${formatAbout(reason.until)}`;
     case 'text':
       return reason.text;
   }

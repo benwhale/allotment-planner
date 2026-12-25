@@ -91,3 +91,17 @@ export function formatAgo(then: number, now: number): string {
   if (hours < 24) return `${plural(hours, 'hour')} ago`;
   return `${plural(Math.floor(hours / 24), 'day')} ago`;
 }
+
+const PARTS: readonly [least: number, words: string][] = [
+  [12, 'all'],
+  [10, 'most'],
+  [9, 'three quarters'],
+  [7, 'two thirds'],
+  [5, 'half'],
+  [4, 'a third'],
+  [3, 'a quarter'],
+];
+
+/** A number of twelfths of something: 'half of Bed 3', 'a quarter of it'. */
+export const formatPart = (twelfths: number, of: string): string =>
+  `${PARTS.find(([least]) => twelfths >= least)?.[1] ?? 'a strip'} of ${of}`;

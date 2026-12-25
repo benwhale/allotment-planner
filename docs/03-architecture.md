@@ -233,6 +233,8 @@ interface GrowItem extends SyncMeta {                       // a crop on the gro
   start?: { from: ISODate; to: ISODate };                   // when the owner wants to sow it, or plant what is not sown, in that season: a day, or a whole month; absent = at the best time
   methodId?: string;                                        // absent = the way that suits the time
   succession?: boolean;                                     // "Keep it coming": sow it again and again
+  mustHave?: boolean; leftOut?: boolean;                    // for "Draft my plan" (§4.6): finds a place first; gets none, but stays on the list
+  place?: { bedId: string; from: number; to: number; kept?: boolean };   // where the draft has it: part of a bed, in twelfths of its longer side
 }
 interface CustomCrop extends SyncMeta { crop: Crop }        // user-defined, same shape as built-in
 interface CustomVariety extends SyncMeta { cropId: string; variety: Variety }
@@ -410,6 +412,7 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
   - *Once or more.* A crop can be on a season's list more than once, for two varieties or for two times of the year. `itemFor` finds the one that a new planting is for: of the same season and variety, and, if the item has a time of its own that is still to come, within about a month of it. A variety that the library does not know goes by its name. An item for a season that has gone by stays until it is taken off or given a time in another season.
   - *What it becomes.* A planting that comes from the list names its item in `growItemId`. Repeat sowings all name the same one. What the owner sets or changes on the form is written to the item in the same step: the month or the day, the way of growing, the variety, and whether it is sown again. So is a variety that is said for all its sowings on the screen of the planting. What they leave alone is not, and neither are dates that the app chooses. So the item always says what was wanted last, whatever screen the crop was planted from, and nobody has to work that out from the dates of a plan. For as long as there is such a planting, it stands for the item. That holds for one that has lost its bed as well: it is the one that is listed as having no bed yet, and choosing a bed for it moves it and adds nothing. When the planting is deleted, or its bed is, the item is back on the list without anything being written to it. Taking a crop that is only planned out of its bed deletes the planting too. A variety that all its sowings have goes along, in case the list was never told. When a plan is for another season than its item, the item gets that season, on the form or on the way back to the list. The time that it was wanted at goes with the old season, unless the plan is for that very time: leeks for August 2027 are a crop for 2028 once their variety stands into spring, and still for August. A crop that was never on the list gets an item then, with a month or a day only if its dates show that one was asked for. An item can be taken off the list while its planting stays, so an id that leads nowhere means nothing. A planting that is planned again for another season names the item of that season, if there is one.
   - *It is only a wish.* An item is never drawn on the map and gives no jobs. What is sketched into a bed is a planting, whose status is `planned` until a first step is logged.
+  - *A place in the draft.* "Draft my plan" (02 §4.10) gives a crop on the list a `place`: a bed, and a part of it. That is a proposal and no planting. It is drawn in the draft's own picture of the plot and nowhere else, gives no jobs, and has no dates, because those are worked out from the places of all the crops whenever the draft is shown (5.8). It counts in twelfths of the bed's longer side, so nothing has to follow when a bed is moved or resized. In a bed that is gone, or that is no longer for any crop, it counts for nothing. With `kept` the owner put the crop there, or locked it, and drafting again leaves it there. A `mustHave` crop finds a place first when there is too little ground, and one that is `leftOut` stays on the list without one. When the draft is used, each planting names its item, as any other from the list does, and the `place` goes in the same step. A list that is copied for a new season copies neither `place` nor `leftOut`.
   - *A new season* has rows of its own, which copy the crops, varieties, amounts and `succession` of the last one, and never `start` or `methodId`. A planting that is copied for another year does not take its `growItemId` along.
 - **Status is derived.** `schedule.statusOf(planting, today, crop?, variety?)` returns `planned | sown | pricked-out | hardening | planted-out | harvesting | cleared | failed` from `actual` and `failed`.
 - **Starter plot.** `docs/starter-plot.json` is a loose, human-readable file with its own `StarterPlot` Zod schema in `db/seed.ts`. The seed fills every missing field from defaults (soil loam, open ground, not raised, cover open, mulch none, normal exposure, no slope, `z` by order, trees deciduous) and maps bed names to ids. F0 seeds the layout only. Package C1's first PR ships the crops the starter needs (`parsnip`, `leek`, `purple-sprouting-broccoli`, `rhubarb`, `strawberry`, `apple`, `plum`) and adds the starter plantings, using `plants` or the crop's default method. `seasonYear` is the year each is first picked, and the current season for perennials. The starter crops are already in the ground, so each gets a rough planting date from the file, and `needsConfirm`, which shows the "Check me" dot, until the owner has told us about it. A perennial without a date has always been there; anything else would read as a job still to do. When the owner puts a guess right, change the file and let `correctGuesses`, which runs at every start, do the same in plots that were set up with it. It leaves alone whatever the user has changed or confirmed.
@@ -453,6 +456,14 @@ type Reason =                                                          // struct
   | { kind: 'seed-test'; date: ISODate }                               // the user found it still fine
   | { kind: 'seed-stock'; unit: SeedUnit; left: 'full' | 'most' | 'some' | 'empty' | number }
   | { kind: 'seed-need'; unit: SeedUnit; sowings: number; count?: number; inBox: boolean }     // what the plan still sows
+  // why the draft of a season puts a crop in a bed, or cannot (§5.8)
+  | { kind: 'rotation-clear'; group: string; since: number }           // its family is not on record there, and the record goes back to `since`
+  | { kind: 'no-history' } | { kind: 'follows'; cropId: string }       // nobody knows what grew there; that one does the ground good for it
+  | { kind: 'family-together'; group: string } | { kind: 'spreads'; problemId: string; cropId: string }   // what stands beside it
+  | { kind: 'sun'; hours: number; need: Crop['sun'] }                  // on a clear day in June, against what the crop needs
+  | { kind: 'near-water'; structureId: string } | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
+  | { kind: 'taken'; cropId: string; until: ISODate | null }           // null = for years
+  | { kind: 'no-room'; parts: number; from: ISODate; until: ISODate }  // no bed has as many twelfths free for as long as that
   | { kind: 'text'; text: string };                                    // escape hatch; prefer a structured kind
 interface Task { key: string;                                          // stable; matches TaskState.taskKey
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
@@ -502,32 +513,7 @@ The fields for growth observations, harvest forecasts and seed stock are in the 
 ```ts
 // D8, stored: the yearly diary of a fruit tree (02 §4.9)
 MilestoneKey += 'june-drop'                      // the June drop is over
-
-// D7, stored: what "Draft my plan" (R29) adds to the grow list
-GrowItem += {
-  mustHave?: boolean                             // finds a place first when space is short
-  leftOut?: boolean                              // removed from the draft, kept on the list
-  kept?: {                                       // placements the owner locked, moved or resized; Planting.pinned is another thing, about dates
-    index: number                                // which sowing of the item, from 0 (5.8, step 2)
-    bedId: string
-    region?: Shape                               // bed-local, as Planting.region
-    methodId?: CropMethod['id']
-    startFrom?: ISODate
-  }[]
-}
-// and one row per plot and season, for what belongs to the season and not to a crop: which arrangement of the draft
-// is showing (0 = best, and "Try another" adds 1)
-interface SeasonDraft extends SyncMeta { plotId: string; seasonYear: number; variant: number }
 ```
-
-A list for a new season copies neither `leftOut` nor `kept`. With these fields D7 settles a few things:
-- A `kept` region is measured from its bed, so when the bed is moved, resized or deleted it has to follow, as `repo` makes plantings do, or stop counting.
-- When an item has a `start` and a kept place has a `startFrom`, one of them goes first.
-- "Grow in pots at home" (02 §4.10) is a place without a bed, which `kept` cannot say yet.
-- A list that was begun for a new season has to be told from one that still has to be copied from the last.
-- Which sowing of "keep it coming" a planting stands for, when the owner has moved it by more than half an interval (5.8, step 2).
-
-The draft itself is derived and never stored: `draftPlan` (5.8) works it out again from the grow list, with what was kept and accepted, and the plot's data. D7 adds the derived types `DraftPlan`, `DraftPlacement` and `DraftFix` and the `Reason` kinds it needs (`follows`, `family-together`, `near-water`, `tall-crop`, `shade`, `seed-in-box`, `rotation-clear`, `no-history`, `no-room`, `kept-conflict`) in the same contract PR as those fields. `rotation-clear` says that a bed has a record and nothing in it speaks against the crop, which is where `rotationCheck` gives no reason. It carries that check's `lastYear`, because some crops need no gap: "No potatoes here on record", but "The squash family was here in 2026, which does no harm". Package U10 adds the `Reason` kinds for seed states (`seed-age`, `seed-season`, `seed-sow-by`, `seed-stock`, `seed-need`, `seed-test`) in one of its own. Every new kind gets its sentence in `domain/reasons` in the same PR (5.0a).
 
 Package D8 refines the derived types in its own contract PR as it builds: `HarvestForecast` is for a planting or for a tree, so it gains `treeId?: string`, `plantingId` becomes optional, and exactly one of the two is set; it also gains `likelyFirst: ISODate`, `status: 'on-track' | 'late' | 'early' | 'check'` and `nextMilestone?: { key: MilestoneKey; window: DateWindow }`; `ClimateStats.normals` gains the temperatures of a cool and a warm year (5.10, step 2); `PlanAdjustment.kind` gains `'hold-and-pot-on' | 'interplant' | 'part-clear' | 'move-bed' | 'bring-forward' | 'catch-crop' | 'green-manure'`, with `alternativeTo?: string` (the key of the proposal it is an option for) and `jobs?: { title: string; due: ISODate }[]`; `Reason` gains `{ kind: 'weather-pace'; days: number }`, `{ kind: 'own-record'; days: number; seasons: number }`, `{ kind: 'readiness'; answer: 'not-yet' | 'nearly' | 'ready'; date: ISODate }`, `{ kind: 'hold-limit'; cropId: string; days: number }` and `{ kind: 'latest-date'; cropId: string; date: ISODate }`.
 
@@ -539,7 +525,7 @@ Each is a folder in `src/domain/` exposing pure functions. Signatures are indica
 `src/domain/dates.ts` has the arithmetic on `YYYY-MM-DD` and `MM-DD` strings that every module needs (`addDays`, `daysBetween`, `dateInZone`, `inYearlyWindow` and so on). Use it instead of `Date`.
 
 ### 5.0a `reasons`
-`describeReason(reason, names)` and `describeReasons(reasons, names)` turn structured reasons into plain sentences; `names` looks up what the user calls a crop, tree or problem, and `names.crops` gives many of a crop in the middle of a sentence (`cropNoun`: "leeks"). `describeReasons` puts facts that belong together in one sentence: rain against what was used up over the same days, and all the trees and hedges that drink from a bed. A new `Reason` kind must be worded here (the type check fails until it is). The same folder words dates: `formatDay` ("Thu 14 May"), `formatMonth` ("Nov '26"), `formatAbout` ("late Jul"), `formatRange`, `formatRelative` and `formatAgo` ("5 hours ago"). `rotation/groups` has each rotation group's letter, its name, and `cropsOf(group)` for use inside a sentence.
+`describeReason(reason, names)` and `describeReasons(reasons, names)` turn structured reasons into plain sentences; `names` looks up what the user calls a crop, tree or problem, and `names.crops` gives many of a crop in the middle of a sentence (`cropNoun`: "leeks"). `describeReasons` puts facts that belong together in one sentence: rain against what was used up over the same days, and all the trees and hedges that drink from a bed. A new `Reason` kind must be worded here (the type check fails until it is). The same folder words dates: `formatDay` ("Thu 14 May"), `formatMonth` ("Nov '26"), `formatAbout` ("late Jul"), `formatRange`, `formatRelative` and `formatAgo` ("5 hours ago"). `formatPart` names a part of a bed ("half of Bed 3"). `rotation/groups` has each rotation group's letter, its name, and `cropsOf(group)` for use inside a sentence.
 
 ### 5.1 `geometry`
 Shape area, bounds, centroid, point-in-shape, shape intersection area (sampled grid is fine), distance from point to shape, rotate, camera maths (`screenToWorld`, `worldToScreen`, `applyPinch`), free-space finding inside a bed.
