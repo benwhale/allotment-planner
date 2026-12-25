@@ -13,6 +13,7 @@ import {
   shared,
   useLayout,
 } from '@/db';
+import type { BedInfluences } from '@/domain/influences';
 import type { ClimateStats, ISODate, WateringEvent, WeatherDay } from '@/domain/types';
 import {
   type AdvisedBedWater,
@@ -28,6 +29,7 @@ import {
   roofSheds,
   usualWeather,
 } from '@/domain/water';
+import { once } from '../once';
 import { plotTimeAt, usePlotTime, useWeather, type WeatherState, weatherService } from '../weather';
 
 export interface PlotWater {
@@ -75,6 +77,12 @@ export function useButtAdvice(isWanted = true): ButtAdvice[] | undefined {
 }
 
 const NO_ADVICE: ButtAdvice[] = [];
+
+/** What trees, buildings and fences do to a bed. Undefined while loading, or when it has gone. */
+export function useBedInfluences(bedId: string | undefined): BedInfluences | undefined {
+  const layout = useLayout();
+  return bedId && layout ? influencesOf(layout).get(bedId) : undefined;
+}
 
 /** What a roof sheds in an ordinary year at the plot, and in a storm. Undefined while loading. */
 export function useRoofSheds(roofM2: number): Pick<ButtAdvice, 'yearL' | 'stormL'> | undefined {
@@ -145,17 +153,6 @@ const readRecords = () =>
   });
 
 const useRecords = shared(recordsUsed, readRecords);
-
-/** Remembers the last answer, which is enough when every component asks the same question. */
-function once<A extends unknown[], R>(work: (...args: A) => R): (...args: A) => R {
-  let last: { args: A; answer: R } | undefined;
-  return (...args) => {
-    if (!last?.args.every((arg, i) => Object.is(arg, args[i]))) {
-      last = { args, answer: work(...args) };
-    }
-    return last.answer;
-  };
-}
 
 type Influences = ReturnType<typeof plotInfluences>;
 const influences = new WeakMap<Layout, Influences>();
