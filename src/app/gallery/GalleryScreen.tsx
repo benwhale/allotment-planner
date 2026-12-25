@@ -44,6 +44,7 @@ import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
+import { SunChart } from '../../ui/SunChart';
 import { TickBox } from '../../ui/TickBox';
 import { Tile, TileRow } from '../../ui/Tile';
 import { showToast } from '../../ui/Toast';
@@ -143,6 +144,22 @@ const butts = new Map([
   ['shed', { name: 'Water butt', levelL: 137, capacityL: 200 }],
   ['greenhouse', { name: 'Old butt', levelL: 4, capacityL: 100 }],
 ]);
+
+/** A bed beside an evergreen hedge to the south of it: hours of sun, and those of an open bed. */
+const sunny = [
+  [0, 4.5],
+  [1.2, 6.5],
+  [4.6, 9],
+  [8.3, 11.5],
+  [11.6, 13.5],
+  [12.8, 14],
+  [12.4, 14],
+  [9.7, 12.5],
+  [6, 10],
+  [2.5, 7.5],
+  [0.3, 5],
+  [0, 4],
+].map(([hours = 0, openHours = 0]) => ({ hours, openHours }));
 
 /** The last frost of thirty made-up springs. */
 const lastFrosts = [
@@ -387,6 +404,9 @@ function Specimens() {
       </Specimen>
       <Specimen name="Level chart">
         <LevelChart days={levels} capacityL={200} label="How much is in a butt over a fortnight" />
+      </Specimen>
+      <Specimen name="Sun chart">
+        <SunChart label="Sun on a bed beside a hedge in each month" months={sunny} month={12} />
       </Specimen>
       <Specimen name="Water source">
         <WaterSource butts={butts} value={source} onChange={setSource} />

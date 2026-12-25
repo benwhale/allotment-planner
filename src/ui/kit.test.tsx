@@ -25,6 +25,7 @@ import { Notice } from './Notice';
 import { SeedStamp } from './SeedStamp';
 import { SegmentedControl } from './SegmentedControl';
 import { Stamp } from './Stamp';
+import { SunChart, type SunChartMonth } from './SunChart';
 import { TickBox } from './TickBox';
 import { Tile, TileRow } from './Tile';
 import { showToast, Toaster } from './Toast';
@@ -1095,6 +1096,55 @@ describe('the water chart', () => {
     render(<WaterChart label="Water" days={[day('2026-06-08'), day('2026-06-10')]} />);
     expect(screen.getByText('M')).toBeTruthy();
     expect(screen.getByText('W')).toBeTruthy();
+  });
+});
+
+describe('the sun chart', () => {
+  const draw = (months: SunChartMonth[]) =>
+    render(<SunChart label="Sun on Bed 4 in each month" months={months} month={2} />).container;
+  const heights = (container: HTMLElement, of: string) =>
+    [...container.querySelectorAll<HTMLElement>(`[data-bar="${of}"]`)].map((bar) =>
+      Number.parseFloat(bar.style.height),
+    );
+  /** Half a year is enough. */
+  const months = [0, 3, 4.6, 13, 14, 10].map((hours, i) => ({
+    hours,
+    openHours: [4, 6, 9, 13, 14, 14][i] ?? 0,
+  }));
+
+  it('stands the sun and the shade on each other, up to the length of the day', () => {
+    const container = draw(months);
+    const [february, march, april, may, june] = heights(container, 'sun') as number[];
+    expect(heights(container, 'sun')).toHaveLength(5); // none in January
+    expect(may).toBe(5);
+    expect(april).toBeCloseTo((13 / 14) * 5);
+    // There is no shade in April and May.
+    const kept = heights(container, 'kept');
+    expect(kept).toHaveLength(4);
+    expect(kept[1]).toBe(february);
+    expect((march ?? 0) + (kept[2] ?? 0)).toBeCloseTo((9 / 14) * 5);
+    expect((june ?? 0) + (kept[3] ?? 0)).toBe(5);
+  });
+
+  it('gives the figures under the months, and as words to a screen reader', () => {
+    draw(months);
+    const items = within(screen.getByRole('list', { name: 'Sun on Bed 4 in each month' }));
+    expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'January: 0 of 4 hours in the sunJ0',
+      'February: 3 of 6 hours in the sunF3',
+      'March: 5 of 9 hours in the sunM5',
+      'April: 13 hours in the sunA13',
+      'May: 14 hours in the sunM14',
+      'June: 10 of 14 hours in the sunJ10',
+    ]);
+    expect(items.getByText('F').className).toContain('bg-ink');
+    expect(screen.getByText('in shade')).toBeTruthy();
+  });
+
+  it('leaves the shade out of its key where there is none', () => {
+    draw([{ hours: 8.8, openHours: 9 }]);
+    expect(screen.queryByText('in shade')).toBeNull();
+    expect(screen.getByText(/January/).textContent).toBe('January: 9 hours in the sun');
   });
 });
 
