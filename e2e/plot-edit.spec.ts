@@ -254,6 +254,7 @@ async function add(page: Page, label: string, name = label) {
 }
 
 test('a shed and a water butt are put on the plot, and stay there', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 }); // the plot lies on its side there
   await startEditing(page);
   await add(page, 'Shed');
   await expect(page.getByTestId('edit-handles')).toBeInViewport();

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '@/domain/dates';
 import { leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
 import type { Rect, Shape, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './gaps';
+import { freeGround, gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './gaps';
 import { aGrown } from './test-grown';
 
 const bed = testBed('bed'); // 3 by 1.2 m
@@ -48,6 +49,15 @@ describe('the ground that is free', () => {
     const middle: Rect = { type: 'rect', x: 100, y: 0, w: 100, h: 120 };
     const leeks = aGrown(leek, { region: middle, actual: { plantOut: '2027-03-20' } }, today);
     expect(gapWords(on(today, leeks), today)).toBe('About two thirds free, and nothing is planned');
+  });
+
+  it('is the same when it is remembered from week to week', () => {
+    const neighbours = neighboursIn('bed', [lettuces, beans]);
+    const freeIn = freeGround(bed, neighbours);
+    const year = Array.from({ length: 53 }, (_, week) => addDays('2027-01-01', week * 7));
+    const remembered = [...year, ...year].map((date) => gapOn(bed, neighbours, date, freeIn));
+    expect(remembered).toEqual([...year, ...year].map((date) => gapOn(bed, neighbours, date)));
+    expect(new Set(remembered.map((gap) => gap?.share)).size).toBeGreaterThan(2);
   });
 
   it('counts only what stays free for as long as the words say', () => {
@@ -133,6 +143,8 @@ describe('the ground that is free', () => {
     const gap = gapOn(bed, neighboursIn('bed', [late]), '2026-09-01');
     expect(gap?.next?.noun).toBe('leeks');
     expect(gap && weeksFree(gap, '2026-09-01')).toBeNull();
-    expect(gapWords(gap, '2026-09-01')).toMatch(/^Free until leeks in (early|mid|late) \w{3}/);
+    expect(gapWords(gap, '2026-09-01')).toMatch(/^Free until leeks in (early|mid|late) \w{3}$/);
+    const before = gapOn(bed, neighboursIn('bed', [late]), '2025-01-01');
+    expect(gapWords(before, '2025-01-01')).toMatch(/^Free until leeks in \w+ \w{3} 2027$/);
   });
 });

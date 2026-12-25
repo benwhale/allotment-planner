@@ -89,7 +89,7 @@ function keptIn(
 }
 
 /** With the repeat sowings, as many as were asked for and the season has time for. */
-function repeated(
+export function repeated(
   first: Dated,
   {
     choice,

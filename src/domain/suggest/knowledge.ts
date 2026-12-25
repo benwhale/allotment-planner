@@ -1,0 +1,90 @@
+/** What is known about each crop in each bed. Each answer is worked out once. */
+import { conditionRules } from '../condition';
+import type { FrostDates, ISODate } from '../types';
+import type { Entry } from './arrange';
+import { placeTerms, type Term, timeTerms } from './fits';
+import type { Part } from './parts';
+import type { Site } from './sites';
+import { type Chance, type Timing, timingOf, type Wanted } from './timing';
+
+/** Crops and beds go by their number, and none of it depends on which others there are. */
+export interface Knowledge {
+  season: number;
+  wanted: readonly Wanted[];
+  sites: readonly Site[];
+  /** When it can go in. */
+  timing(crop: number, site: number): Timing;
+  /** The same for a bed in the open. */
+  usual(crop: number): Timing;
+  /** What there is to say about a crop in a part of a bed at its best time. */
+  termsAt(crop: number, site: number, part: Part): Term[];
+  placeTerms(crop: number, site: number): Term[];
+  timeTerms(crop: number, site: number, part: Part, chance: Chance): Term[];
+  /** The days on which the soil of a bed is ready for a crop, if it is not yet at its best time. */
+  soilWaits(crop: number, site: number): ISODate[];
+  /** The order in which crops are settled. It is the same in every bed, and whatever else is there. */
+  byStart(a: Entry, b: Entry): number;
+}
+
+export function knowledgeOf(
+  wanted: readonly Wanted[],
+  sites: readonly Site[],
+  { season, frost, today }: { season: number; frost: FrostDates; today: ISODate },
+): Knowledge {
+  const wish = (crop: number) => wanted[crop] as Wanted;
+  const at = (site: number) => sites[site] as Site;
+  const timingUnder = remember((crop: number, cover: Site['bed']['cover']) =>
+    timingOf(wish(crop), cover, { frost, today }),
+  );
+  const timing = (crop: number, site: number) => timingUnder(crop, at(site).bed.cover);
+  const placeOf = remember((crop: number, site: number) => placeTerms(wish(crop), at(site)));
+  const times = new Map<string, Term[]>();
+  const timeOf = (crop: number, site: number, part: Part, chance: Chance): Term[] => {
+    const key = [crop, site, part.from, part.to, chance.from, chance.until].join(' ');
+    const found = times.get(key) ?? timeTerms(wish(crop), at(site), { part, chance, season });
+    times.set(key, found);
+    return found;
+  };
+  const usual = (crop: number) => timingUnder(crop, 'open');
+  const starts = wanted.map(({ item }, crop) => {
+    const { best, outlook } = usual(crop);
+    return `${best?.from ?? outlook.start.from} ${item.id}`;
+  });
+  const inOrder = starts.toSorted();
+  const turns = starts.map((start) => inOrder.indexOf(start));
+  return {
+    season,
+    wanted,
+    sites,
+    timing,
+    usual,
+    placeTerms: placeOf,
+    timeTerms: timeOf,
+    termsAt(crop, site, part) {
+      const { best } = timing(crop, site);
+      return best ? [...placeOf(crop, site), ...timeOf(crop, site, part, best)] : [];
+    },
+    soilWaits: remember((crop: number, site: number): ISODate[] => {
+      const { best, isDated } = timing(crop, site);
+      if (!best || isDated) return [];
+      const { bed, ledger } = at(site);
+      const advice = conditionRules(bed, ledger, wish(crop).crop, best.from);
+      return advice.flatMap(({ level, until }) =>
+        level !== 'tip' && until && until > best.from ? until : [],
+      );
+    }),
+    byStart: (a, b) => (turns[a.crop] ?? 0) - (turns[b.crop] ?? 0),
+  };
+}
+
+/** Works out each answer once. */
+function remember<A, B, T extends object>(work: (a: A, b: B) => T): (a: A, b: B) => T {
+  const known = new Map<A, Map<B, T>>();
+  return (a, b) => {
+    const row = known.get(a) ?? new Map<B, T>();
+    known.set(a, row);
+    const found = row.get(b) ?? work(a, b);
+    row.set(b, found);
+    return found;
+  };
+}

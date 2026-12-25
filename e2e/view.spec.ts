@@ -40,7 +40,8 @@ test('what is chosen in View shows at once, with the whole plot in sight above i
   const home = await mapAtRest(page);
   await openView(page);
   const whole = await mapAtRest(page);
-  expect(whole).toBeLessThan(home);
+  // On a low screen it lies level, and fits above the sheet as large as it was.
+  expect(whole).toBeLessThanOrEqual(home);
   const above = async () => {
     expect(await bedsReach(page)).toBeLessThanOrEqual((await placeOf(viewButton(page))).y);
   };

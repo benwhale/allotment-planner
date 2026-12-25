@@ -3,13 +3,35 @@ import { useMemo } from 'react';
 import { useLayout } from '@/db';
 import { regionToWorld } from '@/domain/geometry';
 import { plural } from '@/domain/reasons/format';
-import type { ISODate } from '@/domain/types';
+import type { Bed, ISODate } from '@/domain/types';
 import { type MapLayer, type Scene, type SceneNode, soilOf, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useShownDate } from './data';
-import { type Gap, gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './model/gaps';
+import { useGrown, useKeyDate } from './data';
+import {
+  freeGround,
+  type Gap,
+  gapOn,
+  gapWords,
+  isForCrops,
+  neighboursIn,
+  weeksFree,
+} from './model/gaps';
+import type { Grown } from './model/grown';
 
 type Plot = Pick<Scene['layout'], 'beds' | 'trees'>;
+
+/** What is known of a bed's ground. The map and the key above it ask for the same. */
+const known = new WeakMap<Bed, { grown: readonly Grown[]; ask: (date: ISODate) => Gap | null }>();
+
+function askOf(bed: Bed, grown: readonly Grown[]) {
+  const last = known.get(bed);
+  if (last?.grown === grown) return last.ask;
+  const neighbours = neighboursIn(bed.id, grown);
+  const freeIn = freeGround(bed, neighbours);
+  const ask = (date: ISODate) => gapOn(bed, neighbours, date, freeIn);
+  known.set(bed, { grown, ask });
+  return ask;
+}
 
 /** By bed. A bed that is not for crops of a season is left out, and one that is full has null. */
 function useGaps(
@@ -21,12 +43,10 @@ function useGaps(
     if (!layout || !grown) return undefined;
     return layout.beds
       .filter((bed) => isForCrops(bed, layout.trees))
-      .map((bed) => ({ bed, neighbours: neighboursIn(bed.id, grown) }));
+      .map((bed) => ({ bed, ask: askOf(bed, grown) }));
   }, [layout, grown]);
   return useMemo(
-    () =>
-      inBeds &&
-      new Map(inBeds.map(({ bed, neighbours }) => [bed.id, gapOn(bed, neighbours, date)])),
+    () => inBeds && new Map(inBeds.map(({ bed, ask }) => [bed.id, ask(date)])),
     [inBeds, date],
   );
 }
@@ -67,7 +87,7 @@ function useNodes({ layout, nodes, date }: Scene) {
 }
 
 function Legend() {
-  const gaps = useGaps(useLayout(), useShownDate());
+  const gaps = useGaps(useLayout(), useKeyDate());
   if (!gaps) return null;
   const free = [...gaps.values()].filter((gap) => gap !== null).length;
   if (free === 0) {

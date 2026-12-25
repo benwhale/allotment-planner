@@ -1,5 +1,5 @@
 import { type PointerEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
-import { useReportedHeight } from '@/app/shell';
+import { useReportedHeight, useStrip } from '@/app/shell';
 import { CropTile } from '@/art';
 import type { Vec } from '@/domain/geometry';
 import type { SeasonList } from '@/domain/grow-list/season';
@@ -203,9 +203,11 @@ function WaitingTile({
 
 /** Keeps the plot, the controls of the map and the notices clear of the strip. */
 function useRoomBelow(strip: RefObject<HTMLElement | null>): void {
-  const controls = useMapStore((s) => s.insetsByOwner.controls?.bottom ?? 0);
+  // The controls leave room for the strip of the year, and this one stands in its place.
+  const year = useStrip().px;
+  const controls = useMapStore((s) => s.insetsByOwner.controls?.bottom ?? 0) - year;
   // Beside a panel they can be somewhere else, and the plot keeps its size all the same.
-  const atHome = useMapStore((s) => s.homeInsetsByOwner.controls?.bottom ?? 0);
+  const atHome = useMapStore((s) => s.homeInsetsByOwner.controls?.bottom ?? 0) - year;
   const report = useReportedHeight('sketch');
   useLayoutEffect(() => {
     const el = strip.current;

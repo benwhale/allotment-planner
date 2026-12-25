@@ -105,7 +105,8 @@
 /*
  * Room that the shell and the phone itself take at the edges, such as the tabs, or the Dynamic Island
  * of a phone on its side. The shell pads with --chrome-left and --chrome-right, and screens with
- * --chrome-bottom; toasts keep clear of all three. The sheet sets --sheet-lift while it is open.
+ * --chrome-bottom; toasts keep clear of all three, and of the --strip that stands on the last. The
+ * sheet sets --sheet-lift while it is open.
  * --safe-top and --safe-right are the phone's part alone. Scripts can only ask for it this way.
  */
 :root {
@@ -115,11 +116,19 @@
   --chrome-left: env(safe-area-inset-left);
   --chrome-right: var(--safe-right);
   --chrome-bottom: var(--tab-bar);
+  --strip: 0px;
   --sheet-lift: 0px;
 }
 
 :root:has([data-tabs="hidden"]) {
   --chrome-bottom: env(safe-area-inset-bottom);
+}
+
+/* A strip over the foot of the page, such as that of the year, unless it is in the title bar. */
+:root:has([data-strip]) {
+  @variant below {
+    --strip: 3rem;
+  }
 }
 
 @media (min-width: 64rem), ((min-width: 41rem) and (max-height: 30rem)) {

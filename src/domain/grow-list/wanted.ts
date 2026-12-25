@@ -38,7 +38,7 @@ export const wantedFor = (
   start,
   methodId,
   seasonYear,
-  share: shareOfBed(crop, amount),
+  share: shareOfBed(crop, { amount, succession }),
   repeat: succession ? usualRepeat(crop) : undefined,
 });
 

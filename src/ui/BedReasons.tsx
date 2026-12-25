@@ -7,13 +7,13 @@ import { Stamp } from './Stamp';
  * everything that speaks against it. For the detail of a row.
  */
 export function BedReasons({
-  choice: { roomWords, goodWords, warnings },
+  choice: { roomWords, goodWords, noteWords, warnings },
 }: {
-  choice: Pick<BedChoice, 'roomWords' | 'goodWords' | 'warnings'>;
+  choice: Pick<BedChoice, 'roomWords' | 'goodWords' | 'noteWords' | 'warnings'>;
 }) {
   return (
     <>
-      {[roomWords, ...goodWords].filter(Boolean).join(' ')}
+      {[roomWords, ...goodWords, noteWords].filter(Boolean).join(' ')}
       {warnings.map(({ id, level, title, detail }) => (
         <span key={id} className="mt-1 block">
           <Stamp

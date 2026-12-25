@@ -1,4 +1,10 @@
-import { type BedHistory, type HistoryCrop, rotationRules, seasonAfter } from '@/domain/rotation';
+import {
+  type BedHistory,
+  type HistoryCrop,
+  rotationRules,
+  seasonAfter,
+  yearsOf,
+} from '@/domain/rotation';
 import type { ISODate, RotationGroup } from '@/domain/types';
 
 const YEARS_SHOWN = 5;
@@ -29,7 +35,7 @@ export function yearRows(history: BedHistory, season: number): YearRow[] {
 }
 
 /**
- * The groups that it is too soon for, and the first year they can be back. That goes by the season
+ * The groups that it is too soon for, unless they had only a small patch, and the first year they can be back. That goes by the season
  * that something planted today would be for: this year's until August, and then the next.
  */
 export function groupsToWait(
@@ -38,8 +44,8 @@ export function groupsToWait(
 ): { group: RotationGroup; backIn: number }[] {
   return typedEntries(rotationRules)
     .flatMap(([group, { minGapYears }]) => {
-      const latest = history.find((h) => h.groups.includes(group));
-      return latest ? { group, backIn: latest.year + minGapYears } : [];
+      const [latest] = yearsOf(history, group);
+      return latest === undefined ? [] : { group, backIn: latest + minGapYears };
     })
     .filter(({ backIn }) => backIn > seasonAfter(today))
     .sort((a, b) => b.backIn - a.backIn);

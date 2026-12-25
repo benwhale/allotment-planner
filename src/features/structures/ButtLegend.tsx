@@ -1,3 +1,4 @@
+import { useEffect, useEffectEvent } from 'react';
 import { usePlotSheet, useToday } from '@/app/shell';
 import { useLayout } from '@/db';
 import { type ButtLevel, isButt, totalWords } from '@/domain/water';
@@ -21,7 +22,20 @@ export function ButtLegend() {
   const tips = usePlaces();
   const { status, butts } = usePlotWater();
   const { isOpen, open, close } = usePlotSheet(TIP_SHEET);
+  // The tips are about the plot as it is, and change it. On another day there are only the levels.
+  const isOtherDay = useMapStore((s) => s.mode === 'date');
+  const leave = useEffectEvent(close);
+  useEffect(() => {
+    if (isOtherDay) leave();
+  }, [isOtherDay]);
   if (!layout || !tips || status === 'loading') return null;
+  if (isOtherDay) {
+    return butts.size > 0 ? (
+      <Total butts={[...butts.values()]} />
+    ) : (
+      <p className="text-small">No water butts to show the level of</p>
+    );
+  }
   const [first] = tips;
   const isAnyWithoutSize = layout.structures.some((s) => s.kind === 'waterbutt' && !isButt(s));
   return (

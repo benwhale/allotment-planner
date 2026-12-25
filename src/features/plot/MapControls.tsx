@@ -1,5 +1,6 @@
 import { Layers, Maximize, Minus, Plus } from 'lucide-react';
 import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { useStrip } from '@/app/shell';
 import { NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
@@ -46,8 +47,9 @@ const readLetterScale = () =>
  * Everything a pinch does, for one thumb, with the north point and the scale bar of a printed plan,
  * and the button for how the plot is looked at. They stand in a row under the plot on a phone, and
  * on both sides of it where the map is wider than it is tall, so that nothing on the plot is ever
- * hidden behind them. They ride above the sheet, which covers `coveredPx` of the map. A panel that
- * leaves little of the map's width brings them into a row too, and with large letters into two rows.
+ * hidden behind them. They ride above the strip of the year, and above the sheet, which covers
+ * `coveredPx` of the map. A panel that leaves little of the map's width brings them into a row too,
+ * and with large letters into two rows.
  */
 export function MapControls({
   northBearingDeg,
@@ -74,7 +76,9 @@ export function MapControls({
   const isUnder = useMapStore(
     (s) => isTall || (s.panelPx > 0 && s.viewport.width < TWO_COLUMNS_PX * letters),
   );
-  const isLow = useMapStore((s) => s.viewport.height - coveredPx < columnPx(letters));
+  const strip = useStrip();
+  const footPx = Math.max(coveredPx, strip.isHidden ? 0 : strip.px);
+  const isLow = useMapStore((s) => s.viewport.height - footPx < columnPx(letters));
   const isRow = isUnder || isLow;
   const isSeen = useIsSeen();
   const hasView = Boolean(onPressView);
@@ -92,12 +96,18 @@ export function MapControls({
     // The plot keeps a margin of its own, which is the gap between it and the controls.
     const edge = EDGE_PX * letters - 4;
     const secondRow = isTwoRows ? BUTTON_PX + TIGHT_GAP_PX * letters : 0;
-    const row = { bottom: edge + BUTTON_PX * (hasView ? Math.max(1, letters) : 1) + secondRow };
-    const columns = { left: edge + SCALE_PX + PLATE_PX, right: edge + BUTTON_PX };
+    const buttonsPx = edge + BUTTON_PX * (hasView ? Math.max(1, letters) : 1) + secondRow;
+    // The strip keeps its room while a mode hides it, so that the plot stays where it is.
+    const row = { bottom: strip.px + buttonsPx };
+    const columns = {
+      left: edge + SCALE_PX + PLATE_PX,
+      right: edge + BUTTON_PX,
+      bottom: strip.px,
+    };
     setInsets('controls', isUnder ? row : columns, isTall ? row : columns);
-    const lifted = coveredPx + (isUnder ? row.bottom : 0);
+    const lifted = coveredPx + (isUnder ? buttonsPx : 0);
     setInsets('sheet', coveredPx > 0 ? { bottom: lifted } : null, null);
-  }, [setInsets, isTall, isUnder, isTwoRows, hasView, letters, coveredPx]);
+  }, [setInsets, isTall, isUnder, isTwoRows, hasView, letters, coveredPx, strip.px]);
   useLayoutEffect(
     () => () => {
       setInsets('controls', null);
@@ -142,7 +152,7 @@ export function MapControls({
         gap,
         isSeen && 'transition-[bottom] duration-250 ease-ui',
       )}
-      style={{ bottom: coveredPx + EDGE_PX * letters }}
+      style={{ bottom: footPx + EDGE_PX * letters }}
     >
       <div className={cn('flex', gap, isRow ? 'items-end' : 'flex-col items-start')}>
         <div className="pointer-events-auto">

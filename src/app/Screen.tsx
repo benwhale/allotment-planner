@@ -1,11 +1,11 @@
 import { ArrowLeft, Settings } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ShortSheet, type ShortSheetProps } from '../ui/BottomSheet';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
-import { useReportedHeight } from './sheet/height';
-import { useShellStore } from './store';
+import { useReportedHeight, useSheetFloor } from './sheet/height';
+import { noStrip, useShellStore } from './store';
 
 /** Goes a page back, or to the page given when there is none before this one in the app. */
 export function useBack(otherwise: string): () => void {
@@ -14,8 +14,9 @@ export function useBack(otherwise: string): () => void {
   return () => void (key === 'default' ? navigate(otherwise, { replace: true }) : navigate(-1));
 }
 
+const titleBlock = 'min-w-0 flex-1';
 /** Its first line is level with the buttons, which are 48 px high. */
-const titleBlock = 'min-w-0 flex-1 pt-1.5';
+const levelBlock = cn(titleBlock, 'pt-1.5');
 
 /**
  * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
@@ -27,6 +28,8 @@ export function Screen({
   aside,
   back,
   fill,
+  strip,
+  hidesStrip = false,
   children,
 }: {
   title: string;
@@ -37,11 +40,20 @@ export function Screen({
   back?: string;
   /** Children fill the space under the title edge to edge, for the map. */
   fill?: boolean;
+  /**
+   * One line of controls, 48 px high, for a screen that fills: the strip of the year. `useStrip`
+   * tells how much of the page it covers. Beside a panel it can be in a title bar with little room;
+   * that is a container called `bar`, for it to go by.
+   */
+  strip?: ReactNode;
+  /** For a mode that does without the strip. */
+  hidesStrip?: boolean;
   children: ReactNode;
 }) {
   const goBack = useBack(back ?? '/');
   const mode = useShellStore((s) => s.mode);
   const setModeAside = useShellStore((s) => s.setModeAside);
+  const hasStrip = Boolean(strip);
   useEffect(() => {
     document.title = `${title} · Allotment Planner`;
   }, [title]);
@@ -59,29 +71,52 @@ export function Screen({
     >
       <header
         className={cn(
+          'flex gap-2',
           // Lined up at the top, so that a second line under the title moves nothing.
-          'flex min-h-16 items-start gap-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2',
+          !(mode && fill) && 'min-h-16 items-start pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2',
+          // As high as before the mode, so that the map stays where it is. Both lines just fit.
+          mode &&
+            fill &&
+            'min-h-[calc(env(safe-area-inset-top)+4rem)] items-center pt-[calc(env(safe-area-inset-top)+0.125rem)] pb-0.5',
           fill && 'px-4',
           mode && 'bg-ink text-ground',
           mode && !fill && '-mx-4 px-4',
           // To the edge of the screen, past what a phone on its side keeps there.
           mode && fill && 'mr-[calc(var(--chrome-right)*-1)] pr-[calc(var(--chrome-right)+1rem)]',
+          hasStrip && 'beside:@container/bar',
         )}
       >
         {mode ? (
-          <>
-            <div className={titleBlock}>
-              <h1 className="text-title">{mode.title}</h1>
-              {mode.detail && <p className="text-small">{mode.detail}</p>}
-            </div>
-            <div ref={setModeAside} className="shrink-0 [&_:focus-visible]:outline-ground" />
-          </>
+          <div
+            className={cn(
+              fill ? titleBlock : levelBlock,
+              '@container/title',
+              hasStrip && !hidesStrip && 'beside:@max-[28rem]/bar:sr-only',
+            )}
+          >
+            <h1 className="text-title" aria-label={mode.title}>
+              <Words
+                long={mode.title}
+                short={mode.shortTitle}
+                hide={{ long: '@max-[21rem]/title:hidden', short: '@min-[21rem]/title:hidden' }}
+              />
+            </h1>
+            {mode.detail && (
+              <p className="text-small">
+                <Words
+                  long={mode.detail}
+                  short={mode.shortDetail}
+                  hide={{ long: '@max-[20rem]/title:hidden', short: '@min-[20rem]/title:hidden' }}
+                />
+              </p>
+            )}
+          </div>
         ) : (
           <>
             {back && (
               <IconButton icon={ArrowLeft} label="Back" className="-ml-3" onClick={goBack} />
             )}
-            <div className={titleBlock}>
+            <div className={levelBlock}>
               {/* On one line where a panel can take some of its width, or the map would lose height.
                   What is cut off at the end is not cut off at the foot, where a p or a y goes. */}
               <h1 className={cn('text-title', fill && 'beside:-mb-1 beside:truncate beside:pb-1')}>
@@ -89,17 +124,29 @@ export function Screen({
               </h1>
               {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
             </div>
+          </>
+        )}
+        {mode ? (
+          <div ref={setModeAside} className="shrink-0 [&_:focus-visible]:outline-ground" />
+        ) : (
+          <div className="flex h-12 shrink-0 items-center gap-2">
             {aside}
             {!back && (
               <Link
                 to="/settings"
                 aria-label="Settings"
-                className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground beside:hidden"
+                className="-mr-3 flex size-[48px] shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground beside:hidden"
               >
                 <Settings aria-hidden className="size-6" />
               </Link>
             )}
-          </>
+          </div>
+        )}
+        {/* The same element at the same place before and in a mode, for the finger that starts one. */}
+        {hasStrip && (
+          <Strip isInMode={mode !== null} isHidden={hidesStrip}>
+            {strip}
+          </Strip>
         )}
       </header>
       {fill ? (
@@ -111,7 +158,75 @@ export function Screen({
   );
 }
 
+/** Words that change all the time stay on one line: the short ones are for where there is no room. */
+const Words = ({
+  long,
+  short,
+  hide,
+}: {
+  long: string;
+  short: string | undefined;
+  hide: Record<'long' | 'short', string>;
+}) =>
+  short && short !== long ? (
+    <>
+      <span className={hide.long}>{long}</span>
+      <span className={hide.short}>{short}</span>
+    </>
+  ) : (
+    long
+  );
+
+/**
+ * Over the foot of the page, where a thumb reaches it: on the tabs, or on the buttons of a mode. The
+ * page runs on beneath it, so nothing changes its place when it comes or goes. Where the tabs are
+ * beside the page it is in the title bar, and covers nothing.
+ */
+function Strip({
+  isInMode,
+  isHidden,
+  children,
+}: {
+  isInMode: boolean;
+  isHidden: boolean;
+  children: ReactNode;
+}) {
+  const setStrip = useShellStore((s) => s.setStrip);
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const measure = () => {
+      const isOver = getComputedStyle(el).position === 'fixed';
+      setStrip({ px: isOver ? el.offsetHeight : 0, isHidden });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [setStrip, isHidden]);
+  useLayoutEffect(() => () => setStrip(noStrip), [setStrip]);
+  return (
+    <div
+      ref={strip}
+      data-strip={isHidden ? undefined : ''}
+      className={cn(
+        'below:fixed below:inset-x-0 below:bottom-(--tab-bar) below:bg-ground below:px-3',
+        isInMode ? 'below:z-40' : 'below:z-20',
+        isHidden && 'below:invisible beside:hidden',
+        'beside:shrink-0 beside:@min-[28rem]/bar:-mr-2 beside:@min-[28rem]/bar:w-[min(55%,31rem)] beside:@min-[28rem]/bar:px-2',
+        // On the ink of the mode's title bar, and all there is room for beside a panel.
+        isInMode &&
+          'text-ink beside:bg-ground beside:@max-[28rem]/bar:flex-1 beside:@max-[28rem]/bar:px-2',
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** A short sheet of a screen's own, for a few choices about what is on it. */
-export function ScreenSheet(props: Omit<ShortSheetProps, 'onHeightChange'>) {
-  return <ShortSheet {...props} onHeightChange={useReportedHeight('screen')} />;
+export function ScreenSheet(props: Omit<ShortSheetProps, 'onHeightChange' | 'floorPx'>) {
+  const onHeightChange = useReportedHeight('screen');
+  return <ShortSheet {...props} floorPx={useSheetFloor()} onHeightChange={onHeightChange} />;
 }

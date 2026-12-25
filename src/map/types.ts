@@ -288,11 +288,18 @@ export type Crops = 'drawn' | 'rows' | 'none';
 export interface Scene {
   /** With `MapState.drafts` applied, so everything drawn follows a shape while it is dragged. */
   layout: MapLayout;
+  /**
+   * The layout as it is saved. While a corner of a bed is dragged, `cornerShift` in domain/geometry
+   * from the shape here to the one in `layout` keeps the things in the bed where they stand.
+   */
+  stored: MapLayout;
   plants: readonly PlantLook[];
   bedLooks: Readonly<Record<string, BedLook>>;
   structureLooks: Readonly<Record<string, StructureLook>>;
   /** The date drawn, which the season scrubber can move away from today. */
   date: ISODate;
+  /** What is drawn of the crops. A layer that adds to their drawings does so only while 'drawn'. */
+  crops: Crops;
   /** In drawing order. */
   nodes: readonly SceneNode[];
 }
@@ -324,8 +331,11 @@ export interface MapState {
    */
   insets: Insets;
   turn: MapTurn;
-  /** Beds never move in 'view'. */
-  mode: 'view' | 'edit';
+  /**
+   * Beds only move in 'edit'. In 'date' the plot is looked at on a day other than today: it is as in
+   * 'view', with its layer, but the sheet of a bed has only what holds for that day.
+   */
+  mode: 'view' | 'edit' | 'date';
   selection: MapTarget | null;
   /** The layer chosen in View; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
@@ -486,6 +496,19 @@ export interface MapTool {
    * open, so that other screens can lead there and Back leaves it.
    */
   entry?: { label: string; icon: LucideIcon; onPress?(): void };
+  /** The mode that the map is in while the address has the tool on. 'view' unless set. */
+  mode?: MapState['mode'];
+  /**
+   * What is tapped opens its sheet with the tool still on. Then its address is
+   * `#/plot/bed/<id>?tool=<id>`, and `useToolSwitch` from the shell switches it on and leaves it.
+   */
+  staysUnderSheets?: boolean;
+  /**
+   * One line of controls, 48 px high, that is on the Plot tab before the tool is on as well as while
+   * it is: above the tabs, or in the title bar where they are beside the page. It stays the same
+   * element when it switches its tool on, for the finger that does that.
+   */
+  Strip?: ComponentType;
   /**
    * Return true from 'down' to take that finger: the map will not pan with it. If a second finger
    * then starts a pinch, the tool gets 'cancel' and the map takes over.

@@ -205,7 +205,12 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       const { lastYear, minGapYears } = reason;
       const crops = cropsOf(reason.group);
       const gap = names.year === undefined ? undefined : names.year - lastYear;
-      if (gap === 0) return `${capital(crops)} already grew here in ${lastYear}`;
+      if (gap === 0) {
+        // They are only planned there so far.
+        const isToCome = names.today !== undefined && lastYear > yearOf(names.today);
+        const grew = isToCome ? 'would already have grown' : 'already grew';
+        return `${capital(crops)} ${grew} here in ${lastYear}`;
+      }
       if (gap !== undefined && gap >= minGapYears) return `${plural(gap, 'year')} since ${crops}`;
       const last = `${capital(crops)} last grew here in ${lastYear}`;
       return minGapYears < 2
@@ -400,10 +405,11 @@ function describeClear({ group, since }: ReasonOf<'rotation-clear'>, year?: numb
 
 function describeSun({ hours, need }: ReasonOf<'sun'>): string {
   const level = sunLevel(hours);
-  if (need === 'full' && level === 'full') return `Full sun, ${aboutHours(hours)} a day in June`;
+  if (need === 'full' && level === 'full')
+    return `Full sun, ${aboutHours(hours)} on a clear day in June`;
   const isEnough = need === 'part' && level !== 'shade';
   const verdict = isEnough ? 'which is enough for it' : `and it likes ${LEAST_SUN[need]} or more`;
-  return `${capital(aboutHours(hours))} of sun a day in June, ${verdict}`;
+  return `${capital(aboutHours(hours))} of sun on a clear day in June, ${verdict}`;
 }
 
 const nameOfMilestone = (key: MilestoneKey, names: ReasonNames) =>

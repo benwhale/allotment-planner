@@ -2,6 +2,7 @@ export { frostInYear, frostUnderCover, referenceFrost } from './anchors';
 export {
   bestWays,
   type CropChoice,
+  canLiftAll,
   firstStage,
   isLifted,
   isPerennial,
@@ -43,6 +44,7 @@ export {
   type Lead,
   lastStartDate,
   type MovableStage,
+  midpoint,
   type NextPlanOptions,
   nextPlan,
   type Plan,
