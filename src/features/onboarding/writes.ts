@@ -30,7 +30,6 @@ export async function startFrom(template: Template): Promise<number | null> {
       });
       for (const bed of bedsOf(template, plot.id, plot.defaults.soil)) await tx.add('beds', bed);
     },
-    { scope: 'layout' }, // so that the Undo button of "Edit layout" takes it back later too
   );
   return historyId;
 }

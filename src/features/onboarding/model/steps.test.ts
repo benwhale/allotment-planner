@@ -71,6 +71,8 @@ describe('what is left to set up', () => {
       title: 'Check what is growing',
       detail: expect.stringMatching(/^1 crop says “Check this”/),
     });
+    const nowhere = planting({ ...grown, needsConfirm: true, bedId: null });
+    expect(left({ plantings: [nowhere] })).not.toContain('growing');
     // One that is only planned is not growing, but it is a plan.
     const planned = planting({
       plan: { sowDirect: { from: '2027-04-01', to: '2027-04-20' } },

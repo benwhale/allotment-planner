@@ -120,11 +120,12 @@ describe('another layout', () => {
     expect(await repo.getSetting('onboardingChecklist')).toEqual({ welcome: true });
   });
 
-  it('can be taken back later too, with the Undo button of the map editor', async () => {
-    const before = await everything();
-    await startFrom(half);
-    expect(await repo.undo({ scope: 'layout' })).toMatchObject({ ok: true });
-    expect(await everything()).toEqual(before);
+  it('is out of reach of the Undo and Redo buttons of the map editor', async () => {
+    const scope = 'layout';
+    const historyId = await startFrom(half);
+    expect(await repo.undo({ scope })).toEqual({ ok: false, reason: 'nothing' });
+    await repo.undo({ historyId: historyId ?? 0 });
+    expect(await repo.redo({ scope })).toEqual({ ok: false, reason: 'nothing' });
   });
 });
 
@@ -149,6 +150,17 @@ describe('a plot that is somebody’s already', () => {
     const backup = readBackup(JSON.stringify(await exportBackup(db, Date.now())));
     await repo.importBackup(backup, 'replace');
     await staysAsItIs();
+  });
+
+  it('is kept when something is entered at the same moment', async () => {
+    const enter = () => repo.add('notes', { text: 'Slugs', date: '2027-01-01' });
+    const [, tooLate] = await Promise.all([enter(), startFrom(half)]);
+    expect(tooLate).toBeNull();
+    // The other way round, the layout is there before anything is entered on it, or not at all.
+    await db.editHistory.clear();
+    await repo.setSetting('onboardingChecklist', { welcome: false });
+    const [started, { historyId }] = await Promise.all([startFrom(half), enter()]);
+    expect(started ?? 0).toBeLessThan(historyId ?? 0);
   });
 
   it('stays theirs when something is ticked off the list at the same moment', async () => {

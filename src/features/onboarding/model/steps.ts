@@ -44,7 +44,8 @@ export function stepsFor(known: Known): Step[] {
   const growing = plantings.filter(
     (_, i) => !['planned', 'cleared', 'failed'].includes(statuses[i] ?? ''),
   );
-  const guessed = growing.filter((p) => p.needsConfirm).length;
+  // One that has lost all its ground stands in no bed, where it could be looked at.
+  const guessed = growing.filter((p) => p.needsConfirm && p.bedId !== null).length;
   return [
     {
       id: 'location',
