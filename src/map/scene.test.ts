@@ -6,13 +6,13 @@ import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
 import { isWalkIn } from './hit-test';
 import {
-  bedWords,
   buildScene,
   createSceneBuilder,
   isShadow,
   jitter,
   mergeLooks,
   paintBed,
+  spokenWords,
   withDrafts,
   withExtraNodes,
 } from './scene';
@@ -245,6 +245,23 @@ describe('buildScene', () => {
     expect(node(nodes, 'structure:structure-1:shadow')).toBeUndefined();
   });
 
+  it('draws the water in a butt by what a source says of it, else by what was last seen', () => {
+    const butt = { capacityL: 200, levelL: 200, levelAt: '2027-05-01' };
+    const built = layoutWith({ structures: [{ kind: 'waterbutt', butt }] });
+    const drawn = (levelL?: number | null) => {
+      const structureLooks = { 'structure-0': levelL === undefined ? {} : { levelL } };
+      const found = node(
+        buildScene({ layout: built, structureLooks, date }).nodes,
+        'structure:structure-0',
+      );
+      return found?.type === 'art' && !('layers' in found.art) ? found.art[0].layers : [];
+    };
+    expect(drawn(200)).toEqual(drawn());
+    expect(drawn(50)).not.toEqual(drawn());
+    // Nobody knows how full it is, so it has no ring.
+    expect(drawn(null).length).toBeLessThan(drawn().length);
+  });
+
   it('lays nothing with a filled pane over the plants: the two lists of walk-in kinds agree', () => {
     for (const kind of StructureSchema.shape.kind.options) {
       const one = layoutWith({ structures: [{ kind }] });
@@ -334,9 +351,10 @@ describe('buildScene', () => {
   });
 });
 
-describe('bedWords', () => {
+describe('spokenWords', () => {
+  const noLooks = { plants: [], bedLooks: {}, structureLooks: {} };
   const wordsOf = (scene: Partial<Pick<Scene, 'plants' | 'bedLooks'>>) =>
-    bedWords({ layout, plants: [], bedLooks: {}, ...scene }).get('bed-1');
+    spokenWords({ layout, ...noLooks, ...scene }).get('bed-1');
 
   it('says what grows in a bed once, that it needs water, and then what sources add', () => {
     const plants = [
@@ -355,6 +373,14 @@ describe('bedWords', () => {
     const plants = [plantsOf({ bedId: 'bed-1', cropName: 'Leek in June', planned: true })];
     expect(wordsOf({ plants })).toBe('Bed 2, empty, Leek in June');
   });
+
+  it('says what a source adds to a structure', () => {
+    const say = (structureLooks: Scene['structureLooks']) =>
+      spokenWords({ layout, ...noLooks, structureLooks }).get('structure-0');
+    const { name } = layout.structures[0] as Structure;
+    expect(say({})).toBe(name);
+    expect(say({ 'structure-0': { spoken: ['half full'] } })).toBe(`${name}, half full`);
+  });
 });
 
 describe('looks', () => {
@@ -364,9 +390,14 @@ describe('looks', () => {
         beds: { a: { moisture: 'fine', manured: true, spoken: ['shaded'] } },
         plants: [plantsOf()],
       },
-      { beds: { a: { moisture: 'today', spoken: ['weedy'] }, b: { weedy: true } } },
+      {
+        beds: { a: { moisture: 'today', spoken: ['weedy'] }, b: { weedy: true } },
+        structures: { butt: { levelL: 120 } },
+      },
+      { structures: { butt: { spoken: ['half full'] } } },
       {},
     ]);
+    expect(merged.structureLooks).toEqual({ butt: { levelL: 120, spoken: ['half full'] } });
     expect(merged.bedLooks).toEqual({
       a: { moisture: 'today', manured: true, spoken: ['shaded', 'weedy'] },
       b: { weedy: true },

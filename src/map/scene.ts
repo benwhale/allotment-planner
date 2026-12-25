@@ -38,10 +38,12 @@ import {
   bands,
   type Crops,
   type MapLayout,
+  type MapSource,
   type Moisture,
   type PlantLook,
   type Scene,
   type SceneNode,
+  type StructureLook,
 } from './types';
 
 export interface SceneInput {
@@ -50,6 +52,7 @@ export interface SceneInput {
   stored?: MapLayout;
   plants?: readonly PlantLook[];
   bedLooks?: Readonly<Record<string, BedLook>>;
+  structureLooks?: Readonly<Record<string, StructureLook>>;
   date: ISODate;
   crops?: Crops;
 }
@@ -282,9 +285,16 @@ function coverNodes(bed: Bed, look: BedLook): SceneNode[] {
 const WALL_CM = 10;
 
 /** The drawing of a structure, which lies as its footprint does and is lit for the map's turn. */
-function structureArt(structure: Structure, key: string, band: Band): SceneNode {
+function structureArt(
+  structure: Structure,
+  { levelL }: StructureLook,
+  key: string,
+  band: Band,
+): SceneNode {
   const { x, y, rotationDeg, form } = placingOf(structure.shape);
-  const { kind, shape, butt } = structure;
+  const { kind, shape } = structure;
+  const butt = structure.butt &&
+    levelL !== null && { ...structure.butt, ...(levelL !== undefined && { levelL }) };
   const look = { kind, shape, ...(butt && { butt }) };
   const seed = seedOf(structure.id);
   return {
@@ -303,7 +313,11 @@ function structureArt(structure: Structure, key: string, band: Band): SceneNode 
   };
 }
 
-function structureNodes(structure: Structure, hasFrames: boolean): SceneNode[] {
+function structureNodes(
+  structure: Structure,
+  structureLook: StructureLook,
+  hasFrames: boolean,
+): SceneNode[] {
   const key = `structure:${structure.id}`;
   const { shape } = structure;
   const look = { key, band: 'structures', keyLine: true } as const;
@@ -319,12 +333,12 @@ function structureNodes(structure: Structure, hasFrames: boolean): SceneNode[] {
         },
         // Its glazing bars, hoops or net go over what grows inside, and are left out under a
         // layer, where they would be printed across the colours that tell a bed's state.
-        ...(hasFrames ? [structureArt(structure, `${key}:frame`, 'trees')] : []),
+        ...(hasFrames ? [structureArt(structure, structureLook, `${key}:frame`, 'trees')] : []),
       ]
     : // A stump lies low and casts no shadow to speak of.
       [
         ...(structure.kind === 'stump' ? [] : [shadowOf(key, shape, 'structures')]),
-        structureArt(structure, key, 'structures'),
+        structureArt(structure, structureLook, key, 'structures'),
       ];
   return [
     ...body,
@@ -439,7 +453,7 @@ function plantNodes(look: PlantLook, bed: Bed, before: Shape, isPlain: boolean):
 
 // ── The whole scene ──────────────────────────────────────────────────────────
 
-const noLook: BedLook = {};
+const noLook: BedLook & StructureLook = {};
 
 /** Builds one scene. A map that keeps changing uses `createSceneBuilder`. */
 export const buildScene = (input: SceneInput): Scene => createSceneBuilder()(input);
@@ -453,7 +467,15 @@ export const buildScene = (input: SceneInput): Scene => createSceneBuilder()(inp
 export function createSceneBuilder(): (input: SceneInput) => Scene {
   let known: ReadonlyMap<string, { from: readonly unknown[]; nodes: SceneNode[] }> = new Map();
 
-  return ({ layout, stored = layout, plants = [], bedLooks = {}, date, crops = 'drawn' }) => {
+  return ({
+    layout,
+    stored = layout,
+    plants = [],
+    bedLooks = {},
+    structureLooks = {},
+    date,
+    crops = 'drawn',
+  }) => {
     const now = new Map<string, { from: readonly unknown[]; nodes: SceneNode[] }>();
     const reuse = <T extends readonly unknown[]>(
       key: string,
@@ -483,7 +505,9 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
       ...layout.beds.flatMap((b) =>
         reuse(b.id, bedNodes, b, lookOf(b), crops !== 'none' && isFree(b), isDrawn),
       ),
-      ...layout.structures.flatMap((s) => reuse(s.id, structureNodes, s, isDrawn)),
+      ...layout.structures.flatMap((s) =>
+        reuse(s.id, structureNodes, s, structureLooks[s.id] ?? noLook, isDrawn),
+      ),
       ...(crops === 'none' ? [] : plants).flatMap((look) => {
         const bed = beds.get(look.bedId);
         if (!bed) return [];
@@ -504,7 +528,7 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
       ),
     ];
     known = now;
-    return { layout, plants, bedLooks, date, nodes: inBandOrder(nodes) };
+    return { layout, plants, bedLooks, structureLooks, date, nodes: inBandOrder(nodes) };
   };
 }
 
@@ -572,31 +596,44 @@ export function withDrafts(layout: MapLayout, drafts: Readonly<Record<string, Sh
 
 /** Joins what the sources say, in order (see MapSource). */
 export function mergeLooks(
-  results: readonly {
-    plants?: readonly PlantLook[];
-    beds?: Readonly<Record<string, BedLook>>;
-  }[],
-): { plants: PlantLook[]; bedLooks: Record<string, BedLook> } {
-  const bedLooks: Record<string, BedLook> = {};
-  for (const { beds = {} } of results) {
-    for (const [id, look] of Object.entries(beds)) {
-      const before = bedLooks[id];
-      const spoken = [...(before?.spoken ?? []), ...(look.spoken ?? [])];
-      bedLooks[id] = { ...before, ...look, ...(spoken.length > 0 ? { spoken } : {}) };
-    }
-  }
-  return { plants: results.flatMap((r) => r.plants ?? []), bedLooks };
+  results: readonly ReturnType<MapSource['useLooks']>[],
+): Pick<Required<SceneInput>, 'plants' | 'bedLooks' | 'structureLooks'> {
+  return {
+    plants: results.flatMap((r) => r.plants ?? []),
+    bedLooks: mergeById(results.map((r) => r.beds)),
+    structureLooks: mergeById(results.map((r) => r.structures)),
+  };
 }
 
-/** What a screen reader says of each bed: its name, what grows there, whether to water it, and the rest. */
-export function bedWords({
+function mergeById<T extends { spoken?: readonly string[] }>(
+  results: readonly (Readonly<Record<string, T>> | undefined)[],
+): Record<string, T> {
+  const merged: Record<string, T> = {};
+  for (const [id, look] of results.flatMap((looks = {}) => Object.entries(looks))) {
+    const before = merged[id];
+    const spoken = [...(before?.spoken ?? []), ...(look.spoken ?? [])];
+    merged[id] = { ...before, ...look, ...(spoken.length > 0 ? { spoken } : {}) };
+  }
+  return merged;
+}
+
+/**
+ * What a screen reader says of each bed: its name, what grows there, whether to water it, and the
+ * rest. Also of each structure that has more to tell than its name.
+ */
+export function spokenWords({
   layout,
   plants,
   bedLooks,
-}: Pick<Scene, 'layout' | 'plants' | 'bedLooks'>): Map<string, string> {
+  structureLooks,
+}: Pick<Scene, 'layout' | 'plants' | 'bedLooks' | 'structureLooks'>): Map<string, string> {
   const full = bedsInUse(layout, plants);
-  return new Map(
-    layout.beds.map(({ id, name }) => {
+  return new Map([
+    ...layout.structures.map(({ id, name }) => {
+      const { spoken = [] } = structureLooks[id] ?? noLook;
+      return [id, [name, ...spoken].join(', ')] as const;
+    }),
+    ...layout.beds.map(({ id, name }) => {
       const { needsWater, spoken = [] } = bedLooks[id] ?? noLook;
       const crops = new Set(plants.filter((p) => p.bedId === id).map((p) => p.cropName));
       const words = [
@@ -606,7 +643,7 @@ export function bedWords({
         ...(needsWater ? [waterWords[needsWater].toLowerCase()] : []),
         ...spoken,
       ];
-      return [id, words.join(', ')];
+      return [id, words.join(', ')] as const;
     }),
-  );
+  ]);
 }

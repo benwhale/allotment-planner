@@ -1,11 +1,12 @@
 /** Things that come to the plot: added from the list, copied, or turned into something else. */
 import { toastUndo } from '@/app/shell';
 import { type NewRecord, readLayout, repo, type Tx } from '@/db';
+import { nextName } from '@/domain/names';
 import type { Area, Shape } from '@/domain/types';
 import { isBackground, type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { change, flush, scope, useSaid } from './edits';
 import { type Kind, type Sort, shapeAs, sorts, usualSurfaces } from './model/kinds';
-import { nextName, renamedAs } from './model/naming';
+import { renamedAs } from './model/naming';
 import { type Footing, placedBeside, placedNear } from './model/place';
 import { footingOf, groundFor, sortOf, type Thing, tables, thingOf, thingsOn } from './thing';
 

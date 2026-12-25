@@ -9,6 +9,7 @@ import type { Plot } from '@/domain/types';
 import {
   type AdvisedBedWater,
   adviceWords,
+  canWaitForRain,
   dayWords,
   leaveDryWords,
   stateDetail,
@@ -53,6 +54,7 @@ export function WaterSection({ target }: SheetProps) {
 function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
   const names = useReasonNames();
   const advice = adviceWords(water.advice, water.date);
+  const canWait = canWaitForRain(water);
   const at = water.series.findIndex((d) => d.when === 'today');
   const start = Math.max(0, at - DAYS_BACK);
   const days = water.series.slice(start, start + DAYS_SHOWN);
@@ -76,14 +78,14 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
               key={p.plantingId}
               title={names.crop?.(p.cropId) ?? 'Unknown crop'}
               detail={capital(
-                p.leaveDry ? leaveDryWords(p.leaveDry) : stateDetail(p, plot.defaults),
+                p.leaveDry ? leaveDryWords(p.leaveDry) : stateDetail(p, plot.defaults, canWait),
               )}
-              aside={<StateBadge level={p.state} inColumn />}
+              aside={<StateBadge level={p.state} canWait={canWait} inColumn />}
             />
           ))}
         </List>
       )}
-      <Chart days={days} />
+      <Chart days={days} canWait={canWait} />
     </>
   );
 }
@@ -91,7 +93,7 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
 const capital = (words = '') => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Two weeks as a picture, and in words for whoever wants the figures or cannot see it. */
-function Chart({ days }: { days: readonly WaterDay[] }) {
+function Chart({ days, canWait }: { days: readonly WaterDay[]; canWait: boolean }) {
   const [showsDays, setShowsDays] = useState(false);
   const [first, last] = [days[0], days.at(-1)];
   if (!first || !last) return null;
@@ -116,7 +118,9 @@ function Chart({ days }: { days: readonly WaterDay[] }) {
               key={day.date}
               title={day.when === 'today' ? 'Today' : formatDay(day.date)}
               detail={dayWords(day)}
-              aside={<StateBadge level={day.state} inColumn />}
+              aside={
+                <StateBadge level={day.state} canWait={canWait && day.when === 'today'} inColumn />
+              }
             />
           ))}
         </List>

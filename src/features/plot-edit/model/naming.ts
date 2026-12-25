@@ -1,27 +1,4 @@
-/** Names for things that are added, copied or turned into something else. */
-
-/** "Bed 9" is a "Bed" with a 9 after it, and "B1" a "B" with a 1. */
-function parted(name: string): { words: string; number: string } {
-  const number = /\d*$/.exec(name)?.[0] ?? '';
-  return { words: name.slice(0, name.length - number.length), number };
-}
-
-const isAlike = (a: string, b: string): boolean =>
-  a.trimEnd().toLowerCase() === b.trimEnd().toLowerCase();
-
-/**
- * The next name in a row: "Bed 10" after Bed 9, "B4" after B3, and "Shed 2" after Shed. The name
- * itself when nothing is called that yet, with or without a number.
- */
-export function nextName(name: string, taken: readonly string[]): string {
-  const { words, number } = parted(name);
-  const numbers = taken
-    .map(parted)
-    .filter((other) => isAlike(other.words, words))
-    .map((other) => Number(other.number || 1));
-  if (numbers.length === 0) return name;
-  return `${number ? words : `${name} `}${Math.max(...numbers) + 1}`;
-}
+/** Names for things that are turned into something else. */
 
 const escaped = (word: string): string => word.replace(/[$()*+./?[\\\]^{|}]/g, '\\$&');
 

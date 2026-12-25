@@ -118,10 +118,10 @@ describe('ViewSheet', () => {
     expect(screen.getByRole('switch', { name: 'Metre grid', checked: true })).toBeDefined();
     fireEvent.click(screen.getByText('Metre grid'));
     expect(store().hasGrid).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn the plot right' }));
     expect(store().turn).toBe(90);
-    fireEvent.click(screen.getByRole('button', { name: 'Left' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn the plot left' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn the plot left' }));
     expect(store().turn).toBe(270);
     fireEvent.click(screen.getByRole('button', { name: 'Show as a list' }));
     expect(onShowList).toHaveBeenCalledOnce();

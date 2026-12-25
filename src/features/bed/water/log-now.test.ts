@@ -59,6 +59,33 @@ describe('watering in one tap', () => {
     expect(await waterings()).toEqual([]);
   });
 
+  it('takes the water from the butt of the last time, while there is a can left in it', async () => {
+    const beds = await aPlotWithBeds(3);
+    const [plot] = await db.plots.toArray();
+    const { result: butt } = await repo.add('structures', {
+      plotId: plot?.id ?? '',
+      kind: 'waterbutt',
+      name: 'Water butt',
+      shape: { type: 'circle', cx: 900, cy: 50, r: 30 },
+      z: 0,
+      butt: { capacityL: 100, levelL: 100, levelAt: '2027-07-18' },
+    });
+    await tap(beds[0] ?? '');
+    const [first] = await waterings();
+    expect(first).not.toHaveProperty('sourceButtId');
+    await repo.update('wateringEvents', first?.id ?? '', { litres: 20, sourceButtId: butt.id });
+
+    later(60);
+    await tap(beds[1] ?? '');
+    expect((await waterings()).map((e) => e.sourceButtId)).toEqual([butt.id, butt.id]);
+    expect(shown.mock.lastCall?.[2].detail).toMatch(/^A good soak, .* from the water butt$/);
+    // By now it is empty.
+    later(60);
+    await tap(beds[2] ?? '');
+    expect((await waterings()).filter((e) => e.sourceButtId === undefined)).toHaveLength(1);
+    expect(shown.mock.lastCall?.[2].detail).not.toMatch(/butt/);
+  });
+
   it('takes two quick taps for one', async () => {
     const [bedId = ''] = await aPlotWithBeds();
     await Promise.all([tap(bedId), tap(bedId)]);

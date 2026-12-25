@@ -1,7 +1,9 @@
 /**
- * How wet every bed is, worked out once for the whole app, so that the map, Today and the bed sheet
- * always show the same answer. It follows the records, the weather and the clock.
+ * How wet every bed is and how full every water butt, worked out once for the whole app, so that the
+ * map, Today and the sheets always show the same answer. It follows the records, the weather and
+ * the clock.
  */
+import { useMemo } from 'react';
 import { buildCatalogue } from '@/data/crops';
 import {
   db,
@@ -13,7 +15,20 @@ import {
   useLayout,
 } from '@/db';
 import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
-import { type AdvisedBedWater, computePlotWater, plotInfluences } from '@/domain/water';
+import {
+  type AdvisedBedWater,
+  type ButtAdvice,
+  type ButtLevel,
+  buildTimeline,
+  buttAdvice,
+  buttLevels,
+  computePlotWater,
+  noWeather,
+  plotInfluences,
+  roofSheds,
+  usualButt,
+  usualWeather,
+} from '@/domain/water';
 import { plotTimeAt, usePlotTime, useWeather, type WeatherState, weatherService } from '../weather';
 
 export interface PlotWater {
@@ -24,6 +39,13 @@ export interface PlotWater {
   status: 'loading' | 'no-location' | 'no-weather' | 'ready';
   /** By bed id. Empty unless ready. */
   beds: ReadonlyMap<string, AdvisedBedWater>;
+  /**
+   * By structure id, for the water butts whose size is known. Empty only while loading: without any
+   * weather, what was taken out of them still counts.
+   */
+  butts: ReadonlyMap<string, ButtLevel>;
+  /** The butt that the next watering comes from unless the user says otherwise. */
+  usualButtId?: string | undefined;
 }
 
 /** Every bed's water, the reasons for it and what to do. */
@@ -42,9 +64,31 @@ export function useBedWater(
   return water ? { status, water } : { status };
 }
 
+/** Where a water butt would earn its keep, by the weather of the plot. Undefined while loading. */
+export function useButtAdvice(): ButtAdvice[] | undefined {
+  const layout = useLayout();
+  const { climate } = useWeather();
+  return useMemo(
+    () =>
+      layout
+        ? buttAdvice(layout, { influences: influencesOf(layout), normals: climate?.normals })
+        : layout === null
+          ? []
+          : undefined,
+    [layout, climate],
+  );
+}
+
+/** What a roof sheds in an ordinary year at the plot, and in a storm. Undefined while loading. */
+export function useRoofSheds(roofM2: number): Pick<ButtAdvice, 'yearL' | 'stormL'> | undefined {
+  const { status, climate } = useWeather();
+  if (status === 'loading') return undefined;
+  return roofSheds(roofM2, usualWeather(climate?.normals));
+}
+
 /**
- * Every bed's water at this moment, for an action that has nothing to draw. Empty where the hooks
- * would have no answer either, such as while no screen has asked for the weather yet.
+ * The same as `usePlotWater`, at this moment, for an action that has nothing to draw. It does not
+ * wait for the weather: while that is loading, there are no beds, and the butts go by the records.
  *
  * For waterings that are already written down, `without` leaves them out, and `on` takes the day
  * they were for. That is what the beds asked for just before them.
@@ -55,14 +99,15 @@ export async function readPlotWater({
 }: {
   on?: ISODate;
   without?: readonly WateringEvent['id'][];
-} = {}): Promise<PlotWater['beds']> {
+} = {}): Promise<PlotWater> {
   const [layout, all] = await Promise.all([readLayout(), readRecords()]);
   const waterings = all.waterings.filter((w) => !without.includes(w.id));
   const { status, days } = weatherService.store.getState();
   const now = plotTimeAt(Date.now(), layout?.plot.location?.timezone);
   const isPast = on !== undefined && on < now.date;
   const { date, hour } = isPast ? { date: on, hour: 23 } : now;
-  return workOut(layout, { ...all, waterings }, status, days, date, hour).beds;
+  const weather = status === 'loading' ? 'unavailable' : status;
+  return workOut(layout, { ...all, waterings }, weather, days, date, hour);
 }
 
 /** The same for one bed. Undefined when there is no answer. */
@@ -70,7 +115,7 @@ export async function readBedWater(
   bedId: string,
   options?: Parameters<typeof readPlotWater>[0],
 ): Promise<AdvisedBedWater | undefined> {
-  return (await readPlotWater(options)).get(bedId);
+  return (await readPlotWater(options)).beds.get(bedId);
 }
 
 const recordsUsed = [
@@ -130,21 +175,34 @@ function workOut(
   today: ISODate,
   hour: number,
 ): PlotWater {
-  const none = (status: PlotWater['status']): PlotWater => ({ status, beds: new Map() });
+  const none = { beds: new Map(), butts: new Map() };
   if (layout === undefined || records === undefined || weather === 'loading') {
-    return none('loading');
+    return { status: 'loading', ...none };
   }
-  if (layout === null || weather === 'no-location') return none('no-location');
-  const beds = computePlotWater({
+  if (layout === null) return { status: 'no-location', ...none };
+  const { plot, structures } = layout;
+  const { waterings, rainReadings } = records;
+  const timeZone = plot.location?.timezone;
+  const timeline = buildTimeline({ weather: days, rainReadings, today, hour, timeZone });
+  const levels = buttLevels({
+    structures,
+    waterings,
+    timeline: timeline ?? noWeather(today, timeZone),
+  });
+  const butts = {
+    butts: levels,
+    usualButtId: usualButt(waterings, levels, plot.defaults.canLitres)?.structureId,
+  };
+  if (!timeline) {
+    return { status: weather === 'no-location' ? weather : 'no-weather', ...none, ...butts };
+  }
+  const beds = computePlotWater(timeline, {
     ...records,
-    plot: layout.plot,
+    plot,
     beds: layout.beds,
     influences: influencesOf(layout),
-    weather: days,
-    today,
-    hour,
   });
-  return beds ? { status: 'ready', beds } : none('no-weather');
+  return { status: 'ready', beds, ...butts };
 }
 
 /** What the screens share. */

@@ -5,7 +5,7 @@ import { describeReasons } from '@/domain/reasons';
 import { nameList, pouredWords, pourFigure } from '@/domain/tasks';
 import type { ISODate } from '@/domain/types';
 import { type AdvisedBedWater, adviceWords } from '@/domain/water';
-import { logWatering } from '@/services/water';
+import { logWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
@@ -23,6 +23,7 @@ const LISTED = 6;
 /** Which beds to water, how much each one wants, and which can wait for the rain. */
 export function WaterCard() {
   const { today, plot, names, thirsty, waiting, ticks } = useDay();
+  const { butts, usualButtId } = usePlotWater();
   const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
 
@@ -31,7 +32,8 @@ export function WaterCard() {
   /** Says what was poured. Returns the way back. */
   const sayPoured = (round: Round) =>
     say(round.said, round.steps, {
-      detail: () => pouredWords(round.events, plot.defaults),
+      detail: () =>
+        pouredWords(round.events, plot.defaults, butts.get(round.events[0]?.sourceButtId ?? '')),
       otherAction: { label: 'Change amount', run: () => setChanging(round) },
       onUndone: ticks.letGo,
     });
@@ -41,7 +43,7 @@ export function WaterCard() {
     if (!first) return;
     const said = `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`;
     const pour = async () => {
-      const options = { date: today, defaults: plot.defaults };
+      const options = { date: today, defaults: plot.defaults, sourceButtId: usualButtId };
       const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
       const undo = sayPoured({
         said,

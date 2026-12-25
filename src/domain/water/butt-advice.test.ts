@@ -3,7 +3,7 @@ import starter from '../../../docs/starter-plot.json';
 import { contains, distanceToShape, outline } from '../geometry';
 import { NO_INFLUENCES } from '../influences';
 import type { Area, Bed, Polygon, Rect, Shape, Structure, Tree } from '../types';
-import { type ButtAdvice, buttAdvice, plotInfluences } from '.';
+import { type ButtAdvice, buttAdvice, plotInfluences, roofSheds } from '.';
 import { usualWeather } from './butt-spot';
 import { makeBed, meta } from './fixtures/build';
 
@@ -441,6 +441,13 @@ describe('buttAdvice', () => {
     };
     const tip = only(buttAdvice(placeOf({ structures: [shed, small, southern] })));
     expect(tip).toMatchObject({ kind: 'move', buttId: 'small' });
+  });
+
+  it('says what any roof brings, as in its tip, and nothing for no roof', () => {
+    const usual = usualWeather(undefined);
+    const { yearL, stormL } = only(buttAdvice(placeOf()));
+    expect(roofSheds(4.32, usual)).toEqual({ yearL, stormL });
+    expect(roofSheds(0, usual)).toEqual({ yearL: 0, stormL: 0 });
   });
 
   it('has the figures without a place while there are no beds', () => {

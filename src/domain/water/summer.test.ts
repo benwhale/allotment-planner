@@ -7,7 +7,15 @@ import starter from '../../../docs/starter-plot.json';
 import { addDays } from '../dates';
 import type { Area, Bed, ISODate, Planting, Plot, Tree, WateringEvent } from '../types';
 import { type AdvisedBedWater, computePlotWater, plotInfluences, resolveWatering } from '.';
-import { cropOf, makeBed, makePlanting, meta, pouring, recordedSummer } from './fixtures/build';
+import {
+  cropOf,
+  makeBed,
+  makePlanting,
+  meta,
+  pouring,
+  recordedSummer,
+  timelineOf,
+} from './fixtures/build';
 
 const plot: Plot = {
   ...meta(),
@@ -42,18 +50,8 @@ const plantings = [
 const shown = beds.map((b) => b.id).filter((id) => id !== 'Bed 3' && id !== 'Bed 7');
 
 function waterOn(today: ISODate, waterings: WateringEvent[] = []) {
-  const all = computePlotWater({
-    plot,
-    beds,
-    influences,
-    plantings,
-    cropOf,
-    waterings,
-    weather: recordedSummer(today),
-    today,
-  });
-  if (!all) throw new Error('no weather');
-  return all;
+  const timeline = timelineOf({ weather: recordedSummer(today), today });
+  return computePlotWater(timeline, { plot, beds, influences, plantings, cropOf, waterings });
 }
 
 const word = { wet: 'wet', fine: 'fine', soon: 'SOON', today: 'TODAY' };

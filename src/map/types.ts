@@ -106,12 +106,23 @@ export interface BedLook {
   spoken?: readonly string[];
 }
 
+/** What a structure has to show on one date that its record does not say. */
+export interface StructureLook {
+  /**
+   * Litres in a water butt, drawn as the ring round its lid. Its record only has the level that the
+   * user last saw. Null when nobody knows, such as months from now: then it has no ring.
+   */
+  levelL?: number | null;
+  /** Words a screen reader adds after its name, such as "half full". */
+  spoken?: readonly string[];
+}
+
 /**
  * Tells the map what is growing and how the beds are. The map cannot read the database, so features
  * supply this: export these as `mapSources` from a feature. All of them are always on.
  *
- * The map joins the results in `order`: `plants` are added together, `beds` are merged field by
- * field with later sources winning, and `spoken` words are added together.
+ * The map joins the results in `order`: `plants` are added together, `beds` and `structures` are
+ * merged field by field with later sources winning, and `spoken` words are added together.
  */
 export interface MapSource {
   id: string;
@@ -123,7 +134,11 @@ export interface MapSource {
   useLooks(
     layout: MapLayout,
     date: ISODate,
-  ): { plants?: readonly PlantLook[]; beds?: Readonly<Record<string, BedLook>> };
+  ): {
+    plants?: readonly PlantLook[];
+    beds?: Readonly<Record<string, BedLook>>;
+    structures?: Readonly<Record<string, StructureLook>>;
+  };
 }
 
 /**
@@ -269,6 +284,7 @@ export interface Scene {
   layout: MapLayout;
   plants: readonly PlantLook[];
   bedLooks: Readonly<Record<string, BedLook>>;
+  structureLooks: Readonly<Record<string, StructureLook>>;
   /** The date drawn, which the season scrubber can move away from today. */
   date: ISODate;
   /** In drawing order. */
@@ -379,7 +395,10 @@ export interface MapLayer {
    * `paintBed` makes one that gives a bed's soil another colour, and `bed:<id>:label` is its plate.
    */
   useNodes(scene: Scene): readonly SceneNode[];
-  /** Explains every mark in the layer. Always on screen while a 'choice' layer is on. */
+  /**
+   * Explains every mark in the layer. Always on screen while a 'choice' layer is on, and it takes its
+   * height from the plot, so it is a line or two.
+   */
   Legend?: ComponentType;
   /**
    * What a 'choice' layer leaves of the crops, so that nothing tints the colours it gives the beds:
@@ -423,6 +442,7 @@ export interface MapTap {
 
 export interface MapToolContext extends MapActions {
   getState(): MapState;
+  /** With what the layers add to it. */
   scene: Scene;
   /** Pixels per centimetre on screen at this moment. */
   zoom(): number;

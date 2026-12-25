@@ -159,6 +159,7 @@ test('the controls stay on the map when the sheet leaves little of it', async ({
   await page.goto('./#/plot');
   await showLayer(page, 'Example'); // brings its key, which takes some of the height
   await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
   await expect(sheet(page)).toHaveCount(1); // the choices have gone
   await sheetAtRest(page);
   const map = await boxOf(page.getByRole('group', { name: /^Map of/ }));

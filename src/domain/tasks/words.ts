@@ -9,8 +9,8 @@ import {
   plural,
 } from '../reasons';
 import { cropNoun, lastPickedOf } from '../schedule';
-import type { ISODate, Plot, Task, WateringEvent } from '../types';
-import { aboutLitres, cansFor, wateringWords } from '../water';
+import type { ISODate, Plot, Structure, Task, WateringEvent } from '../types';
+import { aboutLitres, cansFor, fromButt, wateringWords } from '../water';
 import type { Agenda, Job } from './agenda';
 import { ANY_TIME_DAYS } from './custom';
 import type { FrostWatch, PlantAtRisk } from './frost-watch';
@@ -161,11 +161,13 @@ export function pourFigure(
 export function pouredWords(
   events: readonly Pick<WateringEvent, 'kind' | 'litres' | 'method'>[],
   defaults: Plot['defaults'],
+  /** The butt that it came from. */
+  butt?: Pick<Structure, 'name'>,
 ): string {
   const [first, ...others] = events;
-  if (first && others.length === 0) return wateringWords(first, defaults);
+  if (first && others.length === 0) return wateringWords(first, defaults, butt);
   const litres = events.reduce((sum, event) => sum + event.litres, 0);
-  return `${upperFirst(aboutLitres(litres))} in all`;
+  return `${upperFirst(aboutLitres(litres))} in all${fromButt(butt)}`;
 }
 
 const areMany = (n: number, one: string, does: string, do_: string) =>

@@ -37,6 +37,7 @@ import {
   TodayIcon,
   WaterIcon,
 } from '../../ui/icons';
+import { LevelChart } from '../../ui/LevelChart';
 import { MonthField } from '../../ui/MonthField';
 import { Notice } from '../../ui/Notice';
 import { Section } from '../../ui/Section';
@@ -46,9 +47,10 @@ import { Stamp } from '../../ui/Stamp';
 import { TickBox } from '../../ui/TickBox';
 import { Tile, TileRow } from '../../ui/Tile';
 import { showToast } from '../../ui/Toast';
-import { StateBadge } from '../../ui/Water';
+import { ButtGauge, StateBadge } from '../../ui/Water';
 import { WaterAmount } from '../../ui/WaterAmount';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
+import { WaterSource } from '../../ui/WaterSource';
 import { WeatherIcon } from '../../ui/WeatherIcon';
 import { type YearBar, YearChart } from '../../ui/YearChart';
 import { examplesOn, setExamplesOn } from '../registry';
@@ -113,6 +115,34 @@ const ON_TILES = [
   'purple-sprouting-broccoli',
   'winter-squash',
 ];
+
+/** A butt by a shed over the same fortnight: what is in it, and what was taken out. */
+const levels = [
+  [120, 0],
+  [120, 0],
+  [90, 30],
+  [90, 0],
+  [118, 0],
+  [160, 0],
+  [100, 60],
+  [100, 0],
+  [94, 6],
+  [88, 6],
+  [170, 6],
+  [164, 6],
+  [158, 6],
+  [152, 6],
+].map(([levelL = 0, drawnL = 0], i) => ({
+  date: `2026-06-${String(8 + i).padStart(2, '0')}`,
+  when: i < 7 ? ('past' as const) : i === 7 ? ('today' as const) : ('forecast' as const),
+  levelL,
+  drawnL,
+}));
+
+const butts = new Map([
+  ['shed', { name: 'Water butt', levelL: 137, capacityL: 200 }],
+  ['greenhouse', { name: 'Old butt', levelL: 4, capacityL: 100 }],
+]);
 
 /** The last frost of thirty made-up springs. */
 const lastFrosts = [
@@ -199,6 +229,8 @@ function Specimens() {
   const [crop, setCrop] = useState('beans');
   const [tile, setTile] = useState('leek');
   const [span, setSpan] = useState('week');
+  const [look, setLook] = useState('');
+  const [source, setSource] = useState<string | undefined>('shed');
   const [litres, setLitres] = useState(10);
   const [rows, setRows] = useState(1);
   const [on, setOn] = useState(true);
@@ -327,10 +359,37 @@ function Specimens() {
           <StateBadge level="fine" />
           <StateBadge level="soon" />
           <StateBadge level="today" detail="about 18 litres" />
+          <StateBadge level="today" canWait detail="can wait for rain" />
         </div>
       </Specimen>
       <Specimen name="Water chart">
         <WaterChart days={fortnight} label="A bed’s water over a fortnight" />
+      </Specimen>
+      <Specimen name="Butt gauge, and a strip with a mark over each word">
+        <Stamp
+          tone="water"
+          mark={<ButtGauge fill={0.7} className="size-4" />}
+          detail="about 140 of 200 litres"
+        >
+          Three quarters full
+        </Stamp>
+        <SegmentedControl
+          label="How full does it look?"
+          showLabel
+          value={look}
+          onChange={setLook}
+          options={[
+            { value: '0', label: 'Empty', mark: <ButtGauge fill={0} /> },
+            { value: '0.5', label: '½', mark: <ButtGauge fill={0.5} /> },
+            { value: '1', label: 'Full', mark: <ButtGauge fill={1} /> },
+          ]}
+        />
+      </Specimen>
+      <Specimen name="Level chart">
+        <LevelChart days={levels} capacityL={200} label="How much is in a butt over a fortnight" />
+      </Specimen>
+      <Specimen name="Water source">
+        <WaterSource butts={butts} value={source} onChange={setSource} />
       </Specimen>
       <Specimen name="Balance bars">
         <BalanceBars

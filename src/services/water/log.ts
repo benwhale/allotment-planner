@@ -16,7 +16,7 @@ export function logWatering(
   }: {
     date: ISODate;
     defaults: Plot['defaults'];
-    /** The butt it came from, when the user said. */
+    /** The butt it came from. Without one it came from the tap. */
     sourceButtId?: string | undefined;
     on?: { repo: Repo };
   },
@@ -49,7 +49,7 @@ export function changeWatering(
     const before = new Map<ISODate, PlotWater['beds']>();
     if (isMeasured) {
       for (const on of new Set(round.map(({ event }) => event.date))) {
-        before.set(on, await readPlotWater({ on, without }));
+        before.set(on, (await readPlotWater({ on, without })).beds);
       }
     }
     const events: WateringEvent[] = [];
@@ -57,6 +57,21 @@ export function changeWatering(
       const size = before.get(event.date)?.get(bed.id) ?? usualSoak(bed, defaults);
       const poured = resolveWatering(choice, size, defaults);
       events.push(await tx.update('wateringEvents', event.id, poured));
+    }
+    return events;
+  });
+}
+
+/** Says where a watering came from, or each one of a round, as a single step to undo. */
+export function changeSource(
+  round: readonly WateringEvent[],
+  /** Without one it came from the tap. */
+  sourceButtId: string | undefined,
+): Promise<TransactionResult<WateringEvent[]>> {
+  return repo.transaction('Watering', async (tx) => {
+    const events: WateringEvent[] = [];
+    for (const { id } of round) {
+      events.push(await tx.update('wateringEvents', id, { sourceButtId }));
     }
     return events;
   });
