@@ -4,7 +4,7 @@ import { noteFor } from '@/domain/sharing';
 import type { Crop, ISODate } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SwitchRow } from '@/ui/Fields';
-import { adviceFor } from '../model/advice';
+import { adviceFor, upsetAdvice } from '../model/advice';
 import { nameOf } from '../model/grown';
 import type { Follower, GuestOption } from '../model/guests';
 import type { Sharers } from '../model/mix';
@@ -30,7 +30,7 @@ import type { Sharing } from './use-sharing';
  * then. That settles its dates and its number, so the form asks for it before those.
  */
 export function SharingSwitch({
-  sharing: { sharers, offer },
+  sharing: { sharers, offer, doubts },
   proposal,
   today,
   onShare,
@@ -46,7 +46,7 @@ export function SharingSwitch({
   return (
     <SwitchRow
       label={capital(words)}
-      detail={offer ? offerWords(offer, today) : sharedWords(proposal)}
+      detail={offer ? offerWords(offer, today, doubts) : sharedWords(proposal)}
       checked={!offer}
       disabled={offer?.sowings[0]?.fit.tight}
       onChange={(isOn) => onShare(isOn ? sharers : {})}
@@ -59,10 +59,13 @@ export function SharingSwitch({
  * planned with it in one go. Nothing at all for one that goes in among others itself.
  */
 export function AmongPart({
-  sharing: { sharers, offer, partners, picked, setPicked, options, along, takenIn, staying },
+  sharing,
   proposal: { crop },
-  ...site
-}: Site & { sharing: Sharing; proposal: Proposal }) {
+  bed,
+}: Pick<Site, 'bed'> & { sharing: Sharing; proposal: Proposal }) {
+  const { sharers, offer, partners, picked, setPicked, options } = sharing;
+  const { along, takenIn, staying, place, records } = sharing;
+  const site = { bed, place, records };
   // What it could go in among is settled first.
   const canPick = partners.length > 0 && !(offer && sharers.among);
   if (along.length + takenIn.length + staying.length === 0 && !canPick) return null;
@@ -181,9 +184,10 @@ function GuestRow({
   onPick,
 }: Site & { option: GuestOption; onPick: (isPicked: boolean) => void }) {
   const { crop, item, isPicked, proposal } = option;
-  const warnings = isPicked
-    ? adviceFor(proposal, bed, place, records).filter(({ level }) => level !== 'tip')
+  const advice = isPicked
+    ? [...adviceFor(proposal, bed, place, records), ...upsetAdvice(proposal)]
     : [];
+  const warnings = advice.filter(({ level }) => level !== 'tip');
   return (
     <li className="py-1">
       <SwitchRow

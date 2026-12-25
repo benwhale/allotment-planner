@@ -386,9 +386,8 @@ describe('a bed of a crop that it does well with', () => {
   });
 
   it('is one for the main crop too, with what is planned to be there', () => {
-    const [squash, beans] = ['winter-squash', 'climbing-french-bean'].map((id) =>
-      planting(id, 'bed-1', 2027),
-    ) as [Planting, Planting];
+    const squash = planting('winter-squash', 'bed-1', 2027);
+    const beans = planting('climbing-french-bean', 'bed-1', 2027, { plantCount: 12 });
     const words = (...there: Planting[]) => {
       const [choice] = choices('sweetcorn', records([corned], there));
       return [choice?.suits, choice?.room, choice?.roomWords, ...(choice?.goodWords ?? [])];
@@ -402,8 +401,9 @@ describe('a bed of a crop that it does well with', () => {
     expect(words(squash, beans)[2]).toBe(
       'With the winter squashes and the climbing French beans, on the same ground.',
     );
-    // Leeks are in its way, whatever grows beside them.
+    // Leeks are in its way, whatever grows beside them. So are beans that would have to be fewer.
     expect(words(squash, planting('leek', 'bed-1', 2027))[1]).toBe('full');
+    expect(words(planting('climbing-french-bean', 'bed-1', 2027))[1]).toBe('full');
   });
 
   it('says how many plants of a plan there is room for', () => {

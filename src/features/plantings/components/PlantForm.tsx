@@ -5,7 +5,7 @@ import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { plural } from '@/ui/format';
 import { SaveBar } from '@/ui/SaveBar';
-import { adviceFor, type Records, recordsWithout } from '../model/advice';
+import { adviceFor, bySeriousness, type Records, upsetAdvice } from '../model/advice';
 import type { Grown } from '../model/grown';
 import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
@@ -99,14 +99,16 @@ export function PlantForm({
   const { guests, companions, along, takenIn } = sharing;
 
   const problem = whenProblem(proposal.wish, today);
-  const others = useMemo(() => {
-    const gone = along.map(({ grown }) => grown);
-    return recordsWithout(records, [...(plan?.plantings ?? []), ...gone]);
-  }, [records, plan, along]);
   const advice = useMemo(
     // There is no point in advice on a day that has to change.
-    () => (problem ? [] : adviceFor(proposal, bed, place, others)),
-    [problem, proposal, bed, place, others],
+    () =>
+      problem
+        ? []
+        : bySeriousness([
+            ...adviceFor(proposal, bed, place, sharing.records),
+            ...upsetAdvice(proposal),
+          ]),
+    [problem, proposal, bed, place, sharing.records],
   );
 
   const showOnMap = usePreview((s) => s.show);
@@ -213,7 +215,7 @@ export function PlantForm({
 
       <AmountPart proposal={proposal} onChange={change} />
 
-      <AmongPart sharing={sharing} proposal={proposal} {...{ bed, place }} records={others} />
+      <AmongPart sharing={sharing} proposal={proposal} bed={bed} />
 
       {guests.length === 0 && (
         <RepeatPart

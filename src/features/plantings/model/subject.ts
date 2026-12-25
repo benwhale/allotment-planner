@@ -1,7 +1,7 @@
 /** What goes into a bed: a crop, one from the grow list, or a plan that is changed or moved. */
 import { nextSeason } from '@/domain/grow-list';
 import { settle } from '@/domain/grow-list/company';
-import { type Wanted, wantedBy, wantedFor } from '@/domain/grow-list/wanted';
+import { NEW, type Wanted, wantedBy, wantedFor } from '@/domain/grow-list/wanted';
 import { isThereAmong } from '@/domain/sharing';
 import type { Bed, Crop, CropMethod, GrowItem } from '@/domain/types';
 import type { Grown } from './grown';
@@ -126,7 +126,7 @@ export function proposalFor(
 function takenBy(proposal: Proposal, around: readonly Grown[], place: Place): Grown[] {
   const { bed } = place;
   const bedId = around[0]?.row.bedId ?? null;
-  const main = asPlanting(proposal, place, { id: 'main', plotId: '', bedId });
+  const main = asPlanting(proposal, place, { id: NEW, plotId: '', bedId });
   const move = { to: bed, from: bed, all: around };
   return main ? settle(main, around, move).map(({ guest }) => guest) : [];
 }

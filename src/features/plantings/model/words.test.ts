@@ -37,6 +37,7 @@ import {
   cropsWords,
   dayWords,
   doneWords,
+  doubtWords,
   fitWords,
   groundOfItsOwnWords,
   guestsDoneWords,
@@ -46,7 +47,9 @@ import {
   nounsOf,
   offerWords,
   peekWords,
+  placesWords,
   proposalWords,
+  putOff,
   sharedWords,
   sharersWords,
   statusWords,
@@ -379,6 +382,11 @@ describe('crops on the same ground', () => {
     expect(offerWords(offer, today)).toMatch(
       /^21 plants\. Sow .+\. The climbing French beans and winter squashes grow among them\.$/,
     );
+    // What speaks against it is why nobody has ticked it for the user.
+    const doubts = [doubtWords(squash, 'Too soon for the sweetcorn'), 'Room for 9 of the 21.'];
+    expect(offerWords(offer, today, doubts)).toMatch(
+      /among them\. Winter squashes: too soon for the sweetcorn\. Room for 9 of the 21\.$/,
+    );
     expect(sharedWords(offer)).toBe('They grow among the sweetcorn from then on.');
     const plants = '21 sweetcorn plants';
     expect(doneWords(offer, bed)).toBe(`${plants} planned in Bed 5, with the ${others}`);
@@ -402,13 +410,33 @@ describe('crops on the same ground', () => {
 
   it('go along with a plan, or get ground of their own', () => {
     const fit = fitOf(squash, aBed, all);
-    expect(alongWords({ grown: squash, fit }, today)).toBe('2 plants. Sow indoors 18 May.');
+    const [along, asBefore] = [
+      { grown: squash, fit },
+      { before: squash, cutFrom: undefined },
+    ];
+    expect(alongWords({ ...along, ...asBefore }, today)).toBe('2 plants. Sow indoors 18 May.');
     const clover = aGrown(today, phacelia, { layout: 'broadcast' });
     const scattered = fitPlants(mixGround, phacelia.spacing, 'broadcast');
-    expect(alongWords({ grown: clover, fit: scattered }, today)).not.toMatch(/\d plant/);
+    const sown = { ...asBefore, grown: clover, before: clover, fit: scattered };
+    expect(alongWords(sown, today)).not.toMatch(/\d plant/);
     expect(groundOfItsOwnWords(corn)).toBe(
       'They were to grow among the sweetcorn. Here they have ground of their own.',
     );
+  });
+
+  it('are told with what they lose when a main crop takes them in', () => {
+    const fit = fitOf(squash, aBed, all);
+    const early = onMixGround(today, 'winter-squash', {
+      ...squash.row,
+      plan: { ...squash.row.plan, sowIndoors: day('2027-05-04'), plantOut: day('2027-06-01') },
+    });
+    const later = { grown: squash, fit, before: early };
+    expect(alongWords({ ...later, cutFrom: 5 }, today)).toBe(
+      '2 of the 5 plants. Sow indoors 18 May. It was planned for 4 May.',
+    );
+    expect(putOff(later)?.was.due).toEqual(day('2027-05-04'));
+    expect(putOff({ grown: squash, before: squash })).toBeUndefined();
+    expect(placesWords(21, 30)).toBe('Room for 21 of the 30');
   });
 
   it('are named once each, and counted when there are many', () => {

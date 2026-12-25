@@ -11,12 +11,13 @@ import {
   companionsOf,
   following,
   guestOptions,
+  mixFrom,
   pickedOf,
   sharersFor,
   usualSharers,
 } from './guests';
 import { type Among, asPlanting } from './mix';
-import { type Listed, proposalFor, type Subject } from './subject';
+import { knownFor, type Listed, proposalFor, type Subject } from './subject';
 import { aBed, aGrown, day, growing } from './test-grown';
 import type { Own } from './when';
 import { fitWords, proposalWords } from './words';
@@ -106,6 +107,46 @@ describe('what could grow among a crop', () => {
         .sowings[0]?.fit;
     expect(pumpkins()).toMatchObject({ count: 3, tight: false });
     expect(pumpkins('winter-squash')).toMatchObject({ count: 1, tight: true });
+  });
+
+  it('goes by what a new main crop takes in as if that had been picked', () => {
+    const [, , squash] = sisters();
+    const bed = { ...aBed, plotId: 'plot' };
+    const mixWith = (...around: Grown[]) => {
+      const offer = propose('sweetcorn', { around });
+      return mixFrom(offer, following([], offer, bed, undefined, around, place), bed, place);
+    };
+    const pumpkins = (among = mixWith()) =>
+      among &&
+      optionsFor(among).find((option) => option.crop.id === 'pumpkin')?.proposal.sowings[0];
+    expect(pumpkins()?.fit).toMatchObject({ count: 3, tight: false });
+    // Those are its own already.
+    const stored = { ...squash, row: { ...squash.row, id: 'squash', hostId: undefined } };
+    const mix = mixWith(on(today, stored));
+    expect(mix?.map(({ row }) => [row.id, row.hostId])).toEqual([
+      ['new', undefined],
+      ['squash', 'new'],
+    ]);
+    expect(pumpkins(mix)?.fit).toMatchObject({ count: 1, tight: true });
+  });
+
+  it('says what it does to those that are there, and those that are picked say it themselves', () => {
+    const [corn, , squash] = sisters();
+    const [lettuces] = optionsFor([corn], 'lettuce-loose-leaf')
+      .filter(({ isPicked }) => isPicked)
+      .map(({ proposal }) => saved(proposal)) as [Grown];
+    const upsetIn = (among: Among, ...picked: string[]) =>
+      optionsFor(among, ...picked)
+        .filter((option) => option.crop.id === 'winter-squash')
+        .flatMap(({ proposal: { upset = [] } }) => upset.map(({ one }) => one.crop.id));
+    expect(upsetIn([corn, lettuces])).toEqual(['lettuce-loose-leaf']);
+    expect(upsetIn([corn, lettuces], 'winter-squash')).toEqual(['lettuce-loose-leaf']);
+    expect(upsetIn([corn], 'winter-squash', 'lettuce-loose-leaf')).toEqual([]);
+    const [option] = optionsFor([corn], 'winter-squash', 'lettuce-loose-leaf').filter(
+      ({ crop }) => crop.id === 'lettuce-loose-leaf',
+    );
+    const facts = option?.proposal.company?.reasons.map(({ fact, cropId }) => [fact, cropId]);
+    expect(facts).toContainEqual(['crowded', squash.crop.id]);
   });
 
   it('comes to the same once it is saved, in whichever order it was ticked', () => {
@@ -333,6 +374,40 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
     expect(among('climbing-french-bean', [sweetcorn], { item })).toBeUndefined();
     // And there is no room for pumpkins where squash sprawls.
     expect(among('pumpkin', sisters())).toBeUndefined();
+  });
+});
+
+describe('a plan that others have taken in', () => {
+  // Squash has all of the bed, and the sweetcorn came to part of it.
+  const squash = saved(propose('winter-squash'), { id: 'squash' });
+  const corn = saved(propose('sweetcorn', { amount: { share: 0.5 } }), { id: 'corn' });
+  const taken = aGrown(
+    today,
+    squash.crop,
+    { ...squash.row, hostId: 'corn' },
+    { catalogue: builtInCatalogue },
+  );
+  const form = (bed: Pick<Bed, 'id' | 'shape'>, own: Own = {}) => {
+    const plan = { plantings: [taken], bed: { ...aBed, name: 'Bed 1' } };
+    const subject: Subject = { crop: squash.crop, plan, sharers: { among: [corn] } };
+    const known = knownFor(subject, bed, { ...place, bed }).own;
+    return proposalFor(squash, { ...known, ...own }, { ...place, bed });
+  };
+
+  it('keeps its own ground when its form is opened, whatever number it is to have', () => {
+    expect(corn.row.region).toBeDefined();
+    expect(squash.row.region).toBeUndefined();
+    const [as, fewer] = [form(aBed), form(aBed, { amount: { plants: 1 } })];
+    expect(as.sowings).toMatchObject([{ fit: { count: squash.row.plantCount } }]);
+    expect(as.sowings[0]?.region).toBeUndefined();
+    expect(as.sowings[0]?.fit.capacity).toBeGreaterThanOrEqual(squash.row.plantCount as number);
+    expect(fewer.sowings).toMatchObject([{ fit: { count: 1 } }]);
+    expect(fewer.sowings[0]?.region).toBeUndefined();
+  });
+
+  it('has the ground of the main crop in another bed', () => {
+    const [sowing] = form({ ...aBed, id: 'bed-5' }).sowings;
+    expect(sowing?.region).toEqual(corn.row.region);
   });
 });
 

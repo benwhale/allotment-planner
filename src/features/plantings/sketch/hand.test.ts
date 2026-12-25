@@ -5,6 +5,7 @@ import { addDays } from '@/domain/dates';
 import { localBedShape } from '@/domain/geometry';
 import { isTooLate } from '@/domain/grow-list';
 import type { BedChoice, PlotRecords } from '@/domain/grow-list/beds';
+import { setOut } from '@/domain/grow-list/plots';
 import {
   firstStage,
   frostUnderCover,
@@ -13,10 +14,13 @@ import {
   usualMethod,
 } from '@/domain/schedule';
 import { garlic, kale, leek, lettuce } from '@/domain/schedule/test-crops';
+import { hostIdOf, isOverfull } from '@/domain/sharing';
+import { startedFrom } from '@/domain/sharing/test-bed';
 import { fitPlants, isForBeds, usualLayout } from '@/domain/spacing';
 import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { type Grown, grownFrom } from '../model/grown';
 import { aBed, aGrown, aRow, growing } from '../model/test-grown';
+import { createFlags } from './flags';
 import {
   bedsForHand,
   type Hand,
@@ -168,26 +172,41 @@ function inHand(crop: Crop, now: Sketched, over: Partial<GrowItem> = {}): Hand {
 const choiceOf = (hand: Hand, now: Sketched, id = bed.id) =>
   bedsForHand(hand, recordsOf(now), now.growing).find((c) => c.bed.id === id) as BedChoice;
 
-/** The same plot once what was in hand is stored. */
-function put({ proposal: { crop, wish, sowings } }: Landing, now: Sketched, day: string): Sketched {
-  const rows = sowings.map(({ plan, pinned, region, seasonYear, fit }, i) =>
-    aGrown(
-      day,
-      crop,
-      {
-        id: `${now.all.length + i}`,
-        methodId: wish.method.id,
-        layout: wish.layout,
-        plan,
-        pinned,
-        region,
-        seasonYear,
-        plantCount: fit.count,
-      },
-      { catalogue: builtInCatalogue },
-    ),
+/** The same plot once what was in hand is stored, with what that takes in. */
+function put(
+  { proposal: { crop, wish, sowings }, followers }: Landing,
+  now: Sketched,
+  day: string,
+): Sketched {
+  const on = (one: Crop, over: Partial<Grown['row']>) =>
+    aGrown(day, one, over, { catalogue: builtInCatalogue });
+  const idOf = (n: number) => `${now.all.length + n}`;
+  const rows = sowings.map(({ plan, pinned, region, seasonYear, fit }, n) =>
+    on(crop, {
+      id: idOf(n),
+      methodId: wish.method.id,
+      layout: wish.layout,
+      ...(wish.among && { hostId: hostIdOf(wish.among) }),
+      plan,
+      pinned,
+      region,
+      seasonYear,
+      ...setOut(fit),
+    }),
   );
-  return { ...now, all: [...now.all, ...rows] };
+  const there = now.all.map((one) => {
+    const taken = followers.find(({ before }) => before.row.id === one.row.id);
+    return taken ? on(one.crop, { ...one.row, ...taken.fields, hostId: idOf(0) }) : one;
+  });
+  return { ...now, all: [...there, ...rows] };
+}
+
+/** What the tiles warn of, by the plan that they stand for. */
+function flagged(now: Sketched): Record<string, string> {
+  const { plantings, amendments, problemLogs, crop: crops, ...around } = recordsOf(now);
+  const advice = { plantings, amendments, problemLogs, crops, around };
+  const growing = { ...now.growing, catalogue: builtInCatalogue };
+  return createFlags()({ ...now, growing, advice });
 }
 
 /**
@@ -249,9 +268,13 @@ function promised({ room }: Pick<BedChoice, 'room'>): string {
   if (room === 'little') return 'little room';
   return room === 'later' || room === 'shared' ? room : 'room';
 }
-function found({ proposal: { space, follows, wish }, fewer }: Landing): string {
+function found({ proposal, fewer, followers }: Landing): string {
+  const { space, follows, wish, upset = [] } = proposal;
   if (space === 'none') return 'no room';
   if (space !== 'enough' || fewer) return 'little room';
+  // Whoever shares the ground does so at nobody's cost.
+  const isAnyShort = followers.some(({ cutFrom, fit }) => cutFrom || isOverfull(fit));
+  if (isAnyShort || upset.length > 0) return 'less for the others';
   if (wish.among || wish.around) return 'shared';
   return follows ? 'later' : 'room';
 }
@@ -383,8 +406,8 @@ describe('a crop does what the sign on the bed says', () => {
   ) as [string, string][];
 
   it.each([
-    ['2027-01-05', 40],
-    ['2027-05-25', 25],
+    ['2027-01-05', 38],
+    ['2027-05-25', 23],
   ])(
     'also for a crop that comes to one that it does well with, on %s',
     (day, least) => {
@@ -402,8 +425,14 @@ describe('a crop does what the sign on the bed says', () => {
         const name = `${next} to ${there}`;
         const hand = inHand(known(next), now);
         const landing = landIn(hand.subject, bed, null, now, 2027);
-        const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
+        const choice = choiceOf(hand, now);
+        const [sign, truth] = [promised(choice), found(landing)];
         if (sign !== truth) differ.push(`${name}: ${sign}, but ${truth}`);
+        // Where it does well, its tile has nothing to warn of once it is there.
+        const flags = choice.suits === 'good' ? flagged(put(landing, now, day)) : {};
+        const isNew = (id: string) => !(id in flagged(now));
+        if (Object.keys(flags).some(isNew))
+          differ.push(`${name}: good, but ${Object.values(flags)}`);
         if (truth === 'shared') shared++;
         // The same crop as a plan that comes from the other bed.
         const { all: [planned] = [] } = full.get(next) as Sketched;
@@ -414,6 +443,52 @@ describe('a crop does what the sign on the bed says', () => {
       }
       expect(differ).toEqual([]);
       expect(shared).toBeGreaterThanOrEqual(least);
+    },
+    LONG_MS,
+  );
+
+  it(
+    'also when a third crop is there with them, or is to have that ground next',
+    () => {
+      const day = '2027-01-05';
+      const empty = sketched({ growing: library(day), beds: [bed] });
+      const truths: string[] = [];
+      const differ: string[] = [];
+      const comeTo = (now: Sketched, id: string, over: Partial<GrowItem> = {}) => {
+        const hand = inHand(known(id), now, over);
+        const landing = landIn(hand.subject, bed, null, now, 2027);
+        return { landing, sign: promised(choiceOf(hand, now)), truth: found(landing) };
+      };
+      const check = (now: Sketched, id: string) => {
+        const { sign, truth } = comeTo(now, id);
+        truths.push(truth);
+        const names = now.all.map(({ crop }) => crop.id).join(' and ');
+        if (sign !== truth) differ.push(`${id} to ${names}: ${sign}, but ${truth}`);
+      };
+      for (const [there, next] of PAIRS) {
+        const { landing } = comeTo(empty, there, { amount: 'lots' });
+        const now = put(landing, empty, day);
+        const until = now.all[0]?.ground?.until;
+        if (!until) throw new Error(`${there} is not in the bed`);
+        const from = addDays(until, 3);
+        const salad = startedFrom('lambs-lettuce', 'direct-sow', { from, to: addDays(from, 7) });
+        const after = aGrown(
+          day,
+          known('lambs-lettuce'),
+          { id: 'after', ...salad },
+          { catalogue: builtInCatalogue },
+        );
+        check({ ...now, all: [...now.all, after] }, next);
+        // Every other crop that does well with the same one.
+        const second = comeTo(now, next);
+        if (second.truth !== 'shared') continue;
+        const both = put(second.landing, now, day);
+        for (const [host, third] of PAIRS) {
+          if (host === there && third !== next) check(both, third);
+        }
+      }
+      expect(differ).toEqual([]);
+      expect(truths.filter((truth) => truth === 'shared').length).toBeGreaterThan(20);
     },
     LONG_MS,
   );

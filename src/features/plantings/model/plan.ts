@@ -13,18 +13,22 @@ import {
 import type { Bed, GrowItem, Pin } from '@/domain/types';
 import {
   type Advice,
+  about,
   adviceFor,
   aloneAdvice,
   bySeriousness,
   companyAdvice,
+  groundAdvice,
   type Records,
+  recordsWithout,
+  upsetsOf,
 } from './advice';
 import { type Growing, type Grown, grownIn, phaseOf, placeIn, seriesOf } from './grown';
 import { type Follower, goingWith } from './guests';
 import { type Among, besides, isPlan } from './mix';
-import type { Place } from './propose';
+import type { Place, Proposal } from './propose';
 import { knownFor, proposalFor, varietyIn } from './subject';
-import { cropLabel } from './words';
+import { doubtWords, placesWords } from './words';
 
 /** Its repeat sowings, itself included, that nobody has started on. They are planned together. */
 export function plannedWith(planting: Grown, all: readonly Grown[]): Grown[] {
@@ -93,14 +97,7 @@ export function adviceOn(
     records,
   });
   const guests = followersOf(plan, all).flatMap((guest) =>
-    guestAdvice(guest, amongFor([guest], bed, all), siteOf([guest])).map(
-      ({ id, level, title, detail }) => ({
-        id: `${guest.row.id} ${id}`,
-        level,
-        title: cropLabel(guest.crop),
-        detail: `${title}. ${detail}`,
-      }),
-    ),
+    about(guest, guestAdvice(guest, amongFor([guest], bed, all), siteOf([guest]))),
   );
   const own = formAdvice(plan, amongFor(plan, bed, all), siteOf(plan));
   return bySeriousness([...own, ...guests]);
@@ -116,6 +113,37 @@ export interface Site {
 /** What to look out for with a crop that goes along with a plan, once it is where that goes. */
 export const adviceAlong = ({ grown, among }: Follower, site: Site): Advice[] =>
   guestAdvice(grown, among, site);
+
+/** What is on record without a plan and those that go with it, as none of them is in its own way. */
+export const recordsBeside = (
+  plan: readonly Grown[],
+  followers: readonly Pick<Follower, 'isTakenIn' | 'before'>[],
+  records: Records,
+): Records =>
+  recordsWithout(records, [
+    ...plan,
+    ...followers.flatMap(({ isTakenIn, before }) => (isTakenIn && !isPlan(before) ? [] : before)),
+  ]);
+
+/**
+ * What speaks against sharing its ground, for a crop that has its own so far: the most serious thing
+ * for itself, and for each of those that are there or go along.
+ */
+export function doubtsOn(offer: Proposal, followers: readonly Follower[], site: Site): string[] {
+  const [own] = groundAdvice(offer, site.place).filter(({ level }) => level !== 'tip');
+  const others = [
+    ...upsetsOf(offer).map(({ one, advice: [first] }) => ({ one, title: first?.title })),
+    ...followers.map((follower) => {
+      const { grown: one, fit, cutFrom } = follower;
+      const [first] = adviceAlong(follower, site);
+      return { one, title: cutFrom ? placesWords(fit.count, cutFrom) : first?.title };
+    }),
+  ];
+  return [
+    ...(own ? [`${own.title}. ${own.detail}`] : []),
+    ...others.flatMap(({ one, title }) => (title ? doubtWords(one, title) : [])),
+  ];
+}
 
 /** For one that has been started, all that is left to settle is how it does among the others. */
 function guestAdvice(guest: Grown, among: Among | undefined, site: Site): Advice[] {

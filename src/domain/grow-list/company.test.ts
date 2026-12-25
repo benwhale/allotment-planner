@@ -54,7 +54,8 @@ describe('a crop that is new to a bed', () => {
 
   it('takes in those that do well among it', () => {
     expect(withWhom(wanted('sweetcorn'), [squash])).toEqual({ around: ['winter-squash'] });
-    expect(withWhom(wanted('sweetcorn'), [squash, beans])).toEqual({
+    const few = later(beans, today, { plantCount: 12 });
+    expect(withWhom(wanted('sweetcorn'), [squash, few])).toEqual({
       around: ['winter-squash', 'climbing-french-bean'],
     });
     const there = sharersOf(wanted('sweetcorn'), [squash])?.there;
@@ -92,6 +93,75 @@ describe('a crop that is new to a bed', () => {
     expect(sharersOf(onDay('2027-05-25'), [corn])).toBeUndefined();
     // And a year later the sweetcorn has gone.
     expect(sharersOf(wanted('climbing-french-bean', { seasonYear: 2028 }), [corn])).toBeUndefined();
+  });
+
+  it('is on its own when that would cost those that are there', () => {
+    const corned = (...there: Standing[]) => sharersOf(wanted('sweetcorn'), there);
+    // As many beans as the bed has room for are more than there are sweetcorn plants to climb.
+    expect(corned(beans)).toBeUndefined();
+    const sowing = (n: number, from: string, to: string) =>
+      later(beans, today, {
+        ...startedFrom('climbing-french-bean', 'direct-sow', { from, to }),
+        id: `beans-${n}`,
+        plantCount: 8,
+        successionGroupId: 'beans',
+        successionIndex: n,
+      });
+    const [early, next, last] = [
+      sowing(0, '2027-05-20', '2027-05-25'),
+      sowing(1, '2027-06-15', '2027-06-20'),
+      sowing(2, '2027-07-01', '2027-07-05'),
+    ];
+    // The first would have to wait, and then be ready together with the second.
+    expect(corned(early, next)).toBeUndefined();
+    expect(idsOf(corned(next, last)?.around)).toEqual(['beans-1', 'beans-2']);
+    // One that was only planned once can wait.
+    expect(corned(later(early, today, { successionGroupId: undefined }))).toBeDefined();
+  });
+
+  it('is on its own when one that is there would do less well with it', () => {
+    const inMay = { from: '2027-05-25', to: '2027-06-01' };
+    const salad = inBed('lettuce-loose-leaf', {
+      ...startedFrom('lettuce-loose-leaf', 'direct-sow', inMay),
+      plantCount: 10,
+    });
+    const lettuces = guest(salad);
+    expect(withWhom(wanted('winter-squash'), [corn])).toEqual({ among: ['sweetcorn'] });
+    // It creeps over the lettuces, whichever of the two comes last.
+    expect(sharersOf(wanted('winter-squash'), [corn, lettuces])).toBeUndefined();
+    expect(sharersOf(wanted('lettuce-loose-leaf'), [corn, guest(squash)])).toBeUndefined();
+    // Once the lettuces have failed, that is all one.
+    const failed = later(lettuces, today, { failed: true });
+    expect(withWhom(wanted('winter-squash'), [corn, failed]).among?.[0]).toBe('sweetcorn');
+    // Sweetcorn can take in either of them, but not both.
+    const one = later(squash, today, { plantCount: 1 });
+    expect(withWhom(wanted('sweetcorn'), [one]).around).toEqual(['winter-squash']);
+    expect(withWhom(wanted('sweetcorn'), [salad]).around).toEqual(['lettuce-loose-leaf']);
+    expect(sharersOf(wanted('sweetcorn'), [one, salad])).toBeUndefined();
+  });
+
+  it('is on its own when something else has that ground in its time', () => {
+    const end = corn.ground?.until as string;
+    const salad = (from: string, over: Partial<Planting> = {}) =>
+      inBed('lambs-lettuce', {
+        ...startedFrom('lambs-lettuce', 'direct-sow', { from, to: addDays(from, 7) }),
+        ...over,
+      });
+    // The sweetcorn is out by then, but the beans are not.
+    const soon = salad(addDays(end, 3));
+    expect(soon.ground?.from && soon.ground.from > end).toBe(true);
+    expect(sharersOf(wanted('climbing-french-bean'), [corn, soon])).toBeUndefined();
+    const few = later(beans, today, { plantCount: 12 });
+    expect(sharersOf(wanted('sweetcorn'), [few, soon])).toBeUndefined();
+    // Beside their ground it is in nobody's way.
+    const inHalf = later(corn, today, { region: half });
+    const [leeks, beside] = [
+      inBed('leek', { region: { ...half, x: 150 } }),
+      salad(addDays(end, 3), { region: { ...half, x: 150 } }),
+    ];
+    expect(withWhom(wanted('climbing-french-bean'), [inHalf, leeks, beside]).among).toEqual([
+      'sweetcorn',
+    ]);
   });
 
   it('has a time and a place for each of its repeat sowings', () => {
@@ -136,6 +206,26 @@ describe('a plan in a bed', () => {
     const found = sharersOf(moved(main), [main, inBed('winter-squash')]);
     expect(idsOf(found?.around)).toEqual(['winter-squash']);
     expect(found?.there.planting.plan).toEqual(main.planting.plan);
+  });
+
+  it('waits as well for what still has the ground when it was to go in', () => {
+    const [inMarch, inApril] = [
+      { from: '2027-03-10', to: '2027-03-15' },
+      { from: '2027-04-20', to: '2027-04-25' },
+    ];
+    const radishes = inBed('radish', startedFrom('radish', 'direct-sow', inMarch));
+    const own = inBed('lettuce-loose-leaf', {
+      ...startedFrom('lettuce-loose-leaf', 'direct-sow', inApril),
+      id: 'own',
+      bedId: 'other',
+    });
+    // Lettuces can be there before the sweetcorn is, but not together with the radishes.
+    const kept = sharersOf(moved(own), [corn, own])?.there.planting;
+    expect(kept?.plan).toEqual(own.planting.plan);
+    const found = sharersOf(moved(own), [corn, radishes, own]);
+    expect(found?.anew?.id).toBe('direct-sow');
+    const sown = found?.there.ground?.from as string;
+    expect(sown >= (radishes.ground?.until as string)).toBe(true);
   });
 
   it('does not go in among anything itself while others are to grow among it', () => {
@@ -194,6 +284,30 @@ describe('what goes along with a main crop', () => {
   });
 });
 
+describe('what goes along to a smaller bed and on from there', () => {
+  const small = { shape: { ...aBed.shape, w: 90, h: 60 } };
+  const move = (one: Standing, to: Pick<Bed, 'shape'>, from: Pick<Bed, 'shape'>) =>
+    settle(corn, [one], { to, from, all: [corn, one] })[0];
+
+  it('keeps its number there, although there is no room for all of them', () => {
+    const lettuces = guest(inBed('lettuce-loose-leaf'), { plantCount: 20 });
+    const there = move(lettuces, small, aBed);
+    expect(there?.fit.count).toBe(20);
+    expect(there?.fit.capacity).toBeLessThan(20);
+    expect(there?.cutFrom).toBeUndefined();
+    const back = move(guest(lettuces, there?.there.planting), aBed, small);
+    expect(back?.fit.count).toBe(20);
+  });
+
+  it('has all the places there if it had all of them before', () => {
+    const lettuces = guest(inBed('lettuce-loose-leaf'));
+    const { count } = fitOf(lettuces, aBed, [corn, lettuces]);
+    const there = move(lettuces, small, aBed);
+    expect(there?.fit.count).toBe(there?.fit.capacity);
+    expect(there?.cutFrom).toBe(count);
+  });
+});
+
 describe('what is in a bed already when a main crop comes', () => {
   const into = (main: Standing, ...guests: Standing[]) =>
     settle(main, guests, { to: aBed, from: aBed, all: guests });
@@ -212,12 +326,46 @@ describe('what is in a bed already when a main crop comes', () => {
     expect(idsOf(settled?.among)).toEqual(['sweetcorn']);
   });
 
+  it('keeps that ground until the main crop goes to another bed', () => {
+    // Squash has all of the bed, and the sweetcorn half of it.
+    const left = later(corn, today, { region: half });
+    const [settled] = into(left, squash);
+    const there = settled?.there as Standing;
+    expect(there.planting.region).toBeUndefined();
+    const all = [left, there];
+    const change = (main: Standing) => settle(main, [there], { to: aBed, from: aBed, all })[0];
+    expect(change(left)?.there.planting).toEqual(there.planting);
+    expect(change(left)?.fit).toEqual(settled?.fit);
+    expect(change(later(left, today, { region: { ...half, x: 100 } }))?.fit.count).toBe(
+      settled?.fit.count,
+    );
+    expect(change(later(left, today, { bedId: 'other' }))?.there.planting).toMatchObject({
+      bedId: 'other',
+      region: half,
+    });
+  });
+
   it('has fewer plants when that is all that there is room for', () => {
     const before = fitOf(beans, aBed, []).count;
     const many = later(beans, today, { plantCount: before });
     const [settled] = into(corn, many);
     expect(settled?.fit.count).toBe(settled?.fit.capacity);
     expect(settled?.fit.count).toBeLessThan(before);
+    expect(settled?.cutFrom).toBe(before);
+    // As many as there are places for all stay, and what has been sown is there.
+    const [few] = into(corn, later(beans, today, { plantCount: 5 }));
+    expect([few?.fit.count, few?.cutFrom]).toEqual([5, undefined]);
+    const potted = startedFrom('climbing-french-bean', 'indoor-sow', {
+      from: '2027-05-10',
+      to: '2027-05-15',
+    });
+    const sown = inBed('climbing-french-bean', {
+      ...potted,
+      actual: { sowIndoors: '2027-05-12' },
+      plantCount: 40,
+    });
+    const [pots] = into(later(corn, '2027-05-13'), later(sown, '2027-05-13'));
+    expect([pots?.fit.count, pots?.cutFrom]).toEqual([40, undefined]);
   });
 
   it('goes in later when the main crop has to come first', () => {

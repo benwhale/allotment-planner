@@ -23,7 +23,7 @@ import type { Fit } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
-import type { Companion } from './guests';
+import type { Follower } from './guests';
 import type { Among, Sharers } from './mix';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
 import { type StandingTree, treeNoun } from './trees';
@@ -31,6 +31,9 @@ import { type StandingTree, treeNoun } from './trees';
 export { monthName };
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** For what follows a comma or a colon. */
+export const uncapital = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** 'leeks', 'leeks and lettuce', 'leeks, peas and lettuce'. */
 export function listOf(words: readonly string[]): string {
@@ -288,25 +291,60 @@ export const sharedWords = (proposal: Proposal): string =>
     ? `They grow among the ${cropNoun(proposal.crop)} from then on.`
     : whyWords(proposal) || 'Set out round its plants, on the same ground.';
 
-/** What a crop would come to if it shared its ground: '21 plants. Sow indoors 1 to 14 May. …' */
-export function offerWords(offer: Proposal, today: ISODate): string {
+/**
+ * What a crop would come to if it shared its ground, and what speaks against that: '21 plants. Sow
+ * indoors 1 to 14 May. The winter squashes grow among them. Winter squashes: too soon for the
+ * sweetcorn.'
+ */
+export function offerWords(
+  offer: Proposal,
+  today: ISODate,
+  doubts: readonly string[] = [],
+): string {
   const { around } = offer.wish;
-  if (!around) return guestWords(offer, today);
-  return `${partWords(offer, today)} The ${namesOf(around)} grow among them.`;
+  const words = around
+    ? `${partWords(offer, today)} The ${namesOf(around)} grow among them.`
+    : guestWords(offer, today);
+  return [words, ...doubts].join(' ');
 }
+
+/** 'Winter squashes: too soon for the sweetcorn.' */
+export const doubtWords = ({ crop }: Pick<Grown, 'crop'>, what: string): string =>
+  `${cropLabel(crop)}: ${uncapital(what)}.`;
+
+/** When there are not places for all of them: 'Room for 21 of the 30' */
+export const placesWords = (places: number, plants: number): string =>
+  `Room for ${places} of the ${plants}`;
 
 /** What each of them comes to: '18 plants. Sow outdoors from 10 to 26 Jun.' */
 function partWords(proposal: Proposal, today: ISODate): string {
   return `${plantsWords(proposal.sowings[0]?.fit)}${firstJob(proposal, today)}.`;
 }
 
-/** The same for a plan that goes along with another: '18 plants. Sow outdoors 10 to 26 Jun.' */
-export const alongWords = ({ grown, fit }: Companion, today: ISODate): string =>
-  `${plantsWords(fit)}${statusWords(grown, today)}`;
+/**
+ * The same for a plan that goes along with another, or that this takes in, and what becomes of it
+ * then: '21 of the 30 plants. Sow outdoors 10 to 26 Jun. It was planned for 15 to 25 May.'
+ */
+export function alongWords(
+  { grown, fit, before, cutFrom }: Pick<Follower, 'grown' | 'fit' | 'before' | 'cutFrom'>,
+  today: ISODate,
+): string {
+  const words = `${plantsWords(fit, cutFrom)}${statusWords(grown, today)}`;
+  const { was } = putOff({ grown, before }) ?? {};
+  return was ? `${words} It was planned for ${windowWords(was.stage, was.due, today)}.` : words;
+}
+
+/** What is to be done first for one that goes along or is taken in, if that is not when it was. */
+export function putOff({ grown, before }: Pick<Follower, 'grown' | 'before'>) {
+  const [now, was] = [grown, before].map(({ expectation }) => expectation.next);
+  return now && was && now.due.from !== was.due.from ? { now, was } : undefined;
+}
 
 /** '18 plants. ' What is scattered is not counted. */
-const plantsWords = (fit: Fit | undefined): string =>
-  fit && fit.pattern !== 'scatter' ? `${plural(fit.count, 'plant')}. ` : '';
+function plantsWords(fit: Fit | undefined, cutFrom?: number): string {
+  if (!fit || fit.pattern === 'scatter') return '';
+  return cutFrom ? `${fit.count} of the ${cutFrom} plants. ` : `${plural(fit.count, 'plant')}. `;
+}
 
 /** 'climbing French beans, winter squash and 3 more' */
 export const cropsWords = (crops: readonly Crop[], most = 3): string => {

@@ -75,11 +75,13 @@ export function guestOptions(
     const { guest } = proposal;
     const option = { partner, crop, isTooLate: !guest, isPicked: false, item, proposal };
     if (!found || !guest) return option;
-    // Those that go in after it have a say in how it does there as well.
+    // Those that go in after it have a say in how it does there as well, and what is ticked has a
+    // line of its own for what the others do to it.
+    const upset = proposal.upset?.filter(({ one }) => among.includes(one)) ?? [];
     return {
       ...option,
       isPicked: true,
-      proposal: { ...proposal, company: companyFor(guest, all) },
+      proposal: { ...proposal, company: companyFor(guest, all), upset },
     };
   });
 }
@@ -169,6 +171,10 @@ export interface Companion {
 export interface Follower extends Companion {
   /** It was in the bed before the main crop, which takes it in. */
   isTakenIn: boolean;
+  /** As it was until then. */
+  before: Grown;
+  /** The number of plants that it was to have, if it makes do with fewer. */
+  cutFrom: number | undefined;
   /** What it shares its ground with there. */
   among: Among;
   fields: Pick<
@@ -186,7 +192,10 @@ export interface Follower extends Companion {
   >;
 }
 
-function followerFrom({ guest, there, fit, among }: Settled<Grown>, isTakenIn: boolean): Follower {
+function followerFrom(
+  { guest, there, fit, cutFrom, among }: Settled<Grown>,
+  isTakenIn: boolean,
+): Follower {
   const { plotId, bedId, hostId, region, methodId, plan, pinned = [] } = there.planting;
   const { plantCount, rowDirectionDeg, seasonYear } = guest.row;
   const [host, ...mates] = among;
@@ -196,6 +205,8 @@ function followerFrom({ guest, there, fit, among }: Settled<Grown>, isTakenIn: b
     grown: grownAs(there),
     fit,
     isTakenIn,
+    before: guest,
+    cutFrom,
     among: [grownAs(host), ...mates.map(grownAs)],
     fields: {
       plotId,
@@ -236,6 +247,17 @@ export function following(
       followerFrom(settled, around.includes(settled.guest)),
     );
   });
+}
+
+/** A main crop that nobody has stored yet with what it takes in, for more to go in among them. */
+export function mixFrom(
+  proposal: Proposal,
+  takenIn: readonly Follower[],
+  { id: bedId, plotId }: Pick<Bed, 'id' | 'plotId'>,
+  place: Pick<Place, 'frost' | 'today'>,
+): Among | undefined {
+  const main = asPlanting(proposal, place, { id: NEW, plotId, bedId });
+  return main && [main, ...takenIn.map(({ grown }) => grown)];
 }
 
 /** What grows among one planting, once that is `there`. */

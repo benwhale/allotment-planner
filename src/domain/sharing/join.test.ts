@@ -9,6 +9,7 @@ import {
   companyFor,
   fitOf,
   gainWords,
+  groundAmong,
   isPossibleAmong,
   isThereAmong,
   type Joining,
@@ -16,6 +17,7 @@ import {
   matesOf,
   methodAmong,
   type Standing,
+  upsetBy,
   whenAmong,
 } from '.';
 import { aBed, idsOf, inBed, later, libraryCrop, startedFrom, today } from './test-bed';
@@ -82,6 +84,21 @@ describe('one more crop among others', () => {
     const own = { region: { ...ground, w: 100 } };
     const kept = joined([corn], joining('pumpkin', { ground: own }), id, dates).planting;
     expect(kept.region).toEqual(own.region);
+  });
+
+  it('gives up its own ground beside them, and what it cannot climb', () => {
+    const groundOf = (cropId: string, region: Rect | undefined, host = corn) =>
+      groundAmong([host], joining(cropId, { ground: { region } }));
+    const part = (x: number, w: number): Rect => ({ ...ground, x, w });
+    // Squash that has all of the bed creeps out from under the sweetcorn.
+    expect(groundOf('winter-squash', undefined)).toBeUndefined();
+    expect(groundOf('winter-squash', part(100, 200))).toEqual(part(100, 200));
+    expect(groundOf('winter-squash', part(200, 100))).toEqual(ground);
+    // Beans have nothing to climb there, and are only on part of it if that was theirs.
+    expect(groundOf('climbing-french-bean', undefined)).toEqual(ground);
+    expect(groundOf('climbing-french-bean', part(100, 200))).toEqual(part(100, 200));
+    const small = inBed('sweetcorn', { region: part(0, 100) });
+    expect(groundOf('climbing-french-bean', part(0, 200), small)).toEqual(part(0, 100));
   });
 
   it('goes in once the others can take it, in the way that does best there', () => {
@@ -153,6 +170,34 @@ describe('what there is to say about a crop among others', () => {
     expect(factsOf(beans, all)).toEqual([['climbs', 'sweetcorn']]);
     expect(companyFor(corn, all)).toBeUndefined();
     expect(companyFor(leeks, all)).toBeUndefined();
+  });
+
+  it('is what gets worse for the others when one more comes', () => {
+    const upset = (newcomer: Standing, ...mates: Standing[]) =>
+      upsetBy(newcomer, [corn, ...mates], aBed).map(({ one, company, short }) => [
+        one.planting.id,
+        company?.reasons.map(({ fact, cropId }) => [fact, cropId]),
+        short && [short.count, short.capacity],
+      ]);
+    expect(upset(beans, squash)).toEqual([]);
+    expect(upset(squash, beans, lettuces)).toEqual([
+      ['lettuce-loose-leaf', [['crowded', 'winter-squash']], undefined],
+    ]);
+    // What creeps over them already has done so without this one.
+    expect(upset(guest('winter-squash', { id: 'more' }), squash, lettuces)).not.toContainEqual(
+      expect.arrayContaining(['lettuce-loose-leaf']),
+    );
+    expect(upset(squash, later(lettuces, today, { failed: true }))).toEqual([]);
+    // Lettuces that go in a week sooner have the places that these were to have.
+    const { count } = fitOf(lettuces, aBed, [corn, lettuces]);
+    const hearts = guest(
+      'lettuce-hearting',
+      startedFrom('lettuce-hearting', 'direct-sow', { from: '2027-05-24', to: '2027-05-24' }),
+    );
+    const [[id, , places] = []] = upset(hearts, later(lettuces, today, { plantCount: count }));
+    expect(id).toBe('lettuce-loose-leaf');
+    expect(places).toEqual([count, expect.any(Number)]);
+    expect((places as number[])[1]).toBeLessThan(count);
   });
 
   it('is said with the name of each crop, and only what speaks for it when that is asked for', () => {

@@ -1,5 +1,5 @@
 /** What shares the ground with a crop while its form is open. */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { followersOf } from '@/domain/grow-list/company';
 import { packetAfter } from '@/domain/seeds';
 import { guestsFor, hostOf } from '@/domain/sharing';
@@ -13,12 +13,14 @@ import {
   following,
   type GuestOption,
   guestOptions,
+  mixFrom,
   pickedOf,
   sharersFor,
 } from '../model/guests';
 import { listedWith } from '../model/known';
-import { asPlanting, besides, type Sharers } from '../model/mix';
-import type { Place, Proposal } from '../model/propose';
+import { besides, type Sharers } from '../model/mix';
+import { doubtsOn, recordsBeside } from '../model/plan';
+import { type Place, type Proposal, without } from '../model/propose';
 import { proposalFor, type Subject } from '../model/subject';
 import { type Own, shareGround } from '../model/when';
 import { groundOfItsOwnWords, notThereWords } from '../model/words';
@@ -37,6 +39,12 @@ export interface Sharing {
   sharers: Sharers;
   /** What it would come to with them, for as long as it has ground of its own. */
   offer: Proposal | undefined;
+  /** What speaks against that. */
+  doubts: readonly string[];
+  /** The bed as those find it that are to grow among it: what is there with them is not in the way. */
+  place: Place;
+  /** What is on record beside the plan and those that go with it. */
+  records: Records;
   /** The crops that do well among it. Empty when nothing can be planned with it in one go. */
   partners: readonly Crop[];
   /** Null until somebody wants to see what could go in among it. */
@@ -79,9 +87,15 @@ export function useSharing({
   const [picked, setPicked] = useState<readonly Crop['id'][] | null>(null);
   const { wish, sowings } = proposal;
 
-  const followers = useMemo(
-    () => following(plan?.plantings ?? [], proposal, bed, plan?.bed ?? undefined, all, place),
-    [plan, proposal, bed, all, place],
+  const followersOn = useCallback(
+    (what: Proposal) =>
+      following(plan?.plantings ?? [], what, bed, plan?.bed ?? undefined, all, place),
+    [plan, bed, all, place],
+  );
+  const followers = useMemo(() => followersOn(proposal), [followersOn, proposal]);
+  const others = useMemo(
+    () => recordsBeside(plan?.plantings ?? [], followers, records),
+    [plan, followers, records],
   );
   const { along, takenIn } = useMemo(
     () => ({
@@ -109,6 +123,15 @@ export function useSharing({
         : undefined,
     [isShared, sharers, proposal, own, place, from],
   );
+  const doubts = useMemo(() => {
+    if (!offer) return [];
+    const guests = followersOn(offer);
+    return doubtsOn(offer, guests, {
+      bed,
+      place: without(place, offer.wish.around),
+      records: recordsBeside(plan?.plantings ?? [], guests, records),
+    });
+  }, [offer, followersOn, plan, bed, place, records]);
   // There can be nobody to share with when it could be there, or when the user wants it.
   const isThere = !offer || isAnybody(offer.wish);
   const isMissed = !isShared && !isThere && isAnybody(known);
@@ -118,18 +141,20 @@ export function useSharing({
     () => (isMain ? guestsFor(crop.id).flatMap(({ cropId }) => records.crops(cropId) ?? []) : []),
     [isMain, crop, records],
   );
+  const ground = useMemo(() => without(place, wish.around), [place, wish.around]);
   const options = useMemo(() => {
-    const id = { id: 'main', plotId: bed.plotId, bedId: bed.id };
-    const main = isMain && picked ? asPlanting(proposal, place, id) : undefined;
-    if (!main || !picked) return [];
-    const mix = [main, ...takenIn.map(({ grown }) => grown)] as const;
-    return guestOptions(mix, picked, place, lookupFrom(records, items, place));
-  }, [isMain, picked, proposal, bed, place, takenIn, records, items]);
+    const mix = isMain && picked ? mixFrom(proposal, takenIn, bed, place) : undefined;
+    if (!mix || !picked) return [];
+    return guestOptions(mix, picked, ground, lookupFrom(records, items, place));
+  }, [isMain, picked, proposal, bed, place, ground, takenIn, records, items]);
   const guests = useMemo(() => pickedOf(options), [options]);
   const companions = useMemo(() => [...followers, ...companionsOf(guests)], [followers, guests]);
   return {
     sharers: isThere ? sharers : NOBODY,
     offer: isThere ? offer : undefined,
+    doubts,
+    place: ground,
+    records: others,
     partners,
     picked,
     setPicked,

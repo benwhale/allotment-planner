@@ -17,8 +17,11 @@ const isLinked = (a: Placed, b: Placed): boolean =>
  * step, or merging a backup from another device, can move one without the other, and from then on
  * each stands on ground of its own.
  */
-export function growTogether(a: Placed, b: Placed): boolean {
-  if (a.id === b.id || a.bedId !== b.bedId || !isLinked(a, b)) return false;
+export const growTogether = (a: Placed, b: Placed): boolean =>
+  a.id !== b.id && a.bedId === b.bedId && isLinked(a, b) && haveOneGround(a, b);
+
+/** Whether at least half of the smaller of two pieces of a bed is in the other one as well. */
+export function haveOneGround(a: Pick<Placed, 'region'>, b: Pick<Placed, 'region'>): boolean {
   if (!a.region || !b.region) return true;
   const smaller = Math.min(area(a.region), area(b.region));
   return intersectionArea(a.region, b.region) >= smaller / 2;

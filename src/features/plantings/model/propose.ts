@@ -42,9 +42,12 @@ import {
   type CompanyKept,
   companyFor,
   fitOf,
+  groundAmong,
   hostIdOf,
   type Joining,
   methodAmong,
+  type Upset,
+  upsetBy,
   whenAmong,
 } from '@/domain/sharing';
 import { clashes, type Fit, type Layout, type Spacing, usualLayout } from '@/domain/spacing';
@@ -104,6 +107,8 @@ export interface Wish {
   repeat?: Repeat | undefined;
   /** It goes in among these, on the same ground. Then only the number of plants is left to choose. */
   among?: Among | undefined;
+  /** The ground that it has in this bed so far, which it can keep if it goes in among others. */
+  ground?: Pick<Planting, 'region'> | undefined;
   /** These are in the bed already, and grow among it from now on. So they are not in its way. */
   around?: readonly Grown[] | undefined;
   /** When it was planned, if it is among them already. */
@@ -146,6 +151,8 @@ export interface Proposal {
   guest?: Grown;
   /** What they do for each other, and what to look out for. */
   company?: CompanyKept<Grown> | undefined;
+  /** What gets worse for the others that grow there. */
+  upset?: readonly Upset<Grown>[];
 }
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
@@ -313,11 +320,17 @@ export function propose({ crop, variety }: Growing, wish: Wish, there: Place): P
     shares: place.neighbours.filter((n) => others.includes(n.id)),
     room: whole.free.largest,
     mostPlants,
-    ...(guest && among && { guest, company: companyFor(guest, among) }),
+    ...(guest &&
+      among && {
+        guest,
+        company: companyFor(guest, among),
+        upset: upsetBy(guest, among, place.bed),
+      }),
   };
 }
 
-function without(place: Place, some: Wish['around']): Place {
+/** The bed as a crop finds it that these are to grow among. */
+export function without(place: Place, some: Wish['around']): Place {
   if (!some) return place;
   const ids = new Set(some.map(({ row }) => row.id));
   return { ...place, neighbours: place.neighbours.filter(({ id }) => !ids.has(id)) };
@@ -401,7 +414,7 @@ function spaceFor(slot: Slot, brief: Brief): Space {
   const { choice, wish, place } = brief;
   const { amount, layout, repeat, among } = wish;
   const drawn = 'region' in amount ? [amount] : 'spots' in amount ? amount.spots : undefined;
-  const spots = among ? [among[0].row] : drawn;
+  const spots = among ? [{ region: groundAmong(among, joiningFor(brief)) }] : drawn;
   if (spots) {
     const isTaken = ({ region }: Pick<Spot, 'region'>) =>
       sharing({ ...slot, region }, slot.neighbours, brief).length > 0;
@@ -425,9 +438,9 @@ function sharing(
 
 const joiningFor = ({
   choice,
-  wish: { layout, createdAt },
+  wish: { layout, createdAt, ground },
   place: { frost, today },
-}: Brief): Joining => ({ growing: choice, createdAt, layout, frost, today });
+}: Brief): Joining => ({ growing: choice, createdAt, layout, ground, frost, today });
 
 /** The crop as one of those that it goes in among, with the number of plants that was asked for. */
 function guestIn({ dated }: Slot, among: Among, brief: Brief): Grown {

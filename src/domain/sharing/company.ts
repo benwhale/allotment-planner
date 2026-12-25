@@ -84,7 +84,7 @@ export function hostOf<T extends Grower>(guest: Grower, all: readonly T[]): T | 
 }
 
 /** Still to come, or there and well. */
-const isStanding = ({ planting, ctx }: Grower): boolean =>
+export const isStanding = ({ planting, ctx }: Grower): boolean =>
   !['failed', 'cleared'].includes(statusOf(planting, ctx.today, ctx.crop, ctx.variety));
 
 /** What there is to say about a crop that goes in among another, which `hostOf` finds. */

@@ -8,7 +8,9 @@ import {
   fitOf,
   goWellTogether,
   hostIdOf,
+  isOverfull,
   isPossibleAmong,
+  isStanding,
   isThereAmong,
   isThereWith,
   isWarning,
@@ -19,9 +21,10 @@ import {
   type Standing,
   type Stay,
   standing,
+  upsetBy,
   whenAmong,
 } from '../sharing';
-import { type Fit, growTogether } from '../spacing';
+import { clashes, type Fit, growTogether } from '../spacing';
 import type { Bed, CropMethod } from '../types';
 import { type Dates, isTooLate } from './index';
 
@@ -46,11 +49,9 @@ const isPlan = (one: Standing): boolean => stateOf(one) === 'planned';
 
 const isIn = ({ planting, ctx }: Standing): boolean => isInBed(expectationOf(planting, ctx));
 
-const isDone = (one: Standing): boolean => ['cleared', 'failed'].includes(stateOf(one));
-
 /** Cleared, failed, or never started in time. */
 const isOver = (one: Standing): boolean =>
-  isDone(one) || expectationOf(one.planting, one.ctx).lapsed;
+  !isStanding(one) || expectationOf(one.planting, one.ctx).lapsed;
 
 const isThereFor = (one: Standing, stay: Stay): boolean =>
   one.ground !== null && !isOver(one) && isThereWith(one.ground, stay);
@@ -88,7 +89,8 @@ export interface AsMainCrop<T extends Standing = Standing> {
  * With whom a crop that is new to a bed shares its ground, when the bed has none of its own for it
  * at that time. Beans go up the sweetcorn then, and do not wait for a year until it is out, and
  * sweetcorn goes in with the squash. Undefined when they are not known to do well together, or when
- * anything speaks against it, because that is for the user to weigh up.
+ * anything speaks against it, for the crop itself or for those that are there: that is for the user
+ * to weigh up.
  */
 export function sharedWith<T extends Standing>(
   newcomer: Newcomer,
@@ -103,7 +105,9 @@ export function sharedWith<T extends Standing>(
   if (!there) return undefined;
   const settled = settle(there, [...followers, ...around], { to: bed, from, all });
   const isAnyLost = around.some((one) => !settled.some(({ guest }) => guest === one));
-  return isAnyLost || !settled.every(doesWell) ? undefined : { around, there };
+  const mix = [there, ...settled.map((one) => one.there)];
+  const isFine = settled.every((one) => keepsAll(one) && doesWell(one.there, mix, { bed, here }));
+  return isFine && !isAnyLost ? { around, there } : undefined;
 }
 
 /** The main crop in a bed that a new one is known to do well among, if it is there at that time. */
@@ -128,9 +132,12 @@ function goesAmong<T extends Standing>(
   const among = amongOf(host, here);
   const put = (way: CropMethod, { plan, pinned }: ReturnType<typeof whenAmong>) => {
     const there = joined(among, newcomer, way.id, { plan, pinned, actual: {} });
-    const isWithIt = there.ground !== null && isThereAmong(there.ground, among);
-    const fit = fitOf(there, bed, among);
-    return isWithIt && doesWell({ there, among, fit }) ? { among, there } : undefined;
+    const isFine =
+      there.ground !== null &&
+      isThereAmong(there.ground, among) &&
+      doesWell(there, among, { bed, here }) &&
+      upsetBy(there, among, bed).length === 0;
+    return isFine ? { among, there } : undefined;
   };
   const { method, dates, planned } = newcomer;
   const asPlanned = method && planned && put(method, planned);
@@ -157,11 +164,33 @@ export function guestsThere<T extends Standing>(
   return able.filter((one) => matesOf(one, here).every(isAble));
 }
 
-/** Whether there is room for it there, and nothing to look out for. */
-function doesWell({ there, fit, among }: Pick<Settled, 'there' | 'fit' | 'among'>): boolean {
-  const reasons = companyFor(there, among)?.reasons ?? [];
-  return !fit.tight && fit.count <= fit.capacity && !reasons.some(isWarning);
+/**
+ * Whether there is room for it among those that it shares its ground with, nothing to look out for,
+ * and nothing else in the bed that has that ground in its time.
+ */
+function doesWell(
+  one: Standing,
+  mix: readonly Standing[],
+  { bed, here }: { bed: Ground; here: readonly Standing[] },
+): boolean {
+  if (companyFor(one, mix)?.reasons.some(isWarning)) return false;
+  if (isOverfull(fitOf(one, bed, mix))) return false;
+  const { planting, ground, ctx } = one;
+  const others = here.flatMap(({ planting: { id, region }, ground }) => {
+    const isGone = !ground || (ground.until !== null && ground.until <= ctx.today);
+    return isGone || mix.some((mate) => mate.planting.id === id) ? [] : [{ id, region, ...ground }];
+  });
+  const { id, region } = planting;
+  return !ground || clashes(bed, others, { id, region, ...ground }).length === 0;
 }
+
+/**
+ * Whether it loses nothing by it: none of its plants, and not the time between it and its repeat
+ * sowings either, which would be ready all at once.
+ */
+const keepsAll = ({ guest, there, cutFrom }: Settled): boolean =>
+  cutFrom === undefined &&
+  (!guest.planting.successionGroupId || there.planting.plan === guest.planting.plan);
 
 // ── What goes along with a main crop ─────────────────────────────────────────
 
@@ -172,6 +201,8 @@ export interface Settled<T extends Standing = Standing> {
   /** As it is from then on. */
   there: Standing;
   fit: Fit;
+  /** The number of plants that it was to have, if it makes do with fewer. */
+  cutFrom?: number | undefined;
   /** What it shares its ground with there, the main crop first. */
   among: Among;
 }
@@ -186,7 +217,7 @@ export const followersOf = <T extends Standing>(
 ): T[] =>
   all.filter(
     (one) =>
-      !isDone(one) &&
+      isStanding(one) &&
       !isIn(one) &&
       hosts.some(
         ({ planting }) =>
@@ -214,16 +245,18 @@ export function settle<T extends Standing>(
 ): Settled<T>[] {
   let mix: Among = [main];
   const settled = [...guests].sort(bySoonest).flatMap((guest) => {
-    const there = isIn(guest) ? staysIn(guest, mix) : goesWith(guest, mix, move);
-    if (!there) return [];
-    mix = [...mix, there];
-    return { guest, there, fit: fitOf(there, move.to, mix) };
+    const placed = isIn(guest) ? staysIn(guest, mix) : goesWith(guest, mix, move);
+    if (!placed) return [];
+    mix = [...mix, placed.there];
+    return { guest, ...placed, fit: fitOf(placed.there, move.to, mix) };
   });
   return settled.map((one) => {
     const others = settled.flatMap(({ there }) => (there === one.there ? [] : there));
     return { ...one, among: [main, ...others] };
   });
 }
+
+type Placed = Pick<Settled, 'there' | 'cutFrom'>;
 
 /** The same, once it belongs to the main crop. Undefined if that is not on its ground. */
 function takenInBy(among: Among, { planting, ctx }: Standing): Standing | undefined {
@@ -232,61 +265,80 @@ function takenInBy(among: Among, { planting, ctx }: Standing): Standing | undefi
 }
 
 /** What is in the ground stays as it is, if the main crop is there at the same time. */
-function staysIn(guest: Standing, among: Among): Standing | undefined {
+function staysIn(guest: Standing, among: Among): Placed | undefined {
   const there = takenInBy(among, guest);
-  return there && isWith(there, among) ? there : undefined;
+  return there && isWith(there, among) ? { there } : undefined;
 }
 
 /**
  * One of the others where the main crop goes. What has been started cannot be put off, so it stays
  * behind when the main crop would not be there. What was planned to grow among it goes along in any
  * case: it keeps the dates that it had when there are no better ones, and `among` says that the two
- * would not meet. It has as many plants as there is room for if it had that before. A plan that the
- * main crop finds there stays on its own ground.
+ * would not meet. If it had all the places that there were it has all of them there too, and
+ * otherwise it keeps its number, so that nothing is lost on the way through a small bed. A plan that
+ * the main crop finds there stays on its own ground, also later on, and makes do with the places
+ * that are left.
  */
 function goesWith<T extends Standing>(
   guest: T,
   among: Among,
   { to, from, all }: Move<T>,
-): Standing | undefined {
+): Placed | undefined {
   const { planting, ctx } = guest;
   const { id, createdAt, methodId, layout, plan, pinned = [], actual } = planting;
   const { crop, variety } = ctx;
   const { frost, today } = among[0].ctx;
   const isFollower = planting.hostId === hostIdOf(among);
   if (!isFollower && !takenInBy(among, guest)) return undefined;
-  const { count, capacity } = fitOf(asMeant(guest), isFollower ? from : to, all.map(asMeant));
-  const isAll = isFollower && isPlan(guest) && count >= capacity;
+  const before = matesOf(guest, all).map(asMeant);
+  const { count, capacity } = fitOf(asMeant(guest), isFollower ? from : to, before);
   const joining: Joining = {
     id,
     createdAt,
     growing: { crop, variety },
     layout,
-    ground: isFollower ? undefined : planting,
+    ground: !isFollower || hasOwnGround(guest, among, all) ? planting : undefined,
     frost,
     today,
   };
-  const put = (way: CropMethod, dates: Dates): Standing => {
+  const put = (way: CropMethod, dates: Dates): Placed => {
     const some = (plantCount: number | undefined) =>
       joined(among, joining, way.id, { ...dates, actual, plantCount });
-    if (isAll) return some(undefined);
-    const there = some(count);
-    // A plan can still be for fewer.
-    return isPlan(guest) && count > fitOf(there, to, among).capacity ? some(undefined) : there;
+    const asMany = some(count);
+    // What has been started is there, and a plan can still be for another number.
+    if (!isPlan(guest) || (isFollower && count !== capacity)) return { there: asMany };
+    const { capacity: most } = fitOf(asMany, to, among);
+    if (!isFollower && count <= most) return { there: asMany };
+    return { there: some(undefined), cutFrom: most < count ? count : undefined };
   };
   const method = methodOf(crop, methodId);
   const kept = put(method, { plan, pinned });
-  if (!isPlan(guest)) return isWith(kept, among) ? kept : undefined;
+  const isInTime = isWith(kept.there, among);
+  if (!isPlan(guest)) return isInTime ? kept : undefined;
   const isOut =
     isTooLate({ crop, variety, method }, { plan, pinned }, frost, today) ||
-    !isWith(kept, among) ||
-    (isTooSoon(kept, among) && !isTooSoon(guest, all));
+    !isInTime ||
+    (isTooSoon(kept.there, among) && !isTooSoon(guest, all));
   if (!isOut) return kept;
   const way = isPossibleAmong(among, joining, method) ? method : methodAmong(among, joining);
   const { plan: next, pinned: tied = [] } = whenAmong(among, joining, way);
   const anew = put(way, { plan: next, pinned: tied });
-  if (isWith(anew, among)) return anew;
-  return isFollower || isWith(kept, among) ? kept : undefined;
+  if (isWith(anew.there, among)) return anew;
+  return isFollower || isInTime ? kept : undefined;
+}
+
+/**
+ * Whether a follower was in the bed before the main crop, so that the ground of the two is not the
+ * same. It stays where it is until the main crop goes to another bed.
+ */
+function hasOwnGround(
+  { planting: { hostId, bedId, region } }: Standing,
+  among: Among,
+  all: readonly Standing[],
+): boolean {
+  const main = all.find(({ planting }) => planting.id === hostId)?.planting;
+  const isHere = main !== undefined && bedId === among[0].planting.bedId;
+  return isHere && JSON.stringify(region) !== JSON.stringify(main.region);
 }
 
 /** A plan that was missed, on the day that it was due, so that it counts for the room it was to have. */

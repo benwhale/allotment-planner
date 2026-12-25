@@ -1,6 +1,6 @@
 /** Crops that grow among each other in a bed, and when and how one more goes in among them. */
 import { addDays, yearOf } from '../dates';
-import { localBedShape } from '../geometry';
+import { area, localBedShape } from '../geometry';
 import {
   type CropChoice,
   cropNoun,
@@ -18,9 +18,16 @@ import {
   suitedWays,
   usualMethod,
 } from '../schedule';
-import { type Fit, fitPlants, growTogether, type Layout, spacingOf } from '../spacing';
+import {
+  type Fit,
+  fitPlants,
+  growTogether,
+  haveOneGround,
+  type Layout,
+  spacingOf,
+} from '../spacing';
 import type { Bed, CropMethod, FrostDates, ISODate, Planting, Variety } from '../types';
-import { type Company, companyFrom, companyOf, hostOf, isWarning } from './company';
+import { type Company, companyFrom, companyOf, hostOf, isStanding, isWarning } from './company';
 import { cropOf, type Grower, isThereWith, MAKES_WAY_DAYS, type Stay } from './grower';
 import { fitMix, type Member } from './mix';
 import { isSprawling, wayToShare } from './way';
@@ -109,7 +116,7 @@ export interface Joining {
   createdAt?: number | undefined;
   growing: Pick<CropChoice, 'crop' | 'variety'>;
   layout: Layout;
-  /** Its own, for what was there before the main crop. Absent = all the ground of that. */
+  /** Its own, for what was there before the main crop, as far as `groundAmong` lets it keep that. */
   ground?: Pick<Planting, 'region'> | undefined;
   frost: FrostDates;
   today: ISODate;
@@ -128,15 +135,34 @@ export const isThereAmong = (stay: Stay, [{ ground }]: Among): boolean =>
 const isLeaving = ({ until }: Stay, day: ISODate | null): boolean =>
   until !== null && day !== null && addDays(day, MAKES_WAY_DAYS) >= until;
 
+/**
+ * The ground of a crop that goes in among others: its own if that is theirs too, at least for the
+ * most part, and otherwise all of theirs. What climbs needs no more than what holds it up.
+ */
+export function groundAmong(
+  [host]: Among,
+  { growing: { crop }, layout, ground }: Pick<Joining, 'growing' | 'layout' | 'ground'>,
+): Planting['region'] {
+  const { region } = host.planting;
+  if (!ground || !haveOneGround(ground, host.planting)) return region;
+  const isClimber = wayToShare(cropOf(host), crop, layout) === 'climbs';
+  return isClimber && isLarger(ground.region, region) ? region : ground.region;
+}
+
+/** A crop without a region has all of its bed. */
+const isLarger = (a: Planting['region'], b: Planting['region']): boolean =>
+  b !== undefined && (a === undefined || area(a) > area(b));
+
 /** A crop on their ground, with these dates. */
 export function joined(
   among: Among,
-  { id, createdAt, growing: { crop, variety }, layout, ground, frost, today }: Joining,
+  joining: Joining,
   methodId: Planting['methodId'],
   dates: Pick<Planting, 'plan' | 'pinned' | 'actual' | 'plantCount'>,
 ): Standing {
+  const { id, createdAt, growing, layout, frost, today } = joining;
+  const { crop, variety } = growing;
   const { plotId, bedId, seasonYear } = among[0].planting;
-  const { region } = ground ?? among[0].planting;
   const planting = unsaved({
     ...dates,
     id: id ?? `new-${crop.id}`,
@@ -147,7 +173,7 @@ export function joined(
     layout,
     plotId,
     bedId,
-    region,
+    region: groundAmong(among, joining),
     seasonYear,
     createdAt: createdAt ?? Math.max(...among.map((g) => g.planting.createdAt)) + 1,
   });
@@ -279,3 +305,45 @@ export function companyFor<T extends Standing>(
 
 const hasFailed = ({ planting, ctx }: Standing): boolean =>
   statusOf(planting, ctx.today, ctx.crop, ctx.variety) === 'failed';
+
+/** One that was to grow there before, and what gets worse for it when another comes. */
+export interface Upset<T extends Standing = Standing> {
+  one: T;
+  /** With what it has to look out for now, and had not before. */
+  company: CompanyKept | undefined;
+  /** How it is set out from then on, when there are not places for all of its plants any more. */
+  short: Fit | undefined;
+}
+
+/**
+ * Those that grow among a main crop and do less well once one more is there: a squash creeps over
+ * the lettuces, or something that goes in sooner has the places that they were to have.
+ */
+export function upsetBy<T extends Standing>(
+  newcomer: Standing,
+  among: Among<T>,
+  bed: Pick<Bed, 'shape'>,
+): Upset<T>[] {
+  const [, ...mates] = among;
+  const all = [...among, newcomer];
+  return mates.filter(isStanding).flatMap((one) => {
+    const known = companyFor(one, among)?.reasons ?? [];
+    const company = companyFor<Standing>(one, all);
+    const reasons = (company?.reasons ?? []).filter(
+      (reason) =>
+        isWarning(reason) &&
+        !known.some(({ fact, cropId }) => fact === reason.fact && cropId === reason.cropId),
+    );
+    const fit = fitOf(one, bed, all);
+    const isShort = isOverfull(fit) && !isOverfull(fitOf(one, bed, among));
+    if (reasons.length === 0 && !isShort) return [];
+    return {
+      one,
+      company: company && { ...company, reasons },
+      short: isShort ? fit : undefined,
+    };
+  });
+}
+
+/** It has more plants than there are places for. */
+export const isOverfull = ({ count, capacity, tight }: Fit): boolean => tight || count > capacity;

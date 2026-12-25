@@ -266,6 +266,7 @@ export function plannedAs(
       rowDirectionDeg !== undefined &&
       rowDirectionDeg !== usual.rowDirectionDeg,
     amount: isHere ? { spots } : asMuchAs(first.row, from),
+    ...(isHere && { ground: { region } }),
     kept: isLate ? undefined : dates,
     ...(plantings.length > 1 && { repeat: { everyDays, times: plantings.length } }),
   };

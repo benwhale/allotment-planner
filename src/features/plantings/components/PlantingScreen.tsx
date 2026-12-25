@@ -16,10 +16,12 @@ import { formatSize } from '@/ui/format';
 import { SeedStamp } from '@/ui/SeedStamp';
 import { Stamp } from '@/ui/Stamp';
 import { usePacketBox, usePlantings } from '../data';
+import { placesAdvice } from '../model/advice';
 import { type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { nextTime } from '../model/plan';
 import { cropLabel, cropsWords, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
+import { AdviceList } from './AdviceList';
 import { ChangePlan, GiveUpPlan } from './PlanParts';
 import { GrowAmong, matesNow, SameGround } from './SameGround';
 import { Steps } from './Steps';
@@ -187,21 +189,23 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
   const { region } = grown.row;
   const host = hostOf(grown, all);
   const size = region ? `It takes ${formatSize(region, unit)}. ` : 'It fills the whole bed. ';
+  const fit = bed && fitOf(grown, bed, all);
   return (
     <Card title="Space">
-      {bed ? (
-        <>
+      {fit ? (
+        <div className="flex flex-col gap-3">
           <p>
             {!host && size}
-            {fitWords(fitOf(grown, bed, all), unit, host?.crop)}.
+            {fitWords(fit, unit, host?.crop)}.
           </p>
-          <div className="mt-3 flex flex-wrap gap-3">
+          {host && <AdviceList advice={placesAdvice(fit, [host])} />}
+          <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => showBed(bed.id)}>
               Show {bed.name}
             </Button>
             {matesNow(grown, all).length === 0 && <GrowAmong grown={grown} />}
           </div>
-        </>
+        </div>
       ) : (
         <p>It has no bed yet, for example because it is still in pots at home.</p>
       )}
