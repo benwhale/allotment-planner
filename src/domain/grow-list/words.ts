@@ -83,7 +83,11 @@ export function seasonCaution(
 }
 
 /** 'Sow indoors in March, and lift from about mid Nov.' */
-export function whenWords(crop: Crop, { words, method, plan }: Outlook, today: ISODate): string {
+export function whenWords(
+  crop: Crop,
+  { words, method, plan }: Pick<Outlook, 'words' | 'method' | 'plan'>,
+  today: ISODate,
+): string {
   const end = plan.firstHarvest ?? plan.clear;
   if (!end) return `${words}.`;
   const from = `about ${withYear(formatAbout(end.from), end.from, today)}`;
