@@ -64,6 +64,25 @@ export function cansFor(litres: number, canLitres: number): number {
   return litres <= 0 ? 0 : Math.max(1, Math.ceil(litres / canLitres - 0.25));
 }
 
+/** An amount in what the plot is watered with: whole cans to carry, or whole minutes to stand there. */
+export function unitsFor(
+  litres: number,
+  { wateringMethod, canLitres, hoseLitresPerMin }: Plot['defaults'],
+): number {
+  if (wateringMethod === 'can') return cansFor(litres, canLitres);
+  return litres <= 0 ? 0 : Math.max(1, Math.round(litres / hoseLitresPerMin));
+}
+
+/** What so many cans, or minutes, come to. */
+export const litresIn = (
+  units: number,
+  { wateringMethod, canLitres, hoseLitresPerMin }: Plot['defaults'],
+): number => units * (wateringMethod === 'can' ? canLitres : hoseLitresPerMin);
+
+/** So many cans, or minutes, as something to write down. */
+export const choiceOf = (units: number, { wateringMethod }: Plot['defaults']): WateringChoice =>
+  wateringMethod === 'can' ? { kind: 'cans', cans: units } : { kind: 'minutes', minutes: units };
+
 /** How many of something an amount was, such as cans of 10 litres. Null when it was not a round number. */
 export function howMany(litres: number, each: number): number | null {
   const n = Math.round(litres / each);

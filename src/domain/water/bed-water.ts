@@ -35,6 +35,7 @@ import {
   countDown,
   EFFICIENCY,
   endDay,
+  isPatient,
   isThirsty,
   LIGHT_RAIN_MM,
   newColumn,
@@ -43,9 +44,11 @@ import {
   soakIn,
   soakMm,
   startDay,
+  turnAt,
 } from './column';
 import { type CropLookup, cropDemand, type LeaveDry } from './crop-demand';
 import { ownShares, type Patch, patchesOf, presentOn, wholeBedDemand } from './patches';
+import type { WaterPriority } from './priority';
 import { waterReasons } from './reasons';
 import { surfaceHistory } from './surface';
 import { buildTimeline, type DayWeather, type Timeline } from './timeline';
@@ -67,7 +70,11 @@ export interface PlantingWater {
    * that are ripening. It is then only ever Wet or Fine.
    */
   leaveDry: LeaveDry | null;
-  /** The ground it has to itself. */
+  /** How badly it needs what it asks for, and why. */
+  priority: WaterPriority;
+  /** Its turn when there is not enough water for everything. 0 = first. */
+  turn: number;
+  /** The ground to pour on: all that it has to itself, or a ring round each plant while they are small. */
   areaM2: number;
   /** Its part of the bed's `needLitres`. 0 = it can wait, whatever its neighbours want. */
   needLitres: number;
@@ -115,8 +122,9 @@ export interface BedWater {
    */
   planted: boolean;
   /**
-   * 0 = plenty, 1 = the easy water has gone, 2 = nothing left. Past 1 it is the share of its daily
-   * drink that a crop goes without: at 1.3, about a third. For soil tone and charts.
+   * 0 = plenty, 1 = it is time to water, 2 = nothing left. For most crops it is time once the easy
+   * water has gone, and past 1 it is the share of its daily drink that a crop goes without: at 1.3,
+   * about a third. A crop that can do without is left until it lacks half. For soil tone and charts.
    */
   dryness: number;
   /** Millimetres missing within reach of the roots, subsoil included. */
@@ -142,8 +150,8 @@ export interface BedWater {
    */
   soakLitres: number;
   /**
-   * The ground to water: that of the plants that `needLitres` is for. When it is 0, the planted part,
-   * or all of an empty bed.
+   * The ground to pour on, for the plants that `needLitres` is for. When it is 0, for all that grow
+   * here, or all of an empty bed.
    */
   wateredAreaM2: number;
   /** Everything in the ground, neediest first and what is left dry last. */
@@ -351,8 +359,16 @@ function simulate(
       crowd = present;
       shares = ownShares(present);
     }
+    const growing = present.map((patch, i) => {
+      const column = columns.get(patch) ?? newColumn(patch, whole);
+      columns.set(patch, column);
+      const demand = cropDemand(patch, weather.date);
+      const share = shares[i] ?? 0;
+      return { column, demand, share, pouredOnM2: share * demand.wetted * bedM2 };
+    });
     // Watering goes on the plants. Only an empty bed is watered all over.
-    const targetM2 = bedM2 * (present.length > 0 ? shares.reduce((a, b) => a + b, 0) : 1);
+    const targetM2 =
+      growing.length > 0 ? growing.reduce((sum, { pouredOnM2 }) => sum + pouredOnM2, 0) : bedM2;
     const usefulMm = (event: WateringEvent) => (event.litres * EFFICIENCY[event.method]) / targetM2;
     const litres = logged.reduce((sum, e) => sum + ('litres' in e ? e.litres : 0), 0);
     const mm = logged.reduce((sum, e) => sum + ('litres' in e ? usefulMm(e) : 0), 0);
@@ -362,18 +378,14 @@ function simulate(
       conditions.reaching(weather.rainMm).rootsMm > 0 ||
       (present.length === 0 && mm >= LIGHT_RAIN_MM);
     if (isWetted) lastWetting = index;
-    const growing = present.map((patch, i) => {
-      const column = columns.get(patch) ?? newColumn(patch, whole);
-      columns.set(patch, column);
-      return { column, demand: cropDemand(patch, weather.date), share: shares[i] ?? 0 };
-    });
+    const isDamp = index - lastWetting < 3;
     const active = [
-      { column: whole, demand: wholeBedDemand(growing, index - lastWetting < 3), share: 1 },
+      { column: whole, demand: wholeBedDemand(growing, isDamp), pouredOnM2: bedM2 },
       ...growing,
     ];
     if (index === 0) for (const { column } of active) column.easy = startsAt(weather.date);
-    for (const { column, demand, share } of active) {
-      startDay(column, index, demand, soil, share * bedM2, conditions);
+    for (const { column, demand, pouredOnM2 } of active) {
+      startDay(column, index, demand, soil, pouredOnM2, conditions);
     }
 
     let letIn = 0;
@@ -453,6 +465,8 @@ function plantingWater(column: Column, now: ColumnDay): PlantingWater {
     daysUntilWater: now.daysUntilWater,
     young: now.demand.young,
     leaveDry: now.demand.leaveDry,
+    priority: now.demand.priority,
+    turn: turnAt(now, now),
     areaM2: now.areaM2,
     needLitres: 0,
   };
@@ -463,7 +477,9 @@ function stateOf({ dryness, daysUntilWater, demand }: ColumnDay): WaterState {
   if (demand.leaveDry) return 'fine';
   if (dryness >= 1) return 'today';
   const wait = daysUntilWater ?? Number.POSITIVE_INFINITY;
-  return wait <= 1 || (dryness >= SOON_FROM && wait <= SOON_WITHIN_DAYS) ? 'soon' : 'fine';
+  // What can do without is not worth a word until the day before.
+  const isNear = !isPatient(demand) && dryness >= SOON_FROM && wait <= SOON_WITHIN_DAYS;
+  return wait <= 1 || isNear ? 'soon' : 'fine';
 }
 
 /** The state of whatever was neediest on a day. An empty bed is only ever Wet or Fine. */

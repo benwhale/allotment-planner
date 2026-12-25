@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtInCrops } from '../../data/crops';
+import { builtInCatalogue, builtInCrops } from '../../data/crops';
 import { kcFallback } from '../../data/tables/kc-fallback';
 import { addDays, daysBetween } from '../dates';
 import { influencesOnBed } from '../influences';
@@ -387,7 +387,7 @@ describe('watering', () => {
   });
 
   it('counts ground under two plantings once', () => {
-    const lettuce = () => makePlanting({ cropId: 'lettuce', actual: { plantOut: ago(40) } });
+    const lettuce = () => makePlanting({ cropId: 'lettuce', actual: { plantOut: ago(50) } });
     const alone = run({ plantings: [lettuce()] });
     const twice = run({ plantings: [lettuce(), lettuce()] });
     expect(twice.wateredAreaM2).toBeCloseTo(3.6, 5);
@@ -609,7 +609,7 @@ describe('what grows there', () => {
     const lettuces = makePlanting({
       cropId: 'lettuce',
       methodId: 'plants',
-      actual: { plantOut: ago(40) },
+      actual: { plantOut: ago(50) },
       region: { ...half, x: 150 },
     });
     const water = (days: number, litres = 0) =>
@@ -757,20 +757,21 @@ describe('what grows there', () => {
     expect(run({ plantings: [carrots], weather: dryFor(3), waterings: drink }).state).toBe('wet');
   });
 
-  it('only names a stage of growth that is happening now', () => {
-    const stageAt = (crop: Crop, age: number) => {
-      const planting = makePlanting({
-        cropId: crop.id,
-        methodId: 'plants',
-        actual: { plantOut: ago(age) },
+  it('says when a crop cannot do without, and only then', () => {
+    const stagesOf = (cropId: string, ...ages: number[]) =>
+      ages.map((age) => {
+        const planting = makePlanting({
+          cropId,
+          methodId: 'plants',
+          actual: { plantOut: ago(age) },
+        });
+        const { reasons } = run({ plantings: [planting], cropOf: builtInCatalogue.crop });
+        return reasons.flatMap((r) => (r.kind === 'critical-stage' ? r.stage : [])).join();
       });
-      const { reasons } = run({ plantings: [planting], cropOf: () => crop });
-      return reasons.flatMap((r) => (r.kind === 'critical-stage' ? [r.stage] : []));
-    };
-    for (const crop of builtInCrops) {
-      expect(stageAt(crop, 5)).toEqual(['newly planted']);
-      for (const age of [20, 60, 100, 400]) expect(stageAt(crop, age)).toEqual([]);
-    }
+    for (const { id } of builtInCrops) expect(stagesOf(id, 5)).toEqual(['newly planted']);
+    expect(stagesOf('beetroot', 20, 60)).toEqual(['', '']);
+    expect(stagesOf('courgette', 20, 60)).toEqual(['thirsty all summer', 'thirsty all summer']);
+    expect(stagesOf('calabrese', 20, 60)).toEqual(['', 'making heads']);
   });
 
   it('perennials rest in winter', () => {
@@ -1179,9 +1180,126 @@ describe('stateOn', () => {
   });
 });
 
+describe('the ground to water', () => {
+  const planted = (days: number, over: Partial<Planting> = {}) =>
+    makePlanting({
+      cropId: 'courgette',
+      methodId: 'plants',
+      layout: 'block',
+      actual: { plantOut: ago(days) },
+      ...over,
+    });
+  const groundOf = (...plantings: Planting[]) =>
+    run({ plantings, cropOf: builtInCatalogue.crop }).plantings.map(
+      ({ plantingId, areaM2 }) => [plantingId, areaM2] as const,
+    );
+  const areaFor = (planting: Planting) => groundOf(planting)[0]?.[1] ?? 0;
+
+  it('grows with the plants, from a ring round each to all that they stand on', () => {
+    const [small, half, grown] = [0, 25, 60].map((days) => areaFor(planted(days)));
+    expect(small).toBeCloseTo(0.35 * 3.6, 5);
+    expect(half).toBeCloseTo((0.35 + 0.65 / 2) * 3.6, 5);
+    expect(grown).toBeCloseTo(3.6, 5);
+    // There is no pouring along the rows of what was scattered.
+    expect(areaFor(planted(0, { layout: 'broadcast' }))).toBeCloseTo(3.6, 5);
+  });
+
+  it('is no more than so many plants take up', () => {
+    // 90 cm each way, in a bed of 3.6 m².
+    expect(areaFor(planted(60, { plantCount: 2 }))).toBeCloseTo(2 * 0.81, 5);
+    expect(areaFor(planted(60, { plantCount: 12 }))).toBeCloseTo(3.6, 5);
+    // A count of one in a big bed may be a slip, so it never comes to next to nothing.
+    expect(areaFor(planted(60, { plantCount: 1 }))).toBeCloseTo(0.3 * 3.6, 5);
+  });
+
+  it('is shared only where there is too little for all', () => {
+    const [one, two, many] = [
+      planted(60, { plantCount: 1 }),
+      planted(60, { plantCount: 2 }),
+      planted(60),
+    ];
+    const total = (...plantings: Planting[]) =>
+      groundOf(...plantings).reduce((sum, [, areaM2]) => sum + areaM2, 0);
+    expect(total(one, two)).toBeCloseTo((0.3 + 0.45) * 3.6, 5);
+    expect(total(one, two, many)).toBeCloseTo(3.6, 5);
+    // Those that were counted take their own part, and the rest of the bed is for the others.
+    expect(new Map(groundOf(one, many)).get(one.id)).toBeCloseTo((0.3 / 1.3) * 3.6, 5);
+  });
+});
+
+describe('when water is short', () => {
+  /** Settled in, and in the ground since spring, as crops of the library. */
+  const grown = (cropId: string, over: Partial<Planting> = {}) =>
+    makePlanting({
+      cropId,
+      methodId: 'plants',
+      actual: { plantOut: ago(cropId === 'rhubarb' ? 800 : 60) },
+      ...over,
+    });
+  const library = (over: Partial<BedWaterInput>) => run({ cropOf: builtInCatalogue.crop, ...over });
+
+  it('a crop that can do without is not asked about until it has for a good while', () => {
+    /** Days after a drenching until it is time to water. */
+    const lasts = (cropId: string) => {
+      const day = Array.from({ length: 40 }, (_, i) => i).find(
+        (days) => library({ plantings: [grown(cropId)], weather: dryFor(days) }).state === 'today',
+      );
+      return day ?? Number.POSITIVE_INFINITY;
+    };
+    // Roots of the same depth, in hot weather: 4 mm a day.
+    expect(lasts('lettuce-hearting')).toBeLessThanOrEqual(5);
+    for (const cropId of ['onion', 'leek']) expect(lasts(cropId)).toBeGreaterThanOrEqual(11);
+    expect(lasts('beetroot')).toBeLessThanOrEqual(12);
+    for (const cropId of ['winter-squash', 'rhubarb']) {
+      expect(lasts(cropId)).toBeGreaterThanOrEqual(21);
+      expect(lasts(cropId)).toBeLessThanOrEqual(35);
+    }
+  });
+
+  it('it says how long such a crop can still last, and is right about it', () => {
+    const inDays = (days: number) =>
+      library({ plantings: [grown('leek')], weather: dryFor(days) }).daysUntilWater;
+    const [before = 0, later = 0] = [inDays(6) ?? 0, inDays(9) ?? 0];
+    expect(before).toBeGreaterThan(5);
+    expect(Math.abs(before - later - 3)).toBeLessThanOrEqual(1);
+  });
+
+  it('what is poured goes first to what cannot do without', () => {
+    const side = (x: number) => ({ region: { type: 'rect', x, y: 0, w: 100, h: 120 } as const });
+    const lettuces = grown('lettuce-hearting', side(0));
+    const beetroot = grown('beetroot', side(100));
+    const leeks = grown('leek', side(200));
+    const plantings = [leeks, beetroot, lettuces];
+    const water = (litres: number) => {
+      const { plantings: after } = library({
+        plantings,
+        weather: dryFor(25),
+        waterings: litres > 0 ? [pouring(TODAY, litres)] : [],
+      });
+      return new Map(after.map((p) => [p.plantingId, p]));
+    };
+    const dry = water(0);
+    const turns = [lettuces, beetroot, leeks].map(({ id }) => dry.get(id)?.turn);
+    expect(turns).toEqual([0, 1, 2]);
+    const need = (planting: Planting) => dry.get(planting.id)?.needLitres ?? 0;
+
+    const isDue = (after: ReturnType<typeof water>, { id }: Planting) =>
+      after.get(id)?.state === 'today';
+    const forOne = water(need(lettuces));
+    expect([lettuces, beetroot, leeks].map((p) => isDue(forOne, p))).toEqual([false, true, true]);
+    const forTwo = water(need(lettuces) + need(beetroot));
+    expect([lettuces, beetroot, leeks].map((p) => isDue(forTwo, p))).toEqual([false, false, true]);
+    // Not a drop has gone astray.
+    const dryness = (after: ReturnType<typeof water>, { id }: Planting) =>
+      after.get(id)?.dryness ?? 0;
+    expect(dryness(forOne, beetroot)).toBeCloseTo(dryness(dry, beetroot), 5);
+    expect(dryness(forTwo, leeks)).toBeCloseTo(dryness(dry, leeks), 5);
+  });
+});
+
 describe('isThirsty', () => {
   it('is half-way there, down to the last day’s drink, or new, but never best left dry', () => {
-    const grown = { young: null, leaveDry: null };
+    const grown = { young: null, leaveDry: null, priority: { rank: 'next', because: null } };
     const thirsty = (easy: number, over: { drinkMm?: number; demand?: object } = {}) =>
       isThirsty({ easy, rest: 0, top: 0 }, {
         rawMm: 10,
@@ -1193,6 +1311,8 @@ describe('isThirsty', () => {
     expect(thirsty(0.4, { drinkMm: 6 })).toBe(true);
     expect(thirsty(0.1, { demand: { young: 'planted' } })).toBe(true);
     expect(thirsty(0.9, { demand: { leaveDry: 'ripening' } })).toBe(false);
+    // What can do without is not watered along with the others while it still has some.
+    expect(thirsty(0.9, { demand: { priority: { rank: 'last', because: null } } })).toBe(false);
   });
 });
 

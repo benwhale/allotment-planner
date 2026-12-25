@@ -3,6 +3,7 @@ import { daysBetween } from '../dates';
 import type { ISODate, Reason, SoilCheck } from '../types';
 import type { ColumnDay, Conditions } from './column';
 import type { DayWeather, Timeline } from './timeline';
+import { priorityWords } from './words';
 
 /** Rain worth mentioning in a forecast. */
 const NOTABLE_RAIN_MM = 2;
@@ -65,11 +66,13 @@ export function waterReasons(input: {
 
   if (now.surface.mulch !== 'none') reasons.push({ kind: 'mulch' });
 
-  // The crop files name later critical stages too, but in words with no dates, so there is no
-  // telling when one of those has come.
-  const { young } = dayAt(todayIndex).demand;
-  if (input.cropId && young) {
-    reasons.push({ kind: 'critical-stage', cropId: input.cropId, stage: `newly ${young}` });
+  const { because } = dayAt(todayIndex).demand.priority;
+  if (input.cropId && because) {
+    reasons.push({
+      kind: 'critical-stage',
+      cropId: input.cropId,
+      stage: priorityWords(because),
+    });
   }
 
   const rain = days

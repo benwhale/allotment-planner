@@ -14,7 +14,8 @@ import { type PlotWater, readPlotWater } from './hooks';
 
 /** One bed, or a round of several, as a single step to undo. */
 export function logWatering(
-  beds: readonly SoakSize[],
+  /** A bed can have a choice of its own, for when the water only went part of the way. */
+  beds: readonly (SoakSize & { choice?: WateringChoice })[],
   choice: WateringChoice,
   {
     date,
@@ -32,7 +33,7 @@ export function logWatering(
   return on.repo.transaction('Watering', async (tx) => {
     const events: WateringEvent[] = [];
     for (const bed of beds) {
-      const poured = resolveWatering(choice, bed, defaults);
+      const poured = resolveWatering(bed.choice ?? choice, bed, defaults);
       const from = sourceButtId ? { sourceButtId } : {};
       events.push(await tx.add('wateringEvents', { bedId: bed.bedId, date, ...poured, ...from }));
     }

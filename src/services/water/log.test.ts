@@ -31,6 +31,16 @@ describe('logWatering', () => {
     expect(await logged()).toEqual([]);
   });
 
+  it('gives a bed its own amount, when the water only goes part of the way', async () => {
+    const { on, dry, fine, logged, defaults } = await setUp();
+    const choice = { kind: 'cans', cans: 2 } as const;
+    await logWatering([fine, { ...dry, choice }], { kind: 'soak' }, { date, defaults, on });
+    expect(await logged()).toMatchObject([
+      { bedId: fine.bedId, kind: 'soak', litres: 30 },
+      { bedId: dry.bedId, kind: 'cans', litres: 20 },
+    ]);
+  });
+
   it('remembers which butt the water came from', async () => {
     const { on, repo, dry, logged, defaults } = await setUp();
     const plotId = (await on.db.beds.get(dry.bedId))?.plotId ?? '';

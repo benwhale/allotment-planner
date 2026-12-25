@@ -5,6 +5,7 @@ import { careDay, expectationOf, frostUnderCover, withHarvests } from '../schedu
 import { frostOr } from '../schedule/resolve';
 import type { Cover, Crop, Harvest, ISODate, Planting } from '../types';
 import type { Patch } from './patches';
+import { priorityOf, type WaterPriority } from './priority';
 
 export type CropLookup = (cropId: string) => Crop | undefined;
 
@@ -86,6 +87,10 @@ export interface Demand {
   young: 'sown' | 'planted' | null;
   /** Set while it is best left dry, however dry that is. */
   leaveDry: LeaveDry | null;
+  /** Its place when there is not enough water for all. */
+  priority: WaterPriority;
+  /** The share of its ground to pour on: a ring round each small plant, or a strip along its row. */
+  wetted: number;
 }
 
 /** Seed potatoes before their shoots are up, and bulbs that are ripening. */
@@ -94,6 +99,13 @@ export type LeaveDry = 'sprouting' | 'ripening';
 export const FIRST_ROOTS_CM = 10;
 const YOUNG_DAYS = 14;
 const FULL_CANOPY = 0.9;
+/**
+ * The least of its ground that a crop is watered on. FAO-56 (table 20) has a drip line wet 0.3 to
+ * 0.4 of the ground, and that is about what a can does round small plants.
+ */
+const LEAST_WETTED = 0.35;
+/** A plant that stays has settled in when it has been through all the seasons once. */
+const SETTLING_YEAR_DAYS = 365;
 /** These go in with their own reserves, or deep enough not to mind a dry crust. */
 const SET_DEEP: ReadonlySet<Planting['methodId']> = new Set([
   'sets',
@@ -109,7 +121,10 @@ const TUBERS_UP_DAYS = 21;
 /** The job in a crop file that says when bulbs are left to ripen off. */
 const STOP_WATERING = 'Stop watering';
 
-export function cropDemand({ planting, crop, spell, ripensFrom }: Patch, date: ISODate): Demand {
+export function cropDemand(
+  { planting, crop, spell, ripensFrom, dryLife }: Patch,
+  date: ISODate,
+): Demand {
   const water = crop?.water ?? kcFallback.flexible;
   const age = spell.from === null ? Number.POSITIVE_INFINITY : daysBetween(spell.from, date);
   const isPerennial = crop?.lifecycle === 'perennial';
@@ -129,21 +144,27 @@ export function cropDemand({ planting, crop, spell, ripensFrom }: Patch, date: I
   }
 
   const fromSurface = !SET_DEEP.has(planting.methodId);
+  const young =
+    age < YOUNG_DAYS && fromSurface ? (planting.actual.plantOut ? 'planted' : 'sown') : null;
+  const settlesIn = isPerennial ? SETTLING_YEAR_DAYS : Math.max(YOUNG_DAYS, stages[0]);
+  /** How far its roots have come, down and to the sides. */
+  const rooted = Math.min(1, age / Math.max(1, fullGrown));
   return {
     kc: now.kc,
     canopy: now.canopy,
     rootCm:
-      FIRST_ROOTS_CM +
-      (Math.max(FIRST_ROOTS_CM, water.rootDepthCm) - FIRST_ROOTS_CM) *
-        Math.min(1, age / Math.max(1, fullGrown)),
+      FIRST_ROOTS_CM + (Math.max(FIRST_ROOTS_CM, water.rootDepthCm) - FIRST_ROOTS_CM) * rooted,
     depletionP: water.depletionP,
-    young: age < YOUNG_DAYS && fromSurface ? (planting.actual.plantOut ? 'planted' : 'sown') : null,
+    young,
     leaveDry:
       planting.methodId === 'tubers' && age < TUBERS_UP_DAYS
         ? 'sprouting'
         : ripensFrom !== null && date >= ripensFrom
           ? 'ripening'
           : null,
+    priority: priorityOf(dryLife, date, { young, hasSettled: age >= settlesIn }),
+    // What was scattered has no rows to pour along.
+    wetted: planting.layout === 'broadcast' ? 1 : LEAST_WETTED + (1 - LEAST_WETTED) * rooted,
   };
 }
 

@@ -5,10 +5,14 @@ import {
   adviceWords,
   amountWords,
   dayWords,
+  forWhom,
   leaveDryWords,
+  roundAdviceWords,
+  roundWords,
   stateDetail,
   type WaterDay,
   type WateringAdvice,
+  type WaterPriority,
   wateringWords,
   whyWords,
 } from '.';
@@ -20,6 +24,74 @@ const defaults = {
   hoseLitresPerMin: 12,
 } as const;
 const today = '2026-06-15'; // a Monday
+
+describe('roundWords', () => {
+  const round = { units: 86, litres: 822, urgentUnits: 26 };
+
+  it('says what all of it comes to, and how much of that matters most', () => {
+    expect(roundWords(round, defaults)).toBe(
+      '86 cans in all, about 820 litres. The 26 that matter most come first.',
+    );
+    expect(roundWords({ ...round, urgentUnits: 1 }, defaults)).toBe(
+      '86 cans in all, about 820 litres. The one that matters most comes first.',
+    );
+    expect(roundWords({ ...round, units: 69 }, { ...defaults, wateringMethod: 'hose' })).toBe(
+      '69 minutes with the hose in all, about 820 litres. The 26 that matter most come first.',
+    );
+  });
+
+  it('makes no difference where all of it matters as much', () => {
+    for (const urgentUnits of [0, 86]) {
+      expect(roundWords({ ...round, urgentUnits }, defaults)).toBe(
+        '86 cans in all, about 820 litres.',
+      );
+    }
+  });
+
+  it('says so when what matters most is done', () => {
+    const rest = { units: 60, litres: 594, urgentUnits: 0 };
+    expect(roundWords(rest, defaults, true)).toBe(
+      'What matters most has had its water. The rest would take 60 cans, about 590 litres.',
+    );
+    expect(roundWords(round, defaults, true)).toBe(roundWords(round, defaults));
+  });
+});
+
+describe('forWhom', () => {
+  const plant = (cropId: string, because: WaterPriority['because'] = null) => ({
+    cropId,
+    priority: { rank: because ? 'first' : 'next', because } as WaterPriority,
+  });
+  const say = (...plantings: ReturnType<typeof plant>[]) =>
+    forWhom(plantings, (id) => (id === 'unknown' ? undefined : id));
+
+  it('names what cannot wait with the reason, and then the others', () => {
+    expect(say(plant('courgettes', 'planted'))).toBe('Courgettes, newly planted.');
+    expect(say(plant('beetroot'), plant('chard'))).toBe('Beetroot and chard.');
+    expect(
+      say(
+        plant('courgettes', 'planted'),
+        plant('basil', 'planted'),
+        plant('calabrese', 'heads'),
+        plant('beetroot'),
+      ),
+    ).toBe('Courgettes and basil, newly planted. Calabrese, making heads. Then beetroot.');
+  });
+
+  it('names a crop once, and two sowings apart when one of them comes first', () => {
+    expect(say(plant('leeks'), plant('leeks'))).toBe('Leeks.');
+    expect(say(plant('carrots', 'sown'), plant('beetroot'), plant('carrots'))).toBe(
+      'Carrots, newly sown. Then beetroot and the other carrots.',
+    );
+  });
+
+  it('counts the last of many, and leaves out what has no name', () => {
+    const many = ['leeks', 'chard', 'kale', 'beetroot'].map((id) => plant(id));
+    expect(say(...many)).toBe('Leeks, chard, kale and beetroot.');
+    expect(say(...many, plant('swedes'))).toBe('Leeks, chard, kale and 2 more.');
+    expect(say(plant('unknown'))).toBe('');
+  });
+});
 
 describe('amountWords', () => {
   it('gives litres, and what the user pours them with', () => {
@@ -113,6 +185,20 @@ describe('adviceWords', () => {
     expect(say({ cannotWait: 'dry' })).toMatch(/too dry here to wait/);
     const young = say({ cannotWait: 'young', reasons: [coming(70)] });
     expect(young).toBe('Rain is on its way, but young plants can’t wait for it.');
+  });
+
+  it('says it once for a round of beds, whatever keeps each of them from waiting', () => {
+    const round = (...all: Partial<WateringAdvice>[]) =>
+      roundAdviceWords(
+        all.map((over) => ({ advice: { action: 'water', reasons: [], ...over } })),
+        today,
+      );
+    const dry = { cannotWait: 'dry' } as const;
+    const young: Partial<WateringAdvice> = { cannotWait: 'young', reasons: [coming(70)] };
+    expect(round(dry, dry)).toMatch(/too dry here to wait/);
+    expect(round(dry, young, {})).toBe('Rain is on its way, but these can’t wait for it.');
+    expect(round({}, {})).toBeNull();
+    expect(round()).toBeNull();
   });
 
   it('is silent when no rain is coming, or none gets in', () => {

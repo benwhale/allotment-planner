@@ -1,11 +1,13 @@
 /** Watering in plain words, so that the bed sheet, Today and the map all put it the same way. */
 import { addDays } from '../dates';
-import { describeReasons, formatDay, plural, type ReasonNames } from '../reasons';
+import { capital, describeReasons, formatDay, listOf, plural, type ReasonNames } from '../reasons';
 import type { ISODate, Plot, Structure, WateringEvent, WateringMethod } from '../types';
 import type { WateringAdvice } from './advice';
 import { cansFor, howMany, minutesOf } from './amounts';
-import type { BedWater, WaterDay } from './bed-water';
+import type { BedWater, PlantingWater, WaterDay } from './bed-water';
 import type { LeaveDry } from './crop-demand';
+import type { WaterPriority } from './priority';
+import type { RoundPlan } from './round';
 import { LIKELY_PCT } from './timeline';
 
 type Defaults = Plot['defaults'];
@@ -38,6 +40,28 @@ export function amountWords(litres: number, defaults: Defaults): string {
       ? plural(cansFor(litres, canLitres), 'can')
       : minutesWords(minutes, wateringMethod)
   }`;
+}
+
+/**
+ * What several beds ask for together: '86 cans in all, about 820 litres. The 26 that matter most
+ * come first.'
+ */
+export function roundWords(
+  { units, litres, urgentUnits: urgent }: Pick<RoundPlan, 'units' | 'litres' | 'urgentUnits'>,
+  { wateringMethod }: Defaults,
+  /** Some beds have had their water today. */
+  isUnderWay = false,
+): string {
+  const cans =
+    wateringMethod === 'can' ? plural(units, 'can') : minutesWords(units, wateringMethod);
+  if (urgent === 0 && isUnderWay) {
+    return `What matters most has had its water. The rest would take ${cans}, ${aboutLitres(litres)}.`;
+  }
+  const all = `${cans} in all, ${aboutLitres(litres)}.`;
+  if (urgent === 0 || urgent >= units) return all;
+  const most =
+    urgent === 1 ? 'The one that matters most comes' : `The ${urgent} that matter most come`;
+  return `${all} ${most} first.`;
 }
 
 /**
@@ -77,6 +101,16 @@ export function adviceWords(advice: WateringAdvice, today: ISODate): string | nu
   return null;
 }
 
+/** The same for a round of several beds, said once. */
+export function roundAdviceWords(
+  beds: readonly { advice: WateringAdvice }[],
+  today: ISODate,
+): string | null {
+  const words = new Set(beds.map(({ advice }) => adviceWords(advice, today)));
+  if (words.size < 2) return [...words][0] ?? null;
+  return 'Rain is on its way, but these can’t wait for it.';
+}
+
 /** 'tomorrow', 'on Thu 18 Jun', 'by the end of tomorrow' */
 export function rainWhen({ from, to }: { from: ISODate; to: ISODate }, today: ISODate): string {
   const isOneDay = from === to;
@@ -94,6 +128,54 @@ export function whyWords(
     advice.rain ? reasons.filter((r) => r.kind !== 'forecast-rain') : reasons,
     names,
   );
+}
+
+const because: Record<NonNullable<WaterPriority['because']>, string> = {
+  sown: 'newly sown',
+  planted: 'newly planted',
+  bolts: 'quick to run to seed when dry',
+  spoils: 'quick to spoil when dry',
+  thirsty: 'thirsty all summer',
+  heads: 'making heads',
+  pods: 'in flower or in pod',
+  fruit: 'in flower or in fruit',
+  tubers: 'making tubers',
+  cobs: 'making cobs',
+};
+
+/** Why a crop comes first when water is short, to stand behind its name. */
+export const priorityWords = (why: keyof typeof because): string => because[why];
+
+/** More crops than this are counted and not named, when there is nothing to say about them. */
+const NAMED_CROPS = 4;
+
+/**
+ * Whom the water is for: 'Courgettes, newly planted. Then beetroot and chard.' The plantings come in
+ * the order of their turns.
+ */
+export function forWhom(
+  plantings: readonly Pick<PlantingWater, 'cropId' | 'priority'>[],
+  cropsOf: NonNullable<ReasonNames['crops']>,
+): string {
+  const crops = new Map<WaterPriority['because'], Set<string>>();
+  for (const { cropId, priority } of plantings) {
+    const name = cropsOf(cropId);
+    if (name) crops.set(priority.because, (crops.get(priority.because) ?? new Set()).add(name));
+  }
+  const said = new Set<string>();
+  const list = (names: ReadonlySet<string>, most = names.size) => {
+    // Of two sowings, one may come before the other.
+    const words = [...names].map((name) => (said.has(name) ? `the other ${name}` : name));
+    for (const name of names) said.add(name);
+    if (words.length <= most) return listOf(words, 'and');
+    return listOf([...words.slice(0, most - 1), `${words.length - most + 1} more`], 'and');
+  };
+  const sentences = [...crops].flatMap(([why, names]) =>
+    why ? [`${list(names)}, ${because[why]}`] : [],
+  );
+  const others = crops.get(null);
+  if (others) sentences.push(`${sentences.length > 0 ? 'then ' : ''}${list(others, NAMED_CROPS)}`);
+  return sentences.map((words) => `${capital(words)}.`).join(' ');
 }
 
 const leaveDry: Record<LeaveDry, string> = {

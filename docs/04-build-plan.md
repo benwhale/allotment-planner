@@ -315,6 +315,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Acceptance**
 - From a cold open, the user can water all thirsty beds in two taps and undo it.
+- When there is more to water than one round, the card says what all of it comes to, and for a number of cans which beds to do, in which order and why.
 - No more than about seven jobs show before "Show more"; each shows why it is due.
 - Frost forecast with tender plants out raises the banner naming the crops; without tender plants out it does not.
 - A general job for the month only shows when the plot has what it is about, is never overdue, and can be put off, hidden for good and brought back.

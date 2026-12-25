@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SoilTypeSchema } from '../../domain/types';
-import { builtInCrops } from '../crops';
+import { builtInCatalogue, builtInCrops } from '../crops';
+import { criticalTime, drySpells, isHardy } from './dry-spells';
 import { kcFallback } from './kc-fallback';
 import { areaShade, crownBaseCm, structureShade } from './shade';
 import { soils } from './soil';
@@ -46,6 +47,33 @@ describe('tree table', () => {
   it('prefers what the user set', () => {
     const t = treeDefaults({ rootstock: 'M9', rootFactor: 3, evergreen: true });
     expect(t).toMatchObject({ rootFactor: 3, leafSeason: ['01-01', '12-31'] });
+  });
+});
+
+describe('crops in a dry spell', () => {
+  it('are crops of the library, with the milestones that they are timed by', () => {
+    for (const [id, { from, until }] of drySpells.critical) {
+      const milestones = builtInCatalogue.crop(id)?.milestones?.map(({ key }) => key);
+      expect(milestones, id).toEqual(
+        expect.arrayContaining([from, until].filter((key) => key !== undefined)),
+      );
+    }
+    for (const id of [...drySpells.hardy, ...drySpells.splits]) {
+      expect(builtInCatalogue.crop(id), id).toBeDefined();
+    }
+  });
+
+  it('do without for long when they need little water, but not roots that would split', () => {
+    const hardy = builtInCrops.filter(isHardy).map(({ id }) => id);
+    expect(hardy).toEqual(expect.arrayContaining(['onion', 'shallot', 'leek', 'pumpkin']));
+    for (const id of ['carrot', 'beetroot', 'parsnip']) expect(hardy).not.toContain(id);
+  });
+
+  it('have a time that they cannot do without when they need a lot of water', () => {
+    const thirsty = builtInCrops.filter(({ water }) => water.need === 'high');
+    // The RHS has marrows “often yield reasonably with minimal watering”.
+    expect(thirsty.filter((crop) => !criticalTime(crop)).map(({ id }) => id)).toEqual(['marrow']);
+    expect(thirsty.filter(isHardy).map(({ id }) => id)).toEqual(['marrow']);
   });
 });
 

@@ -17,6 +17,7 @@ import { rootsAbove } from '../influences';
 import type { Bed, Cover, SoilCheck, WateringMethod } from '../types';
 import type { Demand } from './crop-demand';
 import type { Patch } from './patches';
+import { TURNS, turnOf } from './priority';
 import { type BedSurface, blocksRain } from './surface';
 import type { DayWeather } from './timeline';
 
@@ -61,6 +62,15 @@ const FELT_DRY = 0.05;
 
 /** Plants this far along the scale of `dryness` get a drink when the can comes round. */
 const WORTH_WATERING = 0.5;
+/**
+ * How much of the rest can go, after the easy water, before a crop that can do without is given any.
+ * The RHS has such crops watered "in very dry spells" and gives no figure. With this one, onions and
+ * leeks go two weeks without rain in an ordinary July, and squash and rhubarb a month.
+ */
+const HARDY_SPARE = 0.7;
+
+/** Whether it is only to be watered once it has gone without for a good while. */
+export const isPatient = ({ priority }: Demand): boolean => priority.rank === 'last';
 
 /** Water coming in from above, in millimetres. */
 export interface Arriving {
@@ -153,7 +163,7 @@ export interface ColumnDay extends Gone {
   /** What each of them got that day, from within reach of the crop's roots. */
   cropMm: number;
   treeMm: number;
-  /** How much of the bed this column stands for. Changes when plantings come and go. */
+  /** The ground to pour on. Changes when plants grow, and when others come and go. */
   areaM2: number;
   /** What the sun took from the top layer that day. */
   topUseMm: number;
@@ -161,14 +171,14 @@ export interface ColumnDay extends Gone {
   pouredMm: number;
   /** What it was like just before the first can of the day. Null until there is one. */
   beforeWatering: {
-    /** Whether it was worth watering. */
-    isThirsty: boolean;
+    /** Its turn, if it was worth watering. */
+    turn: number | null;
     /** Whole days that it would have lasted without. */
     lasts: number;
   } | null;
   /** Millimetres gone from within reach of the roots. */
   depletionMm: number;
-  /** 0 = plenty, 1 = the easy water has gone, 2 = nothing left. */
+  /** 0 = plenty, 1 = it is time to water, 2 = nothing left. */
   dryness: number;
   /** The same once rain that is likely later that day has fallen. Only for today. */
   drynessIfRain?: number;
@@ -283,48 +293,61 @@ export function soakMm(day: ColumnDay): number {
 
 /**
  * Whether plants are dry enough to water along with the neediest: half-way there, or with less than
- * a day's drink left. Young ones always are.
+ * a day's drink left. Young ones always are, and those that can do without only in their own time.
  */
 export function isThirsty(gone: Gone, day: ColumnDay): boolean {
   const { demand, drinkMm, rawMm } = day;
   if (demand.leaveDry) return false;
+  if (isPatient(demand)) return drynessOf(gone, day) >= 1;
   const isShort = (1 - gone.easy) * rawMm <= drinkMm;
   return demand.young !== null || isShort || drynessOf(gone, day) >= WORTH_WATERING;
 }
 
-/** Whole days until it runs short, at the rate of the past week. 0 when it is short already. */
+/** Its turn at the can, when there is not enough water for all. */
+export const turnAt = (gone: Gone, day: ColumnDay): number =>
+  turnOf(day.demand.priority, lastsFor(gone, day));
+
+/** Whole days until it is time to water, at the rate of the past week. 0 when it is already. */
 function lastsFor(gone: Gone, day: ColumnDay): number {
   if (drynessOf(gone, day) >= 1) return 0;
-  const roots = ((1 - gone.easy) * day.rawMm) / day.drinkMm;
+  const { rawMm, tawMm, drinkMm } = day;
+  // What it takes from the rest comes ever more slowly.
+  const share = isPatient(day.demand) ? (1 - gone.rest) / (1 - HARDY_SPARE) : 1;
+  const onTheRest = (Math.log(Math.max(1, share)) * (tawMm - rawMm)) / drinkMm;
+  const roots = ((1 - gone.easy) * rawMm) / drinkMm + onTheRest;
   const surface = ((TOP_LAYER.comfortableShare - gone.top) * day.topMm) / day.topUseMm;
   return Math.max(1, Math.ceil(day.demand.young ? Math.min(roots, surface) : roots));
 }
 
 /**
  * Shares poured water out over columns, as someone watering plants does. The thirsty ones get a
- * good soak first, starting with what they are waiting for, and then the others. What is left goes
- * to the subsoil, and to plants best left dry, and then runs through, wetting the top on its way.
- * Ten cans logged one by one come to the same as ten logged together.
+ * good soak first, each in its turn, starting with what they are waiting for. Then come the others.
+ * What is left goes to the subsoil, and to plants best left dry, and then runs through, wetting the
+ * top on its way. Ten cans logged one by one come to the same as ten logged together.
  */
 export function pour(columns: Column[], usefulLitres: number): void {
   const spots = columns.map((column) => ({ column, day: latest(column), mm: 0 }));
   const areaM2 = spots.reduce((sum, { day }) => sum + day.areaM2, 0);
   if (areaM2 === 0) return;
   for (const { column, day } of spots) {
-    day.beforeWatering ??= { isThirsty: isThirsty(column, day), lasts: lastsFor(column, day) };
+    day.beforeWatering ??= {
+      turn: isThirsty(column, day) ? turnAt(column, day) : null,
+      lasts: lastsFor(column, day),
+    };
   }
 
   type Spot = (typeof spots)[number];
   /** What is lacking of one session's worth, on top of what it had earlier in the day. */
   const soak = ({ day }: Spot, gap: number) =>
     Math.min(MAX_SOAK_MM, gap + day.pouredMm) - day.pouredMm;
-  const isFirst = ({ day }: Spot) => day.beforeWatering?.isThirsty === true;
-  const isNext = ({ day }: Spot) => !day.demand.leaveDry;
+  /** Two rounds for some of them: what they are waiting for, and then the rest of a soak. */
+  const soaking = (isOne: (day: ColumnDay) => boolean) =>
+    (['urgent', 'all'] as const).map(
+      (gap) => (s: Spot) => (isOne(s.day) ? soak(s, gaps(s.column, s.day)[gap]) : 0),
+    );
   const rounds: ((spot: Spot) => number)[] = [
-    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
-    (s) => (isFirst(s) ? soak(s, gaps(s.column, s.day).all) : 0),
-    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).urgent) : 0),
-    (s) => (isNext(s) ? soak(s, gaps(s.column, s.day).all) : 0),
+    ...TURNS.flatMap((turn) => soaking((day) => day.beforeWatering?.turn === turn)),
+    ...soaking((day) => !day.demand.leaveDry),
     (s) => gaps(s.column, s.day).all,
   ];
   let left = usefulLitres;
@@ -392,7 +415,9 @@ export function countDown(column: Column): void {
 function drynessOf({ easy, rest, top }: Gone, { rawMm, drinkMm, demand }: ColumnDay): number {
   // With less than a day's drink in the easy part, plants feel how dry the rest is.
   const daysLeft = easy < 1 ? ((1 - easy) * rawMm) / drinkMm : 0;
-  const roots = easy + rest * (1 - Math.min(1, daysLeft));
+  const felt = easy + rest * (1 - Math.min(1, daysLeft));
+  const asksAt = isPatient(demand) ? 1 + HARDY_SPARE : 1;
+  const roots = felt <= asksAt ? felt / asksAt : 1 + (felt - asksAt) / (2 - asksAt);
   const spare = TOP_LAYER.comfortableShare;
   const surface = top <= spare ? top / spare : 1 + (top - spare) / (1 - spare);
   return demand.young ? Math.max(roots, surface) : roots;

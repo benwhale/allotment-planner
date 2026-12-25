@@ -43,6 +43,12 @@ const box = (page: Page, name: string) => page.getByRole('checkbox', { name, exa
 const jobBox = (page: Page, job: string) =>
   page.getByRole('checkbox', { name: new RegExp(`^Done: ${job}(,|$)`) });
 const said = (page: Page, words: string) => page.getByText(words, { exact: true });
+/** Says how many cans there are to carry. Until then the round is only what matters most. */
+const carry = (page: Page, cans: string) =>
+  page
+    .getByRole('group', { name: /^How many (more )?cans can you carry\?$/ })
+    .getByText(cans, { exact: true })
+    .tap();
 const jobs = (page: Page) =>
   page
     .getByRole('list', { name: /^(Overdue jobs|Jobs for today|Coming up this week)$/ })
@@ -93,7 +99,7 @@ async function swipe(page: Page, browserName: string, row: Locator, by: number) 
   );
 }
 
-test('every thirsty bed is watered with one tap after opening the app, and that can be undone', async ({
+test('every thirsty bed is watered in two taps after opening the app, and that can be undone', async ({
   page,
 }) => {
   await openToday(page, JUNE);
@@ -103,6 +109,7 @@ test('every thirsty bed is watered with one tap after opening the app, and that 
   // The address that the home screen has. After the welcome it leads here in summer.
   await page.goto('about:blank');
   await page.goto('./');
+  await carry(page, 'All');
   await button(page, 'Water all 5').tap();
   await expect(said(page, 'Watered 5 beds')).toBeVisible();
   await expect(box(page, 'Watered: Rhubarb bed')).toBeChecked();
@@ -118,6 +125,7 @@ test('every thirsty bed is watered with one tap after opening the app, and that 
 
 test('beds are ticked one by one, and a second tap takes a slip back', async ({ page }) => {
   await openToday(page, JUNE);
+  await carry(page, 'All');
   await box(page, 'Watered: Bed 8').tap();
   await box(page, 'Watered: Bed 6').tap();
   await box(page, 'Watered: Bed 8').tap();
@@ -128,8 +136,33 @@ test('beds are ticked one by one, and a second tap takes a slip back', async ({ 
   await expect(button(page, 'Water all 4')).toBeVisible();
 });
 
+test('with only so many cans, they go to what needs them most', async ({ page }) => {
+  await openToday(page, JUNE);
+  const beds = page.getByRole('list', { name: 'Beds to water' }).getByRole('button');
+  await expect(
+    page.getByText(/^\d+ cans in all, about \d+ litres\. The \d+ that matter most come first\.$/),
+  ).toBeVisible();
+  await expect(beds).toHaveText([/^Strawberry bed.*Strawberries, in flower or in fruit\./]);
+
+  await carry(page, '30');
+  await expect(beds).toHaveText([/^Strawberry bed/, /^Bed 1/]);
+  await expect(said(page, 'Next in line: Bed 6, Bed 8 and Rhubarb bed.')).toBeVisible();
+  await carry(page, '10');
+  await expect(beds).toHaveText([/^Strawberry bed\s*10 cans.*A good soak would take 20 cans\.$/]);
+
+  await button(page, 'Water it').tap();
+  await expect(said(page, 'Watered Strawberry bed')).toBeVisible();
+  await expect(page.getByText(/^That was your 10 cans\. Next in line: /)).toBeVisible();
+  // The app may be closed on the way to the tap.
+  await page.reload();
+  await expect(page.getByText(/^That was your 10 cans\. Next in line: /)).toBeVisible();
+  await carry(page, '10');
+  await expect(beds).toHaveText([/^Bed 1\s*10 cans/]);
+});
+
 test('how much the beds got can be put right', async ({ page }) => {
   await openToday(page, JUNE);
+  await carry(page, 'All');
   await button(page, 'Water all 5').tap();
   await button(page, 'Change amount').tap();
   const dialog = page.getByRole('dialog', { name: 'How much did each bed get?' });
@@ -375,13 +408,14 @@ test('without a location the jobs are there, and it says what is missing', async
 
 test('without a connection it works on, and says how old its forecast is', async ({ page }) => {
   await openToday(page, JUNE);
-  await expect(button(page, 'Water all 5')).toBeVisible();
+  await expect(title(page, 'Needs water')).toBeVisible();
   await page.unrouteAll();
   await page.route('https://*.open-meteo.com/**', (route) => route.abort());
   await page.clock.setFixedTime(at('2026-06-19', 11));
   await page.reload();
   await expect(page.getByText(/This forecast is from 1 day ago\.$/)).toBeVisible();
-  await button(page, /^Water all/).tap();
+  await carry(page, 'All');
+  await button(page, 'Water all 5').tap();
   await expect(said(page, 'Watered 5 beds')).toBeVisible();
 });
 
@@ -406,7 +440,7 @@ const close = (page: Page) => page.getByRole('dialog').getByRole('button', { nam
 
 test('fits narrow phones, with every control big enough', async ({ page }) => {
   await openToday(page, JUNE);
-  await expect(button(page, 'Water all 5')).toBeVisible();
+  await carry(page, 'All');
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 780 });
     expect(await misfits(page)).toEqual({ width, small: [] });
@@ -485,13 +519,14 @@ test.describe('pictures', () => {
 
   test('a dry day, and what opens on it', async ({ page }, info) => {
     await openToday(page, JUNE);
-    await expect(button(page, 'Water all 5')).toBeVisible();
+    await expect(title(page, 'Needs water')).toBeVisible();
     for (const [name, open] of Object.entries(dialogs(page))) {
       await open();
       await expect(page.getByRole('dialog')).toBeVisible();
       await shoot(page, info, name);
       await close(page);
     }
+    await carry(page, '30');
     await unroll(page);
     await shoot(page, info, 'dry');
   });

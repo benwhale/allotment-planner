@@ -1,30 +1,55 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useSheet } from '@/app/shell';
-import { describeReasons } from '@/domain/reasons';
+import { describeReasons, listOf } from '@/domain/reasons';
 import { nameList, pouredWords, pourFigure } from '@/domain/tasks';
-import type { ISODate } from '@/domain/types';
-import { type AdvisedBedWater, adviceWords, usualSource } from '@/domain/water';
+import type { ISODate, Plot } from '@/domain/types';
+import {
+  type AdvisedBedWater,
+  adviceWords,
+  forWhom,
+  planRound,
+  roundAdviceWords,
+  roundWords,
+  type Stop,
+  unitsFor,
+  usualSource,
+} from '@/domain/water';
 import { logWatering, removeWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
 import { WaterIcon } from '@/ui/icons';
 import { RainIcon } from '@/ui/icons/weather';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { TickBox } from '@/ui/TickBox';
 import { StateBadge } from '@/ui/Water';
 import { AmountDialog, type Round } from './AmountDialog';
+import { type Carry, useCarry } from './carry';
 import { useDay } from './day';
 import { save, say } from './save';
 
-/** The driest beds stand here. The others are a tap away, and "Water all" is for every one. */
+/** The first beds stand here. The others are a tap away, and the button is for every one. */
 const LISTED = 6;
+/** More cans than this, or minutes, are more than one round. It starts with what matters most. */
+const MANY = 10;
+/** With the number that matters most, and "All", these fit side by side on a usual phone. */
+const CANS = [5, 10, 20, 30, 50];
+const MINUTES = [5, 10, 20, 30, 45];
+/** More beds than this are counted and not named, when there is no water left for them. */
+const NAMED = 4;
 
-/** Which beds to water, how much each one wants, and which can wait for the rain. */
+/** Which beds to water first, how much each one gets, and which can wait for the rain. */
 export function WaterCard() {
-  const { today, plot, names, thirsty, waiting, ticks } = useDay();
+  const { today, plot, names, thirsty, waiting, poured, ticks } = useDay();
+  const { defaults } = plot;
   const { butts, lastButt } = usePlotWater();
   const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
+  const carry = useCarry(
+    today,
+    defaults.wateringMethod,
+    poured.reduce((sum, litres) => sum + unitsFor(litres, defaults), 0),
+  );
 
   const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
 
@@ -32,17 +57,17 @@ export function WaterCard() {
   const sayPoured = (round: Round) =>
     say(round.said, round.steps, {
       detail: () =>
-        pouredWords(round.events, plot.defaults, butts.get(round.events[0]?.sourceButtId ?? '')),
+        pouredWords(round.events, defaults, butts.get(round.events[0]?.sourceButtId ?? '')),
       otherAction: { label: 'Change amount', run: () => setChanging(round) },
       onUndone: ticks.letGo,
     });
 
-  const water = (...beds: AdvisedBedWater[]) => {
-    const [first] = beds;
+  const water = (...stops: Stop<AdvisedBedWater>[]) => {
+    const [first] = stops;
     if (!first) return;
-    const said = `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`;
+    const said = `Watered ${stops.length === 1 ? nameOf(first.bed.bedId) : plural(stops.length, 'bed')}`;
     const pour = async () => {
-      const { defaults } = plot;
+      const beds = stops.map(({ bed, litres, choice }) => ({ ...bed, needLitres: litres, choice }));
       const sourceButtId = usualSource(lastButt, beds, defaults);
       const options = { date: today, defaults, sourceButtId };
       const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
@@ -62,7 +87,7 @@ export function WaterCard() {
       };
     };
     ticks.tick(
-      beds.map((bed) => bed.bedId),
+      stops.map(({ bed }) => bed.bedId),
       pour(),
     );
   };
@@ -73,11 +98,17 @@ export function WaterCard() {
     sayPoured(await latest);
   };
 
-  const rest = thirsty.filter((bed) => !ticks.isTicked(bed.bedId));
-  const groups = byAdvice(thirsty, today);
-  const isLong = thirsty.length > LISTED + 1;
-  const listed = new Set(
-    groups.flatMap((group) => group.beds).slice(0, isLong && !isAll ? LISTED : undefined),
+  const all = planRound(thirsty, defaults);
+  // Nobody measures the water of a drip line out from bed to bed.
+  const isMuch = defaults.wateringMethod !== 'drip' && thirsty.length > 1 && all.units > MANY;
+  const usual = isMuch && all.urgentUnits > 0 ? all.urgentUnits : Number.POSITIVE_INFINITY;
+  const most = carry.units === undefined ? usual : carry.left;
+  const { stops, next, units } = planRound(thirsty, defaults, most);
+  const rest = stops.filter(({ bed }) => !ticks.isTicked(bed.bedId));
+  const isLong = stops.length > LISTED + 1;
+  const rain = roundAdviceWords(
+    stops.map(({ bed }) => bed),
+    today,
   );
   return (
     <>
@@ -85,42 +116,56 @@ export function WaterCard() {
         <Card
           title={thirsty.length > 0 ? 'Needs water' : 'No need to water'}
           aside={
-            thirsty.length > 0 && (
+            stops.length > 0 && (
               <Button
                 variant="water"
                 icon={WaterIcon}
                 disabled={rest.length === 0}
                 onClick={() => water(...rest)}
               >
-                {waterWords(rest.length || thirsty.length)}
+                {waterWords(rest.length || stops.length, units === all.units)}
               </Button>
             )
           }
         >
-          {groups.map(({ words, beds }) => {
-            const shown = beds.filter((bed) => listed.has(bed));
-            return (
-              shown.length > 0 && (
-                <Fragment key={words}>
-                  {words && <p className="py-1 text-small">{words}</p>}
-                  <List label={words ? `Beds to water. ${words}` : 'Beds to water'}>
-                    {shown.map((bed) => (
-                      <BedRow
-                        key={bed.bedId}
-                        bed={bed}
-                        name={nameOf(bed.bedId)}
-                        onWater={() => water(bed)}
-                      />
-                    ))}
-                  </List>
-                </Fragment>
-              )
-            );
-          })}
+          {thirsty.length > 0 && (
+            <div className="flex flex-col gap-3 pb-2">
+              {thirsty.length > 1 && <p>{roundWords(all, defaults, poured.length > 0)}</p>}
+              {rain && <p>{rain}</p>}
+              {(isMuch || carry.units !== undefined) && (
+                <CarryChoice carry={carry} usual={usual} total={all.units} />
+              )}
+            </div>
+          )}
+          {stops.length > 0 && (
+            <List label="Beds to water">
+              {stops.slice(0, isLong && !isAll ? LISTED : undefined).map((stop) => (
+                <BedRow
+                  key={stop.bed.bedId}
+                  stop={stop}
+                  name={nameOf(stop.bed.bedId)}
+                  onWater={() => water(stop)}
+                />
+              ))}
+            </List>
+          )}
           {isLong && (
             <Button variant="quiet" className="-ml-4" onClick={() => setIsAll(!isAll)}>
-              {isAll ? 'Show fewer' : `Show ${thirsty.length - LISTED} more beds`}
+              {isAll ? 'Show fewer' : `Show ${stops.length - LISTED} more beds`}
             </Button>
+          )}
+          {next.length > 0 && (
+            <p className="py-2">
+              {stops.length === 0 && `That was your ${unitWords(carry.units ?? 0, defaults)}. `}
+              Next in line:{' '}
+              {nextWords(
+                next.map((bed) => {
+                  const isStop = stops.some((stop) => stop.bed === bed);
+                  return `${isStop ? 'the rest of ' : ''}${nameOf(bed.bedId)}`;
+                }),
+              )}
+              .
+            </p>
           )}
           {waiting.length > 0 && (
             <List label="Beds that can wait for rain">
@@ -143,7 +188,43 @@ export function WaterCard() {
   );
 }
 
-const waterWords = (beds: number): string => (beds === 1 ? 'Water it' : `Water all ${beds}`);
+/** How far to go. What is chosen counts from then on, so that 20 more can follow the first 20. */
+function CarryChoice({ carry, usual, total }: { carry: Carry; usual: number; total: number }) {
+  const { plot } = useDay();
+  const usesCan = plot.defaults.wateringMethod === 'can';
+  const isSpent = carry.left === 0;
+  const chosen = carry.units === undefined ? usual : (carry.units ?? Number.POSITIVE_INFINITY);
+  const numbers = new Set([...(usesCan ? CANS : MINUTES), usual].filter((n) => n < total));
+  if (chosen < Number.POSITIVE_INFINITY) numbers.add(chosen);
+  return (
+    <SegmentedControl
+      label={`How many ${isSpent ? 'more ' : ''}${usesCan ? 'cans can you carry' : 'minutes do you have'}?`}
+      showLabel
+      value={isSpent ? '' : String(chosen)}
+      options={[
+        ...[...numbers].sort((a, b) => a - b).map((n) => ({ value: String(n), label: String(n) })),
+        { value: String(Number.POSITIVE_INFINITY), label: 'All' },
+      ]}
+      onChange={(value) => {
+        const units = Number(value);
+        carry.choose(units === Number.POSITIVE_INFINITY ? null : units);
+      }}
+    />
+  );
+}
+
+const waterWords = (beds: number, isWhole: boolean): string =>
+  beds === 1 ? 'Water it' : `Water ${isWhole ? 'all' : 'these'} ${beds}`;
+
+const unitWords = (units: number, { wateringMethod }: Plot['defaults']): string =>
+  plural(units, wateringMethod === 'can' ? 'can' : 'minute');
+
+/** 'Bed 9 and Bed 1', or 'Bed 9, Bed 1, Bed 3 and 4 more', in the order in which they come. */
+const nextWords = (beds: readonly string[]): string =>
+  listOf(
+    beds.length > NAMED ? [...beds.slice(0, NAMED - 1), `${beds.length - NAMED + 1} more`] : beds,
+    'and',
+  );
 
 interface Group {
   /** What the rain ahead means for them, or null when it changes nothing. */
@@ -161,20 +242,21 @@ function byAdvice(beds: readonly AdvisedBedWater[], today: ISODate): Group[] {
   return [...groups].map(([words, beds]) => ({ words, beds }));
 }
 
-/** A bed with how much it wants, how soon, and whose roots are drinking with it. */
+/** A bed with how much it gets and for whom, how soon, and whose roots are drinking with it. */
 function BedRow({
-  bed: { bedId, state, reasons, needLitres, soakLitres },
+  stop: { bed, plantings, litres, soakUnits },
   name,
   onWater,
 }: {
-  bed: AdvisedBedWater;
+  stop: Stop<AdvisedBedWater>;
   name: string;
   onWater: () => void;
 }) {
   const { plot, reasonNames, ticks } = useDay();
   const { open } = useSheet();
+  const { bedId, state, reasons } = bed;
   const isTicked = ticks.isTicked(bedId);
-  const [figure, unit] = pourFigure(needLitres || soakLitres, plot.defaults);
+  const [figure, unit] = pourFigure(litres, plot.defaults);
   const drinkers = reasons.filter((r) => r.kind === 'tree' || r.kind === 'hedge');
   return (
     <ListRow
@@ -186,16 +268,25 @@ function BedRow({
         />
       }
       title={
-        <span className="flex items-center gap-3">
-          <span className="min-w-0 flex-1">{name}</span>
-          <span className="shrink-0">
-            <span className="font-display text-heading">{figure}</span>{' '}
-            <span className="text-small">{unit}</span>
+        // On a narrow phone the figure and the stamp go under the name, which keeps its words whole.
+        <span className="flex flex-wrap items-center gap-x-3">
+          <span className="min-w-24 flex-1">{name}</span>
+          <span className="flex shrink-0 items-center gap-3">
+            <span>
+              <span className="font-display text-heading">{figure}</span>{' '}
+              <span className="text-small">{unit}</span>
+            </span>
+            <StateBadge level={state === 'today' ? 'today' : 'soon'} inColumn />
           </span>
-          <StateBadge level={state === 'today' ? 'today' : 'soon'} inColumn />
         </span>
       }
-      detail={describeReasons(drinkers, reasonNames)}
+      detail={[
+        forWhom(plantings, (cropId) => reasonNames.crops?.(cropId)),
+        soakUnits && `A good soak would take ${unitWords(soakUnits, plot.defaults)}.`,
+        describeReasons(drinkers, reasonNames),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       // The figure and the stamp stand at the end of the first line, and leave no room for an arrow.
       aside=""
       onSelect={() => open({ kind: 'bed', id: bedId })}

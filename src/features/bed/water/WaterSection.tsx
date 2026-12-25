@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { usePlot, useRow } from '@/db';
-import { formatDay } from '@/domain/reasons';
+import { capital, formatDay } from '@/domain/reasons';
 import type { Plot } from '@/domain/types';
 import {
   type AdvisedBedWater,
@@ -12,6 +12,8 @@ import {
   canWaitForRain,
   dayWords,
   leaveDryWords,
+  type PlantingWater,
+  priorityWords,
   stateDetail,
   type WaterDay,
   whyWords,
@@ -77,9 +79,7 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
             <ListRow
               key={p.plantingId}
               title={names.crop?.(p.cropId) ?? 'Unknown crop'}
-              detail={capital(
-                p.leaveDry ? leaveDryWords(p.leaveDry) : stateDetail(p, plot.defaults, canWait),
-              )}
+              detail={growingWords(p, plot, canWait)}
               aside={<StateBadge level={p.state} canWait={canWait} inColumn />}
             />
           ))}
@@ -90,7 +90,15 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
   );
 }
 
-const capital = (words = '') => words.charAt(0).toUpperCase() + words.slice(1);
+/** What a crop wants, and whether it comes before the others: 'About 30 litres, or 3 cans.' */
+function growingWords(planting: PlantingWater, { defaults }: Plot, canWait: boolean): string {
+  const { leaveDry, needLitres, priority } = planting;
+  if (leaveDry) return leaveDryWords(leaveDry);
+  const { because } = priority;
+  const isFirst = because && needLitres > 0 && !canWait;
+  const detail = capital(stateDetail(planting, defaults, canWait) ?? '');
+  return isFirst ? `${detail}. Water it first: ${priorityWords(because)}.` : detail;
+}
 
 /** Two weeks as a picture, and in words for whoever wants the figures or cannot see it. */
 function Chart({ days, canWait }: { days: readonly WaterDay[]; canWait: boolean }) {

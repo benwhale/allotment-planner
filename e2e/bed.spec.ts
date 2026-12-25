@@ -61,7 +61,8 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await page.getByRole('button', { name: 'Change amount' }).click();
   await sheet(page).getByRole('radio', { name: '1', exact: true }).click();
   await expect(sheet(page).getByRole('status')).toHaveText('1 can, 10 litres');
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
+  // One can only puts it off.
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water soon/);
   await sheet(page).getByRole('radio', { name: 'Good soak' }).click();
   await expect(sheet(page).getByRole('status')).toHaveText(/^A good soak/);
   await needsNoWater(onMap(page, 'Bed 1'));
@@ -82,7 +83,7 @@ test('the list and the sheet say how wet a bed is, and ask for water where the m
 }) => {
   await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
   // On a slow start the map is there before the water has been worked out.
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
+  await expect(onMap(page, 'Bed 6')).toHaveAccessibleName(/water soon/);
   const map = await page.locator('.map-target[data-target=bed]').evaluateAll((beds) =>
     beds.map((bed) => {
       const [name = '', ...words] = bed.getAttribute('aria-label')?.split(', ') ?? [];
@@ -271,7 +272,7 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
 });
 
 test('soil and cover change how long the water lasts', async ({ page }) => {
-  await dryPlot(page, { [-3]: 14 });
+  await dryPlot(page, { [-3]: 11 });
   const leeks = onMap(page, 'Bed 8');
   await expect(leeks).toHaveAccessibleName(/water soon/);
   await open(page, 'Bed 8');
@@ -281,7 +282,7 @@ test('soil and cover change how long the water lasts', async ({ page }) => {
   await expect(leeks).toHaveAccessibleName(/water today/);
   await setting('Soil').selectOption('Loam');
   await expect(leeks).toHaveAccessibleName(/water soon/);
-  await setting('Cover').selectOption('Fleece');
+  await setting('Cover').selectOption('Polytunnel');
   await expect(leeks).toHaveAccessibleName(/, covered/);
   await needsNoWater(leeks);
   await openSection(page, 'Condition');

@@ -1,5 +1,6 @@
 /** The parts of a bed that its plantings stand on. */
 import { area, contains, localBedShape, samplePoints } from '../geometry';
+import { blockSpacing } from '../spacing';
 import type { Bed, Crop, Harvest, ISODate, Planting } from '../types';
 import {
   type CropLookup,
@@ -9,6 +10,7 @@ import {
   isInGround,
   ripeningDay,
 } from './crop-demand';
+import { type DryLife, dryLife } from './priority';
 
 export interface Patch {
   planting: Planting;
@@ -16,8 +18,11 @@ export interface Patch {
   spell: GroundSpell;
   /** The day from which it is left dry to ripen, for crops that want that. */
   ripensFrom: ISODate | null;
-  /** Share of the bed it covers, shared ground included. */
+  dryLife: DryLife;
+  /** Share of the bed that it needs, shared ground included. */
   share: number;
+  /** How much of the ground it was given it needs, up to 1: little of it for two plants in a bed. */
+  density: number;
   /** Which points of a grid over the bed it stands on, for telling where plantings overlap. */
   cells: number[];
 }
@@ -25,6 +30,8 @@ export interface Patch {
 const GRID = 24;
 /** The roots of a single plant reach at least this far, about a spade's width each way. */
 const LEAST_GROUND_CM2 = 20 * 20;
+/** Of the ground that it was given, for a count of plants that is not to be trusted that far. */
+const LEAST_DENSITY = 0.3;
 
 /** Plantings that are, were or will be in this bed's ground. */
 export function patchesOf(
@@ -42,25 +49,48 @@ export function patchesOf(
     const spell = groundSpell(planting, crop, today, { cover: bed.cover, harvests });
     if (!spell) return [];
     const { region } = planting;
-    const share = region ? Math.min(1, Math.max(LEAST_GROUND_CM2, area(region)) / whole) : 1;
+    const given = region ? Math.min(whole, Math.max(LEAST_GROUND_CM2, area(region))) : whole;
+    const density = densityOf(planting, crop, given);
     const cells = points.flatMap((p, i) => (!region || contains(region, p) ? [i] : []));
-    const ripensFrom = ripeningDay(planting, crop, today);
-    return [{ planting, crop, spell, ripensFrom, share, cells }];
+    return [
+      {
+        planting,
+        crop,
+        spell,
+        ripensFrom: ripeningDay(planting, crop, today),
+        dryLife: dryLife(planting, crop, today),
+        share: (density * given) / whole,
+        density,
+        cells,
+      },
+    ];
   });
+}
+
+/** Three courgettes in a bed for six want half of it watered. All of it when nobody counted them. */
+function densityOf(planting: Planting, crop: Crop | undefined, givenCm2: number): number {
+  const { plantCount, layout } = planting;
+  if (!crop || !plantCount || layout === 'broadcast') return 1;
+  const spacing = planting.spacing ?? crop.spacing;
+  const each =
+    layout === 'block' ? blockSpacing(spacing) ** 2 : spacing.inRowCm * spacing.betweenRowCm;
+  const wanted = (plantCount / (crop.spacing.perStation ?? 1)) * each;
+  return Math.min(1, Math.max(LEAST_DENSITY, wanted / givenCm2));
 }
 
 /**
  * The share of the bed that each planting has to itself. Ground under several plantings, such as
- * lettuces between the parsnips, is split between them, so the shares never add up to more than one.
+ * lettuces between the parsnips, is split between them where there is not enough for all, so the
+ * shares never add up to more than one.
  */
 export function ownShares(patches: Patch[]): number[] {
   if (patches.length === 1) return patches.map((p) => p.share);
   const crowd = new Map<number, number>();
-  for (const p of patches) for (const c of p.cells) crowd.set(c, (crowd.get(c) ?? 0) + 1);
+  for (const p of patches) for (const c of p.cells) crowd.set(c, (crowd.get(c) ?? 0) + p.density);
   return patches.map((p) => {
     if (p.cells.length === 0) return p.share; // too small for the grid to see
-    const kept = p.cells.reduce((sum, c) => sum + 1 / (crowd.get(c) ?? 1), 0) / p.cells.length;
-    return p.share * kept;
+    const kept = (c: number) => 1 / Math.max(1, crowd.get(c) ?? 1);
+    return (p.share * p.cells.reduce((sum, c) => sum + kept(c), 0)) / p.cells.length;
   });
 }
 
@@ -86,5 +116,7 @@ export function wholeBedDemand(
     depletionP: mix((d) => d.depletionP, BARE.depletionP),
     young: null,
     leaveDry: null,
+    priority: { rank: 'next', because: null },
+    wetted: 1,
   };
 }

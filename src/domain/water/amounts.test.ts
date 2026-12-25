@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Plot } from '../types';
-import { cansFor, howMany, minutesOf, resolveWatering, surfaceHistory, usualSoak } from '.';
+import {
+  cansFor,
+  choiceOf,
+  howMany,
+  litresIn,
+  minutesOf,
+  resolveWatering,
+  surfaceHistory,
+  unitsFor,
+  usualSoak,
+} from '.';
 import { amend, makeBed } from './fixtures/build';
 
 const defaults = {
@@ -73,6 +83,18 @@ describe('cansFor', () => {
     [26, 3],
   ])('%i litres is %i cans', (litres, cans) => {
     expect(cansFor(litres, 10)).toBe(cans);
+  });
+});
+
+describe('unitsFor', () => {
+  it('counts in what the plot is watered with, there and back', () => {
+    const hose = { ...defaults, wateringMethod: 'hose' } as const;
+    expect([0, 3, 38, 42, 43].map((litres) => unitsFor(litres, defaults))).toEqual([0, 1, 4, 4, 5]);
+    expect([0, 3, 38, 60].map((litres) => unitsFor(litres, hose))).toEqual([0, 1, 3, 5]);
+    for (const by of [defaults, hose]) {
+      expect(unitsFor(litresIn(7, by), by)).toBe(7);
+      expect(resolveWatering(choiceOf(7, by), water, by).litres).toBe(litresIn(7, by));
+    }
   });
 });
 

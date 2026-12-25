@@ -40,6 +40,8 @@ export interface Day {
   thirsty: AdvisedBedWater[];
   /** Beds that would be among them if rain were not on its way. */
   waiting: AdvisedBedWater[];
+  /** The litres that each bed has had today, for those that had any. */
+  poured: number[];
 }
 
 /** The day as the screen shows it, with what has just been ticked off. */
@@ -96,7 +98,12 @@ export function useWorkedOutDay(): Day | undefined {
     const all = byDryness(water.beds.values());
     const advised = (...actions: AdvisedBedWater['advice']['action'][]) =>
       all.filter(({ advice }) => actions.includes(advice.action));
-    return { thirsty: advised('water'), waiting: advised('hold-off', 'maybe-rain') };
+    const today = all.map(({ series }) => series.find(({ when }) => when === 'today'));
+    return {
+      thirsty: advised('water'),
+      waiting: advised('hold-off', 'maybe-rain'),
+      poured: today.flatMap((day) => day?.wateredLitres || []),
+    };
   }, [water.beds]);
 
   const isEarly = isPatient && (weather.status === 'loading' || water.status === 'loading');
