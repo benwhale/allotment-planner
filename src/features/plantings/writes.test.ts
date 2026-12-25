@@ -7,6 +7,7 @@ import type { Bed, Crop, CropMethod, GrowItem, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { type Growing, type Grown, grownFrom, placeIn } from './model/grown';
 import { askedOn, type Filled } from './model/known';
+import { nextTime } from './model/plan';
 import { propose, usualWish, type Wish } from './model/propose';
 import { stepsOf } from './model/steps';
 import { day, growing } from './model/test-grown';
@@ -444,7 +445,8 @@ describe('taking a plan out of its bed', () => {
     const item = await list(leek, { start: april });
     const { all } = await plant(leek, { start: april }, item);
     const late = grown(await stored(all[0] as Grown), '2028-01-05');
-    await planAgain(late, { items: [item], plantings: [late] }, 'Again');
+    const next = nextTime(late, bed, [late]);
+    await planAgain(next, late, { items: [item], plantings: [late] }, 'Again');
     await takeOut([grown(await stored(late), '2028-01-05')], item, bed, 'Out');
     expect(await listed(item)).toMatchObject({ seasonYear: 2028 });
     expect(await listed(item)).not.toHaveProperty('start');
@@ -626,7 +628,8 @@ describe('the rest', () => {
       seasonYear: 2028,
       start: { from: '2028-03-01', to: '2028-03-31' },
     });
-    await planAgain(late, { items: [wanted], plantings: [late] }, 'Again');
+    const next = nextTime(late, bed, [late]);
+    await planAgain(next, late, { items: [wanted], plantings: [late] }, 'Again');
     const again = grown(await stored(one), '2028-01-05');
     expect(again.expectation.lapsed).toBe(false);
     expect(again.row).toMatchObject({

@@ -12,7 +12,9 @@ import {
   companyFor,
   fitOf,
   hostIdOf,
+  isPlan,
   isPossibleAmong,
+  isThereAmong,
   joined,
   methodAmong,
   startOf,
@@ -71,6 +73,8 @@ export function asPlanting(
 export interface GuestOption {
   partner: Partner;
   crop: Crop;
+  /** The main crop has gone by the time that it could be there, so it cannot be picked. */
+  isTooLate: boolean;
   isPicked: boolean;
   /** The crop on the grow list that this would be, with the variety and the packet that it names. */
   item: GrowItem | undefined;
@@ -116,11 +120,16 @@ export function guestOptions(
   }
   return partners.map(({ partner, crop }) => {
     const found = known.get(crop.id);
-    if (!found) return { partner, crop, isPicked: false, ...optionFor(crop, all) };
-    const { item, proposal } = found;
+    const { item, proposal } = found ?? optionFor(crop, all);
+    const { guest } = proposal;
+    const option = { partner, crop, isTooLate: !guest, isPicked: false, item, proposal };
+    if (!found || !guest) return option;
     // Those that go in after it have a say in how it does there as well.
-    const company = proposal.guest && companyFor(proposal.guest, all);
-    return { partner, crop, isPicked: true, item, proposal: { ...proposal, company } };
+    return {
+      ...option,
+      isPicked: true,
+      proposal: { ...proposal, company: companyFor(guest, all) },
+    };
   });
 }
 
@@ -195,19 +204,22 @@ export function usualCompany(
   const host = hostIn(alone, others, bed, place);
   if (!host || !goWellTogether(host.crop.id, crop.id)) return undefined;
   const among = amongOf(host, others);
-  const { sowings, company } = proposalWith(among);
+  const { wish, sowings, company } = proposalWith(among);
   const isGood = !sowings[0]?.fit.tight && !company?.reasons.some(isWarning);
-  return isGood ? among : undefined;
+  return isGood ? wish.among : undefined;
 }
 
 // ── What goes along ──────────────────────────────────────────────────────────
 
-/** The plans that go along with a plan, because they are to grow among it. */
+/**
+ * What is to grow among a plan and is not in the ground yet, so that it goes where the plan goes:
+ * other plans, and what waits for its place in pots.
+ */
 export const followersOf = (plan: readonly Grown[], all: readonly Grown[]): Grown[] =>
   all.filter(
-    ({ row, status }) =>
-      status === 'planned' &&
-      plan.some((host) => row.hostId === host.row.id && growTogether(row, host.row)),
+    (g) =>
+      (isPlan(g) || phaseOf(g) === 'next') &&
+      plan.some((host) => g.row.hostId === host.row.id && growTogether(g.row, host.row)),
   );
 
 /** One that grows among a proposal, and how it is set out there. */
@@ -216,8 +228,10 @@ export interface Companion {
   fit: Fit;
 }
 
-/** A plan that goes along, and what is stored of it then. */
+/** One that goes along with a plan, and what is stored of it then. */
 export interface Follower extends Companion {
+  /** What it shares its ground with there. */
+  among: Among;
   fields: Pick<
     Planting,
     | 'plotId'
@@ -232,15 +246,13 @@ export interface Follower extends Companion {
   >;
 }
 
-/**
- * What grows among a plan that is changed or moved, on its new ground. It keeps its dates, unless
- * they do not go with those of the main crop any more, and has as many plants as there is room for
- * if it had that before.
- */
+type Ground = Pick<Bed, 'id' | 'plotId' | 'shape'>;
+
+/** What grows among a plan that is changed or moved, on its new ground. */
 export function following(
   plan: readonly Grown[],
   proposal: Proposal,
-  to: Pick<Bed, 'id' | 'plotId' | 'shape'>,
+  to: Ground,
   from: Pick<Bed, 'shape'> | undefined,
   all: readonly Grown[],
   place: Dates,
@@ -248,65 +260,89 @@ export function following(
   return plan.flatMap((host, nth) => {
     const where = { id: host.row.id, plotId: to.plotId, bedId: to.id, nth };
     const there = asPlanting(proposal, place, where);
-    if (!there) return [];
-    let among: Among = [there];
-    return followersOf([host], all)
-      .sort(bySoonest)
-      .map((guest): Follower => {
-        const moved = goingAlong(guest, among, from ?? to, all, place);
-        among = [...among, moved];
-        const fit = fitOf(moved, to, among);
-        const { plotId, bedId, region, methodId, plan, pinned = [] } = moved.row;
-        return {
-          grown: moved,
-          fit,
-          fields: {
-            plotId,
-            bedId,
-            region,
-            methodId,
-            plan,
-            pinned: pinned.length > 0 ? pinned : undefined,
-            seasonYear: seasonYearOf(plan) ?? guest.row.seasonYear,
-            ...setOut(fit),
-          },
-        };
-      });
+    return there ? goingWith(host, there, to, from ?? to, all) : [];
   });
 }
 
-/** One of them where the main crop goes. */
+/**
+ * What grows among one planting, once that is `there`. It keeps its dates, unless they do not go
+ * with those of the main crop any more, and has as many plants as there is room for if it had that
+ * before.
+ */
+export function goingWith(
+  host: Grown,
+  there: Grown,
+  to: Ground,
+  from: Pick<Bed, 'shape'>,
+  all: readonly Grown[],
+): Follower[] {
+  let mix: Among = [there];
+  const along = followersOf([host], all)
+    .sort(bySoonest)
+    .flatMap((guest) => {
+      const grown = goingAlong(guest, mix, from, all);
+      if (!grown) return [];
+      mix = [...mix, grown];
+      return { guest, grown, fit: fitOf(grown, to, mix) };
+    });
+  return along.map(({ guest, grown, fit }): Follower => {
+    const others = along.filter((other) => other.grown !== grown);
+    const { plotId, bedId, region, methodId, plan, pinned = [] } = grown.row;
+    return {
+      grown,
+      fit,
+      among: [there, ...others.map((other) => other.grown)],
+      fields: {
+        plotId,
+        bedId,
+        region,
+        methodId,
+        plan,
+        pinned: pinned.length > 0 ? pinned : undefined,
+        seasonYear: seasonYearOf(plan) ?? guest.row.seasonYear,
+        ...setOut(fit),
+      },
+    };
+  });
+}
+
+/**
+ * One of them where the main crop goes. What waits in pots cannot be put off, so it stays behind
+ * when the main crop would not be there. A plan keeps the dates that it had when there are no better
+ * ones, and `among` says that the two would not meet.
+ */
 function goingAlong(
   guest: Grown,
   among: Among,
   from: Pick<Bed, 'shape'>,
   all: readonly Grown[],
-  { frost, today }: Dates,
-): Grown {
+): Grown | undefined {
   const { crop, variety, row } = guest;
-  const { id, createdAt, methodId, layout, plan, pinned = [], plantCount } = row;
-  const isAll = plantCount === undefined || plantCount >= fitOf(guest, from, all).capacity;
+  const { id, createdAt, methodId, layout, plan, pinned = [], actual } = row;
+  const { frost, today } = among[0].ctx;
+  const { count, capacity } = fitOf(guest, from, all);
+  const isAll = isPlan(guest) && count >= capacity;
   const joining = { id, createdAt, growing: { crop, variety }, layout, frost, today };
   const put = (way: CropMethod, dates: Pick<Planting, 'plan' | 'pinned'>) =>
     joined(among, joining, way.id, {
       ...dates,
-      actual: {},
-      plantCount: isAll ? undefined : plantCount,
+      actual,
+      plantCount: isAll ? undefined : count,
     });
   const method = methodOf(crop, methodId);
   const kept = put(method, { plan, pinned });
+  if (!isPlan(guest)) return isWith(kept, among) ? kept : undefined;
   const isOut =
     isTooLate({ crop, variety, method }, { plan, pinned }, frost, today) ||
     !isWith(kept, among) ||
     (isTooSoon(kept, among) && !isTooSoon(guest, all));
   if (!isOut) return kept;
   const way = isPossibleAmong(among, joining, method) ? method : methodAmong(among, joining);
-  return put(way, whenAmong(among, joining, way));
+  const anew = put(way, whenAmong(among, joining, way));
+  return isWith(anew, among) ? anew : kept;
 }
 
 const isTooSoon = (guest: Grown, among: readonly Grown[]): boolean =>
   companyFor(guest, among)?.reasons.some(({ fact }) => fact === 'too-soon') ?? false;
 
-/** Whether the main crop is still there when it goes in. */
-const isWith = ({ ground }: Grown, [host]: Among): boolean =>
-  !ground?.from || !host.ground?.until || ground.from < host.ground.until;
+const isWith = ({ ground }: Grown, among: Among): boolean => !ground || isThereAmong(ground, among);

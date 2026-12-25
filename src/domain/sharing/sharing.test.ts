@@ -481,8 +481,13 @@ describe('crops that are known to go well together', () => {
   });
 
   it('come with what to know before starting, where there is anything', () => {
-    expect(noteFor('sweetcorn')).toMatch(/^With climbing beans and squash these are the three/);
-    expect(noteFor('parsnip')).toBeUndefined();
+    const sisters = ['climbing-french-bean', 'winter-squash'];
+    const three = /^With climbing beans and squash these are the three/;
+    expect(noteFor('sweetcorn', sisters)).toMatch(three);
+    expect(noteFor('sweetcorn', ['lettuce-hearting', 'winter-squash'])).toMatch(three);
+    // It is no use when it is too late for both of them.
+    expect(noteFor('sweetcorn', ['lettuce-hearting'])).toBeUndefined();
+    expect(noteFor('parsnip', ['radish'])).toBeUndefined();
     for (const { note } of GOOD_TOGETHER) if (note) expect(note.source).toMatch(/^https:\/\//);
   });
 

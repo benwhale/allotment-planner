@@ -399,6 +399,14 @@ export const guestsDoneWords = (
 export const groundOfItsOwnWords = (host: Grown): string =>
   `They were to grow ${amongWords([host])}. Here they have ground of their own.`;
 
+/** For a crop that is wanted among another one at a time when that is not there. */
+export const notThereWords = ([host]: Among): string =>
+  `They would not be there at the same time as the ${cropNoun(host.crop)}, so they have ground of their own.`;
+
+/** 'It is too late to start winter squashes and pumpkins there.' */
+export const tooLateWords = (crops: readonly Crop[]): string =>
+  `It is too late to start ${cropsWords(crops, crops.length)} there.`;
+
 /** How many of these plantings have a note. The grow list has no place for one. */
 export const notesOf = (plantings: readonly Pick<Grown, 'row'>[]): number =>
   plantings.filter(({ row }) => row.notes).length;

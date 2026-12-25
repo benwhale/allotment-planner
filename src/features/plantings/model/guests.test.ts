@@ -23,6 +23,8 @@ import { fitWords, proposalWords } from './words';
 
 const today = '2027-01-05';
 const place = { bed: aBed, neighbours: [], frost, today };
+/** The same bed on another day. */
+const placeOn = (today: string) => ({ ...place, today });
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
 const names = { crops: (id: string) => cropNoun(crop(id)) };
 
@@ -38,6 +40,10 @@ const saved = (proposal: ReturnType<typeof propose>, over: Partial<Planting> = {
 
 const optionsFor = (among: Among, ...picked: string[]) =>
   guestOptions(among, picked, place, { cropOf: builtInCatalogue.crop });
+
+/** The same planting on another day, with what has been done by then. */
+const on = (today: string, { crop, row }: Grown, actual: Planting['actual'] = row.actual): Grown =>
+  aGrown(today, crop, { ...row, actual }, { catalogue: builtInCatalogue });
 
 /** The three sisters, planned in one go. */
 function sisters(own: Own = {}): [Grown, Grown, Grown] {
@@ -134,6 +140,64 @@ describe('what could grow among a crop', () => {
       [undefined, undefined],
       [undefined, undefined],
     ]);
+  });
+});
+
+describe('what is too late for the main crop', () => {
+  const planted = { sowIndoors: '2027-04-28', plantOut: '2027-06-08' };
+  const cornOn = (today: string) => on(today, sisters()[0], planted);
+  const offered = (today: string, ...picked: string[]) =>
+    guestOptions([cornOn(today)], picked, placeOn(today), { cropOf: builtInCatalogue.crop });
+  const idsOf = (options: { crop: Crop }[]) => options.map(({ crop }) => crop.id);
+  const late = (today: string) => idsOf(offered(today).filter(({ isTooLate }) => isTooLate));
+
+  it('is said, and is never planned for a year in which that is not there', () => {
+    expect(late('2027-06-20')).toEqual([]);
+    expect(late('2027-07-06')).toEqual(['climbing-french-bean', 'winter-squash', 'pumpkin']);
+    expect(late('2027-09-10')).toHaveLength(5);
+    for (const today of ['2027-06-20', '2027-07-06', '2027-08-10']) {
+      const open = offered(today).filter(({ isTooLate }) => !isTooLate);
+      expect(open.map(({ proposal }) => proposal.sowings[0]?.from.slice(0, 4))).toEqual(
+        open.map(() => '2027'),
+      );
+    }
+  });
+
+  it('cannot be picked, also when it was ticked while there was time', () => {
+    const picked = offered('2027-07-06', 'climbing-french-bean', 'lettuce-loose-leaf');
+    expect(idsOf(pickedOf(picked))).toEqual(['lettuce-loose-leaf']);
+  });
+
+  it('has ground of its own, whatever crop it is', () => {
+    const today = '2027-09-10';
+    const own = { among: [cornOn(today)] } satisfies Own;
+    const inBed = (id: string) =>
+      proposalFor({ crop: crop(id), variety: undefined }, own, placeOn(today));
+    expect(inBed('broad-bean').wish.among).toBeUndefined();
+    expect(inBed('broad-bean').guest).toBeUndefined();
+    // Something that can still be picked before the sweetcorn is out stays among it.
+    expect(
+      proposalFor(
+        { crop: crop('radish'), variety: undefined },
+        { among: [cornOn('2027-07-20')] },
+        placeOn('2027-07-20'),
+      ).wish.among,
+    ).toBeDefined();
+  });
+});
+
+describe('what goes in among a crop of another year', () => {
+  it('is started as usual, whatever can still be done this year', () => {
+    const late = '2027-06-10';
+    const start = { from: '2028-04-20', to: '2028-04-30' };
+    const next = on(late, saved(propose('sweetcorn', { start })));
+    const ways = guestOptions([next], [], placeOn(late), { cropOf: builtInCatalogue.crop }).map(
+      ({ crop, proposal }) => [crop.id, proposal.wish.method.id],
+    );
+    const [corn] = sisters();
+    expect(ways).toEqual(
+      optionsFor([corn]).map(({ crop, proposal }) => [crop.id, proposal.wish.method.id]),
+    );
   });
 });
 
@@ -248,13 +312,16 @@ describe('what grows among a plan that is moved', () => {
 
   const moved = (all: readonly Grown[], own: Own, to: typeof here = here) => {
     const [corn] = all as [Grown];
-    const proposal = proposalFor(corn, own, { ...place, bed: to });
-    return following([corn], proposal, to, aBed, all, place).map(({ grown: { row }, fields }) => {
+    const there = { ...placeOn(corn.ctx.today), bed: to };
+    const proposal = proposalFor(corn, own, there);
+    return following([corn], proposal, to, aBed, all, there).map(({ grown: { row }, fields }) => {
       const { bedId, plantCount, methodId, plan } = fields;
       const { sowIndoors, sowDirect = plan.plantOut } = plan;
       return { id: row.id, bedId, plantCount, methodId, sowIndoors, inTheBed: sowDirect };
     });
   };
+  const yearsOf = (some: ReturnType<typeof moved>) =>
+    some.map(({ id, inTheBed }) => [id, inTheBed?.from.slice(0, 4)]);
 
   it('goes along, with its dates and with as many plants as there is room for', () => {
     const all = sisters();
@@ -337,14 +404,45 @@ describe('what grows among a plan that is moved', () => {
     ]);
   });
 
-  it('stays where it is once it has been sown', () => {
-    const [corn, beans, squash] = sisters();
-    const sown = aGrown(
-      '2027-06-20',
-      beans.crop,
-      { ...beans.row, actual: { sowDirect: '2027-06-18' } },
-      { catalogue: builtInCatalogue },
+  it('goes to another year with the main crop', () => {
+    const next = [
+      ['climbing-french-bean', '2028'],
+      ['winter-squash', '2028'],
+    ];
+    const inMay = sisters().map((g) => on('2027-05-25', g));
+    const april = { from: '2028-04-01', to: '2028-04-30' };
+    expect(yearsOf(moved(inMay, { start: april }))).toEqual(next);
+    // By June it is too late for the sweetcorn, and not yet for the beans.
+    const inJune = sisters().map((g) => on('2027-06-20', g));
+    expect(yearsOf(moved(inJune, {}, bed5)).sort()).toEqual(next);
+  });
+
+  it('keeps its dates when there are none at which the two would meet', () => {
+    const all = sisters();
+    const inWinter = { start: { from: '2027-11-01', to: '2027-11-30' } };
+    expect(moved(all, inWinter).map(({ inTheBed }) => inTheBed)).toEqual(
+      all.slice(1).map(({ row: { plan } }) => plan.sowDirect ?? plan.plantOut),
     );
+  });
+
+  it('stays where it is once it is in the ground', () => {
+    const [corn, beans, squash] = sisters();
+    const sown = on('2027-06-20', beans, { sowDirect: '2027-06-18' });
     expect(moved([corn, sown, squash], {}, bed5).map(({ id }) => id)).toEqual(['winter-squash']);
+  });
+
+  it('goes along in its pots, if the main crop will be there for it', () => {
+    const [corn, beans, squash] = sisters().map((g) => on('2027-05-25', g)) as [
+      Grown,
+      Grown,
+      Grown,
+    ];
+    const pots = on('2027-05-25', squash, { sowIndoors: '2027-05-12' });
+    const few = { ...pots, row: { ...pots.row, plantCount: 3 } };
+    const along = moved([corn, beans, few], {}, bed5).find(({ id }) => id === squash.row.id);
+    // There is room for more there, but no more were sown.
+    expect(along).toMatchObject({ bedId: 'bed-5', plantCount: 3 });
+    const april = { start: { from: '2028-04-01', to: '2028-04-30' } };
+    expect(moved([corn, beans, few], april, bed5).map(({ id }) => id)).toEqual([beans.row.id]);
   });
 });

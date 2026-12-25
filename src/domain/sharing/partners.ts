@@ -24,9 +24,12 @@ export const guestsFor = (hostCropId: string): Partner[] =>
 export const hostsFor = (guestCropId: string): Partner[] =>
   partners(({ hosts, guests }) => (guests.includes(guestCropId) ? hosts : null));
 
-/** What to know before anything goes in among a crop. */
-export const noteFor = (hostCropId: string): string | undefined =>
-  GOOD_TOGETHER.find(({ hosts, note }) => note && hosts.includes(hostCropId))?.note?.text;
+/** What to know before any of these crops goes in among another. */
+export const noteFor = (hostCropId: string, guestCropIds: readonly string[]): string | undefined =>
+  GOOD_TOGETHER.find(
+    ({ hosts, guests, note }) =>
+      note && hosts.includes(hostCropId) && guests.some((id) => guestCropIds.includes(id)),
+  )?.note?.text;
 
 /** Whether two crops are known to do well together, in one of the two ways if that is given. */
 export const goWellTogether = (

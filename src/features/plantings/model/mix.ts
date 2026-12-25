@@ -1,5 +1,5 @@
 /** Crops that grow among each other, such as the three sisters: each is a planting of its own. */
-import { addDays } from '@/domain/dates';
+import { addDays, yearOf } from '@/domain/dates';
 import { localBedShape } from '@/domain/geometry';
 import {
   type CropChoice,
@@ -22,8 +22,10 @@ import {
   fitMix,
   hostOf,
   isSprawling,
+  isThereWith,
   isWarning,
   type Member,
+  type Stay,
   wayToShare,
 } from '@/domain/sharing';
 import { type Fit, fitPlants, growTogether, type Layout, spacingOf } from '@/domain/spacing';
@@ -46,7 +48,7 @@ const hostFirst = (mix: readonly Grown[]): Grown[] => {
 export const matesOf = (grown: Grown, all: readonly Grown[]): Grown[] =>
   hostFirst(all.filter((g) => growTogether(g.row, grown.row)));
 
-const isPlan = ({ status }: Pick<Grown, 'status'>): boolean => status === 'planned';
+export const isPlan = ({ status }: Pick<Grown, 'status'>): boolean => status === 'planned';
 
 /**
  * What stands for a planting that grows among another: its host, for as long as the two go together.
@@ -140,6 +142,10 @@ export interface Joining {
 /** What each of the others names as the one that it grows among. */
 export const hostIdOf = ([{ row }]: Among): Planting['id'] => row.hostId ?? row.id;
 
+/** Whether something is in the ground together with the main crop, for some of the time at least. */
+export const isThereAmong = (stay: Stay, [{ ground }]: Among): boolean =>
+  !ground || isThereWith(stay, ground);
+
 type Dates = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'plantCount'>;
 
 /** The same as one of them, on their ground. */
@@ -211,7 +217,9 @@ const SOON_DAYS = 28;
  */
 export function methodAmong(among: Among, joining: Joining): CropMethod {
   const { growing, frost, today } = joining;
-  const usual = usualMethod(growing, frost, today);
+  // Among a crop of another year, what is usual now says nothing.
+  const newYear = `${yearOf(openFrom(among, joining))}-01-01`;
+  const usual = usualMethod(growing, frost, newYear > today ? newYear : today);
   const ways = new Set([usual, ...suitedWays(growing), ...growing.crop.methods]);
   const chances = [...ways].flatMap((method) => {
     const chance = chanceFor(among, joining, method);
@@ -235,7 +243,8 @@ export const isPossibleAmong = (among: Among, joining: Joining, method: CropMeth
 
 /**
  * When it goes in there. One that would be too late once the others can take it goes in as late as
- * it can, and the company that it keeps says what that does to them.
+ * it can, and the company that it keeps says what that does to them. When it is too late even for
+ * that, this is its next season, and `isThereAmong` tells that the others have gone by then.
  */
 export function whenAmong(
   among: Among,

@@ -17,6 +17,7 @@ import {
 import { isWarning } from '@/domain/sharing';
 import type { Amendment, Bed, Crop, Planting, ProblemLog, SharingFact } from '@/domain/types';
 import { plural } from '@/ui/format';
+import type { Grown } from './grown';
 import type { Place, Proposal } from './propose';
 import { aboutWords, amongWords, dayWords, nounsOf } from './words';
 
@@ -176,6 +177,14 @@ export function companyAdvice(company: Proposal['company']): Advice[] {
     detail: describeReasons([reason], { crops: nounOf }),
   }));
 }
+
+/** For what is to grow among a crop that comes too late for it, or has gone by then. */
+export const aloneAdvice = (host: Pick<Grown, 'crop'>): Advice => ({
+  id: 'alone',
+  level: 'caution',
+  title: `Without the ${cropNoun(host.crop)}`,
+  detail: 'They would not be there at the same time.',
+});
 
 function timingAdvice(
   { crop, variety, wish, sowings }: Proposal,

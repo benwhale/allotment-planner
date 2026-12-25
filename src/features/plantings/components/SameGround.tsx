@@ -8,11 +8,15 @@ import { gainWords, statusWords } from '../model/words';
 import { AdviceList } from './AdviceList';
 import { usePlantingLinks } from './use-planting-links';
 
-/** What shares the ground of a planting now or next, and what they do for each other. */
+/** What shares the ground of a planting now or next. */
+export const matesNow = (grown: Grown, all: readonly Grown[]): Grown[] =>
+  matesOf(grown, all).filter((g) => phaseOf(g) !== 'past');
+
+/** Those, and what they do for each other. */
 export function SameGround({ grown, all }: { grown: Grown; all: readonly Grown[] }) {
   const today = useToday();
   const { openInstead } = usePlantingLinks();
-  const mates = matesOf(grown, all).filter((g) => phaseOf(g) !== 'past');
+  const mates = matesNow(grown, all);
   if (mates.length === 0) return null;
   const company = companyFor(grown, all);
   const gains = company && gainWords(company);

@@ -10,11 +10,11 @@ import { type Grown, grownFrom, placeIn } from './model/grown';
 import { asPlanting, companionsOf, following, guestOptions, pickedOf } from './model/guests';
 import { listedWith } from './model/known';
 import { type Among, amongOf, fitOf } from './model/mix';
-import { besides, leavingWith } from './model/plan';
+import { besides, leavingWith, nextTime } from './model/plan';
 import { proposalFor } from './model/subject';
 import { growing, libraryCrop } from './model/test-grown';
 import type { Own } from './model/when';
-import { removePlantings, replan, saveGuests, savePlantings, takeOut } from './writes';
+import { planAgain, removePlantings, replan, saveGuests, savePlantings, takeOut } from './writes';
 
 const today = '2027-01-05';
 const now = growing(today, { catalogue: builtInCatalogue });
@@ -126,6 +126,51 @@ describe('a plan with others among it', () => {
     expect((await live()).map((g) => g.row)).toMatchObject(
       all.map(({ row: { rev, updatedAt, ...row } }) => row),
     );
+  });
+
+  it('goes to another year with them, and the grow list knows', async () => {
+    const items = [await list('winter-squash'), await list('climbing-french-bean')];
+    const { all, corn } = await plan(sisters, items);
+    const proposal = proposeCorn({ start: { from: '2028-04-01', to: '2028-04-30' } });
+    const followers = following([corn], proposal, bed, bed, all, place());
+    const chosen = { proposal, bed, variety: {}, asked: {} };
+    const historyId = await replan([corn], chosen, 'Next year', { followers });
+    const seasons = async () => [
+      (await live()).map((g) => g.row.seasonYear),
+      (await listed()).map(({ seasonYear }) => seasonYear),
+    ];
+    expect(await seasons()).toEqual([
+      [2028, 2028, 2028],
+      [2028, 2028],
+    ]);
+    await repo.undo({ historyId: historyId as number });
+    expect(await seasons()).toEqual([
+      [2027, 2027, 2027],
+      [2027, 2027],
+    ]);
+  });
+
+  it('is planned again with them when it was missed', async () => {
+    const item = await list('winter-squash');
+    const { corn } = await plan(sisters, [item]);
+    const late = growing('2027-08-01', { catalogue: builtInCatalogue });
+    const missed = (await live()).map((g) => grownFrom(g.row, late) as Grown);
+    const [main] = missed as [Grown];
+    expect(main.row.id).toBe(corn.row.id);
+    // The squash has been put on the list of the next season since.
+    const wanted = await list('winter-squash', { seasonYear: 2028 });
+    const known = { items: [item, wanted], plantings: missed };
+    const historyId = await planAgain(nextTime(main, bed, missed), main, known, 'Again');
+    const again = (await live()).map((g) => grownFrom(g.row, late) as Grown);
+    expect(again.map((g) => [g.expectation.lapsed, g.row.seasonYear])).toEqual([
+      [false, 2028],
+      [false, 2028],
+      [false, 2028],
+    ]);
+    expect(again.slice(1).every((g) => hostOf(g, again) === again[0])).toBe(true);
+    expect(byCrop(again).get('winter-squash')?.row.growItemId).toBe(wanted.id);
+    await repo.undo({ historyId: historyId as number });
+    expect((await live()).map((g) => g.row.plan)).toEqual(missed.map((g) => g.row.plan));
   });
 
   it('puts them all on the grow list when it is taken out of its bed', async () => {

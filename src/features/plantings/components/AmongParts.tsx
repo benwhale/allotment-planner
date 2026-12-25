@@ -1,25 +1,27 @@
 /** Crops on the same ground: what could go in among one, and what goes along with a plan. */
 import { cropNoun, titleOf } from '@/domain/schedule';
 import { noteFor } from '@/domain/sharing';
-import type { Bed, Crop, ISODate } from '@/domain/types';
+import type { Crop, ISODate } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SwitchRow } from '@/ui/Fields';
-import { adviceFor, type Records } from '../model/advice';
+import { adviceFor } from '../model/advice';
 import { nameOf } from '../model/grown';
-import type { Companion, GuestOption } from '../model/guests';
+import type { Follower, GuestOption } from '../model/guests';
 import type { Among } from '../model/mix';
-import type { Place, Proposal } from '../model/propose';
-import { alongWords, amongWords, capital, cropsWords, guestWords, whyWords } from '../model/words';
-import { AdviceList } from './AdviceList';
+import { adviceAlong, type Site } from '../model/plan';
+import type { Proposal } from '../model/propose';
+import {
+  alongWords,
+  amongWords,
+  capital,
+  cropsWords,
+  guestWords,
+  tooLateWords,
+  whyWords,
+} from '../model/words';
+import { AdviceList, AdviceStamp } from './AdviceList';
 import { FormPart } from './FormPart';
 import type { Sharing } from './use-sharing';
-
-/** What the advice about a crop goes by. */
-interface Site {
-  bed: Bed;
-  place: Place;
-  records: Records;
-}
 
 /**
  * Whether a crop goes in among another that is there at that time, with what it comes to there. That
@@ -63,7 +65,11 @@ export function AmongPart({
     return (
       <FormPart title="On the same ground">
         <p>What is planned among the {cropNoun(crop)} goes along.</p>
-        <GoingAlong companions={followers} today={site.place.today} />
+        <List label="What goes along">
+          {followers.map((follower) => (
+            <FollowerRow key={follower.grown.row.id} follower={follower} site={site} />
+          ))}
+        </List>
       </FormPart>
     );
   }
@@ -99,20 +105,27 @@ export function GuestRows({
   options: readonly GuestOption[];
   onPick: (cropId: Crop['id'], isPicked: boolean) => void;
 }) {
-  const note = isAlone && noteFor(host.id);
+  const cropsOf = (some: readonly GuestOption[]) => some.map(({ crop }) => crop);
+  const late = cropsOf(options.filter(({ isTooLate }) => isTooLate));
+  const open = options.filter(({ isTooLate }) => !isTooLate);
+  const ids = cropsOf(open).map(({ id }) => id);
+  const note = isAlone && noteFor(host.id, ids);
   return (
     <>
       {note && <p>{note}</p>}
-      <List label={`What does well among the ${cropNoun(host)}`}>
-        {options.map((option) => (
-          <GuestRow
-            key={option.crop.id}
-            option={option}
-            onPick={(isPicked) => onPick(option.crop.id, isPicked)}
-            {...site}
-          />
-        ))}
-      </List>
+      {open.length > 0 && (
+        <List label={`What does well among the ${cropNoun(host)}`}>
+          {open.map((option) => (
+            <GuestRow
+              key={option.crop.id}
+              option={option}
+              onPick={(isPicked) => onPick(option.crop.id, isPicked)}
+              {...site}
+            />
+          ))}
+        </List>
+      )}
+      {late.length > 0 && <p>{tooLateWords(late)}</p>}
     </>
   );
 }
@@ -147,23 +160,21 @@ function GuestRow({
   );
 }
 
-/** The plans that go where a plan goes, each with its own dates there. */
-export function GoingAlong({
-  companions,
-  today,
-}: {
-  companions: readonly Companion[];
-  today: ISODate;
-}) {
+/** One that goes where a plan goes, with its dates there and what to look out for. */
+function FollowerRow({ follower, site }: { follower: Follower; site: Site }) {
   return (
-    <List label="What goes along">
-      {companions.map((companion) => (
-        <ListRow
-          key={companion.grown.row.id}
-          title={nameOf(companion.grown)}
-          detail={alongWords(companion, today)}
-        />
-      ))}
-    </List>
+    <ListRow
+      title={nameOf(follower.grown)}
+      detail={
+        <>
+          {alongWords(follower, site.place.today)}
+          {adviceAlong(follower, site).map((advice) => (
+            <span key={advice.id} className="block pt-2">
+              <AdviceStamp advice={advice} />
+            </span>
+          ))}
+        </>
+      }
+    />
   );
 }

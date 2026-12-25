@@ -5,8 +5,6 @@ import {
   editWindow,
   logStage,
   type MovableStage,
-  methodOf,
-  nextPlan,
   resetWindow,
   seasonYearOf,
 } from '@/domain/schedule';
@@ -16,7 +14,7 @@ import type { Grown } from './model/grown';
 import { type Follower, setOut } from './model/guests';
 import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
 import { hostIdOf } from './model/mix';
-import type { Leaving } from './model/plan';
+import type { Leaving, NextTime } from './model/plan';
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
 
@@ -117,15 +115,22 @@ export async function replan(
         needsConfirm: undefined,
       });
     }
-    for (const { grown, fields } of followers) {
-      if (await tx.get('plantings', grown.row.id)) {
-        await tx.update('plantings', grown.row.id, fields);
-      }
-    }
+    for (const follower of followers) await takeAlong(tx, follower);
     await removeAll(tx, plantings.slice(sowings.length));
     await noteWish(tx, growItemId, chosen);
   };
   return (await repo.transaction(label, work, steps)).historyId;
+}
+
+/** Nobody has asked for anything new here, so all that can change on the list is the season. */
+async function takeAlong(tx: Tx, { grown, fields }: Follower): Promise<void> {
+  const row = await tx.get('plantings', grown.row.id);
+  if (!row) return;
+  await tx.update('plantings', row.id, fields);
+  const item = row.growItemId ? await tx.get('growItems', row.growItemId) : undefined;
+  if (!item) return;
+  const { seasonYear, ...rest } = seasonChange(item, grown.crop, { ...row, ...fields });
+  if (seasonYear) await tx.update('growItems', item.id, { seasonYear, ...rest });
 }
 
 /**
@@ -218,22 +223,25 @@ export const resetStage = (grown: Grown, stage: MovableStage, label: string): Sa
   change(label, [grown], (row) => dated(grown.crop, resetWindow(row, stage, grown.ctx)));
 
 /**
- * Plans a crop that was never started again, for the next time that it can be. If it is on the grow
- * list of that season already, it is the one for that.
+ * Plans a crop that was never started again, for the next time that it can be, and what is to grow
+ * among it. What is on the grow list of that season already is for that.
  */
-export const planAgain = (
+export function planAgain(
+  { dates, followers }: NextTime,
   grown: Grown,
   { items, plantings }: { items: readonly GrowItem[]; plantings: readonly Grown[] },
   label: string,
-): Saved =>
-  change(label, [grown], (row) => {
-    const { crop, variety, frost, today } = grown.ctx;
-    const choice = { crop, variety, method: methodOf(crop, row.methodId) };
-    const again = dated(crop, { plan: nextPlan(choice, frost, today), pinned: [] });
-    const rows = plantings.map((other) => other.row);
-    const item = listedFor(crop, { ...row, ...again }, items, rows, today);
-    return { ...again, ...(item && { growItemId: item.id }) };
+): Saved {
+  const own = dated(grown.crop, dates);
+  const others = new Map(followers.map(({ grown: { row }, fields }) => [row.id, fields]));
+  const rows = plantings.map((other) => other.row);
+  const all = [grown, ...followers.map((follower) => follower.grown)];
+  return change(label, all, (row, { crop, ctx }) => {
+    const patch = others.get(row.id) ?? own;
+    const item = listedFor(crop, { ...row, ...patch }, items, rows, ctx.today);
+    return { ...patch, ...(item && { growItemId: item.id }) };
   });
+}
 
 /** New dates can carry a crop into another harvest year. One that stays keeps its own. */
 function dated(

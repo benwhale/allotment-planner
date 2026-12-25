@@ -1,17 +1,34 @@
 /** A crop that is only planned: with its repeat sowings, how it does there, and how it can leave. */
 import { isSameSeries } from '@/domain/grow-list/beds';
-import type { Bed, GrowItem } from '@/domain/types';
-import { type Advice, adviceFor, bySeriousness, type Records } from './advice';
-import { type Growing, type Grown, phaseOf, placeIn, seriesOf } from './grown';
-import { followersOf } from './guests';
-import { type Among, isPlaced, matesOf } from './mix';
+import { methodOf, nextPlan, type Plan } from '@/domain/schedule';
+import type { Bed, GrowItem, Pin } from '@/domain/types';
+import {
+  type Advice,
+  adviceFor,
+  aloneAdvice,
+  bySeriousness,
+  companyAdvice,
+  type Records,
+} from './advice';
+import { type Growing, type Grown, grownIn, phaseOf, placeIn, seriesOf } from './grown';
+import { type Follower, followersOf, goingWith } from './guests';
+import {
+  type Among,
+  companyFor,
+  isPlaced,
+  isPlan,
+  isPossibleAmong,
+  isThereAmong,
+  matesOf,
+  whenAmong,
+} from './mix';
+import type { Place } from './propose';
 import { knownFor, proposalFor, varietyIn } from './subject';
 import { cropLabel } from './words';
 
 /** Its repeat sowings, itself included, that nobody has started on. They are planned together. */
 export function plannedWith(planting: Grown, all: readonly Grown[]): Grown[] {
-  const sowings = seriesOf(planting, all)?.all ?? [planting];
-  return sowings.filter(({ status }) => status === 'planned');
+  return (seriesOf(planting, all)?.all ?? [planting]).filter(isPlan);
 }
 
 /** Everything but a plan and what is to grow among it, which goes where the plan goes. */
@@ -32,6 +49,35 @@ export function amongFor(
   return host && [host, ...mates];
 }
 
+/** When a crop that was never started can be next, and what goes along with it then. */
+export interface NextTime {
+  dates: { plan: Plan; pinned: Pin[] };
+  followers: Follower[];
+}
+
+/** One that is to grow among another goes in when that can take it, if it is there next time. */
+export function nextTime(
+  grown: Grown,
+  bed: Pick<Bed, 'id' | 'plotId' | 'shape'> | null,
+  all: readonly Grown[],
+): NextTime {
+  const { row, crop, ctx } = grown;
+  const { variety, frost, today } = ctx;
+  const { id, createdAt, layout } = row;
+  const method = methodOf(crop, row.methodId);
+  const among = bed ? amongFor([grown], bed, all) : undefined;
+  const joining = { id, createdAt, growing: { crop, variety }, layout, frost, today };
+  const { plan, pinned = [] } =
+    among && isPossibleAmong(among, joining, method)
+      ? whenAmong(among, joining, method)
+      : { plan: nextPlan({ crop, variety, method }, frost, today), pinned: [] };
+  const there = grownIn({ ...row, plan, pinned }, ctx);
+  return {
+    dates: { plan, pinned },
+    followers: bed ? goingWith(grown, there, bed, bed, all) : [],
+  };
+}
+
 interface Known {
   all: readonly Grown[];
   growing: Growing;
@@ -42,26 +88,59 @@ interface Known {
  * What its form would say about a plan, with all of its sowings that are to come, as it is now. And
  * what to look out for with each crop that is to grow among it.
  */
-export function adviceOn(plan: readonly Grown[], bed: Bed, known: Known): Advice[] {
-  const guests = followersOf(plan, known.all).flatMap((guest) =>
-    formAdvice([guest], bed, known)
-      .filter(({ level }) => level !== 'tip')
-      .map(({ id, title, ...advice }) => ({
-        ...advice,
+export function adviceOn(
+  plan: readonly Grown[],
+  bed: Bed,
+  { all, growing, records }: Known,
+): Advice[] {
+  const siteOf = (some: readonly Grown[]): Site => ({
+    bed,
+    place: placeIn(bed, besides(some, all), growing),
+    records,
+  });
+  const guests = followersOf(plan, all).flatMap((guest) =>
+    guestAdvice(guest, amongFor([guest], bed, all), siteOf([guest])).map(
+      ({ id, level, title, detail }) => ({
         id: `${guest.row.id} ${id}`,
-        title: `${cropLabel(guest.crop)}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
-      })),
+        level,
+        title: cropLabel(guest.crop),
+        detail: `${title}. ${detail}`,
+      }),
+    ),
   );
-  return bySeriousness([...formAdvice(plan, bed, known), ...guests]);
+  const own = formAdvice(plan, amongFor(plan, bed, all), siteOf(plan));
+  return bySeriousness([...own, ...guests]);
 }
 
-function formAdvice(plan: readonly Grown[], bed: Bed, { all, growing, records }: Known): Advice[] {
+/** Where a crop is to grow, and what is on record about that. */
+export interface Site {
+  bed: Bed;
+  place: Place;
+  records: Records;
+}
+
+/** What to look out for with a crop that goes along with a plan, once it is where that goes. */
+export const adviceAlong = ({ grown, among }: Follower, site: Site): Advice[] =>
+  guestAdvice(grown, among, site);
+
+/** For one that has been started, all that is left to settle is how it does among the others. */
+function guestAdvice(guest: Grown, among: Among | undefined, site: Site): Advice[] {
+  if (!isPlan(guest)) return companyAdvice(companyFor(guest, among ?? []));
+  // One that is too late this season has no place, and its dates say so.
+  if (!guest.ground) return [];
+  if (among && !isThereAmong(guest.ground, among)) return [aloneAdvice(among[0])];
+  return formAdvice([guest], among, site).filter(({ level }) => level !== 'tip');
+}
+
+function formAdvice(
+  plan: readonly Grown[],
+  among: Among | undefined,
+  { bed, place, records }: Site,
+): Advice[] {
   const [first] = plan;
   if (!first) return [];
   const { crop } = first;
-  const place = placeIn(bed, besides(plan, all), growing);
-  const subject = { crop, plan: { plantings: plan, bed }, among: amongFor(plan, bed, all) };
-  const { own, variety } = knownFor(subject, bed, place);
+  const { own, variety } = knownFor({ crop, plan: { plantings: plan, bed }, among }, bed, place);
   const proposal = proposalFor({ crop, variety: varietyIn(crop, variety.id) }, own, place);
   return adviceFor(proposal, bed, place, records);
 }
@@ -89,10 +168,12 @@ export const leavingWith = (
   all: readonly Grown[],
   items: readonly GrowItem[],
 ): Leaving[] =>
-  followersOf(plan, all).map((guest) => {
-    const { wanted, isOpen } = wayOutOf([guest], all, items);
-    return { plantings: [guest], wanted, isOpen };
-  });
+  followersOf(plan, all)
+    .filter(isPlan)
+    .map((guest) => {
+      const { wanted, isOpen } = wayOutOf([guest], all, items);
+      return { plantings: [guest], wanted, isOpen };
+    });
 
 /** How a plan, with all of its sowings that are to come, would leave its bed. */
 export function wayOutOf(

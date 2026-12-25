@@ -1,9 +1,8 @@
 /** What goes into a bed: a crop, one from the grow list, or a plan that is changed or moved. */
-import { isThereWith } from '@/domain/sharing';
 import type { Bed, Crop, CropMethod, GrowItem } from '@/domain/types';
 import type { Grown } from './grown';
 import { type Filled, listedAs, plannedAs } from './known';
-import type { Among } from './mix';
+import { type Among, isThereAmong } from './mix';
 import { type Place, type Proposal, propose, usualWish } from './propose';
 import type { Own } from './when';
 
@@ -78,8 +77,9 @@ const amongThem = (own: Own, among: Among, createdAt: number | undefined): Own =
 
 /**
  * The whole planting, with what somebody set and the rest as it usually is. With a packet to start
- * from, `from` is the crop with only the ways that this allows. At a time that the user gave, there
- * can be nobody there to grow among, and then it has ground of its own.
+ * from, `from` is the crop with only the ways that this allows. What it is to grow among can be gone
+ * by its time, because it is too late for it this season or the user wants it then. It has ground of
+ * its own then, and `wish.among` is empty.
  */
 export function proposalFor(
   { crop, variety }: Pick<Proposal, 'crop' | 'variety'>,
@@ -91,11 +91,7 @@ export function proposalFor(
   const method = own.method ?? usual.method;
   const wish = { ...usual, ...own, method, isMethodChosen: own.method !== undefined };
   const proposal = propose({ crop, variety }, wish, place);
-  if (!isAlone(proposal)) return proposal;
+  const [sowing] = proposal.sowings;
+  if (!own.among || !sowing || isThereAmong(sowing, own.among)) return proposal;
   return proposalFor({ crop, variety }, { ...own, among: undefined }, place, from);
 }
-
-const isAlone = ({ wish: { among, start, started }, sowings: [sowing] }: Proposal): boolean => {
-  const host = among?.[0].ground;
-  return Boolean(host && sowing && (start || started) && !isThereWith(host, sowing));
-};

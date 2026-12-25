@@ -22,7 +22,7 @@ import { besides } from '../model/plan';
 import type { Place, Proposal } from '../model/propose';
 import { proposalFor, type Subject } from '../model/subject';
 import { growAmong, type Own } from '../model/when';
-import { groundOfItsOwnWords } from '../model/words';
+import { groundOfItsOwnWords, notThereWords } from '../model/words';
 import type { Chosen } from '../writes';
 
 interface Around {
@@ -51,7 +51,7 @@ export interface Sharing {
   followers: readonly Follower[];
   /** Either of those, to be drawn. */
   companions: readonly Companion[];
-  /** What becomes of a plan that was to grow among something in another bed. */
+  /** What becomes of one that was to grow among something, when it cannot. */
   words: string | undefined;
 }
 
@@ -96,7 +96,7 @@ export function useSharing({
       among && !wish.among ? proposalFor(proposal, growAmong(among, own), place, from) : undefined,
     [among, wish.among, proposal, own, place, from],
   );
-  // At the time that the user gave, there can be nothing there to grow among.
+  // There can be nothing to grow among when it could be there, or when the user wants it.
   const isThere = !offer || offer.wish.among !== undefined;
   const isMain = !plan && !wish.started && !wish.among && sowings.length === 1;
   const partners = useMemo(
@@ -125,7 +125,11 @@ export function useSharing({
     guests,
     followers,
     companions,
-    words: wish.among ? undefined : wordsFor(plan, { bed, all }),
+    words: wish.among
+      ? undefined
+      : known && !isThere
+        ? notThereWords(known)
+        : wordsFor(plan, { bed, all }),
   };
 }
 
