@@ -288,6 +288,11 @@ export type Crops = 'drawn' | 'rows' | 'none';
 export interface Scene {
   /** With `MapState.drafts` applied, so everything drawn follows a shape while it is dragged. */
   layout: MapLayout;
+  /**
+   * The layout as it is saved. While a corner of a bed is dragged, `cornerShift` in domain/geometry
+   * from the shape here to the one in `layout` keeps the things in the bed where they stand.
+   */
+  stored: MapLayout;
   plants: readonly PlantLook[];
   bedLooks: Readonly<Record<string, BedLook>>;
   structureLooks: Readonly<Record<string, StructureLook>>;

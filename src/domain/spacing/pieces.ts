@@ -34,7 +34,7 @@ export function supportPieces(support: Support, fit: Fit): SupportPiece[] {
   if (support === 'wigwam' && rings) {
     return rings.map(({ at, acrossCm, canes }) => ({
       at,
-      deg: 0,
+      deg,
       lengthCm: acrossCm,
       widthCm: acrossCm,
       feet: Array.from({ length: canes }, (_, i) => onRing(acrossCm / 2, i / canes)),

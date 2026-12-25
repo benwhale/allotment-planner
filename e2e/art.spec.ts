@@ -290,8 +290,8 @@ test('the art gallery shows every glyph, in the three themes', async ({ page }, 
   await expect(page.locator('pattern')).toHaveCount(TEXTURE_KEYS.length);
   await expect(page.locator('[data-structure]')).toHaveCount(16);
   await expect(page.locator('[data-canopy]')).toHaveCount(5);
-  // Ten kinds of support, and one of them as it is while it is only planned.
-  await expect(page.locator('[data-support]')).toHaveCount(11);
+  // Ten kinds of support, and two of them as they are while they are only planned.
+  await expect(page.locator('[data-support]')).toHaveCount(12);
   // A key line is as wide on screen at every zoom.
   const keyLine = page.locator('[data-structure="shed"] .art-key').first();
   expect(await keyLine.evaluate((el) => getComputedStyle(el).strokeWidth)).toBe('1.2px');

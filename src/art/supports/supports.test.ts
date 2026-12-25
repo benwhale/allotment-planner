@@ -42,12 +42,22 @@ describe('supports', () => {
     expect(turned?.slice(1)).toEqual(level?.slice(1));
   });
 
-  it('are dashed and have no shadow while they are only planned', () => {
+  it('are dashes and open rings without a shadow while they are only planned', () => {
     for (const kind of kinds) {
       const { layers } = drawSupport(kind, formOf(kind), { isPlanned: true });
-      expect(layers.every(({ dash, stroke }) => dash === DASH.stitch && stroke !== 'shadow')).toBe(
-        true,
-      );
+      expect(layers.length).toBeGreaterThan(1);
+      for (const { d, dash, stroke } of layers) {
+        expect(stroke).not.toBe('shadow');
+        // A dot has no length for a dash, and would be next to nothing.
+        expect(d).not.toContain('h0.1');
+        if (dash) expect(dash).toBe(DASH.stitch);
+      }
     }
+  });
+
+  it('cage the most plants that a bed can have', () => {
+    const feet = Array.from({ length: 2000 }, (_, i) => ({ x: (i % 200) * 5, y: i / 20 }));
+    const { layers } = drawSupport('cage', { feet, lengthCm: 1000, widthCm: 100 });
+    expect(layers).toHaveLength(2);
   });
 });

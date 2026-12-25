@@ -520,13 +520,14 @@ export function ArtGallery() {
       </Part>
       <Part
         title="Supports"
-        note="What holds a crop up, drawn over its plants: a pale line on a darker one, so that it shows on soil and on leaves. While it is only planned it is dashed and has no shadow."
+        note="What holds a crop up, drawn over its plants: a pale line on a darker one, so that it shows on soil and on leaves. While it is only planned it is dashes and open rings, without a shadow."
       >
         <div className="flex flex-wrap items-end gap-4" data-art="supports">
           {SUPPORTS.map((kind) => (
             <SupportFigure key={kind} kind={kind} />
           ))}
           <SupportFigure kind="wigwam" isPlanned />
+          <SupportFigure kind="canes" isPlanned />
         </div>
       </Part>
       <Part

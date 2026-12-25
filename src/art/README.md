@@ -249,7 +249,7 @@ A `piece` comes from `supportPieces` in `domain/spacing`: one wigwam, one net, o
 drawing is centred on it, in centimetres, with its length along x. It lies over the plants, so it is
 lines and no fills, each a pale one on a wider dark one, which shows on soil and on leaves. `turnDeg`
 is the turn of the rows, the bed and the map together, and only the shadow goes by it. What is only
-planned is dashed and has no shadow.
+planned is dashes and open rings, without a shadow.
 
 ## Trees through the year
 

@@ -7,8 +7,8 @@
 import type { Support } from '../../domain/types';
 import type { Art } from '../core/art';
 import type { Pen } from '../core/pen';
-import { Sketch } from '../core/sketch';
-import { DASH, type Paint, type StrokeName } from '../style';
+import { type Form, Sketch } from '../core/sketch';
+import type { AlphaName, Paint, StrokeName } from '../style';
 
 export type SupportKind = Exclude<Support, 'none' | 'existing'>;
 
@@ -35,39 +35,69 @@ const PAST_TIE_CM = 9;
 /** Canes on both sides that lean towards the same place have to be this close along the row. */
 const SAME_CM = 1;
 
-type Draw = (s: Sketch, form: SupportForm) => void;
+/** What stands upright and is only planned is a ring as wide as this, because a dot has no dashes. */
+const PLANNED_RADIUS_CM = 3.5;
 
-function lines(
-  s: Sketch,
-  [dark, darkWidth]: [Paint, StrokeName],
-  [pale, paleWidth]: [Paint, StrokeName],
-  draw: (pen: Pen) => void,
-) {
-  s.stroke(dark, darkWidth, draw);
-  s.stroke(pale, paleWidth, draw);
+type Ink = [Paint, StrokeName];
+
+class Drawing extends Sketch {
+  readonly #isPlanned: boolean;
+
+  constructor(form: Form, turnDeg: number, seed: number, salt: string, isPlanned: boolean) {
+    super(form, turnDeg, seed, salt);
+    this.#isPlanned = isPlanned;
+  }
+
+  lines(dark: Ink, pale: Ink, draw: (pen: Pen) => void) {
+    for (const [paint, width] of [dark, pale]) {
+      if (this.#isPlanned) this.dashed(paint, width, 'stitch', draw);
+      else this.stroke(paint, width, draw);
+    }
+  }
+
+  dots(dark: Ink, pale: Ink, places: readonly Place[]) {
+    if (this.#isPlanned) {
+      const rings = (p: Pen) => {
+        for (const { x, y } of places) p.circle(x, y, PLANNED_RADIUS_CM);
+      };
+      this.stroke(dark[0], 'light', rings).stroke(pale[0], 'hair', rings);
+      return;
+    }
+    for (const [paint, width] of [dark, pale]) {
+      this.stroke(paint, width, (p) => {
+        for (const { x, y } of places) p.dot(x, y);
+      });
+    }
+  }
+
+  /** What is not there yet has no shadow. */
+  shade(draw: (pen: Pen) => void, width: StrokeName = 'light', alpha: AlphaName = 'soft') {
+    if (!this.#isPlanned) this.stroke('shadow', width, draw, alpha);
+  }
+
+  canes(draw: (pen: Pen) => void) {
+    this.lines(['woodDeep', 'light'], ['strawLight', 'fine'], draw);
+  }
+
+  rope(draw: (pen: Pen) => void) {
+    this.lines(['earthDeep', 'fine'], ['cream', 'hair'], draw);
+  }
+
+  /** Seen from above, what stands upright is no more than its top. */
+  tops(feet: readonly Place[]) {
+    this.dots(['woodDeep', 'bold'], ['strawLight', 'light'], feet);
+  }
+
+  /** The shadows of upright things: long and thin. */
+  standing(feet: readonly Place[], reach: number) {
+    const { x: sx, y: sy } = this.light;
+    this.shade((p) => {
+      for (const { x, y } of feet) p.line(x, y, x + sx * reach, y + sy * reach);
+    });
+  }
 }
-const canes = (s: Sketch, draw: (pen: Pen) => void) =>
-  lines(s, ['woodDeep', 'light'], ['strawLight', 'fine'], draw);
-const rope = (s: Sketch, draw: (pen: Pen) => void) =>
-  lines(s, ['earthDeep', 'fine'], ['cream', 'hair'], draw);
-/** Seen from above, what stands upright is no more than its top. */
-const tops = (s: Sketch, feet: readonly Place[]) =>
-  lines(s, ['woodDeep', 'bold'], ['strawLight', 'light'], (p) => dots(p, feet));
 
-const dots = (p: Pen, feet: readonly Place[]) => {
-  for (const { x, y } of feet) p.dot(x, y);
-};
-
-/** The shadows of upright things: long and thin. */
-const standing = (s: Sketch, feet: readonly Place[], reach: number) =>
-  s.stroke(
-    'shadow',
-    'light',
-    (p) => {
-      for (const { x, y } of feet) p.line(x, y, x + s.light.x * reach, y + s.light.y * reach);
-    },
-    'soft',
-  );
+type Draw = (s: Drawing, form: SupportForm) => void;
 
 /** From the left end of each row to its right end. */
 function rowsOf(feet: readonly Place[]): { y: number; from: number; to: number }[] {
@@ -86,21 +116,16 @@ function rowsOf(feet: readonly Place[]): { y: number; from: number; to: number }
 /** Canes that meet over the middle, tied where they cross. */
 const wigwam: Draw = (s, { feet }) => {
   const [sx, sy] = [s.light.x * TALL_CM, s.light.y * TALL_CM];
-  s.stroke(
-    'shadow',
-    'light',
-    (p) => {
-      for (const { x, y } of feet) p.line(x, y, sx, sy);
-    },
-    'soft',
-  );
-  canes(s, (p) => {
+  s.shade((p) => {
+    for (const { x, y } of feet) p.line(x, y, sx, sy);
+  });
+  s.canes((p) => {
     for (const { x, y } of feet) {
       const past = PAST_TIE_CM / Math.max(1, Math.hypot(x, y));
       p.line(x, y, -x * past, -y * past);
     }
   });
-  lines(s, ['earthDeep', 'bold'], ['cream', 'light'], (p) => p.dot(0, 0));
+  s.dots(['earthDeep', 'bold'], ['cream', 'light'], [{ x: 0, y: 0 }]);
 };
 
 /** Two rows that lean on each other, with a cane along the top where they cross. */
@@ -108,23 +133,18 @@ const doubleRow: Draw = (s, form) => {
   const { feet, lengthCm, widthCm } = form;
   const [sx, sy] = [s.light.x * TALL_CM, s.light.y * TALL_CM];
   if (widthCm > SAME_CM) {
-    s.stroke(
-      'shadow',
-      'light',
-      (p) => {
-        for (const { x, y } of feet) p.line(x, y, x + sx, sy);
-      },
-      'soft',
-    );
-    canes(s, (p) => {
+    s.shade((p) => {
+      for (const { x, y } of feet) p.line(x, y, x + sx, sy);
+    });
+    s.canes((p) => {
       for (const { x, y } of feet) p.line(x, y, x, -Math.sign(y) * PAST_TIE_CM);
     });
   } else {
-    standing(s, feet, TALL_CM);
-    tops(s, feet);
+    s.standing(feet, TALL_CM);
+    s.tops(feet);
   }
   const reach = lengthCm / 2 + PAST_TIE_CM;
-  canes(s, (p) => p.line(-reach, 0, reach, 0));
+  s.canes((p) => p.line(-reach, 0, reach, 0));
 };
 
 /** Hoops from side to side, and rails along them. */
@@ -137,8 +157,8 @@ const arch: Draw = (s, form) => {
     for (const x of hoops) p.line(x + dx, -side + dy, x + dx, side + dy);
     for (const y of rails) p.line(-half + dx, y + dy, half + dx, y + dy);
   };
-  s.stroke('shadow', 'light', (p) => frame(p, s.light.x * 12, s.light.y * 12), 'soft');
-  lines(s, ['slateDeep', 'light'], ['stoneLight', 'hair'], frame);
+  s.shade((p) => frame(p, s.light.x * 12, s.light.y * 12));
+  s.lines(['slateDeep', 'light'], ['stoneLight', 'hair'], frame);
 };
 
 /** From above a net is a line, so its meshes are shown as crosses along it. */
@@ -147,13 +167,9 @@ const net: Draw = (s, { feet, lengthCm }) => {
   const half = lengthCm / 2;
   const count = Math.max(2, Math.round(lengthCm / MESH_CM));
   const wide = lengthCm / count;
-  s.stroke(
-    'shadow',
-    'heavy',
-    (p) => p.line(-half + s.light.x * 9, s.light.y * 9, half + s.light.x * 9, s.light.y * 9),
-    'ghost',
-  );
-  rope(s, (p) => {
+  const [sx, sy] = [s.light.x * 9, s.light.y * 9];
+  s.shade((p) => p.line(-half + sx, sy, half + sx, sy), 'heavy', 'ghost');
+  s.rope((p) => {
     for (const up of [1, -1]) {
       for (let i = 0; i < count; i++) {
         const [x, y] = [-half + i * wide, (i % 2 === 0 ? up : -up) * 4];
@@ -161,7 +177,7 @@ const net: Draw = (s, { feet, lengthCm }) => {
       }
     }
   });
-  tops(s, feet);
+  s.tops(feet);
 };
 
 /** Twigs with side shoots, each leaning its own way. */
@@ -170,8 +186,8 @@ const sticks: Draw = (s, { feet }) => {
     const side = i % 2 === 0 ? 1 : -1;
     return { x, y, side, lean: s.rand.around(0, 5), long: s.rand.range(10, 14) };
   });
-  standing(s, feet, LOW_CM);
-  lines(s, ['woodDeep', 'light'], ['woodLight', 'hair'], (p) => {
+  s.standing(feet, LOW_CM);
+  s.lines(['woodDeep', 'light'], ['woodLight', 'hair'], (p) => {
     for (const { x, y, side, lean, long } of twigs) {
       const [tx, ty] = [x + lean, y - side * long];
       p.line(x - lean / 2, y + side * long * 0.6, tx, ty);
@@ -182,25 +198,33 @@ const sticks: Draw = (s, { feet }) => {
 };
 
 const uprights: Draw = (s, { feet }) => {
-  standing(s, feet, TALL_CM);
-  tops(s, feet);
+  s.standing(feet, TALL_CM);
+  s.tops(feet);
 };
 
 /** A wire overhead along each row, with the knot of a string over every plant. */
 const strings: Draw = (s, { feet }) => {
-  lines(s, ['slateDeep', 'fine'], ['stoneLight', 'hair'], (p) => {
+  s.lines(['slateDeep', 'fine'], ['stoneLight', 'hair'], (p) => {
     for (const { y, from, to } of rowsOf(feet)) p.line(from - 12, y, to + 12, y);
   });
-  lines(s, ['earthDeep', 'mid'], ['cream', 'fine'], (p) => dots(p, feet));
+  s.dots(['earthDeep', 'mid'], ['cream', 'fine'], feet);
 };
+
+/** How far apart plants stand in their rows, or the rows if that is less. */
+function apartIn(feet: readonly Place[]): number {
+  const inOrder = [...feet].sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x);
+  return inOrder.reduce((least, { x, y }, i) => {
+    const last = inOrder[i - 1];
+    if (!last) return least;
+    const down = Math.round(y) - Math.round(last.y);
+    return Math.min(least, down === 0 ? x - last.x : down);
+  }, 60);
+}
 
 /** Two hoops round each plant, on legs. */
 const cage: Draw = (s, { feet }) => {
-  const apart = feet.flatMap((a, i) =>
-    feet.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
-  );
-  const r = Math.max(10, Math.min(22, Math.min(...apart, 60) * 0.4));
-  lines(s, ['slateDeep', 'light'], ['stoneLight', 'hair'], (p) => {
+  const r = Math.max(10, Math.min(22, apartIn(feet) * 0.4));
+  s.lines(['slateDeep', 'light'], ['stoneLight', 'hair'], (p) => {
     for (const { x, y } of feet) {
       p.circle(x, y, r);
       p.circle(x, y, r * 0.55);
@@ -218,9 +242,9 @@ const cage: Draw = (s, { feet }) => {
 
 /** String round all of them, from stake to stake. */
 const stakes: Draw = (s, { feet, lengthCm, widthCm }) => {
-  standing(s, feet, LOW_CM);
+  s.standing(feet, LOW_CM);
   const [x, y] = [lengthCm / 2, widthCm / 2];
-  rope(s, (p) => {
+  s.rope((p) => {
     p.polygon([
       [-x, -y],
       [x, -y],
@@ -228,17 +252,17 @@ const stakes: Draw = (s, { feet, lengthCm, widthCm }) => {
       [-x, y],
     ]);
   });
-  tops(s, feet);
+  s.tops(feet);
 };
 
 /** A wire on either side of the posts. */
 const wires: Draw = (s, { feet, lengthCm }) => {
   const half = lengthCm / 2;
-  standing(s, feet, TALL_CM);
-  lines(s, ['slateDeep', 'fine'], ['stoneLight', 'hair'], (p) => {
+  s.standing(feet, TALL_CM);
+  s.lines(['slateDeep', 'fine'], ['stoneLight', 'hair'], (p) => {
     for (const y of [-4, 4]) p.line(-half, y, half, y);
   });
-  lines(s, ['woodDeep', 'heavy'], ['woodLight', 'mid'], (p) => dots(p, feet));
+  s.dots(['woodDeep', 'heavy'], ['woodLight', 'mid'], feet);
 };
 
 const DRAW: Record<SupportKind, Draw> = {
@@ -256,7 +280,8 @@ const DRAW: Record<SupportKind, Draw> = {
 
 /**
  * The drawing of one piece, centred on it. `turnDeg` is how far it will be turned in all, by its
- * rows, its bed and the map, so that its shadow falls as every other. What is only planned is dashed.
+ * rows, its bed and the map, so that its shadow falls as every other. What is only planned is dashed
+ * lines and open rings, and has no shadow.
  */
 export function drawSupport(
   kind: SupportKind,
@@ -264,12 +289,7 @@ export function drawSupport(
   { turnDeg = 0, seed = 1, isPlanned = false } = {},
 ): Art {
   const [w, h] = [form.lengthCm + 2 * MARGIN_CM, form.widthCm + 2 * MARGIN_CM];
-  const s = new Sketch({ w, h, kind: 'rect' }, turnDeg, seed, kind);
+  const s = new Drawing({ w, h, kind: 'rect' }, turnDeg, seed, kind, isPlanned);
   DRAW[kind](s, form);
-  const art = s.art();
-  if (!isPlanned) return art;
-  const layers = art.layers
-    .filter(({ stroke }) => stroke !== 'shadow')
-    .map((layer) => ({ ...layer, dash: DASH.stitch }));
-  return { ...art, layers };
+  return s.art();
 }
