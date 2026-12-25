@@ -63,7 +63,7 @@ export function dragged(
   base: Shape,
   pull: Pull,
   around: Around,
-  lines: Lines = 'all',
+  { lines = 'all', isFreed = false }: { lines?: Lines; isFreed?: boolean } = {},
 ): Dragged | null {
   const by = { x: pull.to.x - pull.from.x, y: pull.to.y - pull.from.y };
   switch (grip.type) {
@@ -76,7 +76,7 @@ export function dragged(
     case 'edge':
       return base.type === 'polygon' ? edgeMoved(base, grip.edge, by, around) : null;
     case 'corner':
-      return base.type === 'polygon' ? cornerMoved(base, grip.corner, by, around) : null;
+      return base.type === 'polygon' ? cornerMoved(base, grip.corner, by, around, isFreed) : null;
   }
 }
 
@@ -211,7 +211,13 @@ function edgeMoved(base: Polygon, edge: number, by: Vec, around: Around): Dragge
   return { shape, lines: linesAt(a[axis], axis, part, near), gaps: [], same: null };
 }
 
-function cornerMoved(base: Polygon, corner: number, by: Vec, around: Around): Dragged | null {
+function cornerMoved(
+  base: Polygon,
+  corner: number,
+  by: Vec,
+  around: Around,
+  isFreed: boolean,
+): Dragged | null {
   const points = outline(base);
   const home = points[corner] as Vec;
   const near = nearby(bounds(base), around.neighbours);
@@ -228,6 +234,7 @@ function cornerMoved(base: Polygon, corner: number, by: Vec, around: Around): Dr
     base,
     corner,
     inFrame(base, { x: at.x - home.x, y: at.y - home.y }),
+    isFreed,
   );
   if (!shape) return null;
   const now = outline(shape)[corner] as Vec;

@@ -1,16 +1,18 @@
 /** What is on the screen around the map for editing: the edit bar and the live size. */
-import { Check, Plus, Redo2, Undo2, X } from 'lucide-react';
+import { Check, Plus, Redo2, Ruler, Undo2, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Mode, ModeButton } from '@/app/shell';
+import { Mode, ModeButton, useBackFirst, useUndoKeys } from '@/app/shell';
 import { useSetting, useUndoState } from '@/db';
 import { boundsOfPoints, outline } from '@/domain/geometry';
 import { type Scene, useMapStore } from '@/map';
+import { Button } from '@/ui/Button';
 import { type Copying, flush, isTypingNow, redo, scope, undo, useEdits, useSaid } from '../edits';
-import { withHandles, workingZoom } from '../model/handles';
+import { inReach, workingZoom } from '../model/handles';
 import { markOf, thingOf } from '../thing';
 import { finishEditing, stopEditing } from '../tool';
 import { dragWords } from '../words';
 import { AddSheet } from './AddSheet';
+import { PlotSheet } from './PlotSheet';
 
 export function EditOverlay({ scene }: { scene: Scene }) {
   const isEditing = useMapStore((s) => s.mode === 'edit');
@@ -30,25 +32,37 @@ function Editing({ scene }: { scene: Scene }) {
   const said = useSaid((s) => s.text);
   const hasSelection = useMapStore((s) => s.selection !== null);
   const copying = useEdits((s) => s.copying);
-  const [isAdding, setIsAdding] = useState(false);
+  /** The sheet that belongs to the mode and to nothing on the plot. */
+  const [own, setOwn] = useState<'add' | 'plot' | null>(null);
   useInReach(scene);
   useSaves();
-  useUndoKeys();
-  useBackButton(isAdding ? () => setIsAdding(false) : finishEditing, isAdding || !hasSelection);
-  const openList = () => {
+  useUndoKeys({ undo: () => void undo(), redo: () => void redo() });
+  const close = () => setOwn(null);
+  // One after the other. The sheet of a selected thing sees to its own.
+  useBackFirst(own !== null, close);
+  useBackFirst(own === null && !hasSelection, finishEditing);
+  const openOwn = (sheet: 'add' | 'plot') => () => {
     // One sheet at a time: that of the thing chosen before makes way.
     useMapStore.getState().select(null);
-    setIsAdding(true);
+    setOwn(sheet);
   };
   useEffect(() => {
-    // And the list does, for whatever is chosen on the map or with Back while it is open.
-    if (hasSelection) setIsAdding(false);
+    // And this one does, for whatever is chosen on the map or with Back while it is open.
+    if (hasSelection) setOwn(null);
   }, [hasSelection]);
 
   if (copying) return <Copies {...copying} />;
   return (
     <>
-      <Mode title="Edit layout" detail="Tap something, then drag it.">
+      <Mode
+        title="Edit layout"
+        detail="Tap something, then drag it."
+        aside={
+          <Button variant="secondary" icon={Ruler} onClick={openOwn('plot')}>
+            The plot
+          </Button>
+        }
+      >
         <ModeButton
           small
           icon={Undo2}
@@ -63,7 +77,7 @@ function Editing({ scene }: { scene: Scene }) {
           disabled={!canRedo || isPending}
           onClick={() => void redo()}
         />
-        <ModeButton icon={Plus} label="Add" onClick={openList} />
+        <ModeButton icon={Plus} label="Add" onClick={openOwn('add')} />
         <ModeButton
           variant="primary"
           icon={Check}
@@ -75,7 +89,8 @@ function Editing({ scene }: { scene: Scene }) {
         {said}
       </span>
       <LiveSize scene={scene} />
-      <AddSheet open={isAdding} onClose={() => setIsAdding(false)} layout={scene.layout} />
+      <AddSheet open={own === 'add'} onClose={close} layout={scene.layout} />
+      <PlotSheet open={own === 'plot'} onClose={close} layout={scene.layout} />
     </>
   );
 }
@@ -108,6 +123,9 @@ function Copies({ label, covered, shapes, make, leave }: Copying) {
   );
 }
 
+/** The map keeps this much clear round what it shows. */
+const ROUND_PX = 16;
+
 /**
  * Keeps what is selected in reach with its handles. The map comes close enough to work on it, but
  * only until someone moves the map: whoever zooms out to carry a bed further has a reason.
@@ -124,7 +142,7 @@ function useInReach(scene: Scene): void {
   const cameClose = useRef<{ id: string; moves: number }>(null);
   const reach = useEffectEvent(() => {
     const thing = thingOf(scene.layout, selection);
-    const { reveal, isHeld, moves, camera } = useMapStore.getState();
+    const { reveal, isHeld, moves, camera, viewport, insets } = useMapStore.getState();
     if (!thing || isHeld) return;
     const { shape, target } = thing;
     if (cameClose.current?.id !== target.id) cameClose.current = { id: target.id, moves };
@@ -137,9 +155,13 @@ function useInReach(scene: Scene): void {
       return;
     }
     const minZoom = cameClose.current.moves === moves ? workingZoom(shape) : undefined;
+    const clear = {
+      w: viewport.width - insets.left - insets.right - ROUND_PX * 2,
+      h: viewport.height - insets.top - insets.bottom - ROUND_PX * 2,
+    };
     const show = () => {
       const { zoom } = useMapStore.getState().camera;
-      reveal(withHandles(shape, { zoom, turn }), { minZoom });
+      reveal(inReach(shape, { zoom, turn }, clear), { minZoom });
     };
     show();
     show(); // the handles keep their size on screen, so from further off they need more of the plot
@@ -166,38 +188,6 @@ function useSaves(): void {
       document.removeEventListener('visibilitychange', save);
     };
   }, []);
-}
-
-/** Ctrl or Cmd with Z, wherever the focus is, but not while something is typed. */
-function useUndoKeys(): void {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return;
-      e.preventDefault();
-      void (e.shiftKey ? redo() : undo());
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-}
-
-/**
- * On Android, Back closes the list of what can be added, or leaves the mode when nothing is
- * selected, and not the app. The sheet of a selected thing sees to its own.
- */
-function useBackButton(onBack: () => void, isOn: boolean): void {
-  const back = useEffectEvent(onBack);
-  useEffect(() => {
-    if (!isOn || !('CloseWatcher' in window)) return;
-    const watcher = new (window.CloseWatcher as new () => EventTarget & { destroy(): void })();
-    const leave = () => back();
-    watcher.addEventListener('close', leave);
-    return () => {
-      watcher.removeEventListener('close', leave);
-      watcher.destroy();
-    };
-  }, [isOn]);
 }
 
 /** Clear of the finger, and of the edges of the map. */

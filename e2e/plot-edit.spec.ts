@@ -81,6 +81,9 @@ async function numbers(page: Page) {
   return { across: cm(w), down: cm(d), left: cm(x), top: cm(y), turned: deg };
 }
 
+/** They may have to be read more than once, and that takes some seconds each time when all is slow. */
+const expectNumbers = (page: Page) => expect.poll(() => numbers(page), { timeout: 15_000 });
+
 test('a bed is dragged to another place, and Undo puts it back', async ({ page }) => {
   await startEditing(page);
   await choose(page, 'Bed 5');
@@ -103,9 +106,9 @@ test('a bed is dragged to another place, and Undo puts it back', async ({ page }
   expect(after.top).toBeGreaterThan(before.top);
 
   await press(page, 'Undo');
-  await expect.poll(() => numbers(page)).toEqual(before);
+  await expectNumbers(page).toEqual(before);
   await press(page, 'Redo');
-  await expect.poll(() => numbers(page)).toEqual(after);
+  await expectNumbers(page).toEqual(after);
 });
 
 test('a bed is resized and turned by its handles', async ({ page }) => {
@@ -155,14 +158,13 @@ test('what a tape says is typed, to the centimetre, and is still there tomorrow'
 });
 
 test('every drag has a button', async ({ page }) => {
+  test.slow(); // half of the usual time on an iPhone with nothing beside it
   await startEditing(page);
   await choose(page, 'Bed 5');
   const before = await numbers(page);
   for (const way of ['right', 'right', 'down', 'down', 'left', 'up'])
     await press(page, `Move ${way} by 10 cm`);
-  await expect
-    .poll(() => numbers(page))
-    .toMatchObject({ left: before.left + 10, top: before.top + 10 });
+  await expectNumbers(page).toMatchObject({ left: before.left + 10, top: before.top + 10 });
   await press(page, 'Turn by 90 degrees');
   const after = await numbers(page);
   expect(after).toMatchObject({ across: before.down, down: before.across, turned: 90 });
@@ -343,6 +345,7 @@ async function tapTwice(page: Page, item: Locator, across = 0.5, gone = item) {
 }
 
 test('two quick taps are one, also where other buttons come up', async ({ page }) => {
+  test.slow(); // half of the usual time on an iPhone with nothing beside it
   await startEditing(page);
   await choose(page, 'Bed 5');
   const [undo, redo] = ['Undo', 'Redo'].map((name) =>
@@ -415,6 +418,123 @@ test('all the copies are in view while their number is chosen', async ({ page })
   expect(shown.x + shown.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   expect(shown.y).toBeGreaterThan(0);
   expect(shown.y + shown.height).toBeLessThanOrEqual(covered.y);
+});
+
+const sides = (page: Page) => sheet(page).getByRole('textbox', { name: /^Side/ });
+const lengths = (page: Page) =>
+  sides(page).evaluateAll((all) => all.map((el) => Number((el as HTMLInputElement).value)));
+
+test('a bed becomes an L-shape, with its sides as long as the tape says', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  await openSection(page, 'Shape');
+  await sheet(page).getByRole('radio', { name: 'L-shape' }).check();
+  await expect(sides(page)).toHaveCount(6);
+  for (const [side, metres] of [
+    ['Side C', '0.45'],
+    ['Side D', '0.7'],
+    ['Side F', '1.15'],
+  ] as const) {
+    await field(page, side).fill(metres);
+    await field(page, side).press('Enter');
+  }
+  // With D it is longer than F, and one of the two has to give way.
+  await field(page, 'Side B').fill('0.5');
+  await field(page, 'Side B').press('Enter');
+  await expect(sheet(page).getByRole('status')).toHaveText('Side D is 0.65 m now, to fit side B.');
+  const all = await lengths(page);
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = all;
+  expect([b, c, d, f]).toEqual([0.5, 0.45, 0.65, 1.15]);
+  // Every corner is square still, so the longest side each way is as long as the two opposite it.
+  for (const alike of [
+    [a, c, e],
+    [b, d, f],
+  ]) {
+    expect(alike.reduce((sum, m) => sum + m)).toBeCloseTo(Math.max(...alike) * 2);
+  }
+  // The picture with the letters stays in view above them, and the map has them too.
+  await field(page, 'Side F').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('outline-picture')).toBeInViewport({ ratio: 1 });
+  await press(page, 'Make smaller');
+  await atRest(page);
+  await expect(page.getByTestId('edit-handles').getByText('F', { exact: true })).toBeVisible();
+
+  await press(page, 'Done');
+  await expect(bar(page)).toBeHidden();
+  await page.reload();
+  await press(page, 'Edit layout');
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  await openSection(page, 'Shape');
+  await expect(sheet(page).getByRole('radio', { name: 'L-shape' })).toBeChecked();
+  expect(await lengths(page)).toEqual(all);
+  for (let i = 0; i < 5; i++) await press(page, 'Undo');
+  await expect(sheet(page).getByRole('radio', { name: 'Rectangle' })).toBeChecked();
+});
+
+test('a corner of an odd shape is chosen on the map, and moved by itself', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  await openSection(page, 'Shape');
+  await sheet(page).getByRole('radio', { name: 'Odd' }).check();
+  await press(page, 'Make smaller');
+  await atRest(page);
+  const corner = sheet(page).getByRole('combobox', { name: 'Corner', exact: true });
+  await expect(corner).toHaveValue('1');
+  const { midX, midY } = await middleOf(page.locator('[data-handle="corner 0"]'));
+  await page.mouse.click(midX, midY);
+  await expect(corner).toHaveValue('0');
+  const before = await lengths(page);
+  await drag(page, page.locator('[data-handle="corner 0"]'), -30, 0);
+  await expect(page.getByTestId('live-size')).toHaveText(/^Side A [\d.]+ mSide D [\d.]+ m$/);
+  await page.mouse.up();
+  await expect(page.getByTestId('live-size')).toBeHidden();
+  const after = await lengths(page);
+  // The two sides that meet in it, and no other.
+  expect(after.map((length, i) => length !== before[i])).toEqual([true, false, false, true]);
+  // The arrows go on with the same corner. At half its height the sheet has no room for the picture
+  // to stay above them, and the map is in view.
+  await press(page, 'Show more');
+  await press(page, 'Move the corner down by 10 cm');
+  await expect.poll(() => lengths(page)).not.toEqual(after);
+  await press(page, 'Add a corner');
+  await expect(sides(page)).toHaveCount(5);
+  await press(page, 'Remove the corner');
+  await expect(sides(page)).toHaveCount(4);
+});
+
+test('the plot itself gets its size, its ground and its north', async ({ page }) => {
+  await startEditing(page);
+  await press(page, 'The plot');
+  await expect(sheet(page).getByRole('heading', { name: 'The plot', exact: true })).toBeVisible();
+  await press(page, 'Show more');
+  await field(page, 'Across').fill('9.4');
+  await field(page, 'Across').press('Enter');
+  await sheet(page).getByLabel('What lies between the beds').selectOption('Gravel');
+  await field(page, 'The top of the map faces').fill('45');
+  await field(page, 'The top of the map faces').press('Enter');
+  await expect(
+    sheet(page).getByText(/about north-east, so north is at the top left/),
+  ).toBeVisible();
+
+  // Narrower than what stands on it, and then everything is moved on.
+  await field(page, 'Across').fill('5');
+  await field(page, 'Across').press('Enter');
+  await expect(sheet(page).getByText(/not stand wholly on the plot/)).toBeVisible();
+  await press(page, 'Move onto the plot');
+  await expect(sheet(page).getByText(/not stand wholly on the plot/)).toBeHidden();
+  await press(page, 'Undo');
+  await press(page, 'Undo');
+  await expect(field(page, 'Across')).toHaveValue('9.4');
+  await press(page, 'Done');
+  await expect(bar(page)).toBeHidden();
+  await page.reload();
+  await press(page, 'Edit layout');
+  await press(page, 'The plot');
+  await expect(field(page, 'Across')).toHaveValue('9.4');
+  await expect(field(page, 'The top of the map faces')).toHaveValue('45');
 });
 
 test('the list of what can be added makes way for what is chosen on the map', async ({ page }) => {
@@ -624,9 +744,18 @@ test('it fits a phone, in reach of a thumb', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Add to the plot' })).toBeVisible();
   await fits();
   await press(page, 'Close');
+  await press(page, 'The plot');
+  await expect(page.getByRole('dialog', { name: 'The plot' })).toBeVisible();
+  await press(page, 'Show more');
+  await fits();
+  await press(page, 'Close');
   await choose(page, 'Bed 5');
   await press(page, 'Show more');
   await fits();
+  await openSection(page, 'Shape');
+  await sheet(page).getByRole('radio', { name: 'Odd' }).check();
+  await fits();
+  await sheet(page).getByRole('radio', { name: 'Rectangle' }).check();
   await press(page, 'Repeat');
   await sheetAtRest(page);
   await expect(page.getByRole('button', { name: /^Add \d+ beds?$/ })).toBeVisible();
