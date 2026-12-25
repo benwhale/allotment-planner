@@ -435,10 +435,31 @@ const SpacingSchema = z.strictObject({
 const HardinessSchema = z.enum(['hardy', 'half-hardy', 'tender']);
 const HeightSchema = z.strictObject({ cm: z.number().positive(), needsSupport: z.boolean() });
 
+const { id: MethodId, sowWeeks, sowDates, lastSowWeeks, lastSowDate } = CropMethodSchema.shape;
+/**
+ * One of the crop's ways of growing, as it suits a variety. A window here is the variety's own: it
+ * goes by the anchor of the crop's, lies inside it, and stands in for its last day as well.
+ */
+const VarietyMethodSchema = z.strictObject({
+  id: MethodId,
+  sowWeeks,
+  sowDates,
+  lastSowWeeks,
+  lastSowDate,
+  /** It works, but the variety is not grown for it: beans for autumn that are sown in spring. */
+  secondBest: z.boolean().optional(),
+});
+export type VarietyMethod = z.infer<typeof VarietyMethodSchema>;
+
 export const VarietySchema = z.strictObject({
   id: Kebab,
   name: z.string().min(1),
   type: z.string().optional(),
+  /**
+   * The ways of growing that suit it, for a crop where that depends on the variety. One that is
+   * missing here can still be chosen, with a caution. Absent = all alike, as far as anybody knows.
+   */
+  methods: z.array(VarietyMethodSchema).min(1).optional(),
   daysToMaturity: Range.optional(), // see the harvest rule on CropSchema
   harvestDates: HarvestDates.optional(),
   overrides: z
