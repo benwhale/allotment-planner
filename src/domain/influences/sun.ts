@@ -109,18 +109,19 @@ export function obstacles(place: {
   return found.filter((o) => o.topCm > 0).map((o) => ({ ...o, ...outlined(o.shape) }));
 }
 
+/** Share of direct sun that gets past one thing to a point on the ground, 0 to 1. */
+export function lightPast(o: Obstacle, p: Vec, sun: SunPosition, dir: Vec, date: ISODate): number {
+  const rise = Math.tan(sun.altitudeDeg * RAD);
+  const blocked = stretchesOver(o, p, dir).some(
+    ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
+  );
+  return blocked ? 1 - o.opacity(date) : 1;
+}
+
 /** Share of direct sun that reaches a point on the ground, 0 to 1. */
 export function sunReaching(p: Vec, sun: SunPosition, dir: Vec, things: Obstacle[], date: ISODate) {
   if (sun.altitudeDeg <= 0) return 0;
-  const rise = Math.tan(sun.altitudeDeg * RAD);
-  let light = 1;
-  for (const o of things) {
-    const blocked = stretchesOver(o, p, dir).some(
-      ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
-    );
-    if (blocked) light *= 1 - o.opacity(date);
-  }
-  return light;
+  return things.reduce((light, o) => light * lightPast(o, p, sun, dir, date), 1);
 }
 
 export interface SunDay {

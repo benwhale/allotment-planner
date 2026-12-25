@@ -1,7 +1,8 @@
 /** One tidy run of days from the weather cache and the rain gauge, with gaps filled honestly. */
+
+import { hourOn } from '../clock';
 import { addDays, DEFAULT_TIME_ZONE, daysBetween } from '../dates';
 import type { ISODate, RainReading, WeatherDay } from '../types';
-import { hourOn } from './clock';
 import { withGauge } from './gauge';
 
 export interface DayWeather {

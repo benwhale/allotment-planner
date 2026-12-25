@@ -1,0 +1,128 @@
+import { expect, type Page, test } from '@playwright/test';
+import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showLayer } from './helpers';
+import { shoot } from './pictures';
+import { plotWith, shed } from './things';
+
+test.use({ serviceWorkers: 'block' }); // for the made-up weather
+
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: true });
+/** The choices of the layer, which its key opens. */
+const choices = (page: Page) => page.getByRole('dialog', { name: 'Sun and shade', exact: true });
+const choose = (page: Page, name: string) =>
+  choices(page).getByRole('radio', { name, exact: true }).check();
+
+/** The first line of the key ends in the month, which opens the choices. */
+async function expectKey(page: Page, words: string, month: string) {
+  await expect(page.getByText(words, { exact: true })).toBeVisible();
+  await expect(button(page, month)).toBeVisible();
+}
+
+/** What stands on the plates of the map. */
+async function plates(page: Page) {
+  await mapAtRest(page);
+  return page.locator('.map-label').allTextContents();
+}
+
+async function openChoices(page: Page, month: string) {
+  await button(page, month).click();
+  await expect(choices(page)).toBeVisible();
+  await sheetAtRest(page, choices(page));
+}
+
+/** Opens what the sheet of a bed tells about its sun. */
+async function openSunOf(page: Page, name: string) {
+  await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
+  await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
+  await openSection(page, 'Sun and shade');
+}
+
+test('the layer tells the hours of sun on each bed, in any month', async ({ page }) => {
+  await plotWith(page, [shed]);
+  await showLayer(page, 'Sun');
+  await expectKey(page, 'Hours on a clear day in', 'June');
+  await expect(page.getByText('6 or more', { exact: true })).toBeVisible();
+  await expect(button(page, 'Bed 4, empty, about 14 hours of sun')).toBeVisible();
+  await expect(button(page, 'Fruit bed, about 5 hours of sun')).toBeVisible();
+  await openChoices(page, 'June');
+  await choose(page, 'Mar');
+  await expectKey(page, 'Hours on a clear day in', 'March');
+  await expect(button(page, 'Bed 4, empty, about 9 hours of sun')).toBeVisible();
+  await choices(page).getByRole('button', { name: 'Close' }).click();
+  await expect(choices(page)).toBeHidden();
+  expect(await plates(page)).toContain('9 h');
+
+  // The names come back without the layer.
+  await button(page, 'Hide Sun').click();
+  await expect(button(page, 'Bed 4, empty')).toBeVisible();
+  expect(await plates(page)).not.toContain('9 h');
+});
+
+test('the layer shows where the shadows fall at a time of day', async ({ page }) => {
+  await plotWith(page, [shed]);
+  await showLayer(page, 'Sun');
+  await openChoices(page, 'June');
+  await choose(page, '15:00');
+  await expectKey(page, 'Shadows at 15:00 in', 'June');
+  await expect(page.getByText('6 or more', { exact: true })).toBeHidden();
+  await expect(button(page, 'Bed 4, empty')).toBeVisible();
+  await choose(page, '18:00');
+  await choose(page, 'Dec');
+  await expectKey(page, 'The sun is down at 18:00 in', 'December');
+  await choose(page, 'All day');
+  await expectKey(page, 'Hours on a clear day in', 'December');
+  // Back puts the choices away, and the layer stays as it was chosen.
+  await page.goBack();
+  await expect(choices(page)).toBeHidden();
+  await expect(button(page, 'December')).toBeVisible();
+});
+
+test('a bed tells what takes its sun, through the year', async ({ page }) => {
+  await plotWith(page, [shed]);
+  await openSunOf(page, 'Rhubarb bed');
+  await expect(
+    sheet(page).getByText(
+      'On a clear day in June it gets about 8 hours of sun, which counts as full sun.',
+    ),
+  ).toBeVisible();
+  const months = sheet(page).getByRole('list', { name: 'Sun on Rhubarb bed in each month' });
+  await expect(months.getByRole('listitem').nth(5)).toContainText('June: 8 of 14 hours in the sun');
+  const things = sheet(page).getByRole('list', { name: 'What stands in the way' });
+  const theShed = things.getByRole('button', { name: /^Shed\b/ });
+  await expect(theShed).toContainText(
+    'About 2 hours in June, mostly in the morning, and 3 in March',
+  );
+  await theShed.click();
+  await expect(sheet(page).getByRole('heading', { name: 'Shed', exact: true })).toBeVisible();
+});
+
+test('fits a phone', async ({ page }) => {
+  await plotWith(page, [shed]);
+  const { width } = page.viewportSize() ?? { width: 0 };
+  await showLayer(page, 'Sun');
+  await openChoices(page, 'June');
+  expect(await misfits(page)).toEqual({ width, small: [] });
+  await openSunOf(page, 'Fruit bed');
+  expect(await misfits(page)).toEqual({ width, small: [] });
+});
+
+test('pictures of the sun and shade', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await plotWith(page, [shed]);
+  const picture = (name: string) => shoot(page, `sun-${name}`, info.project.name);
+  await showLayer(page, 'Sun');
+  await openChoices(page, 'June');
+  await picture('choices');
+  await choices(page).getByRole('button', { name: 'Close' }).click();
+  await mapAtRest(page);
+  await picture('layer');
+  await openChoices(page, 'June');
+  await choose(page, '9:00');
+  await choices(page).getByRole('button', { name: 'Close' }).click();
+  await mapAtRest(page);
+  await picture('shadows');
+  await openSunOf(page, 'Fruit bed');
+  const title = sheet(page).getByRole('heading', { name: 'Sun and shade', exact: true });
+  await title.evaluate((el) => el.scrollIntoView());
+  await picture('bed');
+});

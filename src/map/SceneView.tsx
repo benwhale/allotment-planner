@@ -190,8 +190,12 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
 
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
-function Targets({ layout, scene, selection, onPress, onFocus }: SceneViewProps) {
+function Targets({ layout, scene, nodes, selection, onPress, onFocus }: SceneViewProps) {
   const words = useMemo(() => spokenWords(scene), [scene]);
+  const onPlates = useMemo(
+    () => new Map(nodes.map((node) => [node.key, node.type === 'label' ? node.spoken : undefined])),
+    [nodes],
+  );
   const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
     ...layout.beds.map(({ id, name, shape }) => ({
       kind: 'bed' as const,
@@ -208,7 +212,7 @@ function Targets({ layout, scene, selection, onPress, onFocus }: SceneViewProps)
     ...layout.structures.map(({ id, name, shape }) => ({
       kind: 'structure' as const,
       id,
-      name,
+      name: words.get(id) ?? name,
       shape,
     })),
     ...layout.areas.map(({ id, name, kind, shape }) => ({
@@ -222,12 +226,15 @@ function Targets({ layout, scene, selection, onPress, onFocus }: SceneViewProps)
     <Target
       key={`${item.kind}:${item.id}`}
       {...item}
+      name={joined(item.name, onPlates.get(`${item.kind}:${item.id}:label`))}
       isSelected={selection?.kind === item.kind && selection.id === item.id}
       onPress={onPress}
       onFocus={onFocus}
     />
   ));
 }
+
+const joined = (name: string, added: string | undefined) => (added ? `${name}, ${added}` : name);
 
 interface TargetProps extends MapTarget {
   name: string;
