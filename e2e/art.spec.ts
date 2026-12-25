@@ -277,17 +277,21 @@ function job(art: Art, theme: Theme, soil: TokenColour): Job {
   };
 }
 
+const PICTURE_HEIGHT = 8000;
+
 test('the art gallery shows every glyph, in the three themes', async ({ page }, info) => {
   const glyphs = await loadGlyphs();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/dev/art');
   await expect(page.getByRole('heading', { level: 1, name: 'Art gallery' })).toBeVisible();
   await expect(page.locator('[data-glyph]')).toHaveCount(glyphs.length);
-  // The ground, the structures and the trees are there too, and every texture has its pattern.
+  // The ground, the structures, the supports and the trees are there too, and every texture has its pattern.
   await expect(page.locator('[data-texture]')).toHaveCount(TEXTURE_KEYS.length);
   await expect(page.locator('pattern')).toHaveCount(TEXTURE_KEYS.length);
   await expect(page.locator('[data-structure]')).toHaveCount(16);
   await expect(page.locator('[data-canopy]')).toHaveCount(5);
+  // Ten kinds of support, and two of them as they are while they are only planned.
+  await expect(page.locator('[data-support]')).toHaveCount(12);
   // A key line is as wide on screen at every zoom.
   const keyLine = page.locator('[data-structure="shed"] .art-key').first();
   expect(await keyLine.evaluate((el) => getComputedStyle(el).strokeWidth)).toBe('1.2px');
@@ -296,16 +300,21 @@ test('the art gallery shows every glyph, in the three themes', async ({ page }, 
   );
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await page.evaluate(() => document.fonts.ready);
-  // One picture of the whole page, which the tab bar would lie across. The page is too long to be
-  // taken in a phone's own pixels, three to each of these.
+  // The whole page, which the tab bar would lie across. It is taken in parts, because WebKit takes
+  // no picture that is higher than 32,767 pixels.
   await page.addStyleTag({ content: 'nav { visibility: hidden }' });
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (const name of ['Light', 'Dark', 'Bright sun']) {
     await page.getByRole('radio', { name }).check();
-    await page.screenshot({
-      path: `screenshots/art-gallery-${name.toLowerCase().replace(' ', '-')}-${info.project.name}.png`,
-      fullPage: true,
-      scale: 'css',
-    });
+    for (let y = 0; y < height; y += PICTURE_HEIGHT) {
+      const part = y / PICTURE_HEIGHT + 1;
+      await page.screenshot({
+        path: `screenshots/art-gallery-${name.toLowerCase().replace(' ', '-')}-${part}-${info.project.name}.png`,
+        fullPage: true,
+        clip: { x: 0, y, width: 390, height: Math.min(PICTURE_HEIGHT, height - y) },
+        scale: 'css',
+      });
+    }
   }
 });
 

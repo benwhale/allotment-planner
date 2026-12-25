@@ -574,7 +574,16 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
       ),
     ];
     known = now;
-    return { layout, plants, bedLooks, structureLooks, date, nodes: inBandOrder(nodes) };
+    return {
+      layout,
+      stored,
+      plants,
+      bedLooks,
+      structureLooks,
+      date,
+      crops,
+      nodes: inBandOrder(nodes),
+    };
   };
 }
 

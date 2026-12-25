@@ -2,10 +2,9 @@
 import { apart } from '@/domain/rotation';
 import { growthOn, withVariety } from '@/domain/schedule';
 import { bySoonest, fitMix, isPlaced, memberOf, startOf } from '@/domain/sharing';
-import { growTogether, spacingOf } from '@/domain/spacing';
+import { type Fit, growTogether, spacingOf } from '@/domain/spacing';
 import type { Bed, ISODate } from '@/domain/types';
-import { keeping, lookOf, toCome } from '@/map';
-import type { PlantLook, PlantSpot } from '@/map/types';
+import { type HeldLook, keeping, lookOf, toCome } from '@/map';
 import type { Grown } from './grown';
 import { lowFirst, mixesIn } from './mix';
 import { cropLabel, monthName } from './words';
@@ -15,10 +14,10 @@ export function looksOn(
   all: readonly Grown[],
   beds: readonly Pick<Bed, 'id' | 'shape'>[],
   date: ISODate,
-): PlantLook[] {
+): HeldLook[] {
   return beds.flatMap((bed) => {
     const mixes = mixesIn(all.filter((g) => g.row.bedId === bed.id));
-    const spots = new Map(mixes.flatMap((mix) => spotsAmong(mix, bed)));
+    const fits = new Map(mixes.flatMap((mix) => fitsAmong(mix, bed)));
     const here = mixes.flatMap(lowFirst);
     const growth = new Map(here.map((g) => [g, growthOn(g.planting, date, g.ctx)]));
     const shown = here.filter((g) => growth.get(g));
@@ -40,20 +39,17 @@ export function looksOn(
           bed,
           isThere ?? toCome(crop),
           isThere ? label : `${label} in ${monthName(startOf(grown))}`,
-          spots.get(row.id),
+          fits.get(row.id),
         );
         return isThere ? look : { ...look, planned: true };
       });
   });
 }
 
-const keepMix = keeping<[id: string, spots: readonly PlantSpot[]][]>(100);
+const keepMix = keeping<[id: string, fit: Fit][]>(100);
 
-/** Where the plants of crops that grow among each other stand, but for what is scattered. */
-function spotsAmong(
-  mix: readonly Grown[],
-  bed: Pick<Bed, 'shape'>,
-): [id: string, spots: readonly PlantSpot[]][] {
+/** How crops that grow among each other stand, but for what is scattered. */
+function fitsAmong(mix: readonly Grown[], bed: Pick<Bed, 'shape'>): [id: string, fit: Fit][] {
   const members = mix.filter(isPlaced).map((grown) => memberOf(grown, bed));
   if (members.length < 2) return [];
   const question = members.map(({ planting, crop, ...where }) => {
@@ -63,8 +59,6 @@ function spotsAmong(
     return [id, hostId, layout, rowDirectionDeg, plantCount, createdAt, build, where];
   });
   return keepMix(question, () =>
-    [...fitMix(members)].flatMap(([id, { pattern, positions }]) =>
-      pattern === 'scatter' ? [] : [[id, positions]],
-    ),
+    [...fitMix(members)].flatMap(([id, fit]) => (fit.pattern === 'scatter' ? [] : [[id, fit]])),
   );
 }

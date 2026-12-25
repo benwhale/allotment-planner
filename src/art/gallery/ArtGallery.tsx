@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { Card } from '@/ui/Card';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { fitPlants, spacingOf, supportName, supportPieces } from '../../domain/spacing';
+import { SupportSchema } from '../../domain/types';
 import { type Glyph as GlyphInfo, STAGES, type Stage, stageName } from '../core/glyph';
 import { placingOf } from '../core/sketch';
 import { groundId, variantId } from '../core/variants';
@@ -10,6 +12,7 @@ import { Glyph, GlyphSymbols } from '../react/Glyph';
 import { GroundPaths, TextureDefs, textureFill } from '../react/Textures';
 import { drawStructure, type StructureLook, WALK_IN_KINDS } from '../structures';
 import { paintCss, type Theme, type TokenColour } from '../style';
+import { drawSupport, type SupportKind } from '../supports';
 import {
   type BedGround,
   bedGround,
@@ -337,6 +340,41 @@ const STRUCTURES: { name: string; look: StructureLook }[] = [
   { name: 'Anything else', look: { kind: 'other', shape: rect(100, 80) } },
 ];
 
+const SUPPORTS = SupportSchema.options.filter(
+  (kind): kind is SupportKind => kind !== 'none' && kind !== 'existing',
+);
+const BEANS = {
+  spacing: { inRowCm: 20, betweenRowCm: 55 },
+  height: { cm: 240, needsSupport: true },
+};
+const SUPPORT_BED = { type: 'rect', x: 0, y: 0, w: 240, h: 120 } as const;
+
+/** What holds up a bed of beans, on soil. */
+function SupportFigure({ kind, isPlanned = false }: { kind: SupportKind; isPlanned?: boolean }) {
+  const { w, h } = SUPPORT_BED;
+  const fit = fitPlants(SUPPORT_BED, spacingOf(BEANS, { support: kind }), 'rows');
+  return (
+    <figure className="m-0" data-support={kind}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block max-w-full">
+        <title>{supportName(kind)}</title>
+        <rect width={w} height={h} fill={paintCss('soil')} />
+        {supportPieces(kind, fit).map((piece) => (
+          <g
+            key={`${piece.at.x} ${piece.at.y}`}
+            transform={`translate(${piece.at.x} ${piece.at.y}) rotate(${piece.deg})`}
+          >
+            <ArtLayers art={drawSupport(kind, piece, { turnDeg: piece.deg, isPlanned })} />
+          </g>
+        ))}
+      </svg>
+      <figcaption className="text-caption">
+        {supportName(kind)}
+        {isPlanned && ', planned'}
+      </figcaption>
+    </figure>
+  );
+}
+
 /** One pixel to two centimetres, so that the sizes can be compared. */
 const STRUCTURE_ZOOM = 0.5;
 
@@ -478,6 +516,18 @@ export function ArtGallery() {
           {STRUCTURES.map((s) => (
             <StructureFigure key={s.name} {...s} />
           ))}
+        </div>
+      </Part>
+      <Part
+        title="Supports"
+        note="What holds a crop up, drawn over its plants: a pale line on a darker one, so that it shows on soil and on leaves. While it is only planned it is dashes and open rings, without a shadow."
+      >
+        <div className="flex flex-wrap items-end gap-4" data-art="supports">
+          {SUPPORTS.map((kind) => (
+            <SupportFigure key={kind} kind={kind} />
+          ))}
+          <SupportFigure kind="wigwam" isPlanned />
+          <SupportFigure kind="canes" isPlanned />
         </div>
       </Part>
       <Part

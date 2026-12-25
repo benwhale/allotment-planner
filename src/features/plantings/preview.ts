@@ -5,8 +5,7 @@ import { setOut } from '@/domain/grow-list/plots';
 import { withVariety } from '@/domain/schedule';
 import type { Fit } from '@/domain/spacing';
 import type { Bed, Planting, Shape } from '@/domain/types';
-import { lookOf, toCome } from '@/map';
-import type { PlantLook } from '@/map/types';
+import { type HeldLook, lookOf, toCome } from '@/map';
 import type { Grown } from './model/grown';
 import type { Companion } from './model/guests';
 import { type Among, lowFirst } from './model/mix';
@@ -14,7 +13,7 @@ import type { Proposal } from './model/propose';
 import { cropLabel } from './model/words';
 
 export interface Preview {
-  looks: readonly PlantLook[];
+  looks: readonly HeldLook[];
   /** Outlines, in world centimetres. */
   outlines: readonly Shape[];
   /** The plantings that it stands for, when a plan is changed or moved. */
@@ -52,13 +51,13 @@ export function previewOf(
   const grown = withVariety(crop, variety);
   const main = sowings.map(({ region, fit }, i) => {
     const row = { id: `preview-${i}`, region, layout, support, seed: i + 1, ...setOut(fit) };
-    const spots = among.length > 0 ? spotsOf(fit) : undefined;
-    return { crop, row, look: lookOf(row, grown, bed, toCome(grown), cropLabel(crop), spots) };
+    const stands = among.length > 0 ? standsAs(fit) : undefined;
+    return { crop, row, look: lookOf(row, grown, bed, toCome(grown), cropLabel(crop), stands) };
   });
   const beside = companions.map(({ grown: { crop, variety, row: stored }, fit }) => {
     const row = { ...stored, id: `preview-${stored.id}`, ...setOut(fit) };
     const grown = withVariety(crop, variety);
-    const look = lookOf(row, grown, bed, toCome(grown), cropLabel(crop), spotsOf(fit));
+    const look = lookOf(row, grown, bed, toCome(grown), cropLabel(crop), standsAs(fit));
     return { crop, row, look };
   });
   const replaced = [...instead, ...companions.map(({ grown }) => grown)];
@@ -71,8 +70,8 @@ export function previewOf(
   };
 }
 
-/** Where the plants stand round others. What is scattered is drawn as patches, wherever it is. */
-const spotsOf = ({ pattern, positions }: Fit) => (pattern === 'scatter' ? undefined : positions);
+/** How the plants stand round others. What is scattered is drawn as patches, wherever it is. */
+const standsAs = (fit: Fit) => (fit.pattern === 'scatter' ? undefined : fit);
 
 /** The first of those that it grows among that hides it. */
 function firstOver(

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rotatePoint } from '../geometry';
 import { type Rect, type Support, SupportSchema } from '../types';
 import {
   canHaveSupport,
@@ -252,6 +253,24 @@ describe('where it stands', () => {
     expect(piecesOf('existing')).toEqual([]);
     expect(supportPieces('sticks', fitPlants(bed, spacing, 'broadcast'))).toEqual([]);
   });
+
+  it.each([rect(300, 120), rect(120, 300)])(
+    'has a cane of a wigwam at every plant in %o',
+    (ground) => {
+      const fit = fitPlants(ground, heldBy('wigwam'), 'rows');
+      const feet = supportPieces('wigwam', fit).flatMap(({ at, deg, feet }) =>
+        feet.map((foot) => {
+          const turned = rotatePoint(foot, { x: 0, y: 0 }, deg);
+          return { x: at.x + turned.x, y: at.y + turned.y };
+        }),
+      );
+      for (const { x, y } of fit.positions) {
+        expect(Math.min(...feet.map((foot) => Math.hypot(foot.x - x, foot.y - y)))).toBeLessThan(
+          0.1,
+        );
+      }
+    },
+  );
 
   it('stands in twos as well for plants that were in rows before it was a wigwam', () => {
     expect(supportPieces('wigwam', fitPlants(bed, spacing, 'rows'))).toHaveLength(1);
