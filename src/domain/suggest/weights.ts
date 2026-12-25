@@ -49,7 +49,7 @@ export const WEIGHTS = {
   /** For each week that young plants wait in their pots. */
   heldWeek: 2,
   /** For each week that one crop is lifted sooner than it had to be, to make way for the next. */
-  hurriedWeek: 1,
+  hurriedWeek: 3,
   /** Two that are in the same place at the same time, because the owner has put them there. */
   crowded: 200,
   /** For each side of its part that is neither at the end of the bed nor beside another crop. */

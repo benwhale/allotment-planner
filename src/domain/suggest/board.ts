@@ -146,7 +146,11 @@ export function placesIn(board: Board, beds: Arrangement, crops: readonly number
   const places = new Map<ItemId, Place | null>(crops.map((crop) => [idOf(crop), null]));
   for (const [site, entries] of beds.entries()) {
     for (const { crop, part } of entries) {
-      if (places.has(idOf(crop))) places.set(idOf(crop), placeIn(board, site, part));
+      if (!places.has(idOf(crop))) continue;
+      const place = placeIn(board, site, part);
+      // One that its owner locked can be asked for by name, and is still locked then.
+      const isLocked = board.stored.get(crop)?.isLocked;
+      places.set(idOf(crop), isLocked ? { ...place, kept: true } : place);
     }
   }
   return places;

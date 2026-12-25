@@ -3,13 +3,14 @@
  * order in which they would go in at their best time. Each goes in then if its part of the bed is
  * free, and otherwise once the others have made way.
  */
-import { daysBetween } from '../dates';
-import { countsAs, rotationCheck, rotationRules } from '../rotation';
+import { GREEN_MANURE_RESTS_DAYS } from '../condition';
+import { addDays, daysBetween } from '../dates';
+import { countsAs, groundSpan, rotationCheck, rotationRules, worstLevel } from '../rotation';
 import { canLiftAll } from '../schedule';
-import type { Bed, Crop, ISODate, Reason, RotationGroup } from '../types';
-import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
+import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
+import { type Con, isAvoided, rotationTerms, sumOf, type Term, TOO_SOON } from './fits';
 import type { Knowledge } from './knowledge';
-import { cut, maskFor, PARTS, type Part } from './parts';
+import { cut, isWhole, maskFor, PARTS, type Part } from './parts';
 import type { Site, Standing } from './sites';
 import { type Chance, FOR_GOOD, isTogether, type Wanted } from './timing';
 import { WEIGHTS } from './weights';
@@ -61,14 +62,26 @@ export interface ArrangerOptions {
 /** Something in the bed, for as long as it is there. */
 interface Present {
   mask: number;
+  region?: Shape;
   from: ISODate;
+  /** The day from which something else can go in. */
   until: ISODate;
+  /** How long the ground rests before that day once it is out. */
+  restDays: number;
   /** The day from which it can make way, which can be sooner than it would by itself. */
   soonest: ISODate;
   crop: Crop;
   group: RotationGroup;
   source: Standing | Settled;
 }
+
+/** A green manure has to rot down first. */
+const restAfter = ({ category }: Crop) =>
+  category === 'green-manure' ? GREEN_MANURE_RESTS_DAYS : 0;
+const later = (day: ISODate, days: number) =>
+  day === FOR_GOOD || days === 0 ? day : addDays(day, days);
+/** The day on which it is out. */
+const outOn = ({ until, restDays }: Present) => later(until, -restDays);
 
 const isSettled = (source: Standing | Settled): source is Settled => 'chance' in source;
 
@@ -92,6 +105,7 @@ export function createArranger(
     const { best, between, isDated } = timing(crop, site);
     if (!best) return null;
     const waits = soilWaits(crop, site);
+    const restDays = restAfter((wanted[crop] as Wanted).crop);
     const days = new Set([best.from, ...waits]);
     if (!isDated) for (const other of others) days.add(other.until).add(other.soonest);
     let found: (Option & { points: number }) | null = null;
@@ -100,11 +114,12 @@ export function createArranger(
       const leaving = others.filter((other) => other.from <= day && other.until > day);
       if (leaving.some((other) => other.soonest > day)) continue;
       const next = others.map((other) => other.from).filter((from) => from > day);
-      const until = next.sort()[0] ?? FOR_GOOD;
+      const until = later(next.sort()[0] ?? FOR_GOOD, -restDays);
       const isBest = isDated || (day === best.from && best.until <= until);
       const chance = isBest ? best : between(day, until);
       if (!chance) continue;
-      if (others.some((other) => !leaving.includes(other) && isTogether(other, chance))) continue;
+      const stay = { from: chance.from, until: later(chance.until, restDays) };
+      if (others.some((other) => !leaving.includes(other) && isTogether(other, stay))) continue;
       const hurried = leaving.filter((other) => other.until > chance.from);
       const days = hurried.reduce((sum, { until }) => sum + daysBetween(chance.from, until), 0);
       const terms = [
@@ -136,9 +151,11 @@ export function createArranger(
 
   function settle(at: number, entries: readonly Entry[]): BedPlan | null {
     const site = sites[at] as Site;
-    const present = site.standing.map(
-      (standing): Present => ({ ...standing, soonest: standing.until, source: standing }),
-    );
+    const present = site.standing.map((standing): Present => {
+      const restDays = restAfter(standing.crop);
+      const until = later(standing.until, restDays);
+      return { ...standing, until, soonest: until, restDays, source: standing };
+    });
     const settled: Settled[] = [];
     const isStaying = ({ source }: Present) => !isSettled(source) || held.has(source.crop);
     for (const entry of entries.toSorted(byStart)) {
@@ -155,29 +172,33 @@ export function createArranger(
       const { chance, after, hurried } = option;
       for (const other of hurried) {
         other.until = chance.from;
-        if (isSettled(other.source)) other.source.outBy = chance.from;
+        if (isSettled(other.source)) other.source.outBy = outOn(other);
       }
       const wish = wanted[crop] as Wanted;
       const beside = present.filter(
         (other) => !inPart.includes(other) && isTogether(other, chance),
       );
+      const region = isWhole(part) ? undefined : cut(site.ground, part);
       const lean = leaning?.get(crop);
       const terms = [
         ...placeTerms(crop, at),
         ...option.terms,
         ...companyTerms(wish.crop, beside),
-        ...orderTerms(wish, { season, chance, inPart, region: cut(site.ground, part) }),
+        ...orderTerms(wish, { season, option, present, inPart, region }),
         { points: lean?.bedId === site.bed.id ? lean.points : 0 },
       ];
       if (isAvoided(terms) && hold === undefined && chosen !== crop) return null;
       const done: Settled = { ...entry, chance, terms, after: after?.source ?? null, outBy: null };
       settled.push(done);
-      const { from, until } = chance;
+      const { from, until, soonest } = chance;
+      const restDays = restAfter(wish.crop);
       present.push({
         mask,
+        ...(region && { region }),
         from,
-        until,
-        soonest: canLiftAll(wish.crop) ? chance.soonest : until,
+        until: later(until, restDays),
+        soonest: later(canLiftAll(wish.crop) ? soonest : until, restDays),
+        restDays,
         crop: wish.crop,
         group: countsAs(wish.crop),
         source: done,
@@ -250,17 +271,28 @@ function companyTerms(crop: Crop, beside: readonly Present[]): Term[] {
   return [mixed, { points: WEIGHTS.family, pro: { kind: 'family-together', group } }];
 }
 
-/** What was in its part of the bed before it: something good for it, or its own family. */
+/**
+ * What was in its part of the bed before it that does it good, and its own family before or after it
+ * anywhere in the bed. Soil moves between two parts, so that counts too, if for less.
+ */
 function orderTerms(
   { crop, variety }: Wanted,
   {
     season,
-    chance,
+    option,
+    present,
     inPart,
     region,
-  }: { season: number; chance: Chance; inPart: readonly Present[]; region: Bed['shape'] },
+  }: {
+    season: number;
+    option: Option;
+    present: readonly Present[];
+    inPart: readonly Present[];
+    region: Rect | undefined;
+  },
 ): Term[] {
   const terms: Term[] = [];
+  const { chance } = option;
   const group = countsAs(crop);
   const good = inPart.find(
     (other) =>
@@ -271,23 +303,40 @@ function orderTerms(
   if (good) {
     terms.push({ points: WEIGHTS.goodAfter, pro: { kind: 'follows', cropId: good.crop.id } });
   }
-  const kin = inPart.find((other) => other.group === group && !isTogether(other, chance));
-  if (!kin || !rotationRules[group]) return terms;
-  const [first, second] = kin.until <= chance.from ? [kin, chance] : [chance, kin];
-  const past = { group, family: crop.family, from: first.from, to: first.until };
-  const again = rotationCheck(
-    {
-      crop,
-      year: season,
-      from: second.from,
-      to: second.until,
-      region,
-      ...(variety && { variety }),
-    },
-    [{ year: season, groups: [group], crops: [past] }],
-  );
-  return again.level === 'ok' ? terms : [...terms, ...rotationTerms(crop, again, null)];
+  if (!rotationRules[group]) return terms;
+  const checks = present.flatMap((other) => {
+    if (other.group !== group || isTogether(other, chance)) return [];
+    const isBefore = other.until <= chance.from;
+    const ground = other.region && { region: other.region };
+    const { source } = other;
+    const isAsPlanned = isSettled(source) && source.outBy === null;
+    const kin = {
+      from: other.from,
+      to: isAsPlanned ? lastDayOf(source.chance) : outOn(other),
+      ...ground,
+    };
+    const own = { from: chance.from, to: lastDayOf(chance), ...(region && { region }) };
+    const [first, second] = isBefore ? [kin, own] : [own, kin];
+    // It is over by the time that the other goes in.
+    if (first.to > second.from) first.to = second.from;
+    return rotationCheck({ crop, year: season, ...second, ...(variety && { variety }) }, [
+      { year: season, groups: [group], crops: [{ group, family: crop.family, ...first }] },
+    ]);
+  });
+  const worst = worstLevel(checks.map(({ level }) => level));
+  const again = checks.find(({ level }) => level === worst);
+  // What stands there already is on record, so it may have been counted.
+  const isKnown = option.terms.some(({ con }) => con?.title === TOO_SOON && con.level === worst);
+  if (!again || worst === 'ok' || isKnown) return terms;
+  return [...terms, ...rotationTerms(crop, again, null)];
 }
+
+/** The last day on which it may still be there. The rotation goes by that, and not by a likely one. */
+const lastDayOf = ({ sowings, until }: Chance): ISODate =>
+  sowings.reduce((last, dated) => {
+    const { to } = groundSpan(dated);
+    return to && to > last ? to : last;
+  }, until);
 
 /** How many sides of a part have neither the end of the bed nor another crop beside them. */
 function looseSides({ from, to }: Part, others: readonly Present[]): number {

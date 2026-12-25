@@ -155,7 +155,7 @@ function placementOf(
     sowings: sowings.map((dated, i) => ({ ...dated, ...(plots[i] as Plot) })),
     from,
     until: outBy ?? until,
-    harvest: harvestOf(sowings, outBy),
+    harvest: harvestOf(sowings, outBy ?? until),
     after: after && ('chance' in after ? (wanted[after.crop] as Wanted).crop : after.crop),
     outBy,
   };
@@ -180,8 +180,8 @@ function endedBy(
   });
 }
 
-/** From the first picking to the last, or until it has to be out. */
-function harvestOf(sowings: readonly Dated[], outBy: ISODate | null): DateWindow | null {
+/** From the first picking to the last, or until it is out. */
+function harvestOf(sowings: readonly Dated[], until: ISODate): DateWindow | null {
   const pickings = sowings.flatMap(({ plan: { firstHarvest, lastHarvest = firstHarvest } }) =>
     firstHarvest && lastHarvest ? { from: firstHarvest.from, to: lastHarvest.to } : [],
   );
@@ -190,7 +190,7 @@ function harvestOf(sowings: readonly Dated[], outBy: ISODate | null): DateWindow
     .map((picking) => picking.to)
     .sort()
     .at(-1);
-  return from && last ? { from, to: outBy && outBy < last ? outBy : last } : null;
+  return from && last ? { from, to: until < last ? until : last } : null;
 }
 
 // ── How full the plot is ─────────────────────────────────────────────────────

@@ -55,6 +55,13 @@ describe('a bed in twelve parts', () => {
     // One centimetre too far.
     expect(maskOf(long, rect(0, 0, 151, 120))).toBe(maskFor({ from: 0, to: 6 }));
     // Along the bed it is in the way of all of them.
-    expect(maskOf(long, rect(0, 0, 300, 40))).toBe(maskFor({ from: 0, to: 12 }));
+    const halves = [maskFor({ from: 0, to: 6 }), maskFor({ from: 6, to: 12 })] as const;
+    expect(maskOf(long, rect(0, 0, 300, 40))).toBe(halves[0] | halves[1]);
+  });
+
+  it('knows what stands beside the parts, which is only in the way of all of the bed', () => {
+    const beside = maskOf(long, rect(0, 130, 100, 100));
+    expect(beside & maskFor({ from: 0, to: 11 })).toBe(0);
+    expect(beside & maskFor({ from: 0, to: 12 })).not.toBe(0);
   });
 });

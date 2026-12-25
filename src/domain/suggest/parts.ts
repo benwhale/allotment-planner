@@ -38,16 +38,21 @@ export function regionOf(bed: Pick<Bed, 'shape'>, part: Part): Rect | undefined 
 /** Less of a part than this does not count: nobody minds a corner. */
 const CORNER = 0.1;
 
-/** Which of the parts something stands in, as a bit for each. */
+/**
+ * Which of the parts something stands in, as a bit for each. One more is for what a bed that is no
+ * rectangle has beside them: only a crop that gets all of the bed goes there.
+ */
 export function maskOf(ground: Rect, region: Shape | undefined): number {
   if (!region) return ALL;
-  let mask = 0;
+  let mask = 1 - overlapFraction(region, ground) > CORNER ? BESIDE : 0;
   for (let n = 0; n < PARTS; n++) {
     if (overlapFraction(cut(ground, { from: n, to: n + 1 }), region) > CORNER) mask |= 1 << n;
   }
   return mask;
 }
 
-const ALL = (1 << PARTS) - 1;
+const BESIDE = 1 << PARTS;
+const ALL = 2 * BESIDE - 1;
 
-export const maskFor = ({ from, to }: Part): number => ((1 << (to - from)) - 1) << from;
+export const maskFor = (part: Part): number =>
+  isWhole(part) ? ALL : ((1 << (part.to - part.from)) - 1) << part.from;

@@ -18,6 +18,7 @@ import {
   starterPlot,
 } from '../../test/drafting';
 import { testAmendment, testBed, testProblemLog } from '../../test/growing';
+import { GREEN_MANURE_RESTS_DAYS } from '../condition';
 import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import { siteOf } from '../grow-list/beds';
@@ -477,4 +478,114 @@ describe('a crop that is to keep coming', () => {
     expect(lettuce?.harvest?.from.localeCompare(lettuce.from)).toBe(1);
     expect(lettuce?.harvest?.to.localeCompare(sowings[0]?.plan.lastHarvest?.to ?? '')).toBe(1);
   });
+});
+
+describe('ground that another crop has, or has only just left', () => {
+  /** Every pair of crops of a draft that are in the same parts of a bed at the same time. */
+  const clashes = (input: DraftInput) =>
+    drafted(input).beds.flatMap(({ placements: all, standing }) => {
+      const stays = [
+        ...all.map((p) => ({ ...p, id: p.item.id, mask: maskFor(p.place) })),
+        ...standing.map((s) => ({ ...s, id: s.plantingId })),
+      ];
+      return stays.flatMap((a, i) =>
+        stays
+          .slice(i + 1)
+          .filter((b) => a.mask & b.mask && a.from < b.until && b.from < a.until)
+          .map((b) => `${a.id} and ${b.id}`),
+      );
+    });
+
+  it('is never given out twice, however full the plot is', () => {
+    // Taking a few of these out for another try lets one that is left go back to its best time.
+    const again = { succession: true };
+    const little = { amount: 'little' as const };
+    const items = list(
+      'potato-first-early',
+      ['courgette', lots],
+      ['chard', lots],
+      'pumpkin',
+      ['lettuce-loose-leaf', lots],
+      'parsnip',
+      'winter-squash',
+      ['carrot', little],
+      ['dill', again],
+      ['beetroot', lots],
+      ['swede', lots],
+      ['outdoor-cucumber', lots],
+      ['florence-fennel', lots],
+      ['dwarf-french-bean', again],
+      'cavolo-nero',
+      ['lambs-lettuce', lots],
+      ['pea', { ...little, ...again }],
+      ['pak-choi', lots],
+      ['broad-bean', { ...little, ...again }],
+      'potato-maincrop',
+      ['coriander', little],
+      ['purple-sprouting-broccoli', little],
+    );
+    expect(clashes(inputFor(items, starterPlot()))).toEqual([]);
+  });
+
+  it('counts in a corner of a bed that is no rectangle', () => {
+    const corners = [
+      [0, 0],
+      [300, 0],
+      [300, 120],
+      [100, 120],
+      [100, 260],
+      [0, 260],
+    ] as [number, number][];
+    const records = plot({
+      beds: [testBed('Bed 1', { shape: { type: 'polygon', points: corners } })],
+      plantings: [
+        planned('potato-maincrop', 'Bed 1', `${SEASON}-04-10`, {
+          region: { type: 'rect', x: 0, y: 150, w: 100, h: 110 },
+        }),
+      ],
+    });
+    // All of the bed would be on top of the potatoes. Beside them there is room.
+    const squash = drafted(inputFor(list(['winter-squash', lots]), records));
+    expect(placements(squash)).toEqual([]);
+    expect(squash.unplaced[0]?.fits?.amount).toBe('some');
+    expect(first(list('winter-squash'), records)?.sowings[0]?.region).toBeDefined();
+  });
+
+  it('rests after a green manure before the next crop goes in', () => {
+    const records = plot({ beds: oneBed });
+    const both = placements(drafted(inputFor(list(['phacelia', lots], ['kale', lots]), records)));
+    const [phacelia, kale] = both;
+    expect(both.map(({ crop: { id } }) => id)).toEqual(['phacelia', 'kale']);
+    expect(daysBetween(phacelia?.until ?? '', kale?.from ?? '')).toBeGreaterThanOrEqual(
+      GREEN_MANURE_RESTS_DAYS,
+    );
+    const sown = { plantings: [planned('phacelia', 'Bed 1', `${SEASON}-03-20`)] };
+    const { beds: drafts } = drafted(inputFor(list(['leek', lots]), { ...records, ...sown }));
+    const [bed] = drafts;
+    expect(
+      daysBetween(bed?.standing[0]?.until ?? '', bed?.placements[0]?.from ?? ''),
+    ).toBeGreaterThanOrEqual(GREEN_MANURE_RESTS_DAYS);
+  });
+
+  it('has a warning when the same family was in another part of the bed for long', () => {
+    const start = { from: `${SEASON}-08-25`, to: `${SEASON}-08-31` };
+    const items = list('kohlrabi', ['winter-radish', { start }]);
+    const all = placements(drafted(inputFor(items, plot({ beds: oneBed }))));
+    const radish = all.find(({ item }) => item.id === 'winter-radish');
+    expect(all).toHaveLength(2);
+    expect(consOf(radish)).toEqual(['caution: Too soon']);
+  });
+
+  it('is no longer picked from once the crop is out', () => {
+    const items = proposed(inputFor(list('cauliflower', 'leek', 'carrot', 'pea'), starterPlot()));
+    for (const { harvest, until } of placements(drafting(inputFor(items, starterPlot())).draft)) {
+      expect((harvest?.to ?? '') <= until).toBe(true);
+    }
+  });
+});
+
+it('leaves a crop locked that is asked for by name', () => {
+  const items = list(['carrot', at('Bed 1', 0, 6, { kept: true })]);
+  const [carrot] = proposed(inputFor(items, plot()), { only: new Set(['carrot']) });
+  expect(carrot?.place).toMatchObject({ bedId: 'Bed 1', kept: true });
 });

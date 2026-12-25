@@ -21,7 +21,7 @@ import {
   soilDiseases,
 } from '../rotation';
 import { frostUnderCover, groundPeriod, withHarvests } from '../schedule';
-import type { Bed, Crop, FrostDates, ISODate, Rect, RotationGroup } from '../types';
+import type { Bed, Crop, FrostDates, ISODate, Rect, RotationGroup, Shape } from '../types';
 import { groundOf, maskOf } from './parts';
 import { FOR_GOOD, type Stay } from './timing';
 
@@ -30,6 +30,8 @@ export interface Standing extends Stay {
   plantingId: string;
   crop: Crop;
   group: RotationGroup;
+  /** Bed-local. Absent for all of the bed. */
+  region?: Shape;
   mask: number;
 }
 
@@ -138,6 +140,7 @@ function standingIn(bed: Bed, ground: Rect, { records, frost: open, today }: Aro
       plantingId: row.id,
       crop,
       group: countsAs(crop),
+      ...(row.region && { region: row.region }),
       mask: maskOf(ground, row.region),
       from: period.from ?? '',
       until: period.until ?? FOR_GOOD,

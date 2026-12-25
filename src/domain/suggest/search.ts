@@ -45,7 +45,8 @@ export function search(
   const pointsOf = (beds: Arrangement) =>
     beds.reduce((sum, entries, site) => {
       const worths = entries.reduce((s, { crop }) => s + worthOf(crop), 0);
-      return sum + worths + (arranger.settle(site, entries)?.points ?? 0);
+      // One crop can be in the way of another once those that kept them apart are out.
+      return sum + worths + (arranger.settle(site, entries)?.points ?? -Infinity);
     }, 0);
   const withAll = (beds: Arrangement, crops: readonly number[]) =>
     crops.reduce((so, crop) => {

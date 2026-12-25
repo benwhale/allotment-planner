@@ -5,7 +5,7 @@ import { sunLevel } from '../influences';
 import { countsAs, rotationCheck } from '../rotation';
 import { withVariety } from '../schedule';
 import type { Crop, ISODate, Reason } from '../types';
-import { cut, type Part } from './parts';
+import { cut, isWhole, type Part } from './parts';
 import type { Site } from './sites';
 import type { Chance, Wanted } from './timing';
 import { WEIGHTS } from './weights';
@@ -52,7 +52,7 @@ export function timeTerms(
       year: season,
       from,
       to: until,
-      region: cut(site.ground, part),
+      ...(!isWhole(part) && { region: cut(site.ground, part) }),
       ...(variety && { variety }),
     },
     site.history,
@@ -121,6 +121,8 @@ function heightTerms({ height }: Crop, { bed, shades }: Site): Term[] {
   return terms;
 }
 
+export const TOO_SOON = 'Too soon';
+
 /** What the rotation rules say, also when a part of the bed comes after another one in a season. */
 export function rotationTerms(
   crop: Crop,
@@ -129,7 +131,7 @@ export function rotationTerms(
 ): Term[] {
   if (level !== 'ok') {
     const points = level === 'avoid' ? -WEIGHTS.rotationAvoid : -WEIGHTS.rotationCaution;
-    return [{ points, con: { level, title: 'Too soon', reasons } }];
+    return [{ points, con: { level, title: TOO_SOON, reasons } }];
   }
   const [pro] = reasons;
   if (pro) return [{ points: WEIGHTS.rotationClear, pro }];
@@ -155,9 +157,12 @@ function kinOf(crop: Crop): string {
 /** Manure or compost feeds a bed for about this long. */
 const FED_DAYS = 365;
 
-function soilTerms(crop: Crop, { bed, ledger }: Site, from: ISODate): Term[] {
+function soilTerms(crop: Crop, { bed, ledger, standing }: Site, from: ISODate): Term[] {
+  // One that was added as a planting has its own ground, and nothing goes in there before it is out.
+  const isOnItsOwn = standing.some((one) => one.crop.category === 'green-manure');
   const terms = conditionRules(bed, ledger, crop, from).flatMap(
     ({ rule, level, title, reasons }): Term[] => {
+      if (rule === 'green-manure-growing' && isOnItsOwn) return [];
       if (level !== 'tip')
         return [{ points: -WEIGHTS.soilCaution, con: { level, title, reasons } }];
       return rule === 'feed-first' ? [{ points: -WEIGHTS.unfed }] : [];
