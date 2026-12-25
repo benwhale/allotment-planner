@@ -31,7 +31,7 @@ export const togetherWith = (grown: Grown, all: readonly Grown[]): Grown[] =>
 /** Whether there are plants for two halves. */
 export function canSplit(mix: readonly Grown[], bed: Ground): boolean {
   const [main] = mix;
-  if (!main) return false;
+  if (!main || !isPlaced(main)) return false;
   const { pattern, count } = fitOf(main, bed, mix);
   return pattern === 'scatter' || count > 1;
 }
@@ -65,8 +65,10 @@ export function reshape(
       const { rowDirectionDeg } = asIt.planting;
       const at = { before, region, rowDirectionDeg };
       if (!isPlaced(before)) {
-        // Its time was missed, so it stands nowhere. It keeps its number until it is planned again.
-        return { ...at, plantCount: before.planting.plantCount, fit: fitOf(asIt, bed, [asIt]) };
+        // Its time was missed, so it stands nowhere. All of it stays with the first part until it is
+        // planned again.
+        const plantCount = n === 0 ? before.planting.plantCount : 0;
+        return { ...at, plantCount, fit: fitOf(asIt, bed, [asIt]) };
       }
       const most = wanted.get(before)?.[n];
       if (most === undefined) return { ...at, plantCount: countOf(room), fit: room };
@@ -75,7 +77,7 @@ export function reshape(
       there = there.map((g, k) => (k === i ? counted : g));
       return { ...at, plantCount, fit: fitOf(counted, bed, there) };
     });
-    // One squash among the sweetcorn cannot be in both halves.
+    // One squash among the sweetcorn cannot be in both parts.
     return n === 0 ? stand : stand.filter(({ plantCount }) => plantCount !== 0);
   });
 }

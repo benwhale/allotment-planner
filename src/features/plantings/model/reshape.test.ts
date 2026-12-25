@@ -78,6 +78,10 @@ describe('another space for what is growing', () => {
     const [half] = reshape(mix, rect(0, 0, 120, 120), aBed);
     expect(half?.[1]?.region).toEqual(rect(0, 0, 120, 120));
     expect(half?.[1]?.plantCount).toBe(beans.planting.plantCount);
+    const standing = onMixGround('2027-01-05', 'sweetcorn', { id: corn.row.id });
+    const halves = reshape([standing, beans], rect(0, 0, 240, 120), aBed, { isSplit: true });
+    expect(halves.map((half) => half.length)).toEqual([2, 1]);
+    expect(canSplit([beans], aBed)).toBe(false);
   });
 
   it('says what else is there', () => {

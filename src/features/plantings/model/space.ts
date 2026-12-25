@@ -47,13 +47,17 @@ function isIn({ x, y, w, h }: Rect, whole: Shape): boolean {
   );
 }
 
-/** Made smaller all round until it is in the bed. */
+/** Made smaller all round until it is in the bed, or else the largest space that there is. */
 function fitted(space: Rect, whole: Shape): Rect {
   let { x, y, w, h } = space;
   while (Math.min(w, h) > LEAST_CM + 2 && !isIn({ type: 'rect', x, y, w, h }, whole)) {
     [x, y, w, h] = [x + 1, y + 1, w - 2, h - 2];
   }
-  return { type: 'rect', x, y, w, h };
+  const small: Rect = { type: 'rect', x, y, w, h };
+  if (isIn(small, whole)) return small;
+  // Its middle is outside, as with sowings in both arms of an L.
+  const largest = largestFreeRect(whole, []);
+  return largest ? inWhole(largest) : small;
 }
 
 const clamp = (value: number, from: number, to: number) => Math.min(Math.max(value, from), to);

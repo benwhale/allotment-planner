@@ -78,6 +78,22 @@ describe('the space for a crop', () => {
     expect(withFigure(start, 'w', start.w - 5, round).w).toBe(start.w - 5);
   });
 
+  it('begins in the bed when there are sowings in both arms of an L', () => {
+    const points: [number, number][] = [
+      [0, 0],
+      [40, 0],
+      [40, 260],
+      [300, 260],
+      [300, 300],
+      [0, 300],
+    ];
+    const narrow = { shape: { type: 'polygon' as const, points } };
+    const sowings = [{ region: rect(0, 0, 40, 100) }, { region: rect(200, 260, 100, 40) }];
+    const space = spaceOf({ sowings, room: null }, narrow);
+    expect(Math.min(space.w, space.h)).toBe(40);
+    expect(space.x + space.w <= 40 || space.y >= 260).toBe(true);
+  });
+
   it('is taken hold of at the nearest corner, or inside', () => {
     const part = rect(100, 0, 100, 100);
     expect(gripAt(part, { x: 110, y: 95 }, 20)).toBe('sw');
