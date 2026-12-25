@@ -107,6 +107,11 @@ describe('how a planting is doing', () => {
     expect(says('2027-06-21', firstEarlyPotato, { actual: potatoes })).toMatch(
       /^Lifting since Sun 20 Jun\. Lift the rest by about (early|mid) Jul\.$/,
     );
+    // From the very day of the last picking on, there is no more to come.
+    const over = { ...actual, lastHarvest: '2027-09-05' };
+    for (const day of ['2027-09-05', '2027-09-06']) {
+      expect(says(day, tomato, { actual: over })).toBe('Picked from Mon 2 Aug to Sun 5 Sep.');
+    }
   });
 
   it('knows the seasons of what crops every year', () => {

@@ -7,6 +7,7 @@ import { cropCount } from '@/domain/schedule';
 import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
 import { fitOf, hostOf } from '@/domain/sharing';
 import type { Bed, ISODate } from '@/domain/types';
+import { useForecast } from '@/services/forecast';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
@@ -21,7 +22,7 @@ import { type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { nextTime } from '../model/plan';
 import { isStanding, togetherWith } from '../model/reshape';
 import { dateProblem } from '../model/steps';
-import { cropLabel, cropsWords, fitWords, statusWords } from '../model/words';
+import { cropLabel, cropsWords, fitWords, progressOf, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
 import { AdviceList } from './AdviceList';
 import { ChangePlan, GiveUpPlan } from './PlanParts';
@@ -83,8 +84,12 @@ function Planting({
 }: PartProps & { all: readonly Grown[]; box: PacketBox }) {
   const today = useToday();
   const sections = useExtensions('plantingSections');
+  const forecast = useForecast(grown.row.id);
   const { row, crop, status } = grown;
   const isPlan = status === 'planned';
+  // Until the last of it is picked, the forecast has a place of its own further down.
+  const isForeseen = forecast && !isPlan && !row.actual.lastHarvest;
+  const opening = isForeseen && progressOf(grown, today, forecast).done;
   const fit = bed && row.layout !== 'broadcast' ? fitOf(grown, bed, all) : null;
   const amount = fit ? cropCount(crop, fit.count) : cropLabel(crop);
   const where = bed ? `in ${bed.name}` : 'not in a bed yet';
@@ -95,7 +100,7 @@ function Planting({
       subtitle={`${which}${amount} ${where}.`}
       back={pathToBed(row.bedId)}
     >
-      <p className="text-lead">{statusWords(grown, today)}</p>
+      <p className="text-lead">{opening || statusWords(grown, today, forecast)}</p>
       <ToDecide grown={grown} bed={bed} all={all} />
       {sections.map(({ id, Component }) => (
         <ErrorBoundary key={id} inline>

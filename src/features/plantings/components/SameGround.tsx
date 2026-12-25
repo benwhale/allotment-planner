@@ -1,5 +1,6 @@
 import { useToday } from '@/app/shell';
 import { companyFor, gainWords, matesOf } from '@/domain/sharing';
+import { useForecasts } from '@/services/forecast';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { companyAdvice } from '../model/advice';
@@ -16,6 +17,7 @@ export const matesNow = (grown: Grown, all: readonly Grown[]): Grown[] =>
 export function SameGround({ grown, all }: { grown: Grown; all: readonly Grown[] }) {
   const today = useToday();
   const { openInstead } = usePlantingLinks();
+  const forecasts = useForecasts()?.of;
   const mates = matesNow(grown, all);
   const [main] = mates;
   if (!main) return null;
@@ -31,7 +33,7 @@ export function SameGround({ grown, all }: { grown: Grown; all: readonly Grown[]
             <ListRow
               key={mate.row.id}
               title={nameOf(mate)}
-              detail={statusWords(mate, today)}
+              detail={statusWords(mate, today, forecasts?.get(mate.row.id))}
               onSelect={() => openInstead(mate)}
             />
           ))}
