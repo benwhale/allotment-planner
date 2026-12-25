@@ -63,7 +63,7 @@ export function Toaster() {
   return (
     <Base.Provider toastManager={manager} limit={2}>
       <Base.Portal>
-        <Base.Viewport className="fixed right-[calc(var(--chrome-right)+1rem)] bottom-[calc(max(var(--chrome-bottom),var(--sheet-lift))+0.75rem)] left-[calc(var(--chrome-left)+1rem)] z-60 mx-auto flex max-w-md flex-col-reverse gap-2 outline-none">
+        <Base.Viewport className="fixed right-[calc(var(--chrome-right)+1rem)] bottom-[calc(max(var(--chrome-bottom)+var(--strip),var(--sheet-lift))+0.75rem)] left-[calc(var(--chrome-left)+1rem)] z-60 mx-auto flex max-w-md flex-col-reverse gap-2 outline-none">
           <Toasts />
         </Base.Viewport>
       </Base.Portal>

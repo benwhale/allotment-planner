@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { centroid, type Vec } from '../domain/geometry';
@@ -62,7 +63,17 @@ export interface PlotMapProps {
   store?: MapStore;
 }
 
-type Looks = ReturnType<MapSource['useLooks']>;
+/** What a source says of a day. */
+interface Told {
+  date: ISODate;
+  looks: ReturnType<MapSource['useLooks']>;
+}
+
+/** What a layer adds to a scene. */
+interface Added {
+  scene: Scene;
+  nodes: readonly SceneNode[];
+}
 
 const none: readonly never[] = [];
 const PAN_STEP_PX = 80;
@@ -83,9 +94,9 @@ export function PlotMap({
   const drafts = store((s) => s.drafts);
   const settling = store((s) => s.settling);
   const drops = store((s) => s.drops);
-  const date = store((s) => s.date) ?? today;
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
+  const date = useFollowing(store((s) => s.date) ?? today, mode === 'date');
   const hasGrid = store((s) => s.hasGrid);
   const turn = store((s) => s.turn);
   const viewport = store((s) => s.viewport);
@@ -110,13 +121,23 @@ export function PlotMap({
     }
   }, [store, stored, settling]);
 
-  // Sources and layers are hooks, so each runs in a component of its own and reports back.
-  const [looks, reportLooks] = useReports<Looks>();
-  const [extras, reportNodes] = useReports<readonly SceneNode[]>();
+  // Sources and layers are hooks, so each runs in a component of its own and reports back. All of
+  // them do before the browser paints, and only then is the picture drawn, once.
+  const canWait = useCallback(() => store.getState().mode === 'date', [store]);
+  const [told, reportLooks] = useReports<Told>(isDeepEqual, canWait);
+  const [added, reportNodes] = useReports<Added>(isSameAdded, canWait);
   const orderedSources = useMemo(() => [...sources].sort(byOrder), [sources]);
-  const merged = useMemo(
-    () => mergeLooks(orderedSources.map((s) => looks[s.id] ?? {})),
-    [orderedSources, looks],
+  const first = orderedSources[0];
+  const toldOf = (first && told[first.id]?.date) ?? date;
+  const shown = useWhole(
+    useMemo(
+      () => ({
+        date: toldOf,
+        ...mergeLooks(orderedSources.map((s) => told[s.id]?.looks ?? {})),
+      }),
+      [orderedSources, told, toldOf],
+    ),
+    orderedSources.every((s) => told[s.id]?.date === toldOf),
   );
   const activeLayers = useMemo(
     () => layers.filter((l) => l.kind === 'always' || l.id === layerId).sort(byOrder),
@@ -127,17 +148,22 @@ export function PlotMap({
   const chosen = activeLayers.find((l) => l.kind !== 'always');
   const crops = chosen ? (chosen.crops ?? 'none') : 'drawn';
   const [buildScene] = useState(createSceneBuilder);
-  const scene = useMemo(
-    () => buildScene({ layout, stored, ...merged, date, crops, hasTextures }),
-    [buildScene, layout, stored, merged, date, crops, hasTextures],
+  const bare = useMemo(
+    () => buildScene({ layout, stored, ...shown, crops, hasTextures }),
+    [buildScene, layout, stored, shown, crops, hasTextures],
   );
-  const nodes = useMemo(
-    () =>
-      withExtraNodes(
-        scene.nodes,
-        activeLayers.flatMap((l) => extras[l.id] ?? none),
-      ),
-    [scene, activeLayers, extras],
+  const { scene, nodes } = useWhole(
+    useMemo(
+      () => ({
+        scene: bare,
+        nodes: withExtraNodes(
+          bare.nodes,
+          activeLayers.flatMap((l) => added[l.id]?.nodes ?? none),
+        ),
+      }),
+      [bare, activeLayers, added],
+    ),
+    activeLayers.every((l) => added[l.id]?.scene === bare),
   );
 
   const orderedTools = useMemo(() => [...tools].sort(byOrder), [tools]);
@@ -145,10 +171,13 @@ export function PlotMap({
 
   // ── Touch ────────────────────────────────────────────────────────────────
 
-  /** What was last drawn and passed in, for listeners that are attached once. */
-  const latest = useRef({ scene, nodes, zoom, orderedTools, onLongPress });
+  /**
+   * What was last drawn and passed in, for listeners that are attached once. The layout is there
+   * before the picture of it is whole: what was added just now can be selected and shown at once.
+   */
+  const latest = useRef({ scene: bare, nodes, zoom, orderedTools, onLongPress });
   useLayoutEffect(() => {
-    latest.current = { scene, nodes, zoom, orderedTools, onLongPress };
+    latest.current = { scene: bare, nodes, zoom, orderedTools, onLongPress };
   });
 
   const context = useCallback((): MapToolContext => {
@@ -281,8 +310,9 @@ export function PlotMap({
         return true;
       },
       // Until React is done the picture looks as it did while it moved, so it can take its time.
-      rest(zoom) {
-        startTransition(() => setZoom(zoom));
+      rest(zoom, isNew) {
+        if (isNew) setZoom(zoom);
+        else startTransition(() => setZoom(zoom));
         return zoom !== latest.current.zoom;
       },
     });
@@ -362,12 +392,20 @@ export function PlotMap({
     action();
   }
 
-  const targets = useMemo(() => selectable(layout, mode), [layout, mode]);
+  const targets = useMemo(() => selectable(scene.layout, mode), [scene.layout, mode]);
   const size = {
     width: viewport.width + overscan(viewport.width, viewport.height) * 2,
     height: viewport.height + overscan(viewport.width, viewport.height) * 2,
   };
   const pad = overscan(viewport.width, viewport.height);
+  const overlays = useMemo(
+    () =>
+      activeTools.map(
+        ({ id, WorldOverlay }) =>
+          WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
+      ),
+    [activeTools, scene, zoom],
+  );
 
   return (
     <div className={`map-root ${className}`}>
@@ -381,7 +419,7 @@ export function PlotMap({
         />
       ))}
       {activeLayers.map((layer) => (
-        <LayerHost key={layer.id} layer={layer} scene={scene} onReport={reportNodes} />
+        <LayerHost key={layer.id} layer={layer} scene={bare} onReport={reportNodes} />
       ))}
       {/* biome-ignore lint/a11y/useSemanticElements: a map is not a set of form fields */}
       <div
@@ -411,10 +449,7 @@ export function PlotMap({
               onPress={onPress}
               onFocus={onFocus}
             >
-              {activeTools.map(
-                ({ id, WorldOverlay }) =>
-                  WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
-              )}
+              {overlays}
             </SceneView>
           </div>
         </div>
@@ -436,19 +471,54 @@ const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.orde
 
 // ── Running plug-ins' hooks ──────────────────────────────────────────────────
 
+/** A scene is only compared by what it is, since it holds everything there is on the map. */
+const isSameAdded = (a: Added, b: Added) => a.scene === b.scene && isDeepEqual(a.nodes, b.nodes);
+
 /** Results by id, updated only when they really changed. */
-function useReports<T>(): [Readonly<Record<string, T>>, (id: string, value: T | null) => void] {
+function useReports<T>(
+  isSame: (a: T, b: T) => boolean,
+  canWait: () => boolean,
+): [Readonly<Record<string, T>>, (id: string, value: T | null) => void] {
   const [reports, setReports] = useState<Readonly<Record<string, T>>>({});
-  const report = useCallback((id: string, value: T | null) => {
-    setReports((before) => {
-      if (value === null) {
-        const { [id]: _, ...others } = before;
-        return others;
-      }
-      return isDeepEqual(before[id], value) ? before : { ...before, [id]: value };
-    });
-  }, []);
+  /**
+   * With the newest of each. State is set to this and never made from what was there before: while a
+   * report that can wait does so, React would make that anew in every render, which is a new picture
+   * and new reports, without end.
+   */
+  const newest = useRef(reports);
+  const report = useCallback(
+    (id: string, value: T | null) => {
+      const { [id]: last, ...others } = newest.current;
+      if (value === null ? !last : last && isSame(last, value)) return;
+      const all = value === null ? others : ({ ...others, [id]: value } as Record<string, T>);
+      newest.current = all;
+      if (canWait()) startTransition(() => setReports(all));
+      else setReports(all);
+    },
+    [isSame, canWait],
+  );
   return [reports, report];
+}
+
+/**
+ * The day that is drawn. While somebody pulls through the year it goes after the flag as fast as this
+ * phone can draw, from one picture to the newest day, and the finger waits for none of them.
+ */
+function useFollowing(date: ISODate, isPulled: boolean): ISODate {
+  const [drawn, setDrawn] = useState(date);
+  const [isDrawing, draw] = useTransition();
+  if (!isPulled && drawn !== date) setDrawn(date);
+  useEffect(() => {
+    if (isPulled && !isDrawing && drawn !== date) draw(() => setDrawn(date));
+  }, [isPulled, isDrawing, drawn, date]);
+  return isPulled ? drawn : date;
+}
+
+/** What is shown until all that belongs to the next picture is there: the last one that was whole. */
+function useWhole<T>(next: T, isWhole: boolean): T {
+  const [last, setLast] = useState(next);
+  if (isWhole && last !== next) setLast(next);
+  return isWhole ? next : last;
 }
 
 const SourceHost = memo(function SourceHost({
@@ -460,10 +530,10 @@ const SourceHost = memo(function SourceHost({
   source: MapSource;
   layout: MapLayout;
   date: ISODate;
-  onReport(id: string, looks: Looks | null): void;
+  onReport(id: string, told: Told | null): void;
 }) {
   const looks = source.useLooks(layout, date);
-  useLayoutEffect(() => onReport(source.id, looks), [onReport, source.id, looks]);
+  useLayoutEffect(() => onReport(source.id, { date, looks }), [onReport, source.id, date, looks]);
   useEffect(() => () => onReport(source.id, null), [onReport, source.id]);
   return null;
 });
@@ -475,10 +545,10 @@ const LayerHost = memo(function LayerHost({
 }: {
   layer: MapLayer;
   scene: Scene;
-  onReport(id: string, nodes: readonly SceneNode[] | null): void;
+  onReport(id: string, added: Added | null): void;
 }) {
   const nodes = layer.useNodes(scene);
-  useLayoutEffect(() => onReport(layer.id, nodes), [onReport, layer.id, nodes]);
+  useLayoutEffect(() => onReport(layer.id, { scene, nodes }), [onReport, layer.id, scene, nodes]);
   useEffect(() => () => onReport(layer.id, null), [onReport, layer.id]);
   return null;
 });

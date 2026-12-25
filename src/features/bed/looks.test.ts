@@ -22,10 +22,10 @@ it('shows how wet a bed is, today and on the date the map is set to', () => {
   expect(bedLook(bed, water(true), [], '2026-06-17')).toMatchObject({ moisture: 'today' });
 });
 
-it('asks for water only when there is something to water, and when it is time', () => {
+it('asks for water only when somebody has to water it, and never on another day', () => {
+  const asked = { ...water(true), advice: { action: 'water', reasons: [] } } as never;
   expect(bedLook(bed, water(true), [], TODAY)).not.toHaveProperty('needsWater');
-  expect(bedLook(bed, water(true), [], '2026-06-17')).toMatchObject({ needsWater: 'today' });
-  expect(bedLook(bed, water(false), [], '2026-06-17')).not.toHaveProperty('needsWater');
+  expect(bedLook(bed, asked, [], '2026-06-17')).not.toHaveProperty('needsWater');
 });
 
 it('shows what is on the bed and in it, with or without weather', () => {

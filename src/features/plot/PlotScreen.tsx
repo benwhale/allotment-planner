@@ -14,15 +14,17 @@ import {
   openQuickActions,
   Screen,
   useExtensions,
+  useOpenAction,
   usePlotSheet,
   useSheet,
   useSheetHeight,
   useToday,
 } from '@/app/shell';
 import { type Layout, useLayout, useSetting } from '@/db';
-import { PlotMap, useMapStore } from '@/map';
+import { isForLooking, PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { takeFocus } from '@/ui/focus';
 import { LayerKey } from './LayerKey';
 import { MapControls } from './MapControls';
 import { PlotList } from './PlotList';
@@ -86,16 +88,19 @@ export function PlotScreen() {
 
 /** The sheet that led here has gone, and the focus with it. */
 const takeLostFocus = (button: HTMLButtonElement | null) => {
-  if (document.activeElement === document.body) button?.focus({ preventScroll: true });
+  if (document.activeElement === document.body) takeFocus(button);
 };
 
-/** The tool that the address has on, `#/plot?tool=<id>`, if there is one of that name. */
+/**
+ * The tool that the address has on, `#/plot?tool=<id>`, if there is one of that name. Some stay on
+ * under the sheet of a bed.
+ */
 function useToolInAddress(): string | null {
   const [params] = useSearchParams();
   const isOnPlot = useMatch('/plot') !== null;
-  const id = params.get('tool');
-  const tools = useExtensions('mapTools');
-  return isOnPlot && tools.some((tool) => tool.id === id) ? id : null;
+  const isOnSheet = useMatch('/plot/:kind/:id') !== null;
+  const tool = useExtensions('mapTools').find(({ id }) => id === params.get('tool'));
+  return tool && (isOnPlot || (isOnSheet && tool.staysUnderSheets)) ? tool.id : null;
 }
 
 function PlotMapView({
@@ -108,19 +113,24 @@ function PlotMapView({
   onShowList: () => void;
 }) {
   const navigate = useNavigate();
+  const tools = useExtensions('mapTools');
   // Before the first picture, so that the mode does not come in a moment later.
   useLayoutEffect(() => {
     if (!toolId) return;
-    const { setTool } = useMapStore.getState();
+    const { setTool, setMode } = useMapStore.getState();
+    const mode = tools.find(({ id }) => id === toolId)?.mode;
+    if (mode) setMode(mode);
     setTool(toolId);
-    return () => setTool(null);
-  }, [toolId]);
+    return () => {
+      setTool(null);
+      if (mode) setMode('view');
+    };
+  }, [toolId, tools]);
   const today = useToday();
   const unit = useSetting('lengthUnit') ?? 'm';
   const hasTextures = useSetting('textures') ?? true;
   const sources = useExtensions('mapSources');
   const layers = useExtensions('mapLayers');
-  const tools = useExtensions('mapTools');
   const lastPressed = useRef<string>(null);
   const frame = useRef<HTMLDivElement>(null);
   const viewButton = useRef<HTMLButtonElement>(null);
@@ -132,6 +142,10 @@ function PlotMapView({
   useTurnThatFits();
   useKeptGrid();
   const { plot } = layout;
+  const Strip = tools.find((tool) => tool.Strip)?.Strip;
+  const isInOtherMode = useMapStore((s) => !isForLooking(s));
+  // Another day would take the form away that is open beside the map, with what is typed in it.
+  const hidesStrip = useOpenAction() !== null || isInOtherMode;
 
   return (
     <Screen
@@ -148,6 +162,8 @@ function PlotMapView({
           ),
       )}
       fill
+      strip={Strip && <Strip />}
+      hidesStrip={hidesStrip}
     >
       <div className="absolute inset-0 flex flex-col">
         <LayerKey
@@ -259,12 +275,12 @@ function useSelectionInAddress(): void {
 
 /**
  * The choices about the view. They make way for the sheet of whatever is selected, and there are none
- * in a mode, which shows the plot its own way.
+ * in a mode that shows the plot its own way.
  */
 function useViewSheet() {
   const { isOpen: isInAddress, open, close } = usePlotSheet('view');
   const hasSelection = useMapStore((s) => s.selection !== null);
-  const isInMode = useMapStore((s) => s.mode === 'edit' || s.toolId !== null);
+  const isInMode = useMapStore((s) => !isForLooking(s));
   const leave = useEffectEvent(close);
   useEffect(() => {
     if (isInMode) leave(); // or it would be back when the mode ends

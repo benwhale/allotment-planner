@@ -56,9 +56,10 @@ interface ForTargets extends Ordered {
   onlyIf?: (record: TargetRecord) => boolean;
   /**
    * The mode of the map in which it shows. 'view' unless set: while the layout is being edited, the
-   * sheet holds only what is for that.
+   * sheet holds only what is for that. In 'date' the map shows the plot on another day, `date` in its
+   * state, and nothing in the sheet may be about today, or write down something that was done.
    */
-  mode?: MapState['mode'];
+  mode?: MapState['mode'] | readonly MapState['mode'][];
 }
 
 /** A block in the sheet of a bed, tree, structure or area. */

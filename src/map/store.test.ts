@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Shape } from '../domain/types';
-import { createMapStore } from './store';
+import { createMapStore, isForLooking, shownLayerId } from './store';
 import { fitCamera } from './view';
 
 const plot = { widthCm: 1500, heightCm: 800, extent: { x: 0, y: 0, w: 1500, h: 800 } };
@@ -269,6 +269,38 @@ describe('map store', () => {
     expect(getState().camera).toBe(camera);
     getState().setMode('view');
     expect(getState().camera).toEqual(home);
+  });
+
+  it('shows its layer on any day, but not while the plot is worked on', () => {
+    const { getState } = ready();
+    getState().setLayer('gaps');
+    const now = () => [isForLooking(getState()), shownLayerId(getState())];
+    expect(now()).toEqual([true, 'gaps']);
+    getState().setTool('sketch');
+    expect(now()).toEqual([false, null]);
+    getState().setTool('date');
+    getState().setMode('date');
+    expect(now()).toEqual([true, 'gaps']);
+    getState().setTool('edit');
+    getState().setMode('edit');
+    expect(now()).toEqual([false, null]);
+  });
+
+  it('is on today again when the mode for another day ends, whichever way', () => {
+    const { getState } = ready();
+    for (const next of ['view', 'edit'] as const) {
+      getState().setMode('date');
+      getState().setDate('2027-09-10');
+      getState().setMode('date');
+      expect(getState().date).toBe('2027-09-10');
+      getState().setMode(next);
+      expect(getState().date).toBeNull();
+    }
+    // A day that was set without that mode is nobody else's to take away.
+    getState().setMode('view');
+    getState().setDate('2027-09-10');
+    getState().setMode('edit');
+    expect(getState().date).toBe('2027-09-10');
   });
 
   it('counts what people do to it, and not what it does to show something', () => {

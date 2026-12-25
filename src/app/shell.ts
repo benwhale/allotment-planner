@@ -11,7 +11,7 @@ import { showToast, type ToastOptions } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
 import { useSheetNavigation } from './sheet/navigation';
-import { useShellStore } from './store';
+import { type Strip, useShellStore } from './store';
 
 export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
@@ -97,6 +97,12 @@ export async function saved(
   }
 }
 
+/**
+ * How much the strip covers at the foot of a screen that has one, in pixels. A mode that hides it
+ * leaves it its room, so that what is above it stays where it is.
+ */
+export const useStrip = (): Strip => useShellStore((s) => s.strip);
+
 // ── The sheet and its long-press menu ────────────────────────────────────────
 
 /**
@@ -125,6 +131,15 @@ export function usePlotSheet(name: string) {
     open: () => open(name),
     close: () => closeIfAt(name),
   };
+}
+
+/**
+ * A tool of the map that stays on under sheets. Its state is in the address as well,
+ * `#/plot?tool=<id>`, so Back leaves it, and closes a sheet that is open over it first.
+ */
+export function useToolSwitch(id: string) {
+  const { openTool, leaveTool } = useSheetNavigation();
+  return { switchOn: () => openTool(id), leave: leaveTool };
 }
 
 /**

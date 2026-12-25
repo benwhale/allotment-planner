@@ -1336,12 +1336,11 @@ describe('which beds ask for water', () => {
     expect(canWaitForRain(advised({ weather: dryFor(2) }))).toBe(false);
   });
 
-  it('are found for another date by how dry it will be', () => {
-    const dry = { weather: dryFor(2) };
-    expect(thirst(dry, addDays(TODAY, 10))).toBe('today');
-    expect(thirst({ ...dry, plantings: [] }, addDays(TODAY, 10))).toBeNull();
-    // Nobody knows that yet.
-    expect(thirst(dry, addDays(TODAY, 100))).toBeNull();
+  it('are none on another date, however dry it will be', () => {
+    const dry = { weather: dryFor(14) };
+    expect(thirst(dry)).toBe('today');
+    expect(thirst(dry, addDays(TODAY, 5))).toBeNull();
+    expect(thirst(dry, addDays(TODAY, -1))).toBeNull();
   });
 });
 

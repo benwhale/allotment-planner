@@ -1,4 +1,5 @@
 /** What the map draws of the plantings on a day. */
+import { addDays } from '@/domain/dates';
 import { apart } from '@/domain/rotation';
 import { growthOn, withVariety } from '@/domain/schedule';
 import { bySoonest, fitMix, isPlaced, memberOf, startOf } from '@/domain/sharing';
@@ -9,19 +10,24 @@ import type { Grown } from './grown';
 import { lowFirst, mixesIn } from './mix';
 import { cropLabel, monthName } from './words';
 
+/** Later than this it is not what comes next, and the name of its month would be of another year. */
+const NEXT_DAYS = 365;
+
 /** Every planting that is in its bed on a day, and on ground that is bare, what is to come. */
 export function looksOn(
   all: readonly Grown[],
   beds: readonly Pick<Bed, 'id' | 'shape'>[],
   date: ISODate,
 ): HeldLook[] {
+  const last = addDays(date, NEXT_DAYS);
+  const isNext = (g: Grown) => startOf(g) > date && startOf(g) <= last;
   return beds.flatMap((bed) => {
     const mixes = mixesIn(all.filter((g) => g.row.bedId === bed.id));
     const fits = new Map(mixes.flatMap((mix) => fitsAmong(mix, bed)));
     const here = mixes.flatMap(lowFirst);
     const growth = new Map(here.map((g) => [g, growthOn(g.planting, date, g.ctx)]));
     const shown = here.filter((g) => growth.get(g));
-    for (const grown of here.filter((g) => startOf(g) > date).sort(bySoonest)) {
+    for (const grown of here.filter(isNext).sort(bySoonest)) {
       const isBare = shown.every(
         ({ row }) => apart(row.region, grown.row.region) || growTogether(row, grown.row),
       );

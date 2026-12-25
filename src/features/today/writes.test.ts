@@ -68,6 +68,19 @@ describe('a job that is done', () => {
     expect(jobs.map(questionOf)).toEqual(['mulch', 'ph', null]);
   });
 
+  it('covers the bed, and is not asked for again when the cover comes off', async () => {
+    const { on, rows, bed, known, undo } = await setUp();
+    const job = aTask({ kind: 'protect', bedId: bed.id, action: { cover: 'fleece' } });
+    const step = await finish('Done', [job], date, await known(), {}, on);
+    expect(await rows('amendments')).toMatchObject([{ kind: 'covered', cover: 'fleece', date }]);
+    expect((await rows('beds'))[0]?.cover).toBe('fleece');
+    expect(await rows('taskStates')).toMatchObject([{ taskKey: job.key, state: 'done' }]);
+
+    await undo(step);
+    expect((await rows('beds'))[0]?.cover).toBe('open');
+    expect(await rows('amendments')).toEqual([]);
+  });
+
   it('is only ticked off when there is nothing else to write down', async () => {
     const { on, rows, known } = await setUp();
     await finish('Done', [aTask({})], date, await known(), {}, on);
