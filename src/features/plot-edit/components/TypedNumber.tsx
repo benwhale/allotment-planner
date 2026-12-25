@@ -36,7 +36,7 @@ export function TypedNumber({
   const change = (says: number, entry: NumberEntry) => {
     // A step goes on from what was typed. From 282 it leads to 282.1, and that means 2.92.
     const ahead = entry === 'stepped' && typed !== null ? typed - read(typed) : 0;
-    latest.current = entry === 'typed' ? read(says) : says - ahead;
+    latest.current = entry === 'typed' ? read(says) : Math.max(says - ahead, min ?? -Infinity);
     setTyped(entry === 'typed' ? says : null);
     onChange(latest.current, true);
   };

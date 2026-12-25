@@ -218,7 +218,15 @@ export function Stepper({
         {label}
         {unit && <span className="font-normal text-ink-muted"> ({unit})</span>}
       </label>
-      <NumberField.Group className="flex items-center rounded-control border-(length:--stroke) border-control-line bg-surface">
+      <NumberField.Group
+        // A finger that scrolls the page from a button never comes up for it. Without this the press
+        // would last until the next finger does, anywhere, and count then.
+        onPointerCancel={({ target, pointerId, pointerType }) => {
+          const end = { bubbles: true, pointerId, pointerType };
+          target.dispatchEvent(new PointerEvent('pointerup', end));
+        }}
+        className="flex items-center rounded-control border-(length:--stroke) border-control-line bg-surface"
+      >
         <NumberField.Decrement
           className={cn(button, 'rounded-l-tag border-r-(length:--stroke)')}
           aria-label={`Less: ${label}`}

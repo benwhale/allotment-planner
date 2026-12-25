@@ -84,11 +84,37 @@ describe('the numbers in the sheet', () => {
       expect(await width()).toBe(Math.round(shown() * 100));
     });
 
-    it('with an arrow key', async () => {
+    it('with a finger that goes on to scroll the sheet, which ends its press', async () => {
+      const across = await typed('282');
+      fireEvent.pointerDown(more(), { pointerType: 'touch' });
+      await vi.waitFor(() => expect(across.value).toBe('2.92'));
+      fireEvent.pointerCancel(more(), { pointerType: 'touch' });
+      fireEvent.keyDown(across, { key: 'Enter' });
+      fireEvent.pointerUp(document.body, { pointerType: 'touch' }); // the next tap, somewhere else
+      expect(await width()).toBe(292);
+
+      fireEvent.pointerDown(more(), { pointerType: 'touch' });
+      await vi.waitFor(() => expect(across.value).toBe('3.02'));
+      fireEvent.pointerCancel(more(), { pointerType: 'touch' });
+      across.focus();
+      fireEvent.change(across, { target: { value: '282' } });
+      fireEvent.keyDown(across, { key: 'Enter' });
+      fireEvent.pointerUp(document.body, { pointerType: 'touch' });
+      expect(await width()).toBe(282);
+    });
+
+    it('with a key', async () => {
       const across = await typed('282');
       fireEvent.keyDown(across, { key: 'ArrowDown' });
       expect(across.value).toBe('2.72');
       expect(await width()).toBe(272);
+      const left = await field('From the left');
+      left.focus();
+      fireEvent.change(left, { target: { value: '282' } });
+      fireEvent.keyDown(left, { key: 'Home' });
+      expect(left.value).toBe('0');
+      await flush();
+      expect((await stored()) as Rect).toMatchObject({ x: 0 });
     });
 
     it('and a length in metres stays one when a step takes it past the plot', async () => {
