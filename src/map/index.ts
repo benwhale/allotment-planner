@@ -1,7 +1,6 @@
 export { isDeepEqual } from './equal';
 export { NorthPoint, RootsKey, ScaleBar } from './Furniture';
 export { hitTest, isBackground, nextSelection, shapeOf } from './hit-test';
-export { MapPicture } from './MapPicture';
 export { grow, shapePath } from './outline';
 export { PlotMap, type PlotMapProps } from './PlotMap';
 export { STRING_GAP_PX } from './SceneView';

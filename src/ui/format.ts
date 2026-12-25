@@ -2,7 +2,7 @@
  * Lengths, sizes and counts in plain UK English (docs/02-design.md §5.4). Dates and reasons are
  * worded by `domain/reasons`.
  */
-import { areaM2, isSideways, unrotatedBounds } from '../domain/geometry';
+import { areaM2, unrotatedBounds } from '../domain/geometry';
 import type { Settings, Shape } from '../domain/types';
 
 export { formatAgo, plural } from '../domain/reasons';
@@ -22,15 +22,10 @@ export function formatLength(cm: number, unit: LengthUnit = 'm'): string {
   return rest === 0 ? `${feet} ft` : `${feet} ft ${rest} in`;
 }
 
-/**
- * The size of a shape: "1.2 × 3 m", or "1.8 m across" for a circle. With `turn`, which is how far the
- * map is turned, it is across and then down as they are seen there. Without, it is as it was drawn.
- */
-export function formatSize(shape: Shape, unit: LengthUnit = 'm', turn?: number): string {
+/** The size of a shape before it was turned: "1.2 × 3 m", or "1.8 m across" for a circle. */
+export function formatSize(shape: Shape, unit: LengthUnit = 'm'): string {
   if (shape.type === 'circle') return `${formatLength(shape.r * 2, unit)} across`;
-  const box = unrotatedBounds(shape);
-  const isTurned = turn !== undefined && isSideways(shape, turn);
-  const [w, h] = isTurned ? [box.h, box.w] : [box.w, box.h];
+  const { w, h } = unrotatedBounds(shape);
   if (unit === 'm') return `${number(w / 100, 2)} × ${number(h / 100, 2)} m`;
   if (unit === 'cm') return `${number(w, 0)} × ${number(h, 0)} cm`;
   return `${formatLength(w, unit)} × ${formatLength(h, unit)}`;

@@ -1,11 +1,12 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WateringEvent } from '../domain/types';
 import { type Conditions, conditionLabels } from '../domain/weather';
 import { BalanceBars } from './BalanceBars';
+import { BedReasons } from './BedReasons';
 import { BottomSheet, ShortSheet } from './BottomSheet';
 import { Button, IconButton } from './Button';
 import { List, ListRow } from './Card';
@@ -20,6 +21,7 @@ import { More } from './More';
 import { Notice } from './Notice';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
+import { Tile, TileRow } from './Tile';
 import { showToast, Toaster } from './Toast';
 import { DropletGauge, StateBadge } from './Water';
 import { WaterAmount } from './WaterAmount';
@@ -90,6 +92,51 @@ describe('blocks', () => {
     expect(screen.getByRole('button', { name: 'Add a row' }).hasAttribute('aria-pressed')).toBe(
       false,
     );
+  });
+});
+
+describe('tiles', () => {
+  it('are switches with a name, and with what tells two of them apart', () => {
+    const pick = vi.fn();
+    render(
+      <TileRow label="Still to place">
+        <Tile picture={<svg aria-hidden />} name="Leek" detail="Musselburgh" selected />
+        <Tile picture={<svg aria-hidden />} name="Leek" selected={false} onClick={pick} />
+      </TileRow>,
+    );
+    const row = screen.getByRole('group', { name: 'Still to place' });
+    const [chosen, other] = within(row).getAllByRole('button');
+    expect(chosen?.textContent).toBe('LeekMusselburgh');
+    expect(chosen?.getAttribute('aria-pressed')).toBe('true');
+    expect(other?.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Leek' }));
+    expect(pick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the reasons for a bed', () => {
+  it('say what is free, what speaks for it, and what speaks against it', () => {
+    const { container } = render(
+      <BedReasons
+        choice={{
+          roomWords: 'Free by then, after the garlic.',
+          goodWords: ['Good after the garlic.'],
+          warnings: [
+            { id: 'rotation', level: 'avoid', title: 'Too soon', detail: 'Leeks were here.' },
+          ],
+        }}
+      />,
+    );
+    expect(container.textContent).toBe(
+      'Free by then, after the garlic. Good after the garlic.Too soon. Leeks were here.',
+    );
+  });
+
+  it('leave out what there is nothing to say about', () => {
+    const { container } = render(
+      <BedReasons choice={{ roomWords: '', goodWords: ['Manured in November.'], warnings: [] }} />,
+    );
+    expect(container.textContent).toBe('Manured in November.');
   });
 });
 

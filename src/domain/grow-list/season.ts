@@ -1,9 +1,48 @@
 /** The grow list of a season: what has no bed yet, and what is in one. */
-import { seasonAfter } from '@/domain/rotation';
-import { expectationOf, isPerennial, statusOf } from '@/domain/schedule';
-import type { Crop, GrowItem, Variety } from '@/domain/types';
-import { type Current, currentPlan, type PlanRows } from './in-plan';
-import { type Now, type Said, saidOf } from './want';
+import { seasonAfter } from '../rotation';
+import { expectationOf, isPerennial, statusOf } from '../schedule';
+import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
+import { plantedItems, seasonFor } from './index';
+import { type Now, type Said, saidOf } from './words';
+
+export interface PlanRows {
+  items: readonly GrowItem[];
+  plantings: readonly Planting[];
+  beds: readonly Pick<Bed, 'id' | 'name'>[];
+}
+
+type CropLookup = (id: string) => Crop | undefined;
+
+/** A planting of a crop, with the name of its bed if it has one. */
+export interface Placed {
+  row: Planting;
+  bedName: string | null;
+}
+
+/** One that is not over, with the growing season that it is for, or the first of them. */
+export interface Current extends Placed {
+  crop: Crop;
+  season: number;
+}
+
+/** The crops on the list that have no planting yet, and the plantings that are not over. */
+export function currentPlan(
+  { items, plantings, beds }: PlanRows,
+  cropOf: CropLookup,
+  today: ISODate,
+): { items: GrowItem[]; placed: Current[] } {
+  const planted = plantedItems(plantings);
+  const names = new Map(beds.map(({ id, name }) => [id, name]));
+  return {
+    items: items.filter(({ id }) => !planted.has(id)),
+    placed: plantings.flatMap((row) => {
+      const crop = cropOf(row.cropId);
+      if (!crop || ['cleared', 'failed'].includes(statusOf(row, today, crop))) return [];
+      const bedName = names.get(row.bedId ?? '') ?? null;
+      return { row, bedName, crop, season: seasonFor(crop, row) };
+    }),
+  };
+}
 
 export interface Wish extends Said {
   item: GrowItem;
@@ -25,7 +64,7 @@ export interface SeasonList {
 }
 
 export interface Lookup extends Now {
-  crop: (id: string) => Crop | undefined;
+  crop: CropLookup;
   variety: (cropId: string, varietyId: string | undefined) => Variety | undefined;
 }
 

@@ -3,7 +3,7 @@ import { builtInCatalogue } from '@/data/crops';
 import { nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Crop, GrowItem, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { bedsWords, placedWords, planLookup } from './in-plan';
+import { bedsWords, planLookup } from './in-plan';
 
 const frost = referenceFrost(2027);
 const today = '2026-12-24';
@@ -97,11 +97,4 @@ it('names one bed, and counts more', () => {
   expect(bedsWords([at(null)])).toBe('');
   expect(bedsWords([at('Bed 1'), at('Bed 1')])).toBe('Bed 1');
   expect(bedsWords([at('Bed 1'), at('Bed 2')])).toBe('2 beds');
-});
-
-it('says what is next for a plan, and that the rest is growing', () => {
-  const ctx = { crop: crop('leek'), frost, today };
-  expect(placedWords(planting(), ctx)).toMatch(/^Planned: sow in a seedbed \d+ .* Mar\.$/);
-  expect(placedWords(planting({ actual: { sowDirect: '2026-04-02' } }), ctx)).toBe('Growing now.');
-  expect(placedWords(planting({ seasonYear: 2025 }), ctx)).toBe('Planned, and never started.');
 });

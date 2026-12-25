@@ -2,11 +2,12 @@
 import { affectsCrop, type CropProblem } from '@/data/problems';
 import { monthOf, yearOf } from '@/domain/dates';
 import { type Records, rotationContext } from '@/domain/grow-list/beds';
+import { capital } from '@/domain/reasons';
 import { soilDiseases } from '@/domain/rotation';
 import type { Bed, Crop, ISODate, Problem } from '@/domain/types';
 import type { YearBar } from '@/ui/YearChart';
 import { datesOf, MONTHS, monthWords, spellsOf, yearlyWindow } from './months';
-import { capital, seasonWords } from './words';
+import { seasonWords } from './words';
 
 const HARM: Record<CropProblem['severity'], string> = {
   1: 'Rarely serious',

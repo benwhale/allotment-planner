@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
+import { monthAhead, nextPlan, referenceFrost } from '../schedule';
+import type { Crop, GrowItem, Planting } from '../types';
+import { outlookFor } from '.';
+import { amountWords, groundWords, placedWords, varietyNameOf, whenWords } from './words';
+
+const frost = referenceFrost(2027);
+const today = '2026-12-24';
+const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
+const outlook = (id: string, over: Partial<Pick<GrowItem, 'start' | 'methodId'>> = {}) =>
+  outlookFor({ crop: crop(id), variety: undefined }, { seasonYear: 2027, ...over }, frost, today);
+const inApril = { start: monthAhead(4, today) };
+
+describe('the words for a crop on the list', () => {
+  const words = (...args: Parameters<typeof outlook>) =>
+    whenWords(crop(args[0]), outlook(...args), today);
+
+  it('say when it is started and when it is ready', () => {
+    expect(words('leek')).toBe('Sow in a seedbed from early Mar, and lift from about late Aug.');
+    expect(words('sweetcorn', inApril)).toMatch(
+      /^Sow indoors in April, and pick from about (early|mid|late) (Jul|Aug|Sep)\.$/,
+    );
+    expect(words('phacelia', inApril)).toMatch(/^Sow outdoors in April, and dig in from about /);
+    expect(words('rhubarb')).toMatch(/\. The first crop is in about .* 2\d{3}\.$/);
+  });
+
+  it('say how long it is in the ground', () => {
+    expect(groundWords(crop('sweetcorn'), outlook('sweetcorn'), today)).toMatch(
+      /^In the ground from about (early|mid|late) (May|Jun) to (early|mid|late) (Sep|Oct)\.$/,
+    );
+    expect(groundWords(crop('rhubarb'), outlook('rhubarb'), today)).toMatch(/, for years\.$/);
+  });
+
+  it('say how much of a bed it takes', () => {
+    expect(amountWords(crop('leek'), {})).toBe('About half a bed.');
+    expect(amountWords(crop('radish'), { succession: true, amount: 'lots' })).toBe(
+      'About half a bed at a time, every 2 weeks.',
+    );
+    expect(amountWords(crop('apple'), {})).toBe('');
+  });
+
+  it('name the variety, also one that the library does not have', () => {
+    const variety = crop('leek').varieties[0];
+    expect(varietyNameOf({ varietyId: variety?.id }, variety)).toBe(variety?.name);
+    expect(varietyNameOf({ varietyId: 'gone', varietyName: 'Musselburgh' }, undefined)).toBe(
+      'Musselburgh',
+    );
+    expect(varietyNameOf({ varietyName: 'From a neighbour' }, undefined)).toBe('From a neighbour');
+  });
+});
+
+it('says what is next for a plan, and that the rest is growing', () => {
+  const [method] = crop('leek').methods;
+  if (!method) throw new Error('leek');
+  const planting = (seasonYear: number, over: Partial<Planting> = {}): Planting => ({
+    id: 'row',
+    createdAt: 0,
+    updatedAt: 0,
+    deletedAt: null,
+    rev: 1,
+    plotId: 'plot',
+    bedId: 'bed-1',
+    cropId: 'leek',
+    methodId: method.id,
+    layout: 'rows',
+    seasonYear,
+    plan: nextPlan({ crop: crop('leek'), method }, frost, `${seasonYear}-01-01`),
+    actual: {},
+    seed: 1,
+    ...over,
+  });
+  const ctx = { crop: crop('leek'), frost, today };
+  expect(placedWords(planting(2027), ctx)).toMatch(/^Planned: sow in a seedbed \d+ .* Mar\.$/);
+  expect(placedWords(planting(2027, { actual: { sowDirect: '2026-04-02' } }), ctx)).toBe(
+    'Growing now.',
+  );
+  expect(placedWords(planting(2025), ctx)).toBe('Planned, and never started.');
+});

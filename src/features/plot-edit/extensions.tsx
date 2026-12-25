@@ -1,12 +1,9 @@
-import { Copy, Grid2x2Plus, Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-react';
 import type { MapLayer, MapTool, SheetAction, SheetProps, SheetSection } from '@/app/extensions';
 import { readLayout } from '@/db';
-import { duplicate } from './adding';
 import { EditOverlay } from './components/EditOverlay';
-import { KindSection } from './components/KindSection';
 import { Marks } from './components/Marks';
 import { NameSection } from './components/NameSection';
-import { RepeatPanel } from './components/RepeatPanel';
 import { NudgePeek, SizeSection } from './components/SizeSection';
 import { flush, remove, setLocked } from './edits';
 import { checkMe, metreGrid } from './layers';
@@ -37,14 +34,6 @@ export const sheetSections: SheetSection[] = [
     Peek: NudgePeek,
   },
   {
-    id: 'what-it-is',
-    order: 15,
-    appliesTo: ['tree', 'structure', 'area'],
-    mode: 'edit',
-    title: 'What it is',
-    Component: KindSection,
-  },
-  {
     id: 'name',
     order: 20,
     appliesTo: everything,
@@ -73,26 +62,6 @@ export const sheetActions: SheetAction[] = [
     label: 'Move or resize',
     icon: PencilRuler,
     run: ({ target }) => startEditing(target),
-  },
-  {
-    id: 'duplicate',
-    order: 10,
-    appliesTo: everything,
-    mode: 'edit',
-    label: 'Duplicate',
-    icon: Copy,
-    showsOnMap: true,
-    run: withThing(duplicate),
-  },
-  {
-    id: 'repeat',
-    order: 15,
-    appliesTo: everything,
-    mode: 'edit',
-    label: 'Repeat',
-    icon: Grid2x2Plus,
-    showsOnMap: true,
-    Component: RepeatPanel,
   },
   {
     id: 'lock',

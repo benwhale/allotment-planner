@@ -1,6 +1,5 @@
 import { buildCatalogue } from '@/data/crops';
-import { db, type RecordOf, type RecordTable, readLayout } from '@/db';
-import { shared } from '@/services/water/live';
+import { db, layoutTables, type RecordOf, type RecordTable, readLayout, shared } from '@/db';
 
 const logs = [
   'plantings',
@@ -13,9 +12,11 @@ const logs = [
   'customVarieties',
 ] as const satisfies RecordTable[];
 
-/** Everything that jobs come from, read in one go, so that no half of a change ever shows. */
+const recordsUsed = [...layoutTables, ...logs] as const;
+
+/** Everything that jobs come from. */
 const readRecords = () =>
-  db.transaction('r', [db.plots, db.areas, db.beds, db.trees, db.structures, ...logs], async () => {
+  db.transaction('r', recordsUsed, async () => {
     const live = async <T extends (typeof logs)[number]>(table: T) =>
       (await db.table<RecordOf<T>, string>(table).toArray()).filter((r) => r.deletedAt === null);
     const layout = await readLayout();
@@ -37,4 +38,4 @@ const readRecords = () =>
 export type Records = Awaited<ReturnType<typeof readRecords>>;
 
 /** Undefined while loading. Follows every change. */
-export const useRecords = shared(readRecords);
+export const useRecords = shared(recordsUsed, readRecords);

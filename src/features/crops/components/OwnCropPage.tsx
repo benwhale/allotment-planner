@@ -2,6 +2,7 @@ import { Sprout } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen, saved } from '@/app/shell';
+import { CropTile } from '@/art';
 import { searchCrops } from '@/data/crops';
 import { rotationGroups } from '@/domain/rotation';
 import { cropNoun, harvestWords } from '@/domain/schedule';
@@ -15,7 +16,6 @@ import { checkPacket, cropFrom, idFor } from '../model/own';
 import { isRaised, isSeedbed, type Packet, packetOf } from '../model/packet';
 import { CROPS, pathToCrop, pathToNewCrop, useLeave } from '../paths';
 import { deleteCrop, saveCrop } from '../writes';
-import { CropTile } from './CropTile';
 import { InUse } from './InUse';
 import { MonthsField } from './MonthsField';
 

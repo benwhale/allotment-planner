@@ -75,11 +75,6 @@ interface SheetActionBase extends ForTargets {
   icon: LucideIcon;
   /** The one action that is drawn filled in. */
   primary?: boolean;
-  /**
-   * What it does shows on the map, so the sheet makes room for that: it goes down to half its height
-   * for the choices of `Component`, and to its lowest once `run` is done.
-   */
-  showsOnMap?: boolean;
 }
 
 type RunAction = (

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Shape } from '../domain/types';
 import { formatLength, formatSize } from './format';
 
 describe('format', () => {
@@ -16,14 +15,5 @@ describe('format', () => {
       '1.2 × 3 m',
     );
     expect(formatSize({ type: 'circle', cx: 0, cy: 0, r: 90 })).toBe('1.8 m across');
-  });
-
-  it('writes it across and then down on a map that is turned', () => {
-    const bed: Shape = { type: 'rect', x: 0, y: 0, w: 120, h: 300 };
-    expect(formatSize(bed, 'm', 0)).toBe('1.2 × 3 m');
-    expect(formatSize(bed, 'm', 90)).toBe('3 × 1.2 m');
-    expect(formatSize({ ...bed, rotationDeg: 90 }, 'cm', 0)).toBe('300 × 120 cm');
-    expect(formatSize({ ...bed, rotationDeg: 90 }, 'cm', 270)).toBe('120 × 300 cm');
-    expect(formatSize({ type: 'circle', cx: 0, cy: 0, r: 90 }, 'm', 90)).toBe('1.8 m across');
   });
 });

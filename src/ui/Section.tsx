@@ -23,8 +23,7 @@ export function Section({
           />
         </Collapsible.Trigger>
       </h3>
-      {/* Clear of the focus ring round the title. */}
-      <Collapsible.Panel className="pt-1 pb-4">{children}</Collapsible.Panel>
+      <Collapsible.Panel className="pb-4">{children}</Collapsible.Panel>
     </Collapsible.Root>
   );
 }

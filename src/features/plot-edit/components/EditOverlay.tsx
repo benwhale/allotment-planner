@@ -1,16 +1,14 @@
 /** What is on the screen around the map for editing: the edit bar and the live size. */
-import { Check, Plus, Redo2, Undo2, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Check, Redo2, Undo2 } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { Mode, ModeButton } from '@/app/shell';
 import { useSetting, useUndoState } from '@/db';
-import { boundsOfPoints, outline } from '@/domain/geometry';
 import { type Scene, useMapStore } from '@/map';
-import { type Copying, flush, isTypingNow, redo, scope, undo, useEdits, useSaid } from '../edits';
+import { flush, isTypingNow, redo, scope, undo, useEdits, useSaid } from '../edits';
 import { withHandles, workingZoom } from '../model/handles';
 import { markOf, thingOf } from '../thing';
 import { finishEditing, stopEditing } from '../tool';
 import { dragWords } from '../words';
-import { AddSheet } from './AddSheet';
 
 export function EditOverlay({ scene }: { scene: Scene }) {
   const isEditing = useMapStore((s) => s.mode === 'edit');
@@ -28,20 +26,11 @@ function Editing({ scene }: { scene: Scene }) {
   const { canUndo, canRedo } = useUndoState(scope);
   const isPending = useEdits((s) => s.isPending);
   const said = useSaid((s) => s.text);
-  const hasSelection = useMapStore((s) => s.selection !== null);
-  const copying = useEdits((s) => s.copying);
-  const [isAdding, setIsAdding] = useState(false);
   useInReach(scene);
   useSaves();
   useUndoKeys();
-  useBackButton(isAdding ? () => setIsAdding(false) : finishEditing, isAdding || !hasSelection);
-  const openList = () => {
-    // One sheet at a time: that of the thing chosen before makes way.
-    useMapStore.getState().select(null);
-    setIsAdding(true);
-  };
+  useBackButton();
 
-  if (copying) return <Copies {...copying} />;
   return (
     <>
       <Mode title="Edit layout" detail="Tap something, then drag it.">
@@ -59,7 +48,6 @@ function Editing({ scene }: { scene: Scene }) {
           disabled={!canRedo || isPending}
           onClick={() => void redo()}
         />
-        <ModeButton icon={Plus} label="Add" onClick={openList} />
         <ModeButton
           variant="primary"
           icon={Check}
@@ -71,35 +59,6 @@ function Editing({ scene }: { scene: Scene }) {
         {said}
       </span>
       <LiveSize scene={scene} />
-      <AddSheet open={isAdding} onClose={() => setIsAdding(false)} layout={scene.layout} />
-    </>
-  );
-}
-
-/** What is left to decide when the copies are laid out on the map. */
-function Copies({ label, covered, shapes, make, leave }: Copying) {
-  const warning =
-    covered === 1
-      ? 'One of them lies on top of something.'
-      : `${covered} of them lie on top of something.`;
-  return (
-    <>
-      <Mode
-        title="Edit layout"
-        detail={covered > 0 ? warning : 'Set how many, and the gaps between them.'}
-      >
-        <ModeButton icon={X} label="Cancel" onClick={leave} />
-        <ModeButton
-          variant="primary"
-          icon={Check}
-          label={label}
-          disabled={shapes.length === 0}
-          onClick={() => void make()}
-        />
-      </Mode>
-      <span role="status" className="sr-only">
-        {covered > 0 && warning}
-      </span>
     </>
   );
 }
@@ -110,11 +69,9 @@ function Copies({ label, covered, shapes, make, leave }: Copying) {
  */
 function useInReach(scene: Scene): void {
   const selection = useMapStore((s) => s.selection);
-  const copies = useEdits((s) => s.copying?.shapes);
   const bottom = useMapStore((s) => s.insets.bottom);
   const turn = useMapStore((s) => s.turn);
   const drops = useMapStore((s) => s.drops);
-  // None yet for something new, which is chosen a moment before the plot is drawn with it.
   const shape = JSON.stringify(thingOf(scene.layout, selection)?.shape);
   /** What the map came close to last, and how often it had been moved by then. */
   const cameClose = useRef<{ id: string; moves: number }>(null);
@@ -124,12 +81,6 @@ function useInReach(scene: Scene): void {
     if (!thing || isHeld) return;
     const { shape, target } = thing;
     if (cameClose.current?.id !== target.id) cameClose.current = { id: target.id, moves };
-    if (copies) {
-      // From here on the map shows what there is around it, and stays as far off when they are made.
-      cameClose.current.moves = -1;
-      reveal({ type: 'rect', ...boundsOfPoints([shape, ...copies].flatMap(outline)) });
-      return;
-    }
     const minZoom = cameClose.current.moves === moves ? workingZoom(shape) : undefined;
     const show = () => {
       const { zoom } = useMapStore.getState().camera;
@@ -139,7 +90,7 @@ function useInReach(scene: Scene): void {
     show(); // the handles keep their size on screen, so from further off they need more of the plot
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: again when the sheet covers more of the map, when a finger lets go, and when a button or Undo has moved it
-  useEffect(reach, [selection?.id, bottom, turn, drops, shape, copies]);
+  useEffect(reach, [selection?.id, bottom, turn, drops, shape]);
 }
 
 /** Saves what the buttons did to a thing before anything is done to another. */
@@ -176,22 +127,19 @@ function useUndoKeys(): void {
   }, []);
 }
 
-/**
- * On Android, Back closes the list of what can be added, or leaves the mode when nothing is
- * selected, and not the app. The sheet of a selected thing sees to its own.
- */
-function useBackButton(onBack: () => void, isOn: boolean): void {
-  const back = useEffectEvent(onBack);
+/** On Android, Back leaves the mode when nothing is selected, and not the app. */
+function useBackButton(): void {
+  const hasSelection = useMapStore((s) => s.selection !== null);
   useEffect(() => {
-    if (!isOn || !('CloseWatcher' in window)) return;
+    if (hasSelection || !('CloseWatcher' in window)) return;
     const watcher = new (window.CloseWatcher as new () => EventTarget & { destroy(): void })();
-    const leave = () => back();
+    const leave = () => void finishEditing();
     watcher.addEventListener('close', leave);
     return () => {
       watcher.removeEventListener('close', leave);
       watcher.destroy();
     };
-  }, [isOn]);
+  }, [hasSelection]);
 }
 
 /** Clear of the finger, and of the edges of the map. */

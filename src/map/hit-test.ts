@@ -4,8 +4,8 @@ import type { Area, Shape, Structure, Tree } from '../domain/types';
 import type { MapLayout, MapState, MapTarget, MapTargetKind } from './types';
 
 /** Paths and grass are background in View mode: tapping them clears the selection. */
-export const isBackground = ({ kind }: Pick<Area, 'kind'>): boolean =>
-  kind === 'path' || kind === 'grass' || kind === 'other';
+export const isBackground = (area: Area): boolean =>
+  area.kind === 'path' || area.kind === 'grass' || area.kind === 'other';
 
 const walkIn: readonly Structure['kind'][] = ['greenhouse', 'polytunnel', 'coldframe', 'fruitcage'];
 

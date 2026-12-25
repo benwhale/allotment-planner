@@ -1,5 +1,5 @@
 /** What a crop needs, in plain sentences. For dates see `ways.ts`. */
-import { formatRange, listOf } from '@/domain/reasons';
+import { capital, formatEvery, formatRange, listOf, small } from '@/domain/reasons';
 import { countsAs, cropsOf, rotationGroups, rotationRules } from '@/domain/rotation';
 import { cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
 import type { Crop, CropMethod, MonthDay, RotationGroup, StageKey, Variety } from '@/domain/types';
@@ -11,10 +11,6 @@ export interface Fact {
   title: string;
   detail: string;
 }
-
-export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-/** The same the other way round, to go on in the middle of a sentence. */
-export const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 const anyOf = (words: readonly string[]) => listOf(words, 'or');
 
@@ -133,14 +129,8 @@ export function howWords(method: CropMethod): string {
 /** 'For a steady supply, sow a little every 2 weeks, up to 6 times.' */
 export function successionWords({ succession }: Crop): string {
   if (!succession) return '';
-  const every = everyWords(succession.intervalDays);
+  const every = formatEvery(succession.intervalDays);
   return `For a steady supply, sow a little ${every}, up to ${succession.maxSowings} times.`;
-}
-
-/** 'every 3 days', 'every week', 'every 2 weeks' */
-export function everyWords(days: number): string {
-  if (days % 7 !== 0) return `every ${plural(days, 'day')}`;
-  return days === 7 ? 'every week' : `every ${days / 7} weeks`;
 }
 
 // ── Picking ──────────────────────────────────────────────────────────────────
@@ -159,7 +149,7 @@ export function pickingWords(crop: Crop): string {
   const job = verb.toLowerCase();
   const [they, them, s] = isMany(crop) ? ['they', 'them', ''] : ['it', 'it', 's'];
   const long = spell(durationDays);
-  const every = pickEveryDays ? ` ${everyWords(pickEveryDays)}` : '';
+  const every = pickEveryDays ? ` ${formatEvery(pickEveryDays)}` : '';
 
   const comes = endsWith.flatMap((cause) => (cause === 'bolting' ? [] : ENDS[cause]));
   const end = [

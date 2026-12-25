@@ -12,8 +12,7 @@ import {
   nextSelection,
   useMapStore,
 } from '@/map';
-import { duplicate } from './adding';
-import { adjust, flush, remove, type Shaping, save, settle, useEdits } from './edits';
+import { adjust, type Change, flush, remove, save, settle, useEdits } from './edits';
 import { type Dragged, dragged } from './model/drag';
 import { type Grip, gripAt } from './model/handles';
 import { keptOnPlot, toPlot } from './model/shape';
@@ -83,15 +82,14 @@ interface Hold {
 }
 let hold: Hold | null = null;
 
-const shapingOf = (grip: Grip): Shaping =>
+const changeOf = (grip: Grip): Change =>
   grip.type === 'move' ? 'move' : grip.type === 'turn' ? 'turn' : 'resize';
 
 function takeHold(event: MapPointer, ctx: MapToolContext): boolean {
   const { mode, selection, turn, drafts } = ctx.getState();
   const { layout } = ctx.scene;
   const thing = mode === 'edit' ? thingOf(layout, selection) : null;
-  // While copies are laid out, a finger moves the map to look at them.
-  if (!thing || thing.record.locked || useEdits.getState().copying) return false;
+  if (!thing || thing.record.locked) return false;
   const grip = gripAt(thing.shape, event.world, { zoom: ctx.zoom(), turn });
   if (!grip) return false;
   // A path is all around the beds. A finger that starts on one of them is not after the path.
@@ -153,7 +151,7 @@ function letGo(isKept: boolean): void {
     if (earlier) void settle(thing.target.id, earlier);
     return;
   }
-  void save(thing, shapingOf(grip), shape);
+  void save(thing, changeOf(grip), shape);
 }
 
 // ── Reaching the edge of the screen ──────────────────────────────────────────
@@ -252,14 +250,11 @@ export function nudge(thing: Thing, seen: Vec, cm: number, layout: MapLayout): v
 }
 
 function onKey(event: KeyboardEvent, ctx: MapToolContext): boolean {
-  if (ctx.getState().mode !== 'edit' || event.altKey) return false;
+  if (ctx.getState().mode !== 'edit' || event.ctrlKey || event.metaKey || event.altKey) {
+    return false;
+  }
   const { layout } = ctx.scene;
   const thing = thingOf(layout, ctx.getState().selection);
-  if (event.ctrlKey || event.metaKey) {
-    if (!thing || event.key.toLowerCase() !== 'd') return false;
-    void duplicate(thing);
-    return true;
-  }
   if (event.key === 'Escape') {
     if (thing) ctx.select(null);
     else void finishEditing();

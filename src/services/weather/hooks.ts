@@ -62,7 +62,7 @@ export function useWeather(): Weather {
   useEffect(() => {
     if (!isLoaded) return;
     const isSet = lat !== undefined && lon !== undefined && timezone !== undefined;
-    weatherService.setLocation(isSet ? { lat, lon, timezone } : null);
+    void weatherService.setLocation(isSet ? { lat, lon, timezone } : null);
   }, [isLoaded, lat, lon, timezone]);
 
   const state = useStore(weatherService.store);

@@ -162,62 +162,6 @@ export function distanceToShape(shape: Shape, p: Vec): number {
   );
 }
 
-/** Whether what a shape calls its width runs up and down for someone who sees it turned this far. */
-export function isSideways(shape: Shape, turnDeg: number): boolean {
-  const { x, y } = rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rotationOf(shape) + turnDeg);
-  return Math.abs(y) > Math.abs(x);
-}
-
-/** Rounding to whole centimetres makes this much of two shapes that only touch. */
-const SLACK_CM = 1;
-
-/** The same shape, smaller by that much on every side. */
-function shrunk(shape: Shape): Shape {
-  if (shape.type === 'circle') return { ...shape, r: shape.r - SLACK_CM };
-  const { x, y, w, h } = unrotatedBounds(shape);
-  const less = SLACK_CM * 2;
-  if (shape.type === 'rect') {
-    return { ...shape, x: x + SLACK_CM, y: y + SLACK_CM, w: w - less, h: h - less };
-  }
-  const middle = pivot(shape);
-  return {
-    ...shape,
-    points: shape.points.map(([px, py]) => [
-      middle.x + (px - middle.x) * (1 - less / w),
-      middle.y + (py - middle.y) * (1 - less / h),
-    ]),
-  };
-}
-
-/** Whether two lines cross, each with its ends on either side of the other. */
-function isCrossing([a, b]: [Vec, Vec], [c, d]: [Vec, Vec]): boolean {
-  const side = (p: Vec, q: Vec, r: Vec) =>
-    Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
-}
-
-const sidesOf = (points: Vec[]): [Vec, Vec][] =>
-  points.map((p, i) => [p, points[(i + 1) % points.length] as Vec]);
-
-/** Whether one shape lies on the other. Two that only touch do not. */
-export function overlaps(a: Shape, b: Shape): boolean {
-  const [inA, inB] = [shrunk(a), shrunk(b)];
-  const [cornersA, cornersB] = [outline(inA), outline(inB)];
-  return (
-    cornersA.some((p) => contains(inB, p)) ||
-    cornersB.some((p) => contains(inA, p)) ||
-    sidesOf(cornersA).some((side) => sidesOf(cornersB).some((other) => isCrossing(side, other)))
-  );
-}
-
-/** The gap between two shapes where they are closest. Zero if they touch or overlap. */
-export function gapBetween(a: Shape, b: Shape): number {
-  if (overlaps(a, b)) return 0;
-  const from = (shape: Shape, other: Shape) =>
-    Math.min(...outline(shape).map((p) => distanceToShape(other, p)));
-  return Math.min(from(a, b), from(b, a));
-}
-
 /** Centres of an even grid of cells that fall inside the shape. */
 export function samplePoints(shape: Shape, cells = 24): Vec[] {
   const b = bounds(shape);

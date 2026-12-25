@@ -365,14 +365,20 @@ export function createWeatherService({
   return {
     store,
 
-    /** Say where the plot is, or null when the user has not said. Safe to call repeatedly. */
-    setLocation(location: Pick<PlotLocation, 'lat' | 'lon' | 'timezone'> | null): void {
+    /**
+     * Say where the plot is, or null when the user has not said. Safe to call repeatedly. Settles
+     * when the weather kept for that place has been read.
+     */
+    async setLocation(
+      location: Pick<PlotLocation, 'lat' | 'lon' | 'timezone'> | null,
+    ): Promise<void> {
       const place = location && placeOf(location);
       if (
         session &&
         place?.key === session.place.key &&
         place.timezone === session.place.timezone
       ) {
+        await session.loading;
         return;
       }
       if (!session && !place && store.getState().status === 'no-location') return;
@@ -393,8 +399,9 @@ export function createWeatherService({
         retries: {},
       };
       session = next;
-      void loadCache(next);
+      const kept = loadCache(next);
       if (listeners > 0) void refresh();
+      await kept;
     },
 
     refresh,

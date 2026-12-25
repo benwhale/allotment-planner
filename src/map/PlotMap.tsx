@@ -288,8 +288,13 @@ export function PlotMap({
   }, [store, context, toolsNow, isAtEdge]);
 
   // The picture's size follows the screen's, so it has to be placed again once React has drawn it.
+  // It is another picture then, so its names are fitted to it before anyone sees it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the size or turn changes
-  useLayoutEffect(() => surface.current?.repaint(), [viewport, turn]);
+  useLayoutEffect(() => {
+    const { camera, motion } = store.getState();
+    if (motion === 'jump') setZoom(camera.zoom);
+    surface.current?.repaint();
+  }, [store, viewport, turn]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when text has its new size
   useLayoutEffect(() => surface.current?.sharpen(), [zoom]);
 

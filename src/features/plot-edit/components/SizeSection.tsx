@@ -1,15 +1,17 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCw } from 'lucide-react';
+import { useState } from 'react';
 import type { SheetProps } from '@/app/extensions';
 import { type Layout, useSetting } from '@/db';
-import { isSideways, rotationOf, type Vec } from '@/domain/geometry';
+import { rotationOf, type Vec } from '@/domain/geometry';
 import { useMapStore } from '@/map';
 import { Button, IconButton } from '@/ui/Button';
+import { Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
-import { adjust, adjustHeight, heightNow, useEdits } from '../edits';
+import { adjust, endTyping } from '../edits';
 import {
   farSides,
+  isSideways,
   keptOnPlot,
-  MIN_CM,
   type Plot,
   placedAt,
   placeOf,
@@ -17,10 +19,10 @@ import {
   sizeOf,
   turnedTo,
 } from '../model/shape';
-import { markOf, type Thing, usualHeight } from '../thing';
+import { fromTyped, toTyped, typedUnits } from '../model/typed';
+import { markOf, type Thing } from '../thing';
 import { NUDGE_CM, nudge } from '../tool';
 import { useThing } from '../use-thing';
-import { LengthField, TypedNumber } from './TypedNumber';
 
 /** Beside the finger's way of doing it: every number typed, or changed a step at a time. */
 export function SizeSection({ target }: SheetProps) {
@@ -33,11 +35,10 @@ export function SizeSection({ target }: SheetProps) {
   }
   const plot = { w: layout.plot.widthCm, h: layout.plot.heightCm };
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-3">
       <SizeFields thing={thing} plot={plot} unit={unit} />
       <PlaceFields thing={thing} plot={plot} unit={unit} />
       {thing.shape.type !== 'circle' && <AngleField thing={thing} />}
-      <HeightField thing={thing} plot={plot} unit={unit} />
     </div>
   );
 }
@@ -97,18 +98,31 @@ function PlaceFields({ thing, plot, unit }: FieldsProps) {
   );
 }
 
-/** How tall it is, which is how much shade it gives. A path or a stump gives none. */
-function HeightField({ thing, plot, unit }: FieldsProps) {
-  const pending = useEdits((s) => s.height);
-  const cm = heightNow(thing, pending) ?? usualHeight(thing);
-  if (!cm) return null;
+function LengthField({
+  label,
+  cm,
+  plot,
+  unit,
+  onChange,
+}: {
+  label: string;
+  cm: number;
+  plot: Plot;
+  unit: LengthUnit;
+  onChange: (cm: number, isTyping: boolean) => void;
+}) {
+  const { label: unitLabel, step } = typedUnits[unit];
+  const toCm = (value: number) => fromTyped(value, unit, Math.max(plot.w, plot.h));
   return (
-    <LengthField
-      label="Height"
-      cm={cm}
-      plot={plot}
-      unit={unit}
-      onChange={(next, isTyping) => adjustHeight(thing, Math.max(MIN_CM, next), { isTyping })}
+    <TypedNumber
+      label={label}
+      unit={unitLabel}
+      step={step}
+      value={toTyped(cm, unit)}
+      // Below nought an iPhone brings up letters, because its number keys have no minus. Only what
+      // stands off the plot has such a place.
+      min={Math.min(0, toTyped(cm, unit))}
+      onChange={(value, isTyping) => onChange(toCm(value), isTyping)}
     />
   );
 }
@@ -116,7 +130,6 @@ function HeightField({ thing, plot, unit }: FieldsProps) {
 function AngleField({ thing }: { thing: Thing }) {
   return (
     <TypedNumber
-      stacked
       label="Turned"
       unit="degrees"
       step={15}
@@ -125,6 +138,57 @@ function AngleField({ thing }: { thing: Thing }) {
         adjust(thing, 'turn', (_, base) => turnedTo(base, deg), { isTyping })
       }
     />
+  );
+}
+
+/**
+ * A stepper whose number stays as it is typed until typing ends, even while what comes of it is
+ * something else: a bed is never 0 cm wide, but 0.5 starts with a nought.
+ */
+function TypedNumber({
+  label,
+  unit,
+  step,
+  value,
+  min,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  step: number;
+  value: number;
+  min?: number;
+  onChange: (value: number, isTyping: boolean) => void;
+}) {
+  const [typed, setTyped] = useState<number | null>(null);
+  const change = (next: number, isTyping: boolean) => {
+    setTyped(isTyping ? next : null);
+    onChange(next, isTyping);
+  };
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears of the field losing the focus
+    <div
+      onBlurCapture={(e) => {
+        // Another app has come in front, and the field still has the focus of the page. Whoever is
+        // off to look up a number comes back to type the rest of it.
+        if (document.activeElement === e.target) e.stopPropagation();
+      }}
+      onBlur={() => {
+        // An emptied field takes its number back without a commit, but typing has ended there too.
+        setTyped(null);
+        endTyping();
+      }}
+    >
+      <Stepper
+        label={label}
+        unit={unit}
+        step={step}
+        min={min}
+        value={typed ?? value}
+        onChange={(next) => change(next, true)}
+        onCommit={(next) => change(next, false)}
+      />
+    </div>
   );
 }
 
@@ -140,8 +204,7 @@ const ways = [
 /** Shown while the sheet is at its lowest, so that the map stays in view. */
 export function NudgePeek({ target }: SheetProps) {
   const found = useThing(target);
-  const isRepeating = useEdits((s) => s.copying !== null);
-  if (!found || isRepeating) return null;
+  if (!found) return null;
   const { thing, layout } = found;
   if (thing.record.locked) return <p className="text-small">Locked in its place.</p>;
   return <Nudges thing={thing} layout={layout} />;

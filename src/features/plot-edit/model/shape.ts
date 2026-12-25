@@ -253,6 +253,12 @@ export function placedAt(
   return translate(shape, by.x, by.y);
 }
 
+/** Whether what the shape calls its width is seen as running up and down. */
+export function isSideways(shape: Shape, turn: MapTurn): boolean {
+  const { x, y } = rotatePoint({ x: 1, y: 0 }, origin, rotationOf(shape) + turn);
+  return Math.abs(y) > Math.abs(x);
+}
+
 /**
  * The sides that move when a size is typed or stepped: those seen on the right and at the bottom,
  * however the shape and the map are turned.

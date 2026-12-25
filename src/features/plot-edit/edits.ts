@@ -7,10 +7,10 @@
  */
 import { create } from 'zustand';
 import { reportUndo, toastUndo } from '@/app/shell';
-import { db, type HistoryRow, type RecordPatch, repo } from '@/db';
+import { db, repo } from '@/db';
 import { area, type Vec } from '@/domain/geometry';
 import { plural } from '@/domain/reasons';
-import type { Bed, Planting, Shape } from '@/domain/types';
+import type { Planting, Shape } from '@/domain/types';
 import { isDeepEqual, type MapTarget, useMapStore } from '@/map';
 import { showToast } from '@/ui/Toast';
 import type { Grip } from './model/handles';
@@ -31,90 +31,46 @@ export interface Drag {
   same: string | null;
 }
 
-/** The copies that "Repeat" is about to make, for the map and for the buttons of the mode. */
-export interface Copying {
-  shapes: readonly Shape[];
-  /** How many of them lie on something. */
-  covered: number;
-  /** What the button says that makes them. */
-  label: string;
-  make: () => Promise<void>;
-  leave: () => void;
-}
-
 interface Edits {
   drag: Drag | null;
   /** Something has been changed with buttons and is not saved yet. */
   isPending: boolean;
-  /** A height that was changed, and what was stored before. It counts until something else is. */
-  height: { id: string; cm: number; base: number | undefined } | null;
-  copying: Copying | null;
 }
 
-export const useEdits = create<Edits>(() => ({
-  drag: null,
-  isPending: false,
-  height: null,
-  copying: null,
-}));
+export const useEdits = create<Edits>(() => ({ drag: null, isPending: false }));
 
-export type Shaping = 'move' | 'resize' | 'turn';
-const verbs: Record<Shaping, string> = { move: 'Move', resize: 'Resize', turn: 'Turn' };
+export type Change = 'move' | 'resize' | 'turn';
+const verbs: Record<Change, string> = { move: 'Move', resize: 'Resize', turn: 'Turn' };
 
 // ── Saving ───────────────────────────────────────────────────────────────────
 
 /** Saves run one after the other, so that undo finds them in the order they were made. */
 let saves: Promise<void> = Promise.resolve();
 
-const later = (work: () => Promise<unknown>): Promise<void> => {
+const later = (work: () => Promise<void>): Promise<void> => {
   // One that fails must not keep those after it from being saved.
-  saves = saves.then(async () => void (await work())).catch(console.error);
+  saves = saves.then(work).catch(console.error);
   return saves;
 };
 
-/** Stores something as one step in the history, and tells which. If it cannot be, it is put back. */
-async function attempt(
-  name: string,
-  store: () => Promise<number | null>,
-  putBack: () => void,
-): Promise<number | null> {
-  try {
-    return await store();
-  } catch (error) {
-    putBack();
-    showToast({ title: `${name} could not be changed`, detail: 'It is back as it was.' });
-    console.error(error);
-    return null;
-  }
-}
-
-/** Stores the shape that a thing is drawn with. */
-export function save({ target, name }: Thing, change: Shaping, shape: Shape): Promise<void> {
+/** Stores the shape that a thing is drawn with, as one step in the history. */
+export function save({ target, name }: Thing, change: Change, shape: Shape): Promise<void> {
   const { id } = target;
-  const label = `${verbs[change]} ${name}`;
+  const map = useMapStore.getState();
   return later(async () => {
-    const historyId = await attempt(
-      name,
-      () => store(target, shape, label),
-      () => useMapStore.getState().setDraft(id, null),
-    );
+    let historyId: number | null;
+    try {
+      historyId = await store(target, shape, `${verbs[change]} ${name}`);
+    } catch (error) {
+      map.setDraft(id, null);
+      showToast({ title: `${name} could not be changed`, detail: 'It is back where it was.' });
+      console.error(error);
+      return;
+    }
     letGo(id, shape);
-    await tellOfCrops(historyId);
+    await tellOfCrops(name, historyId);
   });
 }
-
-/** Lets the map go back to what is stored, unless the thing has been changed again meanwhile. */
-const letGo = (id: string, shape: Shape): void => {
-  const { drafts, settleDraft } = useMapStore.getState();
-  if (drafts[id] === shape) settleDraft(id);
-};
-
-/**
- * For a draft that a drag has put back, because nothing came of it: the change that it belongs to
- * was saved meanwhile, and left the draft of the drag alone.
- */
-export const settle = (id: string, shape: Shape): Promise<void> =>
-  later(async () => letGo(id, shape));
 
 /** Whoever moves a thing has looked at it, so it no longer needs to be confirmed. */
 async function store({ kind, id }: MapTarget, shape: Shape, label: string): Promise<number | null> {
@@ -129,36 +85,24 @@ async function store({ kind, id }: MapTarget, shape: Shape, label: string): Prom
   return (await repo.update('trees', id, patch, label, { scope })).historyId;
 }
 
-/** Which crops have lost ground between two states of the same rows, in words. Null if none has. */
-function lostGround(
-  before: readonly HistoryRow[],
-  after: readonly HistoryRow[],
-): { title: string; detail?: string } | null {
-  let bed = '';
+/**
+ * A bed that got smaller has taken the ground from under some of its crops. Whoever is busy with the
+ * bed would find out much later, so they are told now, with the way back.
+ */
+async function tellOfCrops(bed: string, historyId: number | null): Promise<void> {
+  const step = historyId === null ? undefined : await db.editHistory.get(historyId);
+  if (!step) return;
   let [homeless, cut] = [0, 0];
-  for (const [i, { table, row }] of before.entries()) {
-    const now = after[i]?.row;
-    if (!row || !now) continue;
-    if (table === 'beds') bed = (now as Bed).name;
-    if (table !== 'plantings') continue;
-    const [was, is] = [row, now] as [Planting, Planting];
+  for (const [i, { table, row }] of step.before.entries()) {
+    const [was, is] = [row, step.after[i]?.row] as (Planting | null | undefined)[];
+    if (table !== 'plantings' || !was || !is) continue;
     if (was.bedId && !is.bedId) homeless++;
     else if (was.region && is.region && area(is.region) < area(was.region)) cut++;
   }
   const gone = `${plural(homeless, 'crop no longer fits', 'crops no longer fit')} in ${bed}`;
   const less = `${plural(cut, 'crop has', 'crops have')} less room`;
-  if (homeless > 0) return { title: gone, ...(cut > 0 && { detail: `${less} there.` }) };
-  return cut > 0 ? { title: `${less} in ${bed}` } : null;
-}
-
-/**
- * A bed that got smaller has taken the ground from under some of its crops. Whoever is busy with the
- * bed would find out much later, so they are told now, with the way back.
- */
-async function tellOfCrops(historyId: number | null): Promise<void> {
-  const step = historyId === null ? undefined : await db.editHistory.get(historyId);
-  const lost = step && lostGround(step.before, step.after);
-  if (lost) toastUndo(lost.title, historyId, { detail: lost.detail });
+  if (homeless > 0) toastUndo(gone, historyId, cut > 0 ? { detail: `${less} there.` } : {});
+  else if (cut > 0) toastUndo(`${less} in ${bed}`, historyId);
 }
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
@@ -166,46 +110,52 @@ async function tellOfCrops(historyId: number | null): Promise<void> {
 /** Presses that follow each other within this time are one change. */
 const PAUSE_MS = 600;
 
-/** Several presses that will be saved together. */
-interface Run<T> {
-  /** What of which thing they change. */
-  key: string;
+interface Run {
+  thing: Thing;
+  change: Change;
   /** How it was before the first press, and how it is now. */
-  base: T;
-  now: T;
-  save: (now: T, base: T) => Promise<void>;
+  base: Shape;
+  shape: Shape;
   /** It comes from a number that is not typed to its end. "1" may be on its way to "1.2". */
   isTyping: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
-let run: Run<unknown> | null = null;
+let run: Run | null = null;
 
-/** One press, or one more figure of a number. Gives what it comes to. */
-function press<T>(
-  key: string,
-  drawn: T,
-  make: (now: T, base: T) => T,
-  save: Run<T>['save'],
-  isTyping: boolean,
-): T {
-  if (run && run.key !== key) void flush();
-  const { base, now } = (run as Run<T> | null) ?? { base: drawn, now: drawn };
+/**
+ * Changes a thing with a button or a typed number. `make` gets the shape from before the first of
+ * several presses as well as the present one: sizes are worked out from the former, because each
+ * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number.
+ */
+export function adjust(
+  thing: Thing,
+  change: Change,
+  make: (now: Shape, base: Shape) => Shape,
+  { isTyping = false } = {},
+): void {
+  const { id } = thing.target;
+  if (run && (run.thing.target.id !== id || run.change !== change)) void flush();
+  // The screen may be a press behind what is drawn.
+  const drawn = useMapStore.getState().drafts[id] ?? thing.shape;
+  const { base, shape } = run ?? { base: drawn, shape: drawn };
   clearTimeout(run?.timer);
-  const next = make(now, base);
+  const next = make(shape, base);
   const timer = isTyping ? undefined : setTimeout(() => void flush(), PAUSE_MS);
-  run = { key, base, now: next, save, isTyping, timer } as Run<unknown>;
+  run = { thing, change, base, shape: next, isTyping, timer };
+  useMapStore.getState().setDraft(id, next);
   useEdits.setState({ isPending: true });
-  return next;
 }
 
 /** Saves what the buttons have changed, now. Resolves when everything is saved. */
 export function flush(): Promise<void> {
   if (!run) return saves;
-  const { base, now, save, timer } = run;
+  const { thing, change, base, shape, timer } = run;
   clearTimeout(timer);
   run = null;
   useEdits.setState({ isPending: false });
-  return save(now, base);
+  // Back where it began. The draft may still stand for an earlier change that is being saved.
+  if (isDeepEqual(shape, base)) return settle(thing.target.id, shape);
+  return save(thing, change, shape);
 }
 
 /** Whether what has been changed last is a number that is still being typed. */
@@ -221,51 +171,16 @@ export function endTyping(): void {
 }
 
 /**
- * Changes a thing with a button or a typed number. `make` gets the shape from before the first of
- * several presses as well as the present one: sizes are worked out from the former, because each
- * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number.
+ * For a draft that a drag has put back, because nothing came of it: the change that it belongs to
+ * was saved meanwhile, and left the draft of the drag alone.
  */
-export function adjust(
-  thing: Thing,
-  change: Shaping,
-  make: (now: Shape, base: Shape) => Shape,
-  { isTyping = false } = {},
-): void {
-  const { id } = thing.target;
-  const store = (shape: Shape, base: Shape) =>
-    // Back where it began. The draft may still stand for an earlier change that is being saved.
-    isDeepEqual(shape, base) ? settle(id, shape) : save(thing, change, shape);
-  // The screen may be a press behind what is drawn.
-  const drawn = useMapStore.getState().drafts[id] ?? thing.shape;
-  const next = press(`${id} ${change}`, drawn, make, store, isTyping);
-  useMapStore.getState().setDraft(id, next);
-}
+export const settle = (id: string, shape: Shape): Promise<void> =>
+  later(async () => letGo(id, shape));
 
-/** How tall something is. The map does not draw that, so `height` holds it until it is stored. */
-export function adjustHeight(thing: Thing, cm: number, { isTyping = false } = {}): void {
-  const { target, name, record } = thing;
-  const stored = 'heightCm' in record ? record.heightCm : undefined;
-  const store = (heightCm: number | undefined, base: number | undefined) =>
-    heightCm === base
-      ? saves
-      : later(() =>
-          attempt(
-            name,
-            () => amend(thing, { heightCm }, `Change the height of ${name}`),
-            () => useEdits.setState({ height: null }),
-          ),
-        );
-  press<number | undefined>(`${target.id} height`, stored, () => cm, store, isTyping);
-  useEdits.setState({ height: { id: target.id, cm, base: stored } });
-}
-
-/** The height to show, which may be ahead of what is stored. */
-export const heightNow = (
-  { target, record }: Thing,
-  height: Edits['height'],
-): number | undefined => {
-  const stored = 'heightCm' in record ? record.heightCm : undefined;
-  return height?.id === target.id && height.base === stored ? height.cm : stored;
+/** Lets the map go back to what is stored, unless the thing has been changed again meanwhile. */
+const letGo = (id: string, shape: Shape) => {
+  const { drafts, settleDraft } = useMapStore.getState();
+  if (drafts[id] === shape) settleDraft(id);
 };
 
 // ── Undo ─────────────────────────────────────────────────────────────────────
@@ -275,58 +190,31 @@ export const useSaid = create<{ text: string }>(() => ({ text: '' }));
 
 export async function undo(): Promise<void> {
   await flush();
-  useEdits.setState({ height: null });
   const result = await repo.undo({ scope });
   reportUndo(result);
-  if (!result.ok) return;
-  useSaid.setState({ text: `Undone: ${result.label}` });
-  // A bed that was made larger may have been planted since, on the ground that has gone now.
-  const undone = db.editHistory.where({ scope }).filter((step) => step.undoneSeq !== null);
-  const step = (await undone.sortBy('undoneSeq')).at(-1);
-  const lost = step && lostGround(step.after, step.before);
-  if (lost) {
-    showToast({
-      ...lost,
-      detail: [lost.detail, 'Redo puts this right.'].filter(Boolean).join(' '),
-    });
-  }
+  if (result.ok) useSaid.setState({ text: `Undone: ${result.label}` });
 }
 
 export async function redo(): Promise<void> {
   await flush();
-  useEdits.setState({ height: null });
   const result = await repo.redo({ scope });
   reportUndo(result);
-  if (!result.ok) return;
-  useSaid.setState({ text: `Done again: ${result.label}` });
-  const steps = await db.editHistory.where({ scope }).toArray();
-  await tellOfCrops(steps.findLast((step) => step.undoneSeq === null)?.id ?? null);
+  if (result.ok) useSaid.setState({ text: `Done again: ${result.label}` });
 }
 
 // ── Other changes ────────────────────────────────────────────────────────────
 
-/** Changes what is said of a thing. Whoever does that has looked at it. */
-async function amend({ target }: Thing, patch: object, label: string): Promise<number | null> {
-  const next = { ...patch, needsConfirm: undefined } as RecordPatch<'areas'>;
-  // The repository checks every row against its table.
-  const { historyId } = await repo.update(tables[target.kind], target.id, next, label, { scope });
-  return historyId;
-}
-
-export async function change(thing: Thing, patch: object, label: string): Promise<number | null> {
+export async function setLocked({ target, name }: Thing, locked: boolean): Promise<void> {
   await flush();
-  return amend(thing, patch, label);
-}
-
-export async function setLocked(thing: Thing, locked: boolean): Promise<void> {
-  const { name } = thing;
+  const label = `${locked ? 'Lock' : 'Unlock'} ${name}`;
   const patch = { locked: locked ? true : undefined };
-  const historyId = await change(thing, patch, `${locked ? 'Lock' : 'Unlock'} ${name}`);
+  const { historyId } = await repo.update(tables[target.kind], target.id, patch, label, { scope });
   toastUndo(`${name} ${locked ? 'locked' : 'unlocked'}`, historyId);
 }
 
-export async function rename(thing: Thing, name: string): Promise<void> {
-  await change(thing, { name }, `Rename ${thing.name}`);
+export async function rename({ target, name: before }: Thing, name: string): Promise<void> {
+  await flush();
+  await repo.update(tables[target.kind], target.id, { name }, `Rename ${before}`, { scope });
 }
 
 export async function remove({ target, name }: Thing): Promise<void> {

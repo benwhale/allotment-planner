@@ -1,6 +1,7 @@
 import { Check, Plus, Search } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { CropTile } from '@/art';
 import { startWords, titleOf } from '@/domain/schedule';
 import { Button, IconButton } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -12,7 +13,6 @@ import { type Library, useLibrary } from '../data';
 import { bedsWords } from '../model/in-plan';
 import { cropGroups, type Entry, type Show, showFrom, showsOf } from '../model/list';
 import { pathToCrop, pathToNewCrop } from '../paths';
-import { CropTile } from './CropTile';
 import { type GrowList, useGrowList } from './use-grow-list';
 import { useKept } from './use-kept';
 
