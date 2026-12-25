@@ -12,7 +12,7 @@ import { type Con, isAvoided, rotationTerms, sumOf, type Term, TOO_SOON } from '
 import type { Knowledge } from './knowledge';
 import { cut, isWhole, maskFor, PARTS, type Part } from './parts';
 import type { Site, Standing } from './sites';
-import { type Chance, FOR_GOOD, isTogether, type Wanted } from './timing';
+import { type Chance, FOR_GOOD, isTogether, type Stay, type Wanted } from './timing';
 import { WEIGHTS } from './weights';
 
 /** A crop of the list, by its number, in a part of a bed. */
@@ -82,6 +82,9 @@ const later = (day: ISODate, days: number) =>
   day === FOR_GOOD || days === 0 ? day : addDays(day, days);
 /** The day on which it is out. */
 const outOn = ({ until, restDays }: Present) => later(until, -restDays);
+
+/** Without the rest of its ground after it. */
+const whileThere = (one: Present): Stay => ({ from: one.from, until: outOn(one) });
 
 const isSettled = (source: Standing | Settled): source is Settled => 'chance' in source;
 
@@ -176,7 +179,7 @@ export function createArranger(
       }
       const wish = wanted[crop] as Wanted;
       const beside = present.filter(
-        (other) => !inPart.includes(other) && isTogether(other, chance),
+        (other) => !inPart.includes(other) && isTogether(whileThere(other), chance),
       );
       const region = isWhole(part) ? undefined : cut(site.ground, part);
       const lean = leaning?.get(crop);
@@ -205,7 +208,7 @@ export function createArranger(
       });
     }
     for (const { part, chance, terms } of settled) {
-      const there = present.filter((other) => isTogether(other, chance));
+      const there = present.filter((other) => isTogether(whileThere(other), chance));
       terms.push({ points: -WEIGHTS.loose * looseSides(part, there) });
     }
     return { settled, points: settled.reduce((sum, { terms }) => sum + sumOf(terms), 0) };

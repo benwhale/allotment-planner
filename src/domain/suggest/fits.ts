@@ -154,15 +154,18 @@ function kinOf(crop: Crop): string {
   return isLoose && crop.family !== 'other' ? crop.family : group;
 }
 
+const SOWN = 'green-manure-sown';
+
 /** Manure or compost feeds a bed for about this long. */
 const FED_DAYS = 365;
 
-function soilTerms(crop: Crop, { bed, ledger, standing }: Site, from: ISODate): Term[] {
+function soilTerms(crop: Crop, { bed, ledger }: Site, from: ISODate): Term[] {
   // One that was added as a planting has its own ground, and nothing goes in there before it is out.
-  const isOnItsOwn = standing.some((one) => one.crop.category === 'green-manure');
+  // The lines of the ledger that come from plantings have the kind in their id.
+  const isLogged = ledger.some(({ kind, id }) => kind === SOWN && !id.endsWith(`:${SOWN}`));
   const terms = conditionRules(bed, ledger, crop, from).flatMap(
     ({ rule, level, title, reasons }): Term[] => {
-      if (rule === 'green-manure-growing' && isOnItsOwn) return [];
+      if (rule === 'green-manure-growing' && !isLogged) return [];
       if (level !== 'tip')
         return [{ points: -WEIGHTS.soilCaution, con: { level, title, reasons } }];
       return rule === 'feed-first' ? [{ points: -WEIGHTS.unfed }] : [];
