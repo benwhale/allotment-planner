@@ -24,6 +24,7 @@ import {
   isSprawling,
   isThereWith,
   isWarning,
+  MAKES_WAY_DAYS,
   type Member,
   type Stay,
   wayToShare,
@@ -142,9 +143,15 @@ export interface Joining {
 /** What each of the others names as the one that it grows among. */
 export const hostIdOf = ([{ row }]: Among): Planting['id'] => row.hostId ?? row.id;
 
-/** Whether something is in the ground together with the main crop, for some of the time at least. */
+/**
+ * Whether something is in the ground together with the main crop. What goes in shortly before that
+ * comes out does not go in among it, but takes its place.
+ */
 export const isThereAmong = (stay: Stay, [{ ground }]: Among): boolean =>
-  !ground || isThereWith(stay, ground);
+  !ground || (isThereWith(stay, ground) && !isLeaving(ground, stay.from));
+
+const isLeaving = ({ until }: Stay, day: ISODate | null): boolean =>
+  until !== null && day !== null && addDays(day, MAKES_WAY_DAYS) >= until;
 
 type Dates = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'plantCount'>;
 
@@ -196,15 +203,15 @@ function openFrom(among: Among, joining: Joining): ISODate {
 
 /**
  * When it can go in, in one way of growing it: with the main crop, or once the others can take it.
- * Null when that is not before the main crop has gone.
+ * Null when the main crop has gone by then, or is about to.
  */
 function chanceFor(among: Among, joining: Joining, method: CropMethod): GapPlan | null {
   const { growing, frost, today } = joining;
   const gap = { from: openFrom(among, joining), to: null };
   const chance = planForGap({ ...growing, method }, frost, gap, today);
   const goesIn = (chance?.plan.plantOut ?? chance?.plan.sowDirect)?.from;
-  const until = among[0].ground?.until;
-  return goesIn && (!until || goesIn < until) ? chance : null;
+  const [{ ground }] = among;
+  return goesIn && !(ground && isLeaving(ground, goesIn)) ? chance : null;
 }
 
 /** Ground that has to wait for longer than this is not what a way of growing is for. */

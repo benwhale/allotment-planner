@@ -126,6 +126,17 @@ describe('what could grow among a crop', () => {
     expect(other.map(({ crop }) => crop.id)).toEqual(inOrder.map(({ crop }) => crop.id));
   });
 
+  it('is on offer again once it has failed there', () => {
+    const corn = saved(propose('sweetcorn'));
+    const lettuces = saved(propose('lettuce-loose-leaf'), { hostId: corn.row.id });
+    const isOffered = (among: Among) =>
+      optionsFor(among).some((option) => option.crop === lettuces.crop);
+    expect(isOffered([corn])).toBe(true);
+    expect(isOffered([corn, lettuces])).toBe(false);
+    const failed = on(today, { ...lettuces, row: { ...lettuces.row, failed: true } });
+    expect(isOffered([corn, failed])).toBe(true);
+  });
+
   it('is of the variety that the grow list names, with its own dates', () => {
     const [corn] = sisters();
     const item = { id: 'item', cropId: 'winter-squash', varietyId: 'uchiki-kuri' } as GrowItem;
@@ -161,6 +172,20 @@ describe('what is too late for the main crop', () => {
         open.map(() => '2027'),
       );
     }
+  });
+
+  it('is also what could only go in for its last days', () => {
+    // Lettuces from pots would be in the way of the cabbages for most of the summer.
+    const place = placeOn('2027-05-05');
+    const { crop: cabbage } = propose('red-cabbage');
+    const proposal = proposalFor({ crop: cabbage, variety: undefined }, {}, place);
+    const host = asPlanting(proposal, place, { id: 'main', plotId: 'plot', bedId: aBed.id });
+    const options = guestOptions([host as Grown], [], place, { cropOf: builtInCatalogue.crop });
+    expect(options.map((option) => option.proposal.sowings[0]?.from.slice(5, 7))).toEqual([
+      '06',
+      '06',
+      '06',
+    ]);
   });
 
   it('cannot be picked, also when it was ticked while there was time', () => {
@@ -414,7 +439,12 @@ describe('what grows among a plan that is moved', () => {
     expect(yearsOf(moved(inMay, { start: april }))).toEqual(next);
     // By June it is too late for the sweetcorn, and not yet for the beans.
     const inJune = sisters().map((g) => on('2027-06-20', g));
-    expect(yearsOf(moved(inJune, {}, bed5)).sort()).toEqual(next);
+    const along = moved(inJune, {}, bed5);
+    expect(yearsOf(along).sort()).toEqual(next);
+    // There are as many as there is room for among sweetcorn, although that is not coming this year.
+    const numbers = new Map(along.map(({ id, plantCount }) => [id, plantCount]));
+    expect(numbers.get('climbing-french-bean')).toBe(45);
+    expect(numbers.get('winter-squash')).toBe(6);
   });
 
   it('keeps its dates when there are none at which the two would meet', () => {

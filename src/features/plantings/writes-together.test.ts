@@ -152,14 +152,15 @@ describe('a plan with others among it', () => {
 
   it('is planned again with them when it was missed', async () => {
     const item = await list('winter-squash');
-    const { corn } = await plan(sisters, [item]);
+    const beans = await list('climbing-french-bean');
+    const { corn } = await plan(sisters, [item, beans]);
     const late = growing('2027-08-01', { catalogue: builtInCatalogue });
     const missed = (await live()).map((g) => grownFrom(g.row, late) as Grown);
     const [main] = missed as [Grown];
     expect(main.row.id).toBe(corn.row.id);
     // The squash has been put on the list of the next season since.
     const wanted = await list('winter-squash', { seasonYear: 2028 });
-    const known = { items: [item, wanted], plantings: missed };
+    const known = { items: [item, beans, wanted], plantings: missed };
     const historyId = await planAgain(nextTime(main, bed, missed), main, known, 'Again');
     const again = (await live()).map((g) => grownFrom(g.row, late) as Grown);
     expect(again.map((g) => [g.expectation.lapsed, g.row.seasonYear])).toEqual([
@@ -169,7 +170,13 @@ describe('a plan with others among it', () => {
     ]);
     expect(again.slice(1).every((g) => hostOf(g, again) === again[0])).toBe(true);
     expect(byCrop(again).get('winter-squash')?.row.growItemId).toBe(wanted.id);
+    // The beans are not on that list yet, so those that were wanted this year are.
+    expect(byCrop(again).get('climbing-french-bean')?.row.growItemId).toBe(beans.id);
+    const seasonOf = async (id: string) => (await db.growItems.get(id))?.seasonYear;
+    expect(await seasonOf(beans.id)).toBe(2028);
+    expect(await seasonOf(item.id)).toBe(2027);
     await repo.undo({ historyId: historyId as number });
+    expect(await seasonOf(beans.id)).toBe(2027);
     expect((await live()).map((g) => g.row.plan)).toEqual(missed.map((g) => g.row.plan));
   });
 

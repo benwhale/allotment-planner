@@ -16,6 +16,7 @@ import {
   capital,
   cropsWords,
   guestWords,
+  stayWords,
   tooLateWords,
   whyWords,
 } from '../model/words';
@@ -57,19 +58,24 @@ export function AmongSwitch({
  * its ground itself.
  */
 export function AmongPart({
-  sharing: { among, partners, picked, setPicked, options, followers },
+  sharing: { among, partners, picked, setPicked, options, followers, staying },
   proposal: { crop },
   ...site
 }: Site & { sharing: Sharing; proposal: Proposal }) {
-  if (followers.length > 0) {
+  if (followers.length > 0 || staying.length > 0) {
     return (
       <FormPart title="On the same ground">
-        <p>What is planned among the {cropNoun(crop)} goes along.</p>
-        <List label="What goes along">
-          {followers.map((follower) => (
-            <FollowerRow key={follower.grown.row.id} follower={follower} site={site} />
-          ))}
-        </List>
+        {followers.length > 0 && (
+          <>
+            <p>What is planned among the {cropNoun(crop)} goes along.</p>
+            <List label="What goes along">
+              {followers.map((follower) => (
+                <FollowerRow key={follower.grown.row.id} follower={follower} site={site} />
+              ))}
+            </List>
+          </>
+        )}
+        {staying.length > 0 && <p>{stayWords(staying.map((g) => g.crop))}</p>}
       </FormPart>
     );
   }

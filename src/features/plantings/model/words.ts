@@ -399,9 +399,13 @@ export const guestsDoneWords = (
 export const groundOfItsOwnWords = (host: Grown): string =>
   `They were to grow ${amongWords([host])}. Here they have ground of their own.`;
 
-/** For a crop that is wanted among another one at a time when that is not there. */
+/** For a crop that is wanted among another one at a time when that is not there, or hardly. */
 export const notThereWords = ([host]: Among): string =>
-  `They would not be there at the same time as the ${cropNoun(host.crop)}, so they have ground of their own.`;
+  `They would not be there together with the ${cropNoun(host.crop)} for long enough, so they have ground of their own.`;
+
+/** For what is in pots already when the crop that it is to grow among is put off. */
+export const stayWords = (crops: readonly Crop[]): string =>
+  `The ${cropsWords(crops, crops.length)} in pots cannot wait that long, so they stay where they are.`;
 
 /** 'It is too late to start winter squashes and pumpkins there.' */
 export const tooLateWords = (crops: readonly Crop[]): string =>

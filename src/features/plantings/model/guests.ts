@@ -1,6 +1,6 @@
 /** What grows among a main crop: what could, and what goes along when that is planned anew. */
 import { isTooLate } from '@/domain/grow-list';
-import { methodOf, seasonYearOf } from '@/domain/schedule';
+import { firstStage, methodOf, seasonYearOf } from '@/domain/schedule';
 import { goWellTogether, guestsFor, isThereWith, isWarning, type Partner } from '@/domain/sharing';
 import { type Fit, growTogether } from '@/domain/spacing';
 import type { Bed, Crop, CropMethod, GrowItem, Planting } from '@/domain/types';
@@ -101,7 +101,8 @@ export function guestOptions(
   };
   const partners = guestsFor(among[0].crop.id).flatMap((partner) => {
     const crop = cropOf(partner.cropId);
-    return crop && !among.some((g) => g.crop.id === crop.id) ? [{ partner, crop }] : [];
+    const isThere = among.some((g) => g.crop.id === partner.cropId && phaseOf(g) !== 'past');
+    return crop && !isThere ? [{ partner, crop }] : [];
   });
   const dayOf = (crop: Crop) => {
     const { guest } = optionFor(crop, among).proposal;
@@ -320,7 +321,7 @@ function goingAlong(
   const { crop, variety, row } = guest;
   const { id, createdAt, methodId, layout, plan, pinned = [], actual } = row;
   const { frost, today } = among[0].ctx;
-  const { count, capacity } = fitOf(guest, from, all);
+  const { count, capacity } = fitOf(asMeant(guest), from, all.map(asMeant));
   const isAll = isPlan(guest) && count >= capacity;
   const joining = { id, createdAt, growing: { crop, variety }, layout, frost, today };
   const put = (way: CropMethod, dates: Pick<Planting, 'plan' | 'pinned'>) =>
@@ -340,6 +341,12 @@ function goingAlong(
   const way = isPossibleAmong(among, joining, method) ? method : methodAmong(among, joining);
   const anew = put(way, whenAmong(among, joining, way));
   return isWith(anew, among) ? anew : kept;
+}
+
+/** A plan that was missed, on the day that it was due, so that it counts for the room it was to have. */
+function asMeant(g: Grown): Grown {
+  const due = g.row.plan[firstStage(methodOf(g.crop, g.row.methodId))]?.from;
+  return isPlan(g) && !g.ground && due ? grownIn(g.row, { ...g.ctx, today: due }) : g;
 }
 
 const isTooSoon = (guest: Grown, among: readonly Grown[]): boolean =>

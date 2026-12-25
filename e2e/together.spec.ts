@@ -217,7 +217,9 @@ test('what is too late for this year is not on offer among a crop', async ({ pag
   await sheet(page)
     .getByRole('button', { name: /^Broad bean/ })
     .click();
-  await expect(sheet(page).getByText(/at the same time as the sweetcorn, so they/)).toBeVisible();
+  await expect(
+    sheet(page).getByText(/together with the sweetcorn for long enough, so they/),
+  ).toBeVisible();
   await expect(sheet(page).getByRole('switch', { name: 'Among the sweetcorn' })).toHaveCount(0);
 });
 

@@ -115,21 +115,30 @@ export async function replan(
         needsConfirm: undefined,
       });
     }
-    for (const follower of followers) await takeAlong(tx, follower);
+    for (const { grown, fields } of followers) await redate(tx, grown, () => fields);
     await removeAll(tx, plantings.slice(sowings.length));
     await noteWish(tx, growItemId, chosen);
   };
   return (await repo.transaction(label, work, steps)).historyId;
 }
 
-/** Nobody has asked for anything new here, so all that can change on the list is the season. */
-async function takeAlong(tx: Tx, { grown, fields }: Follower): Promise<void> {
-  const row = await tx.get('plantings', grown.row.id);
+/**
+ * Gives a plan other dates. Nobody has asked for anything new here, so all that can change on the
+ * grow list is the season.
+ */
+async function redate(
+  tx: Tx,
+  { row: { id }, crop }: Grown,
+  fieldsOf: (row: Planting) => RecordPatch<'plantings'>,
+): Promise<void> {
+  const row = await tx.get('plantings', id);
   if (!row) return;
-  await tx.update('plantings', row.id, fields);
-  const item = row.growItemId ? await tx.get('growItems', row.growItemId) : undefined;
+  const fields = fieldsOf(row);
+  await tx.update('plantings', id, fields);
+  const planned = { ...row, ...fields };
+  const item = planned.growItemId ? await tx.get('growItems', planned.growItemId) : undefined;
   if (!item) return;
-  const { seasonYear, ...rest } = seasonChange(item, grown.crop, { ...row, ...fields });
+  const { seasonYear, ...rest } = seasonChange(item, crop, planned);
   if (seasonYear) await tx.update('growItems', item.id, { seasonYear, ...rest });
 }
 
@@ -226,21 +235,24 @@ export const resetStage = (grown: Grown, stage: MovableStage, label: string): Sa
  * Plans a crop that was never started again, for the next time that it can be, and what is to grow
  * among it. What is on the grow list of that season already is for that.
  */
-export function planAgain(
+export async function planAgain(
   { dates, followers }: NextTime,
   grown: Grown,
   { items, plantings }: { items: readonly GrowItem[]; plantings: readonly Grown[] },
   label: string,
 ): Saved {
-  const own = dated(grown.crop, dates);
-  const others = new Map(followers.map(({ grown: { row }, fields }) => [row.id, fields]));
   const rows = plantings.map((other) => other.row);
-  const all = [grown, ...followers.map((follower) => follower.grown)];
-  return change(label, all, (row, { crop, ctx }) => {
-    const patch = others.get(row.id) ?? own;
-    const item = listedFor(crop, { ...row, ...patch }, items, rows, ctx.today);
-    return { ...patch, ...(item && { growItemId: item.id }) };
+  const all = [{ grown, fields: dated(grown.crop, dates) }, ...followers];
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const { grown: planned, fields } of all) {
+      const { crop, ctx } = planned;
+      await redate(tx, planned, (row) => {
+        const item = listedFor(crop, { ...row, ...fields }, items, rows, ctx.today);
+        return { ...fields, ...(item && { growItemId: item.id }) };
+      });
+    }
   });
+  return historyId;
 }
 
 /** New dates can carry a crop into another harvest year. One that stays keeps its own. */

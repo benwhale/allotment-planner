@@ -3,7 +3,7 @@ import { builtInCatalogue } from '@/data/crops';
 import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import { isWarning } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
-import type { Records } from './advice';
+import { adviceFor, type Records, recordsWithout } from './advice';
 import { type Grown, placeIn } from './grown';
 import { following } from './guests';
 import { companyFor } from './mix';
@@ -226,6 +226,26 @@ describe('the advice on a plan', () => {
       ['winter-squash', ['Without the sweetcorn']],
       ['climbing-french-bean', ['Without the sweetcorn']],
     ]);
+  });
+
+  it('does not hold the plan against itself when it goes to another year', () => {
+    const inMay = '2027-05-25';
+    const all = threeSisters(today).map(({ crop, row }) => onMixGround(inMay, crop.id, row));
+    const [corn] = all as [Grown];
+    const place = placeIn(bed, [], growing(inMay));
+    const april = { start: { from: '2028-04-01', to: '2028-04-30' } };
+    const proposal = proposalFor(corn, april, place);
+    const to = { ...bed, plotId: 'plot' };
+    const saidWith = (records: Records) =>
+      [
+        ...adviceFor(proposal, bed, place, records),
+        ...following([corn], proposal, to, bed, all, place).flatMap((follower) =>
+          adviceAlong(follower, { bed, place, records }),
+        ),
+      ].map(({ id }) => id);
+    const known = { ...records(all), crops: builtInCatalogue.crop };
+    expect(saidWith(known)).toContain('rotation');
+    expect(saidWith(recordsWithout(known, all))).not.toContain('rotation');
   });
 
   it('tells of another crop that has the same ground', () => {

@@ -10,6 +10,7 @@ import {
   type Companion,
   companionsOf,
   type Follower,
+  followersOf,
   following,
   type GuestOption,
   guestOptions,
@@ -49,7 +50,9 @@ export interface Sharing {
   guests: readonly GuestOption[];
   /** The plans that go along with a plan. */
   followers: readonly Follower[];
-  /** Either of those, to be drawn. */
+  /** What waits in pots to go in among it, but cannot wait for as long as that would take now. */
+  staying: readonly Grown[];
+  /** What is picked or goes along, to be drawn. */
   companions: readonly Companion[];
   /** What becomes of one that was to grow among something, when it cannot. */
   words: string | undefined;
@@ -81,8 +84,12 @@ export function useSharing({
     () => following(plan?.plantings ?? [], proposal, bed, plan?.bed ?? undefined, all, place),
     [plan, proposal, bed, all, place],
   );
+  const staying = useMemo(() => {
+    const along = new Set(followers.map(({ grown }) => grown.row.id));
+    return followersOf(plan?.plantings ?? [], all).filter(({ row }) => !along.has(row.id));
+  }, [plan, all, followers]);
   // What others are to grow among cannot go in among something itself.
-  const isHost = followers.length > 0;
+  const isHost = followers.length > 0 || staying.length > 0;
   const host = useMemo(
     () => (isHost ? undefined : hostIn(proposal, others, bed, place)),
     [isHost, proposal, others, bed, place],
@@ -124,6 +131,7 @@ export function useSharing({
     options,
     guests,
     followers,
+    staying,
     companions,
     words: wish.among
       ? undefined

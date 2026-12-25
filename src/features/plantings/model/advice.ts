@@ -38,6 +38,12 @@ export interface Records {
   around: Surroundings;
 }
 
+/** Without some plantings: a plan that is changed or moved is not what grew there before it. */
+export function recordsWithout(records: Records, gone: readonly Pick<Grown, 'row'>[]): Records {
+  const ids = new Set(gone.map(({ row }) => row.id));
+  return { ...records, plantings: records.plantings.filter(({ id }) => !ids.has(id)) };
+}
+
 export const historyOf = (bedId: string, records: Records, through: number) => ({
   history: bedHistory(bedId, records, through),
   diseases: soilDiseases(bedId, records),
@@ -183,7 +189,7 @@ export const aloneAdvice = (host: Pick<Grown, 'crop'>): Advice => ({
   id: 'alone',
   level: 'caution',
   title: `Without the ${cropNoun(host.crop)}`,
-  detail: 'They would not be there at the same time.',
+  detail: 'They would not be there together for long enough.',
 });
 
 function timingAdvice(
