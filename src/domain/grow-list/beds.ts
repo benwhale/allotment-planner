@@ -43,6 +43,7 @@ import {
   spaceIn,
 } from './slot';
 import { daysApart, type Repeat, standIn, usualRepeat } from './stand';
+import type { Now } from './words';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -163,12 +164,19 @@ export interface BedChoice {
 }
 
 /** The same records as the rotation rules read them. */
-export const rotationContext = (records: Omit<Records, 'beds' | 'harvests' | 'variety'>) => ({
-  plantings: records.plantings,
-  amendments: records.amendments,
-  problemLogs: records.problemLogs,
-  crops: records.crop,
+const rotationContext = (
+  { beds, plantings, harvests, amendments, problemLogs, crop }: Records,
+  { frost, today }: Now,
+) => ({
+  beds,
+  plantings,
+  harvests,
+  amendments,
+  problemLogs,
+  crops: crop,
   problems: problemById,
+  frost,
+  today,
 });
 
 /** Every bed, the best for this crop at this time first. */
@@ -182,7 +190,7 @@ export function bedsFor(
   // What shares its ground is not in its way, and what is to grow among it goes along.
   const isOwn = (row: Planting) => own.some((p) => p.id === row.id || growTogether(p, row));
   const others = { ...all, plantings: all.plantings.filter((row) => !isOwn(row)) };
-  const amendments = fullLedger({ ...rotationContext(others), beds: others.beds });
+  const amendments = fullLedger(rotationContext(others, { frost, today }));
   const records = { ...others, amendments };
   const judgements = records.beds
     .map((bed) => bedFor({ bed, wanted, records, frost, today }))
@@ -248,7 +256,7 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Ju
 
   const { from, until: to, dated } = slot;
   const year = seasonYearOf(dated.plan) ?? yearOf(from);
-  const context = rotationContext(records);
+  const context = rotationContext(records, { frost: openFrost, today });
   const history = bedHistory(bed.id, context, year);
   const check = rotationCheck(
     { crop, year, from, to, ...(variety && { variety }) },

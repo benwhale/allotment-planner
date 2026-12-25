@@ -1,5 +1,7 @@
 /** Made-up crops, beds and plantings for domain tests. Real crop data lives in src/data/crops. */
 import starterFile from '../../docs/starter-plot.json';
+import { frostDates } from '../domain/frost';
+import type { RotationContext } from '../domain/rotation';
 import type { Amendment, Bed, Crop, Planting, ProblemLog } from '../domain/types';
 
 let count = 0;
@@ -230,3 +232,17 @@ export const starterBeds = (): Bed[] =>
       use: 'use' in bed ? (bed.use as Bed['use']) : 'annual',
     }),
   );
+
+/** What the rotation rules go by, on a day before any of the plans in the tests can be missed. */
+export const testRotation = (
+  plantings: readonly Planting[],
+  over: Partial<RotationContext> = {},
+): RotationContext => ({
+  plantings,
+  crops: testCrops,
+  today: '2015-01-01',
+  frost: frostDates(null, undefined, 2015),
+  beds: [],
+  harvests: [],
+  ...over,
+});

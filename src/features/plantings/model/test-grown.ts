@@ -3,6 +3,7 @@ import { builtInCatalogue } from '@/data/crops';
 import { editWindow } from '@/domain/schedule';
 import { allCrops, aPlanting, frost, leek } from '@/domain/schedule/test-crops';
 import type { Bed, Crop, ISODate, Planting, Rect } from '@/domain/types';
+import type { Records } from './advice';
 import { type Growing, type Grown, grownFrom } from './grown';
 
 export const aBed: Pick<Bed, 'id' | 'shape' | 'cover' | 'use'> = {
@@ -34,6 +35,20 @@ export const growing = (today: string, over: Partial<Growing> = {}): Growing => 
   today,
   ...over,
 });
+
+/** What is on record about the plot: nothing, unless told otherwise. */
+export function recordsOn(today: string, over: Partial<Records> = {}): Records {
+  const { catalogue, ...known } = growing(today);
+  return {
+    ...known,
+    crops: catalogue.crop,
+    plantings: [],
+    amendments: [],
+    problemLogs: [],
+    around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
+    ...over,
+  };
+}
 
 export const aGrown = (
   today: string,

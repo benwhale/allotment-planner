@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bedHistory, checkPlanting, isOnlyAYear, type RotationContext } from '@/domain/rotation';
+import { bedHistory, checkPlanting, isOnlyAYear } from '@/domain/rotation';
 import type { Planting } from '@/domain/types';
-import { mustCrop, testBed, testCrops, testPlanting } from '@/test/growing';
+import { mustCrop, testBed, testPlanting, testRotation } from '@/test/growing';
 import { rotationOf } from './data';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
 import { nounList } from './words';
 import { groupsToWait, yearRows } from './years';
 
 const bed = testBed('Bed 3');
-const context = (...plantings: Planting[]): RotationContext => ({ plantings, crops: testCrops });
+const context = (...plantings: Planting[]) => testRotation(plantings);
 const inYear = (cropId: string, year: number) =>
   testPlanting(bed.id, cropId, year, {
     actual: { sowDirect: `${year}-04-10`, clear: `${year}-09-10` },
@@ -78,7 +78,7 @@ describe('what to leave out for now', () => {
       plan: { plantOut: { from: '2026-04-10', to: '2026-04-30' } },
     });
     const on = (today: string, been: Planting[], toCome: Planting[]) =>
-      rotationOf(bed.id, { been, toCome }, { crops: testCrops }, today);
+      rotationOf(bed.id, { been, toCome }, testRotation([], { today }));
 
     // Due today, and not in yet.
     const due = on('2026-04-15', [early], [main]);
@@ -101,7 +101,7 @@ describe('what to leave out for now', () => {
     const sown = sowing('2026-05-05', { actual: { sowDirect: '2026-05-05' } });
     const next = sowing('2026-06-01');
     const on = (been: Planting[], toCome: Planting[]) =>
-      rotationOf(bed.id, { been, toCome }, { crops: testCrops }, '2026-05-06').waiting;
+      rotationOf(bed.id, { been, toCome }, testRotation([], { today: '2026-05-06' })).waiting;
     const carrots = [{ group: 'umbellifer', backIn: 2029 }];
     expect(on([sown], [next])).toEqual([]);
     expect(on([sown], [])).toEqual(carrots);
@@ -124,8 +124,7 @@ describe('what to leave out for now', () => {
     const { waiting, tooSoon } = rotationOf(
       bed.id,
       { been: [], toCome: [carrots] },
-      { crops: testCrops },
-      '2026-05-05',
+      testRotation([], { today: '2026-05-05' }),
     );
     expect([waiting, tooSoon]).toEqual([[], []]);
   });
