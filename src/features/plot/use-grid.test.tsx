@@ -25,7 +25,7 @@ it('is there until it is taken off, and then it stays off on this device', () =>
   expect(localStorage).toHaveLength(0);
 });
 
-it('can be switched where storage is blocked', () => {
+it('is remembered until the app is closed where storage is blocked', () => {
   for (const use of ['getItem', 'setItem', 'removeItem'] as const) {
     vi.spyOn(Storage.prototype, use).mockImplementation(() => {
       throw new Error('blocked');
@@ -35,5 +35,11 @@ it('can be switched where storage is blocked', () => {
   expect(hasGrid()).toBe(true);
   switchGrid(false);
   expect(hasGrid()).toBe(false);
+  // As when the tab is opened again.
+  renderHook(useKeptGrid);
+  expect(hasGrid()).toBe(false);
+  switchGrid(true);
+  renderHook(useKeptGrid);
+  expect(hasGrid()).toBe(true);
   vi.restoreAllMocks();
 });

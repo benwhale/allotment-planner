@@ -140,8 +140,9 @@ describe('ViewSheet', () => {
 });
 
 describe('LayerKey', () => {
-  it('says what is on the map and takes it off again', () => {
-    const { container } = render(<LayerKey layers={layers} />);
+  it('says what is on the map and takes it off again, and hands the focus on', () => {
+    const onHide = vi.fn();
+    const { container } = render(<LayerKey layers={layers} onHide={onHide} />);
     expect(container.childElementCount).toBe(0);
     act(() => store().setLayer('Rotation'));
     expect(screen.getByText('Rotation')).toBeDefined();
@@ -149,5 +150,6 @@ describe('LayerKey', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide Rotation' }));
     expect(store().layerId).toBeNull();
     expect(container.childElementCount).toBe(0);
+    expect(onHide).toHaveBeenCalledOnce();
   });
 });

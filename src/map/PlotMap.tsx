@@ -323,7 +323,8 @@ export function PlotMap({
       e.preventDefault();
       return;
     }
-    const actions: Record<string, () => void> = {
+    const { selection } = ctx.getState();
+    const actions: Record<string, (() => void) | null> = {
       ArrowLeft: () => ctx.panBy(PAN_STEP_PX, 0),
       ArrowRight: () => ctx.panBy(-PAN_STEP_PX, 0),
       ArrowUp: () => ctx.panBy(0, PAN_STEP_PX),
@@ -332,9 +333,10 @@ export function PlotMap({
       '=': () => ctx.zoomBy(1.4),
       '-': () => ctx.zoomBy(1 / 1.4),
       '0': () => ctx.fit(),
-      Escape: () => ctx.select(null),
+      // With nothing to let go of, it is for whatever else is open.
+      Escape: selection && (() => ctx.select(null)),
     };
-    const action = e.ctrlKey || e.metaKey || e.altKey ? undefined : actions[e.key];
+    const action = e.ctrlKey || e.metaKey || e.altKey ? null : actions[e.key];
     if (!action) return;
     e.preventDefault();
     action();

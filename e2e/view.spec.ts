@@ -1,5 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { beds, mapAtRest, misfits, openView, sheet, sheetAtRest, showExamples } from './helpers';
+import {
+  beds,
+  heading,
+  mapAtRest,
+  misfits,
+  openView,
+  sheet,
+  sheetAtRest,
+  showExamples,
+  tab,
+} from './helpers';
 
 const bed = (page: Page, name: string) =>
   page
@@ -12,11 +22,15 @@ const placeOf = async (thing: Locator) => {
   if (!box) throw new Error('It is not on the screen');
   return box;
 };
-/** Where the lowest edge of any bed is. */
-const lowest = (page: Page) =>
+/** From the highest to the lowest edge of any bed. */
+const bedsReach = (page: Page) =>
   page.evaluate(() => {
     const beds = [...document.querySelectorAll('.map-target[data-target=bed]')];
-    return Math.max(...beds.map((el) => el.getBoundingClientRect().bottom));
+    const boxes = beds.map((el) => el.getBoundingClientRect());
+    return {
+      top: Math.min(...boxes.map((box) => box.top)),
+      bottom: Math.max(...boxes.map((box) => box.bottom)),
+    };
   });
 
 test.beforeEach(async ({ page }) => {
@@ -32,7 +46,8 @@ test('what is chosen in View shows at once, with the whole plot in sight above i
   const whole = await mapAtRest(page);
   expect(whole).toBeLessThan(home);
   const above = async () => {
-    expect(await lowest(page)).toBeLessThanOrEqual((await placeOf(viewButton(page))).y);
+    const { bottom } = await bedsReach(page);
+    expect(bottom).toBeLessThanOrEqual((await placeOf(viewButton(page))).y);
   };
   await above();
 
@@ -106,12 +121,42 @@ test('View makes way for a bed that is tapped, and comes in place of its sheet',
   await expect(sheet(page).getByRole('heading', { name: 'View' })).toBeVisible();
   await expect(sheet(page)).toHaveCount(1);
   await expect(bed(page, 'Bed 8')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page).toHaveURL(/#\/plot$/);
+  await expect(page).toHaveURL(/#\/plot\?sheet=view$/);
   await sheetAtRest(page);
 
   // The button that opened it closes it as well.
   await viewButton(page).click();
   await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plot$/);
+});
+
+test('Back closes View, or the bed that was tapped under it, and only then leaves the plot', async ({
+  page,
+}) => {
+  await page.goto('./#/today');
+  await tab(page, 'Plot').click();
+  await openView(page);
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+
+  await openView(page);
+  await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plot$/);
+
+  // Closing it in another way leaves nothing to go back through.
+  await openView(page);
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
+  await openView(page);
+  await sheet(page).getByRole('button', { name: 'Show as a list' }).click();
+  await expect(beds(page).first()).toBeVisible();
+  await expect(page).toHaveURL(/#\/plot$/);
+  await page.goBack();
+  await expect(heading(page, 'Today')).toBeVisible();
 });
 
 test('View leads to the list, and the list back to the map', async ({ page }) => {
@@ -133,6 +178,7 @@ test('the grid is always there while the layout is edited, and View is not', asy
   await expect(grid(page)).toBeVisible();
   await expect(sheet(page)).toBeHidden();
   await expect(viewButton(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plot$/);
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(viewButton(page)).toBeVisible();
   await expect(sheet(page)).toBeHidden();
@@ -151,23 +197,42 @@ test('a map that someone has moved stays where it is while its view is chosen', 
   expect(await placeOf(bed(page, 'Bed 5'))).toEqual(before);
 });
 
+test('on a phone on its side at least half of the plot stays in sight above View', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openView(page);
+  await mapAtRest(page);
+  const { top, bottom } = await bedsReach(page);
+  const { y } = await placeOf(sheet(page));
+  expect((y - top) / (bottom - top)).toBeGreaterThan(0.5);
+});
+
 for (const [width, height] of [
   [320, 568],
   [360, 640],
   [844, 390],
   [1180, 820],
 ] as const) {
-  test(`View fits a screen of ${width} × ${height}, with a layer on`, async ({ page }) => {
+  test(`View is no wider than a screen of ${width} × ${height}, and goes by key`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.goto('./#/dev/gallery');
     await showExamples(page);
     await page.goto('./#/plot');
-    await viewButton(page).click();
-    const example = page.getByText('Example', { exact: true });
-    await example.click();
-    await expect(page.getByRole('button', { name: 'Hide Example' })).toBeVisible();
+    await openView(page);
+    await page.getByText('Example', { exact: true }).click();
+    const cross = page.getByRole('button', { name: 'Hide Example' });
+    await expect(cross).toBeVisible();
     const { width: wide, small } = await misfits(page);
     expect(wide).toBeLessThanOrEqual(width);
     expect(small).toEqual([]);
+
+    // Escape closes it from the map as well, and the cross of a layer hands the focus on.
+    await page.getByRole('group', { name: /^Map of/ }).press('Escape');
+    await expect(page.getByRole('heading', { name: 'View', exact: true })).toBeHidden();
+    await cross.press('Enter');
+    await expect(viewButton(page)).toBeFocused();
   });
 }

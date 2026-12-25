@@ -58,7 +58,7 @@ export function ViewSheet({
           )}
           <SwitchRow
             label="Metre grid"
-            detail="A line every metre, stronger every 5"
+            detail="A line every metre, a stronger one every 5 m"
             checked={hasGrid}
             onChange={switchGrid}
           />

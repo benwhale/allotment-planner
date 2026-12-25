@@ -139,8 +139,10 @@ describe('PlotMap', () => {
     const { store, surface } = show();
     fireEvent.keyDown(screen.getByRole('button', { name: /^Bed 1/ }), { key: 'Enter' });
     expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
-    fireEvent.keyDown(surface, { key: 'Escape' });
+    expect(fireEvent.keyDown(surface, { key: 'Escape' })).toBe(false);
     expect(store.getState().selection).toBeNull();
+    // The next one is for whatever else is open.
+    expect(fireEvent.keyDown(surface, { key: 'Escape' })).toBe(true);
 
     const { camera } = store.getState();
     fireEvent.keyDown(surface, { key: '+' });

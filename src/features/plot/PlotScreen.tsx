@@ -1,5 +1,5 @@
 import { Map as MapIcon } from 'lucide-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMatch } from 'react-router';
 import { create } from 'zustand';
 import type { MapTarget, MapTool } from '@/app/extensions';
@@ -7,6 +7,7 @@ import {
   openQuickActions,
   Screen,
   useExtensions,
+  usePlotSheet,
   useSheet,
   useSheetHeight,
   useToday,
@@ -84,6 +85,7 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
   const tools = useExtensions('mapTools');
   const lastPressed = useRef<string>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
   const coveredPx = useCoveredBySheet(frame);
   const viewSheet = useViewSheet();
   useSelectionInAddress();
@@ -101,7 +103,10 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
       fill
     >
       <div className="absolute inset-0 flex flex-col">
-        <LayerKey layers={layers} />
+        <LayerKey
+          layers={layers}
+          onHide={() => viewButton.current?.focus({ preventScroll: true })}
+        />
         <div ref={frame} className="relative min-h-0 flex-1">
           <PlotMap
             className="h-full"
@@ -117,6 +122,7 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
               northBearingDeg={plot.northBearingDeg}
               unit={unit}
               coveredPx={coveredPx}
+              viewButton={viewButton}
               isViewOpen={viewSheet.isOpen}
               onPressView={viewSheet.toggle}
             />
@@ -127,7 +133,10 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
         open={viewSheet.isOpen}
         onClose={viewSheet.close}
         layers={layers}
-        onShowList={onShowList}
+        onShowList={() => {
+          viewSheet.close();
+          onShowList();
+        }}
       />
     </Screen>
   );
@@ -205,21 +214,15 @@ function useSelectionInAddress(): void {
  * in a mode, which shows the plot its own way.
  */
 function useViewSheet() {
-  const [isWanted, setWanted] = useState(false);
+  const { isOpen: isInAddress, open, close } = usePlotSheet('view');
   const hasSelection = useMapStore((s) => s.selection !== null);
   const isInMode = useMapStore((s) => s.mode === 'edit' || s.toolId !== null);
-  const isOpen = isWanted && !hasSelection && !isInMode;
-  if (isWanted && !isOpen) setWanted(false); // or it would be back when that ends
-  return {
-    isOpen,
-    close: () => setWanted(false),
-    toggle: isInMode
-      ? undefined
-      : () => {
-          useMapStore.getState().select(null);
-          setWanted(!isOpen);
-        },
-  };
+  const leave = useEffectEvent(close);
+  useEffect(() => {
+    if (isInMode) leave(); // or it would be back when the mode ends
+  }, [isInMode]);
+  const isOpen = isInAddress && !hasSelection && !isInMode;
+  return { isOpen, close, toggle: isInMode ? undefined : isOpen ? close : open };
 }
 
 /** How much of the map the sheet covers, in pixels. */

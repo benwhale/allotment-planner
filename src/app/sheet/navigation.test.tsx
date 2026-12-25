@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { HashRouter, useLocation, useNavigate } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapTarget } from '../extensions';
 import { sheetPath, useSheetNavigation } from './navigation';
 
@@ -198,4 +198,43 @@ it('does not wait for ever when there is nothing to go back to', async () => {
 it('gives everything on the map an address', () => {
   expect(sheetPath({ kind: 'bed', id: 'a/b' })).toBe('/plot/bed/a%2Fb');
   expect(sheetPath({ kind: 'tree', id: '1' }, 'water')).toBe('/plot/tree/1?do=water');
+});
+
+describe('a sheet about the plot as a whole', () => {
+  it('is closed by Back, and leaves nothing to go back through when it is closed otherwise', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().open('view'));
+    expect(now()).toEqual(['/plot?sheet=view', 2]);
+    await go(() => window.history.back());
+    expect(now()).toEqual(['/plot', 1]);
+    await go(() => screen().open('view'));
+    await go(
+      () => screen().closeIfAt('view'),
+      () => screen().closeIfAt('view'),
+    );
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('takes the place of what is open, and what is tapped takes its place', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().open('view'));
+    await go(() => screen().open(one));
+    expect(now()).toEqual(['/plot/bed/1', 2]);
+    await go(() => screen().openAction(screen().key, one, 'plant'));
+    await go(() => screen().open('view'));
+    expect(now()).toEqual(['/plot?sheet=view', 2]);
+    await go(() => screen().open(two, 'water'));
+    expect(now()).toEqual(['/plot/bed/2?do=water', 2]);
+    // What was meant for the one leaves the other alone.
+    await go(() => screen().closeIfAt('view'));
+    expect(now()).toEqual(['/plot/bed/2?do=water', 2]);
+    await go(() => screen().close());
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('can be closed when its address was typed', async () => {
+    const { screen, go, now } = await start('/plot?sheet=view');
+    await go(() => screen().closeIfAt('view'));
+    expect(now()).toEqual(['/plot', 0]);
+  });
 });

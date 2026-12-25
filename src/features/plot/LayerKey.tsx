@@ -4,7 +4,14 @@ import { shownLayerId, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 
 /** Says what the layer is that is on, and what its marks mean. The cross takes it off the map. */
-export function LayerKey({ layers }: { layers: readonly MapLayer[] }) {
+export function LayerKey({
+  layers,
+  onHide,
+}: {
+  layers: readonly MapLayer[];
+  /** All of this has gone then, and the focus has to go somewhere. */
+  onHide?: () => void;
+}) {
   const layerId = useMapStore(shownLayerId);
   const layer = layers.find(({ id, kind }) => kind !== 'always' && id === layerId);
   if (!layer) return null;
@@ -18,7 +25,10 @@ export function LayerKey({ layers }: { layers: readonly MapLayer[] }) {
       <IconButton
         icon={X}
         label={`Hide ${label}`}
-        onClick={() => useMapStore.getState().setLayer(null)}
+        onClick={() => {
+          useMapStore.getState().setLayer(null);
+          onHide?.();
+        }}
       />
     </div>
   );

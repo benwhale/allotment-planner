@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openSection, sheet } from './helpers';
+import { openSection, sheet, showList } from './helpers';
 import { setPlace, summerWeather } from './weather';
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
@@ -7,8 +7,12 @@ test.use({ serviceWorkers: 'block' }); // for the made-up weather
 /** A wet spring, then ten days without a drop: every bed with something in it is thirsty. */
 const spring = { [-52]: 12, [-45]: 15, [-38]: 9, [-31]: 16, [-24]: 11, [-17]: 14, [-11]: 6 };
 
-async function dryPlot(page: Page, lately: Record<number, number> = {}) {
-  await summerWeather(page, { rain: { ...spring, ...lately } });
+async function dryPlot(
+  page: Page,
+  lately: Record<number, number> = {},
+  chance: Record<number, number> = {},
+) {
+  await summerWeather(page, { rain: { ...spring, ...lately }, chance });
   await setPlace(page);
   await page.goto('./#/plot');
   await page.reload(); // without the message that the place was saved
@@ -71,6 +75,35 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await needsNoWater(onMap(page, 'Bed 8'));
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/water today/);
+});
+
+test('the list says how wet every bed is, and asks for water where the map does', async ({
+  page,
+}) => {
+  await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
+  await expect(onMap(page, 'Bed 1')).toBeVisible();
+  const map = await page.locator('.map-target[data-target=bed]').evaluateAll((beds) =>
+    beds.map((bed) => {
+      const [name = '', ...words] = bed.getAttribute('aria-label')?.split(', ') ?? [];
+      return [name, words.find((word) => word.startsWith('water')) ?? null] as const;
+    }),
+  );
+  await showList(page);
+  const said = new Map<string, string>();
+  for (const [name, asks] of map) {
+    const row = page
+      .getByRole('list', { name: 'Beds' })
+      .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+    const [state = 'nothing'] =
+      (await row.innerText()).match(/Water (soon|today)|Wet|Fine|Dry/) ?? [];
+    expect(state.startsWith('Water') ? state.toLowerCase() : null, name).toBe(asks);
+    said.set(name, state);
+  }
+  // Rain that may come tomorrow is worth waiting for, except for what is young.
+  const waiting = page.getByRole('button', { name: /can wait for rain/ });
+  await expect(waiting).not.toHaveCount(0);
+  await expect(waiting.getByText('Dry', { exact: true })).toHaveCount(await waiting.count());
+  expect([...said.values()]).not.toContain('nothing');
 });
 
 test('what is logged moves the bed at once with no signal', async ({ page, context }) => {

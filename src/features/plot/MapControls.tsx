@@ -1,5 +1,5 @@
 import { Layers, Maximize, Minus, Plus } from 'lucide-react';
-import { useLayoutEffect } from 'react';
+import { type RefObject, useLayoutEffect } from 'react';
 import { homeFrame, NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
@@ -35,12 +35,14 @@ export function MapControls({
   northBearingDeg,
   unit,
   coveredPx,
+  viewButton,
   isViewOpen = false,
   onPressView,
 }: {
   northBearingDeg: number;
   unit: LengthUnit;
   coveredPx: number;
+  viewButton?: RefObject<HTMLButtonElement | null>;
   isViewOpen?: boolean;
   /** Without it there is no such button, as in a mode, which has its own way of showing the plot. */
   onPressView?: () => void;
@@ -120,6 +122,7 @@ export function MapControls({
         </div>
         {onPressView && (
           <IconButton
+            ref={viewButton}
             raised
             icon={Layers}
             label="View options"
