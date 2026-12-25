@@ -3,7 +3,7 @@ import { db, repo } from '@/db';
 import { type Draft, drafting } from '@/domain/suggest';
 import type { Bed, GrowItem } from '@/domain/types';
 import { aBed, aPlot } from '@/test/db';
-import { crop, inputFor, list, placements, plot, SEASON } from '@/test/drafting';
+import { crop, grew, inputFor, list, placements, plot, SEASON } from '@/test/drafting';
 import { tweaksOf } from './tweaks';
 
 let beds: Bed[];
@@ -175,24 +175,48 @@ it('turns the draft into plans once, linked to the list, which one undo takes ba
 });
 
 const ofCrop = async (cropId: string) => (await items()).filter((item) => item.cropId === cropId);
+const onions = (bedId: string) => {
+  const { id: _, createdAt, updatedAt, deletedAt, rev, ...row } = grew('onion', bedId);
+  return row;
+};
 const plotId = () => beds[0]?.plotId ?? '';
 
-it('never moves what is kept in a bed when more of it is asked for', async () => {
-  await begin('leek', 'carrot', 'garlic', 'beetroot');
+it('changes the size of what is kept in a bed there, though another bed would suit it better', async () => {
+  await begin('leek');
+  const { draft, tweaks } = await open();
+  await tweaks.lock(the(draft, 'leek'), true);
+  const bedId = (await placeOf('leek'))?.bedId ?? '';
+  // Its family has just been there.
+  await repo.add('plantings', { ...onions(bedId), plotId: plotId() });
+  for (const change of ['ask', 'resize'] as const) {
+    for (const [amount, to] of [
+      ['little', 3],
+      ['lots', 12],
+    ] as const) {
+      const page = await open();
+      const leek = the(page.draft, 'leek');
+      await (change === 'ask'
+        ? page.tweaks.ask(leek, { amount })
+        : page.tweaks.resize(leek, amount));
+      const place = await placeOf('leek');
+      expect(place).toMatchObject({ bedId, kept: true });
+      expect((place?.to ?? 0) - (place?.from ?? 0)).toBe(to);
+    }
+  }
+});
+
+it('refuses more of what is kept in a bed than there is room for', async () => {
+  const [first] = beds;
+  if (!first) throw new Error('No bed');
+  beds = [first];
+  await begin(['sweetcorn', { amount: 'some' }], ['tomato', { amount: 'some' }]);
   let page = await open();
-  const crowded = page.draft.beds.find(({ placements: some }) => some.length > 1)?.placements[0];
-  if (!crowded) throw new Error('Two crops share a bed');
-  await page.tweaks.lock(crowded, true);
-  const before = await placeOf(crowded.crop.id);
+  await page.tweaks.lock(the(page.draft, 'tomato'), true);
+  const before = await ofCrop('tomato');
+  expect(before[0]?.place?.kept).toBe(true);
   page = await open();
-  await page.tweaks.ask(the(page.draft, crowded.crop.id), { amount: 'lots' });
-  const after = await placeOf(crowded.crop.id);
-  expect(after).toMatchObject({ bedId: before?.bedId, kept: true });
-  const [item] = await ofCrop(crowded.crop.id);
-  // Either it has all of the bed, or nothing was changed.
-  expect(item?.amount === 'lots' ? after?.to : after).toEqual(
-    item?.amount === 'lots' ? 12 : before,
-  );
+  await page.tweaks.ask(the(page.draft, 'tomato'), { amount: 'lots' });
+  expect(await ofCrop('tomato')).toEqual(before);
 });
 
 it('lets more be asked for than there is room for, and says that it has no place', async () => {
@@ -216,6 +240,17 @@ it('gives a new crop a place, and a must-have before the others', async () => {
   await page.tweaks.ask(the(page.draft, 'tomato'), { mustHave: true });
   await (await open()).tweaks.placeNew();
   expect(await placeOf('tomato')).toBeDefined();
+});
+
+it('does not take the place of one must-have for another', async () => {
+  const lots = { amount: 'lots', mustHave: true } as const;
+  await begin(['sweetcorn', lots], ['winter-squash', lots]);
+  await (await open()).tweaks.list([{ crop: crop('potato-maincrop') }], plotId());
+  const page = await open();
+  await page.tweaks.ask(the(page.draft, 'potato-maincrop'), lots);
+  await (await open()).tweaks.placeNew();
+  expect(await placeOf('sweetcorn')).toBeDefined();
+  expect(await placeOf('winter-squash')).toBeDefined();
 });
 
 it('lists a crop once however often it is tapped, and takes all of it off', async () => {

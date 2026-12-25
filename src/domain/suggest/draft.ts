@@ -78,6 +78,8 @@ export interface Draft extends Need {
 export interface ProposeOptions {
   /** Only these get a place, or a new one. Absent = all that nobody has locked. */
   only?: ReadonlySet<ItemId>;
+  /** They go in this bed or nowhere, for one that its owner keeps there. Absent = in any. */
+  within?: Bed['id'];
   /** Other beds than now, wherever they do about as well. */
   isAnother?: boolean;
 }
@@ -135,8 +137,10 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   };
 }
 
-function propose(board: Board, { only, isAnother = false }: ProposeOptions = {}): Places {
-  const { wanted, sites, stored, arrangerFor, sizeOf, worthOf } = board;
+function propose(board: Board, { only, within, isAnother = false }: ProposeOptions = {}): Places {
+  const { wanted, sites, stored, arrangerFor, worthOf } = board;
+  const sizeOf: Board['sizeOf'] = (crop, site, amount) =>
+    within && sites[site]?.bed.id !== within ? null : board.sizeOf(crop, site, amount);
   const isFree = (crop: number) =>
     only ? only.has((wanted[crop] as Wanted).item.id) : stored.get(crop)?.isLocked !== true;
   const free = wanted.map((_, crop) => crop).filter(isFree);
