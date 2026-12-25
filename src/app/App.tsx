@@ -9,7 +9,7 @@ import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { collectRoutes } from './registry';
-import { useScrollPlace } from './scroll';
+import { useScrollPlace, useSteadyPage } from './scroll';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
 import { useToday } from './shell';
@@ -71,6 +71,7 @@ function Shell() {
   useAppearance();
   useKeepAwake();
   useAppUpdates();
+  useSteadyPage();
   const { pathname } = useLocation();
   // A mode's buttons take the same room as the tabs, also where there are none.
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
