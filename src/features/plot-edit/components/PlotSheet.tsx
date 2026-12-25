@@ -24,7 +24,7 @@ import {
 } from '../plot';
 import type { Thing } from '../thing';
 import { cornerFrom, cornerOptions, keyOfCorner, surfaceOptions } from '../words';
-import { LengthField, TypedNumber } from './TypedNumber';
+import { LengthField, NumberGrid, TypedNumber } from './TypedNumber';
 
 /** Where north is on the screen, going round from the top. */
 const placesOfNorth = [
@@ -103,10 +103,10 @@ export function PlotSheet({
       <div className="flex flex-col gap-5">
         <Card title="Size">
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
+            <NumberGrid>
               {side('Across', 'w')}
               {side('Down', 'h')}
-            </div>
+            </NumberGrid>
             <SelectField
               label="Corner that stays where it is"
               hint="Everything on the plot keeps its distance from it."
