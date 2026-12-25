@@ -417,6 +417,26 @@ describe('PlotMap', () => {
     expect(next.defaultPrevented).toBe(false);
   });
 
+  it('knows a long press by its length when the finger lifts before the timer has its turn', () => {
+    vi.useFakeTimers();
+    const onLongPress = vi.fn();
+    const { store, surface } = show({ onLongPress });
+    const at = store.getState().toScreen({ x: 150, y: 360 });
+    const press = (ms: number) => {
+      point(surface, 'pointerdown', at);
+      clock += ms;
+      point(surface, 'pointerup', at);
+    };
+    press(LONG_PRESS_MS);
+    expect(onLongPress).toHaveBeenCalledOnce();
+    expect(store.getState().selection).toBeNull();
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS + 10));
+    expect(onLongPress).toHaveBeenCalledOnce();
+    press(LONG_PRESS_MS - 100);
+    expect(onLongPress).toHaveBeenCalledOnce();
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+  });
+
   it('leaves the quick actions out while a tool is on', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();

@@ -17,6 +17,7 @@ import {
   withHarvests,
   withYear,
 } from '../schedule';
+import { growTogether } from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -177,8 +178,10 @@ export function bedsFor(
   frost: FrostDates,
   today: ISODate,
 ): BedChoice[] {
-  const { own = [] } = wanted;
-  const others = { ...all, plantings: all.plantings.filter(({ id }) => !own.includes(id)) };
+  const own = all.plantings.filter(({ id }) => wanted.own?.includes(id));
+  // What shares its ground is not in its way, and what is to grow among it goes along.
+  const isOwn = (row: Planting) => own.some((p) => p.id === row.id || growTogether(p, row));
+  const others = { ...all, plantings: all.plantings.filter((row) => !isOwn(row)) };
   const amendments = fullLedger({ ...rotationContext(others), beds: others.beds });
   const records = { ...others, amendments };
   const judgements = records.beds

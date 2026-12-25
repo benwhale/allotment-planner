@@ -1,5 +1,6 @@
 /** Which plans are not in a good place, so that their tiles can say it with nobody asking. */
 import type { Bed } from '@/domain/types';
+import { leaderOf } from '../model/mix';
 import { adviceOn, plannedWith } from '../model/plan';
 import type { Now } from './data';
 
@@ -46,7 +47,9 @@ function flagsIn(bed: Bed, { all, growing, advice: records }: Judged): Flags {
   const seen = new Set<string>();
   for (const planting of all) {
     const group = groupOf(planting.row);
-    if (planting.status !== 'planned' || seen.has(group)) continue;
+    // What is to grow among a plan is on the tile of that.
+    const isAlong = leaderOf(planting, all) !== planting;
+    if (planting.status !== 'planned' || isAlong || seen.has(group)) continue;
     seen.add(group);
     const [worst] = adviceOn(plannedWith(planting, all), bed, { all, growing, records });
     if (worst && worst.level !== 'tip') flags[group] = worst.level;

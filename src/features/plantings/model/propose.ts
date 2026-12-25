@@ -63,6 +63,18 @@ import type {
   Variety,
 } from '@/domain/types';
 
+import type { Grown } from './grown';
+import {
+  type Among,
+  companyFor,
+  fitOf,
+  hostIdOf,
+  type Joining,
+  joined,
+  methodAmong,
+  whenAmong,
+} from './mix';
+
 export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
 export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
@@ -113,6 +125,10 @@ export interface Wish {
   kept?: readonly Dates[] | undefined;
   /** Sow the same again later. Absent = once. */
   repeat?: Repeat | undefined;
+  /** It goes in among these, on the same ground. Then only the number of plants is left to choose. */
+  among?: Among | undefined;
+  /** When it was planned, if it is among them already. */
+  createdAt?: number | undefined;
 }
 
 /** One planting of the proposal, ready to be stored. */
@@ -147,6 +163,10 @@ export interface Proposal {
   room: Rect | null;
   /** The most plants that there is room for in each sowing. */
   mostPlants: number;
+  /** The same as one of those that it is to grow among. */
+  guest?: Grown;
+  /** What they do for each other, and what to look out for. */
+  company?: ReturnType<typeof companyFor>;
 }
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
@@ -173,12 +193,17 @@ export function usualWish(
     started,
     season,
     method,
-  }: Partial<Pick<Wish, 'start' | 'started' | 'season' | 'method'>> = {},
+    among,
+  }: Partial<Pick<Wish, 'start' | 'started' | 'season' | 'method' | 'among'>> = {},
 ): Wish {
   const layout = usualLayout(growing.crop);
-  const amount = usualAmount(growing.crop);
+  // Among others there is only as much room as they leave.
+  const amount = among ? { share: 1 } : usualAmount(growing.crop);
   if (started) return { method: startedMethod(growing, started, frost), layout, amount };
   if (start) return { method: methodFor(growing, daysFor(start, today), frost), layout, amount };
+  if (among) {
+    return { method: methodAmong(among, { growing, layout, frost, today }), layout, amount };
+  }
   if (season === undefined) return { method: usualMethod(growing, frost, today), layout, amount };
   // As the grow list has it. Beans that are meant for autumn can be sown in spring to be in time.
   const next = outlookFor(growing, { methodId: method?.id, seasonYear: season }, frost, today);
@@ -301,15 +326,18 @@ export function propose({ crop, variety }: Growing, wish: Wish, place: Place): P
   const { spacing } = withVariety(crop, variety);
   const brief: Brief = { choice, spacing, wish, place };
   const { whole, sowings: slots, space } = stand(brief);
-  const { plots, mostPlants } = allot(whole.free, slots.length, brief);
+  const { among } = wish;
+  const guest = among && guestIn(whole, among, brief);
+  const { plots, mostPlants } =
+    guest && among ? amongThem(guest, among, brief) : allot(whole.free, slots.length, brief);
   const sowings = slots.map(({ dated: d, from, until }, i): Sowing => {
     const { region, fit } = plots[i] as Plot;
     const seasonYear = seasonYearOf(d.plan) ?? yearOf(from);
     return { ...d, region, fit, from, until, harvest: harvestOf(d, brief), seasonYear };
   });
-  const others = sowings.flatMap((s) => sharing(s, whole.neighbours, place).map((n) => n.id));
+  const others = sowings.flatMap((s) => sharing(s, whole.neighbours, brief).map((n) => n.id));
   // Where somebody drew it or it stands already, it is there whether there is room or not.
-  const isPlaced = 'region' in wish.amount || 'spots' in wish.amount;
+  const isPlaced = Boolean(guest) || 'region' in wish.amount || 'spots' in wish.amount;
   return {
     crop,
     variety,
@@ -321,6 +349,7 @@ export function propose({ crop, variety }: Growing, wish: Wish, place: Place): P
     shares: place.neighbours.filter((n) => others.includes(n.id)),
     room: whole.free.largest,
     mostPlants,
+    ...(guest && among && { guest, company: companyFor(guest, among) }),
   };
 }
 
@@ -342,11 +371,18 @@ const oneDay = (date: ISODate) => ({ from: date, to: date });
 /** The dates to go by, and the ground that is free then. */
 function stand(brief: Brief): Stand {
   const { choice, wish, place } = brief;
-  const { start, started, kept, repeat, season, near } = wish;
+  const { start, started, kept, repeat, season, near, among } = wish;
   const { frost, today } = place;
+  const inTime = () => {
+    if (!among || kept) return undefined;
+    const { plan, pinned } = whenAmong(among, joiningFor(brief), choice.method);
+    return planned(plan, pinned);
+  };
   const dated = started
     ? alreadyStarted(choice, started, frost)
-    : start && planned(planFrom(choice, daysFor(start, today), frost));
+    : start
+      ? planned(planFrom(choice, daysFor(start, today), frost))
+      : inTime();
   return standIn(choice, place, {
     dated,
     // The dates that its sowings keep, unless the user gives another time.
@@ -393,12 +429,14 @@ function alreadyStarted(choice: CropChoice, { as, date }: Started, frost: FrostD
 const WHOLE = 0.995;
 
 /** How much ground there is for what the user wants, all the time that the crop is there. */
-function spaceFor(slot: Slot, { choice, wish, place }: Brief): Space {
-  const { amount, layout, repeat } = wish;
-  const spots = 'region' in amount ? [amount] : 'spots' in amount ? amount.spots : undefined;
+function spaceFor(slot: Slot, brief: Brief): Space {
+  const { choice, wish, place } = brief;
+  const { amount, layout, repeat, among } = wish;
+  const drawn = 'region' in amount ? [amount] : 'spots' in amount ? amount.spots : undefined;
+  const spots = among ? [among[0].row] : drawn;
   if (spots) {
     const isTaken = ({ region }: Pick<Spot, 'region'>) =>
-      sharing({ ...slot, region }, slot.neighbours, place).length > 0;
+      sharing({ ...slot, region }, slot.neighbours, brief).length > 0;
     return spots.some(isTaken) ? 'none' : 'enough';
   }
   const plants = 'plants' in amount ? amount.plants : 'share' in amount ? amount.before : undefined;
@@ -406,14 +444,44 @@ function spaceFor(slot: Slot, { choice, wish, place }: Brief): Space {
   return spaceIn(slot, choice, place.bed, quantity);
 }
 
-/** Neighbours on the same ground at the same time. */
+/** Neighbours on the same ground at the same time, but for those that it is to grow among. */
 function sharing(
   { region, from, until }: Period & Pick<Sowing, 'region'>,
   neighbours: readonly Neighbour[],
-  { bed }: Place,
+  { wish: { among }, place: { bed } }: Pick<Brief, 'wish' | 'place'>,
 ): Neighbour[] {
-  const found = clashes(bed, neighbours, { id: '', region, from, until });
+  const hostId = among && hostIdOf(among);
+  const found = clashes(bed, neighbours, { id: '', hostId, region, from, until });
   return neighbours.filter((n) => found.some(({ id }) => id === n.id));
+}
+
+const joiningFor = ({
+  choice,
+  wish: { layout, createdAt },
+  place: { frost, today },
+}: Brief): Joining => ({ growing: choice, createdAt, layout, frost, today });
+
+/** The crop as one of those that it goes in among, with the number of plants that was asked for. */
+function guestIn({ dated }: Slot, among: Among, brief: Brief): Grown {
+  const { choice, wish, place } = brief;
+  const { amount } = wish;
+  const some = (plantCount?: number) =>
+    joined(among, joiningFor(brief), choice.method.id, { ...dated, plantCount });
+  if ('plants' in amount) return some(amount.plants);
+  if ('spots' in amount) return some(amount.spots[0]?.plantCount);
+  if ('region' in amount || amount.share >= 1) return some();
+  const { capacity } = fitOf(some(), place.bed, among);
+  return some(Math.max(1, Math.round(capacity * amount.share)));
+}
+
+/** The ground of the main crop, with its plants round those that are there. */
+function amongThem(
+  guest: Grown,
+  among: Among,
+  { place }: Brief,
+): { plots: Plot[]; mostPlants: number } {
+  const fit = fitOf(guest, place.bed, among);
+  return { plots: [{ region: guest.row.region, fit }], mostPlants: fit.capacity };
 }
 
 type Plot = Pick<Sowing, 'region' | 'fit'>;

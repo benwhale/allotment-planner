@@ -64,7 +64,7 @@ export function fitAmong(region: Shape, host: Fit, way: Way, joining: Joining): 
   return withPlants(spots, {
     ...{ plantCount, rowDirectionDeg, inRowCm, betweenRowCm, tight },
     perStation: way === 'climbs' ? 1 : (spacing.perStation ?? 1),
-    pattern: way === 'climbs' ? 'beside' : 'rows',
+    pattern: way === 'climbs' ? 'beside' : way === 'covers' ? 'gaps' : 'rows',
     // A few that sprawl are spread over the ground. All others fill whole rows first.
     order: layout === 'single' ? 'one' : way === 'covers' ? 'spread' : 'rows',
   });

@@ -27,6 +27,7 @@ import {
   hostsFor,
   isWarning,
   type Member,
+  noteFor,
   wayToShare,
 } from '.';
 
@@ -118,6 +119,20 @@ describe('a mix of crops on the same ground', () => {
     };
     expect(beside(2)).toMatchObject({ count: 1, tight: true });
     expect(beside(1)).toMatchObject({ count: 1, tight: false });
+  });
+
+  it('gives the first choice of places on a day to the one that was planned first', () => {
+    const pumpkins = member('pumpkin', squash.from as string, '2027-10-12');
+    const onDay = (m: Member, createdAt: number) => ({
+      ...m,
+      planting: { ...m.planting, createdAt },
+    });
+    const counts = (squashAt: number, pumpkinsAt: number) => {
+      const fits = fitMix([corn, onDay(squash, squashAt), onDay(pumpkins, pumpkinsAt)]);
+      return ['winter-squash', 'pumpkin'].map((id) => fits.get(id)?.tight);
+    };
+    expect(counts(1, 2)).toEqual([false, true]);
+    expect(counts(2, 1)).toEqual([true, false]);
   });
 
   it('leaves what is there already where it is when another joins', () => {
@@ -456,6 +471,24 @@ describe('crops that are known to go well together', () => {
       for (const id of [...hosts, ...guests]) expect(crop(id).id).toBe(id);
       expect(source).toMatch(/^https:\/\//);
     }
+  });
+
+  it('say what one does for the other where that does not follow from how they grow', () => {
+    const whyOf = (host: string) =>
+      Object.fromEntries(guestsFor(host).map(({ cropId, why }) => [cropId, why]));
+    expect(whyOf('runner-bean')['french-marigold']).toBe('Their smell helps to keep aphids away.');
+    expect(whyOf('sweetcorn')['climbing-french-bean']).toBeUndefined();
+  });
+
+  it('come with what to know before starting, where there is anything', () => {
+    const sisters = ['climbing-french-bean', 'winter-squash'];
+    const three = /^With climbing beans and squash these are the three/;
+    expect(noteFor('sweetcorn', sisters)).toMatch(three);
+    expect(noteFor('sweetcorn', ['lettuce-hearting', 'winter-squash'])).toMatch(three);
+    // It is no use when it is too late for both of them.
+    expect(noteFor('sweetcorn', ['lettuce-hearting'])).toBeUndefined();
+    expect(noteFor('parsnip', ['radish'])).toBeUndefined();
+    for (const { note } of GOOD_TOGETHER) if (note) expect(note.source).toMatch(/^https:\/\//);
   });
 
   it('can be found from either side', () => {

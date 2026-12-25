@@ -34,6 +34,11 @@ export function usePlantingLinks() {
     showPacket: (packetId: string) => navigate(`${SEEDS}?packet=${encodeURIComponent(packetId)}`),
     /** The form that it was planned with, over its bed. */
     changePlan: ({ row }: Grown) => navigate(`${pathToBed(row.bedId)}?${about(row)}`),
+    /** The choice of what is to grow among it, over its bed. */
+    growAmong: ({ row }: Grown) => {
+      const params = new URLSearchParams({ do: 'plant', with: row.id });
+      navigate(`${pathToBed(row.bedId)}?${params}`);
+    },
     /** The choice of a bed belongs to the crop library as well. */
     chooseBed: ({ row }: Grown) =>
       navigate(`/crops/${encodeURIComponent(row.cropId)}?${about(row)}`),

@@ -20,9 +20,10 @@ import { AdviceList } from '../../components/AdviceList';
 import { CropPicker, type Picked } from '../../components/CropPicker';
 import { PlantForm } from '../../components/PlantForm';
 import { type Grown, nameOf, placeIn } from '../../model/grown';
-import { adviceOn, plannedWith, wayOutOf } from '../../model/plan';
+import { leaderOf } from '../../model/mix';
+import { adviceOn, amongFor, besides, leavingWith, plannedWith, wayOutOf } from '../../model/plan';
 import { type Subject, varietyIn } from '../../model/subject';
-import { lostWords, statusWords } from '../../model/words';
+import { cropsWords, lostWords, statusWords } from '../../model/words';
 import { listCrop, unlistCrop } from '../../writes';
 import type { Now } from '../data';
 import type { Hand } from '../hand';
@@ -145,10 +146,12 @@ function useAdvice({ now, planting, bed }: Omit<PlanProps, 'hands'>) {
 function PlanPeek(props: PlanProps) {
   const { planting, bed, now } = props;
   const { warning } = useAdvice(props);
+  const others = now.all.filter((g) => g !== planting && leaderOf(g, now.all) === planting);
   return (
     <div className="flex flex-col gap-3">
       <p>
         {bed.name}. {statusWords(planting, now.growing.today)}
+        {others.length > 0 && ` With ${cropsWords(others.map(({ crop }) => crop))} among it.`}
       </p>
       <AdviceList advice={warning} />
       {planting.status === 'planned' && <PlanActions {...props} />}
@@ -160,7 +163,8 @@ function PlanActions({ now, planting, hands }: PlanProps) {
   const { id } = planting.row;
   const plan = plannedWith(planting, now.all);
   const { isOpen } = wayOutOf(plan, now.all, now.items);
-  const lost = lostWords(plan);
+  const along = leavingWith(plan, now.all, now.items).flatMap(({ plantings }) => plantings);
+  const lost = lostWords([...plan, ...along]);
   return (
     <>
       {lost && (
@@ -170,19 +174,19 @@ function PlanActions({ now, planting, hands }: PlanProps) {
         </p>
       )}
       <div className="flex gap-2">
-        <Button className="flex-1 px-1" onClick={() => take({ kind: 'plan', id })}>
+        <Button className="flex-1 px-1!" onClick={() => take({ kind: 'plan', id })}>
           Move
         </Button>
         <Button
           variant="secondary"
-          className="flex-1 px-1"
+          className="flex-1 px-1!"
           onClick={() => show({ what: 'change', id })}
         >
           Change
         </Button>
         <Button
           variant={isOpen ? 'secondary' : 'destructive'}
-          className="flex-1 px-1"
+          className="flex-1 px-1!"
           onClick={() => void hands.putBack(id)}
         >
           {isOpen ? 'Take out' : 'Drop'}
@@ -219,22 +223,20 @@ function AboutPlan(props: PlanProps) {
 /** The form that it was planned with. It says what was done in the title bar, as the sketch does. */
 function ChangePlan({ now, planting, bed, hands }: PlanProps) {
   const { crop } = planting;
-  const [plantings] = useState(() => plannedWith(planting, now.all));
+  const [subject] = useState((): Subject => {
+    const plantings = plannedWith(planting, now.all);
+    return { crop, plan: { plantings, bed }, among: amongFor(plantings, bed, now.all) };
+  });
   const place = useMemo(
-    () =>
-      placeIn(
-        bed,
-        now.all.filter((g) => !plantings.includes(g)),
-        now.growing,
-      ),
-    [bed, now, plantings],
+    () => placeIn(bed, besides(subject.plan?.plantings ?? [], now.all), now.growing),
+    [bed, now, subject],
   );
-  const subject: Subject = { crop, plan: { plantings, bed } };
   return (
     <PlantForm
       bed={bed}
       subject={subject}
       place={place}
+      all={now.all}
       records={now.advice}
       items={now.items}
       box={now.box}

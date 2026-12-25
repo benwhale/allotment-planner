@@ -42,21 +42,25 @@ const PLATE_EDGE_PX = 3;
 
 /** Over the corner of a tile, so that most of it is on the soil and not on the crop. */
 const FLAG_PX = 13;
+/** '+2' has to be read, so it is a little larger than a sign. */
+const COUNT = { px: 11, w: 18, h: 13 };
 
 /**
  * A crop where it grows, with the picture that it has everywhere else. Dashed when it is not there
  * yet on the day that is drawn. A plan that is not in a good place has the sign of such a bed on
- * its corner.
+ * its upper corner, and the lower one says how many other crops grow among it.
  */
 export function CropMark({
   crop,
   px,
+  others = 0,
   isPlanned = false,
   isInHand = false,
   flag,
 }: {
   crop: Pick<Crop, 'glyph' | 'colour' | 'harvest'>;
   px: number;
+  others?: number;
   isPlanned?: boolean | undefined;
   isInHand?: boolean;
   flag?: Flag | undefined;
@@ -78,6 +82,26 @@ export function CropMark({
       {flag && (
         <g transform={`translate(${px / 2 - 2} ${2 - px / 2})`}>
           <SignMark sign={flag === 'avoid' ? 'poor' : 'possible'} px={FLAG_PX} edge={1.5} />
+        </g>
+      )}
+      {others > 0 && (
+        <g transform={`translate(${px / 2 - 2} ${px / 2 - 2})`}>
+          <rect
+            x={-COUNT.w / 2}
+            y={-COUNT.h / 2}
+            width={COUNT.w}
+            height={COUNT.h}
+            fill="var(--map-plate-ink)"
+          />
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={COUNT.px}
+            fontWeight={700}
+            fill="var(--map-plate)"
+          >
+            +{others}
+          </text>
         </g>
       )}
     </>

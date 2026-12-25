@@ -124,6 +124,8 @@ export function createSurface(
   let isMouseWheel = false;
   /** The finger that is down has been used as a long press. */
   let isLongPress = false;
+  /** When the finger came down that `holdTimer` is for. */
+  let pressedAt = 0;
 
   const frame = (s: MapStoreState = store.getState()): Frame => ({
     plot: s.plot,
@@ -327,6 +329,11 @@ export function createSurface(
     time: e.timeStamp,
   });
 
+  function startHold({ timeStamp }: PointerEvent) {
+    pressedAt = timeStamp;
+    holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+  }
+
   function stopHold() {
     window.clearTimeout(holdTimer);
     holdTimer = 0;
@@ -352,11 +359,11 @@ export function createSurface(
       taken = null;
     } else if (gesture.fingers.length === 0 && handlers.toolPointer(pointerOf(e, 'down', at))) {
       taken = { id: e.pointerId, start: at, at, dragging: false };
-      holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+      startHold(e);
       return;
     }
     feed({ type: 'down', id: e.pointerId, at, t: e.timeStamp });
-    if (gesture.phase.kind === 'press') holdTimer = window.setTimeout(onHold, LONG_PRESS_MS);
+    if (gesture.phase.kind === 'press') startHold(e);
   }
 
   function onMove(e: PointerEvent) {
@@ -379,7 +386,10 @@ export function createSurface(
     endWheel(); // it may have gone on while the button was down
     const at = place(e);
     const type = e.type === 'pointerup' ? 'up' : 'cancel';
+    // While the app is busy a finger can lift before the timer has had its turn.
+    const isLate = holdTimer !== 0 && e.timeStamp - pressedAt >= LONG_PRESS_MS;
     stopHold();
+    if (isLate && type === 'up') onHold();
     if (taken?.id === e.pointerId) {
       const wasTap = type === 'up' && !taken.dragging;
       handlers.toolPointer(pointerOf(e, type, at));

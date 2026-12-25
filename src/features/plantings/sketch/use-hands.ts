@@ -6,7 +6,7 @@ import { hitTest, useMapStore, useTextMeasure } from '@/map';
 import type { MapTap, Scene } from '@/map/types';
 import { showToast } from '@/ui/Toast';
 import { listedWith } from '../model/known';
-import { plannedWith, wayOutOf } from '../model/plan';
+import { leavingWith, plannedWith, wayOutOf } from '../model/plan';
 import type { Subject } from '../model/subject';
 import { previewOf, usePreview } from '../preview';
 import { removePlantings, replan, type Saved, type Steps, savePlantings, takeOut } from '../writes';
@@ -58,9 +58,13 @@ export function useHands(
 
   const preview = (landing: Landing | null) => {
     shown.current = '';
-    usePreview
-      .getState()
-      .show(landing && previewOf(landing.proposal, landing.bed, landing.instead));
+    const { show: showPreview } = usePreview.getState();
+    if (!landing) {
+      showPreview(null);
+      return;
+    }
+    const { proposal, bed, instead, followers } = landing;
+    showPreview(previewOf(proposal, bed, { instead, companions: followers }));
   };
 
   const marks = (): MarkedBed[] => {
@@ -102,6 +106,7 @@ export function useHands(
       }
       const { plan, item } = subject;
       const label = landedLabel(landing, plan);
+      const { followers } = landing;
       const chosen = { proposal, bed, variety, asked: {} };
       const rows = now.all.map(({ row }) => row);
       const listed =
@@ -110,8 +115,8 @@ export function useHands(
       preview(landing);
       settling.current = now.all;
       const write = plan
-        ? replan(instead, chosen, label, steps)
-        : savePlantings(chosen, listed, label, steps);
+        ? replan(instead, chosen, label, { ...steps, followers })
+        : savePlantings({ ...chosen, growItemId: listed }, label, steps);
       if (!(await doing.keep(write, landedWords(landing, plan)))) return;
       // A crop that is not in the ground on the day that is drawn would seem to have gone nowhere.
       const [first] = proposal.sowings;
@@ -131,10 +136,11 @@ export function useHands(
       const bed = now.beds.find(({ id }) => id === planting?.row.bedId);
       if (isBusy() || !planting || !bed) return;
       const way = wayOutOf(plan, now.all, now.items);
-      const { label, ...said } = leftWords(planting.crop, plan, bed, way);
+      const along = leavingWith(plan, now.all, now.items);
+      const { label, ...said } = leftWords(planting.crop, plan, bed, { ...way, along });
       const write = way.isOpen
-        ? takeOut(plan, way.wanted, bed, label, steps)
-        : removePlantings(plan, label, undefined, steps);
+        ? takeOut(plan, way.wanted, bed, label, { ...steps, along })
+        : removePlantings(plan, label, undefined, { ...steps, along });
       await doing.keep(write, said);
       preview(null);
     },

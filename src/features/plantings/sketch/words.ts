@@ -6,7 +6,7 @@ import { plural } from '@/ui/format';
 import type { Grown } from '../model/grown';
 import type { WayOut } from '../model/plan';
 import type { Proposal } from '../model/propose';
-import { amountWords, capital, cropLabel, listOf, notesOf } from '../model/words';
+import { amountWords, capital, cropLabel, cropLabels, listOf, notesOf } from '../model/words';
 import type { Landing, Late } from './hand';
 import { type Sign, signsFor, signWords } from './signs';
 
@@ -36,6 +36,8 @@ export const say = (full: string, ...shorter: readonly string[]): Said => ({
 export type Told = Pick<Landing, 'newSeason' | 'fewer'> & {
   bed: Pick<Bed, 'id' | 'name'>;
   proposal: Pick<Proposal, 'crop' | 'sowings' | 'space' | 'follows'>;
+  /** What is to grow among it, and goes along. */
+  followers?: readonly { grown: Pick<Grown, 'crop'> }[];
 };
 /** The plan that it was before, if it was one. */
 type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
@@ -82,8 +84,11 @@ function deedOf({ bed }: Told, before: Before): string {
 
 /** What was done, for the history: '80 leeks moved to Bed 5'. */
 export function landedLabel(landing: Told, before: Before): string {
-  const [amount, when] = [amountWords(landing.proposal), seasonWords(landing)];
-  const label = `${capital(amount)} ${deedOf(landing, before)} ${landing.bed.name}`;
+  const { proposal, followers = [] } = landing;
+  const crops = [proposal.crop, ...followers.map(({ grown }) => grown.crop)];
+  const amount = followers.length > 0 ? cropLabels(crops) : capital(amountWords(proposal));
+  const when = seasonWords(landing);
+  const label = `${amount} ${deedOf(landing, before)} ${landing.bed.name}`;
   return when ? `${label} ${when}` : label;
 }
 
@@ -112,12 +117,22 @@ export function leftWords(
   crop: Crop,
   plan: readonly Pick<Grown, 'row'>[],
   bed: Pick<Bed, 'name'>,
-  { isOpen, hasBegun }: Pick<WayOut, 'isOpen' | 'hasBegun'>,
+  {
+    isOpen,
+    hasBegun,
+    along = [],
+  }: Pick<WayOut, 'isOpen' | 'hasBegun'> & {
+    /** What was to grow among it, and has left with it. */
+    along?: readonly { plantings: readonly Pick<Grown, 'row' | 'crop'>[] }[];
+  },
 ): Said & { label: string } {
+  const guests = along.flatMap(({ plantings }) => plantings);
   // Once the crop has been sown, only the sowings to come go.
-  const what = hasBegun ? plural(plan.length, 'sowing') : cropLabel(crop);
+  const what = hasBegun
+    ? plural(plan.length, 'sowing')
+    : cropLabels([crop, ...guests.map((g) => g.crop)]);
   const [act, deed] = isOpen ? ['Taken out', 'taken out of'] : ['Dropped', 'dropped from'];
-  const notes = notesOf(plan);
+  const notes = notesOf([...plan, ...guests]);
   const lost = notes === 0 ? '' : `, without its ${notes > 1 ? 'notes' : 'note'}`;
   const label = `${what} ${deed} ${bed.name}`;
   return {

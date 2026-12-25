@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import type { Bed } from '@/domain/types';
 import type { Grown } from '../model/grown';
 import { adviceOn } from '../model/plan';
-import { aBed, aGrown, growing } from '../model/test-grown';
+import { aBed, aGrown, growing, onMixGround, threeSisters } from '../model/test-grown';
 import { createFlags } from './flags';
 
 vi.mock('../model/plan', async (load) => {
@@ -51,6 +52,24 @@ describe('the plans that are not in a good place', () => {
     expect(flags([lastYear, sowing('a'), sowing('b')])).toEqual({ group: 'avoid' });
     const sown = { actual: { sowSeedbed: '2026-12-01', plantOut: '2026-12-10' } };
     expect(flags([lastYear, aGrown(today, leek, { id: 'leeks', ...sown })])).toEqual({});
+  });
+
+  it('are judged with what is to grow among them, which has no tile of its own', () => {
+    const now = '2027-01-05';
+    const [corn, beans, squash] = threeSisters(now);
+    const from = { from: '2027-06-02', to: '2027-06-02' };
+    const early = { ...beans.row, plan: { ...beans.row.plan, sowDirect: from } };
+    const all = [corn, onMixGround(now, 'climbing-french-bean', early), squash];
+    const catalogue = builtInCatalogue;
+    const judge = (some: Grown[]) =>
+      createFlags()({
+        all: some,
+        beds: [bed],
+        growing: { ...known.growing, catalogue, today: now },
+        advice: { ...known.records, crops: catalogue.crop, plantings: some.map(({ row }) => row) },
+      });
+    expect(judge([corn, beans, squash])).toEqual({});
+    expect(judge(all)).toEqual({ sweetcorn: 'caution' });
   });
 
   it('are looked for again only in the beds that have changed', () => {

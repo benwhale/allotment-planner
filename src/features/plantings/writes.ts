@@ -5,15 +5,16 @@ import {
   editWindow,
   logStage,
   type MovableStage,
-  methodOf,
-  nextPlan,
   resetWindow,
   seasonYearOf,
 } from '@/domain/schedule';
 import { packetAfter, wayWith } from '@/domain/seeds';
 import type { Bed, Crop, GrowItem, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
+import { type Follower, setOut } from './model/guests';
 import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
+import { hostIdOf } from './model/mix';
+import type { Leaving, NextTime } from './model/plan';
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
 
@@ -31,44 +32,61 @@ export interface Chosen {
   variety: VarietyChoice;
   /** What the user set for it on the form. */
   asked: Asked;
+  /** The crop on the grow list that it is for. */
+  growItemId?: string | undefined;
 }
 
-/**
- * Adds what was proposed, for a crop on the grow list if it was there. Repeat sowings become one
- * linked planting each.
- */
+/** Adds what was proposed, and what is to grow among it. */
 export async function savePlantings(
   chosen: Chosen,
-  growItemId: string | undefined,
   label: string,
-  steps: Steps = {},
+  { guests = [], ...steps }: Steps & { guests?: readonly Chosen[] } = {},
 ): Saved {
-  const { sowings } = chosen.proposal;
   const work = async (tx: Tx) => {
-    let group: string | undefined;
-    for (const [i, sowing] of sowings.entries()) {
-      const linked = group ? { successionGroupId: group, successionIndex: i } : {};
-      const row = await tx.add('plantings', { ...rowFor(sowing, chosen), growItemId, ...linked });
-      if (group || sowings.length === 1) continue;
-      // The first one lends its id to the group.
-      group = row.id;
-      await tx.update('plantings', row.id, { successionGroupId: group, successionIndex: 0 });
-    }
-    await noteWish(tx, growItemId, chosen);
+    const hostId = await add(tx, chosen);
+    for (const guest of guests) await add(tx, guest, hostId);
   };
   return (await repo.transaction(label, work, steps)).historyId;
+}
+
+/** Adds crops among others that are there already, or are planned there. */
+export async function saveGuests(guests: readonly Chosen[], label: string): Saved {
+  const work = async (tx: Tx) => {
+    for (const guest of guests) await add(tx, guest);
+  };
+  return (await repo.transaction(label, work)).historyId;
+}
+
+/** Repeat sowings become one linked planting each. Returns the id of the first. */
+async function add(tx: Tx, chosen: Chosen, hostId?: string): Promise<string | undefined> {
+  const { proposal, growItemId } = chosen;
+  const { sowings } = proposal;
+  const among = hostId ? { hostId } : {};
+  let group: string | undefined;
+  for (const [i, sowing] of sowings.entries()) {
+    const linked = group ? { successionGroupId: group, successionIndex: i } : {};
+    const fields = { ...rowFor(sowing, chosen), growItemId, ...linked, ...among };
+    const row = await tx.add('plantings', fields);
+    if (group) continue;
+    // The first one lends its id to the group.
+    group = row.id;
+    if (sowings.length === 1) continue;
+    await tx.update('plantings', row.id, { successionGroupId: group, successionIndex: 0 });
+  }
+  await noteWish(tx, growItemId, chosen);
+  return group;
 }
 
 /**
  * Gives a planting that is only planned, with its repeat sowings, another time, place or number.
  * What else is known about each stays, such as its notes, and its variety unless the user chose
- * another one for all of them.
+ * another one for all of them. The plans among it go along.
  */
 export async function replan(
   plantings: readonly Grown[],
   chosen: Chosen,
   label: string,
-  steps: Steps = {},
+  { followers = [], ...steps }: Steps & { followers?: readonly Follower[] } = {},
 ): Saved {
   const { sowings, crop, wish } = chosen.proposal;
   const isRenamed = 'varietyId' in chosen.asked;
@@ -87,22 +105,41 @@ export async function replan(
         await tx.add('plantings', { ...fields, growItemId });
         continue;
       }
-      // It keeps its look, and it is not next to what it shared the ground with in another bed.
+      // It keeps its look.
       const { seed, varietyId, varietyName } = row;
       const seedPacketId = packetAfter(crop, row, wish.method.id);
-      const hostId = row.bedId === fields.bedId ? row.hostId : undefined;
       await tx.update('plantings', row.id, {
         ...fields,
         ...(!isRenamed && { varietyId, varietyName, seedPacketId }),
         seed,
-        hostId,
         needsConfirm: undefined,
       });
     }
+    for (const { grown, fields } of followers) await redate(tx, grown, () => fields);
     await removeAll(tx, plantings.slice(sowings.length));
     await noteWish(tx, growItemId, chosen);
   };
   return (await repo.transaction(label, work, steps)).historyId;
+}
+
+/**
+ * Gives a plan other dates. Nobody has asked for anything new here, so all that can change on the
+ * grow list is the season.
+ */
+async function redate(
+  tx: Tx,
+  { row: { id }, crop }: Grown,
+  fieldsOf: (row: Planting) => RecordPatch<'plantings'>,
+): Promise<void> {
+  const row = await tx.get('plantings', id);
+  if (!row) return;
+  const fields = fieldsOf(row);
+  await tx.update('plantings', id, fields);
+  const planned = { ...row, ...fields };
+  const item = planned.growItemId ? await tx.get('growItems', planned.growItemId) : undefined;
+  if (!item) return;
+  const { seasonYear, ...rest } = seasonChange(item, crop, planned);
+  if (seasonYear) await tx.update('growItems', item.id, { seasonYear, ...rest });
 }
 
 /**
@@ -132,10 +169,10 @@ function rowFor(
   { plan, pinned, actual, region, fit, seasonYear }: Sowing,
   { proposal: { crop, wish }, bed, variety }: Chosen,
 ) {
-  const isCounted = fit.pattern !== 'scatter';
   return {
     plotId: bed.plotId,
     bedId: bed.id,
+    hostId: wish.among && hostIdOf(wish.among),
     cropId: crop.id,
     varietyId: variety.id,
     varietyName: variety.name,
@@ -148,8 +185,7 @@ function rowFor(
     region,
     seasonYear,
     seed: Math.floor(Math.random() * 2 ** 31),
-    plantCount: isCounted ? fit.count : undefined,
-    rowDirectionDeg: isCounted ? fit.rowDirectionDeg : undefined,
+    ...setOut(fit),
   };
 }
 
@@ -196,22 +232,28 @@ export const resetStage = (grown: Grown, stage: MovableStage, label: string): Sa
   change(label, [grown], (row) => dated(grown.crop, resetWindow(row, stage, grown.ctx)));
 
 /**
- * Plans a crop that was never started again, for the next time that it can be. If it is on the grow
- * list of that season already, it is the one for that.
+ * Plans a crop that was never started again, for the next time that it can be, and what is to grow
+ * among it. What is on the grow list of that season already is for that.
  */
-export const planAgain = (
+export async function planAgain(
+  { dates, followers }: NextTime,
   grown: Grown,
   { items, plantings }: { items: readonly GrowItem[]; plantings: readonly Grown[] },
   label: string,
-): Saved =>
-  change(label, [grown], (row) => {
-    const { crop, variety, frost, today } = grown.ctx;
-    const choice = { crop, variety, method: methodOf(crop, row.methodId) };
-    const again = dated(crop, { plan: nextPlan(choice, frost, today), pinned: [] });
-    const rows = plantings.map((other) => other.row);
-    const item = listedFor(crop, { ...row, ...again }, items, rows, today);
-    return { ...again, ...(item && { growItemId: item.id }) };
+): Saved {
+  const rows = plantings.map((other) => other.row);
+  const all = [{ grown, fields: dated(grown.crop, dates) }, ...followers];
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const { grown: planned, fields } of all) {
+      const { crop, ctx } = planned;
+      await redate(tx, planned, (row) => {
+        const item = listedFor(crop, { ...row, ...fields }, items, rows, ctx.today);
+        return { ...fields, ...(item && { growItemId: item.id }) };
+      });
+    }
   });
+  return historyId;
+}
 
 /** New dates can carry a crop into another harvest year. One that stays keeps its own. */
 function dated(
@@ -268,16 +310,23 @@ export async function setVariety(
   return historyId;
 }
 
+/** With what is to grow among a plan, when that leaves together with it. */
+type Together = Steps & { along?: readonly Leaving[] };
+
 /** Takes plantings away, and with an item also the crop on the grow list that they were for. */
 export async function removePlantings(
   plantings: readonly Grown[],
   label: string,
   item?: GrowItem,
-  steps: Steps = {},
+  { along = [], ...steps }: Together = {},
 ): Saved {
   const work = async (tx: Tx) => {
-    await removeAll(tx, plantings);
-    if (item && (await tx.get('growItems', item.id))) await tx.remove('growItems', item.id);
+    for (const { plantings: some, wanted } of [{ plantings, wanted: item }, ...along]) {
+      await removeAll(tx, some);
+      if (wanted && (await tx.get('growItems', wanted.id))) {
+        await tx.remove('growItems', wanted.id);
+      }
+    }
   };
   return (await repo.transaction(label, work, steps)).historyId;
 }
@@ -297,33 +346,47 @@ export async function takeOut(
   item: GrowItem | undefined,
   bed: Pick<Bed, 'shape'>,
   label: string,
-  steps: Steps = {},
+  { along = [], ...steps }: Together = {},
 ): Saved {
-  const [first] = plantings;
-  if (!first) return null;
-  const { row, crop, ctx } = first;
+  if (plantings.length === 0) return null;
   const work = async (tx: Tx) => {
-    await removeAll(tx, plantings);
-    const listed = item && (await tx.get('growItems', item.id));
-    if (!listed) {
-      const wish = wishOf(plantings, bed, ctx);
-      await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
-      return;
+    await backOnList(tx, plantings, item, bed);
+    for (const { plantings: some, wanted, isOpen } of along) {
+      if (isOpen) await backOnList(tx, some, wanted, bed);
+      else await removeAll(tx, some);
     }
-    // It says what was asked for already. But the plan can have been missed and made again since,
-    // and nobody has told the list of a variety that was noted for a single sowing, or for one that
-    // was said to be growing already.
-    const { varietyId, varietyName, seedPacketId } = row;
-    const isNamed =
-      (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p.row, row));
-    const isFromOne = plantings.every((p) => p.row.seedPacketId === seedPacketId);
-    await tx.update('growItems', listed.id, {
-      ...seasonChange(listed, crop, row),
-      ...(isNamed && { varietyId, varietyName }),
-      ...((isNamed || seedPacketId) && isFromOne && { seedPacketId, ...wayWith(crop, row) }),
-    });
   };
   return (await repo.transaction(label, work, steps)).historyId;
+}
+
+async function backOnList(
+  tx: Tx,
+  plantings: readonly Grown[],
+  item: GrowItem | undefined,
+  bed: Pick<Bed, 'shape'>,
+): Promise<void> {
+  const [first] = plantings;
+  if (!first) return;
+  const { row, crop, ctx } = first;
+  await removeAll(tx, plantings);
+  const listed = item && (await tx.get('growItems', item.id));
+  if (!listed) {
+    const wish = wishOf(plantings, bed, ctx);
+    await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
+    return;
+  }
+  // It says what was asked for already. But the plan can have been missed and made again since,
+  // and nobody has told the list of a variety that was noted for a single sowing, or for one that
+  // was said to be growing already.
+  const { varietyId, varietyName, seedPacketId } = row;
+  const isNamed =
+    (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p.row, row));
+  const isFromOne = plantings.every((p) => p.row.seedPacketId === seedPacketId);
+  await tx.update('growItems', listed.id, {
+    ...seasonChange(listed, crop, row),
+    ...(isNamed && { varietyId, varietyName }),
+    ...((isNamed || seedPacketId) && isFromOne && { seedPacketId, ...wayWith(crop, row) }),
+  });
 }
 
 // ── The grow list ────────────────────────────────────────────────────────────

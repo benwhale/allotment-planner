@@ -1,5 +1,6 @@
 /** Plantings in plain sentences. */
 import { daysBetween, yearOf } from '@/domain/dates';
+import { describeReasons } from '@/domain/reasons';
 import {
   formatAbout,
   formatDay,
@@ -18,10 +19,13 @@ import {
   seasonAhead,
   stageWords,
 } from '@/domain/schedule';
+import { guestsFor, isWarning } from '@/domain/sharing';
 import type { Fit } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
+import type { Companion } from './guests';
+import type { Among } from './mix';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
 import { type StandingTree, treeNoun } from './trees';
 
@@ -251,11 +255,64 @@ export function proposalWords(proposal: Proposal, today: ISODate): string {
     return `${amount}, every ${every} from ${from}.${season}`;
   }
 
-  const isOpen = start.from <= today && today <= start.to;
-  const range = `${start.from === start.to ? '' : 'from '}${windowWords(root, start, today)}`;
   const then = ready ? `, and ${job.toLowerCase()} from ${roughly(ready, today)}` : '';
-  return `${amount}. ${words(root).todo} ${isOpen ? 'now' : range}${then}.`;
+  return `${amount}. ${firstJob(proposal, today)}${then}.`;
 }
+
+/** 'Sow indoors from 13 to 27 Feb', or 'Sow indoors now' */
+function firstJob({ crop, wish, sowings }: Proposal, today: ISODate): string {
+  const plan = sowings[0]?.plan ?? {};
+  const root = STAGES.find((stage) => plan[stage]);
+  const start = root && plan[root];
+  if (!start) return '';
+  const { todo } = stageWords(root, crop, wish.method);
+  if (start.from <= today && today <= start.to) return `${todo} now`;
+  return `${todo} ${start.from === start.to ? '' : 'from '}${windowWords(root, start, today)}`;
+}
+
+/**
+ * A crop that could go in among others, beside its name: '18 plants. Sow outdoors from 10 to 26 Jun.
+ * They climb the sweetcorn, so they need no canes.'
+ */
+export function guestWords(proposal: Proposal, today: ISODate): string {
+  if (proposal.sowings[0]?.fit.tight) return 'There is no room left for them.';
+  return [partWords(proposal, today), whyWords(proposal)].filter(Boolean).join(' ');
+}
+
+/** What speaks for growing it among others. Empty when nobody knows of anything. */
+export function whyWords({ crop, wish, company }: Proposal): string {
+  const gains = company && gainWords(company);
+  if (gains || !wish.among) return gains ?? '';
+  const [host] = wish.among;
+  return guestsFor(host.crop.id).find(({ cropId }) => cropId === crop.id)?.why ?? '';
+}
+
+/** What each of them comes to: '18 plants. Sow outdoors from 10 to 26 Jun.' */
+export function partWords(proposal: Proposal, today: ISODate): string {
+  return `${plantsWords(proposal.sowings[0]?.fit)}${firstJob(proposal, today)}.`;
+}
+
+/** The same for a plan that goes along with another: '18 plants. Sow outdoors 10 to 26 Jun.' */
+export const alongWords = ({ grown, fit }: Companion, today: ISODate): string =>
+  `${plantsWords(fit)}${statusWords(grown, today)}`;
+
+/** '18 plants. ' What is scattered is not counted. */
+const plantsWords = (fit: Fit | undefined): string =>
+  fit && fit.pattern !== 'scatter' ? `${plural(fit.count, 'plant')}. ` : '';
+
+/** What crops on the same ground do for each other. Empty when there is nothing good to say. */
+export const gainWords = ({ reasons, nounOf }: NonNullable<Proposal['company']>): string =>
+  describeReasons(
+    reasons.filter((reason) => !isWarning(reason)),
+    { crops: nounOf },
+  );
+
+/** 'climbing French beans, winter squash and 3 more' */
+export const cropsWords = (crops: readonly Crop[], most = 3): string => {
+  const nouns = crops.map(cropNoun);
+  const more = nouns.length - most;
+  return listOf(more > 1 ? [...nouns.slice(0, most), `${more} more`] : nouns);
+};
 
 /** '80 leeks' or '4 sowings of 12 beetroot plants' */
 export function amountWords({ crop, sowings }: Pick<Proposal, 'crop' | 'sowings'>): string {
@@ -268,16 +325,24 @@ export function amountWords({ crop, sowings }: Pick<Proposal, 'crop' | 'sowings'
 /** Where a plan that is changed or moved comes from. One without a bed is as good as new. */
 type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
 
-/** '80 leeks planned in Bed 5', '80 leeks moved to Bed 5' or '80 leeks: plan changed'. */
+/**
+ * '80 leeks planned in Bed 5', '80 leeks moved to Bed 5' or '80 leeks: plan changed'. With what grows
+ * among them: 'Sweetcorn and climbing French beans planned in Bed 5'.
+ */
 export function doneWords(
   proposal: Pick<Proposal, 'crop' | 'sowings' | 'wish'>,
   bed: Pick<Bed, 'id' | 'name'>,
   before?: Before,
+  companions: readonly Crop[] = [],
 ): string {
-  const amount = capital(amountWords(proposal));
-  if (!before) return `${amount} ${proposal.wish.started ? 'added to' : 'planned in'} ${bed.name}`;
-  if (before.bed?.id === bed.id) return `${amount}: plan changed`;
-  return `${amount} moved to ${bed.name}`;
+  const { crop, wish } = proposal;
+  const isMix = companions.length > 0;
+  const what = isMix ? cropLabels([crop, ...companions]) : capital(amountWords(proposal));
+  if (before) {
+    return before.bed?.id === bed.id ? `${what}: plan changed` : `${what} moved to ${bed.name}`;
+  }
+  if (wish.among) return `${what} ${amongWords(wish.among)} in ${bed.name}`;
+  return `${what} ${wish.started ? 'added to' : 'planned in'} ${bed.name}`;
 }
 
 // ── How many ─────────────────────────────────────────────────────────────────
@@ -286,24 +351,65 @@ export function doneWords(
 export const gapWords = (cm: number, unit: LengthUnit): string =>
   formatLength(cm, unit === 'ft' ? 'ft' : 'cm');
 
-/** '4 rows of 20, 15 cm apart with 30 cm between the rows' */
-export function fitWords(fit: Fit, unit: LengthUnit): string {
-  const { pattern, rows, positions, inRowCm, betweenRowCm } = fit;
+/**
+ * '4 rows of 20, 15 cm apart with 30 cm between the rows'. Round the plants of another crop:
+ * '2 rows of 12 between the sweetcorn, 25 cm apart'.
+ */
+export function fitWords(fit: Fit, unit: LengthUnit, host?: Crop): string {
+  const { pattern, rows, positions, inRowCm, betweenRowCm, count, capacity } = fit;
   if (pattern === 'scatter') return 'Scattered over the ground and raked in';
-  if (pattern === 'single' || positions.length === 1) return 'One, in the middle';
+  if (pattern === 'beside') {
+    const some = count < capacity ? `${count} of the ${capacity} plants` : 'each plant';
+    return `One at the foot of ${some} that they climb`;
+  }
+  const between = host && `between the ${cropNoun(host)}`;
+  if (pattern === 'single' || positions.length === 1) return `One, ${between ?? 'in the middle'}`;
   const apart = gapWords(inRowCm, unit);
+  if (between && pattern === 'gaps') return `In the gaps ${between}, about ${apart} apart`;
   const inRow = new Map<number, number>();
   for (const p of positions) inRow.set(p.row, (inRow.get(p.row) ?? 0) + 1);
   const most = Math.max(...inRow.values());
   const isEven = [...inRow.values()].every((n) => n === most);
-  if (rows === 1) return `One row of ${most}, ${apart} apart`;
-  const across = isEven ? `${rows} rows of ${most}` : `${rows} rows of up to ${most}`;
+  const several = isEven ? `${rows} rows of ${most}` : `${rows} rows of up to ${most}`;
+  const across = rows === 1 ? `One row of ${most}` : several;
+  if (between) return `${across} ${between}, ${apart} apart`;
+  if (rows === 1) return `${across}, ${apart} apart`;
   if (pattern !== 'rows') return `${across}, ${apart} apart each way`;
   return `${across}, ${apart} apart with ${gapWords(betweenRowCm, unit)} between the rows`;
 }
 
 /** 'Leeks' at the start of a label. */
 export const cropLabel = (crop: Parameters<typeof cropNoun>[0]): string => capital(cropNoun(crop));
+
+/** 'Sweetcorn, climbing French beans and winter squash' */
+export const cropLabels = (crops: readonly Parameters<typeof cropNoun>[0][]): string =>
+  capital(listOf([...new Set(crops.map(cropNoun))]));
+
+/** 'among the sweetcorn' */
+export const amongWords = ([host]: Among): string => `among the ${cropNoun(host.crop)}`;
+
+/** 'Climbing French beans and winter squash planned among the sweetcorn in Bed 5' */
+export const guestsDoneWords = (
+  guests: readonly Crop[],
+  among: Among,
+  bed: Pick<Bed, 'name'>,
+): string => `${cropLabels(guests)} planned ${amongWords(among)} in ${bed.name}`;
+
+/** For a plan that leaves the crop that it was to grow among. */
+export const groundOfItsOwnWords = (host: Grown): string =>
+  `They were to grow ${amongWords([host])}. Here they have ground of their own.`;
+
+/** For a crop that is wanted among another one at a time when that is not there, or hardly. */
+export const notThereWords = ([host]: Among): string =>
+  `They would not be there together with the ${cropNoun(host.crop)} for long enough, so they have ground of their own.`;
+
+/** For what is in pots already when the crop that it is to grow among is put off. */
+export const stayWords = (crops: readonly Crop[]): string =>
+  `The ${cropsWords(crops, crops.length)} in pots cannot wait that long, so they stay where they are.`;
+
+/** 'It is too late to start winter squashes and pumpkins there.' */
+export const tooLateWords = (crops: readonly Crop[]): string =>
+  `It is too late to start ${cropsWords(crops, crops.length)} there.`;
 
 /** How many of these plantings have a note. The grow list has no place for one. */
 export const notesOf = (plantings: readonly Pick<Grown, 'row'>[]): number =>
