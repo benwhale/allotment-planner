@@ -9,7 +9,14 @@ import {
 } from '@/domain/tasks';
 import type { ISODate } from '@/domain/types';
 
+/** For something that can be found again there. */
+export const IN_SETTINGS = 'You can bring it back in Settings, under Jobs for the month.';
+
 export const doneWords = (title: string): string => `Done: ${midSentence(title)}`;
+
+/** 'Put off until April: turn the compost' */
+export const showAgainWords = (title: string, when: string): string =>
+  `Put off until ${when}: ${midSentence(title)}`;
 
 export const laterWords = (title: string, until: ISODate, today: ISODate): string =>
   `Put off until ${dayAhead(until, today)}: ${midSentence(title)}`;

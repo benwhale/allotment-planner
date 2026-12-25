@@ -39,7 +39,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. Before every push, run `npm run check` (Biome, `tsc`, Vitest), `npm run privacy` and the browser tests of whatever the change touches, on both phone projects. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute. GitHub runs no tests on a pull request: `npm run validate` runs all of them before the merge (section 2.2).
-4. The PR description states: which requirement ids (R1 to R32) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link (03 §7), which no comment gives.
+4. The PR description states: which requirement ids (R1 to R33) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link (03 §7), which no comment gives.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -307,16 +307,17 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 ### U4. Today
 
-**Goal:** the five-second answer. Delivers R21 (operate), R5, R16, R18 in the UI.
+**Goal:** the five-second answer. Delivers R21 (operate), R5, R16, R18 in the UI, and R33.
 
-**Owns:** `src/features/today/`, `src/domain/tasks/`. **Needs:** D2, D3, D4, D5, C1 (first PR). Alerts from D6 arrive later through a Today card and need no change here.
+**Owns:** `src/features/today/`, `src/domain/tasks/`, `src/data/tables/general-jobs.ts`. **Needs:** D2, D3, D4, D5, C1 (first PR). Alerts from D6 arrive later through a Today card and need no change here.
 
-**Scope:** 02 §2 and §4.1: weather strip with rain in the last 7 days and the next 48 hours; frost banner; "Needs water" card with Water all, per-bed chips and hold-off advice; jobs grouped Overdue, Today, This week with done, snooze and dismiss (swipe plus buttons); ready to harvest with quick log; custom tasks; extension slots for cards from other features; the season-aware default tab.
+**Scope:** 02 §2 and §4.1: weather strip with rain in the last 7 days and the next 48 hours; frost banner; "Needs water" card with Water all, per-bed chips and hold-off advice; jobs grouped Overdue, Today, This week with done, snooze and dismiss (swipe plus buttons); ready to harvest with quick log; custom tasks; the general jobs of the month; extension slots for cards from other features; the season-aware default tab.
 
 **Acceptance**
 - From a cold open, the user can water all thirsty beds in two taps and undo it.
 - No more than about seven jobs show before "Show more"; each shows why it is due.
 - Frost forecast with tender plants out raises the banner naming the crops; without tender plants out it does not.
+- A general job for the month only shows when the plot has what it is about, is never overdue, and can be put off, hidden for good and brought back.
 
 ---
 

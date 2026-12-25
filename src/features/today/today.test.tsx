@@ -15,6 +15,7 @@ import { weatherService } from '@/services/weather';
 import { aBed, aPlot } from '@/test/db';
 import { archiveReply, forecastReply, type MadeUpDay } from '@/test/weather';
 import { Toaster } from '@/ui/Toast';
+import { MonthSection } from './MonthSection';
 import { TodayScreen } from './TodayScreen';
 
 // Every step reads and writes the whole plot, which can take a while on a busy machine.
@@ -424,5 +425,149 @@ describe('the nights on Today', () => {
     await press('They’re covered');
     await screen.findByText('Frost tonight: dealt with');
     await waitFor(() => expect(screen.queryByText('Frost tonight')).toBeNull());
+  });
+});
+
+describe('the jobs of the month', () => {
+  /** The titles in the block, or null when there is no block. */
+  const inMonth = () => {
+    const list = screen.queryByRole('list', { name: 'This month' });
+    const boxes = list && within(list).queryAllByRole('checkbox');
+    return boxes?.map((box) => box.getAttribute('aria-label')?.replace('Done: ', '')) ?? null;
+  };
+  const decisions = async () =>
+    (await db.taskStates.toArray())
+      .filter((row) => row.deletedAt === null)
+      .map(({ taskKey, state, until, doneAt }) => ({ taskKey, state, until, doneAt }));
+
+  const flip = async (name: string) => fireEvent.click(await screen.findByRole('switch', { name }));
+
+  /** Opens the part of Settings that is about them. */
+  function openSettings() {
+    leave();
+    render(
+      <MemoryRouter>
+        <MonthSection />
+        <Toaster />
+      </MemoryRouter>,
+    );
+  }
+
+  it('are four at the most, ticked off like any other job', async () => {
+    comeOn('2027-11-20');
+    await aBedOfOurs();
+    await open();
+    const compost = 'Get in compost for the beds';
+    const leaves = 'Collect leaves for leaf mould';
+    const seed = 'Order seed for the year ahead';
+    // The app has only just come, so it cannot know what is in store.
+    const stores = 'Check the crops in store';
+    expect(inMonth()).toEqual([compost, stores, leaves, seed]);
+    expect((await rowOf(/^Get in compost/)).textContent).toContain(
+      'A no-dig bed gets 2.5 to 5 cm on top each year. At 2.5 cm, 1 bed takes about 90 litres.',
+    );
+
+    await tick(`Done: ${leaves}`);
+    await screen.findByText('Done: collect leaves for leaf mould');
+    expect(await decisions()).toEqual([
+      { taskKey: 'month:make-leaf-mould', state: 'done', until: undefined, doneAt: '2027-11-20' },
+    ]);
+    await waitFor(() => expect(inMonth()).toEqual([compost, stores, seed]));
+    screen.getByText('1 done');
+    await press('Undo');
+    await waitFor(() => expect(inMonth()).toEqual([compost, stores, leaves, seed]));
+
+    // Not late in December, but gone.
+    await comeBackOn('2027-12-16');
+    expect(inMonth()).toEqual([stores, seed, 'Clean and sharpen the tools']);
+  });
+
+  it('leave the rest for another time once four are done', async () => {
+    comeOn('2027-11-20');
+    const { plotId } = await aBedOfOurs();
+    const place = { plotId, z: 1, shape: { type: 'rect', x: 0, y: 0, w: 60, h: 60 } } as const;
+    for (const kind of ['greenhouse', 'waterbutt'] as const) {
+      await repo.add('structures', { ...place, kind, name: `Our ${kind}` });
+    }
+    await open();
+    await press('Show 3 more');
+    expect(inMonth()).toHaveLength(7);
+    for (const name of [
+      'Clean the greenhouse',
+      'Clean out the water butt',
+      'Get in compost for the beds',
+      'Clean and sharpen the tools',
+    ]) {
+      await tick(`Done: ${name}`);
+    }
+    await waitFor(() => expect(inMonth()).toHaveLength(3));
+    await press('Show fewer');
+    screen.getByText('You have done 4 this month. The rest can wait.');
+    screen.getByText('4 done');
+    await press('Show 3 more');
+    expect(inMonth()).toHaveLength(3);
+  });
+
+  it('say how and why, and can be put off', async () => {
+    comeOn('2027-05-20');
+    await aBedOfOurs();
+    await open();
+    await press(/^Hoe off the small weeds/);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hoe off the small weeds' }));
+    sheet.getByText('Weed by hand close to young plants.');
+    sheet.getByText('At least once a month, from mid Mar to late Sep.');
+    fireEvent.click(sheet.getByRole('button', { name: 'Where this comes from' }));
+    const link = sheet.getByRole('link', { name: 'RHS: no-dig gardening' }) as HTMLAnchorElement;
+    expect(link.href).toBe('https://www.rhs.org.uk/soil-composts-mulches/no-dig-gardening');
+    fireEvent.click(sheet.getByRole('button', { name: 'Next month' }));
+    await screen.findByText('Put off until next month: hoe off the small weeds');
+    await waitFor(() => expect(inMonth()).not.toContain('Hoe off the small weeds'));
+    await comeBackOn('2027-06-03');
+    expect(inMonth()).toContain('Hoe off the small weeds');
+  });
+
+  it('are pulled aside like the others: right for done, and left for later', async () => {
+    comeOn('2027-05-20');
+    await aBedOfOurs();
+    await open();
+    pull(await rowOf(/^Look for slugs/), 200);
+    await screen.findByText('Done: look for slugs after dark');
+    pull(await rowOf(/^Make a feed/), -200);
+    await screen.findByText('Put off until next May: make a feed from comfrey or nettles');
+    expect(await decisions()).toEqual([
+      expect.objectContaining({ taskKey: 'month:look-for-slugs', state: 'done' }),
+      expect.objectContaining({ taskKey: 'month:make-feed', until: '2027-09-01' }),
+    ]);
+  });
+
+  it('can be hidden for good, one or all of them, and brought back in Settings', async () => {
+    comeOn('2027-02-15');
+    await aBedOfOurs();
+    await open();
+    const all = inMonth();
+    expect(all).toHaveLength(4);
+    await press(/^Clean and sharpen the tools/);
+    await press('Never');
+    await screen.findByText('Hidden for good: clean and sharpen the tools');
+    await waitFor(() => expect(inMonth()).toHaveLength(3));
+
+    openSettings();
+    const row = (await screen.findByText('Clean and sharpen the tools')).closest('li');
+    expect(row?.textContent).toContain('Hidden for good.');
+    await press('Show again: Clean and sharpen the tools');
+    await screen.findByText('Shown again: clean and sharpen the tools');
+    await waitFor(() => expect(screen.queryByText('Hidden for good.')).toBeNull());
+    await flip('Show them on Today');
+    await waitFor(async () =>
+      expect(await decisions()).toEqual([expect.objectContaining({ taskKey: 'month' })]),
+    );
+    await comeBackOn('2027-02-16');
+    expect(inMonth()).toBeNull();
+
+    openSettings();
+    await flip('Show them on Today');
+    await waitFor(async () => expect(await decisions()).toEqual([]));
+    await comeBackOn('2027-02-17');
+    expect(inMonth()).toEqual(all);
   });
 });

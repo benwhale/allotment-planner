@@ -7,8 +7,10 @@ import type { Records } from './records';
 
 type Saved = Promise<number | null>;
 type On = { repo: Repo };
-/** What has been decided about jobs so far, and the library. */
-type Known = Pick<Records, 'taskStates' | 'library'>;
+/** What has been decided about jobs so far. */
+type Decided = Pick<Records, 'taskStates'>;
+type Known = Decided & Pick<Records, 'library'>;
+type Keyed = Pick<Task, 'key'>;
 
 /** What some soil jobs have to be asked before they can be written down. */
 export type Answers = Pick<Amendment, 'mulch' | 'ph'>;
@@ -67,7 +69,7 @@ type Decision = Pick<TaskState, 'state' | 'until' | 'doneAt'>;
 /** There is one record for each job, with the latest word on it. */
 async function decide(
   tx: Tx,
-  { taskStates }: Pick<Known, 'taskStates'>,
+  { taskStates }: Decided,
   taskKey: string,
   { state, until, doneAt }: Decision,
 ): Promise<void> {
@@ -80,9 +82,9 @@ async function decide(
 /** Says nothing more of jobs until a day. */
 export async function putOff(
   label: string,
-  tasks: readonly Task[],
+  tasks: readonly Keyed[],
   until: ISODate,
-  known: Known,
+  known: Decided,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
@@ -94,8 +96,8 @@ export async function putOff(
 /** Says nothing more of jobs at all. One that the user wrote down is deleted. */
 export async function drop(
   label: string,
-  tasks: readonly Task[],
-  known: Known,
+  tasks: readonly Keyed[],
+  known: Decided,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
@@ -108,17 +110,32 @@ export async function drop(
   return historyId;
 }
 
-/** Marks a warning as dealt with. */
+/** Marks a warning as dealt with, or a general job of the month as done. */
 export async function settle(
   label: string,
   key: string,
   date: ISODate,
-  known: Known,
+  known: Decided,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, (tx) =>
     decide(tx, known, key, { state: 'done', doneAt: date }),
   );
+  return historyId;
+}
+
+/** Forgets what was decided about a job, so that it comes up again. */
+export async function bringBack(
+  label: string,
+  key: string,
+  { taskStates }: Decided,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const { id, taskKey } of taskStates) {
+      if (taskKey === key && (await tx.get('taskStates', id))) await tx.remove('taskStates', id);
+    }
+  });
   return historyId;
 }
 

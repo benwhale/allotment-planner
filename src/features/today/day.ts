@@ -8,6 +8,8 @@ import {
   agenda,
   type FrostWatch,
   frostWatch,
+  type MonthJobs,
+  monthJobs,
   type PlotNames,
   type PlotOutlook,
   placePlantings,
@@ -30,6 +32,8 @@ export interface Day {
   /** The same names, for the sentences that give reasons. */
   reasonNames: ReasonNames;
   agenda: Agenda;
+  /** The general jobs of the month. */
+  month: MonthJobs;
   frost: FrostWatch | null;
   /** The beds to water, driest first. */
   thirsty: AdvisedBedWater[];
@@ -80,6 +84,7 @@ export function useWorkedOutDay(): Day | undefined {
       names,
       reasonNames: { ...reasonNamesIn(records, names), today },
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
+      month: monthJobs({ ...records, plot }, outlook),
       frost: isDealtWith ? null : frosty,
     };
   }, [records, today, hour, frost, weather.days]);

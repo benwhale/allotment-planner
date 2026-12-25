@@ -4,6 +4,8 @@ export * from './custom';
 export * from './frost-watch';
 export * from './gather';
 export * from './harvest';
+export * from './month';
 export * from './names';
+export type { PlotContents } from './plot-contents';
 export * from './weather-words';
 export * from './words';

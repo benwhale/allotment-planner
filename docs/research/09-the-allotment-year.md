@@ -586,3 +586,53 @@ Chosen because each one reuses data the app already holds and removes a recurrin
 - Sun protection, heat and lone working on allotments: no authoritative page read.
 - The National Allotment Society monthly checklists, Garden Organic and allotment-garden.org pages refused or exceeded the fetch tool; they should be read by hand before any of their content is used.
 - The owner's own tenancy agreement and site rules have not been seen and must be entered by the owner in the app, not in this repository.
+
+---
+
+## 14. The general jobs on Today (R33)
+
+Added on 25 December 2026. The owner asked: "Are there any generic jobs for the month that are worth including?" Most jobs on Today come from a crop, a tree or a bed. This is about the rest, which is Y11 and parts of Y1, Y9, Y12, Y31, Y33, Y34, Y57, Y58, Y60 and Y65 above. The jobs are in `src/data/tables/general-jobs.ts`, each with links to the pages that it rests on.
+
+**What was read.** All twelve months of the RHS's lists for growing your own (`rhs.org.uk/advice/grow-your-own/in-month/<month>-jobs`) and for structures and tools (`rhs.org.uk/advice/in-month/<month>/structures`), five of those for ponds, and the RHS's own page on each subject. All twelve months of the National Allotment Society (`thenas.org.uk/monthlyjobs<jan…dec>`), which answered this time. All twelve of one council's planner (`redditchbc.gov.uk`, allotments, monthly planner). Charles Dowding's blog for most of the year, from posts of 2021 to 2024, with his pages on slugs and on questions about no-dig. Allotment Online's twelve lists were read as well, but not used: they mostly repeat the others, without saying where from. *Allotment Month by Month* by Alan Buckingham, which the owner named, cannot be read online: the Internet Archive only lends it to members. Nothing here comes from it.
+
+**How they were chosen.** A job is in when one of these sources names it for that time of the year, nothing else in the app asks for it, and it goes for any plot, or the app can tell whether the plot has what it is about.
+
+| Job | When | Only if the plot has | What it rests on, and where the sources differ |
+|---|---|---|---|
+| Order seed | mid Nov to Jan | an empty seed box, and nothing planned to buy for | RHS: November, for a rainy day, and seed potatoes in January. The council planner says December, and the Society January |
+| Check the stores | monthly, Oct to Mar | something picked this year that keeps | RHS and the Society, October to January. The app adds February and March, because the stores last until then (§5.2) |
+| Clean the greenhouse | Oct to Feb | a greenhouse, polytunnel or cold frame | RHS: at any time, on a mild, dry day, and best when it is empty. The council planner says October, the Society December or January, and Charles Dowding January, before the first sowings |
+| Clean and sharpen the tools | mid Nov to Feb | any plot | The Society: January. The council planner: December. How to do it is from the RHS |
+| Wash pots and trays | Jan, Feb | any plot | RHS, structures in January, and its page on damping off. The Society: January |
+| Cut the hedge | Sep to Feb | a hedge | RHS: birds nest from March to August, and it is an offence to damage a nest in use. Best times differ by kind, so the job says only that conifers have to wait |
+| Look behind the boards of beds | Jan, Feb | a bed edged with timber | Charles Dowding: take rotting ones out, because slugs live in the damp behind them. The RHS keeps raised beds for heavy, wet ground |
+| Warm a bed | Feb to early Mar | a bed for annual crops | RHS in January and March, and the Society in February |
+| Check the winter nets | mid Jan to mid Mar | brassicas in the ground that pigeons go for, or a fruit cage | RHS in January and February |
+| Top up woodchip paths | Nov to mid Mar | woodchip, or a path that nobody has said the surface of | Charles Dowding: 2 to 3 cm, any tree. RHS, structures in March: weeds first |
+| Rake the beds | Mar to mid Apr | a bed for annual crops | Charles Dowding: a light raking of the compost once frost has softened it. The RHS and the Society rake as well, the Society after winter digging |
+| Get ready to water | mid Mar to Apr | any plot | RHS, structures in March: cans, gutters and hoses. Many sites turn their water off from about November to March (§7.1) |
+| Turn the compost | mid Apr to mid Jun | a compost bay | RHS: several times a year if you can. The app asks for two turns, one when it is warm and one before winter |
+| Get the greenhouse ready for heat | mid Apr to Jun | a greenhouse or polytunnel | RHS: harm starts above about 27 °C. Shading costs light, and comes off in September |
+| Look for slugs after dark | monthly, Apr to Jun | any plot | RHS and Charles Dowding: gather them up in the evening, and take away what they hide in. Both advise against pellets |
+| Hoe off small weeds | monthly, mid Mar to Sep | any plot | RHS, the Society and Charles Dowding. On a no-dig bed only through the surface |
+| Cut the grass and edges | monthly, Apr to Sep | grass | RHS: keep an edge, or grass creeps back into a no-dig bed. Charles Dowding: every three to four weeks, and tidy edges send slugs elsewhere |
+| Somebody to water in the holidays | mid Jun to Aug | any plot | RHS |
+| Make a feed | mid May to Aug | any plot | The Society: July, from comfrey or nettles. RHS: how, how strong and how long it keeps |
+| Check the buildings | mid Aug to Oct | a shed, greenhouse, polytunnel or cold frame | RHS, structures in August, September and January. The council planner patches leaks in September, and looks at the shed again in December |
+| Turn the compost and cover it | Sep, Oct | a compost bay | RHS: cover it, pack the sides, and leave it alone in winter. The council planner turns it in September and November, and the Society in December. The RHS gives a reason, so the app goes by that |
+| Get fleece and cloches ready | mid Sep to mid Nov | any plot | The council planner: October. RHS: heavy fleece keeps off about 2 °C |
+| Net the pond | Oct to mid Nov | a pond | RHS, ponds in October and November. Taking it off in March is one of the steps |
+| Drain the hose | mid Oct to Nov | a hose or a tap | RHS, structures in November and December |
+| Get in compost | Sep to Nov | a bed that has had no compost or manure since the summer | On a no-dig bed the RHS spreads about 5 cm a year, and Charles Dowding about 2.5 cm (§4.2). The app says both, and works out the litres for the smaller one |
+| Collect leaves | mid Oct to mid Dec | any plot | RHS, and Charles Dowding in November |
+| Clean the canes | mid Oct to mid Dec | canes, nets or cages that held up this year's crops | RHS in November and December |
+| Clean out the butt | Oct to Dec | a water butt | RHS: October. The Society: December |
+
+**Left out, and why.**
+
+- *Digging.* The Society wants it done by the end of January, and the council planner in November and December. The plot is no-dig (principle 11).
+- *What the app asks for already:* clearing what is over, covering or feeding a certain bed, pruning, tree ties and grease bands, chitting, supports for a crop, protecting one, and going over the year.
+- *Ordering bare-root trees and bushes* (RHS, September and October). Nothing tells the app that another tree is wanted.
+- *Greenhouse insulation and heating, bird boxes, bonfires, and getting rid of old chemicals.* Each is for some plots only, and the app cannot tell which.
+
+**No-dig.** The same request led to a look at every job, tip and warning for digging. What was left asked to dig in a green manure, to turn the soil over against five pests, and to dig a trench for asparagus. They now say what to do instead (principle 11).
