@@ -2,13 +2,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { addDays } from '@/domain/dates';
-import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
-import { resolveWatering, usualSoak, type WateringChoice } from '@/domain/water';
+import type { ISODate, Structure, WateringEvent, WeatherDay } from '@/domain/types';
+import { isButt, levelSeen, resolveWatering, usualSoak, type WateringChoice } from '@/domain/water';
 import { steady } from '@/domain/water/fixtures/build';
 import { aBed, aPlot } from '@/test/db';
 import { weatherService } from '../weather';
 import { readBedWater, readPlotWater, useBedWater, useButtAdvice, usePlotWater } from './hooks';
-import { changeSource, changeWatering, logWatering } from './log';
+import { changeWatering, correctWatering, logWatering, removeWatering } from './log';
 
 /** Midday on a summer's day in the UK. */
 const NOW = Date.UTC(2027, 6, 20, 11);
@@ -240,7 +240,7 @@ describe('usePlotWater', () => {
     const { result } = renderHook(() => usePlotWater());
     // 10 mm of it runs off 4 square metres, less a fifth: 32 litres.
     await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132));
-    expect(result.current.usualButtId).toBeUndefined();
+    expect(result.current.lastButt).toBeUndefined();
 
     const cans = { kind: 'cans', cans: 5 } as const;
     const { defaults } = plot;
@@ -248,16 +248,71 @@ describe('usePlotWater', () => {
     const options = { date: TODAY, defaults, sourceButtId: butt.id };
     const { result: poured, historyId } = await logWatering([size], cans, options);
     await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(82));
-    expect(result.current.usualButtId).toBe(butt.id);
+    expect(result.current.lastButt?.structureId).toBe(butt.id);
     // It came from the tap after all.
-    const change = await changeSource(poured, undefined);
+    const change = await correctWatering(poured, { sourceButtId: undefined });
     await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132));
     await repo.undo({ historyId: change.historyId ?? -1 });
     await repo.undo({ historyId: historyId ?? -1 });
     expect(await db.wateringEvents.filter((e) => e.deletedAt === null).count()).toBe(0);
 
+    // The rain of before is still in it once the shed has gone, but there is none to come.
     await repo.remove('structures', shed.id);
-    await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(100));
+    await waitFor(() => expect(result.current.butts.get(butt.id)?.roofM2).toBe(0));
+    expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132);
+  });
+
+  it('goes on saying what the user saw in a butt when a watering from before is put right', async () => {
+    const { plot, bed } = await aPlotWithABed();
+    const { butt } = await aShedWithAButt(plot.id);
+    const { defaults } = plot;
+    const cans = (n: number) => ({ kind: 'cans', cans: n }) as const;
+    const levelNow = async () => (await readPlotWater()).butts.get(butt.id)?.levelL;
+    const logged = await logWatering([usualSoak(bed, defaults)], cans(4), {
+      date: TODAY,
+      defaults,
+    });
+
+    // An hour later the butt is half full.
+    vi.setSystemTime(NOW + 3_600_000);
+    const row = (await db.structures.get(butt.id)) as Structure;
+    if (!isButt(row)) throw new Error('Not a butt');
+    const now = { date: TODAY, hour: 13 };
+    const seen = { ...row.butt, ...levelSeen(row, 100, now, logged.result) };
+    await repo.update('structures', butt.id, { butt: seen });
+    expect(await levelNow()).toBe(100);
+
+    // The water came from there, and it was more, and yesterday, or not at all.
+    vi.setSystemTime(NOW + 7_200_000);
+    const steps = [
+      () => correctWatering(logged.result, { sourceButtId: butt.id }),
+      (event: WateringEvent) => changeWatering([{ event, bed }], cans(7), defaults),
+      (event: WateringEvent) => correctWatering([event], { date: addDays(TODAY, -1) }),
+      (event: WateringEvent) => correctWatering([event], { date: TODAY }),
+      (event: WateringEvent) => removeWatering(event),
+    ];
+    const history: (number | null)[] = [];
+    for (const step of steps) {
+      const [event] = await db.wateringEvents.toArray();
+      const { historyId } = await step(event as WateringEvent);
+      history.push(historyId);
+      expect(await levelNow()).toBe(100);
+    }
+    for (const historyId of history.reverse()) {
+      expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
+      expect(await levelNow()).toBe(100);
+    }
+
+    // What is taken out after that does count.
+    const options = { date: TODAY, defaults, sourceButtId: butt.id };
+    const later = await logWatering([usualSoak(bed, defaults)], cans(3), options);
+    expect(await levelNow()).toBe(70);
+    await changeWatering(
+      later.result.map((event) => ({ event, bed })),
+      cans(5),
+      defaults,
+    );
+    expect(await levelNow()).toBe(50);
   });
 
   it('knows without any weather what was taken out of a butt', async () => {

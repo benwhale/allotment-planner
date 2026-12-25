@@ -17,7 +17,7 @@ import {
   useMapStore,
 } from '@/map';
 import { usePlotWater } from '@/services/water';
-import { type Tip, usePlaces, useTips } from './tips';
+import { type Tip, useOpenTips, usePlaces, useTips } from './tips';
 
 export const BUTT_LAYER = 'butts';
 const PLACE = 'butt-place:';
@@ -82,18 +82,20 @@ export function useAllPlaces({ layout, structureLooks }: Scene): readonly SceneN
 
 /** While a roof or a butt is selected, the place that its sheet tells about. */
 export function useOwnPlace(): readonly SceneNode[] {
-  const selected = useMapStore((s) => (s.mode === 'view' ? s.selection?.id : undefined));
-  const isLayerOn = useMapStore((s) => shownLayerId(s) === BUTT_LAYER);
-  const tips = useTips();
-  return useMemo(
-    () =>
-      isLayerOn || !selected
-        ? []
-        : (tips ?? [])
-            .filter((tip) => tip.roofId === selected || tip.buttId === selected)
-            .flatMap((tip) => placeNodes(tip)),
-    [tips, selected, isLayerOn],
+  const selected = useMapStore((s) =>
+    s.mode === 'view' && s.selection?.kind === 'structure' && shownLayerId(s) !== BUTT_LAYER
+      ? s.selection.id
+      : undefined,
   );
+  const tips = useTips(selected !== undefined);
+  const open = useOpenTips(selected !== undefined);
+  return useMemo(() => {
+    // The sheet of a roof goes on telling where a butt could stand. That of a butt no longer does
+    // once the user has turned it down.
+    const ofRoof = (tips ?? []).filter((tip) => tip.roofId === selected);
+    const ofButt = (open ?? []).filter((tip) => tip.buttId === selected);
+    return [...ofRoof, ...ofButt].flatMap((tip) => placeNodes(tip));
+  }, [tips, open, selected]);
 }
 
 /**
@@ -134,12 +136,16 @@ function shortOf(from: Vec, { at, radiusCm }: { at: Vec; radiusCm: number }): st
 /** Half of the smallest target for a finger. */
 const REACH_PX = 24;
 
-/** A tap on a ring opens the tip about it. */
+/**
+ * A tap on a ring opens the tip about it. A key presses the thing that has the focus, and not what
+ * is drawn beside it. The key of the layer has a button for the tips.
+ */
 export const placeTool: MapTool = {
   id: 'butt-places',
   order: 40,
   isActive: (state) => shownLayerId(state) === BUTT_LAYER,
-  onTap: ({ world }, ctx) => {
+  onTap: ({ world, isByKey }, ctx) => {
+    if (isByKey) return false;
     const near = ctx.scene.nodes
       .flatMap((node) =>
         node.type === 'shape' && node.key.startsWith(PLACE) && !node.key.endsWith(':casing')

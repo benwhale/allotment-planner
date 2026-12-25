@@ -1,6 +1,6 @@
 import { usePlotSheet, useToday } from '@/app/shell';
 import { useLayout } from '@/db';
-import { type ButtLevel, isButt, levelWords } from '@/domain/water';
+import { type ButtLevel, isButt, totalWords } from '@/domain/water';
 import { useMapStore } from '@/map';
 import { usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
@@ -28,8 +28,8 @@ export function ButtLegend() {
     <div
       className={cn(
         'flex flex-wrap items-center justify-between gap-x-2 text-small',
-        // The button is higher than its word, so it may reach up beside the name of the layer.
-        first && '-mt-3',
+        // Room for the lower edge of the button.
+        first && 'pb-2',
       )}
     >
       {butts.size > 0 ? (
@@ -44,6 +44,8 @@ export function ButtLegend() {
       {first && (
         <Button
           variant="quiet"
+          // It is higher than its word, and may reach over the lines above and below.
+          className="-my-3"
           aria-expanded={isOpen}
           onClick={() => {
             if (isOpen) return close();
@@ -56,7 +58,7 @@ export function ButtLegend() {
       )}
       {butts.size > 0 && isAnyWithoutSize && (
         <Line isPlanned className="basis-full">
-          Tap a dashed one to set its size
+          Tap a dashed butt to set its size
         </Line>
       )}
       <TipSheet tips={tips} />
@@ -91,14 +93,13 @@ function Total({ butts }: { butts: readonly ButtLevel[] }) {
   const levelL = levels.reduce((sum, level) => sum + level, 0);
   const capacityL = butts.reduce((sum, butt) => sum + butt.capacityL, 0);
   if (Number.isNaN(levelL)) return <p>Too far off to say how full</p>;
-  const words = levelWords({ levelL, capacityL });
-  return <Line fill={levelL / capacityL}>{words.charAt(0).toUpperCase() + words.slice(1)}</Line>;
+  return <Line fill={levelL / capacityL}>{totalWords({ levelL, capacityL })}</Line>;
 }
 
 const NoPlaces = ({ hasBeds }: { hasBeds: boolean }) => (
   <p>
     {hasBeds
-      ? 'No tips now. The best place for a butt shows here once there is a roof without one.'
+      ? 'No tips now. A good place for a water butt shows here when there is one.'
       : 'Draw your beds first. Then the app can say where a water butt would help most.'}
   </p>
 );

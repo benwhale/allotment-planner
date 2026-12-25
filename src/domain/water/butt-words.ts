@@ -4,7 +4,7 @@ import type { ISODate, Structure } from '../types';
 import type { ButtAdvice } from './butt-advice';
 import type { Spot } from './butt-spot';
 import { type Butt, type ButtDay, type ButtLevel, EMPTY_L } from './butts';
-import { aboutLitres, inWords, rainWhen, roughly } from './words';
+import { aboutLitres, inWords, rainWhen, roughFigure, roughly } from './words';
 
 type Fullness = Pick<ButtLevel, 'levelL' | 'capacityL'>;
 
@@ -23,8 +23,14 @@ export function fullnessWords({ levelL, capacityL }: Fullness): string {
 export function levelWords({ levelL, capacityL }: Fullness): string {
   const holds = plural(Math.round(capacityL), 'litre');
   if (levelL < EMPTY_L) return `holds ${holds}`;
-  return roughly(levelL) >= capacityL ? `about ${holds}` : `about ${roughly(levelL)} of ${holds}`;
+  return roughly(levelL) >= capacityL
+    ? `about ${holds}`
+    : `about ${roughFigure(levelL)} of ${holds}`;
 }
+
+/** What there is in all of them: 'About 1,100 of 1,200 litres' */
+export const totalWords = (all: Fullness): string =>
+  all.levelL < EMPTY_L ? `Empty, ${levelWords(all)}` : upperFirst(levelWords(all));
 
 /** Where water is chosen, what there is to choose from. */
 export const holdsWords = (level: Fullness): string =>
@@ -57,14 +63,14 @@ export function sinceWords(
   return `${start} ${isDry ? 'hardly any rain has run in, and ' : ''}nothing was taken out.`;
 }
 
-/** What the next rain worth having will do, and what to do before it. Null when none is likely. */
+/** What the next rain worth having will do. Null when none is likely. */
 export function refillWords({ nextRain }: ButtLevel, today: ISODate): string | null {
   if (!nextRain) return null;
   const { date, mm, addsL, spillsL } = nextRain;
   const when = rainWhen({ from: date, to: date }, today);
   const rain = `${Math.round(mm)} mm of rain expected ${when}`;
   if (spillsL >= SPILL_L) {
-    const over = `${aboutLitres(spillsL)} will run over. Water from it before then.`;
+    const over = `${aboutLitres(spillsL)} will run over.`;
     return addsL < NOTABLE_L
       ? `It has no room for the ${rain}: ${over}`
       : `The ${rain} should fill it, and ${over}`;
@@ -90,6 +96,10 @@ export function buttDayWords({ when, caughtL, drawnL, laterL = 0 }: ButtDay): st
   return words.length > 0 ? `${words.join('. ')}.` : 'No change.';
 }
 
+/** How much was in it at the end of a day: '95 litres' */
+export const buttDayLevel = ({ levelL }: Pick<ButtDay, 'levelL'>): string =>
+  levelL < EMPTY_L ? 'Empty' : plural(roughly(levelL), 'litre');
+
 const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the things in a tip are called. */
@@ -100,9 +110,14 @@ export interface TipNames {
   bed?: string | undefined;
   /** What the way past leads past. */
   past?: string | undefined;
+  /** No place can be chosen while there is no bed to walk to. */
+  hasNoBeds?: boolean;
 }
 
-/** A tip as a line to act on, and why: in one or two sentences beside the map, and in full. */
+/**
+ * A tip as a line to act on, and why: in one or two sentences beside the map, and in full for the
+ * sheet of the butt or of the roof, which has said by then what the roof sheds.
+ */
 export function tipWords(
   tip: ButtAdvice,
   names: TipNames,
@@ -122,14 +137,14 @@ export function tipWords(
       return {
         title: `Put a ${size} by ${roof}`,
         inShort: joined(`Its roof sheds ${yearL}.`, shortPlaceWords(tip, names)),
-        why: joined(`Its roof sheds ${shedsWords(tip)}.`, soakWords(tip), placeWords(tip, names)),
+        why: joined(names.hasNoBeds ? null : soakWords(tip), placeWords(tip, names)),
       };
     case 'add-capacity': {
       const tooSmall = 'What stands there now holds too little of it.';
       return {
         title: `Add a ${size} by ${roof}`,
         inShort: joined(`Its roof sheds ${yearL}. ${tooSmall}`),
-        why: joined(`Its roof sheds ${shedsWords(tip)}. ${tooSmall}`, placeWords(tip, names)),
+        why: joined(tooSmall, placeWords(tip, names)),
       };
     }
     case 'move': {
@@ -149,7 +164,7 @@ export function tipWords(
 
 /** What a roof brings: 'about 1,900 litres in an ordinary year, and 33 in 10 mm of rain' */
 export const shedsWords = ({ yearL, stormL }: Pick<ButtAdvice, 'yearL' | 'stormL'>): string =>
-  `${aboutLitres(yearL)} in an ordinary year, and ${roughly(stormL)} in 10 mm of rain`;
+  `${aboutLitres(yearL)} in an ordinary year, and ${roughFigure(stormL)} in 10 mm of rain`;
 
 const joined = (...sentences: (string | null)[]) => sentences.filter(Boolean).join(' ');
 
@@ -160,7 +175,11 @@ const soakWords = ({ soaks }: ButtAdvice): string | null =>
   soaks < 1 ? null : `One filling is about ${plural(Math.round(soaks), 'good soak')} of a bed.`;
 
 function placeWords({ spot }: ButtAdvice, names: TipNames): string | null {
-  if (!spot) return 'There is no room for it there, as the plot is now.';
+  if (!spot) {
+    return names.hasNoBeds
+      ? 'Draw your beds first. Then the app can say where it would stand best.'
+      : 'There is no room for it there, as the plot is now.';
+  }
   const nearest = names.bed ? `, nearest to ${names.bed}` : '';
   return joined(
     `This place is ${metres(spot.walkM)} from the beds on average${nearest}.`,

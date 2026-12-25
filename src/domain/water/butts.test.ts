@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
-import type { ISODate, Structure, WateringEvent, WeatherDay } from '../types';
-import { type Butt, buttLevels, levelSeen, noWeather, usualButt } from '.';
+import type { ISODate, Plot, Structure, WateringEvent, WeatherDay } from '../types';
+import {
+  type Butt,
+  buttLevels,
+  lastButt,
+  levelCorrected,
+  levelResized,
+  levelSeen,
+  noWeather,
+  usualSource,
+} from '.';
 import { hourly, meta, pouring, steady, timelineOf } from './fixtures/build';
 
 const TODAY = '2026-06-15';
@@ -37,6 +46,11 @@ const addedOn = (date: ISODate, one: Butt): Butt => ({
   ...one,
   createdAt: Date.parse(`${date}T09:00:00Z`),
 });
+/** Taken off the plan at noon. */
+const goneOn = (date: ISODate, one: Structure): Structure => ({
+  ...one,
+  deletedAt: Date.parse(`${date}T12:00:00Z`),
+});
 
 const from = (litres: number, date: ISODate, sourceButtId = 'butt') =>
   pouring(date, litres, { sourceButtId });
@@ -58,9 +72,10 @@ function levels(
   weather: WeatherDay[] = weatherWith(),
   waterings: WateringEvent[] = [],
   hour = 12,
+  removed: Structure[] = [],
 ) {
   const timeline = timelineOf({ weather, today: TODAY, hour, timeZone: 'UTC' });
-  return buttLevels({ structures, waterings, timeline });
+  return buttLevels({ structures, removed, waterings, timeline });
 }
 const levelOf = (...args: Parameters<typeof levels>) => {
   const level = levels(...args).get('butt');
@@ -180,23 +195,76 @@ describe('buttLevels', () => {
   });
 
   it('says what has come and gone since it was last seen', () => {
-    // Of the 150 litres that were poured there were only 100 in it, by the estimate. The rain of
-    // the day on which it was seen, and what is still to come, are not among what ran in.
+    // Of the 150 litres that were poured only 100 can have come out of it. The rain of the day on
+    // which it was seen, and what is still to come, are not among what ran in.
     const rain = weatherWith({ '-5': 10, '-3': 10, 2: 10 });
     const seen = butt({ levelAt: day(-5) });
     const waterings = [from(70, day(-6)), from(150, day(-4))];
     const { since, levelL } = levelOf([shed, seen], rain, waterings);
     expect(since.caughtL).toBeCloseTo(30.4, 5);
-    expect(since).toMatchObject({ drawnL: 150, missesRain: false });
+    expect(since).toMatchObject({ drawnL: 100, missesRain: false });
     expect(levelL).toBeCloseTo(30.4, 5);
     // The weather starts ten days ago.
     const missing = (n: number) => levelOf([shed, butt({ levelAt: day(n) })]).since.missesRain;
     expect([missing(-11), missing(-12)]).toEqual([false, true]);
   });
 
-  it('is filled by hand once its shed has gone', () => {
-    const level = levelOf([butt()], weatherWith({ '-3': 10 }));
-    expect(level).toMatchObject({ roofM2: 0, levelL: 100 });
+  describe('once something is taken off the plan', () => {
+    const rain = weatherWith({ '-5': 10, '-3': 10, 2: 10 }, { 2: 90 });
+    const goneBefore = (one: Butt, removed: Structure, weather = rain) =>
+      levelOf([one], weather, [], 12, [removed]);
+
+    it('keeps the rain that its roof brought until then', () => {
+      const level = goneBefore(butt(), goneOn(day(-4), shed));
+      expect(level.levelL).toBeCloseTo(100 + 30.4, 5);
+      expect(level).toMatchObject({ roofM2: 0, nextRain: null });
+      const half = goneBefore(butt({ roofAreaM2: 2 }), goneOn(day(-4), shed));
+      expect(half.levelL).toBeCloseTo(100 + 15.2, 5);
+      expect(half).toMatchObject({ roofM2: 0, nextRain: null });
+      // Between two showers of one day.
+      const showers = hourly(weatherWith(), day(-3), { 9: 5, 15: 5 });
+      const level3 = goneBefore(butt(), goneOn(day(-3), shed), showers);
+      expect(level3.levelL).toBeCloseTo(100 + 4.5 * 4 * 0.8, 5);
+      // Before the butt was last seen it is in what was seen.
+      expect(goneBefore(butt({ levelAt: day(-1) }), goneOn(day(-4), shed)).levelL).toBe(100);
+    });
+
+    it('keeps the share that another butt had until then', () => {
+      const other = goneOn(day(-4), butt({ levelL: 0 }, 'other'));
+      const found = levels([shed, butt()], rain, [], 12, [other]);
+      expect([...found.keys()]).toEqual(['butt']);
+      expect(found.get('butt')?.levelL).toBeCloseTo(100 + 15.2 + 30.4, 5);
+      expect(found.get('butt')?.nextRain?.addsL).toBeCloseTo(30.4, 5);
+      // The same goes for one with half of the roof to itself.
+      const half = goneOn(day(-4), butt({ levelL: 0, roofAreaM2: 2 }, 'other'));
+      const { levelL, roofM2 } = levelOf([shed, butt()], rain, [], 12, [half]);
+      expect(levelL).toBeCloseTo(100 + 15.2 + 30.4, 5);
+      expect(roofM2).toBe(4);
+    });
+
+    it('gets nothing from what is not a roof, or was never there', () => {
+      const compost = { ...shed, kind: 'compost' } as const;
+      for (const share of [{}, { roofAreaM2: 2 }]) {
+        for (const things of [[compost, butt(share)], [butt(share)]]) {
+          expect(levelOf(things, rain)).toMatchObject({ roofM2: 0, levelL: 100, nextRain: null });
+        }
+      }
+      // A roof elsewhere has no name.
+      const elsewhere = levelOf([butt({ roofStructureId: undefined, roofAreaM2: 4 })], rain);
+      expect(elsewhere.levelL).toBeCloseTo(100 + 60.8, 5);
+    });
+  });
+
+  it('uses no more in a day than there was in it', () => {
+    // A round for all the beds, of which the butt gave what it had.
+    const round = [from(70, day(-3)), from(730, day(-2))];
+    const level = levelOf([shed, butt()], weatherWith(), round);
+    expect(level).toMatchObject({ levelL: 0, since: { drawnL: 100 } });
+    expect(level.useLPerDay).toBeCloseTo(100 / 14, 5);
+    // Nobody knows how much was in it before it was seen, but no more than it holds.
+    const before = levelOf([shed, butt()], weatherWith(), [from(730, day(-11))]);
+    expect(before.useLPerDay).toBeCloseTo(200 / 14, 5);
+    expect(before.since.drawnL).toBe(0);
   });
 
   it('says when it will run out at the rate it was used', () => {
@@ -362,24 +430,32 @@ describe('buttLevels', () => {
   });
 });
 
-describe('usualButt', () => {
+describe('where the next watering comes from', () => {
   const pour = (n: number, sourceButtId?: string) => ({
     ...pouring(TODAY, 40, sourceButtId ? { sourceButtId } : {}),
     createdAt: n,
   });
-  const usual = (levelL: number, ...waterings: WateringEvent[]) =>
-    usualButt(waterings, levels([shed, butt({ levelL, levelAt: TODAY })]), 10)?.name;
 
-  it('is the one that the last watering came from', () => {
-    expect(usual(100, pour(2, 'butt'), pour(1))).toBe('Thing');
-    expect(usual(100, pour(1, 'butt'), pour(2))).toBeUndefined();
-    expect(usual(100)).toBeUndefined();
-    expect(usual(100, pour(1, 'gone'))).toBeUndefined();
+  it('is where the last one came from', () => {
+    const last = (...waterings: WateringEvent[]) =>
+      lastButt(waterings, levels([shed, butt()]))?.structureId;
+    expect(last(pour(2, 'butt'), pour(1))).toBe('butt');
+    expect(last(pour(1, 'butt'), pour(2))).toBeUndefined();
+    expect(last()).toBeUndefined();
+    expect(last(pour(1, 'gone'))).toBeUndefined();
   });
 
-  it('is the tap once there is no can left in it', () => {
-    expect(usual(10, pour(1, 'butt'))).toBe('Thing');
-    expect(usual(9, pour(1, 'butt'))).toBeUndefined();
+  it('is the tap when there is not enough in the butt for all of the beds', () => {
+    const defaults = { soil: 'loam', wateringMethod: 'can', canLitres: 10, hoseLitresPerMin: 12 };
+    const bed = { bedId: 'bed', needLitres: 40, soakLitres: 60, wateredAreaM2: 3 };
+    const fine = { ...bed, needLitres: 0 };
+    const source = (levelL: number, ...beds: (typeof bed)[]) =>
+      usualSource({ structureId: 'butt', levelL }, beds, defaults as Plot['defaults']);
+    expect(source(40, bed)).toBe('butt');
+    expect(source(39, bed)).toBeUndefined();
+    // A bed that asks for nothing gets a soak of all that is in it.
+    expect([source(100, bed, fine), source(99, bed, fine)]).toEqual(['butt', undefined]);
+    expect(usualSource(undefined, [bed], defaults as Plot['defaults'])).toBeUndefined();
   });
 });
 
@@ -393,5 +469,73 @@ describe('levelSeen', () => {
     const full = butt(levelSeen(butt(), 500, NOON, before));
     expect(levelOf([shed, full], undefined, before).levelL).toBe(200);
     expect(levelOf([shed, full]).levelL).toBe(200);
+  });
+});
+
+describe('what the user saw, once something from before is put right', () => {
+  /** They look at half past twelve. */
+  const at = (time: string) => Date.parse(`${TODAY}T${time}:00Z`);
+  const looked = (seenL: number, before: WateringEvent[]): Butt => ({
+    ...butt(levelSeen(butt(), seenL, NOON, before)),
+    updatedAt: at('12:30'),
+  });
+  /** Taken out of it today, and written down at a time. */
+  const taken = (litres: number, time = '09:00', over: Partial<WateringEvent> = {}) => ({
+    ...from(litres, TODAY),
+    createdAt: at(time),
+    ...over,
+  });
+  /** What the app then says is in it. */
+  const putRight = (one: Butt, was: WateringEvent[], is: WateringEvent[]) => {
+    const levelL = levelCorrected(one, was, is, 'UTC');
+    return levelOf([shed, { ...one, butt: { ...one.butt, levelL } }], undefined, is).levelL;
+  };
+
+  it('stays what they saw, whatever had been taken out by then', () => {
+    const was = [taken(100)];
+    const seen = looked(50, was);
+    expect(putRight(seen, was, [taken(40)])).toBe(50);
+    expect(putRight(seen, was, [taken(100, '09:00', { sourceButtId: undefined })])).toBe(50);
+    expect(putRight(seen, was, [taken(100, '09:00', { date: day(-1) })])).toBe(50);
+    expect(putRight(seen, was, [])).toBe(50);
+    // It came from the tap, or was for another day, as far as anybody knew then.
+    for (const over of [{ sourceButtId: undefined }, { date: day(-1) }]) {
+      const elsewhere = [taken(100, '09:00', over)];
+      expect(putRight(looked(50, []), elsewhere, was)).toBe(50);
+    }
+  });
+
+  it('falls with what was taken out afterwards', () => {
+    const [before, after] = [taken(30, '12:10'), taken(20, '12:50')];
+    const seen = looked(100, [before]);
+    expect(putRight(seen, [before, after], [before, after])).toBe(80);
+    expect(putRight(seen, [before, after], [taken(10, '12:10'), taken(40, '12:50')])).toBe(60);
+  });
+
+  it('knows nothing of other days, other butts or a look at no known hour', () => {
+    const seen = looked(100, []);
+    const yesterday = [taken(30, '09:00', { date: day(-1) })];
+    expect(levelCorrected(seen, yesterday, [], 'UTC')).toBe(100);
+    const other = [taken(30, '09:00', { sourceButtId: 'another' })];
+    expect(levelCorrected(seen, other, [], 'UTC')).toBe(100);
+    // All of that day may have come before it.
+    const { levelHour: _, ...rest } = looked(100, [taken(30, '18:00')]).butt;
+    const some = { ...seen, butt: rest };
+    expect(levelCorrected(some, [taken(30, '18:00')], [], 'UTC')).toBe(100);
+    expect(levelCorrected(seen, [taken(500)], [], 'UTC')).toBe(0);
+  });
+
+  it('is the same share of another size', () => {
+    const before = [taken(40)];
+    const resized = (capacityL: number) => {
+      const seen = looked(100, before);
+      const levelL = levelResized(seen, capacityL, before, 'UTC');
+      return levelOf(
+        [shed, { ...seen, butt: { ...seen.butt, capacityL, levelL } }],
+        undefined,
+        before,
+      );
+    };
+    expect([100, 200, 1000].map((size) => resized(size).levelL)).toEqual([50, 100, 500]);
   });
 });

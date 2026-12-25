@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { toastUndo, useToday } from '@/app/shell';
-import { repo } from '@/db';
 import type { Bed, Plot, WateringEvent } from '@/domain/types';
-import { wateringWords } from '@/domain/water';
-import { usePlotWater } from '@/services/water';
+import { usualSoak, usualSource, wateringWords } from '@/domain/water';
+import { removeWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
 import { WaterAmount } from '@/ui/WaterAmount';
 import { WaterSource } from '@/ui/WaterSource';
@@ -29,12 +28,13 @@ export function WateringForm({
   onRemoved: () => void;
 }) {
   const today = useToday();
-  const { butts, usualButtId } = usePlotWater();
+  const { beds, butts, lastButt } = usePlotWater();
   const [dayToLog, setDayToLog] = useState(today);
   /** Undefined until the user says. */
   const [toLogFrom, setToLogFrom] = useState<{ buttId: string | undefined }>();
   const date = event?.date ?? dayToLog;
-  const buttId = event ? event.sourceButtId : toLogFrom ? toLogFrom.buttId : usualButtId;
+  const usual = usualSource(lastButt, [beds.get(bed.id) ?? usualSoak(bed, defaults)], defaults);
+  const buttId = event ? event.sourceButtId : toLogFrom ? toLogFrom.buttId : usual;
   const { pour, move, from } = useWatering({ bed, defaults, event, onLogged });
 
   return (
@@ -72,7 +72,7 @@ export function WateringForm({
 
 function Remove({ event, onRemoved }: { event: WateringEvent; onRemoved: () => void }) {
   const remove = async () => {
-    const { historyId } = await repo.remove('wateringEvents', event.id, 'Watering');
+    const { historyId } = await removeWatering(event);
     toastUndo('Watering removed', historyId);
     onRemoved();
   };

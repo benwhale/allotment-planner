@@ -17,7 +17,7 @@ import {
   usualWeather,
   walkFrom,
 } from './butt-spot';
-import { FIRST_FLUSH_MM, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
+import { FIRST_FLUSH_MM, hasRoof, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
 
 export interface ButtAdvice {
   /** Stable, for remembering that a tip was dismissed. */
@@ -71,10 +71,6 @@ const BY_THE_ROOF_CM = 100;
 /** Moving a butt is work: it has to save at least this much of the walk. */
 const WORTH_MOVING = { metres: 2, share: 0.3 };
 
-const ROOFED: ReadonlySet<Structure['kind']> = new Set(['shed', 'greenhouse', 'polytunnel']);
-/** Whether rain can run off it into a gutter and a butt. */
-export const hasRoof = (s: Structure): boolean => ROOFED.has(s.kind);
-
 /** What a roof sheds in an ordinary year, and in one storm of 10 mm. */
 export function roofSheds(
   roofM2: number,
@@ -85,6 +81,9 @@ export function roofSheds(
     stormL: roofYieldL(roofM2, STORM_MM),
   };
 }
+
+/** The name of the question whether the roof beside a butt fills it. */
+export const linkKey = (buttId: string): string => `butt:link:${buttId}`;
 
 /** What to do first comes first. */
 export function buttAdvice(
@@ -131,7 +130,7 @@ export function buttAdvice(
       .filter(({ isLinked }) => !isLinked)
       .map(
         ({ butt: { id, butt } }): ButtAdvice => ({
-          key: `butt:link:${id}`,
+          key: linkKey(id),
           kind: 'link',
           roofId: roof.id,
           buttId: id,
@@ -178,7 +177,7 @@ export function buttAdvice(
 
 /** The roof that a butt stands by, unless the user has said how much roof it has without naming one. */
 function roofBeside({ shape, butt }: Structure, roofs: Structure[]): Structure | undefined {
-  if (butt?.roofAreaM2 !== undefined) return undefined;
+  if (butt?.roofAreaM2 !== undefined && !butt.roofStructureId) return undefined;
   const [nearest] = roofs
     .map((roof) => ({ roof, cm: gapBetween(shape, roof.shape) }))
     .sort((a, b) => a.cm - b.cm);

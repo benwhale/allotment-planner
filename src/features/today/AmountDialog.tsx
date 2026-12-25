@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { TransactionResult } from '@/db';
 import type { WateringEvent } from '@/domain/types';
 import { aboutLitres, type WateringChoice } from '@/domain/water';
-import { changeSource, changeWatering, usePlotWater } from '@/services/water';
+import { changeWatering, correctWatering, usePlotWater } from '@/services/water';
 import { Dialog } from '@/ui/Dialog';
 import { WaterAmount } from '@/ui/WaterAmount';
 import { WaterSource } from '@/ui/WaterSource';
@@ -69,7 +69,7 @@ export function AmountDialog({
         <WaterSource
           butts={butts}
           value={first?.sourceButtId}
-          onChange={(buttId) => change((events) => changeSource(events, buttId))}
+          onChange={(sourceButtId) => change((events) => correctWatering(events, { sourceButtId }))}
         />
         <p role="status">
           That is {aboutLitres(litres)}

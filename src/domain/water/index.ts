@@ -11,7 +11,7 @@ export {
   type WaterDay,
   type WaterState,
 } from './bed-water';
-export { BUTT_SIZES, type ButtAdvice, buttAdvice, hasRoof, roofSheds } from './butt-advice';
+export { BUTT_SIZES, type ButtAdvice, buttAdvice, linkKey, roofSheds } from './butt-advice';
 export { type Grounds, type Spot, usualWeather } from './butt-spot';
 export * from './butt-words';
 export {
@@ -19,11 +19,15 @@ export {
   type ButtDay,
   type ButtLevel,
   buttLevels,
+  hasRoof,
   isButt,
+  lastButt,
+  levelCorrected,
+  levelResized,
   levelSeen,
   roofM2Of,
   roofOf,
-  usualButt,
+  usualSource,
 } from './butts';
 export { EFFICIENCY, MAX_SOAK_MM } from './column';
 export { type CropLookup, type GroundSpell, groundSpell, type LeaveDry } from './crop-demand';

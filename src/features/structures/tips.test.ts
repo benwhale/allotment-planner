@@ -71,9 +71,11 @@ describe('a tip in full', () => {
     });
   });
 
-  it('has no place when there is no room for one', () => {
+  it('has no place when there is no room for one, or no bed to be near', () => {
     const { spot: _, ...full } = tip({});
     expect(inFull(full, layout)).not.toHaveProperty('place');
+    expect(inFull(full, layout).why).toContain('There is no room for it there');
+    expect(inFull(full, { ...layout, beds: [] }).why).toContain('Draw your beds first.');
   });
 });
 

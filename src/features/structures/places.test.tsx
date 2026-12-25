@@ -43,10 +43,10 @@ it('hears a tap on a place or just beside it, and tells the sheet which one it i
   const onTap = vi.fn();
   const stop = onPlaceTapped(onTap);
   const map = { scene: { nodes: places.flatMap((place) => placeNodes(place)) }, zoom: () => 0.5 };
-  const tap = (x: number) => {
+  const tap = (x: number, isByKey = false) => {
     let isTaken: boolean | undefined;
     act(() => {
-      isTaken = placeTool.onTap?.({ world: { x, y: 0 } } as never, map as never);
+      isTaken = placeTool.onTap?.({ world: { x, y: 0 }, isByKey } as never, map as never);
     });
     return isTaken;
   };
@@ -58,6 +58,9 @@ it('hears a tap on a place or just beside it, and tells the sheet which one it i
   expect(onTap).toHaveBeenCalledTimes(2);
   expect(tap(100)).toBe(true);
   expect(result.current?.key).toBe('a');
+  // A key presses the shed that has the focus, however near to a place its middle is.
+  expect(tap(400, true)).toBe(false);
+  expect(result.current?.key).toBe('a');
   stop();
 
   // None of them stands out on the map while there is no sheet about it.
@@ -66,7 +69,9 @@ it('hears a tap on a place or just beside it, and tells the sheet which one it i
 
 it('is only listened to while the layer is on', () => {
   const isActive = (layerId: string | null) =>
-    placeTool.isActive({ mode: 'view', layerId } as Parameters<MapTool['isActive']>[0]);
+    placeTool.isActive({ mode: 'view', layerId, toolId: null } as Parameters<
+      MapTool['isActive']
+    >[0]);
   expect(isActive('butts')).toBe(true);
   expect(isActive('moisture')).toBe(false);
   expect(isActive(null)).toBe(false);

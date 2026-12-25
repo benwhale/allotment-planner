@@ -19,6 +19,9 @@ export function roughly(litres: number): number {
   return Math.max(1, Math.round(litres / step) * step);
 }
 
+/** The same as a figure: '1,100' */
+export const roughFigure = (litres: number): string => roughly(litres).toLocaleString('en-GB');
+
 /** 'about 40 litres' */
 export const aboutLitres = (litres: number): string => `about ${plural(roughly(litres), 'litre')}`;
 

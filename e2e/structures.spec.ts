@@ -120,6 +120,21 @@ test('watering from a butt empties it, and what the user sees in it counts for m
   await toast(page, 'Noted: full').waitFor();
   await button(page, 'Undo').click();
   await expect(level(page)).toHaveText('Half full about 95 of 200 litres');
+
+  // It is seen to be full after all. Correcting what was taken out before that leaves it full.
+  await sheet(page).getByRole('radio', { name: 'Full' }).click();
+  await expect(level(page)).toHaveText('Full about 200 litres');
+  await open(page, 'Bed 1');
+  await openSection(page, 'Water');
+  await sheet(page)
+    .getByRole('button', { name: /^Watered today/ })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Watered today' });
+  await dialog.getByRole('radio', { name: '2', exact: true }).click();
+  await expect(dialog.getByRole('status')).toHaveText('2 cans, 20 litres from the water butt');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await open(page, 'Water butt');
+  await expect(level(page)).toHaveText('Full about 200 litres');
 });
 
 test('Today takes the water from where the last watering came from', async ({ page }) => {
@@ -208,7 +223,7 @@ test('asks how big a butt is, and then counts what is in it', async ({ page }) =
   await expect(level(page)).toHaveText('Half full about 100 of 200 litres');
   await button(page, 'Close').click();
   await expect(page.getByText('About 100 of 200 litres', { exact: true })).toBeVisible();
-  await expect(page.getByText('Tap a dashed one to set its size')).toBeVisible();
+  await expect(page.getByText('Tap a dashed butt to set its size')).toBeVisible();
 });
 
 test('a cover keeps the rain off a bed', async ({ page }) => {

@@ -1,11 +1,10 @@
 import { Fragment, useState } from 'react';
 import { useSheet } from '@/app/shell';
-import { repo } from '@/db';
 import { describeReasons } from '@/domain/reasons';
 import { nameList, pouredWords, pourFigure } from '@/domain/tasks';
 import type { ISODate } from '@/domain/types';
-import { type AdvisedBedWater, adviceWords } from '@/domain/water';
-import { logWatering, usePlotWater } from '@/services/water';
+import { type AdvisedBedWater, adviceWords, usualSource } from '@/domain/water';
+import { logWatering, removeWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
@@ -23,7 +22,7 @@ const LISTED = 6;
 /** Which beds to water, how much each one wants, and which can wait for the rain. */
 export function WaterCard() {
   const { today, plot, names, thirsty, waiting, ticks } = useDay();
-  const { butts, usualButtId } = usePlotWater();
+  const { butts, lastButt } = usePlotWater();
   const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
 
@@ -43,7 +42,9 @@ export function WaterCard() {
     if (!first) return;
     const said = `Watered ${beds.length === 1 ? nameOf(first.bedId) : plural(beds.length, 'bed')}`;
     const pour = async () => {
-      const options = { date: today, defaults: plot.defaults, sourceButtId: usualButtId };
+      const { defaults } = plot;
+      const sourceButtId = usualSource(lastButt, beds, defaults);
+      const options = { date: today, defaults, sourceButtId };
       const { result, historyId } = await logWatering(beds, { kind: 'soak' }, options);
       const undo = sayPoured({
         said,
@@ -55,7 +56,7 @@ export function WaterCard() {
         if (beds.length === 1 || !event) return undo();
         // All of them, but not this one.
         await save(`Not watered: ${nameOf(bedId)}`, async (label) => {
-          const { historyId } = await repo.remove('wateringEvents', event.id, label);
+          const { historyId } = await removeWatering(event, label);
           return historyId;
         });
       };

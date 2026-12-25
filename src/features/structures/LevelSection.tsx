@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { saved, useToday } from '@/app/shell';
-import { db, useRow } from '@/db';
+import { useRow } from '@/db';
 import { formatDay } from '@/domain/reasons';
 import {
-  aboutLitres,
   type Butt,
   type ButtLevel,
+  buttDayLevel,
   buttDayWords,
   fullnessWords,
   isButt,
@@ -72,7 +72,7 @@ function Level({ butt }: { butt: Butt }) {
       {words.length > 0 && <p>{words.join(' ')}</p>}
       <Look butt={butt} level={level} />
       {/* Whether the roof beside it fills it decides if the level ever rises. */}
-      {linkTip && <TipBlock tip={linkTip} canTurnDown />}
+      {linkTip && <TipBlock key={linkTip.key} tip={linkTip} canTurnDown />}
       {level.roofM2 > 0 && status === 'no-location' && <NoLocation />}
       {level.roofM2 > 0 && status === 'no-weather' && (
         <p>There is no recent weather, so no rain is counted. The app asks again by itself.</p>
@@ -117,11 +117,9 @@ function Look({ butt, level }: { butt: Butt; level: ButtLevel }) {
     butt.butt.levelAt === now.date && Math.abs(level.levelL - share * level.capacityL) < 1;
   const seen = looks.find(({ share }) => isAsSeen(share));
 
-  const save = async (share: number) => {
-    const waterings = await db.wateringEvents.where({ date: now.date }).toArray();
-    const live = waterings.filter((w) => w.deletedAt === null);
+  const save = (share: number) => {
     const words = fullnessWords({ levelL: share * level.capacityL, capacityL: level.capacityL });
-    await saved(`Noted: ${words.toLowerCase()}`, noteLevel(butt, share, now, live));
+    void saved(`Noted: ${words.toLowerCase()}`, noteLevel(butt, share, now));
   };
   return (
     <div className="flex flex-col gap-1">
@@ -134,7 +132,7 @@ function Look({ butt, level }: { butt: Butt; level: ButtLevel }) {
           label,
           mark: <ButtGauge fill={share} />,
         }))}
-        onChange={(share) => void save(Number(share))}
+        onChange={(share) => save(Number(share))}
       />
       <p className="text-small text-ink-muted">
         The app counts on from what you see, so a look now and then keeps it right.
@@ -174,11 +172,7 @@ function Chart({ level: { series, capacityL } }: { level: ButtLevel }) {
               key={day.date}
               title={day.when === 'today' ? 'Today' : formatDay(day.date)}
               detail={buttDayWords(day)}
-              aside={
-                <span className="text-small font-semibold">
-                  {aboutLitres(day.levelL).replace('about ', '')}
-                </span>
-              }
+              aside={<span className="text-small font-semibold">{buttDayLevel(day)}</span>}
             />
           ))}
         </List>

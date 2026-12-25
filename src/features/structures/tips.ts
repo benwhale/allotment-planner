@@ -17,9 +17,9 @@ export interface Tip extends ButtAdvice {
   from?: { x: number; y: number };
 }
 
-/** Undefined while loading. */
-export function useTips(): Tip[] | undefined {
-  const advice = useButtAdvice();
+/** Undefined while loading, and while nothing `isWanted`. */
+export function useTips(isWanted = true): Tip[] | undefined {
+  const advice = useButtAdvice(isWanted);
   const layout = useLayout();
   return useMemo(
     () => (layout === null ? [] : layout && advice?.map((tip) => inFull(tip, layout))),
@@ -28,8 +28,8 @@ export function useTips(): Tip[] | undefined {
 }
 
 /** Those that the user has not turned down. */
-function useOpenTips(): Tip[] | undefined {
-  const tips = useTips();
+export function useOpenTips(isWanted = true): Tip[] | undefined {
+  const tips = useTips(isWanted);
   const states = useRows('taskStates');
   return useMemo(() => tips && states && openOnes(tips, states), [tips, states]);
 }
@@ -60,6 +60,7 @@ export function inFull(tip: ButtAdvice, layout: Layout): Tip {
     butt,
     bed: layout.beds.find((b) => b.id === spot?.nearestBedId)?.name,
     past: spot?.narrows && nameOf(spot.narrows.pastId, layout),
+    hasNoBeds: layout.beds.length === 0,
   });
   const place: Shape | undefined = spot
     ? { type: 'circle', cx: spot.at.x, cy: spot.at.y, r: spot.radiusCm }

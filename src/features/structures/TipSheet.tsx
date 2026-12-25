@@ -55,7 +55,7 @@ export function TipSheet({ tips }: { tips: readonly Tip[] }) {
             >
               {verbs[shown.kind].onMap}
             </Button>
-            <TurnDown tip={shown} onPress={close} />
+            <TurnDown key={shown.key} tip={shown} onPress={close} />
             {next && next !== shown && (
               <Button variant="quiet" onClick={() => choosePlace(next.key)}>
                 Next tip

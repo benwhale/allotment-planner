@@ -4,6 +4,7 @@ import {
   type ButtAdvice,
   type ButtDay,
   type ButtLevel,
+  buttDayLevel,
   buttDayWords,
   fullnessWords,
   inWords,
@@ -12,6 +13,7 @@ import {
   refillWords,
   sinceWords,
   tipWords,
+  totalWords,
 } from '.';
 
 const TODAY = '2026-06-15'; // a Monday
@@ -63,6 +65,12 @@ describe('how full a butt is', () => {
     expect(say(198)).toBe('about 200 litres');
     expect(say(3)).toBe('holds 200 litres');
     expect(say(640, 1000)).toBe('about 640 of 1,000 litres');
+    expect(say(1080, 1200)).toBe('about 1,100 of 1,200 litres');
+  });
+
+  it('says what there is in all of them', () => {
+    expect(totalWords({ levelL: 1080, capacityL: 1200 })).toBe('About 1,100 of 1,200 litres');
+    expect(totalWords({ levelL: 3, capacityL: 200 })).toBe('Empty, holds 200 litres');
   });
 });
 
@@ -108,6 +116,12 @@ it('says what happened to it on a day', () => {
     'About 30 litres should run in. You may take out about 15 litres.',
   );
   expect(buttDayWords(day('2026-06-10', { caughtL: 2 }))).toBe('No change.');
+  expect([0, 9.9, 10, 97].map((levelL) => buttDayLevel({ levelL }))).toEqual([
+    'Empty',
+    'Empty',
+    '10 litres',
+    '95 litres',
+  ]);
 });
 
 describe('what is next', () => {
@@ -124,12 +138,12 @@ describe('what is next', () => {
     expect(refillWords(level(), TODAY)).toBeNull();
   });
 
-  it('says to use some first when that will run over', () => {
+  it('says how much of it will run over', () => {
     expect(say({ mm: 20, addsL: 40, spillsL: 35 })).toBe(
-      'The 20 mm of rain expected on Thu 18 Jun should fill it, and about 35 litres will run over. Water from it before then.',
+      'The 20 mm of rain expected on Thu 18 Jun should fill it, and about 35 litres will run over.',
     );
     expect(say({ date: TODAY, addsL: 0, spillsL: 28 })).toBe(
-      'It has no room for the 9 mm of rain expected later today: about 30 litres will run over. Water from it before then.',
+      'It has no room for the 9 mm of rain expected later today: about 30 litres will run over.',
     );
   });
 
@@ -162,7 +176,7 @@ describe('a tip', () => {
       title: 'Put a 200 litre butt by the shed',
       inShort:
         'Its roof sheds about 2,400 litres in an ordinary year. This place is about 2.5 m from the beds on average.',
-      why: 'Its roof sheds about 2,400 litres in an ordinary year, and 35 in 10 mm of rain. One filling is about 2 good soaks of a bed. This place is about 2.5 m from the beds on average, nearest to Bed 3. It is in the shade there, which keeps the water cool.',
+      why: 'One filling is about 2 good soaks of a bed. This place is about 2.5 m from the beds on average, nearest to Bed 3. It is in the shade there, which keeps the water cool.',
     });
   });
 
@@ -196,9 +210,19 @@ describe('a tip', () => {
     expect(tipWords(tip({ capacityL: 1000 }), { roof }).title).toBe(
       'Put a 1,000 litre butt by the shed',
     );
-    // Without room for one, the figures still stand.
-    expect(tipWords(tip({ spot: undefined } as never), { roof }).why).toBe(
-      'Its roof sheds about 2,400 litres in an ordinary year, and 35 in 10 mm of rain. One filling is about 2 good soaks of a bed. There is no room for it there, as the plot is now.',
+    expect(tipWords(tip({ kind: 'link', stormL: 1080 }), { roof, butt }).why).toContain(
+      'about 2,400 litres in an ordinary year, and 1,100 in 10 mm of rain.',
+    );
+  });
+
+  it('says why it knows no place', () => {
+    const say = (names: Parameters<typeof tipWords>[1]) =>
+      tipWords(tip({ spot: undefined } as never), { roof, ...names }).why;
+    expect(say({})).toBe(
+      'One filling is about 2 good soaks of a bed. There is no room for it there, as the plot is now.',
+    );
+    expect(say({ hasNoBeds: true })).toBe(
+      'Draw your beds first. Then the app can say where it would stand best.',
     );
   });
 

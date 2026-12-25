@@ -1,8 +1,10 @@
 import type { SheetProps } from '@/app/extensions';
-import { useLayout } from '@/db';
+import { type Layout, useLayout } from '@/db';
+import { nameList } from '@/domain/tasks';
 import type { Structure } from '@/domain/types';
-import { type Butt, hasRoof, inWords, isButt, roofM2Of, shedsWords } from '@/domain/water';
-import { useRoofSheds } from '@/services/water';
+import { type Butt, hasRoof, inWords, isButt, roofM2Of, roofOf, shedsWords } from '@/domain/water';
+import { usePlotWater, useRoofSheds } from '@/services/water';
+import { usePlotTime } from '@/services/weather';
 import { Loading } from '@/ui/EmptyState';
 import { SavedStepper, SelectField } from '@/ui/Fields';
 import { More } from '@/ui/More';
@@ -10,7 +12,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { SizeChoice } from './SizeChoice';
 import { TipBlock } from './TipBlock';
 import { useOpenTip } from './tips';
-import { setRoof } from './writes';
+import { changeRoof, type FilledBy } from './writes';
 
 /** How big a butt is, what fills it, and whether it could stand somewhere better. */
 export function SizeSection({ target }: SheetProps) {
@@ -21,8 +23,8 @@ export function SizeSection({ target }: SheetProps) {
   return (
     <div className="flex flex-col gap-5">
       <SizeChoice structure={structure} />
-      {isButt(structure) && <FilledBy butt={structure} roofs={layout.structures.filter(hasRoof)} />}
-      {moveTip && <TipBlock tip={moveTip} canTurnDown />}
+      {isButt(structure) && <WhatFillsIt butt={structure} layout={layout} />}
+      {moveTip && <TipBlock key={moveTip.key} tip={moveTip} canTurnDown />}
     </div>
   );
 }
@@ -33,24 +35,35 @@ const NONE = 'none';
 /** A small shed, to start from. */
 const SMALL_ROOF_M2 = 4;
 
-function FilledBy({ butt, roofs }: { butt: Butt; roofs: readonly Structure[] }) {
+function WhatFillsIt({ butt, layout }: { butt: Butt; layout: Layout }) {
+  const { butts } = usePlotWater();
+  const now = usePlotTime();
   const { roofStructureId, roofAreaM2 } = butt.butt;
-  const roof = roofs.find((s) => s.id === roofStructureId);
-  const catchesM2 = roofAreaM2 ?? (roof ? roofM2Of(roof) : 0);
+  const { structures } = layout;
+  const roof = roofOf(butt, structures);
+  // The share of a roof that has gone brings nothing. Without a name, the roof is not on the plan.
+  const isElsewhere = roofStructureId === undefined && roofAreaM2 !== undefined;
+  const catchesM2 = butts.get(butt.id)?.roofM2 ?? 0;
   const sheds = useRoofSheds(catchesM2);
+  const change = (filledBy: FilledBy) => void changeRoof(butt, filledBy, layout, butts, now);
+  const sharers = structures
+    .filter(isButt)
+    .filter((other) => roof && other !== butt && other.butt.roofStructureId === roof.id)
+    .filter((other) => roofAreaM2 === undefined && other.butt.roofAreaM2 === undefined);
   return (
     <>
       <SelectField
         label="What fills it"
-        value={roof?.id ?? (roofAreaM2 === undefined ? NONE : ELSEWHERE)}
+        value={roof?.id ?? (isElsewhere ? ELSEWHERE : NONE)}
         options={[
-          ...roofs.map((r) => ({ value: r.id, label: `The roof of ${inWords(r)}` })),
+          ...structures
+            .filter(hasRoof)
+            .map((r) => ({ value: r.id, label: `The roof of ${inWords(r)}` })),
           { value: ELSEWHERE, label: 'A roof that is not on the plan' },
           { value: NONE, label: 'I fill it myself' },
         ]}
         onChange={(chosen) =>
-          void setRoof(
-            butt,
+          change(
             chosen === NONE
               ? {}
               : chosen === ELSEWHERE
@@ -59,18 +72,30 @@ function FilledBy({ butt, roofs }: { butt: Butt; roofs: readonly Structure[] }) 
           )
         }
       />
-      {roof && <ShareOfRoof butt={butt} roof={roof} />}
-      {!roof && roofAreaM2 !== undefined && (
-        <RoofArea butt={butt} roofM2={roofAreaM2} filledBy={{}} />
+      {roof && <ShareOfRoof roof={roof} roofAreaM2={roofAreaM2} onChange={change} />}
+      {isElsewhere && (
+        <RoofArea roofM2={roofAreaM2} onSave={(areaM2) => change({ roofAreaM2: areaM2 })} />
       )}
-      {catchesM2 > 0 && sheds && <p>That brings {shedsWords(sheds)}.</p>}
+      {catchesM2 > 0 && sheds && (
+        <p>
+          That brings {shedsWords(sheds)}.
+          {sharers.length > 0 && ` It shares that with ${nameList(sharers.map((b) => b.name))}.`}
+        </p>
+      )}
     </>
   );
 }
 
 /** A gutter along one side of a ridge gets the rain of that side alone. */
-function ShareOfRoof({ butt, roof }: { butt: Butt; roof: Structure }) {
-  const { roofAreaM2 } = butt.butt;
+function ShareOfRoof({
+  roof,
+  roofAreaM2,
+  onChange,
+}: {
+  roof: Structure;
+  roofAreaM2: number | undefined;
+  onChange: (filledBy: FilledBy) => void;
+}) {
   const wholeM2 = roofM2Of(roof);
   const halfM2 = tenths(wholeM2 / 2);
   const value = roofAreaM2 === undefined ? 'all' : roofAreaM2 === halfM2 ? 'half' : '';
@@ -86,37 +111,30 @@ function ShareOfRoof({ butt, roof }: { butt: Butt; roof: Structure }) {
           { value: 'half', label: 'One side' },
         ]}
         onChange={(share) =>
-          void setRoof(butt, share === 'half' ? { ...filledBy, roofAreaM2: halfM2 } : filledBy)
+          onChange(share === 'half' ? { ...filledBy, roofAreaM2: halfM2 } : filledBy)
         }
       />
       <More label="Say it in square metres" isOpen={value === ''}>
-        <RoofArea butt={butt} roofM2={roofAreaM2 ?? wholeM2} filledBy={filledBy} />
+        <RoofArea
+          roofM2={roofAreaM2 ?? wholeM2}
+          onSave={(areaM2) => onChange({ ...filledBy, roofAreaM2: areaM2 })}
+        />
       </More>
     </div>
   );
 }
 
-function RoofArea({
-  butt,
-  roofM2,
-  filledBy,
-}: {
-  butt: Butt;
-  roofM2: number;
-  filledBy: { roofStructureId?: string };
-}) {
-  return (
-    <SavedStepper
-      label="Roof, seen from above"
-      unit="m²"
-      value={roofM2}
-      decimals={1}
-      min={0.5}
-      max={500}
-      step={0.5}
-      onSave={(roofAreaM2) => void setRoof(butt, { ...filledBy, roofAreaM2 })}
-    />
-  );
-}
+const RoofArea = ({ roofM2, onSave }: { roofM2: number; onSave: (areaM2: number) => void }) => (
+  <SavedStepper
+    label="Roof, seen from above"
+    unit="m²"
+    value={roofM2}
+    decimals={1}
+    min={0.5}
+    max={500}
+    step={0.5}
+    onSave={onSave}
+  />
+);
 
 const tenths = (n: number) => Math.round(n * 10) / 10;
