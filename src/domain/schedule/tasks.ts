@@ -65,6 +65,8 @@ export interface TaskContext extends ScheduleContext {
   company?: Company | undefined;
   /** How many supports go up for it, and what to have ready: `supportNeeds` in domain/spacing. */
   putUp?: { pieces: number; needs: string } | undefined;
+  /** Something else is planned on its ground, from this day. */
+  wantedFrom?: ISODate | undefined;
 }
 
 type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex' | 'support'>;
@@ -94,6 +96,10 @@ const daysBetweenPickings = (crop: Crop): number =>
  */
 const againKey = (id: string, picked: ISODate): string => `${id}:pick:${picked}`;
 
+/** Asks after a crop that nobody has said anything about by the end of its season. */
+const overKey = (id: string): string => `${id}:over`;
+export const isAskingAfter = ({ key }: Pick<Task, 'key'>): boolean => key.endsWith(':over');
+
 /** The day of the last picking, for a job to pick again. Undefined for any other job. */
 export const lastPickedOf = ({ key }: Pick<Task, 'key'>): ISODate | undefined =>
   /:pick:(\d{4}-\d\d-\d\d)$/.exec(key)?.[1];
@@ -112,7 +118,7 @@ function nextPicking(crop: Crop, picked: ISODate, today: ISODate): ISODate {
 export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task[] {
   const e = expectationOf(planting, ctx);
   const status = statusOf(planting, ctx.today, ctx.crop, ctx.variety);
-  if (status === 'failed' || status === 'cleared' || e.lapsed) return [];
+  if (status === 'failed' || status === 'cleared' || e.lapsed || e.gone) return [];
   const tasks = [
     ...stageTasks(planting, e, ctx),
     ...careTasks(planting, e, ctx),
@@ -220,7 +226,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       key: `${planting.id}:${stage}`,
       kind: KIND[stage],
       title: titleOf(stage, noun, planting, ctx),
-      window: { ...due },
+      window: stage === 'clear' ? clearingOf(e, due, ctx) : { ...due },
       reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
     };
@@ -240,6 +246,25 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   }
   const harvest = isPerennial(crop) ? null : harvestTask(planting, e, ctx);
   return harvest ? [...tasks, harvest] : tasks;
+}
+
+/** What stood the winter runs to seed in the course of this many days. */
+const CLEARING_DAYS = 21;
+
+/** How long a crop that comes again in spring may stand: until its ground is wanted, at the latest. */
+const standsUntil = ({ to }: DateWindow, { wantedFrom }: TaskContext): ISODate =>
+  wantedFrom ? earlier(to, addDays(wantedFrom, -1)) : to;
+
+/** The spring in which it is cut again, if it can stand that long. */
+function springOf({ again }: Expectation, ctx: TaskContext): DateWindow | null {
+  const to = again && standsUntil(again, ctx);
+  return again && to && to > again.from ? { from: again.from, to } : null;
+}
+
+function clearingOf({ again }: Expectation, due: DateWindow, ctx: TaskContext): DateWindow {
+  const to = again && standsUntil(again, ctx);
+  if (!to || to <= due.to) return { ...due };
+  return { from: later(due.from, addDays(to, -CLEARING_DAYS)), to };
 }
 
 function titleOf(
@@ -391,7 +416,9 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
     ...bedOf(planting),
     title: harvestTitle(noun, crop),
   };
-  const until = last?.expected.to ?? addDays(first.expected.to, crop.harvest.durationDays);
+  const usual = last?.expected.to ?? addDays(first.expected.to, crop.harvest.durationDays);
+  const spring = ctx.today > usual ? springOf(e, ctx) : null;
+  const until = spring?.to ?? usual;
   const signs: Reason[] = crop.harvest.readyWhen
     ? [{ kind: 'text', text: crop.harvest.readyWhen }]
     : [];
@@ -405,9 +432,17 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
   });
 
   if (first.state !== 'done') {
-    const { from } = first.expected;
+    const from = later(first.expected.from, spring?.from ?? first.expected.from);
     // Nobody logged lifting any. By now they have been eaten, or are past eating.
-    if (isLifted(crop) && later(until, from) < ctx.today) return lastOfIt({ from, to: until });
+    if (isLifted(crop) && later(until, from) < ctx.today) {
+      const text = 'Its season is over, and nothing has been noted';
+      return {
+        ...lastOfIt({ from, to: until }),
+        key: overKey(planting.id),
+        title: `What became of the ${noun}?`,
+        reasons: [{ kind: 'text', text }],
+      };
+    }
     const starts = { plantOut: inGroundFrom(e), firstHarvest: first.expected };
     const isTooLate = ctx.frost && !cropsBeforeFrost(choiceOf(planting, ctx), starts, ctx.frost);
     return {
@@ -427,7 +462,8 @@ function harvestTask(planting: TaskPlanting, e: Expectation, ctx: TaskContext): 
     };
   }
   const picked = ctx.lastPicked ?? first.expected.from;
-  const from = nextPicking(crop, picked, ctx.today);
+  // Little grows in the depth of winter.
+  const from = later(nextPicking(crop, picked, ctx.today), spring?.from ?? picked);
   // Garlic, onions and maincrop potatoes come up all together. What is left is the last of them.
   const isAllAtOnce = isLifted(crop) && crop.harvest.style === 'store';
   if (from > until || isAllAtOnce) {

@@ -9,14 +9,16 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
-import type { Bed, Planting } from '@/domain/types';
+import type { Bed, Crop, Harvest, Planting } from '@/domain/types';
 import { weatherService } from '@/services/weather';
 import { aBed, aPlot } from '@/test/db';
 import { archiveReply, forecastReply, type MadeUpDay } from '@/test/weather';
 import { Toaster } from '@/ui/Toast';
 import { MonthSection } from './MonthSection';
 import { TodayScreen } from './TodayScreen';
+import { canComeToNothing } from './writes';
 
 // Every step reads and writes the whole plot, which can take a while on a busy machine.
 configure({ asyncUtilTimeout: 3000 });
@@ -570,5 +572,101 @@ describe('the jobs of the month', () => {
     await waitFor(async () => expect(await decisions()).toEqual([]));
     await comeBackOn('2027-02-17');
     expect(inMonth()).toEqual(all);
+  });
+});
+
+describe('coming back after a while', () => {
+  const plantings = async () => new Map((await db.plantings.toArray()).map((p) => [p.cropId, p]));
+
+  /** Crops of last year, none of which anybody has said anything about since. */
+  async function leftAlone(...crops: [string, string][]) {
+    const bed = await aBedOfOurs();
+    for (const [cropId, sowDirect] of crops) {
+      await grow(bed, { cropId, methodId: 'direct-sow', actual: { sowDirect } });
+    }
+    await open();
+  }
+
+  it('asks what became of a crop that should be over, and takes that it came to nothing', async () => {
+    comeOn('2026-12-28');
+    await leftAlone(['chinese-cabbage', '2026-08-05']);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /What became of the Chinese/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'It came to nothing' }));
+    await waitFor(async () =>
+      expect((await plantings()).get('chinese-cabbage')).toMatchObject({ failed: true }),
+    );
+    const { clear = '' } = (await plantings()).get('chinese-cabbage')?.actual ?? {};
+    expect(clear > '2026-10-01' && clear < '2026-12-10').toBe(true);
+    await waitFor(() => expect(screen.queryByText(/What became of/)).toBeNull());
+  });
+
+  it('settles all that is overdue in one go, and that can be undone', async () => {
+    comeOn('2027-01-10');
+    await leftAlone(
+      ['chinese-cabbage', '2026-08-05'],
+      ['chinese-cabbage', '2026-08-12'],
+      ['florence-fennel', '2026-08-08'],
+      ['florence-fennel', '2026-08-12'],
+      ['endive', '2026-08-15'],
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Catch up on all \d+$/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Catch up' }));
+    expect((dialog.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Used up the endive/ }));
+    fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Overdue jobs')).toBeNull());
+    const { lastHarvest = '' } = (await plantings()).get('endive')?.actual ?? {};
+    expect(lastHarvest > '2026-10-01' && lastHarvest < '2027-01-01').toBe(true);
+    expect((await plantings()).get('florence-fennel')?.actual.lastHarvest).toBeUndefined();
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByRole('button', { name: /^Catch up on all/ });
+    expect((await plantings()).get('endive')?.actual.lastHarvest).toBeUndefined();
+  });
+
+  it('keeps a crop that is still there, and asks again after two weeks', async () => {
+    comeOn('2026-12-28');
+    await leftAlone(['chinese-cabbage', '2026-08-05']);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /What became of the Chinese/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Some is still there' }));
+    await waitFor(async () =>
+      expect((await plantings()).get('chinese-cabbage')?.plan.lastHarvest).toEqual({
+        ...{ from: '2027-01-11', to: '2027-01-11' },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText(/What became of/)).toBeNull());
+    expect(await screen.findByText('Ready to harvest')).toBeTruthy();
+  });
+
+  it('never drops a job of one’s own that repeats', async () => {
+    comeOn('2026-12-28');
+    await aBedOfOurs();
+    const due = '2026-10-02';
+    for (const title of ['A', 'B', 'C', 'D']) await repo.add('customTasks', { title, due });
+    await repo.add('customTasks', { title: 'Service the mower', due, repeat: 'yearly' });
+    await repo.add('customTasks', { title: 'Strim', due, repeat: 'weekly' });
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Catch up on all 6' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Catch up' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Strim/ }));
+    fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
+    expect(dialog.getByText(/one that repeats waits for its next time/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Overdue jobs')).toBeNull());
+    const left = (await db.customTasks.toArray()).filter(({ deletedAt }) => deletedAt === null);
+    expect(left.map(({ title, due }) => [title, due]).sort()).toEqual([
+      ['Service the mower', '2027-10-02'],
+      ['Strim', '2027-01-01'],
+    ]);
+  });
+
+  it('does not say that a crop which was picked came to nothing', () => {
+    const crop = builtInCatalogue.crop('beetroot') as Crop;
+    const row = { id: 'p', actual: {}, plan: {} } as Planting;
+    const can = (actual: Planting['actual'], harvests: Harvest[] = []) =>
+      canComeToNothing(crop, 'p', { plantings: [{ ...row, actual }], harvests });
+    expect(can({ sowDirect: '2026-05-08' })).toBe(true);
+    expect(can({ firstHarvest: '2026-08-20' })).toBe(false);
+    expect(can({}, [{ plantingId: 'p', date: '2026-08-20' } as Harvest])).toBe(false);
   });
 });

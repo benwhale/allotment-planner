@@ -21,10 +21,19 @@ import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
-import { doneWords, laterWords, whereWords } from './said';
+import { doneWords, laterWords, nothingWords, whereWords } from './said';
 import { save } from './save';
 import { Words } from './Words';
-import { type Answers, drop, finish, putOff, questionOf } from './writes';
+import {
+  type Answers,
+  canComeToNothing,
+  drop,
+  finish,
+  giveUp,
+  putOff,
+  questionOf,
+  usualAnswers,
+} from './writes';
 
 const MULCHES: readonly { value: Exclude<Mulch, 'none'>; label: string }[] = [
   { value: 'compost', label: 'Compost' },
@@ -122,6 +131,24 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
                 Change it
               </Button>
             )}
+            {first.kind === 'clear' &&
+              tasks.length === 1 &&
+              crop &&
+              canComeToNothing(crop, first.plantingId, records) && (
+                <Button
+                  variant="quiet"
+                  className="-ml-4"
+                  disabled={isSaving || isFuture}
+                  onClick={() =>
+                    act(
+                      () => (crop ? nothingWords(crop) : title),
+                      (label) => giveUp(label, first, doneOn, records),
+                    )
+                  }
+                >
+                  It came to nothing
+                </Button>
+              )}
             <Button
               variant="quiet"
               className="-mx-4"
@@ -200,13 +227,4 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
       </div>
     </Dialog>
   );
-}
-
-/** The mulch that was used last. */
-function usualAnswers(amendments: readonly { date: string; mulch?: Answers['mulch'] }[]): Answers {
-  const last = amendments
-    .filter((a) => a.mulch !== undefined)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .at(-1);
-  return { mulch: last?.mulch ?? 'compost', ph: 6.5 };
 }

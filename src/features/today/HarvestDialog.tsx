@@ -11,9 +11,9 @@ import { Dialog } from '@/ui/Dialog';
 import { isNoAmount } from '@/ui/HarvestAmount';
 import { HarvestFields, type Picked } from '@/ui/HarvestFields';
 import { useDay } from './day';
-import { laterWords } from './said';
+import { laterWords, nothingWords } from './said';
 import { save } from './save';
-import { putOff } from './writes';
+import { canComeToNothing, giveUp, putOff } from './writes';
 
 /** Asks how much was picked. An amount is chosen already, so "Log harvest" can be the next tap. */
 export function HarvestDialog({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -40,6 +40,8 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   const { quantity, isLast, on: pickedOn } = picked;
   const [isSaving, saveOnce] = useSaving();
   const isFuture = pickedOn > today;
+  // Once some of it was picked, whatever became of the rest, it has not failed.
+  const isUntouched = canComeToNothing(crop, plantingId, records);
   const noun = cropNoun(crop);
 
   const onSave = async () => {
@@ -55,6 +57,10 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
     await save(laterWords(task.title, until, today), (label) =>
       putOff(label, [task], until, records),
     );
+    onClose();
+  };
+  const onNothing = async () => {
+    await save(nothingWords(crop), (label) => giveUp(label, task, pickedOn, records));
     onClose();
   };
   return (
@@ -74,13 +80,23 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
             Not ready yet
           </Button>
           {plantingId && (
-            <Button
-              variant="quiet"
-              className="-ml-4 self-start"
-              onClick={() => navigate(`/planting/${encodeURIComponent(plantingId)}`)}
-            >
-              See the {noun}
-            </Button>
+            <div className="-mx-4 flex flex-wrap justify-between gap-x-3">
+              <Button
+                variant="quiet"
+                onClick={() => navigate(`/planting/${encodeURIComponent(plantingId)}`)}
+              >
+                See the {noun}
+              </Button>
+              {isUntouched && (
+                <Button
+                  variant="quiet"
+                  disabled={isSaving || isFuture}
+                  onClick={() => saveOnce(onNothing)}
+                >
+                  It came to nothing
+                </Button>
+              )}
+            </div>
           )}
         </>
       }

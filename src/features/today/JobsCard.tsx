@@ -1,15 +1,18 @@
-import { Clock, Hourglass, Plus } from 'lucide-react';
-import { useState } from 'react';
-import { type Job, jobTitle, jobWords, laterDays, shortList } from '@/domain/tasks';
+import { Clock, Hourglass, ListChecks, Plus } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+import { isAskingAfter } from '@/domain/schedule';
+import { isBehind, type Job, jobTitle, jobWords, laterDays, shortList } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
 import { LogIcon } from '@/ui/icons';
 import { TickBox } from '@/ui/TickBox';
+import { CatchUpDialog } from './CatchUpDialog';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { HarvestDialog } from './HarvestDialog';
 import { JobDialog } from './JobDialog';
+import { OverDialog } from './OverDialog';
 import { doneWords, laterWords, whereWords } from './said';
 import { save } from './save';
 import { Words } from './Words';
@@ -21,12 +24,13 @@ export function JobsCard() {
   const [isAll, setIsAll] = useState(false);
   const [open, setOpen] = useState<Job | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [isCatchingUp, setIsCatchingUp] = useState(false);
   const short = shortList(agenda);
   const { overdue, today: now, week, later } = isAll ? agenda : short;
 
   const onDone = (job: Job) => {
     // A few have to be asked something first.
-    if (job.tasks.some(questionOf)) return setOpen(job);
+    if (job.tasks.some((task) => questionOf(task) || isAskingAfter(task))) return setOpen(job);
     const saving = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
@@ -44,7 +48,7 @@ export function JobsCard() {
     );
   };
 
-  const list = (title: string, jobs: readonly Job[]) =>
+  const list = (title: string, jobs: readonly Job[], action?: ReactNode) =>
     jobs.length > 0 && (
       <Card title={title}>
         <List label={title}>
@@ -59,11 +63,20 @@ export function JobsCard() {
             />
           ))}
         </List>
+        {action}
       </Card>
     );
   return (
     <>
-      {list('Overdue jobs', overdue)}
+      {list(
+        'Overdue jobs',
+        overdue,
+        isBehind(agenda) && (
+          <Button variant="secondary" icon={ListChecks} onClick={() => setIsCatchingUp(true)}>
+            Catch up on all {agenda.overdue.length}
+          </Button>
+        ),
+      )}
       {list('Jobs for today', now)}
       {list('Coming up this week', week)}
       {list('Later', later)}
@@ -77,8 +90,13 @@ export function JobsCard() {
           </Button>
         )}
       </div>
+      {isCatchingUp && (
+        <CatchUpDialog jobs={agenda.overdue} onClose={() => setIsCatchingUp(false)} />
+      )}
       {open &&
-        (open.tasks[0].kind === 'harvest' ? (
+        (isAskingAfter(open.tasks[0]) ? (
+          <OverDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
+        ) : open.tasks[0].kind === 'harvest' ? (
           <HarvestDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
         ) : (
           <JobDialog key={open.id} job={open} onClose={() => setOpen(null)} />

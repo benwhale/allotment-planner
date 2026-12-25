@@ -590,12 +590,13 @@ describe('harvest jobs', () => {
       title: 'Lift leeks',
       action: { stage: 'firstHarvest' },
     });
-    const late = harvest('2028-06-20');
+    const late = harvest('2028-05-20');
     expect(late).toMatchObject({
-      title: 'Lift the last of the leeks',
+      key: 'p1:over',
+      title: 'What became of the leeks?',
       action: { stage: 'lastHarvest' },
     });
-    expect((late?.window.to ?? '') < '2028-06-20').toBe(true);
+    expect((late?.window.to ?? '') < '2028-05-20').toBe(true);
   });
 
   it('does not ask for garlic to be lifted again once it is up', () => {

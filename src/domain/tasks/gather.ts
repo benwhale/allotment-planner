@@ -2,11 +2,12 @@
 import { conditionTasks } from '../condition';
 import { addDays } from '../dates';
 import { AIR_FROST_C, frostOutlook } from '../frost';
-import { area } from '../geometry';
+import { area, overlapFraction } from '../geometry';
 import {
   cropNoun,
   frostUnderCover,
   harvestWords,
+  isAskingAfter,
   isLifted,
   type TaskContext,
   tasksForPlanting,
@@ -99,8 +100,29 @@ export function placePlantings(
     const company = host && companyOf(one, host);
     const ctx = { ...one.ctx, company };
     const bed = bedOf.get(one.planting.bedId ?? '');
-    return { ...one, ctx: { ...ctx, putUp: bed && putUpFor({ ...one, ctx }, bed, placed) } };
+    const putUp = bed && putUpFor({ ...one, ctx }, bed, placed);
+    return { ...one, ctx: { ...ctx, putUp, wantedFrom: wantedFrom(one, placed) } };
   });
+}
+
+/** A plan that is later than this is not waiting for its ground any more. */
+const MISSED_DAYS = 28;
+
+/** The first day that something else is to go in where a crop stands now. */
+function wantedFrom({ planting, ctx }: Placed, all: readonly Placed[]): ISODate | undefined {
+  if (!planting.bedId) return undefined;
+  return all
+    .filter(({ planting: next }) => {
+      if (next === planting || next.bedId !== planting.bedId || next.failed) return false;
+      if (next.actual.plantOut || next.actual.sowDirect || next.actual.clear) return false;
+      if (growTogether(next, planting)) return false;
+      const [mine, theirs] = [planting.region, next.region];
+      return !mine || !theirs || overlapFraction(mine, theirs) > 0.1;
+    })
+    .flatMap(({ planting: { plan } }) => (plan.plantOut ?? plan.sowDirect)?.from ?? [])
+    .filter((date) => date > addDays(ctx.today, -MISSED_DAYS))
+    .sort()
+    .at(0);
 }
 
 /** What goes up to hold a planting, by where its plants stand. */
@@ -127,7 +149,8 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
     const tasks = tasksForPlanting(planting, ctx);
     const bed = beds.find(({ id }) => id === planting.bedId);
     const forecast = outlook.forecasts?.get(planting.id);
-    const known = tasks.map((task) => (forecast ? notLiftedYet(task, planting, ctx) : task));
+    const isAhead = forecast && forecast.lastHarvest.to >= today;
+    const known = tasks.map((task) => (isAhead ? notLiftedYet(task, planting, ctx) : task));
     // A tunnel or a frame stays what it is with a net inside.
     return bed && !isBuilt(bed.cover) && fills(planting, bed) ? known.map(coversBed) : known;
   });
@@ -146,10 +169,10 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
 
 /**
  * When its time is up, the schedule takes a crop that nobody has logged lifting for one that has
- * been eaten. While there is a forecast for it, it is still in the ground.
+ * been eaten. While the forecast has it last until today or longer, it is still in the ground.
  */
 function notLiftedYet(task: Task, { id, actual }: Planting, { crop }: TaskContext): Task {
-  const isAll = task.key === `${id}:lastHarvest` && isLifted(crop) && !actual.firstHarvest;
+  const isAll = isAskingAfter(task) && isLifted(crop) && !actual.firstHarvest;
   if (!isAll) return task;
   const { readyWhen } = crop.harvest;
   return {

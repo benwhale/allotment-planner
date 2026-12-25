@@ -57,7 +57,10 @@ export function pickingOf(
   const foreseen = isOver ? planned : asForecast(planned, forecast);
   // What is lifted can wait in the ground, so its bed says until when, and not the crop.
   const end = isWaiting && foreseen.from <= to ? to : foreseen.to;
-  return end < date ? null : { noun, season: { from: foreseen.from, to: end } };
+  if (end >= date) return { noun, season: { from: foreseen.from, to: end } };
+  // Chard that nobody has cleared is cut once more in spring, for as long as it stands.
+  const { again } = expectation;
+  return again && again.to >= date && (!inBed || inBed >= date) ? { noun, season: again } : null;
 }
 
 export type Ripeness = 'now' | 'soon' | 'later';

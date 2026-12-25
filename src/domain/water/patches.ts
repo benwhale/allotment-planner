@@ -1,6 +1,6 @@
 /** The parts of a bed that its plantings stand on. */
 import { area, contains, localBedShape, samplePoints } from '../geometry';
-import type { Bed, Crop, ISODate, Planting } from '../types';
+import type { Bed, Crop, Harvest, ISODate, Planting } from '../types';
 import {
   type CropLookup,
   type Demand,
@@ -32,13 +32,14 @@ export function patchesOf(
   plantings: Planting[],
   cropOf: CropLookup,
   today: ISODate,
+  harvests?: readonly Harvest[],
 ): Patch[] {
   const whole = area(bed.shape);
   const points = samplePoints(localBedShape(bed.shape), GRID);
   return plantings.flatMap((planting) => {
     if (planting.bedId !== bed.id) return [];
     const crop = cropOf(planting.cropId);
-    const spell = groundSpell(planting, crop);
+    const spell = groundSpell(planting, crop, today, { cover: bed.cover, harvests });
     if (!spell) return [];
     const { region } = planting;
     const share = region ? Math.min(1, Math.max(LEAST_GROUND_CM2, area(region)) / whole) : 1;

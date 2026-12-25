@@ -3,7 +3,7 @@
  * stored: `Planting.plan` stays what the user planned, so a corrected or undone log puts every
  * later date right again.
  */
-import { addDays, daysBetween, inYearlyWindow } from '../dates';
+import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
 import type {
   Crop,
   CropMethod,
@@ -21,6 +21,7 @@ import { earlier, later } from './anchors';
 import {
   type CropChoice,
   canLiftAll,
+  cropsAgain,
   firstStage,
   hardenOffDays,
   isLifted,
@@ -50,23 +51,29 @@ import {
 
 /**
  * A planting with its harvest log folded in, because logging a harvest does not itself write
- * `actual.firstHarvest`. Use it before asking anything here about a planting that has a log.
+ * `actual.firstHarvest`. Use it before asking anything here about a planting that has a log. A crop
+ * that is still being picked is not over, so the last picking counts too.
  */
 export function withHarvests<P extends Pick<Planting, 'id' | 'actual'>>(
   planting: P,
   harvests: readonly Pick<Harvest, 'plantingId' | 'date'>[],
-): P {
+): P & Picked {
   const dates = harvests.filter((h) => h.plantingId === planting.id).map((h) => h.date);
-  const first = [...dates, ...(planting.actual.firstHarvest ? [planting.actual.firstHarvest] : [])]
-    .sort()
-    .at(0);
-  return first && first !== planting.actual.firstHarvest
-    ? { ...planting, actual: { ...planting.actual, firstHarvest: first } }
-    : planting;
+  const { firstHarvest } = planting.actual;
+  const all = [...dates, ...(firstHarvest ? [firstHarvest] : [])].sort();
+  const [first, last] = [all.at(0), all.at(-1)];
+  if (!first || last === firstHarvest) return planting;
+  return { ...planting, actual: { ...planting.actual, firstHarvest: first }, lastPicked: last };
+}
+
+interface Picked {
+  /** The last day in its harvest log. Never stored: `withHarvests` puts it there. */
+  lastPicked?: ISODate | undefined;
 }
 
 /** The parts of a planting that dates depend on. */
-export type Scheduled = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'failed' | 'methodId'>;
+export type Scheduled = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'failed' | 'methodId'> &
+  Picked;
 
 export interface ScheduleContext {
   crop: Crop;
@@ -105,6 +112,10 @@ export interface Expectation {
   lapsed: boolean;
   /** It was already in the ground when it was added, so there is nothing to start. */
   established: boolean;
+  /** The spring in which a leaf crop that stood the winter is cut once more, if it has one. */
+  again: Readonly<DateWindow> | null;
+  /** When it must have been over. Nobody has said so, but its season ended long ago. */
+  gone: ISODate | null;
 }
 
 /** Days after its window that an unlogged sowing is still taken to be just late. */
@@ -112,6 +123,16 @@ const LATE_START_DAYS = 21;
 
 /** Days after which plants that were raised are taken to be in their bed, logged or not. */
 const LONG_PLANTED_DAYS = 45;
+
+/**
+ * Days after its season that a crop of which nobody has said anything is taken to be gone. Leeks and
+ * parsnips can stand for months before anyone lifts the last of them.
+ */
+const LONG_OVER_DAYS = 56;
+const STANDS_ON_DAYS = 120;
+
+/** Growth starts again about then, and in May what stood the winter runs to seed (RHS, on chard). */
+const SPRING_CUTS = { from: '03-15', to: '05-31' } as const;
 
 /** A start moved by more than this is another season's, so dates set for the old one are not. */
 const ANOTHER_SEASON_DAYS = 183;
@@ -378,7 +399,7 @@ function plannedStarts(base: Base, now: Timeline): Planting['actual'] {
 /** What is due when, and how far it has got, if this is what has happened. */
 function timelineOf(
   base: Base,
-  { actual, failed }: Pick<Planting, 'actual' | 'failed'>,
+  { actual, failed, lastPicked }: Pick<Scheduled, 'actual' | 'failed' | 'lastPicked'>,
   ctx: ScheduleContext,
 ): Timeline {
   const { crop, today } = ctx;
@@ -441,15 +462,17 @@ function timelineOf(
   HARVEST_STAGES.forEach((stage, i) => {
     if (!plan[stage]) return;
     const first = expected.firstHarvest;
-    let after = ground;
-    if (stage === 'lastHarvest') after = first?.from;
-    if (stage === 'clear') after = latest(ground, actual.firstHarvest, actual.lastHarvest);
+    let began = ground;
+    if (stage === 'lastHarvest') began = first?.from;
+    if (stage === 'clear') began = latest(ground, actual.firstHarvest, actual.lastHarvest);
+    // Picking a few more after the day that the user set moves that day, and does not undo it.
+    const after = stage === 'firstHarvest' ? began : latest(began, lastPicked);
     let when = engine(stage, expected);
     // The user may expect the first of it as late as the season ends as a rule.
     if (stage === 'lastHarvest' && first && isPinned('firstHarvest')) when = notBefore(when, first);
     const set = own[stage];
     if (set && stage === 'firstHarvest') when = putBack(set.when, move(when, -set.sooner));
-    else if (set && after && set.when.to < after) overtaken.add(stage);
+    else if (set && began && set.when.to < began) overtaken.add(stage);
     else if (set) when = set.when;
     settle(stage, after ? notBefore(when, day(after)) : when, false);
     if (!isPinned(stage)) return;
@@ -489,13 +512,31 @@ function timelineOf(
     return stage === 'prickOut' && next !== undefined && next.from <= today;
   }
 
+  const isIn = Boolean(actual.plantOut ?? actual.sowDirect ?? actual.firstHarvest);
+  const end = expected.clear?.to;
+  const isLeft = !isOver && (isIn || isAssumedPlanted) && !isPerennial(crop) && end !== undefined;
+  const isUpToCrop = !isPinned('clear') && !isPinned('lastHarvest') && !actual.lastHarvest;
+  const again = isLeft && isUpToCrop && cropsAgain(crop) ? springAfter(end, ground) : null;
+  const over = isLeft ? (again?.to ?? end) : null;
+  const lingers = crop.harvest.style === 'stand' ? STANDS_ON_DAYS : LONG_OVER_DAYS;
+
   return {
     stages,
     get: (stage) => stages.find((s) => s.stage === stage),
     next: stages.find((s) => s.state === 'next') ?? null,
     lapsed: isLapsed,
     established: root === null,
+    again,
+    gone: over && today > addDays(over, lingers) ? over : null,
   };
+}
+
+/** The first spring after a season that ends in autumn or winter. Null for one that ends in spring. */
+function springAfter(end: ISODate, ground: ISODate | undefined): DateWindow | null {
+  // It has to have been there before the winter, and it does not stand a second one.
+  const year = yearOf(ground ?? end) + 1;
+  const spring = { from: onYear(SPRING_CUTS.from, year), to: onYear(SPRING_CUTS.to, year) };
+  return end < spring.to ? spring : null;
 }
 
 /** The last day on which an unlogged start is late rather than missed. */
@@ -600,6 +641,7 @@ export function groundPeriod(planting: Scheduled, ctx: ScheduleContext): GroundP
   const planned = clearing ? midpoint(clearing) : null;
   if (planting.failed) return endingOn(planned ? earlier(planned, ctx.today) : ctx.today);
   if (planned === null) return endingOn(null);
+  if (e.gone) return endingOn(earlier(planned, e.gone));
   // Nobody has said it is gone, so it is still there.
   const free = (date: ISODate) => (isIn ? later(date, addDays(ctx.today, 1)) : date);
   return {

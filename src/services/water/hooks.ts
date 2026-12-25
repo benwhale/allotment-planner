@@ -126,6 +126,7 @@ export async function readBedWater(
 const recordsUsed = [
   'structures',
   'plantings',
+  'harvests',
   'wateringEvents',
   'soilChecks',
   'amendments',
@@ -143,6 +144,7 @@ const readRecords = () =>
     const catalogue = buildCatalogue(await live('customCrops'), await live('customVarieties'));
     return {
       plantings: await live('plantings'),
+      harvests: await live('harvests'),
       waterings: await live('wateringEvents'),
       soilChecks: await live('soilChecks'),
       amendments: await live('amendments'),

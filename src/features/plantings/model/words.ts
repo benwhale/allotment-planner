@@ -109,6 +109,11 @@ export function progressOf(grown: Grown, today: ISODate, forecast?: HarvestForec
     const gone = actual.clear ?? actual.lastHarvest;
     return { done: gone ? `Cleared ${dayWords(gone, today)}.` : 'Cleared.' };
   }
+  if (expectation.gone) {
+    return {
+      done: `Its season ended about ${aboutWords(expectation.gone, today)}, so it must be gone. If it still stands, log a harvest or move the day it is cleared.`,
+    };
+  }
   if (expectation.lapsed) return { done: 'It was not started in time for this season.' };
 
   if (status === 'planned') {
@@ -135,6 +140,19 @@ export function progressOf(grown: Grown, today: ISODate, forecast?: HarvestForec
         from <= today
           ? `Ready to plant out, until ${jobWords(to, today)}.`
           : `Plant out from ${jobWords(from, today)}.`,
+    };
+  }
+
+  const { again } = expectation;
+  const end = expectation.get('lastHarvest')?.expected.to;
+  if (again && end && end < today && today <= again.to && actual.firstHarvest) {
+    const spring =
+      today < again.from
+        ? `What comes through the winter crops again from ${roughly(again.from, today)}.`
+        : `Expect more until ${roughly(again.to, today)}.`;
+    return {
+      done: `${capital(harvestWords(crop).doing)} since ${dayWords(actual.firstHarvest, today)}.`,
+      next: spring,
     };
   }
 

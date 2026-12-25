@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
 import { addDays, daysBetween } from '../dates';
 import type {
   Crop,
@@ -819,11 +820,48 @@ describe('what really happened', () => {
     expect((groundPeriod(later, now)?.until as string) > may.from).toBe(true);
   });
 
-  it('keeps an uncleared crop in its bed until someone says it is gone', () => {
+  it('keeps an uncleared crop in its bed until someone says it is gone, or it must be', () => {
     const standing = aPlanting(parsnip, { actual: { sowDirect: '2027-03-20' } });
     const ctx = { crop: parsnip, frost, today: '2028-05-01' };
+    expect(expectationOf(standing, ctx).gone).toBeNull();
     expect(groundPeriod(standing, ctx)?.until).toBe('2028-05-02');
     expect(groundPeriod({ ...standing, failed: true }, ctx)?.until).toBe('2028-01-12');
+    const later = { ...ctx, today: '2028-07-01' };
+    expect(expectationOf(standing, later).gone).toBe('2028-02-10');
+    expect(groundPeriod(standing, later)?.until).toBe('2028-01-12');
+  });
+
+  it('moves the day that the user set for clearing when a few more are picked after it', () => {
+    const chard = builtInCatalogue.crop('chard') as Crop;
+    const ctx = { crop: chard, frost, today: '2027-09-20' };
+    const row = aPlanting(chard, {
+      ...{ methodId: 'direct-sow', plan: {} },
+      actual: { sowDirect: '2027-05-01', firstHarvest: '2027-07-15' },
+    });
+    const day = '2027-09-15';
+    const set = { ...row, ...editWindow(row, 'clear', { from: day, to: day }, ctx) };
+    const picked = withHarvests(set, [{ plantingId: set.id, date: '2027-09-17' }]);
+    const e = expectationOf(picked, ctx);
+    expect(e.get('clear')?.due).toEqual({ from: '2027-09-17', to: '2027-09-17' });
+    expect(e.again).toBeNull();
+  });
+
+  it('expects leaf beet that stood the winter to crop once more, until May', () => {
+    const chard = builtInCatalogue.crop('chard') as Crop;
+    const row = aPlanting(chard, {
+      methodId: 'direct-sow',
+      plan: {},
+      actual: { sowDirect: '2027-05-01' },
+    });
+    const on = (today: string, over = {}) =>
+      expectationOf({ ...row, ...over }, { crop: chard, frost, today });
+    expect(on('2027-12-25').again).toEqual({ from: '2028-03-15', to: '2028-05-31' });
+    expect([on('2028-06-30').gone, on('2028-08-01').gone]).toEqual([null, '2028-05-31']);
+    // Whoever has cleared it, or has said when to, knows better.
+    expect(on('2027-12-25', { actual: { ...row.actual, clear: '2027-12-20' } }).again).toBeNull();
+    const clear = { from: '2027-11-01', to: '2027-11-10' };
+    const plan = { sowDirect: { from: '2027-05-01', to: '2027-05-01' }, clear };
+    expect(on('2027-12-25', { plan, pinned: [{ stage: 'clear', sooner: 0 }] }).again).toBeNull();
   });
 
   it('frees the bed when an established perennial is to be cleared', () => {
