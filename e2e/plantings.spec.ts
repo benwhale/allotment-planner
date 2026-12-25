@@ -175,8 +175,8 @@ test('a space is marked out for a crop, on the map and in figures', async ({ pag
   await along.press('Enter');
   await expect(sheet(page).getByText(/^They take 2 × 1\.2 m\./)).toBeVisible();
 
-  // From full height the sheet lies over the bed.
-  await page.getByRole('button', { name: 'Show less' }).press('Enter');
+  // The sheet is made as small as it gets, for the most room on the map.
+  await page.getByRole('button', { name: 'Make smaller' }).press('Enter');
   await sheetAtRest(page);
   await mapAtRest(page);
   const corner = await page.locator('[data-corner="se"]').boundingBox();
@@ -185,8 +185,9 @@ test('a space is marked out for a crop, on the map and in figures', async ({ pag
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y - 15, { steps: 3 });
-  await page.mouse.move(x, y - 40, { steps: 5 });
+  await page.mouse.move(x, y - 80, { steps: 5 });
   await page.mouse.up();
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await expect.poll(async () => Number(await along.inputValue())).toBeLessThan(180);
   await along.fill('150');
   await along.press('Enter');
