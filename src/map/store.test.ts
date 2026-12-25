@@ -294,7 +294,7 @@ describe('map store', () => {
       getState().setMode('date');
       expect(getState().date).toBe('2027-09-10');
       getState().setMode(next);
-      expect(getState().date).toBeNull();
+      expect([getState().date, getState().drawnDate]).toEqual([null, null]);
     }
     // A day that was set without that mode is nobody else's to take away.
     getState().setMode('view');

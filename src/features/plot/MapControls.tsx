@@ -1,5 +1,5 @@
 import { Layers, Maximize, Minus, Plus } from 'lucide-react';
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useStrip } from '@/app/shell';
 import { NorthPoint, ScaleBar, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
@@ -72,7 +72,10 @@ export function MapControls({
   const turn = useMapStore((s) => s.turn);
   const isSwinging = useMapStore((s) => s.motion === 'swing');
   const [letters] = useState(readLetterScale);
-  const isTall = useMapStore(isUpright);
+  // Asked again when the map has another size, and not on every change of it: that is slow to ask.
+  const viewport = useMapStore((s) => s.viewport);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window has turned when the map has
+  const isTall = useMemo(isUpright, [viewport]);
   const isUnder = useMapStore(
     (s) => isTall || (s.panelPx > 0 && s.viewport.width < TWO_COLUMNS_PX * letters),
   );

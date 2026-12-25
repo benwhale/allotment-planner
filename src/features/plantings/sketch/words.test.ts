@@ -185,8 +185,13 @@ describe('the line over a bed, before it is let go there', () => {
     const kept = warning('Kept for its trees', 'avoid');
     expect(over(waits, [kept])).toBe('Bed 4: could work. Kept for its trees.');
     expect(over(full, [kept])).toBe('Bed 4: could work. No room for it.');
-    const soon: Warning = { id: 'rotation', level: 'avoid', title: 'Too soon', detail: '' };
-    expect(over(waits, [soon])).toBe('Bed 4: could work. Too soon for this bed.');
+    const soon: Warning = {
+      id: 'rotation',
+      level: 'avoid',
+      title: 'Disease in the soil',
+      detail: '',
+    };
+    expect(over(waits, [soon])).toBe('Bed 4: could work. Disease in the soil.');
   });
 
   it('names another season than the one that is sketched, whatever else there is to say', () => {
@@ -198,10 +203,15 @@ describe('the line over a bed, before it is let go there', () => {
   });
 
   it('gives the reason before the sign, which is on the bed too', () => {
-    const soon: Warning = { id: 'rotation', level: 'avoid', title: 'Too soon', detail: '' };
+    const soon: Warning = {
+      id: 'rotation',
+      level: 'caution',
+      title: 'Its family was here lately',
+      detail: '',
+    };
     const landing = inBed('Bed 1', { newSeason: 2028 });
-    expect(carriedWords(landing, { warnings: [soon] }, 'poor')).toBe(
-      'For 2028. Too soon for this bed.',
+    expect(carriedWords(landing, { warnings: [soon] }, 'possible')).toBe(
+      'For 2028. Its family was here lately.',
     );
   });
 });

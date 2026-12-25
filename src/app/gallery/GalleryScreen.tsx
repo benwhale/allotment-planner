@@ -467,7 +467,9 @@ function Specimens() {
           label="Date shown on the plot"
           date={day}
           today={TODAY}
-          flag={`${day < TODAY ? 'Logged' : day > TODAY ? 'Plan' : 'Today'}, ${formatRange({ from: day, to: day })}`}
+          flagOn={(on) =>
+            `${on < TODAY ? 'Logged' : on > TODAY ? 'Plan' : 'Today'}, ${formatRange({ from: on, to: on })}`
+          }
           spoken={day}
           frost={frosts}
           onChange={setDay}

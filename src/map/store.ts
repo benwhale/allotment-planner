@@ -163,6 +163,7 @@ export function createMapStore(): MapStore {
       hasGrid: true,
       toolId: null,
       date: null,
+      drawnDate: null,
       drafts: {},
       plot: { widthCm: 1, heightCm: 1, extent: { x: 0, y: 0, w: 1, h: 1 } },
       motion: 'jump',
@@ -184,7 +185,7 @@ export function createMapStore(): MapStore {
       setMode: (mode) => {
         // The day that was chosen in the mode for that goes with it.
         const isOver = get().mode === 'date' && mode !== 'date';
-        set(isOver ? { mode, date: null } : { mode });
+        set({ mode, drawnDate: null, ...(isOver && { date: null }) });
         goBack();
       },
       setLayer: (layerId) => set({ layerId }),

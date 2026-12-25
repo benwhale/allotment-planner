@@ -7,6 +7,7 @@ test.use({ serviceWorkers: 'block' });
 
 const JUNE = '2026-06-18';
 const MAY = '2026-05-12';
+const JULY = '2026-07-14';
 
 const at = (day: string, hour: number) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:30Z`);
 
@@ -289,7 +290,7 @@ const coldNight = (day: number): Partial<MadeUpDay> =>
   day === 0 || day === 1 ? { minC: day === 1 ? 0.4 : 5, cloudPct: 5, windKmh: 4 } : {};
 
 /** Writes down that a crop was planted out on a day. */
-async function plantedOut(page: Page, bed: string, crop: string, day: string) {
+async function plantedOut(page: Page, bed: string, crop: string, day: string, how = 'Planted out') {
   await page.goto('./#/plot');
   await button(page, new RegExp(`^${bed}\\b`)).press('Enter');
   await button(page, 'Show more').press('Enter');
@@ -298,7 +299,7 @@ async function plantedOut(page: Page, bed: string, crop: string, day: string) {
     .getByRole('button', { name: new RegExp(`^${crop}`) })
     .click();
   await sheet(page).getByText('Growing now', { exact: true }).click();
-  await sheet(page).getByText('Planted out', { exact: true }).click();
+  await sheet(page).getByText(how, { exact: true }).last().click();
   await sheet(page).getByLabel('Planted on').fill(day);
   await sheet(page)
     .getByRole('button', { name: /^Add \d/ })
@@ -326,6 +327,39 @@ test('a frost is announced when something tender is out there, and only then', a
   await expect(warning).toBeHidden();
   await button(page, 'Undo').tap();
   await expect(warning).toBeVisible();
+});
+
+/** Two days that suit blight, the day after tomorrow and the one after. The rest is mild and dry. */
+const blightDays = (day: number): Partial<MadeUpDay> => ({
+  minC: 12,
+  maxC: 20,
+  humidityPct: day === 2 || day === 3 ? 94 : 70,
+});
+
+test('blight weather is announced where potatoes grow, until it is dealt with', async ({
+  page,
+}) => {
+  await openToday(page, JULY, { dayOf: blightDays });
+  const warning = title(page, 'Blight weather Thursday and Friday');
+  await expect(title(page, 'Weather').or(title(page, 'Jobs for today')).first()).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await plantedOut(page, 'Bed 3', 'Potato, maincrop', '2026-04-15', 'Planted');
+  await expect(warning).toBeVisible();
+  await expect(
+    page.getByText(/^The maincrop potatoes in Bed 3\. Look over the leaves/),
+  ).toBeVisible();
+  await button(page, 'I’ve looked').tap();
+  await expect(warning).toBeHidden();
+  await button(page, 'Undo').tap();
+  await expect(warning).toBeVisible();
+
+  await button(page, 'Later').first().tap();
+  await expect(said(page, 'Put off until Wed 15 Jul')).toBeVisible();
+  await expect(warning).toBeHidden();
+  await visitToday(page, '2026-07-15', { dayOf: (day) => blightDays(day + 1) });
+  await button(page, 'How to tell it').tap();
+  await expect(heading(page, 'Blight')).toBeVisible();
 });
 
 test('without a location the jobs are there, and it says what is missing', async ({ page }) => {
@@ -423,5 +457,16 @@ test.describe('pictures', () => {
     await expect(title(page, 'Ground frost tonight')).toBeVisible();
     await unroll(page);
     await shoot(page, info, 'frost');
+  });
+
+  test('blight weather, wind and a pest', async ({ page }, info) => {
+    const dayOf = (day: number) => ({ ...blightDays(day), ...(day === 1 && { windKmh: 29 }) });
+    await openToday(page, JULY, { dayOf });
+    await plantedOut(page, 'Bed 3', 'Potato, maincrop', '2026-04-15', 'Planted');
+    await plantedOut(page, 'Bed 4', 'Kale', '2026-06-01');
+    await expect(title(page, 'Blight weather Thursday and Friday')).toBeVisible();
+    await button(page, /more warnings?$/).tap();
+    await unroll(page);
+    await shoot(page, info, 'alerts');
   });
 });

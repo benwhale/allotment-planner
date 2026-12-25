@@ -34,9 +34,14 @@ export function yearRows(history: BedHistory, season: number): YearRow[] {
   });
 }
 
+/** The first season that anything is on record for. What is only planned for a later one is not. */
+export const recordStart = (rows: readonly YearRow[], season: number): number | undefined =>
+  rows.findLast(({ year, groups }) => year <= season && groups.length > 0)?.year;
+
 /**
- * The groups that it is too soon for, unless they had only a small patch, and the first year they can be back. That goes by the season
- * that something planted today would be for: this year's until August, and then the next.
+ * The groups that were a main crop here lately, and the first year they are better back. That goes
+ * by the season that something planted today would be for: this year's until August, and then the
+ * next.
  */
 export function groupsToWait(
   history: BedHistory,

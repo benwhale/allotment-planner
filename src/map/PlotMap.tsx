@@ -166,6 +166,11 @@ export function PlotMap({
     activeLayers.every((l) => added[l.id]?.scene === bare),
   );
 
+  // Before the browser paints, so that the words about a day come with its picture.
+  useLayoutEffect(() => {
+    if (mode === 'date') store.setState({ drawnDate: scene.date });
+  }, [store, mode, scene.date]);
+
   const orderedTools = useMemo(() => [...tools].sort(byOrder), [tools]);
   const activeTools = store(useShallow((s) => orderedTools.filter((t) => t.isActive(s))));
 

@@ -30,11 +30,7 @@ const byId = new Map(builtInProblems.map((p) => [p.id, p]));
 
 export const problemById = (id: string): Problem | undefined => byId.get(id);
 
-/** Whether a crop can get a problem, by itself or as one of its rotation group. */
-export const affectsCrop = (
-  { affects }: Pick<Problem, 'affects'>,
-  { id, rotationGroup }: Pick<Crop, 'id' | 'rotationGroup'>,
-): boolean => affects.includes(id) || affects.includes(rotationGroup);
+export { affectsCrop } from '../../domain/problems';
 
 export interface CropProblem {
   problem: Problem;

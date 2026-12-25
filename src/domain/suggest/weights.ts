@@ -8,16 +8,21 @@ export const WEIGHTS = {
   placed: 1000,
   mustHave: 3000,
 
-  /** A warning about the rotation or the soil. Only its owner puts a crop where it is to be avoided. */
-  rotationAvoid: 200,
-  rotationCaution: 60,
+  /**
+   * After its own family, which is for a bed that had nothing else the year before. It is less by how
+   * much of the bed that family had, and how long ago. The advice about a repeat is mild, but a plan
+   * looks for another bed first.
+   */
+  repeat: 160,
+  /** A disease in the soil. Only its owner puts a crop where it is to be avoided. */
+  diseaseAvoid: 200,
+  diseaseCaution: 60,
+  /** A warning about the soil. */
   soilCaution: 45,
   /** The bed has a record, and its family was not in it for long enough. */
   rotationClear: 12,
   /** Nobody knows what grew there: better than a warning, and worse than a clean record. */
   noHistory: 0,
-  /** Its family had a small patch of the bed. A bed that had none of it is a little better. */
-  smallPatch: 6,
   /** A family that needs no gap, but was there last year. */
   againNextYear: 10,
 

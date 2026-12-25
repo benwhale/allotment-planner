@@ -215,7 +215,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       const last = `${capital(crops)} last grew here in ${lastYear}`;
       return minGapYears < 2
         ? last
-        : `${last}. Leave ${plural(minGapYears - 1, 'year')} in between`;
+        : `${last}. Ideally leave ${plural(minGapYears - 1, 'year')} in between`;
     }
     case 'soil-disease':
       return `${names.problem?.(reason.problemId) ?? 'A soil disease'} was found here and can stay in the soil until ${reason.untilYear}`;

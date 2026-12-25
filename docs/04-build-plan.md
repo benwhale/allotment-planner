@@ -248,7 +248,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Acceptance**
 - History by bed and year from plantings, with multi-crop years handled.
-- Checks return level and reasons for: brassicas after brassicas, potatoes within three years, alliums in a bed with logged white rot, carrots on fresh manure, lime within three months of manure, brassicas wanting lime, perennials exempt, green-manure mustard counted as a brassica.
+- Checks return level and reasons, with a repeat never more than a caution unless a disease is logged (03 §5.6), for: brassicas after brassicas, potatoes within three years, alliums in a bed with logged white rot, carrots on fresh manure, lime within three months of manure, brassicas wanting lime, perennials exempt, green-manure mustard counted as a brassica.
 - A 3-year and a 4-year template can be assigned across the nine starter beds and produce next year's suggestion per bed.
 - Badges derive correctly from a ledger ("Manured Nov '26", "Covered").
 
@@ -370,7 +370,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 - Beds that are kept for something, such as one for fruit trees, are never used.
 - When a list asks for more ground than is free, must-haves are placed before the rest. What has no place says why, and how much of it would still fit where.
 - A bed with no history says so and is still used.
-- What the rotation calls "avoid" is never placed by the engine. What the owner moved or locked is always honoured, and carries the warning when it breaks a rule.
+- What the rotation calls "avoid", which is a disease in the soil, is never placed by the engine. A crop only follows its own family where the other beds are worse. What the owner moved or locked is always honoured, and carries the warning when it breaks a rule.
 - Thirsty crops go elsewhere when they can than into a bed that shares its water with a tree, and say so when they cannot.
 - "Try another" has other beds where there are any, and keeps what the owner moved or locked. A new crop on the list can be placed with all the others left as they are.
 - The same input gives the same output. Nine beds and 25 crops finish within the evaluation budget. The test counts evaluations and not time. The PR reports the time, which should be under 300 ms on a computer.
