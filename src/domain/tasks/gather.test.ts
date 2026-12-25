@@ -227,6 +227,19 @@ describe('a crop that is picked after its season', () => {
     expect(likelyDay({ window }, today, there?.planting)).toBe('2026-12-22');
   });
 
+  it('has its planting noted for when it was due, however long the user means to keep it', () => {
+    const window = { from: '2026-06-05', to: '2026-06-13' };
+    const last = { from: '2026-09-01', to: '2026-09-08' };
+    const kept = {
+      ...{ actual: {}, plan: { lastHarvest: last } },
+      pinned: [{ stage: 'lastHarvest' as const, sooner: 0 }],
+    };
+    const on = (stage: 'plantOut' | 'lastHarvest', day: string) =>
+      likelyDay({ window, action: { stage } }, day, kept);
+    expect(on('plantOut', '2026-07-10')).toBe('2026-06-09');
+    expect(on('lastHarvest', '2026-10-01')).toBe('2026-09-01');
+  });
+
   it('is still watered', () => {
     const crop = builtInCatalogue.crop('carrot');
     const harvests = [picked('2026-12-22')];

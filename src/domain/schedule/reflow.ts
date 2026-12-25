@@ -462,17 +462,17 @@ function timelineOf(
   HARVEST_STAGES.forEach((stage, i) => {
     if (!plan[stage]) return;
     const first = expected.firstHarvest;
-    let after = ground;
-    if (stage === 'lastHarvest') after = latest(first?.from, lastPicked);
-    if (stage === 'clear') {
-      after = latest(ground, actual.firstHarvest, lastPicked, actual.lastHarvest);
-    }
+    let began = ground;
+    if (stage === 'lastHarvest') began = first?.from;
+    if (stage === 'clear') began = latest(ground, actual.firstHarvest, actual.lastHarvest);
+    // Picking a few more after the day that the user set moves that day, and does not undo it.
+    const after = stage === 'firstHarvest' ? began : latest(began, lastPicked);
     let when = engine(stage, expected);
     // The user may expect the first of it as late as the season ends as a rule.
     if (stage === 'lastHarvest' && first && isPinned('firstHarvest')) when = notBefore(when, first);
     const set = own[stage];
     if (set && stage === 'firstHarvest') when = putBack(set.when, move(when, -set.sooner));
-    else if (set && after && set.when.to < after) overtaken.add(stage);
+    else if (set && began && set.when.to < began) overtaken.add(stage);
     else if (set) when = set.when;
     settle(stage, after ? notBefore(when, day(after)) : when, false);
     if (!isPinned(stage)) return;

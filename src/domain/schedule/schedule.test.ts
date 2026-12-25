@@ -831,6 +831,21 @@ describe('what really happened', () => {
     expect(groundPeriod(standing, later)?.until).toBe('2028-01-12');
   });
 
+  it('moves the day that the user set for clearing when a few more are picked after it', () => {
+    const chard = builtInCatalogue.crop('chard') as Crop;
+    const ctx = { crop: chard, frost, today: '2027-09-20' };
+    const row = aPlanting(chard, {
+      ...{ methodId: 'direct-sow', plan: {} },
+      actual: { sowDirect: '2027-05-01', firstHarvest: '2027-07-15' },
+    });
+    const day = '2027-09-15';
+    const set = { ...row, ...editWindow(row, 'clear', { from: day, to: day }, ctx) };
+    const picked = withHarvests(set, [{ plantingId: set.id, date: '2027-09-17' }]);
+    const e = expectationOf(picked, ctx);
+    expect(e.get('clear')?.due).toEqual({ from: '2027-09-17', to: '2027-09-17' });
+    expect(e.again).toBeNull();
+  });
+
   it('expects leaf beet that stood the winter to crop once more, until May', () => {
     const chard = builtInCatalogue.crop('chard') as Crop;
     const row = aPlanting(chard, {

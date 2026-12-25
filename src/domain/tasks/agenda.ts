@@ -161,16 +161,17 @@ const FEW = 3;
 
 /**
  * The day that a job was most likely done, for one that is logged long after: halfway its time. For
- * a crop it is never before something that was logged about it, or before a day on which the user
- * expected it still to be there.
+ * a crop it is never before something that was logged about it. The end of one is never before a day
+ * on which the user expected it still to be there.
  */
 export function likelyDay(
-  { window: { from, to } }: Pick<Task, 'window'>,
+  { window: { from, to }, action }: Pick<Task, 'window' | 'action'>,
   today: ISODate,
   planting?: Pick<Scheduled, 'actual' | 'plan' | 'pinned' | 'lastPicked'>,
 ): ISODate {
   const halfway = addDays(from, Math.max(0, Math.round(daysBetween(from, to) / 2)));
-  const isStaying = planting?.pinned?.some(({ stage }) => stage === 'lastHarvest');
+  const isEnd = action && 'stage' in action && /^(lastHarvest|clear)$/.test(action.stage);
+  const isStaying = isEnd && planting?.pinned?.some(({ stage }) => stage === 'lastHarvest');
   const known = [
     ...Object.values(planting?.actual ?? {}),
     planting?.lastPicked,
