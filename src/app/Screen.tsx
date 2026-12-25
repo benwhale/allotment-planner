@@ -1,8 +1,10 @@
 import { ArrowLeft, Settings } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { ShortSheet, type ShortSheetProps } from '../ui/BottomSheet';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { useReportedHeight } from './sheet/height';
 import { useShellStore } from './store';
 
 /** Its first line is level with the buttons, which are 48 px high. */
@@ -101,4 +103,9 @@ export function Screen({
       )}
     </main>
   );
+}
+
+/** A short sheet of a screen's own, for a few choices about what is on it. */
+export function ScreenSheet(props: Omit<ShortSheetProps, 'onHeightChange'>) {
+  return <ShortSheet {...props} onHeightChange={useReportedHeight('screen')} />;
 }

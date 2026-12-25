@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useMatch, useSearchParams } from 'react-router';
 import { repo, useSetting } from '../../db';
 import { useMapStore } from '../../map';
@@ -11,6 +11,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 import { toastUndo, useExtensions } from '../shell';
 import { useShellStore } from '../store';
+import { useReportedHeight } from './height';
 import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
 import { useRunAction } from './run-action';
@@ -22,7 +23,7 @@ export function ObjectSheet() {
   const record = useTargetRecord(target);
   const unit = useSetting('lengthUnit') ?? 'm';
   const { close, closeIfAt, openAction, closeAction } = useSheetNavigation();
-  const setSheetHeight = useShellStore((s) => s.setSheetHeight);
+  const onHeightChange = useReportedHeight('object');
   const modeBarPx = useShellStore((s) => s.modeBarPx);
   const mode = useMapStore((s) => s.mode);
   const { key } = useLocation();
@@ -60,16 +61,6 @@ export function ObjectSheet() {
     }
   });
   useEffect(() => onActionChange(actionId !== null), [actionId]);
-
-  const onHeightChange = useCallback(
-    (px: number) => {
-      setSheetHeight(px);
-      // Toasts sit above the sheet, except above a full one, where there is no room.
-      const lift = px < window.innerHeight * 0.7 ? px : 0;
-      document.documentElement.style.setProperty('--sheet-lift', `${lift}px`);
-    },
-    [setSheetHeight],
-  );
 
   // What it showed last stays while the sheet slides away, and until the next record has loaded.
   const [shown, setShown] = useState<Shown | null>(null);
