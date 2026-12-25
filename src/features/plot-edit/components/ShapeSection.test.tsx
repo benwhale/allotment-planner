@@ -114,7 +114,7 @@ describe('an L-shape', () => {
     const before = await corners();
     const steps = await db.editHistory.count();
     for (const name of ['Round', 'Rectangle', 'Odd', 'Round', 'L-shape']) await choose(name);
-    expect(useEdits.getState().isPending).toBe(false);
+    await vi.waitFor(() => expect(useEdits.getState().isPending).toBe(false));
     expect(await corners()).toEqual(before);
     expect(await db.editHistory.count()).toBe(steps);
   });
