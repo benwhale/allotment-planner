@@ -198,7 +198,8 @@ test('what was read is in view when the phone is turned, and another sheet start
   await bed(page, 'Bed 8').press('Enter');
   await openSection(page, 'Rotation');
   const section = sheet(page).getByRole('heading', { level: 3, name: 'Rotation' });
-  await sheet(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  // Far down in the sheet, whatever sections come after this one.
+  await section.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect(section).toBeInViewport();
   // The name and the cross stay, however far down it is read.
   await expect(sheet(page).getByRole('heading', { name: 'Bed 8' })).toBeInViewport({ ratio: 1 });
