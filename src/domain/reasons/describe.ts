@@ -397,8 +397,8 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return `About ${degrees(reason.tMaxC)} expected ${on(reason.date, names.today)}`;
     case 'pest-season': {
       const { from, to } = reason.window;
-      const pest = names.problem?.(reason.problemId) ?? 'The pest';
-      return `${pest} is about from ${about(from, names.today)} to ${about(to, names.today)}`;
+      const pest = names.problem?.(reason.problemId) ?? 'A pest';
+      return `${pest}: about from ${about(from, names.today)} to ${about(to, names.today)}`;
     }
     case 'text':
       return reason.text;

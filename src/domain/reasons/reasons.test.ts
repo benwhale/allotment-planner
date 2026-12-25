@@ -396,7 +396,7 @@ describe('describeReason', () => {
           problemId: 'clubroot',
           window: { from: '2027-05-01', to: '2027-06-30' },
         },
-        'Clubroot is about from early May 2027 to late Jun 2027',
+        'Clubroot: about from early May 2027 to late Jun 2027',
       ],
     ],
     'no-room': [
