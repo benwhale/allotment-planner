@@ -1553,10 +1553,13 @@ describe('the month strip', () => {
     expect(strip.date()).toBe(today);
   });
 
-  it('at rest is opened by a key too', () => {
+  it('at rest is opened by a key too, and what takes its place has the focus then', () => {
     const strip = show(<Strip isAtRest />);
-    fireEvent.click(screen.getByRole('button', { name: `Flag on ${today}. Show another date` }));
+    const button = screen.getByRole('button', { name: `Flag on ${today}. Show another date` });
+    button.focus();
+    fireEvent.click(button);
     expect(strip.date()).toBe(today);
+    expect(document.activeElement).toBe(strip.slider());
   });
 
   it('at rest goes along with a finger that pulls to the side', () => {

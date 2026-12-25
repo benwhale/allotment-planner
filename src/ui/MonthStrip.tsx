@@ -1,4 +1,4 @@
-import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
+import { type MouseEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addDays, yearOf } from '../domain/dates';
 import type { DateWindow, ISODate } from '../domain/types';
 import { cn } from './cn';
@@ -58,6 +58,17 @@ export function MonthStrip({
   const [isDragging, setDragging] = useState(false);
   const year = yearOf(date);
   const { first, week } = weekOfYear(date, today);
+
+  // The button gives way to the slider when the strip is opened, and comes back afterwards. The
+  // focus goes with it, unless something else has taken it.
+  const inside = useRef<HTMLInputElement & HTMLButtonElement>(null);
+  const isAtRest = onOpen !== undefined;
+  const wasAtRest = useRef(isAtRest);
+  useLayoutEffect(() => {
+    if (wasAtRest.current === isAtRest) return;
+    wasAtRest.current = isAtRest;
+    if (document.activeElement === document.body) inside.current?.focus({ preventScroll: true });
+  }, [isAtRest]);
 
   const goTo = (x: number) => {
     const { left = 0, width = 1 } = months.current?.getBoundingClientRect() ?? {};
@@ -140,9 +151,15 @@ export function MonthStrip({
         {flag}
       </Flag>
       {onOpen ? (
-        <button type="button" aria-label={`${flag}. Show another date`} className={control} />
+        <button
+          ref={inside}
+          type="button"
+          aria-label={`${flag}. Show another date`}
+          className={control}
+        />
       ) : (
         <input
+          ref={inside}
           type="range"
           aria-label={label}
           aria-valuetext={spoken}
