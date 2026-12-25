@@ -11,7 +11,7 @@ import {
 } from '../schedule';
 import { growTogether } from '../spacing';
 import type { ISODate } from '../types';
-import { midday } from './estimate';
+import { later, midday } from './estimate';
 import type { Foreseen } from './plot';
 
 /** When the ground below a crop comes free: as it was planned, and as it looks now. */
@@ -34,13 +34,21 @@ export function releaseOf({ planting, ctx, forecast }: Foreseen): Release | null
   const status = statusOf(planting, ctx.today, ctx.crop, ctx.variety);
   const isOver = status === 'failed' || status === 'cleared';
   let now = period.until;
+  const e = expectationOf(planting, ctx);
   if (!isOver) {
     // What stands till it is wanted, such as leeks, makes room when somebody pulls it up.
     if (ctx.crop.harvest.style === 'stand') return null;
     // Until somebody has looked, nobody knows when it will be over, so ask first.
     if (!forecast || forecast.status === 'check') return null;
-    const usual = expectationOf(planting, ctx).get('lastHarvest')?.expected;
-    if (usual) now = addDays(now, daysBetween(midday(usual), midday(forecast.lastHarvest)));
+    const [usual, clearing] = [e.get('lastHarvest')?.expected, e.get('clear')?.expected];
+    if (usual && clearing) {
+      // Not from `period.until`: that has moved on already for what is still there past its time.
+      const moved = addDays(
+        midday(clearing),
+        daysBetween(midday(usual), midday(forecast.lastHarvest)),
+      );
+      now = later(moved, addDays(ctx.today, 1));
+    }
   }
   return { planned, now, slipDays: daysBetween(planned, now), isOver };
 }
@@ -60,6 +68,10 @@ export const isOnSameGround = (a: Foreseen, b: Foreseen): boolean => {
     overlapFraction(theirs, mine) > SHARED
   );
 };
+
+/** The day that is in the plan, also when that has gone by. */
+export const plannedInBed = ({ planting: { plan } }: Foreseen): ISODate | null =>
+  (plan.plantOut ?? plan.sowDirect)?.from ?? null;
 
 /** When something that is not in its bed yet is due there. Null once it is. */
 export function dueInBed({ planting, ctx }: Foreseen): ISODate | null {

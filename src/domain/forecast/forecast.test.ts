@@ -334,3 +334,79 @@ describe('why it is late', () => {
     expect(cause(beans, -2.5, {}, 'on-track')).toEqual([]);
   });
 });
+
+describe('what an independent look found', () => {
+  it('keeps to the days from flower to fruit for what is picked over many weeks', () => {
+    const canes = grown(
+      'autumn-raspberry',
+      cropNamed('autumn-raspberry').methods[0]?.id as never,
+      '2024-12-01',
+      {
+        actual: { plantOut: '2024-12-01' },
+      },
+    );
+    const observations = [saw(canes.id, '2027-07-06', { milestone: 'first-flower' })];
+    const { likelyFirst, firstHarvest } = foresee(canes, '2027-07-07', { observations });
+    expect(firstHarvest.from >= '2027-08-05').toBe(true);
+    expect(likelyFirst <= '2027-08-20').toBe(true);
+
+    const crowns = grown('rhubarb', cropNamed('rhubarb').methods[0]?.id as never, '2024-03-01', {
+      actual: { plantOut: '2024-03-01' },
+    });
+    const buds = [saw(crowns.id, '2027-03-11', { milestone: 'bud-burst' })];
+    const stalks = foresee(crowns, '2027-03-12', { observations: buds });
+    expect(stalks.firstHarvest.from >= '2027-04-10').toBe(true);
+    expect(stalks.likelyFirst <= '2027-04-25').toBe(true);
+  });
+
+  it('lifts potatoes soon after blight', () => {
+    const potatoes = grown('potato-maincrop', 'tubers', '2027-04-20');
+    const log = blightOn('potato-maincrop', '2027-07-15');
+    const now = foresee(potatoes, '2027-07-20', { problemLogs: [log] });
+    expect(now.firstHarvest).toEqual({ from: '2027-07-25', to: '2027-08-05' });
+    expect(now.lastHarvest.to <= '2027-08-05').toBe(true);
+  });
+
+  it('does not take the mildew of one crop for that of another in the bed', () => {
+    const courgettes = grown('courgette', 'direct-sow', '2027-05-28');
+    const lettuces = grown('lettuce-hearting', 'direct-sow', '2027-06-01');
+    const log = (title: string) => ({
+      ...blightOn('courgette', '2027-07-20'),
+      plantingId: undefined,
+      bedId: '1',
+      problemId: undefined,
+      title,
+    });
+    const endWith = (...problemLogs: ReturnType<typeof log>[]) =>
+      foresee(courgettes, '2027-07-21', { plantings: [courgettes, lettuces], problemLogs })
+        .lastHarvest;
+    expect(endWith(log('Lettuce downy mildew'))).toEqual(endWith());
+    expect(endWith(log('Mildew on the courgettes'))).not.toEqual(endWith());
+    expect(endWith(log('Powdery mildew'))).not.toEqual(endWith());
+  });
+
+  it('never expects squashes after the first frost, and says that they may not make it', () => {
+    const squash = grown('winter-squash', 'direct-sow', '2027-06-01');
+    const now = foresee(squash, '2027-08-20', {
+      outlook: { weather: weatherOf('2027-06-01', '2027-08-20', -2.5) },
+    });
+    expect(now.likelyFirst <= '2027-10-15').toBe(true);
+    expect(now.firstHarvest.to <= '2027-10-15').toBe(true);
+    expect(now.basis).toContainEqual({
+      kind: 'text',
+      text: 'It may not be ready before the first frost',
+    });
+  });
+});
+
+const blightOn = (plantingId: string, date: string): ProblemLog => ({
+  id: 'log',
+  createdAt: 0,
+  updatedAt: 0,
+  deletedAt: null,
+  rev: 1,
+  plantingId,
+  date,
+  title: 'Blight',
+  severity: 2,
+});

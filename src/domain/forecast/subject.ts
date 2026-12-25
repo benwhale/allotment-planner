@@ -7,7 +7,16 @@ import { harvestSeason, rootStage } from '../schedule/crop';
 import { maturityStage } from '../schedule/resolve';
 import type { Crop, DateWindow, ISODate, Planting, Reason, StageKey } from '../types';
 import type { YearKind } from '../weather';
-import { type Estimate, inMiddle, inOrder, midday, middleOf, moved, widthOf } from './estimate';
+import {
+  type Estimate,
+  inMiddle,
+  inOrder,
+  midday,
+  middleOf,
+  moved,
+  notBefore,
+  widthOf,
+} from './estimate';
 import { type ForecastContext, type Pace, paceOf } from './pace';
 import { asRecorded, recordReason } from './record';
 import type { Milestone } from './sightings';
@@ -232,8 +241,14 @@ export function lasting(
     .map((when) => yearlyWindow(when, yearOf(season.from)))
     .sort((a, b) => apart(a, season) - apart(b, season))
     .at(0);
-  const usualDay = ({ daysToFirstHarvest }: Milestone) =>
-    addDays(midday(forAll ?? season), -middleOf(daysToFirstHarvest));
+  // Picking begins at one time for a raspberry, and over many weeks for all the kinds of apple. The
+  // days from a milestone tell which it is, because they have to hold for every kind.
+  const { from: opens, to: closes } = forAll ?? season;
+  const usualDay = ({ daysToFirstHarvest: [least, most] }: Milestone) => {
+    const begins = firstOfSeason({ from: opens, to: closes }, crop);
+    const spread = Math.min(daysBetween(opens, closes), Math.max(widthOf(begins), most - least));
+    return addDays(opens, Math.round(spread / 2) - middleOf([least, most]));
+  };
   const last = lastSeasonBefore(season, crop, variety);
   return {
     crop,
@@ -248,7 +263,9 @@ export function lasting(
       const direct = inMiddle({ from: addDays(date, least), to: addDays(date, most) });
       const days = daysBetween(usualDay(milestone), date);
       const shifted = moved(counted, Math.max(-MOST_SHIFT_DAYS, Math.min(MOST_SHIFT_DAYS, days)));
-      return widthOf(direct) < widthOf(shifted) ? direct : shifted;
+      if (widthOf(direct) < widthOf(shifted)) return direct;
+      const soonest = direct.from;
+      return notBefore(shifted, { from: soonest, likely: soonest, to: soonest });
     },
     dueBefore: (milestone, first) => {
       const day = addDays(usualDay(milestone), daysBetween(counted.likely, first.likely));

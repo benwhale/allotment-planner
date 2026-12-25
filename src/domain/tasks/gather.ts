@@ -4,7 +4,10 @@ import { addDays } from '../dates';
 import { AIR_FROST_C, frostOutlook } from '../frost';
 import { area } from '../geometry';
 import {
+  cropNoun,
   frostUnderCover,
+  harvestWords,
+  isLifted,
   type TaskContext,
   tasksForPlanting,
   tasksForTree,
@@ -22,6 +25,7 @@ import type {
   FrostDates,
   FrostSettings,
   Harvest,
+  HarvestForecast,
   ISODate,
   Planting,
   Task,
@@ -123,7 +127,12 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
   const planted = placePlantings(records, outlook).flatMap(({ planting, ctx }) => {
     const tasks = tasksForPlanting(planting, ctx);
     const bed = beds.find(({ id }) => id === planting.bedId);
-    return bed && fills(planting, bed) ? tasks.map(coversBed) : tasks;
+    const forecast = outlook.forecasts?.get(planting.id);
+    const known = tasks.map((task) =>
+      forecast ? notLiftedYet(task, planting, ctx, forecast) : task,
+    );
+    // A tunnel or a frame stays what it is with a net inside.
+    return bed?.cover === 'open' && fills(planting, bed) ? known.map(coversBed) : known;
   });
   const picked = latestPicking(harvests);
   const ended = latestPicking(harvests.filter((h) => h.final));
@@ -136,6 +145,28 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
   const { forecasts } = outlook;
   const growing = [...planted, ...orchard].map((t) => (forecasts ? asForeseen(t, forecasts) : t));
   return [...onFrostyNights(growing, outlook), ...soil, ...customJobs(customTasks, today)];
+}
+
+/**
+ * When its time is up, the schedule takes a crop that nobody has logged lifting for one that has
+ * been eaten. The forecast can know better.
+ */
+function notLiftedYet(
+  task: Task,
+  { id, actual }: Planting,
+  { crop, today }: TaskContext,
+  { lastHarvest }: Pick<HarvestForecast, 'lastHarvest'>,
+): Task {
+  const isAll = task.key === `${id}:lastHarvest` && isLifted(crop) && !actual.firstHarvest;
+  if (!isAll || lastHarvest.to < today) return task;
+  const { readyWhen } = crop.harvest;
+  return {
+    ...task,
+    key: `${id}:firstHarvest`,
+    title: `${harvestWords(crop).verb} ${cropNoun(crop)}`,
+    reasons: readyWhen ? [{ kind: 'text', text: readyWhen }] : [],
+    action: { stage: 'firstHarvest' },
+  };
 }
 
 /** Whether next to nothing else has room in the bed. */

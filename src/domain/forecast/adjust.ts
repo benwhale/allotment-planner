@@ -6,10 +6,17 @@ import { addDays, daysBetween } from '../dates';
 import { formatDay } from '../reasons/format';
 import { choiceOf, cropNoun, firstStage, lastStartDate, seasonOf } from '../schedule';
 import { frostOr } from '../schedule/resolve';
-import type { DateWindow, ISODate, PlanAdjustment, Reason, TaskState } from '../types';
+import type { ISODate, PlanAdjustment, Reason, TaskState } from '../types';
 import { emergenceOf, hasNotComeUp } from './emergence';
 import { later, widthOf } from './estimate';
-import { dueInBed, followersOf, isOnSameGround, type Release, releaseOf } from './follow';
+import {
+  dueInBed,
+  followersOf,
+  isOnSameGround,
+  plannedInBed,
+  type Release,
+  releaseOf,
+} from './follow';
 import { NOTABLE_DAYS } from './forecast';
 import {
   bringForward,
@@ -128,7 +135,10 @@ function lateGround(plot: Plot): Matter[] {
       about: first.planting.id,
       what: next.planting.id,
       slipDays: release.slipDays,
-      reasons: [...driftReasons(first, release.slipDays), { kind: 'follow-on', cropId, date: due }],
+      reasons: [
+        ...driftReasons(first, release.slipDays),
+        { kind: 'follow-on', cropId, date: plannedInBed(next) ?? due },
+      ],
       options: waysOut(late, plot),
     };
   });
@@ -262,19 +272,27 @@ function unevenSowings({ all, today }: Plot): Matter[] {
       Math.sign(known.driftDays) * Math.min(Math.abs(known.driftDays), Math.abs(planned - now));
     if (Math.abs(drift) < NOTABLE_DAYS || Math.sign(planned - now) !== Math.sign(drift)) return [];
     const isDelay = drift > 0;
-    const moves = sorted.slice(at + 1).flatMap((one) => {
-      const { method } = choiceOf(one.planting, one.ctx);
-      const stage = firstStage(method);
-      const planned = one.planting.plan[stage];
-      if (!planned || !isToCome(one)) return [];
-      const frost = frostOr(one.ctx.frost, today);
+    const waiting = sorted.slice(at + 1).flatMap((one) => {
       const choice = choiceOf(one.planting, one.ctx);
-      const last = lastStartDate(choice, frost, seasonOf(choice, frost, planned.from));
-      const from = later(addDays(planned.from, drift), today);
-      if (from > last) return [];
-      const moved: DateWindow = { from, to: addDays(from, widthOf(planned)) };
-      return [{ plantingId: one.planting.id, stage, ...moved }];
+      const stage = firstStage(choice.method);
+      const when = one.planting.plan[stage];
+      if (!when || !isToCome(one)) return [];
+      const frost = frostOr(one.ctx.frost, today);
+      const last = lastStartDate(choice, frost, seasonOf(choice, frost, when.from));
+      return [{ id: one.planting.id, stage, when, last }];
     });
+    const [soonest] = waiting;
+    if (!soonest) return [];
+    // Nothing can be sown before today, and all of them move by as much as the first one does.
+    const shift = Math.max(drift, daysBetween(soonest.when.from, today));
+    if (Math.abs(shift) < NOTABLE_DAYS || Math.sign(shift) !== Math.sign(drift)) return [];
+    const isInTime = ({ when, last }: (typeof waiting)[number]) =>
+      addDays(when.from, shift) <= last;
+    const moves = waiting.filter(isInTime).map(({ id: plantingId, stage, when }) => {
+      const from = addDays(when.from, shift);
+      return { plantingId, stage, from, to: addDays(from, widthOf(when)) };
+    });
+    const tooLate = waiting.filter((one) => !isInTime(one)).map(({ id }) => id);
     const [first] = moves;
     if (!first || first.from > addDays(today, LOOK_AHEAD_DAYS)) return [];
     const noun = cropNoun(next.ctx.crop);
@@ -290,8 +308,17 @@ function unevenSowings({ all, today }: Plot): Matter[] {
             title: `Sow the next ${noun} about ${formatDay(first.from)}`,
             bedId: next.planting.bedId ?? before.planting.bedId ?? '',
             changes: moves,
+            ...(tooLate.length > 0 && { drops: tooLate }),
             reasons: [
               { kind: 'text', text: 'That keeps the pickings as far apart as you planned' },
+              ...(tooLate.length > 0
+                ? [
+                    {
+                      kind: 'text' as const,
+                      text: 'What would then be too late to sow is left out',
+                    },
+                  ]
+                : []),
             ],
           },
         ],

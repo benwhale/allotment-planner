@@ -73,13 +73,19 @@ export function plotForecasts(records: ForecastRecords, outlook: ForecastOutlook
   }));
   const recordOf = learnRecords(placed);
 
+  const cropsBeside = ({ bedId, cropId }: Planting) =>
+    placed
+      .filter((other) => other.planting.bedId === bedId && other.planting.cropId !== cropId)
+      .map((other) => other.ctx.crop);
   const plantings = placed.map(({ planting, cover, ctx }): Foreseen => {
     const { crop, variety } = ctx;
     const isOurs = (row: { plantingId?: string | undefined }) => row.plantingId === planting.id;
     const signs = {
       observations: observations.filter(isOurs),
       harvests: harvests.filter(isOurs),
-      problems: problemLogs.filter((log) => isOurs(log) || isInItsBed(log, planting, ctx)),
+      problems: problemLogs.filter(
+        (log) => isOurs(log) || isInItsBed(log, planting, ctx, cropsBeside(planting)),
+      ),
     };
     const record = isPerennial(crop)
       ? learnSeason({ crop, variety, ...signs }, today)
@@ -119,12 +125,35 @@ export function plotForecasts(records: ForecastRecords, outlook: ForecastOutlook
   };
 }
 
-/** A problem that was logged for the bed is about whatever stood in it then. */
-function isInItsBed(log: ProblemLog, planting: Planting, ctx: ForecastContext): boolean {
+/** A problem that was logged for the bed is about whatever stood in it then and can have it. */
+function isInItsBed(
+  log: ProblemLog,
+  planting: Planting,
+  ctx: ForecastContext,
+  beside: readonly Crop[],
+): boolean {
   if (log.plantingId || !log.bedId || log.bedId !== planting.bedId) return false;
+  if (log.problemId) {
+    if (!ctx.crop.problems.some(({ problemId }) => problemId === log.problemId)) return false;
+  } else if (!isNamed(log.title, ctx.crop) && beside.some((crop) => isNamed(log.title, crop))) {
+    return false;
+  }
   const e = expectationOf(planting, ctx);
   const since = (e.get('plantOut') ?? e.get('sowDirect'))?.expected.from;
   return since === undefined || log.date >= since;
+}
+
+/** These say little without the word before them: 'French bean', 'sprouting broccoli'. */
+const GENERAL = new Set(['bean', 'cabbage']);
+
+/** 'Lettuce downy mildew' names a lettuce of either kind, and 'Mildew on the peas' the peas. */
+function isNamed(title: string, crop: Crop): boolean {
+  const words = title.toLowerCase().match(/[a-z]+/g) ?? [];
+  const stem = (word: string) => word.replace(/(o|sh|ch)es$/, '$1').replace(/s$/, '');
+  const [noun = ''] = [...crop.name.toLowerCase().split(/[,(]/)];
+  const names = [...(noun.match(/[a-z]+/g) ?? [])].map(stem).filter((w) => w.length > 2);
+  const main = GENERAL.has(names.at(-1) ?? '') ? names : names.slice(-1);
+  return words.map(stem).some((word) => main.includes(word));
 }
 
 /** The same signs, and one more: somebody sees this today. */

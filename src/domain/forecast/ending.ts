@@ -5,6 +5,7 @@ import { type ScheduleContext, withVariety } from '../schedule';
 import { firstFrostAfter } from '../schedule/resolve';
 import type {
   Cover,
+  Crop,
   DateWindow,
   FrostSettings,
   Harvest,
@@ -115,9 +116,8 @@ function soonestEnd(
   const bolted = firstSeen(observations, 'bolting');
   if (bolted) cut(endedBy('bolting', bolted), LASTS_AFTER.bolting);
   for (const what of ['blight', 'mildew'] as const) {
-    if (!endsWith.includes(what)) continue;
-    const found = problems.find((p) => !p.resolvedAt && isAbout(p, what));
-    if (found) cut(endedBy(what, found.date), LASTS_AFTER[what]);
+    const found = problemThatEnds(what, crop, { problems });
+    if (found) cut(endedBy(what, found), LASTS_AFTER[what]);
   }
   const hot = endsWith.includes('heat') ? hotSpell(ctx.weather ?? [], first.from) : null;
   if (hot) cut(endedBy('heat', hot), LASTS_AFTER.heat);
@@ -132,6 +132,17 @@ function soonestEnd(
       .sort((a, b) => a.last.to.localeCompare(b.last.to))
       .at(0) ?? null
   );
+}
+
+/** The first day on which something was logged that ends this crop, while it is not over. */
+export function problemThatEnds(
+  what: 'blight' | 'mildew',
+  { harvest }: Crop,
+  { problems }: Pick<Signs, 'problems'>,
+): ISODate | null {
+  if (!harvest.endsWith?.includes(what)) return null;
+  const dates = problems.filter((p) => !p.resolvedAt && isAbout(p, what)).map(({ date }) => date);
+  return dates.sort().at(0) ?? null;
 }
 
 /** A log can be for a problem in the library, or have a title of the user's own. */

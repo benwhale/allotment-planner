@@ -117,6 +117,15 @@ describe('what is on its way', () => {
     expect(ask('2027-09-10', { plantings: [courgettes], harvests: final })).toEqual([]);
   });
 
+  it('is not asked whether it has settled in while it is still in pots', () => {
+    const leeks = grown('leek', 'indoor-sow', '2027-05-01');
+    for (const day of ['2027-07-03', '2027-07-15', '2027-07-30']) {
+      expect(ask(day, { plantings: [leeks] }).map(({ key }) => key)).not.toContain(
+        'leek:observe:established',
+      );
+    }
+  });
+
   it('is left alone when it stands until it is wanted', () => {
     const leeks = grown('leek', 'indoor-sow', '2027-04-10', {
       actual: { sowIndoors: '2027-04-10', plantOut: '2027-06-20' },

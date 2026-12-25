@@ -13,10 +13,11 @@ import {
   statusOf,
   withVariety,
 } from '../schedule';
-import { harvestSeason } from '../schedule/crop';
+import { harvestSeason, isLifted } from '../schedule/crop';
+import { isInBed } from '../schedule/reflow';
 import { firstFrostAfter } from '../schedule/resolve';
 import type { DateWindow, HarvestForecast, ISODate, Observation, Planting, Reason } from '../types';
-import { type Ending, endingOf, type Signs } from './ending';
+import { type Ending, endingOf, problemThatEnds, type Signs } from './ending';
 import {
   type Estimate,
   earlier,
@@ -81,8 +82,10 @@ export function harvestForecast(
   // A tender crop that is not ready by the first frost comes to nothing, so there is no 'after'.
   const isTender = withVariety(crop, variety).hardiness === 'tender';
   const frosty = isTender && frost && ground ? firstFrostAfter(ground, frost) : null;
+  const blight = isLifted(crop) ? problemThatEnds('blight', crop, signs) : null;
+  const limits = { frosty, blight, isInPots: !isInBed(e) };
   const subject = annual(planting, e, first.expected, ctx);
-  return { plantingId, ...forecastOf(subject, signs, end, ctx, frosty) };
+  return { plantingId, ...forecastOf(subject, signs, end, ctx, limits) };
 }
 
 /** The season that is open or comes next. Once somebody has picked the last of one, it is the one after. */
@@ -117,7 +120,7 @@ export function seasonForecast(
     .sort()
     .at(0);
   if (picked) return begun(picked, daysBetween(subject.planned.likely, picked), end);
-  return forecastOf(subject, now, end, ctx, null);
+  return forecastOf(subject, now, end, ctx, {});
 }
 
 /** It is being picked, so all that is left to say is until when. */
@@ -128,12 +131,23 @@ function begun(picked: ISODate, driftDays: number, end: (first: Estimate) => End
   ]);
 }
 
+interface Limits {
+  /** When the first frost usually ends it. */
+  frosty?: ISODate | null;
+  /** When blight was seen on what is lifted: the tops come off at once, and it all comes up soon. */
+  blight?: ISODate | null;
+  isInPots?: boolean;
+}
+
+/** The skins set for about ten days after the tops are cut (research 10 §6.1). */
+const LIFTED_AFTER_BLIGHT = [10, 14, 21] as const;
+
 function forecastOf(
   subject: Subject,
   { observations }: Signs,
   end: (first: Estimate) => Ending,
   { today }: ForecastContext,
-  frosty: ISODate | null,
+  { frosty, blight, isInPots }: Limits,
 ): Told {
   const { crop, start, planned, season, isGrowing } = subject;
 
@@ -157,7 +171,11 @@ function forecastOf(
   }
 
   // What was looked for and is not there yet holds the harvest up.
-  const ahead = all.slice(at + 1).filter(({ daysToFirstHarvest: [, most] }) => most > 0);
+  const ahead = all
+    .slice(at + 1)
+    .filter(({ daysToFirstHarvest: [, most] }) => most > 0)
+    // It cannot settle in before it is planted out.
+    .filter(({ key }) => key !== 'established' || !isInPots);
   for (const next of ahead) {
     const missed = lastMissed(observations, next.key);
     if (!missed || (anchor && missed < anchor)) continue;
@@ -185,7 +203,24 @@ function forecastOf(
   if (season && estimate.from <= season.to) {
     estimate = notAfter(notBefore(estimate, onDay(season.from)), season.to);
   }
-  if (frosty) estimate = { ...estimate, to: later(estimate.likely, earlier(estimate.to, frosty)) };
+  if (frosty) {
+    if (estimate.likely > frosty) {
+      reasons.push({ kind: 'text', text: 'It may not be ready before the first frost' });
+    }
+    estimate = notAfter(estimate, frosty);
+  }
+  if (blight) {
+    const [from, likely, to] = LIFTED_AFTER_BLIGHT.map((days) => addDays(blight, days)) as [
+      ISODate,
+      ISODate,
+      ISODate,
+    ];
+    estimate = {
+      from: earlier(estimate.from, from),
+      likely: earlier(estimate.likely, likely),
+      to: earlier(estimate.to, to),
+    };
+  }
 
   // The grower's own answer to 'is it ready?' goes before all of this.
   const answer = latestWith(observations, 'readiness', anchor ?? subject.since);

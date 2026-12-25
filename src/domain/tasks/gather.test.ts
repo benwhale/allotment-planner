@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { aPlanting, apple, leek, strawberry, tomato } from '../schedule/test-crops';
-import type { Crop, Planting } from '../types';
+import type { Bed, Crop, Planting } from '../types';
 import { latestPicking, plotTasks } from './gather';
 import { aBed, aHarvest, aRow, aTree, forecast, library, outlook, records } from './test-plot';
 
@@ -46,12 +46,12 @@ describe('plotTasks', () => {
 
 describe('a job to cover a crop', () => {
   const kale = builtInCatalogue.crop('kale') as Crop;
-  const coverJobs = (over: Partial<Planting>) => {
+  const coverJobs = (over: Partial<Planting>, cover: Bed['cover'] = 'open') => {
     const planting = aRow(
       aPlanting(kale, { id: 'kale', bedId: '1', actual: { plantOut: '2027-06-01' }, ...over }),
     );
     return plotTasks(
-      records({ plantings: [planting] }),
+      records({ beds: [aBed('1', { cover })], plantings: [planting] }),
       outlook({ today: '2027-06-02', library: builtInCatalogue }),
     ).filter(({ kind }) => kind === 'protect');
   };
@@ -64,6 +64,13 @@ describe('a job to cover a crop', () => {
       expect(action).toEqual(
         ['fleece', 'mesh', 'cloche'].includes(how as string) ? { cover: how } : undefined,
       );
+    }
+  });
+
+  it('leaves a tunnel or a frame what it is', () => {
+    for (const cover of ['polytunnel', 'greenhouse', 'coldframe', 'cloche'] as const) {
+      const jobs = coverJobs({}, cover);
+      expect(jobs.map(({ action }) => action)).toEqual(jobs.map(() => undefined));
     }
   });
 
@@ -129,6 +136,34 @@ describe('crops that share their ground', () => {
     const apart = [{ ...corn, ...over }, beans];
     expect(jobsFor(apart).map(({ kind }) => kind)).toContain('sow-direct');
     expect(titles(apart)).toContainEqual(expect.stringMatching(/canes/i));
+  });
+});
+
+describe('garlic that is still in the ground when it should have been lifted', () => {
+  it('goes by the forecast, and is not taken for eaten', () => {
+    const crop = builtInCatalogue.crop('garlic') as Crop;
+    const garlic: Planting = {
+      ...aRow(
+        aPlanting(crop, {
+          bedId: '1',
+          methodId: 'autumn-sets',
+          actual: { plantOut: '2026-10-20' },
+        }),
+      ),
+      id: 'garlic',
+    };
+    const window = { from: '2027-07-20', to: '2027-07-28' };
+    const jobs = (known: boolean) =>
+      plotTasks(records({ plantings: [garlic] }), {
+        ...outlook({ today: '2027-07-19', library: builtInCatalogue }),
+        forecasts: new Map(
+          known ? [['garlic', { firstHarvest: window, lastHarvest: window, driftDays: 30 }]] : [],
+        ),
+      }).filter(({ kind }) => kind === 'harvest');
+    expect(jobs(false)).toMatchObject([{ title: 'Lift the last of the garlic' }]);
+    expect(jobs(true)).toMatchObject([
+      { key: 'garlic:firstHarvest', title: 'Lift garlic', window },
+    ]);
   });
 });
 

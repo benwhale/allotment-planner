@@ -133,6 +133,26 @@ describe('a crop that runs late, with another to follow', () => {
     });
   });
 
+  it('counts a delay once when the planned day for clearing has passed', () => {
+    const due = pinnedTo(leeks, { from: '2027-07-05', to: '2027-07-12' });
+    const observations = [saw('garlic', '2027-07-18', { readiness: 'nearly' as const })];
+    const [best] = proposals('2027-07-19', { plantings: [garlic, due], observations });
+    expect(best?.kind).toBe('hold-and-pot-on');
+    const day = best?.changes[0]?.from as ISODate;
+    // The garlic itself is expected out between 20 and 28 July.
+    expect(day >= '2027-07-20' && day <= '2027-08-03').toBe(true);
+    expect(best?.reasons).toContainEqual({ kind: 'follow-on', cropId: 'leek', date: '2027-07-05' });
+  });
+
+  it('comes to the same day for as long as nothing new is known', () => {
+    const due = pinnedTo(leeks, { from: '2027-07-05', to: '2027-07-12' });
+    const season = { plantings: [garlic, due], observations: [green] };
+    const keys = ['2027-07-05', '2027-07-08', '2027-07-11'].map(
+      (today) => proposals(today, season)[0]?.key,
+    );
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it('puts what there is seed of first', () => {
     const turnips = { id: 'packet', cropId: 'turnip', unit: 'seeds' } as SeedPacket;
     const cropWith = (seedPackets: SeedPacket[]) =>
@@ -282,6 +302,32 @@ describe('sowings that follow each other', () => {
         { plantingId: 'beans-3', stage: 'sowDirect', from: '2027-07-05' },
       ],
     });
+  });
+
+  const notYet = (date: ISODate) =>
+    saw('beans-1', date, { milestone: 'first-flower' as const, notYet: true });
+
+  it('stay as far apart when the last one has to be left out', () => {
+    const late = [batch(1, '2027-05-10'), plantings[1], batch(3, '2027-07-05', { actual: {} })];
+    const [best] = proposals('2027-06-05', {
+      plantings: late as Planting[],
+      beds,
+      observations: [notYet('2027-06-04')],
+      byC: -3,
+    });
+    expect(best?.changes.map(({ plantingId }) => plantingId)).toEqual(['beans-2']);
+    expect(best?.drops).toEqual(['beans-3']);
+  });
+
+  it('move by what is left before today, or not at all, when the first one is early', () => {
+    const soon = [
+      batch(1, '2027-04-20'),
+      batch(2, '2027-05-22', { actual: {} }),
+      batch(3, '2027-06-05', { actual: {} }),
+    ];
+    const seen = saw('beans-1', '2027-05-19', { milestone: 'first-flower' });
+    const all = proposals('2027-05-20', { plantings: soon, beds, observations: [seen] });
+    expect(kinds(all)).not.toContain('bring-forward');
   });
 
   it('take the place of one that has not come up', () => {
