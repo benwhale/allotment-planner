@@ -1,5 +1,6 @@
 /** What the back of a seed packet says, and what that means for growing the crop. */
 import { addDays, addWeeks, monthsIn, yearOf } from '@/domain/dates';
+import { inMonths, type Spell, spellsOf, spellWords } from '@/domain/reasons';
 import {
   firstStage,
   isPerennial,
@@ -8,7 +9,7 @@ import {
   resolveMethod,
 } from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, RotationGroup } from '@/domain/types';
-import { datesOf, inMonths, monthsOf, spellsOf, spellWords } from './months';
+import { datesOf, monthsOf } from './months';
 
 /** What a packet says. Months go from 1 to 12. */
 export interface Packet {
@@ -26,8 +27,6 @@ export interface Packet {
 
 /** The fields that each start a way of growing. */
 export type Start = 'indoors' | 'outdoors' | 'planting';
-/** Months that follow one another. The last can be in the next year. */
-export type Spell = readonly [first: number, last: number];
 
 /** Whether what is sown outdoors stands in a seedbed first, as leeks do. */
 export const isSeedbed = (crop: Pick<Crop, 'methods'>): boolean =>

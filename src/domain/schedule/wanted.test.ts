@@ -91,8 +91,10 @@ describe('a time outside the season', () => {
   };
 
   it('is early or late, and says when the next good chance is', () => {
-    expect(timing(leek, monthAhead(9, '2027-01-01'))).toMatchObject({ isEarly: false });
-    expect(timing(leek, monthAhead(9, '2027-01-01'))?.next.from.slice(0, 4)).toBe('2028');
+    expect(timing(leek, monthAhead(9, '2027-01-01'))).toMatchObject({
+      why: 'late',
+      next: { from: expect.stringMatching(/^2028/) },
+    });
     expect(wordsFor(sweetcorn, '2027-02-10')).toEqual({
       title: 'That is early to start',
       detail: 'The next good chance is to sow indoors from mid Apr.',
@@ -121,7 +123,7 @@ describe('a time outside the season', () => {
     const ahead = (days: number) => timing(sweetcorn, day(addDays(from, -days)), indoors);
     expect(ahead(0)).toBeNull();
     expect(ahead(10)).toBeNull();
-    expect(ahead(11)).toMatchObject({ isEarly: true });
+    expect(ahead(11)).toMatchObject({ why: 'early' });
     // Leeks are sown outdoors from about the end of March.
     const season = [1, 2, 3, 4].map((m) => timing(leek, monthAhead(m, '2027-01-01')));
     expect(season.at(-1)).toBeNull();

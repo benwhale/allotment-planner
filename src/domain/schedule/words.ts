@@ -1,6 +1,7 @@
 /** Crops and stages as they read inside a sentence. For dates see domain/reasons. */
+import { listOf } from '../reasons/format';
 import type { Crop, CropMethod, StageKey } from '../types';
-import { canLiftAll, firstStage, isDugUp, isTransplanted } from './crop';
+import { canLiftAll, firstStage, isDugUp, isTransplanted, varietiesFor } from './crop';
 
 const PROPER =
   /^(Brussels|French|Florence|Jerusalem|Chinese|New Zealand|Japanese|Swiss|Savoy|Welsh|Egyptian|English|Spanish|African|Mexican|Italian|Greek|Thai|Russian|Hamburg)\b/;
@@ -30,6 +31,16 @@ export const cropNoun = (crop: Pick<Crop, 'name'>): string =>
 /** A crop's name with that of its variety, as on a plant label: Leek ‘Musselburgh’. */
 export function titleOf(crop: Pick<Crop, 'name'>, varietyName: string | undefined): string {
   return varietyName ? `${crop.name} ‘${varietyName}’` : crop.name;
+}
+
+/**
+ * Which varieties to look for when a way of growing is for the few: 'Choose a variety that suits
+ * this, such as Meteor or Douce Provence.' Null when most of them suit it.
+ */
+export function whichVariety(crop: Crop, method: CropMethod): string | null {
+  const names = varietiesFor(crop, method).map(({ name }) => name);
+  if (names.length === 0) return null;
+  return `Choose a variety that suits this, such as ${listOf(names, 'or')}.`;
 }
 
 /** Families in which one plant gives one of what the crop is called. */

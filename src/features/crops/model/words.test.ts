@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue, builtInCrops } from '@/data/crops';
+import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
 import {
   careWhen,
@@ -22,6 +23,8 @@ import {
   waterFact,
 } from './words';
 
+const frost = referenceFrost(2027);
+const today = '2026-12-24';
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
 const how = (id: string, methodId: string) => {
   const method = crop(id).methods.find((m) => m.id === methodId);
@@ -189,10 +192,15 @@ describe('a variety', () => {
   const nameOf = (id: string) => ({ clubroot: 'Clubroot', blight: 'Potato blight' })[id];
 
   it('says what sets it apart', () => {
-    expect(varietyWords(variety('apple', 'greensleeves'), crop('apple'))).toBe(
+    const said = (cropId: string, id: string) =>
+      varietyWords(variety(cropId, id), crop(cropId), frost, today);
+    expect(said('apple', 'greensleeves')).toBe(
       'Eating, mid-season. Pick early Sep to early Oct. RHS award.',
     );
-    expect(varietyWords({ id: 'own', name: 'Grandad’s' }, crop('leek'))).toBe('');
+    expect(said('broad-bean', 'aquadulce-claudia')).toBe(
+      'Longpod. Best sown in November. RHS award.',
+    );
+    expect(varietyWords({ id: 'own', name: 'Grandad’s' }, crop('leek'), frost, today)).toBe('');
   });
 
   it('says what it resists', () => {
@@ -230,7 +238,7 @@ describe('every crop', () => {
     ...rotationWords(crop, builtInCatalogue.crop),
     ...(crop.milestones ?? []).map((milestone) => milestoneFact(milestone, crop).detail),
     ...jobsOf(crop).map(({ detail }) => detail),
-    ...crop.varieties.map((variety) => varietyWords(variety, crop)),
+    ...crop.varieties.map((variety) => varietyWords(variety, crop, frost, today)),
     ...(crop.seedLifeYears ? [seedLifeWords(crop.seedLifeYears)] : []),
     firstCropWords(crop),
     successionWords(crop),

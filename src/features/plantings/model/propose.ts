@@ -4,6 +4,7 @@
  */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import { area, largestFreeRect, localBedShape } from '@/domain/geometry';
+import { outlookFor } from '@/domain/grow-list';
 import {
   asPlanned,
   type CropChoice,
@@ -24,6 +25,8 @@ import {
   seasonAhead,
   seasonYearOf,
   successionPlan,
+  suitedWays,
+  suitOf,
   usualMethod,
   withVariety,
 } from '@/domain/schedule';
@@ -103,7 +106,9 @@ export interface Wish {
   isTurned?: boolean;
   /** When to sow or plant it: a day, or all of a month. Absent = at the next chance. */
   start?: DateWindow | undefined;
-  /** The next chance is one after this day, for a crop that is only wanted later. */
+  /** The growing season that it is wanted for. Absent = the first that there is a chance for. */
+  season?: number | undefined;
+  /** The next chance is one after this day, which follows from the season. */
   notBefore?: ISODate | undefined;
   /** It is growing already. */
   started?: Started | undefined;
@@ -177,16 +182,22 @@ const soonestDay = (
 /** Everything filled in, for the time that the user gave: how it is started goes by that. */
 export function usualWish(
   growing: Growing,
-  place: Pick<Place, 'frost' | 'today'>,
-  { start, started, notBefore }: Pick<Wish, 'start' | 'started' | 'notBefore'> = {},
+  { frost, today }: Pick<Place, 'frost' | 'today'>,
+  {
+    start,
+    started,
+    season,
+    method,
+  }: Partial<Pick<Wish, 'start' | 'started' | 'season' | 'method'>> = {},
 ): Wish {
-  const { frost, today } = place;
-  const method = started
-    ? startedMethod(growing, started, frost)
-    : start
-      ? methodFor(growing, daysFor(start, today), frost)
-      : usualMethod(growing, frost, soonestDay({ notBefore }, place));
-  return { method, layout: usualLayout(growing.crop), amount: usualAmount(growing.crop) };
+  const layout = usualLayout(growing.crop);
+  const amount = usualAmount(growing.crop);
+  if (started) return { method: startedMethod(growing, started, frost), layout, amount };
+  if (start) return { method: methodFor(growing, daysFor(start, today), frost), layout, amount };
+  if (season === undefined) return { method: usualMethod(growing, frost, today), layout, amount };
+  // As the grow list has it. Beans that are meant for autumn can be sown in spring to be in time.
+  const next = outlookFor(growing, { methodId: method?.id, seasonYear: season }, frost, today);
+  return { method: next.method, notBefore: next.start.from, layout, amount };
 }
 
 /**
@@ -223,6 +234,9 @@ export const startsAs = (method: CropMethod): Started['as'][] => [
 export const startedStage = (method: CropMethod, as: Started['as']) =>
   as === 'planted' && isPlantable(method) ? 'plantOut' : firstStage(method);
 
+/** A way of growing that is not for the variety has to fit the day this much better. */
+const UNSUITED_DAYS = 30;
+
 /**
  * The way of growing that fits what was done on a day: beans that were sown in November were not
  * sown in the way that is meant for spring. It is the one whose season that day was nearest to.
@@ -238,7 +252,9 @@ export function startedMethod(
       const season = resolveMethod({ crop, variety, method }, frost, yearOf(date) + n);
       return season[startedStage(method, as)] ?? [];
     });
-    return { method, daysOff: Math.min(...windows.map((w) => daysOutside(w, date))) };
+    const daysOff = Math.min(...windows.map((w) => daysOutside(w, date)));
+    const isSuited = suitOf(variety, method) !== 'unsuited';
+    return { method, daysOff: isSuited ? daysOff : daysOff + UNSUITED_DAYS };
   });
   // Seed is more likely to be in this bed already than in pots that will go there.
   const isAway = (method: CropMethod) => as === 'sown' && isTransplanted(method);
@@ -274,8 +290,10 @@ export function guessStarted(
       const started: Started = { as, date: earlier(midpoint(when), today) };
       return [{ started, fits: isLikely(alreadyStarted(choice, started, frost)) }];
     }).flat();
-  // In its bed by now, and otherwise still in the pots that it was sown in.
-  const ways = crop.methods.flatMap((method) => startsAs(method).map((as) => ({ as, method })));
+  // In its bed by now, and otherwise still in the pots that it was sown in. A way of growing that
+  // suits the variety is likelier than one that does not.
+  const methods = [...new Set([...suitedWays({ crop, variety }), ...crop.methods])];
+  const ways = methods.flatMap((method) => startsAs(method).map((as) => ({ as, method })));
   const isThere = ({ as, method }: (typeof ways)[number]) => as === startsAs(method).at(-1);
   const guesses = [...ways.filter(isThere), ...ways.filter((way) => !isThere(way))]
     .filter(({ as }) => !only || as === only)

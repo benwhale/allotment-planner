@@ -1,6 +1,7 @@
 import { useId } from 'react';
+import { monthWords } from '@/domain/reasons';
 import { Chip } from '@/ui/Chip';
-import { MONTHS, monthWords } from '../model/months';
+import { MONTHS } from '../model/months';
 
 /** The months of a year, each to tap on or off, as they are printed on the back of a packet. */
 export function MonthsField({

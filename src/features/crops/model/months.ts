@@ -1,29 +1,15 @@
 /** Months as they are printed on the back of a seed packet, and as dates. */
 import { monthsIn, onYear } from '@/domain/dates';
-import { MONTH_NAMES } from '@/domain/reasons';
+import { MONTH_NAMES, type Spell } from '@/domain/reasons';
 import type { DateWindow, MonthDay } from '@/domain/types';
 
 export const MONTHS = MONTH_NAMES;
-
-const after = (month: number) => (month % 12) + 1;
-
-/** Months that follow one another, as spells: 11, 12, 1 and 5 are November to January, and May. */
-export function spellsOf(months: readonly number[]): [first: number, last: number][] {
-  const chosen = new Set(months);
-  if (chosen.size === 12) return [[1, 12]];
-  const starts = [...chosen].filter((m) => !chosen.has(((m + 10) % 12) + 1)).sort((a, b) => a - b);
-  return starts.map((first) => {
-    let last = first;
-    while (chosen.has(after(last))) last = after(last);
-    return [first, last];
-  });
-}
 
 const two = (n: number) => String(n).padStart(2, '0');
 const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /** From the first day of a spell to its last. */
-export const datesOf = ([first, last]: readonly [number, number]): [MonthDay, MonthDay] => [
+export const datesOf = ([first, last]: Spell): [MonthDay, MonthDay] => [
   `${two(first)}-01`,
   `${two(last)}-${two(DAYS[last - 1] ?? 28)}`,
 ];
@@ -37,22 +23,3 @@ export const yearlyWindow = (
 /** The months of dates that come round every year, such as a harvest season. */
 export const monthsOf = ([from, to]: readonly [MonthDay, MonthDay]): number[] =>
   monthsIn(yearlyWindow([from, to], 2026));
-
-const nameOf = (month: number) => MONTHS[month - 1] ?? '';
-
-/** 'May', 'March to April', 'all year' */
-export function spellWords([first, last]: readonly [number, number]): string {
-  if (after(last) === first) return 'all year';
-  return first === last ? nameOf(first) : `${nameOf(first)} to ${nameOf(last)}`;
-}
-
-/** 'in May', 'from March to April', 'all year' */
-export function inMonths(spell: readonly [number, number]): string {
-  const words = spellWords(spell);
-  if (words === 'all year') return words;
-  return spell[0] === spell[1] ? `in ${words}` : `from ${words}`;
-}
-
-/** 'June to September', 'March, and August to September', 'all year' */
-export const monthWords = (months: readonly number[]): string =>
-  spellsOf(months).map(spellWords).join(', and ');

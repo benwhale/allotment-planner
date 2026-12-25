@@ -181,6 +181,45 @@ describe('when a crop on the list is started', () => {
   });
 });
 
+describe('a variety with a season of its own on the list', () => {
+  const aquadulce = {
+    crop: crop('broad-bean'),
+    variety: crop('broad-bean').varieties.find(({ id }) => id === 'aquadulce-claudia'),
+  };
+  const outlook = (over: Partial<GrowItem>, today = '2026-12-24') =>
+    outlookFor(aquadulce, item('x', { cropId: 'broad-bean', ...over }), frost, today);
+
+  it('is for the season that its own time makes', () => {
+    expect(aquadulce.variety).toBeDefined();
+    expect(nextSeason(aquadulce, frost, '2026-12-24')).toBe(2028);
+    expect(nextSeason(growing('broad-bean'), frost, '2026-12-24')).toBe(2027);
+    const { method, start, words, seasonYear } = outlook({ seasonYear: 2028 });
+    expect(method.id).toBe('autumn-direct-sow');
+    expect(start.from).toMatch(/^2027-10/);
+    expect(words).toBe('Sow outdoors from late Oct');
+    expect(seasonYear).toBe(2028);
+  });
+
+  it('still makes an earlier season in its second best way', () => {
+    // It is wanted for this summer, and last autumn has gone.
+    const spring = outlook({ seasonYear: 2027 });
+    expect(spring).toMatchObject({ seasonYear: 2027, method: { id: 'direct-sow' } });
+    expect(spring.start.from).toMatch(/^2027-03/);
+    expect(outlook({ seasonYear: 2027 }, '2027-02-14').words).toMatch(/^Sow indoors now, until /);
+  });
+
+  it('waits for autumn when its spring has gone too', () => {
+    const late = outlook({ seasonYear: 2027 }, '2027-04-20');
+    expect(late).toMatchObject({ seasonYear: 2028, method: { id: 'autumn-direct-sow' } });
+  });
+
+  it('is in the way that was chosen for it, whatever suits it', () => {
+    const chosen = outlook({ seasonYear: 2028, methodId: 'direct-sow' });
+    expect(chosen).toMatchObject({ seasonYear: 2028, method: { id: 'direct-sow' } });
+    expect(chosen.start.from).toMatch(/^2028-03/);
+  });
+});
+
 describe('how much of a bed', () => {
   it('goes by the amount, and by half as much for what is sown again and again', () => {
     const shares = (id: string) =>

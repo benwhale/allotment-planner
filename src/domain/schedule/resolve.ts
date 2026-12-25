@@ -22,6 +22,7 @@ import {
   maturityDays,
   perennialSeasons,
   rootStage,
+  startTimes,
   weeksToTransplant,
   withVariety,
 } from './crop';
@@ -72,9 +73,10 @@ interface Season {
 
 function seasonIn(choice: CropChoice, frost: FrostDates, year: number): Season {
   const { method } = choice;
+  const { sowDates, sowWeeks } = startTimes(choice);
   let open: DateWindow;
-  if (method.sowDates) open = yearlyWindow(method.sowDates, year);
-  else if (method.sowWeeks) open = weeksWindow(method, method.sowWeeks, frost, year);
+  if (sowDates) open = yearlyWindow(sowDates, year);
+  else if (sowWeeks) open = weeksWindow(method, sowWeeks, frost, year);
   else open = guessedStart(choice, frost, year);
 
   const floor = outdoorFloor(choice, frost, year);
@@ -82,10 +84,10 @@ function seasonIn(choice: CropChoice, frost: FrostDates, year: number): Season {
     open = { from: floor, to: later(open.to, addDays(floor, SLOT_DAYS)) };
   }
 
-  let last = writtenLastStart(method, frost, year);
+  let last = writtenLastStart(choice, frost, year);
   if (last && last < open.from) {
     // Either it runs over new year, or the plot's season is over before it can begin.
-    last = writtenLastStart(method, frost, year + 1) as ISODate;
+    last = writtenLastStart(choice, frost, year + 1) as ISODate;
     if (daysBetween(open.from, last) > HALF_YEAR_DAYS) {
       const to = addDays(open.from, SHORT_SEASON_DAYS);
       return { open: { from: open.from, to }, last: to, tooShort: true };
@@ -118,8 +120,10 @@ function guessedStart(choice: CropChoice, frost: FrostDates, year: number): Date
 }
 
 /** The last day worth starting on: for a crop that is moved, in time to be planted by its last day. */
-function writtenLastStart(method: CropMethod, frost: FrostDates, year: number): ISODate | null {
-  const sow = lastDate(method.lastSowDate, method.lastSowWeeks, frost, year);
+function writtenLastStart(choice: CropChoice, frost: FrostDates, year: number): ISODate | null {
+  const { method } = choice;
+  const { lastSowDate, lastSowWeeks } = startTimes(choice);
+  const sow = lastDate(lastSowDate, lastSowWeeks, frost, year);
   const plant = lastPlantDate(method, frost, year);
   const start = plant && isTransplanted(method) ? addDays(plant, -plantingAgeDays(method)) : plant;
   return sow && start ? earlier(sow, start) : (sow ?? start);
@@ -454,7 +458,9 @@ export function firstPerennialHarvest(
 export function resolveMethod(choice: CropChoice, frost: FrostDates, year: number): Plan {
   const { method } = choice;
   const start = startWindow(choice, frost, year);
-  if (!isTransplanted(method) || !method.plantOutWeeks) {
+  // The time for planting out in the library goes with the time for sowing there. A variety with a
+  // sowing time of its own is planted out when it is old enough.
+  if (!isTransplanted(method) || !method.plantOutWeeks || startTimes(choice) !== method) {
     return planFrom(choice, start, frost);
   }
   const written = weeksWindow(method, method.plantOutWeeks, frost, year);

@@ -188,6 +188,11 @@ export default {
           betweenRowCm: 55,
         },
       },
+      methods: [
+        { id: 'indoor-sow', sowWeeks: [-11, -3] },
+        { id: 'direct-sow', sowWeeks: [-7, -3] },
+        { id: 'plants' },
+      ],
     },
     {
       id: 'candid-charm',
@@ -224,6 +229,11 @@ export default {
       name: 'Romanesco',
       type: 'Lime green spires',
       daysToMaturity: [120, 170],
+      methods: [
+        { id: 'indoor-sow', sowWeeks: [-6, 0] },
+        { id: 'direct-sow', sowWeeks: [-6, 1] },
+        { id: 'plants' },
+      ],
     },
     {
       id: 'autumn-giant',

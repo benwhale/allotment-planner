@@ -3,7 +3,7 @@
  * planted. It is a judgement and not a verdict, so every state comes with its reasons.
  */
 import { daysBetween, monthOf, yearOf } from '../dates';
-import { nextWindow } from '../schedule';
+import { bestWays, nextWindow, suitedWays } from '../schedule';
 import type { Crop, DateWindow, FrostDates, ISODate, New, Reason, SeedPacket } from '../types';
 import { isUsedUp, type Stock, stockIn, varietyOf, waysFrom } from './stock';
 
@@ -142,17 +142,25 @@ const windowsOf = (
   { crop, varietyId, stock }: Kept,
   frost: FrostDates,
   today: ISODate,
+  only = suitedWays,
 ): DateWindow[] => {
   const variety = varietyOf(crop, { varietyId });
-  return waysFrom(crop, stock).map((method) => nextWindow({ crop, variety, method }, frost, today));
+  const methods = [...waysFrom(crop, stock)];
+  return only({ crop: { ...crop, methods }, variety }).map((method) =>
+    nextWindow({ crop, variety, method }, frost, today),
+  );
 };
 
-/** The next day on which it can be sown or planted. That is today while a season is open. */
+/**
+ * The next day on which it can be sown or planted. That is today while a season is open. What the
+ * variety is not meant for only counts then: beans for autumn do not have to be good by spring.
+ */
 export function nextUseOf(kept: Kept, frost: FrostDates, today: ISODate): ISODate {
-  const first = windowsOf(kept, frost, today)
+  const isOpen = windowsOf(kept, frost, today).some(({ from }) => from <= today);
+  const first = windowsOf(kept, frost, today, bestWays)
     .map(({ from }) => from)
     .sort()[0];
-  return first && first > today ? first : today;
+  return isOpen || !first ? today : first;
 }
 
 /**

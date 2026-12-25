@@ -22,6 +22,59 @@ export function methodOf(crop: Crop, id: CropMethod['id']): CropMethod {
   return method;
 }
 
+type Growing = Pick<CropChoice, 'crop' | 'variety'>;
+
+/**
+ * How well a way of growing suits a variety: `second-best` works, but is not what the variety is
+ * grown for. Without a variety, or with one that has no ways of its own, every way is as good.
+ */
+export function suitOf(
+  variety: Variety | undefined,
+  { id }: Pick<CropMethod, 'id'>,
+): 'best' | 'second-best' | 'unsuited' {
+  if (!variety?.methods) return 'best';
+  const own = variety.methods.find((method) => method.id === id);
+  if (!own) return 'unsuited';
+  return own.secondBest ? 'second-best' : 'best';
+}
+
+const waysThatAre = ({ crop, variety }: Growing, suit: ReturnType<typeof suitOf>) =>
+  crop.methods.filter((method) => suitOf(variety, method) === suit);
+
+/** The ways of growing that a variety is meant for, or else those that work, or else all. */
+export function bestWays(growing: Growing): CropMethod[] {
+  const best = waysThatAre(growing, 'best');
+  return best.length > 0 ? best : suitedWays(growing);
+}
+
+/** The ways of growing that work for a variety, those that it is meant for first. */
+export function suitedWays(growing: Growing): CropMethod[] {
+  const ways = [...waysThatAre(growing, 'best'), ...waysThatAre(growing, 'second-best')];
+  return ways.length > 0 ? ways : growing.crop.methods;
+}
+
+/**
+ * The varieties to choose for this way of growing, when it is for the few: peas for autumn. Empty
+ * when it suits as many as not, because then there is nothing to look out for. A variety without
+ * ways of its own does not count, because nobody has said whether this one suits it.
+ */
+export function varietiesFor(
+  { varieties }: Pick<Crop, 'varieties'>,
+  method: CropMethod,
+): Variety[] {
+  const known = varieties.filter((variety) => variety.methods);
+  const suited = known.filter((variety) => suitOf(variety, method) === 'best');
+  return suited.length * 2 <= known.length ? suited : [];
+}
+
+type StartTimes = Pick<CropMethod, 'sowWeeks' | 'sowDates' | 'lastSowWeeks' | 'lastSowDate'>;
+
+/** When the first stage works: the variety's own window and last day, or else the crop's. */
+export function startTimes({ variety, method }: CropChoice): StartTimes {
+  const own = variety?.methods?.find(({ id }) => id === method.id);
+  return own?.sowWeeks || own?.sowDates ? own : method;
+}
+
 /** A crop with its variety's spacing, hardiness and height in place of its own. */
 export function withVariety(crop: Crop, variety: Variety | undefined): Crop {
   return variety?.overrides ? { ...crop, ...variety.overrides } : crop;

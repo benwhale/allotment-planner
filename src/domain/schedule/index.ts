@@ -1,5 +1,6 @@
 export { frostInYear, frostUnderCover, referenceFrost } from './anchors';
 export {
+  bestWays,
   type CropChoice,
   firstStage,
   isLifted,
@@ -9,6 +10,8 @@ export {
   methodOf,
   perennialSeasons,
   STAGES,
+  suitedWays,
+  suitOf,
   withVariety,
 } from './crop';
 export * from './edit';
@@ -53,5 +56,6 @@ export {
 export * from './start';
 export * from './succession';
 export * from './tasks';
+export * from './variety';
 export * from './wanted';
 export * from './words';

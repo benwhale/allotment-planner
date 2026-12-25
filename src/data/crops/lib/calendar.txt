@@ -121,6 +121,7 @@ onion                      sets               10 Mar to 17 Apr                  
 onion                      autumn-sets        15 Sep to 10 Nov                             1 Jun'28 to 31 Jul'28
 onion                      indoor-sow         16 Jan to 6 Mar      24 Mar to 1 May         22 Jul to 7 Nov
 onion                      direct-sow         13 Mar to 14 Apr                             10 Aug to 15 Nov
+onion                      autumn-indoor-sow  12 Aug to 10 Sep     23 Sep to 29 Oct        1 Jun'28 to 15 Jul'28
 oregano                    indoor-sow         27 Feb to 1 May      15 May to 10 Jul        14 Jul to 15 Oct
 oregano                    plants             15 Apr to 15 Jul                             14 Jun to 15 Oct
 outdoor-cucumber           indoor-sow         17 Apr to 22 May     29 May to 19 Jun        16 Jul to 15 Oct
@@ -224,7 +225,7 @@ winter-tares               direct-sow         20 Mar to 31 Jul                  
 zinnia                     indoor-sow         24 Apr to 22 May     29 May to 26 Jun        13 Jul to 15 Oct
 zinnia                     direct-sow         29 May to 12 Jun                             17 Aug to 15 Oct
 
-Varieties with their own timing, for the first method of each crop.
+Varieties with their own timing, for the first method that suits each.
 
 Crop                       Variety                    Harvest begins          First to last harvest
 apple                      Discovery                  15 Aug'30 to 10 Sep'30  15 Aug'30 to 10 Sep'30
@@ -281,6 +282,7 @@ blueberry                  Brigitta                   5 Aug'28 to 10 Sep'28   5 
 blueberry                  Chandler                   5 Aug'28 to 20 Sep'28   5 Aug'28 to 20 Sep'28
 blueberry                  Ozarkblue                  12 Aug'28 to 25 Sep'28  12 Aug'28 to 25 Sep'28
 broad-bean                 Witkiem Manita             22 May to 13 Aug        22 May to 10 Sep
+broad-bean                 De Monica                  22 May to 13 Aug        22 May to 10 Sep
 brussels-sprouts           Crispus                    15 Sep to 22 Sep        15 Sep to 30 Nov
 brussels-sprouts           Maximus                    15 Sep to 22 Sep        15 Sep to 30 Nov
 brussels-sprouts           Brigitte                   1 Oct to 8 Oct          1 Oct to 31 Dec
@@ -297,11 +299,11 @@ carrot                     Adelaide                   14 Jun to 10 Oct        14
 carrot                     Nantes 2                   19 Jun to 15 Oct        19 Jun to 14 Dec
 carrot                     Autumn King 2              19 Jul to 24 Nov        19 Jul to 23 Jan'28
 cauliflower                All The Year Round         7 Jul to 4 Nov          7 Jul to 18 Nov
-cauliflower                Snowball                   22 Jun to 15 Oct        22 Jun to 29 Oct
+cauliflower                Snowball                   22 Jun to 24 Sep        22 Jun to 8 Oct
 cauliflower                Candid Charm               17 Jun to 10 Oct        17 Jun to 24 Oct
 cauliflower                Clapton                    7 Jul to 9 Nov          7 Jul to 23 Nov
 cauliflower                Graffiti                   27 Jun to 25 Oct        27 Jun to 8 Nov
-cauliflower                Romanesco                  27 Jun to 4 Nov         27 Jun to 18 Nov
+cauliflower                Romanesco                  1 Aug to 4 Nov          1 Aug to 18 Nov
 cauliflower                Autumn Giant               16 Aug to 19 Dec        16 Aug to 2 Jan'28
 celeriac                   Prinz                      10 Sep to 11 Nov        10 Sep to 10 Mar'28
 celeriac                   Asterix                    10 Sep to 11 Nov        10 Sep to 10 Mar'28
@@ -321,7 +323,7 @@ cherry                     Morello                    25 Jul'31 to 31 Aug'31  25
 chicory                    Rossa di Verona            27 Aug to 19 Nov        27 Aug to 31 Dec
 chicory                    Rossa di Treviso           27 Aug to 19 Nov        27 Aug to 31 Dec
 chicory                    Variegata di Castelfranco  27 Aug to 19 Nov        27 Aug to 31 Dec
-chicory                    Witloof                    26 Oct to 25 Jan'28     26 Oct to 7 Mar'28
+chicory                    Witloof                    26 Oct to 1 Jan'28      26 Oct to 12 Feb'28
 chilli                     Apache                     4 Aug to 24 Sep         4 Aug to 15 Oct
 chilli                     Hungarian Hot Wax          30 Jul to 19 Sep        30 Jul to 15 Oct
 chilli                     Padron                     25 Jul to 14 Sep        25 Jul to 15 Oct
@@ -343,7 +345,19 @@ dwarf-french-bean          The Prince                 25 Jun to 5 Sep         25
 dwarf-french-bean          Purple Teepee              29 Jun to 11 Sep        29 Jun to 5 Oct
 florence-fennel            Rondo                      19 Aug to 25 Oct        19 Aug to 8 Nov
 florence-fennel            Romanesco                  5 Sep to 14 Nov         5 Sep to 28 Nov
-florence-fennel            Sweet Florence             31 Aug to 9 Nov         31 Aug to 23 Nov
+florence-fennel            Sweet Florence             17 Sep to 9 Nov         17 Sep to 23 Nov
+garlic                     Solent Wight               5 Jul'28 to 30 Jul'28   5 Jul'28 to 20 Aug'28
+garlic                     Mersley Wight              10 Jul to 10 Aug        10 Jul to 31 Aug
+garlic                     Provence Wight             10 Jun'28 to 19 Jun'28  10 Jun'28 to 10 Jul'28
+garlic                     Picardy Wight              10 Jul'28 to 30 Jul'28  10 Jul'28 to 20 Aug'28
+garlic                     Rhapsody Wight             1 Jun'28 to 9 Jun'28    1 Jun'28 to 30 Jun'28
+garlic                     Maddock Wight              5 Jun'28 to 14 Jun'28   5 Jun'28 to 5 Jul'28
+garlic                     Extra Early Wight          25 May'28 to 1 Jun'28   25 May'28 to 20 Jun'28
+garlic                     Caulk Wight                20 Jun'28 to 29 Jun'28  20 Jun'28 to 20 Jul'28
+garlic                     Carcassonne Wight          20 Jun'28 to 29 Jun'28  20 Jun'28 to 20 Jul'28
+garlic                     Rose Wight                 10 Jun'28 to 19 Jun'28  10 Jun'28 to 10 Jul'28
+garlic                     Kingsland Wight            15 Jun'28 to 29 Jun'28  15 Jun'28 to 20 Jul'28
+garlic                     Elephant garlic            20 Jun'28 to 10 Jul'28  20 Jun'28 to 31 Jul'28
 gooseberry                 Invicta                    1 Jun'29 to 25 Jul'29   1 Jun'29 to 25 Jul'29
 gooseberry                 Careless                   1 Jun'29 to 20 Jul'29   1 Jun'29 to 20 Jul'29
 gooseberry                 Greenfinch                 5 Jun'29 to 20 Jul'29   5 Jun'29 to 20 Jul'29
@@ -383,6 +397,7 @@ pea                        Kelvedon Wonder            9 Jun to 22 Sep         9 
 pea                        Meteor                     9 Jun to 22 Sep         9 Jun to 10 Oct
 pea                        Douce Provence             9 Jun to 25 Sep         9 Jun to 13 Oct
 pea                        Early Onward               11 Jun to 27 Sep        11 Jun to 15 Oct
+pea                        Onward                     21 Jun to 7 Oct         21 Jun to 25 Oct
 pea                        Jaguar                     16 Jun to 29 Sep        16 Jun to 17 Oct
 pea                        Hurst Green Shaft          20 Jun to 5 Oct         20 Jun to 23 Oct
 pea                        Ambassador                 23 Jun to 9 Oct         23 Jun to 27 Oct
@@ -474,10 +489,10 @@ tomato-greenhouse          Marmande                   4 Aug to 18 Sep         4 
 tomato-greenhouse          Big Daddy                  6 Aug to 20 Sep         6 Aug to 15 Oct
 turnip                     Tokyo Cross                17 Apr to 3 Oct         17 Apr to 24 Oct
 turnip                     Oasis                      24 Apr to 13 Oct        24 Apr to 3 Nov
-turnip                     Snowball                   24 Apr to 13 Oct        24 Apr to 3 Nov
-turnip                     Milan Purple Top           24 Apr to 13 Oct        24 Apr to 3 Nov
+turnip                     Snowball                   24 Apr to 29 Aug        24 Apr to 19 Sep
+turnip                     Milan Purple Top           24 Apr to 29 Aug        24 Apr to 19 Sep
 turnip                     Sweetbell                  27 Apr to 13 Oct        27 Apr to 3 Nov
-turnip                     Golden Ball                17 May to 7 Nov         17 May to 28 Nov
+turnip                     Golden Ball                6 Sep to 7 Nov          6 Sep to 28 Nov
 winter-cabbage             Tundra                     1 Nov to 2 Dec          1 Nov to 31 Mar'28
 winter-cabbage             January King               1 Dec to 8 Dec          1 Dec to 31 Mar'28
 winter-cabbage             Holland Late Winter        15 Oct to 22 Oct        15 Oct to 31 Jan'28
@@ -496,6 +511,200 @@ winter-squash              Sweet Dumpling             24 Aug to 6 Oct         24
 winter-squash              Harlequin                  24 Aug to 6 Oct         24 Aug to 15 Oct
 winter-squash              Sunshine                   29 Aug to 12 Oct        29 Aug to 15 Oct
 winter-squash              Turk's Turban              3 Sep to 15 Oct         3 Sep to 15 Oct
+
+Varieties where the season depends on which one it is, with the methods that suit them.
+
+Crop              Variety                    Method             Suits        Sow or plant      First to last harvest
+broad-bean        Aquadulce Claudia          autumn-direct-sow  best         29 Oct to 19 Nov  16 May'28 to 8 Aug'28
+broad-bean        Aquadulce Claudia          direct-sow         second best  3 Mar to 31 Mar   1 Jun to 18 Aug
+broad-bean        Aquadulce Claudia          indoor-sow         second best  13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        The Sutton                 direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        The Sutton                 indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        The Sutton                 autumn-direct-sow  best         29 Oct to 19 Nov  16 May'28 to 8 Aug'28
+broad-bean        Witkiem Manita             direct-sow         best         3 Mar to 5 May    22 May to 10 Sep
+broad-bean        Witkiem Manita             indoor-sow         best         13 Feb to 20 Mar  24 May to 18 Aug
+broad-bean        Dreadnought                direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Dreadnought                indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        Bunyard's Exhibition       direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Bunyard's Exhibition       indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        Bunyard's Exhibition       autumn-direct-sow  second best  29 Oct to 19 Nov  16 May'28 to 8 Aug'28
+broad-bean        De Monica                  direct-sow         best         3 Mar to 5 May    22 May to 10 Sep
+broad-bean        De Monica                  indoor-sow         best         13 Feb to 20 Mar  24 May to 18 Aug
+broad-bean        De Monica                  autumn-direct-sow  best         29 Oct to 19 Nov  6 May'28 to 27 Jul'28
+broad-bean        Masterpiece Green Longpod  direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Masterpiece Green Longpod  indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        Imperial Green Longpod     direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Imperial Green Longpod     indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        Karmazyn                   direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Karmazyn                   indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean        Crimson Flowered           direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
+broad-bean        Crimson Flowered           indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+cauliflower       Snowball                   indoor-sow         best         27 Feb to 24 Apr  22 Jun to 8 Oct
+cauliflower       Snowball                   direct-sow         best         27 Mar to 24 Apr  20 Jul to 8 Oct
+cauliflower       Snowball                   plants             best         17 Apr to 3 Jul   1 Jul to 30 Oct
+cauliflower       Romanesco                  indoor-sow         best         3 Apr to 15 May   1 Aug to 18 Nov
+cauliflower       Romanesco                  direct-sow         best         3 Apr to 22 May   1 Aug to 25 Nov
+cauliflower       Romanesco                  plants             best         17 Apr to 3 Jul   6 Jul to 19 Nov
+chicory           Palla Rossa                direct-sow         best         29 May to 24 Jul  21 Aug to 25 Dec
+chicory           Palla Rossa                indoor-sow         best         24 Apr to 17 Jul  17 Jul to 18 Dec
+chicory           Rossa di Verona            direct-sow         best         29 May to 24 Jul  27 Aug to 31 Dec
+chicory           Rossa di Verona            indoor-sow         best         24 Apr to 17 Jul  23 Jul to 24 Dec
+chicory           Rossa di Treviso           direct-sow         best         29 May to 24 Jul  27 Aug to 31 Dec
+chicory           Rossa di Treviso           indoor-sow         best         24 Apr to 17 Jul  23 Jul to 24 Dec
+chicory           Variegata di Castelfranco  direct-sow         best         29 May to 24 Jul  27 Aug to 31 Dec
+chicory           Variegata di Castelfranco  indoor-sow         best         24 Apr to 17 Jul  23 Jul to 24 Dec
+chicory           Pan di Zucchero            direct-sow         best         29 May to 24 Jul  21 Aug to 25 Dec
+chicory           Pan di Zucchero            indoor-sow         best         24 Apr to 17 Jul  17 Jul to 18 Dec
+chicory           Witloof                    direct-sow         best         29 May to 30 Jun  26 Oct to 12 Feb'28
+florence-fennel   Sweet Florence             direct-sow         best         19 Jun to 17 Jul  17 Sep to 23 Nov
+florence-fennel   Sweet Florence             indoor-sow         best         19 Jun to 10 Jul  17 Sep to 16 Nov
+garlic            Solent Wight               autumn-sets        best         1 Oct to 10 Dec   5 Jul'28 to 20 Aug'28
+garlic            Solent Wight               sets               best         1 Feb to 20 Mar   5 Jul to 20 Aug
+garlic            Mersley Wight              sets               best         1 Feb to 20 Mar   10 Jul to 31 Aug
+garlic            Mersley Wight              autumn-sets        second best  15 Nov to 10 Dec  10 Jul'28 to 31 Aug'28
+garlic            Germidour                  autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
+garlic            Cristo                     autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
+garlic            Cristo                     sets               best         1 Feb to 20 Mar   15 Jul to 10 Sep
+garlic            Arno                       autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
+garlic            Arno                       sets               best         1 Feb to 20 Mar   15 Jul to 10 Sep
+garlic            Provence Wight             autumn-sets        best         1 Oct to 10 Dec   10 Jun'28 to 10 Jul'28
+garlic            Provence Wight             sets               second best  1 Feb to 20 Mar   10 Jun to 10 Jul
+garlic            Picardy Wight              autumn-sets        best         1 Oct to 10 Dec   10 Jul'28 to 20 Aug'28
+garlic            Picardy Wight              sets               best         1 Feb to 20 Mar   10 Jul to 20 Aug
+garlic            Rhapsody Wight             autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 30 Jun'28
+garlic            Maddock Wight              autumn-sets        best         1 Oct to 10 Dec   5 Jun'28 to 5 Jul'28
+garlic            Extra Early Wight          autumn-sets        best         1 Oct to 10 Dec   25 May'28 to 20 Jun'28
+garlic            Caulk Wight                autumn-sets        best         1 Oct to 10 Dec   20 Jun'28 to 20 Jul'28
+garlic            Carcassonne Wight          autumn-sets        best         1 Oct to 10 Dec   20 Jun'28 to 20 Jul'28
+garlic            Rose Wight                 autumn-sets        best         1 Oct to 10 Dec   10 Jun'28 to 10 Jul'28
+garlic            Kingsland Wight            autumn-sets        best         1 Oct to 10 Dec   15 Jun'28 to 20 Jul'28
+garlic            Kingsland Wight            sets               second best  1 Feb to 20 Mar   15 Jun to 20 Jul
+garlic            Elephant garlic            autumn-sets        best         1 Oct to 10 Dec   20 Jun'28 to 31 Jul'28
+garlic            Elephant garlic            sets               second best  1 Feb to 20 Mar   20 Jun to 31 Jul
+garlic            Lautrec Wight              autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
+garlic            Lautrec Wight              sets               second best  1 Feb to 20 Mar   15 Jul to 10 Sep
+lettuce-hearting  Little Gem                 indoor-sow         best         27 Feb to 18 Jul  28 Apr to 23 Oct
+lettuce-hearting  Little Gem                 direct-sow         best         27 Mar to 28 Jul  26 May to 30 Oct
+lettuce-hearting  Lobjoit's Green Cos        indoor-sow         best         27 Feb to 18 Jul  8 May to 10 Nov
+lettuce-hearting  Lobjoit's Green Cos        direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
+lettuce-hearting  Lobjoit's Green Cos        autumn-indoor-sow  second best  1 Sep to 10 Oct   1 Apr'28 to 31 May'28
+lettuce-hearting  Winter Density             autumn-indoor-sow  best         1 Sep to 10 Oct   1 Apr'28 to 31 May'28
+lettuce-hearting  Winter Density             indoor-sow         second best  27 Feb to 24 Apr  8 May to 17 Aug
+lettuce-hearting  Winter Density             direct-sow         second best  27 Mar to 24 Apr  5 Jun to 14 Aug
+lettuce-hearting  Arctic King                autumn-indoor-sow  best         1 Sep to 10 Oct   1 Apr'28 to 31 May'28
+lettuce-hearting  Sioux                      indoor-sow         best         27 Feb to 18 Jul  8 May to 10 Nov
+lettuce-hearting  Sioux                      direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
+lettuce-hearting  Webb's Wonderful           indoor-sow         best         27 Feb to 18 Jul  8 May to 10 Nov
+lettuce-hearting  Webb's Wonderful           direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
+lettuce-hearting  All The Year Round         indoor-sow         best         27 Feb to 18 Jul  8 May to 10 Nov
+lettuce-hearting  All The Year Round         direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
+lettuce-hearting  All The Year Round         autumn-indoor-sow  best         1 Sep to 10 Oct   1 Apr'28 to 31 May'28
+onion             Sturon                     sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Sturon                     indoor-sow         best         16 Jan to 6 Mar   22 Jul to 7 Nov
+onion             Sturon                     direct-sow         best         13 Mar to 14 Apr  10 Aug to 15 Nov
+onion             Red Baron                  sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Red Baron                  indoor-sow         best         16 Jan to 6 Mar   22 Jul to 7 Nov
+onion             Red Baron                  direct-sow         best         13 Mar to 14 Apr  10 Aug to 15 Nov
+onion             Red Baron                  autumn-sets        second best  15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Centurion                  sets               best         10 Mar to 17 Apr  28 Jun to 9 Oct
+onion             Hercules                   sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Rumba                      sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Stuttgarter Giant          sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Karmen                     sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Snowball                   sets               best         10 Mar to 17 Apr  8 Jul to 24 Oct
+onion             Snowball                   autumn-sets        best         15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Ailsa Craig                indoor-sow         best         16 Jan to 6 Mar   22 Jul to 7 Nov
+onion             Ailsa Craig                direct-sow         best         13 Mar to 14 Apr  10 Aug to 15 Nov
+onion             Bedfordshire Champion      indoor-sow         best         16 Jan to 6 Mar   22 Jul to 7 Nov
+onion             Bedfordshire Champion      direct-sow         best         13 Mar to 14 Apr  10 Aug to 15 Nov
+onion             Radar                      autumn-sets        best         15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Senshyu Yellow             autumn-sets        best         15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Senshyu Yellow             autumn-indoor-sow  best         12 Aug to 10 Sep  1 Jun'28 to 15 Jul'28
+onion             Shakespeare                autumn-sets        best         15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Electric                   autumn-sets        best         15 Sep to 10 Nov  1 Jun'28 to 31 Jul'28
+onion             Toughball                  autumn-indoor-sow  best         12 Aug to 10 Sep  1 Jun'28 to 15 Jul'28
+onion             Toughball                  indoor-sow         best         16 Jan to 6 Mar   22 Jul to 7 Nov
+pea               Kelvedon Wonder            direct-sow         best         17 Mar to 19 Jun  9 Jun to 10 Oct
+pea               Kelvedon Wonder            indoor-sow         best         13 Feb to 27 Mar  26 May to 28 Jul
+pea               Kelvedon Wonder            autumn-direct-sow  second best  22 Oct to 19 Nov  14 May'28 to 12 Jul'28
+pea               Meteor                     direct-sow         best         17 Mar to 19 Jun  9 Jun to 10 Oct
+pea               Meteor                     indoor-sow         best         13 Feb to 27 Mar  26 May to 28 Jul
+pea               Meteor                     autumn-direct-sow  best         22 Oct to 19 Nov  14 May'28 to 12 Jul'28
+pea               Douce Provence             direct-sow         best         17 Mar to 19 Jun  9 Jun to 13 Oct
+pea               Douce Provence             indoor-sow         best         13 Feb to 27 Mar  26 May to 31 Jul
+pea               Douce Provence             autumn-direct-sow  best         22 Oct to 19 Nov  14 May'28 to 15 Jul'28
+pea               Early Onward               direct-sow         best         17 Mar to 19 Jun  11 Jun to 15 Oct
+pea               Early Onward               indoor-sow         best         13 Feb to 27 Mar  28 May to 2 Aug
+pea               Onward                     direct-sow         best         17 Mar to 19 Jun  21 Jun to 25 Oct
+pea               Onward                     indoor-sow         best         13 Feb to 27 Mar  7 Jun to 12 Aug
+pea               Jaguar                     direct-sow         best         17 Mar to 19 Jun  16 Jun to 17 Oct
+pea               Jaguar                     indoor-sow         best         13 Feb to 27 Mar  2 Jun to 4 Aug
+pea               Hurst Green Shaft          direct-sow         best         17 Mar to 19 Jun  20 Jun to 23 Oct
+pea               Hurst Green Shaft          indoor-sow         best         13 Feb to 27 Mar  6 Jun to 10 Aug
+pea               Ambassador                 direct-sow         best         17 Mar to 19 Jun  23 Jun to 27 Oct
+pea               Ambassador                 indoor-sow         best         13 Feb to 27 Mar  9 Jun to 14 Aug
+pea               Terrain                    direct-sow         best         17 Mar to 19 Jun  23 Jun to 27 Oct
+pea               Terrain                    indoor-sow         best         13 Feb to 27 Mar  9 Jun to 14 Aug
+pea               Alderman                   direct-sow         best         17 Mar to 19 Jun  25 Jun to 31 Oct
+pea               Alderman                   indoor-sow         best         13 Feb to 27 Mar  11 Jun to 18 Aug
+shallot           Longor                     sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Longor                     autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Meloine                    sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Meloine                    autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Golden Gourmet             sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Golden Gourmet             autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Red Sun                    sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Red Sun                    autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Yellow Moon                sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Yellow Moon                autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Jermor                     sets               best         13 Feb to 10 Apr  10 Jul to 31 Aug
+shallot           Jermor                     autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Griselle                   autumn-sets        best         15 Oct to 15 Dec  20 Jun'28 to 25 Jul'28
+shallot           Zebrune                    indoor-sow         best         13 Feb to 3 Apr   11 Aug to 2 Nov
+shallot           Zebrune                    direct-sow         best         20 Mar to 17 Apr  2 Aug to 27 Oct
+shallot           Matador                    indoor-sow         best         13 Feb to 3 Apr   11 Aug to 2 Nov
+shallot           Matador                    direct-sow         best         20 Mar to 17 Apr  2 Aug to 27 Oct
+spinach           Medania                    indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Medania                    direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Matador                    indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Matador                    direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Apollo                     indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Apollo                     direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Missouri                   indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Missouri                   direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Monterey                   indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Monterey                   direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Monterey                   autumn-direct-sow  best         27 Aug to 24 Sep  1 Mar'28 to 15 May'28
+spinach           Mikado                     indoor-sow         best         13 Feb to 17 Apr  17 Apr to 9 Aug
+spinach           Mikado                     direct-sow         best         13 Mar to 14 Aug  24 Apr to 12 Nov
+spinach           Mikado                     autumn-direct-sow  best         27 Aug to 24 Sep  1 Mar'28 to 15 May'28
+spinach           Giant Winter               autumn-direct-sow  best         27 Aug to 24 Sep  1 Mar'28 to 15 May'28
+spinach           Giant Winter               direct-sow         second best  3 Jul to 14 Aug   14 Aug to 12 Nov
+spring-onion      White Lisbon               direct-sow         best         17 Mar to 17 Jul  22 May to 12 Nov
+spring-onion      White Lisbon               indoor-sow         best         13 Feb to 17 Apr  8 May to 28 Aug
+spring-onion      White Lisbon Winter Hardy  autumn-direct-sow  best         17 Aug to 17 Sep  10 Mar'28 to 31 May'28
+spring-onion      White Lisbon Winter Hardy  direct-sow         second best  17 Mar to 17 Jul  22 May to 12 Nov
+spring-onion      Ishikura                   direct-sow         best         17 Mar to 17 Jul  26 May to 20 Nov
+spring-onion      Ishikura                   indoor-sow         best         13 Feb to 17 Apr  12 May to 5 Sep
+spring-onion      Photon                     direct-sow         best         17 Mar to 17 Jul  22 May to 12 Nov
+spring-onion      Photon                     indoor-sow         best         13 Feb to 17 Apr  8 May to 28 Aug
+spring-onion      Apache                     direct-sow         best         17 Mar to 17 Jul  22 May to 12 Nov
+spring-onion      Apache                     indoor-sow         best         13 Feb to 17 Apr  8 May to 28 Aug
+spring-onion      Lilia                      direct-sow         best         17 Mar to 17 Jul  22 May to 14 Nov
+spring-onion      Lilia                      indoor-sow         best         13 Feb to 17 Apr  8 May to 30 Aug
+turnip            Tokyo Cross                direct-sow         best         13 Mar to 14 Aug  17 Apr to 24 Oct
+turnip            Tokyo Cross                indoor-sow         best         13 Feb to 20 Mar  22 Apr to 24 Jun
+turnip            Oasis                      direct-sow         best         13 Mar to 14 Aug  24 Apr to 3 Nov
+turnip            Oasis                      indoor-sow         best         13 Feb to 20 Mar  29 Apr to 4 Jul
+turnip            Snowball                   direct-sow         best         13 Mar to 30 Jun  24 Apr to 19 Sep
+turnip            Snowball                   indoor-sow         best         13 Feb to 20 Mar  29 Apr to 4 Jul
+turnip            Milan Purple Top           direct-sow         best         13 Mar to 30 Jun  24 Apr to 19 Sep
+turnip            Milan Purple Top           indoor-sow         best         13 Feb to 20 Mar  29 Apr to 4 Jul
+turnip            Sweetbell                  direct-sow         best         13 Mar to 14 Aug  27 Apr to 3 Nov
+turnip            Sweetbell                  indoor-sow         best         13 Feb to 20 Mar  2 May to 4 Jul
+turnip            Temari Red                 direct-sow         best         13 Mar to 14 Aug  24 Apr to 13 Nov
+turnip            Temari Red                 indoor-sow         best         13 Feb to 20 Mar  29 Apr to 14 Jul
+turnip            Golden Ball                direct-sow         best         3 Jul to 14 Aug   6 Sep to 28 Nov
 
 Care jobs.
 
@@ -638,6 +847,8 @@ onion                      indoor-sow         Hand weed                         
 onion                      indoor-sow         Stop watering                          8 Jul to 24 Sep
 onion                      direct-sow         Hand weed                              27 May to 2 Aug
 onion                      direct-sow         Stop watering                          27 Jul to 2 Oct
+onion                      autumn-indoor-sow  Hand weed                              18 Mar'28 to 1 Apr'28
+onion                      autumn-indoor-sow  Stop watering                          18 May'28 to 1 Jun'28
 outdoor-cucumber           indoor-sow         Pinch out the tip                      19 Jun to 10 Jul
 outdoor-cucumber           direct-sow         Pinch out the tip                      19 Jun to 3 Jul
 outdoor-cucumber           plants             Pinch out the tip                      19 Jun to 17 Jul

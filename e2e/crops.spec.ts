@@ -224,6 +224,73 @@ test('what the list says about a crop counts, wherever it is planted from', asyn
   ).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('a variety with a season of its own is planned for it', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/broad-bean');
+  await section(page, 'Or: sow outdoors in autumn').click();
+  await expect(
+    page.getByText('such as Aquadulce Claudia, The Sutton or De Monica.', { exact: false }),
+  ).toBeVisible();
+  await section(page, /^\d+ varieties$/).click();
+  await page
+    .getByRole('list', { name: 'Varieties' })
+    .getByRole('button', { name: /^Aquadulce Claudia.*Best sown in November\./ })
+    .click();
+  await dialog(page, 'Aquadulce Claudia').getByRole('button', { name: 'Choose a bed' }).click();
+  await dialog(page, 'Where will the broad beans go?')
+    .getByRole('button', { name: /^Bed 7/ })
+    .click();
+
+  // It is Christmas, and beans are sown in spring. Not these.
+  const way = sheet(page).getByLabel('How to start it');
+  await expect(way).toHaveValue('autumn-direct-sow');
+  await expect(
+    sheet(page).getByText(/^\d+ broad bean plants\. Sow outdoors from .* Nov/),
+  ).toBeVisible();
+  await expect(sheet(page).getByText('Best sown in November. You can also sow it')).toBeVisible();
+
+  // A way that somebody picks stays picked, whatever the variety, with a word about it.
+  await way.selectOption('Sow outdoors in spring');
+  await sheet(page).getByRole('button', { name: 'Dreadnought' }).click();
+  await expect(way).toHaveValue('direct-sow');
+  await way.selectOption('Sow outdoors in autumn');
+  await expect(sheet(page).getByText('Not how Dreadnought is usually grown.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Aquadulce Claudia' }).click();
+  await expect(sheet(page).getByText(/^Not how/)).toBeHidden();
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ broad bean plants$/ })
+    .click();
+  await expect(growing(page)).toHaveText([/^Broad bean ‘Aquadulce Claudia’Sow outdoors .* Nov/]);
+});
+
+test('beans for next summer go in in spring, also when they are best sown in autumn', async ({
+  page,
+}) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/broad-bean');
+  await press(page, 'Add to grow list');
+  await press(page, 'When and how much');
+  const want = dialog(page, 'When and how much');
+  await want.getByLabel('Variety').selectOption('Aquadulce Claudia');
+  await expect(want.getByText('Best sown in November. You can also sow it')).toBeVisible();
+  await expect(want.getByText(/^Sow outdoors from (early|mid|late) Mar, and pick/)).toBeVisible();
+  await want.getByRole('button', { name: 'Save' }).click();
+  await expect(want).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'On your grow list for 2027', exact: true }),
+  ).toBeVisible();
+
+  // The bed and its form have it at the same time.
+  await press(page, 'Choose a bed');
+  const where = dialog(page, 'Where will the broad beans go?');
+  await expect(where.getByText(/^Sow outdoors from (early|mid|late) Mar/)).toBeVisible();
+  await where.getByRole('button', { name: /^Bed 7/ }).click();
+  await expect(sheet(page).getByLabel('How to start it')).toHaveValue('direct-sow');
+  await expect(
+    sheet(page).getByText(/^\d+ broad bean plants\. Sow outdoors from .* Mar/),
+  ).toBeVisible();
+});
+
 test('a bed of trees is left to them, unless its settings say otherwise', async ({ page }) => {
   await goToDate(page, '2027-03-01');
   await page.goto('./#/crops/courgette?do=plant');

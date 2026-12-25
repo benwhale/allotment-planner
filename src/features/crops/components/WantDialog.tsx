@@ -35,7 +35,7 @@ export function WantDialog({
     draftOf(item, { crop, variety: catalogue.variety(crop.id, item.varietyId) }, now),
   );
   const change = (part: Partial<Draft>) => setDraft((before) => ({ ...before, ...part }));
-  const { fields, outlook, problem, caution } = answerTo(draft, item, crop, now);
+  const { fields, outlook, problem, caution, hint } = answerTo(draft, item, crop, now);
   const variety = crop.varieties.find((v) => v.id === fields.varietyId);
   const method = crop.methods.find((m) => m.id === draft.methodId);
 
@@ -107,6 +107,7 @@ export function WantDialog({
         )}
         <SelectField
           label="Variety"
+          hint={hint}
           value={draft.varietyId}
           options={[
             { value: '', label: 'Any variety' },

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, monthOf } from '../../../domain/dates';
-import { type CropChoice, referenceFrost } from '../../../domain/schedule';
+import {
+  bestWays,
+  type CropChoice,
+  lastStartDate,
+  methodOf,
+  referenceFrost,
+  startWindow,
+} from '../../../domain/schedule';
 import {
   type Crop,
   CropSchema,
@@ -118,6 +125,50 @@ describe('crop library', () => {
     ).toEqual([]);
   });
 
+  it('gives a variety ways of growing that its crop has, inside the time for them', () => {
+    const times = (choice: CropChoice) => ({
+      from: startWindow(choice, usual, 2027).from,
+      to: lastStartDate(choice, usual, 2027),
+    });
+    expect(
+      problemsIn((crop) =>
+        crop.varieties.flatMap((variety) => {
+          const own = variety.methods ?? [];
+          const ways = own.map(({ id }) => id);
+          return [
+            new Set(ways).size < ways.length && `${variety.name} has a way twice`,
+            own.length > 0 && own.every((w) => w.secondBest) && `${variety.name} is for no way`,
+            ...own.flatMap((way) => {
+              const method = crop.methods.find(({ id }) => id === way.id);
+              if (!method) return `${variety.name} has no ${way.id} in its crop`;
+              const [its, all] = [times({ crop, variety, method }), times({ crop, method })];
+              return [
+                way.sowWeeks && !method.sowWeeks && `${variety.name} counts ${way.id} in weeks`,
+                way.sowDates && !method.sowDates && `${variety.name} gives ${way.id} dates`,
+                !(way.sowWeeks ?? way.sowDates) &&
+                  Boolean(way.lastSowWeeks ?? way.lastSowDate) &&
+                  `${variety.name} has a last day for ${way.id} but no window`,
+                (its.from < all.from || its.to > all.to || its.from >= its.to) &&
+                  `${variety.name} has ${way.id} from ${its.from} to ${its.to}`,
+              ];
+            }),
+          ];
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('says of every variety which ways suit it, once that differs between them', () => {
+    // Only then can the app name the ones to look for.
+    const isPicky = ({ methods, varieties }: Crop) =>
+      varieties.some((variety) => variety.methods && variety.methods.length < methods.length);
+    expect(
+      problemsIn((crop) =>
+        isPicky(crop) ? crop.varieties.map((v) => !v.methods && `${v.name} does not say`) : [],
+      ),
+    ).toEqual([]);
+  });
+
   it('puts the stages in order for every variety, in mild, usual and cold places', () => {
     const backwards = (w: DateWindow | undefined) => w && w.from > w.to;
     for (const frost of [milder, usual, colder]) {
@@ -140,10 +191,12 @@ describe('crop library', () => {
 
   it('gives varieties believable harvest times beside their crop', () => {
     expect(
-      problemsGrowing(usual, ({ firstHarvest }, { crop, method, variety }) => {
+      problemsGrowing(usual, ({ start, firstHarvest }, { crop, method, variety }) => {
         if (!variety) return [];
-        const plain = grow({ crop, method }, usual).firstHarvest;
-        const apart = daysBetween(plain.from, firstHarvest.from);
+        const plain = grow({ crop, method }, usual);
+        // One that is sown later than the rest crops later by as much.
+        const later = daysBetween(plain.start.from, start.from);
+        const apart = daysBetween(plain.firstHarvest.from, firstHarvest.from) - later;
         const furthest = crop.perennial || method.harvestDates ? 120 : 75;
         return [Math.abs(apart) > furthest && `crops ${apart} days from the rest`];
       }),
@@ -431,16 +484,25 @@ describe('crop library', () => {
         return [crop.id, method.id, span(start), span(plantOut), span(harvest)];
       }),
     );
-    // Only varieties with their own timing, for the crop's usual method.
-    const varieties = sorted.flatMap((crop) => {
-      const method = crop.methods[0] as Crop['methods'][number];
-      return crop.varieties
+    // Only varieties with their own timing, for the way of growing that they are meant for.
+    const varieties = sorted.flatMap((crop) =>
+      crop.varieties
         .filter((v) => v.harvestDates ?? v.daysToMaturity)
         .map((variety) => {
+          const method = bestWays({ crop, variety })[0] as Crop['methods'][number];
           const { firstHarvest, harvest } = grow({ crop, method, variety }, usual);
           return [crop.id, variety.name, span(firstHarvest), span(harvest)];
-        });
-    });
+        }),
+    );
+    const seasons = sorted.flatMap((crop) =>
+      crop.varieties.flatMap((variety) =>
+        (variety.methods ?? []).map(({ id, secondBest }) => {
+          const { start, harvest } = grow({ crop, variety, method: methodOf(crop, id) }, usual);
+          const suits = secondBest ? 'second best' : 'best';
+          return [crop.id, variety.name, id, suits, span(start), span(harvest)];
+        }),
+      ),
+    );
     const care = sorted.flatMap((crop) =>
       crop.methods.flatMap((method) => {
         const choice = { crop, method };
@@ -470,9 +532,16 @@ describe('crop library', () => {
         ...growing,
       ]),
       '',
-      'Varieties with their own timing, for the first method of each crop.',
+      'Varieties with their own timing, for the first method that suits each.',
       '',
       ...table([['Crop', 'Variety', 'Harvest begins', 'First to last harvest'], ...varieties]),
+      '',
+      'Varieties where the season depends on which one it is, with the methods that suit them.',
+      '',
+      ...table([
+        ['Crop', 'Variety', 'Method', 'Suits', 'Sow or plant', 'First to last harvest'],
+        ...seasons,
+      ]),
       '',
       'Care jobs.',
       '',

@@ -135,6 +135,7 @@ export default {
       type: 'Quick, white, F1',
       daysToMaturity: [35, 50],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'oasis',
@@ -142,6 +143,7 @@ export default {
       type: 'White',
       daysToMaturity: [42, 60],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'Slow to bolt.',
     },
     {
@@ -149,18 +151,21 @@ export default {
       name: 'Snowball',
       type: 'White, round',
       daysToMaturity: [42, 60],
+      methods: [{ id: 'direct-sow', sowWeeks: [-9, 6.5] }, { id: 'indoor-sow' }],
     },
     {
       id: 'milan-purple-top',
       name: 'Milan Purple Top',
       type: 'Early, flat',
       daysToMaturity: [42, 60],
+      methods: [{ id: 'direct-sow', sowWeeks: [-9, 6.5] }, { id: 'indoor-sow' }],
     },
     {
       id: 'sweetbell',
       name: 'Sweetbell',
       type: 'Salad, F1',
       daysToMaturity: [45, 60],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'Crisp and sweet enough to eat raw.',
     },
     {
@@ -168,6 +173,7 @@ export default {
       name: 'Temari Red',
       type: 'Red, F1',
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'golden-ball',
@@ -180,7 +186,8 @@ export default {
           betweenRowCm: 30,
         },
       },
-      notes: 'Sow in July and August. Keeps well once lifted.',
+      methods: [{ id: 'direct-sow', sowWeeks: [7, 13], lastSowDate: '08-15' }],
+      notes: 'A turnip for autumn. It keeps well once lifted.',
     },
   ],
   notes: 'Fast enough to fit before or after another crop. The leaves are good greens too.',

@@ -128,7 +128,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
         <Card title="When">
           <div className="flex flex-col gap-3">
             {others.length > 0 && <p className="font-semibold">{first.method.label}</p>}
-            <WayPart way={first} today={today} />
+            <WayPart crop={crop} way={first} today={today} />
             {crop.succession && <p>{successionWords(crop)}</p>}
           </div>
         </Card>
@@ -137,7 +137,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
         <div>
           {others.map((way) => (
             <Section key={way.method.id} title={`Or: ${small(way.method.label)}`}>
-              <WayPart way={way} today={today} />
+              <WayPart crop={crop} way={way} today={today} />
             </Section>
           ))}
         </div>
@@ -147,7 +147,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
       <div>
         <Signs crop={crop} />
         <Jobs crop={crop} />
-        <Varieties crop={crop} onOpen={open} />
+        <Varieties crop={crop} library={library} onOpen={open} />
         <Problems crop={crop} />
         <About crop={crop} isOwn={library.catalogue.isCustom(crop.id)} />
       </div>
@@ -297,7 +297,11 @@ function Jobs({ crop }: PartProps) {
   );
 }
 
-function Varieties({ crop, onOpen }: PartProps & { onOpen: (what: CropDialog) => void }) {
+function Varieties({
+  crop,
+  library: { frost, today },
+  onOpen,
+}: PartProps & { library: Library; onOpen: (what: CropDialog) => void }) {
   const { varieties } = crop;
   const count = varieties.length;
   return (
@@ -308,7 +312,7 @@ function Varieties({ crop, onOpen }: PartProps & { onOpen: (what: CropDialog) =>
             <ListRow
               key={variety.id}
               title={variety.name}
-              detail={varietyWords(variety, crop)}
+              detail={varietyWords(variety, crop, frost, today)}
               onSelect={() => onOpen({ variety: variety.id })}
             />
           ))}
