@@ -23,7 +23,7 @@ describe('frost along the year', () => {
     expect(said(usual, undefined, 2027)).toEqual([
       ['usual', '01-01', '04-20'],
       ['may', '04-21', '05-06'],
-      ['may', '10-19', '10-26'],
+      ['may', '10-05', '10-26'],
       ['usual', '10-27', '12-31'],
     ]);
     // A hollow has it for longer at both ends.

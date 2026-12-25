@@ -36,6 +36,10 @@ const ukDefaults: Record<Exclude<keyof FrostDates, 'source' | 'years'>, MonthDay
  */
 const GROUND_FROST_LEAD_DAYS = 14;
 
+/** A year that ends without an air frost is taken to have had none on the ground either. */
+const groundFrostBefore = (air: ISODate): ISODate =>
+  air.endsWith('-12-31') ? air : addDays(air, -GROUND_FROST_LEAD_DAYS);
+
 export interface FrostRange {
   earliest: ISODate;
   /** One year in ten is earlier than this. */
@@ -131,7 +135,7 @@ export function frostDates(
         lastMedian: ranges.last.median,
         lastSafe: ranges.last.late,
         lastGrassSafe: ranges.lastGrass.late,
-        firstSafe: addDays(ranges.first.early, -GROUND_FROST_LEAD_DAYS),
+        firstSafe: groundFrostBefore(ranges.first.early),
         firstMedian: ranges.first.median,
         source: 'computed',
         years: ranges.years,

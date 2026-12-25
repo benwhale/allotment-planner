@@ -197,6 +197,8 @@ describe('frostDates', () => {
     const dates = frostDates(coast, { microclimate: 'sheltered' }, 2027);
     expect(dates.lastMedian >= '2027-01-01').toBe(true);
     expect(dates.firstMedian).toBe('2027-12-31');
+    const never = stats({ firstFrostDoy: [null, null, null] });
+    expect(frostDates(never, undefined, 2027).firstSafe).toBe('2027-12-31');
   });
 });
 

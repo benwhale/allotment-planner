@@ -804,7 +804,7 @@ A tree is forecast the same way from this year's `Observation.treeId` rows: blos
 - **Successions.** When one sowing runs a week late or early, all later ones that nobody has made yet move by the same number of days, so that the pickings stay as far apart as they were planned. One that would then miss its last sowing date is dropped, and the proposal says so.
 - **Deciding.** The key holds what it is about and by how many days the crop has slipped. Turned down or taken up, it stays away until that changes by another week. Accepting one stores what `editWindow` returns for each of its `changes`, both `plan` and `pinned` (5.5), with the `moves`, `drops`, `create` and `jobs`, in one transaction. Any date but the start goes back to the engine's own when it is only written to `plan`. What was sown and is dropped is marked as failed, and what was only planned is taken off the plan.
 
-**`seasonGuards(plantings) → Task[]`** gives the last day on which new fruit on winter squashes and pumpkins can still ripen, counted back from the median first frost. Outdoor tomatoes have their job in the crop file (stop them at four trusses). Late silks on sweetcorn are no job, because nothing would help them on.
+**`seasonGuards(plantings) → Task[]`** gives the last day on which new fruit on winter squashes and pumpkins can still ripen, counted back from `firstSafe`. Outdoor tomatoes have their job in the crop file (stop them at four trusses). Late silks on sweetcorn are no job, because nothing would help them on.
 
 **Harvest jobs** come from `schedule`. With `outlook.forecasts` (`plotForecasts(...).of`), `plotTasks` moves the job for the first picking to the forecast's window and says by how many days it moved.
 

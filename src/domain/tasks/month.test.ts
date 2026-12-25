@@ -668,7 +668,7 @@ describe('what the plot adds to the reason', () => {
 
   it('is the first frost, once that is worked out for the plot', () => {
     expect(why('ready-for-frost', plotOf(), '2027-10-01')).toBe(
-      'They have to be at hand on the first cold evening. The first frost usually comes about 15 Nov.',
+      'They have to be at hand on the first cold evening. Frost can come from about 15 Oct.',
     );
     const { frost } = at('2027-10-01');
     expect(

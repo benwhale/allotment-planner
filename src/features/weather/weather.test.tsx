@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
-import { weatherService } from '@/services/weather';
+import { useFrostDates, weatherService } from '@/services/weather';
 import { aPlot } from '@/test/db';
 import { archiveReply, forecastReply } from '@/test/weather';
 import { FrostSection } from './FrostSection';
@@ -114,17 +114,17 @@ describe('the frost dates in Settings', () => {
     const field = (label: string) => screen.findByLabelText<HTMLInputElement>(label);
     expect(await field('No frost after')).toMatchObject({ min: '2027-02-01', max: '2027-07-31' });
     expect((await field('No frost after')).value).toMatch(/^2027-/);
-    expect(await field('First frost around')).toMatchObject({
+    expect(await field('Frost can come from')).toMatchObject({
       min: '2026-08-01',
       max: '2026-12-31',
     });
-    expect((await field('First frost around')).value).toMatch(/^2026-/);
+    expect((await field('Frost can come from')).value).toMatch(/^2026-/);
   });
 
   it('say how many years had no frost, because those have no dot', async () => {
     serve(calm('2026-04-20'), warmer(3));
     render(<FrostSection />);
-    expect(await screen.findByText(/In 10 of the 30 years there was none before New Year\.$/));
+    expect(await screen.findByText(/In 10 of the 30 years there was none before New Year\./));
     expect(
       screen.getByRole('img', { name: /^First frost in autumn in 20 past years/ }),
     ).toBeTruthy();
@@ -134,7 +134,7 @@ describe('the frost dates in Settings', () => {
   it('name no usual date when most years had no frost', async () => {
     serve(calm('2026-04-20'), warmer(4));
     render(<FrostSection />);
-    expect(await screen.findByText(/In 22 of the 30 years there was none before New Year\.$/));
+    expect(await screen.findByText(/In 22 of the 30 years there was none before New Year\./));
     const autumn = screen.getByRole('img', { name: /^First frost in autumn in 8 past years/ });
     expect(autumn.getAttribute('aria-label')).not.toContain('Usually');
   });
@@ -144,6 +144,18 @@ describe('the frost dates in Settings', () => {
     render(<FrostSection />);
     const never = /^There was none (after|before) New Year in any of the 30 years\.$/;
     expect(await screen.findAllByText(never)).toHaveLength(2);
+  });
+
+  it('start as the dates that the plan goes by, so that the switch alone moves no crop', async () => {
+    serve(calm('2026-04-20'));
+    const { result: plan } = renderHook(() => useFrostDates(2026));
+    render(<FrostSection />);
+    await waitFor(() => expect(plan.current.source).toBe('computed'));
+    const { lastGrassSafe, firstSafe } = plan.current;
+    fireEvent.click(await screen.findByLabelText('Use my own dates'));
+    await screen.findByLabelText('No frost after');
+    await waitFor(() => expect(plan.current.source).toBe('override'));
+    expect(plan.current).toMatchObject({ lastGrassSafe, firstSafe });
   });
 
   it('keep the user’s own dates when the kind of plot changes', async () => {
