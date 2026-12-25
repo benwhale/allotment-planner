@@ -9,7 +9,7 @@ export default {
   prevention: [
     'Spread fine compost over the bed in winter, take out any stones, and sow into it.',
     'Do not sow in ground that was manured in the last few months.',
-    'On stony or heavy soil, grow short or round varieties.',
+    'Grow short or round varieties, above all where the soil is stony or heavy.',
     'Sow where they are to grow, and do not move seedlings.',
   ],
   signs: 'Roots that split into two or more legs.',

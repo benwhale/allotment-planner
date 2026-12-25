@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bedHistory } from '@/domain/rotation';
 import { allCrops, apple, frost, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import type { GrowItem } from '@/domain/types';
+import { testRotation } from '@/test/growing';
 import { cropOptions, listedAmong, listedOptions, type OptionContext } from './choices';
 import { aRow } from './test-grown';
 
@@ -40,7 +41,7 @@ describe('the crops to choose from', () => {
       actual: { plantOut: '2026-06-01', clear: '2026-12-20' },
       plan: {},
     });
-    const history = bedHistory('bed', { plantings: [leeks], crops: cropOf }, 2028);
+    const history = bedHistory('bed', testRotation([leeks], { crops: cropOf }), 2028);
     const all = listed('2027-03-20', '', { history });
     const at = (id: string) => all.findIndex((o) => o.crop.id === id);
     expect(all[at('leek')]?.rotation).toMatchObject({ level: 'avoid', lastYear: 2026 });
@@ -134,7 +135,7 @@ describe('the crops that the grow list has for a bed', () => {
       actual: { plantOut: '2026-06-01', clear: '2026-12-20' },
       plan: {},
     });
-    const history = bedHistory('bed', { plantings: [leeks], crops: cropOf }, 2028);
+    const history = bedHistory('bed', testRotation([leeks], { crops: cropOf }), 2028);
     const found = options([item('leek'), item('lettuce')], { over: { history } });
     expect(found.map(({ id, level }) => `${id} ${level}`)).toEqual(['leek avoid', 'lettuce ok']);
   });

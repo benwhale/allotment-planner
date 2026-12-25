@@ -73,18 +73,14 @@ export function useUnknownCrops(bedId: string): number {
 
 /** What the advice about a bed goes by. */
 export function useRecords(): Records | undefined {
-  const catalogue = useCatalogue();
+  const growing = useGrowing();
   const plantings = useRows('plantings');
   const amendments = useRows('amendments');
   const problemLogs = useRows('problemLogs');
-  const around = useLayout() ?? undefined;
-  return useMemo(
-    () =>
-      catalogue &&
-      plantings &&
-      amendments &&
-      problemLogs &&
-      around && { plantings, amendments, problemLogs, crops: catalogue.crop, around },
-    [catalogue, plantings, amendments, problemLogs, around],
-  );
+  const around = useLayout();
+  return useMemo(() => {
+    if (!growing || !plantings || !amendments || !problemLogs || !around) return undefined;
+    const { catalogue, ...known } = growing;
+    return { ...known, plantings, amendments, problemLogs, crops: catalogue.crop, around };
+  }, [growing, plantings, amendments, problemLogs, around]);
 }

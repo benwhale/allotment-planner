@@ -133,21 +133,29 @@ const TAKEN_DOWN: Partial<Record<Support, string>> = {
 const cropIn = ({ ctx }: Placed): Crop => withVariety(ctx.crop, ctx.variety);
 const stayOf = ({ planting, ctx }: Placed) => groundPeriod(planting, ctx);
 
-/** Cleared, or due to be by now. What nobody has cleared counts as there until tomorrow at least. */
+/**
+ * Cleared, or due to be by now. What nobody has cleared counts as there until tomorrow at least.
+ * What can stand all winter, such as sprouts, is over only once somebody says so.
+ */
 function isOver(placed: Placed): boolean {
+  const { planting, ctx } = placed;
+  if (ctx.crop.lifecycle === 'biennial') {
+    return statusOf(planting, ctx.today, ctx.crop) === 'cleared';
+  }
   const until = stayOf(placed)?.until;
-  return Boolean(until && until <= addDays(placed.ctx.today, 1));
+  return Boolean(until && until <= addDays(ctx.today, 1));
 }
 
-/** Whether one went up the other, as beans go up sweetcorn. Both may be gone by now. */
+/** Whether one that joined others went up one of them, as beans do. Both may be gone by now. */
 function wentUp(guest: Placed, host: Placed): boolean {
-  if (!growTogether(guest.planting, host.planting) || host.planting.failed) return false;
+  if (!guest.planting.hostId || host.planting.failed) return false;
+  if (!growTogether(guest.planting, host.planting)) return false;
   if (wayToShare(cropIn(host), cropIn(guest), guest.planting.layout) !== 'climbs') return false;
   const [stay, other] = [stayOf(guest), stayOf(host)];
   return Boolean(stay && other && isThereWith(stay, other));
 }
 
-/** What held up the crops of this year that are over. Sprouts lean on their stakes all winter. */
+/** What held up the crops of this year that are over. */
 function supports({ records, outlook, season }: InSeason): string[] {
   const placed = placePlantings(records, outlook);
   return unique(

@@ -4,11 +4,13 @@ import {
   starterBeds,
   testAmendment,
   testBed,
-  testCrops,
   testPlanting,
   testProblemLog,
+  testRotation,
 } from '../../test/growing';
-import type { Bed, Planting, Problem, Rect } from '../types';
+import { addDays } from '../dates';
+import { frostDates } from '../frost';
+import type { Bed, Crop, Planting, Problem, Rect } from '../types';
 import {
   assign,
   assignSlots,
@@ -21,6 +23,7 @@ import {
   planNextYear,
   type RotationContext,
   rankGroups,
+  rotatingBeds,
   rotationCheck,
   rotationOutlook,
   rotationTemplates,
@@ -50,12 +53,8 @@ const problems = [
   problem('potato-wart', 20, ['potato']),
 ];
 
-const context = (plantings: Planting[], over: Partial<RotationContext> = {}): RotationContext => ({
-  plantings,
-  crops: testCrops,
-  problems: (id) => problems.find((p) => p.id === id),
-  ...over,
-});
+const context = (plantings: Planting[], over: Partial<RotationContext> = {}): RotationContext =>
+  testRotation(plantings, { problems: (id) => problems.find((p) => p.id === id), ...over });
 
 /** Checks one crop in 'bed' in a year. */
 const check = (cropId: string, year: number, ctx: RotationContext, from?: string) =>
@@ -210,6 +209,78 @@ describe('bedHistory', () => {
       [2026, ['solanaceae']],
       [2025, ['allium']],
     ]);
+  });
+
+  describe('and a plan that nobody ticked off', () => {
+    const april = { from: '2026-04-01', to: '2026-04-20' };
+    const carrots = testPlanting('bed', 'carrot', 2026, {
+      plan: { sowDirect: april, clear: { from: '2026-09-01', to: '2026-09-30' } },
+    });
+    const yearsOn = (today: string, planting = carrots, over: Partial<RotationContext> = {}) =>
+      bedHistory('bed', context([planting], { today, ...over }), 2027).map((h) => h.year);
+
+    it('count it until it is too late to carry out, and never after that', () => {
+      for (const day of ['2025-12-24', '2026-04-10', '2026-05-31']) {
+        expect(yearsOn(day), day).toEqual([2026]);
+      }
+      // Carrots can be sown until the end of May. By June these were never sown.
+      for (const day of ['2026-06-01', '2026-09-20', '2027-03-01']) {
+        expect(yearsOn(day), day).toEqual([]);
+      }
+      const next = { crop: mustCrop('carrot'), year: 2027, from: '2027-04-10' };
+      const levelOn = (today: string) =>
+        rotationCheck(next, bedHistory('bed', context([carrots], { today }), 2027)).level;
+      expect(levelOn('2026-05-31')).toBe('avoid');
+      expect(levelOn('2026-06-01')).toBe('ok');
+    });
+
+    it('count it for good once there is any sign that it grew', () => {
+      const later = '2027-03-01';
+      for (const over of [
+        { actual: { sowDirect: '2026-04-10' } },
+        { actual: { clear: '2026-09-10' } },
+        // There before the app was, so nobody planned it.
+        { plan: {} },
+        { plan: {}, actual: { clear: '2026-10-31' } },
+      ]) {
+        expect(yearsOn(later, { ...carrots, ...over }), JSON.stringify(over)).toEqual([2026]);
+      }
+      const pickedFrom = (plantingId: string) => ({
+        harvests: [{ plantingId, date: '2026-07-20' }],
+      });
+      expect(yearsOn(later, carrots, pickedFrom(carrots.id))).toEqual([2026]);
+      expect(yearsOn(later, carrots, pickedFrom('another'))).toEqual([]);
+    });
+
+    it('have longer for it under a cover', () => {
+      const methods: Crop['methods'] = [
+        {
+          id: 'direct-sow',
+          label: 'Sow direct',
+          anchor: 'first-frost',
+          sowWeeks: [-14, -10],
+          frostShift: 'with-frost',
+        },
+      ];
+      const beans = { ...mustCrop('broad-bean'), methods };
+      const crops = () => beans;
+      const { firstMedian } = frostDates(null, undefined, 2026);
+      const last = addDays(firstMedian, -70);
+      const plan = { sowDirect: { from: addDays(last, -28), to: addDays(last, -28) } };
+      const sowing = { ...carrots, plan };
+      const day = addDays(last, 10);
+      expect(yearsOn(day, sowing, { crops })).toEqual([]);
+      const beds = [testBed('bed', { cover: 'polytunnel' })];
+      expect(yearsOn(day, sowing, { crops, beds })).toEqual([2026]);
+    });
+
+    it('take a bed for free when nobody planted the rhubarb', () => {
+      const rhubarb = testPlanting('bed', 'rhubarb', 2027, { plan: { sowDirect: april } });
+      const openOn = (today: string) =>
+        rotatingBeds([testBed('bed')], context([rhubarb], { today }), 2027).length;
+      expect(openOn('2026-04-10')).toBe(0);
+      expect(openOn('2026-12-24')).toBe(1);
+    });
   });
 
   it('leaves out crops lost in a seedbed, and slow seed that was given up on', () => {
@@ -836,6 +907,18 @@ describe('planNextYear, crops that stand over winter', () => {
       planNextYear(beds, context(plantings), 2026).moves.flatMap((m) => m.plantings);
     expect(carried([failed, again])).toEqual([again]);
     expect(carried([failed])).toEqual([failed]);
+  });
+
+  it('brings a plan along that nobody got round to, and not twice either', () => {
+    const april = { from: '2026-04-01', to: '2026-04-20' };
+    const missed = testPlanting('a', 'carrot', 2026, { plan: { sowDirect: april } });
+    const again = testPlanting('a', 'carrot', 2026, { actual: { sowDirect: '2026-05-10' } });
+    const carried = (plantings: Planting[]) =>
+      planNextYear([testBed('a')], context(plantings, { today: '2026-12-24' }), 2026).moves;
+    expect(carried([missed, again]).flatMap((m) => m.plantings)).toEqual([again]);
+    // They never grew in the only bed there is, so it is as good for them as it was.
+    expect(carried([missed])).toMatchObject([{ toBedId: 'a', level: 'ok', plantings: [missed] }]);
+    expect(carried([again])).toMatchObject([{ toBedId: null, level: null }]);
   });
 });
 

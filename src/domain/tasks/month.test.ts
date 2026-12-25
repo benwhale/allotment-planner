@@ -562,6 +562,12 @@ describe('the canes in autumn', () => {
     for (const day of ['2027-10-20', '2027-11-20', '2027-12-10']) {
       for (const id of winter) expect(canes([grown(id)], day), id).toBe(undefined);
       expect(canes([sown], day)).toBe(undefined);
+      // Bought plants that went out early are not over by the calendar either, as long as they stand.
+      const early = grown('cavolo-nero', {
+        methodId: 'plants',
+        actual: { plantOut: '2027-04-05' },
+      });
+      expect(canes([early], day)).toBe(undefined);
     }
     const cleared = { plantOut: '2027-06-01', clear: '2027-12-01' };
     for (const id of winter) {
@@ -591,6 +597,12 @@ describe('the canes in autumn', () => {
     ];
     expect(canes([squash, tall, up])).toBe(undefined);
     expect(canes([squash, up])).toBe('Clean the canes and put them away');
+    // These beans were there first, so they had canes when the sweetcorn joined them.
+    const [first, late] = [
+      { ...beans, id: 'beans', hostId: undefined },
+      { ...corn, hostId: 'beans' },
+    ];
+    expect(canes([first, late])).toBe('Clean the canes and put them away');
   });
 });
 
