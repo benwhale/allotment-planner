@@ -57,7 +57,7 @@ interface SceneViewProps {
   children?: ReactNode;
 }
 
-export function SceneView(props: SceneViewProps) {
+export const SceneView = memo(function SceneView(props: SceneViewProps) {
   const { nodes, layout, zoom, turn, selection } = props;
   const isEditing = props.mode === 'edit';
   const measure = useTextMeasure();
@@ -129,7 +129,7 @@ export function SceneView(props: SceneViewProps) {
       </svg>
     </>
   );
-}
+});
 
 /** From the edge of what is chosen to the string round it, on screen. */
 export const STRING_GAP_PX = 5;

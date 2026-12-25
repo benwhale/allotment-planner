@@ -5,6 +5,15 @@ import { useShellStore } from '../store';
 export const useSheetHeight = (): number =>
   useShellStore((s) => Math.max(0, ...Object.values(s.sheetHeights)));
 
+/**
+ * What the sheets rest on in a mode, in pixels: its buttons, with the strip above them if it keeps
+ * that. Otherwise they stand on the edge of the screen, and cover the tabs and the strip.
+ */
+export const useSheetFloor = (): number =>
+  useShellStore(({ modeBarPx, strip }) =>
+    modeBarPx > 0 ? modeBarPx + (strip.isHidden ? 0 : strip.px) : 0,
+  );
+
 /** What a sheet calls with its height, so that the map's controls and the notices rise with it. */
 export function useReportedHeight(sheet: string): (px: number) => void {
   const set = useShellStore((s) => s.setSheetHeight);

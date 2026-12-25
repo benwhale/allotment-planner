@@ -33,8 +33,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 const northPoint = (page: Page) => page.getByRole('button', { name: /^Turn the map/ });
+async function openAt(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await page.reload();
+}
 
 test('the starter plot is drawn to scale, whichever way round it lies', async ({ page }) => {
+  await openAt(page, { width: 402, height: 874 }); // high enough for it to open on its side
   // Both beds have the same scale: the sizes in the list are the sizes on the map.
   const metres = async (name: string) => {
     const row = page.getByRole('list', { name: 'Beds' }).getByRole('button', { name });
@@ -65,23 +70,23 @@ test('the starter plot is drawn to scale, whichever way round it lies', async ({
   expect(larger).toBeGreaterThan(pxPerMetre * 1.15);
 });
 
-for (const size of [
-  { width: 360, height: 640 },
-  { width: 393, height: 659 },
-]) {
+for (const [size, north, turns] of [
+  [{ width: 360, height: 640 }, /North is up/, 1],
+  [{ width: 393, height: 659 }, /North is up/, 1],
+  [{ width: 402, height: 874 }, /North is to the right/, 3],
+] as const) {
   test(`the ground has its printed marks when the plot opens on a ${size.width} px phone`, async ({
     page,
   }) => {
-    await page.setViewportSize(size);
-    await page.goto('./#/plot');
+    await openAt(page, size);
     const marks = page.locator('.map-root path[fill^="url(#art-"]');
-    // Grass, woodchip, a hedge and the soil of every bed: on its side, as it opens, and level.
-    await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
+    // Grass, woodchip, a hedge and the soil of every bed: as it opens, and the other way round.
+    await expect(northPoint(page)).toHaveAccessibleName(north);
     await expect.poll(() => marks.count()).toBeGreaterThan(10);
-    const turned = await marks.count();
-    for (let i = 0; i < 3; i++) await northPoint(page).click();
-    await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
-    await expect.poll(() => marks.count()).toBe(turned);
+    const opened = await marks.count();
+    for (let i = 0; i < turns; i++) await northPoint(page).click();
+    await expect(northPoint(page)).not.toHaveAccessibleName(north);
+    await expect.poll(() => marks.count()).toBe(opened);
   });
 }
 
@@ -96,6 +101,7 @@ test('the ground is flat once its textures are switched off in Settings', async 
 });
 
 test('the map lies the way round that fills the screen, or as it was left', async ({ page }) => {
+  await openAt(page, { width: 390, height: 844 });
   await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
@@ -110,8 +116,8 @@ test('the map lies the way round that fills the screen, or as it was left', asyn
 test('the map lies as it did at the last visit, whatever room there is', async ({ page }) => {
   // The bars of a phone's browser fold away on one page and are back on the next.
   const [low, high] = [
-    { width: 375, height: 547 },
     { width: 375, height: 629 },
+    { width: 375, height: 727 },
   ];
   for (const [first, next, north] of [
     [low, high, /North is up/],

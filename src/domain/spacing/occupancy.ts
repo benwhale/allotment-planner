@@ -33,7 +33,7 @@ const isThere = (o: Occupant, date: ISODate) =>
   (o.from === null || o.from <= date) && (o.until === null || date < o.until);
 
 /** Overlaps a period that ends on, and includes, `to`. Null `to` = for good. */
-const isThereDuring = (o: Occupant, from: ISODate, to: ISODate | null) =>
+export const isThereDuring = (o: Occupant, from: ISODate, to: ISODate | null) =>
   (o.until === null || o.until > from) && (to === null || o.from === null || o.from <= to);
 
 function freeIn(local: Shape, occupants: readonly Occupant[]): FreeSpace {
