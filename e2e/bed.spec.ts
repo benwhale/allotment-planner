@@ -240,9 +240,15 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
   await garlic.click();
   await expect(garlic).toHaveAttribute('aria-pressed', 'false');
   await before.getByRole('button', { name: 'Close' }).click();
-  await expect(sheet(page).getByText(/^These do better in another bed for now:/)).toHaveText(
-    'These do better in another bed for now: the carrot family until 2029, the potato family until 2028.',
+  await expect(
+    sheet(page).getByText(/^If you have the choice, grow these in another bed for now:/),
+  ).toHaveText(
+    'If you have the choice, grow these in another bed for now: the potato family until 2028.',
   );
+  // The carrots that grow there now can have company, so theirs is said apart.
+  await expect(
+    sheet(page).getByText(/^This bed has the carrot family in \d{4}\. .* until 2029\.$/),
+  ).toBeVisible();
   await expect(sheet(page).getByText(/^Nothing is written down before 2025,/)).toBeVisible();
   await expect(sheet(page).getByRole('list', { name: 'What grew here' })).toContainText(
     'Potato family first early potatoes',

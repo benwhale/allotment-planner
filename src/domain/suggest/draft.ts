@@ -5,6 +5,7 @@
 import { addDays, daysBetween } from '../dates';
 import type { Dated } from '../grow-list/slot';
 import { editWindow, frostUnderCover, groundPeriod } from '../schedule';
+import { usualLayout } from '../spacing';
 import type { Bed, Crop, CropMethod, DateWindow, ISODate } from '../types';
 import type { Settled } from './arrange';
 import {
@@ -23,7 +24,7 @@ import { type Move, movesFor } from './moves';
 import { PARTS, type Place } from './parts';
 import { search } from './search';
 import type { Site, Standing } from './sites';
-import { askedShare, type Plot, plotsFor } from './sizes';
+import { askedShare, type Plot, plotsFor, sizeIn } from './sizes';
 import type { Chance, Stay, Wanted } from './timing';
 import { type Unplaced, unplacedOf } from './unplaced';
 import { WEIGHTS } from './weights';
@@ -59,21 +60,26 @@ export interface BedDraft {
   isUnrecorded: boolean;
 }
 
-export interface Draft {
+/** The ground that the crops ask for, and what there is for them, in beds that last all season. */
+export interface Need {
+  asked: number;
+  room: number;
+}
+
+export interface Draft extends Need {
   /** Every bed that is free for any crop, in the order of the beds. */
   beds: BedDraft[];
   unplaced: Unplaced[];
   /** These stay for years, so only their owner can choose a bed for them. */
   staying: Wanted[];
   leftOut: Wanted[];
-  /** The ground that the crops ask for, and what there is for them, in beds that last all season. */
-  asked: number;
-  room: number;
 }
 
 export interface ProposeOptions {
   /** Only these get a place, or a new one. Absent = all that nobody has locked. */
   only?: ReadonlySet<ItemId>;
+  /** They go in this bed or nowhere, for one that its owner keeps there. Absent = in any. */
+  within?: Bed['id'];
   /** Other beds than now, wherever they do about as well. */
   isAnother?: boolean;
 }
@@ -83,6 +89,13 @@ export interface Drafting {
   isBlank: boolean;
   /** With the places that are on the grow list now. It is worked out when it is first asked for. */
   readonly draft: Draft;
+  /** That of the draft, without working out the rest of it. */
+  readonly need: Need;
+  /**
+   * How many plants the amount that is asked for comes to, in a bed of the usual size. Null for what
+   * is scattered, and where not even a few fit in.
+   */
+  plantsOf(itemId: ItemId): number | null;
   propose(options?: ProposeOptions): Places;
   /** Every other bed that a crop can go in, the best first. */
   movesFor(itemId: ItemId): Move[];
@@ -105,10 +118,16 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
         unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
         staying,
         leftOut,
-        asked: askedIn(board),
-        room: roomIn(board),
+        ...needOf(board),
       };
       return draft;
+    },
+    get need() {
+      return needOf(board);
+    },
+    plantsOf(itemId) {
+      const crop = wanted.findIndex(({ item }) => item.id === itemId);
+      return crop < 0 ? null : plantsIn(board, crop);
     },
     propose: (options) => propose(board, options),
     movesFor(itemId) {
@@ -118,8 +137,10 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   };
 }
 
-function propose(board: Board, { only, isAnother = false }: ProposeOptions = {}): Places {
-  const { wanted, sites, stored, arrangerFor, sizeOf, worthOf } = board;
+function propose(board: Board, { only, within, isAnother = false }: ProposeOptions = {}): Places {
+  const { wanted, sites, stored, arrangerFor, worthOf } = board;
+  const sizeOf: Board['sizeOf'] = (crop, site, amount) =>
+    within && sites[site]?.bed.id !== within ? null : board.sizeOf(crop, site, amount);
   const isFree = (crop: number) =>
     only ? only.has((wanted[crop] as Wanted).item.id) : stored.get(crop)?.isLocked !== true;
   const free = wanted.map((_, crop) => crop).filter(isFree);
@@ -220,6 +241,8 @@ function shareOfSeason({ from, until }: Stay, year: number): number {
   return Math.max(0, daysBetween(start, end)) / SEASON_DAYS;
 }
 
+const needOf = (board: Board): Need => ({ asked: askedIn(board), room: roomIn(board) });
+
 function askedIn({ wanted, known, season }: Board): number {
   return wanted.reduce((sum, wish, crop) => {
     const { best } = known.usual(crop);
@@ -238,4 +261,17 @@ function roomIn({ sites, bedM2, season }: Board): number {
     });
     return sum + (areaM2 / bedM2) * (1 - taken.reduce((a, b) => a + b, 0) / PARTS);
   }, 0);
+}
+
+/** With all of its sowings, in the bed that is nearest to the usual size. */
+function plantsIn({ wanted, sites, known, bedM2 }: Board, crop: number): number | null {
+  const wish = wanted[crop] as Wanted;
+  const off = ({ areaM2 }: Site) => Math.abs(areaM2 - bedM2);
+  const [site] = sites.toSorted((a, b) => off(a) - off(b));
+  if (!site || usualLayout(wish.crop) === 'broadcast') return null;
+  const size = sizeIn(wish, site, bedM2);
+  if (size === null) return null;
+  const sowings = known.usual(crop).best?.sowings.length ?? 1;
+  const plots = plotsFor(wish, site, { from: 0, to: size }, sowings);
+  return plots.reduce((sum, { fit }) => sum + fit.capacity, 0);
 }

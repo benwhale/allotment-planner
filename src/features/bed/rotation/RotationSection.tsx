@@ -5,7 +5,7 @@ import { useToday } from '@/app/shell';
 import { useRow } from '@/db';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
-import { cropsOf, type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
+import { type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
@@ -13,7 +13,7 @@ import { Stamp } from '@/ui/Stamp';
 import { useReasonNames } from '../names';
 import { BeforeDialog } from './BeforeDialog';
 import { type BedRotation, useRotation } from './data';
-import { nounList } from './words';
+import { nounList, waitingWords } from './words';
 import { recordStart } from './years';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
@@ -35,12 +35,9 @@ export function RotationSection({ target }: SheetProps) {
         </p>
       )}
       <TooSoon all={tooSoon} />
-      {waiting.length > 0 && (
-        <p>
-          These do better in another bed for now:{' '}
-          {waiting.map(({ group, backIn }) => `${cropsOf(group)} until ${backIn}`).join(', ')}.
-        </p>
-      )}
+      {waitingWords(waiting).map((words) => (
+        <p key={words}>{words}</p>
+      ))}
       {since !== undefined && since > season - 2 && (
         <p>Nothing is written down before {since}, so this only goes by what grew from then on.</p>
       )}

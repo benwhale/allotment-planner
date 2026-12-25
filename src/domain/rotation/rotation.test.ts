@@ -412,6 +412,7 @@ describe('rotationCheck', () => {
       level: 'caution',
       reasons: [{ kind: 'rotation', group: 'brassica', lastYear: 2026, minGapYears: 3 }],
       lastYear: 2026,
+      hasCompany: false,
       season: 2027,
       repeat: 1,
     });
@@ -436,8 +437,27 @@ describe('rotationCheck', () => {
       level: 'ok',
       reasons: [],
       lastYear: null,
+      hasCompany: false,
       season: 2027,
       repeat: 0,
+    });
+  });
+
+  it('knows of others of its group in the same season, unless they are over by then', () => {
+    const actual = { sowDirect: '2026-11-05' };
+    const ctx = context([testPlanting('bed', 'broad-bean', 2027, { actual })]);
+    const peas = { crop: ctx.crops('broad-bean') as Crop, year: 2027, from: '2027-03-10' };
+    const history = bedHistory('bed', ctx, 2027);
+    expect(rotationCheck(peas, history)).toMatchObject({ level: 'ok', hasCompany: true });
+    const onions = { ...peas, crop: ctx.crops('onion') as Crop };
+    expect(rotationCheck(onions, history).hasCompany).toBe(false);
+    const over = context([
+      testPlanting('bed', 'broad-bean', 2027, { actual: { ...actual, clear: '2027-06-20' } }),
+    ]);
+    const late = { ...peas, from: '2027-07-01' };
+    expect(rotationCheck(late, bedHistory('bed', over, 2027))).toMatchObject({
+      level: 'caution',
+      hasCompany: false,
     });
   });
 
@@ -545,6 +565,7 @@ describe('soil diseases', () => {
       level: 'avoid',
       reasons: [{ kind: 'soil-disease', problemId: 'onion-white-rot', untilYear: 2041 }],
       lastYear: null,
+      hasCompany: false,
       season: 2030,
       repeat: 0,
     });

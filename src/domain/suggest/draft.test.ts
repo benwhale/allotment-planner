@@ -23,7 +23,7 @@ import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import { siteOf } from '../grow-list/beds';
 import { usualRepeat } from '../grow-list/stand';
-import type { Bed, Planting, Shape } from '../types';
+import type { Bed, GrowItem, Planting, Shape } from '../types';
 import { type DraftInput, drafting, type Placement } from '.';
 import { maskFor } from './parts';
 
@@ -343,7 +343,17 @@ describe('the bed that a crop gets', () => {
     expect(squashIn(2025)?.pros).toContainEqual({ ...since, lastYear: 2025 });
     expect(squashIn(2025)?.pros).not.toContainEqual(clear);
     expect(squashIn(2026)?.pros).toEqual([expect.objectContaining({ kind: 'sun' })]);
-    expect(squashIn(2026)?.notes).toContainEqual({ ...since, lastYear: 2026 });
+    expect(squashIn(2026)?.notes).toEqual([
+      { kind: 'text', text: expect.stringMatching(/^The squash family grew here in 2026 too\./) },
+    ]);
+  });
+
+  it('is another one than last year’s, for squash as well, also when that one has manure', () => {
+    const records = plot({
+      plantings: [grew('winter-squash', 'Bed 1'), grew('kale', 'Bed 2')],
+      amendments: [testAmendment('Bed 1', 'manure', '2026-11-08')],
+    });
+    expect(bedFor('courgette', records)).toBe('Bed 2');
   });
 
   it('is used without a record of what grew there, which it says', () => {
@@ -698,5 +708,26 @@ describe('what stands in the bed already, of the same family', () => {
       consOf(first(list(['turnip', lots]), plot({ beds: oneBed, plantings })));
     expect(consWith([later])).toEqual(['caution: Its family was here lately']);
     expect(consWith([later, ...beside])).toEqual(consWith([later]));
+  });
+});
+
+describe('what the list comes to', () => {
+  it('is said without the rest of the draft, and is the same', () => {
+    const now = drafting(inputFor(list('leek', ['carrot', { amount: 'lots' }]), plot()));
+    expect(now.need).toEqual({ asked: now.draft.asked, room: now.draft.room });
+  });
+
+  it('is a number of plants, which grows with the amount', () => {
+    const plants = (over: Partial<GrowItem>) =>
+      drafting(inputFor(list(['leek', over]), plot())).plantsOf('leek') ?? 0;
+    expect(plants({ amount: 'little' })).toBeGreaterThan(0);
+    expect(plants({})).toBeGreaterThan(plants({ amount: 'little' }));
+    expect(plants({ amount: 'lots' })).toBeGreaterThan(plants({}));
+  });
+
+  it('is no number for what is scattered, or what is not on the list', () => {
+    const now = drafting(inputFor(list('phacelia'), plot()));
+    expect(now.plantsOf('phacelia')).toBeNull();
+    expect(now.plantsOf('leek')).toBeNull();
   });
 });

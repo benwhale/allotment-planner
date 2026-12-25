@@ -1,5 +1,5 @@
 /** Everything the draft saves. Each call is one step that can be undone, and returns its id. */
-import { type RecordPatch, repo } from '@/db';
+import { type NewRecord, type RecordPatch, repo } from '@/db';
 import { type ItemId, type Placement, type Places, plantingsOf } from '@/domain/suggest';
 
 export type Saved = Promise<number | null>;
@@ -14,6 +14,21 @@ export async function changeItems(changes: Changes, label: string): Saved {
     for (const [id, fields] of changes) {
       if (await tx.get('growItems', id)) await tx.update('growItems', id, fields);
     }
+  });
+  return historyId;
+}
+
+/** Puts crops on the grow list. */
+export async function listCrops(items: readonly NewRecord<'growItems'>[], label: string): Saved {
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const item of items) await tx.add('growItems', item);
+  });
+  return historyId;
+}
+
+export async function unlistCrops(ids: readonly ItemId[], label: string): Saved {
+  const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const id of ids) if (await tx.get('growItems', id)) await tx.remove('growItems', id);
   });
   return historyId;
 }

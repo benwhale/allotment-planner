@@ -30,6 +30,7 @@ export function Screen({
   fill,
   strip,
   hidesStrip = false,
+  foot,
   children,
 }: {
   title: string;
@@ -48,6 +49,8 @@ export function Screen({
   strip?: ReactNode;
   /** For a mode that does without the strip. */
   hidesStrip?: boolean;
+  /** What a page that scrolls ends in, always in sight above the tabs. Messages keep clear of it. */
+  foot?: ReactNode;
   children: ReactNode;
 }) {
   const goBack = useBack(back ?? '/');
@@ -66,7 +69,12 @@ export function Screen({
           ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
           : // Clear of the sheet and of a message too, so that the last row or button can always be
             // brought into view.
-            'max-w-2xl px-4 pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+5.5rem)]',
+            cn(
+              'max-w-2xl px-4',
+              foot
+                ? 'pb-(--chrome-bottom)'
+                : 'pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+5.5rem)]',
+            ),
       )}
     >
       <header
@@ -154,7 +162,34 @@ export function Screen({
       ) : (
         <div className="flex flex-col gap-4">{children}</div>
       )}
+      {foot && <Foot>{foot}</Foot>}
     </main>
+  );
+}
+
+function Foot({ children }: { children: ReactNode }) {
+  const foot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = foot.current;
+    if (!el) return;
+    // It stands on the tabs as the strip does, but is as high as its words make it.
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty('--strip', `${el.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      style.removeProperty('--strip');
+    };
+  }, []);
+  return (
+    <div
+      ref={foot}
+      className="sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3"
+    >
+      {children}
+    </div>
   );
 }
 

@@ -4,7 +4,7 @@ import type { Planting } from '@/domain/types';
 import { mustCrop, testBed, testPlanting, testRotation } from '@/test/growing';
 import { rotationOf } from './data';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
-import { nounList } from './words';
+import { nounList, waitingWords } from './words';
 import { groupsToWait, recordStart, yearRows } from './years';
 
 const bed = testBed('Bed 3');
@@ -64,7 +64,12 @@ describe('what to leave out for now', () => {
   ];
 
   it('is every family that has not been away for long enough', () => {
-    expect(groupsToWait(history, '2026-06-15')).toEqual([carrots, potatoes, leeks, beans]);
+    expect(groupsToWait(history, '2026-06-15')).toEqual([
+      { ...carrots, hereIn: 2026 },
+      potatoes,
+      leeks,
+      beans,
+    ]);
   });
 
   it('goes by the next season once it is too late to plant for this one', () => {
@@ -106,7 +111,7 @@ describe('what to leave out for now', () => {
 
     const planted = { ...main, actual: { plantOut: '2026-04-15' } };
     const after = on('2026-04-16', [early, planted], []);
-    expect(after.waiting).toEqual([{ group: 'solanaceae', backIn: 2029 }]);
+    expect(after.waiting).toEqual([{ group: 'solanaceae', backIn: 2029, hereIn: 2026 }]);
     expect(after.tooSoon).toEqual([]);
   });
 
@@ -117,7 +122,7 @@ describe('what to leave out for now', () => {
     const next = sowing('2026-06-01');
     const on = (been: Planting[], toCome: Planting[]) =>
       rotationOf(bed.id, { been, toCome }, testRotation([], { today: '2026-05-06' })).waiting;
-    const carrots = [{ group: 'umbellifer', backIn: 2029 }];
+    const carrots = [{ group: 'umbellifer', backIn: 2029, hereIn: 2026 }];
     expect(on([sown], [next])).toEqual([]);
     expect(on([sown], [])).toEqual(carrots);
     // One for a year when they can be back does not contradict it.
@@ -130,6 +135,19 @@ describe('what to leave out for now', () => {
       plan: { sowDirect: { from: '2027-05-05', to: '2027-05-05' } },
     });
     expect(on([sown], [soon])).toEqual(carrots);
+  });
+
+  it('is said as a wish, and does not turn away company for what is here now', () => {
+    expect(waitingWords([])).toEqual([]);
+    expect(
+      waitingWords([
+        { group: 'solanaceae', backIn: 2029 },
+        { group: 'legume', backIn: 2029, hereIn: 2027 },
+      ]),
+    ).toEqual([
+      'If you have the choice, grow these in another bed for now: the potato family until 2029.',
+      'This bed has peas and beans in 2027. More of them can go beside those, and after that another bed is better for them until 2029.',
+    ]);
   });
 
   it('says nothing about a plan where nothing has grown', () => {

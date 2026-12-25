@@ -2,7 +2,15 @@
 import { conditionRules, isOrganic, ledgerFor } from '../condition';
 import { daysBetween } from '../dates';
 import { lackOfSun, sunLevel } from '../influences';
-import { countsAs, REPEATED, rotationCheck, rotationRules, rotationTitle } from '../rotation';
+import { capital } from '../reasons';
+import {
+  countsAs,
+  cropsOf,
+  REPEATED,
+  rotationCheck,
+  rotationRules,
+  rotationTitle,
+} from '../rotation';
 import { withVariety } from '../schedule';
 import type { Crop, ISODate, Reason } from '../types';
 import { cut, isWhole, type Part } from './parts';
@@ -126,7 +134,7 @@ function heightTerms({ height }: Crop, { bed, shades }: Site): Term[] {
 /** What the rotation rules say, also when a part of the bed comes after another one in a season. */
 export function rotationTerms(
   crop: Crop,
-  { level, reasons, lastYear, season, note, repeat }: ReturnType<typeof rotationCheck>,
+  { level, reasons, lastYear, hasCompany, season, note, repeat }: ReturnType<typeof rotationCheck>,
   since: number | null,
 ): Term[] {
   if (level !== 'ok') {
@@ -138,6 +146,8 @@ export function rotationTerms(
   if (note) {
     return note.map((said, i) => ({ points: i === 0 ? -WEIGHTS.repeat * repeat : 0, note: said }));
   }
+  // Beans that are growing there now are no reason to say that the bed has had none.
+  if (hasCompany) return [];
   const [pro] = reasons;
   if (pro) return [{ points: WEIGHTS.rotationClear, pro }];
   if (since === null) return [{ points: -WEIGHTS.noHistory, note: { kind: 'no-history' } }];
@@ -148,10 +158,12 @@ export function rotationTerms(
     return [{ points: WEIGHTS.rotationClear, pro: { kind: 'rotation-clear', group, since } }];
   }
   // It needs no gap, but a change does it good all the same.
-  const again: Reason = { kind: 'rotation', group, lastYear, minGapYears: 1 };
-  return lastYear === season - 1
-    ? [{ points: -WEIGHTS.againNextYear, note: again }]
-    : [{ points: WEIGHTS.rotationClear, pro: again }];
+  if (lastYear < season - 1) {
+    const pro: Reason = { kind: 'rotation', group, lastYear, minGapYears: 1 };
+    return [{ points: WEIGHTS.rotationClear, pro }];
+  }
+  const text = `${capital(cropsOf(group))} grew here in ${lastYear} too. It can go in, though a change of bed is a little better`;
+  return [{ points: -WEIGHTS.againNextYear, note: { kind: 'text', text } }];
 }
 
 /** What has not been in the bed: its place in the rotation, or its family if that says more. */

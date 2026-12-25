@@ -16,6 +16,7 @@ import {
   FOR_GOOD,
   type Judgement,
   type Move,
+  type Need,
   type Place,
   type Placement,
   type Standing,
@@ -50,9 +51,15 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
       : isAll
         ? `All your ${all} crops have a place.`
         : some;
+  return `${count} ${needWords({ asked, room })}`;
+}
+
+/** How much ground the list asks for, beside what there is. */
+export function needWords({ asked, room }: Need): string {
+  if (room === 0) return 'No bed is free for it yet.';
+  if (asked === 0) return `There is room for about ${bedsWords(room)}.`;
   const only = asked > room ? 'only ' : '';
-  const ground = `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
-  return `${count} ${ground}`;
+  return `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
 }
 
 // ── A crop in its bed ────────────────────────────────────────────────────────
@@ -78,7 +85,10 @@ export function aboutWords(placement: Placement): string {
 }
 
 /** What to know about it that is neither for the place nor against it. */
-export function notesOf({ notes, outBy }: Placement, names: ReasonNames): string[] {
+export function notesOf(
+  { notes, outBy }: Pick<Placement, 'notes' | 'outBy'>,
+  names: ReasonNames,
+): string[] {
   // How long ago its family was there is no praise here, so it goes by the year.
   const { year: _, ...plain } = names;
   return [
@@ -89,12 +99,17 @@ export function notesOf({ notes, outBy }: Placement, names: ReasonNames): string
 
 /** What speaks for a place, and everything that speaks against it, as `BedReasons` shows it. */
 export function reasonsFor(
-  { pros, cons }: Pick<Judgement, 'pros' | 'cons'>,
+  { pros, cons, notes }: Judgement,
   names: ReasonNames,
   most = pros.length,
-): Pick<BedChoice, 'goodWords' | 'warnings'> {
+): Pick<BedChoice, 'goodWords' | 'noteWords' | 'warnings'> {
   return {
     goodWords: pros.slice(0, most).map((pro) => `${describeReason(pro, names)}.`),
+    // The bed says by itself that nobody knows what grew there.
+    noteWords: notesOf(
+      { notes: notes.filter(({ kind }) => kind !== 'no-history'), outBy: null },
+      names,
+    ).join(' '),
     warnings: cons.map(({ level, title, reasons }) => ({
       id: reasons.some(({ kind }) => kind === 'rotation') ? 'rotation' : title,
       level,

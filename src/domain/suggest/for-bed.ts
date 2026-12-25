@@ -24,6 +24,7 @@ import type {
   FrostDates,
   GrowItem,
   ISODate,
+  Reason,
   SeedPacket,
   Suggestion,
   Variety,
@@ -38,6 +39,7 @@ import { maskOf, PARTS } from './parts';
 import { type Site, sitesFor } from './sites';
 import { sizeIn, usualBedM2 } from './sizes';
 import { FOR_GOOD, type Wanted } from './timing';
+import { USUAL_CROPS } from './usual';
 
 export interface SuggestInput {
   /** Every crop that the app knows. */
@@ -64,6 +66,8 @@ export interface BedSuggestion extends Suggestion {
   dated: Dated;
   /** What speaks against it, the most serious first. `cautions` has the reasons of all of them. */
   cons: Con[];
+  /** Small things against it, which are no warnings. */
+  notes: Reason[];
   /** The growing season that it is for. */
   season: number;
 }
@@ -88,35 +92,6 @@ const COUNTS = {
   /** It is offered for another gap already, for each of them. */
   offered: 12,
 } as const;
-
-/** The crops that turn up on most plots. */
-const USUAL: ReadonlySet<string> = new Set([
-  'beetroot',
-  'broad-bean',
-  'carrot',
-  'chard',
-  'climbing-french-bean',
-  'courgette',
-  'dwarf-french-bean',
-  'garlic',
-  'kale',
-  'leek',
-  'lettuce-loose-leaf',
-  'onion',
-  'parsnip',
-  'pea',
-  'perpetual-spinach',
-  'potato-first-early',
-  'potato-maincrop',
-  'potato-second-early',
-  'purple-sprouting-broccoli',
-  'radish',
-  'runner-bean',
-  'spring-onion',
-  'summer-cabbage',
-  'sweetcorn',
-  'winter-squash',
-]);
 
 const COVERS: readonly Bed['cover'][] = ['greenhouse', 'polytunnel'];
 
@@ -326,7 +301,7 @@ function suggested(
   const score =
     terms.reduce((sum, { points }) => sum + points, 0) +
     COUNTS.category[some.category] +
-    (USUAL.has(some.id) ? COUNTS.usual : 0) +
+    (USUAL_CROPS.has(some.id) ? COUNTS.usual : 0) +
     (packet ? COUNTS.inBox : 0) +
     (isListed ? listedPoints(item) : 0) -
     (!isListed && grown.has(some.id) ? COUNTS.repeated : 0) -
@@ -338,10 +313,10 @@ function suggested(
     bedId: gap.bed.id,
     window,
     score,
-    // Where nothing speaks for it in particular, there may be a small thing to know.
-    reasons: pros.length > 0 ? pros : notes,
+    reasons: pros,
     cautions: cons.flatMap(({ reasons }) => reasons),
     cons,
+    notes,
     crop: some,
     variety,
     item: isListed ? item : null,
