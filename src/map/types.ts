@@ -246,6 +246,8 @@ export interface LabelNode extends NodeBase {
   text: string;
   /** Tried when the text does not fit, such as a number. */
   short?: string;
+  /** Said after the name of the bed, when a layer writes something else on its plate. */
+  spoken?: string;
   /** Adds the square of a water stamp. It is drawn even where no name fits. */
   moisture?: Moisture;
   /** World centimetres. */
@@ -313,8 +315,8 @@ export interface MapState {
   viewport: Viewport;
   /**
    * Edges covered by a sheet or controls, in pixels: the largest that any owner has set. Fitting
-   * and revealing keep clear of them. A map that nobody has moved keeps its size when the owner is
-   * 'sheet', and only moves aside for the selection.
+   * and revealing keep clear of them. A map that nobody has moved keeps the size that it has with
+   * the insets for home, and only moves aside for the selection.
    */
   insets: Insets;
   turn: MapTurn;
@@ -345,8 +347,12 @@ export interface MapActions {
   setDate(date: ISODate | null): void;
   /** Straight away, or `isSeen` for somebody who has just asked for it: then the plot swings round. */
   setTurn(turn: MapTurn, isSeen?: boolean): void;
-  /** Each owner, such as 'sheet' or 'scrubber', sets its own; null takes them away. */
-  setInsets(owner: string, insets: Partial<Insets> | null): void;
+  /**
+   * Each owner, such as 'sheet' or 'scrubber', sets its own; null takes them away. `atHome` is what
+   * it covers when nothing is open over the map or beside it, if that is not the same: null for a
+   * sheet.
+   */
+  setInsets(owner: string, insets: Partial<Insets> | null, atHome?: Partial<Insets> | null): void;
   setDraft(id: string, shape: Shape | null): void;
   /**
    * Call this when a draft has been saved, in place of `setDraft(id, null)`. The draft goes when the

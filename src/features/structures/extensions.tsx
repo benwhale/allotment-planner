@@ -12,6 +12,9 @@ import { BUTT_LAYER, placeTool, useAllPlaces, useOwnPlace } from './places';
 import { RoofPeek, RoofSection } from './RoofSection';
 import { SizeSection } from './SizeSection';
 import { FenceSettings, StructureSettings } from './StructureSettings';
+import { useSunNodes } from './sun/layer';
+import { SunLegend } from './sun/SunLegend';
+import { SunSection } from './sun/SunSection';
 
 /** Areas have kinds as well, but none that is called the same. */
 const isWaterButt = (record: TargetRecord) => 'kind' in record && record.kind === 'waterbutt';
@@ -51,6 +54,13 @@ export const sheetSections: SheetSection[] = [
     Component: StructureSettings,
   },
   {
+    id: 'sun',
+    order: 45,
+    appliesTo: 'bed',
+    title: 'Sun and shade',
+    Component: SunSection,
+  },
+  {
     id: 'fence-settings',
     order: 90,
     appliesTo: 'area',
@@ -63,6 +73,7 @@ export const sheetSections: SheetSection[] = [
 export const mapSources: MapSource[] = [{ id: 'butts', order: 30, useLooks: useButtLooks }];
 
 export const mapLayers: MapLayer[] = [
+  { id: 'sun', order: 50, label: 'Sun', useNodes: useSunNodes, Legend: SunLegend },
   {
     id: BUTT_LAYER,
     // Its marks go over those of what is still to be checked.

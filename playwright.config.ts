@@ -39,7 +39,20 @@ export default defineConfig({
       workers: 2,
       timeout: 60_000,
     },
-    { name: 'Pixel', use: { ...devices['Pixel 7'], launchOptions: { executablePath } } },
+    {
+      name: 'Pixel',
+      use: {
+        ...devices['Pixel 7'],
+        launchOptions: {
+          executablePath,
+          // Chromium 159 paints what lies outside the screen as work that can wait. When that is
+          // needed after all while it is being painted, and the computer is busy, the news that it is
+          // ready can get lost. The page is then never drawn again, which happened to about 1 in 600
+          // openings of a panel. Without such work it is painted once it is needed.
+          args: ['--disable-best-effort-tasks'],
+        },
+      },
+    },
   ],
   webServer: {
     command: 'npm run build && npm run build:preview && npm run preview',

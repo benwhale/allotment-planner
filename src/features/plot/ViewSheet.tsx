@@ -13,7 +13,7 @@ const NATURAL = 'natural';
 
 /**
  * How the plot is looked at: what is shown on it, the metre grid, which way round it lies, or not
- * as a map at all. The map stays in sight above it and shows at once what each choice does.
+ * as a map at all. The map stays in sight and shows at once what each choice does.
  */
 export function ViewSheet({
   open,
@@ -39,7 +39,7 @@ export function ViewSheet({
 
   return (
     <ScreenSheet open={open} onClose={onClose} title="View">
-      {/* Low, so that the plot has room above it: two rows, or one on a phone on its side. */}
+      {/* Low, so that the plot has room above it: two rows, or one where there is the width. */}
       <div className="@container">
         <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
           {choices.length > 0 && (

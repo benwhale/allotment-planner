@@ -19,7 +19,7 @@ import { NUDGE_CM } from '../tool';
 import { useThing } from '../use-thing';
 import { cornerFrom, cornerOptions, keyOfCorner, sideWords } from '../words';
 import { OutlinePicture } from './OutlinePicture';
-import { LengthField } from './TypedNumber';
+import { LengthField, NumberGrid } from './TypedNumber';
 
 const forms: readonly { value: Form; label: string }[] = [
   { value: 'rect', label: 'Rectangle' },
@@ -85,8 +85,8 @@ export function ShapeSection({ target }: SheetProps) {
             className={cn(
               'bg-surface py-1',
               // Where the sheet leaves the map in view, the map has the letters. So the picture stays
-              // only when nothing of the sheet is hidden below the screen.
-              hasRoom && 'sticky top-[calc(var(--sheet-hidden,0px)*-1)] z-10',
+              // only when nothing of the sheet is hidden below the screen, and under a title that stays.
+              hasRoom && 'sticky top-[calc(var(--sheet-title,0px)-var(--sheet-hidden,0px))] z-10',
             )}
           >
             <OutlinePicture shape={shape} turn={turn} side={marked} corner={corner} />
@@ -198,7 +198,7 @@ function Sides({
     if (!isTyping) onNote(sideWords(base, from(base), { side, cm, typed: others, unit }), now);
   };
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <NumberGrid>
       {shape.points.map((_, side) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: it only hears of the focus
         <div
@@ -220,7 +220,7 @@ function Sides({
           />
         </div>
       ))}
-    </div>
+    </NumberGrid>
   );
 }
 

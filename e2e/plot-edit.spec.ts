@@ -761,3 +761,18 @@ test('it fits a phone, in reach of a thumb', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Add \d+ beds?$/ })).toBeVisible();
   await fits();
 });
+
+test('a bed is moved and turned from one row of buttons on the narrowest phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const row = sheet(page).getByRole('button', { name: /^(Move \w+ by|Turn by 90)/ });
+  await expect(row).toHaveCount(5);
+  const tops = await row.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  expect(await misfits(page)).toEqual({ width: 320, small: [] });
+  await press(page, 'Turn by 90 degrees');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+});

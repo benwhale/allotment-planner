@@ -1,20 +1,10 @@
-import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import type { Structure } from '../src/domain/types';
 import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showLayer } from './helpers';
 import { shoot } from './pictures';
-import { type MadeUpWeather, setPlace, summerWeather } from './weather';
+import { plotWith, shed, type Thing } from './things';
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 
-type Thing = Pick<Structure, 'id' | 'name' | 'kind' | 'shape' | 'butt'>;
-
-const shed: Thing = {
-  id: 'shed',
-  name: 'Shed',
-  kind: 'shed',
-  shape: { type: 'rect', x: 1255, y: 300, w: 180, h: 240 },
-};
 const greenhouse: Thing = {
   id: 'greenhouse',
   name: 'Greenhouse',
@@ -30,25 +20,6 @@ const butt: Thing = {
   shape: { type: 'circle', cx: 1290, cy: 580, r: 34 },
   butt: size,
 };
-
-/** Opens the plot with more things on it, which come out of a backup, as from another phone. */
-async function plotWith(page: Page, things: Thing[], weather: MadeUpWeather = {}) {
-  await summerWeather(page, weather);
-  await setPlace(page);
-  const saving = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save a backup' }).click();
-  const backup = JSON.parse(await readFile(await (await saving).path(), 'utf8'));
-  const plotId = backup.tables.plots[0].id;
-  const row = { plotId, z: 9, createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
-  backup.tables.structures.push(...things.map((thing) => ({ ...row, ...thing })));
-  const buffer = Buffer.from(JSON.stringify(backup));
-  const file = { name: 'backup.json', mimeType: 'application/json', buffer };
-  await page.locator('input[type=file]').setInputFiles(file);
-  await page.getByRole('button', { name: 'Replace with backup' }).click();
-  await page.getByText('Backup restored').waitFor();
-  await page.goto('./#/plot');
-  await page.reload(); // without what was said on the way
-}
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The sheet over the map that tells about one place. */

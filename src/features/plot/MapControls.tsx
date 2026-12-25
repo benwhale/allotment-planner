@@ -17,6 +17,8 @@ const MIN_SCALE_PX = 36;
 const PLATE_PX = 18;
 /** Three buttons, the gaps between them and a margin at both ends. */
 const COLUMN_PX = 3 * BUTTON_PX + 2 * GAP_PX + 2 * EDGE_PX;
+/** A map less wide than this has no room for a column at both sides and the plot between them. */
+const TWO_COLUMNS_PX = 576;
 
 /** How long the scale bar can be in a row on a map this wide, beside the buttons; 0 is too short. */
 export function scaleRoom(mapPx: number, buttons: number): number {
@@ -29,7 +31,8 @@ export function scaleRoom(mapPx: number, buttons: number): number {
  * Everything a pinch does, for one thumb, with the north point and the scale bar of a printed plan,
  * and the button for how the plot is looked at. They stand in a row under the plot on a phone, and
  * on both sides of it where the map is wider than it is tall, so that nothing on the plot is ever
- * hidden behind them. They ride above the sheet, which covers `coveredPx` of the map.
+ * hidden behind them. They ride above the sheet, which covers `coveredPx` of the map. A panel that
+ * leaves little of the map's width brings them into a row too.
  */
 export function MapControls({
   northBearingDeg,
@@ -52,28 +55,35 @@ export function MapControls({
   const turn = useMapStore((s) => s.turn);
   const isSwinging = useMapStore((s) => s.motion === 'swing');
   const isTall = useMapStore((s) => {
-    // Without the panel, so that the controls stay where they are when it opens.
+    // Without a panel beside the map. The plot has its size from how it lies then.
     const { width, height } = homeFrame(s).viewport;
     // Asked before the map has been measured, so that the plot is in its place from the start.
     return width > 0 ? height > width : window.innerHeight > window.innerWidth;
   });
+  const isUnder = useMapStore(
+    (s) => isTall || (s.panelPx > 0 && s.viewport.width < TWO_COLUMNS_PX),
+  );
   const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
-  const isRow = isTall || isLow;
+  const isRow = isUnder || isLow;
   const isSeen = useIsSeen();
   const buttonCount = onPressView ? 5 : 4;
   const longestPx = useMapStore((s) =>
     isRow ? scaleRoom(s.viewport.width, buttonCount) : SCALE_PX,
   );
+  /** Beside a panel on a small phone the buttons only fit when they stand closer together. */
+  const isTight = useMapStore(
+    (s) => isRow && s.viewport.width < 2 * EDGE_PX + buttonCount * (BUTTON_PX + GAP_PX),
+  );
 
   useLayoutEffect(() => {
     // The plot keeps a margin of its own, which is the gap between it and the controls.
     const button = EDGE_PX + BUTTON_PX - 4;
-    const below = isTall ? button : 0;
-    const beside = isTall ? 0 : button;
-    const plate = SCALE_PX + PLATE_PX - BUTTON_PX;
-    setInsets('controls', { bottom: below, left: beside && beside + plate, right: beside });
-    setInsets('sheet', { bottom: coveredPx && coveredPx + below });
-  }, [setInsets, isTall, coveredPx]);
+    const row = { bottom: button };
+    const columns = { left: button + SCALE_PX + PLATE_PX - BUTTON_PX, right: button };
+    setInsets('controls', isUnder ? row : columns, isTall ? row : columns);
+    const lifted = coveredPx + (isUnder ? button : 0);
+    setInsets('sheet', coveredPx > 0 ? { bottom: lifted } : null, null);
+  }, [setInsets, isTall, isUnder, coveredPx]);
   useLayoutEffect(
     () => () => {
       setInsets('controls', null);
@@ -108,15 +118,18 @@ export function MapControls({
       className="pointer-events-auto"
     />,
   ];
+  const gap = isTight ? 'gap-1' : 'gap-2';
   return (
     <div
       className={cn(
-        'pointer-events-none absolute inset-x-3 flex items-end justify-between gap-2',
+        'pointer-events-none absolute flex items-end justify-between',
+        isTight ? 'inset-x-2' : 'inset-x-3',
+        gap,
         isSeen && 'transition-[bottom] duration-250 ease-ui',
       )}
       style={{ bottom: coveredPx + EDGE_PX }}
     >
-      <div className={cn('flex gap-2', isRow ? 'items-end' : 'flex-col items-start')}>
+      <div className={cn('flex', gap, isRow ? 'items-end' : 'flex-col items-start')}>
         <div className="pointer-events-auto">
           <NorthPoint
             bearingDeg={northBearingDeg + turn}
@@ -138,7 +151,7 @@ export function MapControls({
         )}
         {longestPx > 0 && <ScaleBar zoom={zoom} longestPx={longestPx} unit={unit} />}
       </div>
-      <div className={cn('flex gap-2', !isRow && 'flex-col')}>
+      <div className={cn('flex', gap, !isRow && 'flex-col')}>
         {isRow ? buttons.reverse() : buttons}
       </div>
     </div>

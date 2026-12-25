@@ -153,7 +153,7 @@ test('at rest, nothing on the plot is hidden behind the controls', async ({ page
 });
 
 test('the controls stay on the map when the sheet leaves little of it', async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 375 }); // a small phone, held sideways
+  await page.setViewportSize({ width: 640, height: 375 }); // too narrow for a sheet beside the map
   await page.goto('./#/dev/gallery');
   await showExamples(page);
   await page.goto('./#/plot');
@@ -473,8 +473,7 @@ test('the selection stays in view when the map changes size', async ({ page }) =
       expect(at.x).toBeGreaterThanOrEqual(area.x);
       expect(at.x + at.width).toBeLessThanOrEqual(area.x + area.width);
       expect(at.y).toBeGreaterThanOrEqual(area.y);
-      const top = (await sheet(page).isVisible()) ? (await boxOf(sheet(page))).y : Infinity;
-      expect(at.y + at.height).toBeLessThanOrEqual(Math.min(area.y + area.height, top));
+      expect(at.y + at.height).toBeLessThanOrEqual(area.y + area.height);
     }).toPass({ timeout: 5000 });
   // A phone turned on its side.
   await page.getByRole('button', { name: 'Zoom in' }).click();

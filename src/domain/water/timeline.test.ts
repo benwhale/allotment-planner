@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { hourOn } from '../clock';
 import { addDays } from '../dates';
 import type { ISODate } from '../types';
 import { buildTimeline } from '.';
-import { hourOn } from './clock';
 import { at, hourly, steady } from './fixtures/build';
 
 const TODAY = '2026-07-15';

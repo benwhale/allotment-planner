@@ -137,6 +137,14 @@ export const misfits = (page: Page) =>
       return Math.min(inner.left - outer.left, outer.right - inner.right) < 8;
     });
     small.push(...cramped.map((cell) => `“${cell.textContent}” does not fit in its cell`));
+    // What a sheet cuts off at the side does not make the page any wider.
+    const cutOff = [...document.querySelectorAll('button, a[href], input, select')].filter((el) => {
+      const { left, right, width } = el.getBoundingClientRect();
+      const isOff = left < -0.5 || right > window.innerWidth + 0.5;
+      const isInRow = el.closest('.overflow-x-auto') !== null;
+      return isOff && !isInRow && width > 1 && el.checkVisibility();
+    });
+    small.push(...cutOff.map((el) => `${el.outerHTML.slice(0, 80)} is cut off at the side`));
     return { width: document.documentElement.scrollWidth, small };
   });
 

@@ -229,7 +229,7 @@ export function flush(): Promise<void> {
   clearTimeout(timer);
   run = null;
   const saved = save(now, base);
-  void settlePending(saves);
+  void settlePending();
   return saved;
 }
 
@@ -237,10 +237,14 @@ export function flush(): Promise<void> {
  * `Undo` goes by the history once that has heard of the last change. It must not go out in between,
  * because a tap on it would be lost.
  */
-async function settlePending(last: Promise<void>): Promise<void> {
-  await last;
-  await undoStateReady(scope);
-  if (!run && saves === last) useEdits.setState({ isPending: false });
+async function settlePending(): Promise<void> {
+  let last: Promise<void>;
+  do {
+    last = saves;
+    await last;
+    await undoStateReady(scope);
+  } while (saves !== last); // a drag has ended meanwhile, and is being saved
+  if (!run) useEdits.setState({ isPending: false });
 }
 
 /** Whether what has been changed last is a number that is still being typed. */

@@ -268,6 +268,16 @@ describe('what buttons do', () => {
     expect(seen).not.toContain(false);
   });
 
+  it('is not held up by a drag that ends while it is being saved', async () => {
+    const it = await thing(bed);
+    adjust(it, 'move', (now) => translate(now, 10, 0));
+    void flush(); // as when the finger takes hold
+    await save(await thing(tree), 'move', { type: 'circle', cx: 650, cy: 210, r: 150 });
+    expect(await steps()).toEqual(['Move Bed 1', 'Move Plum tree']);
+    // While it is pending, nothing can be done again.
+    await settled();
+  });
+
   it('waits for the rest of a number that is being typed', async () => {
     const it = await thing(bed);
     adjust(it, 'move', (now) => ({ ...now, x: 1 }) as Rect, { isTyping: true });

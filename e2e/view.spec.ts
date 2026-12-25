@@ -22,15 +22,11 @@ const placeOf = async (thing: Locator) => {
   if (!box) throw new Error('It is not on the screen');
   return box;
 };
-/** From the highest to the lowest edge of any bed. */
+/** The lowest edge of any bed. */
 const bedsReach = (page: Page) =>
   page.evaluate(() => {
     const beds = [...document.querySelectorAll('.map-target[data-target=bed]')];
-    const boxes = beds.map((el) => el.getBoundingClientRect());
-    return {
-      top: Math.min(...boxes.map((box) => box.top)),
-      bottom: Math.max(...boxes.map((box) => box.bottom)),
-    };
+    return Math.max(...beds.map((el) => el.getBoundingClientRect().bottom));
   });
 
 test.beforeEach(async ({ page }) => {
@@ -46,8 +42,7 @@ test('what is chosen in View shows at once, with the whole plot in sight above i
   const whole = await mapAtRest(page);
   expect(whole).toBeLessThan(home);
   const above = async () => {
-    const { bottom } = await bedsReach(page);
-    expect(bottom).toBeLessThanOrEqual((await placeOf(viewButton(page))).y);
+    expect(await bedsReach(page)).toBeLessThanOrEqual((await placeOf(viewButton(page))).y);
   };
   await above();
 
@@ -214,17 +209,6 @@ test('a map that someone has moved stays where it is while its view is chosen', 
   await openView(page);
   expect(await mapAtRest(page)).toBe(zoom);
   expect(await placeOf(bed(page, 'Bed 5'))).toEqual(before);
-});
-
-test('on a phone on its side at least half of the plot stays in sight above View', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await openView(page);
-  await mapAtRest(page);
-  const { top, bottom } = await bedsReach(page);
-  const { y } = await placeOf(sheet(page));
-  expect((y - top) / (bottom - top)).toBeGreaterThan(0.5);
 });
 
 for (const [width, height] of [

@@ -1,5 +1,5 @@
-/** What time it was at the plot when something was written down. */
-import type { ISODate } from '../types';
+/** What a clock at the plot shows, in the time zone of the plot. */
+import type { ISODate } from './types';
 
 const DAY_MS = 86_400_000;
 /** Making a formatter is slow on a phone, and a plot has one time zone. */

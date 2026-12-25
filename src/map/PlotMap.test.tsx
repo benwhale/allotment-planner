@@ -7,6 +7,7 @@ import { LONG_PRESS_MS } from './gestures';
 import { PlotMap, type PlotMapProps } from './PlotMap';
 import { paintBed } from './scene';
 import { createMapStore, type MapStore } from './store';
+import { HELD_TAP } from './surface';
 import type { MapLayer, MapSource, MapTap, MapTool, MapToolContext, SceneNode } from './types';
 
 // The test browser has no layout, so the map is given a phone's size.
@@ -200,6 +201,32 @@ describe('PlotMap', () => {
     expect(store.getState().camera).toEqual(whole);
   });
 
+  it('counts the second tap also when it came down on what the first had brought over the map', () => {
+    const onTap = vi.fn((_: MapTap) => true);
+    const isBusy = vi.fn(() => false);
+    const { store, surface } = show({ tools: [{ id: 'pen', order: 1, isActive: isBusy, onTap }] });
+    const { zoom } = store.getState().camera;
+    const holdBack = () => act(() => void surface.dispatchEvent(new MouseEvent(HELD_TAP)));
+    tap(store, surface, { x: 150, y: 360 });
+    point(surface, 'pointerdown', { x: 200, y: 300 });
+    point(surface, 'pointermove', { x: 220, y: 300 });
+    point(surface, 'pointerup', { x: 220, y: 300 });
+    holdBack(); // the last thing here was no tap
+    expect(store.getState().camera.zoom).toBe(zoom);
+    tap(store, surface, { x: 150, y: 360 });
+    holdBack();
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 2);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+
+    // To a tool it was a slip.
+    isBusy.mockReturnValue(true);
+    act(() => store.getState().fit());
+    tap(store, surface, { x: 150, y: 360 });
+    holdBack();
+    expect(onTap).toHaveBeenCalledOnce();
+    expect(store.getState().camera.zoom).toBe(zoom);
+  });
+
   it.each([
     ['up', undefined, 300],
     ['down', 300, 120],
@@ -209,11 +236,11 @@ describe('PlotMap', () => {
       layout: layoutWith({ beds: [{ shape: { type: 'rect', x: 600, y: 0, w: 120, h: 500 } }] }),
     });
     const whole = store.getState().camera;
-    act(() => store.getState().setInsets('sheet', { bottom: before }));
+    act(() => store.getState().setInsets('sheet', { bottom: before }, null));
     doubleTap(store, surface, { x: 660, y: 250 });
     const { zoom } = store.getState().camera;
     expect(zoom).toBeGreaterThan(whole.zoom * 1.5);
-    act(() => store.getState().setInsets('sheet', { bottom: after }));
+    act(() => store.getState().setInsets('sheet', { bottom: after }, null));
     expect(store.getState().camera.zoom).toBe(zoom);
     doubleTap(store, surface, { x: 660, y: 250 });
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -250,7 +277,7 @@ describe('PlotMap', () => {
     });
     const whole = store.getState().camera;
     tap(store, surface, { x: 150, y: 360 });
-    act(() => store.getState().setInsets('sheet', { bottom: 100 }));
+    act(() => store.getState().setInsets('sheet', { bottom: 100 }, null));
     doubleTap(store, surface, { x: 700, y: 780 });
     expect(store.getState().selection?.kind).toBe('area');
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -507,6 +534,35 @@ describe('PlotMap', () => {
     expect(drawn()).toBe('glyphs');
   });
 
+  it('says what a source knows of a structure after its name', () => {
+    const shape = { type: 'circle', cx: 800, cy: 100, r: 34 } as const;
+    const withButt = layoutWith({ structures: [{ kind: 'waterbutt', name: 'Water butt', shape }] });
+    const looks = { structures: { 'structure-0': { spoken: ['half full'] } } };
+    show({ layout: withButt, sources: [{ id: 'butts', order: 1, useLooks: () => looks }] });
+    expect(screen.getByRole('button', { name: 'Water butt, half full' })).toBeDefined();
+  });
+
+  it('says what a layer has written on a plate', () => {
+    const counts: MapLayer = {
+      id: 'sun',
+      order: 1,
+      label: 'Sun',
+      useNodes: ({ nodes }) =>
+        nodes.flatMap((node) =>
+          node.key === 'bed:bed-0:label' && node.type === 'label'
+            ? { ...node, text: '5 h', spoken: 'about 5 hours of sun' }
+            : [],
+        ),
+    };
+    const { store } = show({ layers: [counts] });
+    act(() => store.getState().setLayer('sun'));
+    const name = 'Bed 1, empty, about 5 hours of sun';
+    expect(screen.getByRole('button', { name })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Bed 2, empty' })).toBeDefined();
+    act(() => store.getState().setLayer(null));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
   it('draws what is only planned in dashes, from afar and close by', () => {
     const positions = [50, 110, 170].map((x) => ({ x, y: 60, row: 0 }));
     const leeks = plantsOf({ bedId: 'bed-0', planned: true, plantCm: 40, positions });
@@ -652,7 +708,8 @@ describe('plug-ins from outside src/map', () => {
     });
     const { camera } = store.getState();
     const at = store.getState().toScreen({ x: 150, y: 360 });
-    const cover = (bottom: number) => act(() => store.getState().setInsets('sheet', { bottom }));
+    const cover = (bottom: number) =>
+      act(() => store.getState().setInsets('sheet', { bottom }, null));
     point(surface, 'pointerdown', at);
     cover(300);
     expect(store.getState().camera).toEqual(camera);

@@ -2,12 +2,13 @@
  * How full each water butt is (docs/03-architecture.md §5.9, research 03 §5): the level the user last
  * saw, with what its roof has shed since, less what was drawn from it for watering.
  */
+
+import { clockAt } from '../clock';
 import { addDays } from '../dates';
 import { areaM2 } from '../geometry';
 import type { ISODate, Plot, Structure, WateringEvent } from '../types';
 import type { PlotTime } from '../weather';
 import { resolveWatering, type SoakSize } from './amounts';
-import { clockAt } from './clock';
 import { type DayWeather, LIKELY_PCT, type Timeline } from './timeline';
 
 /** Share of the rain on a roof that reaches the butt, past the splashes, the gutter and the diverter. */

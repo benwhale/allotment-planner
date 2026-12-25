@@ -20,7 +20,7 @@ import {
 import { markOf, type Thing, usualHeight } from '../thing';
 import { NUDGE_CM, nudge } from '../tool';
 import { useThing } from '../use-thing';
-import { LengthField, TypedNumber } from './TypedNumber';
+import { LengthField, NumberGrid, TypedNumber } from './TypedNumber';
 
 /** Beside the finger's way of doing it: every number typed, or changed a step at a time. */
 export function SizeSection({ target }: SheetProps) {
@@ -33,12 +33,12 @@ export function SizeSection({ target }: SheetProps) {
   }
   const plot = { w: layout.plot.widthCm, h: layout.plot.heightCm };
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <NumberGrid>
       <SizeFields thing={thing} plot={plot} unit={unit} />
       <PlaceFields thing={thing} plot={plot} unit={unit} />
       {thing.shape.type !== 'circle' && <AngleField thing={thing} />}
       <HeightField thing={thing} plot={plot} unit={unit} />
-    </div>
+    </NumberGrid>
   );
 }
 
@@ -157,7 +157,8 @@ export function NudgePeek({ target }: SheetProps) {
 
 function Nudges({ thing, layout }: { thing: Thing; layout: Layout }) {
   return (
-    <div className="flex flex-wrap gap-3 pt-1">
+    // One row at any width: where it is narrow, the last button is as wide as the others.
+    <div className="@container flex gap-3 pt-1">
       {ways.map(({ label, icon, by }) => (
         <IconButton
           key={label}
@@ -172,7 +173,7 @@ function Nudges({ thing, layout }: { thing: Thing; layout: Layout }) {
           variant="secondary"
           icon={RotateCw}
           aria-label="Turn by 90 degrees"
-          className="ml-auto"
+          className="@max-[21.25rem]:w-12 @max-[21.25rem]:px-0 @max-[21.25rem]:[&_svg]:hidden ml-auto"
           onClick={() => adjust(thing, 'turn', (now) => turnedTo(now, rotationOf(now) + 90))}
         >
           90°

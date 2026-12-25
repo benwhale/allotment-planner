@@ -64,6 +64,8 @@ export function Screen({
           fill && 'px-4',
           mode && 'bg-ink text-ground',
           mode && !fill && '-mx-4 px-4',
+          // To the edge of the screen, past what a phone on its side keeps there.
+          mode && fill && 'mr-[calc(var(--chrome-right)*-1)] pr-[calc(var(--chrome-right)+1rem)]',
         )}
       >
         {mode ? (
@@ -80,7 +82,11 @@ export function Screen({
               <IconButton icon={ArrowLeft} label="Back" className="-ml-3" onClick={goBack} />
             )}
             <div className={titleBlock}>
-              <h1 className="text-title">{title}</h1>
+              {/* On one line where a panel can take some of its width, or the map would lose height.
+                  What is cut off at the end is not cut off at the foot, where a p or a y goes. */}
+              <h1 className={cn('text-title', fill && 'beside:-mb-1 beside:truncate beside:pb-1')}>
+                {title}
+              </h1>
               {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
             </div>
             {aside}
@@ -88,7 +94,7 @@ export function Screen({
               <Link
                 to="/settings"
                 aria-label="Settings"
-                className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground lg:hidden"
+                className="-mr-3 flex size-12 shrink-0 items-center justify-center rounded-control active:bg-ink active:text-ground beside:hidden"
               >
                 <Settings aria-hidden className="size-6" />
               </Link>

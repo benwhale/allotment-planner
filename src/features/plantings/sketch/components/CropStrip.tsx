@@ -204,13 +204,16 @@ function WaitingTile({
 /** Keeps the plot, the controls of the map and the notices clear of the strip. */
 function useRoomBelow(strip: RefObject<HTMLElement | null>): void {
   const controls = useMapStore((s) => s.insetsByOwner.controls?.bottom ?? 0);
+  // Beside a panel they can be somewhere else, and the plot keeps its size all the same.
+  const atHome = useMapStore((s) => s.homeInsetsByOwner.controls?.bottom ?? 0);
   const report = useReportedHeight('sketch');
   useLayoutEffect(() => {
     const el = strip.current;
     if (!el) return;
     const { setInsets } = useMapStore.getState();
     const makeRoom = () => {
-      setInsets('sketch', { bottom: el.offsetHeight + controls });
+      const height = el.offsetHeight;
+      setInsets('sketch', { bottom: height + controls }, { bottom: height + atHome });
       report(window.innerHeight - el.getBoundingClientRect().top);
     };
     makeRoom(); // before the first picture, so that the plot comes in at its place
@@ -221,5 +224,5 @@ function useRoomBelow(strip: RefObject<HTMLElement | null>): void {
       setInsets('sketch', null);
       report(0);
     };
-  }, [strip, controls, report]);
+  }, [strip, controls, atHome, report]);
 }
