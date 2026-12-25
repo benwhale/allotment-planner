@@ -153,7 +153,7 @@ export default {
     },
   ],
   notes:
-    'Dig a trench 20 cm deep, spread the roots over a ridge down the middle and fill in as they grow. Cut nothing for two years, then for six weeks in the third spring and eight weeks after that. A bed crops for twenty years.',
+    'Give each crown a hole 20 cm deep. Spread the roots over a small mound in it, cover them up to the tips of the buds, and put 5 cm of compost on top. Cut nothing for two years, then for six weeks in the third spring and eight weeks after that. A bed crops for twenty years.',
   sources: [
     'https://www.rhs.org.uk/vegetables/asparagus/grow-your-own',
     'https://www.kingsseeds.com/91010-asparagus-gijnlim-f1-12-crowns',

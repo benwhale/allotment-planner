@@ -39,7 +39,7 @@ Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pas
 1. Branch from the latest `main`. Keep PRs small: a package may land as several PRs (the lists below suggest cuts). Rebase on `main` before asking for review.
 2. Stay inside the package's folders. A change to the shared contract (`src/domain/types.ts`, `src/db/schema.ts`, `src/ui/tokens.css`, `package.json`) goes in its own small PR first, with a migration and migration test if the schema changed.
 3. Before every push, run `npm run check` (Biome, `tsc`, Vitest), `npm run privacy` and the browser tests of whatever the change touches, on both phone projects. Cloud sandboxes come without the iPhone's browser, and `scripts/get-webkit.sh` gets it in under a minute. GitHub runs no tests on a pull request: `npm run validate` runs all of them before the merge (section 2.2).
-4. The PR description states: which requirement ids (R1 to R32) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link (03 §7), which no comment gives.
+4. The PR description states: which requirement ids (R1 to R33) it delivers, the acceptance criteria below with each ticked or explained, screenshots at 390 px wide in the light, dark and Bright sun themes for anything visible, and the preview link (03 §7), which no comment gives.
 5. Leave things better: if something in these docs turned out wrong, fix the doc in the same PR.
 
 ### 2.2 Independent review and merge
@@ -307,16 +307,17 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 ### U4. Today
 
-**Goal:** the five-second answer. Delivers R21 (operate), R5, R16, R18 in the UI.
+**Goal:** the five-second answer. Delivers R21 (operate), R5, R16, R18 in the UI, and R33.
 
-**Owns:** `src/features/today/`, `src/domain/tasks/`. **Needs:** D2, D3, D4, D5, C1 (first PR). Alerts from D6 arrive later through a Today card and need no change here.
+**Owns:** `src/features/today/`, `src/domain/tasks/`, `src/data/tables/general-jobs.ts`. **Needs:** D2, D3, D4, D5, C1 (first PR). Alerts from D6 arrive later through a Today card and need no change here.
 
-**Scope:** 02 §2 and §4.1: weather strip with rain in the last 7 days and the next 48 hours; frost banner; "Needs water" card with Water all, per-bed chips and hold-off advice; jobs grouped Overdue, Today, This week with done, snooze and dismiss (swipe plus buttons); ready to harvest with quick log; custom tasks; extension slots for cards from other features; the season-aware default tab.
+**Scope:** 02 §2 and §4.1: weather strip with rain in the last 7 days and the next 48 hours; frost banner; "Needs water" card with Water all, per-bed chips and hold-off advice; jobs grouped Overdue, Today, This week with done, snooze and dismiss (swipe plus buttons); ready to harvest with quick log; custom tasks; the general jobs of the month; extension slots for cards from other features; the season-aware default tab.
 
 **Acceptance**
 - From a cold open, the user can water all thirsty beds in two taps and undo it.
 - No more than about seven jobs show before "Show more"; each shows why it is due.
 - Frost forecast with tender plants out raises the banner naming the crops; without tender plants out it does not.
+- A general job for the month only shows when the plot has what it is about, is never overdue, and can be put off, hidden for good and brought back.
 
 ---
 
@@ -333,16 +334,16 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 - Rotation view flags a repeat and explains it.
 - "What to sow now" matches the schedule engine for the location's frost dates.
 
-**Draft my plan (R29, 02 §4.10).** A second slice, built as soon as D7's `draftPlan` has merged. It lives in `src/features/plan/draft/`, reads and writes the grow list through `repo` (`growItems`, 03 §4.2, which U1 gives a first simple screen), shows the proposal on the shared `<PlotMap>` through its own `MapSource` (on the date it chooses with the map store's `setDate`), and writes accepted placements as plantings in one transaction with one undo entry. It imports no other feature. A proposal is drawn dashed (02 §5.2), which `PlantLook` in `src/map/types.ts` cannot say yet: it only knows `planned`, "drawn lighter". So the slice opens with a small PR to the map core, agreed with its owner.
+**Draft my plan (R29, 02 §4.10).** A slice of its own on top of D7's `drafting` (03 §5.8). It lives in `src/features/plan/draft/`, on a page of its own for a season. It saves places on the grow list through `repo` and stores nothing else. Its picture of the plot is the shared `<PlotMap>` with a source of its own for the crops of the draft, which are dashed as every plan is (`PlantLook.planned`). "Use this plan" adds the plantings in one transaction. It imports no other feature, so what it shares with the sketch moves down to `src/map` or `src/ui` first, in a small PR agreed with the owners. Step 1, the screen on which the list is filled quickly, follows in a PR of its own: until then crops come onto the list from the Crops view.
 
 **Acceptance for Draft my plan**
-- Playwright at phone size, with no typing: open Draft my plan, add six crops by tapping chips, set one to "A lot", tap Draft, move one crop to another bed from the Move list, lock another, tap Try another (the locked and moved crops stay put), tap Use this plan. The Timeline then shows the plantings, and one Undo removes them all.
-- The draft is on screen within 1 second of tapping Draft on the Pixel profile with the CPU slowed four times. Measured for the PR and reported there, because the browser tests do not depend on speed (03 §9).
-- Every bed card shows at least one reason in words, and every caution is visible without opening anything. "Did not fit" shows a reason and at least one way out for each crop.
+- Playwright at phone size, with no typing: with six crops on the grow list, tap Draft my plan, move one crop to another bed from the Move list, lock another, tap Try another (the moved one and the locked one stay put), tap Use this plan. The plot then has the plans, and one Undo removes them all.
+- The draft is on screen within 1 second of tapping Draft my plan on the Pixel profile with the CPU slowed four times. Measured for the PR and reported there, because the browser tests do not depend on speed (03 §9).
+- Every crop in the draft shows at least one reason in words, and every caution is visible without opening anything. "No place yet" shows a reason for each crop, and what would help.
 - With a bed that has no history, the draft shows the note and the link to add last year's crops.
-- Reloading the page keeps the list, the locks and the arrangement that was showing.
-- After "Use for some beds", opening the draft again shows the accepted crops as in the plan and proposes only the rest. Deleting an accepted planting brings its crop back into the draft, as long as it can still be sown.
-- Screenshots at 390 px: the list, the draft (map and cards), the placement sheet with Move open, and "Did not fit".
+- Reloading the page keeps the places and the locks.
+- After one bed was used, the draft has only the rest. Deleting a planting that came from it brings its crop back onto the list, and into the next draft as long as there is time to grow it.
+- Screenshots at 390 px: the draft (picture and beds), the sheet of a crop with Move open, and "No place yet".
 
 ---
 
@@ -360,21 +361,22 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Goal:** useful ideas with reasons, for one bed and for the whole plot. Delivers R13 (engine), R29 (engine), part of R8.
 
-**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`; until that is on `main`, a packet that is neither empty nor finished counts.
+**Owns:** `src/domain/suggest/`. **Needs:** D4, D5, D3. Whether there is seed in the box comes from U10's `packetState`.
 
-**Two slices.** The first is the scoring shared by everything in this package and `draftPlan` with `acceptDraft` (03 §5.8, R29); it is Release 1 and starts as soon as D4, D5 and D3 are on `main`. The second is `suggestForBed` and `gaps` (Release 2). The first slice opens with a small contract PR for the derived types and for what the draft adds to the grow list (03 §4.8). The list itself is in the contract already.
+**Two slices.** The first is "Draft my plan": `drafting` with the scoring that the rest of this package shares, and `plantingsOf` (03 §5.8, R29). It belongs to Release 1. The second is `suggestForBed` and `gaps` (Release 2). What the draft adds to the grow list came first, in a small contract PR (03 §4.2, §4.6).
 
 **Acceptance for the draft plan**
-- Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about mid March and sprouting broccoli in Bed 6 until about mid May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another placement in space and time. Every placement has at least one reason about rotation or condition: in a bed with no history at least `no-history`, and in one whose record has nothing against the crop at least `rotation-clear`.
-- A list that asks for more ground than is free returns the overflow in `unplaced`, each with a `no-room` reason and at least one fix, and must-haves are placed before the rest.
-- A bed with no history gets a `no-history` note and is still used.
-- A rotation "avoid" is never placed by the engine. What the owner locked, moved or resized is always honoured, and carries the caution when it breaks a rule.
-- Thirsty crops (`water.need: 'high'`) score lower in a bed that shares water with a tree, and the placement says so.
-- Variant 1 differs from variant 0 in at least two placements when an alternative exists, and keeps whatever the owner locked, moved or resized.
-- The same input gives the same output. Nine beds and 25 items finish within the evaluation budget. The test counts evaluations and not time; the PR reports the time, which should be under 300 ms.
-- Every planting from `acceptDraft` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned.
-- Drafting again after some placements were accepted, with their plantings in the input, proposes none of them a second time, asks no ground for them and does not list them in `unplaced`. When one of those plantings is gone, its sowing is drafted again while it can still be sown. Both hold for a succession that is drafted in January and again in May.
-- A crop with `succession` that is added late still gets its sowings for as long as it can be sown, such as spinach outdoors on 10 July. Without such a day left it is in `unplaced`.
+- Fixture: the starter plot, with parsnips standing in Bed 1 and leeks in Bed 8 until about March and sprouting broccoli in Bed 6 until about May, manure logged on Beds 4 and 5 in November, and a list of twelve common crops that includes potatoes, squash, carrots and a brassica. Every crop is placed. Potatoes and squash are on the manured beds and carrots are not. No brassica follows the broccoli in Bed 6. Nothing overlaps a standing crop or another one of the draft in space and time. Each has at least one reason about rotation or soil: in a bed with no history at least `no-history`, in one that never had its family at least `rotation-clear`, and in any other how long ago that was.
+- Beds that are kept for something, such as one for fruit trees, are never used.
+- When a list asks for more ground than is free, must-haves are placed before the rest. What has no place says why, and how much of it would still fit where.
+- A bed with no history says so and is still used.
+- What the rotation calls "avoid" is never placed by the engine. What the owner moved or locked is always honoured, and carries the warning when it breaks a rule.
+- Thirsty crops go elsewhere when they can than into a bed that shares its water with a tree, and say so when they cannot.
+- "Try another" has other beds where there are any, and keeps what the owner moved or locked. A new crop on the list can be placed with all the others left as they are.
+- The same input gives the same output. Nine beds and 25 crops finish within the evaluation budget. The test counts evaluations and not time. The PR reports the time, which should be under 300 ms on a computer.
+- Every planting from `plantingsOf` validates against `PlantingSchema` once it has the id and the sync fields that `repo` adds, and `schedule.statusOf` reads it as planned. It leaves its ground on the day that the draft says, also when that is sooner than usual because of the next crop.
+- A crop with a planting is no longer drafted, takes its ground as any other planting does, and is drafted again when that planting is gone.
+- A crop with repeat sowings that is added late still gets as many as there is time for, such as spinach on 10 July. Without such a day left it has no place, and says that it is too late.
 
 **Acceptance for single-bed suggestions and gaps**
 

@@ -741,7 +741,7 @@ brussels-sprouts           plants             Feed in early summer              
 brussels-sprouts           plants             Draw soil up round the stems           30 Jul to 17 Sep
 brussels-sprouts           plants             Stake tall plants                      30 Jul to 17 Sep
 brussels-sprouts           plants             Take off yellow leaves                 1 Oct to 6 Nov
-buckwheat                  direct-sow         Cut down and dig in                    17 Jul to 23 Oct
+buckwheat                  direct-sow         Cut down and cover                     17 Jul to 23 Oct
 calabrese                  indoor-sow         Feed as the head forms                 7 May to 6 Aug
 calabrese                  direct-sow         Feed as the head forms                 2 Jul to 15 Oct
 calabrese                  plants             Feed as the head forms                 19 May to 29 Aug
@@ -796,8 +796,8 @@ cosmos                     direct-sow         Take off dead flowers             
 courgette                  indoor-sow         Mulch round the plants                 5 Jun to 26 Jun
 courgette                  direct-sow         Mulch round the plants                 9 Jun to 26 Jun
 courgette                  plants             Mulch round the plants                 5 Jun to 3 Jul
-crimson-clover             direct-sow         Cut down and dig in                    15 May to 24 Nov
-crimson-clover             autumn-direct-sow  Cut down and dig in                    1 Apr'28 to 20 May'28
+crimson-clover             direct-sow         Cut down and cover                     15 May to 24 Nov
+crimson-clover             autumn-direct-sow  Cut down and cover                     1 Apr'28 to 20 May'28
 dahlia                     indoor-sow         Pinch out the main stem                10 Jun to 29 Jul
 dahlia                     indoor-sow         Stake and tie in                       26 May to 19 Jun
 dahlia                     indoor-sow         Lift or cover the tubers               22 Oct to 22 Oct
@@ -823,7 +823,7 @@ garlic                     sets               Snap off flower stalks            
 garlic                     sets               Stop watering                          1 Jul to 6 Aug
 globe-artichoke            indoor-sow         Take off the first buds                21 Jul to 25 Aug
 globe-artichoke            plants             Take off the first buds                9 Jun to 18 Aug
-grazing-rye                autumn-direct-sow  Cut down and dig in                    1 Mar'28 to 25 Apr'28
+grazing-rye                autumn-direct-sow  Cut down and cover                     1 Mar'28 to 25 Apr'28
 greenhouse-cucumber        indoor-sow         Train the main stem up                 8 Jun to 13 Jul
 greenhouse-cucumber        indoor-sow         Start a high-potash feed               26 Jun to 31 Jul
 greenhouse-cucumber        indoor-sow         Damp down the floor                    3 Jul to 7 Aug
@@ -847,7 +847,7 @@ mangetout                  indoor-sow         Put in sticks or netting          
 marrow                     indoor-sow         Lift the fruit off the soil            7 Jul to 21 Aug
 marrow                     direct-sow         Lift the fruit off the soil            24 Jul to 6 Sep
 marrow                     plants             Lift the fruit off the soil            7 Jul to 21 Aug
-mustard                    direct-sow         Cut down and dig in                    14 Jun to 10 Nov
+mustard                    direct-sow         Cut down and cover                     14 Jun to 10 Nov
 nasturtium                 direct-sow         Thin the seedlings                     14 Jun to 12 Jul
 new-zealand-spinach        indoor-sow         Pinch out the tips                     23 Jun to 24 Jul
 new-zealand-spinach        direct-sow         Pinch out the tips                     19 Jun to 17 Jul
@@ -871,7 +871,7 @@ pea                        direct-sow         Put in sticks or netting          
 pea                        indoor-sow         Put in sticks or netting               27 Mar to 28 May
 pea                        autumn-direct-sow  Put in sticks or netting               15 Mar'28 to 12 May'28
 perpetual-spinach          direct-sow         Thin the row                           24 Apr to 28 Aug
-phacelia                   direct-sow         Cut down and dig in                    2 Jun to 10 Dec
+phacelia                   direct-sow         Cut down and cover                     2 Jun to 10 Dec
 potato-first-early         tubers             Set tubers out to chit                 13 Feb to 3 Mar
 potato-first-early         tubers             Earth up                               29 Apr to 17 May
 potato-first-early         tubers             Earth up again                         19 May to 6 Jun
@@ -981,7 +981,7 @@ winter-cauliflower         direct-sow         Firm in before the gales          
 winter-cauliflower         direct-sow         Feed in late winter                    4 Feb'28 to 20 Mar'28
 winter-cauliflower         plants             Firm in before the gales               17 Sep to 29 Oct
 winter-cauliflower         plants             Feed in late winter                    4 Feb'28 to 20 Mar'28
-winter-field-bean          autumn-direct-sow  Cut down and dig in                    20 Feb'28 to 20 Apr'28
+winter-field-bean          autumn-direct-sow  Cut down and cover                     20 Feb'28 to 20 Apr'28
 winter-radish              direct-sow         Thin while small                       14 Jul to 1 Sep
 winter-squash              indoor-sow         Guide the stems                        30 Jun to 21 Jul
 winter-squash              indoor-sow         Pinch out the tips                     4 Aug to 25 Aug
@@ -992,7 +992,7 @@ winter-squash              direct-sow         Lift the fruit off the soil       
 winter-squash              plants             Guide the stems                        30 Jun to 21 Jul
 winter-squash              plants             Pinch out the tips                     4 Aug to 25 Aug
 winter-squash              plants             Lift the fruit off the soil            8 Aug to 24 Sep
-winter-tares               autumn-direct-sow  Cut down and dig in                    10 Mar'28 to 30 Apr'28
-winter-tares               direct-sow         Cut down and dig in                    22 May to 29 Oct
+winter-tares               autumn-direct-sow  Cut down and cover                     10 Mar'28 to 30 Apr'28
+winter-tares               direct-sow         Cut down and cover                     22 May to 29 Oct
 zinnia                     indoor-sow         Pinch out the tips                     12 Jun to 10 Jul
 zinnia                     direct-sow         Pinch out the tips                     12 Jun to 26 Jun

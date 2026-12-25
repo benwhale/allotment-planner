@@ -264,7 +264,7 @@ function titleOf(
         ? `Plant ${noun}`
         : `Plant out the ${noun}`;
     case 'clear': {
-      if (crop.category === 'green-manure') return `Dig in the ${noun}`;
+      if (crop.category === 'green-manure') return `Cut down the ${noun}`;
       const down = supportJobs(heldBy(planting, ctx))?.takeDown;
       return `Clear the ${noun}${down ? ` and ${down}` : ''}`;
     }
@@ -303,6 +303,10 @@ function stageReasons(
       });
   } else if (stage !== 'clear' && due) {
     reasons.push({ kind: 'season', note: `Best done ${formatRange(due)} here` });
+  } else if (ctx.crop.category === 'green-manure') {
+    // RHS, jobs for September: what to do with one where the soil is not dug.
+    const text = 'Leave it on the bed under cardboard for six to eight weeks before you plant';
+    reasons.push({ kind: 'text', text });
   }
   const hardening = stage === 'plantOut' ? e.get('hardenOff') : undefined;
   if (hardening && hardening.state !== 'done' && hardening.due.from <= ctx.today) {

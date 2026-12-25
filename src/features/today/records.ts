@@ -10,6 +10,8 @@ const logs = [
   'taskStates',
   'customCrops',
   'customVarieties',
+  'seedPackets',
+  'growItems',
 ] as const satisfies RecordTable[];
 
 const recordsUsed = [...layoutTables, ...logs] as const;
@@ -25,12 +27,15 @@ const readRecords = () =>
       areas: layout?.areas ?? [],
       beds: layout?.beds ?? [],
       trees: layout?.trees ?? [],
+      structures: layout?.structures ?? [],
       plantings: await live('plantings'),
       harvests: await live('harvests'),
       amendments: await live('amendments'),
       rainReadings: await live('rainReadings'),
       customTasks: await live('customTasks'),
       taskStates: await live('taskStates'),
+      seedPackets: await live('seedPackets'),
+      growItems: await live('growItems'),
       library: buildCatalogue(await live('customCrops'), await live('customVarieties')),
     };
   });

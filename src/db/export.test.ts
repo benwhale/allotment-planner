@@ -196,6 +196,17 @@ describe('backup', () => {
     expect(problem(backup, migrations.slice(0, 6))).toBe('newer-version');
   });
 
+  it('keeps where the draft has a crop, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    const place = { seasonYear: 2027, bedId: 'bed-4', from: 0, to: 6, kept: true };
+    const leeks = { plotId: plot.id, seasonYear: 2027, cropId: 'leek', mustHave: true, place };
+    const { result: item } = await repo.add('growItems', leeks);
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    expect(readBackup(backup).rows.growItems).toEqual([item]);
+    expect(problem(backup, migrations.slice(0, 7))).toBe('newer-version');
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);

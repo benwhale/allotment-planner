@@ -203,7 +203,8 @@ export function leadSentence(
   if (needs.length === 0 && chances.length === 0) {
     const nextUp =
       next && ` Next: ${midSentence(next.task.title)} ${fromWords(next.task, next.from, today)}.`;
-    return `Nothing to do today.${nextUp ?? ''}`;
+    // Not that there is nothing to do: there is always something for the month.
+    return `Nothing is due today.${nextUp ?? ''}`;
   }
   const first = needs.length > 0 ? joined(needs) : 'Nothing is pressing';
   return [first, joined(chances)]

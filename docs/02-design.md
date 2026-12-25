@@ -14,7 +14,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 
 | Tab | Job | Key content |
 |---|---|---|
-| **Today** | Operate | The day in a sentence, frost banner, weather, "Needs water", jobs (overdue, today, this week), ready to harvest, suggestions |
+| **Today** | Operate | The day in a sentence, frost banner, weather, "Needs water", jobs (overdue, today, this week), ready to harvest, upkeep for the month, suggestions |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
 | **Plan** | Plan the year | Draft my plan, grow list, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
@@ -108,6 +108,7 @@ Today opens with what the day comes to, in a sentence or two: "5 beds need water
 - **Needs water.** The thirsty beds, driest first, each with the cans (or minutes) that it wants. A tick logs a good soak for one of them, and **Water all** for all that are left. The toast says how much that was and offers "Undo" and "Change amount" (light, good soak, number of cans). On a plot with a water butt that also says where the water came from. The next watering is taken to come from the same place, as long as the butt holds enough for all of it. Once that is closed, the toast comes again with the amount as it is then, so that all of it can still be undone. Beds that the same rain matters to stand together under one sentence: "Rain is on its way, but young plants can’t wait for it." The beds that can wait come last: "Hold off: about 9 mm of rain is expected on Thu 14 May (80% likely)." Seedlings, new transplants and covered beds never hold off. The same action is on the bed sheet and on long-press.
 - **Jobs.** Overdue, for today, and coming up this week: about seven at first, with the others behind "Show more". The user's own jobs for later are there as well, because nothing else lists them. Each job says where, by when, and why in one sentence. A tick means "done today". A tap on the row opens the job: it was on another day, only some of the beds, show it again (tomorrow, on Saturday, in a week or in two), or not needed. A job that is still to come offers only the days after it starts. Pulling the row to the right is a shortcut for done, and to the left for the first of those days, which is mostly tomorrow. The same job in several beds, or for several trees, is one row. A few jobs have a question before they are done, such as what a bed was covered with. What cannot be ticked off yet has an hourglass in place of its box: a sowing that waits for warmer soil, a planting that waits for the last frost, and a crop that is not ready. Whoever did it all the same says so with a tap on the row. "Add a job" is for the user's own, once or every week, month or year.
 - **Ready to harvest.** The crops with their pictures, and first those that spoil soonest. A tap asks how much, with last time's amount chosen already, so a harvest is two taps. "That was the last of it" ends the crop, or for one that stays, its season. "Not ready yet" asks again in four days.
+- **This month (R33).** The upkeep that no crop, tree or bed asks for, such as checking the stores or cleaning the tools. It comes after everything that has a day, because none of it is ever late, and the opening sentence does not count it. A job is there only if the plot has what it is about, and the title says what that is: "Clean the polytunnel and cold frames". There are four a month at most, first those whose season ends soonest, with the others behind "Show more". Each one that is done leaves one less, and after four it says that the rest can wait. A row works like that of a job: a tick, a tap for more, and a pull to either side. The sheet says why, how in two to four steps, until when, and where the advice comes from. It can be shown again next month, when its season comes round, or never. "Jobs for the month" in Settings turns all of them off, and lists those that were put off or hidden, each with "Show again".
 
 What is ticked stays where it is for two seconds, so that nothing moves under a thumb that is about to tick the next one. A second tap takes a slip back. Everything that is saved can be undone from its toast. While something is being saved, the buttons that save it are off, so a quick second press does not write it down twice.
 
@@ -277,54 +278,52 @@ Later sowings in a succession are nudged the same way so that pickings stay even
 
 ### 4.10 Draft my plan: a starter plan for the whole plot
 
-The owner asked for "some form of automatic planting suggestion if I give you a list of what I'm interested in growing": "easily tweakable, but a starter for ten based on previous crops and manure and stuff as well" (R29). The result is a proposal and never a decision: nothing becomes a planting until the owner accepts it.
+The owner asked for "some form of automatic planting suggestion if I give you a list of what I'm interested in growing": "easily tweakable, but a starter for ten based on previous crops and manure and stuff as well" (R29). Later they added "some optimisation logic for where to put it", and "some way to draft a plan without the commitment". So the result is a proposal and never a decision. It says where on the plot each crop on the grow list could go, and when, and nothing becomes a planting until the owner uses it.
 
-**Where it starts.** "Draft my plan" is a button at the top of the Plan tab's Timeline whenever the coming season has free beds, an entry in the Plan tab's Add menu at any time, and the last step of first run (4.5). From October it offers next year as well as this one.
+**Where it starts.** "Draft my plan" is the first button of the Grow list view (4.2), for the season that the list shows. It takes the crops as they are on the list, with the amount, the time, the way of growing and the variety that were asked for. Coming back to it later shows the same draft, with everything that was moved or locked in it.
 
-**Step 1: what do you want to grow?** One screen, and no typing is needed.
+**Step 1: what do you want to grow?** One screen to fill the list quickly, and no typing is needed.
 
 - Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew last year" and "Popular on allotments". Search finds anything else in the catalogue.
-- Each chosen crop takes a rough amount in one tap: A little, Some or A lot. The row then says what that means for this crop on this plot: "Some: about half a bed, 10 plants". Crops with a natural unit use it (courgettes: 1, 2 or 4 plants).
-- Two optional switches per crop: "Keep it coming" (succession sowings, offered only for crops that suit them) and a star for "must have", which is placed first when space is short.
-- A running line compares what is asked for with what there is: "About 31 m² wanted, 32 m² free across 9 beds". When the list is too long it reads "About 6 m² more than you have". Asking for too much is allowed, because the draft says what did not fit and why.
-- The list is kept for the season, so the owner can come back to it, and next year's list starts from this year's.
+- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "Some: about half a bed, 10 plants". Crops with a natural unit use it (courgettes: 1, 2 or 4 plants).
+- Two optional switches per crop: "Keep it coming" (repeat sowings, offered only for crops that suit them) and "Must have", which finds a place first when space is short.
+- A running line compares what is asked for with what there is: "Your list takes about 7 of your 8 beds". Asking for too much is allowed, because the draft says what did not fit and why.
 
-**Step 2: the draft.** "Draft" answers at once, because it is worked out on the phone.
+**Step 2: the draft.** It is there at once, because it is worked out on the phone.
 
-- The map shows the proposal as it would stand at midsummer. Proposed crops are drawn in their beds as dashed drills with a dashed plate (5.2), and what is already there (overwintering crops, perennials) is drawn as normal. Spring, Summer and Autumn change the date that the map shows, so that follow-on crops can be seen. (The season scrubber of 3.3 comes later, and is not needed for this.)
-- Under the map come a summary line ("18 of 20 crops placed. 2 did not fit.") and one card per bed in map order. A card says what goes there and when ("Bed 4: early potatoes, Mar to Jul, then leeks, Jul to Feb") and shows its two strongest reasons as chips ("Manured in November", "No potatoes here for 3 years"). Cautions are worded and marked as cautions: "Thirsty crop near the apple tree: expect to water more".
-- Tapping a card, or a bed on the map, opens the placement sheet: every reason as a sentence, then the actions in the table below.
-- "Did not fit" lists the crops left over, each with the reason and one-tap ways out: "Halve the potatoes", "Follow the broad beans in July", "Grow in pots at home", "Leave it out".
-- Where the app knows too little, the draft says so and offers the fix: "No record of what grew in Beds 2, 3 and 5 before 2026, so rotation is not checked there. Add last year's crops (about a minute)."
+- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. A tap on a bed goes to what is said about it below.
+- Under the picture come a line that sums it up ("18 of your 20 crops have a place") and a section for each bed. It has a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, and every caution as a stamp. What is in the bed already has a row too.
+- A tap on a row opens the sheet of that crop: when it is sown, planted out and picked, everything that speaks for the place and against it, a sentence each, and the actions in the table below.
+- "No place yet" lists the crops that are left, each with the reason and what would help: a smaller amount and the bed that has room for it, a place before the others, or leaving it out this year. One that came onto the list after the draft says that there is room, and one tap puts it there with all the others left as they are.
+- Crops that stay for years are listed with "Choose a bed" (4.2). The draft does not decide where rhubarb goes for the next ten years.
+- Where the app knows too little, the draft says so and offers the fix. A bed for which nobody has noted what grew there says that the rotation cannot be checked, with the way to add last year's crops.
 
-**Tweaking.** Every change redraws the draft at once and can be undone. Anything the owner moves or resizes stays where they put it.
+**Tweaking.** Each change is on the screen at once, and can be undone.
 
 | Action | What it does |
 |---|---|
-| Move | Lists the other beds ranked for this crop, each with its consequence ("Bed 7: fine, but brassicas were here 2 years ago", "Bed 2: swaps with the onions"). Tapping one moves the crop. Dragging the crop to another bed on the map does the same. |
-| More or less | Steps the amount. Neighbours in the bed make room, or the crop moves to the next best bed that fits. |
-| Earlier or later | Shifts the dates within the crop's window and shows the knock-on for whatever follows in that bed. |
-| Remove | Takes the crop out of the draft. It stays on the list, marked "left out". |
-| Lock | Keeps a placement that the app chose exactly as it is. |
-| Redraft | Works everything else out again around what is locked or moved. |
-| Try another | Shows a different arrangement that scores nearly as well, keeping what is locked or moved. "Back to the first" returns. |
+| Move | Lists the other beds, the best first, under how well they suit the crop, as "Choose a bed" does. Each says why, and what would have to make way: "The onions go to Bed 2". A tap moves the crop, which then stays where its owner put it. |
+| More or less | A little, some or a lot. The crop gets a place of the new size, in its bed if there is room, and the others stay. |
+| Earlier or later | Sets the time on the grow list. The crop keeps its place, and what follows it in the bed waits for it. |
+| Lock | Keeps a crop in the place that the draft chose. |
+| Leave out | Takes the crop out of the draft. It stays on the list. |
+| Try another | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
+| Draft again | Works out everything that is not locked from the start, such as after new crops or new records. |
 
-**Accepting.** "Use this plan" turns the draft into planned plantings with their dates and jobs, in one step that a single Undo reverses. "Use for some beds" accepts only the beds that are ticked. Accepted plantings are ordinary plantings: they can be edited, moved and deleted like any other. The list stays, so the draft can be reopened later to fill what is left. What was accepted is marked "In your plan" on it and is not proposed again, unless its planting is deleted.
+**Using it.** "Use this plan" turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
 
-**What it weighs.** Reasons are shown in this order:
+**What it weighs.** First, that every crop finds a place, and the must-haves before the others. Then what would harm a crop, and last what does it good:
 
-1. The season: whether the crop can be sown or planted on this plot in a window when the ground is free, from the frost dates.
-2. What grew there before: the family, the years since, and soil-borne problems that were logged.
-3. The bed's condition, from the ledger: hungry crops on manured or composted ground, roots away from fresh manure, brassicas after lime.
-4. Water: thirsty crops away from tree and hedge roots, and nearer the tap or butt where there is a choice.
-5. Sun and shelter: shade from the trees and the hedge, tall crops where they will not shade their neighbours, low crops in exposed beds.
-6. Keeping a family together, so that next year's rotation stays simple and one net or mesh covers the lot.
-7. Crops that follow each other well in the same bed.
-8. Seed that is already in the box.
+1. The season: whether there is time for it once its bed is free, from the frost dates and the cover of the bed.
+2. What grew there before: its family, the years since, and diseases in the soil that were logged. A place that the rotation rules out is never proposed.
+3. The soil, from the ledger: hungry crops where manure or compost went, roots away from fresh manure, brassicas after lime and potatoes not.
+4. Sun and wind: crops for full sun out of the shade, and tall ones where they keep the light off no other bed and are out of the wind.
+5. Water: thirsty crops away from the roots of trees and hedges, and near a butt or a tap where there is a choice.
+6. Company in the bed: one family together, so that one net covers it and next year is simple, but no tomatoes beside potatoes, because of blight. After it, a crop that likes to follow it.
 
-Every placement carries its reasons. A caution is always shown, never hidden behind a good score.
+Reasons are shown with the strongest first. A caution is always shown, and never hidden behind a good score.
 
-**Limits, said plainly in the app.** It is a starter. It places crops in whole, half, third or quarter beds, it does not interplant, and it leaves perennials and anything already planted where they are.
+**Limits, said plainly in the app.** It is a starter. It gives each crop one part of one bed. It does not grow one crop among another, which the planting form does (4.2). It leaves everything alone that is planted or planned already, and every bed that is kept for something else, such as one for fruit trees. And it only knows the beds of the plot, so it cannot offer to grow a crop in pots at home.
 
 ## 5. Visual design: "Living Plot"
 
@@ -502,7 +501,7 @@ The four seed states: Good and Use this year are outlined stamps, and Test first
 
 ### 5.4 Words
 
-Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log harvest"). States as words people use: Wet, Fine, Water soon, Water today, and Dry for a bed that can wait for rain. Dates as "Thu 14 May" and ranges as "late Jul to Oct". Say "about" for estimates. Empty states do a job: "Nothing to do today. Next: sow broad beans in 9 days."
+Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log harvest"). States as words people use: Wet, Fine, Water soon, Water today, and Dry for a bed that can wait for rain. Dates as "Thu 14 May" and ranges as "late Jul to Oct". Say "about" for estimates. Empty states do a job: "Nothing is due today. Next: sow broad beans from Tue 9 Mar."
 
 Write whole short sentences. No middle dots joining facts, no arrows on buttons or links, no emoji, no capitals for emphasis. A number always has its unit and its noun: "4 cans", "3 mm of rain".
 

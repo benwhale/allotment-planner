@@ -706,6 +706,23 @@ export const GrowItemSchema = stored({
   start: z.strictObject({ from: ISODateSchema, to: ISODateSchema }).optional(),
   methodId: CropMethodSchema.shape.id.optional(), // absent = the way that suits the time
   succession: z.boolean().optional(), // sow it again and again, to keep it coming
+  mustHave: z.boolean().optional(), // finds a place first when there is too little ground
+  leftOut: z.int().optional(), // the season whose draft gives it no place, though it stays on the list
+  /**
+   * Where the draft of a season has it, and of that one only: a part of a bed (docs/03 §4.6). It is
+   * counted in twelfths of the bed's longer side, from its left end, or from the top of a bed that is
+   * taller than it is wide. So it follows a bed that is moved or resized.
+   */
+  place: z
+    .strictObject({
+      seasonYear: z.int(),
+      bedId: Id,
+      from: z.int().min(0).max(11),
+      to: z.int().min(1).max(12),
+      kept: z.boolean().optional(), // the owner put it here, or likes it here
+    })
+    .refine(({ from, to }) => from < to, { error: 'The end comes before the start' })
+    .optional(),
 }).refine((item) => !item.start || item.start.from <= item.start.to, {
   error: 'The last day comes before the first',
   path: ['start'],
@@ -1082,6 +1099,21 @@ export type Reason =
   /** What the plan still sows or plants. `count` only when it can be worked out. */
   | { kind: 'seed-need'; unit: SeedUnit; sowings: number; count?: number; inBox: boolean }
   | { kind: 'seed-test'; date: ISODate } // the user found it still fine
+  // Why the draft of a season puts a crop in a bed (docs/03 §5.8). `rotation` and `amendment` too.
+  /** Its family is not on record in the bed, which goes back to `since`. */
+  | { kind: 'rotation-clear'; group: string; since: number }
+  | { kind: 'no-history' } // nobody knows what grew in the bed
+  | { kind: 'follows'; cropId: string } // that one does the ground good for it
+  | { kind: 'family-together'; group: string } // others of its group, which has a gap to keep
+  | { kind: 'spreads'; problemId: string; cropId: string } // between it and what stands beside it
+  /** Direct sun on a clear day in June, against what the crop needs. */
+  | { kind: 'sun'; hours: number; need: Crop['sun'] }
+  | { kind: 'near-water'; structureId: string }
+  /** What its height means there. 'clear': no other bed is in its shade. */
+  | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
+  /** Something else has the ground. `until` null = for years. */
+  | { kind: 'taken'; cropId: string; until: ISODate | null }
+  | { kind: 'no-room'; from: ISODate; until: ISODate } // in any bed, for as long as it needs it
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {

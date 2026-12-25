@@ -1,7 +1,7 @@
 /**
  * Green manures: phacelia, mustard, clover, field beans, grazing rye. Sown broadcast, so this is a
  * patch, not a plant: a scatter of seedlings that thickens to a carpet and then flowers in the
- * crop's colour, which is when it is dug in.
+ * crop's colour, which is when it is cut down.
  *
  * The patch is round with an uneven edge and its marks follow a sunflower's spiral, which has no
  * rows or columns. So patches that overlap, or differ a little in size, never line up into stripes

@@ -21,7 +21,7 @@ describe('the words for a crop on the list', () => {
     expect(words('sweetcorn', inApril)).toMatch(
       /^Sow indoors in April, and pick from about (early|mid|late) (Jul|Aug|Sep)\.$/,
     );
-    expect(words('phacelia', inApril)).toMatch(/^Sow outdoors in April, and dig in from about /);
+    expect(words('phacelia', inApril)).toMatch(/^Sow outdoors in April, and cut down from about /);
     expect(words('rhubarb')).toMatch(/\. The first crop is in about .* 2\d{3}\.$/);
   });
 

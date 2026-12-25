@@ -2,8 +2,11 @@
  * Turns structured reasons into sentences. The one place that words them, so that the bed sheet,
  * Today, the Plan tab and suggestions all explain the same fact in the same way.
  */
-import { daysBetween } from '../dates';
+import { daysBetween, yearOf } from '../dates';
+import { LEAST_SUN, sunLevel } from '../influences/sun-hours';
+import { aboutHours } from '../influences/sun-words';
 import { cropsOf } from '../rotation/groups';
+import { withYear } from '../schedule/start';
 import type { Amendment, Cover, ISODate, MilestoneKey, Reason, SeedUnit } from '../types';
 import { formatAbout, formatDay, formatMonth, formatRelative, plural } from './format';
 
@@ -16,6 +19,7 @@ export interface ReasonNames {
   planting?: (plantingId: string) => string | undefined;
   tree?: (treeId: string) => string | undefined;
   area?: (areaId: string) => string | undefined;
+  structure?: (structureId: string) => string | undefined;
   problem?: (problemId: string) => string | undefined;
   /** What a packet holds: 'Leek seed', 'Onion sets', 'Seed potatoes'. */
   stock?: (cropId: string, unit: SeedUnit) => string | undefined;
@@ -23,7 +27,10 @@ export interface ReasonNames {
   milestone?: (key: MilestoneKey) => string | undefined;
   /** The year being planned. Lets a rotation reason say whether the gap is long enough. */
   year?: number;
-  /** Lets a watering, a soil check or rain to come be 'yesterday', 'today' or 'tomorrow'. */
+  /**
+   * Lets a watering, a soil check or rain to come be 'yesterday', 'today' or 'tomorrow', and a month
+   * that is not far off go without its year.
+   */
   today?: ISODate;
 }
 
@@ -46,7 +53,7 @@ const amendments: Record<Amendment['kind'], string> = {
   mulch: 'Mulched',
   'mulch-removed': 'Mulch removed',
   'green-manure-sown': 'Green manure sown',
-  'green-manure-dug-in': 'Green manure dug in',
+  'green-manure-dug-in': 'Green manure cut down',
   dug: 'Dug',
   forked: 'Forked over',
   weeded: 'Weeded',
@@ -90,6 +97,12 @@ const stocks: Record<SeedUnit, string> = {
   plants: 'Plants',
 };
 
+const tall: Record<ReasonOf<'tall-crop'>['effect'], string> = {
+  clear: 'Tall, and it shades no other bed here',
+  shades: 'Tall, and it takes some sun from the bed behind it',
+  windy: 'Tall, and this bed stands in the wind',
+};
+
 const isSeed = (unit: SeedUnit) => unit === 'seeds' || unit === 'g';
 
 /** '40 seeds', '1 set', '5 g' */
@@ -108,6 +121,10 @@ const on = (date: ISODate, today?: ISODate) => {
   const isNear = today !== undefined && Math.abs(daysBetween(today, date)) <= 1;
   return isNear ? formatRelative(date, today) : `on ${formatDay(date)}`;
 };
+
+/** 'mid Mar', or 'mid Mar 2028' where the month alone could be taken for another one. */
+const about = (date: ISODate, today?: ISODate) =>
+  today ? withYear(formatAbout(date), date, today) : `${formatAbout(date)} ${yearOf(date)}`;
 
 /** One reason as a sentence, starting with a capital and without a full stop. */
 export function describeReason(reason: Reason, names: ReasonNames = {}): string {
@@ -229,9 +246,53 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return `${plural(reason.sowings, isSeed(reason.unit) ? 'sowing' : 'planting')} planned from it`;
     case 'seed-test':
       return `You found it still fine ${on(reason.date, names.today)}`;
+    case 'rotation-clear':
+      return describeClear(reason, names.year);
+    case 'no-history':
+      return 'Nobody noted what grew here before';
+    case 'follows':
+      return `Does well after ${names.crops?.(reason.cropId) ?? 'what was here before'}`;
+    case 'family-together':
+      return `Together with ${cropsOf(reason.group)}`;
+    case 'spreads': {
+      const problem = names.problem?.(reason.problemId) ?? 'Disease';
+      return `${capital(problem)} can spread between it and ${names.crops?.(reason.cropId) ?? 'what stands beside it'}`;
+    }
+    case 'sun':
+      return describeSun(reason);
+    case 'near-water':
+      return `Thirsty, and close to ${names.structure?.(reason.structureId) ?? 'water'}`;
+    case 'tall-crop':
+      return tall[reason.effect];
+    case 'taken': {
+      const until = reason.until ? ` until about ${about(reason.until, names.today)}` : '';
+      const crops = names.crops?.(reason.cropId);
+      return `Taken by ${crops ? `the ${crops}` : 'something else'}${until}`;
+    }
+    case 'no-room':
+      return `No bed has room for it from about ${about(reason.from, names.today)} to ${about(reason.until, names.today)}`;
     case 'text':
       return reason.text;
   }
+}
+
+/** That its family is not on record in a bed, and how far back that goes. */
+function describeClear({ group, since }: ReasonOf<'rotation-clear'>, year?: number): string {
+  const isLastYear = since + 1 === year;
+  const where = isLastYear ? `here in ${since}` : `on record here, back to ${since}`;
+  const crops = cropsOf(group);
+  // Some crops have no family in the rotation, and only their own kind counts.
+  if (crops === cropsOf('flexible')) return `Not ${isLastYear ? 'grown ' : ''}${where}`;
+  if (crops.startsWith('the ')) return `Nothing from ${crops} ${where}`;
+  return `No ${crops.replace(' and ', ' or ')} ${where}`;
+}
+
+function describeSun({ hours, need }: ReasonOf<'sun'>): string {
+  const level = sunLevel(hours);
+  if (need === 'full' && level === 'full') return `Full sun, ${aboutHours(hours)} a day in June`;
+  const isEnough = need === 'part' && level !== 'shade';
+  const verdict = isEnough ? 'which is enough for it' : `and it likes ${LEAST_SUN[need]} or more`;
+  return `${capital(aboutHours(hours))} of sun a day in June, ${verdict}`;
 }
 
 /** 'They' are the plants of the crop that goes among the others. */
