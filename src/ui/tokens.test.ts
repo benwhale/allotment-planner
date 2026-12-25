@@ -113,12 +113,21 @@ describe('design tokens', () => {
     expect(failures).toEqual([]);
   });
 
-  it.each(['light', 'dark', 'sun'])('%s steps the Sun layer from light to dark', (name) => {
-    const [full = 0, part = 0, shade = 0] = ['full', 'part', 'shade'].map((step) =>
-      luminance(theme(name)[`sun-${step}`] ?? ''),
+  /** From the lightest to the darkest, so that they can be told apart in grey. */
+  const ramps = [
+    ['sun-full', 'sun-part', 'sun-shade'],
+    ['soil-lime', 'soil-mould', 'soil-compost', 'soil-manure'],
+    ['pick-later', 'pick-soon', 'pick-now'],
+  ];
+  it.each(['light', 'dark', 'sun'])('%s steps the colours of a layer in lightness', (name) => {
+    const t = theme(name);
+    const steps = ramps.flatMap((ramp) =>
+      ramp.slice(1).map((darker, i) => {
+        const [light, dark] = [t[ramp[i] ?? ''] ?? '', t[darker] ?? ''].map(luminance);
+        return { darker, step: ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05) };
+      }),
     );
-    const steps = [(full + 0.05) / (part + 0.05), (part + 0.05) / (shade + 0.05)];
-    expect(Math.min(...steps)).toBeGreaterThan(1.7);
+    expect(steps.filter(({ step }) => !(step > 1.7))).toEqual([]);
   });
 
   it.each(['light', 'dark', 'sun'])('%s outlines and rules can be seen', (name) => {

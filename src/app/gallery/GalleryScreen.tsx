@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { CropTile, Glyph } from '../../art';
 import { builtInCrops } from '../../data/crops';
+import { formatRange } from '../../domain/reasons/format';
 import type { Harvest } from '../../domain/types';
 import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
@@ -38,7 +39,9 @@ import {
   WaterIcon,
 } from '../../ui/icons';
 import { LevelChart } from '../../ui/LevelChart';
+import { MapKey, MapKeyItem } from '../../ui/MapKey';
 import { MonthField } from '../../ui/MonthField';
+import { type FrostBand, MonthStrip } from '../../ui/MonthStrip';
 import { Notice } from '../../ui/Notice';
 import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
@@ -172,6 +175,13 @@ const lastFrosts = [
   '2026-05-16',
 ];
 
+const TODAY = '2026-05-14';
+const frosts: FrostBand[] = [
+  { window: { from: '2026-10-28', to: '2027-04-21' }, risk: 'usual' },
+  { window: { from: '2026-10-08', to: '2026-10-27' }, risk: 'may' },
+  { window: { from: '2026-04-22', to: '2026-05-14' }, risk: 'may' },
+];
+
 const year: YearBar[] = [
   {
     label: 'Sow indoors',
@@ -251,6 +261,7 @@ function Specimens() {
   const [litres, setLitres] = useState(10);
   const [rows, setRows] = useState(1);
   const [on, setOn] = useState(true);
+  const [day, setDay] = useState(TODAY);
   const [text, setText] = useState('');
   const [bed, setBed] = useState('a');
   const [month, setMonth] = useState<number | null>(4);
@@ -446,7 +457,29 @@ function Specimens() {
         </Notice>
       </Specimen>
       <Specimen name="Year chart">
-        <YearChart bars={year} today="2026-05-14" />
+        <YearChart bars={year} today={TODAY} />
+      </Specimen>
+      <Specimen name="Month strip">
+        <MonthStrip
+          label="Date shown on the plot"
+          date={day}
+          today={TODAY}
+          flag={`${day < TODAY ? 'Logged' : day > TODAY ? 'Plan' : 'Today'}, ${formatRange({ from: day, to: day })}`}
+          spoken={day}
+          frost={frosts}
+          onChange={setDay}
+        />
+      </Specimen>
+      <Specimen name="Key of a layer on the map">
+        <MapKey>
+          <MapKeyItem fill="var(--rot-legume)" letter="L">
+            Peas and beans
+          </MapKeyItem>
+          <MapKeyItem fill="var(--rot-cucurbit)" letter="C">
+            Squash family
+          </MapKeyItem>
+          <MapKeyItem>Nothing yet</MapKeyItem>
+        </MapKey>
       </Specimen>
       <Specimen name="Water amount">
         <WaterAmount
@@ -469,7 +502,7 @@ function Specimens() {
       <Specimen name="Seed stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(['good', 'use-this-year', 'test-first', 'replace'] as const).map((state) => (
-            <SeedStamp key={state} judged={{ state, nextUse: '2026-06-01' }} today="2026-05-14" />
+            <SeedStamp key={state} judged={{ state, nextUse: '2026-06-01' }} today={TODAY} />
           ))}
         </div>
       </Specimen>
@@ -518,7 +551,7 @@ function Specimens() {
           aside={
             <SeedStamp
               judged={{ state: 'test-first', nextUse: '2026-06-01' }}
-              today="2026-05-14"
+              today={TODAY}
               inColumn
             />
           }
