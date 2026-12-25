@@ -3,7 +3,7 @@ import { strips } from '@/domain/grow-list/slot';
 import { fitOf, hostFirst, isPlaced, matesOf } from '@/domain/sharing';
 import { clashes, type Fit } from '@/domain/spacing';
 import type { Bed, Planting, Rect } from '@/domain/types';
-import { type Grown, phaseOf, placeIn } from './grown';
+import { type Grown, placeIn } from './grown';
 import { grownAs } from './mix';
 import type { Neighbour } from './propose';
 
@@ -23,7 +23,18 @@ export interface Reshaped {
 
 /** The planting with all that shares its ground, which goes where it goes: the main crop first. */
 export const togetherWith = (grown: Grown, all: readonly Grown[]): Grown[] =>
-  hostFirst([grown, ...matesOf(grown, all).filter((g) => isPlaced(g) && phaseOf(g) !== 'past')]);
+  hostFirst([
+    grown,
+    ...matesOf(grown, all).filter(({ status }) => status !== 'cleared' && status !== 'failed'),
+  ]);
+
+/** Whether there are plants for two halves. */
+export function canSplit(mix: readonly Grown[], bed: Ground): boolean {
+  const [main] = mix;
+  if (!main) return false;
+  const { pattern, count } = fitOf(main, bed, mix);
+  return pattern === 'scatter' || count > 1;
+}
 
 /**
  * How a mix stands in a space, or in each half of it. Ground that was full is full again. Anywhere
@@ -48,11 +59,15 @@ export function reshape(
       return grownAs({ ...grown, planting: moved });
     });
     // The main crop first, because the others stand round the plants that it still has.
-    return mix.map((before, i): Reshaped => {
+    const stand = mix.map((before, i): Reshaped => {
       const asIt = there[i] as Grown;
       const room = fitOf(asIt, bed, there);
       const { rowDirectionDeg } = asIt.planting;
       const at = { before, region, rowDirectionDeg };
+      if (!isPlaced(before)) {
+        // Its time was missed, so it stands nowhere. It keeps its number until it is planned again.
+        return { ...at, plantCount: before.planting.plantCount, fit: fitOf(asIt, bed, [asIt]) };
+      }
       const most = wanted.get(before)?.[n];
       if (most === undefined) return { ...at, plantCount: countOf(room), fit: room };
       const plantCount = Math.min(most, room.capacity);
@@ -60,6 +75,8 @@ export function reshape(
       there = there.map((g, k) => (k === i ? counted : g));
       return { ...at, plantCount, fit: fitOf(counted, bed, there) };
     });
+    // One squash among the sweetcorn cannot be in both halves.
+    return n === 0 ? stand : stand.filter(({ plantCount }) => plantCount !== 0);
   });
 }
 

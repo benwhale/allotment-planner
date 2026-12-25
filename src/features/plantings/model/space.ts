@@ -2,14 +2,7 @@
  * The space that somebody marks out for a crop: a rectangle in its bed, which is pulled by a corner,
  * moved, or given a size in figures. All of it is bed-local, in whole centimetres.
  */
-import {
-  area,
-  bounds,
-  intersectionArea,
-  largestFreeRect,
-  localBedShape,
-  type Vec,
-} from '@/domain/geometry';
+import { bounds, contains, largestFreeRect, localBedShape, type Vec } from '@/domain/geometry';
 import type { Bed, Rect, Shape } from '@/domain/types';
 import type { Proposal, Sowing } from './propose';
 
@@ -28,12 +21,39 @@ export const cornerOf = ({ x, y, w, h }: Rect, corner: Corner): Vec => ({
   y: corner.startsWith('n') ? y : y + h,
 });
 
-/** Beds that are not rectangles are sampled, which can miss a sliver. */
-const INSIDE = 0.98;
+/** A curve or a slant is not drawn to the centimetre, so this much over the edge is still in. */
+const SPARE_CM = 1;
+/** An inner corner of a bed that is less deep than this could slip between two places. */
+const EVERY_CM = 2;
 
-function isIn(space: Rect, whole: Shape): boolean {
+/** Whether all of its outline is in the bed, and so all of it, as no bed has a hole. */
+function isIn({ x, y, w, h }: Rect, whole: Shape): boolean {
   if (whole.type === 'rect') return true; // it is held to the sides already
-  return intersectionArea(space, whole) >= area(space) * INSIDE;
+  const along = (from: number, length: number) => {
+    const [first, last] = [from + SPARE_CM, from + length - SPARE_CM];
+    const steps = Math.ceil((last - first) / EVERY_CM);
+    return Array.from({ length: steps + 1 }, (_, i) => first + ((last - first) * i) / steps);
+  };
+  const [xs, ys] = [along(x, w), along(y, h)];
+  const [left, right, top, bottom] = [
+    x + SPARE_CM,
+    x + w - SPARE_CM,
+    y + SPARE_CM,
+    y + h - SPARE_CM,
+  ];
+  return (
+    xs.every((at) => contains(whole, { x: at, y: top }) && contains(whole, { x: at, y: bottom })) &&
+    ys.every((at) => contains(whole, { x: left, y: at }) && contains(whole, { x: right, y: at }))
+  );
+}
+
+/** Made smaller all round until it is in the bed. */
+function fitted(space: Rect, whole: Shape): Rect {
+  let { x, y, w, h } = space;
+  while (Math.min(w, h) > LEAST_CM + 2 && !isIn({ type: 'rect', x, y, w, h }, whole)) {
+    [x, y, w, h] = [x + 1, y + 1, w - 2, h - 2];
+  }
+  return { type: 'rect', x, y, w, h };
 }
 
 const clamp = (value: number, from: number, to: number) => Math.min(Math.max(value, from), to);
@@ -50,12 +70,11 @@ export function spaceOf(
     const [x, y] = [Math.min(...regions.map((r) => r.x)), Math.min(...regions.map((r) => r.y))];
     const w = Math.max(...regions.map((r) => r.x + r.w)) - x;
     const h = Math.max(...regions.map((r) => r.y + r.h)) - y;
-    const all = inWhole({ type: 'rect', x, y, w, h });
-    if (isIn(all, whole)) return all;
+    return fitted(inWhole({ type: 'rect', x, y, w, h }), whole);
   }
   const largest = whole.type === 'rect' ? { ...bounds(whole) } : largestFreeRect(whole, []);
   const { x, y, w, h } = room ?? largest ?? bounds(whole);
-  return inWhole({ type: 'rect', x, y, w, h });
+  return fitted(inWhole({ type: 'rect', x, y, w, h }), whole);
 }
 
 const inWhole = ({ type, x, y, w, h }: Rect): Rect => {
@@ -63,8 +82,11 @@ const inWhole = ({ type, x, y, w, h }: Rect): Rect => {
   return { type, x: left, y: top, w: Math.floor(x + w) - left, h: Math.floor(y + h) - top };
 };
 
-/** With a corner pulled to a place, as far as the bed goes. The opposite corner stays. */
-export function pulled(space: Rect, corner: Corner, to: Vec, bed: Ground): Rect {
+/**
+ * With a corner pulled to a place, as far as the bed goes. The opposite corner stays. Null where it
+ * would reach out of a bed with an odd shape.
+ */
+export function pulled(space: Rect, corner: Corner, to: Vec, bed: Ground): Rect | null {
   const whole = localBedShape(bed.shape);
   const box = bounds(whole);
   const [left, right] = side(space.x, space.w, corner.endsWith('w'), to.x, [box.x, box.x + box.w]);
@@ -73,7 +95,7 @@ export function pulled(space: Rect, corner: Corner, to: Vec, bed: Ground): Rect 
     box.y + box.h,
   ]);
   const next: Rect = { type: 'rect', x: left, y: top, w: right - left, h: bottom - top };
-  return isIn(next, whole) ? next : space;
+  return isIn(next, whole) ? next : null;
 }
 
 /** Where the two ends of a side are when one of them is pulled. It catches on the edge of the bed. */
@@ -91,8 +113,8 @@ function side(
     : [from, Math.min(most, Math.max(at, from + LEAST_CM))];
 }
 
-/** Moved, as far as the bed goes. */
-export function moved(space: Rect, by: Vec, bed: Ground): Rect {
+/** Moved, as far as the bed goes. Null where it would reach out of a bed with an odd shape. */
+export function moved(space: Rect, by: Vec, bed: Ground): Rect | null {
   const whole = localBedShape(bed.shape);
   const box = bounds(whole);
   const next = {
@@ -100,7 +122,7 @@ export function moved(space: Rect, by: Vec, bed: Ground): Rect {
     x: clamp(step(space.x + by.x), box.x, box.x + box.w - space.w),
     y: clamp(step(space.y + by.y), box.y, box.y + box.h - space.h),
   };
-  return isIn(next, whole) ? next : space;
+  return isIn(next, whole) ? next : null;
 }
 
 export type Figure = 'x' | 'y' | 'w' | 'h';

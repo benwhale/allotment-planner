@@ -42,8 +42,10 @@ export const spaceTool: MapTool = {
         grip === 'move' || !corner
           ? moved(hold.space, by, bed)
           : pulled(hold.space, grip, { x: corner.x + by.x, y: corner.y + by.y }, bed);
-      const isSame = (['x', 'y', 'w', 'h'] as const).every((side) => next[side] === space[side]);
-      if (!isSame) onChange(next);
+      // Where the bed ends, it stays as it last was.
+      const isNew =
+        next && (['x', 'y', 'w', 'h'] as const).some((side) => next[side] !== space[side]);
+      if (isNew) onChange(next);
     }
     if (type !== 'move') hold = null;
     return true;

@@ -11,7 +11,7 @@ import { SaveBar } from '@/ui/SaveBar';
 import { type Grown, nameOf } from '../model/grown';
 import { lookOf, toCome } from '../model/looks';
 import { lowFirst } from '../model/mix';
-import { othersOn, reshape, togetherWith } from '../model/reshape';
+import { canSplit, othersOn, reshape, togetherWith } from '../model/reshape';
 import { LEAST_CM, spaceOf } from '../model/space';
 import { cropLabel, cropsWords, fitWords, nounsOf } from '../model/words';
 import { usePreview } from '../preview';
@@ -75,7 +75,7 @@ export function SpaceForm({
     else setSaving(false);
   };
   const mates = mix.filter((g) => g !== grown).map(({ crop }) => crop);
-  const isTooSmall = Math.max(space.w, space.h) < 2 * LEAST_CM;
+  const isPossible = Math.max(space.w, space.h) >= 2 * LEAST_CM && canSplit(mix, bed);
   const halves = parts.map((part, n) => ({
     half: parts.length === 1 ? '' : n === 0 ? 'First half: ' : 'Second half: ',
     part,
@@ -89,7 +89,7 @@ export function SpaceForm({
         label="Split it in two"
         detail="Two halves side by side, so that one can be cleared or changed by itself."
         checked={isSplit}
-        disabled={isTooSmall && !isSplit}
+        disabled={!isPossible && !isSplit}
         onChange={setSplit}
       />
       <ul className="flex flex-col gap-2">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '@/domain/types';
-import { gripAt, limitsOf, moved, pulled, spaceOf, withFigure } from './space';
+import { cornerOf, corners, gripAt, limitsOf, moved, pulled, spaceOf, withFigure } from './space';
 
 const bed = { shape: { type: 'rect', x: 40, y: 60, w: 300, h: 120 } } as const;
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -56,9 +56,26 @@ describe('the space for a crop', () => {
   it('stays inside a bed with a corner missing', () => {
     const part = rect(0, 0, 140, 60);
     expect(pulled(part, 'se', { x: 150, y: 120 }, odd)).toEqual(rect(0, 0, 150, 120));
-    expect(pulled(part, 'se', { x: 300, y: 120 }, odd)).toEqual(part);
-    expect(moved(part, { x: 160, y: 60 }, odd)).toEqual(part);
+    expect(pulled(part, 'se', { x: 300, y: 120 }, odd)).toBeNull();
+    expect(pulled(part, 'se', { x: 155, y: 120 }, odd)).toBeNull();
+    expect(moved(part, { x: 160, y: 60 }, odd)).toBeNull();
     expect(withFigure(rect(150, 0, 100, 60), 'h', 120, odd)).toEqual(rect(150, 0, 100, 60));
+  });
+
+  it('stays inside a round bed, corners and all', () => {
+    const round = { shape: { type: 'circle', cx: 100, cy: 100, r: 100 } } as const;
+    const start = spaceOf({ sowings: [{ region: undefined }], room: null }, round);
+    let space = start;
+    for (let i = 0; i < 20; i++) {
+      space = withFigure(space, 'w', space.w + 5, round);
+      space = withFigure(space, 'h', space.h + 5, round);
+    }
+    for (const corner of corners) {
+      const { x, y } = cornerOf(space, corner);
+      expect(Math.hypot(x - 100, y - 100)).toBeLessThan(102);
+    }
+    // It is not stuck at the size that it begins with.
+    expect(withFigure(start, 'w', start.w - 5, round).w).toBe(start.w - 5);
   });
 
   it('is taken hold of at the nearest corner, or inside', () => {

@@ -191,6 +191,14 @@ test('a space is marked out for a crop, on the map and in figures', async ({ pag
   await expect.poll(async () => Number(await along.inputValue())).toBeLessThan(180);
   await along.fill('150');
   await along.press('Enter');
+  // A number that was set stays when the space is moved.
+  const plants = page.getByRole('textbox', { name: 'Plants', exact: true });
+  await plants.fill('12');
+  await plants.press('Enter');
+  await page.getByRole('button', { name: 'More: From the end' }).click();
+  await expect(plants).toHaveValue('12');
+  await plants.fill('40');
+  await plants.press('Enter');
   await save(page).press('Enter');
   await putAway(page, '40 leeks planned in Bed 5');
   await expect(page.locator('[data-corner]')).toHaveCount(0);

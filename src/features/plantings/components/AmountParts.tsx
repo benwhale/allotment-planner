@@ -1,6 +1,6 @@
 /** How much of a crop goes in, and how often. */
 import { useSetting } from '@/db';
-import { groupingOf } from '@/domain/spacing';
+import { type Fit, groupingOf } from '@/domain/spacing';
 import type { Bed } from '@/domain/types';
 import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
@@ -25,6 +25,13 @@ import { SpaceFields } from './SpaceFields';
 /** One at a time while there are few, and in bigger steps for a bed full of leeks. */
 const stepFrom = (count: number) => (count < 20 ? 1 : count < 60 ? 5 : count < 300 ? 10 : 50);
 
+/** The number of plants that somebody has set, which another space does not change. */
+function settledCount(amount: Amount, { count, capacity }: Fit): number | undefined {
+  if ('region' in amount) return amount.count;
+  if ('plants' in amount) return amount.plants;
+  return 'spots' in amount && count < capacity ? count : undefined;
+}
+
 /** The space is marked out by hand. */
 const OWN = 'own';
 
@@ -44,6 +51,7 @@ export function AmountPart({
   const { fit, region } = first;
   const isGrouped = groupingOf(support) !== undefined;
   const setAmount = (amount: Amount) => onChange({ amount });
+  const settled = settledCount(wish.amount, fit);
   const own = 'region' in wish.amount ? wish.amount.region : undefined;
   const plants = fit.pattern !== 'scatter' && (
     <Stepper
@@ -76,11 +84,19 @@ export function AmountPart({
           { value: OWN, label: 'My own' },
         ]}
         onChange={(value) =>
-          setAmount(value === OWN ? { region: spaceOf(proposal, bed) } : { share: Number(value) })
+          setAmount(
+            value === OWN
+              ? { region: spaceOf(proposal, bed), count: settled }
+              : { share: Number(value) },
+          )
         }
       />
       {own?.type === 'rect' && (
-        <SpaceFields space={own} bed={bed} onChange={(region) => setAmount({ region })} />
+        <SpaceFields
+          space={own}
+          bed={bed}
+          onChange={(region) => setAmount({ region, count: settled })}
+        />
       )}
       {plants && (
         <>

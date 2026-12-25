@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { leek, phacelia } from '@/domain/schedule/test-crops';
 import type { Planting, Rect } from '@/domain/types';
-import { othersOn, reshape, togetherWith } from './reshape';
-import { aBed, aGrown, onMixGround } from './test-grown';
+import { canSplit, othersOn, reshape, togetherWith } from './reshape';
+import { aBed, aGrown, onMixGround, threeSisters } from './test-grown';
 
 const today = '2027-07-05';
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -56,6 +56,28 @@ describe('another space for what is growing', () => {
     expect(climbers?.pattern).toBe('beside');
     // No more beans than there is sweetcorn to climb.
     expect(climbers?.count).toBeLessThanOrEqual(corns?.count ?? 0);
+  });
+
+  it('is split only when there are plants for both halves', () => {
+    const one = leeks({ plantCount: 1 });
+    expect(canSplit([one], aBed)).toBe(false);
+    expect(canSplit([leeks({ plantCount: 2 })], aBed)).toBe(true);
+    const corn = onMixGround('2027-01-05', 'sweetcorn', { id: 'corn' });
+    const squash = { id: 'squash', hostId: 'corn', plantCount: 1 };
+    const mix = [corn, onMixGround('2027-01-05', 'winter-squash', squash)];
+    const [first, second] = reshape(mix, rect(0, 0, 240, 120), aBed, { isSplit: true });
+    expect(first).toHaveLength(2);
+    expect(second?.map(({ before }) => before.row.id)).toEqual(['corn']);
+  });
+
+  it('goes for one among them whose time was missed as well', () => {
+    const [corn, beans] = threeSisters('2027-09-01');
+    expect(beans).toMatchObject({ ground: null, expectation: { lapsed: true } });
+    const mix = togetherWith(corn, [corn, beans]);
+    expect(mix).toHaveLength(2);
+    const [half] = reshape(mix, rect(0, 0, 120, 120), aBed);
+    expect(half?.[1]?.region).toEqual(rect(0, 0, 120, 120));
+    expect(half?.[1]?.plantCount).toBe(beans.planting.plantCount);
   });
 
   it('says what else is there', () => {
