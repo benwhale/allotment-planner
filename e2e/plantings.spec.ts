@@ -34,16 +34,18 @@ test('a bed is planted in four taps, without a connection', async ({ page, conte
   await context.setOffline(true);
   await expect(sheet(page).getByText('Nothing has been planted here yet.')).toBeVisible();
 
-  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).tap();
-  await sheet(page).getByRole('button', { name: /^Leek/ }).tap();
-  await sheet(page).getByRole('button', { name: 'Musselburgh' }).tap();
+  // By mouse, because these come faster than from any finger. A finger's second tap within 0.4 s, in
+  // the same place on something new, is taken for a slip.
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await sheet(page).getByRole('button', { name: /^Leek/ }).click();
+  await sheet(page).getByRole('button', { name: 'Musselburgh' }).click();
   // The bed is 3 m by 1.2 m. Leeks stand 15 cm apart in rows 30 cm apart: 4 rows of 20.
   await expect(sheet(page).getByText('4 rows of 20, 15 cm apart')).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).tap();
+  await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).click();
 
   await expect(page.getByText('80 leeks planned in Bed 5')).toBeVisible();
   await expect(growing(page)).toHaveText([/^Leek ‘Musselburgh’Sow /]);
-  await page.getByRole('button', { name: 'Undo' }).tap();
+  await page.getByRole('button', { name: 'Undo' }).click();
   await expect(growing(page)).toHaveCount(0);
 });
 

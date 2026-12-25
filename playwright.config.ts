@@ -23,7 +23,12 @@ export default defineConfig({
   projects: [
     {
       name: 'iPhone',
-      use: { ...devices['iPhone 15'] },
+      use: {
+        ...devices['iPhone 15'],
+        // WebKit on Linux keeps the shaders that it has compiled. Once a cloud sandbox has moved to
+        // another processor, they can crash its pages.
+        launchOptions: { env: { ...process.env, MESA_SHADER_CACHE_DISABLE: 'true' } },
+      },
       // Frame times are for the Pixel project. WebKit on Linux draws without a graphics chip (moving
       // even an empty sheet of the map's size takes it 30 ms a frame) and cannot be slowed down by a
       // known amount. What the map itself costs per frame is checked on both, in map.spec.ts.

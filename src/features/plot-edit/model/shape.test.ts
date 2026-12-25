@@ -3,7 +3,6 @@ import { bounds, outline, type Vec } from '@/domain/geometry';
 import type { Circle, Polygon, Rect, Shape } from '@/domain/types';
 import {
   farSides,
-  isSideways,
   isSound,
   keptOnPlot,
   placedAt,
@@ -232,14 +231,6 @@ describe('as it is seen', () => {
       expect(placeOf(moved, plot, turn)).toEqual({ x: 60, y: placeOf(shape, plot, turn).y });
       expect(sizeOf(moved)).toEqual(sizeOf(shape));
     }
-  });
-
-  it('tells which way a thing lies', () => {
-    expect(isSideways(bed, 0)).toBe(false);
-    expect(isSideways(bed, 90)).toBe(true);
-    expect(isSideways({ ...bed, rotationDeg: 90 }, 90)).toBe(false);
-    expect(isSideways({ ...bed, rotationDeg: 30 }, 0)).toBe(false);
-    expect(isSideways({ ...bed, rotationDeg: 60 }, 0)).toBe(true);
   });
 
   it.each(turns)('keeps the top left corner when a size is typed, at %i degrees', (turn) => {

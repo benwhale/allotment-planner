@@ -559,7 +559,7 @@ describe('steppers', () => {
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '1' } });
     fireEvent.change(field, { target: { value: '125' } });
-    expect(onChange).toHaveBeenLastCalledWith(125);
+    expect(onChange).toHaveBeenLastCalledWith(125, 'typed');
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.blur(field);
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
@@ -593,6 +593,19 @@ describe('steppers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More: Width' }));
     expect(field.value).toBe('301');
     expect(onCommit).toHaveBeenLastCalledWith(301);
+  });
+
+  it('tells how each number came', () => {
+    const onChange = vi.fn();
+    render(<Stepper label="Width" value={90} onChange={onChange} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '9' } });
+    expect(onChange).toHaveBeenLastCalledWith(9, 'typed');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith(90, 'back');
+    fireEvent.click(screen.getByRole('button', { name: 'Less: Width' }));
+    expect(onChange).toHaveBeenLastCalledWith(89, 'stepped');
   });
 
   it('Enter ends the typing', () => {

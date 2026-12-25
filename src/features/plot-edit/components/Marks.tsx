@@ -1,8 +1,9 @@
 /** Drawn over the plot while the layout is edited: handles, and what a dragged thing is in line with. */
 import { Lock, RotateCw } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useSetting } from '@/db';
 import { pivot, rotatePoint, rotationOf, unrotatedBounds, type Vec } from '@/domain/geometry';
+import type { Shape } from '@/domain/types';
 import { type MapTurn, type Scene, STRING_GAP_PX, shapePath, useMapStore } from '@/map';
 import { formatLength } from '@/ui/format';
 import { useEdits } from '../edits';
@@ -18,8 +19,10 @@ export function Marks({ scene, zoom }: { scene: Scene; zoom: number }) {
   const selection = useMapStore((s) => s.selection);
   const turn = useMapStore((s) => s.turn);
   const drag = useEdits((s) => s.drag);
+  const copying = useEdits((s) => s.copying);
   const thing = mode === 'edit' ? thingOf(scene.layout, selection) : null;
   if (!thing) return null;
+  if (copying) return <Copies shapes={copying.shapes} />;
   if (thing.record.locked) return <LockedMark thing={thing} zoom={zoom} />;
   if (!drag) return <Handles thing={thing} zoom={zoom} turn={turn} />;
   return (
@@ -206,6 +209,26 @@ function LockedMark({ thing, zoom }: { thing: Thing; zoom: number }) {
       />
       <Lock x={-11} y={-11} width={22} height={22} color={ink} strokeWidth={2.75} />
     </Still>
+  );
+}
+
+// ── Copies ───────────────────────────────────────────────────────────────────
+
+/** Where the copies will be: dashed, because they are not there yet. */
+function Copies({ shapes }: { shapes: readonly Shape[] }) {
+  return (
+    <g data-testid="edit-copies">
+      {shapes.map((shape) => {
+        const d = shapePath(shape);
+        return (
+          <Fragment key={d}>
+            <path d={d} fill={plate} fillOpacity={0.6} />
+            <path className="map-string-casing" d={d} />
+            <path className="map-string" d={d} />
+          </Fragment>
+        );
+      })}
+    </g>
   );
 }
 

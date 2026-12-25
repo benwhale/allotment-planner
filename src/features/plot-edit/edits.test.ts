@@ -6,9 +6,12 @@ import { type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { aBed, aPlot } from '@/test/db';
 import {
   adjust,
+  adjustHeight,
   endTyping,
   flush,
+  heightNow,
   isTypingNow,
+  redo,
   remove,
   save,
   scope,
@@ -79,7 +82,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await flush();
   useMapStore.getState().clearDrafts();
-  useEdits.setState({ drag: null, isPending: false });
+  useEdits.setState({ drag: null, isPending: false, height: null });
   toasts.length = 0;
   await db.delete();
 });
@@ -158,6 +161,51 @@ describe('the crops of a bed that gets smaller', () => {
       title: '2 crops no longer fit in Bed 1',
       detail: '1 crop has less room there.',
     });
+  });
+
+  it('are mentioned as well when Undo or Redo takes the ground away', async () => {
+    await resizeTo(400);
+    await plant(part(0, 100), part(300, 100));
+    await undo();
+    expect(await crops()).toEqual([100, null]);
+    expect(toasts.at(-1)).toMatchObject({
+      title: '1 crop no longer fits in Bed 1',
+      detail: 'Redo puts this right.',
+    });
+    toasts.length = 0;
+    await redo();
+    expect(await crops()).toEqual([100, 100]);
+    expect(toasts).toEqual([]);
+
+    await resizeTo(350);
+    await undo();
+    toasts.length = 0;
+    await redo();
+    expect(toasts.at(-1)).toMatchObject({
+      title: '1 crop has less room in Bed 1',
+      action: { label: 'Undo' },
+    });
+  });
+
+  it('are those of the step that was done again, and of no other', async () => {
+    await plant(part(0, 100), part(200, 100));
+    await resizeTo(250);
+    const { label, action } = { label: toasts.at(-1)?.title, action: toasts.at(-1)?.action };
+    expect(label).toBe('1 crop has less room in Bed 1');
+    await save(await thing(tree), 'resize', { type: 'circle', cx: 700, cy: 200, r: 90 });
+    // The older step is taken back from its message, and is the one that Redo does again.
+    action?.run();
+    await vi.waitFor(async () => expect(await crops()).toEqual([100, 100]));
+    toasts.length = 0;
+    await redo();
+    expect(await crops()).toEqual([100, 50]);
+    expect(toasts.at(-1)).toMatchObject({ title: label });
+    // The later one has nothing to do with crops.
+    toasts.length = 0;
+    await undo();
+    await redo();
+    expect((await thing(tree)).record).toMatchObject({ canopyRadiusCm: 90 });
+    expect(toasts).toEqual([]);
   });
 
   it('are not mentioned when they keep their ground', async () => {
@@ -271,6 +319,76 @@ describe('what buttons do', () => {
     adjust(await thing(bed), 'move', (now) => translate(now, 10, 0));
     await undo();
     expect((await thing(bed)).shape).toEqual(shape);
+  });
+});
+
+describe('a height, which the map does not draw', () => {
+  /** What the field shows for the tree as the screen has it. */
+  const shown = (it: Thing) => heightNow(it, useEdits.getState().height);
+  const heightOf = async () => ((await thing(tree)).record as { heightCm: number }).heightCm;
+
+  it('is shown at once, and still while the screen has the old one', async () => {
+    const before = await thing(tree);
+    expect(shown(before)).toBe(300);
+    adjustHeight(before, 310);
+    expect(shown(before)).toBe(310);
+    await flush();
+    expect(shown(before)).toBe(310);
+    expect(shown(await thing(tree))).toBe(310);
+    expect(await steps()).toEqual(['Change the height of Plum tree']);
+  });
+
+  it('gives way to one that comes from elsewhere, also when that was the old one', async () => {
+    adjustHeight(await thing(tree), 450);
+    await flush();
+    await repo.update('trees', tree.id, { heightCm: 300 });
+    expect(shown(await thing(tree))).toBe(300);
+    await repo.update('trees', tree.id, { heightCm: 450 });
+    await undo();
+    expect(shown(await thing(tree))).toBe(await heightOf());
+  });
+
+  it('counts a press from what is shown, and not from what the screen has yet', async () => {
+    const before = await thing(tree);
+    adjustHeight(before, 310);
+    await flush();
+    // Down again, before the screen has heard of the first.
+    adjustHeight(before, 300);
+    expect(shown(before)).toBe(300);
+    await flush();
+    expect(await heightOf()).toBe(300);
+    expect(await steps()).toHaveLength(2);
+  });
+
+  it('is let go when it ends where it began', async () => {
+    const before = await thing(tree);
+    adjustHeight(before, 310);
+    adjustHeight(before, 300);
+    await flush();
+    expect(await steps()).toEqual([]);
+    await repo.update('trees', tree.id, { heightCm: 520 });
+    expect(shown(await thing(tree))).toBe(520);
+  });
+
+  it('keeps a newer one while an earlier one is being saved', async () => {
+    const before = await thing(tree);
+    adjustHeight(before, 310);
+    const saved = flush();
+    adjustHeight(before, 330);
+    await saved;
+    expect(shown(await thing(tree))).toBe(330);
+    await flush();
+    expect(await heightOf()).toBe(330);
+  });
+
+  it('goes back when it cannot be saved, and says so', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const before = await thing(tree);
+    adjustHeight(before, 0); // no tree is
+    await flush();
+    expect(shown(before)).toBe(300);
+    expect(toasts.at(-1)?.title).toBe('Plum tree could not be changed');
+    error.mockRestore();
   });
 });
 
