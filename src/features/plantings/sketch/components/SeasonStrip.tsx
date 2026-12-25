@@ -1,16 +1,15 @@
 import { useLayoutEffect, useRef } from 'react';
+import {
+  dayOf,
+  partOf,
+  SEASON_NAMES,
+  SEASON_PARTS,
+  type SeasonPart,
+} from '@/domain/grow-list/season-days';
 import { useMapStore } from '@/map';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { dayOf, PARTS, type Part, partOf } from '../season';
 import { SIGNS, type Sign, signWords } from '../signs';
-import { SignPicture } from './marks';
-
-const LABELS: Record<Part, string> = {
-  spring: 'Spring',
-  summer: 'Summer',
-  autumn: 'Autumn',
-  winter: 'Winter',
-};
+import { SignPicture } from './SignPicture';
 
 /**
  * Over the plot: what grows in which part of the season. While a crop is in hand it is the key to
@@ -57,10 +56,10 @@ export function SeasonStrip({
         </ul>
       ) : (
         <div className="min-w-0 flex-1">
-          <SegmentedControl<Part | ''>
+          <SegmentedControl<SeasonPart | ''>
             label="What grows in"
             value={(date && partOf(date, season)) || ''}
-            options={PARTS.map((part) => ({ value: part, label: LABELS[part] }))}
+            options={SEASON_PARTS.map((part) => ({ value: part, label: SEASON_NAMES[part] }))}
             onChange={(part) => part && setDate(dayOf(part, season))}
           />
         </div>

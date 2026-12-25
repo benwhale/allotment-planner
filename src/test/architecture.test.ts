@@ -11,10 +11,10 @@ const files = Object.entries(sources)
   .map(([path, text]) => ({ path: path.replace(/^\.\.\//, ''), text }))
   .filter((f) => !f.path.includes('.test.') && !f.path.startsWith('test/'));
 
-/** Imports resolved to a path under src/, or the package name. */
+/** Imports resolved to a path under src/, or the package name. The key `'from'` of a type is none. */
 function importsOf({ path, text }: { path: string; text: string }): string[] {
   const dir = path.split('/').slice(0, -1);
-  return [...text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map(([, spec = '']) => {
+  return [...text.matchAll(/(?<!')(?:from|import)\s*\(?\s*'([^']+)'/g)].map(([, spec = '']) => {
     if (spec.startsWith('@/')) return spec.slice(2);
     if (!spec.startsWith('.')) return `package:${spec}`;
     const parts = [...dir];

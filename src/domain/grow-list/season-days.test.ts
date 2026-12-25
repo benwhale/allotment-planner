@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { dayFor, dayOf, PARTS, partOf } from './season';
+import { dayFor, dayOf, partOf, SEASON_PARTS } from './season-days';
 
 describe('the four days of a season', () => {
   it('are in its spring, its summer, its autumn and the winter after it', () => {
-    expect(PARTS.map((part) => dayOf(part, 2027))).toEqual([
+    expect(SEASON_PARTS.map((part) => dayOf(part, 2027))).toEqual([
       '2027-04-20',
       '2027-07-10',
       '2027-10-05',
@@ -12,7 +12,7 @@ describe('the four days of a season', () => {
   });
 
   it('belong to their own part', () => {
-    for (const part of PARTS) expect(partOf(dayOf(part, 2027), 2027)).toBe(part);
+    for (const part of SEASON_PARTS) expect(partOf(dayOf(part, 2027), 2027)).toBe(part);
   });
 
   it('go by the month, with December in the winter that has begun', () => {
