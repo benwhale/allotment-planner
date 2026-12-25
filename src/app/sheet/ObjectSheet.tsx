@@ -101,7 +101,7 @@ export function ObjectSheet() {
       onSizeChange={setSize}
       onHeightChange={onHeightChange}
       floorPx={modeBarPx}
-      about={shownKey ?? undefined}
+      about={shownKey ? `${shownKey}:${mode}` : undefined}
       instead={shown?.actionId ?? undefined}
       peek={
         shown && (

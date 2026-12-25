@@ -179,7 +179,7 @@ function SidePanel(props: Omit<BottomSheetProps, 'size' | 'onSizeChange'>) {
       tabIndex={-1}
       aria-label={title}
       onScroll={keepPlace}
-      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) scroll-pt-16 flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface pb-8 outline-none"
+      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) scroll-pt-(--sheet-title) flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface pb-8 outline-none"
     >
       <Heading
         title={<h2 className="text-heading">{title}</h2>}
@@ -213,7 +213,7 @@ const phonePaper = (isBeside: boolean, isTurning: boolean) =>
     isBeside
       ? // All but the row with its title scrolls, as on a wide screen. A finger that was on it during
         // the turn must not hold it where it was pulled to, and a flick to the side is no way back.
-        'w-(--panel-width) touch-pan-y scroll-pt-[calc(env(safe-area-inset-top)+3.5rem)] overflow-y-auto overscroll-contain border-l-(length:--stroke) border-rule pr-(--safe-right) pb-[calc(env(safe-area-inset-bottom)+2rem)] transform-none!'
+        'w-(--panel-width) touch-pan-y touch-pinch-zoom scroll-pt-(--sheet-title) overflow-y-auto overscroll-contain border-l-(length:--stroke) border-rule pr-(--safe-right) pb-[calc(env(safe-area-inset-bottom)+2rem)] transform-none!'
       : 'flex w-full max-w-2xl touch-none flex-col rounded-t-sheet shadow-sheet ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none',
     !isBeside && !isTurning && 'transition-transform duration-250',
   );
@@ -225,6 +225,23 @@ const besideMarks = { 'data-side-panel': '', 'data-base-ui-swipe-ignore': '' };
 const besideRow = 'sticky top-0 z-10 bg-surface';
 /** Level with the title of the page. */
 const besidePhoneRow = cn(besideRow, 'px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)]');
+
+/**
+ * Has the panel say how high that row is, which depends on the title: --sheet-title. What is scrolled
+ * to ends under it, and so does whatever stays in sight below it.
+ */
+function tellPanel(row: HTMLElement | null) {
+  const panel = row?.closest<HTMLElement>('[data-side-panel]');
+  if (!row || !panel) return;
+  const tell = () => panel.style.setProperty('--sheet-title', `${row.offsetHeight}px`);
+  tell(); // at once, for what is scrolled to before the first picture
+  const observer = new ResizeObserver(tell);
+  observer.observe(row);
+  return () => {
+    observer.disconnect();
+    panel.style.removeProperty('--sheet-title');
+  };
+}
 
 /** The short ink bar that a sheet is pulled by. */
 const Handle = () => (
@@ -397,7 +414,8 @@ function PhoneSheet({
   const onScroll = () => {
     keepPlace();
     keepPart();
-    keepInView();
+    // It goes to its top by itself too, when it shows something else.
+    if (open && paper.current && paper.current.scrollTop > 0) keepInView();
   };
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
@@ -563,7 +581,7 @@ function Heading({
 }) {
   return (
     <>
-      <div className={cn('flex items-start', row)}>
+      <div ref={row ? tellPanel : undefined} className={cn('flex items-start', row)}>
         <div className="min-w-0 flex-1 py-2">{title}</div>
         {children}
         <IconButton icon={X} label="Close" onClick={onClose} className="-mr-2" />

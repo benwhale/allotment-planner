@@ -113,6 +113,8 @@ describe('a sheet of a phone that is turned on its side', () => {
       sideways();
       act(() => read(paper())); // of the turn itself, and not the reader's
       wait();
+      act(() => paper().scrollTo({ top: 0 }));
+      fireEvent.scroll(paper()); // as when it shows something else, from its top
       expect(onSizeChange).not.toHaveBeenCalled();
       act(use);
       expect(onSizeChange.mock.calls).toEqual([['half']]);

@@ -221,6 +221,70 @@ test('what was read is in view when the phone is turned, and another sheet start
   await expect(sheet(page)).toBeFocused();
 });
 
+test('Edit layout starts low, also after the sheet was read beside the plot', async ({ page }) => {
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  await sheet(page).evaluate((el) => el.scrollTo({ top: 60 }));
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Duplicate' })).toBeVisible();
+  expect(await sheet(page).evaluate((el) => el.scrollTop)).toBe(0);
+  await page.setViewportSize(upright);
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
+  await sheetAtRest(page);
+  expect((await placeOf(sheet(page))).y).toBeGreaterThan(upright.height / 2);
+});
+
+test('nothing in a panel gets under its name, however long that is', async ({ page }) => {
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await bed(page, 'Bed 5').press('Enter');
+  await openSection(page, 'Name');
+  const long = 'Strawberry and rhubarb bed';
+  await sheet(page).getByRole('textbox', { name: 'Name' }).fill(long);
+  await page.keyboard.press('Enter');
+  const name = sheet(page).getByRole('heading', { name: long, level: 2 });
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await openSection(page, 'Size and place');
+  const field = sheet(page).getByRole('textbox', { name: /^Across/ });
+  const above = (await placeOf(field)).y;
+  await sheet(page).evaluate((el, top) => el.scrollBy({ top }), above);
+  await field.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+  expect((await placeOf(field)).y).toBeGreaterThanOrEqual((await placeOf(name)).bottom);
+
+  // On a wide screen the picture of an odd shape stays in sight too, below the name and the cross.
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await page.setViewportSize({ width: 1194, height: 715 });
+  await bed(page, long).press('Enter');
+  const panel = page.getByRole('complementary', { name: long });
+  await panel.getByRole('button', { name: 'Shape' }).click();
+  await panel.getByRole('radio', { name: 'Odd' }).check();
+  await panel.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(panel.getByRole('button', { name: 'Remove the corner' })).toBeInViewport();
+  const picture = page.getByTestId('outline-picture');
+  await expect(picture).toBeInViewport({ ratio: 1 });
+  const title = panel.getByRole('heading', { name: long, level: 2 });
+  expect((await placeOf(picture)).y).toBeGreaterThanOrEqual((await placeOf(title)).bottom);
+  await panel.getByRole('button', { name: 'Close' }).click(); // nothing lies over it
+  await expect(panel).toBeHidden();
+});
+
+test('a sketch keeps the size of the plot when a panel opens beside it', async ({ page }) => {
+  for (const size of [sideways, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    await page.goto('./#/plot?tool=sketch');
+    await expect(page.getByRole('heading', { level: 1, name: /^Sketch/ })).toBeVisible();
+    const zoom = await mapAtRest(page);
+    await page.getByRole('button', { name: 'Crops', exact: true }).click();
+    await expect(page.locator('[data-side-panel]')).toBeVisible();
+    expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-side-panel]')).toBeHidden();
+  }
+});
+
 test('the number that is being typed stays in sight when the phone is turned', async ({ page }) => {
   await page.setViewportSize(upright);
   await page.goto('./#/plot');
