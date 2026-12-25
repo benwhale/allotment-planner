@@ -1,6 +1,7 @@
 /** The day's work: every job on the plot, sorted, put into words, and what a frost would harm. */
 export * from './agenda';
 export * from './custom';
+export { asForeseen, type Forecasts } from './foreseen';
 export * from './frost-watch';
 export * from './gather';
 export * from './harvest';

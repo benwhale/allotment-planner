@@ -60,6 +60,9 @@ async function finishOne(
     const answer = question ? { [question]: answers[question] } : {};
     await tx.add('amendments', { bedId, date, kind: action.amendment, ...answer });
   } else {
+    if (action && 'cover' in action && bedId) {
+      await tx.add('amendments', { bedId, date, kind: 'covered', cover: action.cover });
+    }
     await decide(tx, known, task.key, { state: 'done', doneAt: date });
   }
 }

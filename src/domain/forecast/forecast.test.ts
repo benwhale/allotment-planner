@@ -1,0 +1,336 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, daysBetween } from '../dates';
+import { describeReason } from '../reasons';
+import { frost } from '../schedule/test-crops';
+import { aTree } from '../tasks/test-plot';
+import type { Harvest, HarvestForecast, Observation, Planting, ProblemLog } from '../types';
+import { lateCause } from './cause';
+import { plotForecasts } from './plot';
+import {
+  cropNamed,
+  foresee,
+  grown,
+  outlookOn,
+  picked,
+  recordsOf,
+  saw,
+  weatherOf,
+} from './test-season';
+
+const width = ({ firstHarvest: { from, to } }: HarvestForecast) => daysBetween(from, to);
+const kinds = ({ basis }: HarvestForecast) => basis.map(({ kind }) => kind);
+
+describe('the weather', () => {
+  const corn = grown('sweetcorn', 'direct-sow', '2027-05-16');
+  const on = (planting: Planting, byC: number, from = '2027-05-16', to = '2027-06-30') =>
+    foresee(planting, to, { outlook: { weather: weatherOf(from, to, byC) } });
+
+  it('changes nothing in a usual year', () => {
+    const usual = on(corn, 0);
+    expect(Math.abs(usual.driftDays)).toBeLessThanOrEqual(1);
+    expect(kinds(usual)).not.toContain('weather-pace');
+  });
+
+  it('holds up what warmth brings on, and says by how many days', () => {
+    const [usual, cool, warm] = [0, -2.5, 2.5].map((c) => on(corn, c)) as HarvestForecast[];
+    const days = daysBetween(usual?.likelyFirst ?? '', cool?.likelyFirst ?? '');
+    expect(days).toBeGreaterThanOrEqual(7);
+    expect(cool?.status).toBe('late');
+    expect(cool?.basis).toContainEqual({ kind: 'weather-pace', days: cool?.driftDays });
+    expect(warm?.driftDays).toBeLessThan(-5);
+  });
+
+  it('is all one to what goes by the calendar, or by the length of the day', () => {
+    for (const planting of [
+      grown('broad-bean', 'autumn-direct-sow', '2026-11-05'),
+      grown('onion', 'sets', '2027-03-25'),
+      grown('garlic', 'autumn-sets', '2026-10-25'),
+    ]) {
+      const [cool, usual] = [-3, 0].map((c) => on(planting, c, '2027-04-01', '2027-05-20'));
+      expect(cool?.firstHarvest).toEqual(usual?.firstHarvest);
+    }
+  });
+
+  it('is all one under glass, where nobody knows how warm it is', () => {
+    const planting = grown('tomato', 'indoor-sow', '2027-04-01', {
+      actual: { sowIndoors: '2027-04-01', plantOut: '2027-06-01' },
+    });
+    const weather = weatherOf('2027-06-01', '2027-07-10', -3);
+    const inside = (cover: 'open' | 'greenhouse') => {
+      const records = recordsOf({ plantings: [planting] });
+      const beds = records.beds.map((bed) => ({ ...bed, cover }));
+      return plotForecasts({ ...records, beds }, outlookOn('2027-07-10', { weather })).of.get(
+        'tomato',
+      );
+    };
+    expect(inside('greenhouse')?.driftDays).toBe(0);
+    expect(inside('open')?.driftDays).toBeGreaterThan(5);
+  });
+
+  it('counts until the history of the place has loaded as days, and then as warmth', () => {
+    const weather = weatherOf('2027-05-16', '2027-06-30', -2.5);
+    const early = foresee(corn, '2027-06-30', { outlook: { weather, climate: null } });
+    expect(early.driftDays).toBe(0);
+  });
+});
+
+describe('what was not seen', () => {
+  const beans = grown('broad-bean', 'direct-sow', '2027-03-15');
+
+  it('holds the harvest up when somebody looked for it', () => {
+    const today = '2027-06-06';
+    const before = foresee(beans, today);
+    const now = foresee(beans, today, {
+      observations: [saw('broad-bean', today, { milestone: 'first-flower', notYet: true })],
+    });
+    expect(now.firstHarvest.from > before.firstHarvest.from).toBe(true);
+    expect(now.firstHarvest.from >= addDays(today, 30)).toBe(true);
+    expect(now.basis).toContainEqual(
+      expect.objectContaining({ kind: 'observation', notYet: true }),
+    );
+    expect(now.nextMilestone?.window.from).toBe('2027-06-07');
+  });
+
+  it('is a reason to ask, and not to put the date back in silence', () => {
+    const soon = foresee(beans, '2027-05-20');
+    const due = soon.nextMilestone?.window.to ?? '';
+    const overdue = foresee(beans, addDays(due, 5));
+    expect(overdue.status).toBe('check');
+    expect(overdue.likelyFirst).toBe(soon.likelyFirst);
+    // Somebody who has not said that they flower may well have pods by now.
+    expect((overdue.nextMilestone?.window.from ?? '9') <= addDays(due, 5)).toBe(true);
+  });
+
+  it('says nothing about a crop that nobody has sown yet', () => {
+    const planned = grown('broad-bean', 'direct-sow', '2027-03-15', { actual: {} });
+    const now = foresee(planned, '2027-03-10');
+    expect(now.status).toBe('on-track');
+    expect(now.nextMilestone).toBeUndefined();
+    expect(now.basis[0]).toMatchObject({ kind: 'counted-since', planned: true });
+    const garlic = foresee(
+      grown('garlic', 'autumn-sets', '2027-10-20', { actual: {} }),
+      '2027-10-01',
+    );
+    expect(garlic.nextMilestone).toBeUndefined();
+  });
+});
+
+describe('what the grower says', () => {
+  const beans = grown('broad-bean', 'direct-sow', '2027-03-15');
+  const today = '2027-06-28';
+  const told = (what: Partial<Observation>, on = today) =>
+    foresee(beans, on, { observations: [saw('broad-bean', on, what)] });
+
+  it('goes before the reckoning when it is about being ready', () => {
+    expect(told({ readiness: 'ready' }).firstHarvest).toEqual({ from: today, to: today });
+    expect(told({ readiness: 'nearly' }).firstHarvest).toEqual({
+      from: addDays(today, 2),
+      to: addDays(today, 10),
+    });
+    expect(told({ readiness: 'not-yet' }).firstHarvest.from >= addDays(today, 3)).toBe(true);
+  });
+
+  it('nudges the date when it runs behind or ahead, and does not throw it over', () => {
+    const on = '2027-05-20';
+    const [behind, usual, ahead] = (['behind', 'on-track', 'ahead'] as const).map((vigour) =>
+      told({ vigour }, on),
+    ) as [HarvestForecast, HarvestForecast, HarvestForecast];
+    expect(ahead.likelyFirst < usual.likelyFirst && usual.likelyFirst < behind.likelyFirst).toBe(
+      true,
+    );
+    expect(behind.firstHarvest.to).toBe(usual.firstHarvest.to);
+    expect(kinds(behind)).toContain('vigour');
+  });
+
+  it('takes a height as a hint only when it is well out', () => {
+    const on = '2027-06-01';
+    const usual = foresee(beans, on).likelyFirst;
+    expect(told({ heightCm: 10 }, on).likelyFirst > usual).toBe(true);
+    expect(told({ heightCm: 60 }, on).likelyFirst).toBe(usual);
+  });
+});
+
+describe('the seasons before', () => {
+  const slow = (year: number, share: number): { planting: Planting; harvest: Harvest } => {
+    const id = `beet-${year}`;
+    const start = `${year}-04-20`;
+    const planting = grown('beetroot', 'direct-sow', start, { id });
+    const usual = foresee(planting, start, { outlook: { climate: null } }).likelyFirst;
+    const first = addDays(start, Math.round(daysBetween(start, usual) * share));
+    return { planting, harvest: picked(id, first) };
+  };
+  const now = (past: ReturnType<typeof slow>[]) =>
+    foresee(grown('beetroot', 'direct-sow', '2027-04-20', { id: 'now' }), '2027-05-01', {
+      plantings: [
+        ...past.map(({ planting }) => planting),
+        grown('beetroot', 'direct-sow', '2027-04-20', { id: 'now' }),
+      ],
+      harvests: past.map(({ harvest }) => harvest),
+      outlook: { climate: null },
+    });
+
+  it('move the forecast when two of them ran slow, and it says so', () => {
+    const forecast = now([slow(2025, 1.1), slow(2026, 1.1)]);
+    expect(forecast.driftDays).toBeGreaterThanOrEqual(3);
+    const reason = forecast.basis.find(({ kind }) => kind === 'own-record');
+    expect(reason).toMatchObject({ seasons: 2, days: forecast.driftDays });
+    expect(reason && describeReason(reason)).toMatch(/slower|later/);
+  });
+
+  it('hardly move it when only one was odd', () => {
+    expect(Math.abs(now([slow(2026, 1.1)]).driftDays)).toBeLessThanOrEqual(3);
+    expect(Math.abs(now([slow(2026, 3)]).driftDays)).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('the end of the picking', () => {
+  const courgette = grown('courgette', 'indoor-sow', '2027-05-01', {
+    actual: { sowIndoors: '2027-05-01', plantOut: '2027-05-28', firstHarvest: '2027-07-10' },
+  });
+  const { durationDays } = cropNamed('courgette').harvest;
+
+  it('comes with the frost for a tender crop, and else after its usual run', () => {
+    const forecast = foresee(courgette, '2027-08-01');
+    expect(forecast.lastHarvest.to <= addDays(frost.firstMedian, 1)).toBe(true);
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-05-20', {
+      actual: { sowDirect: '2027-05-20', firstHarvest: '2027-07-20' },
+    });
+    const run = cropNamed('dwarf-french-bean').harvest.durationDays;
+    expect(foresee(beans, '2027-07-25').lastHarvest.from).toBe(addDays('2027-07-20', run));
+    expect(durationDays).toBeGreaterThan(30);
+  });
+
+  it('comes with a frost that has been', () => {
+    const weather = weatherOf('2027-09-01', '2027-09-25').map((day) =>
+      day.date === '2027-09-24' ? { ...day, tMinC: -2 } : day,
+    );
+    const forecast = foresee(courgette, '2027-09-25', { outlook: { weather } });
+    expect(forecast.lastHarvest.to).toBe('2027-09-24');
+    expect(forecast.basis).toContainEqual({ kind: 'ends-with', what: 'frost', date: '2027-09-24' });
+  });
+
+  it('comes with bolting and with blight', () => {
+    const spinach = grown('spinach', 'direct-sow', '2027-04-01', {
+      actual: { sowDirect: '2027-04-01', firstHarvest: '2027-05-20' },
+    });
+    const bolted = foresee(spinach, '2027-05-28', {
+      observations: [saw('spinach', '2027-05-27', { milestone: 'bolting' })],
+    });
+    expect(bolted.lastHarvest.to).toBe('2027-06-03');
+
+    const tomatoes = grown('tomato', 'indoor-sow', '2027-04-01', {
+      actual: { sowIndoors: '2027-04-01', plantOut: '2027-06-01', firstHarvest: '2027-08-10' },
+    });
+    const blight = {
+      id: 'b',
+      bedId: '1',
+      date: '2027-08-20',
+      title: 'Tomato blight',
+      severity: 3,
+      createdAt: 0,
+      updatedAt: 0,
+      deletedAt: null,
+      rev: 1,
+    } as ProblemLog;
+    const sick = foresee(tomatoes, '2027-08-21', { problemLogs: [blight] });
+    expect(sick.lastHarvest.to).toBe('2027-09-03');
+  });
+
+  it('is put off while there is still something to pick, and settled by the last of it', () => {
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-05-20', {
+      actual: { sowDirect: '2027-05-20', firstHarvest: '2027-07-20' },
+    });
+    const usual = foresee(beans, '2027-07-25').lastHarvest.to;
+    const late = addDays(usual, -2);
+    const harvests = [picked(beans.id, late)];
+    expect(foresee(beans, late, { harvests }).lastHarvest.to).toBe(addDays(late, 7));
+    const final = [picked(beans.id, late, { final: true })];
+    expect(foresee(beans, late, { harvests: final }).lastHarvest).toEqual({ from: late, to: late });
+  });
+});
+
+describe('what stays for years', () => {
+  const tree = aTree('t', { plantedYear: 2015 });
+  const ofTree = (today: string, observations: Observation[] = [], harvests: Harvest[] = []) => {
+    const records = recordsOf({ trees: [tree], observations, harvests });
+    return plotForecasts(records, outlookOn(today)).of.get('t') as HarvestForecast;
+  };
+  const inTree = (date: string, what: Partial<Observation>) => saw({ treeId: 't' }, date, what);
+
+  it('moves the season of an apple tree with its blossom, and knows it when it colours', () => {
+    const before = ofTree('2027-04-20');
+    const late = ofTree('2027-05-30', [inTree('2027-05-29', { milestone: 'full-flower' })]);
+    expect(late.likelyFirst > before.likelyFirst).toBe(true);
+    expect(width(late)).toBeLessThanOrEqual(width(before));
+    const colour = inTree('2027-09-10', { milestone: 'colouring' });
+    expect(width(ofTree('2027-09-10', [colour]))).toBeLessThan(width(before));
+  });
+
+  it('starts anew every year', () => {
+    const seen = [inTree('2026-05-30', { milestone: 'full-flower' })];
+    expect(ofTree('2027-04-20', seen)).toEqual(ofTree('2027-04-20'));
+  });
+
+  it('goes by its own past when there is one', () => {
+    const harvests = ['2025-10-20', '2026-10-24'].map((date) =>
+      picked('', date, { treeId: 't', plantingId: undefined }),
+    );
+    const [book, own] = [ofTree('2027-04-20'), ofTree('2027-04-20', [], harvests)];
+    expect(own.likelyFirst > book.likelyFirst).toBe(true);
+    expect(width(own)).toBeLessThan(width(book));
+    expect(kinds(own)).toContain('own-record');
+  });
+
+  it('counts strawberries from their flowers, and goes on to next year when they are over', () => {
+    const berries = grown('strawberry', 'autumn-plants', '2025-08-20');
+    const before = foresee(berries, '2027-05-10');
+    const flowers = saw(berries.id, '2027-05-20', { milestone: 'first-flower' });
+    const now = foresee(berries, '2027-05-20', { observations: [flowers] });
+    expect(width(now)).toBeLessThan(width(before));
+    const over = [
+      picked(berries.id, '2027-06-20'),
+      picked(berries.id, '2027-07-08', { final: true }),
+    ];
+    expect(foresee(berries, '2027-07-09', { harvests: over }).firstHarvest.from > '2028').toBe(
+      true,
+    );
+  });
+});
+
+describe('why it is late', () => {
+  const beans = grown('dwarf-french-bean', 'direct-sow', '2027-05-20');
+  const today = '2027-07-10';
+  const cause = (planting: Planting, weatherByC: number, around = {}, status = 'late') => {
+    const outlook = outlookOn(today, { weather: weatherOf('2027-05-20', today, weatherByC) });
+    const [one] = plotForecasts(recordsOf({ plantings: [planting] }), outlook).plantings;
+    if (!one) throw new Error('Not there');
+    const forecast = { driftDays: 10, status } as HarvestForecast;
+    return lateCause(one.planting, forecast, one.signs, one.ctx, around);
+  };
+
+  it('names a cold spell, a dry bed, shade and a long wait in pots, each when that is it', () => {
+    expect(cause(beans, -2.5)[0]).toMatchObject({ kind: 'temperature' });
+    const series = ['06-28', '06-29', '06-30', '07-01'].map((day) => ({
+      date: `2027-${day}`,
+      state: 'today',
+    }));
+    expect(cause(beans, 0, { water: { series } })[0]).toEqual({
+      kind: 'dry-bed',
+      days: 4,
+      since: '2027-06-28',
+    });
+    const shadeByMonth = Array(12).fill(0.5);
+    expect(cause(beans, 0, { influences: { shadeByMonth } })[0]).toEqual({
+      kind: 'shade',
+      sharePct: 50,
+    });
+    const held = grown('calabrese', 'indoor-sow', '2027-04-10', {
+      actual: { sowIndoors: '2027-04-10', plantOut: '2027-06-20' },
+    });
+    expect(cause(held, 0)[0]).toMatchObject({ kind: 'transplant', date: '2027-06-20' });
+  });
+
+  it('has nothing to explain for a crop that is on time', () => {
+    expect(cause(beans, -2.5, {}, 'on-track')).toEqual([]);
+  });
+});

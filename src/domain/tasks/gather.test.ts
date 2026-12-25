@@ -44,6 +44,35 @@ describe('plotTasks', () => {
   });
 });
 
+describe('a job to cover a crop', () => {
+  const kale = builtInCatalogue.crop('kale') as Crop;
+  const coverJobs = (over: Partial<Planting>) => {
+    const planting = aRow(
+      aPlanting(kale, { id: 'kale', bedId: '1', actual: { plantOut: '2027-06-01' }, ...over }),
+    );
+    return plotTasks(
+      records({ plantings: [planting] }),
+      outlook({ today: '2027-06-02', library: builtInCatalogue }),
+    ).filter(({ kind }) => kind === 'protect');
+  };
+
+  it('covers the bed when the crop has it to itself', () => {
+    const jobs = coverJobs({});
+    expect(jobs.length).toBeGreaterThan(0);
+    for (const { key, action } of jobs) {
+      const [, how] = key.split(':protect:');
+      expect(action).toEqual(
+        ['fleece', 'mesh', 'cloche'].includes(how as string) ? { cover: how } : undefined,
+      );
+    }
+  });
+
+  it('does not when it has only a part of it', () => {
+    const part = coverJobs({ region: { type: 'rect', x: 0, y: 0, w: 120, h: 120 } });
+    expect(part.map(({ action }) => action)).toEqual(part.map(() => undefined));
+  });
+});
+
 describe('crops that share their ground', () => {
   const row = (cropId: string, over: Partial<Planting>) => {
     const crop = builtInCatalogue.crop(cropId) as Crop;
