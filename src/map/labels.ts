@@ -120,25 +120,39 @@ export function placeLabel(
       : PLATE_PX <= side - LINE_PX * 2
         ? (side - PLATE_PX) / 2
         : null;
-  const attempt = (shown: string, widthPx: number, isUp: boolean): PlacedLabel | null => {
+  /** `isOverBoards` for a name as long as the bed, which may then lie over the boards at its ends. */
+  const attempt = (
+    shown: string,
+    widthPx: number,
+    isUp: boolean,
+    isOverBoards: boolean,
+  ): PlacedLabel | null => {
     const long = widthPx + squarePx;
     const [along, aside] = isUp ? [h, w] : [w, h];
     const start = across(aside);
-    if (start === null || long > along - inset * 2) return null;
+    const end = isOverBoards ? LINE_PX : inset;
+    if (start === null || long > along - end * 2) return null;
+    const from = isOverBoards ? (along - long) / 2 : inset;
     const name = { text: shown, widthPx, isUp };
     const [left, top, size] = isUp
-      ? ([start, inset, [PLATE_PX, long]] as const)
-      : ([inset, start, [long, PLATE_PX]] as const);
+      ? ([start, from, [PLATE_PX, long]] as const)
+      : ([from, start, [long, PLATE_PX]] as const);
     const isTaken = cornerPx && left + size[0] > w - cornerPx.w && top + size[1] > h - cornerPx.h;
     return isTaken ? null : placed(left, top, name, size);
   };
   /** Across, or up a bed that is taller than it is wide. */
-  const either = (shown: string) => {
+  const either = (shown: string, isOverBoards = false) => {
     const widthPx = measure(shown) + PAD_PX * 2;
-    return attempt(shown, widthPx, false) ?? (h > w ? attempt(shown, widthPx, true) : null);
+    return (
+      attempt(shown, widthPx, false, isOverBoards) ??
+      (h > w ? attempt(shown, widthPx, true, isOverBoards) : null)
+    );
   };
   const found =
-    either(text) ?? (short ? either(short) : null) ?? (shortest ? either(shortest) : null);
+    either(text) ??
+    (short ? either(short) : null) ??
+    (shortest ? either(shortest) : null) ??
+    either(short ?? text, true);
   if (found || !moisture) return found;
 
   // The square alone: always whole, so in the middle of a bed that is smaller than it.
