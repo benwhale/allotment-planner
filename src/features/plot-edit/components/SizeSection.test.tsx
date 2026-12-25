@@ -84,17 +84,18 @@ describe('the numbers in the sheet', () => {
       expect(await width()).toBe(Math.round(shown() * 100));
     });
 
-    it('with a finger that goes on to scroll the sheet, which ends its press', async () => {
+    it('but not for a finger that goes on to scroll the sheet', async () => {
       const across = await typed('282');
       fireEvent.pointerDown(more(), { pointerType: 'touch' });
       await vi.waitFor(() => expect(across.value).toBe('2.92'));
       fireEvent.pointerCancel(more(), { pointerType: 'touch' });
+      expect(across.value).toBe('2.82');
       fireEvent.keyDown(across, { key: 'Enter' });
       fireEvent.pointerUp(document.body, { pointerType: 'touch' }); // the next tap, somewhere else
-      expect(await width()).toBe(292);
+      expect(await width()).toBe(282);
 
       fireEvent.pointerDown(more(), { pointerType: 'touch' });
-      await vi.waitFor(() => expect(across.value).toBe('3.02'));
+      await vi.waitFor(() => expect(across.value).toBe('2.92'));
       fireEvent.pointerCancel(more(), { pointerType: 'touch' });
       across.focus();
       fireEvent.change(across, { target: { value: '282' } });

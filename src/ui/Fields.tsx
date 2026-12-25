@@ -183,7 +183,11 @@ export function Stepper({
   const id = useId();
   /** The number from before the typing began, to go back to when the field is left empty. */
   const earlier = useRef<number | null>(null);
+  /** How the last change came that has not counted yet. */
   const entry = useRef<NumberEntry>('back');
+  /** What the press that is going on began with, and how many steps it has made. */
+  const press = useRef({ value, entry: entry.current, steps: 0 });
+  const isScroll = useRef(false);
   // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
   // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
@@ -198,6 +202,7 @@ export function Stepper({
       locale="en-GB"
       onValueChange={(next, { reason }) => {
         earlier.current ??= value;
+        press.current.steps++;
         const isTyped = reason === 'input-change' || reason === 'input-paste';
         if (next === null) entry.current = 'back';
         // Leaving the field may tidy up the number, whichever way it came there.
@@ -206,9 +211,16 @@ export function Stepper({
         onChange(next ?? earlier.current, entry.current);
       }}
       onValueCommitted={(next) => {
-        if (next !== null) onCommit?.(next);
+        const began = press.current;
+        // It made its one step before anybody could know that the finger was there to scroll. Whoever
+        // held it for longer meant it.
+        if (isScroll.current && began.steps === 1) {
+          onChange(began.value, began.entry);
+          onCommit?.(began.value);
+        } else if (next !== null) onCommit?.(next);
         else if (earlier.current !== null) onChange(earlier.current, 'back');
         earlier.current = null;
+        entry.current = 'back';
       }}
       className={
         stacked ? 'flex min-w-0 flex-col gap-1' : 'flex min-h-12 items-center justify-between gap-3'
@@ -219,11 +231,16 @@ export function Stepper({
         {unit && <span className="font-normal text-ink-muted"> ({unit})</span>}
       </label>
       <NumberField.Group
+        onPointerDownCapture={() => {
+          press.current = { value, entry: entry.current, steps: 0 };
+        }}
         // A finger that scrolls the page from a button never comes up for it. Without this the press
         // would last until the next finger does, anywhere, and count then.
         onPointerCancel={({ target, pointerId, pointerType }) => {
           const end = { bubbles: true, pointerId, pointerType };
+          isScroll.current = true;
           target.dispatchEvent(new PointerEvent('pointerup', end));
+          isScroll.current = false;
         }}
         className="flex items-center rounded-control border-(length:--stroke) border-control-line bg-surface"
       >

@@ -358,6 +358,28 @@ test('the sheet stays on the screen when the phone is turned', async ({ page }) 
   }
 });
 
+test('messages leave room to go on, and an Undo is there for all of its time', async ({ page }) => {
+  await page.goto('./#/dev/gallery');
+  const screen = page.viewportSize()?.height ?? 0;
+  const messages = page.getByRole('dialog', { name: 'Watered 3 beds' });
+  const show = page.getByRole('button', { name: 'Toast with two actions' });
+  await show.click();
+  await show.click();
+  await expect(messages).toHaveCount(2);
+  await expect(messages.getByText('Undo')).toHaveCount(2);
+  await expect(messages.getByText('Change amount')).toHaveCount(1); // the older one is in short
+  const tops = await messages.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+  expect(Math.min(...tops)).toBeGreaterThan(screen / 2);
+
+  // The last thing on a page can be scrolled clear of a message.
+  await messages.first().getByLabel('Dismiss').click();
+  await expect(messages).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const last = await page.locator('main > :last-child').boundingBox();
+  const message = await messages.boundingBox();
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThan(message?.y ?? 0);
+});
+
 test('a failure that nothing handled is not silent', async ({ page }) => {
   await page.goto('./#/today');
   await expect(heading(page, 'Today')).toBeVisible();
