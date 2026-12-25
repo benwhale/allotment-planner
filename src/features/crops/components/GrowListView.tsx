@@ -13,7 +13,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary } from '../data';
-import { CROPS, pathToCrop, pathToPlanting, pathToSketch } from '../paths';
+import { CROPS, pathToCrop, pathToDraft, pathToPlanting, pathToSketch } from '../paths';
 import { CautionStamp } from './CautionStamp';
 import { useKept } from './use-kept';
 
@@ -40,6 +40,7 @@ function SeasonLists({ library }: { library: Library }) {
 
   const { wishes, homeless, inBeds } = list;
   const hasUnplaced = wishes.length + homeless.length > 0;
+  const isDrafted = wishes.some(({ item }) => item.place?.seasonYear === season);
   const addCrops = () => navigate(CROPS);
   const invitation = 'Add what you want to grow. When and where can wait.';
   return (
@@ -76,9 +77,14 @@ function SeasonLists({ library }: { library: Library }) {
               <p>{invitation}</p>
             )}
             <div className="mt-3 flex flex-col gap-3">
+              {hasUnplaced && (
+                <Button block onClick={() => navigate(pathToDraft(season))}>
+                  {isDrafted ? 'Open my draft' : 'Draft my plan'}
+                </Button>
+              )}
               <Button
                 block
-                variant={hasUnplaced ? 'primary' : 'secondary'}
+                variant="secondary"
                 icon={SketchIcon}
                 onClick={() => navigate(pathToSketch(season))}
               >

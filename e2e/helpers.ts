@@ -182,3 +182,18 @@ export async function setLocation(page: Page): Promise<void> {
   await expect(page.getByText('Location saved')).toBeVisible();
   await expect(page.getByText('Each dot is one of the last 30 years')).toBeVisible();
 }
+
+/** At Christmas, with the whole of next year to plan: puts crops on the grow list and opens that. */
+export async function listForNextYear(page: Page, ...crops: string[]): Promise<void> {
+  await page.clock.setFixedTime('2026-12-25T10:00:00');
+  await page.goto('./#/plan/crops');
+  const search = page.getByRole('searchbox', { name: 'Find a crop or variety' });
+  for (const crop of crops) {
+    await search.fill(crop);
+    const plus = page.getByRole('button', { name: `${crop} on your grow list`, exact: true });
+    await plus.click();
+    await expect(plus).toHaveAttribute('aria-pressed', 'true');
+  }
+  await page.goto('./#/plan/list');
+  await page.reload(); // the messages are gone by that
+}
