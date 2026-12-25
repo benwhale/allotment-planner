@@ -16,6 +16,7 @@ import { type BedInfluences, influenceOn, NO_INFLUENCES } from '../influences';
 import type {
   Amendment,
   Bed,
+  Harvest,
   ISODate,
   Planting,
   RainReading,
@@ -160,6 +161,8 @@ export interface BedWater {
 /** The records about beds. Rows for other beds are ignored. */
 export interface BedRecords {
   plantings: Planting[];
+  /** They tell that a crop past its season is still there. */
+  harvests?: Harvest[];
   waterings?: WateringEvent[];
   soilChecks?: SoilCheck[];
   amendments?: Amendment[];
@@ -311,7 +314,7 @@ function simulate(
     depthCm: bed.soilDepthCm ?? Number.POSITIVE_INFINITY,
   };
   const surfaceOn = surfaceHistory(bed, input.amendments ?? []);
-  const patches = patchesOf(bed, input.plantings, input.cropOf, today);
+  const patches = patchesOf(bed, input.plantings, input.cropOf, today, input.harvests);
   const events = new Map<ISODate, (WateringEvent | SoilCheck)[]>();
   for (const e of [...(input.waterings ?? []), ...(input.soilChecks ?? [])]
     .filter((e) => e.bedId === bed.id && e.date <= today)

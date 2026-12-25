@@ -24,7 +24,16 @@ import { useDay } from './day';
 import { doneWords, laterWords, nothingWords, whereWords } from './said';
 import { save } from './save';
 import { Words } from './Words';
-import { type Answers, drop, finish, giveUp, putOff, questionOf, usualAnswers } from './writes';
+import {
+  type Answers,
+  canComeToNothing,
+  drop,
+  finish,
+  giveUp,
+  putOff,
+  questionOf,
+  usualAnswers,
+} from './writes';
 
 const MULCHES: readonly { value: Exclude<Mulch, 'none'>; label: string }[] = [
   { value: 'compost', label: 'Compost' },
@@ -122,21 +131,24 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
                 Change it
               </Button>
             )}
-            {first.kind === 'clear' && tasks.length === 1 && (
-              <Button
-                variant="quiet"
-                className="-ml-4"
-                disabled={isSaving || isFuture}
-                onClick={() =>
-                  act(
-                    () => (crop ? nothingWords(crop) : title),
-                    (label) => giveUp(label, first, doneOn, records),
-                  )
-                }
-              >
-                It came to nothing
-              </Button>
-            )}
+            {first.kind === 'clear' &&
+              tasks.length === 1 &&
+              crop &&
+              canComeToNothing(crop, first.plantingId, records) && (
+                <Button
+                  variant="quiet"
+                  className="-ml-4"
+                  disabled={isSaving || isFuture}
+                  onClick={() =>
+                    act(
+                      () => (crop ? nothingWords(crop) : title),
+                      (label) => giveUp(label, first, doneOn, records),
+                    )
+                  }
+                >
+                  It came to nothing
+                </Button>
+              )}
             <Button
               variant="quiet"
               className="-mx-4"

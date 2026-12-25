@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
 import { describeReasons } from '@/domain/reasons';
-import { cropNoun, isPerennial } from '@/domain/schedule';
+import { cropNoun } from '@/domain/schedule';
 import { countedAs, lastPickWords, lookAgainOn, usualAmount } from '@/domain/tasks';
 import type { Crop, Task } from '@/domain/types';
 import { logHarvest } from '@/services/harvest';
@@ -13,7 +13,7 @@ import { HarvestFields, type Picked } from '@/ui/HarvestFields';
 import { useDay } from './day';
 import { laterWords, nothingWords } from './said';
 import { save } from './save';
-import { giveUp, putOff } from './writes';
+import { canComeToNothing, giveUp, putOff } from './writes';
 
 /** Asks how much was picked. An amount is chosen already, so "Log harvest" can be the next tap. */
 export function HarvestDialog({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -41,10 +41,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   const [isSaving, saveOnce] = useSaving();
   const isFuture = pickedOn > today;
   // Once some of it was picked, whatever became of the rest, it has not failed.
-  const isUntouched =
-    !isPerennial(crop) &&
-    !records.harvests.some((h) => h.plantingId === plantingId) &&
-    records.plantings.some(({ id, actual }) => id === plantingId && !actual.firstHarvest);
+  const isUntouched = canComeToNothing(crop, plantingId, records);
   const noun = cropNoun(crop);
 
   const onSave = async () => {

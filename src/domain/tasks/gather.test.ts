@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
+import { expectationOf, groundPeriod } from '../schedule';
 import { aPlanting, apple, leek, strawberry, tomato } from '../schedule/test-crops';
 import type { Bed, Crop, Planting } from '../types';
-import { latestPicking, plotTasks } from './gather';
+import { groundSpell } from '../water/crop-demand';
+import { likelyDay } from './agenda';
+import { latestPicking, placePlantings, plotTasks } from './gather';
 import { aBed, aHarvest, aRow, aTree, forecast, library, outlook, records } from './test-plot';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
@@ -178,10 +181,57 @@ describe('chard in winter', () => {
 
   it('makes way for what is planned in its place', () => {
     const leek = builtInCatalogue.crop('leek') as Crop;
-    const plan = { plantOut: { from: '2028-04-10', to: '2028-04-20' } };
-    const next = aRow(aPlanting(leek, { bedId: '1', methodId: 'plants', plan, actual: {} }));
-    const window = clearing(jobs('2027-12-25', [{ ...next, id: 'next' }]))?.window;
-    expect((window?.to ?? '') < '2028-01-31').toBe(true);
+    const until = (from: string) => {
+      const plan = { plantOut: { from, to: from } };
+      const next = aRow(aPlanting(leek, { bedId: '1', methodId: 'plants', plan, actual: {} }));
+      const all = jobs('2027-12-25', [{ ...next, id: 'next' }]);
+      const picking = all.find(({ kind }) => kind === 'harvest');
+      return [clearing(all)?.window.to, picking?.window.to];
+    };
+    expect(until('2028-05-25')).toEqual(['2028-05-24', '2028-05-24']);
+    expect(until('2028-04-10')).toEqual(['2028-04-09', '2028-04-09']);
+    // Too early for a spring crop, but it can stand until then.
+    expect(until('2028-03-01')[0]).toBe('2028-02-29');
+  });
+});
+
+describe('a crop that is picked after its season', () => {
+  const carrots: Planting = {
+    ...aRow(
+      aPlanting(builtInCatalogue.crop('carrot') as Crop, {
+        bedId: '1',
+        methodId: 'direct-sow',
+        plan: {},
+        actual: { sowDirect: '2026-05-05', firstHarvest: '2026-08-10' },
+      }),
+    ),
+    id: 'carrots',
+  };
+  const picked = (date: string) => aHarvest({ plantingId: 'carrots', date });
+  const today = '2026-12-28';
+  const [there] = placePlantings(
+    records({ plantings: [carrots], harvests: [picked('2026-08-10'), picked('2026-12-22')] }),
+    outlook({ today, library: builtInCatalogue }),
+  );
+
+  it('is not gone, and its ground is not free', () => {
+    if (!there) throw new Error('It is on the plot');
+    expect(expectationOf(carrots, there.ctx).gone).not.toBeNull();
+    expect(expectationOf(there.planting, there.ctx).gone).toBeNull();
+    expect((groundPeriod(there.planting, there.ctx)?.until ?? '') > '2026-12-22').toBe(true);
+  });
+
+  it('was not over before the last picking, when that is noted late', () => {
+    const window = { from: '2026-10-04', to: '2026-10-04' };
+    expect(likelyDay({ window }, today)).toBe('2026-10-04');
+    expect(likelyDay({ window }, today, there?.planting)).toBe('2026-12-22');
+  });
+
+  it('is still watered', () => {
+    const crop = builtInCatalogue.crop('carrot');
+    const harvests = [picked('2026-12-22')];
+    expect(groundSpell(carrots, crop, today)?.to).not.toBeNull();
+    expect(groundSpell(carrots, crop, today, { harvests })?.to).toBeNull();
   });
 });
 

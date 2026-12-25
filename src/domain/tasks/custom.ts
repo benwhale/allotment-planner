@@ -35,18 +35,28 @@ export const customIdOf = ({ key }: Pick<Task, 'key'>): string | null =>
 
 /**
  * What to store when one is done. A job that repeats keeps to its own days: done late or early, the
- * next is the first of them after both that day and the one it was due.
+ * next is the first of them after both that day and the one it was due. One that was done a while ago
+ * comes next after `today`, because the turns in between have gone by.
  */
 export function customDone(
   { due, firstDue, repeat }: Pick<CustomTask, 'due' | 'firstDue' | 'repeat'>,
   doneAt: ISODate,
+  today: ISODate = doneAt,
 ): Pick<CustomTask, 'doneAt' | 'due' | 'firstDue'> {
   if (!repeat) return { doneAt };
-  const start = due ?? doneAt;
+  return { doneAt, ...nextTurn({ due, firstDue, repeat }, today) };
+}
+
+/** When a job that repeats comes round again after a day, done or not. */
+export function nextTurn(
+  { due, firstDue, repeat }: Pick<CustomTask, 'due' | 'firstDue'> & { repeat: Repeat },
+  after: ISODate,
+): Pick<CustomTask, 'due' | 'firstDue'> {
+  const start = due ?? after;
   const first = firstDue ?? start;
   let next = first;
-  for (let n = 1; next <= start || next <= doneAt; n++) next = timesLater(first, repeat, n);
-  return { doneAt, due: next, firstDue: first };
+  for (let n = 1; next <= start || next <= after; n++) next = timesLater(first, repeat, n);
+  return { due: next, firstDue: first };
 }
 
 /** The day that a job is counted from after an edit: the old one, unless its days have changed. */

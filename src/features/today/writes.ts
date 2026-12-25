@@ -1,8 +1,8 @@
 /** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
 import { type Repo, repo, type Tx } from '@/db';
-import { logStage } from '@/domain/schedule';
-import { customDone, customIdOf, firstDueOf } from '@/domain/tasks';
-import type { Amendment, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
+import { editWindow, isPerennial, logStage, type ScheduleContext } from '@/domain/schedule';
+import { customDone, customIdOf, firstDueOf, nextTurn } from '@/domain/tasks';
+import type { Amendment, Crop, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
 import type { Records } from './records';
 
 type Saved = Promise<number | null>;
@@ -50,6 +50,19 @@ export async function finish(
   return historyId;
 }
 
+/** Whether a crop may have come to nothing. One that was picked did not, nor does green manure. */
+export function canComeToNothing(
+  crop: Crop,
+  plantingId: string | undefined,
+  { plantings, harvests }: Pick<Records, 'plantings' | 'harvests'>,
+): boolean {
+  if (isPerennial(crop) || harvests.some((h) => h.plantingId === plantingId)) return false;
+  return plantings.some(
+    ({ id, actual, plan }) =>
+      id === plantingId && !actual.firstHarvest && (!plan.clear || Boolean(plan.firstHarvest)),
+  );
+}
+
 /** A crop that came to nothing. Its ground is free from that day, and it stays on record. */
 export async function giveUp(
   label: string,
@@ -69,17 +82,46 @@ export async function giveUp(
   return historyId;
 }
 
-/** Goes through what was left lying: some was done on a day of its own, and some is let go. */
+/** A crop that is not over yet, whatever its season says: it lasts until then, and is asked after. */
+export async function keepUntil(
+  label: string,
+  { plantingId }: Pick<Task, 'plantingId'>,
+  until: ISODate,
+  ctx: ScheduleContext,
+  on: On = { repo },
+): Saved {
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    const row = plantingId && (await tx.get('plantings', plantingId));
+    if (!row) return;
+    const dates = editWindow(row, 'lastHarvest', { from: until, to: until }, ctx);
+    await tx.update('plantings', row.id, dates);
+  });
+  return historyId;
+}
+
+/**
+ * Goes through what was left lying: some was done on a day of its own, and some is let go. What
+ * comes round again does so after today.
+ */
 export async function catchUp(
   label: string,
   { done, letGo }: { done: readonly (readonly [Task, ISODate])[]; letGo: readonly Task[] },
+  today: ISODate,
   known: Known,
   answers: Answers,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const [task, date] of done) await finishOne(tx, task, date, known, answers);
-    for (const task of letGo) await dropOne(tx, task, known);
+    for (const [task, date] of done) await finishOne(tx, task, date, known, answers, today);
+    for (const task of letGo) {
+      const customId = customIdOf(task);
+      const own = customId ? await tx.get('customTasks', customId) : undefined;
+      if (own?.repeat) {
+        await tx.update('customTasks', own.id, nextTurn({ ...own, repeat: own.repeat }, today));
+      } else {
+        await dropOne(tx, task, known);
+      }
+    }
   });
   return historyId;
 }
@@ -90,12 +132,13 @@ async function finishOne(
   date: ISODate,
   known: Known,
   answers: Answers,
+  today: ISODate = date,
 ): Promise<void> {
   const { action, plantingId, bedId } = task;
   const customId = customIdOf(task);
   if (customId) {
     const row = await tx.get('customTasks', customId);
-    if (row) await tx.update('customTasks', row.id, customDone(row, date));
+    if (row) await tx.update('customTasks', row.id, customDone(row, date, today));
   } else if (action && 'stage' in action && plantingId) {
     const row = await tx.get('plantings', plantingId);
     const crop = row && known.library.crop(row.cropId);

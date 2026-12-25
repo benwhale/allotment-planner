@@ -1,8 +1,9 @@
 /** How much water a planting wants on a day, and from how deep (research 03 §2.1 and §2.5). */
 import { kcFallback } from '../../data/tables/kc-fallback';
 import { addDays, daysBetween, onYear, yearOf } from '../dates';
-import { careDay, expectationOf } from '../schedule';
-import type { Crop, ISODate, Planting } from '../types';
+import { careDay, expectationOf, frostUnderCover, withHarvests } from '../schedule';
+import { frostOr } from '../schedule/resolve';
+import type { Cover, Crop, Harvest, ISODate, Planting } from '../types';
 import type { Patch } from './patches';
 
 export type CropLookup = (cropId: string) => Crop | undefined;
@@ -19,13 +20,28 @@ const LEAST_STAY_DAYS = 70;
 const varietyOf = ({ varietyId }: Planting, crop: Crop) =>
   crop.varieties.find(({ id }) => id === varietyId);
 
+/** What tells how long a crop stands, besides its own dates. */
+export interface Standing {
+  /** A crop lasts longer under cover. */
+  cover?: Cover;
+  /** One that is still being picked is not gone. */
+  harvests?: readonly Pick<Harvest, 'plantingId' | 'date'>[] | undefined;
+}
+
 /** The day by which a crop that nobody has cleared must have been over, once that is long ago. */
-function longOver(planting: Planting, crop: Crop | undefined, today: ISODate): ISODate | null {
+function longOver(
+  planting: Planting,
+  crop: Crop | undefined,
+  today: ISODate,
+  { cover = 'open', harvests = [] }: Standing,
+): ISODate | null {
   const start = planting.actual.plantOut ?? planting.actual.sowDirect;
   // This is asked of every planting on every bed. No crop is over as soon as this.
   if (!crop || crop.lifecycle === 'perennial' || !start) return null;
   if (daysBetween(start, today) < LEAST_STAY_DAYS) return null;
-  return expectationOf(planting, { crop, variety: varietyOf(planting, crop), today }).gone;
+  const frost = frostUnderCover(frostOr(undefined, today), cover);
+  const ctx = { crop, variety: varietyOf(planting, crop), frost, today };
+  return expectationOf(withHarvests(planting, harvests), ctx).gone;
 }
 
 /**
@@ -37,12 +53,13 @@ export function groundSpell(
   planting: Planting,
   crop: Crop | undefined,
   today: ISODate,
+  standing: Standing = {},
 ): GroundSpell | null {
   const { actual, plan } = planting;
   const gone =
     actual.clear ??
     (crop?.lifecycle === 'perennial' ? undefined : actual.lastHarvest) ??
-    longOver(planting, crop, today);
+    longOver(planting, crop, today, standing);
   if (planting.failed && !gone) return null;
 
   const start = actual.plantOut ?? actual.sowDirect;

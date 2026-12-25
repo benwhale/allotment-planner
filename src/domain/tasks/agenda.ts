@@ -1,5 +1,6 @@
 /** Which jobs to show today, under which heading, in which order, and how many of them at first. */
 import { addDays, daysBetween } from '../dates';
+import type { Scheduled } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
 import { isAskingAfter } from '../schedule/tasks';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
@@ -140,13 +141,15 @@ export function shortList(
 ): JobLists & { more: number } {
   const all = overdue.length + today.length + week.length;
   // A button for one more job would take up as much room as the job.
-  if (all <= limit + 1) return { overdue, today, week, later: [], more: later.length };
+  if (all <= limit + 1 && !isBehind({ overdue }))
+    return { overdue, today, week, later: [], more: later.length };
   // However much is late, what can be done today is not pushed out by it.
   const most = Math.max(limit - today.length, Math.ceil(limit / 2));
   const late = overdue.slice(0, isBehind({ overdue }) ? FEW : most);
   const now = today.slice(0, limit - late.length);
   const soon = week.slice(0, limit - late.length - now.length);
-  return { overdue: late, today: now, week: soon, later: [], more: all - limit + later.length };
+  const more = all - late.length - now.length - soon.length + later.length;
+  return { overdue: late, today: now, week: soon, later: [], more };
 }
 
 /** With so many overdue, somebody has been away, and would rather go through them in one go. */
@@ -156,9 +159,27 @@ export const isBehind = ({ overdue }: Pick<JobLists, 'overdue'>): boolean =>
 /** They are not all to be looked at one by one. */
 const FEW = 3;
 
-/** The day that a job was most likely done, for one that is logged long after: halfway its time. */
-export function likelyDay({ window: { from, to } }: Pick<Task, 'window'>, today: ISODate): ISODate {
-  return earlier(today, addDays(from, Math.max(0, Math.round(daysBetween(from, to) / 2))));
+/**
+ * The day that a job was most likely done, for one that is logged long after: halfway its time. For
+ * a crop it is never before something that was logged about it, or before a day on which the user
+ * expected it still to be there.
+ */
+export function likelyDay(
+  { window: { from, to } }: Pick<Task, 'window'>,
+  today: ISODate,
+  planting?: Pick<Scheduled, 'actual' | 'plan' | 'pinned' | 'lastPicked'>,
+): ISODate {
+  const halfway = addDays(from, Math.max(0, Math.round(daysBetween(from, to) / 2)));
+  const isStaying = planting?.pinned?.some(({ stage }) => stage === 'lastHarvest');
+  const known = [
+    ...Object.values(planting?.actual ?? {}),
+    planting?.lastPicked,
+    isStaying ? planting?.plan.lastHarvest?.from : undefined,
+  ];
+  return earlier(
+    today,
+    known.reduce<ISODate>((day, one) => (one ? later(day, one) : day), halfway),
+  );
 }
 
 /** The day on which a job with a date joins those of the week. */

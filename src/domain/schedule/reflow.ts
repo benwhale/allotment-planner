@@ -51,23 +51,29 @@ import {
 
 /**
  * A planting with its harvest log folded in, because logging a harvest does not itself write
- * `actual.firstHarvest`. Use it before asking anything here about a planting that has a log.
+ * `actual.firstHarvest`. Use it before asking anything here about a planting that has a log. A crop
+ * that is still being picked is not over, so the last picking counts too.
  */
 export function withHarvests<P extends Pick<Planting, 'id' | 'actual'>>(
   planting: P,
   harvests: readonly Pick<Harvest, 'plantingId' | 'date'>[],
-): P {
+): P & Picked {
   const dates = harvests.filter((h) => h.plantingId === planting.id).map((h) => h.date);
-  const first = [...dates, ...(planting.actual.firstHarvest ? [planting.actual.firstHarvest] : [])]
-    .sort()
-    .at(0);
-  return first && first !== planting.actual.firstHarvest
-    ? { ...planting, actual: { ...planting.actual, firstHarvest: first } }
-    : planting;
+  const { firstHarvest } = planting.actual;
+  const all = [...dates, ...(firstHarvest ? [firstHarvest] : [])].sort();
+  const [first, last] = [all.at(0), all.at(-1)];
+  if (!first || last === firstHarvest) return planting;
+  return { ...planting, actual: { ...planting.actual, firstHarvest: first }, lastPicked: last };
+}
+
+interface Picked {
+  /** The last day in its harvest log. Never stored: `withHarvests` puts it there. */
+  lastPicked?: ISODate | undefined;
 }
 
 /** The parts of a planting that dates depend on. */
-export type Scheduled = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'failed' | 'methodId'>;
+export type Scheduled = Pick<Planting, 'plan' | 'pinned' | 'actual' | 'failed' | 'methodId'> &
+  Picked;
 
 export interface ScheduleContext {
   crop: Crop;
@@ -393,7 +399,7 @@ function plannedStarts(base: Base, now: Timeline): Planting['actual'] {
 /** What is due when, and how far it has got, if this is what has happened. */
 function timelineOf(
   base: Base,
-  { actual, failed }: Pick<Planting, 'actual' | 'failed'>,
+  { actual, failed, lastPicked }: Pick<Scheduled, 'actual' | 'failed' | 'lastPicked'>,
   ctx: ScheduleContext,
 ): Timeline {
   const { crop, today } = ctx;
@@ -457,8 +463,10 @@ function timelineOf(
     if (!plan[stage]) return;
     const first = expected.firstHarvest;
     let after = ground;
-    if (stage === 'lastHarvest') after = first?.from;
-    if (stage === 'clear') after = latest(ground, actual.firstHarvest, actual.lastHarvest);
+    if (stage === 'lastHarvest') after = latest(first?.from, lastPicked);
+    if (stage === 'clear') {
+      after = latest(ground, actual.firstHarvest, lastPicked, actual.lastHarvest);
+    }
     let when = engine(stage, expected);
     // The user may expect the first of it as late as the season ends as a rule.
     if (stage === 'lastHarvest' && first && isPinned('firstHarvest')) when = notBefore(when, first);

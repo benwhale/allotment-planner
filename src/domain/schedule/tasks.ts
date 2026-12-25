@@ -221,13 +221,12 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
     if (state === 'done' || state === 'skipped') continue;
     if (stage === 'firstHarvest' || stage === 'lastHarvest') continue; // see harvestTask
     if (stage === 'clear' && isLifted(crop)) continue;
-    const spring = stage === 'clear' ? springOf(e, ctx) : null;
     const task: Task = {
       ...base,
       key: `${planting.id}:${stage}`,
       kind: KIND[stage],
       title: titleOf(stage, noun, planting, ctx),
-      window: spring ? { from: addDays(spring.to, -CLEARING_DAYS), to: spring.to } : { ...due },
+      window: stage === 'clear' ? clearingOf(e, due, ctx) : { ...due },
       reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
     };
@@ -252,9 +251,21 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
 /** What stood the winter runs to seed in the course of this many days. */
 const CLEARING_DAYS = 21;
 
-/** The spring in which it is cut again, unless its ground is wanted for something else by then. */
-const springOf = ({ again }: Expectation, { wantedFrom }: TaskContext): DateWindow | null =>
-  again && !(wantedFrom && wantedFrom <= again.to) ? again : null;
+/** How long a crop that comes again in spring may stand: until its ground is wanted, at the latest. */
+const standsUntil = ({ to }: DateWindow, { wantedFrom }: TaskContext): ISODate =>
+  wantedFrom ? earlier(to, addDays(wantedFrom, -1)) : to;
+
+/** The spring in which it is cut again, if it can stand that long. */
+function springOf({ again }: Expectation, ctx: TaskContext): DateWindow | null {
+  const to = again && standsUntil(again, ctx);
+  return again && to && to > again.from ? { from: again.from, to } : null;
+}
+
+function clearingOf({ again }: Expectation, due: DateWindow, ctx: TaskContext): DateWindow {
+  const to = again && standsUntil(again, ctx);
+  if (!to || to <= due.to) return { ...due };
+  return { from: later(due.from, addDays(to, -CLEARING_DAYS)), to };
+}
 
 function titleOf(
   stage: StageKey,

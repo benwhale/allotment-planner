@@ -61,6 +61,13 @@ describe('customDone', () => {
     expect(next('2027-05-10', 'yearly', '2027-05-12')).toBe('2028-05-10');
   });
 
+  it('comes next after today when it was done a while ago', () => {
+    const job = { due: '2027-05-10', repeat: 'weekly' as const };
+    expect(customDone(job, '2027-05-10', '2027-06-20')).toEqual({
+      ...{ doneAt: '2027-05-10', due: '2027-06-21', firstDue: '2027-05-10' },
+    });
+  });
+
   it('starts a repeating job without a day from when it was done', () => {
     expect(customDone({ repeat: 'weekly' }, '2027-05-12').due).toBe('2027-05-19');
   });

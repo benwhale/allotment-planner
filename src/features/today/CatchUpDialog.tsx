@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSaving } from '@/app/shell';
-import { isAskingAfter } from '@/domain/schedule';
+import { isAskingAfter, withHarvests } from '@/domain/schedule';
 import { type Job, jobTitle, jobWords, likelyDay } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
@@ -40,7 +40,13 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
     saveOnce(async () => {
       const done = jobs
         .filter(({ id }) => ticked.has(id))
-        .flatMap(({ tasks }) => tasks.map((task) => [task, likelyDay(task, today)] as const))
+        .flatMap(({ tasks }) =>
+          tasks.map((task) => {
+            const row = records.plantings.find(({ id }) => id === task.plantingId);
+            const planting = row && withHarvests(row, records.harvests);
+            return [task, likelyDay(task, today, planting)] as const;
+          }),
+        )
         // What came first in the life of a crop is written down first.
         .sort(([, a], [, b]) => a.localeCompare(b));
       const letGo = rest === 'drop' ? left.flatMap(({ tasks }) => tasks) : [];
@@ -49,7 +55,7 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
         letGo.length > 0 && `${left.length} dropped`,
       ];
       await save(`Caught up: ${said.filter(Boolean).join(', ')}`, (label) =>
-        catchUp(label, { done, letGo }, records, usualAnswers(records.amendments)),
+        catchUp(label, { done, letGo }, today, records, usualAnswers(records.amendments)),
       );
       onClose();
     });
@@ -100,6 +106,11 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
             );
           })}
         </List>
+        {rest === 'drop' && left.some(({ tasks: [first] }) => first.kind === 'custom') && (
+          <p>
+            Jobs that you wrote yourself are deleted, but one that repeats waits for its next time.
+          </p>
+        )}
         {left.length > 0 && (
           <SegmentedControl
             label={ticked.size > 0 ? `The other ${plural(left.length, 'job')}` : 'All of them'}
