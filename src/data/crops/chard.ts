@@ -72,7 +72,7 @@ export default {
   feed: 'moderate',
   manure: 'ok',
   ph: [6.5, 7.5],
-  sun: 'full',
+  sun: 'part',
   goodAfter: ['legume', 'potato-first-early', 'allium'],
   goodBefore: ['legume', 'spring-onion'],
   problems: [

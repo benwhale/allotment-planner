@@ -4,7 +4,7 @@ import type { SheetProps } from '@/app/extensions';
 import { useRow, useRows } from '@/db';
 import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
-import { useGrowing, usePlantings, useRecords } from '../data';
+import { useGrowing, usePacketBox, usePlantings, useRecords } from '../data';
 import { type Grown, placeIn } from '../model/grown';
 import { plannedWith } from '../model/plan';
 import type { Subject } from '../model/subject';
@@ -16,6 +16,8 @@ import { PlantForm } from './PlantForm';
  * holds what is known, so that other screens can open the form filled in:
  *
  *   #/plot/bed/<id>?do=plant&crop=leek&variety=musselburgh
+ *   #/plot/bed/<id>?do=plant&crop=leek&packet=<id>      from a packet in the seed box
+ *   #/plot/bed/<id>?do=plant&crop=leek&method=plants    to be started in this way
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
  *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed
  */
@@ -27,6 +29,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   const growing = useGrowing();
   const records = useRecords();
   const items = useRows('growItems');
+  const box = usePacketBox();
   const planned = useMemo(() => planOf(params.get('planting'), all), [params, all]);
   const plannedBed = useRow('beds', planned?.[0]?.row.bedId ?? undefined);
   const place = useMemo(() => {
@@ -45,7 +48,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     if (shape && isSelected) useMapStore.getState().reveal(shape, { zoom: true });
   }, [shape, isSelected, covered]);
 
-  const isLoading = !place || !growing || !records || !items || plannedBed === undefined;
+  const isLoading = !place || !growing || !records || !items || !box || plannedBed === undefined;
   if (!bed || isLoading) return <Loading />;
   if (planned?.length === 0) {
     return (
@@ -57,7 +60,13 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
 
   const choose = (next: Picked | null) => {
     const to = new URLSearchParams(params);
-    const chosen = { crop: next?.crop.id, variety: next?.varietyId, item: next?.item?.id };
+    const chosen = {
+      crop: next?.crop.id,
+      variety: next?.varietyId,
+      item: next?.item?.id,
+      packet: undefined,
+      method: undefined,
+    };
     for (const [key, value] of Object.entries(chosen)) {
       if (value) to.set(key, value);
       else to.delete(key);
@@ -81,6 +90,8 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   const subject: Subject = {
     crop,
     varietyId: params.get('variety') ?? undefined,
+    packetId: params.get('packet') ?? undefined,
+    method: crop.methods.find(({ id }) => id === params.get('method')),
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
     plan: planned && { plantings: planned, bed: plannedBed },
   };
@@ -92,6 +103,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
       place={place}
       records={records}
       items={items}
+      box={box}
       onChangeCrop={() => choose(null)}
       onSaved={onDone}
     />

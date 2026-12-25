@@ -10,6 +10,7 @@ import {
   resetWindow,
   seasonYearOf,
 } from '@/domain/schedule';
+import { packetAfter, wayWith } from '@/domain/seeds';
 import type { Bed, Crop, GrowItem, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
 import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
@@ -69,7 +70,7 @@ export async function replan(
   label: string,
   steps: Steps = {},
 ): Saved {
-  const { sowings } = chosen.proposal;
+  const { sowings, crop, wish } = chosen.proposal;
   const isRenamed = 'varietyId' in chosen.asked;
   const [first] = plantings;
   if (!first) return null;
@@ -88,10 +89,11 @@ export async function replan(
       }
       // It keeps its look, and it is not next to what it shared the ground with in another bed.
       const { seed, varietyId, varietyName } = row;
+      const seedPacketId = packetAfter(crop, row, wish.method.id);
       const hostId = row.bedId === fields.bedId ? row.hostId : undefined;
       await tx.update('plantings', row.id, {
         ...fields,
-        ...(!isRenamed && { varietyId, varietyName }),
+        ...(!isRenamed && { varietyId, varietyName, seedPacketId }),
         seed,
         hostId,
         needsConfirm: undefined,
@@ -118,7 +120,11 @@ async function noteWish(
   const item = await tx.get('growItems', growItemId);
   if (!item) return;
   const planned = { ...first, methodId: wish.method.id };
-  await tx.update('growItems', growItemId, { ...seasonChange(item, crop, planned), ...asked });
+  await tx.update('growItems', growItemId, {
+    ...seasonChange(item, crop, planned),
+    seedPacketId: packetAfter(crop, item, wish.method.id),
+    ...asked,
+  });
 }
 
 /** Every field that a proposal decides, also those that it leaves empty. */
@@ -133,6 +139,7 @@ function rowFor(
     cropId: crop.id,
     varietyId: variety.id,
     varietyName: variety.name,
+    seedPacketId: variety.packetId ?? undefined,
     methodId: wish.method.id,
     layout: wish.layout,
     plan,
@@ -230,22 +237,33 @@ export const setNotes = (grown: Grown, notes: string, label: string): Saved =>
   change(label, [grown], () => ({ notes: notes.trim() || undefined }));
 
 /**
- * Says which variety it is, for one sowing or for several. With the id of the crop on the grow list
- * that they are for, it is noted there as well.
+ * Says which variety the first of these sowings is, and from which packet. The others follow it, but
+ * keep a packet of their own that is of the same variety if they were sown from it, or if the choice
+ * was not about the packet. With the id of the crop on the grow list that they are for, it is noted
+ * there as well.
  */
 export async function setVariety(
   plantings: readonly Grown[],
-  { id, name }: VarietyChoice,
+  { id, name, packetId }: VarietyChoice,
   label: string,
   growItemId?: string,
 ): Saved {
   const names = { varietyId: id, varietyName: name };
+  const seedPacketId = packetId ?? undefined;
+  const all = { ...names, seedPacketId };
   const { historyId } = await repo.transaction(label, async (tx) => {
-    for (const { row } of plantings) {
-      if (await tx.get('plantings', row.id)) await tx.update('plantings', row.id, names);
+    const [first, ...others] = plantings;
+    const row = first && (await tx.get('plantings', first.row.id));
+    const isSamePacket = row?.seedPacketId === seedPacketId;
+    const namesFor = (other: Planting | GrowItem, isSown: boolean) =>
+      other.seedPacketId && isSameVariety(other, names) && (isSown || isSamePacket) ? names : all;
+    if (row) await tx.update('plantings', row.id, all);
+    for (const { row, status } of others) {
+      const other = await tx.get('plantings', row.id);
+      if (other) await tx.update('plantings', other.id, namesFor(other, status !== 'planned'));
     }
     const listed = growItemId && (await tx.get('growItems', growItemId));
-    if (listed) await tx.update('growItems', listed.id, names);
+    if (listed) await tx.update('growItems', listed.id, namesFor(listed, false));
   });
   return historyId;
 }
@@ -295,12 +313,14 @@ export async function takeOut(
     // It says what was asked for already. But the plan can have been missed and made again since,
     // and nobody has told the list of a variety that was noted for a single sowing, or for one that
     // was said to be growing already.
-    const { varietyId, varietyName } = row;
+    const { varietyId, varietyName, seedPacketId } = row;
     const isNamed =
       (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p.row, row));
+    const isFromOne = plantings.every((p) => p.row.seedPacketId === seedPacketId);
     await tx.update('growItems', listed.id, {
       ...seasonChange(listed, crop, row),
       ...(isNamed && { varietyId, varietyName }),
+      ...((isNamed || seedPacketId) && isFromOne && { seedPacketId, ...wayWith(crop, row) }),
     });
   };
   return (await repo.transaction(label, work, steps)).historyId;

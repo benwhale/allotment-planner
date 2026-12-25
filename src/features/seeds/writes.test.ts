@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import type { RecordOf, RecordTable } from '@/db';
-import { testDb } from '@/test/db';
-import { dismiss, removePacket, saveAmount, saveCount, savePacket, saveTested } from './writes';
+import { referenceFrost } from '@/domain/schedule';
+import { type Packet, packetsIn } from '@/domain/seeds';
+import { aBed, aPlot, testDb } from '@/test/db';
+import {
+  dismiss,
+  removePacket,
+  saveAmount,
+  saveCount,
+  saveLeft,
+  savePacket,
+  saveTested,
+} from './writes';
 
 const today = '2027-04-10';
 
@@ -63,6 +74,58 @@ describe('a packet', () => {
     expect(await rows('seedPackets')).toEqual([]);
     expect(await undo(step)).toMatchObject({ ok: true });
     expect(await rows('seedPackets')).toHaveLength(1);
+  });
+});
+
+describe('how much is left after a sowing', () => {
+  /** Leeks that were sown without a word about the packet, and what the question knows of them. */
+  async function sown() {
+    const box = await setUp();
+    const { repo } = box.on;
+    const { result: plot } = await repo.add('plots', aPlot());
+    const { result: bed } = await repo.add('beds', aBed(plot.id));
+    const { result: planting } = await repo.add('plantings', {
+      plotId: plot.id,
+      bedId: bed.id,
+      cropId: 'leek',
+      methodId: 'direct-sow',
+      layout: 'rows',
+      seasonYear: 2027,
+      plan: {},
+      actual: { sowDirect: today },
+      seed: 1,
+    });
+    const [packet] = packetsIn({
+      packets: [await box.packet()],
+      crops: builtInCatalogue.crop,
+      frost: referenceFrost(2027),
+      today,
+    });
+    const leeks = async () => (await box.rows('plantings'))[0];
+    return { ...box, leeks, used: { packet: packet as Packet, plantings: [planting] } };
+  }
+
+  it('is noted together with where they are from, in one step', async () => {
+    const { on, packet, leeks, used, undo } = await sown();
+    const step = await saveLeft('12 left', used, 12, today, on);
+    expect(await packet()).toMatchObject({ count: 12 });
+    expect(await leeks()).toMatchObject({
+      seedPacketId: used.packet.packet.id,
+      varietyId: 'musselburgh',
+      varietyName: 'Musselburgh',
+    });
+    expect(await undo(step)).toMatchObject({ ok: true });
+    expect(await packet()).toMatchObject({ count: 40 });
+    expect(await leeks()).not.toHaveProperty('seedPacketId');
+    expect(await leeks()).not.toHaveProperty('varietyName');
+  });
+
+  it('is noted by eye too, and when the planting has gone since', async () => {
+    const { on, packet, rows, used } = await sown();
+    await on.repo.remove('plantings', used.plantings[0]?.id ?? '');
+    await saveLeft('Used up', used, 'empty', today, on);
+    expect(await packet()).toMatchObject({ amount: 'empty', finishedOn: today });
+    expect(await rows('plantings')).toEqual([]);
   });
 });
 

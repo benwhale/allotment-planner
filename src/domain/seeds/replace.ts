@@ -11,7 +11,7 @@ import {
   wishesIn,
 } from './box';
 import { datesOfNew, isUsable, type Kept, type PacketState } from './state';
-import { isUsedUp, varietyOf } from './stock';
+import { isUsedUp, leastFor, varietyOf } from './stock';
 
 /** One line of the list. There is one for each variety, however many old packets of it there are. */
 export interface ReplaceLine extends Kept {
@@ -176,13 +176,10 @@ function shortage(packets: readonly Packet[], wishes: readonly Wish[]): Reason[]
   return [sowings, { kind: 'seed-stock', unit: stock, left: 'some' }];
 }
 
-/** Not every seed comes up, and not every seedling is kept. */
-const SPARE_SEED = 1.25;
-
 /** How many seeds, sets, tubers or cloves it takes for as much of the plan as is counted. */
 function leastOf(wishes: readonly Wish[]): number {
   const plants = wishes.reduce((sum, { planting }) => sum + (planting?.plantCount ?? 0), 0);
-  return wishes[0]?.stock === 'seeds' ? Math.ceil(plants * SPARE_SEED) : plants;
+  return leastFor(wishes[0]?.stock ?? 'seeds', plants);
 }
 
 /** The same when all of it is counted. A part would be taken for the whole. */

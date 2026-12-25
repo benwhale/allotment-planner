@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ReplaceLine, Wish } from '@/domain/seeds';
-import { cropOf, meta } from './test-packets';
-import { listText, orderWords, packetTitle, planWords, wantedTitle } from './words';
+import type { SeedPacket } from '@/domain/types';
+import { aPacket, cropOf, judged, meta } from './test-packets';
+import {
+  amountsAfter,
+  heldWords,
+  listText,
+  orderWords,
+  packetTitle,
+  planWords,
+  wantedTitle,
+} from './words';
 
 describe('a packet in the list', () => {
   it('is named by its crop and its variety, when it has one', () => {
@@ -29,12 +38,55 @@ describe('what the plan has for it', () => {
   });
 
   it('says what has been sown, unless more of it waits', () => {
-    const sown = wish({ ...inBed, stock: 'seeds' });
+    const done = (actual: object) => wish({ planting: { bedId: 'bed-4', actual } });
+    // Sown on one day and planted out on another: it is the first that took the seed.
+    const sown = done({ plantOut: '2027-04-20', sowIndoors: '2027-03-12' });
     expect(words([], [sown])).toBe('In your plan: Bed 4, sown 12 Mar.');
-    expect(words([], [wish({ ...inBed, stock: 'sets' }), sown])).toBe(
-      'In your plan: Bed 4, planted 12 Mar, and once more.',
+    expect(words([], [done({ plantOut: '2027-03-14' }), sown])).toBe(
+      'In your plan: Bed 4, planted 14 Mar, and once more.',
+    );
+    expect(words([], [done({ firstHarvest: '2027-06-14' })])).toBe(
+      'In your plan: Bed 4, growing already.',
     );
     expect(words([inBed], [sown])).toBe('In your plan: Bed 4, mid Mar.');
+  });
+});
+
+describe('the question after a sowing', () => {
+  const held = (cropId: string, over: Partial<SeedPacket>, left?: number) =>
+    heldWords({ packet: judged(aPacket(cropId, over)), plantings: [], left });
+
+  it('names the packet and what was in it', () => {
+    const musselburgh = { varietyId: 'musselburgh', varietyName: 'Musselburgh', packedYear: 2026 };
+    expect(held('leek', musselburgh)).toBe(
+      'Leek seed ‘Musselburgh’ from 2026. It was full before.',
+    );
+    expect(held('leek', { ...musselburgh, amount: 'some' })).toBe(
+      'Leek seed ‘Musselburgh’ from 2026. Some of it was left before.',
+    );
+    expect(held('leek', {})).toBe('Leek seed. It was full before.');
+  });
+
+  it('says what a count comes to', () => {
+    const sets = { unit: 'sets', packedYear: 2027, count: 50 } as const;
+    expect(held('onion', sets, 26)).toBe(
+      'Onion sets for 2027. There were 50 before, so about 26 should be left.',
+    );
+    expect(held('onion', sets, 0)).toBe(
+      'Onion sets for 2027. There were 50 before, so none should be left.',
+    );
+    expect(held('phacelia', { unit: 'g', count: 20 }, 20)).toBe(
+      'Phacelia seed. There were 20 g before.',
+    );
+  });
+
+  it('has no answer that is more than there was', () => {
+    const labels = (amount?: SeedPacket['amount']) =>
+      amountsAfter({ amount }).map(({ label }) => label);
+    expect(labels()).toEqual(['Most', 'Some', 'Empty']);
+    expect(labels('full')).toEqual(['Most', 'Some', 'Empty']);
+    expect(labels('most')).toEqual(['Most', 'Some', 'Empty']);
+    expect(labels('some')).toEqual(['Some', 'Empty']);
   });
 });
 

@@ -10,8 +10,9 @@ interface FromBed {
 export const pathToBed = (bedId: string | null) =>
   bedId ? `/plot/bed/${encodeURIComponent(bedId)}` : '/plot';
 
-/** The view of Plan that belongs to the crop library. */
+/** The views of Plan that belong to the crop library and to the seed box. */
 const GROW_LIST = '/plan/list';
+const SEEDS = '/plan/seeds';
 
 const about = ({ id, cropId }: Pick<Planting, 'id' | 'cropId'>) =>
   new URLSearchParams({ do: 'plant', crop: cropId, planting: id });
@@ -30,6 +31,7 @@ export function usePlantingLinks() {
       navigate(pathTo(grown), { state: { isFromBed }, replace: key !== 'default' }),
     showBed: (bedId: string) => (isFromBed ? navigate(-1) : navigate(pathToBed(bedId))),
     showList: (season: number) => navigate(`${GROW_LIST}?season=${season}`),
+    showPacket: (packetId: string) => navigate(`${SEEDS}?packet=${encodeURIComponent(packetId)}`),
     /** The form that it was planned with, over its bed. */
     changePlan: ({ row }: Grown) => navigate(`${pathToBed(row.bedId)}?${about(row)}`),
     /** The choice of a bed belongs to the crop library as well. */

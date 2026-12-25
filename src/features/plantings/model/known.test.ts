@@ -11,7 +11,16 @@ import {
 } from '@/domain/schedule/test-crops';
 import type { Crop, CropMethod, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
-import { askedOn, listedAs, listedFor, listedWith, plannedAs, wishOf } from './known';
+import {
+  askedOn,
+  type Filled,
+  listedAs,
+  listedFor,
+  listedWith,
+  type Planted,
+  plannedAs,
+  wishOf,
+} from './known';
 import { type Place, propose, usualWish } from './propose';
 import { aBed, aGrown, day } from './test-grown';
 import type { Own } from './when';
@@ -194,12 +203,14 @@ describe('a plan that is changed or moved', () => {
 describe('what was asked for on a form', () => {
   const none = { own: {}, variety: {} };
   const flyaway = { id: 'flyaway', name: 'Flyaway' };
+  const askedFor = (now: Filled, opened: Filled, planted: Partial<Planted> = {}) =>
+    askedOn(now, opened, { crop: leek, methodId: 'indoor-sow', variety: now.variety, ...planted });
 
   it('is only what was set there', () => {
-    expect(askedOn(none, none)).toEqual({});
+    expect(askedFor(none, none)).toEqual({});
     const method = leek.methods.at(-1);
     const repeat = { everyDays: 14, times: 3 };
-    expect(askedOn({ own: { start: april, method, repeat }, variety: flyaway }, none)).toEqual({
+    expect(askedFor({ own: { start: april, method, repeat }, variety: flyaway }, none)).toEqual({
       start: april,
       methodId: method?.id,
       succession: true,
@@ -212,35 +223,62 @@ describe('what was asked for on a form', () => {
     const wanted = item(lettuce, { start: april, succession: true, methodId: 'direct-sow' });
     const opened = { own: listedAs(wanted, growing(lettuce), at()), variety: flyaway };
     const same = { ...opened.own, start: { ...april } };
-    expect(askedOn({ own: { ...same, amount: { plants: 6 } }, variety: flyaway }, opened)).toEqual(
+    expect(askedFor({ own: { ...same, amount: { plants: 6 } }, variety: flyaway }, opened)).toEqual(
       {},
     );
     const { start: _, repeat: __, method: ___, ...rest } = opened.own;
-    const bare = askedOn({ own: rest, variety: {} }, opened);
+    const bare = askedFor({ own: rest, variety: {} }, opened);
     expect(bare).toStrictEqual({
       start: undefined,
       methodId: undefined,
       succession: undefined,
       varietyId: undefined,
       varietyName: undefined,
+      seedPacketId: undefined,
     });
+  });
+
+  it('is the packet that somebody chose, with its variety, and not one that the app took', () => {
+    const variety = { ...flyaway, packetId: 'packet' };
+    const fields = { varietyId: 'flyaway', varietyName: 'Flyaway', seedPacketId: 'packet' };
+    // The app found the only packet there is, which the form shows as well.
+    expect(askedFor(none, none, { variety })).toEqual({});
+    expect(askedFor({ own: {}, variety: { packetId: 'packet' } }, none, { variety })).toEqual(
+      fields,
+    );
+    // A variety was chosen, and its packet goes with it.
+    expect(askedFor({ own: {}, variety: flyaway }, none, { variety })).toEqual(fields);
+    // Onion seed settles that they are not grown from sets.
+    const onion = builtInCatalogue.crop('onion') as Crop;
+    const sown = { crop: onion, methodId: 'indoor-sow' as const, variety };
+    expect(askedFor({ own: {}, variety }, none, sown)).toEqual({
+      ...fields,
+      methodId: 'indoor-sow',
+    });
+    expect(askedFor({ own: {}, variety: { packetId: null } }, { own: {}, variety })).toStrictEqual({
+      varietyId: undefined,
+      varietyName: undefined,
+      seedPacketId: undefined,
+    });
+    // Nobody said anything about packets, before or after.
+    expect(askedFor({ own: {}, variety: { packetId: null } }, none)).toEqual({});
   });
 
   it('is another time once a plan does not keep its dates', () => {
     const opened = { own: plannedAs(planned(leek), aBed, aBed, at()), variety: {} };
-    expect(askedOn(opened, opened)).toEqual({});
+    expect(askedFor(opened, opened)).toEqual({});
     const { kept: _, method, ...anew } = opened.own;
-    expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({
+    expect(askedFor({ own: anew, variety: {} }, opened)).toStrictEqual({
       start: undefined,
       methodId: undefined,
     });
     // The way that the app had chosen for the plan is now one that somebody picked.
     const picked = { own: { ...anew, start: april, method }, variety: {} };
     expect(method).toBeDefined();
-    expect(askedOn(picked, opened)).toStrictEqual({ start: april, methodId: method?.id });
+    expect(askedFor(picked, opened)).toStrictEqual({ start: april, methodId: method?.id });
     // One that was missed opens without its dates, and nobody has touched the way.
     const missed = { own: { ...anew, method }, variety: {} };
-    expect(askedOn(picked, missed)).toStrictEqual({ start: april });
+    expect(askedFor(picked, missed)).toStrictEqual({ start: april });
   });
 });
 

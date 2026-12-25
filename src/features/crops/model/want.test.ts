@@ -118,6 +118,22 @@ describe('the form for a crop on the list', () => {
     expect(answer('leek', { varietyId: '' }, typed).fields.varietyName).toBeUndefined();
   });
 
+  it('keeps the packet for as long as the crop can come from it', () => {
+    const packetFor = (id: string, over: Partial<Draft>, from: Partial<Item>) =>
+      answer(id, over, item({ seedPacketId: 'packet', ...from })).fields.seedPacketId;
+    const named = { varietyId: 'musselburgh', varietyName: 'Musselburgh' };
+    expect(packetFor('leek', { when: 'month', month: 4 }, named)).toBe('packet');
+    expect(packetFor('leek', { methodId: 'indoor-sow' }, named)).toBe('packet');
+    expect(packetFor('leek', { varietyId: '' }, named)).toBeUndefined();
+    expect(packetFor('leek', { varietyId: 'oarsman' }, named)).toBeUndefined();
+    expect(packetFor('leek', { methodId: 'plants' }, named)).toBeUndefined();
+    // The packet is all that says whether these onions are from seed.
+    const seed = { methodId: 'indoor-sow', varietyName: 'Grandad’s' } as const;
+    expect(packetFor('onion', { amount: 'lots' }, seed)).toBe('packet');
+    expect(packetFor('onion', { methodId: '' }, seed)).toBeUndefined();
+    expect(packetFor('onion', { methodId: 'sets' }, seed)).toBeUndefined();
+  });
+
   it('refuses a day that has gone by, and none at all', () => {
     expect(answer('leek', { when: 'day', day: '2026-12-23' }).problem).toBe(
       'That day has gone by.',

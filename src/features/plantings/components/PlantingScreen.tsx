@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { Screen, saved, useToday } from '@/app/shell';
 import { useRow, useRows, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
+import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -11,8 +12,9 @@ import { Dialog } from '@/ui/Dialog';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { TextField } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
+import { SeedStamp } from '@/ui/SeedStamp';
 import { Stamp } from '@/ui/Stamp';
-import { usePlantings } from '../data';
+import { usePacketBox, usePlantings } from '../data';
 import { fitOf, type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { cropLabel, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
@@ -28,7 +30,8 @@ export function PlantingScreen() {
   const grown = all?.find((g) => g.row.id === id);
   const bedId = grown?.row.bedId ?? undefined;
   const bed = useRow('beds', bedId);
-  if (!all || (bedId && bed === undefined)) {
+  const box = usePacketBox();
+  if (!all || !box || (bedId && bed === undefined)) {
     return (
       <Screen title="Planting" back="/plot">
         <Loading />
@@ -45,7 +48,16 @@ export function PlantingScreen() {
     );
   }
   const series = seriesOf(grown, all);
-  return <Planting key={grown.row.id} grown={grown} bed={bed ?? null} series={series} all={all} />;
+  return (
+    <Planting
+      key={grown.row.id}
+      grown={grown}
+      bed={bed ?? null}
+      series={series}
+      all={all}
+      box={box}
+    />
+  );
 }
 
 interface PartProps {
@@ -54,7 +66,13 @@ interface PartProps {
   series: Series | null;
 }
 
-function Planting({ grown, bed, series, all }: PartProps & { all: readonly Grown[] }) {
+function Planting({
+  grown,
+  bed,
+  series,
+  all,
+  box,
+}: PartProps & { all: readonly Grown[]; box: PacketBox }) {
   const today = useToday();
   const { row, crop, status } = grown;
   const isPlan = status === 'planned';
@@ -76,7 +94,7 @@ function Planting({ grown, bed, series, all }: PartProps & { all: readonly Grown
       </Card>
       {series && <OtherSowings series={series} />}
       <Space grown={grown} bed={bed} />
-      <VarietyPart grown={grown} series={series} />
+      <VarietyPart grown={grown} series={series} box={box} />
       <Notes grown={grown} />
       {isPlan ? (
         <GiveUpPlan grown={grown} bed={bed} series={series} all={all} />
@@ -182,17 +200,36 @@ function Space({ grown, bed }: Omit<PartProps, 'series'>) {
   );
 }
 
-function VarietyPart({ grown, series }: Omit<PartProps, 'bed'>) {
+function VarietyPart({ grown, series, box }: Omit<PartProps, 'bed'> & { box: PacketBox }) {
   const [isOpen, setOpen] = useState(false);
-  const { variety, row } = grown;
+  const { showPacket } = usePlantingLinks();
+  const { variety, row, crop } = grown;
   const name = variety?.name ?? row.varietyName;
+  const [packet] = packetsIn({
+    ...box,
+    packets: box.packets.filter(({ id }) => id === row.seedPacketId),
+  });
   return (
     <Card title="Variety">
       <p>{name ? `${name}.` : 'Not noted.'}</p>
+      {packet && (
+        <List label="Seed packet">
+          <ListRow
+            title="From your seed box"
+            detail={packetWords(packet.packet, crop)}
+            aside={
+              !isUsedUp(packet.packet) && <SeedStamp judged={packet} today={box.today} inColumn />
+            }
+            onSelect={() => showPacket(packet.packet.id)}
+          />
+        </List>
+      )}
       <Button variant="secondary" className="mt-3" onClick={() => setOpen(true)}>
         {name ? 'Change the variety' : 'Say which variety'}
       </Button>
-      {isOpen && <VarietyDialog grown={grown} series={series} onClose={() => setOpen(false)} />}
+      {isOpen && (
+        <VarietyDialog grown={grown} series={series} box={box} onClose={() => setOpen(false)} />
+      )}
     </Card>
   );
 }

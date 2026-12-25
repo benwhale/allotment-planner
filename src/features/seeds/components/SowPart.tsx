@@ -97,7 +97,7 @@ function SowRow({
             variant="secondary"
             aria-label={`Plan it: ${packetTitle(crop, packet)}`}
             className="shrink-0"
-            onClick={() => navigate(pathToPlant(packet))}
+            onClick={() => navigate(pathToPlant(packet, start))}
           >
             Plan it
           </Button>
