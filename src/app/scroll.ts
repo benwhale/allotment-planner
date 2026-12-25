@@ -7,6 +7,9 @@ const places = new Map<string, number>();
 /** Long enough for a list to be read from the database. */
 const WAIT_MS = 2000;
 
+/** What tells that somebody scrolls the page themselves. */
+const takeOver = ['wheel', 'pointerdown', 'keydown'] as const;
+
 /**
  * Goes down the page and holds that place while the page is being read, because what grows above it
  * would push it away. Stops when the user starts to scroll.
@@ -20,7 +23,6 @@ function scrollBackTo(y: number): () => void {
 
   const page = new ResizeObserver(goThere);
   const timer = setTimeout(stop, WAIT_MS);
-  const takeOver = ['wheel', 'pointerdown', 'keydown'] as const;
   function stop() {
     page.disconnect();
     clearTimeout(timer);
@@ -54,3 +56,80 @@ export function useScrollPlace(page: string): void {
     return () => window.removeEventListener('scroll', note);
   }, [key]);
 }
+
+// ── A phone that is turned ───────────────────────────────────────────────────
+
+/** iOS turns a page in steps, and the one that shifts it can come late. */
+const AFTER_TURN_MS = [0, 60, 300, 800] as const;
+/** By then iOS has mostly put the page back itself. */
+const AFTER_KEYBOARD_MS = [400, 900] as const;
+/** Lower than any keyboard, and higher than the bars of a browser. */
+const KEYBOARD_PX = 150;
+
+/** How far down the page can be. A screen that fills the phone has nowhere to go. */
+function lastPlace(): number {
+  if (document.querySelector('[data-fill]')) return 0;
+  const { scrollHeight, clientHeight } = document.documentElement;
+  return Math.max(0, scrollHeight - clientHeight);
+}
+
+/**
+ * Puts the page back when the phone has been turned, and when the keyboard has gone.
+ *
+ * iOS leaves an app on the Home Screen scrolled by the height of the status bar when it is turned
+ * upright, even where there is nothing to scroll (webkit.org/b/322083). What is fixed to the screen
+ * is still drawn in its place, but a press on it goes to whatever is that much further down, so that
+ * no button of a bar or a sheet answers until the phone is turned again.
+ */
+export function useSteadyPage(): void {
+  useEffect(() => {
+    const { visualViewport } = window;
+    let width = window.innerWidth;
+    let looks: ReturnType<typeof setTimeout>[] = [];
+    let isTurning = false;
+    /** A page that was at its top stays there. Any other keeps the place that the browser gives it. */
+    let isAtTop = false;
+
+    const putBack = () => {
+      const { scale, height, offsetTop } = visualViewport ?? noViewport();
+      // It is moved on purpose to show a field above the keyboard, or what somebody pinched larger.
+      if (scale > 1.01 || window.innerHeight - height > KEYBOARD_PX) return;
+      const y = isAtTop ? 0 : Math.min(Math.max(0, window.scrollY), lastPlace());
+      const isOff = window.scrollX !== 0 || window.scrollY !== y || (y === 0 && offsetTop > 1);
+      if (isOff) window.scrollTo(0, y);
+    };
+
+    const onResize = () => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        // At this step the page is still where it was left.
+        isAtTop ||= window.scrollY <= 0;
+        isTurning = true;
+      }
+      looks.forEach(clearTimeout);
+      looks = (isTurning ? AFTER_TURN_MS : AFTER_KEYBOARD_MS).map((ms) => setTimeout(putBack, ms));
+      looks.push(setTimeout(rest, 1000));
+    };
+    const rest = () => {
+      isTurning = false;
+      isAtTop = false;
+    };
+    /** Whoever scrolls meanwhile goes where they like. */
+    const letGo = () => {
+      isAtTop = false;
+    };
+
+    window.addEventListener('resize', onResize);
+    visualViewport?.addEventListener('resize', onResize);
+    for (const type of takeOver) window.addEventListener(type, letGo, { passive: true });
+    return () => {
+      looks.forEach(clearTimeout);
+      window.removeEventListener('resize', onResize);
+      visualViewport?.removeEventListener('resize', onResize);
+      for (const type of takeOver) window.removeEventListener(type, letGo);
+    };
+  }, []);
+}
+
+/** For a browser that does not tell what is in view. */
+const noViewport = () => ({ scale: 1, height: window.innerHeight, offsetTop: 0 });
