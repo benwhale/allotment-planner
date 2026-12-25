@@ -3,7 +3,7 @@
  * order in which they would go in at their best time. Each goes in then if its part of the bed is
  * free, and otherwise once the others have made way.
  */
-import { GREEN_MANURE_RESTS_DAYS } from '../condition';
+import { restDaysOf } from '../condition';
 import { addDays, daysBetween } from '../dates';
 import { countsAs, groundSpan, rotationCheck, rotationRules, worstLevel } from '../rotation';
 import { canLiftAll } from '../schedule';
@@ -77,7 +77,7 @@ interface Present {
 
 /** A green manure has to rot down first. */
 const restAfter = ({ category }: Crop) =>
-  category === 'green-manure' ? GREEN_MANURE_RESTS_DAYS : 0;
+  category === 'green-manure' ? restDaysOf({ kind: 'green-manure-dug-in' }) : 0;
 const later = (day: ISODate, days: number) =>
   day === FOR_GOOD || days === 0 ? day : addDays(day, days);
 /** The day on which it is out. */

@@ -18,7 +18,7 @@ import {
   starterPlot,
 } from '../../test/drafting';
 import { testAmendment, testBed, testProblemLog } from '../../test/growing';
-import { GREEN_MANURE_RESTS_DAYS } from '../condition';
+import { restDaysOf } from '../condition';
 import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import { siteOf } from '../grow-list/beds';
@@ -29,6 +29,7 @@ import { maskFor } from './parts';
 
 const lots = { amount: 'lots' as const };
 const oneBed = [testBed('Bed 1')];
+const REST = restDaysOf({ kind: 'green-manure-dug-in' });
 
 /** The first crop of a draft of some crops. */
 const first = (items: DraftInput['items'], records = plot(), over: Partial<DraftInput> = {}) =>
@@ -556,15 +557,15 @@ describe('ground that another crop has, or has only just left', () => {
     const both = placements(drafted(inputFor(list(['phacelia', lots], ['kale', lots]), records)));
     const [phacelia, kale] = both;
     expect(both.map(({ crop: { id } }) => id)).toEqual(['phacelia', 'kale']);
-    expect(daysBetween(phacelia?.until ?? '', kale?.from ?? '')).toBeGreaterThanOrEqual(
-      GREEN_MANURE_RESTS_DAYS,
-    );
+    expect(daysBetween(phacelia?.until ?? '', kale?.from ?? '')).toBeGreaterThanOrEqual(REST);
     const sown = { plantings: [planned('phacelia', 'Bed 1', `${SEASON}-03-20`)] };
-    const { beds: drafts } = drafted(inputFor(list(['leek', lots]), { ...records, ...sown }));
+    const { beds: drafts } = drafted(
+      inputFor(list(['winter-radish', lots]), { ...records, ...sown }),
+    );
     const [bed] = drafts;
     expect(
       daysBetween(bed?.standing[0]?.until ?? '', bed?.placements[0]?.from ?? ''),
-    ).toBeGreaterThanOrEqual(GREEN_MANURE_RESTS_DAYS);
+    ).toBeGreaterThanOrEqual(REST);
   });
 
   it('has a warning when the same family was in another part of the bed for long', () => {

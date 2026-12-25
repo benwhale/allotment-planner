@@ -24,7 +24,7 @@ export interface SearchOptions {
 }
 
 /** Enough for a large plot to come out well, and less than half a second on a phone. */
-const BUDGET = 9_000;
+const BUDGET = 7_000;
 /** It stops when this many tries in a row have found nothing better. */
 const PATIENCE = 400;
 /** At first it also goes on from something that is this much worse, to get out of a dead end. */
