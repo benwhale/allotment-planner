@@ -90,9 +90,9 @@ test('a crop goes from the grow list into a bed with two taps, and stays a plan'
   // Every bed says how well it suits, also to whoever does not see the signs. The beds with
   // strawberries and rhubarb have no room, and leeks grew in one of the others.
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/, good$/);
-  await expect(bed(page, 'Bed 8')).toHaveAccessibleName(/, better not$/);
+  await expect(bed(page, 'Bed 8')).toHaveAccessibleName(/, could work$/);
   await expect(page.getByRole('list', { name: 'What the signs mean' })).toHaveText(
-    /GoodBetter not/,
+    /GoodCould workBetter not/,
   );
 
   await tap(page, await tileIn(page, 'Bed 5'));
@@ -121,8 +121,8 @@ test('a plan is dragged from bed to bed, and back to the crops without one', asy
     await tileIn(page, 'Bed 8'),
   );
   // Before it is let go, the plot shows where it would be, and the title how good that is. There
-  // are leeks in Bed 8, which are of the same family.
-  await says(page, 'Bed 8: better not. Too soon for this bed.');
+  // are leeks in Bed 8 until then.
+  await says(page, 'Bed 8: could work. Free from mid Mar.');
   await expect(page.getByTestId('carried')).toBeVisible();
   const { x, y } = await tileIn(page, 'Bed 5');
   await page.mouse.move(x, y, { steps: 4 });
@@ -167,7 +167,7 @@ test('a tap on a crop says how it does there, and changes it', async ({ page }) 
   await openCrop(page, 'Bed 8');
   await expect(sheet(page).getByRole('heading', { name: 'Garlic' })).toBeVisible();
   // The onion family was there this year, which the sign on the tile stands for.
-  await expect(sheet(page).getByText(/^Too soon for this bed\./)).toBeVisible();
+  await expect(sheet(page).getByText(/^Its family was here lately\./)).toBeVisible();
   await sheetAtRest(page);
 
   await sheet(page).getByRole('button', { name: 'Change' }).click();

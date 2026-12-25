@@ -1,7 +1,7 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
 import { turnedInOn } from '../condition/ledger';
 import { addDays, daysBetween, yearOf } from '../dates';
-import { area } from '../geometry';
+import { area, overlapFraction } from '../geometry';
 import { expectationOf, frostUnderCover, withHarvests } from '../schedule';
 import type {
   Amendment,
@@ -53,6 +53,11 @@ export interface HistoryCrop {
   region?: Shape;
   /** How much of the bed that is, from 0 to 1. Absent = the whole bed, or not known. */
   share?: number;
+  /**
+   * How much of that ground it had to itself over a season, from 0 to 1: less for a crop among
+   * others, and for one that was soon out again. Absent = all of it.
+   */
+  filled?: number;
 }
 
 export interface BedYear {
@@ -66,22 +71,76 @@ export interface BedYear {
 /** Newest year first. Years with nothing in them are left out. */
 export type BedHistory = BedYear[];
 
-/** Less of a bed than this is a small patch, such as a few parsley plants at one end. */
-const SMALL_PATCH = 0.25;
-
 /**
- * Whether these had only a small patch of the bed between them. That does not hold up the rest of
- * the bed for their family (03 §5.8). What grew in a year that is all anyone knows of had all of it.
+ * From here on a family was a main crop of the bed. No source gives a size, so this is our own
+ * judgement (03 §5.6).
  */
-export const isSmallPatch = (crops: readonly HistoryCrop[]): boolean =>
-  crops.length > 0 && crops.reduce((sum, { share = 1 }) => sum + share, 0) < SMALL_PATCH;
+const MAIN_SHARE = 0.4;
+/** A crop that stood this long used the bed for a season. */
+const FULL_SEASON_DAYS = 90;
 
-/** The seasons in which a group had more of the bed than a small patch. The newest first. */
+/** How much of a bed some crops of one season had between them, from 0 to 1. */
+export const shareOf = (crops: readonly HistoryCrop[]): number =>
+  Math.min(
+    1,
+    crops.reduce((sum, { share = 1, filled = 1 }) => sum + share * filled, 0),
+  );
+
+/** The same for a piece of the bed, so a crop that never touched it counts for nothing. */
+export const shareOn = (ground: Shape, crops: readonly HistoryCrop[]): number =>
+  Math.min(
+    1,
+    crops.reduce(
+      (sum, { region, filled = 1 }) =>
+        sum + (region ? overlapFraction(ground, region) : 1) * filled,
+      0,
+    ),
+  );
+
+export const isMain = (share: number): boolean => share >= MAIN_SHARE;
+
+/** The seasons in which a group was a main crop of the bed. The newest first. */
 export const yearsOf = (history: BedHistory, group: RotationGroup): number[] =>
-  history.flatMap(({ year, crops }) => {
-    const own = crops.filter((c) => c.group === group);
-    return own.length > 0 && !isSmallPatch(own) ? year : [];
-  });
+  history.flatMap(({ year, crops }) =>
+    isMain(shareOf(crops.filter((c) => c.group === group))) ? year : [],
+  );
+
+/** A crop with the first and the last season that it counts in. */
+interface Entry {
+  crop: HistoryCrop;
+  first: number;
+  last: number;
+}
+
+/** A crop that is still there, with nothing to say when it goes, is taken to stay this long. */
+const OPEN_END_DAYS = 180;
+
+const endOf = ({ from, to }: HistoryCrop): ISODate | null =>
+  to ?? (from && addDays(from, OPEN_END_DAYS));
+
+/** For how much of its own time in the ground a crop had another one there. All of it if unknown. */
+function timeTogether(own: HistoryCrop, other: HistoryCrop): number {
+  const [ownEnd, otherEnd] = [endOf(own), endOf(other)];
+  if (!own.from || !ownEnd || !other.from || !otherEnd) return 1;
+  const [, start = own.from] = [own.from, other.from].sort();
+  const [end = ownEnd] = [ownEnd, otherEnd].sort();
+  return Math.max(0, daysBetween(start, end)) / Math.max(1, daysBetween(own.from, ownEnd));
+}
+
+/** How much of its ground and of a season a crop had to itself, given what else grew in the bed. */
+function filledBy({ crop, first, last }: Entry, all: readonly Entry[]): number {
+  const company = all.reduce((sum, other) => {
+    if (other.crop === crop || other.first > last || other.last < first) return sum;
+    const time = timeTogether(crop, other.crop);
+    if (time === 0) return sum;
+    const { region, share = 1 } = other.crop;
+    const ground = region && crop.region ? overlapFraction(crop.region, region) : share;
+    return sum + time * ground;
+  }, 0);
+  const end = endOf(crop);
+  const days = crop.from && end ? daysBetween(crop.from, end) : FULL_SEASON_DAYS;
+  return Math.max(0, Math.min(1, days / FULL_SEASON_DAYS)) / (1 + company);
+}
 
 /** A plan that nobody carried out, and that comes too late by now. It grew nowhere, nor will it. */
 export function hasLapsed(planting: Planting, crop: Crop, ctx: RotationContext): boolean {
@@ -125,11 +184,9 @@ function wasInGround(planting: Planting, crop: Crop): boolean {
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
   const shape = ctx.beds.find((bed) => bed.id === bedId)?.shape;
   const bedCm2 = shape && area(shape);
-  const years = new Map<number, HistoryCrop[]>();
+  const entries: Entry[] = [];
   const add = (crop: HistoryCrop, first: number, last = first) => {
-    for (let y = first; y <= Math.min(last, through); y++) {
-      years.set(y, [...(years.get(y) ?? []), crop]);
-    }
+    entries.push({ crop, first, last });
   };
 
   // Cut down by the end of June, it made way for that year's crop and belongs to the year before.
@@ -176,6 +233,15 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
     addGreen({ ...greenManureCountsAs(line.material), from: line.date, to }, yearOf(line.date));
   }
 
+  const years = new Map<number, HistoryCrop[]>();
+  for (const entry of entries) {
+    // One object for all its seasons, so that a crop can be told from another one like it.
+    const filled = filledBy(entry, entries);
+    const crop = filled < 1 ? { ...entry.crop, filled } : entry.crop;
+    for (let y = entry.first; y <= Math.min(entry.last, through); y++) {
+      years.set(y, [...(years.get(y) ?? []), crop]);
+    }
+  }
   return [...years]
     .sort(([a], [b]) => b - a)
     .map(([year, crops]) => {

@@ -24,6 +24,7 @@ export function RotationSection({ target }: SheetProps) {
   if (!bed || !rotation) return <Loading />;
 
   const { ctx, rows, waiting, tooSoon } = rotation;
+  const since = rows.at(-1)?.year;
   return (
     <div className="flex flex-col gap-4">
       {rows.length === 0 && (
@@ -38,6 +39,9 @@ export function RotationSection({ target }: SheetProps) {
           These do better in another bed for now:{' '}
           {waiting.map(({ group, backIn }) => `${cropsOf(group)} until ${backIn}`).join(', ')}.
         </p>
+      )}
+      {since !== undefined && since > season - 2 && (
+        <p>Nothing is written down before {since}, so this only goes by what grew from then on.</p>
       )}
       {rows.length > 0 && (
         <List label="What grew here">
@@ -76,7 +80,7 @@ function TooSoon({ all }: { all: BedRotation['tooSoon'] }) {
   const names = useReasonNames();
   if (all.length === 0) return null;
   return (
-    <ul aria-label="Too soon" className="flex flex-col gap-3">
+    <ul aria-label="Its family was here lately" className="flex flex-col gap-3">
       {all.map(({ planting, level, reasons, season }) => (
         <li key={planting.id}>
           <Stamp

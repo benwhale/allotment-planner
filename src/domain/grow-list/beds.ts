@@ -4,7 +4,7 @@ import { conditionRules, fullLedger, isOrganic, ledgerFor } from '../condition';
 import { addDays, daysBetween, yearOf } from '../dates';
 import { bedsDrawnOnBy, rootZones, type Surroundings, treesIn } from '../influences';
 import { describeReason, describeReasons, listOf } from '../reasons';
-import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
+import { bedHistory, countsAs, rotationCheck, rotationTitle, soilDiseases } from '../rotation';
 import { cropNoun, frostUnderCover, isPerennial, seasonYearOf, withHarvests } from '../schedule';
 import { type Standing, standing } from '../sharing';
 import { growTogether } from '../spacing';
@@ -63,6 +63,8 @@ export interface BedChoice {
   goodWords: string[];
   /** Small things to know about it that are no warnings. */
   noteWords?: string;
+  /** How much of its own family the bed had lately, from 0 to 1, so that a plan rotates. */
+  repeat: number;
   /** Most serious first. */
   warnings: Warning[];
 }
@@ -136,10 +138,11 @@ const ROOM_COSTS: Record<Room, number> = {
 };
 
 /** What speaks against a bed. What speaks for one decides between beds that are equally good. */
-const against = ({ suits, room, warnings, goodWords }: Judgement): number =>
+const against = ({ suits, room, repeat, warnings, goodWords }: Judgement): number =>
   SUITS.indexOf(suits) * 100 +
   ROOM_COSTS[room] +
-  warnings.reduce((sum, { level }) => sum + (level === 'avoid' ? 4 : 2), 0) -
+  warnings.reduce((sum, { level }) => sum + (level === 'avoid' ? 4 : 2), 0) +
+  2 * repeat -
   goodWords.length / 10;
 
 const byName = new Intl.Collator('en-GB', { numeric: true }).compare;
@@ -191,7 +194,7 @@ function bedFor(bed: Bed, plot: Plot): Judgement {
           {
             id: 'rotation',
             level: check.level,
-            title: 'Too soon',
+            title: rotationTitle(check.reasons),
             detail: describeReasons(check.reasons, { year: check.season }),
           },
         ]),
@@ -210,7 +213,8 @@ function bedFor(bed: Bed, plot: Plot): Judgement {
       ...feedWords(bed, crop, records.amendments, from),
       ...followWords(crop, history, from, records),
     ],
-    ...(check.smallPatch && { noteWords: describeReasons(check.smallPatch) }),
+    ...(check.note && { noteWords: describeReasons(check.note) }),
+    repeat: check.repeat,
     warnings,
   };
 }

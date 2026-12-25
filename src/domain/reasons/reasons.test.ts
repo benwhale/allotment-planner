@@ -92,15 +92,15 @@ describe('describeReason', () => {
     rotation: [
       [
         { kind: 'rotation', group: 'brassica', lastYear: 2026, minGapYears: 3 },
-        'Brassicas last grew here in 2026. Leave 2 years in between',
+        'Brassicas last grew here in 2026. Ideally leave 2 years in between',
       ],
       [
         { kind: 'rotation', group: 'legume', lastYear: 2026, minGapYears: 2 },
-        'Peas and beans last grew here in 2026. Leave 1 year in between',
+        'Peas and beans last grew here in 2026. Ideally leave 1 year in between',
       ],
       [
         { kind: 'rotation', group: 'solanaceae', lastYear: 2026, minGapYears: 3 },
-        'The potato family last grew here in 2026. Leave 2 years in between',
+        'The potato family last grew here in 2026. Ideally leave 2 years in between',
       ],
       [
         { kind: 'rotation', group: 'asteraceae', lastYear: 2026, minGapYears: 1 },
@@ -625,7 +625,9 @@ describe('describeReason', () => {
   it('says a long enough gap is fine when it knows the year being planned', () => {
     const reason: Reason = { kind: 'rotation', group: 'brassica', lastYear: 2024, minGapYears: 3 };
     expect(describeReason(reason, { year: 2027 })).toBe('3 years since brassicas');
-    expect(describeReason(reason, { year: 2026 })).toMatch(/2024. Leave 2 years in between$/);
+    expect(describeReason(reason, { year: 2026 })).toMatch(
+      /2024. Ideally leave 2 years in between$/,
+    );
     expect(describeReason(reason, { year: 2024 })).toBe('Brassicas already grew here in 2024');
     expect(describeReason(reason, { year: 2024, today: '2023-12-25' })).toBe(
       'Brassicas would already have grown here in 2024',

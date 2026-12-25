@@ -6,10 +6,17 @@
 import { restDaysOf } from '../condition';
 import { addDays, daysBetween } from '../dates';
 import { area, localBedShape } from '../geometry';
-import { countsAs, groundSpan, rotationCheck, rotationRules, worstLevel } from '../rotation';
+import {
+  countsAs,
+  groundSpan,
+  REPEATED,
+  rotationCheck,
+  rotationRules,
+  worstLevel,
+} from '../rotation';
 import { canLiftAll } from '../schedule';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
-import { type Con, isAvoided, rotationTerms, sumOf, type Term, TOO_SOON } from './fits';
+import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
 import type { Knowledge } from './knowledge';
 import { cut, isWhole, maskFor, PARTS, type Part } from './parts';
 import type { Site, Standing } from './sites';
@@ -351,7 +358,7 @@ function orderTerms(
     const [first, second] = isBefore ? [kin, own] : [own, kin];
     // It is over by the time that the other goes in.
     if (first.to > second.from) first.to = second.from;
-    return rotationCheck(
+    const check = rotationCheck(
       {
         crop,
         year: season,
@@ -362,12 +369,18 @@ function orderTerms(
       },
       [{ year: season, groups: [group], crops: [{ group, family: crop.family, ...first }] }],
     );
+    return { ...check, isNew: isSettled(source) };
   });
   const worst = worstLevel(checks.map(({ level }) => level));
   const again = checks.find(({ level }) => level === worst);
   // What stands there already is on record, so it may have been counted.
-  const isKnown = option.terms.some(({ con }) => con?.title === TOO_SOON && con.level === worst);
-  if (!again || worst === 'ok' || isKnown) return terms;
+  const isKnown = option.terms.some(({ con }) => con?.title === REPEATED && con.level === worst);
+  if (worst === 'ok') {
+    // What stands there already has been counted with the record of the bed.
+    const repeat = Math.max(0, ...checks.map((check) => (check.isNew ? check.repeat : 0)));
+    return repeat > 0 ? [...terms, { points: -WEIGHTS.repeat * repeat }] : terms;
+  }
+  if (!again || isKnown) return terms;
   return [...terms, ...rotationTerms(crop, again, null)];
 }
 

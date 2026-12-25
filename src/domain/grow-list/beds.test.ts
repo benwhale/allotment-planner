@@ -268,8 +268,10 @@ describe('the beds for a crop', () => {
     });
     const [first, second] = choices('calabrese', records(beds, [before]));
     expect(first?.bed.name).toBe('Bed 2');
-    expect(second).toMatchObject({ suits: 'poor', room: 'free' });
-    expect(second?.warnings).toMatchObject([{ id: 'rotation', level: 'avoid', title: 'Too soon' }]);
+    expect(second).toMatchObject({ suits: 'possible', room: 'free', repeat: 1 });
+    expect(second?.warnings).toMatchObject([
+      { id: 'rotation', level: 'caution', title: 'Its family was here lately' },
+    ]);
     expect(second?.warnings[0]?.detail).toMatch(/brassicas/i);
   });
 
@@ -285,7 +287,7 @@ describe('the beds for a crop', () => {
       quantity: { kind: 'count', n: 6 },
     };
     const eaten = { ...records(beds, [never]), harvests: [picked] };
-    expect(choices('calabrese', eaten).map((c) => c.suits)).toEqual(['good', 'poor']);
+    expect(choices('calabrese', eaten).map((c) => c.suits)).toEqual(['good', 'possible']);
   });
 
   it('say when they are full, and with what', () => {
@@ -540,8 +542,8 @@ it('counts a small patch of the family as a word of advice', () => {
     ]),
   );
   expect(first).toMatchObject({ bed: { name: 'Bed 1' }, suits: 'good', warnings: [] });
-  expect(first?.noteWords).toMatch(/^Only a small patch had the carrot family in 2026/);
-  expect(second?.warnings.map(({ id, level }) => [id, level])).toEqual([['rotation', 'avoid']]);
+  expect(first?.noteWords).toMatch(/^Only a little of the bed had the carrot family in 2026/);
+  expect(second?.warnings.map(({ id, level }) => [id, level])).toEqual([['rotation', 'caution']]);
   expect(second?.noteWords).toBeUndefined();
 });
 

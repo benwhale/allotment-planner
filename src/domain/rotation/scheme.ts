@@ -1,13 +1,19 @@
 /** Optional rotation templates, and which part of the rotation each bed is in. */
 import { areaM2, centroid } from '../geometry';
 import type { Bed, Plot, Reason, RotationGroup } from '../types';
-import { daysBefore, diseaseReason, type RotationLevel, rotationRules, worstLevel } from './check';
+import {
+  costOfRepeat,
+  diseaseReason,
+  type RotationLevel,
+  repeatsOf,
+  rotationRules,
+  worstLevel,
+} from './check';
 import {
   type BedHistory,
-  type BedYear,
   bedHistory,
   type HistoryCrop,
-  isSmallPatch,
+  isMain,
   type RotationContext,
   type SoilDisease,
   soilDiseases,
@@ -87,9 +93,11 @@ export interface GroupRank {
   group: RotationGroup;
   level: RotationLevel;
   reasons: Reason[];
-  /** The latest earlier season with this group. Null = not on record. */
+  /** The latest earlier season with this group as a main crop. Null = not on record. */
   lastYear: number | null;
   yearsSince: number | null;
+  /** As `RotationCheck.repeat`. */
+  repeat: number;
 }
 
 /** How a whole group would fare in a bed, before a crop is chosen. */
@@ -102,17 +110,14 @@ export function checkGroup(
   const reasons: Reason[] = [];
   let level: RotationLevel = 'ok';
   const rule = rotationRules[group];
-  const comesFirst = (h: BedYear) => {
-    const own = h.crops.filter((c) => c.group === group);
-    const isBefore = (c: HistoryCrop) =>
-      h.year < year || (c.greenManure && daysBefore(c, year) !== null);
-    return !isSmallPatch(own) && own.some(isBefore);
-  };
-  const lastYear = history.find((h) => h.year <= year && comesFirst(h))?.year ?? null;
-  const yearsSince = rule && lastYear !== null ? year - lastYear : null;
-  if (rule && lastYear !== null && yearsSince !== null) {
-    if (yearsSince < rule.minGapYears) level = yearsSince === 1 ? rule.nextYear : 'caution';
-    reasons.push({ kind: 'rotation', group, lastYear, minGapYears: rule.minGapYears });
+  const repeats = repeatsOf(group, history, { season: year });
+  const main = repeats.find(({ share }) => isMain(share));
+  const lastYear = main?.year ?? null;
+  const yearsSince = main ? year - main.year : null;
+  const repeat = Math.max(0, ...repeats.map(({ strength }) => strength));
+  if (rule && main) {
+    if (main.isSoon) level = 'caution';
+    reasons.push({ kind: 'rotation', group, lastYear: main.year, minGapYears: rule.minGapYears });
   }
   for (const d of diseases) {
     const hosts = d.groups[group];
@@ -122,10 +127,11 @@ export function checkGroup(
     level = worstLevel([level, ruledOut ? 'avoid' : 'caution']);
     reasons.unshift(diseaseReason(d));
   }
-  return { group, level, reasons, lastYear, yearsSince };
+  return { group, level, reasons, lastYear, yearsSince, repeat };
 }
 
-const COST: Record<RotationLevel, number> = { ok: 0, caution: 4, avoid: 10 };
+/** From 0 to 10 for a repeat, and twice that for a disease. */
+const costOf = (rank: GroupRank): number => 10 * costOfRepeat(rank, 2);
 
 /** How well a share-out suits the plot. Lower is better. `plan` holds a slot for each of `beds`. */
 export function slotScorer(
@@ -150,7 +156,7 @@ export function slotScorer(
       let cost = 0;
       for (let ahead = 0; ahead < slots; ahead++) {
         const course = courseFor(scheme, slot, year + ahead) as RotationGroup[];
-        const each = course.map((g) => COST[checkGroup(g, history, diseases, year + ahead).level]);
+        const each = course.map((g) => costOf(checkGroup(g, history, diseases, year + ahead)));
         const mean = each.reduce((a, b) => a + b, 0) / Math.max(1, each.length);
         cost += mean * (ahead === 0 ? 3 : 1);
       }
@@ -184,7 +190,7 @@ export function slotScorer(
   };
 }
 
-/** Weights for `slotScorer`, against 4 for a caution and 10 for an "avoid". */
+/** Weights for `slotScorer`, against `costOf`. */
 const NEIGHBOURS = 6;
 const FAIR_SHARE = 60;
 
@@ -261,7 +267,7 @@ export function rankGroups(bedId: string, ctx: RotationContext, year: number): G
     .map((group) => checkGroup(group, history, diseases, year))
     .sort(
       (a, b) =>
-        COST[a.level] - COST[b.level] ||
+        costOf(a) - costOf(b) ||
         Number(next.includes(b.group)) - Number(next.includes(a.group)) ||
         (b.yearsSince ?? 99) - (a.yearsSince ?? 99),
     );
@@ -289,7 +295,7 @@ export function rotationOutlook(
       year,
       course,
       level: eased,
-      reasons: due.toSorted((a, b) => COST[b.level] - COST[a.level]).flatMap((r) => r.reasons),
+      reasons: due.toSorted((a, b) => costOf(b) - costOf(a)).flatMap((r) => r.reasons),
       ranked,
     };
   });

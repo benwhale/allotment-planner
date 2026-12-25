@@ -7,7 +7,6 @@ import {
   formatAbout,
   formatPart,
   formatRange,
-  listOf,
   type ReasonNames,
 } from '@/domain/reasons';
 import { cropCount, cropNoun, harvestWords, stageWords } from '@/domain/schedule';
@@ -210,12 +209,8 @@ export function whyWords(
       return 'No bed is large enough for it.';
     case 'avoid': {
       const kinds = new Set(reasons.map(({ kind }) => kind));
-      const past = [
-        ...(kinds.has('rotation') ? ['its family too recently'] : []),
-        ...(kinds.has('soil-disease') ? ['a disease of it'] : []),
-      ];
-      return past.length > 0
-        ? `Every bed that it could go in has had ${listOf(past, 'or')}.`
+      return kinds.has('soil-disease')
+        ? 'Every bed that it could go in has had a disease of it.'
         : 'The soil is not ready for it in any bed.';
     }
     case 'room': {

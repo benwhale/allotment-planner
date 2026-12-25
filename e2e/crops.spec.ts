@@ -70,7 +70,9 @@ test('the page of a crop has its year, its needs, its troubles and its sources',
   await expect(page.getByText('15 cm apart, with 30 cm between rows')).toBeVisible();
   await expect(page.getByText('Needs some water')).toBeVisible();
   await expect(page.getByText('It needs some feeding.')).toBeVisible();
-  await expect(page.getByText('Wait 3 years before growing the onion family')).toBeVisible();
+  await expect(
+    page.getByText('Ideally wait 3 years before growing the onion family'),
+  ).toBeVisible();
 
   await section(page, 'Or: sow indoors, plant out').click();
   await expect(page.getByText('Sow indoors', { exact: true })).toBeVisible();

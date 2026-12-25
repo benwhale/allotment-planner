@@ -99,7 +99,7 @@ describe('a crop in its bed', () => {
     const [there] = placements(drafting(inputFor(kept, records)).draft);
     if (!there) throw new Error('It stays where its owner put it');
     const [warning] = reasonsFor(there, names).warnings;
-    expect(warning).toMatchObject({ id: 'rotation', title: 'Too soon' });
+    expect(warning).toMatchObject({ id: 'rotation', title: 'Its family was here lately' });
     expect(warning?.detail).toMatch(/^The onion family last grew here in 2026\./);
   });
 });
@@ -160,7 +160,7 @@ describe('a crop without a place', () => {
     const rotation = { kind: 'rotation' as const, group: 'allium', lastYear: 2026, minGapYears: 3 };
     const rot = { kind: 'soil-disease' as const, problemId: 'onion-white-rot', untilYear: 2036 };
     expect(why({ why: 'avoid', reasons: [rotation, rot] })).toBe(
-      'Every bed that it could go in has had its family too recently or a disease of it.',
+      'Every bed that it could go in has had a disease of it.',
     );
     expect(why({ why: 'avoid' })).toBe('The soil is not ready for it in any bed.');
   });

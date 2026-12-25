@@ -1,5 +1,5 @@
 /** The sketch in words: one short line in the title bar, and the whole story for a screen reader. */
-import type { BedChoice, Warning } from '@/domain/grow-list/beds';
+import type { BedChoice } from '@/domain/grow-list/beds';
 import { formatAbout, formatRange } from '@/domain/reasons';
 import { cropCount, cropNoun } from '@/domain/schedule';
 import { isOverfull } from '@/domain/sharing';
@@ -98,11 +98,7 @@ function withWhom(
   return [...when, words, 'With what is there already'];
 }
 
-/** Beside a time of the year, too soon by itself would be taken for too early. */
-const placeWords = ({ id, title }: Warning): string =>
-  id === 'rotation' ? 'Too soon for this bed' : title;
-
-/** Over a bed, before the finger lets go: 'Bed 4: better not. Too soon for this bed.' */
+/** Over a bed, before the finger lets go: 'Could work. Its family was here lately.' */
 export function carriedWords(
   landing: Told,
   { warnings }: Pick<BedChoice, 'warnings'>,
@@ -111,7 +107,7 @@ export function carriedWords(
   const { bed, proposal } = landing;
   const [words, when] = [signWords[sign], seasonWords(landing)];
   const [worst] = warnings;
-  const place = worst && placeWords(worst);
+  const place = worst?.title;
   const isPlaceBad = worst?.level === 'avoid' && proposal.space !== 'none';
   const room = isPlaceBad ? [] : roomWords(landing);
   const whys = room.length > 0 ? room : place ? [place] : [];

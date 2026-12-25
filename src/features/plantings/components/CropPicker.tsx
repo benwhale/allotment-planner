@@ -3,7 +3,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import type { Catalogue } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
-import type { RotationCheck } from '@/domain/rotation';
+import { type RotationCheck, rotationTitle } from '@/domain/rotation';
 import { startWords, titleOf } from '@/domain/schedule';
 import type { Crop, GrowItem } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
@@ -167,7 +167,7 @@ function CropRow({
                 icon={RotateCcw}
                 detail={describeReasons(reasons, { year: season })}
               >
-                Too soon.
+                {rotationTitle(reasons)}.
               </Stamp>
             </span>
           )}

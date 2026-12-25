@@ -195,12 +195,24 @@ describe('why a crop has no place', () => {
   });
 
   it('is what speaks against every bed, each thing once', () => {
-    const plantings = [grew('kale', 'Bed 1'), grew('calabrese', 'Bed 2')];
-    const { unplaced } = drafted(inputFor(list('cauliflower'), plot({ plantings })));
+    const problemLogs = ['Bed 1', 'Bed 2'].map((bedId) =>
+      testProblemLog('2026-07-01', 'clubroot', { bedId }),
+    );
+    const { unplaced } = drafted(inputFor(list('cauliflower'), plot({ problemLogs })));
     expect(unplaced).toMatchObject([{ why: 'avoid', fits: null }]);
     expect(unplaced[0]?.reasons).toEqual([
-      { kind: 'rotation', group: 'brassica', lastYear: 2026, minGapYears: expect.any(Number) },
+      { kind: 'soil-disease', problemId: 'clubroot', untilYear: expect.any(Number) },
     ]);
+  });
+
+  it('is not that every bed had its family last year', () => {
+    const plantings = [grew('kale', 'Bed 1'), grew('calabrese', 'Bed 2')];
+    const there = first(list('cauliflower'), plot({ plantings }));
+    expect(consOf(there)).toEqual(['caution: Its family was here lately']);
+    // It takes the one bed that had something else.
+    const [kale] = plantings;
+    const records = plot({ plantings: kale ? [kale, grew('pea', 'Bed 2')] : [] });
+    expect(first(list('cauliflower'), records)?.bed.name).toBe('Bed 2');
   });
 
   it('is that there are no beds yet', () => {
@@ -272,7 +284,7 @@ describe('what the draft leaves to its owner', () => {
     const items = list(['calabrese', where]);
     const [there] = placements(drafting(inputFor(items, records)).draft);
     expect(there).toMatchObject({ bed: { name: 'Bed 1' }, ...where });
-    expect(consOf(there)).toEqual(['avoid: Too soon']);
+    expect(consOf(there)).toEqual(['caution: Its family was here lately']);
     expect(bedsOf(drafted(inputFor(items, records)))).toEqual({ calabrese: 'Bed 1' });
   });
 
@@ -448,10 +460,14 @@ describe('the time that a crop gets', () => {
     expect(drafted(inputFor(list(['leek', lots]), records)).unplaced).toHaveLength(1);
   });
 
-  it('is not after its own family in the same summer', () => {
+  it('is after its own family in the same summer only where there is no other bed', () => {
     const items = list(['shallot', lots], ['leek', lots]);
-    const { unplaced } = drafted(inputFor(items, plot({ beds: oneBed })));
-    expect(unplaced).toHaveLength(1);
+    const leeksIn = (records: DraftInput['records']) =>
+      placements(drafted(inputFor(items, records))).find(({ item }) => item.id === 'leek');
+    expect(consOf(leeksIn(plot({ beds: oneBed })))).toEqual([
+      'caution: Its family was here lately',
+    ]);
+    expect(leeksIn(plot())?.after).toBeNull();
     // Lettuce can follow them.
     const others = list(['shallot', lots], ['lettuce-loose-leaf', lots]);
     expect(drafted(inputFor(others, plot({ beds: oneBed }))).unplaced).toEqual([]);
@@ -598,13 +614,13 @@ describe('ground that another crop has, or has only just left', () => {
     ).toBeGreaterThanOrEqual(REST);
   });
 
-  it('has a warning when the same family was in another part of the bed for long', () => {
+  it('has no warning when the same family was in another part of the bed', () => {
     const start = { from: `${SEASON}-08-25`, to: `${SEASON}-08-31` };
     const items = list('kohlrabi', ['winter-radish', { start }]);
     const all = placements(drafted(inputFor(items, plot({ beds: oneBed }))));
     const radish = all.find(({ item }) => item.id === 'winter-radish');
     expect(all).toHaveLength(2);
-    expect(consOf(radish)).toEqual(['caution: Too soon']);
+    expect(consOf(radish)).toEqual([]);
   });
 
   it('is no longer picked from once the crop is out', () => {
@@ -635,7 +651,7 @@ it('does not mind potatoes or tomatoes before peppers and aubergines', () => {
   const records = plot({ beds: oneBed, plantings: [grew('tomato', 'Bed 1')] });
   for (const id of ['aubergine', 'sweet-pepper']) {
     const said = first(list(id), records);
-    expect(said?.cons.map(({ title }) => title)).not.toContain('Too soon');
+    expect(said?.cons.map(({ title }) => title)).not.toContain('Its family was here lately');
     expect(said?.notes.map(({ kind }) => kind)).not.toContain('rotation');
     expect(said?.pros.map(({ kind }) => kind)).not.toContain('rotation-clear');
   }
