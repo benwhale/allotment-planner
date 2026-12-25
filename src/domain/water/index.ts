@@ -27,6 +27,7 @@ export {
   levelSeen,
   roofM2Of,
   roofOf,
+  shareOfRoof,
   usualSource,
 } from './butts';
 export { EFFICIENCY, MAX_SOAK_MM } from './column';

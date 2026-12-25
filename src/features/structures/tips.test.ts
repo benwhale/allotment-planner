@@ -5,7 +5,12 @@ import type { ButtAdvice } from '@/domain/water';
 import { testBed } from '@/test/growing';
 import { inFull, openOnes } from './tips';
 
-const shed = { id: 'shed', name: 'Shed', kind: 'shed' } as Structure;
+const shed = {
+  id: 'shed',
+  name: 'Shed',
+  kind: 'shed',
+  shape: { type: 'rect', x: 0, y: 100, w: 240, h: 180 },
+} as Structure;
 const butt = {
   id: 'butt',
   name: 'Old butt',
@@ -64,6 +69,11 @@ describe('a tip in full', () => {
       title: 'Does the shed fill Old butt?',
       place: butt.shape,
     });
+    expect(inFull(link, layout).why).not.toContain('share');
+    const sharing = { capacityL: 200, levelL: 0, levelAt: '2026-05-01', roofStructureId: 'shed' };
+    const other = { ...butt, id: 'other', name: 'Water butt 2', butt: sharing };
+    const both = { ...layout, structures: [...layout.structures, other] };
+    expect(inFull(link, both).why).toContain('It would share that with Water butt 2.');
     const move = inFull(tip({ kind: 'move', buttId: 'butt', walkNowM: 6 }), layout);
     expect(move).toMatchObject({
       title: 'Old butt could stand nearer to the beds',

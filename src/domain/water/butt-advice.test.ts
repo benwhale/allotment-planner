@@ -304,6 +304,20 @@ describe('buttAdvice', () => {
     ]);
   });
 
+  it('asks about the part of the roof that the other butts leave', () => {
+    /** The shed is 4.32 m². */
+    const askedM2 = (partM2?: number) => {
+      const part = partM2 === undefined ? {} : { roofAreaM2: partM2 };
+      const linked = { ...buttAt(520, 360, { roofStructureId: 'shed', ...part }), id: 'linked' };
+      const tips = buttAdvice(placeOf({ structures: [shed, linked, buttAt(600, 360)] }));
+      return tips.find(({ kind }) => kind === 'link')?.roofM2;
+    };
+    expect(askedM2()).toBeCloseTo(4.32);
+    expect(askedM2(2)).toBeCloseTo(2.32);
+    // With nothing left there is nothing to ask.
+    expect(askedM2(4.4)).toBeUndefined();
+  });
+
   it('takes a butt within a metre of a roof to stand by it', () => {
     const tank = { cx: 0, cy: 490, r: 65 };
     /** The shed ends at 640. */

@@ -2,8 +2,9 @@
 import { useMemo } from 'react';
 import { type Layout, useLayout, useRows } from '@/db';
 import { centroid } from '@/domain/geometry';
+import { nameList } from '@/domain/tasks';
 import type { Shape, TaskState } from '@/domain/types';
-import { type ButtAdvice, inWords, tipWords } from '@/domain/water';
+import { type ButtAdvice, inWords, shareOfRoof, tipWords } from '@/domain/water';
 import { useButtAdvice } from '@/services/water';
 
 export interface Tip extends ButtAdvice {
@@ -54,10 +55,14 @@ export function openOnes<T extends Pick<Tip, 'key'>>(
 
 export function inFull(tip: ButtAdvice, layout: Layout): Tip {
   const { spot, roofId, buttId, kind } = tip;
-  const butt = layout.structures.find((s) => s.id === buttId);
+  const { structures } = layout;
+  const roof = structures.find((s) => s.id === roofId);
+  const butt = structures.find((s) => s.id === buttId);
+  const sharing = roof ? shareOfRoof(roof, structures).sharing : [];
   const words = tipWords(tip, {
-    roof: layout.structures.find((s) => s.id === roofId),
+    roof,
     butt,
+    ...(sharing.length > 0 && { sharers: nameList(sharing.map((b) => b.name)) }),
     bed: layout.beds.find((b) => b.id === spot?.nearestBedId)?.name,
     past: spot?.narrows && nameOf(spot.narrows.pastId, layout),
     hasNoBeds: layout.beds.length === 0,

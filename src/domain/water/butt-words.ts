@@ -44,17 +44,17 @@ const NOTABLE_L = 5;
 const SPILL_L = 20;
 
 /**
- * Why the level is what it is: what has come and gone since it was last seen. On the day itself that
- * is rain alone, because nobody knows which of the day's waterings came before the look.
+ * Why the level is what it is: what has come and gone since it was written down. On the day itself
+ * that is rain alone, because nobody knows which of the day's waterings came before.
  */
 export function sinceWords(
   { since, roofM2 }: Pick<ButtLevel, 'since' | 'roofM2'>,
-  { levelAt }: Pick<Butt['butt'], 'levelAt'>,
+  { levelAt, levelHour = 0 }: Pick<Butt['butt'], 'levelAt' | 'levelHour'>,
   today: ISODate,
 ): string | null {
   const { caughtL, drawnL, missesRain } = since;
   const came = caughtL < NOTABLE_L ? null : `${aboutLitres(caughtL)} of rain have run in`;
-  if (levelAt >= today) return came && `Since you looked, ${came}.`;
+  if (levelAt >= today) return came && `Since ${levelHour}:00 ${came}.`;
   const went = drawnL < 1 ? null : `you have taken out ${aboutLitres(drawnL)}`;
   const start = `Since ${formatDay(levelAt)}`;
   if (came && went) return `${start} ${came}, and ${went}.`;
@@ -110,6 +110,8 @@ export interface TipNames {
   bed?: string | undefined;
   /** What the way past leads past. */
   past?: string | undefined;
+  /** The butts that share the rain of the roof already. */
+  sharers?: string | undefined;
   /** No place can be chosen while there is no bed to walk to. */
   hasNoBeds?: boolean;
 }
@@ -131,7 +133,10 @@ export function tipWords(
       return {
         title: `Does ${roof} fill ${butt}?`,
         inShort: 'It stands beside it. Once the app knows, its level rises with the rain.',
-        why: `It stands beside it. Once the app knows, its level rises with the rain: ${shedsWords(tip)}.`,
+        why: joined(
+          `It stands beside it. Once the app knows, its level rises with the rain: ${shedsWords(tip)}.`,
+          names.sharers ? `It would share that with ${names.sharers}.` : null,
+        ),
       };
     case 'add':
       return {

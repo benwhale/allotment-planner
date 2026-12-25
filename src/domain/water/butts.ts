@@ -80,6 +80,19 @@ export const roofYieldL = (roofM2: number, rainMm: number): number =>
 export const roofOf = (butt: Butt, structures: readonly Structure[]): Structure | undefined =>
   structures.find((s) => s.id === butt.butt.roofStructureId && hasRoof(s));
 
+/** Who fills from a roof: the butts that share it, and how much of it the others leave for them. */
+export function shareOfRoof(
+  roof: Structure,
+  structures: readonly Structure[],
+): { sharing: Butt[]; roofM2: number } {
+  const own = structures.filter(isButt).filter(({ butt }) => butt.roofStructureId === roof.id);
+  const parts = own.map(({ butt }) => butt.roofAreaM2 ?? 0);
+  return {
+    sharing: own.filter(({ butt }) => butt.roofAreaM2 === undefined),
+    roofM2: Math.max(0, roofM2Of(roof) - sum(parts)),
+  };
+}
+
 const isFrom = (at: PlotTime, start: PlotTime) =>
   at.date > start.date || (at.date === start.date && at.hour >= start.hour);
 

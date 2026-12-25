@@ -17,7 +17,15 @@ import {
   usualWeather,
   walkFrom,
 } from './butt-spot';
-import { FIRST_FLUSH_MM, hasRoof, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
+import {
+  FIRST_FLUSH_MM,
+  hasRoof,
+  isButt,
+  roofM2Of,
+  roofOf,
+  roofYieldL,
+  shareOfRoof,
+} from './butts';
 
 export interface ButtAdvice {
   /** Stable, for remembering that a tip was dismissed. */
@@ -126,15 +134,17 @@ export function buttAdvice(
   const forRoof = (roof: Structure): ButtAdvice[] => {
     const roofM2 = roofM2Of(roof);
     const own = butts.filter((b) => b.roof === roof);
+    // Butts that fill from it already may have a part of it to themselves, or all of it.
+    const { roofM2: leftM2 } = shareOfRoof(roof, structures);
     const tips = own
-      .filter(({ isLinked }) => !isLinked)
+      .filter(({ isLinked }) => !isLinked && leftM2 > 0)
       .map(
         ({ butt: { id, butt } }): ButtAdvice => ({
           key: linkKey(id),
           kind: 'link',
           roofId: roof.id,
           buttId: id,
-          ...figures(roofM2, butt.capacityL),
+          ...figures(leftM2, butt.capacityL),
         }),
       );
 

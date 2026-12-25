@@ -76,7 +76,11 @@ describe('how full a butt is', () => {
 
 describe('why it is so', () => {
   const say = (since: Partial<ButtLevel['since']>, roofM2 = 4, levelAt = '2026-06-10') =>
-    sinceWords(level({ since: { ...level().since, ...since }, roofM2 }), { levelAt }, TODAY);
+    sinceWords(
+      level({ since: { ...level().since, ...since }, roofM2 }),
+      { levelAt, levelHour: 9 },
+      TODAY,
+    );
 
   it('says what came in and went out since it was last seen', () => {
     expect(say({ caughtL: 45, drawnL: 60 })).toBe(
@@ -97,10 +101,10 @@ describe('why it is so', () => {
     expect(say({ missesRain: true })).toBe('Since Wed 10 Jun nothing was taken out.');
   });
 
-  it('has nothing but rain to add on the day that it was seen', () => {
+  it('has nothing but rain to add on the day itself, from the hour of the level', () => {
     expect(say({ drawnL: 20 }, 4, TODAY)).toBeNull();
     expect(say({ drawnL: 20, caughtL: 41 }, 4, TODAY)).toBe(
-      'Since you looked, about 40 litres of rain have run in.',
+      'Since 9:00 about 40 litres of rain have run in.',
     );
   });
 });
@@ -210,8 +214,12 @@ describe('a tip', () => {
     expect(tipWords(tip({ capacityL: 1000 }), { roof }).title).toBe(
       'Put a 1,000 litre butt by the shed',
     );
-    expect(tipWords(tip({ kind: 'link', stormL: 1080 }), { roof, butt }).why).toContain(
-      'about 2,400 litres in an ordinary year, and 1,100 in 10 mm of rain.',
+    const link = tip({ kind: 'link', stormL: 1080 });
+    expect(tipWords(link, { roof, butt }).why).toMatch(
+      /about 2,400 litres in an ordinary year, and 1,100 in 10 mm of rain\.$/,
+    );
+    expect(tipWords(link, { roof, butt, sharers: 'Old butt' }).why).toMatch(
+      /in 10 mm of rain\. It would share that with Old butt\.$/,
     );
   });
 

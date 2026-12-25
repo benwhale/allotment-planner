@@ -2,7 +2,16 @@ import type { SheetProps } from '@/app/extensions';
 import { type Layout, useLayout } from '@/db';
 import { nameList } from '@/domain/tasks';
 import type { Structure } from '@/domain/types';
-import { type Butt, hasRoof, inWords, isButt, roofM2Of, roofOf, shedsWords } from '@/domain/water';
+import {
+  type Butt,
+  hasRoof,
+  inWords,
+  isButt,
+  roofM2Of,
+  roofOf,
+  shareOfRoof,
+  shedsWords,
+} from '@/domain/water';
 import { usePlotWater, useRoofSheds } from '@/services/water';
 import { usePlotTime } from '@/services/weather';
 import { Loading } from '@/ui/EmptyState';
@@ -46,10 +55,8 @@ function WhatFillsIt({ butt, layout }: { butt: Butt; layout: Layout }) {
   const catchesM2 = butts.get(butt.id)?.roofM2 ?? 0;
   const sheds = useRoofSheds(catchesM2);
   const change = (filledBy: FilledBy) => void changeRoof(butt, filledBy, layout, butts, now);
-  const sharers = structures
-    .filter(isButt)
-    .filter((other) => roof && other !== butt && other.butt.roofStructureId === roof.id)
-    .filter((other) => roofAreaM2 === undefined && other.butt.roofAreaM2 === undefined);
+  const sharing = roof && roofAreaM2 === undefined ? shareOfRoof(roof, structures).sharing : [];
+  const sharers = sharing.filter(({ id }) => id !== butt.id);
   return (
     <>
       <SelectField
