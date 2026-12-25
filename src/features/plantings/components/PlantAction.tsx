@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { useRow, useRows } from '@/db';
+import { datesFromText } from '@/domain/grow-list/dates-text';
 import { amongOf } from '@/domain/sharing';
 import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
@@ -22,6 +23,7 @@ import { SpaceForm } from './SpaceForm';
  *   #/plot/bed/<id>?do=plant&crop=leek&variety=musselburgh
  *   #/plot/bed/<id>?do=plant&crop=leek&packet=<id>      from a packet in the seed box
  *   #/plot/bed/<id>?do=plant&crop=leek&method=plants    to be started in this way
+ *   #/plot/bed/<id>?do=plant&crop=leek&dates=<dates>    with these dates (`datesToText`)
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
  *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed. Or
  *                                                       what has been started, to move here
@@ -96,6 +98,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
       item: next?.item?.id,
       packet: undefined,
       method: undefined,
+      dates: undefined,
     };
     for (const [key, value] of Object.entries(chosen)) {
       if (value) to.set(key, value);
@@ -128,6 +131,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     varietyId: params.get('variety') ?? undefined,
     packetId: params.get('packet') ?? undefined,
     method: crop.methods.find(({ id }) => id === params.get('method')),
+    dates: datesFromText(params.get('dates')),
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
     plan,
     sharers: among && { among },

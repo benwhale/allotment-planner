@@ -1,6 +1,6 @@
 /** What goes into a bed: a crop, one from the grow list, or a plan that is changed or moved. */
 import { bounds, localBedShape } from '@/domain/geometry';
-import { nextSeason } from '@/domain/grow-list';
+import { type Dates, nextSeason } from '@/domain/grow-list';
 import { settle } from '@/domain/grow-list/company';
 import { NEW, type Wanted, wantedBy, wantedFor } from '@/domain/grow-list/wanted';
 import type { RotationLevel } from '@/domain/rotation';
@@ -37,6 +37,8 @@ export interface Subject {
   packetId?: string | undefined;
   /** How a new planting is to be started, unless the grow list knows better. */
   method?: CropMethod | undefined;
+  /** The dates that were suggested for a new planting. */
+  dates?: Dates | undefined;
   /** What the grow list says about it. */
   item?: Listed | undefined;
   /** A planting that is only planned so far, with its repeat sowings, to change or to move. */
@@ -85,6 +87,20 @@ export function knownFor(
     },
     own: sharedBy(own, sharers, plan?.plantings[0]?.row.createdAt),
   };
+}
+
+/**
+ * What the form opens with: what is known, and what came along with a new planting. Dates that were
+ * suggested go with the way they were worked out for. The time that the grow list has is behind them,
+ * for when they are dropped because of something else.
+ */
+export function begunWith(
+  known: Own,
+  { method, dates, plan }: Pick<Subject, 'method' | 'dates' | 'plan'>,
+): Own {
+  if (plan || !method) return known;
+  if (!dates) return { ...known, method: known.method ?? method };
+  return { ...known, method, kept: [dates] };
 }
 
 /** Nothing is sown again and again on ground that is shared. */

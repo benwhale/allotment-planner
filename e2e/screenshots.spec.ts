@@ -315,6 +315,11 @@ const screens: Picture[] = [
     },
   },
   { name: 'plan', path: './#/plan' },
+  {
+    name: 'gaps',
+    path: './#/plan/gaps',
+    steps: (page) => page.getByRole('list', { name: 'For Bed 5' }).waitFor(),
+  },
   { name: 'crops', path: './#/plan/crops' },
   { name: 'crop', path: './#/crops/leek', fullPage: true },
   { name: 'crop-perennial', path: './#/crops/apple', fullPage: true },
