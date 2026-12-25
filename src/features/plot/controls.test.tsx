@@ -113,10 +113,10 @@ describe('MapControls', () => {
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull();
   });
 
-  it('grows with the letters, and takes two rows where they would not fit side by side', () => {
-    const letters = (px: number) => {
+  it('keeps to one row with large letters, and takes two beside a panel', () => {
+    const letters = (px: number, mapPx = 360, heightPx = 500) => {
       document.documentElement.style.fontSize = `${px}px`;
-      showMap(360, 500);
+      showMap(mapPx, heightPx);
       const { unmount } = render(
         <MapControls northBearingDeg={0} unit="m" coveredPx={0} onPressView={vi.fn()} />,
       );
@@ -128,16 +128,22 @@ describe('MapControls', () => {
     const usual = letters(16);
     const large = letters(20);
     const larger = letters(24);
+    const besidePanel = letters(20, 260);
+    const onItsSide = letters(24, 644, 264);
     document.documentElement.style.fontSize = '';
     expect(usual).toEqual({ bottom: 56, hasScale: true });
     expect(large).toEqual({ bottom: 71, hasScale: false });
+    expect(larger).toEqual({ bottom: 86, hasScale: false });
     // The second row, with the gap between them.
-    expect(larger).toEqual({ bottom: 86 + 78, hasScale: false });
+    expect(besidePanel).toEqual({ bottom: 71 + 53, hasScale: false });
+    // In columns at the left and right of the plot.
+    expect(onItsSide).toEqual({ bottom: 0, hasScale: true });
   });
 
   it('has a scale bar as long as the row leaves room for, or none', () => {
-    expect([320, 360, 390, 430].map((width) => scaleRoom(width, 5))).toEqual([0, 38, 68, 84]);
-    expect(scaleRoom(320, 4)).toBe(54);
+    expect([320, 360, 390, 430].map((width) => scaleRoom(width, true))).toEqual([0, 38, 68, 84]);
+    expect(scaleRoom(320, false)).toBe(54);
+    expect(scaleRoom(402, true, 1.25)).toBe(52);
   });
 });
 

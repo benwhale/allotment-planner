@@ -194,11 +194,7 @@ test('the buttons of the map fit on it with larger letters too', async ({ page }
   const buttons = page.getByRole('button', {
     name: /^(Turn the map|View options|Zoom|Show the whole plot)/,
   });
-  for (const [percent, rows] of [
-    [100, 1],
-    [125, 1],
-    [150, 2],
-  ] as const) {
+  for (const percent of [100, 125, 150]) {
     await page.goto('./#/today');
     // As a browser does whose letters have been set larger, which all sizes in the app go by.
     await page.evaluate((size) => {
@@ -218,7 +214,11 @@ test('the buttons of the map fit on it with larger letters too', async ({ page }
         expect(isBeside || isAbove).toBe(true);
       }
     }
-    expect(new Set(boxes.map((b) => Math.round(b.y + b.height))).size).toBe(rows);
+    // In one row, clear of every bed.
+    expect(new Set(boxes.map((b) => Math.round(b.y + b.height))).size).toBe(1);
+    const beds = await page.locator('.map-target[data-target=bed]').all();
+    const feet = (await Promise.all(beds.map(boxOf))).map((b) => b.y + b.height);
+    expect(Math.max(...feet)).toBeLessThanOrEqual(Math.min(...boxes.map((b) => b.y)));
   }
 });
 
