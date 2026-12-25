@@ -383,12 +383,13 @@ export const allCrops = [
   rye,
 ];
 
-/** A made-up inland plot: safe from frost on 15 May. */
+/** A made-up inland plot: safe from ground frost on 15 May. */
 export const frost: FrostDates = {
   lastMedian: '2027-04-25',
-  lastSafe: '2027-05-15',
-  lastGrassSafe: '2027-05-22',
-  firstMedian: '2027-10-15',
+  lastSafe: '2027-05-05',
+  lastGrassSafe: '2027-05-15',
+  firstSafe: '2027-10-15',
+  firstMedian: '2027-11-15',
   source: 'computed',
   years: 30,
 };
@@ -399,6 +400,7 @@ export const colder = (days: number): FrostDates => ({
   lastMedian: addDays(frost.lastMedian, days),
   lastSafe: addDays(frost.lastSafe, days),
   lastGrassSafe: addDays(frost.lastGrassSafe, days),
+  firstSafe: addDays(frost.firstSafe, -days),
   firstMedian: addDays(frost.firstMedian, -days),
 });
 

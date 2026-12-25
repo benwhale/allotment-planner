@@ -69,9 +69,10 @@ const day = (date: string) => ({ from: date, to: date });
 const mild: FrostDates = {
   ...frost,
   lastMedian: '2027-02-20',
-  lastSafe: '2027-03-10',
-  lastGrassSafe: '2027-03-17',
-  firstMedian: '2027-12-24',
+  lastSafe: '2027-03-01',
+  lastGrassSafe: '2027-03-10',
+  firstSafe: '2027-12-24',
+  firstMedian: '2028-01-20',
 };
 
 describe('dates for a way of growing', () => {
@@ -127,9 +128,10 @@ describe('dates for a way of growing', () => {
   });
 
   it('uses frost dates from any year, also when the first frost falls after new year', () => {
-    const mildest = { ...frost, firstMedian: '2028-01-08' };
+    const mildest = { ...frost, firstSafe: '2027-12-20', firstMedian: '2028-01-08' };
     expect(frostInYear(mildest, 2030)).toMatchObject({
-      lastSafe: '2030-05-15',
+      lastGrassSafe: '2030-05-15',
+      firstSafe: '2030-12-20',
       firstMedian: '2031-01-08',
     });
   });

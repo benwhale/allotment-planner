@@ -143,6 +143,7 @@ describe('frostDates', () => {
       lastMedian: '2027-04-16',
       lastSafe: '2027-05-05',
       lastGrassSafe: '2027-05-18',
+      firstSafe: '2027-10-14',
       firstMedian: '2027-11-16',
       source: 'computed',
       years: 30,

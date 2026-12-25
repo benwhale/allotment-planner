@@ -20,7 +20,7 @@ it('joins a planting with its harvests, and with the frost under the cover of it
   const under = (cover: Bed['cover']) =>
     grownOf([lettuces], known({ harvests: [picked], beds: [{ id: 'bed', cover }] }))[0];
   expect(under('open')?.planting.actual.firstHarvest).toBe('2027-07-20');
-  const lastFrost = (cover: Bed['cover']) => under(cover)?.ctx.frost?.lastSafe ?? '';
+  const lastFrost = (cover: Bed['cover']) => under(cover)?.ctx.frost?.lastGrassSafe ?? '';
   expect(lastFrost('open')).toBe('2027-05-15');
   expect(lastFrost('polytunnel') < '2027-05-15').toBe(true);
 });

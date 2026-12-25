@@ -54,7 +54,7 @@ export function checkPacket(
 
 /** The first day on which the packet has it planted. */
 function plantOutTyped(method: CropMethod, frost: FrostDates, year: number): ISODate | undefined {
-  if (method.plantOutWeeks) return addWeeks(frost.lastSafe, method.plantOutWeeks[0]);
+  if (method.plantOutWeeks) return addWeeks(frost.lastGrassSafe, method.plantOutWeeks[0]);
   const isPlanted = firstStage(method) === 'plantOut';
   return isPlanted && method.sowDates ? onYear(method.sowDates[0], year) : undefined;
 }
@@ -200,7 +200,8 @@ function movingOut(
     usualAge && usualAge <= daysBetween(sown.from, moved.to)
       ? usualAge
       : (daysBetween(sown.from, moved.from) + daysBetween(sown.to, moved.to)) / 2;
-  const weeks = (date: ISODate) => Math.round((daysBetween(frost.lastSafe, date) / 7) * 100) / 100;
+  const weeks = (date: ISODate) =>
+    Math.round((daysBetween(frost.lastGrassSafe, date) / 7) * 100) / 100;
   return {
     weeksToTransplant: Math.max(LEAST_WEEKS, Math.round(age / 7)),
     plantOutWeeks: [weeks(moved.from), weeks(moved.to)],

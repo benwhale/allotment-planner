@@ -108,15 +108,15 @@ function guessedStart(choice: CropChoice, frost: FrostDates, year: number): Date
     const lead = isTransplanted(method) ? weeksToTransplant(method) * 7 : 0;
     return { from: addDays(out.from, -lead), to: addDays(out.to, -lead) };
   }
-  const { firstMedian, lastSafe } = frostInYear(frost, year);
+  const { firstSafe, lastGrassSafe } = frostInYear(frost, year);
   const isIndoors = firstStage(method) === 'sowIndoors';
   if (method.id.startsWith('autumn-')) {
     const from = isIndoors ? -49 : -14;
-    return { from: addDays(firstMedian, from), to: addDays(firstMedian, from + 42) };
+    return { from: addDays(firstSafe, from), to: addDays(firstSafe, from + 42) };
   }
   const isHardy = withVariety(crop, variety).hardiness === 'hardy';
   const from = isIndoors || isHardy ? -42 : 0;
-  return { from: addDays(lastSafe, from), to: addDays(lastSafe, from + 42) };
+  return { from: addDays(lastGrassSafe, from), to: addDays(lastGrassSafe, from + 42) };
 }
 
 /**
@@ -153,7 +153,7 @@ function lastDate(
 ): ISODate | null {
   if (date) return onYear(date, year);
   if (weeks === undefined) return null;
-  return addDays(frostInYear(frost, year).firstMedian, weeks * 7);
+  return addDays(frostInYear(frost, year).firstSafe, weeks * 7);
 }
 
 /** The whole period in which the method's first stage works, opening in `year`. */
@@ -358,10 +358,10 @@ function readyAfterMoving(
   return addDays(later(usual, planted), remaining - Math.round(held / 2));
 }
 
-/** The first autumn frost to come after a date. */
+/** The first day after a date on which an autumn frost is likely enough to plan for. */
 export function firstFrostAfter(date: ISODate, frost: FrostDates): ISODate {
   const year = yearOf(date);
-  const candidates = [year - 1, year, year + 1].map((y) => frostInYear(frost, y).firstMedian);
+  const candidates = [year - 1, year, year + 1].map((y) => frostInYear(frost, y).firstSafe);
   return candidates.find((d) => d > date) ?? addDays(date, 365);
 }
 

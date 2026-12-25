@@ -22,12 +22,19 @@ export const microclimates: Record<
  * Cautious dates for inland lowland Britain, used until the place's own history has loaded.
  * They sit a little later than the 30-year Midlands figures in research 03 §4.2.
  */
-const ukDefaults: Record<'lastMedian' | 'lastSafe' | 'lastGrassSafe' | 'firstMedian', MonthDay> = {
+const ukDefaults: Record<Exclude<keyof FrostDates, 'source' | 'years'>, MonthDay> = {
   lastMedian: '04-25',
   lastSafe: '05-15',
-  lastGrassSafe: '05-25',
+  lastGrassSafe: '05-20',
+  firstSafe: '10-12',
   firstMedian: '10-31',
 };
+
+/**
+ * How much sooner the ground freezes than the air in autumn: 11 October against 25 to 29 October
+ * in the Midlands, in one year out of ten (research 03 §4.2). The history keeps only air frosts.
+ */
+const GROUND_FROST_LEAD_DAYS = 14;
 
 export interface FrostRange {
   earliest: ISODate;
@@ -105,7 +112,8 @@ export function frostRanges(
  * The dates that planning uses. 'Safe' means that nine years in ten had no frost after it.
  *
  * The user's own last frost date replaces both safe dates: if they say 10 May is safe, tender crops
- * go out from 10 May. The usual (median) date only ever moves earlier with it.
+ * go out from 10 May. The usual (median) date only ever moves earlier with it. Their own first frost
+ * date likewise stands for both dates of autumn.
  */
 export function frostDates(
   stats: ClimateStats | null | undefined,
@@ -123,6 +131,7 @@ export function frostDates(
         lastMedian: ranges.last.median,
         lastSafe: ranges.last.late,
         lastGrassSafe: ranges.lastGrass.late,
+        firstSafe: addDays(ranges.first.early, -GROUND_FROST_LEAD_DAYS),
         firstMedian: ranges.first.median,
         source: 'computed',
         years: ranges.years,
@@ -131,6 +140,7 @@ export function frostDates(
         lastMedian: fallback('lastMedian', shift.springDays),
         lastSafe: fallback('lastSafe', shift.springDays),
         lastGrassSafe: fallback('lastGrassSafe', shift.springDays),
+        firstSafe: fallback('firstSafe', shift.autumnDays),
         firstMedian: fallback('firstMedian', shift.autumnDays),
         source: 'default',
       };
@@ -147,7 +157,9 @@ export function frostDates(
           lastGrassSafe: own,
         }
       : {}),
-    ...(firstFrost ? { firstMedian: onYear(firstFrost, year) } : {}),
+    ...(firstFrost
+      ? { firstSafe: onYear(firstFrost, year), firstMedian: onYear(firstFrost, year) }
+      : {}),
     source: 'override',
   };
 }
