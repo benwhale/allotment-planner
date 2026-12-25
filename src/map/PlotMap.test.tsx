@@ -487,6 +487,35 @@ describe('PlotMap', () => {
     expect(drawn()).toBe('glyphs');
   });
 
+  it('says what a source knows of a structure after its name', () => {
+    const shape = { type: 'circle', cx: 800, cy: 100, r: 34 } as const;
+    const withButt = layoutWith({ structures: [{ kind: 'waterbutt', name: 'Water butt', shape }] });
+    const looks = { structures: { 'structure-0': { spoken: ['half full'] } } };
+    show({ layout: withButt, sources: [{ id: 'butts', order: 1, useLooks: () => looks }] });
+    expect(screen.getByRole('button', { name: 'Water butt, half full' })).toBeDefined();
+  });
+
+  it('says what a layer has written on a plate', () => {
+    const counts: MapLayer = {
+      id: 'sun',
+      order: 1,
+      label: 'Sun',
+      useNodes: ({ nodes }) =>
+        nodes.flatMap((node) =>
+          node.key === 'bed:bed-0:label' && node.type === 'label'
+            ? { ...node, text: '5 h', spoken: 'about 5 hours of sun' }
+            : [],
+        ),
+    };
+    const { store } = show({ layers: [counts] });
+    act(() => store.getState().setLayer('sun'));
+    const name = 'Bed 1, empty, about 5 hours of sun';
+    expect(screen.getByRole('button', { name })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Bed 2, empty' })).toBeDefined();
+    act(() => store.getState().setLayer(null));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
   it('draws what is only planned in dashes, from afar and close by', () => {
     const positions = [50, 110, 170].map((x) => ({ x, y: 60, row: 0 }));
     const leeks = plantsOf({ bedId: 'bed-0', planned: true, plantCm: 40, positions });

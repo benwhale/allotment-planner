@@ -27,15 +27,13 @@ export function SegmentedControl<T extends string>({
   const track = useRef<HTMLDivElement>(null);
   const chosen = useRef<HTMLLabelElement>(null);
 
-  // With more choices than fit, the row scrolls. The chosen one must be in view.
+  // With more choices than fit, the row scrolls. The chosen one goes to the middle, which brings the
+  // next ones on either side into reach, also for a mouse that can't scroll sideways.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another one is chosen
   useEffect(() => {
     if (!track.current || !chosen.current) return;
     const { offsetLeft: left, offsetWidth: width } = chosen.current;
-    const { scrollLeft, clientWidth } = track.current;
-    if (left < scrollLeft || left + width > scrollLeft + clientWidth) {
-      track.current.scrollLeft = left - (clientWidth - width) / 2;
-    }
+    track.current.scrollLeft = left - (track.current.clientWidth - width) / 2;
   }, [value]);
 
   return (

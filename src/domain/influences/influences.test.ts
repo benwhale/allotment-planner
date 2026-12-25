@@ -10,10 +10,10 @@ import {
   rootsAbove,
   rootZones,
   type Surroundings,
-  sunDay,
   sunPosition,
   uptakePerEt0,
 } from '.';
+import { energyLost, isBehind, towards } from './sun';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot' };
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -252,32 +252,71 @@ describe('sun', () => {
     expect(morning.azimuthDeg).toBeLessThan(110);
   });
 
-  it('gives midsummer about seventeen hours and midwinter under eight', () => {
-    const day = (date: string) => sunDay([{ x: 0, y: 0 }], [], around().plot, date, 0.25);
-    expect(day('2026-06-21').daylightHours).toBeCloseTo(16.75, 0);
-    expect(day('2026-12-21').daylightHours).toBeCloseTo(7.5, 0);
-    expect(day('2026-06-21')).toMatchObject({ shadeFrac: 0 });
+  it('is up for about seventeen hours at midsummer and under eight in midwinter', () => {
+    const hoursUp = (date: string) =>
+      Array.from({ length: 96 }, (_, quarter) => sunPosition(53, date, quarter / 4)).filter(
+        ({ altitudeDeg }) => altitudeDeg > 0,
+      ).length / 4;
+    expect(hoursUp('2026-06-21')).toBeCloseTo(16.75, 0);
+    expect(hoursUp('2026-12-21')).toBeCloseTo(7.5, 0);
   });
 
   it('a hedge to the south shades more than one to the north, and most in winter', () => {
     const shade = (hedgeY: number, date: string) =>
-      sunDay(
+      energyLost(
         [{ x: 0, y: 0 }],
         obstacles(
           around({ areas: [{ ...hedge, evergreen: true, shape: rect(-1000, hedgeY, 2000, 40) }] }),
         ),
         around().plot,
         date,
-      ).shadeFrac;
+      );
     expect(shade(60, JULY)).toBeGreaterThan(shade(-100, JULY));
     expect(shade(60, JANUARY)).toBeGreaterThan(shade(60, JULY));
     expect(shade(60, JANUARY)).toBeGreaterThan(0.8);
     expect(shade(-100, JANUARY)).toBeLessThan(0.05);
   });
 
+  it('takes no shade for granted on a bed that is an L of narrow borders', () => {
+    const points: [number, number][] = [
+      [0, 0],
+      [60, 0],
+      [60, 540],
+      [600, 540],
+      [600, 600],
+      [0, 600],
+    ];
+    const far = structure('shed', rect(300, 900, 180, 240)); // to the south of it
+    const { shadeByMonth } = influencesOnBed(
+      { shape: { type: 'polygon', points } },
+      around({ structures: [far] }),
+    );
+    expect(shadeByMonth[6]).toBeLessThan(0.02);
+    expect(shadeByMonth[0]).toBeGreaterThan(0.02);
+    expect(shadeByMonth[0]).toBeLessThan(0.3);
+  });
+
+  it('is behind a thing that reaches up to it, and shines in below a crown', () => {
+    const [shed, tree] = [
+      ...obstacles(around({ structures: [structure('shed', rect(-100, 100, 200, 100), 220)] })),
+      ...obstacles(around({ trees: [{ ...apple, y: 400 }] })),
+    ];
+    const south = towards(180, 0);
+    const hides = (thing: typeof shed, altitudeDeg: number, x = 0, y = 0) =>
+      thing && isBehind(thing, { x, y }, { altitudeDeg, azimuthDeg: 180 }, south);
+    // It starts a metre away and is 2.2 m high: from 66° the sun stands over it.
+    expect(hides(shed, 60)).toBe(true);
+    expect(hides(shed, 67)).toBe(false);
+    expect(hides(shed, 60, 150)).toBe(false); // past its end
+    expect(hides(shed, 60, 0, 250)).toBe(false); // on its other side
+    // The crown starts well above the ground, so a low sun shines in below it.
+    expect(hides(tree, 30)).toBe(true);
+    expect(hides(tree, 5)).toBe(false);
+  });
+
   it('low sun passes under a tree and glass lets most of it through', () => {
     const at = (things: Partial<Surroundings>, x: number) =>
-      sunDay([{ x, y: 0 }], obstacles(around(things)), around().plot, JULY).shadeFrac;
+      energyLost([{ x, y: 0 }], obstacles(around(things)), around().plot, JULY);
     const underTree = at({ trees: [apple] }, 0);
     expect(underTree).toBeGreaterThan(0.5);
     expect(underTree).toBeLessThan(0.8);

@@ -34,5 +34,11 @@ export const areaShade: Partial<Record<Area['kind'], ShadeDefaults>> = {
 /** Trees and deciduous hedges let more light through when they are bare. */
 export const foliage = { inLeaf: 0.75, bare: 0.3 } as const;
 
-/** A tree's crown starts at about this share of its height, so low sun passes under it. */
-export const CROWN_BASE_SHARE = 0.25;
+/**
+ * How high up the crown of a tree starts, because low sun passes under it: above the 75 cm of clear
+ * stem of a bush, the form that most fruit trees have however tall they grow
+ * (https://www.rhs.org.uk/fruit/fruit-trees/choosing-the-best), and lower on a tree of less than 3 m.
+ * The map does not ask for the form. A half-standard has 1.35 m of stem and a standard 2 m, and the
+ * ground under those gets hours more sun than this says, which is the safe side to be wrong on.
+ */
+export const crownBaseCm = (treeHeightCm: number): number => Math.min(treeHeightCm / 4, 75);

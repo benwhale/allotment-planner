@@ -246,6 +246,8 @@ export interface LabelNode extends NodeBase {
   text: string;
   /** Tried when the text does not fit, such as a number. */
   short?: string;
+  /** Said after the name of the bed, when a layer writes something else on its plate. */
+  spoken?: string;
   /** Adds the square of a water stamp. It is drawn even where no name fits. */
   moisture?: Moisture;
   /** World centimetres. */
