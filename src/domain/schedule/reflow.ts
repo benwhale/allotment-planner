@@ -25,6 +25,7 @@ import {
   hardenOffDays,
   isLifted,
   isPerennial,
+  isTransplanted,
   methodOf,
   perennialSeasons,
   rootStage,
@@ -202,6 +203,7 @@ export function basePlan(planting: Scheduled, ctx: ScheduleContext): Base {
 /**
  * What the pins come to, when those that were set later have had their way with the earlier ones.
  * Moving the harvest past the day for clearing takes that along, and moving it right over lets it go.
+ * In a plan without a start it always comes along, because nothing else says when it would be then.
  */
 function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
   const root = rootStage(plan);
@@ -216,7 +218,7 @@ function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
     for (const next of at < 0 ? [] : HARVEST_STAGES.slice(at + 1)) {
       const [set, asked] = [own[next], plan[next]];
       if (!set || !asked) continue;
-      if (asked.to < when.from) delete own[next];
+      if (root && asked.to < when.from) delete own[next];
       else own[next] = { ...set, when: pushed(set.when, when) };
     }
   }
@@ -500,6 +502,25 @@ function timelineOf(
 function lastUsefulStart(choice: CropChoice, planned: DateWindow, frost: FrostDates): ISODate {
   const grace = addDays(planned.to, LATE_START_DAYS);
   return later(grace, lastStartDate(choice, frost, seasonOf(choice, frost, planned.from)));
+}
+
+/** Plants that are ready for their bed keep in their pots for about this long. */
+const KEEPS_IN_POTS_DAYS = 21;
+
+/**
+ * Until when a crop can wait to go into its bed: the last day worth sowing on or, for plants that
+ * were raised, for as long as they keep. Null for one that is there, or without a start in its plan.
+ */
+export function canWaitUntil(planting: Scheduled, ctx: ScheduleContext): ISODate | null {
+  const e = expectationOf(planting, ctx);
+  const start = e.stages.find(({ stage }) => stage === rootStage(planting.plan))?.due;
+  if (!start || isInBed(e)) return null;
+  const { choice, frost } = basePlan(planting, ctx);
+  const last = lastStartDate(choice, frost, seasonOf(choice, frost, start.from));
+  const out = isTransplanted(choice.method) ? e.get('plantOut')?.due : undefined;
+  if (!out) return last;
+  const grown = addDays(last, plantingAgeDays(choice.method));
+  return earlier(grown, addDays(out.to, KEEPS_IN_POTS_DAYS));
 }
 
 /** Every stage's expected window (03 §5.5 `reflow`): actual dates move everything after them. */

@@ -16,7 +16,8 @@ export const isClimber = (crop: Build): boolean =>
 const TALL_CM = 150;
 
 /** It creeps over the ground, wider than it is tall. */
-const isSprawling = ({ spreadCm, height }: Build): boolean => spreadCm >= 90 && height.cm <= 60;
+export const isSprawling = ({ spreadCm, height }: Pick<Build, 'spreadCm' | 'height'>): boolean =>
+  spreadCm >= 90 && height.cm <= 60;
 
 export function wayToShare(host: Build, guest: Build, layout: Layout): Way {
   if (layout === 'broadcast') return 'under';

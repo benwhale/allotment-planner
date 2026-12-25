@@ -1,7 +1,14 @@
-/** Where the plants of one crop go among those of another, its host: beans at the sweetcorn. */
-import { type Bounds, rotatePoint, type Vec } from '../geometry';
+/** Where the plants of a crop go among those of others: beans at the sweetcorn. */
+import { type Bounds, contains, rotatePoint, type Vec } from '../geometry';
 import type { Shape } from '../types';
-import { type Fit, fitPlants, type Layout, type PlantPosition, type Spacing } from './fit';
+import {
+  type Fit,
+  type FitOptions,
+  fitPlants,
+  type Layout,
+  type PlantPosition,
+  type Spacing,
+} from './fit';
 import { boxOf, clearSpans, GIVE_CM, HAIR, ORIGIN, plantsAlong, turned } from './spans';
 
 /** How a crop uses the ground of its host. */
@@ -11,13 +18,13 @@ export type Way =
   | 'between' // rows of its own between those of the host
   | 'under'; // scattered over all the ground
 
-export interface Guest {
-  way: Way;
+/** A crop that joins others which are there already. */
+export interface Joining extends FitOptions {
   spacing: Spacing;
   layout: Layout;
-  plantCount?: number | undefined;
-  /** Other crops that are there already, to keep off. */
+  /** What it keeps off. */
   others?: readonly Other[] | undefined;
+  sprawls?: boolean | undefined;
 }
 
 type Other = Pick<Fit, 'positions' | 'inRowCm'> & { sprawls?: boolean | undefined };
@@ -33,55 +40,118 @@ const NEAR_ENOUGH = 0.75;
  * Sets out a crop on ground that another one is set out on already. Its rows follow the host's,
  * and its plants keep as far from the host's as they can.
  */
-export function fitAmong(region: Shape, host: Fit, guest: Guest): Fit {
-  const { way, spacing, layout, plantCount, others = [] } = guest;
-  if (way === 'under' || host.positions.length === 0) {
-    return fitPlants(region, spacing, way === 'under' ? 'broadcast' : layout, { plantCount });
-  }
+export function fitAmong(region: Shape, host: Fit, way: Way, joining: Joining): Fit {
+  const { spacing, layout, plantCount } = joining;
+  if (way === 'under') return fitPlants(region, spacing, 'broadcast', { plantCount });
+  // What stands outside its own ground is no concern of this one.
+  const stands = rowsOf(host, region);
+  if (stands.length === 0) return fitBeside(region, joining);
   const { rowDirectionDeg } = host;
-  const stands = rowsOf(host);
-  const isClear = (spot: Vec, { positions }: Other, cm: number) =>
-    positions.every((p) => distance(rotatePoint(p, ORIGIN, -rowDirectionDeg), spot) >= cm);
-  const isFree = (spot: Vec) =>
-    others.every((other) =>
-      isClear(spot, other, (spacing.inRowCm + Math.min(other.inRowCm, WIDEST_CM)) / 4),
-    );
-  // Two that sprawl share the ground between them, so that it takes no more plants than of one.
-  const isOpen = (spot: Vec) =>
-    others.every((o) => !o.sprawls || isClear(spot, o, spacing.inRowCm * NEAR_ENOUGH));
-  const [spots, isTight] = {
+  const isFree = roomAmong(joining, rowDirectionDeg);
+  const [spots, tight] = {
     climbs: () => [stands.flatMap((row, n) => row.map((p) => ({ ...beside(p), row: n }))), false],
-    covers: () => inGaps(region, host, stands, spacing, { isFree, isOpen }),
+    covers: () => inGaps(region, host, stands, joining, isFree),
     between: () => {
       const [all, isAsideOnly] = inRows(turned(region, rowDirectionDeg), host, stands, spacing);
       const free = all.filter(isFree);
       return free.length > 0 ? [free, isAsideOnly] : [all.slice(0, 1), true];
     },
   }[way]() as [PlantPosition[], boolean];
-  const perStation = way === 'climbs' ? 1 : (spacing.perStation ?? 1);
-  const capacity = spots.length * perStation;
-  const wanted = Math.min(spots.length, Math.ceil((plantCount ?? capacity) / perStation));
-  // A few that sprawl are spread over the ground. All others fill whole rows first.
-  const used = way === 'covers' ? spread(spots, wanted) : spots.slice(0, wanted);
-  return {
-    positions: used.map(({ row, ...p }) => ({ ...rotatePoint(p, ORIGIN, rowDirectionDeg), row })),
-    count: Math.min(plantCount ?? capacity, capacity),
-    capacity,
-    rows: new Set(used.map((p) => p.row)).size,
+  const { inRowCm, betweenRowCm } = way === 'climbs' ? host : spacing;
+  return withPlants(spots, {
+    ...{ plantCount, rowDirectionDeg, inRowCm, betweenRowCm, tight },
+    perStation: way === 'climbs' ? 1 : (spacing.perStation ?? 1),
     pattern: way === 'climbs' ? 'beside' : 'rows',
-    inRowCm: way === 'climbs' ? host.inRowCm : spacing.inRowCm,
-    betweenRowCm: way === 'climbs' ? host.betweenRowCm : spacing.betweenRowCm,
-    rowDirectionDeg,
-    tight: isTight,
+    // A few that sprawl are spread over the ground. All others fill whole rows first.
+    order: layout === 'single' ? 'one' : way === 'covers' ? 'spread' : 'rows',
+  });
+}
+
+/** Sets out a crop as if it were alone, but for the places that others take. */
+export function fitBeside(region: Shape, joining: Joining): Fit {
+  const { spacing, layout, plantCount, rowDirectionDeg, others = [] } = joining;
+  if (others.length === 0 || layout === 'broadcast') {
+    return fitPlants(region, spacing, layout, { rowDirectionDeg, plantCount });
+  }
+  const alone = fitPlants(region, spacing, layout, { rowDirectionDeg });
+  const level = alone.positions.map(({ row, ...p }) => ({
+    ...rotatePoint(p, ORIGIN, -alone.rowDirectionDeg),
+    row,
+  }));
+  const free = level.filter(roomAmong(joining, alone.rowDirectionDeg));
+  const isFull = free.length === 0;
+  return withPlants(isFull ? level.slice(0, 1) : free, {
+    ...{ ...alone, plantCount, tight: alone.tight || isFull },
+    perStation: spacing.perStation ?? 1,
+    order: 'rows',
+  });
+}
+
+type Outcome = Pick<Fit, 'pattern' | 'inRowCm' | 'betweenRowCm' | 'rowDirectionDeg' | 'tight'> & {
+  plantCount: number | undefined;
+  perStation: number;
+  /** Which of the places to use when there are more than plants. */
+  order: 'rows' | 'spread' | 'one';
+};
+
+/** Puts so many plants on the places there are, which come with their rows level. */
+function withPlants(spots: readonly PlantPosition[], outcome: Outcome): Fit {
+  const { plantCount, perStation, order, ...rest } = outcome;
+  const most = order === 'one' ? 1 : spots.length;
+  const wanted = Math.min(most, Math.ceil((plantCount ?? most * perStation) / perStation));
+  const used = order === 'rows' ? spots.slice(0, wanted) : spread(spots, wanted);
+  return {
+    ...rest,
+    positions: used.map(({ row, ...p }) => ({
+      ...rotatePoint(p, ORIGIN, rest.rowDirectionDeg),
+      row,
+    })),
+    // What was counted or typed is what is there, also when more fit or fewer.
+    count: plantCount ?? most * perStation,
+    capacity: most * perStation,
+    rows: new Set(used.map((p) => p.row)).size,
   };
+}
+
+/** Tells whether a plant has room on a spot, seen with the rows level, among those that are there. */
+function roomAmong(
+  { spacing: { inRowCm }, others = [], sprawls }: Joining,
+  rowDirectionDeg: number,
+): (spot: Vec) => boolean {
+  const taken = others.flatMap((other) => {
+    const near = (inRowCm + Math.min(other.inRowCm, WIDEST_CM)) / 4;
+    // Two that sprawl share the ground between them, so that it takes no more plants than of one.
+    const cm = sprawls && other.sprawls ? inRowCm * NEAR_ENOUGH : near;
+    return other.positions.map((p) => ({ ...rotatePoint(p, ORIGIN, -rowDirectionDeg), cm }));
+  });
+  if (taken.length === 0) return () => true;
+  // There can be thousands, so only those in the cells around a spot are looked at.
+  const size = Math.max(...new Set(taken.map((t) => t.cm)));
+  const cell = (cm: number) => Math.floor(cm / size);
+  const cells = new Map<string, typeof taken>();
+  for (const t of taken) {
+    const key = `${cell(t.x)},${cell(t.y)}`;
+    const found = cells.get(key);
+    if (found) found.push(t);
+    else cells.set(key, [t]);
+  }
+  const around = [-1, 0, 1];
+  return (spot) =>
+    around.every((dx) =>
+      around.every((dy) =>
+        (cells.get(`${cell(spot.x) + dx},${cell(spot.y) + dy}`) ?? []).every(
+          (t) => distance(t, spot) >= t.cm,
+        ),
+      ),
+    );
 }
 
 const beside = ({ x, y }: Vec): Vec => ({ x: x + BESIDE_CM, y });
 
-/** The host's plants, row by row, turned so that the rows lie level. */
-function rowsOf({ positions, rowDirectionDeg }: Fit): Vec[][] {
+/** The host's plants on a piece of ground, row by row, turned so that the rows lie level. */
+function rowsOf({ positions, rowDirectionDeg }: Fit, region: Shape): Vec[][] {
   const rows = new Map<number, Vec[]>();
-  for (const { row, ...p } of positions) {
+  for (const { row, ...p } of positions.filter((q) => contains(region, q))) {
     const level = rotatePoint(p, ORIGIN, -rowDirectionDeg);
     rows.set(row, [...(rows.get(row) ?? []), level]);
   }
@@ -100,7 +170,8 @@ const gapsIn = (row: readonly Vec[]): number[] =>
 const spread = <T>(all: readonly T[], count: number): T[] =>
   Array.from({ length: count }, (_, i) => all[Math.floor(((i + 0.5) * all.length) / count)] as T);
 
-const distance = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
+/** Asked for thousands of times, for which `Math.hypot` is too slow. */
+const distance = (a: Vec, b: Vec): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 
 // ── Rows between rows ────────────────────────────────────────────────────────
 
@@ -185,43 +256,95 @@ function apart(values: readonly number[], least: number): number[] {
 
 // ── A few that sprawl ────────────────────────────────────────────────────────
 
-/** Set out as if they were alone in the bed, with each moved into the nearest gap. */
+/** How far apart the places are that are looked at, besides the gaps between the host's plants. */
+const LOOK_EVERY_CM = 10;
+/** Nearer than this to the foot of the host they would root in the same soil. */
+const CLEAR_CM = 50;
+
+/**
+ * Set out as if they were alone in the bed, each moved to where the host and the others leave room.
+ * With another that sprawls they share the ground, so that it takes no more of both than of one.
+ */
 function inGaps(
   region: Shape,
   host: Fit,
   stands: Vec[][],
-  { inRowCm, betweenRowCm }: Spacing,
-  { isFree, isOpen }: Record<'isFree' | 'isOpen', (spot: Vec) => boolean>,
+  { spacing: { inRowCm, betweenRowCm }, others = [] }: Joining,
+  isFree: (spot: Vec) => boolean,
 ): [PlantPosition[], boolean] {
   const { rowDirectionDeg } = host;
-  const alone = fitPlants(region, { inRowCm, betweenRowCm }, 'block', { rowDirectionDeg });
-  const level = alone.positions.map((p) => ({
+  const level = ({ row, ...p }: PlantPosition) => ({
     ...rotatePoint(p, ORIGIN, -rowDirectionDeg),
-    row: p.row,
-  }));
-  const open = level.filter(isOpen);
-  const plants = stands.flat();
-  const lanes = stands.slice(1).map((row, i) => {
-    const above = stands[i] as Vec[];
-    const y = (levelOf(above) + levelOf(row)) / 2;
-    return gapsIn(above).map((x) => ({ x, y }));
+    row,
   });
-  const [only = []] = stands;
-  const all = lanes.length > 0 ? lanes.flat() : gapsIn(only).map((x) => ({ x, y: levelOf(only) }));
-  const free = all.filter(isFree);
-  const gaps = free.length > 0 ? free : all;
-  const near = Math.max(host.inRowCm, host.betweenRowCm);
+  const alone = fitPlants(region, { inRowCm, betweenRowCm }, 'block', { rowDirectionDeg });
+  const ideals = alone.positions.map(level);
+  const open = others
+    .filter((o) => o.sprawls)
+    .flatMap((o) => o.positions.map(level))
+    .reduce((left, there) => {
+      const taken = Math.min(...left.map((p) => distance(p, there)));
+      return left.filter((p) => distance(p, there) > taken);
+    }, ideals);
+  const plants = stands.flat();
+  // In the middle of four plants it is as far from them as it can be.
+  const wide = Math.min(CLEAR_CM, Math.max(host.inRowCm, host.betweenRowCm) * 0.7);
+  const places = [
+    ...ideals.map(({ x, y }) => ({ x, y })),
+    ...gapsBetween(stands),
+    ...everywhereIn(turned(region, rowDirectionDeg)),
+  ];
+  const free = places.filter(isFree);
   const used: PlantPosition[] = [];
-  for (const { row, ...ideal } of open.length > 0 ? open : level.slice(0, 1)) {
-    const room = (spot: Vec) => Math.min(...used.map((u) => distance(u, spot)));
-    const [best] = gaps
-      .map((gap) => ({ ...gap, off: Math.round(distance(gap, ideal)) }))
-      .filter((gap) => gap.off <= near && room(gap) > near / 2)
-      // Of gaps that are equally near, the one with most room.
-      .sort((a, b) => a.off - b.off || room(b) - room(a));
-    const isOnHost = plants.some((plant) => distance(plant, ideal) < near / 4);
-    const aside = isOnHost ? { x: ideal.x + near / 2, y: ideal.y } : ideal;
-    used.push({ x: best?.x ?? aside.x, y: best?.y ?? aside.y, row });
+  const nearestTo = (ideal: Vec, from: Vec[]): Vec | undefined => {
+    let best: { spot: Vec; cost: number; room: number } | undefined;
+    for (const spot of from) {
+      const away = distance(spot, ideal);
+      if (best && away > best.cost + HAIR) continue;
+      const room = nearest(used, spot);
+      if (room < inRowCm * NEAR_ENOUGH) continue;
+      // Being clear of the host counts for more than being in the right place.
+      const cost = away + Math.max(0, wide - nearest(plants, spot)) * 4;
+      const isBetter =
+        !best || cost < best.cost - HAIR || (cost < best.cost + HAIR && room > best.room);
+      if (isBetter) best = { spot, cost, room };
+    }
+    return best?.spot;
+  };
+  for (const { row, ...ideal } of open) {
+    const spot = nearestTo(ideal, free);
+    if (spot) used.push({ ...spot, row });
   }
-  return [used, alone.tight || open.length === 0];
+  if (used.length > 0) return [used, alone.tight];
+  const { row, ...ideal } = ideals[0] as PlantPosition;
+  return [[{ ...(nearestTo(ideal, free.length > 0 ? free : places) ?? ideal), row }], true];
+}
+
+const nearest = (plants: readonly Vec[], spot: Vec): number =>
+  Math.min(...plants.map((p) => distance(p, spot)));
+
+/** The middles between four plants, or between two where there is only one row. */
+function gapsBetween(stands: Vec[][]): Vec[] {
+  const [only = []] = stands;
+  if (stands.length === 1) return gapsIn(only).map((x) => ({ x, y: levelOf(only) }));
+  return stands.slice(1).flatMap((row, i) => {
+    const above = stands[i] as Vec[];
+    return gapsIn(above).map((x) => ({ x, y: (levelOf(above) + levelOf(row)) / 2 }));
+  });
+}
+
+/** Places all over a piece of ground, a little way in from its edges. */
+function everywhereIn(points: Vec[]): Vec[] {
+  const box = boxOf(points);
+  const half = LOOK_EVERY_CM / 2;
+  const steps = (size: number) =>
+    Array.from({ length: Math.ceil(size / LOOK_EVERY_CM) }, (_, i) => (i + 0.5) * LOOK_EVERY_CM);
+  return steps(box.h).flatMap((dy) => {
+    const y = box.y + dy;
+    const spans = clearSpans(points, y - half, y + half);
+    return steps(box.w)
+      .map((dx) => box.x + dx)
+      .filter((x) => spans.some(([from, to]) => x - half >= from - HAIR && x + half <= to + HAIR))
+      .map((x) => ({ x, y }));
+  });
 }

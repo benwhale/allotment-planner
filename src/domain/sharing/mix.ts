@@ -1,9 +1,19 @@
 /** Where every plant goes when several crops share the same ground. */
-import { type Fit, fitAmong, fitPlants, type Spacing, spacingOf, type Way } from '../spacing';
+import { daysBetween } from '../dates';
+import {
+  type Fit,
+  fitAmong,
+  fitBeside,
+  type Joining,
+  type Spacing,
+  spacingOf,
+  type Way,
+} from '../spacing';
 import type { Crop, ISODate, Planting, Shape } from '../types';
-import { canCarry, wayToShare } from './way';
+import { isThereWith, MAKES_WAY_DAYS, type Stay } from './grower';
+import { isSprawling, wayToShare } from './way';
 
-export interface Member {
+export interface Member extends Stay {
   planting: Pick<
     Planting,
     'id' | 'hostId' | 'layout' | 'spacing' | 'rowDirectionDeg' | 'plantCount'
@@ -12,64 +22,79 @@ export interface Member {
   crop: Crop;
   /** Its ground, bed-local. */
   region: Shape;
-  /** Its time in the ground, as `groundPeriod` has it. */
-  from: ISODate | null;
-  until: ISODate | null;
 }
 
 /**
  * Sets out crops that grow among each other: the host as if it were alone, then the others round
- * it in the order in which they go in, each keeping off what is there already. Without the host,
- * the first one that went in takes its place.
+ * it in the order in which they go in, each keeping off what is there already. Pass all that ever
+ * grew there together, also a host that is gone, so that the rest stay where they are.
  */
 export function fitMix(members: readonly Member[]): Map<string, Fit> {
-  const inOrder = [...members].sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''));
-  const host = hostIn(inOrder);
-  const fits = new Map<string, Fit>();
-  if (!host) return fits;
-  fits.set(host.planting.id, fitAlone(host));
+  const inOrder = [...members].sort(byStart);
+  const host = inOrder.find((m) => isHostIn(inOrder, m));
   const guests = inOrder.filter((m) => m !== host);
-  const wayOf = (m: Member): Way => wayToShare(carrierFor(m).crop, m.crop, m.planting.layout);
-  const carrierFor = (m: Member): Member => {
-    const carrier = canCarry(host.crop) ? host : guests.find((g) => canCarry(g.crop));
-    const climbs =
-      carrier && m !== carrier && wayToShare(carrier.crop, m.crop, m.planting.layout) === 'climbs';
-    return climbs ? carrier : host;
-  };
   // Climbers come last, so that what they climb is there, also when that is a guest itself.
-  const isClimbing = (m: Member) => wayOf(m) === 'climbs';
-  for (const m of [
-    ...guests.filter((g) => !isClimbing(g)),
-    ...guests.filter((g) => isClimbing(g)),
-  ]) {
-    const way = wayOf(m);
-    const { layout, plantCount } = m.planting;
-    const spacing = way === 'covers' ? sprawling(m) : spacingOf(m.crop, m.planting);
-    const others = guests.flatMap((g) => {
-      const fit = fits.get(g.planting.id);
-      const isInTheWay = fit && !isClimbing(g) && isThereWith(g, m);
-      return isInTheWay ? [{ ...fit, sprawls: wayOf(g) === 'covers' }] : [];
-    });
-    const stands = fits.get(carrierFor(m).planting.id) as Fit;
+  const climbed = new Map(guests.map((m) => [m, climbedBy(m, inOrder)]));
+  const order = [
+    ...(host ? [host] : []),
+    ...guests.filter((m) => !climbed.get(m)),
+    ...guests.filter((m) => climbed.get(m)),
+  ];
+  const fits = new Map<string, Fit>();
+  for (const [n, m] of order.entries()) {
+    const there = order.slice(0, n).filter((other) => isThereWith(other, m));
+    const main = climbed.get(m) ?? there.find((o) => o === host) ?? there.find(isInRows);
+    const others = there
+      .filter((o) => o !== main && !climbed.get(o) && staysLongerThan(m.from, o))
+      .map((o) => ({ ...(fits.get(o.planting.id) as Fit), sprawls: isSprawling(o.crop) }));
     fits.set(
       m.planting.id,
-      fitAmong(m.region, stands, { way, spacing, layout, plantCount, others }),
+      setOut(m, main && { main, fit: fits.get(main.planting.id) as Fit }, others),
     );
   }
   return fits;
 }
 
-/** The one that the others name. After an undo that one can name another itself. */
-function hostIn(members: readonly Member[]): Member | undefined {
-  const isNamed = ({ planting: { id } }: Member) => members.some((m) => m.planting.hostId === id);
-  const isGuest = ({ planting: { hostId } }: Member) =>
-    members.some((m) => m.planting.id === hostId);
-  return members.find((m) => isNamed(m) && !isGuest(m)) ?? members[0];
+/** By name where two go in on the same day, so that the order in which they are given is all one. */
+function byStart(a: Member, b: Member): number {
+  const names = (m: Member) => [m.from ?? '', m.crop.id, m.planting.id];
+  const [one, other] = [names(a), names(b)];
+  const i = one.findIndex((name, n) => name !== other[n]);
+  return i < 0 ? 0 : (one[i] as string) < (other[i] as string) ? -1 : 1;
 }
 
-function fitAlone({ region, crop, planting }: Member): Fit {
-  const { layout, rowDirectionDeg, plantCount } = planting;
-  return fitPlants(region, spacingOf(crop, planting), layout, { rowDirectionDeg, plantCount });
+/** The one that the others name. After an undo that one can name another itself. */
+function isHostIn(members: readonly Member[], { planting }: Member): boolean {
+  const isNamed = members.some((m) => m.planting.hostId === planting.id);
+  return isNamed && !members.some((m) => m.planting.id === planting.hostId);
+}
+
+const wayOf = (main: Member, m: Member): Way => wayToShare(main.crop, m.crop, m.planting.layout);
+
+/** What a crop goes up, if that is there with it. */
+const climbedBy = (m: Member, all: readonly Member[]): Member | undefined =>
+  all.find((other) => other !== m && wayOf(other, m) === 'climbs' && isThereWith(other, m));
+
+/** Others can go by its rows, for want of a host. */
+const isInRows = ({ planting, crop }: Member): boolean =>
+  ['rows', 'block'].includes(planting.layout) && !isSprawling(crop);
+
+/** Lettuces come out one by one, and a squash goes in where they were. */
+function staysLongerThan(date: ISODate | null, { until, soonest = until }: Member): boolean {
+  return date === null || soonest === null || daysBetween(date, soonest) > MAKES_WAY_DAYS;
+}
+
+function setOut(
+  m: Member,
+  among: { main: Member; fit: Fit } | undefined,
+  others: Joining['others'],
+): Fit {
+  const { layout, rowDirectionDeg, plantCount } = m.planting;
+  const joining = { layout, rowDirectionDeg, plantCount, others, sprawls: isSprawling(m.crop) };
+  if (!among) return fitBeside(m.region, { ...joining, spacing: spacingOf(m.crop, m.planting) });
+  const way = wayOf(among.main, m);
+  const spacing = way === 'covers' ? sprawling(m) : spacingOf(m.crop, m.planting);
+  return fitAmong(m.region, among.fit, way, { ...joining, spacing });
 }
 
 /**
@@ -87,7 +112,3 @@ function sprawling({ crop, planting }: Member): Spacing {
     }
   );
 }
-
-const isThereWith = (a: Member, b: Member): boolean =>
-  (a.until === null || b.from === null || a.until > b.from) &&
-  (b.until === null || a.from === null || b.until > a.from);

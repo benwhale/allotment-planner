@@ -42,6 +42,14 @@ import {
 import { cropsBeforeFrost } from './resolve';
 import { cropNoun, harvestWords } from './words';
 
+/** The crop that this one grows among: from when that can take it, and what there is to say. */
+interface Company {
+  way: Way;
+  from: ISODate | null;
+  ready: ISODate | null;
+  reasons: readonly Reason[];
+}
+
 export interface TaskContext extends ScheduleContext {
   /** Observed and forecast days, in any order. Without them nothing waits for the weather. */
   weather?: readonly WeatherDay[] | undefined;
@@ -53,7 +61,7 @@ export interface TaskContext extends ScheduleContext {
   /** The latest harvest logged for this planting, so that the next picking is spaced from it. */
   lastPicked?: ISODate | undefined;
   /** For a crop that grows among another: `companyOf` in domain/sharing. */
-  company?: { way: Way; from: ISODate | null; reasons: readonly Reason[] } | undefined;
+  company?: Company | undefined;
 }
 
 type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex'>;
@@ -322,6 +330,9 @@ function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext
     gate.blocks.push(
       ...company.reasons.filter((r) => r.kind === 'sharing' && r.fact === 'too-soon'),
     );
+  } else if (company?.from && company.ready && today < company.ready) {
+    const text = 'The main crop is still small, but any later would be too late for them';
+    gate.clears.push({ kind: 'text', text });
   }
   if (!weather) return gate;
   const cover = ctx.bed?.cover ?? 'open';

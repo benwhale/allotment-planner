@@ -68,8 +68,12 @@ describe('crops that share their ground', () => {
     expect(titles([corn, beans])).not.toContainEqual(expect.stringMatching(/canes/i));
   });
 
-  it('are on their own again when that one stands elsewhere', () => {
-    const apart = [{ ...corn, bedId: '2' }, beans];
+  it.each([
+    ['stands elsewhere', { bedId: '2' }],
+    ['failed', { failed: true }],
+    ['was cleared', { actual: { ...corn.actual, clear: '2027-06-02' } }],
+  ])('are on their own again when that one %s', (_, over) => {
+    const apart = [{ ...corn, ...over }, beans];
     expect(jobsFor(apart).map(({ kind }) => kind)).toContain('sow-direct');
     expect(titles(apart)).toContainEqual(expect.stringMatching(/canes/i));
   });

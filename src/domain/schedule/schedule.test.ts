@@ -10,6 +10,7 @@ import type {
   Variety,
 } from '../types';
 import {
+  canWaitUntil,
   cropsBeforeFrost,
   dayOfGrowth,
   editWindow,
@@ -710,6 +711,27 @@ describe('what really happened', () => {
     expect(first('2028-03-20')).toBe('2029-06-05');
   });
 
+  it('knows until when a crop can wait to go into its bed', () => {
+    const now = { crop: lettuce, frost, today: '2027-05-01' };
+    const planned = (id: CropMethod['id']) => {
+      const plan = nextPlan(choice(lettuce, undefined, id), frost, '2027-01-01');
+      return aPlanting(lettuce, { methodId: id, plan });
+    };
+    const sown = planned('direct-sow');
+    const last = (id: CropMethod['id']) =>
+      lastStartDate(choice(lettuce, undefined, id), frost, 2027);
+    expect(canWaitUntil(sown, now)).toBe(last('direct-sow'));
+    // Plants in pots do not keep for as long as seed.
+    const raised = planned('indoor-sow');
+    const inPots = { ...raised, actual: { sowIndoors: raised.plan.sowIndoors?.from as string } };
+    const due = expectationOf(inPots, now).get('plantOut')?.due.to as string;
+    expect(canWaitUntil(inPots, now)).toBe(addDays(due, 21));
+    expect(addDays(due, 21) < last('indoor-sow')).toBe(true);
+    // One that is there, or that nobody planned a start for, has nothing to wait for.
+    expect(canWaitUntil({ ...sown, actual: { sowDirect: '2027-04-20' } }, now)).toBeNull();
+    expect(canWaitUntil({ ...sown, plan: {} }, now)).toBeNull();
+  });
+
   it('pushes a job nobody has done along with today, but remembers when it was due', () => {
     const planting = aPlanting(parsnip, {
       plan: nextPlan(choice(parsnip), frost, '2027-03-06'),
@@ -784,6 +806,17 @@ describe('what really happened', () => {
       until: null,
       soonest: null,
     });
+  });
+
+  it('takes the clearing of such a crop along when its harvest is moved past that', () => {
+    const now = { crop: leek, frost, today: '2027-03-01' };
+    const old = aPlanting(leek, { plan: {}, actual: {} });
+    const april = { from: '2027-04-01', to: '2027-04-08' };
+    const clearing = { ...old, ...editWindow(old, 'clear', april, now) };
+    const may = { from: '2027-05-10', to: '2027-05-17' };
+    const later = { ...clearing, ...editWindow(clearing, 'firstHarvest', may, now) };
+    expect(reflow(later, now)).toEqual({ firstHarvest: may, clear: may });
+    expect((groundPeriod(later, now)?.until as string) > may.from).toBe(true);
   });
 
   it('keeps an uncleared crop in its bed until someone says it is gone', () => {

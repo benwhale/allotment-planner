@@ -26,5 +26,10 @@ export const guestsFor = (hostCropId: string): Partner[] =>
 export const hostsFor = (guestCropId: string): Partner[] =>
   partners(({ hosts, guests }) => (guests.includes(guestCropId) ? hosts : null));
 
-export const goWellTogether = (hostCropId: string, guestCropId: string): boolean =>
-  guestsFor(hostCropId).some((p) => p.cropId === guestCropId);
+/** Whether two crops are known to do well together, in one of the two ways if that is given. */
+export const goWellTogether = (
+  hostCropId: string,
+  guestCropId: string,
+  how?: GoodTogether['how'],
+): boolean =>
+  guestsFor(hostCropId).some((p) => p.cropId === guestCropId && (!how || p.how === how));

@@ -37,13 +37,20 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     hosts: ['parsnip', 'brussels-sprouts'],
     guests: ['radish', 'spinach', ...LETTUCE],
     how: 'quick',
-    source: 'https://www.gardenhealth.com/?p=5808',
+    source: 'https://www.gardenhealth.com/advice/grow-your-own/intercropping',
   },
   {
     hosts: ['summer-cabbage', 'red-cabbage', 'winter-cabbage', 'cauliflower', 'brussels-sprouts'],
     guests: ['spring-onion', ...LETTUCE],
     how: 'quick',
     source: 'https://www.bhaf.org.uk/content/advice/gardening-advice-a-z/gardening-terminology',
+  },
+  {
+    // Their scent keeps aphids away.
+    hosts: ['tomato', 'runner-bean'],
+    guests: ['french-marigold'],
+    how: 'season',
+    source: 'https://www.rhs.org.uk/advice/grow-your-own/features/three-sisters',
   },
   {
     // From the start of the season, against whitefly.
