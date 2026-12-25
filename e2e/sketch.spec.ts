@@ -316,6 +316,8 @@ test('the sketch needs no finger', async ({ page }) => {
   // The first press on a bed is for its crop, and the next for what else could go in it.
   await openCrop(page, 'Bed 5', 'key');
   await expect(sheet(page).getByRole('heading', { name: 'Leek' })).toBeVisible();
+  // The sheet takes the focus a moment after it shows, and a press before that would go to it.
+  await expect(sheet(page)).toBeFocused();
   await bed(page, 'Bed 5').press('Enter');
   await expect(sheet(page).getByRole('heading', { name: 'What goes in Bed 5?' })).toBeVisible();
   await page.keyboard.press('Escape');
