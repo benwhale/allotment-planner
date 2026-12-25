@@ -10,6 +10,7 @@ import {
   methodOf,
   nextPlan,
   nextStart,
+  otherWays,
   type Plan,
   planFrom,
   seasonYearOf,
@@ -81,17 +82,24 @@ export function outlookFor(
     return { method, plan, start, words, seasonYear: seasonOfPlan(plan), isPast };
   }
   // The next chance, unless that is for an earlier season than the one it is wanted for.
-  const chances = [today, `${seasonYear - 1}-09-01`, `${seasonYear}-01-01`]
-    .filter((day) => day >= today)
-    .map((day) => {
-      const method = methodId
-        ? methodOf(crop, methodId)
-        : usualMethod({ crop, variety }, frost, day);
-      const plan = nextPlan({ crop, variety, method }, frost, day);
-      return { day, method, plan, seasonYear: seasonOfPlan(plan) };
-    });
-  type Chance = (typeof chances)[number];
-  const best = (chances.find((c) => c.seasonYear >= seasonYear) ?? chances[0]) as Chance;
+  const nextIn = (ways: CropMethod[]) => {
+    const chances = [today, `${seasonYear - 1}-09-01`, `${seasonYear}-01-01`]
+      .filter((day) => day >= today)
+      .map((day) => {
+        const method = usualMethod({ crop: { ...crop, methods: ways }, variety }, frost, day);
+        const plan = nextPlan({ crop, variety, method }, frost, day);
+        return { day, method, plan, seasonYear: seasonOfPlan(plan) };
+      });
+    type Chance = (typeof chances)[number];
+    return (chances.find((c) => c.seasonYear >= seasonYear) ?? chances[0]) as Chance;
+  };
+  let best = nextIn(methodId ? [methodOf(crop, methodId)] : crop.methods);
+  if (!methodId && best.seasonYear > seasonYear) {
+    // Beans that are meant for autumn can still go in in spring, when it is wanted for that year.
+    const others = otherWays({ crop, variety });
+    const inTime = others.length > 0 ? nextIn(others) : best;
+    if (inTime.seasonYear === seasonYear) best = inTime;
+  }
   const { day, method, plan } = best;
   const next = nextStart({ crop, variety, method }, frost, day);
   const start = plan[firstStage(method)] ?? next.window;

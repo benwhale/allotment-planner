@@ -2,7 +2,7 @@ import { Check, Plus, Search } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CropTile } from '@/art';
-import { startWords, titleOf } from '@/domain/schedule';
+import { titleOf } from '@/domain/schedule';
 import { Button, IconButton } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
@@ -11,7 +11,7 @@ import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary } from '../data';
 import { bedsWords } from '../model/in-plan';
-import { cropGroups, type Entry, type Show, showFrom, showsOf } from '../model/list';
+import { cropGroups, type Entry, type Show, showFrom, showsOf, whenWords } from '../model/list';
 import { pathToCrop, pathToNewCrop } from '../paths';
 import { type GrowList, useGrowList } from './use-grow-list';
 import { useKept } from './use-kept';
@@ -71,16 +71,19 @@ function CropList({ library }: { library: Library }) {
           {groups.map(({ title, entries }) => (
             <Card key={title} title={title}>
               <List label={title}>
-                {entries.map(({ crop, variety, start }) => (
-                  <ListRow
-                    key={`${crop.id} ${variety?.id ?? ''}`}
-                    picture={<CropTile crop={crop} />}
-                    title={titleOf(crop, variety?.name)}
-                    detail={startWords(crop, start, today)}
-                    onSelect={() => navigate(pathToCrop(crop.id, { variety: variety?.id }))}
-                    action={growList && <InPlan growList={growList} entry={{ crop, variety }} />}
-                  />
-                ))}
+                {entries.map((entry) => {
+                  const { crop, variety } = entry;
+                  return (
+                    <ListRow
+                      key={`${crop.id} ${variety?.id ?? ''}`}
+                      picture={<CropTile crop={crop} />}
+                      title={titleOf(crop, variety?.name)}
+                      detail={whenWords(entry, today)}
+                      onSelect={() => navigate(pathToCrop(crop.id, { variety: variety?.id }))}
+                      action={growList && <InPlan growList={growList} entry={entry} />}
+                    />
+                  );
+                })}
               </List>
             </Card>
           ))}

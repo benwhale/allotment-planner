@@ -62,6 +62,26 @@ describe('the form for a crop on the list', () => {
     expect(seasonOf('bandit', '08').seasonYear).toBe(2028);
   });
 
+  it('says when the variety is best started, or which ones to look for', () => {
+    const autumn = { methodId: 'autumn-direct-sow' } as const;
+    const of = (varietyId: string) => answer('broad-bean', { varietyId });
+    expect(of('aquadulce-claudia')).toMatchObject({
+      hint: 'Best sown in November. You can also sow it from February to March.',
+      outlook: { method: { id: 'direct-sow' }, seasonYear: 2027 },
+      caution: null,
+    });
+    expect(answer('pea', autumn).hint).toBe(
+      'Choose a variety that suits this, such as Meteor or Douce Provence.',
+    );
+    expect(answer('pea', {}).hint).toBeNull();
+    // Nobody knows about one that somebody typed.
+    const typed = item({ varietyName: 'Grandad’s' });
+    expect(answer('pea', autumn, typed).hint).toBeNull();
+    expect(answer('broad-bean', { varietyId: 'witkiem-manita', ...autumn }).caution).toMatchObject({
+      title: 'Not how Witkiem Manita is usually grown',
+    });
+  });
+
   it('stores nothing for what is left as it is', () => {
     expect(answer('leek', {}).fields).toEqual({ seasonYear: 2027 });
   });

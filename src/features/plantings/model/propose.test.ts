@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { firstStage } from '@/domain/schedule';
 import {
   firstEarlyPotato,
@@ -51,6 +52,13 @@ const proposed = (crop: Crop, at: Place, wish: Partial<Wish> = {}): Proposal =>
     at,
   );
 const regions = ({ sowings }: Proposal) => sowings.map((s) => s.region);
+/** One of the varieties that have a season of their own. */
+function ofLibrary(cropId: string, varietyId: string) {
+  const crop = builtInCatalogue.crop(cropId);
+  const variety = builtInCatalogue.variety(cropId, varietyId);
+  if (!crop || !variety) throw new Error(varietyId);
+  return { crop, variety };
+}
 
 describe('what is proposed for a crop and an empty bed', () => {
   it('fills the bed with the right number of leeks, and dates the whole chain', () => {
@@ -282,11 +290,11 @@ describe('what the user can change', () => {
   });
 
   it('waits for the season that a crop is wanted for', () => {
-    const p = proposed(leek, place(), { notBefore: '2028-01-01' });
+    const p = proposed(leek, place(), { season: 2028 });
     expect(p.sowings[0]?.plan.sowIndoors?.from).toBe('2028-02-14');
     // Also when the ground comes free long before that.
     const potatoes = there({ until: '2027-07-10' });
-    const after = proposed(leek, place({ neighbours: [potatoes] }), { notBefore: '2028-01-01' });
+    const after = proposed(leek, place({ neighbours: [potatoes] }), { season: 2028 });
     expect(after.sowings[0]?.plan.sowIndoors?.from).toBe('2028-02-14');
     expect(after.follows).toBeNull();
   });
@@ -424,6 +432,24 @@ describe('a crop that is growing already', () => {
     const potsFirst: Crop = { ...lettuce, methods: lettuce.methods.toReversed() };
     expect(way(potsFirst, 'sown', '2027-05-10')).toBe('direct-sow');
     expect(way(potsFirst, 'planted', '2027-05-10')).toBe('indoor-sow');
+  });
+
+  it('was started in a way that suits its variety, unless the day says otherwise', () => {
+    const wayOf = (cropId: string, varietyId: string, as: Started['as'], date: string) =>
+      startedMethod(ofLibrary(cropId, varietyId), started(as, date), frost).id;
+    // Onions that nobody sells as sets were raised from seed.
+    expect(wayOf('onion', 'ailsa-craig', 'planted', '2027-03-25')).toBe('indoor-sow');
+    expect(wayOf('onion', 'centurion', 'planted', '2027-03-25')).toBe('sets');
+    expect(wayOf('broad-bean', 'witkiem-manita', 'sown', '2026-11-10')).toBe('autumn-direct-sow');
+  });
+
+  it('is guessed to be from the season that its variety is meant for', () => {
+    const guessOf = (varietyId: string, today: string) =>
+      guessStarted(ofLibrary('broad-bean', varietyId), { frost, today });
+    expect(guessOf('aquadulce-claudia', '2027-05-01').date).toMatch(/^2026-11/);
+    expect(guessOf('witkiem-manita', '2027-05-01').date).toMatch(/^2027-0[34]/);
+    // Nothing that was sown in spring would still be there.
+    expect(guessOf('witkiem-manita', '2026-12-24').date).toMatch(/^2026-11/);
   });
 
   it('is ready when that way of growing says so', () => {

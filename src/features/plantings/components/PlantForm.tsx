@@ -150,7 +150,12 @@ export function PlantForm({
       </section>
 
       <Part title="Variety">
-        <VarietyPicker crop={crop} choice={choice} onChange={setChoice} />
+        <VarietyPicker
+          crop={crop}
+          choice={choice}
+          toStart={wish.started ? undefined : { ...place, method: wish.method }}
+          onChange={setChoice}
+        />
       </Part>
 
       <Part title="How much">

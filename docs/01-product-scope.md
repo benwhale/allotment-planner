@@ -50,7 +50,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R8 | Succession sowing | Repeat sowings every N days with automatic cut-off; follow-on crops; gap finder | 03 §5.5 | D4, U1, U6 |
 | R9 | The space they need | Spacing engine: rows or blocks, plants per area, mature-spread drawing, per-planting override | 03 §5.5 | D4, U1 |
 | R10 | When to sow and when to harvest | Event chain per planting resolved to real dates from frost dates, with harvest window | 03 §5.5 | D4, U5 |
-| R11 | Varieties | Variety records override crop defaults (earliness, type, resistance); unlimited custom varieties; seed box | 03 §4 | C1, U1 |
+| R11 | Varieties | Variety records override crop defaults (earliness, season, type, resistance); unlimited custom varieties; seed box | 03 §4 | C1, U1 |
 | R12 | Problems | Pest, disease and disorder catalogue; weather- and calendar-driven alerts gated on what is planted; problem log per bed that feeds rotation | 02 §4.7, 03 §5.7 | C1, D6, U7 |
 | R13 | Suggestions | "What could go here now", gap fillers, follow-on crops, rotation-aware and condition-aware, each with reasons | 02 §4.6, 03 §5.8 | D7, U6 |
 | R14 | Structures and water butt placement | Shed, greenhouse, polytunnel, cold frame, compost bays, water butts, fruit cage, fences, taps; butts fill from a roof and track level; placement advice | 02 §3.4, 03 §5.9 | P2, D3, U8 |

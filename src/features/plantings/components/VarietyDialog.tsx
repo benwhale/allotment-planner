@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saved } from '@/app/shell';
-import { titleOf } from '@/domain/schedule';
+import { methodOf, titleOf } from '@/domain/schedule';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -19,7 +19,7 @@ export function VarietyDialog({
   series: Series | null;
   onClose: () => void;
 }) {
-  const { row, crop, variety } = grown;
+  const { row, crop, variety, ctx, status } = grown;
   const [choice, setChoice] = useState<VarietyChoice>({
     id: row.varietyId,
     name: variety?.name ?? row.varietyName,
@@ -41,7 +41,14 @@ export function VarietyDialog({
       actions={<Button onClick={() => void save()}>Save</Button>}
     >
       <div className="flex flex-col gap-3">
-        <VarietyPicker crop={crop} choice={choice} onChange={setChoice} />
+        <VarietyPicker
+          crop={crop}
+          choice={choice}
+          toStart={
+            status === 'planned' ? { ...ctx, method: methodOf(crop, row.methodId) } : undefined
+          }
+          onChange={setChoice}
+        />
         {series && (
           <SegmentedControl
             label="Which sowings"

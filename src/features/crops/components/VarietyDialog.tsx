@@ -1,6 +1,7 @@
 import { withVariety } from '@/data/crops';
 import { problemById } from '@/data/problems';
 import { useSetting } from '@/db';
+import { bestTimes } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, Variety } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -33,6 +34,7 @@ export function VarietyDialog({
 }) {
   const { frost, today } = library;
   const [way] = waysToGrow({ crop, variety }, frost, today);
+  const times = bestTimes({ crop, variety }, frost, today)?.join(' ');
   const growList = useGrowList(library);
   const listed = growList?.inPlan(crop).items.find((item) => item.varietyId === variety.id);
   const add = async () => {
@@ -64,11 +66,14 @@ export function VarietyDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          {variety.type && <Tag>{variety.type}</Tag>}
-          {variety.agm && <Tag>RHS award</Tag>}
-        </div>
+        {(variety.type || variety.agm) && (
+          <div className="flex flex-wrap gap-2">
+            {variety.type && <Tag>{variety.type}</Tag>}
+            {variety.agm && <Tag>RHS award</Tag>}
+          </div>
+        )}
         {listed && <p>It is on your grow list for {listed.seasonYear}.</p>}
+        {times && <p>{times}</p>}
         {variety.notes && <p>{variety.notes}</p>}
         {resists && <p>{resists}</p>}
         {room && (

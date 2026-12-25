@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
+import { nextPlan } from '@/domain/schedule';
 import {
   allCrops,
   firstEarlyPotato,
@@ -7,7 +9,7 @@ import {
   leek,
   lettuce,
 } from '@/domain/schedule/test-crops';
-import type { Crop, GrowItem, Planting, Shape } from '@/domain/types';
+import type { Crop, CropMethod, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
 import { askedOn, listedAs, listedFor, listedWith, plannedAs, wishOf } from './known';
 import { type Place, propose, usualWish } from './propose';
@@ -18,6 +20,11 @@ const today = '2027-01-05';
 const april = { from: '2027-04-01', to: '2027-04-30' };
 const at = (on = today): Place => ({ bed: aBed, neighbours: [], frost, today: on });
 const growing = (crop: Crop) => ({ crop, variety: undefined });
+/** Beans that are meant for autumn, and can be sown in spring. */
+const aquadulce = {
+  crop: builtInCatalogue.crop('broad-bean') as Crop,
+  variety: builtInCatalogue.variety('broad-bean', 'aquadulce-claudia'),
+};
 
 const item = (crop: Crop, over: Partial<GrowItem> = {}): GrowItem => ({
   id: crop.id,
@@ -83,6 +90,25 @@ describe('a crop from the grow list', () => {
     const far = listedAs(item(leek, { seasonYear: 2028 }), growing(leek), at());
     expect(usualWish(growing(leek), at(), far).notBefore).toMatch(/^2028-0/);
   });
+
+  it('goes in for its season, though its variety is at its best in another', () => {
+    const beans = { ...item(leek), cropId: 'broad-bean' };
+    const inSeason = (seasonYear: number) => {
+      const own = listedAs({ ...beans, seasonYear }, aquadulce, at('2026-12-24'));
+      const { method, notBefore } = usualWish(aquadulce, at('2026-12-24'), own);
+      return { isChosen: own.method !== undefined, way: method.id, from: notBefore };
+    };
+    expect(inSeason(2027)).toEqual({
+      isChosen: false,
+      way: 'direct-sow',
+      from: expect.stringMatching(/^2027-03/),
+    });
+    expect(inSeason(2028)).toEqual({
+      isChosen: false,
+      way: 'autumn-direct-sow',
+      from: expect.stringMatching(/^2027-10/),
+    });
+  });
 });
 
 describe('a plan that is changed or moved', () => {
@@ -101,6 +127,19 @@ describe('a plan that is changed or moved', () => {
       isTurned: false,
     });
     expect(known).not.toHaveProperty('repeat');
+  });
+
+  it('keeps its way of growing and its dates, whatever the library now says of its variety', () => {
+    const { crop } = aquadulce;
+    const variety = builtInCatalogue.variety('broad-bean', 'witkiem-manita');
+    const method = crop.methods.find(({ id }) => id === 'autumn-direct-sow') as CropMethod;
+    const plan = nextPlan({ crop, variety, method }, frost, today);
+    const over = { methodId: method.id, varietyId: variety?.id, plan };
+    const beans = aGrown(today, crop, over, { catalogue: builtInCatalogue });
+    const known = plannedAs([beans], aBed, aBed);
+    expect(known).toMatchObject({ method, season: 2028, kept: [{ plan, pinned: [] }] });
+    const wish = { ...usualWish({ crop, variety }, at(), known), ...known, method };
+    expect(propose({ crop, variety }, wish, at()).sowings[0]?.plan).toEqual(plan);
   });
 
   it('takes as many plants to another bed', () => {

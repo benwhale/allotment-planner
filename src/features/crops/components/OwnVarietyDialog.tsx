@@ -11,6 +11,7 @@ import { goesBySeason, idFor, varietyFaultsOf, varietyFrom, varietyPacketOf } fr
 import { deleteVariety, saveVariety } from '../writes';
 import { InUse } from './InUse';
 import { MonthsField } from './MonthsField';
+import { WaysField } from './WaysField';
 
 /** Adds a variety that the library does not have, or changes one that was added. */
 export function OwnVarietyDialog({
@@ -26,7 +27,7 @@ export function OwnVarietyDialog({
   onDeleted: () => void;
   onClose: () => void;
 }) {
-  const [packet, setPacket] = useState(() => varietyPacketOf(row?.variety));
+  const [packet, setPacket] = useState(() => varietyPacketOf(row?.variety, crop));
   const [isTried, setTried] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const set = (change: Partial<typeof packet>) => setPacket((before) => ({ ...before, ...change }));
@@ -75,6 +76,16 @@ export function OwnVarietyDialog({
           onChange={(e) => set({ name: e.target.value })}
           {...(faults.name && { error: faults.name })}
         />
+        {crop.methods.length > 1 && (
+          <More label="Say how it is started" isOpen={packet.ways.length < crop.methods.length}>
+            <WaysField
+              crop={crop}
+              ways={packet.ways}
+              error={faults.ways}
+              onChange={(ways) => set({ ways })}
+            />
+          </More>
+        )}
         <More
           label="Say when it is ready"
           isOpen={packet.picking.length > 0 || packet.weeks !== null}

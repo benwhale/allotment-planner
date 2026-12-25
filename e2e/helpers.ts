@@ -10,6 +10,13 @@ export const sheet = (page: Page) =>
 export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).getByRole('button');
 
 /**
+ * Dismisses a message. Each stays for some seconds, and two of them reach so far up that they lie
+ * over what a test presses next. It would wait for them, and run out of time when all is slow.
+ */
+export const putAway = (page: Page, message: string) =>
+  page.getByRole('dialog', { name: message }).getByLabel('Dismiss').click();
+
+/**
  * Waits until the sheet has stood still for five frames. A test with motion needs this in two places:
  * - before pressing something in a sheet that has just opened. The sheet waits a frame or two before
  *   it slides up, which Playwright takes for standing still, and the button is gone by the time the

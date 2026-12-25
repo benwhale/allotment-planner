@@ -193,6 +193,15 @@ describe('a crop does what the sign on the bed says', () => {
   /** One after the other into the same bed, as somebody does who fills it. */
   const FILLING = ['leek', 'garlic', 'carrot', 'beetroot', 'lettuce-loose-leaf', 'kale'];
   const crops = builtInCatalogue.crops.filter(isForBeds);
+  /** Hundreds of crops in several beds take a few seconds, and more on a busy machine. */
+  const LONG_MS = 30_000;
+  /** Every crop, and besides that every variety with a season of its own. */
+  const wanted = crops.flatMap((crop) => [
+    { crop, over: {}, name: crop.id },
+    ...crop.varieties
+      .filter(({ methods }) => methods)
+      .map(({ id }) => ({ crop, over: { varietyId: id }, name: `${crop.id} ${id}` })),
+  ]);
 
   it.each(['2026-12-23', '2027-04-20', '2027-07-24'])(
     'for every crop, in a bed that is half full and in one that is full, on %s',
@@ -201,15 +210,15 @@ describe('a crop does what the sign on the bed says', () => {
       const differ: string[] = [];
       const strays: string[] = [];
       for (const [n, next] of [...FILLING, undefined].entries()) {
-        for (const crop of n === 3 || n === 6 ? crops : []) {
-          const hand = inHand(crop, now);
+        for (const { crop, over, name } of n === 3 || n === 6 ? wanted : []) {
+          const hand = inHand(crop, now, over);
           const landing = landIn(hand.subject, bed, null, now, 2027);
           const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
-          if (sign !== truth) differ.push(`${crop.id} after ${n}: ${sign}, but ${truth}`);
+          if (sign !== truth) differ.push(`${name} after ${n}: ${sign}, but ${truth}`);
           // Out of the season that is sketched only when it is too late for that, which is said.
           const late = lateFor(hand, 2027, now.growing)?.season;
           if (landing.newSeason !== late) {
-            strays.push(`${crop.id} after ${n}: ${landing.newSeason}, not ${late ?? 2027}`);
+            strays.push(`${name} after ${n}: ${landing.newSeason}, not ${late ?? 2027}`);
           }
         }
         if (!next) break;
@@ -219,6 +228,7 @@ describe('a crop does what the sign on the bed says', () => {
       expect(differ).toEqual([]);
       expect(strays).toEqual([]);
     },
+    LONG_MS,
   );
 
   it('and stays in its season, although the bed would have more room for it a year later', () => {
