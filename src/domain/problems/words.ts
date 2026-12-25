@@ -68,7 +68,7 @@ export const heatText = (
   whatToDo:
     where === 'inside'
       ? 'Open doors, vents and lids early in the morning. Shade the plants at midday, and water in the evening or first thing.'
-      : 'Heat makes these run to seed. Water them in the evening or first thing, shade them if you can, and pick what is ready.',
+      : 'Heat can finish these off early. Water them in the evening or first thing, shade them if you can, and pick what is ready.',
 });
 
 const DRY_SPELL_HARM: Record<DrySpellProblem, string> = {
@@ -91,13 +91,15 @@ const BIRDS_EAT = 'cabbage-caterpillars';
 export function coverText(
   what: 'cover' | 'uncover',
   pests: readonly Pick<Problem, 'id' | 'name'>[],
-  { to }: DateWindow,
+  until: ISODate,
+  /** It is picked before the pest is gone, on a day that is only expected. */
+  isPickedFirst: boolean,
 ): Text {
   const names = pests.map(({ name }) => name.toLowerCase());
   if (what === 'cover') {
     return {
       title: `Cover against ${listOf(names, 'and')}`,
-      whatToDo: `Put fine insect mesh over the whole crop, clear of the leaves, and tuck in the edges. Keep it on until ${formatDay(to)}.`,
+      whatToDo: `Put fine insect mesh over the whole crop, clear of the leaves, and tuck in the edges. Keep it on until ${isPickedFirst ? 'about ' : ''}${formatDay(until)}.`,
     };
   }
   const birds = pests.some(({ id }) => id === BIRDS_EAT)

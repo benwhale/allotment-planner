@@ -88,6 +88,14 @@ export function coverAdvice(
   return null;
 }
 
+/** Whether it is better covered now, or will be before it is worth taking the cover off. */
+export const needsCover = (placed: Placed, problems: readonly Problem[], today: ISODate): boolean =>
+  coverSeasons(placed.ctx.crop, problems, yearOf(today)).some((season) => {
+    const atRisk = exposure(placed, season);
+    if (!atRisk || atRisk.to < today || atRisk.from > addDays(today, SHORT_GAP_DAYS)) return false;
+    return isUpOn(placed, atRisk.from > today ? atRisk.from : today);
+  });
+
 /** Sown or planted, and up by the time that a cover would be put on. */
 const isUpSoon = (placed: Placed, today: ISODate) => isUpOn(placed, addDays(today, AHEAD_DAYS));
 

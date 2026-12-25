@@ -6,8 +6,8 @@ import { describeReasons } from '../reasons';
 import { aDay } from '../schedule/test-crops';
 import { placePlantings } from '../tasks';
 import { aBed, aRow, namesOf, outlook, records } from '../tasks/test-plot';
-import type { Alert, Bed, Planting, TaskState, WeatherDay } from '../types';
-import { alertPlants, alerts, decisionKeys, putOffUntil } from '.';
+import type { Alert, Bed, Planting, RainReading, TaskState, WeatherDay } from '../types';
+import { alertPlants, alerts, decisionKeys, meshedBeds, putOffUntil } from '.';
 import { blightPeriods } from './weather';
 
 const library = buildCatalogue([], []);
@@ -65,15 +65,16 @@ interface Setting {
   weather?: WeatherDay[];
   beds?: Bed[];
   states?: TaskState[];
+  rainReadings?: RainReading[];
 }
 
-function look(plantings: Planting[], { today, weather, beds, states = [] }: Setting) {
+function look(plantings: Planting[], { today, weather, beds, states = [], rainReadings }: Setting) {
   const all = records({ plantings, ...(beds && { beds }) });
   const view = outlook({ today, library, weather, hour: 9 });
   const placed = placePlantings(all, view);
   const decisions = new Map(states.map((state) => [state.taskKey, state]));
-  const found = alerts(placed, builtInProblems, view, decisions);
-  return { found, plants: (alert: Alert) => alertPlants(alert, placed, namesOf(all)) };
+  const found = alerts(placed, builtInProblems, { ...view, rainReadings }, decisions);
+  return { found, placed, plants: (alert: Alert) => alertPlants(alert, placed, namesOf(all)) };
 }
 const ofKind = (found: Alert[], kind: Alert['kind']) => found.filter((a) => a.kind === kind);
 
@@ -154,6 +155,15 @@ describe('blight', () => {
     expect(sarpo).toBeDefined();
     const { found } = look([{ ...potatoes, varietyId: sarpo?.id }], { today, weather });
     expect(ofKind(found, 'blight')).toEqual([]);
+  });
+
+  it('names the next spell of two, not the dry days between them', () => {
+    const spells = { '-6': damp, '-5': damp, 3: damp, 4: damp } as Record<number, typeof damp>;
+    const { found } = look([potatoes], { today, weather: weatherAround(today, spells) });
+    expect(ofKind(found, 'blight')[0]).toMatchObject({
+      title: 'Blight weather Thursday and Friday',
+      from: '2027-07-15',
+    });
   });
 
   it('goes on for a week after the weather, and then stops', () => {
@@ -252,6 +262,43 @@ describe('covers', () => {
     expect(look([kale], { today: '2027-11-20', states }).found).toEqual([]);
   });
 
+  it('leaves the mesh on for as long as another crop in the bed needs it', () => {
+    const together = [carrots, { ...leeks, bedId: '1' }];
+    const beds = [aBed('1', { cover: 'mesh' })];
+    expect(look(together, { today: '2027-07-05', beds }).found).toEqual([]);
+    const alone = look([carrots, leeks], { today: '2027-07-05', beds });
+    const off = alone.found.find((alert) => alert.title === 'The mesh can come off');
+    expect(off?.affects).toEqual([{ plantingId: 'carrots' }]);
+    expect(off && meshedBeds(off, alone.placed)).toEqual(['1']);
+  });
+
+  it('warns of the second time that carrot fly is about, once the mesh is off', () => {
+    const today = '2027-07-28';
+    const { found, placed } = look([carrots], { today });
+    expect(found.map((alert) => alert.title)).toEqual(['Cover against carrot fly']);
+    expect(found[0] && meshedBeds(found[0], placed)).toEqual([]);
+    expect(look([carrots], { today, beds: meshed }).found).toEqual([]);
+    // "Not this year" holds for both times, and "It's covered" for one.
+    const [spring] = look([carrots], { today: '2027-05-03' }).found;
+    const refused = decided(spring, { state: 'dismissed' });
+    expect(look([carrots], { today, states: refused }).found).toEqual([]);
+    const covered = decided(spring, { doneAt: '2027-05-03' });
+    expect(look([carrots], { today, states: covered }).found).toHaveLength(1);
+  });
+
+  it('keeps the cover on no longer than the crop is there, and leaves fleece alone', () => {
+    const garlic = row('garlic', {
+      cropId: 'garlic',
+      methodId: 'autumn-sets',
+      actual: { plantOut: '2026-10-20' },
+    });
+    const [alert] = look([garlic], { today: '2027-03-25' }).found;
+    expect(alert?.to.slice(0, 7)).toMatch(/^2027-0[678]$/);
+    expect(alert?.whatToDo).toContain('until about');
+    const fleeced = [aBed('1', { cover: 'fleece' })];
+    expect(look([kale], { today: '2027-11-04', beds: fleeced }).found).toEqual([]);
+  });
+
   it('covers peas only while they flower in the season of the moth', () => {
     const peas = (sown: string) =>
       row('peas', { cropId: 'pea', methodId: 'direct-sow', actual: { sowDirect: sown } });
@@ -346,6 +393,27 @@ describe('wind, heat and dry spells', () => {
     expect(dry(none)[0]?.whatToDo).toContain('blossom end rot and split fruit');
     expect(dry({ ...none, 1: { rainMm: 12 } })).toEqual([]);
     expect(dry(none, [aBed('1'), aBed('2', { cover: 'greenhouse' })])).toEqual([]);
+  });
+
+  it('goes by the rain gauge, and by no day that nobody knows the rain of', () => {
+    const none = { '-5': { rainMm: 1 } } as Record<number, Partial<WeatherDay>>;
+    const weather = weatherAround(today, none);
+    const dry = (over: Partial<Setting>) =>
+      ofKind(look([tomatoes], { today, weather, ...over }).found, 'dry-spell').length;
+    expect(dry({})).toBe(1);
+    const reading = {
+      id: 'r',
+      createdAt: Date.parse('2027-08-02T06:00:00Z'),
+      updatedAt: 0,
+      deletedAt: null,
+      rev: 1,
+      plotId: 'plot',
+      date: '2027-08-01',
+      mm: 14,
+    };
+    expect(dry({ rainReadings: [reading] })).toBe(0);
+    const missing = weather.filter((day) => day.date !== '2027-07-30');
+    expect(dry({ weather: missing })).toBe(0);
   });
 
   it('says nothing of the weather when there is none', () => {

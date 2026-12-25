@@ -1,10 +1,11 @@
 /** Weather that does harm: blight, gales, heat and dry spells. */
-import { addDays, daysBetween, monthOf } from '../dates';
+import { addDays, monthOf } from '../dates';
 import { growthOn } from '../schedule';
 import { supportOf } from '../spacing';
 import type { Placed } from '../tasks';
 import type { Cover, DateWindow, ISODate, Problem, Reason, WeatherDay } from '../types';
-import { lastUsefulRain, rainAhead, rainBetween } from '../weather';
+import type { Timeline } from '../water';
+import { rainAhead, rainBetween, USEFUL_RAIN_MM } from '../weather';
 import { canGet, grownAs, isUpOn } from './hosts';
 
 export interface Risk {
@@ -60,14 +61,15 @@ export function blightRisk(
     ({ from, to }) =>
       addDays(to, BLIGHT_SHOWS_DAYS) >= today && problem.activeMonths.includes(monthOf(from)),
   );
-  const [first, last] = [periods[0], periods.at(-1)];
-  if (!first || !last) return null;
+  // Of several, the one that is on or comes next. The days between them are not blight weather.
+  const next = periods.find(({ to }) => to >= today) ?? periods.at(-1);
+  if (!next) return null;
   const plants = plantings.filter(
     (placed) =>
       canGet(problem, placed) && periods.some(({ to }) => isUpOn(placed, to > today ? to : today)),
   );
   return {
-    window: { from: first.from, to: last.to },
+    window: { from: next.from, to: next.to },
     plants,
     reasons: periods.map((period) => ({ kind: 'blight-weather', ...period })),
   };
@@ -168,14 +170,17 @@ export function drySpellRisk(
   plantings: readonly Placed[],
   problems: readonly Problem[],
   weather: readonly WeatherDay[],
-  today: ISODate,
-  hour: number,
+  { days: rain, today, todayIndex }: Timeline,
+  hour = 12,
 ): (Risk & { problemIds: DrySpellProblem[] }) | null {
-  const past = weather.filter((day) => day.date < today);
-  const start = past.map((day) => day.date).sort()[0] ?? today;
-  const since = lastUsefulRain(past, today)?.date ?? addDays(start, -1);
-  const from = addDays(since, 1);
-  if (addDays(from, DRY_DAYS) > today) return null;
+  if ((rain[todayIndex]?.fallenMm ?? 0) >= USEFUL_RAIN_MM) return null;
+  const past = rain.slice(0, todayIndex);
+  // Back to the last useful rain, or to a day that nobody knows the rain of.
+  const dry = past.slice(
+    past.findLastIndex((day) => day.rainMm >= USEFUL_RAIN_MM || day.source === 'filled') + 1,
+  );
+  const [first] = dry;
+  if (!first || dry.length < DRY_DAYS) return null;
   const ahead = rainAhead(weather, { date: today, hour }, AHEAD_DAYS * 24);
   if (ahead.mm >= BREAKS_MM) return null;
   const harms = (problem: Problem | undefined, placed: Placed) =>
@@ -188,14 +193,15 @@ export function drySpellRisk(
   const plants = plantings.filter((placed) =>
     DRY_SPELL_PROBLEMS.some((id) => harms(problemOf(id), placed)),
   );
-  const days = Math.min(past.length, daysBetween(from, today));
   return {
-    window: { from, to: addDays(today, AHEAD_DAYS) },
+    window: { from: first.date, to: addDays(today, AHEAD_DAYS) },
     plants,
     problemIds: DRY_SPELL_PROBLEMS.filter((id) =>
       plants.some((placed) => harms(problemOf(id), placed)),
     ),
-    reasons: [{ kind: 'rain', mm: rainBetween(past, from, addDays(today, -1)), days }],
+    reasons: [
+      { kind: 'rain', mm: rainBetween(dry, first.date, addDays(today, -1)), days: dry.length },
+    ],
   };
 }
 

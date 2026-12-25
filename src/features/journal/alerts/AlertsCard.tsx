@@ -52,6 +52,7 @@ function Warning({
   alert,
   plants,
   why,
+  meshedBedIds,
   warnings: { today, taskStates },
 }: Warnings['alerts'][number] & { warnings: Warnings }) {
   const navigate = useNavigate();
@@ -59,7 +60,8 @@ function Warning({
   const { title, whatToDo, to, problemId } = alert;
   const settle = (said: string, decision: Parameters<typeof decide>[2]) =>
     saveOnce(async () => {
-      await saved(said, decide(said, decisionKeys(alert), decision, taskStates));
+      const uncovered = decision.state === 'done' ? { bedIds: meshedBedIds, date: today } : null;
+      await saved(said, decide(said, decisionKeys(alert), decision, taskStates, uncovered));
       letAgain();
     });
   const until = putOffUntil(alert, today);

@@ -1,8 +1,9 @@
 /** What to look out for on the plot now, and what to do about it. Frost has its own warning. */
 import { addDays, yearOf } from '../dates';
 import type { Placed, PlotOutlook } from '../tasks';
-import type { Alert, ISODate, Problem, TaskState } from '../types';
-import { type CoverAdvice, coverAdvice } from './pests';
+import type { Alert, ISODate, Problem, RainReading, TaskState } from '../types';
+import { buildTimeline } from '../water';
+import { type CoverAdvice, type CoverSeason, coverAdvice, coverSeasons, needsCover } from './pests';
 import {
   BLIGHT_SHOWS_DAYS,
   blightRisk,
@@ -49,16 +50,23 @@ const MOST_SEVERE_FIRST = (a: Alert, b: Alert) =>
   a.from.localeCompare(b.from) ||
   a.key.localeCompare(b.key);
 
+export interface AlertOutlook extends Pick<PlotOutlook, 'weather' | 'today' | 'hour'> {
+  /** The user's own rain gauge, which knows better than the weather service. */
+  rainReadings?: RainReading[] | undefined;
+  timeZone?: string | undefined;
+}
+
 /** Only for what is growing, and only what nobody has dealt with. The most severe comes first. */
 export function alerts(
   plantings: readonly Placed[],
   problems: readonly Problem[],
-  { weather, today, hour = 12 }: Pick<PlotOutlook, 'weather' | 'today' | 'hour'>,
+  outlook: AlertOutlook,
   decisions: Decisions = new Map(),
 ): Alert[] {
+  const { weather, today } = outlook;
   const all = [
     ...coverAlerts(plantings, problems, today, decisions),
-    ...(weather ? weatherAlerts(plantings, problems, weather, today, hour) : []),
+    ...(weather ? weatherAlerts(plantings, problems, weather, outlook) : []),
   ];
   return all
     .map((alert) => ({
@@ -86,10 +94,23 @@ const affected = (plants: readonly Placed[]): Alert['affects'] =>
 
 // ── Pests ────────────────────────────────────────────────────────────────────
 
+const pestIds = ({ pests }: CoverSeason) => [...new Set(pests.map(({ problem }) => problem.id))];
 /** What a season of cover is known by: when it starts, and against what. */
-const seasonKey = ({ season: { from, pests } }: CoverAdvice) =>
-  [from, ...new Set(pests.map(({ problem }) => problem.id))].join(':');
-const coverKey = (advice: CoverAdvice) => `alert:cover:${seasonKey(advice)}`;
+const seasonKey = (season: CoverSeason) => [season.from, ...pestIds(season)].join(':');
+const coverKey = (season: CoverSeason) => `alert:cover:${seasonKey(season)}`;
+
+/** Whether "Not this year" was said of a cover against the same pests, in this season or another. */
+const isTurnedDown = (
+  { placed, season }: CoverAdvice,
+  problems: readonly Problem[],
+  today: ISODate,
+  decisions: Decisions,
+) =>
+  coverSeasons(placed.ctx.crop, problems, yearOf(today)).some(
+    (other) =>
+      decisions.get(decisionKey(coverKey(other), placed.planting.id))?.state === 'dismissed' &&
+      pestIds(season).every((id) => pestIds(other).includes(id)),
+  );
 
 function coverAlerts(
   plantings: readonly Placed[],
@@ -101,11 +122,16 @@ function coverAlerts(
   for (const placed of plantings) {
     const advice = coverAdvice(placed, problems, today);
     if (!advice) continue;
-    const isCovered = placed.cover !== 'open';
-    const said = decisions.get(decisionKey(coverKey(advice), placed.planting.id));
-    if (advice.what === 'cover' && isCovered) continue;
-    if (advice.what === 'uncover' && !isMesh(placed) && said?.state !== 'done') continue;
-    const key = `${advice.what}:${seasonKey(advice)}`;
+    const { what, season } = advice;
+    if (what === 'cover') {
+      if (placed.cover !== 'open' || isTurnedDown(advice, problems, today, decisions)) continue;
+    } else if (isMeshed(placed)) {
+      // One mesh is over the whole bed, and another crop in it may still need it.
+      if (bedMates(placed, plantings).some((mate) => needsCover(mate, problems, today))) continue;
+    } else if (decisions.get(decisionKey(coverKey(season), placed.planting.id))?.state !== 'done') {
+      continue;
+    }
+    const key = `${what}:${seasonKey(season)}`;
     groups.set(key, [...(groups.get(key) ?? []), advice]);
   }
   return [...groups.values()].flatMap((group): Alert[] => {
@@ -118,16 +144,21 @@ function coverAlerts(
     const pests = [...new Set(ahead.map(({ problem }) => problem))];
     const [pest] = pests;
     const starts = group.map(({ atRisk }) => atRisk.from).sort();
+    const until =
+      group
+        .map(({ atRisk }) => atRisk.to)
+        .sort()
+        .at(-1) ?? season.to;
     return [
       {
-        key: isCover ? coverKey(first) : `alert:uncover:${seasonKey(first)}`,
+        key: isCover ? coverKey(season) : `alert:uncover:${seasonKey(season)}`,
         kind: 'pest-window',
         severity: isCover ? 2 : 1,
-        ...coverText(what, pests, season),
+        ...coverText(what, pests, until, until < season.to),
         ...(pest && pests.length === 1 && { problemId: pest.id }),
         affects: affected(group.map(({ placed }) => placed)),
         from: isCover ? (starts[0] ?? season.from) : season.to,
-        to: isCover ? season.to : addDays(season.to, 14),
+        to: isCover ? until : addDays(season.to, 14),
         reasons: ahead.map(({ problem, window }) => ({
           kind: 'pest-season',
           problemId: problem.id,
@@ -138,7 +169,26 @@ function coverAlerts(
   });
 }
 
-const isMesh = ({ cover }: Placed) => cover === 'mesh' || cover === 'fleece';
+/** Fleece may be there against the cold, so it is not for this to say when it comes off. */
+const isMeshed = ({ cover }: Placed) => cover === 'mesh';
+
+/** The beds under mesh that a warning says can be uncovered. */
+export const meshedBeds = ({ key, affects }: Alert, plantings: readonly Placed[]): string[] => {
+  if (!key.startsWith('alert:uncover:')) return [];
+  const ids = new Set(affects.map(({ plantingId }) => plantingId));
+  return [
+    ...new Set(
+      plantings.flatMap((placed) =>
+        ids.has(placed.planting.id) && isMeshed(placed) ? (placed.planting.bedId ?? []) : [],
+      ),
+    ),
+  ];
+};
+
+const bedMates = ({ planting }: Placed, plantings: readonly Placed[]) =>
+  plantings.filter(
+    (other) => other.planting.id !== planting.id && other.planting.bedId === planting.bedId,
+  );
 
 // ── Weather ──────────────────────────────────────────────────────────────────
 
@@ -146,8 +196,7 @@ function weatherAlerts(
   plantings: readonly Placed[],
   problems: readonly Problem[],
   weather: NonNullable<PlotOutlook['weather']>,
-  today: ISODate,
-  hour: number,
+  { today, hour, rainReadings, timeZone }: AlertOutlook,
 ): Alert[] {
   const year = yearOf(today);
   const found: Alert[] = [];
@@ -200,7 +249,8 @@ function weatherAlerts(
     });
   }
 
-  const dry = drySpellRisk(plantings, problems, weather, today, hour);
+  const timeline = buildTimeline({ weather: [...weather], rainReadings, today, hour, timeZone });
+  const dry = timeline && drySpellRisk(plantings, problems, weather, timeline, hour);
   if (dry) {
     const [problemId] = dry.problemIds;
     found.push({

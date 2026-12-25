@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { builtInProblems, problemById } from '@/data/problems';
 import { useCatalogue, usePlot, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
-import { alertPlants, alerts } from '@/domain/problems';
+import { alertPlants, alerts, meshedBeds } from '@/domain/problems';
 import { describeReasons } from '@/domain/reasons';
 import { latestDecisions, type PlotNames, type PlotOutlook, placePlantings } from '@/domain/tasks';
 import type { Alert, ISODate, TaskState } from '@/domain/types';
@@ -12,7 +12,13 @@ import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
 export interface Warnings {
   today: ISODate;
   /** The most severe comes first. */
-  alerts: { alert: Alert; plants: string; why: string }[];
+  alerts: {
+    alert: Alert;
+    plants: string;
+    why: string;
+    /** Beds that are down as covered with the mesh that can come off. */
+    meshedBedIds: string[];
+  }[];
   taskStates: TaskState[];
 }
 
@@ -27,9 +33,11 @@ export function useWarnings(): Warnings | undefined {
   const plantings = useRows('plantings');
   const harvests = useRows('harvests');
   const taskStates = useRows('taskStates');
+  const rainReadings = useRows('rainReadings');
 
   return useMemo(() => {
-    if (!library || !beds || !plantings || !harvests || !taskStates) return undefined;
+    if (!library || !beds || !plantings || !harvests || !taskStates || !rainReadings)
+      return undefined;
     const outlook: PlotOutlook = {
       library,
       today,
@@ -47,16 +55,32 @@ export function useWarnings(): Warnings | undefined {
     return {
       today,
       taskStates,
-      alerts: alerts(placed, builtInProblems, outlook, latestDecisions(taskStates)).map(
-        (alert) => ({
-          alert,
-          plants: alertPlants(alert, placed, names),
-          why: describeReasons(alert.reasons, {
-            today,
-            problem: (id) => problemById(id)?.name,
-          }),
+      alerts: alerts(
+        placed,
+        builtInProblems,
+        { ...outlook, rainReadings, timeZone: plot?.location?.timezone },
+        latestDecisions(taskStates),
+      ).map((alert) => ({
+        alert,
+        plants: alertPlants(alert, placed, names),
+        meshedBedIds: meshedBeds(alert, placed),
+        why: describeReasons(alert.reasons, {
+          today,
+          problem: (id) => problemById(id)?.name,
         }),
-      ),
+      })),
     };
-  }, [library, beds, plantings, harvests, taskStates, today, hour, frost, plot?.frost, days]);
+  }, [
+    library,
+    beds,
+    plantings,
+    harvests,
+    taskStates,
+    rainReadings,
+    today,
+    hour,
+    frost,
+    plot,
+    days,
+  ]);
 }

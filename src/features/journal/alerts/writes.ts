@@ -1,7 +1,7 @@
 /** What the user decides about a warning. Each is one step that can be undone. */
 import { type Repo, repo } from '@/db';
 import { latestDecisions } from '@/domain/tasks';
-import type { TaskState } from '@/domain/types';
+import type { ISODate, TaskState } from '@/domain/types';
 
 type Decision = Pick<TaskState, 'state' | 'until' | 'doneAt'>;
 
@@ -11,6 +11,8 @@ export async function decide(
   taskKeys: readonly string[],
   { state, until, doneAt }: Decision,
   taskStates: readonly TaskState[],
+  /** Beds whose mesh is off, which is written down so that they count as open to the next pest. */
+  uncovered: { bedIds: readonly string[]; date: ISODate } | null = null,
   on: { repo: Repo } = { repo },
 ): Promise<number | null> {
   const known = latestDecisions(taskStates);
@@ -20,6 +22,9 @@ export async function decide(
       const row = before && (await tx.get('taskStates', before.id));
       if (row) await tx.update('taskStates', row.id, { state, until, doneAt });
       else await tx.add('taskStates', { taskKey, state, until, doneAt });
+    }
+    for (const bedId of uncovered?.bedIds ?? []) {
+      await tx.add('amendments', { bedId, date: uncovered?.date ?? '', kind: 'uncovered' });
     }
   });
   return historyId;
