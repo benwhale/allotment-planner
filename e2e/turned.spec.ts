@@ -71,6 +71,15 @@ test('the plot follows the phone while it is edited, but not under a number that
   await page.keyboard.press('Enter');
   await expect.poll(lies).toBe(level);
   await expect(field('Down')).toHaveValue('1.37');
+
+  // Copies are laid out across and down as well. They stay on their ground until they are made.
+  await sheet(page).getByRole('button', { name: 'Repeat' }).click();
+  await expect(page.getByRole('button', { name: /^Add \d+ beds?$/ })).toBeVisible();
+  await page.setViewportSize(upright);
+  await mapAtRest(page);
+  expect(await lies()).toBe(level);
+  await sheet(page).getByRole('button', { name: 'Repeat' }).click();
+  await expect.poll(lies).not.toBe(level);
 });
 
 test('the tabs answer after the phone was turned, and a page at its top stays there', async ({

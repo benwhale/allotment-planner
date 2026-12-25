@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { useOpenAction } from '@/app/shell';
 import {
   homeFrame,
   type MapStoreState,
@@ -61,14 +62,18 @@ function isLaid(s: MapStoreState): boolean {
 
 /**
  * Lays the plot the way round that fills the screen, when the map first opens and when the phone is
- * held the other way, unless someone has turned it with the north point. While the plot is edited it
- * waits for a finger that has something on it, and for a number that is being typed: "Across" is as
- * the plot is seen, and must not become the other side of a bed halfway.
+ * held the other way, unless someone has turned it with the north point.
+ *
+ * While the plot is edited it waits for a finger that has something on it, for a number that is being
+ * typed, and for the choices of an action, such as the copies that Repeat lays out. "Across" and
+ * "Down" are as the plot is seen, and must not become the other side of a bed halfway.
  */
 export function useTurnThatFits(): void {
   const isTyping = useIsTyping();
+  const isChoosing = useOpenAction() !== null;
+  const isBusy = isTyping || isChoosing;
   const isDue = useMapStore(
-    (s) => s.viewport.width > 0 && !s.isHeld && !isLaid(s) && !(s.mode === 'edit' && isTyping),
+    (s) => s.viewport.width > 0 && !s.isHeld && !isLaid(s) && !(s.mode === 'edit' && isBusy),
   );
   useLayoutEffect(() => {
     if (!isDue) return;
