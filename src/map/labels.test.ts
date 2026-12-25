@@ -52,6 +52,22 @@ describe('placeLabel', () => {
     // The short name may run up as well.
     const bed = { text: 'Strawberry bed', short: 'Strawberry' };
     expect(read(placeLabel(rect(0, 0, 120, 400), bed, 0.28))).toBe('Strawberry up');
+    const three = { text: 'Alliums, Legumes', short: 'A L', shortest: 'A' };
+    expect(read(placeLabel(rect(0, 0, 120, 300), three, 0.55))).toBe('Alliums, Legumes up');
+    expect(read(placeLabel(rect(0, 0, 120, 120), three, 0.45))).toBe('A L');
+    expect(read(placeLabel(rect(0, 0, 120, 120), three, 0.3))).toBe('A');
+  });
+
+  it('keeps clear of a mark at the lower right', () => {
+    const bed = { text: 'Carrots', short: 'R' };
+    const cornerPx = { w: 25, h: 26 };
+    const tall = rect(0, 0, 120, 300);
+    expect(read(placeLabel(tall, bed, 0.3))).toBe('Carrots up');
+    expect(read(placeLabel(tall, { ...bed, cornerPx }, 0.3))).toBe('R');
+    // Further in it ends above the mark, and then there is room beside it.
+    expect(read(placeLabel(tall, { ...bed, cornerPx }, 0.35))).toBe('Carrots up');
+    const long = { text: 'Carrot family', short: 'R', cornerPx };
+    expect(read(placeLabel(tall, long, 0.45))).toBe('Carrot family up');
   });
 
   it('starts at the top left, clear of the boards', () => {

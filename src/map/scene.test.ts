@@ -6,6 +6,7 @@ import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
 import { isWalkIn } from './hit-test';
 import {
+  blankBed,
   buildScene,
   createSceneBuilder,
   isShadow,
@@ -15,6 +16,7 @@ import {
   spokenWords,
   withDrafts,
   withExtraNodes,
+  writePlate,
 } from './scene';
 import {
   type BedLook,
@@ -430,6 +432,37 @@ describe('extra nodes', () => {
     expect(all[zone - 1]?.band).toBe('trees');
     expect(all[zone + 1]?.band).toBe('labels');
     expect(withExtraNodes(nodes, [])).toBe(nodes);
+  });
+
+  it('can write something else on the plate of a bed, which is then said as well', () => {
+    const bedLooks = { 'bed-0': { needsWater: 'today' as const } };
+    const scene = buildScene({ layout, date, bedLooks });
+    const [bed] = layout.beds;
+    if (!bed) throw new Error('No bed');
+    const plate = (words?: Parameters<typeof writePlate>[2]) => {
+      const all = withExtraNodes(scene.nodes, writePlate(scene, bed, words));
+      expect(all).toHaveLength(scene.nodes.length);
+      return node(all, 'bed:bed-0:label') as LabelNode;
+    };
+    expect(node(scene.nodes, 'bed:bed-0:label')).toMatchObject({ short: '1', moisture: 'today' });
+    // Its name and what that is shortened to go together. The mark for its water is no part of it.
+    expect(plate()).toMatchObject({ text: 'Bed 1', short: '1' });
+    expect(plate()).not.toHaveProperty('moisture');
+    expect(plate({ text: 'Wet', spoken: 'wet' })).toMatchObject({ text: 'Wet', spoken: 'wet' });
+    expect(plate({ text: 'Wet' })).not.toHaveProperty('short');
+    expect(plate({ text: 'Water today', moisture: 'today' })).toHaveProperty('moisture', 'today');
+  });
+
+  it('can draw a bed with nothing to show, in white and dashed', () => {
+    const { nodes } = buildScene({ layout, date });
+    const [bed] = layout.beds;
+    if (!bed) throw new Error('No bed');
+    const all = withExtraNodes(nodes, blankBed({ nodes }, bed, { spoken: 'nothing yet' }));
+    expect(node(all, 'bed:bed-0')).toMatchObject({ fill: 'var(--map-plate)' });
+    expect(node(all, 'bed:bed-0:empty')).toMatchObject({ stroke: 'var(--map-key)' });
+    expect(node(all, 'bed:bed-0:empty')).toHaveProperty('dashPx');
+    expect(node(all, 'bed:bed-0:label')).toMatchObject({ text: 'Bed 1', spoken: 'nothing yet' });
+    expect(keys(all)).toHaveLength(new Set(keys(all)).size);
   });
 
   it('can move what they replace to another band', () => {

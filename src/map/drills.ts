@@ -143,11 +143,14 @@ export function drillsOf(
     const apartCm = spreadCm * 0.7;
     const lineCm = n(Math.max(THINNEST_CM, Math.min(plantCm, apartCm) * WIDEST_SHARE));
     if (!planned) return dotted(positions, lineCm);
-    const half = apartCm / 4;
-    const dashes = positions
-      .map(({ x, y }) => [n(x - half), n(x + half), n(y)] as const)
-      .filter(([x1, x2, y]) => !soil || [x1, x2].every((x) => contains(soil, { x, y })))
-      .map(([x1, x2, y]) => `M${x1} ${y}L${x2} ${y}`);
+    const dashesOf = (half: number) =>
+      positions
+        .map(({ x, y }) => [n(x - half), n(x + half), n(y)] as const)
+        .filter(([x1, x2, y]) => !soil || [x1, x2].every((x) => contains(soil, { x, y })))
+        .map(([x1, x2, y]) => `M${x1} ${y}L${x2} ${y}`);
+    // Shorter ones where the soil is too narrow for any of them.
+    const lengths = [apartCm / 4, apartCm / 8, apartCm / 16];
+    const dashes = lengths.map(dashesOf).find((found) => found.length > 0) ?? [];
     return { isDotted: false, lines: '', lineCm, dashes: dashes.join(''), dashCm: n(lineCm / 3) };
   }
 

@@ -246,6 +246,10 @@ export interface LabelNode extends NodeBase {
   text: string;
   /** Tried when the text does not fit, such as a number. */
   short?: string;
+  /** Tried when that does not fit either. */
+  shortest?: string;
+  /** Pixels at the lower right of `within` that a mark takes there. The plate stays clear of them. */
+  cornerPx?: { w: number; h: number };
   /** Said after the name of the bed, when a layer writes something else on its plate. */
   spoken?: string;
   /** Adds the square of a water stamp. It is drawn even where no name fits. */
@@ -323,7 +327,7 @@ export interface MapState {
   /** Beds never move in 'view'. */
   mode: 'view' | 'edit';
   selection: MapTarget | null;
-  /** The chosen layer chip; null = Natural. `shownLayerId` tells what is on the map with it. */
+  /** The layer chosen in View; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
   /** Lines a metre apart over the ground in View mode. Edit mode always has them, and finer ones. */
   hasGrid: boolean;
@@ -385,15 +389,23 @@ export interface MapActions {
 
 // ── Layers ───────────────────────────────────────────────────────────────────
 
+/** What a layer tells about one bed. */
+export interface BedLine {
+  bedId: string;
+  words: string;
+  /** At the end of its row, such as the stamp of its water. */
+  aside?: ReactNode;
+}
+
 /** A way of colouring or adding to the map. Export these as `mapLayers` from a feature. */
 export interface MapLayer {
   id: string;
   order: number;
-  /** The chip's words. */
+  /** Its name in View, and above the map while it is on. */
   label: string;
   /**
-   * 'choice' (the default) is a chip, one on at a time. 'always' is on whenever the map is shown,
-   * for things such as weather, and has no chip.
+   * 'choice' (the default) is a choice in View, one on at a time. 'always' is on whenever the map is
+   * shown, for things such as weather, and cannot be chosen.
    */
   kind?: 'choice' | 'always';
   /**
@@ -407,6 +419,12 @@ export interface MapLayer {
    * height from the plot, so it is a line or two.
    */
   Legend?: ComponentType;
+  /**
+   * The same in words, for the list that stands in for the map: a line for each bed, with the ones
+   * to see to first. It is called as a React hook while the layer is chosen there. Undefined while
+   * loading.
+   */
+  useLines?(layout: MapLayout, date: ISODate): readonly BedLine[] | undefined;
   /**
    * What a 'choice' layer leaves of the crops, so that nothing tints the colours it gives the beds:
    * nothing unless set, or plain rows for a layer about the crops themselves. Unless they are

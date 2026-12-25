@@ -37,6 +37,7 @@ import {
   type BedLook,
   bands,
   type Crops,
+  type LabelNode,
   type MapLayout,
   type MapSource,
   type Moisture,
@@ -195,7 +196,7 @@ function shortName(name: string): { short?: string } {
 const boardsOf = (bed: Bed): number => (bed.edging === 'none' ? 0 : BOARD_CM);
 
 /** A bed's soil, inside its boards. */
-const soilOf = (bed: Bed, shape = bed.shape): Shape => {
+export const soilOf = (bed: Bed, shape = bed.shape): Shape => {
   const boards = boardsOf(bed);
   return boards > 0 ? grow(shape, -boards) : shape;
 };
@@ -212,6 +213,48 @@ export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   fill,
   // Without boards, the edge of the soil is the edge of the bed.
   ...(boardsOf(bed) === 0 && { keyLine: true }),
+});
+
+type Words = Pick<
+  LabelNode,
+  'text' | 'short' | 'shortest' | 'spoken' | 'moisture' | 'within' | 'cornerPx'
+>;
+
+/**
+ * For layers: other words on the plate of a bed. Without a `text` it keeps the bed's name. The mark
+ * for its water goes in either case, unless the layer sets it.
+ */
+export const writePlate = (
+  { nodes }: Pick<Scene, 'nodes'>,
+  { id }: Pick<Bed, 'id'>,
+  words: Partial<Words> = {},
+): SceneNode[] =>
+  nodes.flatMap((node) => {
+    if (node.type !== 'label' || node.key !== `bed:${id}:label`) return [];
+    const { short, moisture: _, ...plate } = node;
+    return [{ ...plate, ...(words.text === undefined && short && { short }), ...words }];
+  });
+
+/** For layers: a bed with nothing to show. It is white and dashed, as what is not there always is. */
+export const blankBed = (
+  scene: Pick<Scene, 'nodes'>,
+  bed: Bed,
+  words: Partial<Words> = {},
+): SceneNode[] => [
+  paintBed(bed, 'var(--map-plate)'),
+  dashesIn(bed, 'var(--map-key)'),
+  ...writePlate(scene, bed, words),
+];
+
+/** Not yet real is dashed, and so is ground that is still free. */
+const dashesIn = (bed: Bed, stroke: string): SceneNode => ({
+  key: `bed:${bed.id}:empty`,
+  band: 'plants',
+  type: 'shape',
+  shape: grow(bed.shape, -EMPTY_INSET_CM),
+  stroke,
+  strokePx: 2,
+  dashPx: [6, 5],
 });
 
 /** What has been done to a bed, as the marks on its soil. Its tone is its water and nothing else. */
@@ -245,20 +288,7 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean, hasMarks: boolean): 
           ...soil,
         ]
       : soil),
-    // Not yet real is dashed, and so is the space that is still free.
-    ...(isFree
-      ? [
-          {
-            key: `${key}:empty`,
-            band: 'plants',
-            type: 'shape',
-            shape: grow(bed.shape, -EMPTY_INSET_CM),
-            stroke: 'var(--map-plate)',
-            strokePx: 2,
-            dashPx: [6, 5],
-          } satisfies SceneNode,
-        ]
-      : []),
+    ...(isFree ? [dashesIn(bed, 'var(--map-plate)')] : []),
     {
       key: `${key}:label`,
       band: 'labels',
