@@ -9,6 +9,7 @@ import {
   SeedPacketSchema,
   StructureSchema,
   TreeSchema,
+  VarietySchema,
 } from './types';
 
 const row = { id: 'a', createdAt: 1, updatedAt: 1, deletedAt: null, rev: 1 };
@@ -148,6 +149,28 @@ it('a planting can say what holds it up, and a crop what suits it', () => {
   expect(supports.safeParse(['double-row', 'none']).success).toBe(false);
   const job = { name: 'Put up canes', afterStage: 'plantOut', offsetDays: -7, putsUpSupport: true };
   expect(care.safeParse([job]).success).toBe(true);
+});
+
+describe('a variety', () => {
+  const beans = { id: 'aquadulce-claudia', name: 'Aquadulce Claudia' };
+  const accepts = (methods: unknown) => VarietySchema.safeParse({ ...beans, methods }).success;
+
+  it('can say which ways of growing suit it, and when', () => {
+    expect(
+      accepts([
+        { id: 'autumn-direct-sow' },
+        { id: 'direct-sow', sowWeeks: [-10.5, -6.5], secondBest: true },
+        { id: 'sets', sowDates: ['11-15', '12-10'], lastSowDate: '12-20' },
+      ]),
+    ).toBe(true);
+    expect(accepts(undefined)).toBe(true);
+  });
+
+  it('has at least one then, and leaves the rest to its crop', () => {
+    expect(accepts([])).toBe(false);
+    expect(accepts([{ id: 'broadcast' }])).toBe(false);
+    expect(accepts([{ id: 'direct-sow', depthCm: 5 }])).toBe(false);
+  });
 });
 
 describe('a crop on the grow list', () => {

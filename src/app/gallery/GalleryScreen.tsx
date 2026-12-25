@@ -2,6 +2,7 @@ import {
   Check,
   CircleHelp,
   Clock,
+  Layers,
   Leaf,
   Plus,
   Redo2,
@@ -232,6 +233,7 @@ function Specimens() {
           </Button>
           <Button disabled>Not yet</Button>
           <IconButton icon={Plus} label="Add" raised />
+          <IconButton icon={Layers} label="View options" word="View" raised />
         </div>
         <div className="grid grid-cols-4 gap-3">
           <Button tall variant="water" icon={WaterIcon}>
