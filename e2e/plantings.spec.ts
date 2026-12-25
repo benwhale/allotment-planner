@@ -386,7 +386,8 @@ test('a late sowing moves the rest of the plan', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Sow outdoors: done today' }).click();
   await expect(step(page, 'Sown outdoors')).toContainText('Tue 25 May');
   await expect(harvest).not.toHaveText(planned);
-  await expect(page.getByText('Sown outdoors Tue 25 May. Ready to lift from about')).toBeVisible();
+  await expect(page.getByText('Sown outdoors Tue 25 May.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Ready to lift about/)).toBeVisible();
 });
 
 test('a crop that is in the ground already is dated from the day it was sown', async ({ page }) => {
@@ -403,7 +404,7 @@ test('a crop that is in the ground already is dated from the day it was sown', a
   await save(page).click();
   // Sown in autumn, so for early summer. Beans that are sown in spring are later.
   await expect(growing(page)).toHaveText([
-    /Sown outdoors Tue 10 Nov. Ready to pick from about \w+ (May|Jun)./,
+    /Sown outdoors Tue 10 Nov. Ready to pick about \w+ (May|Jun) to /,
   ]);
 });
 
@@ -418,7 +419,7 @@ test('a few plants are counted one by one', async ({ page }) => {
 test('what is picked every year stays until it is cleared', async ({ page }) => {
   await goToDate(page, '2026-12-24');
   await openBed(page, 'Rhubarb bed');
-  await expect(growing(page)).toHaveText([/Start pulling from about \w+ (Mar|Apr)./]);
+  await expect(growing(page)).toHaveText([/Ready to pull about \d+ to \d+ Apr\./]);
   await expect(sheet(page).getByRole('checkbox')).toHaveCount(0);
 
   await growing(page).click();
@@ -429,7 +430,7 @@ test('what is picked every year stays until it is cleared', async ({ page }) => 
   await page.getByLabel('Done on').fill('2019-03-10');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Rhubarb planted in Mar 2019')).toBeVisible();
-  await expect(page.getByText(/^Planted Mar 2019\. Start pulling from about/)).toBeVisible();
+  await expect(page.getByText(/^Planted Mar 2019\.$/)).toBeVisible();
 
   // A season that would only come after the clearing is not one to plan for.
   const from = page.getByRole('textbox', { name: 'From' });
@@ -461,9 +462,9 @@ test('trees grow in a bed as much as crops do', async ({ page }) => {
   await goToDate(page, '2027-02-20');
   await openBed(page, 'Fruit bed');
   await expect(sheet(page).getByText('Growing apples and plums.')).toBeVisible();
-  const plum = 'Plum/gage treeStart picking from about early Aug.';
+  const plum = 'Plum/gage treeReady to pick about early Aug to early Sep.';
   await expect(growing(page)).toHaveText([
-    'Apple treeStart picking from about mid Aug.',
+    'Apple treeReady to pick about mid Aug to early Oct.',
     plum,
     plum,
   ]);

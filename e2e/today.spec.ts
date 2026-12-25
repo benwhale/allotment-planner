@@ -181,11 +181,17 @@ test('a handful of jobs shows at first, each with why it is there', async ({ pag
   // Someone who set the app up at Christmas, and comes back to it in July.
   await openToday(page, '2026-12-24');
   await visitToday(page, '2027-07-15');
+  for (const mine of ['Mend the gate', 'Oil the shears']) {
+    await button(page, 'Add a job').tap();
+    await page.getByLabel('What is to be done').fill(mine);
+    await button(page, 'Save').tap();
+    await expect(page.getByLabel('What is to be done')).toHaveCount(0);
+  }
   await expect(button(page, /^Show \d+ more jobs$/)).toBeVisible();
   const first = await jobs(page).allInnerTexts();
   expect(first.length).toBeLessThanOrEqual(7);
-  // A title, then where and when, and then a sentence about the reason.
-  for (const row of first) expect(row).toMatch(/^.+\n+.+\. .+\.$/);
+  // A title, then where and when, and then a sentence about the reason. One's own needs none.
+  for (const row of first) expect(row).toMatch(/^.+\n+(.+\. .+|Any time)\.$/);
 
   await button(page, /^Show \d+ more jobs$/).tap();
   expect(await jobs(page).count()).toBeGreaterThan(7);

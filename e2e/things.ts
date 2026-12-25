@@ -21,8 +21,9 @@ export async function plotFrom(
   page: Page,
   change: (tables: Tables) => void,
   weather: MadeUpWeather = {},
+  now?: Date,
 ) {
-  await summerWeather(page, weather);
+  await summerWeather(page, weather, now);
   await setPlace(page);
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a backup' }).click();
