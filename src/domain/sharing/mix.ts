@@ -9,7 +9,7 @@ import {
   spacingOf,
   type Way,
 } from '../spacing';
-import type { Crop, ISODate, Planting, Shape } from '../types';
+import type { Crop, Planting, Shape } from '../types';
 import { isThereWith, MAKES_WAY_DAYS, type Stay } from './grower';
 import { isSprawling, wayToShare } from './way';
 
@@ -45,7 +45,7 @@ export function fitMix(members: readonly Member[]): Map<string, Fit> {
     const there = order.slice(0, n).filter((other) => isThereWith(other, m));
     const main = climbed.get(m) ?? there.find((o) => o === host) ?? there.find(isInRows);
     const others = there
-      .filter((o) => o !== main && !climbed.get(o) && staysLongerThan(m.from, o))
+      .filter((o) => o !== main && !climbed.get(o) && isInTheWay(o, m))
       .map((o) => ({ ...(fits.get(o.planting.id) as Fit), sprawls: isSprawling(o.crop) }));
     fits.set(
       m.planting.id,
@@ -79,9 +79,13 @@ const climbedBy = (m: Member, all: readonly Member[]): Member | undefined =>
 const isInRows = ({ planting, crop }: Member): boolean =>
   ['rows', 'block'].includes(planting.layout) && !isSprawling(crop);
 
-/** Lettuces come out one by one, and a squash goes in where they were. */
-function staysLongerThan(date: ISODate | null, { until, soonest = until }: Member): boolean {
-  return date === null || soonest === null || daysBetween(date, soonest) > MAKES_WAY_DAYS;
+/**
+ * What is nearly over makes way for the next. A few that sprawl can go in before that, because
+ * lettuces come out one by one. Rows of the next crop have to wait until all of them have.
+ */
+function isInTheWay({ until, soonest = until }: Member, { from, crop }: Member): boolean {
+  const end = isSprawling(crop) ? soonest : until;
+  return from === null || end === null || daysBetween(from, end) > MAKES_WAY_DAYS;
 }
 
 function setOut(

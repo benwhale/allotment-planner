@@ -48,11 +48,14 @@ export function fitAmong(region: Shape, host: Fit, way: Way, joining: Joining): 
   if (stands.length === 0) return fitBeside(region, joining);
   const { rowDirectionDeg } = host;
   const isFree = roomAmong(joining, rowDirectionDeg);
+  // The next plant in a row of the host can be across a path that runs into the bed.
+  const isInside = (spot: Vec) => contains(region, rotatePoint(spot, ORIGIN, rowDirectionDeg));
   const [spots, tight] = {
     climbs: () => [stands.flatMap((row, n) => row.map((p) => ({ ...beside(p), row: n }))), false],
-    covers: () => inGaps(region, host, stands, joining, isFree),
+    covers: () => inGaps(region, host, stands, joining, isFree, isInside),
     between: () => {
-      const [all, isAsideOnly] = inRows(turned(region, rowDirectionDeg), host, stands, spacing);
+      const ground = turned(region, rowDirectionDeg);
+      const [all, isAsideOnly] = inRows(ground, host, stands, spacing, isInside);
       const free = all.filter(isFree);
       return free.length > 0 ? [free, isAsideOnly] : [all.slice(0, 1), true];
     },
@@ -184,13 +187,15 @@ function inRows(
   host: Fit,
   stands: Vec[][],
   spacing: Spacing,
+  isInside: (spot: Vec) => boolean,
 ): [PlantPosition[], boolean] {
   const { inRowCm: along, betweenRowCm: across } = spacing;
   const reach = (Math.min(across, host.betweenRowCm) - GIVE_CM) / 2;
   const levels = levelsFor(boxOf(points), stands.map(levelOf), host, across);
   const rows = levels.map((y) => {
     // Plants as large as the host's stand in the gaps, and small ones run on past them.
-    const gaps = along < host.inRowCm ? [] : gapsIn(nearestRow(stands, y));
+    const gaps =
+      along < host.inRowCm ? [] : gapsIn(nearestRow(stands, y)).filter((x) => isInside({ x, y }));
     const inGap = (x: number) => {
       const i = gaps.findIndex((gap) => Math.abs(gap - x) <= host.inRowCm / 2 + HAIR);
       // Each gap takes one, so it is gone after that.
@@ -207,9 +212,10 @@ function inRows(
   if (kept.length > 0) return [kept.flatMap((row, n) => row.map((p) => ({ ...p, row: n }))), false];
   // In a bed with room for one row only, they go between the plants in that.
   const [row = []] = stands;
-  const gaps = apart(gapsIn(row), along * NEAR_ENOUGH);
-  const spots =
-    gaps.length > 0 ? gaps.map((x) => ({ x, y: levelOf(row) })) : row.slice(0, 1).map(beside);
+  const y = levelOf(row);
+  const between = gapsIn(row).filter((x) => isInside({ x, y }));
+  const gaps = apart(between, along * NEAR_ENOUGH).map((x) => ({ x, y }));
+  const spots = gaps.length > 0 ? gaps : row.slice(0, 1).map(beside);
   return [spots.map((p) => ({ ...p, row: 0 })), gaps.length === 0];
 }
 
@@ -271,6 +277,7 @@ function inGaps(
   stands: Vec[][],
   { spacing: { inRowCm, betweenRowCm }, others = [] }: Joining,
   isFree: (spot: Vec) => boolean,
+  isInside: (spot: Vec) => boolean,
 ): [PlantPosition[], boolean] {
   const { rowDirectionDeg } = host;
   const level = ({ row, ...p }: PlantPosition) => ({
@@ -291,7 +298,7 @@ function inGaps(
   const wide = Math.min(CLEAR_CM, Math.max(host.inRowCm, host.betweenRowCm) * 0.7);
   const places = [
     ...ideals.map(({ x, y }) => ({ x, y })),
-    ...gapsBetween(stands),
+    ...gapsBetween(stands).filter(isInside),
     ...everywhereIn(turned(region, rowDirectionDeg)),
   ];
   const free = places.filter(isFree);

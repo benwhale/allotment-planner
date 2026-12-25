@@ -186,8 +186,16 @@ describe('a mix of crops on the same ground', () => {
     const undisturbed = fitMix([corn, squash]).get('winter-squash');
     expect(squashAfter('2027-06-20')).toEqual(undisturbed);
     expect(squashAfter('2027-07-20')).not.toEqual(undisturbed);
-    // The usual end of a picking season is not the first day on which a crop can come out.
+    // Lettuces come out one by one, so a squash can go in while others are still picked.
     expect(squashAfter('2027-07-20', '2027-06-24')).toEqual(undisturbed);
+    // The rows of the next crop have to wait until all of them have.
+    const nextAfter = (until: string) => {
+      const early = { ...lettuce, until, soonest: '2027-06-12' };
+      const next = member('lettuce-hearting', '2027-06-10', '2027-08-20');
+      return fitMix([corn, early, next]).get('lettuce-hearting');
+    };
+    expect(nextAfter('2027-06-20')).toMatchObject({ tight: false });
+    expect(nextAfter('2027-07-20')).toMatchObject({ count: 1, tight: true });
   });
 
   it('copes with nobody, and with a guest that an undo gave a host of its own', () => {
@@ -293,24 +301,29 @@ describe('when a crop can join another', () => {
     });
 
   it.each([
-    ['direct-sow', '2027-05-22'],
-    ['direct-sow', '2027-06-09'],
-    ['plants', '2027-05-25'],
-    ['plants', '2027-06-18'],
-  ] as const)('leaves at least a week for it below sweetcorn from %s on %s', (way, day) => {
-    const corn = begun('sweetcorn', way, day);
-    for (const id of ['climbing-french-bean', 'runner-bean', 'winter-squash']) {
-      const { sowIndoors } = growing(id, { methodId: 'indoor-sow' }).planting.plan;
-      const inPots = begun(id, 'indoor-sow', sowIndoors?.from as string);
-      for (const guest of [growing(id, { methodId: 'direct-sow' }), inPots]) {
-        const kinds = startJobs(guest, corn);
-        const isOpen = kinds.map((kind) => kind !== null && kind !== 'wait');
-        expect(isOpen.filter(Boolean).length).toBeGreaterThanOrEqual(7);
-        // Once it need not wait any longer, it never has to again.
-        expect(kinds.lastIndexOf('wait')).toBeLessThan(isOpen.indexOf(true));
+    ['sown in place on 22 May', 'direct-sow', { sowDirect: '2027-05-22' }],
+    ['sown in place on 9 June', 'direct-sow', { sowDirect: '2027-06-09' }],
+    ['planted out on 20 May', 'indoor-sow', { sowIndoors: '2027-04-20', plantOut: '2027-05-20' }],
+    ['planted out on 18 June', 'indoor-sow', { sowIndoors: '2027-05-18', plantOut: '2027-06-18' }],
+  ] as const)(
+    'leaves at least a week for it below sweetcorn that was %s',
+    (_, methodId, actual) => {
+      const corn = growing('sweetcorn', { methodId, actual });
+      for (const id of ['climbing-french-bean', 'runner-bean', 'winter-squash']) {
+        const { sowIndoors } = growing(id, { methodId: 'indoor-sow' }).planting.plan;
+        const inPots = begun(id, 'indoor-sow', sowIndoors?.from as string);
+        // As a file with records has it: sown, and never planned.
+        const noted = { ...inPots, planting: { ...inPots.planting, plan: {} } };
+        for (const guest of [growing(id, { methodId: 'direct-sow' }), inPots, noted]) {
+          const kinds = startJobs(guest, corn);
+          const isOpen = kinds.map((kind) => kind !== null && kind !== 'wait');
+          expect(isOpen.filter(Boolean).length).toBeGreaterThanOrEqual(7);
+          // Once it need not wait any longer, it never has to again.
+          expect(kinds.lastIndexOf('wait')).toBeLessThan(isOpen.indexOf(true));
+        }
       }
-    }
-  });
+    },
+  );
 
   it('says so when the sweetcorn is late, or too late for the crop', () => {
     const corn = begun('sweetcorn', 'direct-sow', '2027-06-05');
@@ -383,6 +396,19 @@ describe('what two crops do for each other', () => {
     const radish = begun('radish', 'direct-sow', '2027-07-01');
     // They have been in the way of each other from the first day, so there is no other to name.
     expect(said(radish, growing('parsnip'))).toEqual(['In the way of the parsnips']);
+  });
+
+  it('says nothing of a host that is out before it takes the light or the room', () => {
+    // Its leaves close over the rows at about the time when garlic is lifted.
+    const kale = growing('kale', { plan: {}, actual: { plantOut: '2027-06-10' } });
+    const among = (methodId: Planting['methodId'], plantOut: string) =>
+      said(kale, growing('garlic', { methodId, plan: {}, actual: { plantOut } }));
+    expect(among('autumn-sets', '2026-10-20')).toEqual([]);
+    expect(among('sets', '2027-02-20')[0]).toMatch(/^In the way of the garlic from about /);
+    // Nobody has noted yet that the sweetcorn is out.
+    const corn = growing('sweetcorn', { actual: { sowIndoors: '2027-04-20' } });
+    const lettuce = begun('lettuce-loose-leaf', 'direct-sow', '2027-10-01');
+    expect(said(on('2027-10-01', lettuce), on('2027-10-01', corn))).toEqual([]);
   });
 
   it('goes by the seasons of a crop that stays', () => {

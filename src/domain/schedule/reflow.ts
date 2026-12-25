@@ -509,13 +509,14 @@ const KEEPS_IN_POTS_DAYS = 21;
 
 /**
  * Until when a crop can wait to go into its bed: the last day worth sowing on or, for plants that
- * were raised, for as long as they keep. Null for one that is there, or without a start in its plan.
+ * were raised, for as long as they keep. Null for one that is there, or that was never started.
  */
 export function canWaitUntil(planting: Scheduled, ctx: ScheduleContext): ISODate | null {
   const e = expectationOf(planting, ctx);
-  const start = e.stages.find(({ stage }) => stage === rootStage(planting.plan))?.due;
+  // One that was noted as sown without ever being planned has its start from that.
+  const { plan, choice, frost } = basePlan(planting, ctx);
+  const start = e.stages.find(({ stage }) => stage === rootStage(plan))?.due;
   if (!start || isInBed(e)) return null;
-  const { choice, frost } = basePlan(planting, ctx);
   const last = lastStartDate(choice, frost, seasonOf(choice, frost, start.from));
   const out = isTransplanted(choice.method) ? e.get('plantOut')?.due : undefined;
   if (!out) return last;

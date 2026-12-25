@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contains, rotatePoint, type Vec } from '../geometry';
-import type { Rect } from '../types';
+import type { Polygon, Rect } from '../types';
 import { type Fit, fitAmong, fitBeside, fitPlants, type Spacing } from '.';
 
 const bed: Rect = { type: 'rect', x: 0, y: 0, w: 240, h: 120 };
@@ -11,6 +11,25 @@ const beans: Spacing = { inRowCm: 20, betweenRowCm: 60 };
 const lettuce: Spacing = { inRowCm: 15, betweenRowCm: 30 };
 const radish: Spacing = { inRowCm: 3, betweenRowCm: 15 };
 const squash: Spacing = { inRowCm: 100, betweenRowCm: 100 };
+
+/** 3.2 by 3 m, with a path of 60 cm that runs half way into it. */
+const withPath: Polygon = {
+  type: 'polygon',
+  points: [
+    ...[
+      [0, 0],
+      [320, 0],
+      [320, 300],
+      [190, 300],
+    ],
+    ...[
+      [190, 150],
+      [130, 150],
+      [130, 300],
+      [0, 300],
+    ],
+  ] as [number, number][],
+};
 
 const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 /** How near any plant of the one stands to any of the other. */
@@ -82,6 +101,22 @@ describe('what sprawls below a tall crop', () => {
         tight: true,
         inside: true,
       });
+    }
+  });
+
+  it('leaves a path that runs into the bed free', () => {
+    const lettuces = fitPlants(withPath, lettuce, 'rows');
+    for (const inRowCm of [40, 50, 75]) {
+      const host = fitPlants(withPath, { inRowCm, betweenRowCm: 40 }, 'block');
+      for (const way of ['covers', 'between'] as const) {
+        const guest = { spacing: squash, layout: 'rows' as const, others: [lettuces] };
+        const { positions } = fitAmong(withPath, host, way, guest);
+        expect({ inRowCm, way, inside: positions.every((p) => contains(withPath, p)) }).toEqual({
+          inRowCm,
+          way,
+          inside: true,
+        });
+      }
     }
   });
 

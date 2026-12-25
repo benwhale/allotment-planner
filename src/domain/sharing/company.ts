@@ -149,8 +149,11 @@ function sayWhoGivesWay(guest: Grower, host: Grower, way: Way, say: Say): void {
   // No day when it is like that from the start.
   const since = until > goesIn ? until : null;
   const picked = lastPicking(guest);
+  const gone = groundPeriod(host.planting, host.ctx)?.until;
   if (way === 'between' && picked && daysBetween(until, picked.from) <= MAKES_WAY_DAYS) {
     say('in-time', earlier(picked.to, until));
+  } else if (gone && daysBetween(until, gone) <= MAKES_WAY_DAYS) {
+    return; // The host is out before it takes anything from the other.
   } else if (isTall(hostCrop) && crop.sun === 'part') say('cooler');
   else if (goWellTogether(hostCrop.id, crop.id, 'season')) return;
   else if (isTall(hostCrop)) say('shaded', since);
