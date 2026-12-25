@@ -281,6 +281,15 @@ describe('what stays for years', () => {
     expect(kinds(own)).toContain('own-record');
   });
 
+  it('learns little from a first picking that came long after it could have', () => {
+    const tubers = grown('jerusalem-artichoke', 'tubers', '2025-03-10');
+    const before = foresee(tubers, '2027-08-01');
+    const late = foresee(tubers, '2027-08-01', { harvests: [picked(tubers.id, '2027-02-27')] });
+    const later = Date.parse(late.likelyFirst) - Date.parse(before.likelyFirst);
+    expect(later / 86_400_000).toBeGreaterThanOrEqual(0);
+    expect(later / 86_400_000).toBeLessThanOrEqual(21);
+  });
+
   it('counts strawberries from their flowers, and goes on to next year when they are over', () => {
     const berries = grown('strawberry', 'autumn-plants', '2025-08-20');
     const before = foresee(berries, '2027-05-10');
@@ -295,6 +304,21 @@ describe('what stays for years', () => {
       true,
     );
   });
+
+  it.each([
+    ['strawberry', 'autumn-plants', '2027-08-20'] as const,
+    ['asparagus', 'crowns', '2027-06-25'] as const,
+  ])(
+    'takes a last picking just after the season of %s as the end of that season',
+    (crop, how, last) => {
+      const actual = { plantOut: '2024-03-20', firstHarvest: '2027-06-10', lastHarvest: last };
+      const plant = grown(crop, how, '2024-03-20', { actual });
+      const bare = grown(crop, how, '2024-03-20', { actual: { plantOut: '2024-03-20' } });
+      for (const today of ['2027-10-01', '2028-06-10']) {
+        expect(foresee(plant, today).firstHarvest).toEqual(foresee(bare, today).firstHarvest);
+      }
+    },
+  );
 });
 
 describe('why it is late', () => {

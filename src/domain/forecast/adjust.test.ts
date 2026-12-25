@@ -10,6 +10,7 @@ import type {
   SeedPacket,
   TaskState,
 } from '../types';
+import { acceptance, givenUpWith } from './accept';
 import { type AdjustRecords, planAdjustments } from './adjust';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
@@ -338,5 +339,131 @@ describe('sowings that follow each other', () => {
 
   it('stay as they are while everything goes to plan', () => {
     expect(proposals('2027-06-05', { plantings, beds, byC: 0 })).toEqual([]);
+  });
+});
+
+describe('accepting a change to the plan', () => {
+  const plotOn = (today: ISODate, plantings: Planting[]) => ({
+    all: plotForecasts(recordsOf({ plantings }), outlookOn(today)).plantings,
+    frost,
+    today,
+    records: { beds: recordsOf({}).beds, crop: builtInCatalogue.crop },
+  });
+  const late = { plantings: [garlic, leeks], observations: [green] };
+
+  it('moves the date, and has it stay there', () => {
+    const [best] = proposals('2027-07-05', late);
+    const { changed, removed, added, jobs } = acceptance(
+      best as PlanAdjustment,
+      plotOn('2027-07-05', late.plantings),
+    );
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({
+      id: 'leek',
+      fields: { plan: { plantOut: { from: '2027-07-19' } }, pinned: [{ stage: 'plantOut' }] },
+    });
+    expect([removed, added]).toEqual([[], []]);
+    expect(jobs).toEqual([{ title: 'Pot on the leeks', due: '2027-07-05', bedId: '1' }]);
+  });
+
+  it('gives up what was only planned to grow among it, and leaves what grows there', () => {
+    const host = grown('sweetcorn', 'indoor-sow', '2027-05-01', { actual: {} });
+    const guest = { ...grown('climbing-french-bean', 'direct-sow', '2027-06-01'), hostId: host.id };
+    const drop = { bedId: '1', changes: [], drops: [host.id], reasons: [] };
+    const change = { ...drop, key: 'k', about: host.id, kind: 'swap-crop', title: 't' } as const;
+    const plan = (actual: Planting['actual']) => plotOn('2027-05-10', [host, { ...guest, actual }]);
+    expect(acceptance(change, plan({})).removed).toEqual([host.id, guest.id]);
+    expect(givenUpWith(change, plan({}).all).map(({ id }) => id)).toEqual([guest.cropId]);
+    const { removed, changed } = acceptance(change, plan({ sowDirect: '2027-05-08' }));
+    expect(removed).toEqual([host.id]);
+    expect(changed).toEqual([{ id: guest.id, fields: { hostId: undefined } }]);
+  });
+
+  it('keeps what grows among a crop that is sown again', () => {
+    const corn = grown('sweetcorn', 'direct-sow', '2027-05-10');
+    const beans = { ...grown('climbing-french-bean', 'direct-sow', '2027-06-12'), hostId: corn.id };
+    const bare = saw(corn.id, '2027-06-05', { milestone: 'germinated', notYet: true });
+    for (const actual of [{}, { sowDirect: '2027-06-01' }]) {
+      const plantings = [corn, { ...beans, actual }];
+      const [best] = proposals('2027-06-05', { plantings, observations: [bare] });
+      expect(best?.kind).toBe('resow');
+      const plot = plotOn('2027-06-05', plantings);
+      expect(givenUpWith(best as PlanAdjustment, plot.all)).toEqual([]);
+      const { changed, removed, added } = acceptance(best as PlanAdjustment, plot);
+      expect(removed).toEqual([]);
+      expect(changed).toEqual([{ id: corn.id, fields: { failed: true } }]);
+      expect(added).toMatchObject([{ cropId: 'sweetcorn', guests: [beans.id] }]);
+    }
+  });
+
+  it('keeps what was sown on record as failed, and sows the same again', () => {
+    const carrots = grown('carrot', 'direct-sow', '2027-05-01', { plantCount: 80 });
+    const bare = saw('carrot', '2027-06-10', { milestone: 'germinated', notYet: true });
+    const [best] = proposals('2027-06-10', { plantings: [carrots], observations: [bare] });
+    expect(best?.kind).toBe('resow');
+    const { changed, removed, added } = acceptance(
+      best as PlanAdjustment,
+      plotOn('2027-06-10', [carrots]),
+    );
+    expect(changed).toEqual([{ id: 'carrot', fields: { failed: true } }]);
+    expect(removed).toEqual([]);
+    expect(added).toMatchObject([
+      {
+        cropId: 'carrot',
+        bedId: '1',
+        plantCount: 80,
+        actual: {},
+        seasonYear: 2027,
+        plan: { sowDirect: { from: '2027-06-10' } },
+      },
+    ]);
+  });
+
+  it('takes a plan off the plan, and sets out what takes its place', () => {
+    const instead: PlanAdjustment = {
+      key: 'x',
+      kind: 'swap-crop',
+      title: 'Grow beetroot there instead',
+      about: 'garlic',
+      bedId: '1',
+      changes: [],
+      drops: ['leek'],
+      create: [
+        {
+          cropId: 'beetroot',
+          methodId: 'direct-sow',
+          bedId: '1',
+          window: { from: '2027-07-06', to: '2027-07-12' },
+        },
+      ],
+      reasons: [],
+    };
+    const planned = { ...leeks, actual: {} };
+    const { removed, added } = acceptance(instead, plotOn('2027-07-05', [garlic, planned]));
+    expect(removed).toEqual(['leek']);
+    expect(added[0]?.plan.sowDirect?.from).toBe('2027-07-06');
+    expect(added[0]?.plantCount).toBeGreaterThan(0);
+  });
+
+  it('takes what grows among a crop along to another bed', () => {
+    const corn = grown('sweetcorn', 'indoor-sow', '2027-04-25');
+    const beans = grown('climbing-french-bean', 'direct-sow', '2027-06-01', {
+      hostId: 'sweetcorn',
+    });
+    const move: PlanAdjustment = {
+      key: 'x',
+      kind: 'move-bed',
+      title: 'Put the sweetcorn in Bed 2',
+      about: 'garlic',
+      bedId: '2',
+      changes: [],
+      moves: [{ plantingId: 'sweetcorn', bedId: '2' }],
+      reasons: [],
+    };
+    const { changed } = acceptance(move, plotOn('2027-05-20', [corn, beans]));
+    expect(changed.map(({ id, fields }) => [id, fields.bedId])).toEqual([
+      ['sweetcorn', '2'],
+      ['climbing-french-bean', '2'],
+    ]);
   });
 });
