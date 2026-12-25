@@ -40,10 +40,11 @@ export function VarietyDialog({
   });
   const save = async () => {
     const title = `Now ${titleOf(crop, taken.variety.name)}`;
+    const others = series?.all.filter((other) => other.row.id !== row.id) ?? [];
     const write =
       series && !isAll
         ? setVariety([grown], taken.variety, title)
-        : setVariety(series?.all ?? [grown], taken.variety, title, row.growItemId);
+        : setVariety([grown, ...others], taken.variety, title, row.growItemId);
     if (await saved(title, write)) onClose();
   };
   return (

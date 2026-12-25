@@ -200,6 +200,37 @@ test('a crop is planned from a packet, which is asked about once it is sown', as
   await expect(page.getByText('Leek seed ‘Musselburgh’', { exact: true })).toBeVisible();
 });
 
+test('a sowing that finishes one packet asks nothing about the next', async ({ page }) => {
+  await goToDate(page, '2027-03-01');
+  for (const year of ['2026', '2027']) {
+    await page.goto('./#/seeds/new?crop=leek&variety=musselburgh');
+    await press(page, year);
+    await press(page, 'Add to the box');
+    await expect(rows(page, 'In the box').filter({ hasText: year })).toBeVisible();
+    await putAway(page, 'Leek ‘Musselburgh’ added to the box');
+  }
+  // The older one is to be used up first.
+  await page.goto('./#/crops/leek?do=plant');
+  await page.getByRole('button', { name: /^Bed 5/ }).click();
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ leeks$/ })
+    .click();
+  await sheet(page)
+    .getByRole('list', { name: 'Growing now and next' })
+    .getByRole('button', { name: /^Leek/ })
+    .click();
+  const seed = page.getByRole('button', { name: /^From your seed box/ });
+  await expect(seed).toContainText('2026, full');
+  await page.getByRole('checkbox', { name: /^Sow/ }).click();
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  await question.getByRole('button', { name: 'Empty' }).click();
+  await expect(seed).toContainText('2026, used up');
+  await expect(question).toBeHidden();
+  await page.goto('./#/plan/seeds');
+  await expect(rows(page, 'In the box')).toHaveText([/^Leek ‘Musselburgh’2027, full/]);
+  await expect(question).toBeHidden();
+});
+
 test('what is in the box is on the page of its crop, and on that of its variety', async ({
   page,
 }) => {

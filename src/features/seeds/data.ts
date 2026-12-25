@@ -47,7 +47,7 @@ export function useSeedBox(): Box | undefined {
 
 /** The latest changes to the records, the last one first. */
 export const useLatestSteps = shared(['editHistory'], () =>
-  db.editHistory.orderBy('id').reverse().limit(3).toArray(),
+  db.editHistory.orderBy('id').reverse().limit(10).toArray(),
 );
 
 /** What a step did to plantings. */

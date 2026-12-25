@@ -27,6 +27,7 @@ import {
   stockName,
   stocksOf,
   tooFewFor,
+  usedByNow,
   usedIn,
   usualPacket,
   varietyOn,
@@ -482,13 +483,44 @@ describe('what has been taken from a packet', () => {
     const other = { ...seed, id: 'other' };
     expect(used(sowing(), [seed, other])).toEqual([]);
     expect(used(sowing(), [seed, { ...other, amount: 'empty' }])).toEqual([[seed.id, undefined]]);
-    // The packet that it was planned with was finished, and another was bought.
-    const next = { before: leeks, after: started(leeks, '2027-03-12') };
-    expect(used([next], [{ ...seed, amount: 'empty' }, other])).toEqual([['other', undefined]]);
     // Sets are not what seedlings come from.
     const fromSeed = planted('onion', '2027-03-01', { methodId: 'indoor-sow' });
-    const onionsSown = { before: null, after: started(fromSeed, '2027-03-12') };
+    const onionsSown = { before: fromSeed, after: started(fromSeed, '2027-03-12') };
     expect(used([onionsSown])).toEqual([]);
+  });
+
+  it('is from another packet if the one it was planned with was finished before', () => {
+    const next = { before: leeks, after: started(leeks, '2027-03-12') };
+    const finished = (finishedOn?: ISODate) => [
+      { ...seed, amount: 'empty' as const, finishedOn },
+      { ...seed, id: 'other' },
+    ];
+    expect(used([next], finished('2027-03-11'))).toEqual([['other', undefined]]);
+    expect(used([next], finished())).toEqual([['other', undefined]]);
+    // By this sowing, or by a later one: that was the answer, so there is nothing more to ask.
+    expect(used([next], finished('2027-03-12'))).toEqual([]);
+    expect(used([next], finished('2027-03-20'))).toEqual([]);
+  });
+
+  it('is not guessed for something that is added as growing already', () => {
+    const { seedPacketId: _, ...loose } = leeks;
+    const added = (planting: Planting) => [
+      { before: null, after: started(planting, '2027-03-12') },
+    ];
+    expect(used(added(loose))).toEqual([]);
+    expect(used(added(leeks))).toEqual([[seed.id, undefined]]);
+  });
+
+  it('goes by the packet as it is by the time of the question', () => {
+    const change = { before: onions, after: started(onions, '2027-03-12') };
+    const [asked] = usedIn([change], boxOf({ packets: [sets], today: '2027-03-12' }));
+    if (!asked) throw new Error('No question');
+    const now = (over: Partial<SeedPacket>) =>
+      usedByNow(asked, boxOf({ packets: [{ ...sets, ...over }], today: '2027-03-12' }))?.left;
+    expect(asked.left).toBe(15);
+    expect(now({ count: 50 })).toBe(5);
+    expect(usedByNow(asked, boxOf({ packets: [{ ...sets, count: 0 }] }))).toBeUndefined();
+    expect(usedByNow(asked, boxOf({ packets: [] }))).toBeUndefined();
   });
 });
 

@@ -31,21 +31,38 @@ export function usedIn(changes: readonly Changed[], box: PacketBox): Used[] {
   const started = changes.flatMap(({ before, after }) => {
     const day = startOf(after);
     const isNew = day !== undefined && startOf(before) === undefined;
-    return after && isNew && daysBetween(day, box.today) <= RECENT_DAYS ? after : [];
+    if (!after || !isNew || daysBetween(day, box.today) > RECENT_DAYS) return [];
+    return { planting: after, day, isAdded: before === null };
   });
   if (started.length === 0) return [];
   const packets = packetsIn(box);
-  const sources = started.map((planting) => sourceOf(planting, packets, box));
-  return packets.flatMap((packet): Used[] => {
-    const plantings = started.filter((_, i) => sources[i] === packet);
-    if (plantings.length === 0) return [];
-    const { count, unit } = packet.packet;
-    const plants = plantings.reduce((sum, { plantCount = 0 }) => sum + plantCount, 0);
-    // Nobody knows how much a seed weighs.
-    const took = unit === 'g' ? 0 : leastFor(packet.stock, plants);
-    const left = count === undefined ? undefined : Math.max(0, count - took);
-    return [{ packet, plantings, left }];
+  const sources = started.map((one) => sourceOf(one, packets, box));
+  return packets.flatMap((packet) => {
+    const plantings = started.flatMap(({ planting }, i) => (sources[i] === packet ? planting : []));
+    return plantings.length > 0 ? used(packet, plantings) : [];
   });
+}
+
+/** The same with the packet as it is by now. Undefined once there is nothing left to ask about. */
+export function usedByNow({ packet, plantings }: Used, box: PacketBox): Used | undefined {
+  const now = packetsIn(box).find((one) => one.packet.id === packet.packet.id);
+  return now && !isUsedUp(now.packet) ? used(now, plantings) : undefined;
+}
+
+function used(packet: Packet, plantings: readonly Planting[]): Used {
+  const { count, unit } = packet.packet;
+  const plants = plantings.reduce((sum, { plantCount = 0 }) => sum + plantCount, 0);
+  // Nobody knows how much a seed weighs.
+  const took = unit === 'g' ? 0 : leastFor(packet.stock, plants);
+  const left = count === undefined ? undefined : Math.max(0, count - took);
+  return { packet, plantings, left };
+}
+
+/** Something that was started, on which day, and whether it was not in the plan before. */
+interface Started {
+  planting: Planting;
+  day: ISODate;
+  isAdded: boolean;
 }
 
 /**
@@ -53,12 +70,16 @@ export function usedIn(changes: readonly Changed[], box: PacketBox): Used[] {
  * that it can be from. With two of its variety in the box, nobody knows.
  */
 function sourceOf(
-  planting: Planting,
+  { planting, day, isAdded }: Started,
   packets: readonly Packet[],
   { crops }: PacketBox,
 ): Packet | undefined {
   const named = packets.find(({ packet }) => packet.id === planting.seedPacketId);
   if (named && !isUsedUp(named.packet)) return named;
+  // This sowing or a later one used it up, which leaves nothing to ask.
+  if (named?.packet.finishedOn && named.packet.finishedOn >= day) return undefined;
+  // Whoever adds something that grows already has just been shown the packets, and took none.
+  if (isAdded) return undefined;
   const crop = crops(planting.cropId);
   if (!crop) return undefined;
   const stock = stockFor(crop, methodOf(crop, planting.methodId));

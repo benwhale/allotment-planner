@@ -341,6 +341,27 @@ describe('a packet from the seed box', () => {
     expect(await listed(item)).not.toHaveProperty('seedPacketId');
   });
 
+  it('stays with what was sown from it when the others get another one', async () => {
+    const item = await list(lettuce);
+    const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 3 } }, item);
+    const [first, second] = all as [Grown, Grown];
+    const from = (packetId: string | null) => ({ name: 'Claret', packetId });
+    const packets = async () => (await live()).map((row) => row.seedPacketId);
+    await setVariety(all, from('old'), 'All', item.id);
+    await markStage(first, 'sowDirect', today, 'Sown');
+    // The first is sown from the old packet. The rest are to come from a new one.
+    const [sown, ...waiting] = await again();
+    await setVariety([...waiting, sown as Grown], from('new'), 'All', item.id);
+    expect(await packets()).toEqual(['old', 'new', 'new']);
+    // To save the first as it is takes nothing from the others, and nor does another variety for one.
+    await setVariety(await again(), from('old'), 'All', item.id);
+    expect(await packets()).toEqual(['old', 'new', 'new']);
+    expect(await listed(item)).toMatchObject({ seedPacketId: 'new' });
+    // Another variety is another packet, for all of them.
+    await setVariety([second, sown as Grown], { name: 'Lollo Rossa', packetId: null }, 'All');
+    expect(await packets()).toEqual([undefined, undefined, 'new']);
+  });
+
   it('is on the list when the crop was planned straight into a bed', async () => {
     const before = await wishes();
     await savePlantings(chosen(onion, bySeed, bed, seed), undefined, 'Plant');

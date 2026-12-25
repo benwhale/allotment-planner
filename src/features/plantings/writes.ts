@@ -237,8 +237,10 @@ export const setNotes = (grown: Grown, notes: string, label: string): Saved =>
   change(label, [grown], () => ({ notes: notes.trim() || undefined }));
 
 /**
- * Says which variety it is, and from which packet, for one sowing or for several. With the id of the
- * crop on the grow list that they are for, it is noted there as well.
+ * Says which variety the first of these sowings is, and from which packet. The others follow it, but
+ * keep a packet of their own that is of the same variety if they were sown from it, or if the choice
+ * was not about the packet. With the id of the crop on the grow list that they are for, it is noted
+ * there as well.
  */
 export async function setVariety(
   plantings: readonly Grown[],
@@ -246,13 +248,22 @@ export async function setVariety(
   label: string,
   growItemId?: string,
 ): Saved {
-  const names = { varietyId: id, varietyName: name, seedPacketId: packetId ?? undefined };
+  const names = { varietyId: id, varietyName: name };
+  const seedPacketId = packetId ?? undefined;
+  const all = { ...names, seedPacketId };
   const { historyId } = await repo.transaction(label, async (tx) => {
-    for (const { row } of plantings) {
-      if (await tx.get('plantings', row.id)) await tx.update('plantings', row.id, names);
+    const [first, ...others] = plantings;
+    const row = first && (await tx.get('plantings', first.row.id));
+    const isSamePacket = row?.seedPacketId === seedPacketId;
+    const namesFor = (other: Planting | GrowItem, isSown: boolean) =>
+      other.seedPacketId && isSameVariety(other, names) && (isSown || isSamePacket) ? names : all;
+    if (row) await tx.update('plantings', row.id, all);
+    for (const { row, status } of others) {
+      const other = await tx.get('plantings', row.id);
+      if (other) await tx.update('plantings', other.id, namesFor(other, status !== 'planned'));
     }
     const listed = growItemId && (await tx.get('growItems', growItemId));
-    if (listed) await tx.update('growItems', listed.id, names);
+    if (listed) await tx.update('growItems', listed.id, namesFor(listed, false));
   });
   return historyId;
 }
