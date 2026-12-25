@@ -73,18 +73,18 @@ test('a layer writes what it shows on the beds, and says what its colours mean',
 
   await showLayer(page, 'Soil');
   await expect(bed(page, "Bed 4, empty, Manured Nov '25")).toBeVisible();
-  await expect(bed(page, 'Bed 8, empty')).toBeVisible();
+  await expect(bed(page, 'Bed 8, Leeks, water today')).toBeVisible();
   await expect(key(page, 'Soil')).toHaveText(
     /Manure.*Compost.*Leaf mould.*Lime.*Nothing this year/,
   );
 
   await showLayer(page, 'Harvest');
-  await expect(bed(page, /^Bed 3, .*hearting lettuces now$/i)).toBeVisible();
+  await expect(bed(page, /^Bed 3, .*Hearting lettuce now$/)).toBeVisible();
   await expect(key(page, 'Harvest')).toContainText('Now');
 
   await showLayer(page, 'Gaps');
   await expect(bed(page, 'Bed 4, empty, Free, and nothing is planned')).toBeVisible();
-  await expect(bed(page, 'Rhubarb bed')).toBeVisible();
+  await expect(bed(page, 'Rhubarb bed, Rhubarb, water today')).toBeVisible();
   await expect(key(page, 'Gaps')).toContainText('Free, and for how long');
 
   await key(page, 'Gaps').getByRole('button').click();
@@ -103,7 +103,7 @@ test('the list tells the same in words, for the layer that is chosen there', asy
   for (const [layer, name, words] of [
     ['Moisture', 'Bed 2', 'Water today'],
     ['Rotation', 'Bed 5', 'Legumes in 2025'],
-    ['Harvest', 'Bed 3', 'Hearting lettuces now'],
+    ['Harvest', 'Bed 3', 'Hearting lettuce now'],
     ['Gaps', 'Bed 4', 'Free, and nothing is planned'],
   ] as const) {
     await page.getByRole('radio', { name: layer, exact: true }).check();

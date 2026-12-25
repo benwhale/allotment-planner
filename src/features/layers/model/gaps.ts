@@ -11,6 +11,8 @@ import type { Grown } from './grown';
 export interface Gap {
   /** Bed-local. */
   ground: Rect;
+  /** How much of the bed that is, from 0 to 1. */
+  share: number;
   /** What comes next on some of that ground, and when. Null when nothing is planned there. */
   next: { noun: string; from: ISODate } | null;
 }
@@ -52,7 +54,11 @@ export function gapOn(
   const [next] = neighbours
     .flatMap((n) => (n.from !== null && n.from > date && isOnIt(n) ? [{ ...n, from: n.from }] : []))
     .sort((a, b) => a.from.localeCompare(b.from));
-  return { ground: largest, next: next ? { noun: next.noun, from: next.from } : null };
+  return {
+    ground: largest,
+    share: area(largest) / area(bed.shape),
+    next: next ? { noun: next.noun, from: next.from } : null,
+  };
 }
 
 /** Whole weeks, or null for a gap that nothing ends soon. */
@@ -61,13 +67,27 @@ export function weeksFree({ next }: Gap, date: ISODate): number | null {
   return weeks < LONG_WEEKS ? weeks : null;
 }
 
-/** For a list: 'Free for 6 weeks, until leeks', 'Free, with nothing planned'. */
+const parts: readonly [number, string][] = [
+  [0.12, 'A small part'],
+  [0.25, 'About a quarter'],
+  [0.33, 'About a third'],
+  [0.5, 'About half'],
+  [0.67, 'About two thirds'],
+  [0.75, 'About three quarters'],
+  [1, ''],
+];
+
+/** For a list: 'Free for 6 weeks, until leeks', 'About half free, and nothing is planned'. */
 export function gapWords(gap: Gap | null, date: ISODate): string {
   if (!gap) return 'In use';
-  const { next } = gap;
-  if (!next) return 'Free, and nothing is planned';
+  const { next, share } = gap;
+  const [, part] = parts.reduce((a, b) =>
+    Math.abs(b[0] - share) < Math.abs(a[0] - share) ? b : a,
+  );
+  const free = part ? `${part} free` : 'Free';
+  if (!next) return `${free}, and nothing is planned`;
   const weeks = weeksFree(gap, date);
   return weeks === null
-    ? `Free until ${next.noun} in ${formatAbout(next.from)}`
-    : `Free for ${plural(weeks, 'week')}, until ${next.noun}`;
+    ? `${free} until ${next.noun} in ${formatAbout(next.from)}`
+    : `${free} for ${plural(weeks, 'week')}, until ${next.noun}`;
 }

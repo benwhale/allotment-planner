@@ -23,7 +23,8 @@ const on = (date: string, ...all: Parameters<typeof neighboursIn>[1]) =>
 describe('the ground that is free', () => {
   it('is all of a bed with nothing in it', () => {
     const gap = on(today);
-    expect(gap).toEqual({ ground: { type: 'rect', x: 0, y: 0, w: 300, h: 120 }, next: null });
+    const ground = { type: 'rect', x: 0, y: 0, w: 300, h: 120 };
+    expect(gap).toEqual({ ground, share: 1, next: null });
     expect(gap && weeksFree(gap, today)).toBeNull();
     expect(gapWords(gap, today)).toBe('Free, and nothing is planned');
   });
@@ -34,7 +35,21 @@ describe('the ground that is free', () => {
     expect(gap?.next).toEqual({ noun: 'runner beans', from: beansIn });
     const weeks = gap && weeksFree(gap, today);
     expect(weeks).toBeGreaterThan(4);
-    expect(gapWords(gap, today)).toBe(`Free for ${weeks} weeks, until runner beans`);
+    expect(gapWords(gap, today)).toBe(`About half free for ${weeks} weeks, until runner beans`);
+  });
+
+  it('is told by how much of the bed it is, unless that is nearly all', () => {
+    const words = [0.05, 0.27, 0.35, 0.7, 0.8, 0.95].map((share) =>
+      gapWords({ ground: left, share, next: null }, today).replace(', and nothing is planned', ''),
+    );
+    expect(words).toEqual([
+      'A small part free',
+      'About a quarter free',
+      'About a third free',
+      'About two thirds free',
+      'About three quarters free',
+      'Free',
+    ]);
   });
 
   it('is none for a crop once less than three weeks are left of it', () => {

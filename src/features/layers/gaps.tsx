@@ -85,7 +85,7 @@ const useLines: MapLayer['useLines'] = (layout, date) => {
     if (!gaps) return undefined;
     const weeks = (gap: Gap | null) => (gap ? (weeksFree(gap, date) ?? 1000) : -1);
     return [...gaps]
-      .sort(([, a], [, b]) => weeks(b) - weeks(a))
+      .sort(([, a], [, b]) => weeks(b) - weeks(a) || (b?.share ?? 0) - (a?.share ?? 0))
       .map(([bedId, gap]) => ({ bedId, words: gapWords(gap, date) }));
   }, [gaps, date]);
 };
