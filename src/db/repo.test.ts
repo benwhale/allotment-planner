@@ -321,6 +321,15 @@ describe('undo and redo', () => {
     expect(await repo.redo({ scope })).toEqual({ ok: false, reason: 'nothing' });
   });
 
+  it('says which step it was, so that a screen can go back to how it was then', async () => {
+    const { repo, bed } = await plotAndBed();
+    const scope = 'layout';
+    const { historyId } = await repo.update('beds', bed.id, { name: 'B' }, 'Rename', { scope });
+    expect(historyId).not.toBeNull();
+    expect(await repo.undo({ scope })).toMatchObject({ historyId });
+    expect(await repo.redo({ scope })).toMatchObject({ historyId });
+  });
+
   it('keeps scopes apart', async () => {
     const { db, repo, bed } = await plotAndBed();
     await repo.add('wateringEvents', {

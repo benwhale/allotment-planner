@@ -101,6 +101,13 @@ export function createSurface(
   let taken: TakenFinger | null = null;
   let tween: Tween | null = null;
   let frameRequest = 0;
+  /** Nobody has seen this map yet. Whatever makes room for itself now does so at once. */
+  let isNew = true;
+  let firstPictures = requestAnimationFrame(() => {
+    firstPictures = requestAnimationFrame(() => {
+      isNew = false;
+    });
+  });
   let holdTimer = 0;
   let wheelTimer = 0;
   let lastWheelAt = Number.NEGATIVE_INFINITY;
@@ -240,7 +247,7 @@ export function createSurface(
   /** Straight to the store's camera, or there in steps. */
   function follow(s: MapStoreState) {
     const to = s.camera;
-    const isCut = s.motion === 'jump' || s.motion === 'swing';
+    const isCut = s.motion === 'jump' || s.motion === 'swing' || isNew;
     if (isCut || isStill() || isSameCamera(live, to)) {
       tween = null;
       live = to;
@@ -459,6 +466,13 @@ export function createSurface(
     handlers.longPress(place(e), false);
   }
 
+  /**
+   * A mouse that goes on over the title would select the words there, and the browser takes the next
+   * drag for one of that selection.
+   */
+  const onSelectStart = (e: Event) => e.preventDefault();
+
+  root.addEventListener('selectstart', onSelectStart);
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
@@ -483,10 +497,12 @@ export function createSurface(
     },
     destroy() {
       cancelAnimationFrame(frameRequest);
+      cancelAnimationFrame(firstPictures);
       stopHold();
       window.clearTimeout(wheelTimer);
       unsubscribe();
       store.getState().setLiveCamera(null);
+      root.removeEventListener('selectstart', onSelectStart);
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);

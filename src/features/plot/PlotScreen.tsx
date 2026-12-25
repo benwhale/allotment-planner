@@ -1,6 +1,13 @@
 import { Map as MapIcon } from 'lucide-react';
-import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useMatch } from 'react-router';
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useMatch, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { MapTarget, MapTool } from '@/app/extensions';
 import {
@@ -35,6 +42,7 @@ export function PlotScreen() {
   const toggle = useView((s) => s.toggle);
   const [isSwitched, setSwitched] = useState(false);
   const isEditing = useMapStore((s) => s.mode === 'edit');
+  const toolId = useToolInAddress();
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -48,8 +56,9 @@ export function PlotScreen() {
       </Screen>
     );
   }
-  // Editing needs the map, also when it was started from the list. Done goes back to that.
-  return view === 'list' && !isEditing ? (
+  // Editing needs the map, also when it was started from the list. Done goes back to that. So does
+  // a tool that other screens lead to.
+  return view === 'list' && !isEditing && !toolId ? (
     <PlotList
       layout={layout}
       aside={
@@ -64,6 +73,7 @@ export function PlotScreen() {
   ) : (
     <PlotMapView
       layout={layout}
+      toolId={toolId}
       onShowList={() => {
         setSwitched(true);
         toggle();
@@ -77,7 +87,32 @@ const takeLostFocus = (button: HTMLButtonElement | null) => {
   if (document.activeElement === document.body) button?.focus({ preventScroll: true });
 };
 
-function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () => void }) {
+/** The tool that the address has on, `#/plot?tool=<id>`, if there is one of that name. */
+function useToolInAddress(): string | null {
+  const [params] = useSearchParams();
+  const isOnPlot = useMatch('/plot') !== null;
+  const id = params.get('tool');
+  const tools = useExtensions('mapTools');
+  return isOnPlot && tools.some((tool) => tool.id === id) ? id : null;
+}
+
+function PlotMapView({
+  layout,
+  toolId,
+  onShowList,
+}: {
+  layout: Layout;
+  toolId: string | null;
+  onShowList: () => void;
+}) {
+  const navigate = useNavigate();
+  // Before the first picture, so that the mode does not come in a moment later.
+  useLayoutEffect(() => {
+    if (!toolId) return;
+    const { setTool } = useMapStore.getState();
+    setTool(toolId);
+    return () => setTool(null);
+  }, [toolId]);
   const today = useToday();
   const unit = useSetting('lengthUnit') ?? 'm';
   const sources = useExtensions('mapSources');
@@ -88,6 +123,8 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
   const viewButton = useRef<HTMLButtonElement>(null);
   const coveredPx = useCoveredBySheet(frame);
   const viewSheet = useViewSheet();
+  // In place of View, or Back from the tool would open that again.
+  const switchOn = (id: string) => navigate(`/plot?tool=${id}`, { replace: viewSheet.isOpen });
   useSelectionInAddress();
   useTurnThatFits();
   useKeptGrid();
@@ -98,7 +135,14 @@ function PlotMapView({ layout, onShowList }: { layout: Layout; onShowList: () =>
       title={plot.name}
       aside={tools.map(
         ({ id, entry }) =>
-          entry && <ToolButton key={id} id={id} entry={entry} lastPressed={lastPressed} />,
+          entry && (
+            <ToolButton
+              key={id}
+              id={id}
+              entry={{ onPress: () => switchOn(id), ...entry }}
+              lastPressed={lastPressed}
+            />
+          ),
       )}
       fill
     >
@@ -153,7 +197,7 @@ export function ToolButton({
   lastPressed,
 }: {
   id: string;
-  entry: NonNullable<MapTool['entry']>;
+  entry: Required<NonNullable<MapTool['entry']>>;
   /** Outlives the button. */
   lastPressed: RefObject<string | null>;
 }) {
@@ -234,7 +278,7 @@ function useViewSheet() {
 function useCoveredBySheet(frame: RefObject<HTMLElement | null>): number {
   const sheetHeight = useSheetHeight();
   const [coveredPx, setCoveredPx] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The sheet starts at the bottom of the window, and the map ends above the tab bar.
     const below = window.innerHeight - (frame.current?.getBoundingClientRect().bottom ?? 0);
     setCoveredPx(Math.max(0, sheetHeight - below));

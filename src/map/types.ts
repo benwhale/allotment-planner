@@ -414,6 +414,11 @@ export interface MapTap {
   world: Vec;
   /** Everything under the finger, top first. */
   hits: readonly MapTarget[];
+  /**
+   * Pressed with a key or by a screen reader, which is about the whole of `hits[0]`. `world` is only
+   * the middle of it.
+   */
+  isByKey?: boolean;
 }
 
 export interface MapToolContext extends MapActions {
@@ -431,8 +436,12 @@ export interface MapTool {
   /** Lower is asked first. */
   order: number;
   isActive(state: MapState): boolean;
-  /** The button that switches the tool on. The Plot tab has it in its title bar in View mode. */
-  entry?: { label: string; icon: LucideIcon; onPress(): void };
+  /**
+   * The button that switches the tool on. The Plot tab has it in its title bar in View mode. Without
+   * an `onPress` it opens `#/plot?tool=<id>`, an address that has the tool on for as long as it is
+   * open, so that other screens can lead there and Back leaves it.
+   */
+  entry?: { label: string; icon: LucideIcon; onPress?(): void };
   /**
    * Return true from 'down' to take that finger: the map will not pan with it. If a second finger
    * then starts a pinch, the tool gets 'cancel' and the map takes over.

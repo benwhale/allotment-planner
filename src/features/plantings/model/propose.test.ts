@@ -12,7 +12,7 @@ import {
   runnerBean,
   tomato,
 } from '@/domain/schedule/test-crops';
-import type { Crop, DateWindow, Pin, Shape } from '@/domain/types';
+import type { Crop, DateWindow, Pin, Rect, Shape } from '@/domain/types';
 import {
   asMuchAs,
   guessStarted,
@@ -229,6 +229,31 @@ describe('what the user can change', () => {
     expect(plantsIn(p)).toBeLessThanOrEqual(48);
   });
 
+  it('goes to the end of the free ground that was pointed at', () => {
+    const half = { amount: { share: 0.5 } } as const;
+    const [region] = regions(proposed(leek, place(), half));
+    const { w } = region as Rect;
+    expect(region).toMatchObject({ x: 0, w });
+    const near = (x: number, over: Partial<Wish> = {}, at = place()) =>
+      regions(proposed(leek, at, { ...half, near: { x, y: 60 }, ...over })) as Rect[];
+    expect(near(20)).toEqual([region]);
+    expect(near(280)).toEqual([{ ...region, x: 300 - w }]);
+    // Up to what stands at that end already.
+    const beside = there({ region: { type: 'rect', x: 200, y: 0, w: 100, h: 120 }, until: null });
+    const [last] = near(180, {}, place({ neighbours: [beside] }));
+    expect(last && [last.x > 0, last.x + last.w]).toEqual([true, 200]);
+  });
+
+  it('keeps repeat sowings side by side at that end', () => {
+    const wish = { repeat: { everyDays: 14, times: 3 }, near: { x: 290, y: 10 } };
+    const [first, second, third] = regions(proposed(lettuce, place(), wish)) as Rect[];
+    expect(first && second && third && [second.x - first.x, third.x - second.x]).toEqual([
+      first?.w,
+      first?.w,
+    ]);
+    expect(third && third.x + third.w).toBe(300);
+  });
+
   it('turns the rows', () => {
     const [along, across] = [false, true].map(
       (isTurned) => proposed(leek, place(), { isTurned }).sowings[0]?.fit,
@@ -379,7 +404,7 @@ describe('a plan that is changed', () => {
   it('is as large in another bed, or takes all of it when it had all of this one', () => {
     const region: Shape = { type: 'rect', x: 0, y: 0, w: 150, h: 120 };
     expect(asMuchAs({ region, plantCount: 12 }, bed)).toEqual({ plants: 12 });
-    expect(asMuchAs({ region: undefined, plantCount: 80 }, bed)).toEqual({ share: 1 });
+    expect(asMuchAs({ region: undefined, plantCount: 80 }, bed)).toEqual({ share: 1, before: 80 });
     // What is scattered is not counted, and what has lost its bed only has its number.
     expect(asMuchAs({ region }, bed)).toEqual({ share: 0.5 });
     expect(asMuchAs({ region: undefined, plantCount: 12 }, undefined)).toEqual({ plants: 12 });

@@ -296,9 +296,10 @@ export const editTool: Omit<MapTool, 'WorldOverlay' | 'ScreenOverlay'> = {
     return true;
   },
 
-  onTap({ world, hits }, ctx) {
+  onTap({ world, hits, isByKey }, ctx) {
     const { mode, selection, turn } = ctx.getState();
-    if (mode !== 'edit') return false;
+    // A key presses one thing and nothing around it, so the map can select that as usual.
+    if (mode !== 'edit' || isByKey) return false;
     const { layout } = ctx.scene;
     const thing = thingOf(layout, selection);
     const grip =

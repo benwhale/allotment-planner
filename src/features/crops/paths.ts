@@ -50,6 +50,21 @@ export const pathToPlant = (
   }: { variety?: string | undefined; item?: string | undefined; planting?: string | undefined },
 ) => within(pathToBed(bedId), { do: 'plant', crop: cropId, variety, item, planting });
 
+/**
+ * The plot in the mode that puts crops in beds, on a season of the grow list. It can begin with
+ * something in hand: an entry of the list (`item`), a planting that is only planned (`plan`), or
+ * any crop (`crop`), with or without a variety.
+ */
+export const pathToSketch = (
+  season: number,
+  first: {
+    item?: string | undefined;
+    plan?: string | undefined;
+    crop?: string | undefined;
+    variety?: string | undefined;
+  } = {},
+) => within('/plot', { tool: 'sketch', season: `${season}`, ...first });
+
 /** Goes back past pages about something that is gone. Where there are none before them, to `instead`. */
 export function useLeave() {
   const navigate = useNavigate();

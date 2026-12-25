@@ -1,26 +1,24 @@
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
 import {
   type BedChoice,
   bedsFor,
-  isSameSeries,
-  type Suits,
   type Wanted,
-  wantedBy,
+  wantedFor,
+  wantedToMove,
 } from '@/domain/grow-list/beds';
 import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
 import type { Crop, GrowItem, Planting, Variety } from '@/domain/types';
 import { usePlotRecords } from '@/services/plan';
-import { BedReasons } from '@/ui/BedReasons';
+import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
-import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
-import { More } from '@/ui/More';
+import { SketchIcon } from '@/ui/icons';
 import type { Library } from '../data';
-import { pathToPlant } from '../paths';
+import { pathToPlant, pathToSketch } from '../paths';
 
 /**
  * Which bed a crop goes in, at the time that the grow list says or else at the best one. The beds
@@ -48,27 +46,20 @@ export function BedChooser({
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
   const records = usePlotRecords(catalogue);
-  const wanted = useMemo((): Wanted => {
-    const wish = moving ? wantedBy(moving, crop) : item;
-    if (!wish) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
-    const { start, methodId, seasonYear, varietyId } = wish;
-    return {
-      crop,
-      variety: catalogue.variety(crop.id, varietyId) ?? (moving ? undefined : variety),
-      start,
-      methodId,
-      seasonYear,
-    };
-  }, [catalogue, crop, variety, item, moving, frost, today]);
+  const wanted = useMemo((): Wanted | undefined => {
+    if (moving) return records && wantedToMove(moving, records, today);
+    if (!item) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
+    const listed = catalogue.variety(crop.id, item.varietyId);
+    return wantedFor(item, { crop, variety: listed ?? variety });
+  }, [catalogue, records, crop, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
-    if (!records) return undefined;
-    // It and its repeat sowings make way for themselves.
-    const plantings = records.plantings.filter((row) => !moving || !isSameSeries(row, moving));
-    return bedsFor(wanted, { ...records, plantings }, frost, today).filter(
-      ({ bed }) => bed.id !== moving?.bedId,
-    );
+    if (!records || !wanted) return undefined;
+    return bedsFor(wanted, records, frost, today).filter(({ bed }) => bed.id !== moving?.bedId);
   }, [records, wanted, moving, frost, today]);
-  const outlook = useMemo(() => outlookFor(wanted, wanted, frost, today), [wanted, frost, today]);
+  const outlook = useMemo(
+    () => wanted && outlookFor(wanted, wanted, frost, today),
+    [wanted, frost, today],
+  );
 
   // In place of this question, so that Back from the bed leads to the page of the crop.
   const plantIn = ({ bed }: BedChoice) =>
@@ -80,14 +71,14 @@ export function BedChooser({
       }),
       { replace: true },
     );
-  const rows = (suits: Suits) =>
-    beds
-      ?.filter((choice) => choice.suits === suits)
-      .map((choice) => (
-        <BedRow key={choice.bed.id} choice={choice} onSelect={() => plantIn(choice)} />
-      )) ?? [];
-  const [good, possible, poor] = [rows('good'), rows('possible'), rows('poor')];
-  const isAnyGood = good.length + possible.length > 0;
+  const chooseOnPlot = (season: number) => {
+    const first = moving
+      ? { plan: moving.id }
+      : item
+        ? { item: item.id }
+        : { crop: crop.id, variety: variety?.id };
+    navigate(pathToSketch(season, first), { replace: true });
+  };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
   return (
@@ -101,7 +92,7 @@ export function BedChooser({
         )
       }
     >
-      {!beds ? (
+      {!beds || !wanted || !outlook ? (
         <Loading />
       ) : beds.length === 0 ? (
         <p>
@@ -114,35 +105,17 @@ export function BedChooser({
           <p>
             {outlook.words}. {groundWords(crop, outlook, today)}
           </p>
-          <Group title="Good places">{good}</Group>
-          <Group title="Could work">{possible}</Group>
-          {isAnyGood && poor.length > 0 ? (
-            <More label={`Show ${poor.length} that are better left`}>
-              <Group title="Better not">{poor}</Group>
-            </More>
-          ) : (
-            <Group title="Better not">{poor}</Group>
-          )}
+          <Button
+            block
+            variant="secondary"
+            icon={SketchIcon}
+            onClick={() => chooseOnPlot(wanted.seasonYear)}
+          >
+            Choose on the plot
+          </Button>
+          <BedChoices choices={beds} onPick={plantIn} />
         </div>
       )}
     </Dialog>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode[] }) {
-  if (children.length === 0) return null;
-  return (
-    <section>
-      <h3 className="border-t-(length:--stroke) border-rule pt-3 pb-1 font-display text-lead">
-        {title}
-      </h3>
-      <List label={title}>{children}</List>
-    </section>
-  );
-}
-
-function BedRow({ choice, onSelect }: { choice: BedChoice; onSelect: () => void }) {
-  return (
-    <ListRow title={choice.bed.name} detail={<BedReasons choice={choice} />} onSelect={onSelect} />
   );
 }

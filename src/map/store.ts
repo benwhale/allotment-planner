@@ -21,9 +21,12 @@ import {
   zoomLimits,
 } from './view';
 
-/** The layer that is on the map. Edit mode shows the plan itself, and the layer is back after it. */
-export const shownLayerId = ({ mode, layerId }: MapState): string | null =>
-  mode === 'edit' ? null : layerId;
+/**
+ * The layer that is on the map. Edit mode and a tool that was switched on show the plan itself, and
+ * the layer is back after them.
+ */
+export const shownLayerId = ({ mode, layerId, toolId }: MapState): string | null =>
+  mode === 'edit' || toolId !== null ? null : layerId;
 
 /** How the picture gets from where it is to `camera`. It swings when it is turned. */
 export type CameraMotion = 'jump' | 'ease' | 'glide' | 'swing';

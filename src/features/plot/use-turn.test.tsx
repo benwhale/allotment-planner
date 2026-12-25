@@ -95,6 +95,23 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(90);
   });
 
+  it('lies the same way when a tool opens with the map and takes a part of it', () => {
+    turnOnScreen(390, 650);
+    act(() => store().setInsets('sketch', { top: 64, bottom: 205 }));
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+  });
+
+  it('lies level while a tool leaves only a low strip of it on a small phone', () => {
+    turnOnScreen(390, 510);
+    renderHook(useTurnThatFits);
+    expect(store().turn).toBe(90);
+    act(() => store().setInsets('sketch', { top: 64, bottom: 205 }));
+    expect(store().turn).toBe(0);
+    act(() => store().setInsets('sketch', null));
+    expect(store().turn).toBe(90);
+  });
+
   it('does not take a panel beside the map for a phone that is held the other way', () => {
     turnOnScreen(928, 690);
     renderHook(useTurnThatFits);

@@ -10,9 +10,10 @@ import { usePlanRows } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { SketchIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary } from '../data';
-import { CROPS, pathToCrop, pathToPlanting } from '../paths';
+import { CROPS, pathToCrop, pathToPlanting, pathToSketch } from '../paths';
 import { CautionStamp } from './CautionStamp';
 import { useKept } from './use-kept';
 
@@ -74,9 +75,19 @@ function SeasonLists({ library }: { library: Library }) {
             ) : (
               <p>{invitation}</p>
             )}
-            <Button variant="secondary" className="mt-3" onClick={addCrops}>
-              Add crops
-            </Button>
+            <div className="mt-3 flex flex-col gap-3">
+              <Button
+                block
+                variant={hasUnplaced ? 'primary' : 'secondary'}
+                icon={SketchIcon}
+                onClick={() => navigate(pathToSketch(season))}
+              >
+                Sketch on the plot
+              </Button>
+              <Button block variant="secondary" onClick={addCrops}>
+                Add crops
+              </Button>
+            </div>
           </Card>
           {inBeds.length > 0 && (
             <Card title="In a bed">
