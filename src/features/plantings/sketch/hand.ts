@@ -2,23 +2,18 @@
 import type { Vec } from '@/domain/geometry';
 import { toBedLocal } from '@/domain/geometry';
 import { nextSeason, outlookFor, plantedItems, seasonFor } from '@/domain/grow-list';
-import {
-  type BedChoice,
-  bedsFor,
-  type PlotRecords,
-  type Wanted,
-  wantedBy,
-  wantedFor,
-} from '@/domain/grow-list/beds';
+import { type BedChoice, bedsFor, type PlotRecords } from '@/domain/grow-list/beds';
+import type { Wanted } from '@/domain/grow-list/wanted';
 import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Bed, GrowItem } from '@/domain/types';
 import { type Growing, type Grown, nameOf, placeIn } from '../model/grown';
-import { type Follower, following } from '../model/guests';
+import { type Follower, following, usualSharers } from '../model/guests';
 import type { VarietyChoice } from '../model/known';
-import { amongFor, besides, plannedWith, type WayOut, wayOutOf } from '../model/plan';
+import { besides, type UsualSharers } from '../model/mix';
+import { amongFor, plannedWith, type WayOut, wayOutOf } from '../model/plan';
 import { asMuchAs, type Proposal, plantsIn } from '../model/propose';
-import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
+import { knownFor, proposalFor, type Subject, varietyIn, wantedOf } from '../model/subject';
 
 /**
  * A crop on the grow list that has no bed, a plan, or any crop of the library. The rest follows
@@ -54,31 +49,29 @@ export interface Sketched {
 export function handFrom(held: Held, { all, items, beds, growing }: Sketched): Hand | null {
   const { kind, id } = held;
   const { catalogue, frost, today } = growing;
+  const inHand = (name: string, subject: Subject): Hand => ({
+    held,
+    name,
+    subject,
+    wanted: wantedOf(subject, growing),
+  });
   if (kind === 'crop') {
     const crop = catalogue.crop(id);
     if (!crop || !isForBeds(crop)) return null;
     const variety = catalogue.variety(id, held.varietyId);
     const seasonYear = nextSeason({ crop, variety }, frost, today);
     const item = { seasonYear, varietyId: variety?.id, varietyName: variety?.name };
-    return {
-      held,
-      name: titleOf(crop, variety?.name),
-      subject: { crop, item },
-      wanted: { crop, variety, seasonYear },
-    };
+    return inHand(titleOf(crop, variety?.name), { crop, item });
   }
   if (kind === 'plan') {
     const planting = all.find(({ row }) => row.id === id);
     const plantings = planting ? plannedWith(planting, all) : [];
     if (!planting || !plantings.includes(planting)) return null;
-    const [first = planting, ...later] = plantings;
+    const [first = planting] = plantings;
     const { crop } = first;
     const bed = beds.find((b) => b.id === first.row.bedId) ?? null;
     return {
-      held,
-      name: nameOf(first),
-      subject: { crop, plan: { plantings, bed } },
-      wanted: wantedBy([first.row, ...later.map(({ row }) => row)], first),
+      ...inHand(nameOf(first), { crop, plan: { plantings, bed } }),
       way: bed ? wayOutOf(plantings, all, items) : undefined,
     };
   }
@@ -86,12 +79,7 @@ export function handFrom(held: Held, { all, items, beds, growing }: Sketched): H
   const crop = item && catalogue.crop(item.cropId);
   if (!crop || !isForBeds(crop) || plantedItems(all.map(({ row }) => row)).has(id)) return null;
   const variety = catalogue.variety(crop.id, item.varietyId);
-  return {
-    held,
-    name: titleOf(crop, variety?.name ?? item.varietyName),
-    subject: { crop, item },
-    wanted: wantedFor(item, { crop, variety }),
-  };
+  return inHand(titleOf(crop, variety?.name ?? item.varietyName), { crop, item });
 }
 
 /** Its own plantings, which make way for themselves. */
@@ -135,7 +123,7 @@ export interface Landing {
   variety: VarietyChoice;
   /** What it takes the place of: its plan as it was. */
   instead: readonly Grown[];
-  /** The plans that go along, because they are to grow among it. */
+  /** What grows among it from then on: what goes along with a plan, and what is there already. */
   followers: readonly Follower[];
   /** It is in this very place already. */
   isSame: boolean;
@@ -158,12 +146,14 @@ export function landIn(
 ): Landing {
   const instead = ownOf(subject);
   const place = placeIn(bed, besides(instead, all), growing);
-  const among = subject.among ?? amongFor(instead, bed, all);
-  const { own, variety } = knownFor({ ...subject, among }, bed, place);
+  const near = at ? toBedLocal(bed.shape, at) : undefined;
+  const among = amongFor(instead, bed, all);
+  const sharers: UsualSharers =
+    subject.sharers ?? (among ? { among } : usualSharers(subject, { bed, place, all }, near));
+  const { own, variety } = knownFor({ ...subject, sharers }, bed, place);
   const [first] = instead;
   const isHere = first !== undefined && instead.every(({ row }) => row.bedId === bed.id);
   const moved = isHere && at ? { amount: asMuchAs(first.row, bed) } : {};
-  const near = at ? toBedLocal(bed.shape, at) : undefined;
   const proposal = proposalFor(
     { crop: subject.crop, variety: varietyIn(subject.crop, variety.id) },
     { ...own, ...moved, near },

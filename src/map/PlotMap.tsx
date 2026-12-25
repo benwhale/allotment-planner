@@ -53,6 +53,8 @@ export interface PlotMapProps {
    * and the plot keeps its size meanwhile.
    */
   isAtEdge?: boolean;
+  /** False draws the ground in flat colours, without printed marks that say nothing. */
+  hasTextures?: boolean;
   /** Controls drawn over the map. */
   children?: ReactNode;
   className?: string;
@@ -73,6 +75,7 @@ export function PlotMap({
   tools = none,
   onLongPress,
   isAtEdge = false,
+  hasTextures = true,
   children,
   className = '',
   store = useMapStore,
@@ -125,8 +128,8 @@ export function PlotMap({
   const crops = chosen ? (chosen.crops ?? 'none') : 'drawn';
   const [buildScene] = useState(createSceneBuilder);
   const scene = useMemo(
-    () => buildScene({ layout, stored, ...merged, date, crops }),
-    [buildScene, layout, stored, merged, date, crops],
+    () => buildScene({ layout, stored, ...merged, date, crops, hasTextures }),
+    [buildScene, layout, stored, merged, date, crops, hasTextures],
   );
   const nodes = useMemo(
     () =>

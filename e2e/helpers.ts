@@ -103,8 +103,9 @@ export async function showLayer(page: Page, name: string): Promise<void> {
 
 /** The Plot tab starts as a map. Its list stays open until the app is loaded again. */
 export async function showList(page: Page): Promise<void> {
-  await openView(page);
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const list = page.getByRole('button', { name: 'Show as a list' });
+  if (!(await list.isVisible())) await openView(page);
+  await list.click();
 }
 
 export async function openList(page: Page): Promise<void> {

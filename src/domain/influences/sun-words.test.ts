@@ -8,6 +8,7 @@ import {
   shadesInWords,
   shadesOverlap,
   sunInWords,
+  sunOfMonth,
 } from '.';
 
 const OPEN = 14;
@@ -22,6 +23,14 @@ const shade = (name: string, hours: number, when: Shade['when'] = 'day'): Shade 
 /** From January to December, in the open but for the months that are given. */
 const yearOf = (months: Record<number, BedSun>) =>
   Array.from({ length: 12 }, (_, i) => months[i + 1] ?? sun(OPEN));
+
+it('says in a line what a bed gets in one month', () => {
+  expect([sunOfMonth(9.2, 6), sunOfMonth(4, 9), sunOfMonth(0.2, 12)]).toEqual([
+    'Full sun, about 9 hours on a clear day in June',
+    'Part shade, about 4 hours on a clear day in September',
+    'Shade, less than an hour on a clear day in December',
+  ]);
+});
 
 it('says hours as people do', () => {
   expect([0, 0.4, 0.6, 1.4, 9.5].map(aboutHours)).toEqual([

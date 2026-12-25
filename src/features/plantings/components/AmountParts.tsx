@@ -110,8 +110,8 @@ export function RepeatPart({
   onChange: (part: Own) => void;
 }) {
   const { crop, wish } = proposal;
-  // Among others nothing is sown again and again.
-  if (crop.perennial || wish.started || wish.among) return null;
+  // Nothing is sown again and again on ground that is shared.
+  if (crop.perennial || wish.started || wish.among || wish.around) return null;
   const usual = usualRepeat(crop);
   const { repeat } = wish;
   const { everyDays, times } = repeat ?? usual;

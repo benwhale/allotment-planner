@@ -53,6 +53,7 @@ export {
   shadesInWords,
   shadesOverlap,
   sunInWords,
+  sunOfMonth,
 } from './sun-words';
 
 /** Everything on the plot that is not a bed. */

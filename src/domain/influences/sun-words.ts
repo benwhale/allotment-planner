@@ -41,6 +41,10 @@ export function sunInWords(year: readonly BedSun[]): string {
   );
 }
 
+/** One month of it, for a list: 'Full sun, about 9 hours on a clear day in June' */
+export const sunOfMonth = (hours: number, month: number): string =>
+  `${capital(levels[sunLevel(hours)])}, ${aboutHours(hours)} on a clear day in ${MONTH_NAMES[month - 1]}`;
+
 /** Whether a bed loses sun worth a mention in any month, to one thing or to several small ones. */
 export const isShaded = (year: readonly BedSun[]): boolean =>
   year.some(

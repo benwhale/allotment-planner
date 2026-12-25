@@ -1,13 +1,8 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
-import {
-  type BedChoice,
-  bedsFor,
-  type Wanted,
-  wantedFor,
-  wantedToMove,
-} from '@/domain/grow-list/beds';
+import { type BedChoice, bedsFor } from '@/domain/grow-list/beds';
+import { type Wanted, wantedFor, wantedToMove } from '@/domain/grow-list/wanted';
 import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
 import { cropFrom, stockIn } from '@/domain/seeds';

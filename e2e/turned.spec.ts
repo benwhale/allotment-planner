@@ -46,6 +46,42 @@ test('every button of Edit layout answers after the phone was turned, either way
   await expect(heading(page, 'My plot')).toBeVisible();
 });
 
+test('the plot follows the phone while it is edited, but not under a number that is being typed', async ({
+  page,
+}) => {
+  /** What the north point says about the way the plot lies. */
+  const lies = () => page.getByRole('button', { name: /^Turn the map/ }).getAttribute('aria-label');
+  const field = (name: string) =>
+    sheet(page).getByRole('textbox', { name: new RegExp(`^${name}`) });
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
+  const level = await lies();
+  await page.setViewportSize(upright);
+  await expect.poll(lies).not.toBe(level);
+
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await field('Across').fill('1.');
+  await page.setViewportSize(sideways);
+  await expect(field('Across')).toBeInViewport({ ratio: 1 });
+  expect(await lies()).not.toBe(level);
+  await page.keyboard.type('37');
+  // Once it is typed the plot turns too, and then the same side of the bed is the one that is down.
+  await page.keyboard.press('Enter');
+  await expect.poll(lies).toBe(level);
+  await expect(field('Down')).toHaveValue('1.37');
+
+  // Copies are laid out across and down as well. They stay on their ground until they are made.
+  await sheet(page).getByRole('button', { name: 'Repeat' }).click();
+  await expect(page.getByRole('button', { name: /^Add \d+ beds?$/ })).toBeVisible();
+  await page.setViewportSize(upright);
+  await mapAtRest(page);
+  expect(await lies()).toBe(level);
+  await sheet(page).getByRole('button', { name: 'Repeat' }).click();
+  await expect.poll(lies).not.toBe(level);
+});
+
 test('the tabs answer after the phone was turned, and a page at its top stays there', async ({
   page,
 }) => {

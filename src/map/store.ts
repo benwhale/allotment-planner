@@ -53,8 +53,8 @@ interface MapInternals {
    * chooses how to look at it. Otherwise it keeps its size: see `homeFrame`.
    */
   showsWhole: boolean;
-  /** For which screen and plot the way round was last worked out, and what came out. */
-  laid: { by: string; turn: MapTurn } | null;
+  /** For which screen and which size of plot the way round was last worked out, and what came out. */
+  laid: { screen: string; plot: string; turn: MapTurn } | null;
   /** Drafts that are saved, and wait for the stored layout to catch up. */
   settling: readonly string[];
   /** How often someone has moved the map, and not the map itself to show something. */

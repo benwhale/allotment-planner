@@ -1,8 +1,12 @@
 /** What goes into a bed: a crop, one from the grow list, or a plan that is changed or moved. */
+import { nextSeason } from '@/domain/grow-list';
+import { settle } from '@/domain/grow-list/company';
+import { NEW, type Wanted, wantedBy, wantedFor } from '@/domain/grow-list/wanted';
+import { isThereAmong } from '@/domain/sharing';
 import type { Bed, Crop, CropMethod, GrowItem } from '@/domain/types';
 import type { Grown } from './grown';
 import { type Filled, listedAs, plannedAs } from './known';
-import { type Among, isThereAmong } from './mix';
+import { asPlanting, type UsualSharers } from './mix';
 import { type Place, type Proposal, propose, usualWish } from './propose';
 import type { Own } from './when';
 
@@ -36,16 +40,29 @@ export interface Subject {
   plan?:
     | { plantings: readonly Grown[]; bed: Pick<Bed, 'id' | 'name' | 'shape'> | null }
     | undefined;
-  /** What it is to grow among, on the same ground. */
-  among?: Among | undefined;
+  /** With whom it is to share its ground. */
+  sharers?: UsualSharers | undefined;
 }
 
 export const varietyIn = ({ varieties }: Crop, id: string | undefined) =>
   varieties.find((variety) => variety.id === id);
 
+/** What it asks of a bed, in the words of the ranking of the beds. */
+export function wantedOf(
+  { crop, varietyId, method, item, plan }: Subject,
+  { frost, today }: Pick<Place, 'frost' | 'today'>,
+): Wanted {
+  const [first, ...later] = plan?.plantings ?? [];
+  if (first) return wantedBy([first.row, ...later.map(({ row }) => row)], first);
+  const variety = varietyIn(crop, item?.varietyId) ?? varietyIn(crop, varietyId);
+  const methodId = item?.methodId ?? method?.id;
+  if (item) return wantedFor({ ...item, methodId }, { crop, variety });
+  return { crop, variety, methodId, seasonYear: nextSeason({ crop, variety }, frost, today) };
+}
+
 /** What is known about it before anybody changes anything, as far as this bed goes. */
 export function knownFor(
-  { crop, varietyId, item, plan, among }: Subject,
+  { crop, varietyId, item, plan, sharers = {} }: Subject,
   bed: Pick<Bed, 'id'>,
   place: Place,
 ): Filled {
@@ -63,23 +80,26 @@ export function knownFor(
       // A plan without a packet has been seen without one. For what is new, one can still be found.
       packetId: said?.seedPacketId ?? (plan ? null : undefined),
     },
-    own: among ? amongThem(own, among, plan?.plantings[0]?.row.createdAt) : own,
+    own: sharedBy(own, sharers, plan?.plantings[0]?.row.createdAt),
   };
 }
 
-/** Among others it has as much room as they leave, and nothing is sown there again and again. */
-const amongThem = (own: Own, among: Among, createdAt: number | undefined): Own => ({
-  ...own,
-  repeat: undefined,
-  among,
-  createdAt,
-});
+/** Nothing is sown again and again on ground that is shared. */
+function sharedBy(
+  own: Own,
+  { among, around, anew }: UsualSharers,
+  createdAt: number | undefined,
+): Own {
+  const once = { ...own, repeat: undefined };
+  if (among) return { ...once, ...(anew && { method: anew, kept: undefined }), among, createdAt };
+  return around ? { ...once, around } : own;
+}
 
 /**
  * The whole planting, with what somebody set and the rest as it usually is. With a packet to start
- * from, `from` is the crop with only the ways that this allows. What it is to grow among can be gone
- * by its time, because it is too late for it this season or the user wants it then. It has ground of
- * its own then, and `wish.among` is empty.
+ * from, `from` is the crop with only the ways that this allows. Those that it is to share its ground
+ * with can be gone by its time, because it is too late for it this season or the user wants it then.
+ * It has ground of its own then, and `wish.among` or `wish.around` is empty.
  */
 export function proposalFor(
   { crop, variety }: Pick<Proposal, 'crop' | 'variety'>,
@@ -91,7 +111,22 @@ export function proposalFor(
   const method = own.method ?? usual.method;
   const wish = { ...usual, ...own, method, isMethodChosen: own.method !== undefined };
   const proposal = propose({ crop, variety }, wish, place);
+  const { among, around } = own;
   const [sowing] = proposal.sowings;
-  if (!own.among || !sowing || isThereAmong(sowing, own.among)) return proposal;
-  return proposalFor({ crop, variety }, { ...own, among: undefined }, place, from);
+  if (among && sowing && !isThereAmong(sowing, among)) {
+    return proposalFor({ crop, variety }, { ...own, among: undefined }, place, from);
+  }
+  const left = around && takenBy(proposal, around, place);
+  if (left?.length === around?.length) return proposal;
+  const those = left?.length ? left : undefined;
+  return proposalFor({ crop, variety }, { ...own, around: those }, place, from);
+}
+
+/** Which of some crops in the bed can grow among this one as the main crop, at the time that it has. */
+function takenBy(proposal: Proposal, around: readonly Grown[], place: Place): Grown[] {
+  const { bed } = place;
+  const bedId = around[0]?.row.bedId ?? null;
+  const main = asPlanting(proposal, place, { id: NEW, plotId: '', bedId });
+  const move = { to: bed, from: bed, all: around };
+  return main ? settle(main, around, move).map(({ guest }) => guest) : [];
 }

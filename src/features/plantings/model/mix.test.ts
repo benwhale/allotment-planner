@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { companyFor, fitOf, gainWords, matesOf } from '@/domain/sharing';
 import type { Grown } from './grown';
 import { looksOn } from './looks';
-import { companyFor, fitOf, leaderOf, matesOf, mixesIn } from './mix';
+import { leaderOf, mixesIn } from './mix';
 import { aBed, day, mixGround, onMixGround, threeSisters } from './test-grown';
-import { gainWords } from './words';
 
 const today = '2027-01-05';
 const [corn, beans, squash] = threeSisters(today);
@@ -97,7 +97,7 @@ describe('what there is to say about a crop among others', () => {
   it('calls each crop by its own name', () => {
     const company = companyFor(lettuces, [...sisters, lettuces]);
     expect(company?.nounOf('winter-squash')).toBe('winter squashes');
-    expect(company && gainWords(company)).toBe(
+    expect(gainWords(lettuces.crop, corn.crop, company)).toBe(
       'The sweetcorn will shade them in summer, which suits them.',
     );
   });

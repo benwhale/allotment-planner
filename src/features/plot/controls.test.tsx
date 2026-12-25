@@ -7,6 +7,12 @@ import { MapControls, scaleRoom } from './MapControls';
 import { ViewSheet } from './ViewSheet';
 
 const store = () => useMapStore.getState();
+/** A map between a title bar and the tabs, which take 120 px of the screen, and beside a panel. */
+const showMap = (width: number, height: number, panelPx = 0) => {
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width + panelPx);
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(height + 120);
+  act(() => store().setViewport(width, height, panelPx));
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -20,18 +26,26 @@ describe('MapControls', () => {
   );
 
   it('keeps the plot clear of the controls: above them on a phone, between them on a wide map', () => {
-    store().setViewport(390, 650);
+    showMap(390, 650);
     render(controls());
     expect(store().insets).toMatchObject({ left: 0, right: 0 });
     expect(store().insets.bottom).toBeGreaterThanOrEqual(48);
-    act(() => store().setViewport(1200, 650));
+    showMap(1200, 650);
     expect(store().insets.bottom).toBe(0);
     expect(store().insets.left).toBeGreaterThan(48);
     expect(store().insets.right).toBeGreaterThanOrEqual(48);
   });
 
+  it('stays in its row on an upright phone, however little the key of a layer leaves', () => {
+    showMap(390, 480);
+    render(controls());
+    const { insets } = store();
+    act(() => store().setViewport(390, 360));
+    expect(store().insets).toEqual(insets);
+  });
+
   it('rides on the sheet without making the plot smaller, and leaves no trace', () => {
-    store().setViewport(390, 650);
+    showMap(390, 650);
     store().setTurn(90);
     const { rerender, unmount } = render(controls());
     const { zoom } = store().camera;
@@ -46,26 +60,26 @@ describe('MapControls', () => {
   it('stands in a row beside a panel on a phone on its side, and in columns without it', () => {
     const isRow = () =>
       screen.getAllByRole('button').at(-1)?.getAttribute('aria-label') === 'Zoom in';
-    store().setViewport(678, 298);
+    showMap(678, 298);
     render(controls());
     const { camera } = store();
     expect(isRow()).toBe(false);
-    act(() => store().setViewport(358, 298, 320));
+    showMap(358, 298, 320);
     expect(isRow()).toBe(true);
     expect(store().insets).toMatchObject({ left: 0, right: 0 });
     expect(store().insets.bottom).toBeGreaterThanOrEqual(48);
     // The plot does not change its size for that.
     expect(store().camera).toEqual(camera);
-    act(() => store().setViewport(678, 298, 0));
+    showMap(678, 298, 0);
     expect(isRow()).toBe(false);
     expect(store().camera).toEqual(camera);
     // A larger screen has the width for columns with the panel as well.
-    act(() => store().setViewport(700, 756, 384));
+    showMap(700, 756, 384);
     expect(isRow()).toBe(false);
   });
 
   it('turns the map a quarter, and says where north has gone', () => {
-    store().setViewport(390, 650);
+    showMap(390, 650);
     render(controls());
     fireEvent.click(screen.getByRole('button', { name: 'Turn the map. North is up' }));
     expect(store().turn).toBe(90);
@@ -78,15 +92,15 @@ describe('MapControls', () => {
         .getAllByRole('button')
         .slice(1)
         .map((b) => b.getAttribute('aria-label'));
-    store().setViewport(390, 650);
+    showMap(390, 650);
     render(controls());
     expect(order()).toEqual(['Show the whole plot', 'Zoom out', 'Zoom in']);
-    act(() => store().setViewport(1200, 650));
+    showMap(1200, 650);
     expect(order()).toEqual(['Zoom in', 'Zoom out', 'Show the whole plot']);
   });
 
   it('opens the choices about the view, except in a mode', () => {
-    store().setViewport(390, 650);
+    showMap(390, 650);
     const onPressView = vi.fn();
     const { rerender } = render(
       <MapControls northBearingDeg={0} unit="m" coveredPx={0} onPressView={onPressView} />,
@@ -99,9 +113,37 @@ describe('MapControls', () => {
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull();
   });
 
+  it('keeps to one row with large letters, and takes two beside a panel', () => {
+    const letters = (px: number, mapPx = 360, heightPx = 500) => {
+      document.documentElement.style.fontSize = `${px}px`;
+      showMap(mapPx, heightPx);
+      const { unmount } = render(
+        <MapControls northBearingDeg={0} unit="m" coveredPx={0} onPressView={vi.fn()} />,
+      );
+      const { bottom } = store().insets;
+      const hasScale = screen.queryByRole('img', { name: /^Scale bar/ }) !== null;
+      unmount();
+      return { bottom, hasScale };
+    };
+    const usual = letters(16);
+    const large = letters(20);
+    const larger = letters(24);
+    const besidePanel = letters(20, 260);
+    const onItsSide = letters(24, 644, 264);
+    document.documentElement.style.fontSize = '';
+    expect(usual).toEqual({ bottom: 56, hasScale: true });
+    expect(large).toEqual({ bottom: 71, hasScale: false });
+    expect(larger).toEqual({ bottom: 86, hasScale: false });
+    // The second row, with the gap between them.
+    expect(besidePanel).toEqual({ bottom: 71 + 53, hasScale: false });
+    // In columns at the left and right of the plot.
+    expect(onItsSide).toEqual({ bottom: 0, hasScale: true });
+  });
+
   it('has a scale bar as long as the row leaves room for, or none', () => {
-    expect([320, 360, 390, 430].map((width) => scaleRoom(width, 5))).toEqual([0, 38, 68, 84]);
-    expect(scaleRoom(320, 4)).toBe(54);
+    expect([320, 360, 390, 430].map((width) => scaleRoom(width, true))).toEqual([0, 38, 68, 84]);
+    expect(scaleRoom(320, false)).toBe(54);
+    expect(scaleRoom(402, true, 1.25)).toBe(52);
   });
 });
 
@@ -149,7 +191,7 @@ describe('ViewSheet', () => {
   });
 
   it('shows the whole plot above it, and gives it its size back afterwards', () => {
-    store().setViewport(390, 650);
+    showMap(390, 650);
     store().setTurn(90);
     const { zoom } = store().camera;
     const { rerender } = render(sheet());

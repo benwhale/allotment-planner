@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { followersOf } from '@/domain/grow-list/company';
 import { describeReasons } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { frost } from '@/domain/schedule/test-crops';
+import { fitOf } from '@/domain/sharing';
 import type { Bed, Crop, GrowItem, Planting } from '@/domain/types';
 import { type Grown, placeIn } from './grown';
 import {
-  asPlanting,
   companionsOf,
-  followersOf,
   following,
   guestOptions,
-  hostIn,
+  mixFrom,
   pickedOf,
-  usualCompany,
+  sharersFor,
+  usualSharers,
 } from './guests';
-import { type Among, fitOf } from './mix';
-import { type Listed, proposalFor, type Subject } from './subject';
+import { type Among, asPlanting } from './mix';
+import { knownFor, type Listed, proposalFor, type Subject } from './subject';
 import { aBed, aGrown, day, growing } from './test-grown';
 import type { Own } from './when';
 import { fitWords, proposalWords } from './words';
@@ -106,6 +107,46 @@ describe('what could grow among a crop', () => {
         .sowings[0]?.fit;
     expect(pumpkins()).toMatchObject({ count: 3, tight: false });
     expect(pumpkins('winter-squash')).toMatchObject({ count: 1, tight: true });
+  });
+
+  it('goes by what a new main crop takes in as if that had been picked', () => {
+    const [, , squash] = sisters();
+    const bed = { ...aBed, plotId: 'plot' };
+    const mixWith = (...around: Grown[]) => {
+      const offer = propose('sweetcorn', { around });
+      return mixFrom(offer, following([], offer, bed, undefined, around, place), bed, place);
+    };
+    const pumpkins = (among = mixWith()) =>
+      among &&
+      optionsFor(among).find((option) => option.crop.id === 'pumpkin')?.proposal.sowings[0];
+    expect(pumpkins()?.fit).toMatchObject({ count: 3, tight: false });
+    // Those are its own already.
+    const stored = { ...squash, row: { ...squash.row, id: 'squash', hostId: undefined } };
+    const mix = mixWith(on(today, stored));
+    expect(mix?.map(({ row }) => [row.id, row.hostId])).toEqual([
+      ['new', undefined],
+      ['squash', 'new'],
+    ]);
+    expect(pumpkins(mix)?.fit).toMatchObject({ count: 1, tight: true });
+  });
+
+  it('says what it does to those that are there, and those that are picked say it themselves', () => {
+    const [corn, , squash] = sisters();
+    const [lettuces] = optionsFor([corn], 'lettuce-loose-leaf')
+      .filter(({ isPicked }) => isPicked)
+      .map(({ proposal }) => saved(proposal)) as [Grown];
+    const upsetIn = (among: Among, ...picked: string[]) =>
+      optionsFor(among, ...picked)
+        .filter((option) => option.crop.id === 'winter-squash')
+        .flatMap(({ proposal: { upset = [] } }) => upset.map(({ one }) => one.crop.id));
+    expect(upsetIn([corn, lettuces])).toEqual(['lettuce-loose-leaf']);
+    expect(upsetIn([corn, lettuces], 'winter-squash')).toEqual(['lettuce-loose-leaf']);
+    expect(upsetIn([corn], 'winter-squash', 'lettuce-loose-leaf')).toEqual([]);
+    const [option] = optionsFor([corn], 'winter-squash', 'lettuce-loose-leaf').filter(
+      ({ crop }) => crop.id === 'lettuce-loose-leaf',
+    );
+    const facts = option?.proposal.company?.reasons.map(({ fact, cropId }) => [fact, cropId]);
+    expect(facts).toContainEqual(['crowded', squash.crop.id]);
   });
 
   it('comes to the same once it is saved, in whichever order it was ticked', () => {
@@ -226,34 +267,43 @@ describe('what goes in among a crop of another year', () => {
   });
 });
 
-describe('what a crop could go in among', () => {
+describe('what a crop could share its ground with', () => {
   const others = sisters();
   const [corn] = others;
-  const hostOf = (cropId: string, all: readonly Grown[] = others) => {
+  const sharersOf = (cropId: string, all: readonly Grown[], own: Own = {}, isHost = false) => {
     const place = placeIn(aBed, all, growing(today, { catalogue: builtInCatalogue }));
-    const proposal = proposalFor({ crop: crop(cropId), variety: undefined }, {}, place);
-    return hostIn(proposal, all, aBed, place)?.row.id;
+    const proposal = proposalFor({ crop: crop(cropId), variety: undefined }, own, place);
+    const { among, around } = sharersFor(proposal, { bed: aBed, place, all }, isHost);
+    return { among: among?.[0].row.id, around: around?.map(({ row }) => row.id) };
   };
+  const hostOf = (cropId: string, all: readonly Grown[] = others) => sharersOf(cropId, all).among;
 
-  it('is one that it does well with, at the same time in the same bed', () => {
+  it('is a main crop that it does well with, at the same time in the same bed', () => {
     expect(hostOf('pumpkin')).toBe('sweetcorn');
-    const elsewhere = { ...corn, row: { ...corn.row, bedId: 'other' } };
+    const elsewhere = on(today, { ...corn, row: { ...corn.row, bedId: 'other' } });
     expect(hostOf('pumpkin', [elsewhere])).toBeUndefined();
     const nextYear = saved(propose('sweetcorn', { start: day('2028-05-20') }));
     expect(hostOf('pumpkin', [nextYear])).toBeUndefined();
   });
 
-  it('is else one that has the ground that it wants, but never a guest', () => {
+  it('is else all that can grow among it, which it takes in', () => {
+    const guests = others.slice(1).map((g) => on(today, { ...g, row: { ...g.row, hostId: 'x' } }));
+    expect(sharersOf('sweetcorn', guests)).toEqual({
+      among: undefined,
+      around: ['climbing-french-bean', 'winter-squash'],
+    });
+    expect(sharersOf('sweetcorn', guests, { start: day('2028-05-20') })).toEqual({});
+  });
+
+  it('is else a main crop that has the ground that it wants, but never a guest', () => {
     // Runner beans pull sweetcorn over, but there is nowhere else for them on that day.
-    const place = placeIn(aBed, others, growing(today, { catalogue: builtInCatalogue }));
-    const beans = proposalFor(
-      { crop: crop('runner-bean'), variety: undefined },
-      { start: day('2027-06-01') },
-      place,
-    );
-    expect(beans.shares).not.toEqual([]);
-    expect(hostIn(beans, others, aBed, place)?.row.id).toBe('sweetcorn');
-    expect(hostIn(beans, others.slice(1), aBed, place)).toBeUndefined();
+    const own = { start: day('2027-06-01') };
+    expect(sharersOf('runner-bean', others, own)).toEqual({ among: 'sweetcorn' });
+    expect(sharersOf('runner-bean', others.slice(1), own)).toEqual({});
+  });
+
+  it('is never a main crop for one that others are to grow among', () => {
+    expect(sharersOf('climbing-french-bean', [corn], {}, true)).toEqual({});
   });
 });
 
@@ -262,7 +312,7 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
   const among = (cropId: string, all: readonly Grown[], more: Partial<Subject> = {}) => {
     const place = placeIn(aBed, all, growing(today, { catalogue: builtInCatalogue }));
     const subject = { crop: crop(cropId), ...more };
-    return usualCompany(subject, all, aBed, place)?.map(({ row }) => row.id);
+    return usualSharers(subject, { bed: aBed, place, all }).among?.map(({ row }) => row.id);
   };
 
   it('is one that it does well with, where the bed has no other ground for it that year', () => {
@@ -288,17 +338,17 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
 
   it('is for a plan as well that comes from another bed, but not for one that is here', () => {
     const [, beans] = sisters();
-    const elsewhere = { ...beans, row: { ...beans.row, bedId: 'other', hostId: undefined } };
+    const inOther = (over: Partial<Planting>) =>
+      on(today, { ...beans, row: { ...beans.row, bedId: 'other', ...over } });
+    const elsewhere = inOther({ hostId: undefined });
     const other = { id: 'other', name: 'Bed 2', shape: aBed.shape };
     const from = (bed: typeof other, ...plantings: Grown[]) =>
       among('climbing-french-bean', [sweetcorn, ...plantings], { plan: { plantings, bed } });
     expect(from(other, elsewhere)).toEqual(['sweetcorn']);
-    expect(from({ ...other, id: aBed.id }, elsewhere)).toBeUndefined();
+    const here = inOther({ hostId: undefined, bedId: aBed.id });
+    expect(from({ ...other, id: aBed.id }, here)).toBeUndefined();
     // What others are to grow among cannot be a guest itself.
-    const lettuces = {
-      ...beans,
-      row: { ...beans.row, id: 'x', hostId: beans.row.id, bedId: 'other' },
-    };
+    const lettuces = inOther({ id: 'x', hostId: beans.row.id });
     const plan = { plantings: [elsewhere], bed: other };
     expect(
       among('climbing-french-bean', [sweetcorn, elsewhere, lettuces], { plan }),
@@ -324,6 +374,40 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
     expect(among('climbing-french-bean', [sweetcorn], { item })).toBeUndefined();
     // And there is no room for pumpkins where squash sprawls.
     expect(among('pumpkin', sisters())).toBeUndefined();
+  });
+});
+
+describe('a plan that others have taken in', () => {
+  // Squash has all of the bed, and the sweetcorn came to part of it.
+  const squash = saved(propose('winter-squash'), { id: 'squash' });
+  const corn = saved(propose('sweetcorn', { amount: { share: 0.5 } }), { id: 'corn' });
+  const taken = aGrown(
+    today,
+    squash.crop,
+    { ...squash.row, hostId: 'corn' },
+    { catalogue: builtInCatalogue },
+  );
+  const form = (bed: Pick<Bed, 'id' | 'shape'>, own: Own = {}) => {
+    const plan = { plantings: [taken], bed: { ...aBed, name: 'Bed 1' } };
+    const subject: Subject = { crop: squash.crop, plan, sharers: { among: [corn] } };
+    const known = knownFor(subject, bed, { ...place, bed }).own;
+    return proposalFor(squash, { ...known, ...own }, { ...place, bed });
+  };
+
+  it('keeps its own ground when its form is opened, whatever number it is to have', () => {
+    expect(corn.row.region).toBeDefined();
+    expect(squash.row.region).toBeUndefined();
+    const [as, fewer] = [form(aBed), form(aBed, { amount: { plants: 1 } })];
+    expect(as.sowings).toMatchObject([{ fit: { count: squash.row.plantCount } }]);
+    expect(as.sowings[0]?.region).toBeUndefined();
+    expect(as.sowings[0]?.fit.capacity).toBeGreaterThanOrEqual(squash.row.plantCount as number);
+    expect(fewer.sowings).toMatchObject([{ fit: { count: 1 } }]);
+    expect(fewer.sowings[0]?.region).toBeUndefined();
+  });
+
+  it('has the ground of the main crop in another bed', () => {
+    const [sowing] = form({ ...aBed, id: 'bed-5' }).sowings;
+    expect(sowing?.region).toEqual(corn.row.region);
   });
 });
 
@@ -423,7 +507,7 @@ describe('what grows among a plan that is moved', () => {
 
   it('keeps a number that is less than there was room for', () => {
     const [corn, beans, squash] = sisters();
-    const few = { ...beans, row: { ...beans.row, plantCount: 6 } };
+    const few = on(today, { ...beans, row: { ...beans.row, plantCount: 6 } });
     expect(moved([corn, few, squash], {}, bed5).map(({ plantCount }) => plantCount)).toEqual([
       6, 6,
     ]);
@@ -468,7 +552,7 @@ describe('what grows among a plan that is moved', () => {
       Grown,
     ];
     const pots = on('2027-05-25', squash, { sowIndoors: '2027-05-12' });
-    const few = { ...pots, row: { ...pots.row, plantCount: 3 } };
+    const few = on('2027-05-25', { ...pots, row: { ...pots.row, plantCount: 3 } });
     const along = moved([corn, beans, few], {}, bed5).find(({ id }) => id === squash.row.id);
     // There is room for more there, but no more were sown.
     expect(along).toMatchObject({ bedId: 'bed-5', plantCount: 3 });

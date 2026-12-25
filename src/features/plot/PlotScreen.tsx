@@ -43,6 +43,7 @@ export function PlotScreen() {
   const [isSwitched, setSwitched] = useState(false);
   const isEditing = useMapStore((s) => s.mode === 'edit');
   const toolId = useToolInAddress();
+  const layers = useExtensions('mapLayers');
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -61,6 +62,7 @@ export function PlotScreen() {
   return view === 'list' && !isEditing && !toolId ? (
     <PlotList
       layout={layout}
+      layers={layers}
       aside={
         <IconButton
           ref={isSwitched ? takeLostFocus : undefined}
@@ -115,6 +117,7 @@ function PlotMapView({
   }, [toolId]);
   const today = useToday();
   const unit = useSetting('lengthUnit') ?? 'm';
+  const hasTextures = useSetting('textures') ?? true;
   const sources = useExtensions('mapSources');
   const layers = useExtensions('mapLayers');
   const tools = useExtensions('mapTools');
@@ -161,6 +164,7 @@ function PlotMapView({
             tools={tools}
             onLongPress={openQuickActions}
             isAtEdge
+            hasTextures={hasTextures}
           >
             <MapControls
               northBearingDeg={plot.northBearingDeg}

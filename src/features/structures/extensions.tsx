@@ -13,6 +13,7 @@ import { RoofPeek, RoofSection } from './RoofSection';
 import { SizeSection } from './SizeSection';
 import { FenceSettings, StructureSettings } from './StructureSettings';
 import { useSunNodes } from './sun/layer';
+import { useSunLines } from './sun/lines';
 import { SunLegend } from './sun/SunLegend';
 import { SunSection } from './sun/SunSection';
 
@@ -73,7 +74,14 @@ export const sheetSections: SheetSection[] = [
 export const mapSources: MapSource[] = [{ id: 'butts', order: 30, useLooks: useButtLooks }];
 
 export const mapLayers: MapLayer[] = [
-  { id: 'sun', order: 50, label: 'Sun', useNodes: useSunNodes, Legend: SunLegend },
+  {
+    id: 'sun',
+    order: 50,
+    label: 'Sun',
+    useNodes: useSunNodes,
+    Legend: SunLegend,
+    useLines: useSunLines,
+  },
   {
     id: BUTT_LAYER,
     // Its marks go over those of what is still to be checked.

@@ -1,24 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { garlic, leek, lettuce } from '@/domain/schedule/test-crops';
-import { isWarning } from '@/domain/sharing';
+import { companyFor, isWarning } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
-import { adviceFor, type Records, recordsWithout } from './advice';
+import { adviceFor, type Records, upsetAdvice } from './advice';
 import { type Grown, placeIn } from './grown';
 import { following } from './guests';
-import { companyFor } from './mix';
+import { besides, type Sharers } from './mix';
 import {
   adviceAlong,
   adviceOn,
   amongFor,
-  besides,
+  doubtsOn,
   leavingWith,
   nextTime,
   plannedWith,
+  recordsBeside,
   wayOutOf,
 } from './plan';
+import { without } from './propose';
 import { proposalFor } from './subject';
-import { aBed, aGrown, day, growing, onMixGround, recordsOn, threeSisters } from './test-grown';
+import {
+  aBed,
+  aGrown,
+  day,
+  growing,
+  libraryCrop,
+  onMixGround,
+  recordsOn,
+  threeSisters,
+} from './test-grown';
 import type { Own } from './when';
 
 const today = '2027-01-05';
@@ -223,6 +234,78 @@ describe('the advice on a plan', () => {
     ]);
   });
 
+  it('tells what speaks against sharing its ground, for itself and for each of the others', () => {
+    const [corn, beans, squash] = threeSisters(today);
+    const lettuces = onMixGround(today, 'lettuce-loose-leaf', {
+      hostId: 'sweetcorn',
+      methodId: 'direct-sow',
+      plan: {
+        sowDirect: day('2027-05-25'),
+        firstHarvest: day('2027-07-10'),
+        clear: day('2027-09-01'),
+      },
+    });
+    const offered = (cropId: string, sharers: Sharers, on = today) => {
+      const all = [...(sharers.around ?? []), ...(sharers.among ?? [])];
+      const there = growing(on, { catalogue: builtInCatalogue });
+      const place = placeIn(bed, all, there);
+      const offer = proposalFor({ crop: libraryCrop(cropId), variety: undefined }, sharers, place);
+      const site = {
+        bed,
+        place: without(place, offer.wish.around),
+        records: { ...records(all), crops: builtInCatalogue.crop },
+      };
+      const followers = following([], offer, { ...bed, plotId: 'plot' }, undefined, all, place);
+      return { offer, followers, site, doubts: doubtsOn(offer, followers, site) };
+    };
+    expect(offered('climbing-french-bean', { among: [corn] }).doubts).toEqual([]);
+    expect(offered('pumpkin', { among: [corn, squash] }).doubts).toEqual([
+      'No room left for them. There is less than they need among the sweetcorn.',
+    ]);
+    // Squash would creep over the lettuces that are there.
+    const creeping = offered('winter-squash', { among: [corn, lettuces] });
+    expect(creeping.doubts).toEqual(['Loose-leaf lettuce: they would crowd each other.']);
+    expect(upsetAdvice(creeping.offer)).toMatchObject([
+      {
+        level: 'caution',
+        title: 'Loose-leaf lettuce',
+        detail: expect.stringMatching(/^They would crowd each other\. /),
+      },
+    ]);
+    // As many beans as fit into the bed are more than there is sweetcorn for them to climb.
+    const alone = (one: Grown) =>
+      onMixGround(today, one.crop.id, { ...one.row, hostId: undefined, region: undefined });
+    const full = offered('sweetcorn', { around: [alone(beans)] });
+    const [{ fit, cutFrom } = {}] = full.followers;
+    expect(cutFrom).toBeGreaterThan(fit?.count as number);
+    expect(full.doubts).toEqual([
+      `Climbing French beans: room for ${fit?.count} of the ${cutFrom}.`,
+    ]);
+    // They are as many when they are in the ground.
+    const inMay = '2027-05-25';
+    const full30 = { ...alone(beans).row, plantCount: 30, actual: { sowDirect: '2027-05-20' } };
+    const sown = onMixGround(inMay, 'climbing-french-bean', full30);
+    expect(offered('sweetcorn', { around: [sown] }, inMay).doubts).toEqual([
+      'Climbing French beans: room for 21 of the 30.',
+    ]);
+    // Sowings of their own time that would both have to wait for the sweetcorn.
+    const sowings = [day('2027-04-14'), day('2027-05-05')].map((sowIndoors, nth) => {
+      const { row } = alone(squash);
+      const plan = { ...row.plan, sowIndoors, plantOut: day(`2027-06-0${nth + 1}`) };
+      return alone({
+        ...squash,
+        row: { ...row, id: `squash ${nth}`, plan, plantCount: 1, successionGroupId: 'squash' },
+      });
+    });
+    expect(offered('sweetcorn', { around: sowings }).doubts).toEqual([
+      'Winter squashes: the sowings would come closer together.',
+    ]);
+    // What it takes in is not in the way of itself.
+    const taken = offered('sweetcorn', { around: [alone(squash)] });
+    expect(taken.doubts).toEqual([]);
+    expect(taken.followers.flatMap((one) => adviceAlong(one, taken.site))).toEqual([]);
+  });
+
   it('does not hold the plan against itself when it goes to another year', () => {
     const inMay = '2027-05-25';
     const all = threeSisters(today).map(({ crop, row }) => onMixGround(inMay, crop.id, row));
@@ -230,17 +313,27 @@ describe('the advice on a plan', () => {
     const place = placeIn(bed, [], growing(inMay));
     const april = { start: { from: '2028-04-01', to: '2028-04-30' } };
     const proposal = proposalFor(corn, april, place);
-    const to = { ...bed, plotId: 'plot' };
+    const along = following([corn], proposal, { ...bed, plotId: 'plot' }, bed, all, place);
     const saidWith = (records: Records) =>
       [
         ...adviceFor(proposal, bed, place, records),
-        ...following([corn], proposal, to, bed, all, place).flatMap((follower) =>
-          adviceAlong(follower, { bed, place, records }),
-        ),
+        ...along.flatMap((follower) => adviceAlong(follower, { bed, place, records })),
       ].map(({ id }) => id);
     const known = { ...records(all), crops: builtInCatalogue.crop };
     expect(saidWith(known)).toContain('rotation');
-    expect(saidWith(recordsWithout(known, all))).not.toContain('rotation');
+    expect(saidWith(recordsBeside([corn], along, known))).not.toContain('rotation');
+    // What the main crop takes in while that is growing counts as before.
+    const [guest] = along;
+    if (!guest) throw new Error('nothing goes along');
+    const kept = (isGrowing: boolean) => {
+      const { row, crop } = guest.before;
+      const before = onMixGround(inMay, crop.id, {
+        ...row,
+        ...(isGrowing && { actual: { sowIndoors: '2027-05-12' } }),
+      });
+      return recordsBeside([corn], [{ isTakenIn: true, before }], known).plantings.length;
+    };
+    expect([kept(false), kept(true)]).toEqual([1, 2]);
   });
 
   it('tells of another crop that has the same ground', () => {

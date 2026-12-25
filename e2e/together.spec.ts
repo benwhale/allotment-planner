@@ -19,13 +19,27 @@ async function plant(page: Page, crop: string) {
     .click();
 }
 
-/** Opens the form for sweetcorn in a bed that has nothing in it. */
-async function plantSweetcorn(page: Page) {
+/** Opens a bed that has nothing in it. */
+async function openEmptyBed(page: Page) {
   await goToDate(page, '2027-03-20');
   await page.goto('./#/plot');
   await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
   await button(page, 'Show more').press('Enter');
+}
+
+/** Opens the form for sweetcorn in such a bed. */
+async function plantSweetcorn(page: Page) {
+  await openEmptyBed(page);
   await plant(page, 'Sweetcorn');
+}
+
+/** Plans a crop for the bed that is open, as the form has it. */
+async function planAlone(page: Page, crop: string) {
+  await plant(page, crop);
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ / })
+    .click();
+  await putAway(page, / planned in Bed 5$/);
 }
 
 /** Plans sweetcorn with climbing beans and squash among it, in one step. */
@@ -100,6 +114,82 @@ test('beans for a bed that is full of sweetcorn go up it, unless they are to wai
     /^SweetcornSow indoors /,
     /^Climbing French beanAmong the sweetcorn\. Sow outdoors /,
   ]);
+});
+
+test('a bed of sweetcorn is a good place for beans', async ({ page }) => {
+  await openEmptyBed(page);
+  await planAlone(page, 'Sweetcorn');
+  await page.goto('./#/crops/climbing-french-bean?do=plant');
+  const where = page.getByRole('dialog', { name: 'Where will the climbing French beans go?' });
+  const among = where
+    .getByRole('list', { name: 'Good places' })
+    .getByRole('button', { name: /^Bed 5/ });
+  await expect(among).toContainText(
+    'Among the sweetcorn. They climb the sweetcorn, so they need no canes.',
+  );
+  await among.click();
+  await expect(sheet(page).getByRole('switch', { name: 'Among the sweetcorn' })).toBeChecked();
+});
+
+test('sweetcorn takes in the squash that is planned in its bed', async ({ page }) => {
+  await openEmptyBed(page);
+  await planAlone(page, 'Winter squash');
+  await plant(page, 'Sweetcorn');
+  const together = sheet(page).getByRole('switch', { name: 'With the winter squashes' });
+  await expect(together).toBeChecked();
+  await expect(together).toHaveAccessibleDescription('They grow among the sweetcorn from then on.');
+  const there = sheet(page).getByRole('list', { name: 'What is there already' });
+  await expect(there).toContainText(/^Winter squash\d plants?\. Sow indoors /);
+  // Neither is in the way of the other.
+  const inTheWay = sheet(page).getByText(/They would share the ground/);
+  await expect(inTheWay).toHaveCount(0);
+  // Without it, the sweetcorn has to wait until the bed is free.
+  await together.uncheck();
+  await expect(there).toHaveCount(0);
+  await expect(together).toHaveAccessibleDescription(
+    /^\d+ plants\. Sow .+\. The winter squashes grow among them\.$/,
+  );
+  await together.check();
+
+  // More can go in with them, but not what is there already.
+  await tick(page, 'Grow more among the sweetcorn');
+  await expect(sheet(page).getByRole('switch', { name: 'Winter squash', exact: true })).toHaveCount(
+    0,
+  );
+  await tick(page, 'Climbing French bean');
+  await expect(inTheWay).toHaveCount(0);
+  expect(await misfits(page)).toEqual({ width: page.viewportSize()?.width, small: [] });
+  await button(page, 'Plan 2 crops').click();
+  await expect(growing(page)).toHaveText([
+    /^SweetcornSow indoors /,
+    /^Winter squashAmong the sweetcorn\. Sow indoors /,
+    /^Climbing French beanAmong the sweetcorn\. Sow outdoors /,
+  ]);
+  await button(page, 'Undo').click();
+  await expect(growing(page)).toHaveText([/^Winter squashSow indoors /]);
+});
+
+test('a plan loses no plants to a new neighbour unless that is wanted', async ({ page }) => {
+  await openEmptyBed(page);
+  await planAlone(page, 'Climbing French bean');
+  await plant(page, 'Sweetcorn');
+  // A bed full of beans has more of them than there would be sweetcorn for them to climb.
+  const together = sheet(page).getByRole('switch', { name: 'With the climbing French beans' });
+  await expect(together).not.toBeChecked();
+  await expect(together).toHaveAccessibleDescription(
+    /Climbing French beans: room for \d+ of the 30\.$/,
+  );
+  await together.check();
+  await expect(sheet(page).getByRole('list', { name: 'What is there already' })).toContainText(
+    /^Climbing French bean\d+ of the 30 plants\. Sow .+\. It was planned for /,
+  );
+  expect(await misfits(page)).toEqual({ width: page.viewportSize()?.width, small: [] });
+  await sheet(page)
+    .getByRole('button', { name: /^Plan \d+ sweetcorn/ })
+    .click();
+  await expect(growing(page)).toHaveText([/^Sweetcorn/, /^Climbing French beanAmong the/]);
+  await button(page, 'Undo').click();
+  await expect(growing(page)).toHaveText([/^Climbing French beanSow indoors /]);
 });
 
 test('what grows among a crop goes along to another bed, and out of it', async ({ page }) => {
@@ -243,4 +333,54 @@ test('the sketch has one tile for crops that share their ground, and moves them 
   await expect(bed('Bed 7')).toHaveAccessibleName(/Sweetcorn/);
   await expect(bed('Bed 7')).toHaveAccessibleName(/Winter squash/);
   await expect(bed('Bed 5')).not.toHaveAccessibleName(/Sweetcorn|squash|bean/);
+});
+
+test('the sketch says what a crop shares its bed with', async ({ page }) => {
+  await openEmptyBed(page);
+  await planAlone(page, 'Winter squash');
+  await page.goto('./#/plot?tool=sketch&season=2027&crop=sweetcorn');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await mapAtRest(page);
+  const map = page.getByRole('group', { name: /^Map of/ });
+  const bed = map.getByRole('button', { name: /^Bed 5\b/ });
+  await expect(bed).toHaveAccessibleName(/, good$/);
+  await bed.press('Enter');
+  await expect(
+    page.getByText(/^With the winter squashes, now from \d+ [A-Z][a-z]+\.$/),
+  ).toBeVisible();
+});
+
+test('a plan joins what it does well with in the sketch, and waits for it', async ({ page }) => {
+  await openEmptyBed(page);
+  await planAlone(page, 'Sweetcorn');
+  // In a bed to themselves beans start in April, which is too soon for sweetcorn to carry them.
+  await page.goto('./#/plot?tool=sketch&season=2027&crop=climbing-french-bean');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await mapAtRest(page);
+  const map = page.getByRole('group', { name: /^Map of/ });
+  const bed = (name: string) => map.getByRole('button', { name: new RegExp(`^${name}\\b`) });
+  const said = (text: RegExp) => page.getByRole('paragraph').filter({ hasText: text });
+  // A press does nothing until what was put down last is stored, so it is repeated until it counts.
+  const open = (name: string) =>
+    expect(async () => {
+      await bed(name).press('Enter');
+      await expect(sheet(page)).toBeVisible({ timeout: 500 });
+    }).toPass();
+  await bed('Bed 7').press('Enter');
+  await expect(said(/planned in Bed 7\.$/)).toBeVisible();
+  await open('Bed 7');
+  await expect(sheet(page).getByText(/^Bed 7\. Sow indoors \d+ Apr to \d+ May\.$/)).toBeVisible();
+  await button(page, 'Move').click();
+  await expect(bed('Bed 5')).toHaveAccessibleName(/, good$/);
+  await bed('Bed 5').press('Enter');
+  await expect(said(/oved to Bed 5\. Among the sweetcorn\.$/)).toBeVisible();
+  await open('Bed 5');
+  await expect(sheet(page).getByText(/With climbing French beans among it\.$/)).toBeVisible();
+
+  await button(page, 'Done').click();
+  await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
+  await expect(growing(page)).toHaveText([
+    /^SweetcornSow indoors /,
+    /^Climbing French beanAmong the sweetcorn\. Sow indoors \d+ to \d+ May\.$/,
+  ]);
 });

@@ -16,8 +16,10 @@ import {
   conditionRules,
   conditionTasks,
   fullLedger,
+  greenManureOn,
   isFresh,
   phFor,
+  turnedInOn,
 } from '.';
 
 const bed = testBed('bed', { name: 'Bed 4' });
@@ -385,13 +387,40 @@ describe('fullLedger', () => {
     expect(ends([testPlanting('bed', 'potato', 2027)])).toEqual([]);
     expect(ends([{ ...potatoes('2027-04-05'), bedId: 'other' }])).toEqual([]);
     expect(ends([{ ...potatoes('2027-04-05'), deletedAt: 1 }])).toEqual([]);
-    // Digging that was logged wins.
-    const dug = line('dug', '2027-02-20');
-    expect(ends([potatoes('2027-04-05')], [rye, dug])).toEqual([]);
+    // Digging that was logged wins, also on the day of planting.
+    const dug = (date: string) => line('dug', date);
+    expect(ends([potatoes('2027-04-05')], [rye, dug('2027-02-20')])).toEqual([]);
+    expect(ends([potatoes('2027-04-05')], [rye, dug('2027-04-05')])).toEqual([]);
     // The next green manure takes its place too, however it was recorded.
     const phacelia = testPlanting('bed', 'phacelia', 2027, { actual: { sowDirect: '2027-04-10' } });
     expect(ends([phacelia])).toEqual(['2027-02-27']);
     expect(ends([], [rye, line('green-manure-sown', '2027-04-10')])).toEqual(['2027-02-27']);
+  });
+
+  it('does not take work after the next crop for the cutting down', () => {
+    const early = potatoes('2027-04-05', {
+      actual: { plantOut: '2027-04-05', clear: '2027-08-20' },
+    });
+    for (const kind of ['dug', 'forked'] as const) {
+      const lines = [rye, line(kind, '2027-08-25')];
+      expect(ends([early], lines)).toEqual(['2027-02-22']);
+      const ledger = fullLedger({
+        beds: [bed],
+        plantings: [early],
+        amendments: lines,
+        crops: testCrops,
+      });
+      expect(turnedInOn(rye, ledger)?.date).toBe('2027-02-22');
+      // So the ground does not rest again after the potatoes.
+      expect(greenManureOn(ledger, '2027-09-01')).toBeNull();
+    }
+    // Its own cutting down, logged with the day that somebody thought of it, still counts then.
+    const late = line('green-manure-dug-in', '2027-05-01');
+    const plot = { beds: [bed], plantings: [early], amendments: [rye, late], crops: testCrops };
+    expect(greenManureOn(fullLedger(plot), '2027-05-10')).toMatchObject({ until: '2027-06-12' });
+    // In a part of the bed that no crop needed, it stood until somebody did dig.
+    const half = potatoes('2027-04-05', { region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } });
+    expect(ends([half], [rye, line('dug', '2027-08-25')])).toEqual([]);
   });
 
   it('lets it stand beside a crop in part of the bed', () => {

@@ -618,6 +618,16 @@ describe('every year', () => {
       expect(season('2027-07-16', picked)).toBe('2028-04-01 to 2028-07-15');
     });
 
+    it('is next year’s once the last of it is in', () => {
+      const picked = { plantOut: '2023-11-15', firstHarvest: '2025-05-02' };
+      const ended = { ...picked, lastHarvest: '2027-06-10' };
+      expect(season('2027-06-10', ended)).toBe('2028-04-01 to 2028-07-15');
+      expect(season('2028-04-01', ended)).toBe('2028-04-01 to 2028-07-15');
+      // Looking back, it was still being picked.
+      expect(season('2027-06-09', ended)).toBe(next);
+      expect(season('2027-06-10', { ...picked, lastHarvest: '2026-06-20' })).toBe(next);
+    });
+
     it('is only for as long as the plants are to stay', () => {
       const until = (from: string, today: string) => {
         const ctx = { crop: rhubarb, frost, today };
