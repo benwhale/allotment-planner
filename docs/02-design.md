@@ -184,6 +184,8 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 - Problem: camera or pick from likely problems for that crop and season → bed is pre-filled → optional note. Logged problems with soil persistence (clubroot, white rot) create a long rotation exclusion for that bed.
 - Note: free text or dictation via the keyboard, optional photo.
 
+The **Journal** tab starts with the same three (harvest, problem, note), then the harvest of a year by crop, and then everything that happened, the latest first: harvests, problems, notes, what was sown and planted, and what was done to the soil. It can be narrowed to a kind, and to one bed or tree, which is that bed's history. "Problems and notes" in the sheet of a bed or tree shows its latest four and leads there. A tap on an entry changes or deletes it.
+
 ### 4.5 First run
 
 The bare address opens the welcome until it has been through once on the device, or until anything was entered or restored there without it. From then on the plot is somebody's: no other layout ever takes its place, also not from a tab that still shows the welcome. A plot from before is never asked. The tabs are away meanwhile, and Back goes a page back.
@@ -207,7 +209,7 @@ After that, **"Set up"** on Today says what is left: the home screen, things wit
 ### 4.7 Problems and alerts
 
 - **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, why, and when it stops applying, with Done ("I've looked", "It's covered"), "Later" and "Not this year". Two show at most, and the rest are behind "3 more warnings". Frost tonight is the only alert promoted to a banner.
-- **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
+- **Problem picker** (from "Log" on a bed or tree, or from the Journal tab): first the camera button, then search of the full catalogue by name or by what you see, then "Likely now" (up to six problems of that bed's crops that are active this month, the worst first), and "I don't know what it is". Whatever was typed can be logged as it stands. Then how to tell it, what to do, and until when a bed is out of use if it lives on in the soil. Severity is three choices: a few, some, bad.
 - Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
 

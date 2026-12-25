@@ -31,7 +31,7 @@ export async function plotFrom(
   change(backup.tables);
   const buffer = Buffer.from(JSON.stringify(backup));
   const file = { name: 'backup.json', mimeType: 'application/json', buffer };
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.getByLabel('Backup file').setInputFiles(file);
   await page.getByRole('button', { name: 'Replace with backup' }).click();
   await page.getByText('Backup restored').waitFor();
   await page.goto('./#/plot');

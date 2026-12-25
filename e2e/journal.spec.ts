@@ -1,0 +1,166 @@
+import { readFile } from 'node:fs/promises';
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import { heading, putAway, sheet, sheetAtRest } from './helpers';
+
+const TODAY = '2026-07-14';
+const PHOTO = 'public/icons/apple-touch-icon.png';
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(Date.parse(`${TODAY}T09:30Z`));
+});
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const said = (page: Page, words: string) => page.getByText(words, { exact: true });
+
+/** Opens "Log" in the sheet of a bed, and one of its three forms. */
+async function log(page: Page, bed: RegExp, what: 'Harvest' | 'Problem' | 'Note') {
+  await page.goto('./#/plot');
+  await button(page, bed).press('Enter');
+  await button(page, 'Show more').press('Enter');
+  await sheetAtRest(page);
+  await sheet(page).getByRole('button', { name: 'Log', exact: true }).click();
+  await sheet(page).getByRole('button', { name: what, exact: true }).click();
+}
+
+async function addPhoto(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer } = PHOTO,
+) {
+  const choosing = page.waitForEvent('filechooser');
+  await button(page, 'Add a photo').click();
+  await (await choosing).setFiles(file);
+  await expect(page.getByRole('img', { name: 'Photo 1' })).toBeVisible();
+}
+
+test('a problem is logged with a photo, and shows on the bed and in the journal', async ({
+  page,
+}) => {
+  await log(page, /^Bed 6\b/, 'Problem');
+  await addPhoto(page);
+  await expect(page.getByRole('list', { name: 'Likely now' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search all problems' }).fill('clubroot');
+  await button(page, /^Clubroot/).click();
+  await expect(page.getByText(/Keep what it affects out of this bed until 2033\.$/)).toBeVisible();
+  await sheet(page).getByText('Bad', { exact: true }).click();
+  await button(page, 'Log problem').click();
+  await expect(said(page, 'Clubroot: logged')).toBeVisible();
+  await button(page, 'Show more').press('Enter');
+  await sheetAtRest(page);
+  await sheet(page).getByRole('button', { name: 'Problems and notes' }).click();
+  const history = sheet(page).getByRole('list', { name: 'Problems and notes' });
+  await expect(history.getByRole('button', { name: /^Clubroot/ })).toBeVisible();
+
+  await page.goto('./#/journal');
+  await expect(history).toBeHidden();
+  await button(page, /^Clubroot/).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('switch', { name: /It is over/ }).click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText(/It is over\./)).toBeVisible();
+  await button(page, /^Open photo 1/).click();
+  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible();
+});
+
+test('a harvest counts towards the year, and can be put right', async ({ page }) => {
+  await log(page, /^Strawberry bed\b/, 'Harvest');
+  await sheet(page).getByText('Trug', { exact: true }).click();
+  await button(page, 'Log harvest').click();
+  await expect(said(page, 'Harvest logged: strawberries')).toBeVisible();
+
+  await page.goto('./#/journal');
+  const totals = page.getByRole('list', { name: 'Harvest in 2026' });
+  await expect(totals.getByText('1 trug, in 1 picking')).toBeVisible();
+  await button(page, /^Picked strawberries/).click();
+  await page.getByRole('dialog').getByText('Bowl', { exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click();
+  await expect(totals.getByText('1 bowl, in 1 picking')).toBeVisible();
+
+  await button(page, /^Picked strawberries/).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(totals).toBeHidden();
+  await page.getByRole('dialog', { name: 'Harvest deleted' }).getByText('Undo').click();
+  await expect(totals.getByText('1 bowl, in 1 picking')).toBeVisible();
+});
+
+test('a note is written in the journal, found by its bed, and its photo goes to a file', async ({
+  page,
+}) => {
+  await page.goto('./#/journal');
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByLabel('What do you want to remember?').fill('The first beans are in flower');
+  const large = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3200;
+    canvas.height = 2400;
+    canvas.getContext('2d')?.fillRect(0, 0, 3200, 2400);
+    return canvas.toDataURL('image/png').split(',')[1] ?? '';
+  });
+  await addPhoto(page, {
+    name: 'large.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(large, 'base64'),
+  });
+  await page.getByRole('dialog').getByLabel('Where').selectOption({ label: 'Bed 3' });
+  await button(page, 'Save note').click();
+  await expect(said(page, 'Note saved')).toBeVisible();
+  await expect(button(page, /^Note on Bed 3/)).toBeVisible();
+  await page.getByLabel('Where').selectOption({ label: 'Bed 4' });
+  await expect(button(page, /^Note on Bed 3/)).toBeHidden();
+
+  await page.goto('./#/settings');
+  await expect(page.getByText(/^The journal has 1 photo,/)).toBeVisible();
+  const saving = page.waitForEvent('download');
+  await button(page, 'Save photos').click();
+  const path = await (await saving).path();
+  const zip = await readFile(path);
+  expect(zip.subarray(0, 2).toString()).toBe('PK');
+  // Made small before it was kept.
+  expect(zip.includes('_1600x1200.jpg')).toBe(true);
+  const choosing = page.waitForEvent('filechooser');
+  await button(page, 'Load photos').click();
+  await (await choosing).setFiles({
+    name: 'photos.zip',
+    mimeType: 'application/zip',
+    buffer: await readFile(path),
+  });
+  await expect(said(page, 'All of them were here already')).toBeVisible();
+});
+
+test.describe('pictures', () => {
+  const shoot = async (page: Page, info: TestInfo, name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    for (const theme of ['light', 'dark', 'sun']) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      await page.screenshot({
+        path: `screenshots/journal-${name}-${theme}-${info.project.name}.png`,
+      });
+    }
+  };
+
+  test('the journal, and what is logged from a bed', async ({ page }, info) => {
+    await log(page, /^Bed 6\b/, 'Problem');
+    await shoot(page, info, 'problem');
+    await button(page, /^Slugs|^Cabbage/)
+      .first()
+      .click();
+    await shoot(page, info, 'problem-named');
+    await button(page, 'Log problem').click();
+    await putAway(page, /: logged$/);
+    await log(page, /^Strawberry bed\b/, 'Harvest');
+    await shoot(page, info, 'harvest');
+    await button(page, 'Log harvest').click();
+    await putAway(page, /^Harvest logged/);
+    await page.goto('./#/journal');
+    await expect(heading(page, 'Journal')).toBeVisible();
+    await page.getByRole('button', { name: 'Note', exact: true }).click();
+    await page.getByLabel('What do you want to remember?').fill('The first beans are in flower');
+    await addPhoto(page);
+    await shoot(page, info, 'note');
+    await button(page, 'Save note').click();
+    await putAway(page, 'Note saved');
+    await expect(button(page, /^Open photo 1/)).toBeVisible();
+    await shoot(page, info, 'tab');
+  });
+});
