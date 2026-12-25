@@ -285,7 +285,7 @@ const KEPT: Record<Exclude<KeptFor, 'any'>, string> = {
 };
 
 /** What is settled about a bed, whichever crop is to go in and whenever. */
-interface Site {
+export interface Site {
   kept: KeptFor;
   /** How many trees stand in it. */
   trees: number;
@@ -295,7 +295,7 @@ interface Site {
   thirstPct: number;
 }
 
-function siteOf(bed: Pick<Bed, 'id' | 'shape' | 'use'>, around: Surroundings): Site {
+export function siteOf(bed: Pick<Bed, 'id' | 'shape' | 'use'>, around: Surroundings): Site {
   const drinkers = rootZones(around)
     .map(({ id, name }) => ({ name, pct: bedsDrawnOnBy(id, [bed], around)[0]?.sharePct ?? 0 }))
     .filter(({ pct }) => pct > 0)

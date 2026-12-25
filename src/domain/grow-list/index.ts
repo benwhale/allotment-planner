@@ -181,18 +181,30 @@ export function nextSeason(growing: Growing, frost: FrostDates, today: ISODate):
 /** With this many sowings in a season, each is a small one. */
 const MANY_SOWINGS = 4;
 
-/** How much of a bed an amount is. Crops that are sown little and often need half as much. */
-export function shareOfBed({ succession }: Crop, amount: GrowItem['amount'] = 'some'): number {
-  const share = { little: 0.25, some: 0.5, lots: 1 }[amount];
-  return succession && succession.maxSowings >= MANY_SOWINGS ? share / 2 : share;
+/**
+ * How much of a bed is asked for, for each sowing. Crops that are sown little and often need half as
+ * much, and so does each sowing of one that is sown again. A few plants of a herb go a long way.
+ */
+export function shareOfBed(
+  { succession, category }: Pick<Crop, 'succession' | 'category'>,
+  {
+    amount = 'some',
+    succession: isSownAgain = false,
+  }: Pick<GrowItem, 'amount' | 'succession'> = {},
+): number {
+  let share = { little: 0.25, some: 0.5, lots: 1 }[amount];
+  if (category === 'herb') share /= 4;
+  if (succession && succession.maxSowings >= MANY_SOWINGS) share /= 2;
+  return isSownAgain ? share / 2 : share;
 }
 
 /** 'about half a bed' */
-export function shareWords(crop: Crop, amount?: GrowItem['amount']): string {
-  const share = shareOfBed(crop, amount);
+export function shareWords(crop: Crop, asked?: Pick<GrowItem, 'amount' | 'succession'>): string {
+  const share = shareOfBed(crop, asked);
   if (share >= 1) return 'about a whole bed';
   if (share >= 0.5) return 'about half a bed';
-  return share >= 0.25 ? 'about a quarter of a bed' : 'about an eighth of a bed';
+  if (share >= 0.25) return 'about a quarter of a bed';
+  return share >= 0.125 ? 'about an eighth of a bed' : 'a corner of a bed';
 }
 
 // ── On the list or planted ───────────────────────────────────────────────────

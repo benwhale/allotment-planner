@@ -1,0 +1,70 @@
+/**
+ * How much each thing counts when the draft chooses a bed. These are our own judgements, to be tuned
+ * by trying plots. What decides first is whether a crop finds a place at all, then what would harm
+ * it, and then what does it good.
+ */
+export const WEIGHTS = {
+  /** A crop that finds a place, and one that the owner called a must-have. */
+  placed: 1000,
+  mustHave: 3000,
+
+  /** A warning about the rotation or the soil. Only its owner puts a crop where it is to be avoided. */
+  rotationAvoid: 200,
+  rotationCaution: 60,
+  soilCaution: 45,
+  /** The bed has a record, and its family was not in it for long enough. */
+  rotationClear: 12,
+  /** Nobody knows what grew there: better than a warning, and worse than a clean record. */
+  noHistory: 0,
+  /** A family that needs no gap, but was there last year. */
+  againNextYear: 10,
+
+  /** A crop that wants manure in a bed that was fed, by how hungry it is, and in one that was not. */
+  fed: { heavy: 30, moderate: 22, light: 15 },
+  unfed: 8,
+  /** Manure that a crop has no use for. */
+  wasted: 6,
+
+  /** For each tenth of the water that roots take, by what the crop needs. */
+  thirst: { high: 12, medium: 6, low: 2 },
+  /** From the bed that is nearest to a butt or a tap to the one that is furthest, for thirsty ones. */
+  farFromWater: 6,
+
+  /** Part shade for a crop that wants full sun, and shade by what the crop needs. */
+  partShade: 35,
+  shade: { full: 80, part: 35 },
+  /** One that does not mind part shade leaves the sunny beds to the others. */
+  likesShade: 8,
+
+  /** A tall crop that keeps the sun off the beds behind it, or stands in the wind. */
+  shadesOthers: 14,
+  windy: 25,
+
+  /** At the end of the time for starting it. Halfway there, a quarter of this. */
+  late: 30,
+  /** For each week that it is started after that. */
+  overdueWeek: 5,
+  /** For all of the harvest that starting later takes. A part of it counts for as much less. */
+  lost: 60,
+  /** For each week that young plants wait in their pots. */
+  heldWeek: 2,
+  /** For each week that one crop is lifted sooner than it had to be, to make way for the next. */
+  hurriedWeek: 1,
+  /** Two that are in the same place at the same time, because the owner has put them there. */
+  crowded: 200,
+  /** For each side of its part that is neither at the end of the bed nor beside another crop. */
+  loose: 1.5,
+
+  /** After a crop that does the ground good for it. */
+  goodAfter: 10,
+  /** Beside its own family, and beside another one that has a place in the rotation. */
+  family: 10,
+  mixed: 5,
+  /** Beside one of its own family that a disease comes from. */
+  spreads: 15,
+
+  /** Another arrangement has other beds. */
+  seenBefore: 15,
+  /** A crop that gets more or less ground stays in its bed if it can. */
+  stay: 40,
+} as const;

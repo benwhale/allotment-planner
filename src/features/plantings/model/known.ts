@@ -30,7 +30,7 @@ export function listedAs(
     // Not a time that has gone by. The best time can be in a season that is still far off.
     ...(start && !next.isPast ? { start } : { season: seasonYear }),
     ...(methodId && { method: methodOf(crop, methodId) }),
-    amount: { share: shareOfBed(crop, amount) },
+    amount: { share: shareOfBed(crop, { amount, succession }) },
     ...(succession && { repeat: usualRepeat(crop) }),
   };
 }
@@ -195,7 +195,7 @@ export function wishOf(
     varietyId,
     varietyName,
     seedPacketId,
-    amount: amountOf(crop, row, bed),
+    amount: amountOf(crop, row, bed, isRepeated),
     succession: isRepeated || undefined,
   };
 }
@@ -223,11 +223,12 @@ function amountOf(
   crop: Crop,
   { region }: Pick<Spot, 'region'>,
   bed: Pick<Bed, 'shape'>,
+  isRepeated: boolean,
 ): GrowItem['amount'] {
   const share = region ? area(region) / area(localBedShape(bed.shape)) : 1;
   const [nearest] = AMOUNTS.map((amount) => ({
     amount,
-    off: Math.abs(shareOfBed(crop, amount) - share),
+    off: Math.abs(shareOfBed(crop, { amount, succession: isRepeated }) - share),
   })).sort((a, b) => a.off - b.off);
   return nearest?.amount === 'some' ? undefined : nearest?.amount;
 }

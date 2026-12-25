@@ -222,16 +222,33 @@ describe('a variety with a season of its own on the list', () => {
 });
 
 describe('how much of a bed', () => {
-  it('goes by the amount, and by half as much for what is sown again and again', () => {
-    const shares = (id: string) =>
-      ([undefined, 'little', 'some', 'lots'] as const).map((amount) =>
-        shareOfBed(crop(id), amount),
-      );
+  const shares = (id: string, asked: Pick<GrowItem, 'succession'> = {}) =>
+    ([undefined, 'little', 'some', 'lots'] as const).map((amount) =>
+      shareOfBed(crop(id), { ...asked, amount }),
+    );
+
+  it('goes by the amount, and by half as much for what is sown little and often', () => {
     expect(shares('leek')).toEqual([0.5, 0.25, 0.5, 1]);
     expect(shares('radish')).toEqual([0.25, 0.125, 0.25, 0.5]);
+    expect(shareOfBed(crop('leek'))).toBe(0.5);
+  });
+
+  it('is half as much again for each sowing of a crop that is sown again', () => {
+    expect(shares('broad-bean', { succession: true })).toEqual([0.25, 0.125, 0.25, 0.5]);
+    expect(shares('radish', { succession: true })).toEqual([0.125, 0.0625, 0.125, 0.25]);
+  });
+
+  it('is a few plants for a herb', () => {
+    expect(shares('parsley')).toEqual([0.125, 0.0625, 0.125, 0.25]);
+    expect(shares('coriander', { succession: true })[0]).toBe(0.03125);
+  });
+
+  it('has words for it', () => {
     expect(shareWords(crop('leek'))).toBe('about half a bed');
-    expect(shareWords(crop('leek'), 'lots')).toBe('about a whole bed');
-    expect(shareWords(crop('radish'), 'little')).toBe('about an eighth of a bed');
+    expect(shareWords(crop('leek'), { amount: 'lots' })).toBe('about a whole bed');
+    expect(shareWords(crop('radish'))).toBe('about a quarter of a bed');
+    expect(shareWords(crop('radish'), { succession: true })).toBe('about an eighth of a bed');
+    expect(shareWords(crop('parsley'), { amount: 'little' })).toBe('a corner of a bed');
   });
 });
 

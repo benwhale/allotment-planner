@@ -103,14 +103,11 @@ export function groundWords(crop: Crop, { plan }: Pick<Planting, 'plan'>, today:
   return `In the ground from about ${from} to ${withYear(formatAbout(end), end, today)}.`;
 }
 
-/** 'About half a bed.' or 'About a quarter of a bed at a time, every 2 weeks.' */
-export function amountWords(
-  crop: Crop,
-  { amount, succession }: Pick<GrowItem, 'amount' | 'succession'>,
-): string {
+/** 'About half a bed.' or 'About an eighth of a bed at a time, every 2 weeks.' */
+export function amountWords(crop: Crop, asked: Pick<GrowItem, 'amount' | 'succession'>): string {
   if (!isForBeds(crop)) return '';
-  const share = capital(shareWords(crop, amount));
-  const every = succession && crop.succession;
+  const share = capital(shareWords(crop, asked));
+  const every = asked.succession && crop.succession;
   return every ? `${share} at a time, ${formatEvery(every.intervalDays)}.` : `${share}.`;
 }
 

@@ -1,0 +1,173 @@
+/** How well a crop does in a bed at a time, as points with the reason for each. */
+import { conditionRules, isOrganic, ledgerFor } from '../condition';
+import { daysBetween } from '../dates';
+import { sunLevel } from '../influences';
+import { countsAs, rotationCheck } from '../rotation';
+import { withVariety } from '../schedule';
+import type { Crop, ISODate, Reason } from '../types';
+import { cut, type Part } from './parts';
+import type { Site } from './sites';
+import type { Chance, Wanted } from './timing';
+import { WEIGHTS } from './weights';
+
+/** Something that speaks against a place, with what to call it: 'Too soon', 'Thirsty roots'. */
+export interface Con {
+  /** 'avoid' is never proposed. It is only there when the owner puts a crop in such a bed. */
+  level: 'avoid' | 'caution';
+  title: string;
+  reasons: readonly Reason[];
+}
+
+/** What counts for a place or against it, and what there is to say about that, if anything. */
+export interface Term {
+  points: number;
+  pro?: Reason;
+  con?: Con;
+  /** A small thing against it, which is said but is no warning. */
+  note?: Reason;
+}
+
+export const isAvoided = (terms: readonly Term[]): boolean =>
+  terms.some(({ con }) => con?.level === 'avoid');
+
+export const sumOf = (terms: readonly Term[]): number =>
+  terms.reduce((sum, { points }) => sum + points, 0);
+
+/** What does not depend on when it goes in. */
+export function placeTerms({ crop: plain, variety }: Wanted, site: Site): Term[] {
+  const crop = withVariety(plain, variety);
+  return [...waterTerms(crop, site), ...sunTerms(crop, site), ...heightTerms(crop, site)];
+}
+
+/** What goes by when it goes in, and by the part of the bed. */
+export function timeTerms(
+  { crop, variety }: Wanted,
+  site: Site,
+  { part, chance, season }: { part: Part; chance: Chance; season: number },
+): Term[] {
+  const { from, until, late, holdDays, overdueDays, lost } = chance;
+  const check = rotationCheck(
+    {
+      crop,
+      year: season,
+      from,
+      to: until,
+      region: cut(site.ground, part),
+      ...(variety && { variety }),
+    },
+    site.history,
+    site.diseases,
+  );
+  return [
+    { points: -WEIGHTS.late * late ** 2 },
+    { points: (-WEIGHTS.overdueWeek * overdueDays) / 7 },
+    { points: -WEIGHTS.lost * lost },
+    { points: (-WEIGHTS.heldWeek * holdDays) / 7 },
+    ...rotationTerms(crop, check, site.since),
+    ...soilTerms(crop, site, from),
+  ];
+}
+
+/** Roots that take less of the water than this together are not worth a warning. */
+const THIRSTY_PCT = 20;
+/** And one that takes less than this by itself does not get a mention. */
+const SIP_PCT = 5;
+/** Among the nearest beds to water, from 0 for the nearest to 1 for the furthest. */
+const NEAR = 0.25;
+
+function waterTerms({ water: { need } }: Crop, { thirstPct, drinkers, water }: Site): Term[] {
+  const points = (-WEIGHTS.thirst[need] * thirstPct) / 10;
+  const reasons = drinkers
+    .filter(({ pct }) => pct >= SIP_PCT)
+    .map(
+      ({ kind, id, pct: sharePct }): Reason =>
+        kind === 'tree' ? { kind, treeId: id, sharePct } : { kind, areaId: id, sharePct },
+    );
+  const con: Con = { level: 'caution', title: 'Thirsty roots', reasons };
+  const terms: Term[] = [{ points, ...(thirstPct >= THIRSTY_PCT && { con }) }];
+  if (need === 'high' && water) {
+    const { far, structureId } = water;
+    const pro: Reason = { kind: 'near-water', structureId };
+    terms.push({ points: -WEIGHTS.farFromWater * far, ...(far < NEAR && { pro }) });
+  }
+  return terms;
+}
+
+function sunTerms({ sun: need }: Crop, { sunHours: hours }: Site): Term[] {
+  const sun = sunLevel(hours);
+  const reason: Reason = { kind: 'sun', hours, need };
+  const con = (title: string): Con => ({ level: 'caution', title, reasons: [reason] });
+  if (sun === 'shade') return [{ points: -WEIGHTS.shade[need], con: con('Little sun') }];
+  if (need === 'part') return sun === 'part' ? [{ points: WEIGHTS.likesShade, pro: reason }] : [];
+  if (sun === 'full') return [{ points: 0, pro: reason }];
+  return [{ points: -WEIGHTS.partShade, con: con('Part shade') }];
+}
+
+/** From here on a crop stands over its neighbours. */
+const TALL_CM = 150;
+/** Less of the beds behind it than this in its shadow is nothing to speak of. */
+const LEAST_SHADE = 0.1;
+
+function heightTerms({ height }: Crop, { bed, shades }: Site): Term[] {
+  if (height.cm < TALL_CM) return [];
+  const terms: Term[] = [];
+  const say = (effect: 'clear' | 'shades' | 'windy'): Reason => ({ kind: 'tall-crop', effect });
+  if (bed.exposure === 'exposed') {
+    const con: Con = { level: 'caution', title: 'Windy', reasons: [say('windy')] };
+    terms.push({ points: -WEIGHTS.windy, con });
+  }
+  if (shades < LEAST_SHADE) terms.push({ points: 0, pro: say('clear') });
+  else terms.push({ points: -WEIGHTS.shadesOthers * shades, note: say('shades') });
+  return terms;
+}
+
+/** What the rotation rules say, also when a part of the bed comes after another one in a season. */
+export function rotationTerms(
+  crop: Crop,
+  { level, reasons, lastYear, season }: ReturnType<typeof rotationCheck>,
+  since: number | null,
+): Term[] {
+  if (level !== 'ok') {
+    const points = level === 'avoid' ? -WEIGHTS.rotationAvoid : -WEIGHTS.rotationCaution;
+    return [{ points, con: { level, title: 'Too soon', reasons } }];
+  }
+  const [pro] = reasons;
+  if (pro) return [{ points: WEIGHTS.rotationClear, pro }];
+  if (since === null) return [{ points: -WEIGHTS.noHistory, note: { kind: 'no-history' } }];
+  const group = kinOf(crop);
+  if (lastYear === null) {
+    return [{ points: WEIGHTS.rotationClear, pro: { kind: 'rotation-clear', group, since } }];
+  }
+  // It needs no gap, but a change does it good all the same.
+  const again: Reason = { kind: 'rotation', group, lastYear, minGapYears: 1 };
+  return lastYear === season - 1
+    ? [{ points: -WEIGHTS.againNextYear, note: again }]
+    : [{ points: WEIGHTS.rotationClear, pro: again }];
+}
+
+/** What has not been in the bed: its place in the rotation, or its family if that says more. */
+function kinOf(crop: Crop): string {
+  const group = countsAs(crop);
+  const isLoose = group === 'flexible' || group === 'perennial';
+  return isLoose && crop.family !== 'other' ? crop.family : group;
+}
+
+/** Manure or compost feeds a bed for about this long. */
+const FED_DAYS = 365;
+
+function soilTerms(crop: Crop, { bed, ledger }: Site, from: ISODate): Term[] {
+  const terms = conditionRules(bed, ledger, crop, from).flatMap(
+    ({ rule, level, title, reasons }): Term[] => {
+      if (level !== 'tip')
+        return [{ points: -WEIGHTS.soilCaution, con: { level, title, reasons } }];
+      return rule === 'feed-first' ? [{ points: -WEIGHTS.unfed }] : [];
+    },
+  );
+  const fed = ledgerFor(bed.id, ledger, from).findLast(isOrganic);
+  if (!fed || daysBetween(fed.date, from) >= FED_DAYS) return terms;
+  if (crop.manure === 'wants') {
+    const pro: Reason = { kind: 'amendment', amendment: fed.kind, date: fed.date };
+    return [...terms, { points: WEIGHTS.fed[crop.feed], pro }];
+  }
+  return crop.feed === 'light' ? [...terms, { points: -WEIGHTS.wasted }] : terms;
+}

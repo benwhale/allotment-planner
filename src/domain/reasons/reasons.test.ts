@@ -323,29 +323,32 @@ describe('describeReason', () => {
       ],
     ],
     sun: [
-      [{ kind: 'sun', hours: 13.2, need: 'full' }, 'Full sun, about 13 hours a day in June'],
+      [
+        { kind: 'sun', hours: 13.2, need: 'full' },
+        'Full sun, about 13 hours on a clear day in June',
+      ],
       // What it says goes by the hours that it shows.
-      [{ kind: 'sun', hours: 5.6, need: 'full' }, 'Full sun, about 6 hours a day in June'],
+      [{ kind: 'sun', hours: 5.6, need: 'full' }, 'Full sun, about 6 hours on a clear day in June'],
       [
         { kind: 'sun', hours: 5.4, need: 'full' },
-        'About 5 hours of sun a day in June, and it likes 6 or more',
+        'About 5 hours of sun on a clear day in June, and it likes 6 or more',
       ],
       [
         { kind: 'sun', hours: 0.3, need: 'full' },
-        'Less than an hour of sun a day in June, and it likes 6 or more',
+        'Less than an hour of sun on a clear day in June, and it likes 6 or more',
       ],
       [
         { kind: 'sun', hours: 9.1, need: 'part' },
-        'About 9 hours of sun a day in June, which is enough for it',
+        'About 9 hours of sun on a clear day in June, which is enough for it',
       ],
       [
         { kind: 'sun', hours: 2.5, need: 'part' },
-        'About 3 hours of sun a day in June, which is enough for it',
+        'About 3 hours of sun on a clear day in June, which is enough for it',
       ],
       // Shade is too much for lettuce as well.
       [
         { kind: 'sun', hours: 2.4, need: 'part' },
-        'About 2 hours of sun a day in June, and it likes 3 or more',
+        'About 2 hours of sun on a clear day in June, and it likes 3 or more',
       ],
     ],
     'near-water': [
@@ -429,6 +432,9 @@ describe('describeReason', () => {
     expect(describeReason(reason, { year: 2027 })).toBe('3 years since brassicas');
     expect(describeReason(reason, { year: 2026 })).toMatch(/2024. Leave 2 years in between$/);
     expect(describeReason(reason, { year: 2024 })).toBe('Brassicas already grew here in 2024');
+    expect(describeReason(reason, { year: 2024, today: '2023-12-25' })).toBe(
+      'Brassicas would already have grown here in 2024',
+    );
   });
 
   it('calls the days around today by name when it knows the date', () => {
