@@ -369,6 +369,8 @@ export function PlotMap({
         className="map-surface"
         role="group"
         aria-label={`Map of ${stored.plot.name}`}
+        // Two quick taps bring something close, so the shell must not take the second for a slip.
+        data-own-taps
         // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys pan it and + and - zoom it
         tabIndex={0}
         onKeyDown={onKeyDown}

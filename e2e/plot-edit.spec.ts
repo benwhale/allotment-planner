@@ -2,8 +2,11 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showList } from './helpers';
 
 const map = (page: Page) => page.getByRole('group', { name: /^Map of/ });
+/** By its name, whatever the map says of it after that: "Bed 5, empty". But not "Bed 50". */
 const thing = (page: Page, name: string) =>
-  map(page).getByRole('button', { name: new RegExp(`^${name}\\b`) });
+  map(page).getByRole('button', {
+    name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}(?!\\w)`),
+  });
 const bar = (page: Page) => page.getByRole('group', { name: 'Edit layout' });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const field = (page: Page, name: string) =>
@@ -237,6 +240,213 @@ test('a tree gets its real spread, and the stump its real place', async ({ page 
   await expect(sheet(page).getByText(/read from a picture/)).toBeHidden();
 });
 
+/** Puts something from the list on the plot, where it is chosen at once. */
+async function add(page: Page, label: string, name = label) {
+  await press(page, 'Add');
+  const list = page.getByRole('dialog', { name: 'Add to the plot' });
+  await expect(list).toBeVisible();
+  await list.getByRole('button', { name: new RegExp(`^${label}\\b`) }).click();
+  await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(thing(page, name)).toHaveAttribute('aria-pressed', 'true');
+  await atRest(page);
+}
+
+test('a shed and a water butt are put on the plot, and stay there', async ({ page }) => {
+  await startEditing(page);
+  await add(page, 'Shed');
+  await expect(page.getByTestId('edit-handles')).toBeInViewport();
+  await expect(sheet(page).getByText('1.2 × 1.8 m', { exact: true })).toBeVisible();
+  await press(page, 'Show more');
+  await field(page, 'Across').fill('2.4');
+  await field(page, 'Across').press('Enter');
+  await expect(sheet(page).getByText('2.4 × 1.8 m', { exact: true })).toBeVisible();
+  // It has come up all the way, to make room for the keyboard.
+  await press(page, 'Make smaller');
+  await atRest(page);
+  await add(page, 'Water butt');
+  await press(page, 'Done');
+  await page.reload();
+  await expect(thing(page, 'Shed')).toBeVisible();
+  await expect(thing(page, 'Water butt')).toBeVisible();
+
+  // Every step comes off again, also after the app was closed.
+  await press(page, 'Edit layout');
+  await press(page, 'Undo');
+  await expect(thing(page, 'Water butt')).toBeHidden();
+  await press(page, 'Undo');
+  await press(page, 'Undo');
+  await expect(thing(page, 'Shed')).toBeHidden();
+  await press(page, 'Redo');
+  await expect(thing(page, 'Shed')).toBeVisible();
+});
+
+test('a new bed is like the others, and a copy stands beside the first', async ({ page }) => {
+  await startEditing(page);
+  await add(page, 'Bed', 'Bed 10');
+  const { across, down } = await numbers(page);
+  expect([across, down].sort()).toEqual([120, 300]);
+
+  // The plot has room for this, and none for another bed.
+  await add(page, 'Compost bay');
+  const first = await numbers(page);
+  await press(page, 'Show more');
+  await press(page, 'Duplicate');
+  await expect(sheet(page).getByRole('heading', { name: 'Compost bay 2' })).toBeVisible();
+  await atRest(page);
+  const copy = await numbers(page);
+  expect(copy).toMatchObject({ across: first.across, down: first.down, turned: first.turned });
+  expect(Math.hypot(copy.left - first.left, copy.top - first.top)).toBeGreaterThan(100);
+});
+
+test('a thing is repeated in rows, which the map shows before they are made', async ({ page }) => {
+  await startEditing(page);
+  await add(page, 'Compost bay');
+  await press(page, 'Show more');
+  await press(page, 'Repeat');
+  await expect(page.getByTestId('edit-copies')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add 1 copy' })).toBeVisible();
+  // The numbers that say how many are in reach, below a map that shows the copies.
+  await expect(page.getByRole('button', { name: 'More: Down' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'More: Down', exact: true }).tap();
+  await expect(page.getByTestId('edit-copies')).toBeInViewport();
+  await page.getByRole('button', { name: /^Add [23] copies$/ }).click();
+  await expect(page.getByTestId('edit-copies')).toBeHidden();
+  // The sheet has gone down again, to show them.
+  await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeInViewport();
+  await sheetAtRest(page);
+  const room = await sheet(page).boundingBox();
+  expect(room?.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  await expect(thing(page, 'Compost bay 2')).toBeVisible();
+  await expect(thing(page, 'Compost bay 3')).toBeVisible();
+  // However many there are, they are one step.
+  await press(page, 'Undo');
+  await expect(thing(page, 'Compost bay 2')).toBeHidden();
+  await expect(thing(page, 'Compost bay 3')).toBeHidden();
+  await expect(thing(page, 'Compost bay')).toBeVisible();
+});
+
+/**
+ * Taps twice in one place, as a wet thumb does. The second tap meets what has come there once
+ * something has gone. To the page they are of one moment, however slow this computer is, and that
+ * moment is a second after all that was pressed before.
+ */
+async function tapTwice(page: Page, item: Locator, across = 0.5, gone = item) {
+  const { x, width, midY } = await middleOf(item);
+  await page.evaluate(() => {
+    const moment = Math.max(performance.now(), new Event('now').timeStamp) + 1000;
+    Object.defineProperty(Event.prototype, 'timeStamp', { get: () => moment, configurable: true });
+  });
+  await page.touchscreen.tap(x + width * across, midY);
+  await expect(gone).toBeHidden();
+  await page.touchscreen.tap(x + width * across, midY);
+  await atRest(page);
+}
+
+test('two quick taps are one, also where other buttons come up', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  const [undo, redo] = ['Undo', 'Redo'].map((name) =>
+    page.getByRole('button', { name, exact: true }),
+  ) as [Locator, Locator];
+  // One step that Undo would take back, and one that Redo would bring again.
+  await press(page, 'Move right by 10 cm');
+  await press(page, 'Turn by 90 degrees');
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  const before = await numbers(page);
+  const isAsBefore = async () => {
+    expect(await numbers(page)).toEqual(before);
+    await expect(undo).toBeEnabled();
+    await expect(redo).toBeEnabled();
+  };
+  const copies = page.getByTestId('edit-copies');
+  const openRepeat = async () => {
+    await press(page, 'Show more');
+    await press(page, 'Repeat');
+    await expect(copies).toBeVisible();
+    await sheetAtRest(page);
+  };
+
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  for (const place of [0.1, 0.5]) {
+    await openRepeat();
+    await tapTwice(page, cancel, place);
+    await isAsBefore();
+  }
+  await openRepeat();
+  const back = sheet(page).getByRole('button', { name: 'Repeat', exact: true });
+  await tapTwice(page, back, 0.1, copies);
+  await lowerSheet(page);
+  await isAsBefore();
+
+  // "Done" is where the copy was asked for. The sheet makes way for what there is to see now.
+  await openRepeat();
+  await tapTwice(page, page.getByRole('button', { name: 'Add 1 bed' }), 0.8);
+  await expect(thing(page, 'Bed 10')).toBeVisible();
+  await expect(thing(page, 'Bed 11')).toBeHidden();
+  expect(await numbers(page)).toEqual(before);
+
+  // The list goes too. What was chosen from it stays chosen, whatever is under the finger then.
+  await press(page, 'Add');
+  const list = page.getByRole('dialog', { name: 'Add to the plot' });
+  await expect(list).toBeVisible();
+  await expect(sheet(page)).toHaveCount(1);
+  await sheetAtRest(page);
+  await tapTwice(page, list.getByRole('button', { name: /^Bed\b/ }));
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 11', exact: true })).toBeVisible();
+  await expect(thing(page, 'Bed 11')).toHaveAttribute('aria-pressed', 'true');
+  await expect(thing(page, 'Bed 12')).toBeHidden();
+});
+
+test('all the copies are in view while their number is chosen', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Bed 5');
+  await press(page, 'Show more');
+  await press(page, 'Repeat');
+  const copies = page.getByTestId('edit-copies');
+  await expect(copies).toBeVisible();
+  for (const way of ['Beds across', 'Beds down']) {
+    const more = page.getByRole('button', { name: `More: ${way}`, exact: true });
+    while (await more.isEnabled()) await more.tap();
+  }
+  await atRest(page);
+  const [shown, covered] = await Promise.all([middleOf(copies), middleOf(sheet(page))]);
+  expect(shown.x).toBeGreaterThanOrEqual(0);
+  expect(shown.x + shown.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  expect(shown.y).toBeGreaterThan(0);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(covered.y);
+});
+
+test('the list of what can be added makes way for what is chosen on the map', async ({ page }) => {
+  await startEditing(page);
+  await press(page, 'Add');
+  const list = page.getByRole('dialog', { name: 'Add to the plot' });
+  await expect(list).toBeVisible();
+  await thing(page, 'Bed 5').press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await expect(list).toBeHidden();
+});
+
+test('a hedge that is something else is put right', async ({ page }) => {
+  await startEditing(page);
+  await choose(page, 'Hedge (south-east corner)');
+  await openSection(page, 'What it is');
+  await sheet(page).getByRole('combobox', { name: 'Kind' }).selectOption('Tree stump');
+  const name = 'Tree stump (south-east corner)';
+  await expect(sheet(page).getByRole('heading', { name })).toBeVisible();
+  await expect(sheet(page).getByText(/read from a picture/)).toBeHidden();
+  await openSection(page, 'What it is'); // by now this is the sheet of another thing
+  await sheet(page).getByRole('combobox', { name: 'Kind' }).selectOption('Fence');
+  await expect(
+    sheet(page).getByRole('heading', { name: 'Fence (south-east corner)' }),
+  ).toBeVisible();
+  // The message offers a way back too, for a slip in a long list.
+  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await expect(thing(page, name)).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(thing(page, 'Hedge (south-east corner)')).toBeVisible();
+});
+
 test('a bed in the wrong place is moved from its own sheet, on the map or in the list', async ({
   page,
 }) => {
@@ -357,6 +567,13 @@ test('a number counts once it is typed to its end, and a name also when Back is 
   await undo.click();
   await expect(across).toHaveValue(String(before.across / 100));
 
+  // A step goes on from what the typed number means, also when the button is held for a moment.
+  await across.fill('282');
+  await page.getByRole('button', { name: 'More: Across', exact: true }).click({ delay: 120 });
+  await expect(across).toHaveValue('2.92');
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+
   // An emptied one goes along with the bed again.
   const left = field(page, 'From the left');
   await left.fill('');
@@ -397,10 +614,21 @@ test('nothing moves before Edit layout is on, or after Done', async ({ page }) =
 });
 
 test('it fits a phone, in reach of a thumb', async ({ page }) => {
+  const fits = async () => {
+    const { width, small } = await misfits(page);
+    expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+    expect(small).toEqual([]);
+  };
   await startEditing(page);
+  await press(page, 'Add');
+  await expect(page.getByRole('dialog', { name: 'Add to the plot' })).toBeVisible();
+  await fits();
+  await press(page, 'Close');
   await choose(page, 'Bed 5');
   await press(page, 'Show more');
-  const { width, small } = await misfits(page);
-  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-  expect(small).toEqual([]);
+  await fits();
+  await press(page, 'Repeat');
+  await sheetAtRest(page);
+  await expect(page.getByRole('button', { name: /^Add \d+ beds?$/ })).toBeVisible();
+  await fits();
 });

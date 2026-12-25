@@ -26,12 +26,14 @@ export function ObjectSheet() {
   const onHeightChange = useReportedHeight('object');
   const modeBarPx = useShellStore((s) => s.modeBarPx);
   const mode = useMapStore((s) => s.mode);
+  const turn = useMapStore((s) => s.turn);
   const { key } = useLocation();
   const [params] = useSearchParams();
   // Other pages have a `do` of their own, such as the planting form of a crop.
   const actionId = target && params.get('do');
   const [size, setSize] = useState<SheetSize>(actionId ? 'half' : 'peek');
   const allSections = useExtensions('sheetSections');
+  const allActions = useExtensions('sheetActions');
 
   // An address left over from something deleted.
   const isGone = target !== null && record === null;
@@ -50,17 +52,25 @@ export function ObjectSheet() {
     sizeBefore.current = null;
     setSize('peek');
   }, [mode]);
-  // Choices need room. Afterwards the sheet goes back to the height it had.
+  // Choices need room, and so does the map when they show on it. Afterwards the sheet goes back to
+  // the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
       sizeBefore.current = size === 'full' ? 'full' : 'half';
-      setSize(sizeBefore.current);
+      const action = allActions.find((a) => a.id === actionId);
+      setSize(action?.showsOnMap ? 'half' : sizeBefore.current);
     } else {
       if (sizeBefore.current && target) setSize(sizeBefore.current);
       sizeBefore.current = null;
     }
   });
   useEffect(() => onActionChange(actionId !== null), [actionId]);
+  /** For what an action has done on the map. */
+  const showMap = () => {
+    // Its choices close a moment later, which must not bring the sheet up again.
+    if (sizeBefore.current) sizeBefore.current = 'peek';
+    setSize('peek');
+  };
 
   // What it showed last stays while the sheet slides away, and until the next record has loaded.
   const [shown, setShown] = useState<Shown | null>(null);
@@ -78,7 +88,8 @@ export function ObjectSheet() {
 
   const shownKey = shown && `${shown.target.kind}:${shown.target.id}`;
   const { name, size: dimensions } = shown
-    ? describeTarget(shown.record, unit)
+    ? // The fields for editing are about the bed as it lies on the map.
+      describeTarget(shown.record, unit, mode === 'edit' ? turn : undefined)
     : { name: '', size: '' };
 
   return (
@@ -115,6 +126,7 @@ export function ObjectSheet() {
           {...shown}
           onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
           onCloseAction={() => closeAction(shown.historyKey, shown.target)}
+          onShowMap={showMap}
         />
       )}
     </BottomSheet>
@@ -137,7 +149,12 @@ function SheetBody({
   historyKey,
   onOpenAction,
   onCloseAction,
-}: Shown & { onOpenAction: (id: string) => void; onCloseAction: () => void }) {
+  onShowMap,
+}: Shown & {
+  onOpenAction: (id: string) => void;
+  onCloseAction: () => void;
+  onShowMap: () => void;
+}) {
   const mode = useMapStore((s) => s.mode);
   const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record, mode);
   const sections = useExtensions('sheetSections').filter(isMeant);
@@ -157,6 +174,13 @@ function SheetBody({
     const button = body.current?.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
     button?.focus({ preventScroll: true });
   }, [actionId]);
+
+  const finish = (action: SheetAction) => action.showsOnMap && onShowMap();
+  const press = async (action: SheetAction) => {
+    if (!action.run) return onOpenAction(action.id);
+    await runAction(action, target);
+    finish(action);
+  };
 
   // The address may name an action that is not offered here, or that its own save has ruled out.
   const lostIn = actionId !== null && !chosen?.Component ? historyKey : null;
@@ -180,7 +204,13 @@ function SheetBody({
         </button>
         {/* Choosing the same action again starts it afresh. */}
         <ErrorBoundary key={historyKey} inline>
-          <Component target={target} onDone={onCloseAction} />
+          <Component
+            target={target}
+            onDone={() => {
+              finish(chosen);
+              onCloseAction();
+            }}
+          />
         </ErrorBoundary>
       </div>
     );
@@ -198,9 +228,7 @@ function SheetBody({
               variant={action.primary ? 'water' : 'secondary'}
               icon={action.icon}
               data-action={action.id}
-              onClick={() =>
-                action.run ? void runAction(action, target) : onOpenAction(action.id)
-              }
+              onClick={() => void press(action)}
             >
               {action.label}
             </Button>
