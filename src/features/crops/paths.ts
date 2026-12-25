@@ -83,6 +83,9 @@ export const pathToSketch = (
   } = {},
 ) => within('/plot', { tool: 'sketch', season: `${season}`, ...first });
 
+/** The screen on which the list of a season is filled quickly. */
+export const pathToChoose = (season: number) => within('/plan/choose', { season: `${season}` });
+
 /** A place in the plot and a time for everything on the grow list of a season, as a proposal. */
 export const pathToDraft = (season: number) => within('/plan/draft', { season: `${season}` });
 

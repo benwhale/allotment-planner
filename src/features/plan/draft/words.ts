@@ -16,6 +16,7 @@ import {
   FOR_GOOD,
   type Judgement,
   type Move,
+  type Need,
   type Place,
   type Placement,
   type Standing,
@@ -50,9 +51,13 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
       : isAll
         ? `All your ${all} crops have a place.`
         : some;
+  return `${count} ${needWords({ asked, room })}`;
+}
+
+/** How much ground the list asks for, beside what there is. */
+export function needWords({ asked, room }: Need): string {
   const only = asked > room ? 'only ' : '';
-  const ground = `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
-  return `${count} ${ground}`;
+  return `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
 }
 
 // ── A crop in its bed ────────────────────────────────────────────────────────

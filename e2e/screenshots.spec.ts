@@ -363,6 +363,17 @@ const screens: Picture[] = [
       await expect(page.getByRole('list', { name: 'No bed yet' })).toBeVisible();
     },
   },
+  {
+    name: 'choose',
+    path: './#/plan/choose?season=2027',
+    steps: async (page) => {
+      for (const crop of ['Leek', 'Beetroot', 'Courgette']) {
+        await page.getByRole('button', { name: crop, exact: true }).click();
+        await expect(page.getByRole('group', { name: crop, exact: true })).toBeVisible();
+      }
+    },
+    fullPage: true,
+  },
   { name: 'draft', path: './#/plan/list', steps: draft, fullPage: true },
   {
     name: 'draft-crop',

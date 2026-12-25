@@ -2,6 +2,9 @@
 const id = encodeURIComponent;
 
 export const pathToDraft = (season: number) => `/plan/draft?season=${season}`;
+/** What to grow, and how much of it. */
+export const pathToChoose = (season: number) => `/plan/choose?season=${season}`;
+export const pathToNewCrop = (name: string) => `/crops/new?name=${id(name)}`;
 export const GROW_LIST = '/plan/list';
 export const CROPS = '/plan/crops';
 export const PLOT = '/plot';

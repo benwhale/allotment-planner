@@ -1,0 +1,278 @@
+import { Check, Plus, TriangleAlert, X } from 'lucide-react';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Screen, useSaving, useToday } from '@/app/shell';
+import { CropTile } from '@/art';
+import { useCatalogue, usePlot, useRows } from '@/db';
+import { seasonList, type Wish } from '@/domain/grow-list/season';
+import { varietyNameOf } from '@/domain/grow-list/words';
+import { listOf } from '@/domain/reasons';
+import { seasonAfter } from '@/domain/rotation';
+import { cropNoun, titleOf } from '@/domain/schedule';
+import { packetsIn } from '@/domain/seeds';
+import { AMOUNTS } from '@/domain/suggest';
+import { Button, IconButton } from '@/ui/Button';
+import { Card } from '@/ui/Card';
+import { Chip } from '@/ui/Chip';
+import { Loading } from '@/ui/EmptyState';
+import { SearchField } from '@/ui/Fields';
+import { plural } from '@/ui/format';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { Stamp } from '@/ui/Stamp';
+import { type Drafted, useDraft } from '../draft/data';
+import { CROPS, GROW_LIST, pathToDraft, pathToNewCrop } from '../draft/paths';
+import { AMOUNT_NAMES, type Tweaks, tweaksOf } from '../draft/tweaks';
+import { needWords } from '../draft/words';
+import {
+  howMuchWords,
+  listedAs,
+  type Offer,
+  type OfferGroup,
+  offerName,
+  offersFor,
+  offersNamed,
+} from './offers';
+
+/** The first step of "Draft my plan": what to grow in a season, and how much of it. */
+export function ChooseScreen() {
+  const [params] = useSearchParams();
+  const today = useToday();
+  const asked = Number(params.get('season'));
+  const season = asked > 2000 && asked < 2100 ? Math.round(asked) : seasonAfter(today);
+  const drafted = useDraft(season);
+  const plot = usePlot();
+  return (
+    <Screen
+      title="What to grow"
+      subtitle={`In ${season}. Tap what you would like, and change it whenever you want.`}
+      back={GROW_LIST}
+    >
+      {drafted && plot ? <Choices key={season} drafted={drafted} plotId={plot.id} /> : <Loading />}
+    </Screen>
+  );
+}
+
+function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
+  const { input, need, isBlank } = drafted;
+  const { season, records, items, frost, today } = input;
+  const navigate = useNavigate();
+  const catalogue = useCatalogue();
+  const rows = useRows('seedPackets');
+  const tweaks = useMemo(() => tweaksOf(drafted), [drafted]);
+  const [isSaving, saveOnce, letAgain] = useSaving();
+  const [search, setSearch] = useState('');
+  const sought = useDeferredValue(search).trim();
+
+  const crops = catalogue?.crops;
+  const offers = useMemo(() => {
+    if (!crops || !rows) return undefined;
+    const packets = packetsIn({ packets: rows, crops: records.crop, frost, today });
+    return offersFor(crops, packets, input);
+  }, [crops, rows, records, frost, today, input]);
+  const wishes = useMemo(() => {
+    const list = seasonList({ ...records, items }, season, { ...records, frost, today });
+    // What was tapped last is at the top, where it can be seen to come.
+    return list.wishes.sort((a, b) => b.item.createdAt - a.item.createdAt);
+  }, [records, items, season, frost, today]);
+  if (!crops || !offers) return <Loading />;
+
+  const found = sought ? offersNamed(crops, sought) : [];
+  const groups: OfferGroup[] = sought
+    ? found.length > 0
+      ? [{ id: 'found', title: 'Crops found', offers: found }]
+      : []
+    : offers.groups;
+  const draft = () =>
+    saveOnce(async () => {
+      // A list without any places is drafted by the page of the draft.
+      const waiting = isBlank
+        ? []
+        : drafted.draft.unplaced.filter(({ why }) => why === 'untried').map(({ item }) => item.id);
+      if (waiting.length > 0) await tweaks.findPlaces(waiting);
+      navigate(pathToDraft(season));
+      letAgain();
+    });
+  return (
+    <>
+      <SearchField label="Find a crop or variety" value={search} onChange={setSearch} />
+      {groups.map((group) => (
+        <Group key={group.id} group={group} input={input} tweaks={tweaks} plotId={plotId} />
+      ))}
+      {sought && found.length === 0 && (
+        <Card title={`Nothing matches “${sought}”`}>
+          <p>Try part of the name, or add it from what the seed packet says.</p>
+          <Button
+            variant="secondary"
+            className="mt-3"
+            onClick={() => navigate(pathToNewCrop(sought))}
+          >
+            Add it as your own crop
+          </Button>
+        </Card>
+      )}
+      {!sought && offers.planned.length > 0 && (
+        <p>
+          In a bed for {season} already:{' '}
+          {listOf(
+            offers.planned.map((crop) => cropNoun(crop)),
+            'and',
+          )}
+          .
+        </p>
+      )}
+      {!sought && (
+        <Button variant="quiet" className="-ml-4 self-start" onClick={() => navigate(CROPS)}>
+          Look through all the crops
+        </Button>
+      )}
+
+      {wishes.length > 0 && (
+        <Card title={`Your list for ${season}`}>
+          <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
+            {wishes.map((wish) => (
+              <WishRow
+                key={wish.item.id}
+                wish={wish}
+                season={season}
+                plants={drafted.plantsOf(wish.item.id)}
+                tweaks={tweaks}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* Over the foot of the page, where a thumb reaches it and every tap shows what it adds. */}
+      <div className="sticky bottom-(--chrome-bottom) z-10 -mx-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3">
+        <p aria-live="polite" className="mb-2 text-small">
+          {wishes.length > 0
+            ? `${plural(wishes.length, 'crop')} so far. ${needWords(need)}`
+            : 'Nothing on your list yet.'}
+        </p>
+        <Button block disabled={wishes.length === 0 || isSaving} onClick={draft}>
+          {isBlank || wishes.length === 0 ? 'Draft my plan' : 'Open my draft'}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Group({
+  group: { id, title, offers },
+  input,
+  tweaks,
+  plotId,
+}: {
+  group: OfferGroup;
+  input: Drafted['input'];
+  tweaks: Tweaks;
+  plotId: string;
+}) {
+  const isListed = (offer: Offer) => listedAs(offer, input).length > 0;
+  const left = offers.filter((offer) => !isListed(offer));
+  return (
+    <Card
+      title={title}
+      aside={
+        id === 'box' &&
+        left.length > 1 && (
+          <Button variant="secondary" onClick={() => void tweaks.list(left, plotId)}>
+            Add all
+          </Button>
+        )
+      }
+    >
+      <ul aria-label={title} className="flex flex-wrap gap-2">
+        {offers.map((offer) => {
+          const listed = listedAs(offer, input);
+          const isOn = listed.length > 0;
+          return (
+            <li key={`${offer.crop.id} ${offer.isOfVariety ? offer.varietyId : ''}`}>
+              <Chip
+                selected={isOn}
+                icon={isOn ? Check : Plus}
+                className="shrink text-left"
+                onClick={() =>
+                  void (isOn ? tweaks.unlist(offer.crop, listed) : tweaks.list([offer], plotId))
+                }
+              >
+                {offerName(offer)}
+              </Chip>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+/** A crop on the list, with how much of it there is to be. */
+function WishRow({
+  wish,
+  season,
+  plants,
+  tweaks,
+}: {
+  wish: Wish;
+  season: number;
+  plants: number | null;
+  tweaks: Tweaks;
+}) {
+  const { item, crop, variety, outlook, caution } = wish;
+  const name = titleOf(crop, varietyNameOf(item, variety));
+  return (
+    <li className="py-3">
+      <fieldset aria-label={name} className="min-w-0">
+        <div className="flex items-start gap-3">
+          <CropTile crop={crop} />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{name}</p>
+            <p className="text-small text-ink-muted">
+              {outlook.words}. {howMuchWords(wish, plants)}
+              {item.leftOut === season && ' Left out of the draft for now.'}
+            </p>
+            {caution && (
+              <Stamp tone="soon" icon={TriangleAlert} detail={caution.detail}>
+                {caution.title}.
+              </Stamp>
+            )}
+          </div>
+          <IconButton
+            icon={X}
+            label={`Take off the list: ${name}`}
+            className="-mr-3"
+            onClick={() => void tweaks.unlist(crop, [item])}
+          />
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
+          <SegmentedControl
+            label={`How much: ${name}`}
+            value={item.amount ?? 'some'}
+            options={AMOUNTS.map((value) => ({ value, label: AMOUNT_NAMES[value] }))}
+            onChange={(value) =>
+              void tweaks.ask(wish, { amount: value === 'some' ? undefined : value })
+            }
+          />
+          <div className="flex flex-wrap gap-2">
+            <Chip
+              selected={item.mustHave === true}
+              icon={item.mustHave ? Check : Plus}
+              onClick={() => void tweaks.ask(wish, { mustHave: !item.mustHave || undefined })}
+            >
+              Must have
+            </Chip>
+            {crop.succession && (
+              <Chip
+                selected={item.succession === true}
+                icon={item.succession ? Check : Plus}
+                onClick={() => void tweaks.ask(wish, { succession: !item.succession || undefined })}
+              >
+                Keep it coming
+              </Chip>
+            )}
+          </div>
+        </div>
+      </fieldset>
+    </li>
+  );
+}

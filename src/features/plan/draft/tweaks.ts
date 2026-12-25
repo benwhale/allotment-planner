@@ -16,10 +16,20 @@ import {
 import type { Crop, GrowItem } from '@/domain/types';
 import { plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
-import { type Changes, changeItems, changesFor, plantDraft } from './writes';
+import { listedAs, type Offer } from '../choose/offers';
+import {
+  type Changes,
+  changeItems,
+  changesFor,
+  listCrops,
+  plantDraft,
+  unlistCrops,
+} from './writes';
 
 /** A crop of the draft, or one that it has no place for. */
 type Wish = Pick<Placement, 'item' | 'crop'>;
+
+type Asked = Partial<Pick<GrowItem, 'amount' | 'succession' | 'mustHave'>>;
 
 export const AMOUNT_NAMES: Record<Amount, string> = {
   little: 'A little',
@@ -181,6 +191,51 @@ export function tweaksOf(page: Page) {
         const there = placements.flatMap(({ item }) => placedIn(now, item.id) ?? []);
         return saved(title, plantDraft(there, title));
       }),
+
+    /**
+     * Changes how much of a crop is asked for, or how much it matters. More than there is room for
+     * can be asked for, so a crop that had a place and does not fit any more has none until the next
+     * draft. The others stay where they are.
+     */
+    ask: ({ item, crop }: Wish, fields: Asked) =>
+      act(async (now) => {
+        const changes: Changes = new Map([[item.id, fields]]);
+        const there = placedIn(now, item.id);
+        if (!there || !('amount' in fields || 'succession' in fields)) {
+          await changeItems(changes, crop.name);
+          return true;
+        }
+        const next = proposeWith(now, changes, { only: new Set([item.id]) }).get(item.id);
+        const isKept = there.place.kept === true && next?.bedId === there.bed.id;
+        const place = next && isKept ? { ...next, kept: true } : next;
+        await changeItems(changesFor(new Map([[item.id, place ?? null]]), changes), crop.name);
+        return true;
+      }),
+
+    /** Puts crops on the list, but for those that are on it by now. Says so where it is several. */
+    list: (offers: readonly Offer[], plotId: string) =>
+      act(async ({ input }) => {
+        const isListed = (offer: Offer) => listedAs(offer, input).length > 0;
+        const items = offers
+          .filter((offer) => !isListed(offer))
+          .map(({ crop, varietyId, varietyName }) => ({
+            plotId,
+            cropId: crop.id,
+            seasonYear: season,
+            ...(varietyId && { varietyId }),
+            ...(varietyName && { varietyName }),
+          }));
+        if (items.length === 0) return false;
+        const title = `${plural(items.length, 'crop')} on your list for ${season}`;
+        const save = listCrops(items, title);
+        return items.length > 1 ? saved(title, save) : save.then(() => true);
+      }),
+
+    unlist: (crop: Crop, items: readonly GrowItem[]) => {
+      const title = `${capital(the(crop))} off your list`;
+      const ids = items.map(({ id }) => id);
+      return inTurn(() => saved(title, unlistCrops(ids, title)));
+    },
 
     /** For a list that was never drafted. The draft on the screen says it all, if there is one. */
     begin: () =>

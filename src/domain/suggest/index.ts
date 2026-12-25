@@ -5,6 +5,7 @@ export {
   type Draft,
   type Drafting,
   drafting,
+  type Need,
   type Placement,
   type ProposeOptions,
   type Sowing,
@@ -20,3 +21,4 @@ export type { Standing } from './sites';
 export { AMOUNTS, type Amount } from './sizes';
 export { FOR_GOOD, type Wanted } from './timing';
 export type { Unplaced, Why } from './unplaced';
+export { USUAL_CROPS } from './usual';

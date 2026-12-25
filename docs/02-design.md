@@ -298,10 +298,11 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 **Step 1: what do you want to grow?** One screen to fill the list quickly, and no typing is needed.
 
-- Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew last year" and "Popular on allotments". Search finds anything else in the catalogue.
-- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "Some: about half a bed, 10 plants". Of a herb that is a few plants, and each of several sowings is half of what a single one would be.
+- It opens from "Choose crops" and "Add crops" in the Grow list view, and from the draft.
+- Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew in 2026" and "Popular on allotments". A crop is in the first group that it belongs to. Search finds anything else that grows in a bed. What has a bed for that season already is named in a line under them.
+- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "About half a bed, 10 plants". What was tapped last is at the top of the list. Of a herb that is a few plants, and each of several sowings is half of what a single one would be.
 - Two optional switches per crop: "Keep it coming" (repeat sowings, offered only for crops that suit them) and "Must have", which finds a place first when space is short.
-- A running line compares what is asked for with what there is: "Your list takes about 7 of your 8 beds". Asking for too much is allowed, because the draft says what did not fit and why.
+- A running line stays at the foot of the screen, over "Draft my plan", and compares what is asked for with what there is, over the growing season: "The list asks for about 7 beds, and there is room for about 8 beds." Asking for too much is allowed, because the draft says what did not fit and why.
 
 **Step 2: the draft.** It is there at once, because it is worked out on the phone.
 

@@ -23,7 +23,7 @@ import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import { siteOf } from '../grow-list/beds';
 import { usualRepeat } from '../grow-list/stand';
-import type { Bed, Planting, Shape } from '../types';
+import type { Bed, GrowItem, Planting, Shape } from '../types';
 import { type DraftInput, drafting, type Placement } from '.';
 import { maskFor } from './parts';
 
@@ -698,5 +698,26 @@ describe('what stands in the bed already, of the same family', () => {
       consOf(first(list(['turnip', lots]), plot({ beds: oneBed, plantings })));
     expect(consWith([later])).toEqual(['caution: Its family was here lately']);
     expect(consWith([later, ...beside])).toEqual(consWith([later]));
+  });
+});
+
+describe('what the list comes to', () => {
+  it('is said without the rest of the draft, and is the same', () => {
+    const now = drafting(inputFor(list('leek', ['carrot', { amount: 'lots' }]), plot()));
+    expect(now.need).toEqual({ asked: now.draft.asked, room: now.draft.room });
+  });
+
+  it('is a number of plants, which grows with the amount', () => {
+    const plants = (over: Partial<GrowItem>) =>
+      drafting(inputFor(list(['leek', over]), plot())).plantsOf('leek') ?? 0;
+    expect(plants({ amount: 'little' })).toBeGreaterThan(0);
+    expect(plants({})).toBeGreaterThan(plants({ amount: 'little' }));
+    expect(plants({ amount: 'lots' })).toBeGreaterThan(plants({}));
+  });
+
+  it('is no number for what is scattered, or what is not on the list', () => {
+    const now = drafting(inputFor(list('phacelia'), plot()));
+    expect(now.plantsOf('phacelia')).toBeNull();
+    expect(now.plantsOf('leek')).toBeNull();
   });
 });

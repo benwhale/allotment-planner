@@ -18,11 +18,11 @@ import { CropSheet } from './CropSheet';
 import { DraftPicture } from './DraftPicture';
 import { type Drafted, useDraft } from './data';
 import {
-  CROPS,
   GROW_LIST,
   PLOT,
   pathToBed,
   pathToBeds,
+  pathToChoose,
   pathToPlanting,
   pathToSketch,
 } from './paths';
@@ -85,7 +85,7 @@ function Pages({ drafted }: { drafted: Drafted }) {
       <EmptyState
         icon={ClipboardList}
         title={`Nothing on your list for ${season} yet`}
-        action={<Button onClick={() => navigate(CROPS)}>Choose crops</Button>}
+        action={<Button onClick={() => navigate(pathToChoose(season))}>Choose crops</Button>}
       >
         Say what you want to grow, and this finds a place and a time for each.
       </EmptyState>
@@ -262,6 +262,9 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
             onClick={() => again(tweaks.draftAll)}
           >
             Draft again from the start
+          </Button>
+          <Button variant="quiet" className="-ml-4" onClick={() => navigate(pathToChoose(season))}>
+            Change what you grow
           </Button>
         </div>
       </Card>

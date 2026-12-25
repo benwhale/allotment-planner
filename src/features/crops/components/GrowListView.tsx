@@ -13,7 +13,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary } from '../data';
-import { CROPS, pathToCrop, pathToDraft, pathToPlanting, pathToSketch } from '../paths';
+import { pathToChoose, pathToCrop, pathToDraft, pathToPlanting, pathToSketch } from '../paths';
 import { CautionStamp } from './CautionStamp';
 import { useKept } from './use-kept';
 
@@ -41,7 +41,7 @@ function SeasonLists({ library }: { library: Library }) {
   const { wishes, homeless, inBeds } = list;
   const hasUnplaced = wishes.length + homeless.length > 0;
   const isDrafted = wishes.some(({ item }) => item.place?.seasonYear === season);
-  const addCrops = () => navigate(CROPS);
+  const addCrops = () => navigate(pathToChoose(season));
   const invitation = 'Add what you want to grow. When and where can wait.';
   return (
     <div className="flex flex-col gap-4">
