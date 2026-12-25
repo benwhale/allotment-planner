@@ -84,6 +84,21 @@ describe('the plot', () => {
     expect(await bedIs()).toMatchObject({ x: 500, y: 100 });
   });
 
+  it('leaves what is locked over its edge, and says how to move it', async () => {
+    await repo.update('beds', ids.bed, { locked: true });
+    render(<Sheet />);
+    await type(/^Across/, '8');
+    expect(await screen.findByText(/Unlock it to move it, or make the plot larger/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Move onto the plot' })).toBeNull();
+  });
+
+  it('keeps a number that was half typed when it was closed', async () => {
+    const { unmount } = render(<Sheet />);
+    fireEvent.change(await field(/^Across/), { target: { value: '12' } });
+    unmount(); // a field that is taken away does not say that it has lost the focus
+    await waitFor(async () => expect((await plotIs()).widthCm).toBe(1200));
+  });
+
   it('names a few of the things over its edge, and counts the rest', async () => {
     const shape = { type: 'rect', x: 900, y: 0, w: 100, h: 50 } as const;
     for (const n of [2, 3, 4, 5, 6]) {

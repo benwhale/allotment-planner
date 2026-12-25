@@ -186,6 +186,26 @@ describe('what reaches over the edge', () => {
     await undo();
     expect(await bedIs()).toEqual(shape);
   });
+
+  it('stays there while it is locked', async () => {
+    await repo.update('beds', ids.bed, { locked: true });
+    resizePlot(await layoutNow(), { w: 350, h: 500 }, { stays: topLeft, turn: 0, isTyping: false });
+    await flush();
+    await moveAllIn();
+    expect(await outside()).toEqual(['Bed 1']);
+    expect(await bedIs()).toEqual(shape);
+    expect(await treeIs()).toEqual({ x: 350, y: 200 });
+  });
+
+  it('stays there, with a word, when it cannot be stored', async () => {
+    resizePlot(await layoutNow(), { w: 350, h: 500 }, { stays: topLeft, turn: 0, isTyping: false });
+    await flush();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(repo, 'transaction').mockRejectedValueOnce(new Error('Full'));
+    await moveAllIn();
+    expect(toasts.map((t) => t.title)).toEqual(['The plot could not be changed']);
+    error.mockRestore();
+  });
 });
 
 describe('north and the ground', () => {

@@ -1,6 +1,6 @@
 /** What the editor calls things: sizes and places as they are seen on the screen, and grounds. */
 import { rotationOf } from '@/domain/geometry';
-import type { Shape, Surface } from '@/domain/types';
+import type { Polygon, Shape, Surface } from '@/domain/types';
 import type { MapTurn } from '@/map';
 import { formatLength, formatSize, type LengthUnit } from '@/ui/format';
 import type { Corner } from './model/form';
@@ -30,6 +30,33 @@ export function dragWords(
   }
   const now = grip.type === 'turn' ? `Turned ${rotationOf(shape)}°` : formatSize(shape, unit, turn);
   return same ? [now, `Same as ${same}`] : [now];
+}
+
+interface SideLength {
+  side: number;
+  cm: number;
+  /** The sides that were measured before it, the first one first. */
+  typed: readonly number[];
+  unit: LengthUnit;
+}
+
+/**
+ * What there is to say of a length that a side was given: that it cannot be, when `now` is null, or
+ * that one which was measured before could not stay as it was. A tape is never quite right, and
+ * corners that are square leave no room for that.
+ */
+export function sideWords(
+  before: Shape,
+  now: Polygon | null,
+  { side, cm, typed, unit }: SideLength,
+): string | null {
+  const long = (cm: number) => formatLength(cm, unit);
+  if (!now) return `Side ${letterOf(side)} can't be ${long(cm)}. Change another first.`;
+  if (before.type !== 'polygon') return null;
+  const other = typed.find((s) => lengthOf(before, s) !== lengthOf(now, s));
+  if (other === undefined) return null;
+  const is = `Side ${letterOf(other)} is ${long(lengthOf(now, other))} now`;
+  return `${is}, to fit side ${letterOf(side)}.`;
 }
 
 // ── Choices ──────────────────────────────────────────────────────────────────

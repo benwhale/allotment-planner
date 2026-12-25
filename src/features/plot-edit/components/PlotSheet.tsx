@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { SelectField } from '@/ui/Fields';
 import { Notice } from '@/ui/Notice';
-import { useEdits } from '../edits';
+import { flush, useEdits } from '../edits';
 import type { Corner } from '../model/form';
 import { compassPoint, headingOf } from '../model/north';
 import { seenSize } from '../model/plot-size';
@@ -22,6 +22,7 @@ import {
   thingsOutside,
   turnNorth,
 } from '../plot';
+import type { Thing } from '../thing';
 import { cornerFrom, cornerOptions, keyOfCorner, surfaceOptions } from '../words';
 import { LengthField, TypedNumber } from './TypedNumber';
 
@@ -60,7 +61,7 @@ export function PlotSheet({
   const { widthCm: w, heightCm: h, northBearingDeg } = plotNow(layout.plot, draft);
   const seen = seenSize({ w, h }, turn);
   const heading = headingOf(northBearingDeg, turn);
-  const outside = thingsOutside(layout).map(({ name }) => name);
+  const outside = thingsOutside(layout);
 
   // The whole of it stays in view above the sheet, to see on which side it grows.
   useEffect(() => {
@@ -68,7 +69,10 @@ export function PlotSheet({
     const { setShowsWhole, goHome } = useMapStore.getState();
     setShowsWhole(true);
     goHome(); // also for somebody who had come close to something
-    return () => setShowsWhole(false);
+    return () => {
+      setShowsWhole(false);
+      void flush(); // a number may still be half typed
+    };
   }, [open]);
 
   const side = (label: string, key: 'w' | 'h') => (
@@ -113,7 +117,7 @@ export function PlotSheet({
           </div>
         </Card>
         {/* Below the numbers that it comes of, so that they stay under the thumb. */}
-        {outside.length > 0 && <Outside names={outside} />}
+        {outside.length > 0 && <Outside things={outside} />}
         <Card title="Ground">
           <SelectField
             label="What lies between the beds"
@@ -145,9 +149,12 @@ export function PlotSheet({
   );
 }
 
-/** Names a few of the things that reach over the edge, and offers to move all of them. */
-function Outside({ names }: { names: readonly string[] }) {
+/** Names a few of the things that reach over the edge, and offers to move those that it may move. */
+function Outside({ things }: { things: readonly Thing[] }) {
+  const names = things.map(({ name }) => name);
   const isOne = names.length === 1;
+  const them = isOne ? 'it' : 'them';
+  const canMove = things.some(({ record }) => !record.locked);
   const named =
     names.length > MOST_NAMES + 1
       ? [...names.slice(0, MOST_NAMES), `${names.length - MOST_NAMES} more`]
@@ -157,13 +164,15 @@ function Outside({ names }: { names: readonly string[] }) {
       icon={TriangleAlert}
       title={isOne ? 'Something is over the edge' : 'Some things are over the edge'}
       action={
-        <Button variant="secondary" onClick={() => void moveAllIn()}>
-          Move onto the plot
-        </Button>
+        canMove && (
+          <Button variant="secondary" onClick={() => void moveAllIn()}>
+            Move onto the plot
+          </Button>
+        )
       }
     >
-      {listOf(named, 'and')} {isOne ? 'does' : 'do'} not stand wholly on the plot. Move{' '}
-      {isOne ? 'it' : 'them'}, or make the plot larger.
+      {listOf(named, 'and')} {isOne ? 'does' : 'do'} not stand wholly on the plot.{' '}
+      {canMove ? `Move ${them}` : `Unlock ${them} to move ${them}`}, or make the plot larger.
     </Notice>
   );
 }

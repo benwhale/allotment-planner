@@ -37,27 +37,40 @@ export function pictureOf(polygon: Polygon, turn: MapTurn, { w, h }: Size): Pict
     x: w / 2 + (x - box.x - box.w / 2) * byX,
     y: h / 2 + (y - box.y - box.h / 2) * byY,
   }));
-  return { corners, letters: lettersOf(corners) };
+  return { corners, letters: lettersOf(corners, { w, h }) };
 }
 
+/**
+ * Where along its side a letter can stand: in the middle, or nearer to one end where the letters of
+ * other sides are in its way, as they are in a small notch.
+ */
+const SHARES = [0.5, 0.3, 0.7, 0.1, 0.9];
+
 /** Outside the outline where that is clear, so that nothing stands in the notch of an L twice. */
-function lettersOf(corners: readonly Vec[]): Vec[] {
+function lettersOf(corners: readonly Vec[], { w, h }: Size): Vec[] {
   const sides = corners.map((a, i) => [a, corners[(i + 1) % corners.length] as Vec] as const);
   const doubleArea = sides.reduce((sum, [a, b]) => sum + a.x * b.y - b.x * a.y, 0);
   const letters: Vec[] = [];
   for (const [i, [a, b]] of sides.entries()) {
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const outwards = doubleArea > 0 ? 1 / length : -1 / length;
-    const at = (px: number): Vec => ({
-      x: (a.x + b.x) / 2 + (b.y - a.y) * outwards * px,
-      y: (a.y + b.y) / 2 - (b.x - a.x) * outwards * px,
-    });
-    const isClear = (place: Vec) =>
-      letters.every(
-        (l) => Math.abs(l.x - place.x) >= LETTER_PX || Math.abs(l.y - place.y) >= LETTER_PX,
-      ) && sides.every(([a, b], j) => j === i || distanceToSegment(place, a, b) >= LETTER_PX / 2);
-    const places = [BESIDE_PX, -BESIDE_PX, FURTHER_PX, -FURTHER_PX].map(at);
-    letters.push(places.find(isClear) ?? (places[0] as Vec));
+    const places = SHARES.flatMap((share) =>
+      [BESIDE_PX, -BESIDE_PX, FURTHER_PX, -FURTHER_PX].map((px) => ({
+        x: a.x + (b.x - a.x) * share + (b.y - a.y) * outwards * px,
+        y: a.y + (b.y - a.y) * share - (b.x - a.x) * outwards * px,
+      })),
+    );
+    /** How much of the room that a letter needs there is at a place, up to all of it: 1. */
+    const roomAt = ({ x, y }: Vec) =>
+      Math.min(
+        1,
+        ...letters.map((l) => Math.max(Math.abs(l.x - x), Math.abs(l.y - y)) / LETTER_PX),
+        ...sides.map(([a, b], j) =>
+          j === i ? 1 : distanceToSegment({ x, y }, a, b) / (LETTER_PX / 2),
+        ),
+        Math.min(x, w - x, y, h - y) / (LETTER_PX / 2),
+      );
+    letters.push(places.reduce((best, place) => (roomAt(place) > roomAt(best) ? place : best)));
   }
   return letters;
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { bounds } from '@/domain/geometry';
@@ -41,6 +41,7 @@ const type = (letter: string, value: string) => {
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const pick = (name: string, value: string) =>
   fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+const note = () => screen.getByRole('status').textContent;
 const stored = async () => {
   await flush();
   return ((await db.beds.get(bed.id)) as Bed).shape;
@@ -67,6 +68,62 @@ describe('an L-shape', () => {
       [240, 400],
       [180, 400],
     ]);
+  });
+
+  it('says which side had to give way to the one that was typed last', async () => {
+    render(<ShapeSection target={bed} />);
+    await choose('L-shape');
+    expect(note()).toBe('Measure each side, and type it in.');
+    type('A', '1.4');
+    type('C', '0.8'); // it says so already
+    expect(note()).toBe('Measure each side, and type it in.');
+    // A is as long as C and E together, and a tape is never quite right.
+    type('E', '0.5');
+    expect(sides()).toEqual([1.3, 1.5, 0.8, 1.5, 0.5, 3]);
+    expect(note()).toBe('Side A is 1.3 m now, to fit side E.');
+    pick('Missing corner', '-1 -1');
+    expect(note()).toBe('Measure each side, and type it in.');
+  });
+
+  it('keeps its sides, and says so, when one is to be nothing', async () => {
+    render(<ShapeSection target={bed} />);
+    await choose('L-shape');
+    type('A', '0');
+    expect(sides()).toEqual([1.2, 1.5, 0.6, 1.5, 0.6, 3]);
+    expect(note()).toBe("Side A can't be 0 m. Change another first.");
+  });
+
+  it('is as it was while half a number is no length for a side', async () => {
+    render(<ShapeSection target={bed} />);
+    await choose('L-shape');
+    side('A').focus();
+    fireEvent.change(side('A'), { target: { value: '1' } });
+    expect(sides()).toEqual([1, 1.5, 0.4, 1.5, 0.6, 3]);
+    // On the way to 0.9: with nothing before the point there is no L.
+    fireEvent.change(side('A'), { target: { value: '0' } });
+    expect(sides()).toEqual([0, 1.5, 0.6, 1.5, 0.6, 3]);
+    type('A', '0.9');
+    expect(sides()).toEqual([0.9, 1.5, 0.3, 1.5, 0.6, 3]);
+  });
+
+  it('comes back as it was after a look at the other shapes', async () => {
+    render(<ShapeSection target={bed} />);
+    await choose('L-shape');
+    pick('Missing corner', '-1 1');
+    type('A', '1.5');
+    const before = await corners();
+    for (const name of ['Round', 'Rectangle', 'Odd', 'L-shape']) await choose(name);
+    expect(await corners()).toEqual(before);
+    // Once it has another size, there is no going back to that one.
+    await choose('Rectangle');
+    await stored();
+    useMapStore.getState().clearDrafts(); // as the map does once it has what is stored
+    await act(() => repo.update('beds', bed.id, { shape: { ...shape, w: 200 } }));
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: 'Missing corner' })).toBeNull(),
+    );
+    await choose('L-shape');
+    expect(sides()).toEqual([2, 1.5, 1, 1.5, 1, 3]);
   });
 
   it('has its missing corner where the plot has it', async () => {

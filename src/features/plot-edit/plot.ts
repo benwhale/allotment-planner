@@ -45,13 +45,7 @@ function adjustPlot(
   const save = (now: PlotNumbers, base: PlotNumbers) => {
     const draft = useEdits.getState().plot;
     return later(async () => {
-      if (!isDeepEqual(now, base)) {
-        await attempt(
-          'The plot',
-          () => store(now, base),
-          () => {}, // what is stored counts again from here on
-        );
-      }
+      if (!isDeepEqual(now, base)) await attempt('The plot', () => store(now, base));
       handOver('plot', draft, await db.plots.get(plot.id));
     });
   };
@@ -128,7 +122,7 @@ export function turnNorth(
 
 export async function changeGround(plot: Plot, ground: Surface): Promise<void> {
   await flush();
-  await changePlot(plot, { ground });
+  await attempt('The plot', async () => (await changePlot(plot, { ground })).historyId);
 }
 
 const changePlot = ({ id }: Plot, patch: RecordPatch<'plots'>) =>
@@ -147,19 +141,21 @@ export const thingsOutside = (layout: MapLayout): Thing[] =>
 /** The middle of a tree, with nothing round it. */
 const trunkOf = (shape: Shape): Shape => (shape.type === 'circle' ? { ...shape, r: 0 } : shape);
 
+/** Moves them in, but for what is locked. */
 export async function moveAllIn(): Promise<void> {
   await flush();
   const layout = await readLayout();
   if (!layout) return;
-  await repo.transaction(
-    'Move things onto the plot',
-    async (tx) => {
-      for (const thing of thingsOutside(layout)) {
-        const { target, shape } = thing;
-        const own = target.kind === 'tree' ? trunkOf(shape) : shape;
-        await put(tx, thing, movedIn(own, sizeOfPlot(layout.plot)));
-      }
-    },
-    { scope },
+  const things = thingsOutside(layout).filter(({ record }) => !record.locked);
+  const move = async (tx: Tx) => {
+    for (const thing of things) {
+      const { target, shape } = thing;
+      const own = target.kind === 'tree' ? trunkOf(shape) : shape;
+      await put(tx, thing, movedIn(own, sizeOfPlot(layout.plot)));
+    }
+  };
+  await attempt(
+    'The plot',
+    async () => (await repo.transaction('Move things onto the plot', move, { scope })).historyId,
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contains, type Vec } from '@/domain/geometry';
 import type { Polygon, Shape } from '@/domain/types';
 import type { MapTurn } from '@/map';
-import { asForm, ellOf, withMissing } from './form';
+import { asForm, type Ell, ellOf, withMissing } from './form';
 import { LETTER_PX, pictureOf } from './picture';
 
 const size = { w: 320, h: 156 };
@@ -14,8 +14,16 @@ const inside = (corners: Vec[], p: Vec) =>
 
 const missing = (shape: Shape, x: -1 | 1, y: -1 | 1): Polygon => {
   const ell = asForm(shape, 'ell', 0) as Polygon;
-  return withMissing(ell, ellOf(ell) as NonNullable<ReturnType<typeof ellOf>>, { x, y }, 0);
+  return withMissing(ell, ellOf(ell) as Ell, { x, y }, 0);
 };
+
+/** How far apart the two letters are that stand closest to each other. */
+const closest = (letters: Vec[]) =>
+  Math.min(
+    ...letters.flatMap((a, i) =>
+      letters.slice(i + 1).map((b) => Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))),
+    ),
+  );
 
 describe('the picture of an outline', () => {
   it('has every letter within it, and none over another', () => {
@@ -27,15 +35,28 @@ describe('the picture of an outline', () => {
     for (const shape of shapes) {
       const { letters } = picture(shape);
       const half = LETTER_PX / 2;
-      for (const [i, { x, y }] of letters.entries()) {
+      expect(closest(letters)).toBeGreaterThanOrEqual(LETTER_PX);
+      for (const { x, y } of letters) {
         expect(x).toBeGreaterThanOrEqual(half);
         expect(x).toBeLessThanOrEqual(size.w - half);
         expect(y).toBeGreaterThanOrEqual(half);
         expect(y).toBeLessThanOrEqual(size.h - half);
-        for (const other of letters.slice(i + 1)) {
-          expect(Math.max(Math.abs(other.x - x), Math.abs(other.y - y))).toBeGreaterThanOrEqual(
-            LETTER_PX,
-          );
+      }
+    }
+  });
+
+  it('finds a place for the letters of a small notch, whichever corner it is in', () => {
+    const box = { type: 'rect', x: 0, y: 0, w: 800, h: 340 } as const;
+    for (const cut of [
+      { w: 80, h: 34 },
+      { w: 500, h: 90 },
+      { w: 80, h: 300 },
+    ]) {
+      for (const x of [-1, 1] as const) {
+        for (const y of [-1, 1] as const) {
+          const ell = asForm(box, 'ell', 0) as Polygon;
+          const shape = withMissing(ell, { ...(ellOf(ell) as Ell), cut }, { x, y }, 0);
+          expect(closest(picture(shape).letters)).toBeGreaterThanOrEqual(LETTER_PX);
         }
       }
     }

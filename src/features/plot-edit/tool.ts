@@ -26,6 +26,8 @@ export const toolId = 'edit-layout';
 
 export function startEditing(target?: MapTarget): void {
   const { select, setMode } = useMapStore.getState();
+  // All that was changed before is stored, and a backup may have taken its place since.
+  useEdits.setState({ plot: null, height: null });
   if (target) select(target);
   setMode('edit');
 }

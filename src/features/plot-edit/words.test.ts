@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, Shape } from '@/domain/types';
+import type { Polygon, Rect, Shape } from '@/domain/types';
+import type { LengthUnit } from '@/ui/format';
 import type { Grip } from './model/handles';
 import { meantBy, toCm, toTyped } from './model/typed';
-import { dragWords } from './words';
+import { dragWords, sideWords } from './words';
 
 const bed: Rect = { type: 'rect', x: 240, y: 310, w: 120, h: 300 };
 const plot = { w: 1520, h: 850 };
@@ -59,6 +60,34 @@ describe('beside the finger', () => {
     const turned = { ...bed, rotationDeg: 15 };
     expect(words(turned, { type: 'turn', at, from: at })).toEqual(['Turned 15°']);
     expect(words(bed, { type: 'turn', at, from: at })).toEqual(['Turned 0°']);
+  });
+});
+
+describe('a side that has been given a length', () => {
+  const before: Polygon = {
+    type: 'polygon',
+    points: [
+      [0, 0],
+      [300, 0],
+      [300, 100],
+      [120, 100],
+      [120, 200],
+      [0, 200],
+    ],
+  };
+  const { points } = before;
+  const wider: Polygon = { ...before, points: points.map(([x, y]) => [x === 300 ? 320 : x, y]) };
+  const said = (now: Polygon | null, typed: number[], unit: LengthUnit = 'm') =>
+    sideWords(before, now, { side: 2, cm: 200, typed, unit });
+
+  it('is news when another one that was measured is not what it was', () => {
+    expect(said(wider, [1, 0])).toBe('Side A is 3.2 m now, to fit side C.');
+    expect(said(wider, [0], 'ft')).toBe('Side A is 10 ft 6 in now, to fit side C.');
+    expect(said(wider, [1])).toBeNull();
+  });
+
+  it('is news when it cannot be', () => {
+    expect(said(null, [])).toBe("Side C can't be 2 m. Change another first.");
   });
 });
 

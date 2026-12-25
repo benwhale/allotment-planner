@@ -97,6 +97,10 @@ describe('shapes', () => {
     expect(translate(rect(1, 2, 30, 40), 0.6, 1.2)).toEqual(rect(2, 3, 30, 40));
     expect(rotateShape(rect(0, 0, 10, 20, 350), 20)).toEqual(rect(0, 0, 10, 20, 10));
     expect(rotateShape(circle, 45)).toEqual(circle);
+    // Half a centimetre, as a sine of 30 degrees makes it. Every corner goes the same way.
+    const half = Math.sin(Math.PI / 6);
+    expect(half).toBeLessThan(0.5);
+    expect(translate(lShape, half, half)).toEqual(lShape);
   });
 });
 
@@ -252,6 +256,24 @@ describe('a bed that grows or shrinks', () => {
       const shift = cornerShift(turned, grown);
       expect(shift.x).toBeGreaterThan(10);
       expect(cornerShift(grown, turned).x).toBe(-shift.x);
+    }
+  });
+
+  it('is measured from its middle when it is turned and becomes round, and the other way', () => {
+    for (const deg of [0, 30, 90, 200]) {
+      for (const [w, h] of [
+        [300, 120],
+        [301, 121],
+      ] as const) {
+        const turned = rect(100, 200, w, h, deg);
+        const [cx, cy] = [Math.round(100 + w / 2), Math.round(200 + h / 2)];
+        const round: Shape = { type: 'circle', cx, cy, r: 60 };
+        const shift = cornerShift(turned, round);
+        expect(Math.abs(shift.x + 90)).toBeLessThanOrEqual(1);
+        expect(Math.abs(shift.y)).toBeLessThanOrEqual(1);
+        const back = cornerShift(round, turned);
+        expect([back.x + shift.x, back.y + shift.y]).toEqual([0, 0]);
+      }
     }
   });
 

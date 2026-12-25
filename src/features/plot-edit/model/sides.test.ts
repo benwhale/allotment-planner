@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bounds, outline } from '@/domain/geometry';
 import type { Polygon } from '@/domain/types';
-import { formOf } from './form';
+import { type Ell, ellOf, formOf, missingCorner, withMissing } from './form';
 import {
   lengthOf,
   letterOf,
@@ -113,10 +113,50 @@ describe('a side with another length', () => {
     }
   });
 
-  it('is never so short that the outline folds over itself', () => {
-    expect(lengths(typed(fruitBed, { A: 0 }))?.every((cm) => cm >= 10)).toBe(true);
+  it('never turns an L round to pay for it', () => {
+    // With B at 3.5 m nothing would be left of D, which stands on the same foot. So F grows.
+    expect(lengths(typed(fruitBed, { B: 350 }))).toEqual([800, 350, 500, 90, 300, 440]);
     // D has no room to grow past the top, so the bottom goes down instead.
     expect(lengths(typed(fruitBed, { D: 400 }))).toEqual([800, 250, 500, 400, 300, 650]);
+  });
+
+  it('is shared by both arms when neither can give it all', () => {
+    expect(lengths(typed(fruitBed, { A: 200 }))).toEqual([200, 250, 125, 90, 75, 340]);
+    expect(bounds(typed(fruitBed, { A: 200 }) as Polygon)).toMatchObject({ x: 0, y: 0, w: 200 });
+    expect(bounds(typed(fruitBed, { F: 100 }, 90) as Polygon)).toMatchObject({ y: 240, h: 100 });
+  });
+
+  it('is refused when that would leave nothing of another', () => {
+    expect(typed(fruitBed, { A: 0 })).toBeNull();
+  });
+
+  it('comes to the L that was measured, whichever side is typed first', () => {
+    // The same numbers on every run.
+    let state = 7;
+    const random = (from: number, to: number) => {
+      state = (state * 16807) % 2147483647;
+      return from + (state % (to - from + 1));
+    };
+    for (let i = 0; i < 400; i++) {
+      const missing = { x: random(0, 1) ? 1 : -1, y: random(0, 1) ? 1 : -1 } as const;
+      const turn = random(0, 1) ? 90 : 0;
+      const start = withMissing(fruitBed, ellOf(fruitBed) as Ell, missing, turn);
+      const turned = { ...start, rotationDeg: [0, 90, 30][random(0, 2)] ?? 0 };
+      const seen = missingCorner(turned, ellOf(turned) as Ell, turn);
+      // The two long sides are as long as the two opposite to each, so four numbers make an L.
+      const long = lengths(turned)?.map((cm) => cm === 800 || cm === 340) ?? [];
+      const wanted = long.map(() => random(10, 900));
+      for (const [side, isLong] of long.entries()) {
+        if (!isLong) continue;
+        const [a, b] = [(side + 2) % 6, (side + 4) % 6];
+        wanted[side] = (wanted[a] ?? 0) + (wanted[b] ?? 0);
+      }
+      const order = wanted.map((_, side) => side).sort(() => random(0, 1) - 0.5);
+      const letters = order.map((side) => [String.fromCharCode(65 + side), wanted[side] as number]);
+      const next = typed(turned, Object.fromEntries(letters), turn) as Polygon;
+      expect(lengths(next)).toEqual(wanted);
+      expect(missingCorner(next, ellOf(next) as Ell, turn)).toEqual(seen);
+    }
   });
 });
 

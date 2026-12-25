@@ -4,10 +4,10 @@ import type { SheetProps } from '@/app/extensions';
 import { useSetting } from '@/db';
 import type { Vec } from '@/domain/geometry';
 import type { Polygon, Shape } from '@/domain/types';
-import { type MapTurn, useMapStore } from '@/map';
+import { isDeepEqual, type MapTurn, useMapStore } from '@/map';
 import { Button, IconButton } from '@/ui/Button';
 import { cn } from '@/ui/cn';
-import { SelectField } from '@/ui/Fields';
+import { type NumberEntry, SelectField } from '@/ui/Fields';
 import { formatLength, type LengthUnit } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adjust, useEdits } from '../edits';
@@ -17,7 +17,7 @@ import { lengthOf, letterOf, withCornerAdded, withoutCorner, withSideLength } fr
 import { canBeRound, isFreed, type Thing } from '../thing';
 import { NUDGE_CM } from '../tool';
 import { useThing } from '../use-thing';
-import { cornerFrom, cornerOptions, keyOfCorner } from '../words';
+import { cornerFrom, cornerOptions, keyOfCorner, sideWords } from '../words';
 import { OutlinePicture } from './OutlinePicture';
 import { LengthField } from './TypedNumber';
 
@@ -50,7 +50,11 @@ export function ShapeSection({ target }: SheetProps) {
   const corner = useEdits((s) => s.corner);
   const turn = useMapStore((s) => s.turn);
   /** The side whose length has the focus. */
-  const [measured, setMeasured] = useState<number | null>(null);
+  const [marked, setMarked] = useState<number | null>(null);
+  /** What to know of the last length, for as long as the outline is what came of it. */
+  const [note, setNote] = useState<{ text: string; shape: Shape } | null>(null);
+  /** The shapes that choosing a form has led through, so that the way back is to the same ones. */
+  const tried = useRef<Shape[]>([]);
   const hasRoom = useHasRoom();
   if (!found) return null;
   const { thing, layout } = found;
@@ -62,7 +66,13 @@ export function ShapeSection({ target }: SheetProps) {
   const plot = { w: layout.plot.widthCm, h: layout.plot.heightCm };
   const choose = (next: Form) => {
     useEdits.setState({ freed: next === 'own' ? target.id : null });
-    adjust(thing, 'shape', (now) => asForm(now, next, turn));
+    adjust(thing, 'shape', (now) => {
+      // Once it has been changed in any other way, the earlier ones are of no use.
+      const known = tried.current.some((shape) => isDeepEqual(shape, now)) ? tried.current : [now];
+      const made = known.find((shape) => formOf(shape) === next) ?? asForm(now, next, turn);
+      tried.current = known.includes(made) ? known : [...known, made];
+      return made;
+    });
   };
   return (
     <div className="flex flex-col gap-4">
@@ -83,14 +93,19 @@ export function ShapeSection({ target }: SheetProps) {
               hasRoom && 'sticky top-[calc(var(--sheet-hidden,0px)*-1)] z-10',
             )}
           >
-            <OutlinePicture shape={shape} turn={turn} side={measured} corner={corner} />
+            <OutlinePicture shape={shape} turn={turn} side={marked} corner={corner} />
+            <p role="status" className="text-small">
+              {note && isDeepEqual(note.shape, shape)
+                ? note.text
+                : 'Measure each side, and type it in.'}
+            </p>
           </div>
           <div
             className={cn(
               'flex flex-col gap-4',
               '[&_:is(button,input,select)]:scroll-mb-4',
               // Whatever gets the focus comes clear of the picture, with its label.
-              hasRoom && '[&_:is(button,input,select)]:scroll-mt-48',
+              hasRoom && '[&_:is(button,input,select)]:scroll-mt-56',
             )}
           >
             <Sides
@@ -99,7 +114,8 @@ export function ShapeSection({ target }: SheetProps) {
               turn={turn}
               plot={plot}
               unit={unit}
-              onMeasure={setMeasured}
+              onFocus={setMarked}
+              onNote={(text, shape) => setNote(text ? { text, shape } : null)}
             />
             {form === 'own' && <Corners thing={thing} shape={shape} turn={turn} unit={unit} />}
           </div>
@@ -153,20 +169,38 @@ function Sides({
   turn,
   plot,
   unit,
-  onMeasure,
+  onFocus,
+  onNote,
 }: PartProps & {
   plot: Plot;
   unit: LengthUnit;
   /** Which of them has the focus, if any. */
-  onMeasure: (side: number | null) => void;
+  onFocus: (side: number | null) => void;
+  /** What a length has done to another, or why it is not to be, with the outline there is now. */
+  onNote: (text: string | null, shape: Shape) => void;
 }) {
-  /** Those that have been given a length, the last one last. They keep it if they can. */
-  const typed = useRef<number[]>([]);
-  const count = shape.points.length;
+  /** Those that are as the tape says, the last one last. They keep their lengths if they can. */
+  const measured = useRef<number[]>([]);
+  const ell = ellOf(shape);
+  const corners = ell ? keyOfCorner(ell.missing) : shape.points.length;
   // biome-ignore lint/correctness/useExhaustiveDependencies: with another corner, the letters are of other sides
   useEffect(() => {
-    typed.current = [];
-  }, [count]);
+    measured.current = [];
+  }, [corners]);
+  const setLength = (side: number, cm: number, isTyping: boolean, entry?: NumberEntry) => {
+    const others = measured.current.filter((s) => s !== side);
+    const from = (base: Shape) =>
+      base.type === 'polygon' ? withSideLength(base, side, cm, { typed: others, turn }) : null;
+    const { now, base } = adjust(
+      thing,
+      'shape',
+      // Half a number often is no length for it, and the rest of it may be on its way.
+      (now, base) => from(base) ?? (entry === 'typed' ? base : now),
+      { isTyping, part: `side ${side}` },
+    );
+    measured.current = from(base) ? [...others, side] : others;
+    if (!isTyping) onNote(sideWords(base, from(base), { side, cm, typed: others, unit }), now);
+  };
   return (
     <div className="grid grid-cols-2 gap-3">
       {shape.points.map((_, side) => (
@@ -174,25 +208,19 @@ function Sides({
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: a side is known by its number
           key={side}
-          onFocus={() => onMeasure(side)}
-          onBlur={() => onMeasure(null)}
+          onFocus={() => onFocus(side)}
+          onBlur={() => {
+            onFocus(null);
+            // Whoever leaves the number as it is has read the same on the tape.
+            measured.current = [...measured.current.filter((s) => s !== side), side];
+          }}
         >
           <LengthField
             label={`Side ${letterOf(side)}`}
             cm={lengthOf(shape, side)}
             plot={plot}
             unit={unit}
-            onChange={(cm, isTyping) => {
-              typed.current = [...typed.current.filter((s) => s !== side), side];
-              const options = { typed: typed.current.slice(0, -1), turn };
-              adjust(
-                thing,
-                'shape',
-                (now, base) =>
-                  (base.type === 'polygon' && withSideLength(base, side, cm, options)) || now,
-                { isTyping, part: `side ${side}` },
-              );
-            }}
+            onChange={(...change) => setLength(side, ...change)}
           />
         </div>
       ))}

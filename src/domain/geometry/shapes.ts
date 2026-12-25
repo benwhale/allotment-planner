@@ -247,11 +247,15 @@ export function intersectionArea(a: Shape, b: Shape, cells = 48): number {
   return overlapFraction(small, large, cells) * area(small);
 }
 
-/** Moves a shape and keeps whole centimetres. */
+/**
+ * Moves a shape by whole centimetres. They are rounded once for all of its corners: a half that is
+ * not quite one would otherwise go up in some and down in others, and change the length of a side.
+ */
 export function translate<S extends Shape>(shape: S, dx: number, dy: number): S;
 export function translate(shape: Shape, dx: number, dy: number): Shape {
-  const x = (n: number) => Math.round(n + dx);
-  const y = (n: number) => Math.round(n + dy);
+  const [right, down] = [Math.round(dx), Math.round(dy)];
+  const x = (n: number) => Math.round(n) + right;
+  const y = (n: number) => Math.round(n) + down;
   switch (shape.type) {
     case 'rect':
       return { ...shape, x: x(shape.x), y: y(shape.y) };

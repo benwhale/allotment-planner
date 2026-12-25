@@ -92,11 +92,14 @@ export const later = (work: () => Promise<unknown>): Promise<void> => {
   return saves;
 };
 
-/** Stores something as one step in the history, and tells which. If it cannot be, it is put back. */
+/**
+ * Stores something as one step in the history, and tells which. If it cannot be, what is stored
+ * counts again. `putBack` is for what the map would go on drawing.
+ */
 export async function attempt(
   name: string,
   store: () => Promise<number | null>,
-  putBack: () => void,
+  putBack = () => {},
 ): Promise<number | null> {
   try {
     return await store();
@@ -244,22 +247,29 @@ export function endTyping(): void {
  * Changes a thing with a button or a typed number. `make` gets the shape from before the first of
  * several presses as well as the present one: sizes are worked out from the former, because each
  * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number, and
- * `part` tells apart what is not one change, such as the lengths of two sides.
+ * `part` tells apart what is not one change, such as the lengths of two sides. Gives both shapes, the
+ * present one as it is after the change.
  */
 export function adjust(
   thing: Thing,
   change: Shaping,
   make: (now: Shape, base: Shape) => Shape,
   { isTyping = false, part = '' } = {},
-): void {
+): { now: Shape; base: Shape } {
   const { id } = thing.target;
   const store = (shape: Shape, base: Shape) =>
     // Back where it began. The draft may still stand for an earlier change that is being saved.
     isDeepEqual(shape, base) ? settle(id, shape) : save(thing, change, shape);
   // The screen may be a press behind what is drawn.
   const drawn = useMapStore.getState().drafts[id] ?? thing.shape;
-  const next = press(`${id} ${change} ${part}`, drawn, make, store, isTyping);
-  useMapStore.getState().setDraft(id, next);
+  let base = drawn;
+  const makeFrom = (now: Shape, first: Shape) => {
+    base = first;
+    return make(now, first);
+  };
+  const now = press(`${id} ${change} ${part}`, drawn, makeFrom, store, isTyping);
+  useMapStore.getState().setDraft(id, now);
+  return { now, base };
 }
 
 /** Whether the screen still has the record from before a change that the map does not draw. */
@@ -285,11 +295,7 @@ export function adjustHeight(thing: Thing, cm: number, { isTyping = false } = {}
     return later(async () => {
       if (heightCm !== base) {
         const label = `Change the height of ${name}`;
-        await attempt(
-          name,
-          () => amend(target, { heightCm }, label),
-          () => {}, // what is stored counts again from here on
-        );
+        await attempt(name, () => amend(target, { heightCm }, label));
       }
       handOver('height', height, await db.table<Thing['record']>(tables[target.kind]).get(id));
     });

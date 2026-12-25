@@ -439,9 +439,13 @@ test('a bed becomes an L-shape, with its sides as long as the tape says', async 
     await field(page, side).fill(metres);
     await field(page, side).press('Enter');
   }
+  // With D it is longer than F, and one of the two has to give way.
+  await field(page, 'Side B').fill('0.5');
+  await field(page, 'Side B').press('Enter');
+  await expect(sheet(page).getByRole('status')).toHaveText('Side D is 0.65 m now, to fit side B.');
   const all = await lengths(page);
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = all;
-  expect([c, d, f]).toEqual([0.45, 0.7, 1.15]);
+  expect([b, c, d, f]).toEqual([0.5, 0.45, 0.65, 1.15]);
   // Every corner is square still, so the longest side each way is as long as the two opposite it.
   for (const alike of [
     [a, c, e],
@@ -465,10 +469,7 @@ test('a bed becomes an L-shape, with its sides as long as the tape says', async 
   await openSection(page, 'Shape');
   await expect(sheet(page).getByRole('radio', { name: 'L-shape' })).toBeChecked();
   expect(await lengths(page)).toEqual(all);
-  await press(page, 'Undo');
-  await press(page, 'Undo');
-  await press(page, 'Undo');
-  await press(page, 'Undo');
+  for (let i = 0; i < 5; i++) await press(page, 'Undo');
   await expect(sheet(page).getByRole('radio', { name: 'Rectangle' })).toBeChecked();
 });
 
