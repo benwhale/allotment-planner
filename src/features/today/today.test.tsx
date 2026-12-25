@@ -490,7 +490,7 @@ describe('the jobs of the month', () => {
       await repo.add('structures', { ...place, kind, name: `Our ${kind}` });
     }
     await open();
-    await press('Show 3 more');
+    await press('Show 3 more for this month');
     expect(inMonth()).toHaveLength(7);
     for (const name of [
       'Clean the greenhouse',
@@ -504,7 +504,7 @@ describe('the jobs of the month', () => {
     await press('Show fewer');
     screen.getByText('You have done 4 this month. The rest can wait.');
     screen.getByText('4 done');
-    await press('Show 3 more');
+    await press('Show 3 more for this month');
     expect(inMonth()).toHaveLength(3);
   });
 

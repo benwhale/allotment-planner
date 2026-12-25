@@ -72,7 +72,7 @@ export function MonthCard() {
           )}
           {more.length > 0 && (
             <Button variant="quiet" className="-ml-4" onClick={() => setIsAll(!isAll)}>
-              {isAll ? 'Show fewer' : `Show ${more.length} more`}
+              {isAll ? 'Show fewer' : `Show ${more.length} more for this month`}
             </Button>
           )}
         </Card>
