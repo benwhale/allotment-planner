@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { GOOD_TOGETHER } from '@/data/tables/sharing';
 import { addDays } from '@/domain/dates';
 import { localBedShape } from '@/domain/geometry';
 import { isTooLate } from '@/domain/grow-list';
@@ -245,11 +246,14 @@ const inItsWay = (day: string) =>
 /** What the sign on a bed promises about its ground, and what a crop has there once it is in. */
 function promised({ room }: Pick<BedChoice, 'room'>): string {
   if (room === 'full') return 'no room';
-  return room === 'little' ? 'little room' : room === 'later' ? 'later' : 'room';
+  if (room === 'little') return 'little room';
+  return room === 'later' || room === 'shared' ? room : 'room';
 }
-function found({ proposal: { space, follows }, fewer }: Landing): string {
+function found({ proposal: { space, follows, wish }, fewer }: Landing): string {
   if (space === 'none') return 'no room';
-  return space !== 'enough' || fewer ? 'little room' : follows ? 'later' : 'room';
+  if (space !== 'enough' || fewer) return 'little room';
+  if (wish.among || wish.around) return 'shared';
+  return follows ? 'later' : 'room';
 }
 
 /** Where a plan that goes to the first bed does not do what the sign there says, or is over. */
@@ -367,6 +371,52 @@ describe('a crop does what the sign on the bed says', () => {
     );
     expect(differ).toEqual([]);
   });
+
+  /** Crops that are known to do well together, each of them with the other one there before it. */
+  const PAIRS = GOOD_TOGETHER.flatMap(({ hosts, guests }) =>
+    hosts.flatMap((host) =>
+      guests.flatMap((guest) => [
+        [host, guest],
+        [guest, host],
+      ]),
+    ),
+  ) as [string, string][];
+
+  it.each([
+    ['2027-01-05', 40],
+    ['2027-05-25', 25],
+  ])(
+    'also for a crop that comes to one that it does well with, on %s',
+    (day, least) => {
+      const empty = sketched({ growing: library(day), beds: [bed, other] });
+      const full = new Map(
+        PAIRS.map(([id]) => {
+          const { subject } = inHand(known(id), empty, { amount: 'lots' });
+          return [id, put(landIn(subject, bed, null, empty, 2027), empty, day)];
+        }),
+      );
+      const differ: string[] = [];
+      let shared = 0;
+      for (const [there, next] of PAIRS) {
+        const now = full.get(there) as Sketched;
+        const name = `${next} to ${there}`;
+        const hand = inHand(known(next), now);
+        const landing = landIn(hand.subject, bed, null, now, 2027);
+        const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
+        if (sign !== truth) differ.push(`${name}: ${sign}, but ${truth}`);
+        if (truth === 'shared') shared++;
+        // The same crop as a plan that comes from the other bed.
+        const { all: [planned] = [] } = full.get(next) as Sketched;
+        if (!planned) throw new Error(`${next} is not planned`);
+        const row = { ...planned.row, id: 'plan', bedId: other.id };
+        const grown = aGrown(day, planned.crop, row, { catalogue: builtInCatalogue });
+        differ.push(...surprises({ ...now, all: [...now.all, grown] }, `${name} as a plan`));
+      }
+      expect(differ).toEqual([]);
+      expect(shared).toBeGreaterThanOrEqual(least);
+    },
+    LONG_MS,
+  );
 
   it('and stays in its season, although the bed would have more room for it a year later', () => {
     const day = '2026-12-23';

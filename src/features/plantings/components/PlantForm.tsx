@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { saved } from '@/app/shell';
 import { cropFrom, type PacketBox, packetsFor, startsFrom } from '@/domain/seeds';
-import type { Bed, GrowItem } from '@/domain/types';
+import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { plural } from '@/ui/format';
 import { SaveBar } from '@/ui/SaveBar';
 import { adviceFor, type Records, recordsWithout } from '../model/advice';
 import type { Grown } from '../model/grown';
-import { type Companion, usualCompany } from '../model/guests';
+import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import { takenFrom } from '../model/packet';
 import type { Place, Proposal } from '../model/propose';
 import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
-import { growAmong, type Own, type When, whenProblem } from '../model/when';
+import { type Own, shareGround, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, doneWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
 import { replan, type Saved, type Steps, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
-import { AmongPart, AmongSwitch } from './AmongParts';
+import { AmongPart, SharingSwitch } from './AmongParts';
 import { AmountPart, RepeatPart } from './AmountParts';
 import { DateChain } from './DateChain';
 import { FormPart } from './FormPart';
@@ -59,8 +59,8 @@ export function PlantForm({
 }) {
   const { crop, item, plan } = asked;
   const { today } = place;
-  const [among] = useState(() => asked.among ?? usualCompany(asked, all, bed, place));
-  const subject = { ...asked, among };
+  const [sharers] = useState(() => asked.sharers ?? usualSharers(asked, { bed, place, all }));
+  const subject = { ...asked, sharers };
   // What was known about it before.
   const [opened] = useState<Filled>(() => knownFor(subject, bed, place));
   const planted = plan?.plantings[0]?.row.seedPacketId;
@@ -96,13 +96,13 @@ export function PlantForm({
     [crop, variety, own, place, from],
   );
   const sharing = useSharing({ subject, own, from, proposal, bed, place, all, records, items });
-  const { guests, companions, followers } = sharing;
+  const { guests, companions, along, takenIn } = sharing;
 
   const problem = whenProblem(proposal.wish, today);
   const others = useMemo(() => {
-    const along = followers.map(({ grown }) => grown);
-    return recordsWithout(records, [...(plan?.plantings ?? []), ...along]);
-  }, [records, plan, followers]);
+    const gone = along.map(({ grown }) => grown);
+    return recordsWithout(records, [...(plan?.plantings ?? []), ...gone]);
+  }, [records, plan, along]);
   const advice = useMemo(
     // There is no point in advice on a day that has to change.
     () => (problem ? [] : adviceFor(proposal, bed, place, others)),
@@ -126,6 +126,8 @@ export function PlantForm({
 
   const [isSaving, setSaving] = useState(false);
   const { sowings, wish, follows } = proposal;
+  /** What is planned with it in one go. What is there already has been planned before. */
+  const planned = [...along.map(({ grown }) => grown.crop), ...guests.map((guest) => guest.crop)];
   const save = async () => {
     setSaving(true);
     const chosen = {
@@ -138,15 +140,16 @@ export function PlantForm({
         variety: taken.variety,
       }),
     };
-    const crops = companions.map(({ grown }) => grown.crop);
-    const title = doneWords(proposal, bed, plan, crops);
+    const title = doneWords(proposal, bed, plan, planned);
     const listed = item ?? listedWith(proposal, taken.variety, items, records.plantings, today);
+    const followers = [...along, ...takenIn];
     const write = (steps?: Steps) =>
       plan
         ? replan(plan.plantings, chosen, title, { ...steps, followers })
         : savePlantings({ ...chosen, growItemId: listed?.id }, title, {
             ...steps,
             guests: guests.map((guest) => chosenFrom(guest, bed)),
+            followers,
           });
     if (await keep(title, write)) onSaved();
     else setSaving(false);
@@ -174,11 +177,11 @@ export function PlantForm({
         />
         <p className="text-lead">{proposalWords(proposal, today)}</p>
         {/* Before the advice, which comes and goes with it and would move it away under the finger. */}
-        <AmongSwitch
+        <SharingSwitch
           sharing={sharing}
           proposal={proposal}
           today={today}
-          onShare={(others) => setOwn(growAmong(others, own))}
+          onShare={(others) => setOwn(shareGround(others, own))}
         />
         {sharing.words && <p>{sharing.words}</p>}
         {follows && !follows.isHurried && (
@@ -223,7 +226,7 @@ export function PlantForm({
 
       <SaveBar>
         <Button block disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
-          {saveWords(whatFrom(proposal, companions), wish, bed, plan)}
+          {saveWords(whatFrom(proposal, planned), wish, bed, plan)}
         </Button>
       </SaveBar>
     </div>
@@ -244,8 +247,8 @@ const waysToSay = ({ kept }: Own, plan: Plan): When[] => [
 ];
 
 /** '80 leeks', '4 sowings' or '3 crops' */
-const whatFrom = (proposal: Proposal, companions: readonly Companion[]): string => {
-  const crops = new Set([proposal.crop.id, ...companions.map(({ grown }) => grown.crop.id)]);
+const whatFrom = (proposal: Proposal, others: readonly Crop[]): string => {
+  const crops = new Set([proposal.crop.id, ...others.map(({ id }) => id)]);
   if (crops.size > 1) return `${crops.size} crops`;
   const { length } = proposal.sowings;
   return length > 1 ? plural(length, 'sowing') : amountWords(proposal);

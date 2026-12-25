@@ -3,27 +3,16 @@ import { problemById } from '../../data/problems';
 import { conditionRules, fullLedger, isOrganic, ledgerFor } from '../condition';
 import { addDays, daysBetween, yearOf } from '../dates';
 import { bedsDrawnOnBy, rootZones, type Surroundings, treesIn } from '../influences';
-import { describeReason, describeReasons, formatAbout, listOf } from '../reasons';
+import { describeReason, describeReasons, listOf } from '../reasons';
 import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
-import {
-  type CropChoice,
-  cropNoun,
-  frostUnderCover,
-  groundPeriod,
-  isPerennial,
-  methodOf,
-  seasonYearOf,
-  statusOf,
-  withHarvests,
-  withYear,
-} from '../schedule';
+import { cropNoun, frostUnderCover, isPerennial, seasonYearOf, withHarvests } from '../schedule';
+import { type Standing, standing } from '../sharing';
 import { growTogether } from '../spacing';
 import type {
   Amendment,
   Bed,
   Crop,
   FrostDates,
-  GrowItem,
   Harvest,
   ISODate,
   Planting,
@@ -31,18 +20,8 @@ import type {
   Tree,
   Variety,
 } from '../types';
-import { type Asked, outlookFor, seasonFor } from './index';
-import {
-  type Neighbour,
-  type Period,
-  planned,
-  type Quantity,
-  roomForEach,
-  type Slot,
-  type Space,
-  spaceIn,
-} from './slot';
-import { daysApart, type Repeat, standIn, usualRepeat } from './stand';
+import { foundAlone, foundWith, neighbourFrom, type Room, sharedThere, theNouns } from './room';
+import { aloneIn, isGoing, sharedIn, type Wanted } from './wanted';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -58,80 +37,6 @@ export interface Records {
 /** The same, with everything that stands around the beds. */
 export type PlotRecords = Records & Surroundings;
 
-/** What is wanted: a crop, with what the grow list or its plan knows about it. */
-export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
-  Asked &
-  Omit<Quantity, 'times'> & {
-    /** Sow the same again later. Absent = once. */
-    repeat?: Repeat | undefined;
-    /** The plantings that it is by now, if it is a plan already. They make way for themselves. */
-    own?: readonly Planting['id'][] | undefined;
-  };
-
-/** What a crop on the grow list asks of a bed. */
-export const wantedFor = (
-  { start, methodId, seasonYear, succession }: Omit<GrowItem, 'id'>,
-  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
-): Wanted => ({
-  crop,
-  variety,
-  start,
-  methodId,
-  seasonYear,
-  repeat: succession ? usualRepeat(crop) : undefined,
-});
-
-/**
- * What a planting that is only planned asks of a bed, with its repeat sowings, the first of them
- * first. It keeps its dates until it is too late for them.
- */
-export function wantedBy(
-  plan: readonly [Planting, ...Planting[]],
-  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
-): Wanted {
-  const [first] = plan;
-  const { methodId, layout, plantCount, region, bedId } = first;
-  const dates = plan.map(({ plan, pinned = [] }) => ({ plan, pinned }));
-  const usual = usualRepeat(crop).everyDays;
-  const everyDays = daysApart(dates, methodOf(crop, methodId)) ?? usual;
-  return {
-    crop,
-    variety,
-    methodId,
-    seasonYear: seasonFor(crop, first),
-    kept: dates,
-    layout,
-    plants: plantCount,
-    // One that has all of its bed gets all that is free in another.
-    fills: bedId !== null && region === undefined,
-    repeat: plan.length > 1 ? { everyDays, times: plan.length } : undefined,
-    own: plan.map(({ id }) => id),
-  };
-}
-
-/** The same for one that goes to another bed, with the repeat sowings that nobody has made either. */
-export function wantedToMove(
-  planting: Planting,
-  { plantings, crop: cropOf, variety: varietyOf }: Records,
-  today: ISODate,
-): Wanted | undefined {
-  const { cropId, varietyId } = planting;
-  const [crop, variety] = [cropOf(cropId), varietyOf(cropId, varietyId)];
-  if (!crop) return undefined;
-  const isToCome = (row: Planting) => statusOf(row, today, crop, variety) === 'planned';
-  const [first = planting, ...later] = plantings
-    .filter((row) => isSameSeries(row, planting) && isToCome(row))
-    .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
-  return wantedBy([first, ...later], { crop, variety });
-}
-
-type InSeries = Pick<Planting, 'id' | 'successionGroupId'>;
-
-/** Whether two plantings are repeat sowings of the same crop, which move together, or are one. */
-export const isSameSeries = (a: InSeries, b: InSeries): boolean =>
-  a.id === b.id ||
-  (a.successionGroupId !== undefined && a.successionGroupId === b.successionGroupId);
-
 export interface Warning {
   id: string;
   level: 'avoid' | 'caution';
@@ -142,9 +47,6 @@ export interface Warning {
 /** How well a bed suits, so that the list can say it over the beds and not beside each. */
 export type Suits = 'good' | 'possible' | 'poor';
 
-/** How much of the bed is free then. `later` is a bed that the crop can wait for. */
-type Room = 'free' | 'part' | 'later' | 'little' | 'full';
-
 export interface BedChoice {
   bed: Bed;
   suits: Suits;
@@ -152,8 +54,8 @@ export interface BedChoice {
   isBest: boolean;
   room: Room;
   /**
-   * 'Free by then, after the garlic.' or 'Taken by the garlic until about mid Jul.' Nothing when
-   * only trees stand in it, because a warning names those.
+   * 'Free by then, after the garlic.', 'Taken by the garlic until about mid Jul.' or 'Among the
+   * sweetcorn.' Nothing when only trees stand in it, because a warning names those.
    */
   roomWords: string;
   /** What speaks for it: "Manured in Nov '26, which this hungry crop likes." */
@@ -174,18 +76,27 @@ export const rotationContext = (records: Omit<Records, 'beds' | 'harvests' | 'va
 /** Every bed, the best for this crop at this time first. */
 export function bedsFor(
   wanted: Wanted,
-  all: PlotRecords,
+  records: PlotRecords,
   frost: FrostDates,
   today: ISODate,
 ): BedChoice[] {
-  const own = all.plantings.filter(({ id }) => wanted.own?.includes(id));
+  const { beds, plantings } = records;
+  const all = standingIn(records, frost, today);
+  const own = all.filter(({ planting: { id } }) => wanted.own?.includes(id));
   // What shares its ground is not in its way, and what is to grow among it goes along.
-  const isOwn = (row: Planting) => own.some((p) => p.id === row.id || growTogether(p, row));
-  const others = { ...all, plantings: all.plantings.filter((row) => !isOwn(row)) };
-  const amendments = fullLedger({ ...rotationContext(others), beds: others.beds });
-  const records = { ...others, amendments };
-  const judgements = records.beds
-    .map((bed) => bedFor({ bed, wanted, records, frost, today }))
+  const isOwn = (row: Planting) =>
+    isGoing(row, own) || own.some(({ planting }) => growTogether(planting, row));
+  const others = { ...records, plantings: plantings.filter((row) => !isOwn(row)) };
+  const plot: Plot = {
+    wanted,
+    records: { ...others, amendments: fullLedger({ ...rotationContext(others), beds }) },
+    all,
+    own,
+    isOwn,
+    today,
+  };
+  const judgements = beds
+    .map((bed) => bedFor(bed, frostUnderCover(frost, bed.cover), plot))
     .sort((a, b) => against(a) - against(b) || byName(a.bed.name, b.bed.name));
   const [best] = judgements;
   return judgements.map((judgement) => ({
@@ -195,11 +106,31 @@ export function bedsFor(
   }));
 }
 
+/** Everything on the plot, with the time that it is in the ground. */
+function standingIn(records: Records, frost: FrostDates, today: ISODate): Standing[] {
+  const { beds, plantings, harvests, crop: cropOf, variety: varietyOf } = records;
+  return plantings.flatMap((row) => {
+    const crop = cropOf(row.cropId);
+    if (!crop) return [];
+    const variety = varietyOf(row.cropId, row.varietyId);
+    const bed = beds.find(({ id }) => id === row.bedId);
+    const there = bed ? frostUnderCover(frost, bed.cover) : frost;
+    return [standing(withHarvests(row, harvests), { crop, variety, frost: there, today })];
+  });
+}
+
 /** What is known of a bed before it is compared with the others. */
 type Judgement = Omit<BedChoice, 'isBest'>;
 
 const SUITS: readonly Suits[] = ['good', 'possible', 'poor'];
-const ROOM_COSTS: Record<Room, number> = { free: 0, part: 1, later: 1.5, little: 2, full: 3 };
+const ROOM_COSTS: Record<Room, number> = {
+  free: 0,
+  shared: 0.5,
+  part: 1,
+  later: 1.5,
+  little: 2,
+  full: 3,
+};
 
 /** What speaks against a bed. What speaks for one decides between beds that are equally good. */
 const against = ({ suits, room, warnings, goodWords }: Judgement): number =>
@@ -210,12 +141,15 @@ const against = ({ suits, room, warnings, goodWords }: Judgement): number =>
 
 const byName = new Intl.Collator('en-GB', { numeric: true }).compare;
 
-interface Question {
-  bed: Bed;
+/** The plot as it is for what is wanted. */
+interface Plot {
   wanted: Wanted;
+  /** Without its own plantings and those that go with them. */
   records: PlotRecords;
-  /** The plot's own, before any cover. */
-  frost: FrostDates;
+  all: readonly Standing[];
+  /** The plan that it is by now. */
+  own: readonly Standing[];
+  isOwn: (row: Planting) => boolean;
   today: ISODate;
 }
 
@@ -223,31 +157,21 @@ interface Question {
  * How well a bed suits a crop at the time that it would go in there. That is worked out in the same
  * way as for a crop that is put down in the bed, so that it does what its sign says.
  */
-function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Judgement {
-  const { crop, variety, start, kept, repeat, plants, fills, layout } = wanted;
-  const quantity = { plants, times: repeat?.times, fills, layout };
-  const frost = frostUnderCover(openFrost, bed.cover);
-  const neighbours = neighboursIn({ bed, wanted, records, frost, today });
-  const next = outlookFor(wanted, wanted, frost, today);
-  const choice: CropChoice = { crop, variety, method: next.method };
-  // On a day that somebody chose, it does not wait for the ground.
-  const isDated = !kept && start !== undefined && !next.isPast;
-  const { whole: slot, space } = standIn(
-    choice,
-    { bed, neighbours, frost, today },
-    {
-      dated: isDated ? planned(next.plan) : undefined,
-      kept,
-      repeat,
-      from: next.start.from,
-      season: next.seasonYear,
-      spaceOf: (slot) => spaceIn(slot, choice, bed, quantity),
-    },
-  );
-  const room = roomOf(slot, space);
+function bedFor(bed: Bed, frost: FrostDates, plot: Plot): Judgement {
+  const { wanted, records, all, own, isOwn, today } = plot;
+  const { crop, variety } = wanted;
+  const here = all.filter(({ planting }) => planting.bedId === bed.id && !isOwn(planting));
+  const neighbours = here.flatMap((one) => neighbourFrom(one, today));
+  const place = { bed, neighbours, frost, today };
+  const alone = aloneIn(wanted, place);
+  const comesFrom = records.beds.find(({ id }) => id === own[0]?.planting.bedId);
+  const shared =
+    sharedThere(own[0], bed, all) ??
+    sharedIn(wanted, alone, { place, bedId: bed.id, all, from: comesFrom });
+  const found = shared ? foundWith(shared, bed, wanted) : foundAlone(alone, wanted, place);
+  const { room, plan, from, until: to } = found;
 
-  const { from, until: to, dated } = slot;
-  const year = seasonYearOf(dated.plan) ?? yearOf(from);
+  const year = seasonYearOf(plan) ?? yearOf(from);
   const context = rotationContext(records);
   const history = bedHistory(bed.id, context, year);
   const check = rotationCheck(
@@ -277,26 +201,14 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Ju
     bed,
     suits: suitsFrom(room, warnings),
     room,
-    roomWords:
-      site.trees > 0 && neighbours.length === 0
-        ? ''
-        : roomWords({ slot, space, wanted, neighbours, today }),
+    roomWords: site.trees > 0 && neighbours.length === 0 ? '' : found.roomWords,
     goodWords: [
+      ...found.goodWords,
       ...feedWords(bed, crop, records.amendments, from),
       ...followWords(crop, history, from, records),
     ],
     warnings,
   };
-}
-
-/** With more of it free than this, all of it is. Areas are sampled, and nobody minds a corner. */
-const MOST_FREE = 0.95;
-
-function roomOf({ free, follows }: Slot, space: Space): Room {
-  if (space === 'none') return 'full';
-  if (space !== 'enough') return 'little';
-  if (follows) return 'later';
-  return free.freeFraction > MOST_FREE ? 'free' : 'part';
 }
 
 function suitsFrom(room: Room, warnings: readonly Warning[]): Suits {
@@ -446,83 +358,4 @@ function treeWords({ trees, drinkers, thirstPct }: Site): string {
   const share = about > 0 ? `about ${about}%` : 'a little';
   const verb = drinkers.length > 1 ? 'take' : 'takes';
   return `${listOf(drinkers, 'and')} ${verb} ${share} of its water in summer.`;
-}
-
-// ── What is there ────────────────────────────────────────────────────────────
-
-function neighboursIn({ bed, records, frost, today }: Question): Neighbour[] {
-  const { plantings, harvests, crop: cropOf, variety: varietyOf } = records;
-  return plantings.flatMap((row) => {
-    const crop = cropOf(row.cropId);
-    if (row.bedId !== bed.id || !crop) return [];
-    const ctx = { crop, variety: varietyOf(row.cropId, row.varietyId), frost, today };
-    const ground = groundPeriod(withHarvests(row, harvests), ctx);
-    if (!ground || (ground.until !== null && ground.until <= today)) return [];
-    return [{ id: row.id, region: row.region, noun: cropNoun(crop), ...ground }];
-  });
-}
-
-/** Nobody knows since when the oldest crops have been there. */
-const isThere = (n: Neighbour, { from, until }: Period) =>
-  (n.until === null || n.until > from) && (until === null || n.from === null || n.from < until);
-
-/** The last of some days, or null when one of them never comes. */
-const latest = (days: readonly (ISODate | null)[]): ISODate | null =>
-  days.includes(null) ? null : (days.toSorted().at(-1) ?? null);
-
-const theNouns = (nouns: readonly string[]) =>
-  listOf(
-    [...new Set(nouns)].map((noun) => `the ${noun}`),
-    'and',
-  );
-const nounsOf = (some: readonly Neighbour[]) => theNouns(some.map(({ noun }) => noun));
-
-/** 'late Apr', or 'late Apr 2028' when that is a long time off. */
-const aboutDay = (day: ISODate, today: ISODate) => withYear(formatAbout(day), day, today);
-
-function roomWords({
-  slot,
-  space,
-  wanted,
-  neighbours,
-  today,
-}: {
-  slot: Slot;
-  space: Space;
-  wanted: Wanted;
-  neighbours: readonly Neighbour[];
-  today: ISODate;
-}): string {
-  const { from, free, follows } = slot;
-  const there = neighbours.filter((n) => isThere(n, slot));
-  if (space === 'none') {
-    const last = latest(there.map((n) => n.until));
-    return `Taken by ${nounsOf(there)}${last ? ` until about ${aboutDay(last, today)}` : ''}.`;
-  }
-  const isAll = free.freeFraction > MOST_FREE;
-  if (space === 'enough' && isAll && !follows) {
-    const before = neighbours.filter((n) => n.until !== null && n.until <= from);
-    if (before.length > 0) return `Free by then, after ${nounsOf(before)}.`;
-    if (there.length > 0) return `Free, with room left by ${nounsOf(there)}.`;
-    return neighbours.length > 0 ? `Free until ${nounsOf(neighbours)}.` : 'Nothing in it.';
-  }
-  const usual = {
-    tight: 'Hardly room for one plant',
-    little: 'Only a little of it is free',
-    enough: isAll ? 'Free' : 'Part of it is free',
-  }[space];
-  const { plants, repeat, fills, layout } = wanted;
-  const times = repeat?.times ?? 1;
-  let room = usual;
-  if (plants && space !== 'enough' && free.largest) {
-    const each = roomForEach(free.largest, wanted, { times, fills, layout });
-    room = `Room for ${each * times} of the ${plants * times}`;
-  }
-  if (follows) {
-    const { by, isHurried, neighbours: leaving } = follows;
-    const nouns = nounsOf(leaving);
-    const then = isHurried ? `if ${nouns} can be out by then` : `after ${nouns}`;
-    return `${room} from about ${aboutDay(by, today)}, ${then}.`;
-  }
-  return there.length > 0 ? `${room}, beside ${nounsOf(there)}.` : `${room}.`;
 }

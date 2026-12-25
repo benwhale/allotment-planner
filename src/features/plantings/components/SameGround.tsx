@@ -1,10 +1,10 @@
 import { useToday } from '@/app/shell';
+import { companyFor, gainWords, matesOf } from '@/domain/sharing';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { companyAdvice } from '../model/advice';
 import { type Grown, nameOf, phaseOf } from '../model/grown';
-import { companyFor, matesOf } from '../model/mix';
-import { gainWords, statusWords } from '../model/words';
+import { statusWords } from '../model/words';
 import { AdviceList } from './AdviceList';
 import { usePlantingLinks } from './use-planting-links';
 
@@ -17,9 +17,10 @@ export function SameGround({ grown, all }: { grown: Grown; all: readonly Grown[]
   const today = useToday();
   const { openInstead } = usePlantingLinks();
   const mates = matesNow(grown, all);
-  if (mates.length === 0) return null;
+  const [main] = mates;
+  if (!main) return null;
   const company = companyFor(grown, all);
-  const gains = company && gainWords(company);
+  const gains = company && gainWords(grown.crop, main.crop, company);
   return (
     <Card title="On the same ground">
       <div className="flex flex-col gap-3">

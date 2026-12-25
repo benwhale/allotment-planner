@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
-import { isWarning } from '@/domain/sharing';
+import { companyFor, isWarning } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
 import { adviceFor, type Records, recordsWithout } from './advice';
 import { type Grown, placeIn } from './grown';
 import { following } from './guests';
-import { companyFor } from './mix';
+import { besides } from './mix';
 import {
   adviceAlong,
   adviceOn,
   amongFor,
-  besides,
   leavingWith,
   nextTime,
   plannedWith,

@@ -1,6 +1,5 @@
 /** Plantings in plain sentences. */
 import { daysBetween, yearOf } from '@/domain/dates';
-import { describeReasons } from '@/domain/reasons';
 import {
   formatAbout,
   formatDay,
@@ -19,13 +18,13 @@ import {
   seasonAhead,
   stageWords,
 } from '@/domain/schedule';
-import { guestsFor, isWarning } from '@/domain/sharing';
+import { gainWords } from '@/domain/sharing';
 import type { Fit } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import type { Companion } from './guests';
-import type { Among } from './mix';
+import type { Among, Sharers } from './mix';
 import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
 import { type StandingTree, treeNoun } from './trees';
 
@@ -280,15 +279,24 @@ export function guestWords(proposal: Proposal, today: ISODate): string {
 }
 
 /** What speaks for growing it among others. Empty when nobody knows of anything. */
-export function whyWords({ crop, wish, company }: Proposal): string {
-  const gains = company && gainWords(company);
-  if (gains || !wish.among) return gains ?? '';
-  const [host] = wish.among;
-  return guestsFor(host.crop.id).find(({ cropId }) => cropId === crop.id)?.why ?? '';
+const whyWords = ({ crop, wish: { among }, company }: Proposal): string =>
+  among ? gainWords(crop, among[0].crop, company) : '';
+
+/** What it means that a crop shares its ground. */
+export const sharedWords = (proposal: Proposal): string =>
+  proposal.wish.around
+    ? `They grow among the ${cropNoun(proposal.crop)} from then on.`
+    : whyWords(proposal) || 'Set out round its plants, on the same ground.';
+
+/** What a crop would come to if it shared its ground: '21 plants. Sow indoors 1 to 14 May. …' */
+export function offerWords(offer: Proposal, today: ISODate): string {
+  const { around } = offer.wish;
+  if (!around) return guestWords(offer, today);
+  return `${partWords(offer, today)} The ${namesOf(around)} grow among them.`;
 }
 
 /** What each of them comes to: '18 plants. Sow outdoors from 10 to 26 Jun.' */
-export function partWords(proposal: Proposal, today: ISODate): string {
+function partWords(proposal: Proposal, today: ISODate): string {
   return `${plantsWords(proposal.sowings[0]?.fit)}${firstJob(proposal, today)}.`;
 }
 
@@ -300,16 +308,9 @@ export const alongWords = ({ grown, fit }: Companion, today: ISODate): string =>
 const plantsWords = (fit: Fit | undefined): string =>
   fit && fit.pattern !== 'scatter' ? `${plural(fit.count, 'plant')}. ` : '';
 
-/** What crops on the same ground do for each other. Empty when there is nothing good to say. */
-export const gainWords = ({ reasons, nounOf }: NonNullable<Proposal['company']>): string =>
-  describeReasons(
-    reasons.filter((reason) => !isWarning(reason)),
-    { crops: nounOf },
-  );
-
 /** 'climbing French beans, winter squash and 3 more' */
 export const cropsWords = (crops: readonly Crop[], most = 3): string => {
-  const nouns = crops.map(cropNoun);
+  const nouns = [...new Set(crops.map(cropNoun))];
   const more = nouns.length - most;
   return listOf(more > 1 ? [...nouns.slice(0, most), `${more} more`] : nouns);
 };
@@ -326,8 +327,9 @@ export function amountWords({ crop, sowings }: Pick<Proposal, 'crop' | 'sowings'
 type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
 
 /**
- * '80 leeks planned in Bed 5', '80 leeks moved to Bed 5' or '80 leeks: plan changed'. With what grows
- * among them: 'Sweetcorn and climbing French beans planned in Bed 5'.
+ * '80 leeks planned in Bed 5', '80 leeks moved to Bed 5' or '80 leeks: plan changed'. With what is
+ * planned among them: 'Sweetcorn and climbing French beans planned in Bed 5'. And with what is there
+ * already: '21 sweetcorn planned in Bed 5, with the winter squashes'.
  */
 export function doneWords(
   proposal: Pick<Proposal, 'crop' | 'sowings' | 'wish'>,
@@ -338,11 +340,11 @@ export function doneWords(
   const { crop, wish } = proposal;
   const isMix = companions.length > 0;
   const what = isMix ? cropLabels([crop, ...companions]) : capital(amountWords(proposal));
-  if (before) {
-    return before.bed?.id === bed.id ? `${what}: plan changed` : `${what} moved to ${bed.name}`;
-  }
+  if (before?.bed?.id === bed.id) return `${what}: plan changed`;
+  const others = wish.around ? `, ${withWords(wish.around)}` : '';
+  if (before) return `${what} moved to ${bed.name}${others}`;
   if (wish.among) return `${what} ${amongWords(wish.among)} in ${bed.name}`;
-  return `${what} ${wish.started ? 'added to' : 'planned in'} ${bed.name}`;
+  return `${what} ${wish.started ? 'added to' : 'planned in'} ${bed.name}${others}`;
 }
 
 // ── How many ─────────────────────────────────────────────────────────────────
@@ -388,6 +390,17 @@ export const cropLabels = (crops: readonly Parameters<typeof cropNoun>[0][]): st
 /** 'among the sweetcorn' */
 export const amongWords = ([host]: Among): string => `among the ${cropNoun(host.crop)}`;
 
+/** 'with the climbing French beans and winter squashes', for what grows among a crop from now on */
+export const withWords = (around: NonNullable<Sharers['around']>): string =>
+  `with the ${namesOf(around)}`;
+
+const namesOf = (some: readonly Pick<Grown, 'crop'>[]): string =>
+  cropsWords(some.map(({ crop }) => crop));
+
+/** With whom a crop shares its ground. Undefined for one that has it to itself. */
+export const sharersWords = ({ among, around }: Sharers): string | undefined =>
+  among ? amongWords(among) : around && withWords(around);
+
 /** 'Climbing French beans and winter squash planned among the sweetcorn in Bed 5' */
 export const guestsDoneWords = (
   guests: readonly Crop[],
@@ -399,9 +412,9 @@ export const guestsDoneWords = (
 export const groundOfItsOwnWords = (host: Grown): string =>
   `They were to grow ${amongWords([host])}. Here they have ground of their own.`;
 
-/** For a crop that is wanted among another one at a time when that is not there, or hardly. */
-export const notThereWords = ([host]: Among): string =>
-  `They would not be there together with the ${cropNoun(host.crop)} for long enough, so they have ground of their own.`;
+/** For a crop that was to share the ground of others at a time when those are not there, or hardly. */
+export const notThereWords = ({ among, around = [] }: Sharers): string =>
+  `They would not be there together with the ${namesOf(among?.slice(0, 1) ?? around)} for long enough, so they have ground of their own.`;
 
 /** For what is in pots already when the crop that it is to grow among is put off. */
 export const stayWords = (crops: readonly Crop[]): string =>

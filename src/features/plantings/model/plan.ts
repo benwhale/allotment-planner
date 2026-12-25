@@ -1,6 +1,15 @@
 /** A crop that is only planned: with its repeat sowings, how it does there, and how it can leave. */
-import { isSameSeries } from '@/domain/grow-list/beds';
+import { followersOf } from '@/domain/grow-list/company';
+import { isSameSeries } from '@/domain/grow-list/wanted';
 import { methodOf, nextPlan, type Plan } from '@/domain/schedule';
+import {
+  companyFor,
+  isPlaced,
+  isPossibleAmong,
+  isThereAmong,
+  matesOf,
+  whenAmong,
+} from '@/domain/sharing';
 import type { Bed, GrowItem, Pin } from '@/domain/types';
 import {
   type Advice,
@@ -11,17 +20,8 @@ import {
   type Records,
 } from './advice';
 import { type Growing, type Grown, grownIn, phaseOf, placeIn, seriesOf } from './grown';
-import { type Follower, followersOf, goingWith } from './guests';
-import {
-  type Among,
-  companyFor,
-  isPlaced,
-  isPlan,
-  isPossibleAmong,
-  isThereAmong,
-  matesOf,
-  whenAmong,
-} from './mix';
+import { type Follower, goingWith } from './guests';
+import { type Among, besides, isPlan } from './mix';
 import type { Place } from './propose';
 import { knownFor, proposalFor, varietyIn } from './subject';
 import { cropLabel } from './words';
@@ -29,12 +29,6 @@ import { cropLabel } from './words';
 /** Its repeat sowings, itself included, that nobody has started on. They are planned together. */
 export function plannedWith(planting: Grown, all: readonly Grown[]): Grown[] {
   return (seriesOf(planting, all)?.all ?? [planting]).filter(isPlan);
-}
-
-/** Everything but a plan and what is to grow among it, which goes where the plan goes. */
-export function besides(plan: readonly Grown[], all: readonly Grown[]): Grown[] {
-  const own = new Set(plan.map(({ row }) => row.id));
-  return all.filter(({ row }) => !own.has(row.id) && !(row.hostId && own.has(row.hostId)));
 }
 
 /** What a plan is to grow among, for as long as it stays in its bed. Undefined for a main crop. */
@@ -140,7 +134,8 @@ function formAdvice(
   const [first] = plan;
   if (!first) return [];
   const { crop } = first;
-  const { own, variety } = knownFor({ crop, plan: { plantings: plan, bed }, among }, bed, place);
+  const subject = { crop, plan: { plantings: plan, bed }, sharers: { among } };
+  const { own, variety } = knownFor(subject, bed, place);
   const proposal = proposalFor({ crop, variety: varietyIn(crop, variety.id) }, own, place);
   return adviceFor(proposal, bed, place, records);
 }

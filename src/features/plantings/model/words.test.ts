@@ -11,15 +11,18 @@ import {
   rhubarb,
   tomato,
 } from '@/domain/schedule/test-crops';
+import { fitOf } from '@/domain/sharing';
 import { fitPlants } from '@/domain/spacing';
 import type { Crop, Planting, Shape } from '@/domain/types';
+import { placeIn } from './grown';
 import { guestOptions } from './guests';
-import { fitOf } from './mix';
 import { propose, usualWish, type Wish } from './propose';
+import { proposalFor } from './subject';
 import {
   aBed,
   aGrown,
   day,
+  growing,
   libraryCrop,
   mixGround,
   onMixGround,
@@ -39,9 +42,13 @@ import {
   guestsDoneWords,
   guestWords,
   listOf,
+  notThereWords,
   nounsOf,
+  offerWords,
   peekWords,
   proposalWords,
+  sharedWords,
+  sharersWords,
   statusWords,
   windowWords,
 } from './words';
@@ -356,6 +363,41 @@ describe('crops on the same ground', () => {
     expect(guestsDoneWords(guests, [corn], here)).toBe(
       'Climbing French beans and winter squashes planned among the sweetcorn in Bed 5',
     );
+  });
+
+  it('are taken in by a crop that is new to their bed', () => {
+    const { crop } = corn;
+    const there = growing(today, { catalogue: builtInCatalogue });
+    const alone = [beans, squash].map(({ row, crop }) =>
+      onMixGround(today, crop.id, { ...row, hostId: undefined }),
+    );
+    const place = placeIn(aBed, alone, there);
+    const offer = proposalFor({ crop, variety: undefined }, { around: alone }, place);
+    const bed = { id: 'bed', name: 'Bed 5' };
+    const others = 'climbing French beans and winter squashes';
+    expect(sharersWords(offer.wish)).toBe(`with the ${others}`);
+    expect(offerWords(offer, today)).toMatch(
+      /^21 plants\. Sow .+\. The climbing French beans and winter squashes grow among them\.$/,
+    );
+    expect(sharedWords(offer)).toBe('They grow among the sweetcorn from then on.');
+    const plants = '21 sweetcorn plants';
+    expect(doneWords(offer, bed)).toBe(`${plants} planned in Bed 5, with the ${others}`);
+    expect(doneWords(offer, bed, { bed: { id: 'other' } })).toBe(
+      `${plants} moved to Bed 5, with the ${others}`,
+    );
+    expect(notThereWords(offer.wish)).toBe(
+      `They would not be there together with the ${others} for long enough, so they have ground of their own.`,
+    );
+  });
+
+  it('say with whom they share their ground, and what that does for them', () => {
+    const { proposal } = optionFor('winter-squash', [corn]);
+    expect(sharersWords(proposal.wish)).toBe('among the sweetcorn');
+    expect(sharersWords({})).toBeUndefined();
+    expect(offerWords(proposal, today)).toBe(guestWords(proposal, today));
+    expect(sharedWords(proposal)).toMatch(/^Their leaves cover the soil/);
+    // Only the main crop is named, whatever else grows there.
+    expect(notThereWords({ among: [corn, beans] })).toMatch(/together with the sweetcorn for/);
   });
 
   it('go along with a plan, or get ground of their own', () => {

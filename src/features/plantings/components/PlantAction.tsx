@@ -2,12 +2,13 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { useRow, useRows } from '@/db';
+import { amongOf } from '@/domain/sharing';
 import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
 import { useGrowing, usePacketBox, usePlantings, useRecords } from '../data';
 import { type Grown, placeIn } from '../model/grown';
-import { amongOf } from '../model/mix';
-import { amongFor, besides, plannedWith } from '../model/plan';
+import { besides } from '../model/mix';
+import { amongFor, plannedWith } from '../model/plan';
 import type { Subject } from '../model/subject';
 import { AmongPicker } from './AmongPicker';
 import { CropPicker, type Picked } from './CropPicker';
@@ -115,7 +116,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     method: crop.methods.find(({ id }) => id === params.get('method')),
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
     plan,
-    among,
+    sharers: among && { among },
   };
   return (
     <PlantForm

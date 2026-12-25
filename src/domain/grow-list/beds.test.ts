@@ -4,17 +4,10 @@ import { addDays } from '@/domain/dates';
 import { nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import {
-  type BedChoice,
-  bedsFor,
-  isSameSeries,
-  type PlotRecords,
-  type Wanted,
-  wantedBy,
-  wantedToMove,
-} from './beds';
+import { type BedChoice, bedsFor, type PlotRecords } from './beds';
 import { outlookFor } from './index';
 import type { Quantity } from './slot';
+import { isSameSeries, type Wanted, wantedBy, wantedToMove } from './wanted';
 
 const frost = referenceFrost(2027);
 const today = '2027-02-20';
@@ -169,7 +162,11 @@ describe('a plan that goes to another bed', () => {
       return bedsFor(wantedToMove(plan, r, today) as Wanted, r, frost, today)[0];
     };
     expect(found(corn, [corn, squash])).toMatchObject({ suits: 'good', room: 'free' });
-    expect(found(squash, [corn, squash])).toMatchObject({ room: 'free' });
+    expect(found(squash, [corn, squash])).toMatchObject({
+      suits: 'good',
+      room: 'shared',
+      roomWords: 'Among the sweetcorn.',
+    });
     expect(found(corn, [corn, squash, kale])).toMatchObject({ room: 'part' });
   });
 
@@ -361,6 +358,86 @@ describe('the beds for a crop', () => {
     expect(first).toMatchObject({ suits: 'good', goodWords: ['Good after the broad beans.'] });
     expect(first?.bed.name).toBe('Bed 2');
     expect(second?.goodWords).toEqual([]);
+  });
+});
+
+describe('a bed of a crop that it does well with', () => {
+  const inPart = { region: { type: 'rect', x: 0, y: 0, w: 100, h: 120 } } as const;
+  const [corned, empty, inUse] = [bed('Bed 1'), bed('Bed 2'), bed('Bed 3')];
+  const corn = planting('sweetcorn', 'bed-1', 2027);
+
+  it('is a good one, behind those that are empty and before those that are in use', () => {
+    const kales = planting('kale', 'bed-3', 2027, { ...inPart, plan: {} });
+    const found = choices(
+      'climbing-french-bean',
+      records([inUse, corned, empty], [{ ...kales, actual: { plantOut: '2027-02-01' } }, corn]),
+    );
+    expect(found.map(({ bed, room, suits }) => [bed.name, room, suits])).toEqual([
+      ['Bed 2', 'free', 'good'],
+      ['Bed 1', 'shared', 'good'],
+      ['Bed 3', 'part', 'good'],
+    ]);
+    expect(found[1]).toMatchObject({
+      isBest: false,
+      roomWords: 'Among the sweetcorn.',
+      goodWords: ['They climb the sweetcorn, so they need no canes.'],
+      warnings: [],
+    });
+  });
+
+  it('is one for the main crop too, with what is planned to be there', () => {
+    const [squash, beans] = ['winter-squash', 'climbing-french-bean'].map((id) =>
+      planting(id, 'bed-1', 2027),
+    ) as [Planting, Planting];
+    const words = (...there: Planting[]) => {
+      const [choice] = choices('sweetcorn', records([corned], there));
+      return [choice?.suits, choice?.room, choice?.roomWords, ...(choice?.goodWords ?? [])];
+    };
+    expect(words(squash)).toEqual([
+      'good',
+      'shared',
+      'With the winter squashes, on the same ground.',
+      'They do well together.',
+    ]);
+    expect(words(squash, beans)[2]).toBe(
+      'With the winter squashes and the climbing French beans, on the same ground.',
+    );
+    // Leeks are in its way, whatever grows beside them.
+    expect(words(squash, planting('leek', 'bed-1', 2027))[1]).toBe('full');
+  });
+
+  it('says how many plants of a plan there is room for', () => {
+    const beans = planting('climbing-french-bean', 'bed-2', 2027, { plantCount: 40 });
+    const r = records([corned, empty], [corn, beans]);
+    const found = bedsFor(wantedToMove(beans, r, today) as Wanted, r, frost, today);
+    expect(found.find((c) => c.bed.name === 'Bed 1')).toMatchObject({
+      suits: 'possible',
+      room: 'little',
+      roomWords: expect.stringMatching(/^Room for \d+ of the 40, among the sweetcorn\.$/),
+      goodWords: ['They climb the sweetcorn, so they need no canes.'],
+    });
+  });
+
+  it('is full for any other crop, and at a time when it would not do well', () => {
+    const roomFor = (cropId: string, asked?: Parameters<typeof choices>[2]) =>
+      choices(cropId, records([corned], [corn]), asked)[0]?.room;
+    expect(roomFor('leek')).toBe('full');
+    expect(roomFor('runner-bean')).toBe('full');
+    const inMay = { from: '2027-05-20', to: '2027-05-20' };
+    expect(roomFor('climbing-french-bean', { methodId: 'direct-sow', start: inMay })).toBe('full');
+  });
+
+  it('is judged by what grew there before, as any other', () => {
+    const before = planting('runner-bean', 'bed-1', 2026, {
+      plan: {},
+      actual: { sowDirect: '2026-05-20', clear: '2026-10-20' },
+    });
+    const [choice] = choices('climbing-french-bean', records([corned], [corn, before]));
+    expect(choice).toMatchObject({
+      room: 'shared',
+      suits: 'possible',
+      warnings: [{ id: 'rotation' }],
+    });
   });
 });
 

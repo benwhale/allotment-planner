@@ -3,8 +3,9 @@
  * and how many. The user changes what they like, and the rest follows.
  */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
-import { area, largestFreeRect, localBedShape, type Vec } from '@/domain/geometry';
-import { type Dates, outlookFor } from '@/domain/grow-list';
+import type { Vec } from '@/domain/geometry';
+import { type Dates, isTooLate, outlookFor } from '@/domain/grow-list';
+import { type Amount, allot, type Plot, type Spot, usualAmount } from '@/domain/grow-list/plots';
 import {
   type Dated,
   type Follows,
@@ -15,7 +16,6 @@ import {
   type Slot,
   type Space,
   spaceIn,
-  strips,
 } from '@/domain/grow-list/slot';
 import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
 import {
@@ -39,18 +39,16 @@ import {
   withVariety,
 } from '@/domain/schedule';
 import {
-  clashes,
-  type Fit,
-  type FreeSpace,
-  fitPlants,
-  type Layout,
-  mostPlants as mostPlantsIn,
-  regionForCount,
-  type Spacing,
-  usualLayout,
-} from '@/domain/spacing';
+  type CompanyKept,
+  companyFor,
+  fitOf,
+  hostIdOf,
+  type Joining,
+  methodAmong,
+  whenAmong,
+} from '@/domain/sharing';
+import { clashes, type Fit, type Layout, type Spacing, usualLayout } from '@/domain/spacing';
 import type {
-  Bed,
   Crop,
   CropMethod,
   DateWindow,
@@ -64,32 +62,11 @@ import type {
 } from '@/domain/types';
 
 import type { Grown } from './grown';
-import {
-  type Among,
-  companyFor,
-  fitOf,
-  hostIdOf,
-  type Joining,
-  joined,
-  methodAmong,
-  whenAmong,
-} from './mix';
+import { type Among, joined } from './mix';
 
+export { type Amount, asMuchAs, type Spot, usualAmount } from '@/domain/grow-list/plots';
 export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
 export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
-
-export type Amount =
-  /** Part of the ground that is free, for each sowing. Room for `before` plants is enough of it. */
-  | { share: number; before?: number | undefined }
-  /** Plants in each sowing. */
-  | { plants: number }
-  /** Drawn in the bed, for all sowings together. */
-  | { region: Shape }
-  /** Where each of the sowings is in this bed already. */
-  | { spots: readonly Spot[] };
-
-/** The ground of a planting. */
-export type Spot = Pick<Planting, 'region' | 'plantCount'>;
 
 /** Something that has already been done. */
 export interface Started {
@@ -127,6 +104,8 @@ export interface Wish {
   repeat?: Repeat | undefined;
   /** It goes in among these, on the same ground. Then only the number of plants is left to choose. */
   among?: Among | undefined;
+  /** These are in the bed already, and grow among it from now on. So they are not in its way. */
+  around?: readonly Grown[] | undefined;
   /** When it was planned, if it is among them already. */
   createdAt?: number | undefined;
 }
@@ -166,17 +145,12 @@ export interface Proposal {
   /** The same as one of those that it is to grow among. */
   guest?: Grown;
   /** What they do for each other, and what to look out for. */
-  company?: ReturnType<typeof companyFor>;
+  company?: CompanyKept<Grown> | undefined;
 }
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
 // ── What to start from ───────────────────────────────────────────────────────
-
-/** Crops that are sown little and often get part of the free ground, and the rest all of it. */
-export const usualAmount = ({ succession }: Crop): Amount => ({
-  share: succession && succession.maxSowings >= 4 ? 0.25 : 1,
-});
 
 /** The day from which the next chance counts. */
 const soonestDay = (
@@ -208,19 +182,6 @@ export function usualWish(
   // As the grow list has it. Beans that are meant for autumn can be sown in spring to be in time.
   const next = outlookFor(growing, { methodId: method?.id, seasonYear: season }, frost, today);
   return { method: next.method, notBefore: next.start.from, layout, amount };
-}
-
-/**
- * The same amount in other ground, or in another bed. One that has all of its bed gets all there is,
- * and one without a bed only has its number.
- */
-export function asMuchAs(
-  { region, plantCount }: Spot,
-  bed: Pick<Bed, 'shape'> | undefined,
-): Amount {
-  if (plantCount && (region || !bed)) return { plants: plantCount };
-  if (!region || !bed) return { share: 1, before: plantCount };
-  return { share: Math.min(1, area(region) / area(localBedShape(bed.shape))) };
 }
 
 // ── What is growing already ──────────────────────────────────────────────────
@@ -321,15 +282,18 @@ interface Brief {
   place: Place;
 }
 
-export function propose({ crop, variety }: Growing, wish: Wish, place: Place): Proposal {
+export function propose({ crop, variety }: Growing, wish: Wish, there: Place): Proposal {
   const choice: CropChoice = { crop, variety, method: wish.method };
   const { spacing } = withVariety(crop, variety);
+  const place = without(there, wish.around);
   const brief: Brief = { choice, spacing, wish, place };
   const { whole, sowings: slots, space } = stand(brief);
   const { among } = wish;
   const guest = among && guestIn(whole, among, brief);
   const { plots, mostPlants } =
-    guest && among ? amongThem(guest, among, brief) : allot(whole.free, slots.length, brief);
+    guest && among
+      ? amongThem(guest, among, brief)
+      : allot(whole.free, slots.length, place.bed, { ...wish, spacing });
   const sowings = slots.map(({ dated: d, from, until }, i): Sowing => {
     const { region, fit } = plots[i] as Plot;
     const seasonYear = seasonYearOf(d.plan) ?? yearOf(from);
@@ -353,6 +317,12 @@ export function propose({ crop, variety }: Growing, wish: Wish, place: Place): P
   };
 }
 
+function without(place: Place, some: Wish['around']): Place {
+  if (!some) return place;
+  const ids = new Set(some.map(({ row }) => row.id));
+  return { ...place, neighbours: place.neighbours.filter(({ id }) => !ids.has(id)) };
+}
+
 /** Plants in all. */
 export const plantsIn = ({ sowings }: Pick<Proposal, 'sowings'>): number =>
   sowings.reduce((sum, { fit }) => sum + fit.count, 0);
@@ -374,7 +344,8 @@ function stand(brief: Brief): Stand {
   const { start, started, kept, repeat, season, near, among } = wish;
   const { frost, today } = place;
   const inTime = () => {
-    if (!among || kept) return undefined;
+    const isKept = kept?.[0] && !isTooLate(choice, kept[0], frost, today);
+    if (!among || isKept) return undefined;
     const { plan, pinned } = whenAmong(among, joiningFor(brief), choice.method);
     return planned(plan, pinned);
   };
@@ -425,9 +396,6 @@ function alreadyStarted(choice: CropChoice, { as, date }: Started, frost: FrostD
 
 // ── Where ────────────────────────────────────────────────────────────────────
 
-/** Areas are sampled, so an empty bed can seem to miss a sliver. */
-const WHOLE = 0.995;
-
 /** How much ground there is for what the user wants, all the time that the crop is there. */
 function spaceFor(slot: Slot, brief: Brief): Space {
   const { choice, wish, place } = brief;
@@ -467,11 +435,12 @@ function guestIn({ dated }: Slot, among: Among, brief: Brief): Grown {
   const { amount } = wish;
   const some = (plantCount?: number) =>
     joined(among, joiningFor(brief), choice.method.id, { ...dated, plantCount });
-  if ('plants' in amount) return some(amount.plants);
   if ('spots' in amount) return some(amount.spots[0]?.plantCount);
-  if ('region' in amount || amount.share >= 1) return some();
+  if ('region' in amount || ('share' in amount && amount.share >= 1)) return some();
   const { capacity } = fitOf(some(), place.bed, among);
-  return some(Math.max(1, Math.round(capacity * amount.share)));
+  const wanted =
+    'plants' in amount ? Math.min(amount.plants, capacity) : Math.round(capacity * amount.share);
+  return some(Math.max(1, wanted));
 }
 
 /** The ground of the main crop, with its plants round those that are there. */
@@ -482,104 +451,4 @@ function amongThem(
 ): { plots: Plot[]; mostPlants: number } {
   const fit = fitOf(guest, place.bed, among);
   return { plots: [{ region: guest.row.region, fit }], mostPlants: fit.capacity };
-}
-
-type Plot = Pick<Sowing, 'region' | 'fit'>;
-
-/**
- * The ground for each sowing, and the most plants that one of them has room for. A bed that is full
- * is shared, and the caller says so.
- */
-function allot(
-  free: FreeSpace,
-  times: number,
-  brief: Brief,
-): { plots: Plot[]; mostPlants: number } {
-  const { wish, spacing, place } = brief;
-  const { amount, layout, isTurned = false, near } = wish;
-  const whole = localBedShape(place.bed.shape);
-  const fill = (region: Shape | undefined, count?: number): Plot => {
-    const plantCount = count === undefined ? {} : { plantCount: count };
-    const usual = fitPlants(region ?? whole, spacing, layout, plantCount);
-    if (!isTurned) return { region, fit: usual };
-    const rowDirectionDeg = acrossIf(isTurned, usual.rowDirectionDeg);
-    const options = { ...plantCount, rowDirectionDeg };
-    return { region, fit: fitPlants(region ?? whole, spacing, layout, options) };
-  };
-  const roomIn = (region: Shape | undefined) => fill(region).fit.capacity;
-
-  if ('spots' in amount) {
-    const { spots } = amount;
-    const anew = asMuchAs(spots[0] ?? {}, place.bed);
-    const elsewhere = allot(free, times, { ...brief, wish: { ...wish, amount: anew } });
-    if (spots.length !== times) return elsewhere;
-    const plots = spots.map(({ region, plantCount }) => fill(region, plantCount));
-    const counts = plots.map(({ fit }) => fit.count);
-    return { plots, mostPlants: Math.max(elsewhere.mostPlants, ...counts) };
-  }
-  const isDrawn = 'region' in amount;
-  if (isDrawn && times === 1) {
-    return { plots: [fill(amount.region)], mostPlants: roomIn(amount.region) };
-  }
-  const isWhole = !isDrawn && times === 1 && (!free.largest || free.freeFraction >= WHOLE);
-  const isAll = 'share' in amount && amount.share >= 1;
-  const ground = isDrawn
-    ? largestFreeRect(amount.region, [])
-    : (free.largest ?? largestFreeRect(whole, []));
-  if (!ground || (isAll && isWhole)) {
-    const plots = Array.from({ length: times }, () => fill(undefined));
-    return { plots, mostPlants: roomIn(undefined) };
-  }
-
-  // Strips side by side along the longer side, each with room for its share of the plants.
-  const parts = strips(ground, times);
-  const [strip] = parts as [Rect, ...Rect[]];
-  const most = roomIn(strip);
-  const mostInRect = mostPlantsIn(strip, spacing, layout);
-  const mostPlants = isWhole ? Math.max(mostInRect, roomIn(undefined)) : mostInRect;
-  if (isAll) return { plots: parts.map((part) => fill(part)), mostPlants };
-  const share = 'share' in amount ? Math.min(1, amount.share * times) : 1;
-  const wanted =
-    'plants' in amount ? Math.min(amount.plants, mostPlants) : Math.max(1, Math.ceil(most * share));
-  // Beds that are not rectangles have corners where a few more can go.
-  if (isWhole && wanted > mostInRect) return { plots: [fill(undefined, wanted)], mostPlants };
-  const picked = regionForCount(strip, spacing, layout, wanted);
-  const rowDirectionDeg = acrossIf(isTurned, picked?.rowDirectionDeg ?? 0);
-  const turned =
-    picked && isTurned
-      ? regionForCount(strip, spacing, layout, wanted, { rowDirectionDeg })
-      : picked;
-  if (!turned) return { plots: parts.map((part) => fill(part)), mostPlants };
-  const plantCount = 'plants' in amount ? { plantCount: wanted } : {};
-  const first =
-    near && isAtFarEnd(ground, near)
-      ? fromFarEnd(turned.region, ground, parts.length)
-      : turned.region;
-  const plots = parts.map((_, i) => {
-    const region = shifted(first, ground, i);
-    const options = { rowDirectionDeg: turned.rowDirectionDeg, ...plantCount };
-    return { region, fit: fitPlants(region, spacing, layout, options) };
-  });
-  return { plots, mostPlants };
-}
-
-const acrossIf = (isTurned: boolean, deg: number): number => (isTurned ? (deg + 90) % 180 : deg);
-
-const isLong = ({ w, h }: Rect) => w >= h;
-
-/** Whether a place is in the second half of a piece of ground, along its longer side. */
-const isAtFarEnd = (ground: Rect, { x, y }: Vec): boolean =>
-  isLong(ground) ? x > ground.x + ground.w / 2 : y > ground.y + ground.h / 2;
-
-/** The first of several equal strips that lie next to each other up to the far end of the ground. */
-const fromFarEnd = (strip: Rect, ground: Rect, times: number): Rect =>
-  isLong(ground)
-    ? { ...strip, x: ground.x + ground.w - strip.w * times }
-    : { ...strip, y: ground.y + ground.h - strip.h * times };
-
-/** The nth of several equal strips that lie next to each other. */
-function shifted(strip: Rect, ground: Rect, n: number): Rect {
-  return isLong(ground)
-    ? { ...strip, x: strip.x + strip.w * n }
-    : { ...strip, y: strip.y + strip.h * n };
 }

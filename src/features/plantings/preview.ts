@@ -1,12 +1,13 @@
 /** What is being planted but not saved yet, for the map to show while the sheet is open. */
 import { create } from 'zustand';
 import { regionToWorld } from '@/domain/geometry';
+import { setOut } from '@/domain/grow-list/plots';
 import { withVariety } from '@/domain/schedule';
 import type { Fit } from '@/domain/spacing';
 import type { Bed, Planting, Shape } from '@/domain/types';
 import type { PlantLook } from '@/map/types';
 import type { Grown } from './model/grown';
-import { type Companion, setOut } from './model/guests';
+import type { Companion } from './model/guests';
 import { lookOf, toCome } from './model/looks';
 import { type Among, lowFirst } from './model/mix';
 import type { Proposal } from './model/propose';

@@ -37,6 +37,7 @@ const waits: Partial<Told> = {
 };
 const cramped: Partial<Told> = { proposal: { ...proposal, space: 'little' } };
 const fewer: Partial<Told> = { fewer: { fit: 20, of: 40 } };
+const [corn, beans, squash] = threeSisters(today);
 
 describe('the line in the title bar', () => {
   it('names the best beds as long as they fit', () => {
@@ -121,6 +122,25 @@ describe('the line over a bed, before it is let go there', () => {
     expect(over(cramped)).toBe('Bed 4: could work. Little room for it.');
   });
 
+  it('says with whom it shares its ground, unless that leaves less room than it had', () => {
+    const { wish } = proposal;
+    const [among, around] = [{ among: [corn] as const }, { around: [beans, squash] }].map(
+      (sharers): Partial<Told> => ({ proposal: { ...proposal, wish: { ...wish, ...sharers } } }),
+    ) as [Partial<Told>, Partial<Told>];
+    expect(over(among)).toBe('Bed 4: could work. Among the sweetcorn.');
+    // The names of several do not fit there.
+    expect(over(around)).toBe('Could work. With what is there already.');
+    expect(over({ ...among, ...fewer })).toBe('Bed 4: could work. Room for 20 of 40.');
+    expect(landedLabel(inBed('Bed 4', among), undefined)).toBe(
+      '80 leeks planned in Bed 4, among the sweetcorn',
+    );
+    // What was in the bed already is not among what was planned.
+    const taken = [{ grown: beans, isTakenIn: true }];
+    expect(landedLabel(inBed('Bed 4', { ...around, followers: taken }), undefined)).toBe(
+      '80 leeks planned in Bed 4, with the climbing French beans and winter squashes',
+    );
+  });
+
   it('says that before a caution, and after what speaks against the bed', () => {
     expect(over(waits, [warning('Trees stand in it')])).toMatch(/Free from mid Jul\.$/);
     const kept = warning('Kept for its trees', 'avoid');
@@ -161,8 +181,8 @@ describe('what was done', () => {
   });
 
   it('names what goes along, for the history and as far as there is room in the title bar', () => {
-    const [corn, beans, squash] = threeSisters(today);
-    const mix = inBed('Bed 5', { followers: [{ grown: beans }, { grown: squash }] });
+    const followers = [beans, squash].map((grown) => ({ grown, isTakenIn: false }));
+    const mix = inBed('Bed 5', { followers });
     const names = 'Leeks, climbing French beans and winter squashes';
     expect(landedLabel(mix, { bed: { id: 'Bed 2' } })).toBe(`${names} moved to Bed 5`);
     expect(landedWords(mix, { bed: { id: 'Bed 2' } })).toEqual({

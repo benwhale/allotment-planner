@@ -1,6 +1,7 @@
 /** Everything this feature saves. Each call is one step that can be undone, and returns its id. */
 import { type RecordPatch, repo, type Tx } from '@/db';
 import { isSameVariety } from '@/domain/grow-list';
+import { setOut } from '@/domain/grow-list/plots';
 import {
   editWindow,
   logStage,
@@ -9,11 +10,11 @@ import {
   seasonYearOf,
 } from '@/domain/schedule';
 import { packetAfter, wayWith } from '@/domain/seeds';
+import { hostIdOf } from '@/domain/sharing';
 import type { Bed, Crop, GrowItem, ISODate, Planting, StageKey } from '@/domain/types';
 import type { Grown } from './model/grown';
-import { type Follower, setOut } from './model/guests';
+import type { Follower } from './model/guests';
 import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
-import { hostIdOf } from './model/mix';
 import type { Leaving, NextTime } from './model/plan';
 import type { Proposal, Sowing } from './model/propose';
 import { shifted, stepsOf } from './model/steps';
@@ -36,15 +37,22 @@ export interface Chosen {
   growItemId?: string | undefined;
 }
 
-/** Adds what was proposed, and what is to grow among it. */
+/** Adds what was proposed, and what is to grow among it: more crops, and what is there already. */
 export async function savePlantings(
   chosen: Chosen,
   label: string,
-  { guests = [], ...steps }: Steps & { guests?: readonly Chosen[] } = {},
+  {
+    guests = [],
+    followers = [],
+    ...steps
+  }: Steps & { guests?: readonly Chosen[]; followers?: readonly Follower[] } = {},
 ): Saved {
   const work = async (tx: Tx) => {
     const hostId = await add(tx, chosen);
     for (const guest of guests) await add(tx, guest, hostId);
+    for (const { grown, fields } of followers) {
+      await redate(tx, grown, () => ({ ...fields, hostId }));
+    }
   };
   return (await repo.transaction(label, work, steps)).historyId;
 }
@@ -80,7 +88,7 @@ async function add(tx: Tx, chosen: Chosen, hostId?: string): Promise<string | un
 /**
  * Gives a planting that is only planned, with its repeat sowings, another time, place or number.
  * What else is known about each stays, such as its notes, and its variety unless the user chose
- * another one for all of them. The plans among it go along.
+ * another one for all of them. The plans among it go along, and what is there already is taken in.
  */
 export async function replan(
   plantings: readonly Grown[],
@@ -123,8 +131,8 @@ export async function replan(
 }
 
 /**
- * Gives a plan other dates. Nobody has asked for anything new here, so all that can change on the
- * grow list is the season.
+ * Changes a planting because of another one. Nobody has asked for anything new here, so all that can
+ * change on the grow list is the season.
  */
 async function redate(
   tx: Tx,
