@@ -2,7 +2,7 @@
  * What features may use from the shell. Together with the types in `./extensions`, this is the only
  * part of `src/app` that a feature imports.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMatch, useSearchParams } from 'react-router';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
@@ -45,7 +45,9 @@ export function useNow(): number {
 /** The date at the plot. It moves on by itself at midnight and when the app is opened again. */
 export function useToday(): ISODate {
   const zone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;
-  return dateInZone(useNow(), zone);
+  const now = useNow();
+  // It is asked for in most of what is drawn, and a calendar is slow to ask.
+  return useMemo(() => dateInZone(now, zone), [now, zone]);
 }
 
 // ── Undo ─────────────────────────────────────────────────────────────────────

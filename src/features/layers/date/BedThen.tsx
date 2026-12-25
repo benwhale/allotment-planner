@@ -4,13 +4,13 @@ import { treesIn } from '@/domain/influences';
 import { cropNoun, treeSeason } from '@/domain/schedule';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
-import { useGrown, useShownDate } from '../data';
+import { useDrawnDate, useGrown } from '../data';
 import { gapOn, gapWords, isForCrops, neighboursIn } from '../model/gaps';
 import { bedThenWords, cropsThen, readyWords } from './bed-words';
 
 /** A bed on the day that the map shows: its plantings, its trees and the ground that is free. */
 function useBedThen(bedId: string) {
-  const date = useShownDate();
+  const date = useDrawnDate();
   const layout = useLayout();
   const grown = useGrown();
   const crops = useCatalogue()?.crop;

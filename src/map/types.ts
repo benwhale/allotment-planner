@@ -346,6 +346,11 @@ export interface MapState {
   /** A date picked with the season scrubber; null = today. */
   date: ISODate | null;
   /**
+   * In 'date': the day in the picture, which comes after `date` while somebody pulls through the
+   * year. For words that belong to the picture. Null until the map has drawn a day in this mode.
+   */
+  drawnDate: ISODate | null;
+  /**
    * Shapes being dragged, by the id of a bed, area, structure or tree (a circle: its centre and
    * canopy), drawn in place of the stored ones until they are saved.
    */

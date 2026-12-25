@@ -3,7 +3,7 @@ import { addDays } from '@/domain/dates';
 import { leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
 import type { Rect, Shape, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { freeGround, gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './gaps';
+import { freeGround, gapOn, gapWords, isForCrops, neighboursIn, onGround, weeksFree } from './gaps';
 import { aGrown } from './test-grown';
 
 const bed = testBed('bed'); // 3 by 1.2 m
@@ -54,8 +54,9 @@ describe('the ground that is free', () => {
   it('is the same when it is remembered from week to week', () => {
     const neighbours = neighboursIn('bed', [lettuces, beans]);
     const freeIn = freeGround(bed, neighbours);
+    const isOn = onGround();
     const year = Array.from({ length: 53 }, (_, week) => addDays('2027-01-01', week * 7));
-    const remembered = [...year, ...year].map((date) => gapOn(bed, neighbours, date, freeIn));
+    const remembered = [...year, ...year].map((date) => gapOn(bed, neighbours, date, freeIn, isOn));
     expect(remembered).toEqual([...year, ...year].map((date) => gapOn(bed, neighbours, date)));
     expect(new Set(remembered.map((gap) => gap?.share)).size).toBeGreaterThan(2);
   });

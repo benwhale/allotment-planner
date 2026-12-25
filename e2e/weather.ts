@@ -10,9 +10,25 @@ export interface MadeUpWeather {
   chance?: ByDay<number>;
   /** Millimetres that sun and wind take out of the soil a day. 3 unless set, a usual June day. */
   dryingMm?: number;
+  /**
+   * Only the date is made up. A clock that Playwright makes up has frames and a stopwatch of its own,
+   * which say nothing of how smooth anything is.
+   */
+  hasRealFrames?: boolean;
 }
 
 const DAY = 86_400;
+
+/** In the page: today is another day, and the time goes on from there. */
+function shiftDate(now: number) {
+  const Real = Date;
+  const ahead = now - Real.now();
+  globalThis.Date = new Proxy(Real, {
+    construct: (_, args: []) =>
+      args.length > 0 ? new Real(...args) : new Real(Real.now() + ahead),
+    get: (_, key) => (key === 'now' ? () => Real.now() + ahead : Reflect.get(Real, key)),
+  });
+}
 
 /**
  * Stops the clock of the page at a summer's morning, and answers for the weather service. The plot
@@ -21,10 +37,11 @@ const DAY = 86_400;
  */
 export async function summerWeather(
   page: Page,
-  { rain = {}, chance = {}, dryingMm = 3 }: MadeUpWeather = {},
+  { rain = {}, chance = {}, dryingMm = 3, hasRealFrames = false }: MadeUpWeather = {},
   now = new Date('2026-06-15T09:00:00+01:00'),
 ): Promise<void> {
-  await page.clock.install({ time: now });
+  if (hasRealFrames) await page.addInitScript(shiftDate, now.getTime());
+  else await page.clock.install({ time: now });
   await page.route('https://archive-api.open-meteo.com/**', (route) => route.abort());
   await page.route('https://api.open-meteo.com/v1/forecast?*', (route) => {
     const asked = new URL(route.request().url()).searchParams;

@@ -5,7 +5,8 @@ import { useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { MonthStrip } from '@/ui/MonthStrip';
 import { useShownDate } from '../data';
-import { DATE_TOOL, showDay, useFrostBands } from './data';
+import { DATE_TOOL, useFrostBands } from './data';
+import { usePacedDays } from './paced-days';
 import { dayFlag, daySpoken } from './words';
 
 /**
@@ -17,6 +18,7 @@ export function DateStrip() {
   const date = useShownDate();
   const isOn = useMapStore((s) => s.mode === 'date');
   const { switchOn } = useToolSwitch(DATE_TOOL);
+  const { showNow, showSoon } = usePacedDays(today);
   const frost = useFrostBands(yearOf(date));
   return (
     <>
@@ -24,12 +26,13 @@ export function DateStrip() {
         label="Date shown on the plot"
         date={date}
         today={today}
-        flag={dayFlag(date, today)}
+        flagOn={(day) => dayFlag(day, today)}
         spoken={daySpoken(date, today)}
         frost={frost}
-        onChange={(day) => {
+        onChange={(day, isMoving) => {
           if (!isOn) switchOn();
-          showDay(day, today);
+          if (isOn && isMoving) showSoon(day);
+          else showNow(day);
         }}
         onOpen={isOn ? undefined : switchOn}
         className={isOn ? undefined : 'beside:@max-[28rem]/bar:hidden'}
