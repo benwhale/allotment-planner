@@ -25,7 +25,6 @@ import type {
   FrostDates,
   FrostSettings,
   Harvest,
-  HarvestForecast,
   ISODate,
   Planting,
   Task,
@@ -128,11 +127,9 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
     const tasks = tasksForPlanting(planting, ctx);
     const bed = beds.find(({ id }) => id === planting.bedId);
     const forecast = outlook.forecasts?.get(planting.id);
-    const known = tasks.map((task) =>
-      forecast ? notLiftedYet(task, planting, ctx, forecast) : task,
-    );
+    const known = tasks.map((task) => (forecast ? notLiftedYet(task, planting, ctx) : task));
     // A tunnel or a frame stays what it is with a net inside.
-    return bed?.cover === 'open' && fills(planting, bed) ? known.map(coversBed) : known;
+    return bed && !isBuilt(bed.cover) && fills(planting, bed) ? known.map(coversBed) : known;
   });
   const picked = latestPicking(harvests);
   const ended = latestPicking(harvests.filter((h) => h.final));
@@ -149,16 +146,11 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
 
 /**
  * When its time is up, the schedule takes a crop that nobody has logged lifting for one that has
- * been eaten. The forecast can know better.
+ * been eaten. While there is a forecast for it, it is still in the ground.
  */
-function notLiftedYet(
-  task: Task,
-  { id, actual }: Planting,
-  { crop, today }: TaskContext,
-  { lastHarvest }: Pick<HarvestForecast, 'lastHarvest'>,
-): Task {
+function notLiftedYet(task: Task, { id, actual }: Planting, { crop }: TaskContext): Task {
   const isAll = task.key === `${id}:lastHarvest` && isLifted(crop) && !actual.firstHarvest;
-  if (!isAll || lastHarvest.to < today) return task;
+  if (!isAll) return task;
   const { readyWhen } = crop.harvest;
   return {
     ...task,
@@ -168,6 +160,8 @@ function notLiftedYet(
     action: { stage: 'firstHarvest' },
   };
 }
+
+const isBuilt = (cover: Bed['cover']) => cover !== 'open' && cover !== 'mesh' && cover !== 'fleece';
 
 /** Whether next to nothing else has room in the bed. */
 const fills = ({ region }: Planting, bed: Bed): boolean =>

@@ -67,6 +67,18 @@ describe('a job to cover a crop', () => {
     }
   });
 
+  it('still swaps one kind of net for another', () => {
+    const crop = builtInCatalogue.crop('potato-first-early') as Crop;
+    const planting = aRow(
+      aPlanting(crop, { bedId: '1', methodId: 'tubers', actual: { plantOut: '2027-03-25' } }),
+    );
+    const jobs = plotTasks(
+      records({ beds: [aBed('1', { cover: 'mesh' })], plantings: [planting] }),
+      outlook({ today: '2027-03-26', library: builtInCatalogue }),
+    );
+    expect(jobs.map(({ action }) => action)).toContainEqual({ cover: 'fleece' });
+  });
+
   it('leaves a tunnel or a frame what it is', () => {
     for (const cover of ['polytunnel', 'greenhouse', 'coldframe', 'cloche'] as const) {
       const jobs = coverJobs({}, cover);

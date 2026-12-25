@@ -73,10 +73,15 @@ export function plotForecasts(records: ForecastRecords, outlook: ForecastOutlook
   }));
   const recordOf = learnRecords(placed);
 
-  const cropsBeside = ({ bedId, cropId }: Planting) =>
+  const cropsBeside = ({ bedId, cropId }: Planting, date: ISODate) =>
     placed
-      .filter((other) => other.planting.bedId === bedId && other.planting.cropId !== cropId)
-      .map((other) => other.ctx.crop);
+      .filter(({ planting }) => planting.bedId === bedId && planting.cropId !== cropId)
+      .filter(({ planting, ctx }) => {
+        const over = planting.actual.clear;
+        const since = inBedSince(planting, ctx);
+        return (!over || date <= over) && (!since || date >= since);
+      })
+      .map(({ ctx }) => ctx.crop);
   const plantings = placed.map(({ planting, cover, ctx }): Foreseen => {
     const { crop, variety } = ctx;
     const isOurs = (row: { plantingId?: string | undefined }) => row.plantingId === planting.id;
@@ -84,7 +89,7 @@ export function plotForecasts(records: ForecastRecords, outlook: ForecastOutlook
       observations: observations.filter(isOurs),
       harvests: harvests.filter(isOurs),
       problems: problemLogs.filter(
-        (log) => isOurs(log) || isInItsBed(log, planting, ctx, cropsBeside(planting)),
+        (log) => isOurs(log) || isInItsBed(log, planting, ctx, cropsBeside(planting, log.date)),
       ),
     };
     const record = isPerennial(crop)
@@ -138,9 +143,13 @@ function isInItsBed(
   } else if (!isNamed(log.title, ctx.crop) && beside.some((crop) => isNamed(log.title, crop))) {
     return false;
   }
-  const e = expectationOf(planting, ctx);
-  const since = (e.get('plantOut') ?? e.get('sowDirect'))?.expected.from;
+  const since = inBedSince(planting, ctx);
   return since === undefined || log.date >= since;
+}
+
+function inBedSince(planting: Planting, ctx: ForecastContext): ISODate | undefined {
+  const e = expectationOf(planting, ctx);
+  return (e.get('plantOut') ?? e.get('sowDirect'))?.expected.from;
 }
 
 /** These say little without the word before them: 'French bean', 'sprouting broccoli'. */

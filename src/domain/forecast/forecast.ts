@@ -204,7 +204,8 @@ function forecastOf(
     estimate = notAfter(notBefore(estimate, onDay(season.from)), season.to);
   }
   if (frosty) {
-    if (estimate.likely > frosty) {
+    // The schedule stops at the frost too, so the same day means that it is late already.
+    if (estimate.likely >= frosty) {
       reasons.push({ kind: 'text', text: 'It may not be ready before the first frost' });
     }
     estimate = notAfter(estimate, frosty);

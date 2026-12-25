@@ -385,6 +385,32 @@ describe('what an independent look found', () => {
     expect(endWith(log('Powdery mildew'))).not.toEqual(endWith());
   });
 
+  it('forgets what stood in the bed years ago', () => {
+    const tomatoes = grown('tomato', 'indoor-sow', '2027-03-25', {
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-05' },
+    });
+    const old = grown('potato-maincrop', 'tubers', '2024-04-20', {
+      actual: { sowDirect: '2024-04-20', clear: '2024-09-10' },
+    });
+    const { plantingId: _, ...rest } = blightOn('tomato', '2027-08-10');
+    const log = { ...rest, bedId: '1', title: 'Potato blight' };
+    const end = (...plantings: Planting[]) =>
+      foresee(tomatoes, '2027-08-11', { plantings, problemLogs: [log] }).lastHarvest;
+    expect(end(tomatoes, old)).toEqual(end(tomatoes));
+  });
+
+  it('says so when squashes were sown too late for any summer', () => {
+    const { likelyFirst, basis } = foresee(
+      grown('winter-squash', 'direct-sow', '2027-07-01'),
+      '2027-07-03',
+    );
+    expect(likelyFirst).toBe('2027-10-15');
+    expect(basis).toContainEqual({
+      kind: 'text',
+      text: 'It may not be ready before the first frost',
+    });
+  });
+
   it('never expects squashes after the first frost, and says that they may not make it', () => {
     const squash = grown('winter-squash', 'direct-sow', '2027-06-01');
     const now = foresee(squash, '2027-08-20', {
