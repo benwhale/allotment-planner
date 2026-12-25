@@ -83,7 +83,11 @@ export function Screen({
               />
             )}
             <div className={titleBlock}>
-              <h1 className="text-title">{title}</h1>
+              {/* On one line where a panel can take some of its width, or the map would lose height.
+                  What is cut off at the end is not cut off at the foot, where a p or a y goes. */}
+              <h1 className={cn('text-title', fill && 'beside:-mb-1 beside:truncate beside:pb-1')}>
+                {title}
+              </h1>
               {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
             </div>
             {aside}

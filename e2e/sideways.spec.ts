@@ -1,17 +1,27 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { heading, mapAtRest, misfits, openView, sheet, sheetAtRest, tab } from './helpers';
+import {
+  heading,
+  mapAtRest,
+  misfits,
+  openSection,
+  openView,
+  sheet,
+  sheetAtRest,
+  tab,
+} from './helpers';
 
 const upright = { width: 402, height: 874 };
 const sideways = { width: 874, height: 402 };
 /** What iOS keeps there: the Dynamic Island, which can be at either end, and the line to go home. */
 const KEPT = { top: 20, left: 62, bottom: 20, right: 62 };
+const KEPT_UPRIGHT = { top: 62, left: 0, bottom: 34, right: 0 };
 
 /** Has the browser say that the phone keeps those strips. Only Chromium can; else there are none. */
-async function keepStrips(page: Page, browserName: string): Promise<typeof KEPT> {
+async function keepStrips(page: Page, browserName: string, insets = KEPT): Promise<typeof KEPT> {
   if (browserName !== 'chromium') return { top: 0, left: 0, bottom: 0, right: 0 };
   const session = await page.context().newCDPSession(page);
-  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: KEPT });
-  return KEPT;
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  return insets;
 }
 
 const bed = (page: Page, name: string) =>
@@ -56,8 +66,12 @@ test('nothing to read or to press is under what the phone keeps for itself', asy
   await mapAtRest(page);
   await isClear();
   const lowest = sideways.height - kept.bottom;
+  // The plot lies between the controls, which stand at both sides of it.
+  const plot = await placeOf(page.locator('.map-surface [fill="var(--map-grass)"]').first());
   for (const control of await controls(page).all()) {
-    expect((await placeOf(control)).bottom).toBeLessThanOrEqual(lowest);
+    const { x, right, bottom } = await placeOf(control);
+    expect(bottom).toBeLessThanOrEqual(lowest);
+    expect(Math.max(plot.x - right, x - plot.right)).toBeGreaterThan(0);
   }
   expect((await placeOf(tab(page, 'Settings'))).bottom).toBeLessThanOrEqual(lowest);
 
@@ -176,6 +190,128 @@ test('what has been typed and chosen in a sheet is still there after the phone w
   await expect(last).toBeInViewport();
 });
 
+test('what was read is in view when the phone is turned, and another sheet starts at its top', async ({
+  page,
+}) => {
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 8').press('Enter');
+  await openSection(page, 'Rotation');
+  const section = sheet(page).getByRole('heading', { level: 3, name: 'Rotation' });
+  await sheet(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(section).toBeInViewport();
+  // The name and the cross stay, however far down it is read.
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 8' })).toBeInViewport({ ratio: 1 });
+  await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(upright);
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
+  await expect(section).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await bed(page, 'Bed 5').press('Enter');
+  const watered = sheet(page).getByRole('button', { name: 'Watered', exact: true });
+  for (const size of [sideways, upright]) {
+    await page.setViewportSize(size);
+    if (size === upright) await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(watered).toBeInViewport({ ratio: 1 });
+  }
+  // That button is not there beside the plot, and the keyboard goes on from the sheet.
+  await page.setViewportSize(sideways);
+  await expect(sheet(page)).toBeFocused();
+});
+
+test('the number that is being typed stays in sight when the phone is turned', async ({ page }) => {
+  await page.setViewportSize(upright);
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await bed(page, 'Bed 5').press('Enter');
+  await page.getByRole('button', { name: 'Show more' }).click();
+  const field = sheet(page).getByRole('textbox', { name: /^Across/ });
+  await field.fill('2.');
+  for (const size of [sideways, upright]) {
+    await page.setViewportSize(size);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('2.');
+  }
+});
+
+test('two quick taps bring a bed close, also where the first brings a sheet or a button', async ({
+  page,
+  browserName,
+}) => {
+  await keepStrips(page, browserName);
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  const whole = await mapAtRest(page);
+  for (const name of ['Bed 3', 'Strawberry bed', 'Bed 7']) {
+    const { x, y, width, height } = await placeOf(bed(page, name));
+    const at = [x + width / 2, y + height / 2] as const;
+    // To the page both are of one moment, however slow this computer is, and a second after the last.
+    await page.evaluate(() => {
+      const moment = Math.max(performance.now(), new Event('now').timeStamp) + 1000;
+      Object.defineProperty(Event.prototype, 'timeStamp', {
+        get: () => moment,
+        configurable: true,
+      });
+    });
+    await page.touchscreen.tap(...at);
+    await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
+    await page.touchscreen.tap(...at);
+    await expect.poll(() => mapAtRest(page)).toBeGreaterThan(whole * 1.2);
+    await page.getByRole('button', { name: 'Show the whole plot' }).click();
+    await sheet(page).getByRole('button', { name: 'Close' }).click();
+    await expect(sheet(page)).toBeHidden();
+    await mapAtRest(page, whole);
+  }
+});
+
+test('the quick actions of a bed open clear of the tabs, the panel and the strips', async ({
+  page,
+  browserName,
+}) => {
+  const kept = await keepStrips(page, browserName);
+  await page.setViewportSize(sideways);
+  await page.goto('./#/plot');
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  const menuOf = async (name: string) => {
+    await mapAtRest(page);
+    const { x, y, width, height } = await placeOf(bed(page, name));
+    await page.mouse.click(x + width / 2, y + height / 2, { button: 'right' });
+    const menu = await placeOf(page.getByRole('menu'));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    return menu;
+  };
+  const tabsEnd = (await placeOf(tab(page, 'Plot'))).right;
+  expect((await menuOf('Strawberry bed')).right).toBeLessThanOrEqual(sideways.width - kept.right);
+  expect((await menuOf('Bed 7')).x).toBeGreaterThanOrEqual(tabsEnd);
+  await bed(page, 'Bed 5').press('Enter');
+  const edge = (await placeOf(sheet(page))).x;
+  expect((await menuOf('Bed 5')).right).toBeLessThanOrEqual(edge);
+});
+
+test('a sheet that is all the way up stays clear of the Dynamic Island', async ({
+  page,
+  browserName,
+}) => {
+  const { top } = await keepStrips(page, browserName, KEPT_UPRIGHT);
+  await page.setViewportSize(upright);
+  await page.goto('./#/plot');
+  await bed(page, 'Bed 5').press('Enter');
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(page.getByRole('button', { name: 'Make smaller' })).toBeVisible();
+  await sheetAtRest(page);
+  const paper = await placeOf(sheet(page));
+  expect(paper.y).toBe(Math.max(24, top + 8));
+  // Its lower end is where the screen ends.
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await expect(sheet(page).getByPlaceholder('Find a crop or variety')).toBeInViewport({ ratio: 1 });
+});
+
 test('a sheet beside the plot is not flicked away, and closes with its button or a key', async ({
   page,
 }) => {
@@ -231,5 +367,27 @@ for (const [width, height] of [
       await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     expect(await misfits(page)).toEqual({ width, small: [] });
+
+    // A block grows with its words.
+    const cutOff = () =>
+      page.locator('[role=group][tabindex="-1"] > button').evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const words = document.createRange();
+            words.selectNodeContents(button);
+            const [inner, outer] = [words.getBoundingClientRect(), button.getBoundingClientRect()];
+            return inner.top < outer.top || inner.bottom > outer.bottom;
+          })
+          .map((button) => button.textContent),
+      );
+    await bed(page, 'Bed 5').press('Enter');
+    await sheet(page).getByRole('button', { name: 'Repeat', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Add \d+ bed/ })).toBeInViewport({ ratio: 1 });
+    expect(await cutOff()).toEqual([]);
+    await page.getByRole('button', { name: 'Less: Beds across' }).click();
+    await expect(page.getByRole('button', { name: 'No room for more' })).toBeInViewport({
+      ratio: 1,
+    });
+    expect(await cutOff()).toEqual([]);
   });
 }

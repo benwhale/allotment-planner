@@ -64,6 +64,11 @@ describe('screens draw nothing of their own', () => {
   it('nothing pill-shaped: corners go by role', () => {
     expect(lines(screens, /\brounded(?:-[a-z]{1,2})?-full\b/)).toEqual([]);
   });
+
+  it('no width of its own for room beside the page: a phone on its side has that too', () => {
+    // `beside:` and `below:` ask for that room, and `@xl:` for the width of what it stands in.
+    expect(lines(screens, /(?<=["'`\s:])(?:max-)?(?:sm|md|lg|xl|2xl):[a-z-]/)).toEqual([]);
+  });
 });
 
 describe('it is print, not glass, in the kit and wherever it is used', () => {

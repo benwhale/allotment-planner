@@ -236,10 +236,11 @@ export function PlotMap({
         first = { target, zoom: camera.zoom, isNext };
         ctx.select(nextSelection(tap.hits, selection));
       },
-      doubleTap(at) {
+      doubleTap(at, isHeld) {
         const ctx = context();
         if (!first) {
-          // To a tool, two quick taps are two taps.
+          // To a tool, two quick taps are two taps, unless the second was not on the map.
+          if (isHeld) return;
           const tap = tapAt(at);
           if (toolsNow().some((t) => t.onTap?.(tap, ctx))) return;
           first = { target: tap.hits[0], zoom: store.getState().camera.zoom, isNext: false };

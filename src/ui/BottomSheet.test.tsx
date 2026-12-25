@@ -15,8 +15,14 @@ const note = () => screen.getByLabelText<HTMLInputElement>('Note');
 const paper = () => screen.getByRole('dialog');
 
 describe('a sheet of a phone that is turned on its side', () => {
-  beforeEach(upright);
-  afterEach(() => hold(first.width, first.height));
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    upright();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    hold(first.width, first.height);
+  });
 
   it('lies beside the page, and what was typed in it is still there', () => {
     render(
@@ -58,6 +64,77 @@ describe('a sheet of a phone that is turned on its side', () => {
     sideways();
     expect(onHeightChange).toHaveBeenLastCalledWith(0);
     expect(note().closest('[inert]')).toBeNull();
+  });
+
+  /** Bed 4 or another, with something to read and to press. */
+  const bedSheet = (name: string | null, size: 'peek' | 'half', onSizeChange = vi.fn()) => (
+    <BottomSheet
+      open={name !== null}
+      about={name ?? undefined}
+      title={name ?? ''}
+      size={size}
+      onSizeChange={onSizeChange}
+      onClose={vi.fn()}
+    >
+      <button type="button">Rotation</button>
+    </BottomSheet>
+  );
+  const scrollerOf = (thing: Element) => thing.closest('.overflow-y-auto') as HTMLElement;
+  const rotation = () => screen.getByRole('button', { name: 'Rotation', hidden: true });
+  const read = (element: HTMLElement) => {
+    element.scrollTop = 200;
+    fireEvent.scroll(element);
+  };
+
+  it('goes on from where it was read to, and starts at its top when it was not read', () => {
+    const { rerender } = render(bedSheet('Bed 4', 'half'));
+    read(scrollerOf(rotation()));
+    sideways();
+    expect(paper().scrollTop).toBeGreaterThan(0);
+    upright();
+    rerender(bedSheet('Bed 5', 'half'));
+    sideways();
+    expect(paper().scrollTop).toBe(0);
+  });
+
+  it('is up when it was read beside the page, and low when it was not', () => {
+    sideways();
+    const onSizeChange = vi.fn();
+    const wait = () => act(() => void vi.advanceTimersByTime(1000));
+    render(bedSheet('Bed 4', 'peek', onSizeChange));
+    upright();
+    wait();
+    expect(onSizeChange).not.toHaveBeenCalled();
+    for (const use of [
+      () => read(paper()),
+      () => fireEvent.click(rotation()),
+      () => rotation().focus(),
+    ]) {
+      sideways();
+      act(() => read(paper())); // of the turn itself, and not the reader's
+      wait();
+      expect(onSizeChange).not.toHaveBeenCalled();
+      act(use);
+      expect(onSizeChange.mock.calls).toEqual([['half']]);
+      onSizeChange.mockClear();
+      act(() => (document.activeElement as HTMLElement).blur());
+      upright();
+      wait();
+    }
+  });
+
+  it('has the focus when the button that had it has gone', () => {
+    render(bedSheet('Bed 4', 'half'));
+    for (const settle of [() => {}, () => act(() => void vi.advanceTimersByTime(1000))]) {
+      act(() => screen.getByRole('button', { name: 'Show more' }).focus());
+      sideways();
+      expect(document.activeElement).toBe(paper());
+      settle();
+      upright(); // and at once back again, the second time
+    }
+    act(() => screen.getByRole('button', { name: 'Show more' }).focus());
+    sideways();
+    expect(document.activeElement).toBe(paper());
   });
 
   it('is the same for a short one', () => {

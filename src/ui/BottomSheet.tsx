@@ -18,8 +18,10 @@ import { type SheetSize, sizeAfterPull, sizeAfterTap } from './sheet-size';
 
 export type { SheetSize };
 
-/** The space left above a full sheet, so that the page behind can still be seen. */
+/** The space left above a full sheet, so that the page behind can still be seen … */
 const TOP_GAP_PX = 24;
+/** … and under what the phone keeps for itself at the top, such as the Dynamic Island. */
+const ISLAND_GAP_PX = 8;
 const HALF = 0.5;
 /** Longer than the sheet needs to find its place after a turn of the phone. */
 const TURN_MS = 400;
@@ -27,6 +29,8 @@ const TURN_MS = 400;
 /** Together these are `beside:` in index.css, where there is room for a sheet beside the page. */
 export const WIDE = '(min-width: 64rem)';
 export const ON_ITS_SIDE = '(min-width: 41rem) and (max-height: 30rem)';
+
+const pxOf = (length: string) => Number.parseFloat(length) || 0; // it can be `auto`, or missing
 
 function useScreen(query: string): boolean {
   const follow = useCallback(
@@ -40,15 +44,18 @@ function useScreen(query: string): boolean {
   return useSyncExternalStore(follow, () => window.matchMedia(query).matches);
 }
 
-function useViewportHeight(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener('resize', onChange);
-      return () => window.removeEventListener('resize', onChange);
-    },
-    () => window.innerHeight,
-  );
-}
+const onResize = (onChange: () => void) => {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+};
+const useViewportHeight = () => useSyncExternalStore(onResize, () => window.innerHeight);
+
+/** How far from the top of the screen a full sheet begins. The short one has it in its styles. */
+const useTopGap = () =>
+  useSyncExternalStore(onResize, () => {
+    const safe = getComputedStyle(document.documentElement).getPropertyValue('--safe-top');
+    return Math.max(TOP_GAP_PX, pxOf(safe) + ISLAND_GAP_PX);
+  });
 
 export interface BottomSheetProps {
   open: boolean;
@@ -172,10 +179,16 @@ function SidePanel(props: Omit<BottomSheetProps, 'size' | 'onSizeChange'>) {
       tabIndex={-1}
       aria-label={title}
       onScroll={keepPlace}
-      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface px-5 pt-4 pb-8 outline-none"
+      className="fixed inset-y-0 right-0 z-30 flex w-(--panel-width) scroll-pt-16 flex-col overflow-y-auto border-l-(length:--stroke) border-rule bg-surface pb-8 outline-none"
     >
-      <Heading title={<h2 className="text-heading">{title}</h2>} peek={peek} onClose={onClose} />
-      <div className="mt-4">{children}</div>
+      <Heading
+        title={<h2 className="text-heading">{title}</h2>}
+        row={cn(besideRow, 'px-5 pt-4')}
+        peek={peek}
+        onClose={onClose}
+        className="px-5"
+      />
+      <div className="mt-4 px-5">{children}</div>
     </aside>,
     document.body,
   );
@@ -198,8 +211,9 @@ const phonePaper = (isBeside: boolean, isTurning: boolean) =>
   cn(
     'pointer-events-auto bg-surface text-ink outline-none',
     isBeside
-      ? // All of it scrolls, with its title, as on a wide screen.
-        'w-(--panel-width) overflow-y-auto overscroll-contain border-l-(length:--stroke) border-rule pr-(--safe-right) pb-[calc(env(safe-area-inset-bottom)+2rem)]'
+      ? // All but the row with its title scrolls, as on a wide screen. A finger that was on it during
+        // the turn must not hold it where it was pulled to, and a flick to the side is no way back.
+        'w-(--panel-width) touch-pan-y scroll-pt-[calc(env(safe-area-inset-top)+3.5rem)] overflow-y-auto overscroll-contain border-l-(length:--stroke) border-rule pr-(--safe-right) pb-[calc(env(safe-area-inset-bottom)+2rem)] transform-none!'
       : 'flex w-full max-w-2xl touch-none flex-col rounded-t-sheet shadow-sheet ease-ui [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:duration-0 data-swiping:select-none',
     !isBeside && !isTurning && 'transition-transform duration-250',
   );
@@ -207,8 +221,10 @@ const phonePaper = (isBeside: boolean, isTurning: boolean) =>
 /** Beside the page nothing is pulled. A flick to the side would close it with a form half filled. */
 const besideMarks = { 'data-side-panel': '', 'data-base-ui-swipe-ignore': '' };
 
+/** Beside the page the title stays at the top while the rest scrolls, with the cross in reach. */
+const besideRow = 'sticky top-0 z-10 bg-surface';
 /** Level with the title of the page. */
-const besideTitle = 'pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3';
+const besidePhoneRow = cn(besideRow, 'px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)]');
 
 /** The short ink bar that a sheet is pulled by. */
 const Handle = () => (
@@ -228,7 +244,7 @@ function useTurning(isBeside: boolean): boolean {
 
 /** The height of what is in an element, without the room after its end. */
 const heightInside = (el: HTMLElement) =>
-  Math.max(1, el.scrollHeight - Number.parseFloat(getComputedStyle(el).paddingBottom));
+  Math.max(1, el.scrollHeight - pxOf(getComputedStyle(el).paddingBottom));
 
 /**
  * After a turn of the phone another element scrolls: the whole panel, or only the content under the
@@ -239,8 +255,14 @@ function usePlaceAfterTurn(
   isBeside: boolean,
   paper: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
+  { open, about }: Pick<BottomSheetProps, 'open' | 'about'>,
 ): () => void {
   const read = useRef(0);
+  // Nobody has read any of a sheet that has only just opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content changes
+  useLayoutEffect(() => {
+    read.current = 0;
+  }, [open, about]);
   useLayoutEffect(() => {
     if (!paper.current || !content.current || read.current === 0) return;
     const px = read.current * heightInside(content.current);
@@ -256,9 +278,35 @@ function usePlaceAfterTurn(
   };
 }
 
-/** From the top of what an element scrolls to something in it. */
+/** How far to scroll an element for something in it to be at the top, under the title if that stays. */
 const distance = (scroller: HTMLElement, inside: HTMLElement) =>
-  inside.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  inside.getBoundingClientRect().top -
+  scroller.getBoundingClientRect().top +
+  scroller.scrollTop -
+  pxOf(getComputedStyle(scroller).scrollPaddingTop);
+
+/**
+ * A turn can take the focus out of sight, or away with the button that had it. What is being typed
+ * in stays in view, and the sheet takes the focus that has been lost.
+ */
+function useFocusAfterTurn(
+  isBeside: boolean,
+  open: boolean,
+  paper: RefObject<HTMLElement | null>,
+): void {
+  const wasBeside = useRef(isBeside);
+  useLayoutEffect(() => {
+    if (wasBeside.current === isBeside) return;
+    wasBeside.current = isBeside;
+    const focused = document.activeElement;
+    if (!open || !paper.current) return;
+    if (focused === null || focused === document.body) {
+      paper.current.focus({ preventScroll: true });
+    } else if (focused !== paper.current && paper.current.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isBeside, open, paper]);
+}
 
 function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: ShortSheetProps) {
   const isBeside = useScreen(ON_ITS_SIDE);
@@ -287,21 +335,27 @@ function ShortPhoneSheet({ open, onClose, title, onHeightChange, children }: Sho
           <Drawer.Popup
             ref={setPaper}
             {...(isBeside && besideMarks)}
-            style={{ maxHeight: isBeside ? undefined : `calc(100% - ${TOP_GAP_PX}px)` }}
+            style={{
+              maxHeight: isBeside
+                ? undefined
+                : `calc(100% - max(${TOP_GAP_PX}px, var(--safe-top) + ${ISLAND_GAP_PX}px))`,
+            }}
             className={phonePaper(isBeside, isTurning)}
           >
-            <div className={cn('shrink-0 px-4', isBeside ? besideTitle : 'pt-5 pb-1')}>
+            <div className={isBeside ? 'contents' : 'shrink-0 px-4 pt-5 pb-1'}>
               {!isBeside && <Handle />}
               <Heading
                 title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
+                row={isBeside ? besidePhoneRow : undefined}
                 onClose={onClose}
               />
             </div>
             <Drawer.Content
               className={cn(
                 'px-4',
-                !isBeside &&
-                  'min-h-0 touch-auto overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]',
+                isBeside
+                  ? 'pt-3'
+                  : 'min-h-0 touch-auto overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]',
               )}
             >
               {children}
@@ -329,14 +383,21 @@ function PhoneSheet({
   const isBeside = useScreen(ON_ITS_SIDE);
   const isTurning = useTurning(isBeside);
   const viewport = useViewportHeight() - floorPx;
+  const topGap = useTopGap();
   const giveFocusBack = useOpener(open);
   const paper = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const keepPlace = usePlaceInSheet(isBeside ? paper : content, { open, about, instead });
-  const keepPart = usePlaceAfterTurn(isBeside, paper, content);
+  const keepPart = usePlaceAfterTurn(isBeside, paper, content, { open, about });
+  useFocusAfterTurn(isBeside, open, paper);
+  /** Beside the page all of it shows at any height. What is used there is in view upright too. */
+  const keepInView = () => {
+    if (isBeside && !isTurning && size === 'peek') onSizeChange('half');
+  };
   const onScroll = () => {
     keepPlace();
     keepPart();
+    keepInView();
   };
   const [peekPx, setPeekPx] = useState(120);
   const headerObserver = useRef<ResizeObserver | null>(null);
@@ -346,7 +407,8 @@ function PhoneSheet({
     headerObserver.current?.disconnect();
     if (!header) return;
     headerObserver.current = new ResizeObserver(() => {
-      setPeekPx(Math.round(header.getBoundingClientRect().height));
+      const { height } = header.getBoundingClientRect();
+      if (height > 0) setPeekPx(Math.round(height)); // it has no box of its own beside the page
     });
     headerObserver.current.observe(header);
   }, []);
@@ -354,7 +416,7 @@ function PhoneSheet({
   const points: Record<SheetSize, number> = {
     peek: Math.min(peekPx, viewport * 0.45),
     half: Math.round(viewport * HALF),
-    full: viewport - TOP_GAP_PX,
+    full: viewport - topGap,
   };
   const covered = open && !isBeside ? points[size] + floorPx : 0;
   useLayoutEffect(() => {
@@ -427,19 +489,23 @@ function PhoneSheet({
               <div
                 ref={measureHeader}
                 data-header
-                className={cn(
-                  'shrink-0 px-4',
-                  isBeside ? besideTitle : 'pt-5',
-                  // What it rests on is clear of the edge of the screen already.
-                  !isBeside &&
-                    (floorPx > 0 ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'),
-                )}
+                className={
+                  isBeside
+                    ? 'contents'
+                    : cn(
+                        'shrink-0 px-4 pt-5',
+                        // What it rests on is clear of the edge of the screen already.
+                        floorPx > 0 ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+                      )
+                }
               >
                 {!isBeside && <Handle />}
                 <Heading
                   title={<Drawer.Title className="text-heading">{title}</Drawer.Title>}
+                  row={isBeside ? besidePhoneRow : undefined}
                   peek={peek}
                   onClose={onClose}
+                  className={isBeside ? 'px-4' : undefined}
                 >
                   {!isBeside && (
                     <IconButton
@@ -455,13 +521,16 @@ function PhoneSheet({
                 ref={content}
                 inert={size === 'peek' && !isBeside}
                 onScroll={onScroll}
+                onClick={keepInView}
                 onFocus={(e) => {
-                  if (size !== 'full' && e.target.matches(TYPED_INTO)) onSizeChange('full');
+                  if (!e.target.matches(TYPED_INTO)) keepInView();
+                  else if (size !== 'full') onSizeChange('full');
                 }}
                 className={cn(
                   'px-4',
-                  !isBeside &&
-                    'min-h-0 flex-1 touch-auto scroll-pb-(--sheet-hidden) overflow-y-auto overscroll-contain pb-[calc(var(--sheet-hidden)+env(safe-area-inset-bottom)+1.5rem)]',
+                  isBeside
+                    ? 'pt-3'
+                    : 'min-h-0 flex-1 touch-auto scroll-pb-(--sheet-hidden) overflow-y-auto overscroll-contain pb-[calc(var(--sheet-hidden)+env(safe-area-inset-bottom)+1.5rem)]',
                 )}
               >
                 {children}
@@ -476,25 +545,31 @@ function PhoneSheet({
 
 function Heading({
   title,
+  row,
   peek,
   onClose,
+  className,
   children,
 }: {
   title: ReactNode;
+  /** Classes for the row with the title and the cross, where that stays while the rest scrolls. */
+  row?: string | undefined;
   peek?: ReactNode;
   onClose: () => void;
+  /** Classes for what is under that row. */
+  className?: string | undefined;
   /** Buttons before the cross. */
   children?: ReactNode;
 }) {
   return (
     <>
-      <div className="flex items-start">
+      <div className={cn('flex items-start', row)}>
         <div className="min-w-0 flex-1 py-2">{title}</div>
         {children}
         <IconButton icon={X} label="Close" onClick={onClose} className="-mr-2" />
       </div>
-      {/* Tucked up beside the buttons, but free to use the whole width. */}
-      {peek && <div className="-mt-2">{peek}</div>}
+      {/* Tucked up beside the buttons, but free to use the whole width. Never under a row that stays. */}
+      {peek && <div className={cn(!row && '-mt-2', className)}>{peek}</div>}
     </>
   );
 }

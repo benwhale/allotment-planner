@@ -108,7 +108,7 @@ export function ModeButton({
       title={label}
       className={cn(
         small ? 'w-12 shrink-0 below:px-0' : 'flex-1 below:px-1',
-        'beside:min-h-12 beside:w-full beside:flex-[0_1_4rem] beside:flex-col beside:gap-1 beside:px-0.5 beside:text-small',
+        'beside:min-h-fit beside:w-full beside:flex-[0_1_4rem] beside:flex-col beside:gap-1 beside:px-0.5 beside:text-small',
         className,
       )}
       {...props}

@@ -20,7 +20,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
-- With room beside the page, the tab bar becomes a rail at its left, with the settings cog at the end of it, and a sheet becomes a panel at its right. That is a screen at least 1024 px wide, and a phone on its side (at least 656 px wide and no more than 480 px high), which has no height to spare. Same components, different container. A sheet that is open while a phone is turned goes along, with what has been typed in it. Nothing to read or to press is under the Dynamic Island.
+- With room beside the page, the tab bar becomes a rail at its left, with the settings cog at the end of it, and a sheet becomes a panel at its right. That is a screen at least 1024 px wide, and a phone on its side (at least 656 px wide and no more than 480 px high), which has no height to spare. Same components, different container. A sheet that is open while a phone is turned goes along, with what has been typed in it and at the place it was read to. Nothing to read or to press is under the Dynamic Island.
 - Routes (hash-based): `#/today`, `#/plot`, `#/plot/bed/:id`, `#/plot?sheet=view`, `#/planting/:id`, `#/plan`, `#/plan/list`, `#/plan/rotation`, `#/plan/crops`, `#/journal`, `#/crops/:id`, `#/crops/new`, `#/crops/:id/edit`, `#/problems/:id`, `#/plan/seeds`, `#/seeds/new`, `#/seeds/:id/edit`, `#/settings`. `#/crops` leads to `#/plan/crops`, and `#/seeds` to `#/plan/seeds`. A sheet's open action is in the address too, and so is what it starts with: `#/plot/bed/:id?do=plant&crop=leek&variety=musselburgh` opens the planting form filled in, which is how suggestions and the seed box plant something. `packet` in it names a packet in the seed box, `method` a way of starting the crop, `item` a crop on the grow list, and `planting` a plan to change or to move to that bed.
 
 ## 3. The Plot tab
@@ -74,7 +74,7 @@ In the Add list the user sees no difference; in the data model they split three 
 
 ### 3.5 The bottom sheet
 
-Three heights: peek (about 96 px), half and full. Beside the page (§2) it is a panel as high as the screen, which shows all of it from the start. Never stacked. It has a visible close button and responds to Back, and so does a sheet about the whole plot, such as View. An action that needs choices shows them in place of the sections, from their top and at half height or more. When it closes, the sheet is as high and scrolled as far as it was.
+Three heights: peek (about 96 px), half and full. At its full height it ends below the Dynamic Island. Beside the page (§2) it is a panel as high as the screen, which shows all of it from the start. Its name and its close button stay at the top while the rest is read, and what was used there is in view when the phone is held upright again. Never stacked. It has a visible close button and responds to Back, and so does a sheet about the whole plot, such as View. An action that needs choices shows them in place of the sections, from their top and at half height or more. When it closes, the sheet is as high and scrolled as far as it was.
 
 **Bed sheet**
 
@@ -521,7 +521,7 @@ The opposite failure is as common, so it is refused too: thick black borders on 
 - WCAG 2.2 AA as the floor. Both inks reach 7 to 1 in the light and dark themes and 12 to 1 in Bright sun. Every other text pair reaches 4.5 to 1, and 7 to 1 in Bright sun. `tokens.test.ts` checks all of it.
 - In the interface, every rule and outline that carries meaning is drawn at `--stroke`, and no icon stroke is thinner than 2 px. On the map the key line is 1.2 px, and 1.8 px in Bright sun; it edges shapes and never carries a state by itself. No text sits on a texture, a picture or a pattern. Every state reads with colour removed.
 - Targets at least 48 px; 56 px rows on Today; at least 12 px between adjacent targets.
-- Two taps within 400 ms in one place are one, made twice by a wet thumb. The shell keeps the second from whatever has come under the finger since the first (`src/app/taps.ts`). A second tap on the same button is for that button to judge. One that writes something down is off while it does (`useSaving` from the shell).
+- Two taps within 400 ms in one place are one, made twice by a wet thumb. The shell keeps the second from whatever has come under the finger since the first (`src/app/taps.ts`), and tells the map of it, where two taps bring a bed close. A second tap on the same button is for that button to judge. One that writes something down is off while it does (`useSaving` from the shell).
 - Every drag and multi-finger gesture has a single-tap alternative.
 - Each bed on the map is focusable with a spoken label ("Bed 4, onions, water soon"), and every map view has an equivalent list ("Beds by dryness").
 - Optional "Keep screen on" switch using the Wake Lock API.
