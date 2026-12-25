@@ -1,5 +1,6 @@
 /** Plantings in plain sentences. */
 import { daysBetween, yearOf } from '@/domain/dates';
+import { forecastInShort } from '@/domain/forecast';
 import {
   formatAbout,
   formatDay,
@@ -20,7 +21,7 @@ import {
 } from '@/domain/schedule';
 import { gainWords } from '@/domain/sharing';
 import type { Fit } from '@/domain/spacing';
-import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
+import type { Bed, Crop, DateWindow, HarvestForecast, ISODate, StageKey } from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import type { Follower } from './guests';
@@ -93,8 +94,11 @@ export interface Progress {
   next?: string;
 }
 
-/** How a planting is doing, in two short sentences at most. */
-export function progressOf(grown: Grown, today: ISODate): Progress {
+/**
+ * How a planting is doing, in two short sentences at most. With a forecast the harvest goes by that,
+ * as on every other screen, and without one by the dates of the plan.
+ */
+export function progressOf(grown: Grown, today: ISODate, forecast?: HarvestForecast): Progress {
   const { status, expectation, planting, crop, row } = grown;
   const { actual } = planting;
   const say = (stage: StageKey) => stageWords(stage, crop, methodOf(crop, row.methodId));
@@ -134,14 +138,16 @@ export function progressOf(grown: Grown, today: ISODate): Progress {
     };
   }
 
-  const harvest = isPerennial(crop) ? seasonProgress(grown, today) : harvestProgress(grown, today);
+  const planned = isPerennial(crop) ? seasonProgress(grown, today) : harvestProgress(grown, today);
+  const isOver = !isPerennial(crop) && actual.lastHarvest !== undefined;
+  const harvest = forecast && !isOver ? { next: forecastInShort(forecast, crop, today) } : planned;
   if (harvest.done || start?.state !== 'done') return harvest;
   return { done: `${say(start.stage).done} ${dayWords(start.expected.from, today)}.`, ...harvest };
 }
 
 /** The same in one piece: 'Planted out Fri 25 Jun. Ready to lift from about mid Oct.' */
-export function statusWords(grown: Grown, today: ISODate): string {
-  const { done, next } = progressOf(grown, today);
+export function statusWords(grown: Grown, today: ISODate, forecast?: HarvestForecast): string {
+  const { done, next } = progressOf(grown, today, forecast);
   return [done, next].filter(Boolean).join(' ') || 'Growing.';
 }
 
@@ -156,7 +162,7 @@ function clearingProgress({ crop, expectation, row }: Grown, today: ISODate): Pr
 
 function harvestProgress(grown: Grown, today: ISODate): Progress {
   const { crop, expectation } = grown;
-  const { verb, doing } = harvestWords(crop);
+  const { verb, doing, done: past } = harvestWords(crop);
   const job = verb.toLowerCase();
   const first = expectation.get('firstHarvest');
   const last = expectation.get('lastHarvest') ?? expectation.get('clear');
@@ -167,6 +173,12 @@ function harvestProgress(grown: Grown, today: ISODate): Progress {
     return from <= today
       ? { next: `Should be ready to ${job} by now.` }
       : { next: `Ready to ${job} from ${roughly(from, today)}.` };
+  }
+  if (last?.stage === 'lastHarvest' && last.state === 'done') {
+    const [from, to] = [first, last].map((one) => dayWords(one.expected.from, today));
+    return {
+      done: from === to ? `${capital(past)} ${to}.` : `${capital(past)} from ${from} to ${to}.`,
+    };
   }
   const done = `${capital(doing)} since ${dayWords(first.expected.from, today)}.`;
   if (!last || last.expected.to < today) return { done };
@@ -191,8 +203,14 @@ const seasonWords = ({ from, to }: DateWindow, crop: Crop, today: ISODate): stri
     : `Start ${harvestWords(crop).doing} from ${roughly(from, today)}.`;
 
 /** 'Start picking from about mid Aug.', or nothing for a tree that is not picked. */
-export const treeWords = ({ crop, season }: StandingTree, today: ISODate): string =>
-  crop && season ? seasonWords(season, crop, today) : '';
+export function treeWords(
+  { crop, season }: StandingTree,
+  today: ISODate,
+  forecast?: HarvestForecast,
+): string {
+  if (!crop || !season) return '';
+  return forecast ? forecastInShort(forecast, crop, today) : seasonWords(season, crop, today);
+}
 
 /** How many crops are named before the rest are only counted. */
 const NAMED = 3;

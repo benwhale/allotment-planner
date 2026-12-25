@@ -72,6 +72,14 @@ describe('seed in the ground', () => {
     expect(hasNotComeUp(comesUp, [missed('2027-05-10'), flowering])).toBe(false);
   });
 
+  it('is taken to be up when nobody ever answered, so that the flowers are asked about', () => {
+    const asked = (observations: ReturnType<typeof saw>[] = []) =>
+      titles(ask('2027-05-18', { plantings: [beans], observations }));
+    expect(asked()).toEqual(['Broad beans: first flowers open yet?']);
+    const never = saw('broad-bean', '2027-05-09', { milestone: 'germinated', notYet: true });
+    expect(asked([never])).toEqual([]);
+  });
+
   it('is not asked about when it was raised in pots or bought', () => {
     const bought = grown('leek', 'plants', '2027-06-20');
     expect(emergenceOf(bought, { crop: cropNamed('leek'), today: '2027-07-10' })).toBeNull();
@@ -115,6 +123,18 @@ describe('what is on its way', () => {
     ]);
     const final = [...harvests, picked('courgette', '2027-08-25', { final: true })];
     expect(ask('2027-09-10', { plantings: [courgettes], harvests: final })).toEqual([]);
+    // Whoever writes down no harvests may be picking all the time.
+    expect(ask('2027-08-30', { plantings: [courgettes] })).toEqual([]);
+  });
+
+  it('can be put off, and comes back when it has rested', () => {
+    const carrots = grown('carrot', 'direct-sow', '2027-04-10');
+    const [task] = ask('2027-04-28', { plantings: [carrots] });
+    const resting = { ...skip(task, '2027-04-28'), state: 'snoozed', until: '2027-05-08' } as const;
+    const on = (day: string) => titles(ask(day, { plantings: [carrots] }, [resting]));
+    expect(on('2027-04-28')).toEqual([]);
+    expect(on('2027-05-07')).toEqual([]);
+    expect(on('2027-05-08')).toEqual(['Any sign of the carrots yet?']);
   });
 
   it('is not asked whether it has settled in while it is still in pots', () => {

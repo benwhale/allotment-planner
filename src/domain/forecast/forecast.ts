@@ -55,9 +55,10 @@ const NEWS_DAYS = 7;
  */
 export function harvestForecast(
   planting: Planting,
-  signs: Signs,
+  noted: Signs,
   ctx: ForecastContext,
 ): HarvestForecast | null {
+  const signs = withSteps(planting, noted);
   const { crop, variety, today, frost } = ctx;
   const e = expectationOf(planting, ctx);
   const status = statusOf(planting, today, crop, variety);
@@ -88,6 +89,16 @@ export function harvestForecast(
   return { plantingId, ...forecastOf(subject, signs, end, ctx, limits) };
 }
 
+/** Whoever ticks off the first or the last picking says as much as whoever writes down a harvest. */
+function withSteps({ actual }: Planting, signs: Signs): Signs {
+  const { firstHarvest, lastHarvest } = actual;
+  const ticked = [
+    ...(firstHarvest ? [{ date: firstHarvest }] : []),
+    ...(lastHarvest ? [{ date: lastHarvest, final: true }] : []),
+  ];
+  return ticked.length > 0 ? { ...signs, harvests: [...signs.harvests, ...ticked] } : signs;
+}
+
 /** The season that is open or comes next. Once somebody has picked the last of one, it is the one after. */
 function nextSeason(e: Expectation, { harvests }: Signs, ctx: ForecastContext): DateWindow | null {
   const season = seasonAhead(e, ctx);
@@ -105,9 +116,12 @@ export function seasonForecast(
   const subject = lasting(season, ctx, isGrowing);
   const { since } = subject;
   const isRecent = ({ date }: { date: ISODate }) => since === null || date >= since;
+  // A late picking, soon after the usual end, is still of the season before. A first one can be early.
+  const isOfSeason = ({ date }: { date: ISODate }) =>
+    since === null || daysBetween(since, date) >= daysBetween(date, season.from);
   const now: Signs = {
     observations: signs.observations.filter(isRecent),
-    harvests: signs.harvests.filter(isRecent),
+    harvests: signs.harvests.filter(isOfSeason),
     problems: signs.problems.filter(isRecent),
   };
   const end = (estimate: Estimate) => {

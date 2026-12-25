@@ -13,10 +13,11 @@ import type {
   Task,
   TaskState,
 } from '../types';
-import { emergenceOf, isUp } from './emergence';
+import { emergenceOf, hasNotComeUp, isUp } from './emergence';
 import { widthOf } from './estimate';
 import type { Foreseen, ForeseenTree, PlotForecasts } from './plot';
 import { latestWith, milestonesOf } from './sightings';
+import { isBegun } from './words';
 
 /** At most so many a day over all of the plot, and one a week about each planting or tree. */
 const MOST_A_DAY = 2;
@@ -42,7 +43,7 @@ const isPrompt = ({ taskKey }: Pick<TaskState, 'taskKey'>) =>
 
 /**
  * What to ask today. An answer is stored as an Observation, also when it is 'not yet', and a skip as
- * a TaskState on the key of the question, with today as its `doneAt`.
+ * a TaskState on the key of the question, snoozed for a while, with today as its `doneAt`.
  */
 export function observationPrompts(
   { plantings, trees }: PlotForecasts,
@@ -50,7 +51,7 @@ export function observationPrompts(
   today: ISODate,
 ): Task[] {
   const answers = [...plantings, ...trees].flatMap(({ signs }) => signs.observations);
-  const skipped = states.filter((state) => state.state !== 'snoozed' && isPrompt(state));
+  const skipped = states.filter(isPrompt);
   const silent = new Set(
     states.filter((s) => s.state !== 'snoozed' || (s.until ?? '') > today).map((s) => s.taskKey),
   );
@@ -100,9 +101,12 @@ function aboutPlanting(one: Foreseen, today: ISODate): Question[] {
   const e = expectationOf(planting, ctx);
   if (!isInBed(e) && !planting.actual.sowIndoors) return [];
   const comesUp = emergenceOf(planting, ctx);
-  if (comesUp && !isUp(signs.observations)) {
+  // Once nobody has answered that for long enough, it is taken to be up, and what comes next counts.
+  const isOpen = comesUp && today <= addDays(comesUp.doubtful, LINGER_DAYS);
+  if (comesUp && hasNotComeUp(comesUp, signs.observations)) return [];
+  if (isOpen && !isUp(signs.observations)) {
     const { window: due, days, doubtful, sown } = comesUp;
-    if (due.from > today || addDays(doubtful, LINGER_DAYS) < today) return [];
+    if (due.from > today) return [];
     return [
       {
         gain: daysBetween(sown, doubtful),
@@ -187,8 +191,7 @@ function readiness(
   observations: readonly Observation[],
 ): Question[] {
   const { firstHarvest } = forecast;
-  const isPicked = widthOf(firstHarvest) === 0 && firstHarvest.from <= today;
-  if (firstHarvest.from > today || isPicked || crop.harvest.style === 'stand') return [];
+  if (firstHarvest.from > today || isBegun(forecast) || crop.harvest.style === 'stand') return [];
   if (addDays(firstHarvest.to, LINGER_DAYS) < today) return [];
   const said = latestWith(observations, 'readiness', addDays(today, -60));
   if (said?.readiness === 'ready') return [];
@@ -215,8 +218,11 @@ function finished({ planting, ctx, signs, forecast }: Foreseen, today: ISODate):
   const { style } = crop.harvest;
   if (!forecast || (style !== 'pick-over' && style !== 'cut-and-come-again')) return [];
   if (planting.actual.lastHarvest || signs.harvests.some((h) => h.final)) return [];
-  const picked = [planting.actual.firstHarvest ?? '', ...signs.harvests.map((h) => h.date)];
-  const last = picked.sort().at(-1);
+  // Whoever writes down no harvests may well be picking every day.
+  const last = signs.harvests
+    .map((h) => h.date)
+    .sort()
+    .at(-1);
   if (!last || daysBetween(last, today) < QUIET_DAYS) return [];
   const isAsked = tasksForPlanting(planting, ctx).some(
     ({ action, window: when }) =>
@@ -239,7 +245,7 @@ function finished({ planting, ctx, signs, forecast }: Foreseen, today: ISODate):
         reasons: [
           {
             kind: 'text',
-            text: `Nothing has been picked for ${formatSpell(daysBetween(last, today))}`,
+            text: `No picking noted for ${formatSpell(daysBetween(last, today))}`,
           },
         ],
         action: { stage: 'lastHarvest' },
