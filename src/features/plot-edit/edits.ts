@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand';
 import { reportUndo, toastUndo } from '@/app/shell';
-import { db, type HistoryRow, type RecordPatch, repo } from '@/db';
+import { db, type HistoryRow, type RecordPatch, repo, undoStateReady } from '@/db';
 import { area, type Vec } from '@/domain/geometry';
 import { plural } from '@/domain/reasons';
 import type { Bed, Planting, Plot, Shape } from '@/domain/types';
@@ -47,7 +47,7 @@ export type PlotNumbers = Pick<Plot, 'widthCm' | 'heightCm' | 'northBearingDeg'>
 
 interface Edits {
   drag: Drag | null;
-  /** Something has been changed with buttons and is not saved yet. */
+  /** Something has been changed with buttons, and the history does not know of it yet. */
   isPending: boolean;
   /**
    * A height that was changed, which the map does not draw. Once it is stored, `rev` is that of the
@@ -228,8 +228,23 @@ export function flush(): Promise<void> {
   const { base, now, save, timer } = run;
   clearTimeout(timer);
   run = null;
-  useEdits.setState({ isPending: false });
-  return save(now, base);
+  const saved = save(now, base);
+  void settlePending();
+  return saved;
+}
+
+/**
+ * `Undo` goes by the history once that has heard of the last change. It must not go out in between,
+ * because a tap on it would be lost.
+ */
+async function settlePending(): Promise<void> {
+  let last: Promise<void>;
+  do {
+    last = saves;
+    await last;
+    await undoStateReady(scope);
+  } while (saves !== last); // a drag has ended meanwhile, and is being saved
+  if (!run) useEdits.setState({ isPending: false });
 }
 
 /** Whether what has been changed last is a number that is still being typed. */
