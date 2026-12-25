@@ -10,8 +10,7 @@ import { Stamp } from '../../ui/Stamp';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 import { toastUndo, useExtensions } from '../shell';
-import { useShellStore } from '../store';
-import { useReportedHeight } from './height';
+import { useReportedHeight, useSheetFloor } from './height';
 import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
 import { useRunAction } from './run-action';
@@ -24,7 +23,7 @@ export function ObjectSheet() {
   const unit = useSetting('lengthUnit') ?? 'm';
   const { close, closeIfAt, openAction, closeAction } = useSheetNavigation();
   const onHeightChange = useReportedHeight('object');
-  const modeBarPx = useShellStore((s) => s.modeBarPx);
+  const floorPx = useSheetFloor();
   const mode = useMapStore((s) => s.mode);
   const turn = useMapStore((s) => s.turn);
   const { key } = useLocation();
@@ -100,7 +99,7 @@ export function ObjectSheet() {
       size={size}
       onSizeChange={setSize}
       onHeightChange={onHeightChange}
-      floorPx={modeBarPx}
+      floorPx={floorPx}
       about={shownKey ? `${shownKey}:${mode}` : undefined}
       instead={shown?.actionId ?? undefined}
       peek={
@@ -218,7 +217,7 @@ function SheetBody({
 
   return (
     <div ref={body} className="flex flex-col gap-4">
-      {record.needsConfirm && <CheckMe target={target} />}
+      {record.needsConfirm && mode !== 'date' && <CheckMe target={target} />}
       {actions.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3">
           {actions.map((action) => (
@@ -234,6 +233,9 @@ function SheetBody({
             </Button>
           ))}
         </div>
+      )}
+      {mode === 'date' && sections.length === 0 && (
+        <p>Go back to today to see more about this, or to change it.</p>
       )}
       <div>
         {sections.map(({ id, title, Component }, i) => (

@@ -13,14 +13,25 @@ function fromUtc(ms: number): ISODate {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** The calendar date in a time zone at a moment. The caller supplies the clock. */
-export function dateInZone(epochMs: number, timeZone: string = DEFAULT_TIME_ZONE): ISODate {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+/** A format takes far longer to make than to use, and nearly every component asks for today. */
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function formatIn(timeZone: string): Intl.DateTimeFormat {
+  const known = formats.get(timeZone);
+  if (known) return known;
+  const made = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(epochMs);
+  });
+  formats.set(timeZone, made);
+  return made;
+}
+
+/** The calendar date in a time zone at a moment. The caller supplies the clock. */
+export function dateInZone(epochMs: number, timeZone: string = DEFAULT_TIME_ZONE): ISODate {
+  const parts = formatIn(timeZone).formatToParts(epochMs);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

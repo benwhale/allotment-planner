@@ -49,7 +49,9 @@ export const letterOf = (tip: Tip, tips: readonly Tip[]): string | null =>
 
 /** Every place, with the letter of its tip if there are several, and how full each butt is. */
 export function useAllPlaces({ layout, structureLooks }: Scene): readonly SceneNode[] {
-  const places = usePlaces();
+  const found = usePlaces();
+  // Tips change the plot as it is, so there are none on another day.
+  const places = useMapStore((s) => s.mode === 'date') ? undefined : found;
   const chosen = useChosenPlace(places);
   const isLoading = usePlotWater().status === 'loading';
   return useMemo(() => {
@@ -143,7 +145,7 @@ const REACH_PX = 24;
 export const placeTool: MapTool = {
   id: 'butt-places',
   order: 40,
-  isActive: (state) => shownLayerId(state) === BUTT_LAYER,
+  isActive: (state) => state.mode === 'view' && shownLayerId(state) === BUTT_LAYER,
   onTap: ({ world, isByKey }, ctx) => {
     if (isByKey) return false;
     const near = ctx.scene.nodes

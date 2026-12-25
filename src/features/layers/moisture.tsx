@@ -15,7 +15,7 @@ import { blankBed, type MapLayer, paintBed, type Scene, writePlate } from '@/map
 import { usePlotWater } from '@/services/water';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
 import { StateBadge } from '@/ui/Water';
-import { useShownDate } from './data';
+import { useKeyDate } from './data';
 
 const looks = {
   wet: { fill: 'var(--moist-wet)', word: 'Wet' },
@@ -58,7 +58,7 @@ function useNodes(scene: Scene) {
 
 function Legend() {
   const { status, beds: waters } = usePlotWater();
-  const date = useShownDate();
+  const date = useKeyDate();
   if (status === 'loading') return null;
   if (status === 'no-location')
     return <Line>Say in Settings where your plot is, to see this.</Line>;

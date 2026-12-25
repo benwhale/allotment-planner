@@ -2,8 +2,12 @@
 import { conditionTasks } from '../condition';
 import { addDays } from '../dates';
 import { AIR_FROST_C, frostOutlook } from '../frost';
+import { area } from '../geometry';
 import {
+  cropNoun,
   frostUnderCover,
+  harvestWords,
+  isLifted,
   type TaskContext,
   tasksForPlanting,
   tasksForTree,
@@ -29,6 +33,7 @@ import type {
   WeatherDay,
 } from '../types';
 import { customJobs } from './custom';
+import { asForeseen, type Forecasts } from './foreseen';
 
 /** The library, with the user's own crops in it. `Catalogue` fits. */
 export interface CropLibrary {
@@ -55,6 +60,8 @@ export interface PlotOutlook {
   weather?: readonly WeatherDay[] | undefined;
   /** The hour now at the plot. */
   hour?: number | undefined;
+  /** Without them the first pickings are expected as planned. */
+  forecasts?: Forecasts | undefined;
 }
 
 /** A planting with all that its dates depend on where it stands. */
@@ -116,9 +123,14 @@ const standingOf = ({ planting, ctx }: Placed) => standing(planting, ctx);
 export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
   const { beds, plantings, trees, harvests, amendments, customTasks } = records;
   const { library, today } = outlook;
-  const planted = placePlantings(records, outlook).flatMap(({ planting, ctx }) =>
-    tasksForPlanting(planting, ctx),
-  );
+  const planted = placePlantings(records, outlook).flatMap(({ planting, ctx }) => {
+    const tasks = tasksForPlanting(planting, ctx);
+    const bed = beds.find(({ id }) => id === planting.bedId);
+    const forecast = outlook.forecasts?.get(planting.id);
+    const known = tasks.map((task) => (forecast ? notLiftedYet(task, planting, ctx) : task));
+    // A tunnel or a frame stays what it is with a net inside.
+    return bed && !isBuilt(bed.cover) && fills(planting, bed) ? known.map(coversBed) : known;
+  });
   const picked = latestPicking(harvests);
   const ended = latestPicking(harvests.filter((h) => h.final));
   const orchard = trees.flatMap((tree) => {
@@ -127,11 +139,38 @@ export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
     return crop ? tasksForTree(tree, crop, today, log) : [];
   });
   const soil = conditionTasks({ beds, plantings, amendments, crops: library.crop }, today);
-  return [
-    ...onFrostyNights([...planted, ...orchard], outlook),
-    ...soil,
-    ...customJobs(customTasks, today),
-  ];
+  const { forecasts } = outlook;
+  const growing = [...planted, ...orchard].map((t) => (forecasts ? asForeseen(t, forecasts) : t));
+  return [...onFrostyNights(growing, outlook), ...soil, ...customJobs(customTasks, today)];
+}
+
+/**
+ * When its time is up, the schedule takes a crop that nobody has logged lifting for one that has
+ * been eaten. While there is a forecast for it, it is still in the ground.
+ */
+function notLiftedYet(task: Task, { id, actual }: Planting, { crop }: TaskContext): Task {
+  const isAll = task.key === `${id}:lastHarvest` && isLifted(crop) && !actual.firstHarvest;
+  if (!isAll) return task;
+  const { readyWhen } = crop.harvest;
+  return {
+    ...task,
+    key: `${id}:firstHarvest`,
+    title: `${harvestWords(crop).verb} ${cropNoun(crop)}`,
+    reasons: readyWhen ? [{ kind: 'text', text: readyWhen }] : [],
+    action: { stage: 'firstHarvest' },
+  };
+}
+
+const isBuilt = (cover: Bed['cover']) => cover !== 'open' && cover !== 'mesh' && cover !== 'fleece';
+
+/** Whether next to nothing else has room in the bed. */
+const fills = ({ region }: Planting, bed: Bed): boolean =>
+  !region || area(region) >= area(bed.shape) * 0.8;
+
+/** Covering a crop that has the bed to itself covers the bed, and water and frost go by that. */
+function coversBed(task: Task): Task {
+  const [cover] = /(?<=:protect:)(fleece|mesh|cloche)$/.exec(task.key) ?? [];
+  return cover ? { ...task, action: { cover: cover as 'fleece' | 'mesh' | 'cloche' } } : task;
 }
 
 /**

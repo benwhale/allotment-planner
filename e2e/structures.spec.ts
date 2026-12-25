@@ -146,6 +146,8 @@ test('asks whether the roof beside a butt fills it, and forgets a tip that is no
 });
 
 test('several places have letters, and a tap on one tells about it', async ({ page }) => {
+  // With room for both letters above the sheet, clear of the map's buttons.
+  await page.setViewportSize({ width: 393, height: 852 });
   await plotWith(page, [shed, greenhouse]);
   const byShed = 'A. Put a 200 litre butt by the shed';
   const byGreenhouse = 'B. Put a 100 litre butt by the greenhouse';

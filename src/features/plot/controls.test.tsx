@@ -6,6 +6,12 @@ import { LayerKey } from './LayerKey';
 import { MapControls, scaleRoom } from './MapControls';
 import { ViewSheet } from './ViewSheet';
 
+let strip = { px: 0, isHidden: false };
+vi.mock('@/app/shell', async (original) => ({
+  ...(await original<typeof import('@/app/shell')>()),
+  useStrip: () => strip,
+}));
+
 const store = () => useMapStore.getState();
 /** A map between a title bar and the tabs, which take 120 px of the screen, and beside a panel. */
 const showMap = (width: number, height: number, panelPx = 0) => {
@@ -15,6 +21,7 @@ const showMap = (width: number, height: number, panelPx = 0) => {
 };
 
 beforeEach(() => {
+  strip = { px: 0, isHidden: false };
   localStorage.clear();
   useMapStore.setState(useMapStore.getInitialState(), true);
   store().setPlot({ widthCm: 1500, heightCm: 800, extent: { x: 0, y: 0, w: 1500, h: 800 } });
@@ -55,6 +62,35 @@ describe('MapControls', () => {
     expect(store().camera.zoom).toBe(zoom);
     unmount();
     expect(store().insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it('stands on the strip of the year, whose room it keeps while a mode hides that', () => {
+    showMap(390, 650);
+    const { rerender, container } = render(controls());
+    const foot = () => Number.parseFloat((container.firstElementChild as HTMLElement).style.bottom);
+    const without = { bottom: store().insets.bottom, foot: foot() };
+    strip = { px: 48, isHidden: false };
+    rerender(controls());
+    expect(store().insets.bottom).toBe(without.bottom + 48);
+    expect(foot()).toBe(without.foot + 48);
+    const { camera } = store();
+    strip = { px: 48, isHidden: true };
+    rerender(controls());
+    expect(store().camera).toEqual(camera);
+    expect(foot()).toBe(without.foot);
+    // A sheet covers the strip, or stands on it, and then has it in its own height.
+    strip = { px: 48, isHidden: false };
+    rerender(controls(240));
+    expect(store().insets.bottom).toBe(240 + without.bottom);
+    expect(foot()).toBe(240 + without.foot);
+    expect(store().camera).toEqual(camera);
+  });
+
+  it('keeps the plot above the strip on a map with columns beside it too', () => {
+    strip = { px: 48, isHidden: false };
+    showMap(1200, 650);
+    render(controls());
+    expect(store().insets.bottom).toBe(48);
   });
 
   it('stands in a row beside a panel on a phone on its side, and in columns without it', () => {

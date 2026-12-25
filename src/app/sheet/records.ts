@@ -32,7 +32,8 @@ export function applies(
 ): boolean {
   const { appliesTo, onlyIf, mode: shownIn = 'view' } = item;
   const kinds = typeof appliesTo === 'string' ? [appliesTo] : appliesTo;
-  return shownIn === mode && kinds.includes(kind) && (onlyIf?.(record) ?? true);
+  const modes = typeof shownIn === 'string' ? [shownIn] : shownIn;
+  return modes.includes(mode) && kinds.includes(kind) && (onlyIf?.(record) ?? true);
 }
 
 /** Its name and its size, which with `turn` is across and down as they are seen on the map. */

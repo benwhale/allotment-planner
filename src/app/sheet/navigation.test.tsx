@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapTarget } from '../extensions';
 import { sheetPath, useSheetNavigation } from './navigation';
 
+vi.mock('../registry', () => ({
+  extensions: () => ({ mapTools: [{ id: 'date', staysUnderSheets: true }, { id: 'sketch' }] }),
+}));
+
 const one: MapTarget = { kind: 'bed', id: '1' };
 const two: MapTarget = { kind: 'bed', id: '2' };
 
@@ -236,5 +240,92 @@ describe('a sheet about the plot as a whole', () => {
     const { screen, go, now } = await start('/plot?sheet=view');
     await go(() => screen().closeIfAt('view'));
     expect(now()).toEqual(['/plot', 0]);
+  });
+});
+
+describe('a tool that stays on under sheets', () => {
+  it('is left by Back, and by its own button without a trace', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().openTool('date'));
+    expect(now()).toEqual(['/plot?tool=date', 2]);
+    await go(() => window.history.back());
+    expect(now()).toEqual(['/plot', 1]);
+    await go(
+      () => screen().openTool('date'),
+      () => screen().openTool('date'),
+    );
+    expect(now()).toEqual(['/plot?tool=date', 2]);
+    await go(
+      () => screen().leaveTool(),
+      () => screen().leaveTool(),
+    );
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('is still on with a sheet over it, and after that', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().openTool('date'));
+    await go(() => screen().open(one));
+    expect(now()).toEqual(['/plot/bed/1?tool=date', 3]);
+    await go(() => screen().open(two));
+    expect(now()).toEqual(['/plot/bed/2?tool=date', 3]);
+    await go(() => screen().openAction(screen().key, two, 'plant'));
+    expect(now()).toEqual(['/plot/bed/2?tool=date&do=plant', 4]);
+    await go(() => screen().closeAction(screen().key, two));
+    expect(now()).toEqual(['/plot/bed/2?tool=date', 3]);
+    await go(() => screen().close());
+    expect(now()).toEqual(['/plot?tool=date', 2]);
+    await go(() => screen().open('view'));
+    expect(now()).toEqual(['/plot?tool=date&sheet=view', 3]);
+    await go(() => window.history.back());
+    await go(() => window.history.back());
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('goes in under the sheet that is open, so that Back closes that first', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().open(one));
+    await go(() => screen().openAction(screen().key, one, 'water'));
+    await go(() => screen().openTool('date'));
+    expect(now()).toEqual(['/plot/bed/1?tool=date', 3]);
+    await go(() => window.history.back());
+    expect(now()).toEqual(['/plot?tool=date', 2]);
+    await go(() => window.history.back());
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('takes the sheets over it along when it is left', async () => {
+    const { screen, go, now } = await start('/today', '/plot');
+    await go(() => screen().openTool('date'));
+    await go(() => screen().open(one));
+    await go(() => screen().openAction(screen().key, one, 'plant'));
+    await go(() => screen().leaveTool());
+    expect(now()).toEqual(['/plot', 1]);
+  });
+
+  it('can be left when its address was typed, or when a sheet of another page led to it', async () => {
+    const typed = await start('/plot?tool=date');
+    await typed.go(() => typed.screen().leaveTool());
+    expect(typed.now()).toEqual(['/plot', 0]);
+
+    const onSheet = await start('/plot/bed/1?tool=date');
+    await onSheet.go(() => onSheet.screen().close());
+    expect(onSheet.now()).toEqual(['/plot?tool=date', 0]);
+    await onSheet.go(() => onSheet.screen().open(two));
+    await onSheet.go(() => onSheet.screen().leaveTool());
+    expect(onSheet.now()).toEqual(['/plot', 0]);
+
+    const elsewhere = await start('/today');
+    await elsewhere.go(() => elsewhere.screen().open(one));
+    await elsewhere.go(() => elsewhere.screen().openTool('date'));
+    expect(elsewhere.now()).toEqual(['/plot/bed/1?tool=date', 2]);
+    await elsewhere.go(() => elsewhere.screen().leaveTool());
+    expect(elsewhere.now()).toEqual(['/plot', 1]);
+  });
+
+  it('is only for those that ask for it: another one makes way for a sheet', async () => {
+    const { screen, go, now } = await start('/plot', '/plot?tool=sketch');
+    await go(() => screen().open(one));
+    expect(now()).toEqual(['/plot/bed/1', 2]);
   });
 });

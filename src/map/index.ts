@@ -10,6 +10,7 @@ export { blankBed, buildScene, cased, paintBed, plotShape, soilOf, writePlate } 
 export {
   createMapStore,
   homeFrame,
+  isForLooking,
   type MapStore,
   type MapStoreState,
   shownLayerId,

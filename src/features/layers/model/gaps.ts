@@ -1,11 +1,13 @@
 /** Which ground in a bed is free from a day on, and for how long. */
-import { addDays, daysBetween } from '@/domain/dates';
+import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import { area, intersectionArea } from '@/domain/geometry';
 import { keptFor } from '@/domain/grow-list/beds';
 import { groundIn, type Neighbour } from '@/domain/grow-list/slot';
 import { treesIn } from '@/domain/influences';
 import { formatAbout, plural } from '@/domain/reasons/format';
 import { cropNoun } from '@/domain/schedule';
+import type { FreeSpace } from '@/domain/spacing';
+import { isThereDuring } from '@/domain/spacing';
 import type { Bed, ISODate, Rect, Tree } from '@/domain/types';
 import type { Grown } from './grown';
 
@@ -49,13 +51,28 @@ export const neighboursIn = (bedId: string, grown: readonly Grown[]): Neighbour[
 export const isForCrops = (bed: Bed, trees: readonly Tree[]): boolean =>
   keptFor(bed, trees) === 'any' && treesIn(bed, trees).length === 0;
 
+/**
+ * The ground of a bed that is free in a period. It takes a while to work out and stays the same
+ * from week to week, so each answer is kept by what stands there.
+ */
+export function freeGround(bed: Pick<Bed, 'shape'>, neighbours: readonly Neighbour[]) {
+  const known = new Map<string, FreeSpace>();
+  return (from: ISODate, until: ISODate | null): FreeSpace => {
+    const there = neighbours.filter((n) => isThereDuring(n, from, until));
+    const key = there.map(({ id }) => id).join();
+    const free = known.get(key) ?? groundIn({ bed, neighbours: there }, from, until);
+    known.set(key, free);
+    return free;
+  };
+}
+
 export function gapOn(
   bed: Pick<Bed, 'shape'>,
   neighbours: readonly Neighbour[],
   date: ISODate,
+  freeIn = freeGround(bed, neighbours),
 ): Gap | null {
-  const place = { bed, neighbours };
-  const { largest } = groundIn(place, date, addDays(date, LEAST_DAYS - 1));
+  const { largest } = freeIn(date, addDays(date, LEAST_DAYS - 1));
   if (!largest) return null;
   const isOnIt = ({ region }: Neighbour) =>
     !region || intersectionArea(region, largest) > area(largest) * 0.02;
@@ -64,7 +81,7 @@ export function gapOn(
     .sort((a, b) => a.from.localeCompare(b.from));
   return {
     ground: largest,
-    share: groundIn(place, date, next ? addDays(next.from, -1) : null).freeFraction,
+    share: freeIn(date, next ? addDays(next.from, -1) : null).freeFraction,
     next: next ? { noun: next.noun, from: next.from } : null,
   };
 }
@@ -95,7 +112,9 @@ export function gapWords(gap: Gap | null, date: ISODate): string {
   const free = part ? `${part} free` : 'Free';
   if (!next) return `${free}, and nothing is planned`;
   const weeks = weeksFree(gap, date);
+  // Within a year the month is enough.
+  const year = daysBetween(date, next.from) > 365 ? ` ${yearOf(next.from)}` : '';
   return weeks === null
-    ? `${free} until ${next.noun} in ${formatAbout(next.from)}`
+    ? `${free} until ${next.noun} in ${formatAbout(next.from)}${year}`
     : `${free} for ${plural(weeks, 'week')}, until ${next.noun}`;
 }

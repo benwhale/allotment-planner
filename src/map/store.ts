@@ -21,12 +21,15 @@ import {
   zoomLimits,
 } from './view';
 
+/** Whether the map is there to be looked at, in the way that was chosen in View. */
+export const isForLooking = ({ mode, toolId }: MapState): boolean =>
+  mode === 'date' || (mode === 'view' && toolId === null);
+
 /**
  * The layer that is on the map. Edit mode and a tool that was switched on show the plan itself, and
  * the layer is back after them.
  */
-export const shownLayerId = ({ mode, layerId, toolId }: MapState): string | null =>
-  mode === 'edit' || toolId !== null ? null : layerId;
+export const shownLayerId = (s: MapState): string | null => (isForLooking(s) ? s.layerId : null);
 
 /** How the picture gets from where it is to `camera`. It swings when it is turned. */
 export type CameraMotion = 'jump' | 'ease' | 'glide' | 'swing';
@@ -146,7 +149,7 @@ export function createMapStore(): MapStore {
     /** What an action brought close is done with. In Edit mode the next thing is chosen from there. */
     const goBack = () => {
       const { placedBy, selection, mode, goHome } = get();
-      if (placedBy === 'action' && !selection && mode === 'view') goHome();
+      if (placedBy === 'action' && !selection && mode !== 'edit') goHome();
     };
 
     return {
@@ -179,7 +182,9 @@ export function createMapStore(): MapStore {
         goBack();
       },
       setMode: (mode) => {
-        set({ mode });
+        // The day that was chosen in the mode for that goes with it.
+        const isOver = get().mode === 'date' && mode !== 'date';
+        set(isOver ? { mode, date: null } : { mode });
         goBack();
       },
       setLayer: (layerId) => set({ layerId }),

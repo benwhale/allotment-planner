@@ -55,9 +55,10 @@ export interface SurfaceHandlers {
   longPress(at: Vec, isTaken: boolean): boolean;
   /**
    * The map has come to rest. When text and badges are not the right size for this zoom yet, draws
-   * them again, calls `sharpen` once they are, and returns true.
+   * them again, calls `sharpen` once they are, and returns true. `isNew` while nobody has seen the
+   * map yet, so that they are right in the first picture.
    */
-  rest(zoom: number): boolean;
+  rest(zoom: number, isNew: boolean): boolean;
 }
 
 /** How far the picture extends past each edge of the screen. */
@@ -213,7 +214,7 @@ export function createSurface(
   function rest() {
     if (!isCovered()) paint(live);
     slide();
-    if (!handlers.rest(live.zoom)) repaint();
+    if (!handlers.rest(live.zoom, isNew)) repaint();
   }
 
   const isMoving = () =>

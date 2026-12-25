@@ -44,10 +44,10 @@ export function computePlotWater(
 /**
  * How soon a bed is to be watered, or null when nobody has to. For today these are the beds that
  * the Today screen lists under "Needs water": not one that can wait for rain, nor an empty one,
- * however dry it is. For another date it goes by how dry the plants will be, or were.
+ * however dry it is. Nobody waters on another day, so there it is null.
  */
 export function thirstOn(water: AdvisedBedWater, date: ISODate): 'soon' | 'today' | null {
-  const isAsked = date === water.date ? water.advice.action === 'water' : water.planted;
+  const isAsked = date === water.date && water.advice.action === 'water';
   const state = isAsked ? stateOn(water, date) : null;
   return state === 'soon' || state === 'today' ? state : null;
 }
