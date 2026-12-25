@@ -15,6 +15,8 @@ export interface MadeUpDay {
   sunHours: number;
   cloudPct: number;
   windKmh: number;
+  /** All day long. Blight likes it from 90 on. */
+  humidityPct: number;
 }
 
 const plainDay: MadeUpDay = {
@@ -26,6 +28,7 @@ const plainDay: MadeUpDay = {
   sunHours: 4,
   cloudPct: 60,
   windKmh: 12,
+  humidityPct: 75,
 };
 
 /** Coldest at five in the morning and warmest at five in the afternoon. */
@@ -66,7 +69,7 @@ export function forecastReply(
     hourly: {
       time: hours.map((_, n) => start + n * HOUR),
       temperature_2m: hours.map((h) => temperatureAt(h.hour, h)),
-      relative_humidity_2m: hours.map(() => 75),
+      relative_humidity_2m: hours.map((h) => h.humidityPct),
       cloud_cover: hours.map((h) => h.cloudPct),
       wind_speed_10m: hours.map((h) => h.windKmh),
       // Each value is the rain of the hour before its time.
