@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useToday } from '@/app/shell';
 import {
   type BackupContents,
-  db,
-  exportBackup,
   ImportError,
   type ImportProblem,
   readBackup,
@@ -14,30 +12,11 @@ import {
 } from '@/db';
 import { DEFAULT_TIME_ZONE, dateInZone, yearOf } from '@/domain/dates';
 import { formatDay } from '@/domain/reasons';
-import type { ISODate } from '@/domain/types';
+import { canShareFiles, saveBackup } from '@/services/backup';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/Dialog';
 import { formatAgo, plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
-
-async function makeFile(today: ISODate): Promise<File> {
-  const backup = await exportBackup(db, Date.now());
-  const name = `allotment-backup-${today}.json`;
-  return new File([JSON.stringify(backup)], name, { type: 'application/json' });
-}
-
-function download(file: File): void {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-const canShareFiles = () =>
-  typeof navigator.canShare === 'function' &&
-  navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] });
 
 const problems: Record<ImportProblem, string> = {
   'not-a-backup': 'That file isn’t a backup from this app.',
@@ -60,14 +39,9 @@ export function BackupSection() {
   const save = async (how: 'download' | 'share') => {
     setError(undefined);
     try {
-      const file = await makeFile(today);
-      if (how === 'share') await navigator.share({ files: [file], title: 'Allotment backup' });
-      else download(file);
-      await repo.setSetting('lastBackupAt', Date.now());
-      showToast({ title: how === 'share' ? 'Backup shared' : 'Backup saved' });
-    } catch (e) {
-      // Closing the share sheet is not a failure.
-      if (e instanceof DOMException && e.name === 'AbortError') return;
+      const isDone = await saveBackup(how, today);
+      if (isDone) showToast({ title: how === 'share' ? 'Backup shared' : 'Backup saved' });
+    } catch {
       setError('The backup could not be made. Please try again.');
     }
   };
@@ -87,6 +61,8 @@ export function BackupSection() {
     setBusy(true);
     try {
       await repo.importBackup(chosen, 'replace');
+      // What is here now is in that file, so there is no need for another one yet.
+      await repo.setSetting('lastBackupAt', Date.parse(chosen.exportedAt));
       showToast({ title: 'Backup restored' });
     } catch {
       setError('The backup could not be restored. Nothing was changed.');

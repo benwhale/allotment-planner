@@ -151,10 +151,16 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 
 ### 4.5 First run
 
-1. "Where is your plot?" Search a place name, use device location, or type coordinates. Skippable. This sets weather and frost dates.
-2. "Start from": the owner's starter layout (default in this build), a half plot, a full plot, or blank.
-3. Land on the Plot with one coach mark: "Tap a bed to see it. Use Edit layout to change the map."
-4. A dismissible checklist card on Today: confirm the layout, set soil type, add what is growing now, install to the home screen, make a first backup, draft a plan for the season (4.10).
+The bare address opens the welcome until it has been through once on the device. A plot from before is never asked. The tabs are away meanwhile, and Back goes a page back.
+
+1. On an iPhone in the browser: **"First, put the app on your home screen."** The app there has records of its own, so this comes before anything is entered. The steps are in the words of the browser that it is open in, with "Carry on in the browser" below them.
+2. **"Where is your plot?"** Search a place name, use device location, or type coordinates. "Not now" skips it. This sets weather and frost dates.
+3. **"What is on it?"** Start from the plan that is here (the owner's starter layout), a half plot, a full plot, an empty one, or a backup from another device. Each shows its picture as the map draws it. One tap starts, and Undo brings back the plan from before.
+4. Land on the Plot with one message: "Tap a bed to see it. Edit layout changes the map."
+
+After that, **"Set up"** on Today says what is left: the home screen, things with a question mark on the map, the soil, what is growing now, a plan for the season (4.10) and a first backup. The weather asks for the location at the top of the same page, as long as it is not known. Nobody ticks the list off. What is done is told from the records, wherever in the app it was done. It shows the most useful one, and the rest when asked. It can be put away, and Settings has it still, with the location.
+
+**"Time for a backup"** comes on Today a week after the last one, if anything has changed since, with one button for the share sheet and "Later" for another week.
 
 ### 4.6 Suggestions and gaps
 

@@ -16,8 +16,8 @@ import {
 // The sheet's movement is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
 
-test('first run has the starter plot, and four tabs that work', async ({ page }) => {
-  await page.goto('./');
+test('there is a plot from the start, and four tabs that work', async ({ page }) => {
+  await page.goto('./#/today');
   for (const name of ['Today', 'Plan', 'Journal']) {
     await tab(page, name).click();
     await expect(heading(page, name)).toBeVisible();

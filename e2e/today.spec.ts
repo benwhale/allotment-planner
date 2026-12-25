@@ -95,7 +95,10 @@ test('every thirsty bed is watered with one tap after opening the app, and that 
   page,
 }) => {
   await openToday(page, JUNE);
-  // The address that the home screen has. In summer it leads here.
+  await page.goto('./#/welcome/start');
+  await button(page, /^The plan that is here/).click();
+  await expect(heading(page, 'My plot')).toBeVisible();
+  // The address that the home screen has. After the welcome it leads here in summer.
   await page.goto('about:blank');
   await page.goto('./');
   await button(page, 'Water all 5').tap();

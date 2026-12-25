@@ -118,8 +118,12 @@ function Shell() {
   );
 }
 
+/** The bare address leads to the tab of the season, but to the welcome when the app is new here. */
 function Home() {
   const pinned = useSetting('pinnedTab');
+  const checklist = useSetting('onboardingChecklist');
   const today = useToday();
-  return pinned ? <Navigate to={defaultTab(pinned, today)} replace /> : null;
+  if (!pinned || !checklist) return null;
+  const to = checklist.welcome === false ? '/welcome' : defaultTab(pinned, today);
+  return <Navigate to={to} replace />;
 }
