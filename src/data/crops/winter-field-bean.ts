@@ -30,7 +30,7 @@ export default {
   harvest: {
     style: 'once',
     durationDays: 28,
-    readyWhen: 'Knee high and leafy. Dig it in before it flowers.',
+    readyWhen: 'Knee high and leafy. Cut it down before it flowers.',
   },
   spacing: {
     inRowCm: 12,
@@ -72,10 +72,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'Before it flowers, and at least two weeks before you sow or plant.',
+      note: 'Before it flowers. Leave it on the bed under cardboard for six to eight weeks before you plant, or compost the tops and leave the roots in.',
     },
   ],
   varieties: [],
@@ -83,6 +83,7 @@ export default {
     'The one for heavy soil, and for beds cleared too late for anything else. Its strong roots open up clay and feed it with nitrogen. Count it with the peas and beans in your rotation.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80504-Field-Beans-Pack-for-6-sqm',
   ],
   quality: 'reviewed',

@@ -4,7 +4,7 @@ import { aPlanting, leek, tomato } from '@/domain/schedule/test-crops';
 import { customJobs } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { aBed, aPlot, testDb } from '@/test/db';
-import { drop, finish, putOff, questionOf, saveCustomJob, settle } from './writes';
+import { bringBack, drop, finish, putOff, questionOf, saveCustomJob, settle } from './writes';
 
 const date = '2027-04-10';
 
@@ -104,6 +104,29 @@ describe('a job that is not done', () => {
     expect(await rows('taskStates')).toMatchObject([
       { taskKey: 'alert:frost:2027-05-13', state: 'done', doneAt: date },
     ]);
+  });
+});
+
+describe('a job that is wanted back', () => {
+  it('is as if nothing had been said of it, also when two devices had their say', async () => {
+    const { on, rows, known, undo } = await setUp();
+    const job = { key: 'month:clean-tools' };
+    await drop('Hidden', [job, { key: 'month' }], await known(), on);
+    // Another phone wrote a row of its own before the two were brought together.
+    await on.repo.add('taskStates', { taskKey: job.key, state: 'snoozed', until: '2027-06-01' });
+    const step = await bringBack('Shown again', job.key, await known(), on);
+    expect((await rows('taskStates')).map((row) => row.taskKey)).toEqual(['month']);
+    expect(await undo(step)).toMatchObject({ ok: true });
+    expect(await rows('taskStates')).toHaveLength(3);
+  });
+
+  it('can be gone already', async () => {
+    const { on, rows, known } = await setUp();
+    await drop('Hidden', [{ key: 'month' }], await known(), on);
+    const before = await known();
+    await bringBack('Shown', 'month', before, on);
+    await bringBack('Shown', 'month', before, on);
+    expect(await rows('taskStates')).toEqual([]);
   });
 });
 

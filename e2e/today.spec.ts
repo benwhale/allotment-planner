@@ -212,6 +212,32 @@ test('a job is pulled aside: to the right when it is done, to the left for later
   ).toBeHidden();
 });
 
+test('a job for the month is ticked off or hidden for good, and comes back from Settings', async ({
+  page,
+}) => {
+  await openToday(page, JUNE);
+  const inMonth = page.getByRole('list', { name: 'This month' }).getByRole('listitem');
+  await expect(inMonth).toHaveCount(4);
+  await jobBox(page, 'Cut the grass and its edges').tap();
+  await expect(said(page, 'Done: cut the grass and its edges')).toBeVisible();
+  await expect(inMonth).toHaveCount(3);
+  await expect(said(page, '1 done')).toBeVisible();
+
+  const weeds = inMonth.filter({ hasText: 'Hoe off the small weeds' });
+  await weeds.getByRole('button').tap();
+  const dialog = page.getByRole('dialog', { name: 'Hoe off the small weeds', exact: true });
+  await expect(dialog.getByRole('list').first()).toContainText('Weed by hand');
+  await dialog.getByRole('button', { name: 'Never' }).tap();
+  await expect(said(page, 'Hidden for good: hoe off the small weeds')).toBeVisible();
+  await expect(weeds).toHaveCount(0);
+
+  await page.goto('./#/settings');
+  await button(page, 'Show again: Hoe off the small weeds').tap();
+  await expect(said(page, 'Shown again: hoe off the small weeds')).toBeVisible();
+  await page.goto('./#/today');
+  await expect(weeds).toBeVisible();
+});
+
 test('covering beds for the winter asks for how many, and with what', async ({ page }) => {
   await openToday(page, '2026-11-09');
   await jobBox(page, 'Cover 6 beds for the winter').tap();
@@ -333,6 +359,7 @@ const dialogs = (page: Page): Record<string, () => Promise<void>> => ({
   job: () => button(page, /^Cut out flower stalks/).tap(),
   harvest: () => crops(page).first().tap(),
   'new-job': () => button(page, 'Add a job').tap(),
+  'month-job': () => button(page, /^Hoe off the small weeds/).tap(),
 });
 const close = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
 

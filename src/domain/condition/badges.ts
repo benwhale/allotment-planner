@@ -108,8 +108,8 @@ export function conditionOf(
     badges.push({
       kind: 'green-manure',
       label: `Resting until ${formatDay(green.until)}`,
-      detail: 'Green manure dug in',
-      since: green.dugIn.date,
+      detail: 'Green manure cut down',
+      since: green.ended.date,
     });
   }
 

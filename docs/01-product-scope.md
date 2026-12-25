@@ -33,6 +33,7 @@ These settle arguments during the build. When two conflict, the earlier one wins
 8. **The map is the reward.** The plot should look like a finely printed plan of the real place that happens to be alive, reflecting season, weather and time of day, without ever sacrificing accuracy or speed.
 9. **UK by default.** Metric units, UK crop names and varieties, UK pests, UK frost behaviour.
 10. **Honest about uncertainty.** Say "about". Show ranges for frost dates. Mark crop data that has not been reviewed.
+11. **No-dig.** The plot is gardened without digging. Compost, manure, leaf mould and cut-down green manures go on top and worms take them in, so no job, tip or warning asks anyone to dig, fork over or rotavate a bed. Lifting a crop, planting a tree and drawing soil up around potatoes are not digging in this sense. A bed that was dug can still be recorded as dug.
 
 ## 3. Requirements traceability
 
@@ -72,6 +73,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R30 | Parts of a bed with different crops, and crops that share the same ground, such as the three sisters | Side by side, each planting has its own part of the bed. Crops that grow among each other are plantings of their own too, each with its dates, spacing and harvest, set out round one another, and they move, resize and split as one | 02 §4.2, 03 §4.6 | D4, U1 |
 | R31 | A choice of canes and other plant supports | Each planting has a support, by default the usual one for its crop, with how many canes it takes, a job to put it up in time and one to take it down, and its drawing on the map | 03 §4.6 | D4, U1, A1 |
 | R32 | Draft a plan without the commitment of planting it: on a list ("will grow this, not sure where yet"), with a date, and sketched into the plot | A crop goes on the grow list in one tap and needs no bed. It can have a day, or a month if that is all the owner knows. From there it is sketched into a bed, with the beds that suit it at that time first and the reasons beside them. As long as nothing has been done it is only a plan: it can be moved, taken out of its bed again, or dropped | 02 §4.2, 03 §4.2, §4.6 | U1 |
+| R33 | General jobs for the month that are worth including, checked against good sources | "This month" on Today: the upkeep that no crop, tree or bed asks for, such as checking the stores, cleaning the tools or collecting leaves. A job shows only in its season and if the plot has what it is about, four a month at most. None is ever overdue. Each says why, how, and which sources it comes from, and can be put off, hidden for good and brought back | 02 §4.1, 03 §5.8, research 09 §14 | U4 |
 
 ## 4. Scope by release
 

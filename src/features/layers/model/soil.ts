@@ -63,7 +63,7 @@ function tellingOf({ kind, label }: ConditionBadge): Telling | undefined {
 
 /**
  * What the sheet has no label for any more. Those are about the bed as it is now, and forget a feed
- * after six weeks, a green manure a month after it was dug in, and a mulch that was taken off.
+ * after six weeks, a green manure six weeks after it was cut down, and a mulch that was taken off.
  */
 function goneBy(
   labelled: readonly ConditionBadge[],
@@ -84,7 +84,7 @@ function goneBy(
       line.kind === 'green-manure-sown' ? (turnedInOn(line, here) ?? []) : [],
     );
     const dugIn = here.filter((line) => line.kind === 'green-manure-dug-in');
-    entries.push(...latestOf([...turnedIn, ...dugIn], 'Green manure dug in', 'dug-in'));
+    entries.push(...latestOf([...turnedIn, ...dugIn], 'Green manure cut down', 'dug-in'));
   }
   if (!isLabelled((b) => b.kind === 'mulched' && tellingOf(b) === 'compost')) {
     const mulched = here.filter((line) => line.kind === 'mulch' && line.mulch === 'compost');

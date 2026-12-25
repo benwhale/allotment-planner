@@ -56,7 +56,7 @@ describe('the soil of a bed', () => {
     expect(soil).toEqual({
       kind: 'green-manure',
       since: '2026-03-10',
-      labels: ["Green manure dug in Mar '26"],
+      labels: ["Green manure cut down Mar '26"],
     });
     expect(soilWords(soil)?.[0]).toBe("Green manure Mar '26");
     expect(on('2027-03-09', sown, dugIn).kind).toBe('green-manure');
@@ -74,7 +74,7 @@ describe('the soil of a bed', () => {
     expect(both.labels).toEqual([
       "Manured Nov '26",
       "Limed Feb '26",
-      "Green manure dug in Mar '26",
+      "Green manure cut down Mar '26",
     ]);
     expect(on('2026-06-15', sown, dugIn, line('lime', '2026-02-01')).kind).toBe('green-manure');
   });

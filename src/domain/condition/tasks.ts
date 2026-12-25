@@ -19,7 +19,7 @@ import type {
 } from '../types';
 import {
   beforeItFlowers,
-  digInWindow,
+  cutDownWindow,
   fullLedger,
   greenManureGround,
   greenManureOn,
@@ -81,9 +81,10 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
 }
 
 /**
- * Soil jobs for every bed: test or lime, manure or compost, dig in a green manure, and cover ground
- * that would stand empty over winter. A job is listed before its window opens, and goes away once it
- * is logged. Keys stay the same from day to day. Sorted by when each can start.
+ * Soil jobs for every bed: test or lime, manure or compost, cut down a green manure, and cover
+ * ground that would stand empty over winter. None of them asks for digging, because the plot is not
+ * dug. A job is listed before its window opens, and goes away once it is logged. Keys stay the same
+ * from day to day. Sorted by when each can start.
  */
 export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
   const { beds, plantings, crops } = ctx;
@@ -95,13 +96,13 @@ export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
       const uses = bedUses(bed.id, plantings, crops, ledger, today);
       const job: Job = { ctx, bed, ledger, amendments, today, ...uses };
       job.green = greenManureIn(job);
-      const dig = digInJob(job);
-      if (bed.use === 'perennial') return dig;
+      const cut = cutDownJob(job);
+      if (bed.use === 'perennial') return cut;
       const lime = limeJob(job);
       const feed = feedJob(job, lime[0]);
       // Manure or compost spread by the end of January protects the soil as well.
       const winter = winterJob(job).filter((w) => !feed.some((f) => f.window.from <= w.window.to));
-      return [...dig, ...lime, ...feed, ...winter];
+      return [...cut, ...lime, ...feed, ...winter];
     })
     .sort((a, b) => a.window.from.localeCompare(b.window.from));
 
@@ -184,14 +185,14 @@ interface GreenManure {
   sown: LedgerLine;
   /** The spots that it is on. */
   ground: Vec[];
-  /** When to dig it in. */
+  /** When to cut it down. */
   window: DateWindow;
   /** What it has to make way for. */
   next?: Coming | undefined;
 }
 
 /**
- * The green manure in a bed that has to be dug in. One that was added as a planting is not here,
+ * The green manure in a bed that has to be cut down. One that was added as a planting is not here,
  * because it gets its clearing job with the rest of its dates.
  */
 function greenManureIn(job: Job): GreenManure | undefined {
@@ -201,7 +202,7 @@ function greenManureIn(job: Job): GreenManure | undefined {
   const { ground, since } = greenManureGround(sown, bed, ledger, ctx);
   const flowers = beforeItFlowers(sown.date);
   const next = needsItGone(job, sown, { ground, since, goes: flowers.from });
-  const inTime = next && digInWindow(dueIn(next));
+  const inTime = next && cutDownWindow(dueIn(next));
   // Once the day has passed the job stays, overdue, for as long as the green manure does.
   const { from, to } = inTime && inTime.to < flowers.to ? inTime : flowers;
   // For a crop that comes soon after the sowing there was never time enough.
@@ -213,9 +214,9 @@ function greenManureIn(job: Job): GreenManure | undefined {
 const dueIn = ({ planting, from }: Coming): ISODate => dueInOn(planting) ?? from;
 
 /**
- * The first crop that a green manure has to be dug in for. Garlic in part of the bed can stand
+ * The first crop that a green manure has to be cut down for. Garlic in part of the bed can stand
  * beside it, until crops take most of its ground between them or the time comes when it has to go
- * anyway. What goes in from then on is better off in ground that has been dug already.
+ * anyway. What goes in from then on is better off in ground that is clear already.
  */
 function needsItGone(
   { ctx, bed, coming: planned }: Job,
@@ -238,22 +239,23 @@ function needsItGone(
   const isTaken = (next: Coming[]) =>
     takesMost([...since, ...wentIn, ...next.map((u) => u.planting)], ground);
   const last = coming.find((u, i) => dueIn(u) >= goes || isTaken(coming.slice(0, i + 1)));
-  return last && coming.find((u) => dueIn(u) >= digInWindow(dueIn(last)).from);
+  return last && coming.find((u) => dueIn(u) >= cutDownWindow(dueIn(last)).from);
 }
 
-function digInJob(job: Job): Task[] {
+function cutDownJob(job: Job): Task[] {
   if (!job.green) return [];
   const { sown, window, next } = job.green;
   return [
     make(
       job,
-      `dig-in:${sown.id}`,
-      `Dig in the green manure in ${job.bed.name}`,
+      `dig-in:${sown.id}`, // as it was called when the first ones were ticked off
+      `Cut down the green manure in ${job.bed.name}`,
       window,
       'green-manure-dug-in',
       [
         ...(next ? [dueHere(next)] : []),
-        text('Do it before it flowers, and about a month before anything is sown'),
+        text('Do it before it flowers'),
+        text('Leave it on the bed under cardboard for six to eight weeks before you plant'),
       ],
       next,
     ),
@@ -275,11 +277,11 @@ function gapsBefore(
   // What grows in the other half of the bed is not in the way, unless the job would harm it.
   const isClear = (crop: Crop, region: Shape | undefined) =>
     apart(region, use.planting.region) && !bothers(crop);
-  // Where a green manure grows, it has to be dug in first: all of it, or for this crop at least.
+  // Where a green manure grows, it has to go first: all of it, or for this crop at least.
   const { green, today } = job;
   const isGreen = green?.ground.some((spot) => isOn(use.planting, spot));
-  const dug = green && isGreen && sooner(green.window.from, digInWindow(dueIn(use)).from);
-  let free = dug ? later(dug, today) : today;
+  const cut = green && isGreen && sooner(green.window.from, cutDownWindow(dueIn(use)).from);
+  let free = cut ? later(cut, today) : today;
   for (const { crop, region, to } of job.growing) {
     if (isClear(crop, region)) continue;
     if (!to) return [];
@@ -434,7 +436,12 @@ function winterJob(job: Job): Task[] {
   }
   const { cover, mulch } = surfaceOn(bed, job.amendments, today);
   const dressed = latest(ledger, ['manure', 'compost'], today, 150);
-  if (cover !== 'open' || mulch !== 'none' || dressed || greenManureOn(ledger, today)) return [];
+  // What is left of a green manure that was cut down in autumn lies on the bed all winter.
+  const littered = ledger.some(
+    (a) => a.kind === 'green-manure-dug-in' && a.date >= `${winter}-09-01`,
+  );
+  if (cover !== 'open' || mulch !== 'none' || dressed || littered) return [];
+  if (greenManureOn(ledger, today)) return [];
 
   const why = text('Winter rain washes goodness out of bare soil');
   const lastSowing = `${winter}-10-31`;

@@ -131,12 +131,31 @@ describe('jobs for a planting', () => {
     const driftOf = (sowDirect: string) => {
       const planting = aPlanting(phacelia, { plan, actual: { sowDirect } });
       const tasks = tasksForPlanting(planting, { crop: phacelia, frost, today: sowDirect });
-      const dig = tasks.find((t) => t.kind === 'clear');
-      return dig?.reasons.filter((r) => r.kind === 'drift');
+      const cut = tasks.find((t) => t.kind === 'clear');
+      return cut?.reasons.filter((r) => r.kind === 'drift');
     };
     const { from = '', to = '' } = plan.sowDirect ?? {};
     expect([from, to].map(driftOf)).toEqual([[], []]);
     expect(driftOf(addDays(from, -10))).toEqual([{ kind: 'drift', days: -10, plantingId: 'p1' }]);
+  });
+
+  it('cuts down a green manure and leaves it on the bed, because the plot is not dug', () => {
+    const [method] = phacelia.methods as [CropMethod];
+    const plan = nextPlan({ crop: phacelia, method }, frost, '2027-04-10');
+    const planting = aPlanting(phacelia, { plan, actual: { sowDirect: '2027-04-10' } });
+    const ctx = { crop: phacelia, frost, today: '2027-06-12' };
+    expect(tasksForPlanting(planting, ctx)).toMatchObject([
+      {
+        kind: 'clear',
+        title: 'Cut down the phacelia',
+        reasons: [
+          {
+            kind: 'text',
+            text: 'Leave it on the bed under cardboard for six to eight weeks before you plant',
+          },
+        ],
+      },
+    ]);
   });
 
   it('has nothing to say about a crop that is over, failed or never happened', () => {
@@ -923,6 +942,6 @@ describe('words', () => {
     expect(say(lettuce)[0]).toBe('Sow outdoors / Sown outdoors');
     expect(say(firstEarlyPotato)[0]).toBe('Plant / Planted');
     expect(say(rhubarb).at(-1)).toBe('Start pulling / First pulled');
-    expect(say(phacelia).at(-1)).toBe('Dig in / Dug in');
+    expect(say(phacelia).at(-1)).toBe('Cut down / Cut down');
   });
 });
