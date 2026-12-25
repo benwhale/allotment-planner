@@ -273,6 +273,7 @@ test('changes nothing on the plot as it is', async ({ page }) => {
   await expect(button(page, 'Turn the plot left')).toBeVisible();
   await expect(button(page, 'Show as a list')).toHaveCount(0);
   await page.goBack();
+  await expect(sheet(page)).toBeHidden();
   await page.getByRole('button', { name: /^Shed/ }).press('Enter');
   await expect(sheet(page)).toContainText('Go back to today');
 });

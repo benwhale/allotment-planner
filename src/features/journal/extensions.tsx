@@ -14,7 +14,8 @@ export const todayCards: TodayCard[] = [{ id: 'alerts', order: 15, Component: Al
 export const sheetActions: SheetAction[] = [
   {
     id: 'log',
-    order: 30,
+    // Right before 'Observe', which is about how a crop comes along.
+    order: 29,
     appliesTo: ['bed', 'tree'],
     label: 'Log',
     icon: LogIcon,
