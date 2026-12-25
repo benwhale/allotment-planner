@@ -1,6 +1,7 @@
 /** Everything that the journal saves. Each call is one step that can be undone, and returns its id. */
 import { type Repo, repo, type Tx } from '@/db';
-import type { Harvest, ISODate, Note, ProblemLog } from '@/domain/types';
+import { isLifted } from '@/domain/schedule';
+import type { Crop, Harvest, ISODate, Note, ProblemLog } from '@/domain/types';
 import type { NewPhoto } from '@/services/photos';
 import type { Place } from './model/entries';
 
@@ -109,29 +110,41 @@ export async function changeHarvest(
   label: string,
   harvest: Harvest,
   fields: Pick<Harvest, 'date' | 'quantity'>,
+  crop: Crop | undefined,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
     await tx.update('harvests', harvest.id, fields);
-    await moveClearing(tx, harvest, fields.date);
+    await moveClearing(tx, harvest, fields.date, crop);
   });
   return historyId;
 }
 
 /** When it was logged as the last of it, there may be more to come after all. */
-export async function removeHarvest(label: string, harvest: Harvest, on: On = { repo }): Saved {
+export async function removeHarvest(
+  label: string,
+  harvest: Harvest,
+  crop: Crop | undefined,
+  on: On = { repo },
+): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
     await tx.remove('harvests', harvest.id);
-    await moveClearing(tx, harvest, undefined);
+    await moveClearing(tx, harvest, undefined, crop);
   });
   return historyId;
 }
 
 /**
  * The last of a crop that is lifted cleared its ground on the same day (`logStage`), so that day
- * goes with it. The repository looks after the day of the last harvest itself.
+ * goes with it. The ground of any other crop was cleared by hand, and stays so. The repository looks after the day of the last harvest itself.
  */
-async function moveClearing(tx: Tx, was: Harvest, date: ISODate | undefined): Promise<void> {
+async function moveClearing(
+  tx: Tx,
+  was: Harvest,
+  date: ISODate | undefined,
+  crop: Crop | undefined,
+): Promise<void> {
+  if (!crop || !isLifted(crop)) return;
   const planting = was.final && was.plantingId && (await tx.get('plantings', was.plantingId));
   if (!planting || planting.actual.clear !== was.date) return;
   const { clear: _, ...actual } = planting.actual;

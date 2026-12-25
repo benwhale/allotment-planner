@@ -24,7 +24,25 @@ export interface JournalRecords {
   amendments: readonly Amendment[];
   problemLogs: readonly ProblemLog[];
   notes: readonly Note[];
+  /** What is no longer on the plot. What was written about it still stands. */
+  removed?: {
+    beds: readonly Bed[];
+    trees: readonly Tree[];
+    plantings: readonly Planting[];
+  };
 }
+
+/** Beds, trees and plantings by id, with those that were removed. */
+export function everything({ beds, trees, plantings, removed }: Things) {
+  const byId = <T extends { id: string }>(now: readonly T[], before: readonly T[] = []) =>
+    new Map([...before, ...now].map((row) => [row.id, row]));
+  return {
+    bedOf: byId(beds, removed?.beds),
+    treeOf: byId(trees, removed?.trees),
+    plantingOf: byId(plantings, removed?.plantings),
+  };
+}
+export type Things = Pick<JournalRecords, 'beds' | 'trees' | 'plantings' | 'removed'>;
 
 /** A bed or a tree. */
 export type Place = { bedId: string } | { treeId: string };
@@ -62,10 +80,8 @@ const sentences = (parts: readonly (string | false | undefined)[]): string =>
 
 /** Newest first. On one day the order is that of writing, the latest on top. */
 export function entriesOf(records: JournalRecords): Entry[] {
-  const { library, beds, trees, plantings } = records;
-  const bedOf = new Map(beds.map((bed) => [bed.id, bed]));
-  const treeOf = new Map(trees.map((tree) => [tree.id, tree]));
-  const plantingOf = new Map(plantings.map((planting) => [planting.id, planting]));
+  const { library, plantings } = records;
+  const { bedOf, treeOf, plantingOf } = everything(records);
   const nounOf = (cropId: string | undefined): string | undefined => {
     const crop = cropId === undefined ? undefined : library.crop(cropId);
     return crop && cropNoun(crop);

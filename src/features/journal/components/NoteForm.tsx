@@ -4,8 +4,8 @@ import type { ISODate, Note } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { LongTextField } from '@/ui/Fields';
 import type { JournalRecords, Place } from '../model/entries';
-import { type PhotoDraft, saveNote } from '../writes';
-import { PhotoField } from './PhotoField';
+import { saveNote } from '../writes';
+import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { DayField, PlaceField } from './parts';
 
 /** Writes a note, or changes one. In the sheet of a bed or tree the place is settled. */
@@ -25,9 +25,8 @@ export function NoteForm({
   const [text, setText] = useState(before?.text ?? '');
   const [place, setPlace] = useState<Place | null>(known ?? placeOf(before));
   const [date, setDate] = useState(before?.date ?? today);
-  const [photos, setPhotos] = useState<PhotoDraft[]>(
-    (before?.photoIds ?? []).map((id) => ({ id })),
-  );
+  const drafts = usePhotoDrafts(before?.photoIds);
+  const { photos } = drafts;
   const [isSaving, saveOnce, letAgain] = useSaving();
   const isEmpty = text.trim() === '' && photos.length === 0;
   const save = async () => {
@@ -44,12 +43,15 @@ export function NoteForm({
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <PhotoField value={photos} onChange={setPhotos} />
+      <PhotoField drafts={drafts} />
       {!known && (
         <PlaceField value={place} anywhere="The whole plot" journal={journal} onChange={setPlace} />
       )}
       <DayField label="Date" value={date} today={today} onChange={setDate} />
-      <Button disabled={isSaving || isEmpty || date > today} onClick={() => saveOnce(save)}>
+      <Button
+        disabled={isSaving || drafts.isBusy || isEmpty || date > today}
+        onClick={() => saveOnce(save)}
+      >
         Save note
       </Button>
     </div>

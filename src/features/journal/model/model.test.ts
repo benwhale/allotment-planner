@@ -119,6 +119,25 @@ describe('harvest totals', () => {
     expect(before && totalWords(before.amount)).toBe('3 picked');
   });
 
+  it('still counts what came from beds, crops and trees that were removed', () => {
+    const gone = journal({
+      beds: [],
+      trees: [],
+      plantings: [],
+      harvests,
+      removed: { beds: [aBed('1')], trees: [aTree('apple')], plantings: [leeks] },
+    });
+    expect(harvestTotals(harvests, 2027, gone).map(({ crop }) => crop.id)).toEqual([
+      'leek',
+      'apple',
+    ]);
+    const [apples, leek] = entriesOf(gone);
+    expect([apples?.title, leek?.title]).toEqual(['Picked apples', 'Picked leeks']);
+    expect(leek?.detail).toContain('Bed 1');
+    // The planting itself is off the record.
+    expect(entriesOf(gone).every(({ kind }) => kind === 'harvest')).toBe(true);
+  });
+
   it('lists the years with harvests, and this one', () => {
     expect(harvestYears(harvests, 2028)).toEqual([2028, 2027, 2026]);
   });

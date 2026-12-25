@@ -12,9 +12,9 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { isGrowing, usePlaced } from '../data';
 import { type JournalRecords, type Place, SEVERITY } from '../model/entries';
 import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems';
-import { type PhotoDraft, saveProblem } from '../writes';
+import { saveProblem } from '../writes';
 import { placeOf } from './NoteForm';
-import { PhotoField } from './PhotoField';
+import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { DayField, PlaceField } from './parts';
 
 interface Named {
@@ -38,14 +38,16 @@ export function ProblemForm({
 }) {
   const plot = usePlaced();
   const [place, setPlace] = useState<Place | null>(known ?? placeOf(before));
-  const [photos, setPhotos] = useState<PhotoDraft[]>(
-    (before?.photoIds ?? []).map((id) => ({ id })),
-  );
+  const drafts = usePhotoDrafts(before?.photoIds);
+  const { photos } = drafts;
   const [named, setNamed] = useState<Named | null>(
     before ? { title: before.title, problem: problemById(before.problemId ?? '') } : null,
   );
   const [severity, setSeverity] = useState<ProblemLog['severity']>(before?.severity ?? 1);
-  const [asked, setAsked] = useState<string | undefined>(before?.plantingId);
+  const [asked, setAsked] = useState<string | undefined>(
+    // One that was logged for the bed as a whole stays that way.
+    before && (before.plantingId ?? ''),
+  );
   const [notes, setNotes] = useState(before?.notes ?? '');
   const [date, setDate] = useState(before?.date ?? today);
   const [isOver, setIsOver] = useState(before?.resolvedAt !== undefined);
@@ -87,7 +89,7 @@ export function ProblemForm({
       }}
     />
   );
-  const photoField = <PhotoField value={photos} onChange={setPhotos} />;
+  const photoField = <PhotoField drafts={drafts} />;
   if (!named) {
     return (
       <div className="flex flex-col gap-5">
@@ -179,7 +181,10 @@ export function ProblemForm({
         />
       )}
       <DayField label="Seen on" value={date} today={today} onChange={setDate} />
-      <Button disabled={isSaving || !place || date > today} onClick={() => saveOnce(save)}>
+      <Button
+        disabled={isSaving || drafts.isBusy || !place || date > today}
+        onClick={() => saveOnce(save)}
+      >
         {before ? 'Save changes' : 'Log problem'}
       </Button>
       {!place && <p className="text-small">Say where it is first.</p>}

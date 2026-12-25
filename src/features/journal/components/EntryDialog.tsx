@@ -1,7 +1,7 @@
 import { saved, useSaving } from '@/app/shell';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
-import type { Entry, JournalRecords } from '../model/entries';
+import { type Entry, everything, type JournalRecords } from '../model/entries';
 import { removeEntry, removeHarvest } from '../writes';
 import { HarvestChange } from './HarvestForm';
 import { NoteForm } from './NoteForm';
@@ -29,9 +29,8 @@ export function EntryDialog({
   const note = journal.notes.find(({ id }) => id === entry.id);
   const problem = journal.problemLogs.find(({ id }) => id === entry.id);
   const harvest = journal.harvests.find(({ id }) => id === entry.id);
-  const source = [...journal.plantings, ...journal.trees].find(
-    ({ id }) => id === (harvest?.plantingId ?? harvest?.treeId),
-  );
+  const { plantingOf, treeOf } = everything(journal);
+  const source = plantingOf.get(harvest?.plantingId ?? '') ?? treeOf.get(harvest?.treeId ?? '');
   const crop = journal.library.crop(source?.cropId ?? '');
   const form = { journal, today, onDone: onClose };
 
@@ -40,7 +39,7 @@ export function EntryDialog({
     const said = `${what} deleted`;
     if (note) await saved(said, removeEntry(said, 'notes', note));
     else if (problem) await saved(said, removeEntry(said, 'problemLogs', problem));
-    else if (harvest) await saved(said, removeHarvest(said, harvest));
+    else if (harvest) await saved(said, removeHarvest(said, harvest, crop));
     letAgain();
     onClose();
   };

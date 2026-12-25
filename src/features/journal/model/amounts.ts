@@ -2,7 +2,8 @@
 import type { Catalogue } from '@/data/crops';
 import { yearOf } from '@/domain/dates';
 import { listOf, plural } from '@/domain/reasons';
-import type { Crop, Harvest, Planting, Tree } from '@/domain/types';
+import type { Crop, Harvest } from '@/domain/types';
+import { everything, type Things } from './entries';
 
 type Rough = Extract<Harvest['quantity'], { kind: 'rough' }>['size'];
 
@@ -50,17 +51,14 @@ export interface CropTotal {
 export function harvestTotals(
   harvests: readonly Harvest[],
   year: number,
-  {
-    plantings,
-    trees,
-    library,
-  }: { plantings: readonly Planting[]; trees: readonly Tree[]; library: Catalogue },
+  { library, ...things }: Things & { library: Catalogue },
 ): CropTotal[] {
-  const cropOf = new Map([...plantings, ...trees].map(({ id, cropId }) => [id, cropId]));
+  const { plantingOf, treeOf } = everything(things);
   const totals = new Map<string, CropTotal>();
   for (const { plantingId, treeId, date, quantity } of harvests) {
     if (yearOf(date) !== year) continue;
-    const crop = library.crop(cropOf.get(plantingId ?? treeId ?? '') ?? '');
+    const source = plantingOf.get(plantingId ?? '') ?? treeOf.get(treeId ?? '');
+    const crop = library.crop(source?.cropId ?? '');
     if (!crop) continue;
     const total = totals.get(crop.id) ?? { crop, times: 0, amount: nothing() };
     total.times++;

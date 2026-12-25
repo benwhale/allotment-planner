@@ -2,7 +2,7 @@
 import type { ISODate } from '@/domain/types';
 import { SelectField, TextField } from '@/ui/Fields';
 import { More } from '@/ui/More';
-import type { JournalRecords, Place } from '../model/entries';
+import { everything, type Place, type Things } from '../model/entries';
 
 const fieldValue = (place: Place | null) =>
   !place ? '' : 'bedId' in place ? `bed:${place.bedId}` : `tree:${place.treeId}`;
@@ -17,20 +17,29 @@ function placeFrom(value: string): Place | null {
 export function PlaceField({
   value,
   anywhere,
-  journal: { beds, trees },
+  journal,
   onChange,
 }: {
   value: Place | null;
   anywhere: string;
-  journal: Pick<JournalRecords, 'beds' | 'trees'>;
+  journal: Things;
   onChange: (place: Place | null) => void;
 }) {
+  const { beds, trees } = journal;
+  const { bedOf, treeOf } = everything(journal);
+  const isGone =
+    value && ('bedId' in value ? beds : trees).every(({ id }) => id !== Object.values(value)[0]);
+  const gone =
+    isGone && ('bedId' in value ? bedOf.get(value.bedId) : treeOf.get(value.treeId))?.name;
   return (
     <SelectField
       label="Where"
       value={fieldValue(value)}
       options={[
         { value: '', label: anywhere },
+        ...(isGone
+          ? [{ value: fieldValue(value), label: `${gone || 'A place'} (no longer there)` }]
+          : []),
         ...beds.map(({ id, name }) => ({ value: `bed:${id}`, label: name })),
         ...trees.map(({ id, name }) => ({ value: `tree:${id}`, label: name })),
       ]}

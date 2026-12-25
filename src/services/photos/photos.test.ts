@@ -59,4 +59,15 @@ describe('restorePhotos', () => {
     expect((await db.photos.get(result.id))?.width).toBe(4);
     expect(await db.photos.get('other')).toMatchObject({ width: 4, deletedAt: null });
   });
+
+  it('brings a deleted one back only where an entry still shows it', async () => {
+    const { db, repo } = testDb();
+    const photo = { jpeg: bytes('x').buffer, width: 4, height: 3, takenAt: 0 };
+    const { result } = await repo.add('photos', photo);
+    await repo.remove('photos', result.id);
+    const row = { ...result, ...photo };
+    expect(await restorePhotos(db, [row])).toBe(0);
+    await repo.add('notes', { date: '2027-07-01', text: '', photoIds: [result.id] });
+    expect(await restorePhotos(db, [row])).toBe(1);
+  });
 });

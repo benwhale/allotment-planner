@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { problemById } from '@/data/problems';
+import { soilDiseases } from '@/domain/rotation';
 import { logHarvest } from '@/services/harvest';
 import { aBed, aPlot, testDb } from '@/test/db';
 import { changeHarvest, removeEntry, removeHarvest, saveNote, saveProblem } from './writes';
@@ -96,12 +98,56 @@ it('changes a harvest, and takes back the last of it with its harvest', async ()
   const actual = async () => (await on.db.plantings.get(planting.id))?.actual;
   expect(await actual()).toMatchObject({ lastHarvest: date, clear: date });
   const later = '2027-07-12';
-  await changeHarvest('Change', result, { date: later, quantity: { kind: 'count', n: 6 } }, on);
+  await changeHarvest(
+    'Change',
+    result,
+    { date: later, quantity: { kind: 'count', n: 6 } },
+    crop,
+    on,
+  );
   expect(await actual()).toMatchObject({ lastHarvest: later, clear: later });
   const [harvest] = await live('harvests');
   expect(harvest.quantity.n).toBe(6);
-  const step = await removeHarvest('Delete', harvest, on);
+  const step = await removeHarvest('Delete', harvest, crop, on);
   expect(await actual()).toEqual({ plantOut: '2027-06-01' });
   await undo(step);
   expect(await actual()).toMatchObject({ lastHarvest: later, clear: later });
+});
+
+it('leaves the ground cleared that was cleared by hand, whatever happens to the harvest', async () => {
+  const { on, plot, bed } = await setUp();
+  const crop = builtInCatalogue.crop('tomato');
+  if (!crop) throw new Error('No tomatoes');
+  const { result: planting } = await on.repo.add('plantings', {
+    plotId: plot.id,
+    bedId: bed.id,
+    cropId: 'tomato',
+    methodId: 'indoor-sow',
+    layout: 'rows',
+    plan: {},
+    actual: { plantOut: '2027-06-01', clear: date },
+    seed: 1,
+    seasonYear: 2027,
+  });
+  const from = { plantingId: planting.id, bedId: bed.id };
+  const quantity = { kind: 'rough', size: 'bowl' } as const;
+  const { result } = await logHarvest({ from, crop, date, quantity, isLast: true }, on);
+  const cleared = async () => (await on.db.plantings.get(planting.id))?.actual.clear;
+  await changeHarvest('Change', result, { date: '2027-07-08', quantity }, crop, on);
+  expect(await cleared()).toBe(date);
+  await removeHarvest('Delete', result, crop, on);
+  expect(await cleared()).toBe(date);
+});
+
+it('keeps hosts out of a bed after a disease of the soil was logged there', async () => {
+  const { on, live, place } = await setUp();
+  const draft = { date, title: 'Clubroot', problemId: 'clubroot', severity: 3 as const };
+  await saveProblem('Problem', { ...draft, place, photos: [] }, date, undefined, on);
+  const found = soilDiseases(place.bedId, {
+    plantings: [],
+    crops: builtInCatalogue.crop,
+    problemLogs: await live('problemLogs'),
+    problems: problemById,
+  });
+  expect(found).toMatchObject([{ problemId: 'clubroot', avoidUntilYear: 2034 }]);
 });

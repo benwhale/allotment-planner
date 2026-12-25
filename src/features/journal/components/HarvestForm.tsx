@@ -139,7 +139,7 @@ export function HarvestChange({
   const [isSaving, saveOnce, letAgain] = useSaving();
   const save = async () => {
     const said = 'Harvest changed';
-    const isDone = await saved(said, changeHarvest(said, harvest, { date, quantity }));
+    const isDone = await saved(said, changeHarvest(said, harvest, { date, quantity }, crop));
     letAgain();
     if (isDone) onDone();
   };

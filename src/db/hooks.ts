@@ -45,6 +45,17 @@ export function useRows<T extends ListedTable>(table: T): RecordOf<T>[] | undefi
   return useAnswer(rowsOf(table) as Live<RecordOf<T>[]>);
 }
 
+const removedOf = onePer((table: ListedTable) =>
+  createLive([table], async () =>
+    (await db.table<RecordOf<ListedTable>, string>(table).toArray()).filter((row) => !isLive(row)),
+  ),
+);
+
+/** The deleted rows of a table, for what was written down about them and still stands. */
+export function useRemoved<T extends ListedTable>(table: T): RecordOf<T>[] | undefined {
+  return useAnswer(removedOf(table) as Live<RecordOf<T>[]>);
+}
+
 /** Live rows where a field has a value, such as `useRowsWhere('beds', 'plotId', id)`. */
 export function useRowsWhere<T extends ListedTable>(
   table: T,

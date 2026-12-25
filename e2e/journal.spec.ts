@@ -22,10 +22,13 @@ async function log(page: Page, bed: RegExp, what: 'Harvest' | 'Problem' | 'Note'
   await sheet(page).getByRole('button', { name: what, exact: true }).click();
 }
 
-async function addPhoto(page: Page) {
+async function addPhoto(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer } = PHOTO,
+) {
   const choosing = page.waitForEvent('filechooser');
   await button(page, 'Add a photo').click();
-  await (await choosing).setFiles(PHOTO);
+  await (await choosing).setFiles(file);
   await expect(page.getByRole('img', { name: 'Photo 1' })).toBeVisible();
 }
 
@@ -41,8 +44,14 @@ test('a problem is logged with a photo, and shows on the bed and in the journal'
   await sheet(page).getByText('Bad', { exact: true }).click();
   await button(page, 'Log problem').click();
   await expect(said(page, 'Clubroot: logged')).toBeVisible();
+  await button(page, 'Show more').press('Enter');
+  await sheetAtRest(page);
+  await sheet(page).getByRole('button', { name: 'Problems and notes' }).click();
+  const history = sheet(page).getByRole('list', { name: 'Problems and notes' });
+  await expect(history.getByRole('button', { name: /^Clubroot/ })).toBeVisible();
 
   await page.goto('./#/journal');
+  await expect(history).toBeHidden();
   await button(page, /^Clubroot/).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('switch', { name: /It is over/ }).click();
@@ -79,7 +88,18 @@ test('a note is written in the journal, found by its bed, and its photo goes to 
   await page.goto('./#/journal');
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('What do you want to remember?').fill('The first beans are in flower');
-  await addPhoto(page);
+  const large = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3200;
+    canvas.height = 2400;
+    canvas.getContext('2d')?.fillRect(0, 0, 3200, 2400);
+    return canvas.toDataURL('image/png').split(',')[1] ?? '';
+  });
+  await addPhoto(page, {
+    name: 'large.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(large, 'base64'),
+  });
   await page.getByRole('dialog').getByLabel('Where').selectOption({ label: 'Bed 3' });
   await button(page, 'Save note').click();
   await expect(said(page, 'Note saved')).toBeVisible();
@@ -92,7 +112,10 @@ test('a note is written in the journal, found by its bed, and its photo goes to 
   const saving = page.waitForEvent('download');
   await button(page, 'Save photos').click();
   const path = await (await saving).path();
-  expect((await readFile(path)).subarray(0, 2).toString()).toBe('PK');
+  const zip = await readFile(path);
+  expect(zip.subarray(0, 2).toString()).toBe('PK');
+  // Made small before it was kept.
+  expect(zip.includes('_1600x1200.jpg')).toBe(true);
   const choosing = page.waitForEvent('filechooser');
   await button(page, 'Load photos').click();
   await (await choosing).setFiles({

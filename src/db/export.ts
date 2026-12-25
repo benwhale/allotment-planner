@@ -143,11 +143,20 @@ export async function writeBackup(
   });
 }
 
-/** Puts photos from a file back under their own ids. One that the device has already stays as is. */
+/**
+ * Puts photos from a file back under their own ids. One that the device has already stays as is, and
+ * one that was deleted here only comes back if an entry still shows it.
+ */
 export async function restorePhotos(db: AllotmentDb, photos: readonly Photo[]): Promise<number> {
-  return db.transaction('rw', db.photos, async () => {
+  return db.transaction('rw', [db.photos, db.notes, db.problemLogs], async () => {
+    const entries = [...(await db.notes.toArray()), ...(await db.problemLogs.toArray())];
+    const isShown = new Set(
+      entries.flatMap((row) => (row.deletedAt === null ? (row.photoIds ?? []) : [])),
+    );
     const known = await db.photos.bulkGet(photos.map(({ id }) => id));
-    const missing = photos.filter((_, i) => !known[i] || known[i].deletedAt !== null);
+    const missing = photos.filter(
+      ({ id }, i) => !known[i] || (known[i].deletedAt !== null && isShown.has(id)),
+    );
     await db.photos.bulkPut(missing);
     return missing.length;
   });

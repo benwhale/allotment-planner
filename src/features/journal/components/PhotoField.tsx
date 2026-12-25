@@ -7,38 +7,43 @@ import { Thumbnail } from './Photo';
 
 const keyOf = (draft: PhotoDraft) => ('id' in draft ? draft.id : draft.key);
 
-/** Takes photos with the camera or from the phone. They are made small before they are kept. */
-export function PhotoField({
-  value,
-  onChange,
-}: {
-  value: readonly PhotoDraft[];
-  onChange: (photos: PhotoDraft[]) => void;
-}) {
-  const picker = useRef<HTMLInputElement>(null);
+/** The photos of a form. They are made small before they are kept, and until then it cannot be saved. */
+export function usePhotoDrafts(before: readonly string[] = []) {
+  const [photos, setPhotos] = useState<PhotoDraft[]>(() => before.map((id) => ({ id })));
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const add = async (files: readonly File[]) => {
     setBusy(true);
     setError('');
-    const added: PhotoDraft[] = [];
     for (const file of files) {
       try {
-        added.push({ key: crypto.randomUUID(), photo: await preparePhoto(file) });
+        const draft = { key: crypto.randomUUID(), photo: await preparePhoto(file) };
+        // To what is there by now: others may have been taken away in the meantime.
+        setPhotos((now) => [...now, draft]);
       } catch {
         setError('That file could not be read as a photo.');
       }
     }
     setBusy(false);
-    if (added.length > 0) onChange([...value, ...added]);
   };
+  const remove = (draft: PhotoDraft) => setPhotos((now) => now.filter((other) => other !== draft));
+  return { photos, isBusy, error, add, remove };
+}
+
+/** Takes photos with the camera or from the phone. */
+export function PhotoField({
+  drafts: { photos, isBusy, error, add, remove },
+}: {
+  drafts: ReturnType<typeof usePhotoDrafts>;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
 
   return (
     <div className="flex flex-col items-start gap-3">
-      {value.length > 0 && (
+      {photos.length > 0 && (
         <ul className="flex flex-wrap gap-3">
-          {value.map((draft, n) => (
+          {photos.map((draft, n) => (
             <li key={keyOf(draft)} className="flex items-start">
               <Thumbnail
                 source={'id' in draft ? draft.id : draft.photo.jpeg}
@@ -47,7 +52,7 @@ export function PhotoField({
               <IconButton
                 icon={X}
                 label={`Take photo ${n + 1} away`}
-                onClick={() => onChange(value.filter((other) => other !== draft))}
+                onClick={() => remove(draft)}
               />
             </li>
           ))}
@@ -72,7 +77,7 @@ export function PhotoField({
         disabled={isBusy}
         onClick={() => picker.current?.click()}
       >
-        {value.length > 0 ? 'Add another photo' : 'Add a photo'}
+        {isBusy ? 'Getting it ready' : photos.length > 0 ? 'Add another photo' : 'Add a photo'}
       </Button>
       {error && (
         <p role="alert" className="text-small font-semibold text-alert">
