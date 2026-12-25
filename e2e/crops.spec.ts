@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, openBed, openList, openSection, sheet } from './helpers';
+import { heading, misfits, openBed, openList, openSection, putAway, sheet } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -137,12 +137,14 @@ test('a crop is planned for a month, goes into a bed, and comes out of it again'
   await goToDate(page, '2026-12-24');
   await page.goto('./#/crops/leek');
   await press(page, 'Add to grow list');
+  await putAway(page, 'Leeks are on your grow list for 2027');
   await press(page, 'When and how much');
   const want = dialog(page, 'When and how much');
   await want.getByRole('radio', { name: 'A month' }).check();
   await want.getByRole('radio', { name: 'April' }).check();
   await want.getByRole('button', { name: 'Save' }).click();
   await expect(want).toBeHidden();
+  await putAway(page, 'Leeks changed on your grow list');
 
   const wishes = rows(page, 'No bed yet');
   await page.goto('./#/plan/list');
@@ -371,6 +373,7 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await page.getByLabel('Name').fill('tomatillo');
   await press(page, 'Save');
   await expect(heading(page, 'Tomatillo')).toBeVisible();
+  await putAway(page, 'Tomatillo added');
 
   // Months that do not add up are not saved, and the rest are kept as they are typed.
   await press(page, 'Change or delete it');
@@ -388,6 +391,7 @@ test('a crop of the user’s own can be changed and deleted', async ({ page }) =
   await press(page, 'Save');
   await expect(heading(page, 'Ground cherry')).toBeVisible();
   await expect(page.getByText('early Jun to late Jun')).toBeVisible();
+  await putAway(page, 'Ground cherry changed');
 
   // Deleting it leads back to the list, and Undo brings it back.
   await press(page, 'Change or delete it');

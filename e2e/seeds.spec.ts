@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, sheet } from './helpers';
+import { heading, misfits, putAway, sheet } from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -99,6 +99,7 @@ test('what runs out is bought again with a tick, and the list can be copied', as
   await press(page, 'Add it, then another');
   await find(page, 'musselburgh');
   await press(page, 'Add to the box');
+  await putAway(page, 'Leek ‘Musselburgh’ added to the box');
 
   // One packet is used up.
   await press(page, /^Leek ‘Musselburgh’/);
@@ -116,6 +117,7 @@ test('what runs out is bought again with a tick, and the list can be copied', as
   expect(copied?.split('\n')).toEqual(
     expect.arrayContaining(['Leek seed ‘Musselburgh’', 'Parsnip seed ‘Gladiator’']),
   );
+  await putAway(page, 'List copied');
 
   // A tick buys it, the line stays where it was, and taking the tick out undoes it.
   const before = Number((await page.getByText(/^Replace \d+$/).textContent())?.slice(8));
