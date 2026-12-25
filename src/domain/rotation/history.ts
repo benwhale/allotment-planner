@@ -76,7 +76,7 @@ function wasInGround(planting: Planting, crop: Crop): boolean {
 /**
  * The bed's past and planned crops by growing season. A perennial counts in every season from its
  * first until it is cleared, or until `through`. A green manure counts from the year it was sown, so
- * that one sown in September comes before the next year's crop however late it is dug in.
+ * that one sown in September comes before the next year's crop however late it is cut down.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
   const years = new Map<number, HistoryCrop[]>();
@@ -86,7 +86,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
     }
   };
 
-  // Dug in by the end of June, it made way for that year's crop and belongs to the year before.
+  // Cut down by the end of June, it made way for that year's crop and belongs to the year before.
   const addGreen = (crop: HistoryCrop, seasonYear: number) => {
     const first = crop.from ? yearOf(crop.from) : seasonYear;
     const last = crop.to ? yearOf(addDays(crop.to, -181)) : first;

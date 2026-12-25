@@ -70,7 +70,7 @@ function barsOf(choice: CropChoice, frost: FrostDates, year: number): YearBar[] 
   ];
 }
 
-/** The whole time in which a crop is picked, or when a green manure is dug in. */
+/** The whole time in which a crop is picked, or when a green manure is cut down. */
 function harvestBar(
   { crop, variety, method }: CropChoice,
   { firstHarvest, lastHarvest, clear }: ReturnType<typeof resolveMethod>,

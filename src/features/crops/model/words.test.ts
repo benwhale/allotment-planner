@@ -108,7 +108,7 @@ describe('what to do', () => {
       'Cut some every 10 days for about 11 weeks, or until frost comes. It grows back.',
     );
     expect(pickingWords(crop('phacelia'))).toBe(
-      'Then dig it in within about 3 weeks, before frost comes.',
+      'Then cut it down within about 3 weeks, before frost comes.',
     );
   });
 
@@ -120,6 +120,8 @@ describe('what to do', () => {
       'As picking starts',
     ]);
     expect(when('dahlia').at(-1)).toBe('About a week after cutting ends');
+    // Nobody picks this one.
+    expect(when('phacelia')).toEqual(['Once it is ready']);
     expect(when('carrot')).toEqual(['About 5 weeks after sowing']);
   });
 

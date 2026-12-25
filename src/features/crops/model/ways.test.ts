@@ -53,8 +53,8 @@ describe('the ways of growing a crop', () => {
     }
   });
 
-  it('dig in a green manure', () => {
-    expect(said('phacelia')?.at(-1)).toMatch(/^Dig in /);
+  it('cut down a green manure', () => {
+    expect(said('phacelia')?.at(-1)).toMatch(/^Cut down /);
   });
 
   it('put what the frosts leave no time for after the rest', () => {

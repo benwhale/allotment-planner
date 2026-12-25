@@ -69,10 +69,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'Before it flowers, and at least two weeks before you sow or plant.',
+      note: 'Before it flowers. Leave it on the bed under cardboard for six to eight weeks before you plant. What frost has killed can stay on top as a mulch.',
     },
   ],
   thermal: {
@@ -85,6 +85,7 @@ export default {
     'The fastest green manure. It belongs to the cabbage family, so count it as a brassica and keep it out of beds with clubroot. It dies in the first hard frost and can be left on top as a mulch.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80516-mustard-agricultural-white',
   ],
   quality: 'reviewed',

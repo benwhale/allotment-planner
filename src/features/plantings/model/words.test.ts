@@ -108,9 +108,9 @@ describe('how a planting is doing', () => {
     );
   });
 
-  it('digs in a green manure', () => {
+  it('cuts down a green manure', () => {
     expect(says('2027-05-10', phacelia, { actual: { sowDirect: '2027-04-20' } })).toMatch(
-      /^Sown outdoors Tue 20 Apr\. Dig in from about /,
+      /^Sown outdoors Tue 20 Apr\. Cut down from about /,
     );
   });
 
@@ -142,7 +142,7 @@ describe('a proposal in a sentence or two', () => {
     );
     expect(words('2027-02-20', leek)).toMatch(/^80 leeks\. Sow indoors now, and lift from about /);
     expect(words('2027-04-20', phacelia)).toMatch(
-      /^Phacelia\. Sow outdoors now, and dig in from about /,
+      /^Phacelia\. Sow outdoors now, and cut down from about /,
     );
   });
 
@@ -181,9 +181,9 @@ describe('a proposal in a sentence or two', () => {
     expect(words('2027-05-10', rhubarb, planted('2020-03-10'))).toMatch(
       /planted Mar 2020\. In season, until about mid Jul\.$/,
     );
-    const dug = { started: { as: 'sown', date: '2027-04-20' } } as const;
-    expect(words('2027-05-10', phacelia, dug)).toMatch(
-      /^Phacelia, sown outdoors Tue 20 Apr\. Dig in from about /,
+    const growing = { started: { as: 'sown', date: '2027-04-20' } } as const;
+    expect(words('2027-05-10', phacelia, growing)).toMatch(
+      /^Phacelia, sown outdoors Tue 20 Apr\. Cut down from about /,
     );
   });
 });

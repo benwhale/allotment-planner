@@ -68,17 +68,18 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'Chop it first, because the roots are tough. Wait at least four weeks before you sow small seeds, which it holds back.',
+      note: 'It grows back from the root, so leave it under cardboard or black plastic for about two months. It holds back small seeds, so put in young plants after it.',
     },
   ],
   varieties: [],
   notes:
-    'The best at saving goodness that winter rain would wash away, and at mending poor soil with its mass of fine roots. It takes a strong back to dig in, or cover it with black plastic for a couple of months.',
+    'The best at saving goodness that winter rain would wash away, and at mending poor soil with its mass of fine roots. It is the slowest to finish off without digging.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80520-rye-grazing-pack-seeds-6-sqm',
   ],
   quality: 'reviewed',

@@ -7,7 +7,7 @@ export default {
   affects: ['brassica', 'lettuce-hearting', 'lettuce-loose-leaf', 'beetroot', 'strawberry'],
   activeMonths: [2, 3, 4, 5, 6, 7, 8, 9, 10],
   prevention: [
-    'Clear grass and turn the soil over well before you plant, so that birds can find the grubs.',
+    'Clear grass by August for a bed next year, before the craneflies lay their eggs in it.',
     'After a bad year, water nematodes into moist soil in September.',
   ],
   signs:

@@ -10,7 +10,7 @@ export interface Grown {
   start: DateWindow;
   /** When young plants move to their bed. Absent for what grows where it was started. */
   plantOut?: DateWindow;
-  /** When picking begins, from an early start to a late one. For a green manure, digging it in. */
+  /** When picking begins, from an early start to a late one. For a green manure, cutting it down. */
   firstHarvest: DateWindow;
   /** The first harvest of an early start to the last harvest of a late one. */
   harvest: DateWindow;

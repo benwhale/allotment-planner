@@ -30,7 +30,7 @@ export default {
     style: 'stand',
     durationDays: 300,
     readyWhen:
-      'Knee high and leafy. It can be cut and left to grow again, and dug in after a few months or up to two years.',
+      'Knee high and leafy. It can be cut and left to grow again, for a few months or up to two years.',
   },
   spacing: {
     inRowCm: 3,

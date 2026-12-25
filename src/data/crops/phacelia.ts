@@ -31,7 +31,7 @@ export default {
     durationDays: 21,
     endsWith: ['frost'],
     readyWhen:
-      'The first purple flowers are opening. For the bees, leave some to flower for a few weeks before you dig it in.',
+      'The first purple flowers are opening. For the bees, leave some to flower for a few weeks before you cut it down.',
   },
   spacing: {
     inRowCm: 5,
@@ -60,10 +60,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'While stems are soft, and at least two weeks before you sow or plant. Or leave frosted plants on top as a mulch.',
+      note: 'While the stems are soft. Leave it on the bed under cardboard for six to eight weeks before you plant. What frost has killed can stay on top as a mulch.',
     },
   ],
   thermal: {
@@ -75,6 +75,7 @@ export default {
     'No relation to any vegetable, so it fits anywhere in a rotation. Quick to smother weeds, and one of the best plants there is for bees. Hard frost kills it.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80518-Phacelia-tanacetefolia-pack-for-25-sqm',
   ],
   quality: 'reviewed',

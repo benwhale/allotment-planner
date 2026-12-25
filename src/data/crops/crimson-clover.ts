@@ -78,10 +78,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and leave on top',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'At least two weeks before you sow or plant. Its roots feed the soil with nitrogen.',
+      note: 'Cut to the ground, it does not grow back. It can rot where it lies, or go on the compost heap. Its roots feed the soil with nitrogen.',
     },
   ],
   varieties: [],

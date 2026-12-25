@@ -143,7 +143,7 @@ function PacketForm({
       {months('indoors', 'Sow indoors')}
       {months('outdoors', isSeedbed(like) ? 'Sow in a seedbed' : 'Sow outdoors')}
       {months('planting', isRaised(packet, like) ? 'Plant out' : 'Plant')}
-      {months('picking', like.category === 'green-manure' ? 'Dig in' : harvestWords(like).verb)}
+      {months('picking', like.category === 'green-manure' ? 'Cut down' : harvestWords(like).verb)}
       <Stepper
         label="Between plants"
         unit="cm"

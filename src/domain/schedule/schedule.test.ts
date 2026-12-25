@@ -253,7 +253,7 @@ describe('dates for a way of growing', () => {
     expect(cropsBeforeFrost(beans, hopeless, frost)).toBe(false);
   });
 
-  it('ends a green manure by digging it in', () => {
+  it('ends a green manure by cutting it down', () => {
     const plan = nextPlan(choice(phacelia), frost, '2027-04-10');
     expect(Object.keys(plan)).toEqual(['sowDirect', 'clear']);
     expect(plan.clear?.from).toBe(addDays('2027-04-10', 60));

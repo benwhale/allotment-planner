@@ -46,7 +46,7 @@ const amendments: Record<Amendment['kind'], string> = {
   mulch: 'Mulched',
   'mulch-removed': 'Mulch removed',
   'green-manure-sown': 'Green manure sown',
-  'green-manure-dug-in': 'Green manure dug in',
+  'green-manure-dug-in': 'Green manure cut down',
   dug: 'Dug',
   forked: 'Forked over',
   weeded: 'Weeded',

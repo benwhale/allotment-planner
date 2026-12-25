@@ -139,7 +139,7 @@ export function statusWords(grown: Grown, today: ISODate): string {
   return [done, next].filter(Boolean).join(' ') || 'Growing.';
 }
 
-/** For what is not to be picked, or not any more: 'Dig in from about mid Jun.' */
+/** For what is not to be picked, or not any more: 'Cut down from about mid Jun.' */
 function clearingProgress({ crop, expectation, row }: Grown, today: ISODate): Progress {
   const end = expectation.get('clear');
   if (!end) return {};
@@ -154,7 +154,7 @@ function harvestProgress(grown: Grown, today: ISODate): Progress {
   const job = verb.toLowerCase();
   const first = expectation.get('firstHarvest');
   const last = expectation.get('lastHarvest') ?? expectation.get('clear');
-  // A green manure is only dug in.
+  // A green manure is only cut down.
   if (!first) return clearingProgress(grown, today);
   if (first.state !== 'done') {
     const { from } = first.expected;

@@ -83,10 +83,10 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Cut down and dig in',
+      name: 'Cut down and cover',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'Chop it with a spade or shears first, then wait three to four weeks before you sow. Transplants can go in sooner.',
+      note: 'Shears do it. Leave it on the bed under cardboard for six to eight weeks before you plant.',
     },
   ],
   varieties: [],
@@ -94,6 +94,7 @@ export default {
     'Hardy, leafy and good on heavy soil. It feeds the soil with nitrogen and smothers weeds. Count it with the peas and beans in your rotation. It can slow small seeds sown soon after.',
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/green-manures',
+    'https://www.rhs.org.uk/advice/grow-your-own/in-month/september-jobs',
     'https://www.kingsseeds.com/80524-Winter-Tares-pack-for-10-sqm',
   ],
   quality: 'reviewed',

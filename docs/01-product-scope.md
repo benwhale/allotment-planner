@@ -33,6 +33,7 @@ These settle arguments during the build. When two conflict, the earlier one wins
 8. **The map is the reward.** The plot should look like a finely printed plan of the real place that happens to be alive, reflecting season, weather and time of day, without ever sacrificing accuracy or speed.
 9. **UK by default.** Metric units, UK crop names and varieties, UK pests, UK frost behaviour.
 10. **Honest about uncertainty.** Say "about". Show ranges for frost dates. Mark crop data that has not been reviewed.
+11. **No-dig.** The plot is gardened without digging. Compost, manure, leaf mould and cut-down green manures go on top and worms take them in, so no job, tip or warning asks anyone to dig, fork over or rotavate a bed. Lifting a crop, planting a tree and drawing soil up around potatoes are not digging in this sense. A bed that was dug can still be recorded as dug.
 
 ## 3. Requirements traceability
 
