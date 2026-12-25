@@ -1,0 +1,229 @@
+/** The draft in words. */
+import type { BedChoice } from '@/domain/grow-list/beds';
+import {
+  capital,
+  describeReason,
+  describeReasons,
+  formatAbout,
+  formatPart,
+  formatRange,
+  listOf,
+  type ReasonNames,
+} from '@/domain/reasons';
+import { cropCount, cropNoun, harvestWords, stageWords } from '@/domain/schedule';
+import {
+  type Amount,
+  type Draft,
+  FOR_GOOD,
+  type Judgement,
+  type Move,
+  type Place,
+  type Placement,
+  type Standing,
+  type Unplaced,
+} from '@/domain/suggest';
+import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
+import type { YearBar } from '@/ui/YearChart';
+
+const about = (when: DateWindow) => formatRange(when, { about: true });
+const partOf = ({ from, to }: Pick<Place, 'from' | 'to'>, of: string) =>
+  capital(formatPart(to - from, of));
+
+// ── The whole draft ──────────────────────────────────────────────────────────
+
+/** 'half a bed', 'one bed', '7 beds' */
+function bedsWords(beds: number): string {
+  if (beds < 0.25) return 'a corner of a bed';
+  if (beds < 0.75) return 'half a bed';
+  return beds < 1.5 ? 'one bed' : `${Math.round(beds)} beds`;
+}
+
+/** How many crops have a place, and how the list compares with the plot. */
+export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
+  const placed = beds.reduce((sum, { placements }) => sum + placements.length, 0);
+  const all = placed + unplaced.length;
+  if (all === 0) return 'Nothing on your list needs a place from this draft.';
+  const isAll = placed === all;
+  const some = `${placed || 'None'} of your ${all} crops ${placed > 1 ? 'have' : 'has'} a place.`;
+  const count =
+    all === 1
+      ? `Your crop has ${isAll ? 'a place' : 'no place yet'}.`
+      : isAll
+        ? `All your ${all} crops have a place.`
+        : some;
+  const only = asked > room ? 'only ' : '';
+  const ground = `The list asks for about ${bedsWords(asked)}, and there is ${only}room for about ${bedsWords(room)}.`;
+  return `${count} ${ground}`;
+}
+
+// ── A crop in its bed ────────────────────────────────────────────────────────
+
+const afterWords = (after: Crop | null) => (after ? `, after the ${cropNoun(after)}` : '');
+const sowingsWords = ({ sowings: { length } }: Pick<Placement, 'sowings'>) =>
+  length > 1 ? ` in ${length} sowings` : '';
+
+/** 'Half of the bed, late Jul to late Feb, after the second early potatoes.' */
+export const placeWords = (placement: Placement): string => {
+  const { place, from, until, after } = placement;
+  const part = `${partOf(place, 'the bed')}${sowingsWords(placement)}`;
+  return `${part}, ${about({ from, to: until })}${afterWords(after)}.`;
+};
+
+/** 'Half of Bed 4 for about 40 leeks, after the second early potatoes.' */
+export function aboutWords(placement: Placement): string {
+  const { crop, bed, place, sowings, after } = placement;
+  const count = sowings.reduce((sum, { fit }) => sum + fit.count, 0);
+  const isCounted = sowings.every(({ fit }) => fit.pattern !== 'scatter');
+  const plants = isCounted ? ` for about ${cropCount(crop, count)}` : '';
+  return `${partOf(place, bed.name)}${plants}${sowingsWords(placement)}${afterWords(after)}.`;
+}
+
+/** What to know about it that is neither for the place nor against it. */
+export function notesOf({ notes, outBy }: Placement, names: ReasonNames): string[] {
+  // How long ago its family was there is no praise here, so it goes by the year.
+  const { year: _, ...plain } = names;
+  return [
+    ...notes.map((note) => `${describeReason(note, plain)}.`),
+    ...(outBy ? [`It has to be out by about ${formatAbout(outBy)}, for the crop after it.`] : []),
+  ];
+}
+
+/** What speaks for a place, and everything that speaks against it, as `BedReasons` shows it. */
+export function reasonsFor(
+  { pros, cons }: Pick<Judgement, 'pros' | 'cons'>,
+  names: ReasonNames,
+  most = pros.length,
+): Pick<BedChoice, 'goodWords' | 'warnings'> {
+  return {
+    goodWords: pros.slice(0, most).map((pro) => `${describeReason(pro, names)}.`),
+    warnings: cons.map(({ level, title, reasons }) => ({
+      id: reasons.some(({ kind }) => kind === 'rotation') ? 'rotation' : title,
+      level,
+      title,
+      detail: describeReasons(reasons, names),
+    })),
+  };
+}
+
+/** The same for a crop in the draft, of which there is always something to say. */
+export function reasonsOf(placement: Judgement, names: ReasonNames, most?: number) {
+  const found = reasonsFor(placement, names, most);
+  if (found.goodWords.length + found.warnings.length > 0) return found;
+  return { ...found, goodWords: ['The ground is free for all the time it needs.'] };
+}
+
+/** When it is sown, planted out and picked, with all of its sowings. */
+export function barsOf({ crop, method, sowings, harvest }: Placement): YearBar[] {
+  const bar = (label: string, look: YearBar['look'], windows: DateWindow[]): YearBar[] => {
+    const from = windows.map((when) => when.from).sort()[0];
+    const to = windows
+      .map((when) => when.to)
+      .sort()
+      .at(-1);
+    return from && to ? [{ label, look, windows, when: about({ from, to }) }] : [];
+  };
+  const planned = (stage: StageKey) => sowings.flatMap(({ plan }) => plan[stage] ?? []);
+  const step = (stage: StageKey, look: YearBar['look']) =>
+    bar(stageWords(stage, crop, method).todo, look, planned(stage));
+  return [
+    ...step('sowIndoors', 'indoors'),
+    ...step('sowDirect', 'outdoors'),
+    ...step('plantOut', 'outdoors'),
+    ...(harvest ? bar(harvestWords(crop).verb, 'harvest', [harvest]) : step('clear', 'harvest')),
+  ];
+}
+
+/** For what is in a bed whatever the draft says: 'Growing now, until about late Mar.' */
+export function standingWords({ from, until }: Pick<Standing, 'from' | 'until'>, today: ISODate) {
+  const isForGood = until === FOR_GOOD;
+  if (from <= today) {
+    return `Growing now, ${isForGood ? 'for years' : `until about ${formatAbout(until)}`}.`;
+  }
+  const when = isForGood
+    ? `from about ${formatAbout(from)}, for years`
+    : about({ from, to: until });
+  return `In the plan already, ${when}.`;
+}
+
+// ── Another bed ──────────────────────────────────────────────────────────────
+
+/** What makes way: 'Bed 2 gets the onions.' */
+function movedWords(
+  { bed, moved }: Move,
+  { cropOf, beds }: { cropOf: (itemId: string) => Crop | undefined; beds: readonly Bed[] },
+): string[] {
+  return [...moved].flatMap(([itemId, place]) => {
+    const crop = cropOf(itemId);
+    if (!crop) return [];
+    const noun = cropNoun(crop);
+    if (!place) return `No place is left for the ${noun}.`;
+    if (place.bedId === bed.id) return `It moves the ${noun} along.`;
+    const to = beds.find(({ id }) => id === place.bedId);
+    return `${to?.name ?? 'Another bed'} gets the ${noun}.`;
+  });
+}
+
+export type Way = Pick<BedChoice, 'bed' | 'suits' | 'roomWords' | 'goodWords' | 'warnings'> & {
+  isClosed: boolean;
+  move: Move;
+};
+
+/** Another bed for a crop, as `BedChoices` shows it. */
+export function wayOf(
+  move: Move,
+  names: ReasonNames,
+  around: Parameters<typeof movedWords>[1],
+): Way {
+  const { bed, suits, place, from } = move;
+  const when = from ? ` from about ${formatAbout(from)}` : '';
+  const room = place ? `${partOf(place, 'the bed')}${when}.` : 'No room for it.';
+  return {
+    bed,
+    suits,
+    ...reasonsFor(move, names),
+    roomWords: [room, ...movedWords(move, around)].join(' '),
+    isClosed: place === null,
+    move,
+  };
+}
+
+// ── No place yet ─────────────────────────────────────────────────────────────
+
+const AMOUNT_WORDS: Record<Amount, string> = {
+  little: 'a little of it',
+  some: 'some of it',
+  lots: 'a lot of it',
+};
+
+export function whyWords(
+  { item, why, reasons, fits }: Pick<Unplaced, 'item' | 'why' | 'reasons' | 'fits'>,
+  names: ReasonNames,
+): string {
+  switch (why) {
+    case 'untried':
+      return `There is room for it${fits ? ` in ${fits.bed.name}` : ''}.`;
+    case 'late':
+      return `It is too late to start it for ${names.year}.`;
+    case 'cover':
+      return 'It is grown in a greenhouse or a polytunnel, and no bed is in one.';
+    case 'small':
+      return 'No bed is large enough for it.';
+    case 'avoid': {
+      const kinds = new Set(reasons.map(({ kind }) => kind));
+      const past = [
+        ...(kinds.has('rotation') ? ['its family too recently'] : []),
+        ...(kinds.has('soil-disease') ? ['a disease of it'] : []),
+      ];
+      return past.length > 0
+        ? `Every bed that it could go in has had ${listOf(past, 'or')}.`
+        : 'The soil is not ready for it in any bed.';
+    }
+    case 'room': {
+      if (reasons.length === 0) return 'There is no bed for it.';
+      const full = describeReasons(reasons, names);
+      return fits
+        ? `${full} There is room for ${AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
+        : `${full}${item.mustHave ? '' : ' As a must it would choose before the others.'}`;
+    }
+  }
+}

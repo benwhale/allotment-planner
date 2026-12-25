@@ -5,12 +5,26 @@ const DAY_MS = 86_400_000;
 
 export const DEFAULT_TIME_ZONE = 'Europe/London';
 
+// A plan asks about the same few hundred days many thousands of times, so each is worked out once.
+const momentOf = new Map<ISODate, number>();
+const dateOf = new Map<number, ISODate>();
+
 function toUtc(date: ISODate): number {
-  return Date.parse(`${date}T00:00:00Z`);
+  let ms = momentOf.get(date);
+  if (ms === undefined) {
+    ms = Date.parse(`${date}T00:00:00Z`);
+    momentOf.set(date, ms);
+  }
+  return ms;
 }
 
 function fromUtc(ms: number): ISODate {
-  return new Date(ms).toISOString().slice(0, 10);
+  let date = dateOf.get(ms);
+  if (date === undefined) {
+    date = new Date(ms).toISOString().slice(0, 10);
+    dateOf.set(ms, date);
+  }
+  return date;
 }
 
 /** A format takes far longer to make than to use, and nearly every component asks for today. */

@@ -304,7 +304,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 **Step 2: the draft.** It is there at once, because it is worked out on the phone.
 
-- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. A tap on a bed goes to what is said about it below.
+- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. It has only what is in the ground on that day, which is why the words below it list all of them. A tap on a bed goes to what is said about it below.
 - Under the picture come a line that sums it up ("18 of your 20 crops have a place") and a section for each bed. It has a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, and every caution as a stamp. What is in the bed already has a row too.
 - A tap on a row opens the sheet of that crop: when it is sown, planted out and picked, everything that speaks for the place and against it, a sentence each, and the actions in the table below.
 - "No place yet" lists the crops that are left, each with the reason and what would help: a smaller amount and the bed that has room for it, a place before the others, or leaving it out this year. One that came onto the list after the draft says that there is room, and one tap puts it there with all the others left as they are.
@@ -318,12 +318,12 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Move | Lists the other beds, the best first, under how well they suit the crop, as "Choose a bed" does. Each says why, and what would have to make way: "The onions go to Bed 2". A tap moves the crop, which then stays where its owner put it. |
 | More or less | A little, some or a lot. The crop gets a place of the new size, in its bed if there is room, and the others stay. |
 | Earlier or later | Sets the time on the grow list. The crop keeps its place, and what follows it in the bed waits for it. |
-| Lock | Keeps a crop in the place that the draft chose. |
+| Keep it in Bed 3 | Locks a crop in the place that the draft chose. |
 | Leave out | Takes the crop out of the draft. It stays on the list. |
 | Try another | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
 | Draft again | Works out everything that is not locked from the start, such as after new crops or new records. |
 
-**Using it.** "Use this plan" turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
+**Using it.** "Use this plan", which is at the end of the page as well, as "Use all of it", turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
 
 **What it weighs.** First, that every crop finds a place, and the must-haves before the others. Then what would harm a crop, and last what does it good:
 
