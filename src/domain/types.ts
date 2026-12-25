@@ -885,6 +885,7 @@ export type Observation = z.infer<typeof ObservationSchema>;
 export const ProblemLogSchema = stored({
   bedId: Id.optional(),
   plantingId: Id.optional(),
+  treeId: Id.optional(),
   date: ISODateSchema,
   problemId: Kebab.optional(),
   title: z.string().min(1),
@@ -900,6 +901,7 @@ export const NoteSchema = stored({
   text: z.string(),
   bedId: Id.optional(),
   plantingId: Id.optional(),
+  treeId: Id.optional(),
   photoIds: z.array(Id).optional(),
 });
 export type Note = z.infer<typeof NoteSchema>;

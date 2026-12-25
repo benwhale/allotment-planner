@@ -289,10 +289,10 @@ type MilestoneKey = 'bud-burst' | 'germinated' | 'true-leaves' | 'established' |
   | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing'
   | 'june-drop';                                            // only in a tree's yearly diary (02 §4.9): no crop file lists it
 interface ProblemLog extends SyncMeta {
-  bedId?: string; plantingId?: string; date: ISODate;
+  bedId?: string; plantingId?: string; treeId?: string; date: ISODate;
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
 }
-interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; photoIds?: string[] }
+interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; treeId?: string; photoIds?: string[] }
 interface Photo extends SyncMeta { blob: Blob; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
 interface TaskState extends SyncMeta {                    // user decisions about generated tasks
   taskKey: string;                                        // stable key, e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
