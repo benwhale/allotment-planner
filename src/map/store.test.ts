@@ -175,6 +175,23 @@ describe('map store', () => {
     expect(store.getState().camera).toBe(camera);
   });
 
+  it('goes along with what a finger carries, which is not the user moving the map', () => {
+    const store = ready();
+    const { getState } = store;
+    getState().setMode('edit');
+    getState().select({ kind: 'bed', id: 'b' });
+    getState().reveal({ type: 'rect', x: 0, y: 0, w: 120, h: 120 }, { minZoom: 1 });
+    store.setState({ isHeld: true });
+    const { x, zoom } = getState().camera;
+    getState().panBy(-30, 0);
+    expect(getState().camera).toMatchObject({ x: x + 30 / zoom, zoom });
+    expect(getState().moves).toBe(0);
+    store.setState({ isHeld: false });
+    getState().select(null);
+    getState().setMode('view');
+    expect(getState().camera).toEqual(fitOf(store));
+  });
+
   it('keeps what an action brought close until nothing is selected, or for good if the user moves it', () => {
     const { getState } = ready();
     const home = getState().camera;

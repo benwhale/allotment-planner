@@ -1,19 +1,17 @@
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
-import { useSetting } from '../db';
+import { HashRouter, Route, Routes, useLocation } from 'react-router';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
 import { Notice } from '../ui/Notice';
 import { showToast, Toaster } from '../ui/Toast';
-import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
+import { Home } from './Home';
 import { collectRoutes, extensions } from './registry';
 import { useScrollPlace, useSteadyPage } from './scroll';
 import { SheetLift } from './sheet/height';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
-import { useToday } from './shell';
 import { start } from './start';
 import { useShellStore } from './store';
 import { TabBar } from './TabBar';
@@ -116,10 +114,4 @@ function Shell() {
       <Toaster />
     </div>
   );
-}
-
-function Home() {
-  const pinned = useSetting('pinnedTab');
-  const today = useToday();
-  return pinned ? <Navigate to={defaultTab(pinned, today)} replace /> : null;
 }

@@ -11,7 +11,7 @@ import {
   useMapStore,
 } from '@/map';
 import { useEdits } from './edits';
-import { edgePush, editTool, finishEditing, stopEditing, tapped } from './tool';
+import { edgePush, editTool, finishEditing, startEditing, stopEditing, tapped } from './tool';
 
 const saved = vi.hoisted(() => [] as unknown[][]);
 const flushed = vi.hoisted(() => ({ count: 0 }));
@@ -98,6 +98,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   touch('cancel', 0, 0);
+});
+
+it('starts from what is stored, which may be another plot since the last time', () => {
+  const now = { widthCm: 1200, heightCm: 500, northBearingDeg: 0 };
+  useEdits.setState({ plot: { now, rev: 9 }, height: { id: 'tree', cm: 300, rev: 9 } });
+  startEditing(bed('one'));
+  expect(useEdits.getState()).toMatchObject({ plot: null, height: null });
+  expect(useMapStore.getState()).toMatchObject({ mode: 'edit', selection: bed('one') });
 });
 
 describe('a finger on the map', () => {

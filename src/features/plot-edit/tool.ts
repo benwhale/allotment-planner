@@ -18,7 +18,7 @@ import { type Dragged, dragged } from './model/drag';
 import { type Grip, gripAt } from './model/handles';
 import { keptOnPlot, toPlot } from './model/shape';
 import type { Around } from './model/snapping';
-import { linesOf, neighboursOf, type Thing, thingOf } from './thing';
+import { isFreed, linesOf, neighboursOf, type Thing, thingOf } from './thing';
 
 export const toolId = 'edit-layout';
 
@@ -26,6 +26,8 @@ export const toolId = 'edit-layout';
 
 export function startEditing(target?: MapTarget): void {
   const { select, setMode } = useMapStore.getState();
+  // All that was changed before is stored, and a backup may have taken its place since.
+  useEdits.setState({ plot: null, height: null });
   if (target) select(target);
   setMode('edit');
 }
@@ -120,7 +122,10 @@ function drag(to: Vec, ctx: MapToolContext): void {
     hold.from = to;
     return;
   }
-  const result = dragged(grip, thing.shape, { from, to }, around, linesOf(thing));
+  const result = dragged(grip, thing.shape, { from, to }, around, {
+    lines: linesOf(thing),
+    isFreed: isFreed(thing, useEdits.getState().freed),
+  });
   if (result) {
     if (!isDeepEqual(result.shape, hold.shape)) {
       hold.shape = result.shape;
@@ -309,6 +314,10 @@ export const editTool: Omit<MapTool, 'WorldOverlay' | 'ScreenOverlay'> = {
     // of one bed reach as far as the middle of the next.
     const isBeside = next !== null && !hits.some((h) => isSame(h, selection));
     if (!grip || grip.type === 'move' || isBeside) ctx.select(next);
+    // The arrows in the sheet move the corner that was tapped, while they are there.
+    else if (grip.type === 'corner' && useEdits.getState().corner !== null) {
+      useEdits.setState({ corner: grip.corner });
+    }
     return true;
   },
 

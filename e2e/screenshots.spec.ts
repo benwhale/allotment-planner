@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openView, showExamples, showLayer, showList } from './helpers';
+import { openSection, openView, showExamples, showLayer, showList } from './helpers';
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {
@@ -134,6 +134,26 @@ const screens: Picture[] = [
     steps: async (page) => {
       await edit(page, /^Bed 5\b/);
       await page.getByRole('button', { name: 'Show more' }).press('Enter');
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'edit-shape',
+    path: './#/plot',
+    steps: async (page) => {
+      await edit(page, /^Bed 5\b/);
+      await openSection(page, 'Shape');
+      await page.getByRole('radio', { name: 'L-shape' }).check();
+      await page.getByRole('textbox', { name: /^Side C/ }).focus();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'edit-plot',
+    path: './#/plot',
+    steps: async (page) => {
+      await page.getByRole('button', { name: 'Edit layout' }).click();
+      await page.getByRole('button', { name: 'The plot' }).click();
       await page.waitForTimeout(400);
     },
   },

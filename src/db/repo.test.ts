@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { clipRegion, localBedShape, toWorld, translate } from '../domain/geometry';
+import {
+  bounds,
+  centroid,
+  clipRegion,
+  localBedShape,
+  toWorld,
+  translate,
+} from '../domain/geometry';
 import type { New, Pin, Planting, Rect, Shape } from '../domain/types';
 import { aBed, aPlot, testDb } from '../test/db';
+import { exportBackup, readBackup } from './export';
 import { InvalidRecordError, type RecordPatch, type Tx } from './repo';
 
 async function plotAndBed(options?: Parameters<typeof testDb>[0]) {
@@ -218,6 +226,34 @@ describe('plantings and their bed', () => {
       [region(250), undefined],
     ]);
     expect((await db.plantings.get(later.id))?.region).toEqual(region(170, 50));
+  });
+
+  it('keeps the crop in the middle of a turned bed that becomes round, and gives back the others', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const scope = 'layout';
+    const region = (x: number) => ({ type: 'rect', x, y: 0, w: 100, h: 120 }) as const;
+    const turned = { type: 'rect', x: 0, y: 0, w: 300, h: 120, rotationDeg: 90 } as const;
+    await repo.update('beds', bed.id, { shape: turned }, 'Turn', { scope });
+    const ids: string[] = [];
+    for (const x of [0, 100, 200]) {
+      const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region(x)));
+      ids.push(result.id);
+    }
+    const before = await db.plantings.bulkGet(ids);
+    const round = { type: 'circle', cx: 150, cy: 60, r: 60 } as const;
+    await repo.update('beds', bed.id, { shape: round }, 'Shape', { scope });
+    const [left, middle, right] = await db.plantings.bulkGet(ids);
+    // 100 to 200 of 300 cm is 10 to 110 of 120, still in the middle.
+    expect(middle?.bedId).toBe(bed.id);
+    expect(bounds(middle?.region as Shape).x).toBeGreaterThanOrEqual(10);
+    expect(centroid(middle?.region as Shape).x).toBeCloseTo(60, -1);
+    expect([left?.bedId, right?.bedId]).toEqual([null, null]);
+
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    const after = await db.plantings.bulkGet(ids);
+    expect(after.map((p) => [p?.bedId, p?.region])).toEqual(
+      before.map((p) => [p?.bedId, p?.region]),
+    );
   });
 
   it('does not touch plantings when the bed only moves', async () => {
@@ -1059,6 +1095,44 @@ describe('failed transactions', () => {
     const { repo } = testDb();
     const location = { lat: 1.5, lon: 2.5, timezone: 'Mars/Olympus' };
     await expect(repo.add('plots', aPlot({ location }))).rejects.toThrow(/time zone/);
+  });
+});
+
+describe('the welcome', () => {
+  const asked = { welcome: false, hidden: true };
+  const over = { welcome: true, hidden: true };
+
+  it('is over with the first thing that anybody enters', async () => {
+    const { repo } = testDb();
+    await repo.setSetting('onboardingChecklist', asked);
+    const checklist = () => repo.getSetting('onboardingChecklist');
+    // Neither what the app writes itself, nor where the plot is, nor a step that failed.
+    const { result: plot } = await repo.add('plots', aPlot(), 'Plot', { undoable: false });
+    await expect(
+      repo.transaction('Broken', async (tx) => {
+        await tx.add('beds', aBed(plot.id));
+        throw new Error('No');
+      }),
+    ).rejects.toThrow('No');
+    expect(await checklist()).toEqual(asked);
+    const { historyId } = await repo.add('beds', aBed(plot.id));
+    expect(await checklist()).toEqual(over);
+    await repo.undo({ historyId: historyId ?? 0 });
+    expect(await checklist()).toEqual(over);
+  });
+
+  it.each(['replace', 'merge'] as const)('is over with a restored backup (%s)', async (mode) => {
+    const { db, repo } = testDb();
+    await repo.add('plots', aPlot(), 'Plot', { undoable: false });
+    await repo.setSetting('onboardingChecklist', asked);
+    await repo.importBackup(readBackup(JSON.stringify(await exportBackup(db, 0))), mode);
+    expect(await repo.getSetting('onboardingChecklist')).toEqual(over);
+  });
+
+  it('is nothing to a plot from before there was one', async () => {
+    const { repo } = testDb();
+    await repo.add('plots', aPlot());
+    expect(await repo.getSetting('onboardingChecklist')).toEqual({});
   });
 });
 

@@ -94,6 +94,15 @@ describe('starter plot', () => {
     expect(await db.plots.count()).toBe(1);
   });
 
+  it('has the first opening ask its questions, once', async () => {
+    const { db, repo } = testDb();
+    await seedIfEmpty(db, repo);
+    expect(await repo.getSetting('onboardingChecklist')).toEqual({ welcome: false });
+    await repo.setSetting('onboardingChecklist', { welcome: true });
+    await seedIfEmpty(db, repo);
+    expect(await repo.getSetting('onboardingChecklist')).toEqual({ welcome: true });
+  });
+
   it('does not come back after the user deletes the plot', async () => {
     const { db, repo } = testDb();
     await seedIfEmpty(db, repo);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, Shape } from '@/domain/types';
+import type { Polygon, Rect, Shape } from '@/domain/types';
+import type { LengthUnit } from '@/ui/format';
 import type { Grip } from './model/handles';
 import { meantBy, toCm, toTyped } from './model/typed';
-import { dragWords } from './words';
+import { dragWords, sideWords } from './words';
 
 const bed: Rect = { type: 'rect', x: 240, y: 310, w: 120, h: 300 };
 const plot = { w: 1520, h: 850 };
@@ -37,10 +38,64 @@ describe('beside the finger', () => {
     ]);
   });
 
+  it('says how long the two sides are that a corner or a side changes', () => {
+    const ell: Shape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [300, 0],
+        [300, 100],
+        [120, 100],
+        [120, 200],
+        [0, 200],
+      ],
+    };
+    expect(words(ell, { type: 'corner', corner: 2, at })).toEqual(['Side B 1 m', 'Side C 1.8 m']);
+    expect(words(ell, { type: 'corner', corner: 0, at })).toEqual(['Side A 3 m', 'Side F 2 m']);
+    expect(words(ell, { type: 'edge', edge: 3, at })).toEqual(['Side C 1.8 m', 'Side E 1.2 m']);
+    expect(words(ell, { type: 'edge', edge: 5, at })).toEqual(['Side A 3 m', 'Side E 1.2 m']);
+  });
+
   it('says how far it is turned', () => {
     const turned = { ...bed, rotationDeg: 15 };
     expect(words(turned, { type: 'turn', at, from: at })).toEqual(['Turned 15°']);
     expect(words(bed, { type: 'turn', at, from: at })).toEqual(['Turned 0°']);
+  });
+});
+
+describe('a side that has been given a length', () => {
+  const before: Polygon = {
+    type: 'polygon',
+    points: [
+      [0, 0],
+      [300, 0],
+      [300, 100],
+      [120, 100],
+      [120, 200],
+      [0, 200],
+    ],
+  };
+  const { points } = before;
+  const wider: Polygon = { ...before, points: points.map(([x, y]) => [x === 300 ? 320 : x, y]) };
+  const larger: Polygon = { ...before, points: points.map(([x, y]) => [x * 2, y]) };
+  const byAHair: Polygon = { ...before, points: points.map(([x, y]) => [x === 300 ? 299 : x, y]) };
+  const said = (now: Polygon | null, typed: number[], unit: LengthUnit = 'm') =>
+    sideWords(before, now, { side: 2, cm: 200, typed, unit });
+
+  it('is news when another one that was measured is not what it was', () => {
+    expect(said(wider, [1, 0])).toBe('Side A is 3.2 m now, to fit side C.');
+    expect(said(wider, [0], 'ft')).toBe('Side A is 10 ft 6 in now, to fit side C.');
+    expect(said(wider, [1])).toBeNull();
+    expect(said(larger, [4, 1, 0])).toBe('Side A is 6 m and side E is 2.4 m now, to fit side C.');
+  });
+
+  it('is no news when it is said as before', () => {
+    expect(said(byAHair, [0], 'ft')).toBeNull();
+    expect(said(byAHair, [0])).toBe('Side A is 2.99 m now, to fit side C.');
+  });
+
+  it('is news when it cannot be', () => {
+    expect(said(null, [])).toBe("Side C can't be 2 m. Change another first.");
   });
 });
 
