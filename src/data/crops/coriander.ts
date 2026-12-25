@@ -71,7 +71,7 @@ export default {
   feed: 'light',
   manure: 'ok',
   ph: [6, 7.5],
-  sun: 'full',
+  sun: 'part',
   succession: {
     intervalDays: 21,
     maxSowings: 7,

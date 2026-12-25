@@ -47,6 +47,19 @@ export function waysFrom(crop: Crop, stock: Stock): readonly CropMethod[] {
   return ways.length > 0 ? ways : crop.methods;
 }
 
+/** The crop, with only the ways of growing it that start from this. */
+export const cropFrom = ({ crop, stock }: { crop: Crop; stock: Stock }): Crop => ({
+  ...crop,
+  methods: [...waysFrom(crop, stock)],
+});
+
+/** Not every seed comes up, and not every seedling is kept. */
+const SPARE_SEED = 1.25;
+
+/** How many seeds, sets, tubers or cloves so many plants take at least. */
+export const leastFor = (stock: Stock, plants: number): number =>
+  stock === 'seeds' ? Math.ceil(plants * SPARE_SEED) : plants;
+
 /** As it starts a sentence: 'Leek seed', 'Onion sets', 'Seed potatoes', 'Apple trees'. */
 export function stockName(crop: Pick<Crop, 'name' | 'glyph'>, stock: Stock): string {
   // The kind of tomato or potato makes no difference to how it keeps.

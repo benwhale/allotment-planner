@@ -1,5 +1,6 @@
 /** The addresses of the seed box, and the ways from it to a crop and to a bed. */
 import { useNavigate } from 'react-router';
+import type { Start } from '@/domain/schedule';
 import type { SeedPacket } from '@/domain/types';
 
 const within = (path: string, params: Record<string, string | undefined>) => {
@@ -41,8 +42,11 @@ type Kept = Pick<SeedPacket, 'cropId' | 'varietyId'>;
 export const pathToCrop = ({ cropId, varietyId }: Kept, more: Record<string, string> = {}) =>
   within(`/crops/${encodeURIComponent(cropId)}`, { variety: varietyId, ...more });
 
-/** The choice of a bed for what is in a packet, which leads to the planting form. */
-export const pathToPlant = (kept: Kept) => pathToCrop(kept, { do: 'plant' });
+/** The choice of a bed for what is in a packet, started as was said of it. Then comes the form. */
+export const pathToPlant = (
+  { id, ...kept }: Kept & Pick<SeedPacket, 'id'>,
+  { method }: Pick<Start, 'method'>,
+) => pathToCrop(kept, { do: 'plant', packet: id, method: method.id });
 
 /** Goes back over pages that are done with. Where there are none before them, to `instead`. */
 export function useLeave() {

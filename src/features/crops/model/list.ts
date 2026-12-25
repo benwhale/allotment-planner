@@ -23,11 +23,12 @@ export interface Group {
   entries: Entry[];
 }
 
-export type Show = 'all' | 'now' | 'own' | Crop['category'];
+export type Show = 'all' | 'now' | 'box' | 'own' | Crop['category'];
 
 const SHOWS: readonly { value: Show; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'now', label: 'Start now' },
+  { value: 'box', label: 'Seed box' },
   { value: 'veg', label: 'Vegetables' },
   { value: 'fruit', label: 'Fruit' },
   { value: 'herb', label: 'Herbs' },
@@ -36,18 +37,25 @@ const SHOWS: readonly { value: Show; label: string }[] = [
   { value: 'own', label: 'Yours' },
 ];
 
-type Crops = Pick<Catalogue, 'crops' | 'isCustom'>;
+/** The crops that there are to look through. */
+export interface Shelf extends Pick<Catalogue, 'crops' | 'isCustom'> {
+  /** Those that something in the seed box can still be started from, by id. */
+  inBox: ReadonlySet<string>;
+}
 
-const isShown = (show: Show, crop: Crop, { isCustom }: Crops): boolean =>
-  show === 'own' ? isCustom(crop.id) : show === 'all' || show === 'now' || crop.category === show;
+function isShown(show: Show, { id, category }: Crop, { isCustom, inBox }: Shelf): boolean {
+  if (show === 'own') return isCustom(id);
+  if (show === 'box') return inBox.has(id);
+  return show === 'all' || show === 'now' || category === show;
+}
 
 /** The choices that have something behind them. */
-export const showsOf = (catalogue: Crops) =>
-  SHOWS.filter(({ value }) => catalogue.crops.some((crop) => isShown(value, crop, catalogue)));
+export const showsOf = (shelf: Shelf) =>
+  SHOWS.filter(({ value }) => shelf.crops.some((crop) => isShown(value, crop, shelf)));
 
 /** What the address asks for, or everything. */
-export const showFrom = (text: string | null, catalogue: Crops): Show =>
-  showsOf(catalogue).find(({ value }) => value === text)?.value ?? 'all';
+export const showFrom = (text: string | null, shelf: Shelf): Show =>
+  showsOf(shelf).find(({ value }) => value === text)?.value ?? 'all';
 
 /** Crops that can be started this soon are worth getting ready for. */
 const SOON_DAYS = 28;
@@ -70,7 +78,7 @@ function entryOf(match: CropMatch, frost: FrostDates, today: ISODate): Entry {
 
 /** The crops under each heading. A search looks through all of them, best match first. */
 export function cropGroups(
-  catalogue: Crops,
+  shelf: Shelf,
   { show, search }: { show: Show; search: string },
   frost: FrostDates,
   today: ISODate,
@@ -78,12 +86,10 @@ export function cropGroups(
   const entries = (found: readonly CropMatch[]): Entry[] =>
     found.map((match) => entryOf(match, frost, today));
   if (search.trim()) {
-    return filled([
-      { title: 'Crops found', entries: entries(searchCrops(catalogue.crops, search)) },
-    ]);
+    return filled([{ title: 'Crops found', entries: entries(searchCrops(shelf.crops, search)) }]);
   }
   const all = entries(
-    catalogue.crops.filter((crop) => isShown(show, crop, catalogue)).map((crop) => ({ crop })),
+    shelf.crops.filter((crop) => isShown(show, crop, shelf)).map((crop) => ({ crop })),
   );
   if (show === 'now') return filled(startingSoon(all, today));
   if (show !== 'veg') {
