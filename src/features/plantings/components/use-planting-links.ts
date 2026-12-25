@@ -41,6 +41,11 @@ export function usePlantingLinks() {
       if (at) params.set('at', at);
       navigate(`${pathToBed(row.bedId)}?${params}`);
     },
+    /** Where in its bed it stands, on the map. */
+    changeSpace: ({ row }: Grown) => {
+      const params = new URLSearchParams({ do: 'plant', space: row.id });
+      navigate(`${pathToBed(row.bedId)}?${params}`);
+    },
     /** The choice of what is to grow among it, over its bed. */
     growAmong: ({ row }: Grown) => {
       const params = new URLSearchParams({ do: 'plant', with: row.id });

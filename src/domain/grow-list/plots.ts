@@ -18,8 +18,8 @@ export type Amount =
   | { share: number; before?: number | undefined }
   /** Plants in each sowing. */
   | { plants: number }
-  /** Drawn in the bed, for all sowings together. */
-  | { region: Shape }
+  /** Drawn in the bed, for all sowings together. Each has `count` plants, or all it has room for. */
+  | { region: Shape; count?: number | undefined }
   /** Where each of the sowings is in this bed already. */
   | { spots: readonly Spot[] };
 
@@ -121,9 +121,13 @@ export function allot(
     return { plots, mostPlants: Math.max(elsewhere.mostPlants, ...counts) };
   }
   const isDrawn = 'region' in amount;
-  if (isDrawn && times === 1) {
-    return { plots: [fill(amount.region)], mostPlants: roomIn(amount.region) };
-  }
+  /** What was drawn stays as it is, however few plants are to go in it. */
+  const inDrawn = (parts: Shape[], count: number | undefined) => {
+    const mostPlants = Math.min(...parts.map(roomIn));
+    const some = count === undefined ? undefined : Math.min(count, mostPlants);
+    return { plots: parts.map((part) => fill(part, some)), mostPlants };
+  };
+  if (isDrawn && times === 1) return inDrawn([amount.region], amount.count);
   const isWhole = !isDrawn && times === 1 && (!free.largest || free.freeFraction >= WHOLE);
   const isAll = 'share' in amount && amount.share >= 1;
   const ground = isDrawn
@@ -136,6 +140,7 @@ export function allot(
 
   // Strips side by side along the longer side, each with room for its share of the plants.
   const parts = strips(ground, times);
+  if (isDrawn) return inDrawn(parts, amount.count);
   const [strip] = parts as [Rect, ...Rect[]];
   const most = roomIn(strip);
   const mostInRect = mostPlantsIn(strip, spacing, layout);

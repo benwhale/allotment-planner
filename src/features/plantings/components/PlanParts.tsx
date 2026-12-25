@@ -84,7 +84,7 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
       <p>
         {canTakeOut
           ? `Out of the bed, ${isMix ? 'they go' : 'it goes'} back on your grow list until you know where. Dropping ${isMix ? 'them takes them' : 'it takes it'} off the list as well.`
-          : `Nothing has been sown, so dropping ${isMix ? 'them' : 'it'} leaves no trace.`}
+          : `Nothing has been sown, so dropping ${isMix ? 'them' : 'it'} leaves no trace.${wanted && !bed ? ' It goes off your grow list as well.' : ''}`}
         {lost && ` ${lost}`}
       </p>
       {guests.length > 0 && (
