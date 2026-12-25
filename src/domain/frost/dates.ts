@@ -19,14 +19,14 @@ export const microclimates: Record<
 };
 
 /**
- * Cautious dates for inland lowland Britain, used until the place's own history has loaded.
- * They sit a little later than the 30-year Midlands figures in research 03 §4.2.
+ * Dates for inland lowland Britain, used until the place's own history has loaded: the mid May and
+ * mid October that growers' calendars go by, with air frosts to match (research 03 §4.2).
  */
 const ukDefaults: Record<Exclude<keyof FrostDates, 'source' | 'years'>, MonthDay> = {
   lastMedian: '04-25',
-  lastSafe: '05-15',
-  lastGrassSafe: '05-20',
-  firstSafe: '10-12',
+  lastSafe: '05-08',
+  lastGrassSafe: '05-15',
+  firstSafe: '10-15',
   firstMedian: '10-31',
 };
 
