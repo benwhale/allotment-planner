@@ -205,7 +205,7 @@ After that, **"Set up"** on Today says what is left: the home screen, things wit
 
 ### 4.7 Problems and alerts
 
-- **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, and when it stops applying, with Done, Snooze and Dismiss. Frost tonight is the only alert promoted to a banner.
+- **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, why, and when it stops applying, with Done ("I've looked", "It's covered"), "Later" and "Not this year". Two show at most, and the rest are behind "3 more warnings". Frost tonight is the only alert promoted to a banner.
 - **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
 - Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
