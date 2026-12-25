@@ -19,10 +19,12 @@ export interface Sorted {
   toCome: Planting[];
 }
 
-interface Known {
+/** What a planting is judged by. */
+export interface Known {
   catalogue: Pick<Catalogue, 'crop' | 'variety'>;
   beds: readonly Pick<Bed, 'id' | 'cover'>[];
   harvests: readonly Harvest[];
+  /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
 }
@@ -48,17 +50,26 @@ export function sorted(plantings: readonly Planting[], known: Known): Sorted {
   return lists;
 }
 
-/** All of them, or those of one bed. */
-export function usePlantings(bedId?: string): Sorted | undefined {
+/** Undefined while loading. */
+export function useKnown(): Known | undefined {
   const today = useToday();
   const catalogue = useCatalogue();
   const beds = useRows('beds');
   const harvests = useRows('harvests');
-  const plantings = useRows('plantings');
   const frost = useFrostDates(yearOf(today));
+  return useMemo(
+    () => catalogue && beds && harvests && { catalogue, beds, harvests, frost, today },
+    [catalogue, beds, harvests, frost, today],
+  );
+}
+
+/** All of them, or those of one bed. */
+export function usePlantings(bedId?: string): Sorted | undefined {
+  const known = useKnown();
+  const plantings = useRows('plantings');
   return useMemo(() => {
-    if (!catalogue || !beds || !harvests || !plantings) return undefined;
+    if (!known || !plantings) return undefined;
     const asked = plantings.filter((p) => bedId === undefined || p.bedId === bedId);
-    return sorted(asked, { catalogue, beds, harvests, frost, today });
-  }, [bedId, catalogue, beds, harvests, plantings, frost, today]);
+    return sorted(asked, known);
+  }, [bedId, known, plantings]);
 }

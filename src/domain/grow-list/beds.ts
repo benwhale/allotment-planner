@@ -22,6 +22,7 @@ import type {
 } from '../types';
 import { foundAlone, foundWith, neighbourFrom, type Room, sharedThere, theNouns } from './room';
 import { aloneIn, isGoing, sharedIn, type Wanted } from './wanted';
+import type { Now } from './words';
 
 /** What is on record about the beds. */
 export interface Records {
@@ -65,12 +66,19 @@ export interface BedChoice {
 }
 
 /** The same records as the rotation rules read them. */
-export const rotationContext = (records: Omit<Records, 'beds' | 'harvests' | 'variety'>) => ({
-  plantings: records.plantings,
-  amendments: records.amendments,
-  problemLogs: records.problemLogs,
-  crops: records.crop,
+const rotationContext = (
+  { beds, plantings, harvests, amendments, problemLogs, crop }: Records,
+  { frost, today }: Now,
+) => ({
+  beds,
+  plantings,
+  harvests,
+  amendments,
+  problemLogs,
+  crops: crop,
   problems: problemById,
+  frost,
+  today,
 });
 
 /** Every bed, the best for this crop at this time first. */
@@ -80,23 +88,16 @@ export function bedsFor(
   frost: FrostDates,
   today: ISODate,
 ): BedChoice[] {
-  const { beds, plantings } = records;
   const all = standingIn(records, frost, today);
   const own = all.filter(({ planting: { id } }) => wanted.own?.includes(id));
   // What shares its ground is not in its way, and what is to grow among it goes along.
   const isOwn = (row: Planting) =>
     isGoing(row, own) || own.some(({ planting }) => growTogether(planting, row));
-  const others = { ...records, plantings: plantings.filter((row) => !isOwn(row)) };
-  const plot: Plot = {
-    wanted,
-    records: { ...others, amendments: fullLedger({ ...rotationContext(others), beds }) },
-    all,
-    own,
-    isOwn,
-    today,
-  };
-  const judgements = beds
-    .map((bed) => bedFor(bed, frostUnderCover(frost, bed.cover), plot))
+  const others = { ...records, plantings: records.plantings.filter((row) => !isOwn(row)) };
+  const amendments = fullLedger(rotationContext(others, { frost, today }));
+  const plot = { wanted, records: { ...others, amendments }, all, own, isOwn, frost, today };
+  const judgements = records.beds
+    .map((bed) => bedFor(bed, plot))
     .sort((a, b) => against(a) - against(b) || byName(a.bed.name, b.bed.name));
   const [best] = judgements;
   return judgements.map((judgement) => ({
@@ -142,7 +143,7 @@ const against = ({ suits, room, warnings, goodWords }: Judgement): number =>
 const byName = new Intl.Collator('en-GB', { numeric: true }).compare;
 
 /** The plot as it is for what is wanted. */
-interface Plot {
+interface Plot extends Now {
   wanted: Wanted;
   /** Without its own plantings and those that go with them. */
   records: PlotRecords;
@@ -150,16 +151,16 @@ interface Plot {
   /** The plan that it is by now. */
   own: readonly Standing[];
   isOwn: (row: Planting) => boolean;
-  today: ISODate;
 }
 
 /**
  * How well a bed suits a crop at the time that it would go in there. That is worked out in the same
  * way as for a crop that is put down in the bed, so that it does what its sign says.
  */
-function bedFor(bed: Bed, frost: FrostDates, plot: Plot): Judgement {
+function bedFor(bed: Bed, plot: Plot): Judgement {
   const { wanted, records, all, own, isOwn, today } = plot;
   const { crop, variety } = wanted;
+  const frost = frostUnderCover(plot.frost, bed.cover);
   const here = all.filter(({ planting }) => planting.bedId === bed.id && !isOwn(planting));
   const neighbours = here.flatMap((one) => neighbourFrom(one, today));
   const place = { bed, neighbours, frost, today };
@@ -172,7 +173,7 @@ function bedFor(bed: Bed, frost: FrostDates, plot: Plot): Judgement {
   const { room, plan, from, until: to } = found;
 
   const year = seasonYearOf(plan) ?? yearOf(from);
-  const context = rotationContext(records);
+  const context = rotationContext(records, plot);
   const history = bedHistory(bed.id, context, year);
   const check = rotationCheck(
     { crop, year, from, to, ...(variety && { variety }) },

@@ -204,7 +204,7 @@ function put(
 /** What the tiles warn of, by the plan that they stand for. */
 function flagged(now: Sketched): Record<string, string> {
   const { plantings, amendments, problemLogs, crop: crops, ...around } = recordsOf(now);
-  const advice = { plantings, amendments, problemLogs, crops, around };
+  const advice = { ...now.growing, plantings, amendments, problemLogs, crops, around };
   const growing = { ...now.growing, catalogue: builtInCatalogue };
   return createFlags()({ ...now, growing, advice });
 }

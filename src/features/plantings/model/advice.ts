@@ -3,7 +3,13 @@ import { type ConditionAdvice, conditionRules, fullLedger } from '@/domain/condi
 import { warningsAt } from '@/domain/grow-list/beds';
 import type { Surroundings } from '@/domain/influences';
 import { describeReasons } from '@/domain/reasons';
-import { bedHistory, type RotationCheck, rotationCheck, soilDiseases } from '@/domain/rotation';
+import {
+  bedHistory,
+  type RotationCheck,
+  type RotationContext,
+  rotationCheck,
+  soilDiseases,
+} from '@/domain/rotation';
 import {
   type CropChoice,
   cropNoun,
@@ -16,7 +22,7 @@ import {
 } from '@/domain/schedule';
 import { type CompanyKept, isWarning } from '@/domain/sharing';
 import type { Fit } from '@/domain/spacing';
-import type { Amendment, Bed, Crop, Planting, ProblemLog, SharingFact } from '@/domain/types';
+import type { Amendment, Bed, ProblemLog, SharingFact } from '@/domain/types';
 import { plural } from '@/ui/format';
 import type { Grown } from './grown';
 import type { Among } from './mix';
@@ -30,12 +36,10 @@ export interface Advice {
   detail: string;
 }
 
-/** What is on record about the plot. */
-export interface Records {
-  plantings: readonly Planting[];
+/** What is on record about the plot, and the day and the frost dates to go by. */
+export interface Records extends RotationContext {
   amendments: readonly Amendment[];
   problemLogs: readonly ProblemLog[];
-  crops: (cropId: string) => Crop | undefined;
   /** What stands around the beds, and in them. */
   around: Surroundings;
 }

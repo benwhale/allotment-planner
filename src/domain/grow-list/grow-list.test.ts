@@ -85,7 +85,8 @@ describe('the season that a crop is for', () => {
           plantCount: 1,
           seed: 1,
         };
-        const history = bedHistory('bed', { plantings: [planting], crops: crop }, 2040);
+        const known = { crops: crop, today, frost, beds: [], harvests: [] };
+        const history = bedHistory('bed', { plantings: [planting], ...known }, 2040);
         expect(history.at(-1)?.year, `${id} on ${today}`).toBe(seasonYear);
       }
     }

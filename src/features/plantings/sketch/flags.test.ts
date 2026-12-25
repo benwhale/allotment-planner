@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
+import { garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import type { Bed } from '@/domain/types';
 import type { Grown } from '../model/grown';
 import { adviceOn } from '../model/plan';
-import { aBed, aGrown, growing, onMixGround, threeSisters } from '../model/test-grown';
+import { aBed, aGrown, growing, onMixGround, recordsOn, threeSisters } from '../model/test-grown';
 import { createFlags } from './flags';
 
 vi.mock('../model/plan', async (load) => {
@@ -16,12 +16,7 @@ const today = '2026-12-24';
 const bed = { ...aBed, name: 'Bed 1' } as Bed;
 const known = {
   growing: growing(today) as Parameters<ReturnType<typeof createFlags>>[0]['growing'],
-  records: {
-    amendments: [],
-    problemLogs: [],
-    crops: (id: string) => allCrops.find((crop) => crop.id === id),
-    around: { plot: { northBearingDeg: 0 }, trees: [], areas: [], structures: [] },
-  },
+  records: recordsOn(today),
 };
 const flags = (all: Grown[], beds = [bed], flagsOn = createFlags()) =>
   flagsOn({

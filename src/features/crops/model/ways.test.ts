@@ -3,7 +3,7 @@ import { builtInCatalogue, builtInCrops } from '@/data/crops';
 import { daysBetween } from '@/domain/dates';
 import { nextStart, referenceFrost } from '@/domain/schedule';
 import type { Crop, FrostDates } from '@/domain/types';
-import { yearSpans } from '@/ui/YearChart';
+import { yearSpans } from '@/ui/year';
 import { waysToGrow } from './ways';
 
 const frost = referenceFrost(2027);

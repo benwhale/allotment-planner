@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { addDays } from '@/domain/dates';
 import { nextPlan, referenceFrost } from '@/domain/schedule';
-import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
+import type { Amendment, Bed, Crop, GrowItem, Harvest, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
 import { type BedChoice, bedsFor, type PlotRecords } from './beds';
 import { outlookFor } from './index';
@@ -222,6 +222,21 @@ describe('the beds for a crop', () => {
     expect(second).toMatchObject({ suits: 'poor', room: 'free' });
     expect(second?.warnings).toMatchObject([{ id: 'rotation', level: 'avoid', title: 'Too soon' }]);
     expect(second?.warnings[0]?.detail).toMatch(/brassicas/i);
+  });
+
+  it('do not count a plan that nobody carried out last year', () => {
+    const beds = [bed('Bed 1'), bed('Bed 2')];
+    const never = planting('kale', 'bed-1', 2026);
+    const [first] = choices('calabrese', records(beds, [never]));
+    expect(first).toMatchObject({ bed: { name: 'Bed 1' }, suits: 'good', warnings: [] });
+    const picked: Harvest = {
+      ...meta(),
+      plantingId: never.id,
+      date: '2026-10-01',
+      quantity: { kind: 'count', n: 6 },
+    };
+    const eaten = { ...records(beds, [never]), harvests: [picked] };
+    expect(choices('calabrese', eaten).map((c) => c.suits)).toEqual(['good', 'poor']);
   });
 
   it('say when they are full, and with what', () => {

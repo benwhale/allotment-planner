@@ -1,10 +1,14 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
 import { turnedInOn } from '../condition/ledger';
 import { addDays, daysBetween, yearOf } from '../dates';
+import { expectationOf, frostUnderCover, withHarvests } from '../schedule';
 import type {
   Amendment,
+  Bed,
   Crop,
   Family,
+  FrostDates,
+  Harvest,
   ISODate,
   Planting,
   Problem,
@@ -19,6 +23,13 @@ import { type CropLookup, countsAs, greenManureCountsAs } from './groups';
 export interface RotationContext {
   plantings: readonly Planting[];
   crops: CropLookup;
+  /** The day to go by. A plan that nobody carried out in time by then has not grown anywhere. */
+  today: ISODate;
+  /** The plot's own frost dates. With the cover of the bed they say how long there is time. */
+  frost: FrostDates;
+  beds: readonly Pick<Bed, 'id' | 'cover'>[];
+  /** What was picked went in, also when nobody ticked that it did. */
+  harvests: readonly Pick<Harvest, 'plantingId' | 'date'>[];
   amendments?: readonly Amendment[];
   problemLogs?: readonly ProblemLog[];
   problems?: (problemId: string) => Problem | undefined;
@@ -52,6 +63,18 @@ export interface BedYear {
 /** Newest year first. Years with nothing in them are left out. */
 export type BedHistory = BedYear[];
 
+/** A plan that nobody carried out, and that comes too late by now. It grew nowhere, nor will it. */
+export function hasLapsed(planting: Planting, crop: Crop, ctx: RotationContext): boolean {
+  const { beds, harvests, frost, today } = ctx;
+  const cover = beds.find((bed) => bed.id === planting.bedId)?.cover ?? 'open';
+  return expectationOf(withHarvests(planting, harvests), {
+    crop,
+    variety: crop.varieties.find((v) => v.id === planting.varietyId),
+    frost: frostUnderCover(frost, cover),
+    today,
+  }).lapsed;
+}
+
 /** This long after coming up, seedlings have grown into plants with roots. */
 const SEEDLING_DAYS = 42;
 /** For a crop that does not say how long its seed takes. */
@@ -74,9 +97,10 @@ function wasInGround(planting: Planting, crop: Crop): boolean {
 }
 
 /**
- * The bed's past and planned crops by growing season. A perennial counts in every season from its
- * first until it is cleared, or until `through`. A green manure counts from the year it was sown, so
- * that one sown in September comes before the next year's crop however late it is dug in.
+ * The bed's past and planned crops by growing season, without the plans that nobody carried out in
+ * time. A perennial counts in every season from its first until it is cleared, or until `through`. A
+ * green manure counts from the year it was sown, so that one sown in September comes before the next
+ * year's crop however late it is dug in.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
   const years = new Map<number, HistoryCrop[]>();
@@ -96,7 +120,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
   for (const planting of ctx.plantings) {
     const crop = ctx.crops(planting.cropId);
     if (planting.bedId !== bedId || planting.deletedAt !== null || !crop) continue;
-    if (!wasInGround(planting, crop)) continue;
+    if (!wasInGround(planting, crop) || hasLapsed(planting, crop, ctx)) continue;
     const { seasonYear, failed } = planting;
     const { from, to } = groundSpan(planting, crop);
     const entry: HistoryCrop = {
@@ -169,7 +193,10 @@ export interface SoilDisease {
  * Diseases logged in a bed, or on a crop in it, that stay in the soil. Marking the log as resolved
  * changes nothing here: the crop may be gone, the spores are not.
  */
-export function soilDiseases(bedId: string, ctx: RotationContext): SoilDisease[] {
+export function soilDiseases(
+  bedId: string,
+  ctx: Pick<RotationContext, 'plantings' | 'crops' | 'problemLogs' | 'problems'>,
+): SoilDisease[] {
   const inBed = new Set(ctx.plantings.filter((p) => p.bedId === bedId).map((p) => p.id));
   const found = new Map<string, SoilDisease>();
   for (const log of ctx.problemLogs ?? []) {
