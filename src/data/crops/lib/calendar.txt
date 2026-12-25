@@ -799,13 +799,13 @@ courgette                  plants             Mulch round the plants            
 crimson-clover             direct-sow         Cut down and dig in                    15 May to 24 Nov
 crimson-clover             autumn-direct-sow  Cut down and dig in                    1 Apr'28 to 20 May'28
 dahlia                     indoor-sow         Pinch out the main stem                10 Jun to 29 Jul
-dahlia                     indoor-sow         Stake and tie in                       17 Jun to 5 Aug
+dahlia                     indoor-sow         Stake and tie in                       26 May to 19 Jun
 dahlia                     indoor-sow         Lift or cover the tubers               22 Oct to 22 Oct
 dahlia                     tubers             Pinch out the main stem                11 Jun to 27 Jul
-dahlia                     tubers             Stake and tie in                       18 Jun to 3 Aug
+dahlia                     tubers             Stake and tie in                       17 Apr to 8 May
 dahlia                     tubers             Lift or cover the tubers               22 Oct to 22 Oct
 dahlia                     plants             Pinch out the main stem                10 Jun to 5 Aug
-dahlia                     plants             Stake and tie in                       17 Jun to 12 Aug
+dahlia                     plants             Stake and tie in                       26 May to 26 Jun
 dahlia                     plants             Lift or cover the tubers               22 Oct to 22 Oct
 dwarf-french-bean          indoor-sow         Prop up the plants                     15 Jun to 28 Aug
 dwarf-french-bean          direct-sow         Prop up the plants                     7 Jul to 7 Sep

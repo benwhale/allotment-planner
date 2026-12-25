@@ -71,7 +71,7 @@ describe('crops that share their ground', () => {
   it('have as many canes as there are plants where they stand', () => {
     const upFor = (over: Partial<Planting>, others: Planting[] = []) =>
       jobsFor([{ ...beans, hostId: undefined, ...over }, ...others]).find(({ key }) =>
-        key.endsWith(':support'),
+        key.includes(':support:'),
       );
     const half = { region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } } as const;
     expect(upFor(half)).toMatchObject({

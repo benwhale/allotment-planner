@@ -517,7 +517,8 @@ function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
   // The crop's file is about the usual one.
   const texts = [ctx.putUp?.needs, support === supports[0] ? own?.note : undefined];
   const task: Task = {
-    key: `${planting.id}:support`,
+    // Another support is another job, also when the first one was put up already.
+    key: `${planting.id}:support:${support}`,
     kind: 'care',
     title: jobs.putUp,
     window: { from, to },

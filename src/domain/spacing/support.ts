@@ -16,8 +16,13 @@ export function supportOf(
   if (climbsHost) return 'none';
   if (planting.support) return planting.support;
   if (!height.needsSupport) return 'none';
-  return supports[0] ?? 'canes';
+  // Peas come in all heights, and the usual one of the crop is for the ones that it has most of.
+  const isTooTall = height.cm > STICKS_UP_TO_CM;
+  return supports.find((kind) => kind !== 'sticks' || !isTooTall) ?? supports[0] ?? 'canes';
 }
+
+/** Twiggy sticks hold up what is about waist high. Taller peas go up a net, as the RHS has them. */
+const STICKS_UP_TO_CM = 120;
 
 /** Whether there is anything to ask about it: most crops never need one. */
 export const canHaveSupport = ({ height, supports = [] }: Pick<Crop, 'height' | 'supports'>) =>

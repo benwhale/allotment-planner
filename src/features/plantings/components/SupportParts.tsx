@@ -16,7 +16,7 @@ import { Card } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { SelectField } from '@/ui/Fields';
 import { type Grown, nameOf } from '../model/grown';
-import { asMuchAs, type Proposal } from '../model/propose';
+import { heldUpBy, type Proposal } from '../model/propose';
 import type { Own } from '../model/when';
 import { placesWords, uncapital } from '../model/words';
 import { setSupport } from '../writes';
@@ -28,19 +28,24 @@ function SupportField({
   crop,
   value,
   hint,
+  isAmong = false,
   onPick,
 }: {
   /** With what its variety changes: a bush tomato stands by itself. */
   crop: Crop;
   value: Support;
   hint: ReactNode;
+  /** In the rows of another crop there is no room for a ring of canes. */
+  isAmong?: boolean;
   /** Undefined for the usual one, so that it goes along with the variety. */
   onPick: (support: Support | undefined) => void;
 }) {
   const [usual, ...others] = supportsFor(crop) as [Support, ...Support[]];
   const options = [
     { value: usual, label: `${supportName(usual)} (usual)` },
-    ...others.map((kind) => ({ value: kind, label: supportName(kind) })),
+    ...others
+      .filter((kind) => !isAmong || kind !== 'wigwam' || kind === value)
+      .map((kind) => ({ value: kind, label: supportName(kind) })),
   ];
   return (
     <SelectField
@@ -72,19 +77,24 @@ export function SupportPart({
   const [first] = sowings;
   if (!first || !canHaveSupport(itself) || company?.way === 'climbs') return null;
   const { amount } = wish;
-  // A plan keeps its number of plants, and has as much ground as they need in the new way.
-  const [spot] = 'spots' in amount ? amount.spots : [];
   const needs = supportNeeds(support, first.fit, itself);
+  const asked = 'plants' in amount ? amount.plants : 0;
+  const isShort = asked > first.fit.count;
   return (
     <FormPart title="Support" ref={ref}>
       <SupportField
         crop={itself}
         value={support}
         hint={needs && sowings.length > 1 ? `For each sowing: ${uncapital(needs)}` : needs}
-        onPick={(picked) =>
-          onChange({ support: picked, ...(spot && { amount: asMuchAs(spot, bed) }) })
-        }
+        isAmong={company !== undefined}
+        onPick={(picked) => onChange(heldUpBy(picked, { wish, company }, bed))}
       />
+      {isShort && (
+        <p>
+          {placesWords(first.fit.count, asked)} plants
+          {sowings.length > 1 ? ' of each sowing.' : '.'}
+        </p>
+      )}
     </FormPart>
   );
 }
@@ -152,6 +162,7 @@ function SupportDialog({ grown, bed, all, onClose }: CardProps & { onClose: () =
           crop={itself}
           value={support}
           hint={fit && supportNeeds(support, fit, itself)}
+          isAmong={companyFor(grown, all) !== undefined}
           onPick={setPicked}
         />
         {isShort && <p>{placesWords(fit.capacity, fit.count)} plants on the ground that it has.</p>}

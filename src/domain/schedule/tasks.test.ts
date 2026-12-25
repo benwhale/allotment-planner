@@ -69,7 +69,7 @@ describe('holding a crop up', () => {
     });
   const upFrom = (...asked: Parameters<typeof jobs>) =>
     jobs(...asked)
-      .filter(({ key }) => key.endsWith(':support'))
+      .filter(({ key }) => key.includes(':support:'))
       .map(({ title, window }) => [title, window.from]);
   /** Sown outdoors on a day, with all that follows from that. */
   const onDay = (day: string, id = 'runner-bean') => {

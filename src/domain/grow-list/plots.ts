@@ -55,7 +55,10 @@ export interface SetOut {
   near?: Vec | undefined;
 }
 
-/** What is stored of how a planting is set out. What is scattered has no number and no rows. */
+/**
+ * What is stored of how a planting is set out. What is scattered has no number and no rows, and round
+ * a wigwam there are no rows that could run one way or the other.
+ */
 export const setOut = ({
   pattern,
   count,
@@ -63,7 +66,7 @@ export const setOut = ({
 }: Fit): Pick<Planting, 'plantCount' | 'rowDirectionDeg'> =>
   pattern === 'scatter'
     ? { plantCount: undefined, rowDirectionDeg: undefined }
-    : { plantCount: count, rowDirectionDeg };
+    : { plantCount: count, rowDirectionDeg: pattern === 'rings' ? undefined : rowDirectionDeg };
 
 /** The ground of one sowing. Without a region it is the whole bed. */
 export interface Plot {
@@ -80,7 +83,7 @@ export function hasTurnedRows(
   const { region, rowDirectionDeg, layout } = planting;
   if (rowDirectionDeg === undefined) return false;
   const usual = fitPlants(region ?? localBedShape(bed.shape), spacingOf(crop, planting), layout);
-  return rowDirectionDeg !== usual.rowDirectionDeg;
+  return usual.pattern !== 'rings' && rowDirectionDeg !== usual.rowDirectionDeg;
 }
 
 /** Areas are sampled, so an empty bed can seem to miss a sliver. */
@@ -145,10 +148,9 @@ export function allot(
   if (isWhole && wanted > mostInRect) return { plots: [fill(undefined, wanted)], mostPlants };
   const picked = regionForCount(strip, spacing, layout, wanted);
   const rowDirectionDeg = acrossIf(isTurned, picked?.rowDirectionDeg ?? 0);
+  // As many plants as were asked for come before the way that their rows run.
   const turned =
-    picked && isTurned
-      ? regionForCount(strip, spacing, layout, wanted, { rowDirectionDeg })
-      : picked;
+    (isTurned && regionForCount(strip, spacing, layout, wanted, { rowDirectionDeg })) || picked;
   if (!turned) return { plots: parts.map((part) => fill(part)), mostPlants };
   const plantCount = 'plants' in amount ? { plantCount: wanted } : {};
   const first =

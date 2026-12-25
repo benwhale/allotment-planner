@@ -14,8 +14,8 @@ import {
 } from '@/domain/schedule/test-crops';
 import type { Crop, DateWindow, Pin, Rect, Shape } from '@/domain/types';
 import {
-  asMuchAs,
   guessStarted,
+  heldUpBy,
   mostTimes,
   type Neighbour,
   type Place,
@@ -374,7 +374,9 @@ describe('what holds it up', () => {
     const stays = inBed({ support: 'wigwam', amount: { spots: [spot] } });
     // In the ground of its rows there is less room round a wigwam.
     expect(stays.sowings[0]?.fit).toMatchObject({ count: 9, capacity: 8 });
-    const moved = inBed({ support: 'wigwam', amount: asMuchAs(spot, bed) });
+    const own = heldUpBy('wigwam', stays, { shape: bed.shape });
+    expect(own).toEqual({ support: 'wigwam', amount: { plants: 9 }, isTurned: false });
+    const moved = inBed(own);
     expect(moved.sowings[0]?.fit).toMatchObject({ count: 9, capacity: 9 });
   });
 });

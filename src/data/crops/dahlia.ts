@@ -112,9 +112,9 @@ export default {
     },
     {
       name: 'Stake and tie in',
-      afterStage: 'firstHarvest',
-      offsetDays: -28,
-      note: 'One strong cane for each, tied in as the stems grow. A big clump is steadier with three or four round it and string between them.',
+      afterStage: 'plantOut',
+      offsetDays: 0,
+      note: 'One strong cane beside each, before the soil hides where a tuber lies. Tie the stems in as they grow. A big clump is steadier with three or four round it and string between them.',
       putsUpSupport: true,
     },
     {

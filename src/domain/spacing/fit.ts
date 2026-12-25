@@ -451,8 +451,10 @@ export function regionForCount(
       const length = Math.min(step, whole);
       if (length >= shortest) break;
       const region: Rect = alongX ? { ...free, w: length } : { ...free, h: length };
-      const { capacity, tight } = fitPlants(region, spacing, layout, { rowDirectionDeg });
-      if (capacity >= plantCount && (!tight || length === whole)) {
+      const { capacity, rows, tight } = fitPlants(region, spacing, layout, { rowDirectionDeg });
+      // One row of a pair has nothing to lean on, so there are both wherever there is room.
+      const isHalf = spacing.grouping?.by === 'pairs' && rows === 1 && plantCount > 1;
+      if (capacity >= plantCount && (length === whole || !(tight || isHalf))) {
         best = { region, rowDirectionDeg };
         shortest = length;
         break;

@@ -156,11 +156,15 @@ export function supportNeeds(support: Support, fit: Fit, crop: Build): string {
   switch (support) {
     case 'wigwam': {
       const canes = `${some(feet, 'cane')} of ${long(climbed)}`;
+      // Without rings they stand in rows among another crop, and nobody knows how many wigwams that is.
+      if (!fit.rings) return `${canes}, tied together at the top in groups.`;
       return `${canes}, tied together at the top${pieces.length > 1 ? `, for ${pieces.length} wigwams` : ''}.`;
     }
     case 'double-row': {
       const along = sum(pieces.map(({ lengthCm }) => Math.max(1, Math.ceil(lengthCm / climbed))));
-      return `${some(feet, 'cane')} of ${long(climbed)}, and ${along} more to lie along the top.`;
+      const isAlone = pieces.every(({ widthCm }) => widthCm === 0);
+      const posts = isAlone ? ' In one row they need a stout post at each end.' : '';
+      return `${some(feet, 'cane')} of ${long(climbed)}, and ${along} more to lie along the top.${posts}`;
     }
     case 'canes':
       return `${some(feet, 'cane')} of ${long(beside)}, one for each plant.`;

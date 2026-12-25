@@ -40,6 +40,12 @@ describe('what holds a crop up', () => {
     // A crop of the user's own that says no more than that it needs one.
     expect(supportOf({}, { height: tall }, false)).toBe('canes');
     expect(supportOf({}, { height: tall, supports: [] }, false)).toBe('canes');
+    // Pea sticks are too short for the tall kinds.
+    const peas = (cm: number) => ({
+      height: { cm, needsSupport: true },
+      supports: ['sticks' as const, 'net' as const],
+    });
+    expect([75, 170].map((cm) => supportOf({}, peas(cm), false))).toEqual(['sticks', 'net']);
   });
 
   it('is nothing for a crop that climbs its host, whatever was picked for it', () => {
@@ -121,6 +127,14 @@ describe('a double row of canes', () => {
     const net = fitPlants(rect(300, 400), heldBy('net'), 'rows', { rowDirectionDeg: 0 });
     expect(net.rows).toBe(6);
     expect(net.pathCm).toBeUndefined();
+  });
+
+  it('is two rows for a few plants as well, wherever there is room', () => {
+    const few = regionForCount(bed, heldBy('double-row'), 'rows', 6);
+    const { rowDirectionDeg } = few ?? {};
+    const fit = few && fitPlants(few.region, heldBy('double-row'), 'rows', { rowDirectionDeg });
+    expect(fit?.rows).toBe(2);
+    expect(regionForCount(rect(300, 50), heldBy('double-row'), 'rows', 6)).not.toBeNull();
   });
 
   it('is one row where there is no room for two', () => {
@@ -249,6 +263,9 @@ describe('what it takes', () => {
   it('is counted from where the plants stand', () => {
     expect(needs('double-row')).toBe('30 canes of 2.4 m, and 2 more to lie along the top.');
     expect(needs('wigwam')).toBe('18 canes of 2.4 m, tied together at the top, for 2 wigwams.');
+    expect(needs('double-row', {}, tall, rect(300, 80))).toBe(
+      '15 canes of 2.4 m, and 2 more to lie along the top. In one row they need a stout post at each end.',
+    );
     expect(needs('net')).toBe('About 6 m long in all and 2.1 m tall, on 6 posts.');
     expect(needs('net', { betweenRowCm: 100 })).toBe('About 3 m long and 2.1 m tall, on 3 posts.');
     expect(needs('arch')).toBe('About 3 m long.');

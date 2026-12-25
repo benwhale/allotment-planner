@@ -5,7 +5,14 @@
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import type { Vec } from '@/domain/geometry';
 import { type Dates, isTooLate, outlookFor } from '@/domain/grow-list';
-import { type Amount, allot, type Plot, type Spot, usualAmount } from '@/domain/grow-list/plots';
+import {
+  type Amount,
+  allot,
+  asMuchAs,
+  type Plot,
+  type Spot,
+  usualAmount,
+} from '@/domain/grow-list/plots';
 import {
   type Dated,
   type Follows,
@@ -60,6 +67,7 @@ import {
   usualLayout,
 } from '@/domain/spacing';
 import type {
+  Bed,
   Crop,
   CropMethod,
   DateWindow,
@@ -480,4 +488,19 @@ function amongThem(
 ): { plots: Plot[]; mostPlants: number } {
   const fit = fitOf(guest, place.bed, among);
   return { plots: [{ region: guest.row.region, fit }], mostPlants: fit.capacity };
+}
+
+/**
+ * What changes on the form when another support is picked. A plan keeps its number of plants, and has
+ * as much ground as they need in the new way. Among another crop it has no ground of its own, also
+ * where that one has all of the bed, so there only its number counts.
+ */
+export function heldUpBy(
+  support: Support | undefined,
+  { wish: { amount }, company }: Pick<Proposal, 'wish' | 'company'>,
+  bed: Pick<Bed, 'shape'>,
+): Pick<Wish, 'support'> & Partial<Pick<Wish, 'amount' | 'isTurned'>> {
+  const [spot] = 'spots' in amount ? amount.spots : [];
+  if (!spot) return { support };
+  return { support, amount: asMuchAs(spot, company ? undefined : bed), isTurned: false };
 }
