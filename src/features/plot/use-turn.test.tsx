@@ -90,7 +90,7 @@ describe('useTurnThatFits', () => {
 
   it('goes by the room without the sheet', () => {
     turnOnScreen(390, 650);
-    act(() => store().setInsets('sheet', { bottom: 500 }));
+    act(() => store().setInsets('sheet', { bottom: 500 }, null));
     renderHook(useTurnThatFits);
     expect(store().turn).toBe(90);
   });

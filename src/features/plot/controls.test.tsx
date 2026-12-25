@@ -43,6 +43,27 @@ describe('MapControls', () => {
     expect(store().insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 
+  it('stands in a row beside a panel on a phone on its side, and in columns without it', () => {
+    const isRow = () =>
+      screen.getAllByRole('button').at(-1)?.getAttribute('aria-label') === 'Zoom in';
+    store().setViewport(678, 298);
+    render(controls());
+    const { camera } = store();
+    expect(isRow()).toBe(false);
+    act(() => store().setViewport(358, 298, 320));
+    expect(isRow()).toBe(true);
+    expect(store().insets).toMatchObject({ left: 0, right: 0 });
+    expect(store().insets.bottom).toBeGreaterThanOrEqual(48);
+    // The plot does not change its size for that.
+    expect(store().camera).toEqual(camera);
+    act(() => store().setViewport(678, 298, 0));
+    expect(isRow()).toBe(false);
+    expect(store().camera).toEqual(camera);
+    // A larger screen has the width for columns with the panel as well.
+    act(() => store().setViewport(700, 756, 384));
+    expect(isRow()).toBe(false);
+  });
+
   it('turns the map a quarter, and says where north has gone', () => {
     store().setViewport(390, 650);
     render(controls());
@@ -132,7 +153,7 @@ describe('ViewSheet', () => {
     store().setTurn(90);
     const { zoom } = store().camera;
     const { rerender } = render(sheet());
-    act(() => store().setInsets('sheet', { bottom: 300 }));
+    act(() => store().setInsets('sheet', { bottom: 300 }, null));
     expect(store().camera.zoom).toBeLessThan(zoom);
     rerender(sheet({ open: false }));
     expect(store().camera.zoom).toBe(zoom);

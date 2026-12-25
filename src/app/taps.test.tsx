@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { HELD_TAP } from '../map';
 import { useSingleTaps } from './taps';
 
 /** What is under the finger, and when. */
@@ -163,7 +164,12 @@ it('takes the map for one thing, but not what comes up in front of it', async ()
   under = () => button('Bed 2'); // the map has moved
   await press();
   expect(heard).toEqual(['bed 1', 'bed 2']);
+  // The map is told, and nothing else is.
+  document.addEventListener(HELD_TAP, (e) => heard.push(`held at ${(e as MouseEvent).clientX}`), {
+    capture: true,
+    once: true,
+  });
   under = () => button('Water');
-  await press();
-  expect(heard).toEqual(['bed 1', 'bed 2']);
+  await press({ x: 110 });
+  expect(heard).toEqual(['bed 1', 'bed 2', 'held at 110']);
 });

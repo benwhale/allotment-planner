@@ -7,6 +7,7 @@ import { LONG_PRESS_MS } from './gestures';
 import { PlotMap, type PlotMapProps } from './PlotMap';
 import { paintBed } from './scene';
 import { createMapStore, type MapStore } from './store';
+import { HELD_TAP } from './surface';
 import type { MapLayer, MapSource, MapTap, MapTool, MapToolContext, SceneNode } from './types';
 
 // The test browser has no layout, so the map is given a phone's size.
@@ -200,6 +201,32 @@ describe('PlotMap', () => {
     expect(store.getState().camera).toEqual(whole);
   });
 
+  it('counts the second tap also when it came down on what the first had brought over the map', () => {
+    const onTap = vi.fn((_: MapTap) => true);
+    const isBusy = vi.fn(() => false);
+    const { store, surface } = show({ tools: [{ id: 'pen', order: 1, isActive: isBusy, onTap }] });
+    const { zoom } = store.getState().camera;
+    const holdBack = () => act(() => void surface.dispatchEvent(new MouseEvent(HELD_TAP)));
+    tap(store, surface, { x: 150, y: 360 });
+    point(surface, 'pointerdown', { x: 200, y: 300 });
+    point(surface, 'pointermove', { x: 220, y: 300 });
+    point(surface, 'pointerup', { x: 220, y: 300 });
+    holdBack(); // the last thing here was no tap
+    expect(store.getState().camera.zoom).toBe(zoom);
+    tap(store, surface, { x: 150, y: 360 });
+    holdBack();
+    expect(store.getState().camera.zoom).toBeGreaterThan(zoom * 2);
+    expect(store.getState().selection).toEqual({ kind: 'bed', id: 'bed-0' });
+
+    // To a tool it was a slip.
+    isBusy.mockReturnValue(true);
+    act(() => store.getState().fit());
+    tap(store, surface, { x: 150, y: 360 });
+    holdBack();
+    expect(onTap).toHaveBeenCalledOnce();
+    expect(store.getState().camera.zoom).toBe(zoom);
+  });
+
   it.each([
     ['up', undefined, 300],
     ['down', 300, 120],
@@ -209,11 +236,11 @@ describe('PlotMap', () => {
       layout: layoutWith({ beds: [{ shape: { type: 'rect', x: 600, y: 0, w: 120, h: 500 } }] }),
     });
     const whole = store.getState().camera;
-    act(() => store.getState().setInsets('sheet', { bottom: before }));
+    act(() => store.getState().setInsets('sheet', { bottom: before }, null));
     doubleTap(store, surface, { x: 660, y: 250 });
     const { zoom } = store.getState().camera;
     expect(zoom).toBeGreaterThan(whole.zoom * 1.5);
-    act(() => store.getState().setInsets('sheet', { bottom: after }));
+    act(() => store.getState().setInsets('sheet', { bottom: after }, null));
     expect(store.getState().camera.zoom).toBe(zoom);
     doubleTap(store, surface, { x: 660, y: 250 });
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -250,7 +277,7 @@ describe('PlotMap', () => {
     });
     const whole = store.getState().camera;
     tap(store, surface, { x: 150, y: 360 });
-    act(() => store.getState().setInsets('sheet', { bottom: 100 }));
+    act(() => store.getState().setInsets('sheet', { bottom: 100 }, null));
     doubleTap(store, surface, { x: 700, y: 780 });
     expect(store.getState().selection?.kind).toBe('area');
     expect(store.getState().camera.zoom).toBe(whole.zoom);
@@ -661,7 +688,8 @@ describe('plug-ins from outside src/map', () => {
     });
     const { camera } = store.getState();
     const at = store.getState().toScreen({ x: 150, y: 360 });
-    const cover = (bottom: number) => act(() => store.getState().setInsets('sheet', { bottom }));
+    const cover = (bottom: number) =>
+      act(() => store.getState().setInsets('sheet', { bottom }, null));
     point(surface, 'pointerdown', at);
     cover(300);
     expect(store.getState().camera).toEqual(camera);

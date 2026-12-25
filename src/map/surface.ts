@@ -24,6 +24,13 @@ import type { MapStore, MapStoreState } from './store';
 import type { MapPointer } from './types';
 import { type Frame, keepOnPlot, turnedBox, turnPivot, zoomLimits } from './view';
 
+/**
+ * What the shell sends to the map when it has held a tap back (src/app/taps.ts): the second of two
+ * quick ones, of which the first was on the map and brought something else to that place, such as
+ * the sheet of a bed. A mouse event, for where it was.
+ */
+export const HELD_TAP = 'heldtap';
+
 export interface SurfaceElements {
   /** Receives the touches. */
   root: HTMLElement;
@@ -39,8 +46,11 @@ export interface SurfaceHandlers {
   /** Offers a finger to the tools. True from 'down' takes it. */
   toolPointer(event: MapPointer): boolean;
   tap(at: Vec): void;
-  /** The second of two quick taps. The first has already been a `tap`. */
-  doubleTap(at: Vec): void;
+  /**
+   * The second of two quick taps. The first has already been a `tap`. `isHeld` when it came down on
+   * what that one had brought over the map.
+   */
+  doubleTap(at: Vec, isHeld?: boolean): void;
   /** `isTaken` when a tool has the finger. True when something came of it. */
   longPress(at: Vec, isTaken: boolean): boolean;
   /**
@@ -381,6 +391,12 @@ export function createSurface(
     resume();
   }
 
+  function onHeldTap(e: Event) {
+    if (!gesture.lastTap || gesture.fingers.length > 0) return;
+    gesture = { ...gesture, lastTap: null };
+    handlers.doubleTap(place(e as MouseEvent), true);
+  }
+
   /**
    * A finger has rested for a moment. If nothing wants the long press, it stays what it was: a tap
    * when it lifts, or a drag when it moves.
@@ -477,6 +493,7 @@ export function createSurface(
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', onUp);
+  root.addEventListener(HELD_TAP, onHeldTap);
   root.addEventListener('wheel', onWheel, { passive: false });
   root.addEventListener('contextmenu', onContextMenu);
   root.addEventListener('touchend', onTouchEnd, { passive: false });
@@ -507,6 +524,7 @@ export function createSurface(
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);
       root.removeEventListener('pointercancel', onUp);
+      root.removeEventListener(HELD_TAP, onHeldTap);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('contextmenu', onContextMenu);
       root.removeEventListener('touchend', onTouchEnd);

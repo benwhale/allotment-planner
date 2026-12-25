@@ -15,5 +15,6 @@ export {
   shownLayerId,
   useMapStore,
 } from './store';
+export { HELD_TAP } from './surface';
 export { roomiestTurn, turnBy } from './turn';
 export * from './types';

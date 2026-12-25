@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { HELD_TAP } from '../map';
 
 /** Two taps this close together, in time and on the screen, are one, made twice by a wet thumb. */
 const DOUBLE_TAP_MS = 400;
@@ -30,6 +31,9 @@ const parts = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as c
  * can close a sheet, or put other buttons in the place of the one that was pressed: "Cancel" pressed
  * twice must not press the "Undo" that is there afterwards. A second tap on the same button is for
  * that button to judge, and one beside a button that is still there is meant for its neighbour.
+ *
+ * The map hears of a tap that was kept from what the first one has brought over it, because two quick
+ * taps there bring something close.
  */
 export function useSingleTaps(): void {
   useEffect(() => {
@@ -64,6 +68,10 @@ export function useSingleTaps(): void {
       if (isStray) {
         e.stopPropagation();
         e.preventDefault();
+        if (type === 'click') {
+          const place = { clientX: x, clientY: y };
+          last?.control?.closest('[data-own-taps]')?.dispatchEvent(new MouseEvent(HELD_TAP, place));
+        }
       } else if (type === 'click' && press) {
         last = { ...press, at: timeStamp };
       }
