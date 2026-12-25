@@ -242,6 +242,15 @@ const art = drawStructure(structure, mapTurnDeg);
 - A kind drawn on a footprint that it has no drawing for, such as a shed that is a polygon, gets a
   plain fill and the key line.
 
+## Supports
+
+`drawSupport(kind, piece, { turnDeg, seed, isPlanned })` in `supports/` draws what holds a crop up.
+A `piece` comes from `supportPieces` in `domain/spacing`: one wigwam, one net, one pair of rows. The
+drawing is centred on it, in centimetres, with its length along x. It lies over the plants, so it is
+lines and no fills, each a pale one on a wider dark one, which shows on soil and on leaves. `turnDeg`
+is the turn of the rows, the bed and the map together, and only the shadow goes by it. What is only
+planned is dashed and has no shadow.
+
 ## Trees through the year
 
 `drawCanopy(state, seed, accent)` draws the canopy of a `Tree` on the map in one of

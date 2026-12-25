@@ -1,9 +1,12 @@
 /** What this feature adds to the map: the plants, and the outline of what is being planted. */
 import { useMemo } from 'react';
+import { type Art, drawSupport, type SupportKind } from '@/art';
+import { rotationOf, toWorld } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
-import type { MapLayer, MapSource } from '@/map/types';
+import type { Bed } from '@/domain/types';
+import type { MapLayer, MapSource, SceneNode } from '@/map/types';
 import { usePlantings } from './data';
-import { looksOn } from './model/looks';
+import { type HeldLook, looksOn } from './model/looks';
 import { usePreview } from './preview';
 
 export const plants: MapSource = {
@@ -27,6 +30,54 @@ export const plants: MapSource = {
       return { plants: kept.toSpliced(over < 0 ? kept.length : over, 0, ...preview.looks) };
     }, [looks, preview]);
   },
+};
+
+const TURNS = [0, 90, 180, 270] as const;
+
+/** One drawing for each way that the map can be turned, so that every shadow falls the same way. */
+function supportNodes(
+  { plantingId, planned = false, seed, held }: HeldLook,
+  bed: Pick<Bed, 'shape'>,
+): SceneNode[] {
+  const bedDeg = rotationOf(bed.shape);
+  return (held?.pieces ?? []).map((piece, i): SceneNode => {
+    const turnDeg = piece.deg + bedDeg;
+    const drawn = TURNS.map((turn) => [
+      turn,
+      drawSupport(held?.kind as SupportKind, piece, {
+        turnDeg: turnDeg + turn,
+        seed: seed + i,
+        isPlanned: planned,
+      }),
+    ]);
+    const art = Object.fromEntries(drawn) as Record<(typeof TURNS)[number], Art>;
+    return {
+      key: `support:${plantingId}:${i}`,
+      band: 'plants',
+      type: 'art',
+      art,
+      at: toWorld(bed.shape, piece.at),
+      widthCm: art[0].box[2],
+      turnDeg,
+    };
+  });
+}
+
+/** What holds the crops up, over the plants that grow on it. */
+export const supports: MapLayer = {
+  id: 'plant-supports',
+  order: 5,
+  label: 'Supports',
+  kind: 'always',
+  useNodes: ({ plants, layout }) =>
+    useMemo(() => {
+      const beds = new Map(layout.beds.map((bed) => [bed.id, bed]));
+      // `plants` has the looks of every source, and only those of this one say what holds them up.
+      return plants.flatMap((look: HeldLook) => {
+        const bed = beds.get(look.bedId);
+        return bed && look.held ? supportNodes(look, bed) : [];
+      });
+    }, [plants, layout.beds]),
 };
 
 /** Not yet real is dashed (docs/02-design.md §5.2). */

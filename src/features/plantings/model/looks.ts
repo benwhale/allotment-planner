@@ -1,11 +1,20 @@
 /** What the map draws of the plantings on a day. */
-import { stageToDraw } from '@/art';
+import { type SupportKind, stageToDraw } from '@/art';
 import { area, contains, localBedShape } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
 import { type Growth, growthOn, withVariety } from '@/domain/schedule';
 import { bySoonest, fitMix, isPlaced, memberOf, startOf } from '@/domain/sharing';
-import { fitPlants, growTogether, type Spacing, spacingOf } from '@/domain/spacing';
-import type { Bed, Crop, ISODate, Planting, Shape } from '@/domain/types';
+import {
+  type Fit,
+  fitPlants,
+  growTogether,
+  type Spacing,
+  type SupportPiece,
+  spacingOf,
+  supportOf,
+  supportPieces,
+} from '@/domain/spacing';
+import type { Bed, Crop, ISODate, Planting, Shape, Support } from '@/domain/types';
 import type { PlantLook, PlantSpot } from '@/map/types';
 import type { Grown } from './grown';
 import { lowFirst, mixesIn } from './mix';
@@ -23,10 +32,10 @@ export function looksOn(
   all: readonly Grown[],
   beds: readonly Pick<Bed, 'id' | 'shape'>[],
   date: ISODate,
-): PlantLook[] {
+): HeldLook[] {
   return beds.flatMap((bed) => {
     const mixes = mixesIn(all.filter((g) => g.row.bedId === bed.id));
-    const spots = new Map(mixes.flatMap((mix) => spotsAmong(mix, bed)));
+    const fits = new Map(mixes.flatMap((mix) => fitsAmong(mix, bed)));
     const here = mixes.flatMap(lowFirst);
     const growth = new Map(here.map((g) => [g, growthOn(g.planting, date, g.ctx)]));
     const shown = here.filter((g) => growth.get(g));
@@ -48,7 +57,7 @@ export function looksOn(
           bed,
           isThere ?? toCome(crop),
           isThere ? label : `${label} in ${monthName(startOf(grown))}`,
-          spots.get(row.id),
+          fits.get(row.id),
         );
         return isThere ? look : { ...look, planned: true };
       });
@@ -60,17 +69,30 @@ type Placed = Pick<
   'id' | 'region' | 'layout' | 'spacing' | 'support' | 'rowDirectionDeg' | 'plantCount' | 'seed'
 >;
 
-/** One planting as the map draws it. Its plants stand at `spots`, or else as they would alone. */
+/** With what holds it up. */
+export interface HeldLook extends PlantLook {
+  held?: Held;
+}
+export interface Held {
+  kind: SupportKind;
+  /** Bed-local. The same list again while it is unchanged. */
+  pieces: readonly SupportPiece[];
+}
+
+/** One planting as the map draws it. Its plants stand as `fit` has them, or else as they would alone. */
 export function lookOf(
   planting: Placed,
   crop: Crop,
   bed: Pick<Bed, 'id' | 'shape'>,
   { stage, sizeCm }: Growth,
   cropName: string,
-  spots?: readonly PlantSpot[],
-): PlantLook {
+  fit?: Fit,
+): HeldLook {
   const { region } = planting;
   const ground = region ?? localBedShape(bed.shape);
+  const stands = fit ?? fitAlone(planting, crop, ground);
+  // What stands at the foot of another crop climbs that.
+  const held = heldBy(supportOf(planting, crop, stands.pattern === 'beside'), stands);
   // A perennial fills out over the years, and each year's plant is grown for its age.
   const grownCm = crop.perennial ? sizeCm : crop.spreadCm;
   return {
@@ -80,7 +102,8 @@ export function lookOf(
     cropName,
     glyph: crop.glyph,
     colour: crop.colour,
-    positions: spots ?? positionsOf(planting, crop, ground),
+    positions: stands.positions,
+    ...(held && { held }),
     plantCm: tenth(sizeCm),
     // Patches that are set further apart than usual are wider too, so that they still meet.
     spreadCm: tenth(
@@ -95,6 +118,18 @@ export function lookOf(
 
 const tenth = (cm: number) => Math.round(cm * 10) / 10;
 
+const heldKept = new WeakMap<Fit, Map<Support, Held>>();
+
+/** What holds up plants that stand like this. Undefined when there is nothing to draw. */
+function heldBy(kind: Support, fit: Fit): Held | undefined {
+  if (kind === 'none' || kind === 'existing' || fit.pattern === 'scatter') return undefined;
+  const kept = heldKept.get(fit) ?? new Map<Support, Held>();
+  heldKept.set(fit, kept);
+  const held = kept.get(kind) ?? { kind, pieces: supportPieces(kind, fit) };
+  kept.set(kind, held);
+  return held;
+}
+
 /** Remembers where plants stand, because that is the same while the seasons are scrubbed through. */
 function keeping<T>(most: number): (question: unknown, answer: () => T) => T {
   const known = new Map<string, T>();
@@ -108,11 +143,11 @@ function keeping<T>(most: number): (question: unknown, answer: () => T) => T {
     return found;
   };
 }
-const keepAlone = keeping<readonly PlantSpot[]>(1000);
-const keepMix = keeping<[id: string, spots: readonly PlantSpot[]][]>(100);
+const keepAlone = keeping<Fit>(1000);
+const keepMix = keeping<[id: string, fit: Fit][]>(100);
 
-/** Where each plant stands in a planting that has its ground to itself. */
-function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly PlantSpot[] {
+/** How a planting stands that has its ground to itself. */
+function fitAlone(planting: Placed, crop: Crop, ground: Shape): Fit {
   const { layout, rowDirectionDeg, plantCount, seed } = planting;
   const spacing = spacingOf(crop, planting);
   // Only what is scattered goes by the seed, so beds that are set out alike share one answer.
@@ -120,15 +155,12 @@ function positionsOf(planting: Placed, crop: Crop, ground: Shape): readonly Plan
   return keepAlone([ground, spacing, layout, rowDirectionDeg, plantCount, shuffle], () =>
     layout === 'broadcast'
       ? scattered(ground, crop.spreadCm, seed)
-      : fitPlants(ground, spacing, layout, { rowDirectionDeg, plantCount }).positions,
+      : fitPlants(ground, spacing, layout, { rowDirectionDeg, plantCount }),
   );
 }
 
-/** Where the plants of crops that grow among each other stand, but for what is scattered. */
-function spotsAmong(
-  mix: readonly Grown[],
-  bed: Pick<Bed, 'shape'>,
-): [id: string, spots: readonly PlantSpot[]][] {
+/** How crops that grow among each other stand, but for what is scattered. */
+function fitsAmong(mix: readonly Grown[], bed: Pick<Bed, 'shape'>): [id: string, fit: Fit][] {
   const members = mix.filter(isPlaced).map((grown) => memberOf(grown, bed));
   if (members.length < 2) return [];
   const question = members.map(({ planting, crop, ...where }) => {
@@ -138,9 +170,7 @@ function spotsAmong(
     return [id, hostId, layout, rowDirectionDeg, plantCount, createdAt, build, where];
   });
   return keepMix(question, () =>
-    [...fitMix(members)].flatMap(([id, { pattern, positions }]) =>
-      pattern === 'scatter' ? [] : [[id, positions]],
-    ),
+    [...fitMix(members)].flatMap(([id, fit]) => (fit.pattern === 'scatter' ? [] : [[id, fit]])),
   );
 }
 
@@ -152,15 +182,17 @@ const PATCH_SHARE = 0.7;
 const scatterCm = (ground: Shape, spreadCm: number): number =>
   Math.max(spreadCm * PATCH_SHARE, Math.sqrt(area(ground) / MOST_SCATTERED));
 
-function scattered(ground: Shape, spreadCm: number, seed: number): PlantSpot[] {
+function scattered(ground: Shape, spreadCm: number, seed: number): Fit {
   const apartCm = scatterCm(ground, spreadCm);
   const spacing: Spacing = { inRowCm: apartCm, betweenRowCm: apartCm };
-  return fitPlants(ground, spacing, 'block').positions.map(({ x, y }, n) => {
+  const fit = fitPlants(ground, spacing, 'block');
+  const positions = fit.positions.map(({ x, y }, n): PlantSpot => {
     const turn = random(seed, n * 2) * 2 * Math.PI;
     const reach = random(seed, n * 2 + 1) * apartCm * 0.45;
     const p = { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach };
     return contains(ground, p) ? p : { x, y };
   });
+  return { ...fit, pattern: 'scatter', positions: positions as Fit['positions'] };
 }
 
 /** A number from 0 to 1 that is always the same for the nth plant of a planting. */
