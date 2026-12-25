@@ -1,4 +1,5 @@
 /** Questions about a crop, its variety and the way it is grown that dates depend on. */
+import { daysBetween, onYear } from '../dates';
 import {
   type Crop,
   type CropMethod,
@@ -25,21 +26,37 @@ export function methodOf(crop: Crop, id: CropMethod['id']): CropMethod {
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
 /**
- * How well a way of growing suits a variety: `second-best` works, but is not what the variety is
- * grown for. Without a variety, or with one that has no ways of its own, every way is as good.
+ * How well a way of growing suits what is grown. `second-best` works, but is not what the variety is
+ * grown for. While it is not known which variety it is, or which ways suit that one, a way is
+ * `for-few` when most varieties are not for it, and any other is as good as the next.
  */
-export function suitOf(
-  variety: Variety | undefined,
-  { id }: Pick<CropMethod, 'id'>,
-): 'best' | 'second-best' | 'unsuited' {
-  if (!variety?.methods) return 'best';
+export type Suit = 'best' | 'second-best' | 'for-few' | 'unsuited';
+
+export function suitOf({ crop, variety }: Growing, { id }: Pick<CropMethod, 'id'>): Suit {
+  if (!variety?.methods) return isForFew(crop, id) ? 'for-few' : 'best';
   const own = variety.methods.find((method) => method.id === id);
   if (!own) return 'unsuited';
   return own.secondBest ? 'second-best' : 'best';
 }
 
-const waysThatAre = ({ crop, variety }: Growing, suit: ReturnType<typeof suitOf>) =>
-  crop.methods.filter((method) => suitOf(variety, method) === suit);
+const isFromSeed = (id: CropMethod['id']) => firstStageOf[id] !== 'plantOut';
+
+/**
+ * Whether at most half of the varieties that are sold as seed are for this way of sowing it: peas in
+ * autumn, or onions in late summer. Sets, cloves and plants are in the shops when they are to go in,
+ * so those are of a kind that can.
+ */
+function isForFew({ varieties }: Crop, id: CropMethod['id']): boolean {
+  if (!isFromSeed(id)) return false;
+  const known = varieties.flatMap(({ methods }) =>
+    methods?.some((way) => isFromSeed(way.id)) ? [methods] : [],
+  );
+  const suited = known.filter((ways) => ways.some((way) => way.id === id && !way.secondBest));
+  return known.length > 0 && suited.length * 2 <= known.length;
+}
+
+const waysThatAre = ({ crop, variety }: Growing, ...suits: Suit[]) =>
+  crop.methods.filter((method) => suits.includes(suitOf({ crop, variety }, method)));
 
 /** The ways of growing that a variety is meant for, or else those that work, or else all. */
 export function bestWays(growing: Growing): CropMethod[] {
@@ -53,18 +70,22 @@ export function suitedWays(growing: Growing): CropMethod[] {
   return ways.length > 0 ? ways : growing.crop.methods;
 }
 
+/** The other ways that can work, for when the best ones would come too late. */
+export const otherWays = (growing: Growing): CropMethod[] =>
+  waysThatAre(growing, 'second-best', 'for-few');
+
 /**
- * The varieties to choose for this way of growing, when it is for the few: peas for autumn. Empty
- * when it suits as many as not, because then there is nothing to look out for. A variety without
- * ways of its own does not count, because nobody has said whether this one suits it.
+ * The varieties to choose for this way of growing, when it is for the few: peas for autumn. Those
+ * that are for little else come first. Empty when it suits as many as not, because then there is
+ * nothing to look out for. A variety without ways of its own does not count, because nobody has said
+ * whether this one suits it.
  */
-export function varietiesFor(
-  { varieties }: Pick<Crop, 'varieties'>,
-  method: CropMethod,
-): Variety[] {
-  const known = varieties.filter((variety) => variety.methods);
-  const suited = known.filter((variety) => suitOf(variety, method) === 'best');
-  return suited.length * 2 <= known.length ? suited : [];
+export function varietiesFor(crop: Crop, method: CropMethod): Variety[] {
+  const known = crop.varieties.filter((variety) => variety.methods);
+  const suited = known.filter((variety) => suitOf({ crop, variety }, method) === 'best');
+  if (suited.length * 2 > known.length) return [];
+  const uses = (variety: Variety) => waysThatAre({ crop, variety }, 'best').length;
+  return suited.sort((a, b) => uses(a) - uses(b));
 }
 
 type StartTimes = Pick<CropMethod, 'sowWeeks' | 'sowDates' | 'lastSowWeeks' | 'lastSowDate'>;
@@ -145,10 +166,22 @@ export function maturityDays({ crop, variety, method }: CropChoice): [number, nu
 /** Nothing is ready sooner than cress. */
 const LEAST_MATURITY_DAYS = 7;
 
-/** The season that brings a crop to harvest whenever it was sown, or null when days count. */
-export function harvestSeason({ variety, method }: CropChoice): [string, string] | null {
-  return method.harvestDates ? (variety?.harvestDates ?? method.harvestDates) : null;
+/**
+ * The season that brings a crop to harvest whenever it was sown, or null when days count. A variety
+ * has its own when it is grown in a way that it is meant for. In another it is no earlier than the
+ * rest of its crop, such as garlic for autumn that is planted in spring.
+ */
+export function harvestSeason({ crop, variety, method }: CropChoice): [string, string] | null {
+  const { harvestDates: usual } = method;
+  const own = variety?.harvestDates;
+  if (!usual || !own) return usual ?? null;
+  const isSecondBest = suitOf({ crop, variety }, method) === 'second-best';
+  return isSecondBest ? [laterInYear(own[0], usual[0]), laterInYear(own[1], usual[1])] : own;
 }
+
+/** Of two days of the year, given as MM-DD, the one that comes after the other within half a year. */
+const laterInYear = (a: string, b: string): string =>
+  (daysBetween(onYear(a, 2001), onYear(b, 2001)) + 365) % 365 < 183 ? b : a;
 
 /** The yearly seasons of a perennial. */
 export function perennialSeasons(crop: Crop, variety: Variety | undefined): [string, string][] {

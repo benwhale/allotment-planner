@@ -492,7 +492,7 @@ turnip                     Oasis                      24 Apr to 13 Oct        24
 turnip                     Snowball                   24 Apr to 29 Aug        24 Apr to 19 Sep
 turnip                     Milan Purple Top           24 Apr to 29 Aug        24 Apr to 19 Sep
 turnip                     Sweetbell                  27 Apr to 13 Oct        27 Apr to 3 Nov
-turnip                     Golden Ball                6 Sep to 7 Nov          6 Sep to 28 Nov
+turnip                     Golden Ball                17 May to 7 Nov         17 May to 28 Nov
 winter-cabbage             Tundra                     1 Nov to 2 Dec          1 Nov to 31 Mar'28
 winter-cabbage             January King               1 Dec to 8 Dec          1 Dec to 31 Mar'28
 winter-cabbage             Holland Late Winter        15 Oct to 22 Oct        15 Oct to 31 Jan'28
@@ -540,7 +540,7 @@ broad-bean        Karmazyn                   indoor-sow         best         13 
 broad-bean        Crimson Flowered           direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
 broad-bean        Crimson Flowered           indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
 cauliflower       Snowball                   indoor-sow         best         27 Feb to 24 Apr  22 Jun to 8 Oct
-cauliflower       Snowball                   direct-sow         best         27 Mar to 24 Apr  20 Jul to 8 Oct
+cauliflower       Snowball                   direct-sow         best         27 Mar to 22 May  20 Jul to 5 Nov
 cauliflower       Snowball                   plants             best         17 Apr to 3 Jul   1 Jul to 30 Oct
 cauliflower       Romanesco                  indoor-sow         best         3 Apr to 15 May   1 Aug to 18 Nov
 cauliflower       Romanesco                  direct-sow         best         3 Apr to 22 May   1 Aug to 25 Nov
@@ -568,7 +568,7 @@ garlic            Cristo                     sets               best         1 F
 garlic            Arno                       autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
 garlic            Arno                       sets               best         1 Feb to 20 Mar   15 Jul to 10 Sep
 garlic            Provence Wight             autumn-sets        best         1 Oct to 10 Dec   10 Jun'28 to 10 Jul'28
-garlic            Provence Wight             sets               second best  1 Feb to 20 Mar   10 Jun to 10 Jul
+garlic            Provence Wight             sets               second best  1 Feb to 20 Mar   15 Jul to 10 Sep
 garlic            Picardy Wight              autumn-sets        best         1 Oct to 10 Dec   10 Jul'28 to 20 Aug'28
 garlic            Picardy Wight              sets               best         1 Feb to 20 Mar   10 Jul to 20 Aug
 garlic            Rhapsody Wight             autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 30 Jun'28
@@ -578,9 +578,9 @@ garlic            Caulk Wight                autumn-sets        best         1 O
 garlic            Carcassonne Wight          autumn-sets        best         1 Oct to 10 Dec   20 Jun'28 to 20 Jul'28
 garlic            Rose Wight                 autumn-sets        best         1 Oct to 10 Dec   10 Jun'28 to 10 Jul'28
 garlic            Kingsland Wight            autumn-sets        best         1 Oct to 10 Dec   15 Jun'28 to 20 Jul'28
-garlic            Kingsland Wight            sets               second best  1 Feb to 20 Mar   15 Jun to 20 Jul
+garlic            Kingsland Wight            sets               second best  1 Feb to 20 Mar   15 Jul to 10 Sep
 garlic            Elephant garlic            autumn-sets        best         1 Oct to 10 Dec   20 Jun'28 to 31 Jul'28
-garlic            Elephant garlic            sets               second best  1 Feb to 20 Mar   20 Jun to 31 Jul
+garlic            Elephant garlic            sets               second best  1 Feb to 20 Mar   15 Jul to 10 Sep
 garlic            Lautrec Wight              autumn-sets        best         1 Oct to 10 Dec   1 Jun'28 to 15 Jul'28
 garlic            Lautrec Wight              sets               second best  1 Feb to 20 Mar   15 Jul to 10 Sep
 lettuce-hearting  Little Gem                 indoor-sow         best         27 Feb to 18 Jul  28 Apr to 23 Oct
@@ -589,8 +589,8 @@ lettuce-hearting  Lobjoit's Green Cos        indoor-sow         best         27 
 lettuce-hearting  Lobjoit's Green Cos        direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
 lettuce-hearting  Lobjoit's Green Cos        autumn-indoor-sow  second best  1 Sep to 10 Oct   1 Apr'28 to 31 May'28
 lettuce-hearting  Winter Density             autumn-indoor-sow  best         1 Sep to 10 Oct   1 Apr'28 to 31 May'28
-lettuce-hearting  Winter Density             indoor-sow         second best  27 Feb to 24 Apr  8 May to 17 Aug
-lettuce-hearting  Winter Density             direct-sow         second best  27 Mar to 24 Apr  5 Jun to 14 Aug
+lettuce-hearting  Winter Density             indoor-sow         second best  27 Feb to 18 Jul  8 May to 10 Nov
+lettuce-hearting  Winter Density             direct-sow         second best  27 Mar to 28 Jul  5 Jun to 17 Nov
 lettuce-hearting  Arctic King                autumn-indoor-sow  best         1 Sep to 10 Oct   1 Apr'28 to 31 May'28
 lettuce-hearting  Sioux                      indoor-sow         best         27 Feb to 18 Jul  8 May to 10 Nov
 lettuce-hearting  Sioux                      direct-sow         best         27 Mar to 28 Jul  5 Jun to 17 Nov
@@ -704,7 +704,8 @@ turnip            Sweetbell                  direct-sow         best         13 
 turnip            Sweetbell                  indoor-sow         best         13 Feb to 20 Mar  2 May to 4 Jul
 turnip            Temari Red                 direct-sow         best         13 Mar to 14 Aug  24 Apr to 13 Nov
 turnip            Temari Red                 indoor-sow         best         13 Feb to 20 Mar  29 Apr to 14 Jul
-turnip            Golden Ball                direct-sow         best         3 Jul to 14 Aug   6 Sep to 28 Nov
+turnip            Golden Ball                direct-sow         best         13 Mar to 14 Aug  17 May to 28 Nov
+turnip            Golden Ball                indoor-sow         second best  13 Feb to 20 Mar  22 May to 29 Jul
 
 Care jobs.
 

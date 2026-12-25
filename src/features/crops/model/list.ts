@@ -1,12 +1,21 @@
 /** The crop list: which crops it shows, in what order and under which headings. */
 import { type Catalogue, type CropMatch, searchCrops } from '@/data/crops';
 import { daysBetween } from '@/domain/dates';
+import { small } from '@/domain/reasons';
 import { rotationGroups } from '@/domain/rotation';
-import { nextStart, type Start } from '@/domain/schedule';
+import { nextStart, otherWays, type Start, startWords } from '@/domain/schedule';
 import type { Crop, FrostDates, ISODate, RotationGroup } from '@/domain/types';
 
 export interface Entry extends CropMatch {
   start: Start;
+  /** Only some varieties can be started like this, and the others have to wait. */
+  isForSome: boolean;
+}
+
+/** 'Sow outdoors now, until mid Jul', 'Some varieties: sow outdoors now, until mid Nov' */
+export function whenWords({ crop, start, isForSome }: Entry, today: ISODate): string {
+  const words = startWords(crop, start, today);
+  return isForSome ? `Some varieties: ${small(words)}` : words;
 }
 
 export interface Group {
@@ -43,6 +52,22 @@ export const showFrom = (text: string | null, catalogue: Crops): Show =>
 /** Crops that can be started this soon are worth getting ready for. */
 const SOON_DAYS = 28;
 
+const isSoon = ({ isOpen, window }: Start, today: ISODate): boolean =>
+  !isOpen && daysBetween(today, window.from) <= SOON_DAYS;
+
+/** A crop with its next start. Broad beans in November are for some varieties, and worth a line. */
+function entryOf(match: CropMatch, frost: FrostDates, today: ISODate): Entry {
+  const { crop, variety } = match;
+  const start = nextStart({ crop, variety }, frost, today);
+  const isNear = (some: Start) => some.isOpen || isSoon(some, today);
+  if (variety || isNear(start)) return { ...match, start, isForSome: false };
+  const [first] = otherWays({ crop })
+    .map((method) => nextStart({ crop, method }, frost, today))
+    .filter(isNear)
+    .sort((a, b) => a.window.from.localeCompare(b.window.from));
+  return { ...match, start: first ?? start, isForSome: first !== undefined };
+}
+
 /** The crops under each heading. A search looks through all of them, best match first. */
 export function cropGroups(
   catalogue: Crops,
@@ -51,10 +76,7 @@ export function cropGroups(
   today: ISODate,
 ): Group[] {
   const entries = (found: readonly CropMatch[]): Entry[] =>
-    found.map((match) => ({
-      ...match,
-      start: nextStart({ crop: match.crop, variety: match.variety }, frost, today),
-    }));
+    found.map((match) => entryOf(match, frost, today));
   if (search.trim()) {
     return filled([
       { title: 'Crops found', entries: entries(searchCrops(catalogue.crops, search)) },
@@ -83,13 +105,13 @@ function startingSoon(all: readonly Entry[], today: ISODate): Group[] {
   const by = (dateOf: (start: Start) => ISODate) => (a: Entry, b: Entry) =>
     dateOf(a.start).localeCompare(dateOf(b.start));
   const closing = ({ bestUntil, window }: Start) => (bestUntil < today ? window.to : bestUntil);
-  const isSoon = ({ start }: Entry) =>
-    !start.isOpen && daysBetween(today, start.window.from) <= SOON_DAYS;
   return [
     { title: 'Start now', entries: all.filter(({ start }) => start.isOpen).sort(by(closing)) },
     {
       title: 'In the next four weeks',
-      entries: all.filter(isSoon).sort(by(({ window }) => window.from)),
+      entries: all
+        .filter(({ start }) => isSoon(start, today))
+        .sort(by(({ window }) => window.from)),
     },
   ];
 }

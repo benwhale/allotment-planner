@@ -8,6 +8,7 @@ export {
   isTransplanted,
   maturityDays,
   methodOf,
+  otherWays,
   perennialSeasons,
   STAGES,
   suitedWays,

@@ -2,7 +2,7 @@
 import { listOf } from '../reasons/format';
 import { inMonths, spellsOf } from '../reasons/months';
 import type { CropMethod, FrostDates, ISODate } from '../types';
-import { bestWays, type CropChoice, firstStage, suitOf } from './crop';
+import { bestWays, type CropChoice, firstStage, otherWays } from './crop';
 import { usualMonths } from './wanted';
 import { whichVariety } from './words';
 
@@ -28,7 +28,7 @@ export function bestTimes(
     return listOf([...partOf(plant, planted), ...partOf(sow, sown)], 'or');
   };
   const best = `Best ${say(bestWays({ crop, variety }), ['sown', 'planted'])}.`;
-  const others = crop.methods.filter((way) => suitOf(variety, way) === 'second-best');
+  const others = otherWays({ crop, variety });
   return others.length > 0
     ? [best, `You can also ${say(others, ['sow it', 'plant it'])}.`]
     : [best];

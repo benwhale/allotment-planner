@@ -33,12 +33,17 @@ export function titleOf(crop: Pick<Crop, 'name'>, varietyName: string | undefine
   return varietyName ? `${crop.name} ‘${varietyName}’` : crop.name;
 }
 
+/** With more names than this, a sentence is a list. */
+const MOST_NAMES = 3;
+
 /**
  * Which varieties to look for when a way of growing is for the few: 'Choose a variety that suits
  * this, such as Meteor or Douce Provence.' Null when most of them suit it.
  */
 export function whichVariety(crop: Crop, method: CropMethod): string | null {
-  const names = varietiesFor(crop, method).map(({ name }) => name);
+  const names = varietiesFor(crop, method)
+    .slice(0, MOST_NAMES)
+    .map(({ name }) => name);
   if (names.length === 0) return null;
   return `Choose a variety that suits this, such as ${listOf(names, 'or')}.`;
 }

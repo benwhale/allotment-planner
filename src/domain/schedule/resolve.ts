@@ -119,11 +119,15 @@ function guessedStart(choice: CropChoice, frost: FrostDates, year: number): Date
   return { from: addDays(lastSafe, from), to: addDays(lastSafe, from + 42) };
 }
 
-/** The last day worth starting on: for a crop that is moved, in time to be planted by its last day. */
+/**
+ * The last day worth starting on: for a crop that is moved, in time to be planted by its last day.
+ * Where a variety has a window of its own, nothing but that and its own last day counts.
+ */
 function writtenLastStart(choice: CropChoice, frost: FrostDates, year: number): ISODate | null {
   const { method } = choice;
-  const { lastSowDate, lastSowWeeks } = startTimes(choice);
-  const sow = lastDate(lastSowDate, lastSowWeeks, frost, year);
+  const times = startTimes(choice);
+  const sow = lastDate(times.lastSowDate, times.lastSowWeeks, frost, year);
+  if (times !== method) return sow;
   const plant = lastPlantDate(method, frost, year);
   const start = plant && isTransplanted(method) ? addDays(plant, -plantingAgeDays(method)) : plant;
   return sow && start ? earlier(sow, start) : (sow ?? start);

@@ -10,11 +10,11 @@ import {
   methodOf,
   nextPlan,
   nextStart,
+  otherWays,
   type Plan,
   planFrom,
   seasonYearOf,
   startWords,
-  suitOf,
   usualMethod,
   wantedWords,
 } from '../schedule';
@@ -96,7 +96,7 @@ export function outlookFor(
   let best = nextIn(methodId ? [methodOf(crop, methodId)] : crop.methods);
   if (!methodId && best.seasonYear > seasonYear) {
     // Beans that are meant for autumn can still go in in spring, when it is wanted for that year.
-    const others = crop.methods.filter((way) => suitOf(variety, way) === 'second-best');
+    const others = otherWays({ crop, variety });
     const inTime = others.length > 0 ? nextIn(others) : best;
     if (inTime.seasonYear === seasonYear) best = inTime;
   }

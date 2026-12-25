@@ -102,10 +102,10 @@ describe('a time outside the season', () => {
   });
 
   it('names the next chance in any way of growing, unless one was chosen', () => {
-    // Too late for the autumn, but nobody has to wait for the next one.
+    // Most of them are for spring, and nobody has to wait for the next autumn.
     const broadBean = library('broad-bean');
     expect(wordsFor(broadBean, '2026-12-24')).toEqual({
-      title: 'That is late to start',
+      title: 'That is early to start',
       detail: 'The next good chance is to sow indoors from mid Feb.',
     });
     expect(wordsFor(library('garlic'), '2026-12-24')?.detail).toMatch(/plant from early Feb/);

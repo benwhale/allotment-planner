@@ -345,6 +345,18 @@ describe('sowableFromBox', () => {
     // They can go in now, though this is not what they are for.
     expect(startOf(autumn, today)).toMatchObject({ isOpen: true, id: 'indoor-sow' });
     expect(startOf(spring, '2027-11-05')).toMatchObject({ isOpen: false, id: 'direct-sow' });
+    // Hardly any onion can be sown in August. Sets that are sold in autumn all can go in then.
+    const onions = (over: Partial<SeedPacket>) => packet('onion', { packedYear: 2027, ...over });
+    const august = '2027-08-15';
+    expect(startOf(onions({}), august)).toMatchObject({ isOpen: false, id: 'indoor-sow' });
+    expect(startOf(onions({ varietyId: 'toughball' }), august)).toMatchObject({
+      isOpen: true,
+      id: 'autumn-indoor-sow',
+    });
+    expect(startOf(onions({ unit: 'sets' }), '2027-09-20')).toMatchObject({
+      isOpen: true,
+      id: 'autumn-sets',
+    });
   });
 
   it('judges it by the age that it will have by then', () => {

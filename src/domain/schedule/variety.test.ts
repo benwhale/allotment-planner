@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { builtInCatalogue } from '../../data/crops';
+import { builtInCatalogue, builtInCrops } from '../../data/crops';
 import type { Crop, CropMethod, ISODate, Variety } from '../types';
-import { bestWays, methodOf, suitedWays, suitOf, varietiesFor } from './crop';
+import { bestWays, harvestSeason, methodOf, suitedWays, suitOf, varietiesFor } from './crop';
 import { lastStartDate, resolveMethod, seasonOf, startWindow } from './resolve';
 import { nextStart, usualMethod } from './start';
 import { frost } from './test-crops';
@@ -14,7 +14,7 @@ const CHRISTMAS = '2026-12-24';
 const cropOf = (id: string) => builtInCatalogue.crop(id) as Crop;
 const growing = (cropId: string, varietyId?: string) => {
   const crop = cropOf(cropId);
-  const variety = crop.varieties.find(({ id }) => id === varietyId);
+  const variety: Variety | undefined = crop.varieties.find(({ id }) => id === varietyId);
   if (varietyId && !variety) throw new Error(`No ${varietyId}`);
   return { crop, variety };
 };
@@ -27,14 +27,37 @@ const ids = (ways: readonly CropMethod[]) => ways.map(({ id }) => id);
 const way = ({ crop }: { crop: Crop }, id: CropMethod['id']) => methodOf(crop, id);
 
 describe('how a way of growing suits a variety', () => {
-  it('is best, second best or not at all, and the same for all without ways of its own', () => {
-    const suits = ({ crop, variety }: typeof aquadulce) =>
-      crop.methods.map((method) => suitOf(variety, method));
+  const suits = (choice: typeof aquadulce) =>
+    choice.crop.methods.map((method) => suitOf(choice, method));
+
+  it('is best, second best or not at all', () => {
     expect(ids(aquadulce.crop.methods)).toEqual(['direct-sow', 'indoor-sow', 'autumn-direct-sow']);
     expect(suits(aquadulce)).toEqual(['second-best', 'second-best', 'best']);
     expect(suits(witkiem)).toEqual(['best', 'best', 'unsuited']);
     expect(suits(sutton)).toEqual(['best', 'best', 'best']);
-    expect(suits(growing('broad-bean'))).toEqual(['best', 'best', 'best']);
+  });
+
+  it('is as good as any other while the variety is not known, unless it is for the few', () => {
+    const [bean, onion] = [growing('broad-bean'), growing('onion')];
+    expect(suits(bean)).toEqual(['best', 'best', 'for-few']);
+    const strange = { ...bean, variety: { id: 'own', name: 'Grandad’s' } };
+    expect(suits(strange)).toEqual(suits(bean));
+    expect(ids(suitedWays(bean))).toEqual(['direct-sow', 'indoor-sow']);
+    expect(ids(bestWays(onion))).toEqual(['sets', 'autumn-sets', 'indoor-sow', 'direct-sow']);
+    // Only these, out of the whole library. A change here changes what the app picks by itself.
+    const forFew = builtInCrops.flatMap((crop) =>
+      crop.methods
+        .filter((method) => suitOf({ crop }, method) === 'for-few')
+        .map(({ id }) => `${crop.id} ${id}`),
+    );
+    expect(forFew.sort()).toEqual([
+      'broad-bean autumn-direct-sow',
+      'lettuce-hearting autumn-indoor-sow',
+      'onion autumn-indoor-sow',
+      'pea autumn-direct-sow',
+      'spinach autumn-direct-sow',
+      'spring-onion autumn-direct-sow',
+    ]);
   });
 
   it('puts what it is meant for first', () => {
@@ -67,6 +90,16 @@ describe('a variety with a season of its own', () => {
     expect(nextStart(aquadulce, frost, CHRISTMAS).window.from).toMatch(/^2027-10/);
   });
 
+  it('is not guessed: what is for the few waits until one of those is chosen', () => {
+    const inAugust = (varietyId?: string) =>
+      usualMethod(growing('onion', varietyId), frost, '2027-08-15').id;
+    expect(inAugust()).toBe('sets');
+    expect(inAugust('toughball')).toBe('autumn-indoor-sow');
+    // Sets that are in the shops in autumn are of the right kind.
+    expect(usualMethod(growing('onion'), frost, '2027-09-20').id).toBe('autumn-sets');
+    expect(usualMethod(growing('garlic'), frost, CHRISTMAS).id).toBe('sets');
+  });
+
   it('has a window and a last day of its own, for a season of any year', () => {
     const spring = { ...aquadulce, method: way(aquadulce, 'direct-sow') };
     const all = { crop: aquadulce.crop, variety: undefined, method: spring.method };
@@ -78,6 +111,33 @@ describe('a variety with a season of its own', () => {
     const autumn = { ...mersley, method: way(mersley, 'autumn-sets') };
     expect(startWindow(autumn, frost, 2027)).toEqual({ from: '2027-11-15', to: '2027-12-10' });
     expect(seasonOf(autumn, frost, '2027-11-20')).toBe(2027);
+  });
+
+  it('closes with that window, also in a crop that has a last day for planting out', () => {
+    const romanesco = growing('cauliflower', 'romanesco');
+    for (const id of ['indoor-sow', 'direct-sow'] as const) {
+      const choice = { ...romanesco, method: way(romanesco, id) };
+      const { to } = startWindow(choice, frost, 2027);
+      expect(lastStartDate(choice, frost, 2027)).toBe(to);
+      expect(lastStartDate({ ...choice, variety: undefined }, frost, 2027) > to).toBe(true);
+    }
+    const june = daysFor({ from: '2027-06-10', to: '2027-06-10' }, '2027-06-10');
+    expect(offSeason(growing('cauliflower'), june, frost)).toBeNull();
+    const indoors = way(romanesco, 'indoor-sow');
+    expect(offSeason({ ...romanesco, method: indoors }, june, frost)?.why).toBe('late');
+  });
+
+  it('is picked in its own season, but no sooner than its crop in a way that is second best', () => {
+    const harvest = (choice: typeof mersley, id: CropMethod['id']) =>
+      harvestSeason({ ...choice, method: way(choice, id) });
+    const provence = growing('garlic', 'provence-wight');
+    expect(harvest(growing('garlic'), 'autumn-sets')).toEqual(['06-01', '07-15']);
+    expect(harvest(growing('garlic'), 'sets')).toEqual(['07-15', '09-10']);
+    expect(harvest(provence, 'autumn-sets')).toEqual(['06-10', '07-10']);
+    expect(harvest(provence, 'sets')).toEqual(['07-15', '09-10']);
+    // A late one stays late.
+    expect(harvest(mersley, 'sets')).toEqual(['07-10', '08-31']);
+    expect(harvest(mersley, 'autumn-sets')).toEqual(['07-10', '08-31']);
   });
 
   it('is planted out when plants from that window are old enough', () => {
@@ -98,6 +158,12 @@ describe('a variety at a chosen time', () => {
   it('is grown in a way that suits it, though it is not what it is for', () => {
     expect(at(aquadulce, 3)).toEqual({ id: 'direct-sow', off: null });
     expect(at(aquadulce, 11)).toEqual({ id: 'autumn-direct-sow', off: null });
+  });
+
+  it('is grown in a way for the few when that is what the time asks for', () => {
+    expect(at(growing('broad-bean'), 11)).toEqual({ id: 'autumn-direct-sow', off: null });
+    expect(at(growing('onion'), 8)).toEqual({ id: 'autumn-indoor-sow', off: null });
+    expect(usualMonths(growing('broad-bean'), frost, CHRISTMAS)).toEqual([2, 3, 4, 11]);
   });
 
   it('can be grown in another way, with a caution that names those that suit it', () => {

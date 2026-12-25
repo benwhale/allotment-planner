@@ -136,8 +136,8 @@ export default {
       agm: true,
       methods: [
         { id: 'autumn-indoor-sow' },
-        { id: 'indoor-sow', sowWeeks: [-11, -3], secondBest: true },
-        { id: 'direct-sow', sowWeeks: [-7, -3], secondBest: true },
+        { id: 'indoor-sow', secondBest: true },
+        { id: 'direct-sow', secondBest: true },
       ],
       notes: 'Hardy, and slow to bolt. The one to sow in autumn for spring.',
     },
@@ -176,6 +176,7 @@ export default {
     'https://www.rhs.org.uk/vegetables/lettuce/grow-your-own',
     'https://charlesdowding.co.uk/blogs/no-dig-resources/sowing-timeline',
     'https://www.mr-fothergills.co.uk/products/lettuce-winter-density-seeds',
+    'https://www.sowseeds.co.uk/products/lettuce-winter-density-seeds',
     'https://www.mr-fothergills.co.uk/products/lettuce-lobjoits-green-cos-seeds',
     'https://www.mr-fothergills.co.uk/products/lettuce-webbs-wonderful',
     'https://www.marshallsgarden.com/products/lettuce-seeds-all-the-year-round-10202588',

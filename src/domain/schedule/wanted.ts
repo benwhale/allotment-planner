@@ -79,13 +79,17 @@ export function methodFor(
   return best.method;
 }
 
-/** The months in which a crop is usually started, in one way of growing or in any. */
+/**
+ * The months in which a crop is usually started, in one way of growing or in any. As long as no
+ * variety is chosen, those that are only for a few count as well.
+ */
 export function usualMonths(
   { crop, variety, method }: Growing & { method?: CropMethod | undefined },
   frost: FrostDates,
   today: ISODate,
 ): number[] {
-  const months = (method ? [method] : bestWays({ crop, variety })).flatMap((way) => {
+  const any = variety?.methods ? bestWays({ crop, variety }) : crop.methods;
+  const months = (method ? [method] : any).flatMap((way) => {
     const { window: days, bestUntil } = nextStart({ crop, variety, method: way }, frost, today);
     return monthsIn({ from: days.from, to: bestUntil });
   });
@@ -110,7 +114,7 @@ export function offSeason(
   frost: FrostDates,
 ): OffSeason | null {
   const way = method ?? methodFor({ crop, variety }, start, frost);
-  if (variety && suitOf(variety, way) === 'unsuited') {
+  if (variety && suitOf({ crop, variety }, way) === 'unsuited') {
     return { why: 'unsuited', variety, method: way };
   }
   const choice: CropChoice = { crop, variety, method: way };

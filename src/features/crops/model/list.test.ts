@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalogue, builtInCatalogue } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
-import { cropGroups, type Show, showFrom, showsOf } from './list';
+import { cropGroups, type Show, showFrom, showsOf, whenWords } from './list';
 
 const frost = referenceFrost(2027);
 const today = '2027-03-10';
@@ -50,6 +50,28 @@ describe('the crop list', () => {
     for (const { start } of soon?.entries ?? []) {
       expect(start.window.from > today && start.window.from <= '2027-04-07').toBe(true);
     }
+  });
+
+  it('has what only some varieties are for while it is the time for that, and says so', () => {
+    const on = (day: string, show: Show, search = '') =>
+      cropGroups(builtInCatalogue, { show, search }, frost, day).flatMap(({ title, entries }) =>
+        entries.map((e) => `${title}: ${e.variety?.name ?? e.crop.name}. ${whenWords(e, day)}`),
+      );
+    const beans = (rows: string[]) => rows.filter((row) => /: (Broad bean|Aquadulce)/.test(row));
+    expect(beans(on('2027-11-01', 'now'))).toEqual([
+      'Start now: Broad bean. Some varieties: sow outdoors now, until mid Nov',
+    ]);
+    expect(beans(on('2027-10-10', 'now'))).toEqual([
+      'In the next four weeks: Broad bean. Some varieties: sow outdoors from late Oct',
+    ]);
+    expect(beans(on('2027-09-10', 'all'))).toEqual([
+      'All crops: Broad bean. Sow outdoors from early Mar',
+    ]);
+    expect(beans(on('2027-11-01', 'all', 'aquadulce'))).toEqual([
+      'Crops found: Aquadulce Claudia. Sow outdoors now, until mid Nov',
+    ]);
+    // Sets for autumn are for any that is sold then, so they come before seed for the few.
+    expect(on('2027-09-10', 'now')).toContain('In the next four weeks: Onion. Plant from mid Sep');
   });
 
   it('searches all crops, whatever it shows', () => {

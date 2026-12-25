@@ -178,7 +178,7 @@ export default {
     {
       id: 'golden-ball',
       name: 'Golden Ball',
-      type: 'Yellow, for autumn',
+      type: 'Yellow, maincrop',
       daysToMaturity: [65, 85],
       overrides: {
         spacing: {
@@ -186,8 +186,8 @@ export default {
           betweenRowCm: 30,
         },
       },
-      methods: [{ id: 'direct-sow', sowWeeks: [7, 13], lastSowDate: '08-15' }],
-      notes: 'A turnip for autumn. It keeps well once lifted.',
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow', secondBest: true }],
+      notes: 'It keeps well once lifted. For roots to store, sow it from July.',
     },
   ],
   notes: 'Fast enough to fit before or after another crop. The leaves are good greens too.',
@@ -197,6 +197,7 @@ export default {
     'https://www.kingsseeds.com/14903-Turnip-Milan-Purple-Top',
     'https://www.kingsseeds.com/14909-Turnip-Sweetbell-F1',
     'https://www.kingsseeds.com/14901-Turnip-Golden-Ball',
+    'https://www.dtbrownseeds.co.uk/products/turnip-golden-ball-seeds',
   ],
   quality: 'reviewed',
 } satisfies Crop;

@@ -253,7 +253,7 @@ export function startedMethod(
       return season[startedStage(method, as)] ?? [];
     });
     const daysOff = Math.min(...windows.map((w) => daysOutside(w, date)));
-    const isSuited = suitOf(variety, method) !== 'unsuited';
+    const isSuited = suitOf({ crop, variety }, method) !== 'unsuited';
     return { method, daysOff: isSuited ? daysOff : daysOff + UNSUITED_DAYS };
   });
   // Seed is more likely to be in this bed already than in pots that will go there.
