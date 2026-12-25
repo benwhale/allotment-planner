@@ -47,6 +47,7 @@ import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
+import { StepBetween } from '../../ui/StepBetween';
 import { SunChart } from '../../ui/SunChart';
 import { TickBox } from '../../ui/TickBox';
 import { Tile, TileRow } from '../../ui/Tile';
@@ -262,6 +263,7 @@ function Specimens() {
   const [rows, setRows] = useState(1);
   const [on, setOn] = useState(true);
   const [day, setDay] = useState(TODAY);
+  const [season, setSeason] = useState(2027);
   const [text, setText] = useState('');
   const [bed, setBed] = useState('a');
   const [month, setMonth] = useState<number | null>(4);
@@ -524,6 +526,21 @@ function Specimens() {
         <div className="grid grid-cols-2 gap-3">
           <Stepper stacked label="Across" unit="m" min={1} value={rows} onChange={setRows} />
           <Stepper stacked label="Down" unit="m" min={0} value={litres} onChange={setLitres} />
+        </div>
+        <div className="flex">
+          <StepBetween
+            label="Year"
+            less={{
+              label: 'Year before',
+              onPress: season > 2025 ? () => setSeason(season - 1) : undefined,
+            }}
+            more={{
+              label: 'Year after',
+              onPress: season < 2027 ? () => setSeason(season + 1) : undefined,
+            }}
+          >
+            {season}
+          </StepBetween>
         </div>
       </Specimen>
       <Specimen name="Harvest amount">

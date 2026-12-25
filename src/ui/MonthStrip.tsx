@@ -2,6 +2,7 @@ import { type MouseEvent, type PointerEvent, useLayoutEffect, useRef, useState }
 import { addDays, yearOf } from '../domain/dates';
 import type { DateWindow, ISODate } from '../domain/types';
 import { cn } from './cn';
+import { takeFocus } from './focus';
 import {
   dayAtShare,
   MONTH_LETTERS,
@@ -67,7 +68,7 @@ export function MonthStrip({
   useLayoutEffect(() => {
     if (wasAtRest.current === isAtRest) return;
     wasAtRest.current = isAtRest;
-    if (document.activeElement === document.body) inside.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) takeFocus(inside.current);
   }, [isAtRest]);
 
   const goTo = (x: number) => {
@@ -93,7 +94,8 @@ export function MonthStrip({
     else if (!isByKey) goTo(clientX);
   };
 
-  const control = 'pointer-events-none absolute inset-0 size-full';
+  // What stands below the strip would hide the foot of a ring around it.
+  const control = 'pointer-events-none absolute inset-0 size-full -outline-offset-3';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it hears the finger for the control inside
     // biome-ignore lint/a11y/useKeyWithClickEvents: the control inside has the keys
