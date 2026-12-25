@@ -11,7 +11,7 @@ import {
   translate,
 } from '../geometry';
 import { keptFor, type PlotRecords, siteOf } from '../grow-list/beds';
-import { bedsDrawnOnBy, rootZones, sunOnBed, towards } from '../influences';
+import { bedsDrawnOnBy, rootZones, towards } from '../influences';
 import {
   type BedHistory,
   bedHistory,
@@ -93,7 +93,7 @@ export function sitesFor(around: Around): Site[] {
     if (!ground) return [];
     const history = bedHistory(bed.id, context, season);
     const past = history.filter(({ year }) => year < season);
-    const { thirstPct } = siteOf(bed, records);
+    const { thirstPct, sunHours } = siteOf(bed, records);
     return {
       bed,
       ground,
@@ -105,7 +105,7 @@ export function sitesFor(around: Around): Site[] {
       ledger: ledger.filter((line) => line.bedId === bed.id),
       thirstPct,
       drinkers: drinkersOf(bed, records, thirstPct),
-      sunHours: sunOnBed(bed, records, 6).hours,
+      sunHours,
       water: waters.get(bed.id) ?? null,
       shades: shadeBehind(bed, inShade, records.plot.northBearingDeg),
     };

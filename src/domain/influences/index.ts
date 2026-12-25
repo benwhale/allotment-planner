@@ -37,9 +37,11 @@ export {
 } from './sun';
 export {
   type BedSun,
+  lackOfSun,
   type PartOfDay,
   type Shade,
   type SunLevel,
+  summerSunOn,
   sunLevel,
   sunOnBed,
   sunThroughYear,
