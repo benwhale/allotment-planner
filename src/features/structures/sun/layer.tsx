@@ -1,8 +1,15 @@
 /** The layer "Sun": how much of it each bed gets, or where the shadows fall at one time of day. */
 import { useId, useMemo } from 'react';
-import { aboutHours, type Shadow, shadowsAt, sunLevel } from '@/domain/influences';
-import type { Bed, Plot } from '@/domain/types';
-import { paintBed, type Scene, type SceneNode } from '@/map';
+import {
+  aboutHours,
+  litWords,
+  type Shadow,
+  shadowsAt,
+  sunLevel,
+  sunlitShare,
+} from '@/domain/influences';
+import type { Bed } from '@/domain/types';
+import { paintBed, plotShape, type Scene, type SceneNode, shapePath } from '@/map';
 import { midMonth, useSunChoice } from './choice';
 import { sunOnBeds } from './hours';
 
@@ -19,10 +26,7 @@ export function useSunNodes(scene: Scene): readonly SceneNode[] {
     () =>
       hour === null
         ? hoursOnBeds({ layout, nodes }, month)
-        : [
-            ...shadowsOnPlot(layout, month, hour),
-            ...layout.beds.flatMap((bed) => plateOf(bed, nodes)),
-          ],
+        : shadowsOnPlot({ layout, nodes }, month, hour),
     [layout, nodes, month, hour],
   );
 }
@@ -52,24 +56,43 @@ const plateOf = ({ id }: Bed, nodes: Scene['nodes']) =>
     return [plate];
   });
 
-/** A thing that stops less than this much of the sun has a thin shadow: glass, or bare branches. */
-const DENSE = 0.5;
-
-/** They lie on the ground and on the beds, and under all that stands there. */
-function shadowsOnPlot(layout: Scene['layout'], month: number, hour: number): SceneNode[] {
-  const shadows = shadowsAt(layout, midMonth(month), hour) ?? [];
-  const [dense, thin] = [true, false].map((isDense) =>
-    shadows.filter((s) => s.opacity >= DENSE === isDense),
-  ) as [Shadow[], Shadow[]];
+/** The beds in two flat colours, sun and shade, and the same shadows on the ground between them. */
+function shadowsOnPlot({ layout, nodes }: Drawn, month: number, hour: number): SceneNode[] {
+  const date = midMonth(month);
+  const shadows = shadowsAt(layout, date, hour);
+  const soils = layout.beds.map((bed) => paintBed(bed, shadows ? sunInks.full : sunInks.shade));
+  const plates = layout.beds.flatMap((bed) =>
+    plateOf(bed, nodes).map((plate) => ({
+      ...plate,
+      spoken: litWords(sunlitShare(bed, layout, date, hour)),
+    })),
+  );
+  if (!shadows) return [...soils, ...plates];
+  const [thin, dense] = [true, false].map((isThin) =>
+    pathOf(shadows.filter((s) => s.isThin === isThin)),
+  ) as [string, string];
+  const onGround = (
+    <OnGround within={shapePath(plotShape(layout.plot))} thin={thin} dense={dense} />
+  );
+  const onBeds = (
+    <OnBeds
+      within={outlinesOf(soils)}
+      // Those with boards have no line round their soil.
+      lines={outlinesOf(soils.filter((soil) => 'keyLine' in soil))}
+      thin={thin}
+      dense={dense}
+    />
+  );
   return [
-    {
-      key: 'sun:shadows',
-      band: 'beds',
-      type: 'custom',
-      content: <Shadows plot={layout.plot} dense={pathOf(dense)} thin={pathOf(thin)} />,
-    },
+    { key: 'sun:ground', band: 'areas', type: 'custom', content: onGround },
+    ...soils,
+    { key: 'sun:beds', band: 'beds', type: 'custom', content: onBeds },
+    ...plates,
   ];
 }
+
+const outlinesOf = (soils: readonly SceneNode[]): string =>
+  soils.map((soil) => (soil.type === 'shape' ? shapePath(soil.shape) : '')).join('');
 
 const pathOf = (shadows: readonly Shadow[]): string =>
   shadows
@@ -77,16 +100,49 @@ const pathOf = (shadows: readonly Shadow[]): string =>
     .map((ring) => `M${ring.map((p) => `${Math.round(p.x)} ${Math.round(p.y)}`).join('L')}Z`)
     .join('');
 
-/** Two flat tones, which end at the edge of the plot, as the plan does. */
-function Shadows({ plot, dense, thin }: { plot: Plot; dense: string; thin: string }) {
+/** Paths in world centimetres. The shadows are cut off at the edge of the first. */
+interface ShadeProps {
+  within: string;
+  thin: string;
+  dense: string;
+}
+
+/** The flat tone that every shadow on the plan has. */
+function OnGround({ within, thin, dense }: ShadeProps) {
   const clip = useId();
   return (
     <g clipPath={`url(#${clip})`} fill="var(--map-shadow)">
       <clipPath id={clip}>
-        <path d={`M0 0H${plot.widthCm}V${plot.heightCm}H0Z`} />
+        <path d={within} />
       </clipPath>
       <path d={thin} opacity={0.4} />
       <path d={dense} />
     </g>
+  );
+}
+
+/** Flat shade, and lines of it where some of the sun comes through between bare branches. */
+function OnBeds({ within, lines, thin, dense }: ShadeProps & { lines: string }) {
+  const [clip, hatch] = [useId(), useId()];
+  return (
+    <>
+      <clipPath id={clip}>
+        <path d={within} />
+      </clipPath>
+      <pattern
+        id={hatch}
+        patternUnits="userSpaceOnUse"
+        width={15}
+        height={15}
+        patternTransform="rotate(45)"
+      >
+        <path d="M0 0H5V15H0Z" fill={sunInks.shade} />
+      </pattern>
+      <g clipPath={`url(#${clip})`}>
+        <path d={thin} fill={`url(#${hatch})`} />
+        <path d={dense} fill={sunInks.shade} />
+      </g>
+      <path className="map-key" d={lines} fill="none" />
+    </>
   );
 }

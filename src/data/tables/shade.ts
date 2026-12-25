@@ -34,5 +34,9 @@ export const areaShade: Partial<Record<Area['kind'], ShadeDefaults>> = {
 /** Trees and deciduous hedges let more light through when they are bare. */
 export const foliage = { inLeaf: 0.75, bare: 0.3 } as const;
 
-/** A tree's crown starts at about this share of its height, so low sun passes under it. */
-export const CROWN_BASE_SHARE = 0.25;
+/**
+ * How high up the crown of a tree starts, because low sun passes under it: at about a quarter of its
+ * height, which is the 75 cm of clear stem of a bush tree 3 m high, but never above the 2 m of a
+ * standard (https://www.rhs.org.uk/fruit/fruit-trees/choosing-the-best).
+ */
+export const crownBaseCm = (treeHeightCm: number): number => Math.min(treeHeightCm / 4, 200);

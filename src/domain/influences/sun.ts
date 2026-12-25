@@ -2,7 +2,7 @@
  * Where the sun is and what stands in its way. A simple estimate from height, distance and bearing:
  * flat ground, clear sky, solar time.
  */
-import { areaShade, CROWN_BASE_SHARE, foliage, structureShade } from '../../data/tables/shade';
+import { areaShade, crownBaseCm, foliage, structureShade } from '../../data/tables/shade';
 import { hedgeDefaults, treeDefaults } from '../../data/tables/trees';
 import { dayOfYear } from '../dates';
 import { bounds, type Vec } from '../geometry';
@@ -74,7 +74,7 @@ export function obstacles(place: {
       name: t.name,
       shape: { type: 'circle', cx: t.x, cy: t.y, r: t.canopyRadiusCm },
       topCm: t.heightCm,
-      baseCm: t.heightCm * CROWN_BASE_SHARE,
+      baseCm: crownBaseCm(t.heightCm),
       opacity: leafy(t.evergreen, treeDefaults(t).leafSeason),
     });
   }
@@ -109,19 +109,21 @@ export function obstacles(place: {
   return found.filter((o) => o.topCm > 0).map((o) => ({ ...o, ...outlined(o.shape) }));
 }
 
-/** Share of direct sun that gets past one thing to a point on the ground, 0 to 1. */
-export function lightPast(o: Obstacle, p: Vec, sun: SunPosition, dir: Vec, date: ISODate): number {
+/** Whether something stands between a point on the ground and the sun. `dir` is towards the sun. */
+export function isBehind(o: Obstacle, p: Vec, sun: SunPosition, dir: Vec): boolean {
   const rise = Math.tan(sun.altitudeDeg * RAD);
-  const blocked = stretchesOver(o, p, dir).some(
+  return stretchesOver(o, p, dir).some(
     ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
   );
-  return blocked ? 1 - o.opacity(date) : 1;
 }
 
 /** Share of direct sun that reaches a point on the ground, 0 to 1. */
 export function sunReaching(p: Vec, sun: SunPosition, dir: Vec, things: Obstacle[], date: ISODate) {
   if (sun.altitudeDeg <= 0) return 0;
-  return things.reduce((light, o) => light * lightPast(o, p, sun, dir, date), 1);
+  return things.reduce(
+    (light, o) => (isBehind(o, p, sun, dir) ? light * (1 - o.opacity(date)) : light),
+    1,
+  );
 }
 
 /**

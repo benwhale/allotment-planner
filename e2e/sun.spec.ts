@@ -7,15 +7,17 @@ test.use({ serviceWorkers: 'block' }); // for the made-up weather
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true });
+/** The key ends in the month, which opens the choices. */
+const monthButton = (page: Page, month: string) =>
+  button(page, `${month}, change the month or the time of day`);
 /** The choices of the layer, which its key opens. */
 const choices = (page: Page) => page.getByRole('dialog', { name: 'Sun and shade', exact: true });
 const choose = (page: Page, name: string) =>
   choices(page).getByRole('radio', { name, exact: true }).check();
 
-/** The first line of the key ends in the month, which opens the choices. */
 async function expectKey(page: Page, words: string, month: string) {
   await expect(page.getByText(words, { exact: true })).toBeVisible();
-  await expect(button(page, month)).toBeVisible();
+  await expect(monthButton(page, month)).toBeVisible();
 }
 
 /** What stands on the plates of the map. */
@@ -25,7 +27,7 @@ async function plates(page: Page) {
 }
 
 async function openChoices(page: Page, month: string) {
-  await button(page, month).click();
+  await monthButton(page, month).click();
   await expect(choices(page)).toBeVisible();
   await sheetAtRest(page, choices(page));
 }
@@ -43,7 +45,8 @@ test('the layer tells the hours of sun on each bed, in any month', async ({ page
   await expectKey(page, 'Hours on a clear day in', 'June');
   await expect(page.getByText('6 or more', { exact: true })).toBeVisible();
   await expect(button(page, 'Bed 4, empty, about 14 hours of sun')).toBeVisible();
-  await expect(button(page, 'Fruit bed, about 5 hours of sun')).toBeVisible();
+  // The trees that grow in it are in leaf, and what comes through leaves is no more than dappled light.
+  await expect(button(page, 'Fruit bed, about 3 hours of sun')).toBeVisible();
   await openChoices(page, 'June');
   await choose(page, 'Mar');
   await expectKey(page, 'Hours on a clear day in', 'March');
@@ -58,23 +61,28 @@ test('the layer tells the hours of sun on each bed, in any month', async ({ page
   expect(await plates(page)).not.toContain('9 h');
 });
 
-test('the layer shows where the shadows fall at a time of day', async ({ page }) => {
+test('the layer shows what is in the sun and what in shade at a time of day', async ({ page }) => {
   await plotWith(page, [shed]);
   await showLayer(page, 'Sun');
   await openChoices(page, 'June');
   await choose(page, '15:00');
   await expectKey(page, 'Shadows at 15:00 in', 'June');
   await expect(page.getByText('6 or more', { exact: true })).toBeHidden();
-  await expect(button(page, 'Bed 4, empty')).toBeVisible();
+  await expect(button(page, 'Bed 4, empty, in the sun')).toBeVisible();
+  await expect(button(page, 'Fruit bed, partly in shade')).toBeVisible();
+  await expect(page.getByText('bare branches', { exact: true })).toBeHidden();
+  await choose(page, 'Mar');
+  await expect(page.getByText('bare branches', { exact: true })).toBeVisible();
   await choose(page, '18:00');
   await choose(page, 'Dec');
   await expectKey(page, 'The sun is down at 18:00 in', 'December');
+  await expect(button(page, 'Bed 4, empty, in shade')).toBeVisible();
   await choose(page, 'All day');
   await expectKey(page, 'Hours on a clear day in', 'December');
   // Back puts the choices away, and the layer stays as it was chosen.
   await page.goBack();
   await expect(choices(page)).toBeHidden();
-  await expect(button(page, 'December')).toBeVisible();
+  await expect(monthButton(page, 'December')).toBeVisible();
 });
 
 test('a bed tells what takes its sun, through the year', async ({ page }) => {
@@ -82,7 +90,7 @@ test('a bed tells what takes its sun, through the year', async ({ page }) => {
   await openSunOf(page, 'Rhubarb bed');
   await expect(
     sheet(page).getByText(
-      'On a clear day in June it gets about 8 hours of sun, which counts as full sun.',
+      'On a clear day in June it gets about 8 hours of sun, which counts as full sun. In December it gets about 4 hours.',
     ),
   ).toBeVisible();
   const months = sheet(page).getByRole('list', { name: 'Sun on Rhubarb bed in each month' });

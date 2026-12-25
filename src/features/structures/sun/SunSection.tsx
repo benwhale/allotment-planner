@@ -6,9 +6,11 @@ import { CropTile } from '@/art';
 import { useCatalogue, useLayout } from '@/db';
 import { monthOf } from '@/domain/dates';
 import {
+  isShaded,
   MIDSUMMER,
-  midsummerWords,
   shadesInWords,
+  shadesOverlap,
+  sunInWords,
   sunLevel,
   sunThroughYear,
 } from '@/domain/influences';
@@ -24,26 +26,33 @@ export function SunSection({ target }: SheetProps) {
   const { open } = useSheet();
   const bed = layout?.beds.find((b) => b.id === target.id);
   const year = useMemo(() => layout && bed && sunThroughYear(bed, layout), [layout, bed]);
-  if (!bed || !year) return <Loading />;
+  if (!layout || !bed || !year) return <Loading />;
   const shades = shadesInWords(year);
   const isPartShade = sunLevel(year[MIDSUMMER - 1]?.hours ?? 0) === 'part';
   return (
     <div className="flex flex-col gap-5">
       <p>
-        {midsummerWords(year)}
-        {shades.length === 0 && ' Nothing on your plan shades it.'}
+        {sunInWords(year)}
+        {!isShaded(year) && ' Nothing on your plan shades it.'}
       </p>
-      {shades.length > 0 && (
+      {isShaded(year) && (
         <SunChart label={`Sun on ${bed.name} in each month`} months={year} month={monthOf(today)} />
       )}
       <p className="text-small">
-        An estimate for level ground, from the heights on your plan. What stands outside the plot is
-        not in it.
+        An estimate for level ground, from the heights on your plan and from north as the map shows
+        it. Low sun, under 10 degrees, is not counted, and neither is what stands outside the plot.
+        {!layout.plot.location &&
+          ' Until you set where the plot is, it goes by the middle of England.'}
       </p>
       {isPartShade && bed.use === 'annual' && <CropsForPartShade />}
       {shades.length > 0 && (
         <div>
           <h4 className="text-small font-semibold">What stands in the way</h4>
+          {shadesOverlap(year) && (
+            <p className="text-small">
+              Some of these shade it at the same time, so their hours add up to more than it loses.
+            </p>
+          )}
           <List label="What stands in the way">
             {shades.map(({ kind, id, name, words }) => (
               <ListRow key={id} title={name} detail={words} onSelect={() => open({ kind, id })} />

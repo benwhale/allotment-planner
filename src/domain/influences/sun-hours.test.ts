@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Area, Plot, Rect, Structure, Tree } from '../types';
-import { type Surroundings, sunLevel, sunOnBed } from '.';
+import { type Surroundings, sunLevel, sunOnBed, sunThroughYear } from '.';
+import { sunTaken } from './sun-hours';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot', z: 0 };
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -92,26 +93,58 @@ describe('sunOnBed', () => {
     expect(alone.hours - twice.hours).toBeLessThan(0.3);
   });
 
-  it('lets some of the sun through bare branches, and all of its hours through glass', () => {
-    const tree: Tree = {
+  it('counts the dappled light under a tree as shade, but not all of it between bare branches', () => {
+    const apple: Tree = {
       ...meta,
       id: 'apple',
       name: 'Apple',
-      x: 50,
-      y: 100,
+      x: 150,
+      y: 60,
       canopyRadiusCm: 200,
       heightCm: 350,
       evergreen: false,
-    } as Tree;
-    const under = (month: number) => sunBeside({ trees: [tree] }, month);
-    const lost = (month: number) => 1 - under(month).hours / under(month).openHours;
-    expect(lost(7)).toBeGreaterThan(0.4);
-    expect(lost(1)).toBeLessThan(0.35);
+    };
+    const under = (month: number) =>
+      sunOnBed({ shape: rect(0, 0, 300, 120) }, around({ trees: [apple] }), month);
+    // Only the lower sun of morning and evening shines in below its crown.
+    expect(sunLevel(under(JUNE).hours)).toBe('part');
+    const holly = { ...apple, canopyRadiusCm: 400, heightCm: 1000, evergreen: true };
+    for (const month of [JUNE, DECEMBER]) {
+      const { hours } = sunOnBed(
+        { shape: rect(0, 0, 300, 120) },
+        around({ trees: [holly] }),
+        month,
+      );
+      expect(sunLevel(hours)).not.toBe('full');
+    }
+    const late = under(2);
+    expect(late.hours).toBeLessThan(late.openHours);
+    expect(late.hours / late.openHours).toBeGreaterThan(0.7);
+  });
+
+  it('goes by what a gardener calls shade, however much light gets through', () => {
+    // A shed, a hedge in leaf, a tree in leaf, bare branches, a polytunnel, glass and a net.
+    expect([1, 0.95, 0.75, 0.3, 0.25, 0.2, 0.1].map(sunTaken)).toEqual([1, 1, 1, 0.3, 0, 0, 0]);
+  });
+
+  it('lets the sun into a tunnel, a greenhouse and a cage', () => {
     for (const kind of ['greenhouse', 'polytunnel', 'fruitcage'] as const) {
       const inside = sunBeside({ structures: [shed(rect(-50, -50, 200, 300), kind)] });
       expect(inside, kind).toMatchObject({ hours: inside.openHours, shades: [] });
     }
   });
+});
+
+it('goes through the year from January to December', () => {
+  // A long hedge to the south keeps off the low sun of winter, and none of it in summer.
+  const south = { areas: [hedge(rect(-2000, 500, 4000, 60), { heightCm: 180 })] };
+  const year = sunThroughYear(bed, around(south));
+  expect(year).toHaveLength(12);
+  expect(year[JUNE - 1]).toEqual(sunBeside(south, JUNE));
+  expect(year[JUNE - 1]).toMatchObject({ hours: 14, shades: [] });
+  expect(year[DECEMBER - 1]?.hours).toBeLessThan(0.5);
+  // The sun is well up for only four hours then, so it shades the bed all day long.
+  expect(year[DECEMBER - 1]?.shades[0]).toMatchObject({ name: 'Hedge', when: 'day' });
 });
 
 it('calls it full sun, part shade or shade by the hours that it shows', () => {

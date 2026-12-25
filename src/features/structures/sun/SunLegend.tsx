@@ -14,56 +14,78 @@ const SUN_SHEET = 'sun';
 /** The key to the layer "Sun", which ends in the month. That opens the choices. */
 export function SunLegend() {
   const { month, hour } = useSunChoice();
-  const isDown = useIsSunDown();
+  const layout = useLayout();
   const { isOpen, open, close } = usePlotSheet(SUN_SHEET);
   const leave = useEffectEvent(close);
   useEffect(() => () => leave(), []); // or it would be back with the layer
+  if (!layout) return null;
+  if (layout.beds.length === 0) {
+    return <p className="text-small">Draw your beds first. Then this shows the sun on each one.</p>;
+  }
+  const shadows = hour === null ? [] : shadowsAt(layout, midMonth(month), hour);
   return (
     <div className="flex flex-wrap items-center gap-x-6 pb-1 text-small">
       <div className="flex flex-wrap items-center gap-x-1">
         <p>
           {hour === null
             ? 'Hours on a clear day in'
-            : `${isDown ? 'The sun is down at' : 'Shadows at'} ${hour}:00 in`}
+            : `${shadows ? 'Shadows at' : 'The sun is down at'} ${hour}:00 in`}
         </p>
         <Button
           variant="quiet"
           // It is higher than its word, and may reach over the lines above and below.
           className="-my-3 -ml-4"
+          aria-label={`${MONTH_NAMES[month - 1]}, change the month or the time of day`}
           aria-expanded={isOpen}
           onClick={isOpen ? close : open}
         >
           {MONTH_NAMES[month - 1]}
         </Button>
       </div>
-      {hour === null && (
+      {hour === null ? (
         <ul className="flex flex-wrap gap-x-4">
-          <Level level="full">6 or more</Level>
-          <Level level="part">3 to 6</Level>
-          <Level level="shade">under 3</Level>
+          <Key ink="full">6 or more</Key>
+          <Key ink="part">3 to 6</Key>
+          <Key ink="shade">under 3</Key>
         </ul>
+      ) : (
+        shadows && (
+          <ul className="flex flex-wrap gap-x-4">
+            <Key ink="full">sun</Key>
+            {shadows.some((s) => s.isThin) && (
+              <Key ink="full" isHatched>
+                bare branches
+              </Key>
+            )}
+            <Key ink="shade">shade</Key>
+          </ul>
+        )
       )}
       <SunSheet open={isOpen} onClose={close} />
     </div>
   );
 }
 
-const Level = ({ level, children }: { level: SunLevel; children: ReactNode }) => (
+/** A small bed as the layer draws it, beside what that means. */
+const Key = ({
+  ink,
+  isHatched,
+  children,
+}: {
+  ink: SunLevel;
+  isHatched?: boolean;
+  children: ReactNode;
+}) => (
   <li className="flex items-center gap-1.5">
     <span
       className="size-3.5 border-(length:--stroke) border-rule"
-      style={{ background: sunInks[level] }}
-    />
+      style={{ background: sunInks[ink], color: sunInks.shade }}
+    >
+      {isHatched && <span className="hatch block size-full" />}
+    </span>
     {children}
   </li>
 );
-
-function useIsSunDown(): boolean {
-  const { month, hour } = useSunChoice();
-  const layout = useLayout();
-  if (!layout || hour === null) return false;
-  return shadowsAt(layout, midMonth(month), hour) === null;
-}
 
 const DAY = 'day';
 const HOURS = [9, 12, 15, 18];

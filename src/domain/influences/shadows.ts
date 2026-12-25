@@ -1,10 +1,19 @@
 /** Where the shadows fall on level ground, to draw them. How much sun a bed gets is in sun-hours.ts. */
 import { clockAt } from '../clock';
 import { DEFAULT_TIME_ZONE, dayOfYear } from '../dates';
-import { outline, type Vec } from '../geometry';
-import type { ISODate, Plot } from '../types';
+import { outline, samplePoints, type Vec } from '../geometry';
+import type { Bed, ISODate, Plot } from '../types';
 import type { Surroundings } from '.';
-import { DEFAULT_LATITUDE, type Obstacle, obstacles, sunPosition, towards } from './sun';
+import {
+  DEFAULT_LATITUDE,
+  isBehind,
+  type Obstacle,
+  obstacles,
+  type SunPosition,
+  sunPosition,
+  towards,
+} from './sun';
+import { sunTaken } from './sun-hours';
 
 /** The middle of England, as the latitude is. */
 const DEFAULT_LONGITUDE = -1.5;
@@ -15,8 +24,8 @@ export interface Shadow {
   id: string;
   /** They overlap, and run the same way round, so that one path of them all is filled as one shape. */
   outlines: Vec[][];
-  /** Share of the sun that is stopped, 0 to 1. */
-  opacity: number;
+  /** Some of the sun comes through: between bare branches. */
+  isThin: boolean;
 }
 
 /**
@@ -39,25 +48,60 @@ export function solarHour(
 /** While the sun stands lower than this it lights nothing, and a shadow would have no end. */
 const SUN_UP_DEG = 1;
 
-/** The shadow of everything that stands up, at a time by the clock. Null while the sun is down. */
-export function shadowsAt(
-  { plot, ...things }: Surroundings,
-  date: ISODate,
-  clockHour: number,
-): Shadow[] | null {
-  const { location, northBearingDeg } = plot;
+/** Where the sun is at a time by the clock. Null while it is down. */
+function sunAt({ location }: Surroundings['plot'], date: ISODate, clockHour: number) {
   const hour = solarHour(clockHour, date, location);
   const sun = sunPosition(location?.lat ?? DEFAULT_LATITUDE, date, hour);
-  if (sun.altitudeDeg < SUN_UP_DEG) return null;
-  const dir = towards(sun.azimuthDeg + 180, northBearingDeg);
-  const perCm = 1 / Math.tan(sun.altitudeDeg * RAD);
-  const fall = { x: dir.x * perCm, y: dir.y * perCm };
-  return obstacles(things).map((thing) => ({
+  return sun.altitudeDeg < SUN_UP_DEG ? null : sun;
+}
+
+/** What takes direct sun away, and how much of it. */
+const inTheWay = (around: Surroundings, date: ISODate) =>
+  obstacles(around)
+    .map((thing) => ({ thing, taken: sunTaken(thing.opacity(date)) }))
+    .filter(({ taken }) => taken > 0);
+
+/** The shadow of all that keeps the sun off, at a time by the clock. Null while the sun is down. */
+export function shadowsAt(around: Surroundings, date: ISODate, clockHour: number): Shadow[] | null {
+  const sun = sunAt(around.plot, date, clockHour);
+  if (!sun) return null;
+  const fall = fallOf(sun, around.plot.northBearingDeg);
+  return inTheWay(around, date).map(({ thing, taken }) => ({
     kind: thing.kind,
     id: thing.id,
     outlines: swept(thing, fall),
-    opacity: thing.opacity(date),
+    isThin: taken < 1,
   }));
+}
+
+const LIT_CELLS = 8;
+
+/** The share of a bed that is in the sun at a time by the clock, 0 to 1. */
+export function sunlitShare(
+  { shape }: Pick<Bed, 'shape'>,
+  around: Surroundings,
+  date: ISODate,
+  clockHour: number,
+): number {
+  const sun = sunAt(around.plot, date, clockHour);
+  if (!sun) return 0;
+  const dir = towards(sun.azimuthDeg, around.plot.northBearingDeg);
+  const things = inTheWay(around, date);
+  const points = samplePoints(shape, LIT_CELLS);
+  const lit = points.map((p) =>
+    things.reduce(
+      (left, { thing, taken }) => (isBehind(thing, p, sun, dir) ? left * (1 - taken) : left),
+      1,
+    ),
+  );
+  return lit.reduce((sum, left) => sum + left, 0) / Math.max(1, points.length);
+}
+
+/** How far a shadow falls for each centimetre of height, and which way on the map. */
+function fallOf(sun: SunPosition, northBearingDeg: number): Vec {
+  const dir = towards(sun.azimuthDeg + 180, northBearingDeg);
+  const perCm = 1 / Math.tan(sun.altitudeDeg * RAD);
+  return { x: dir.x * perCm, y: dir.y * perCm };
 }
 
 /** All that a shape covers on its way from where its foot throws its shadow to where its top does. */

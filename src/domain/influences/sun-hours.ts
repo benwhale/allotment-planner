@@ -4,7 +4,7 @@ import type { Bed, ISODate } from '../types';
 import type { Surroundings } from '.';
 import {
   DEFAULT_LATITUDE,
-  lightPast,
+  isBehind,
   near,
   type Obstacle,
   obstacles,
@@ -17,14 +17,25 @@ import {
  * row of trees, a hill. How high that reaches is our assumption.
  */
 const LOW_SUN_DEG = 10;
-/** Glass, film and nets take a little of the light, but none of the hours: the sun shines in. */
-const CLEAR = 0.25;
 const STEP_HOURS = 0.5;
 const CELLS = 4;
 /** What keeps off less than this is not worth a mention. */
-const NOTABLE_HOURS = 0.5;
+export const NOTABLE_HOURS = 0.5;
 /** The share of its shade that must fall in one part of the day to say that it is then. */
 const MOSTLY = 2 / 3;
+
+/** Glass, film and nets take a little of the light, but the sun shines in. */
+const CLEAR = 0.25;
+/** Behind leaves the light is dappled at best, and that is shade. */
+const DENSE = 0.5;
+
+/**
+ * How much of an hour of direct sun something keeps off, from the share of the light that it stops:
+ * all of it behind a wall or leaves, none behind glass, and some behind bare branches. Not for what
+ * dries the soil, where all light counts.
+ */
+export const sunTaken = (opacity: number): number =>
+  opacity >= DENSE ? 1 : opacity <= CLEAR ? 0 : opacity;
 
 /** By the sun: its midday is about 1 in the afternoon in summer. */
 export type PartOfDay = 'morning' | 'midday' | 'afternoon' | 'day';
@@ -57,8 +68,12 @@ export function sunOnBed(
   const { northBearingDeg, location } = around.plot;
   const date: ISODate = `2026-${String(month).padStart(2, '0')}-15`; // the same in any year
   const things = near(obstacles(around), shape)
-    .filter((thing) => thing.opacity(date) > CLEAR)
-    .map((thing) => ({ thing, kept: { morning: 0, midday: 0, afternoon: 0 } }));
+    .map((thing) => ({
+      thing,
+      taken: sunTaken(thing.opacity(date)),
+      kept: { morning: 0, midday: 0, afternoon: 0 },
+    }))
+    .filter(({ taken }) => taken > 0);
   const points = samplePoints(shape, CELLS);
   const share = STEP_HOURS / points.length;
   let hours = 0;
@@ -70,13 +85,13 @@ export function sunOnBed(
     const part = hour < 11 ? 'morning' : hour > 13 ? 'afternoon' : 'midday';
     const dir = towards(sun.azimuthDeg, northBearingDeg);
     for (const p of points) {
-      let light = 1;
-      for (const { thing, kept } of things) {
-        const past = lightPast(thing, p, sun, dir, date);
-        kept[part] += (1 - past) * share;
-        light *= past;
+      let left = 1;
+      for (const { thing, taken, kept } of things) {
+        if (!isBehind(thing, p, sun, dir)) continue;
+        kept[part] += taken * share;
+        left *= 1 - taken;
       }
-      hours += light * share;
+      hours += left * share;
     }
   }
   const shades = things

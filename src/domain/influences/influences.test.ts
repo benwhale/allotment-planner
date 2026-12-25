@@ -13,7 +13,7 @@ import {
   sunPosition,
   uptakePerEt0,
 } from '.';
-import { energyLost } from './sun';
+import { energyLost, isBehind, towards } from './sun';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot' };
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -294,6 +294,24 @@ describe('sun', () => {
     expect(shadeByMonth[6]).toBeLessThan(0.02);
     expect(shadeByMonth[0]).toBeGreaterThan(0.02);
     expect(shadeByMonth[0]).toBeLessThan(0.3);
+  });
+
+  it('is behind a thing that reaches up to it, and shines in below a crown', () => {
+    const [shed, tree] = [
+      ...obstacles(around({ structures: [structure('shed', rect(-100, 100, 200, 100), 220)] })),
+      ...obstacles(around({ trees: [{ ...apple, y: 400 }] })),
+    ];
+    const south = towards(180, 0);
+    const hides = (thing: typeof shed, altitudeDeg: number, x = 0, y = 0) =>
+      thing && isBehind(thing, { x, y }, { altitudeDeg, azimuthDeg: 180 }, south);
+    // It starts a metre away and is 2.2 m high: from 66° the sun stands over it.
+    expect(hides(shed, 60)).toBe(true);
+    expect(hides(shed, 67)).toBe(false);
+    expect(hides(shed, 60, 150)).toBe(false); // past its end
+    expect(hides(shed, 60, 0, 250)).toBe(false); // on its other side
+    // The crown starts well above the ground, so a low sun shines in below it.
+    expect(hides(tree, 30)).toBe(true);
+    expect(hides(tree, 5)).toBe(false);
   });
 
   it('low sun passes under a tree and glass lets most of it through', () => {

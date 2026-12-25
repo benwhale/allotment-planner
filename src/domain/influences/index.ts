@@ -25,7 +25,7 @@ export {
   rootZones,
   uptakePerEt0,
 } from './roots';
-export { type Shadow, shadowsAt, solarHour } from './shadows';
+export { type Shadow, shadowsAt, solarHour, sunlitShare } from './shadows';
 export {
   DEFAULT_LATITUDE,
   type Obstacle,
@@ -46,10 +46,13 @@ export {
 } from './sun-hours';
 export {
   aboutHours,
+  isShaded,
+  litWords,
   MIDSUMMER,
-  midsummerWords,
   type ShadeWords,
   shadesInWords,
+  shadesOverlap,
+  sunInWords,
 } from './sun-words';
 
 /** Everything on the plot that is not a bed. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boundsOfPoints } from '../geometry';
 import type { Area, Plot, Structure, Tree } from '../types';
-import { type Surroundings, shadowsAt, solarHour } from '.';
+import { type Surroundings, shadowsAt, solarHour, sunlitShare } from '.';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot', z: 0 };
 const JUNE = '2026-06-15';
@@ -116,14 +116,45 @@ describe('shadowsAt', () => {
     }
   });
 
-  it('is thinner under bare branches and under glass', () => {
-    const opacity = (place: Surroundings, date: string) => shadowsAt(place, date, 12)?.[0]?.opacity;
-    expect(opacity(around({ trees: [tree] }), JUNE)).toBeCloseTo(0.75, 2);
-    expect(opacity(around({ trees: [tree] }), DECEMBER)).toBeCloseTo(0.3, 2);
-    expect(opacity(around({ structures: [{ ...shed, kind: 'greenhouse' }] }), JUNE)).toBe(0.2);
+  it('is thin under bare branches, and glass throws none', () => {
+    const isThin = (place: Surroundings, date: string) =>
+      shadowsAt(place, date, 12)?.map((shadow) => shadow.isThin);
+    expect(isThin(around({ trees: [tree] }), JUNE)).toEqual([false]);
+    expect(isThin(around({ trees: [tree] }), DECEMBER)).toEqual([true]);
+    expect(isThin(around({ structures: [{ ...shed, kind: 'greenhouse' }] }), JUNE)).toEqual([]);
   });
 
   it('has none while the sun is down', () => {
     expect(shadowsAt(around({ structures: [shed] }), DECEMBER, 18)).toBeNull();
+  });
+});
+
+describe('sunlitShare', () => {
+  const lit = (x: number, hour: number, things = around({ structures: [shed] }), date = JUNE) =>
+    sunlitShare({ shape: { type: 'rect', x, y: -50, w: 100, h: 100 } }, things, date, hour);
+
+  it('is how much of a bed no shadow lies on', () => {
+    // In the evening the shadow of the shed reaches 2.5 m to the east of it.
+    expect(lit(110, 18)).toBe(0);
+    expect(lit(-250, 18)).toBe(1);
+    expect(lit(110, 9)).toBe(1);
+    const { right } = reach(around({ structures: [shed] }), JUNE, 18);
+    expect(lit(right - 50, 18)).toBeCloseTo(0.5, 0);
+    expect(lit(right + 10, 18)).toBe(1);
+  });
+
+  it('agrees with the shadows that are drawn: some light between bare branches, all of it under glass', () => {
+    const [orchard, glass] = [
+      around({ trees: [tree] }),
+      around({ structures: [{ ...shed, kind: 'greenhouse' }] }),
+    ];
+    expect(lit(-50, 13, orchard)).toBeLessThan(0.2);
+    // At noon in December the sun is so low that it shines in below the crown.
+    expect(lit(-50, 12, orchard, DECEMBER)).toBe(1);
+    expect(lit(-50, 13, glass)).toBe(1);
+  });
+
+  it('is nothing while the sun is down', () => {
+    expect(lit(110, 23)).toBe(0);
   });
 });
