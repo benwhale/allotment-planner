@@ -1,7 +1,7 @@
 /** How well a crop does in a bed at a time, as points with the reason for each. */
 import { conditionRules, isOrganic, ledgerFor } from '../condition';
 import { daysBetween } from '../dates';
-import { sunLevel } from '../influences';
+import { lackOfSun, sunLevel } from '../influences';
 import { countsAs, REPEATED, rotationCheck, rotationRules, rotationTitle } from '../rotation';
 import { withVariety } from '../schedule';
 import type { Crop, ISODate, Reason } from '../types';
@@ -96,11 +96,13 @@ function waterTerms({ water: { need } }: Crop, { thirstPct, drinkers, water }: S
 function sunTerms({ sun: need }: Crop, { sunHours: hours }: Site): Term[] {
   const sun = sunLevel(hours);
   const reason: Reason = { kind: 'sun', hours, need };
-  const con = (title: string): Con => ({ level: 'caution', title, reasons: [reason] });
-  if (sun === 'shade') return [{ points: -WEIGHTS.shade[need], con: con('Little sun') }];
+  const lack = lackOfSun(need, hours);
+  if (lack) {
+    const points = sun === 'shade' ? WEIGHTS.shade[need] : WEIGHTS.partShade;
+    return [{ points: -points, con: { level: 'caution', title: lack, reasons: [reason] } }];
+  }
   if (need === 'part') return sun === 'part' ? [{ points: WEIGHTS.likesShade, pro: reason }] : [];
-  if (sun === 'full') return [{ points: 0, pro: reason }];
-  return [{ points: -WEIGHTS.partShade, con: con('Part shade') }];
+  return [{ points: 0, pro: reason }];
 }
 
 /** From here on a crop stands over its neighbours. */
