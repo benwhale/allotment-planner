@@ -8,7 +8,6 @@ import { isUsable, type Packet, usualPacket, varietyOn } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
 import { type DraftInput, USUAL_CROPS } from '@/domain/suggest';
 import type { Crop, GrowItem } from '@/domain/types';
-import { plural } from '@/ui/format';
 
 /** A crop to tap, with the variety that goes without saying. */
 export interface Offer extends Pick<GrowItem, 'varietyId' | 'varietyName'> {
@@ -130,6 +129,6 @@ export function howMuchWords(
 ): string {
   const ground = amountWords(crop, item);
   if (plants === null || !ground) return ground;
-  const count = `about ${plural(plants, 'plant')}`;
+  const count = plants === 1 ? '1 plant' : `about ${plants} plants`;
   return item.succession ? `${ground} In all ${count}.` : `${ground.slice(0, -1)}, ${count}.`;
 }

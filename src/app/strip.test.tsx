@@ -159,12 +159,13 @@ it('tells messages how high the foot of a page is, for as long as it is there', 
   const page = (foot?: string) => (
     <MemoryRouter>
       <Screen title="A list" foot={foot}>
-        <Reader />
+        Leeks
       </Screen>
     </MemoryRouter>
   );
+  const taken = () => document.documentElement.style.getPropertyValue('--strip');
   const { rerender } = render(page('3 crops so far'));
-  expect(now.strip.px).toBe(48);
+  expect(taken()).toBe('48px');
   rerender(page());
-  expect(now.strip.px).toBe(0);
+  expect(taken()).toBe('');
 });

@@ -168,20 +168,21 @@ export function Screen({
 }
 
 function Foot({ children }: { children: ReactNode }) {
-  const setStrip = useShellStore((s) => s.setStrip);
   const foot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = foot.current;
     if (!el) return;
-    const measure = () => setStrip({ px: el.offsetHeight, isHidden: false });
+    // It stands on the tabs as the strip does, but is as high as its words make it.
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty('--strip', `${el.offsetHeight}px`);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => {
       observer.disconnect();
-      setStrip(noStrip);
+      style.removeProperty('--strip');
     };
-  }, [setStrip]);
+  }, []);
   return (
     <div
       ref={foot}

@@ -124,7 +124,10 @@
   --chrome-bottom: env(safe-area-inset-bottom);
 }
 
-/* A strip over the foot of the page, such as that of the year, unless it is in the title bar. */
+/*
+ * A strip over the foot of the page, such as that of the year, unless it is in the title bar. A screen
+ * with a `foot` sets --strip itself, to the height of that.
+ */
 :root:has([data-strip]) {
   @variant below {
     --strip: 3rem;
