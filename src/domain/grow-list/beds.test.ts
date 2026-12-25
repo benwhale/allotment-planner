@@ -479,6 +479,23 @@ describe('the best beds for a crop', () => {
   });
 });
 
+it('counts a small patch of the family as a word of advice', () => {
+  const region = { type: 'rect', x: 260, y: 0, w: 40, h: 120 } as const;
+  const actual = { plantOut: '2026-05-15', clear: '2026-10-01' };
+  const beds = [testBed('Bed 1'), testBed('Bed 2')];
+  const [first, second] = choices(
+    'carrot',
+    records(beds, [
+      planting('parsley', 'Bed 1', 2026, { region, actual }),
+      planting('parsley', 'Bed 2', 2026, { actual }),
+    ]),
+  );
+  expect(first).toMatchObject({ bed: { name: 'Bed 1' }, suits: 'good', warnings: [] });
+  expect(first?.noteWords).toMatch(/^Only a small patch had the carrot family in 2026/);
+  expect(second?.warnings.map(({ id, level }) => [id, level])).toEqual([['rotation', 'avoid']]);
+  expect(second?.noteWords).toBeUndefined();
+});
+
 describe('trees and the beds for a crop', () => {
   const far = bed('Bed 2');
   const beds = [

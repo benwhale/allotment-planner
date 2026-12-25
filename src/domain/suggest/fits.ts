@@ -126,12 +126,15 @@ export const TOO_SOON = 'Too soon';
 /** What the rotation rules say, also when a part of the bed comes after another one in a season. */
 export function rotationTerms(
   crop: Crop,
-  { level, reasons, lastYear, season }: ReturnType<typeof rotationCheck>,
+  { level, reasons, lastYear, season, smallPatch }: ReturnType<typeof rotationCheck>,
   since: number | null,
 ): Term[] {
   if (level !== 'ok') {
     const points = level === 'avoid' ? -WEIGHTS.rotationAvoid : -WEIGHTS.rotationCaution;
     return [{ points, con: { level, title: TOO_SOON, reasons } }];
+  }
+  if (smallPatch) {
+    return smallPatch.map((note, i) => ({ points: i === 0 ? -WEIGHTS.smallPatch : 0, note }));
   }
   const [pro] = reasons;
   if (pro) return [{ points: WEIGHTS.rotationClear, pro }];

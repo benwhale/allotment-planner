@@ -16,6 +16,8 @@ export const WEIGHTS = {
   rotationClear: 12,
   /** Nobody knows what grew there: better than a warning, and worse than a clean record. */
   noHistory: 0,
+  /** Its family had a small patch of the bed. A bed that had none of it is a little better. */
+  smallPatch: 6,
   /** A family that needs no gap, but was there last year. */
   againNextYear: 10,
 

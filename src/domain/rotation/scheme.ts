@@ -7,6 +7,7 @@ import {
   type BedYear,
   bedHistory,
   type HistoryCrop,
+  isSmallPatch,
   type RotationContext,
   type SoilDisease,
   soilDiseases,
@@ -101,11 +102,12 @@ export function checkGroup(
   const reasons: Reason[] = [];
   let level: RotationLevel = 'ok';
   const rule = rotationRules[group];
-  const comesFirst = (h: BedYear) =>
-    h.crops.some(
-      (c) =>
-        c.group === group && (h.year < year || (c.greenManure && daysBefore(c, year) !== null)),
-    );
+  const comesFirst = (h: BedYear) => {
+    const own = h.crops.filter((c) => c.group === group);
+    const isBefore = (c: HistoryCrop) =>
+      h.year < year || (c.greenManure && daysBefore(c, year) !== null);
+    return !isSmallPatch(own) && own.some(isBefore);
+  };
   const lastYear = history.find((h) => h.year <= year && comesFirst(h))?.year ?? null;
   const yearsSince = rule && lastYear !== null ? year - lastYear : null;
   if (rule && lastYear !== null && yearsSince !== null) {

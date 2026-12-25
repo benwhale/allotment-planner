@@ -1,6 +1,7 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
 import { turnedInOn } from '../condition/ledger';
 import { addDays, daysBetween, yearOf } from '../dates';
+import { area } from '../geometry';
 import { expectationOf, frostUnderCover, withHarvests } from '../schedule';
 import type {
   Amendment,
@@ -27,7 +28,7 @@ export interface RotationContext {
   today: ISODate;
   /** The plot's own frost dates. With the cover of the bed they say how long there is time. */
   frost: FrostDates;
-  beds: readonly Pick<Bed, 'id' | 'cover'>[];
+  beds: readonly (Pick<Bed, 'id' | 'cover'> & Partial<Pick<Bed, 'shape'>>)[];
   /** What was picked went in, also when nobody ticked that it did. */
   harvests: readonly Pick<Harvest, 'plantingId' | 'date'>[];
   amendments?: readonly Amendment[];
@@ -50,6 +51,8 @@ export interface HistoryCrop {
   greenManure?: true;
   /** Bed-local, as on the planting. Absent = the whole bed. */
   region?: Shape;
+  /** How much of the bed that is, from 0 to 1. Absent = the whole bed, or not known. */
+  share?: number;
 }
 
 export interface BedYear {
@@ -62,6 +65,23 @@ export interface BedYear {
 
 /** Newest year first. Years with nothing in them are left out. */
 export type BedHistory = BedYear[];
+
+/** Less of a bed than this is a small patch, such as a few parsley plants at one end. */
+const SMALL_PATCH = 0.25;
+
+/**
+ * Whether these had only a small patch of the bed between them. That does not hold up the rest of
+ * the bed for their family (03 §5.8). What grew in a year that is all anyone knows of had all of it.
+ */
+export const isSmallPatch = (crops: readonly HistoryCrop[]): boolean =>
+  crops.length > 0 && crops.reduce((sum, { share = 1 }) => sum + share, 0) < SMALL_PATCH;
+
+/** The seasons in which a group had more of the bed than a small patch. The newest first. */
+export const yearsOf = (history: BedHistory, group: RotationGroup): number[] =>
+  history.flatMap(({ year, crops }) => {
+    const own = crops.filter((c) => c.group === group);
+    return own.length > 0 && !isSmallPatch(own) ? year : [];
+  });
 
 /** A plan that nobody carried out, and that comes too late by now. It grew nowhere, nor will it. */
 export function hasLapsed(planting: Planting, crop: Crop, ctx: RotationContext): boolean {
@@ -103,6 +123,8 @@ function wasInGround(planting: Planting, crop: Crop): boolean {
  * year's crop however late it is cut down.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
+  const shape = ctx.beds.find((bed) => bed.id === bedId)?.shape;
+  const bedCm2 = shape && area(shape);
   const years = new Map<number, HistoryCrop[]>();
   const add = (crop: HistoryCrop, first: number, last = first) => {
     for (let y = first; y <= Math.min(last, through); y++) {
@@ -133,6 +155,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
       to: failed ? (planting.actual.clear ?? null) : to,
       ...(failed ? { failed } : {}),
       ...(planting.region ? { region: planting.region } : {}),
+      ...(planting.region && bedCm2 ? { share: area(planting.region) / bedCm2 } : {}),
     };
     if (crop.rotationGroup === 'green-manure') {
       addGreen(entry, seasonYear);

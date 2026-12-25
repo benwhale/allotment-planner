@@ -5,6 +5,7 @@
  */
 import { restDaysOf } from '../condition';
 import { addDays, daysBetween } from '../dates';
+import { area, localBedShape } from '../geometry';
 import { countsAs, groundSpan, rotationCheck, rotationRules, worstLevel } from '../rotation';
 import { canLiftAll } from '../schedule';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
@@ -187,7 +188,7 @@ export function createArranger(
         ...placeTerms(crop, at),
         ...option.terms,
         ...companyTerms(wish.crop, beside),
-        ...orderTerms(wish, { season, option, present, inPart, region }),
+        ...orderTerms(wish, { season, bed: site.bed, option, present, inPart, region }),
         { points: lean?.bedId === site.bed.id ? lean.points : 0 },
       ];
       if (isAvoided(terms) && hold === undefined && chosen !== crop) return null;
@@ -282,12 +283,14 @@ function orderTerms(
   { crop, variety }: Wanted,
   {
     season,
+    bed,
     option,
     present,
     inPart,
     region,
   }: {
     season: number;
+    bed: Bed;
     option: Option;
     present: readonly Present[];
     inPart: readonly Present[];
@@ -310,7 +313,10 @@ function orderTerms(
   const checks = present.flatMap((other) => {
     if (other.group !== group || isTogether(other, chance)) return [];
     const isBefore = other.until <= chance.from;
-    const ground = other.region && { region: other.region };
+    const ground = other.region && {
+      region: other.region,
+      share: area(other.region) / area(localBedShape(bed.shape)),
+    };
     const { source } = other;
     const isAsPlanned = isSettled(source) && source.outBy === null;
     const kin = {
@@ -322,9 +328,17 @@ function orderTerms(
     const [first, second] = isBefore ? [kin, own] : [own, kin];
     // It is over by the time that the other goes in.
     if (first.to > second.from) first.to = second.from;
-    return rotationCheck({ crop, year: season, ...second, ...(variety && { variety }) }, [
-      { year: season, groups: [group], crops: [{ group, family: crop.family, ...first }] },
-    ]);
+    return rotationCheck(
+      {
+        crop,
+        year: season,
+        from: second.from,
+        to: second.to,
+        ...(second.region && { region: second.region }),
+        ...(variety && { variety }),
+      },
+      [{ year: season, groups: [group], crops: [{ group, family: crop.family, ...first }] }],
+    );
   });
   const worst = worstLevel(checks.map(({ level }) => level));
   const again = checks.find(({ level }) => level === worst);

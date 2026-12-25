@@ -590,3 +590,13 @@ it('leaves a crop locked that is asked for by name', () => {
   const [carrot] = proposed(inputFor(items, plot()), { only: new Set(['carrot']) });
   expect(carrot?.place).toMatchObject({ bedId: 'Bed 1', kept: true });
 });
+
+it('puts carrots beside what was a small patch of parsley, with a word about it', () => {
+  const parsley = grew('parsley', 'Bed 1');
+  parsley.region = { type: 'rect', x: 260, y: 0, w: 40, h: 120 };
+  const carrots = first(list('carrot'), plot({ beds: oneBed, plantings: [parsley] }));
+  expect(carrots?.place.to).toBeLessThanOrEqual(10);
+  expect(carrots?.cons).toEqual([]);
+  expect(carrots?.notes.map(({ kind }) => kind)).toEqual(['text', 'text']);
+  expect(carrots?.pros.map(({ kind }) => kind)).not.toContain('rotation-clear');
+});

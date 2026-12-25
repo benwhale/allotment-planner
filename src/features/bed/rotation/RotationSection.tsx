@@ -35,7 +35,7 @@ export function RotationSection({ target }: SheetProps) {
       <TooSoon all={tooSoon} />
       {waiting.length > 0 && (
         <p>
-          Leave these out for now:{' '}
+          These do better in another bed for now:{' '}
           {waiting.map(({ group, backIn }) => `${cropsOf(group)} until ${backIn}`).join(', ')}.
         </p>
       )}

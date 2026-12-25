@@ -61,6 +61,8 @@ export interface BedChoice {
   roomWords: string;
   /** What speaks for it: "Manured in Nov '26, which this hungry crop likes." */
   goodWords: string[];
+  /** Small things to know about it that are no warnings. */
+  noteWords?: string;
   /** Most serious first. */
   warnings: Warning[];
 }
@@ -208,6 +210,7 @@ function bedFor(bed: Bed, plot: Plot): Judgement {
       ...feedWords(bed, crop, records.amendments, from),
       ...followWords(crop, history, from, records),
     ],
+    ...(check.smallPatch && { noteWords: describeReasons(check.smallPatch) }),
     warnings,
   };
 }
