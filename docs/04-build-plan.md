@@ -388,9 +388,9 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Goal:** harvest forecasts that learn from what the grower sees, and concrete suggested changes when the plan drifts. Delivers R25 (prompts), R26, R27.
 
-**Owns:** `src/domain/forecast/`. **Needs:** D4, D5 (is another bed clear for the crop?), D2, C1 (crops with `milestones`). Uses D3's bed water results and influences for `lateCause` when they are present. The "switch to another crop" option asks D7's `suggestForBed`, which belongs to D7's second slice, so it can follow in a PR of its own.
+**Owns:** `src/domain/forecast/`. **Needs:** D4, D5 (is another bed clear for the crop?), D2, C1 (crops with `milestones`). Uses D3's bed water results and influences for `lateCause` when they are present. The "switch to another crop" option has a short ranking of its own until D7's `suggestForBed` is there to ask.
 
-**Scope:** 03 §5.10 in full, following research 10 §5 (method), §6 (adjustment playbook, hold times, latest planting dates, what still fits) and §8 (which observations are worth asking for). Its first PR is a contract PR for what 03 §4.8 lists under D8.
+**Scope:** 03 §5.10 in full, following research 10 §5 (method), §6 (adjustment playbook, hold times, latest planting dates, what still fits) and §8 (which observations are worth asking for). Its first PR is a contract PR.
 
 **Acceptance**
 - **Anchoring:** worked-season tests for broad beans (autumn- and spring-sown), peas, French beans, tomatoes, courgettes, winter squash, sweetcorn, onions, garlic, potatoes, calabrese, purple sprouting broccoli, strawberries and an apple tree. In each, the window narrows when a milestone is logged and again at first harvest, and a later milestone makes earlier evidence irrelevant (changing the sowing date no longer moves the forecast).
