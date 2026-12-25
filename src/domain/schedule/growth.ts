@@ -32,19 +32,43 @@ export function growthOn(planting: Scheduled, date: ISODate, ctx: ScheduleContex
   if (isPerennial(crop)) {
     return perennialGrowth(date, ground.from, e.get('firstHarvest')?.expected.from ?? null, ctx);
   }
-  const sown = e.get('sowIndoors')?.expected.from ?? e.get('sowDirect')?.expected.from;
-  const from = sown ?? (ground.from ? addDays(ground.from, -bornBefore(planting, ctx)) : null);
-  const harvest = (e.get('firstHarvest') ?? e.get('clear'))?.expected;
-  if (!from || !harvest) return grown(crop.spreadCm);
-  const ready = addDays(harvest.from, daysBetween(harvest.from, harvest.to) / 2);
+  const life = lifeOf(planting, ctx);
+  if (!life) return grown(crop.spreadCm);
+  const { sown, ready } = life;
   const progress = Math.max(
     0,
-    Math.min(1, daysBetween(from, date) / Math.max(1, daysBetween(from, ready))),
+    Math.min(1, daysBetween(sown, date) / Math.max(1, daysBetween(sown, ready))),
   );
   // What was planted out has leaves already.
   const least: GrowthStage = e.get('plantOut') && !isPlantedDormant(planting.methodId) ? 1 : 0;
   const stage = Math.max(least, stageAt(progress)) as GrowthStage;
   return { stage, progress, sizeCm: crop.spreadCm * (0.08 + 0.92 * smooth(progress)) };
+}
+
+/** The day on which a crop is so far on, from 0 at sowing to 1 at first harvest. */
+export function dayOfGrowth(
+  planting: Scheduled,
+  progress: number,
+  ctx: ScheduleContext,
+): ISODate | null {
+  const life = isPerennial(ctx.crop) ? null : lifeOf(planting, ctx);
+  return life && addDays(life.sown, Math.round(daysBetween(life.sown, life.ready) * progress));
+}
+
+/** From when it was sown to the middle of its first harvest. Null when nobody knows. */
+function lifeOf(
+  planting: Scheduled,
+  ctx: ScheduleContext,
+): { sown: ISODate; ready: ISODate } | null {
+  const e = expectationOf(planting, ctx);
+  const ground = groundPeriod(planting, ctx);
+  const sown =
+    e.get('sowIndoors')?.expected.from ??
+    e.get('sowDirect')?.expected.from ??
+    (ground?.from ? addDays(ground.from, -bornBefore(planting, ctx)) : null);
+  const harvest = (e.get('firstHarvest') ?? e.get('clear'))?.expected;
+  if (!sown || !harvest) return null;
+  return { sown, ready: addDays(harvest.from, daysBetween(harvest.from, harvest.to) / 2) };
 }
 
 const grown = (sizeCm: number): Growth => ({ stage: 3, progress: 0.9, sizeCm });
@@ -72,12 +96,14 @@ function perennialGrowth(
   const age = planted ? Math.min(1, daysBetween(planted, date) / settling) : 1;
   const sizeCm = crop.spreadCm * (0.35 + 0.65 * age);
   const month = monthOf(date);
+  const seasons = perennialSeasons(crop, variety);
   const hasSettled = firstHarvest === null ? age === 1 : date >= firstHarvest;
-  const isCropping =
-    hasSettled && perennialSeasons(crop, variety).some((w) => inYearlyWindow(date, w));
+  const isCropping = hasSettled && seasons.some((w) => inYearlyWindow(date, w));
+  // What is picked from April, such as asparagus, has only just come up when that begins.
+  const isEarly = seasons.some(([from]) => from.startsWith('04') && date.slice(5) < from);
   let stage: GrowthStage = 3;
   if (isCropping) stage = 4;
   else if (month >= 11 || month <= 2) stage = 1;
-  else if (month === 3) stage = 2;
+  else if (month === 3 || (month === 4 && isEarly)) stage = 2;
   return { stage, progress: age, sizeCm };
 }

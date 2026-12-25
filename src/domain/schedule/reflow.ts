@@ -129,6 +129,10 @@ const notBefore = (w: DateWindow, limit: DateWindow): DateWindow => ({
   to: later(w.to, limit.to),
 });
 
+/** The same for a date that the user chose. A day stays a day: the first that suits all of it. */
+const pushed = (w: DateWindow, limit: DateWindow): DateWindow =>
+  w.from === w.to ? day(later(w.from, limit.to)) : notBefore(w, limit);
+
 const endingBy = (w: DateWindow, limit: DateWindow): DateWindow => ({
   from: earlier(w.from, limit.from),
   to: earlier(w.to, limit.to),
@@ -177,11 +181,9 @@ export function basePlan(planting: Scheduled, ctx: ScheduleContext): Base {
   const frost = frostOr(ctx.frost, ctx.today);
   let stored = planting.plan;
   // A plan with no start in it did not come from the engine, so all of it is the user's.
-  let pins: readonly Pin[] = rootStage(stored)
-    ? (planting.pinned ?? [])
-    : STAGES.filter(isMovable)
-        .filter((stage) => stored[stage])
-        .map((stage) => ({ stage, sooner: 0 }));
+  const allOfIt = () => STAGES.filter(isMovable).filter((stage) => stored[stage]);
+  let pins: readonly Pin[] =
+    planting.pinned ?? (rootStage(stored) ? [] : allOfIt().map((stage) => ({ stage, sooner: 0 })));
   const started = rootStage(actual);
   const isAsPlanned = !started || Boolean(stored[started]);
   const choice = startedAs(choiceOf(planting, ctx), isAsPlanned ? rootStage(stored) : started);
@@ -215,7 +217,7 @@ function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
       const [set, asked] = [own[next], plan[next]];
       if (!set || !asked) continue;
       if (asked.to < when.from) delete own[next];
-      else own[next] = { ...set, when: notBefore(set.when, when) };
+      else own[next] = { ...set, when: pushed(set.when, when) };
     }
   }
   return own;

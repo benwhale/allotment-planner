@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../dates';
-import type { CropMethod, DateWindow, FrostDates, Planting, StageKey, Variety } from '../types';
+import type {
+  Crop,
+  CropMethod,
+  DateWindow,
+  FrostDates,
+  Planting,
+  StageKey,
+  Variety,
+} from '../types';
 import {
   cropsBeforeFrost,
+  dayOfGrowth,
   editWindow,
   expectationOf,
   frostUnderCover,
@@ -28,7 +37,7 @@ import {
   withHarvests,
 } from '.';
 import { frostInYear, weeksWindow } from './anchors';
-import { type CropChoice, methodOf } from './crop';
+import { type CropChoice, methodOf, transplantAgeDays } from './crop';
 import {
   aPlanting,
   colder,
@@ -1022,6 +1031,18 @@ describe('changing dates', () => {
     expect((late.clear?.from ?? '') > '2027-09-10').toBe(true);
   });
 
+  it('keeps a day a day when the harvest is moved past it', () => {
+    const chosen = editWindow(aPlanting(tomato), 'clear', day('2027-08-10'), early);
+    const cleared = { ...aPlanting(tomato), ...chosen };
+    const clearOf = (firstHarvest: DateWindow) => {
+      const moved = { ...cleared, ...editWindow(cleared, 'firstHarvest', firstHarvest, early) };
+      return reflow(moved, early).clear;
+    };
+    expect(clearOf(day('2027-08-05'))).toEqual(day('2027-08-10'));
+    // The first may not be ripe until the 20th, so the bed is not cleared before that.
+    expect(clearOf({ from: '2027-08-01', to: '2027-08-20' })).toEqual(day('2027-08-20'));
+  });
+
   it('keeps a clearing date that events have overtaken out of it when the harvest is moved', () => {
     const sowDirect = { from: '2027-03-27', to: '2027-04-10' };
     const planting = aPlanting(lettuce, { plan: planFrom(choice(lettuce), sowDirect, frost) });
@@ -1082,6 +1103,24 @@ describe('changing dates', () => {
       expect(staying.pinned).toEqual([]);
       expect(groundPeriod(staying, now)?.until).toBeNull();
     }
+  });
+
+  it('has a perennial there all along when the day it went in is taken back', () => {
+    const now = { crop: strawberry, frost, today: '2027-01-05' };
+    const bed = aPlanting(strawberry, { plan: {}, actual: { plantOut: '2025-04-01' } });
+    const when = { from: '2028-07-20', to: '2028-07-30' };
+    const ending = { ...bed, ...editWindow(bed, 'clear', when, now) };
+    expect(ending.plan).toEqual({ clear: when });
+    // Nobody planned to plant it, so this is not a planting that came to nothing.
+    const old = { ...ending, ...logStage(ending, 'plantOut', null, strawberry) };
+    expect(expectationOf(old, now)).toMatchObject({ established: true, lapsed: false });
+    expect(groundPeriod(old, now)).toMatchObject({ from: null, until: '2028-07-25' });
+
+    // One that is still to be planted does have a start in its plan, also after an edit.
+    const plan = { plantOut: { from: '2027-08-01', to: '2027-08-31' } };
+    const wish = aPlanting(strawberry, { plan, actual: {} });
+    const { plan: dated } = editWindow(wish, 'clear', when, now);
+    expect(dated).toMatchObject({ ...plan, clear: when });
   });
 
   it('means the same after an edit for a crop that was started in another way', () => {
@@ -1191,6 +1230,37 @@ describe('growth', () => {
       (d) => growthOn(old, d, { crop: rhubarb, today: '2027-01-10' })?.stage,
     );
     expect(stages).toEqual([1, 2, 4, 3]);
+  });
+
+  it('has what is picked in April only just come up by then', () => {
+    const spears: Crop = {
+      ...rhubarb,
+      perennial: { yearsToFirstHarvest: 2, harvestWindows: [['04-20', '06-21']], yearlyCare: [] },
+    };
+    const days = ['2027-04-01', '2027-04-19', '2027-04-20', '2027-06-22'];
+    const stages = (plantedOn?: string) => {
+      const bed = aPlanting(spears, { plan: {}, actual: plantedOn ? { plantOut: plantedOn } : {} });
+      return days.map((d) => growthOn(bed, d, { crop: spears, today: '2027-01-10' })?.stage);
+    };
+    expect(stages()).toEqual([2, 2, 4, 3]);
+    // Not cut in its first years, so it goes into leaf.
+    expect(stages('2026-03-20')).toEqual([2, 2, 3, 3]);
+  });
+
+  it('knows on which day a crop is so far on', () => {
+    const [half, ripe] = [0.5, 1].map((n) => dayOfGrowth(planting, n, ctx) as string);
+    expect(growthOn(planting, half as string, ctx)?.progress).toBeCloseTo(0.5, 1);
+    expect(growthOn(planting, ripe as string, ctx)?.progress).toBe(1);
+    expect(dayOfGrowth(planting, 0, ctx)).toBe('2027-04-01');
+    // Plants were sown some weeks before they were planted, whoever raised them.
+    const bought = aPlanting(leek, { plan: {}, actual: { plantOut: '2027-06-20' } });
+    const born = dayOfGrowth(bought, 0, { crop: leek, frost, today: '2027-06-20' });
+    expect(born).toBe(addDays('2027-06-20', -transplantAgeDays(leek)));
+    // A perennial comes back every year, and nobody knows how old an established crop is.
+    const old = aPlanting(rhubarb, { plan: {}, actual: {} });
+    expect(dayOfGrowth(old, 0.5, { crop: rhubarb, frost, today: '2027-01-10' })).toBeNull();
+    const standing = aPlanting(leek, { plan: {}, actual: {} });
+    expect(dayOfGrowth(standing, 0.5, { crop: leek, frost, today: '2027-01-10' })).toBeNull();
   });
 
   it('shows a perennial cropping from its very first season', () => {

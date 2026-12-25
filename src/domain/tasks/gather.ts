@@ -9,6 +9,7 @@ import {
   tasksForTree,
   withHarvests,
 } from '../schedule';
+import { companyOf, hostOf } from '../sharing';
 import type {
   Amendment,
   Bed,
@@ -69,7 +70,7 @@ export function placePlantings(
 ): Placed[] {
   const coverOf = new Map(beds.map((bed) => [bed.id, bed.cover]));
   const picked = latestPicking(harvests);
-  return plantings.flatMap((row) => {
+  const placed = plantings.flatMap((row): Placed[] => {
     const crop = library.crop(row.cropId);
     if (!crop) return [];
     const cover = coverOf.get(row.bedId ?? '') ?? 'open';
@@ -82,6 +83,11 @@ export function placePlantings(
       lastPicked: picked.get(row.id),
     };
     return [{ planting: withHarvests(row, harvests), cover, ctx }];
+  });
+  // What a crop among another has to wait for goes by the dates of that other one.
+  return placed.map((guest) => {
+    const host = hostOf(guest, placed);
+    return host ? { ...guest, ctx: { ...guest.ctx, company: companyOf(guest, host) } } : guest;
   });
 }
 

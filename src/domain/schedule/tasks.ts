@@ -2,6 +2,7 @@
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
 import { frostOutlook, isHarmedBy } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
+import type { Way } from '../spacing';
 import type {
   Bed,
   Cover,
@@ -51,6 +52,8 @@ export interface TaskContext extends ScheduleContext {
   bed?: Pick<Bed, 'cover'> | undefined;
   /** The latest harvest logged for this planting, so that the next picking is spaced from it. */
   lastPicked?: ISODate | undefined;
+  /** For a crop that grows among another: `companyOf` in domain/sharing. */
+  company?: { way: Way; from: ISODate | null; reasons: readonly Reason[] } | undefined;
 }
 
 type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex'>;
@@ -313,8 +316,14 @@ interface Gate {
 
 function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext): Gate {
   const gate: Gate = { blocks: [], clears: [] };
-  if (!ctx.weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return gate;
-  const { crop, today, weather, frostSettings, hour } = ctx;
+  if (stage !== 'sowDirect' && stage !== 'plantOut') return gate;
+  const { crop, today, weather, frostSettings, hour, company } = ctx;
+  if (company?.from && today < company.from) {
+    gate.blocks.push(
+      ...company.reasons.filter((r) => r.kind === 'sharing' && r.fact === 'too-soon'),
+    );
+  }
+  if (!weather) return gate;
   const cover = ctx.bed?.cover ?? 'open';
 
   const needC = methodOf(crop, planting.methodId).minSoilTempC;
@@ -455,7 +464,8 @@ function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Ta
   const names = keyNames(ctx.crop.care.map((c) => c.name));
   const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
     const from = careDay(e, care);
-    if (!from) return [];
+    // Beans that climb the sweetcorn need no canes.
+    if (!from || (care.putsUpSupport && ctx.company?.way === 'climbs')) return [];
     return [
       {
         key: `${planting.id}:care:${names[i]}`,

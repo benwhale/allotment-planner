@@ -31,18 +31,15 @@ export function editWindow(
   const pinnedBy = (lead: Lead): Pin[] => [...others, { stage, ...lead, ...(start && { start }) }];
   // The lead it needs is what it would be put back by without one, if nothing after it cut it short.
   const bare = pinnedBy({ sooner: 0, hardenDays: 0 });
-  const pinned = bare.filter((pin) => STAGES.indexOf(pin.stage) <= STAGES.indexOf(stage));
-  const plain = expectationOf({ ...planting, plan, pinned }, ctx).get(stage)?.due;
+  const before = bare.filter((pin) => STAGES.indexOf(pin.stage) <= STAGES.indexOf(stage));
+  const plain = expectationOf({ ...planting, plan, pinned: before }, ctx).get(stage)?.due;
   const hasLead = stage === 'plantOut' || stage === 'firstHarvest';
   const sooner = hasLead && plain ? Math.max(0, daysBetween(when.from, plain.from)) : 0;
   const begun = stage === 'plantOut' ? planting.actual.hardenOff : undefined;
   const hardenDays = begun ? Math.max(0, daysBetween(begun, when.from)) : Infinity;
   const isCutShort = hardenDays < hardenOffDays(base.choice);
-  return filledIn(ctx, {
-    plan,
-    pinned: pinnedBy({ sooner, ...(isCutShort && { hardenDays }) }),
-    methodId: planting.methodId,
-  });
+  const pinned = pinnedBy({ sooner, ...(isCutShort && { hardenDays }) });
+  return filledIn(planting, ctx, { plan, pinned });
 }
 
 /**
@@ -63,18 +60,29 @@ export function resetWindow(
     const when = modelled(stage, plan, base.choice, base.frost);
     if (when) plan[stage] = when;
   }
-  return filledIn(ctx, { plan, pinned, methodId: planting.methodId });
+  return filledIn(planting, ctx, { plan, pinned });
 }
 
-/** Gives every stage that is not pinned the date that it has when the crop is started on time. */
+/**
+ * Gives every stage that is not pinned the date that it has when the crop is started on time.
+ *
+ * A perennial that was added as growing already gets none, because nobody planned to plant it. When
+ * the day it went in is taken back, it is not a plan that came to nothing: it has always been there.
+ */
 function filledIn(
+  { methodId, plan: before }: Scheduled,
   ctx: ScheduleContext,
-  { methodId, plan, pinned }: StoredPlan & Pick<Planting, 'methodId'>,
+  { plan, pinned }: StoredPlan,
 ): StoredPlan {
+  const isPinned = (stage: string) => pinned.some((pin) => pin.stage === stage);
+  const pick = (dates: Plan, keep: (stage: string) => boolean): Plan =>
+    Object.fromEntries(Object.entries(dates).filter(([stage]) => keep(stage)));
+  const chosen = pick(plan, isPinned);
+  if (isPerennial(ctx.crop) && !rootStage(before) && !rootStage(chosen)) {
+    return { plan: chosen, pinned };
+  }
   const due = asPlanned({ methodId, plan, pinned, actual: {} }, ctx);
-  const isPinned = (stage: StageKey) => pinned.some((pin) => pin.stage === stage);
-  const fresh = Object.entries(due).filter(([stage]) => !isPinned(stage as StageKey));
-  return { plan: { ...plan, ...Object.fromEntries(fresh) }, pinned };
+  return { plan: { ...plan, ...pick(due, (stage) => !isPinned(stage)) }, pinned };
 }
 
 /**

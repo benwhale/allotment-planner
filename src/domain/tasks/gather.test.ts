@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
 import { aPlanting, apple, leek, strawberry, tomato } from '../schedule/test-crops';
-import type { Crop } from '../types';
+import type { Crop, Planting } from '../types';
 import { latestPicking, plotTasks } from './gather';
 import { aBed, aHarvest, aRow, aTree, forecast, library, outlook, records } from './test-plot';
 
@@ -40,6 +41,37 @@ describe('plotTasks', () => {
     };
     expect(due('open')).toBe('wait');
     expect(due('polytunnel')).toBe('plant-out');
+  });
+});
+
+describe('crops that share their ground', () => {
+  const row = (cropId: string, over: Partial<Planting>) => {
+    const crop = builtInCatalogue.crop(cropId) as Crop;
+    return aRow(aPlanting(crop, { id: cropId, bedId: '1', ...over }));
+  };
+  const corn = row('sweetcorn', { methodId: 'indoor-sow', actual: { plantOut: '2027-06-01' } });
+  const beans = row('runner-bean', {
+    methodId: 'direct-sow',
+    plan: { sowDirect: { from: '2027-06-02', to: '2027-06-16' } },
+    hostId: 'sweetcorn',
+  });
+  const jobsFor = (plantings: Planting[]) =>
+    plotTasks(
+      records({ plantings }),
+      outlook({ today: '2027-06-03', library: builtInCatalogue }),
+    ).filter((task) => task.plantingId === beans.id);
+  const titles = (plantings: Planting[]) => jobsFor(plantings).map(({ title }) => title);
+
+  it('wait for the one that they climb, and need no canes', () => {
+    const [first] = jobsFor([corn, beans]);
+    expect(first).toMatchObject({ kind: 'wait', reasons: [{ kind: 'sharing', fact: 'too-soon' }] });
+    expect(titles([corn, beans])).not.toContainEqual(expect.stringMatching(/canes/i));
+  });
+
+  it('are on their own again when that one stands elsewhere', () => {
+    const apart = [{ ...corn, bedId: '2' }, beans];
+    expect(jobsFor(apart).map(({ kind }) => kind)).toContain('sow-direct');
+    expect(titles(apart)).toContainEqual(expect.stringMatching(/canes/i));
   });
 });
 
