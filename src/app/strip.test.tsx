@@ -154,3 +154,18 @@ it('needs no room on a page without one', () => {
   );
   expect(now).toEqual({ strip: { px: 0, isHidden: false }, floorPx: 0 });
 });
+
+it('tells messages how high the foot of a page is, for as long as it is there', () => {
+  const page = (foot?: string) => (
+    <MemoryRouter>
+      <Screen title="A list" foot={foot}>
+        Leeks
+      </Screen>
+    </MemoryRouter>
+  );
+  const taken = () => document.documentElement.style.getPropertyValue('--strip');
+  const { rerender } = render(page('3 crops so far'));
+  expect(taken()).toBe('48px');
+  rerender(page());
+  expect(taken()).toBe('');
+});

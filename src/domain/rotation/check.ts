@@ -72,6 +72,8 @@ export interface RotationCheck {
   repeat: number;
   /** The latest season before it with the same group, or family. Null = not on record. */
   lastYear: number | null;
+  /** Others of its group, or family, are in the bed that season, or are still to come in it. */
+  hasCompany: boolean;
   /** The growing season it would use. Pass it to `describeReasons` as `names.year`. */
   season: number;
 }
@@ -246,6 +248,18 @@ export function rotationCheck(
     }
   }
 
+  const isLike = (h: HistoryCrop) =>
+    rule
+      ? h.group === group
+      : crop.family === 'other'
+        ? h.cropId === crop.id
+        : h.family === crop.family;
+  const hasCompany = history.some(
+    (h) =>
+      h.year === season &&
+      h.crops.some((c) => isLike(c) && !c.failed && daysBefore(c, season, from) === null),
+  );
+
   const reasons: Reason[] = reason ? [reason] : [];
   for (const d of diseases) {
     const hosts = [group, crop.rotationGroup, crop.id];
@@ -261,6 +275,7 @@ export function rotationCheck(
     level,
     reasons,
     lastYear,
+    hasCompany,
     season,
     repeat,
     ...(level === 'ok' && note && { note }),

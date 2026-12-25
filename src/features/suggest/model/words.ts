@@ -54,6 +54,7 @@ export const suggestionWords = (
 ): Parameters<typeof BedReasons>[0]['choice'] => ({
   roomWords: dateWords(suggestion, today),
   goodWords: whyWords(suggestion, names),
+  noteWords: suggestion.notes.map((note) => `${describeReason(note, names)}.`).join(' '),
   warnings: suggestion.cons.map(({ level, title, reasons }) => ({
     id: reasons.some(({ kind }) => kind === 'rotation') ? 'rotation' : title,
     level,

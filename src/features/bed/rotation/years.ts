@@ -41,18 +41,21 @@ export const recordStart = (rows: readonly YearRow[], season: number): number | 
 /**
  * The groups that were a main crop here lately, and the first year they are better back. That goes
  * by the season that something planted today would be for: this year's until August, and then the
- * next.
+ * next. One that is in the bed for that season has `hereIn`: more of it can go beside it until then.
  */
 export function groupsToWait(
   history: BedHistory,
   today: ISODate,
-): { group: RotationGroup; backIn: number }[] {
+): { group: RotationGroup; backIn: number; hereIn?: number }[] {
+  const season = seasonAfter(today);
   return typedEntries(rotationRules)
     .flatMap(([group, { minGapYears }]) => {
       const [latest] = yearsOf(history, group);
-      return latest === undefined ? [] : { group, backIn: latest + minGapYears };
+      return latest === undefined
+        ? []
+        : { group, backIn: latest + minGapYears, ...(latest >= season && { hereIn: latest }) };
     })
-    .filter(({ backIn }) => backIn > seasonAfter(today))
+    .filter(({ backIn }) => backIn > season)
     .sort((a, b) => b.backIn - a.backIn);
 }
 

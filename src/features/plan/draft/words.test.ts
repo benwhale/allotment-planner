@@ -82,6 +82,8 @@ describe('a crop in its bed', () => {
   it('has the strongest things that speak for it, and no more than asked for', () => {
     expect(reasonsFor(potatoes, names, 1).goodWords).toEqual(["Manured in Nov '26."]);
     expect(reasonsFor(potatoes, names).goodWords.length).toBeGreaterThan(1);
+    const small = { ...potatoes, notes: [{ kind: 'text', text: 'A small thing' } as const] };
+    expect(reasonsOf(small, names, 2).noteWords).toBe('A small thing.');
     const plain = reasonsOf({ ...potatoes, pros: [], cons: [] }, names);
     expect(plain.goodWords).toEqual(['The ground is free for all the time it needs.']);
   });
