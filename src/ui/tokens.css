@@ -88,6 +88,18 @@
   --sun-part: #a8a077;
   --sun-shade: #4a5470;
 
+  /* What last went on the soil. These step from dark to light too. Green manure has its own colour
+     below, and a bed with nothing is white. */
+  --soil-manure: #3b2314;
+  --soil-compost: #7d5230;
+  --soil-mould: #cc9142;
+  --soil-lime: #efe3c2;
+
+  /* Ready to pick, ready within a month, and later in the year. */
+  --pick-now: #1f6b35;
+  --pick-soon: #85b236;
+  --pick-later: #dce3b4;
+
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
   --rot-allium: #cc79a7;
@@ -167,6 +179,15 @@
   --sun-full: #f0c52e;
   --sun-part: #8c865f;
   --sun-shade: #3f4964;
+
+  --soil-manure: #2c1a0f;
+  --soil-compost: #7a5230;
+  --soil-mould: #b9853f;
+  --soil-lime: #ddd0ab;
+
+  --pick-now: #1d5f31;
+  --pick-soon: #78a736;
+  --pick-later: #cbd3a0;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
@@ -248,6 +269,15 @@
   --sun-full: #ffe200;
   --sun-part: #a39a62;
   --sun-shade: #2f3853;
+
+  --soil-manure: #2a160a;
+  --soil-compost: #7a4a1e;
+  --soil-mould: #c78a34;
+  --soil-lime: #f0e4bf;
+
+  --pick-now: #0f5226;
+  --pick-soon: #86bd2c;
+  --pick-later: #e2eab4;
 
   --rot-brassica: #0072b2;
   --rot-legume: #009e73;
