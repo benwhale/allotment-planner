@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { type NumberEntry, Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
 import { endTyping } from '../edits';
@@ -75,6 +75,15 @@ export function TypedNumber({
           onChange(next, false);
         }}
       />
+    </div>
+  );
+}
+
+/** Numbers in two columns, or in one where the figures would have no room between their buttons. */
+export function NumberGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-3 @min-[19.5rem]:grid-cols-2">{children}</div>
     </div>
   );
 }

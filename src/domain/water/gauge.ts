@@ -1,7 +1,8 @@
 /** What the user reads off a rain gauge, against what the weather service saw. */
+
+import { clockAt } from '../clock';
 import { addDays, daysBetween } from '../dates';
 import type { ISODate, RainReading } from '../types';
-import { clockAt } from './clock';
 import type { DayWeather } from './timeline';
 
 const total = (values: number[]) => values.reduce((a, b) => a + b, 0);

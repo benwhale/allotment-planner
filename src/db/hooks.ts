@@ -128,6 +128,9 @@ export function useUndoState(scope: string): { canUndo: boolean; canRedo: boolea
   return useAnswer(undoIn(scope)) ?? { canUndo: false, canRedo: false };
 }
 
+/** Settles when those buttons know of everything that has been stored by now. */
+export const undoStateReady = (scope: string): Promise<void> => undoIn(scope).ready();
+
 /** Reads what the screens show before the first of them does, so that none of them starts empty. */
 export async function readAhead(): Promise<void> {
   const tables = recordTables.filter((table) => table !== 'photos');

@@ -9,6 +9,7 @@
  * counts from tomorrow on, and is what `wateringAdvice` is for.
  */
 import { soils } from '../../data/tables/soil';
+import { hourOn } from '../clock';
 import { monthOf } from '../dates';
 import { areaM2 } from '../geometry';
 import { type BedInfluences, influenceOn, NO_INFLUENCES } from '../influences';
@@ -24,7 +25,6 @@ import type {
   WateringMethod,
   WeatherDay,
 } from '../types';
-import { hourOn } from './clock';
 import {
   applyCheck,
   type Column,

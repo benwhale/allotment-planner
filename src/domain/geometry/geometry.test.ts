@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, Shape } from '../types';
+import type { Polygon, Rect, Shape } from '../types';
 import {
   applyPinch,
   area,
@@ -20,9 +20,11 @@ import {
   localBedShape,
   overlapFraction,
   overlaps,
+  pointsEvery,
   refitRegion,
   regionToWorld,
   rotateShape,
+  samplePoints,
   screenToWorld,
   toBedLocal,
   toWorld,
@@ -51,6 +53,19 @@ const lShape: Shape = {
   ],
 };
 const circle: Shape = { type: 'circle', cx: 50, cy: 50, r: 50 };
+/** An L of two borders, each 6 m long. */
+const borders = (wide: number): Polygon => ({
+  type: 'polygon',
+  points: [
+    [0, 0],
+    [wide, 0],
+    [wide, 600 - wide],
+    [600, 600 - wide],
+    [600, 600],
+    [0, 600],
+  ],
+});
+const line: Polygon = { type: 'polygon', points: borders(60).points.map(([x]) => [x, 0]) };
 
 describe('shapes', () => {
   it('measures area', () => {
@@ -85,6 +100,29 @@ describe('shapes', () => {
     expect(distanceToShape(rect(0, 0, 100, 100), { x: 130, y: 140 })).toBeCloseTo(50);
     expect(distanceToShape(rect(0, 0, 100, 100), { x: 50, y: 50 })).toBe(0);
     expect(distanceToShape(circle, { x: 200, y: 50 })).toBeCloseTo(100);
+  });
+
+  it('has points on a shape that is thinner than its grid is wide', () => {
+    expect(samplePoints(rect(0, 0, 100, 100), 4)).toHaveLength(16);
+    const points = samplePoints(borders(60), 4);
+    expect(points.length).toBeGreaterThanOrEqual(4);
+    // On both arms, by their length.
+    expect(points.filter((p) => p.x < 60).length).toBeCloseTo(points.length / 2, -1);
+    expect(samplePoints(line, 4)).toEqual([]);
+  });
+
+  it('has points no further apart than asked, and more of them on a longer shape', () => {
+    // Five along and three across, which is the fewest each way.
+    expect(pointsEvery(rect(0, 0, 300, 120), 60)).toHaveLength(15);
+    const row = pointsEvery(rect(0, 0, 1300, 120), 60).filter((p) => p.y < 40);
+    expect(row).toHaveLength(22);
+    expect((row[1]?.x ?? 0) - (row[0]?.x ?? 0)).toBeLessThanOrEqual(60);
+    const narrow = pointsEvery(borders(25), 60);
+    expect(narrow.length).toBeGreaterThanOrEqual(10);
+    expect(narrow.filter((p) => p.x < 25).length).toBeCloseTo(narrow.length / 2, -1);
+    expect(pointsEvery(line, 60)).toEqual([]);
+    // Not hundreds of thousands on a field.
+    expect(pointsEvery(rect(0, 0, 30_000, 30_000), 60)).toHaveLength(1600);
   });
 
   it('estimates overlap', () => {

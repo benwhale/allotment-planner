@@ -221,17 +221,45 @@ export function gapBetween(a: Shape, b: Shape): number {
   return Math.min(from(a, b), from(b, a));
 }
 
-/** Centres of an even grid of cells that fall inside the shape. */
-export function samplePoints(shape: Shape, cells = 24): Vec[] {
+/** A shape that a grid as fine as this still misses has no area to speak of. */
+const FINEST_GRID = 200;
+
+/** The centres of an even grid of cells that fall inside a shape. */
+function centresOn(shape: Shape, cols: number, rows: number): Vec[] {
   const b = bounds(shape);
   const points: Vec[] = [];
-  for (let row = 0; row < cells; row++) {
-    for (let col = 0; col < cells; col++) {
-      const p = { x: b.x + ((col + 0.5) / cells) * b.w, y: b.y + ((row + 0.5) / cells) * b.h };
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const p = { x: b.x + ((col + 0.5) / cols) * b.w, y: b.y + ((row + 0.5) / rows) * b.h };
       if (contains(shape, p)) points.push(p);
     }
   }
   return points;
+}
+
+/**
+ * Points all over a shape, as many each way. An L of narrow borders lies between the centres of a
+ * coarse grid, so it gets a finer one, until enough of them are on it.
+ */
+export function samplePoints(shape: Shape, cells = 24): Vec[] {
+  const points = centresOn(shape, cells, cells);
+  return points.length < cells && cells < FINEST_GRID ? samplePoints(shape, cells * 2) : points;
+}
+
+const [FEWEST, MOST] = [3, 40];
+
+/**
+ * Points all over a shape, no more than `cm` apart, so that a long one has more of them. A shape so
+ * big that this would take thousands has them further apart.
+ */
+export function pointsEvery(shape: Shape, cm: number): Vec[] {
+  const { w, h } = bounds(shape);
+  const cells = (side: number) => Math.min(MOST, Math.max(FEWEST, Math.ceil(side / cm)));
+  const [cols, rows] = [cells(w), cells(h)];
+  const points = centresOn(shape, cols, rows);
+  // A narrow shape may lie between them.
+  const enough = Math.max(cols, rows);
+  return points.length < enough ? samplePoints(shape, enough * 2) : points;
 }
 
 /** The share of `shape` that lies under `other`, from 0 to 1, by sampling. */
