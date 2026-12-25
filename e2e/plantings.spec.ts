@@ -201,6 +201,25 @@ test('a space is marked out for a crop, on the map and in figures', async ({ pag
   await expect(sheet(page).getByText(/^They take 1\.5 × 1\.2 m\./)).toBeVisible();
 });
 
+test('what is growing gets another space, and is split in two', async ({ page }) => {
+  await goToDate(page, '2027-06-20');
+  await openBed(page, 'Bed 8');
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Change the space' }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await along.fill('240');
+  await along.press('Enter');
+  await expect(sheet(page).getByText('64 leeks.')).toBeVisible();
+  await page.getByRole('switch', { name: 'Split it in two' }).click();
+  await expect(sheet(page).getByText('Second half: 32 leeks.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Split it in two' }).press('Enter');
+
+  await expect(growing(page)).toHaveCount(2);
+  const notice = page.getByRole('dialog', { name: /split in two/ });
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(growing(page)).toHaveCount(1);
+});
+
 test('another support is picked for a plan, and for what has been sown', async ({ page }) => {
   await goToDate(page, '2027-05-25');
   await choose(page, 'Bed 5', 'Runner bean');

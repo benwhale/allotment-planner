@@ -186,7 +186,8 @@ function OtherSowings({ series }: { series: Series }) {
 }
 
 function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly Grown[] }) {
-  const { showBed } = usePlantingLinks();
+  const { showBed, changeSpace } = usePlantingLinks();
+  const isGone = grown.status === 'cleared' || grown.status === 'failed';
   const unit = useSetting('lengthUnit') ?? 'm';
   const { region } = grown.row;
   const host = hostOf(grown, all);
@@ -205,6 +206,11 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
             <Button variant="secondary" onClick={() => showBed(bed.id)}>
               Show {bed.name}
             </Button>
+            {!isGone && (
+              <Button variant="secondary" onClick={() => changeSpace(grown)}>
+                Change the space
+              </Button>
+            )}
             {matesNow(grown, all).length === 0 && <GrowAmong grown={grown} />}
           </div>
         </div>

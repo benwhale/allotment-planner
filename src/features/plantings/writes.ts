@@ -17,6 +17,7 @@ import type { Follower } from './model/guests';
 import { type Asked, listedFor, seasonChange, type VarietyChoice, wishOf } from './model/known';
 import type { Leaving, NextTime } from './model/plan';
 import type { Proposal, Sowing } from './model/propose';
+import type { Reshaped } from './model/reshape';
 import { shifted, stepsOf } from './model/steps';
 
 export type Saved = Promise<number | null>;
@@ -419,4 +420,46 @@ export async function unlistCrop({ id }: GrowItem, label: string, steps: Steps =
     if (await tx.get('growItems', id)) await tx.remove('growItems', id);
   };
   return (await repo.transaction(label, work, steps)).historyId;
+}
+
+/**
+ * Gives plantings that share their ground another space. With a second part they are split: that
+ * half becomes plantings of its own, with all that is known of the first, and what was logged or
+ * picked so far stays with the first. A guess about the dates is still one that the user has to check.
+ */
+export async function saveSpace(
+  [first = [], second = []]: readonly (readonly Reshaped[])[],
+  label: string,
+): Saved {
+  const work = async (tx: Tx) => {
+    const copies = new Map<string, string>();
+    // The main crop comes first, so the others can name the copy of it.
+    for (const { before, region, rowDirectionDeg, plantCount } of second) {
+      const row = await tx.get('plantings', before.row.id);
+      if (!row) continue;
+      const { id, createdAt, updatedAt, deletedAt, rev, ...known } = row;
+      const copy = await tx.add('plantings', {
+        ...known,
+        region,
+        rowDirectionDeg,
+        plantCount,
+        hostId: known.hostId && (copies.get(known.hostId) ?? known.hostId),
+        // It is no sowing of its own that comes some weeks after the others.
+        successionGroupId: undefined,
+        successionIndex: undefined,
+        seed: known.seed + 1,
+      });
+      copies.set(id, copy.id);
+    }
+    for (const { before, region, rowDirectionDeg, plantCount } of first) {
+      if (await tx.get('plantings', before.row.id)) {
+        await tx.update('plantings', before.row.id, {
+          region,
+          rowDirectionDeg,
+          plantCount,
+        });
+      }
+    }
+  };
+  return (await repo.transaction(label, work)).historyId;
 }

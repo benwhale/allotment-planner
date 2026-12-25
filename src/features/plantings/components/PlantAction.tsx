@@ -13,6 +13,7 @@ import type { Subject } from '../model/subject';
 import { AmongPicker } from './AmongPicker';
 import { CropPicker, type Picked } from './CropPicker';
 import { PlantForm } from './PlantForm';
+import { SpaceForm } from './SpaceForm';
 
 /**
  * Plans something for a bed: first which crop, then everything else on one screen. The address
@@ -24,6 +25,7 @@ import { PlantForm } from './PlantForm';
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
  *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed
  *   #/plot/bed/<id>?do=plant&with=<id>                  something to grow among a planting
+ *   #/plot/bed/<id>?do=plant&space=<id>                 where in the bed a planting stands
  */
 export function PlantAction({ target, onDone }: SheetProps & { onDone: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -72,6 +74,13 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
         It has been started since, or it is not on the plot any more. There is no plan to change.
       </p>
     );
+  }
+
+  const spaceFor = params.get('space');
+  if (spaceFor) {
+    const grown = all.find(({ row }) => row.id === spaceFor && row.bedId === bed.id);
+    if (!grown) return <p>It is not in this bed any more.</p>;
+    return <SpaceForm key={spaceFor} grown={grown} bed={bed} all={all} onSaved={onDone} />;
   }
 
   const choose = (next: Picked | null) => {

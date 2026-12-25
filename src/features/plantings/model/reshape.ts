@@ -1,0 +1,107 @@
+/** Gives what grows somewhere another space in its bed, or parts it in two. */
+import { strips } from '@/domain/grow-list/slot';
+import { fitOf, hostFirst, isPlaced, matesOf } from '@/domain/sharing';
+import { clashes, type Fit } from '@/domain/spacing';
+import type { Bed, Planting, Rect } from '@/domain/types';
+import { type Grown, phaseOf, placeIn } from './grown';
+import { grownAs } from './mix';
+import type { Neighbour } from './propose';
+
+type Ground = Pick<Bed, 'shape'>;
+
+/** One planting on its new ground. */
+export interface Reshaped {
+  /** As it is stored. */
+  before: Grown;
+  region: Planting['region'];
+  /** Rows run on the way that they do, whatever would suit the new ground. */
+  rowDirectionDeg: number | undefined;
+  /** Undefined for what is scattered. */
+  plantCount: number | undefined;
+  fit: Fit;
+}
+
+/** The planting with all that shares its ground, which goes where it goes: the main crop first. */
+export const togetherWith = (grown: Grown, all: readonly Grown[]): Grown[] =>
+  hostFirst([grown, ...matesOf(grown, all).filter((g) => isPlaced(g) && phaseOf(g) !== 'past')]);
+
+/**
+ * How a mix stands in a space, or in each half of it. Ground that was full is full again. Anywhere
+ * else no plants are added that nobody put there, and none are kept that have no room.
+ */
+export function reshape(
+  mix: readonly Grown[],
+  space: Rect,
+  bed: Ground,
+  { isSplit = false } = {},
+): Reshaped[][] {
+  const parts = isSplit ? strips(space, 2) : [space];
+  const { shape } = bed;
+  const isWhole = shape.type === 'rect' && space.w >= shape.w && space.h >= shape.h && !isSplit;
+  const wanted = new Map(mix.map((grown) => [grown, countsIn(grown, mix, bed, parts.length)]));
+  return parts.map((part, n) => {
+    const region = isWhole ? undefined : part;
+    let there = mix.map((grown) => {
+      const { planting } = grown;
+      const rowDirectionDeg = directionOf(grown, mix, bed);
+      const moved = { ...planting, region, rowDirectionDeg, plantCount: undefined };
+      return grownAs({ ...grown, planting: moved });
+    });
+    // The main crop first, because the others stand round the plants that it still has.
+    return mix.map((before, i): Reshaped => {
+      const asIt = there[i] as Grown;
+      const room = fitOf(asIt, bed, there);
+      const { rowDirectionDeg } = asIt.planting;
+      const at = { before, region, rowDirectionDeg };
+      const most = wanted.get(before)?.[n];
+      if (most === undefined) return { ...at, plantCount: countOf(room), fit: room };
+      const plantCount = Math.min(most, room.capacity);
+      const counted = grownAs({ ...asIt, planting: { ...asIt.planting, plantCount } });
+      there = there.map((g, k) => (k === i ? counted : g));
+      return { ...at, plantCount, fit: fitOf(counted, bed, there) };
+    });
+  });
+}
+
+function directionOf(grown: Grown, mix: readonly Grown[], bed: Ground): number | undefined {
+  const { rowDirectionDeg } = grown.planting;
+  if (rowDirectionDeg !== undefined) return rowDirectionDeg;
+  const fit = fitOf(grown, bed, mix);
+  return fit.pattern === 'rows' ? fit.rowDirectionDeg : undefined;
+}
+
+const countOf = ({ pattern, capacity }: Fit) => (pattern === 'scatter' ? undefined : capacity);
+
+/** How many plants are to be in each part. Undefined for as many as there is room for. */
+function countsIn(
+  grown: Grown,
+  mix: readonly Grown[],
+  bed: Ground,
+  parts: number,
+): number[] | undefined {
+  const { count, capacity, pattern } = fitOf(grown, bed, mix);
+  if (pattern === 'scatter' || (count >= capacity && parts === 1)) return undefined;
+  return Array.from({ length: parts }, (_, i) => Math.floor((count + parts - 1 - i) / parts));
+}
+
+/** What else is on that ground at the same time. */
+export function othersOn(
+  mix: readonly Grown[],
+  space: Rect,
+  bed: Pick<Bed, 'id' | 'shape' | 'cover'>,
+  all: readonly Grown[],
+): Neighbour[] {
+  const [first] = mix;
+  if (!first) return [];
+  const { frost, today } = first.ctx;
+  const rest = all.filter((g) => !mix.includes(g));
+  const { neighbours } = placeIn(bed, rest, { frost, today });
+  const found = new Set(
+    mix.flatMap(({ row: { id, hostId }, ground }) =>
+      ground
+        ? clashes(bed, neighbours, { id, hostId, region: space, ...ground }).map((o) => o.id)
+        : [],
+    ),
+  );
+  return neighbours.filter(({ id }) => found.has(id));
+}

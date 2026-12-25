@@ -11,6 +11,7 @@ import { companionsOf, following, guestOptions, pickedOf, usualSharers } from '.
 import { listedWith } from './model/known';
 import { type Among, asPlanting, besides } from './model/mix';
 import { leavingWith, nextTime } from './model/plan';
+import { reshape, togetherWith } from './model/reshape';
 import { proposalFor } from './model/subject';
 import { growing, libraryCrop } from './model/test-grown';
 import type { Own } from './model/when';
@@ -20,6 +21,7 @@ import {
   replan,
   saveGuests,
   savePlantings,
+  saveSpace,
   setFailed,
   takeOut,
 } from './writes';
@@ -283,5 +285,39 @@ describe('a plan with others among it', () => {
     );
     expect(fitOf(beans, bed, left).pattern).not.toBe('beside');
     expect(besides([corn], left)).toEqual([]);
+  });
+});
+
+describe('the space of crops that share their ground', () => {
+  const left = { type: 'rect', x: 0, y: 0, w: 150, h: 120 } as const;
+
+  it('is changed and split for all of them in one step', async () => {
+    await plan();
+    const before = await live();
+    const mix = togetherWith(before[1] as Grown, before);
+    expect(mix).toHaveLength(3);
+
+    const historyId = await saveSpace(reshape(mix, left, bed), 'Space');
+    expect((await live()).map(({ row }) => row.region)).toEqual([left, left, left]);
+    await repo.undo({ historyId: historyId as number });
+
+    const split = await saveSpace(
+      reshape(mix, { ...left, w: 300 }, bed, { isSplit: true }),
+      'Split',
+    );
+    const after = await live();
+    expect(after).toHaveLength(6);
+    const hosts = after.filter(({ row }) => !row.hostId);
+    expect(hosts).toHaveLength(2);
+    for (const { row } of hosts) {
+      const guests = after.filter((g) => g.row.hostId === row.id);
+      expect(guests.map((g) => g.row.region)).toEqual([row.region, row.region]);
+    }
+    const [one, other] = hosts;
+    expect(other?.row.plan).toEqual(one?.row.plan);
+    expect(other?.row.growItemId).toBe(one?.row.growItemId);
+
+    await repo.undo({ historyId: split as number });
+    expect(await live()).toHaveLength(3);
   });
 });

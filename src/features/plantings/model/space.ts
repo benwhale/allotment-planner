@@ -11,7 +11,7 @@ import {
   type Vec,
 } from '@/domain/geometry';
 import type { Bed, Rect, Shape } from '@/domain/types';
-import type { Proposal } from './propose';
+import type { Proposal, Sowing } from './propose';
 
 /** Smaller than this there is hardly room for a plant. */
 export const LEAST_CM = 10;
@@ -40,7 +40,10 @@ const clamp = (value: number, from: number, to: number) => Math.min(Math.max(val
 const step = (cm: number) => Math.round(cm / STEP_CM) * STEP_CM;
 
 /** The place that the crop has now, as a rectangle to begin with. */
-export function spaceOf({ sowings, room }: Pick<Proposal, 'sowings' | 'room'>, bed: Ground): Rect {
+export function spaceOf(
+  { sowings, room }: Pick<Proposal, 'room'> & { sowings: readonly Pick<Sowing, 'region'>[] },
+  bed: Ground,
+): Rect {
   const whole = localBedShape(bed.shape);
   const regions = sowings.flatMap(({ region }) => (region ? [bounds(region)] : []));
   if (regions.length > 0) {
