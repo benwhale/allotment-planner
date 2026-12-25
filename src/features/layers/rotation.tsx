@@ -1,6 +1,6 @@
 /** The layer "Rotation": the families that each bed has in a season, and those it had before. */
 import { type ReactNode, useId, useMemo } from 'react';
-import { useCatalogue, useLayout } from '@/db';
+import { useLayout } from '@/db';
 import { isFromPlanting } from '@/domain/condition';
 import { bounds, localBedShape, outline, regionToWorld } from '@/domain/geometry';
 import { treesIn } from '@/domain/influences';
@@ -24,7 +24,7 @@ import {
   writePlate,
 } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useLedger, useShownDate } from './data';
+import { useGrown, useKnown, useLedger, useShownDate } from './data';
 import {
   type Families,
   familiesOn,
@@ -41,14 +41,15 @@ function useFamilies(
   layout: Pick<Scene['layout'], 'beds' | 'trees'> | null | undefined,
   date: ISODate,
 ): ReadonlyMap<string, Families> | undefined {
+  const known = useKnown();
   const grown = useGrown();
   const ledger = useLedger(layout?.beds, grown);
-  const crops = useCatalogue()?.crop;
   return useMemo(() => {
-    if (!layout || !grown || !ledger || !crops) return undefined;
-    // A green manure that was added as a planting is among the plantings.
+    if (!layout || !known || !grown || !ledger) return undefined;
+    const plantings = grown.map(({ planting }) => planting);
+    // A green manure that was added as a planting is among those.
     const amendments = ledger.filter((line) => !isFromPlanting(line));
-    const ctx = { plantings: grown.map(({ planting }) => planting), crops, amendments };
+    const ctx = { ...known, crops: known.catalogue.crop, plantings, amendments };
     return new Map(
       layout.beds.map((bed) => {
         const families = familiesOn(bed.id, ctx, date);
@@ -57,7 +58,7 @@ function useFamilies(
         return [bed.id, { ...families, now }];
       }),
     );
-  }, [layout, grown, ledger, crops, date]);
+  }, [layout, known, grown, ledger, date]);
 }
 
 function useNodes({ layout, nodes, date }: Scene) {

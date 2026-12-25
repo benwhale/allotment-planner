@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Amendment, Planting } from '@/domain/types';
-import { testAmendment, testCrops, testPlanting } from '@/test/growing';
+import { testAmendment, testPlanting, testRotation } from '@/test/growing';
 import { type Families, familiesOn, familyWords, lettersOf, namesOf, presentIn } from './families';
 
 /** In the ground from one day to another, or for good. It is stored with the year of its harvest. */
@@ -9,7 +9,7 @@ const grew = (cropId: string, from: string, to?: string) =>
     actual: { plantOut: from, ...(to && { clear: to }) },
   });
 const on = (date: string, ...plantings: Planting[]) =>
-  familiesOn('Bed 1', { plantings, crops: testCrops }, date);
+  familiesOn('Bed 1', testRotation(plantings), date);
 
 describe('the families of a bed', () => {
   const beans = grew('broad-bean', '2025-03-10', '2025-08-01');
@@ -62,7 +62,7 @@ describe('the families of a bed', () => {
   it('come from the ledger too, for a green manure, until it is dug in or a year has gone by', () => {
     const sown = testAmendment('Bed 1', 'green-manure-sown', '2025-09-10');
     const green = (date: string, ...amendments: Amendment[]) => {
-      const ctx = { plantings: [], crops: testCrops, amendments: [sown, ...amendments] };
+      const ctx = testRotation([], { amendments: [sown, ...amendments] });
       const { now, before } = familiesOn('Bed 1', ctx, date);
       return [now, before];
     };

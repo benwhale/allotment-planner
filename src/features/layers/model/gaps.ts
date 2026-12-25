@@ -12,7 +12,10 @@ import type { Grown } from './grown';
 export interface Gap {
   /** The largest free piece that is square, bed-local. */
   ground: Rect;
-  /** How much of the bed is free, from 0 to 1. That can be more than the one piece. */
+  /**
+   * How much of the bed is free until `next`, or for good, from 0 to 1. That can be more than the one
+   * piece.
+   */
   share: number;
   /** What comes next on some of that piece, and when. Null when nothing is planned there. */
   next: { noun: string; from: ISODate } | null;
@@ -51,8 +54,8 @@ export function gapOn(
   neighbours: readonly Neighbour[],
   date: ISODate,
 ): Gap | null {
-  const until = addDays(date, LEAST_DAYS - 1);
-  const { largest, freeFraction } = groundIn({ bed, neighbours }, date, until);
+  const place = { bed, neighbours };
+  const { largest } = groundIn(place, date, addDays(date, LEAST_DAYS - 1));
   if (!largest) return null;
   const isOnIt = ({ region }: Neighbour) =>
     !region || intersectionArea(region, largest) > area(largest) * 0.02;
@@ -61,7 +64,7 @@ export function gapOn(
     .sort((a, b) => a.from.localeCompare(b.from));
   return {
     ground: largest,
-    share: freeFraction,
+    share: groundIn(place, date, next ? addDays(next.from, -1) : null).freeFraction,
     next: next ? { noun: next.noun, from: next.from } : null,
   };
 }

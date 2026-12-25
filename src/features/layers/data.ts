@@ -25,22 +25,23 @@ function joined(plantings: Parameters<typeof grownOf>[0], known: Known): readonl
   return last.all;
 }
 
-export function useGrown(): readonly Grown[] | undefined {
+/** What says whether a crop is there, was there, or never came to anything. */
+export function useKnown(): Known | undefined {
   const today = useToday();
   const catalogue = useCatalogue();
   const beds = useRows('beds');
   const harvests = useRows('harvests');
-  const plantings = useRows('plantings');
   const frost = useFrostDates(yearOf(today));
   return useMemo(
-    () =>
-      catalogue &&
-      beds &&
-      harvests &&
-      plantings &&
-      joined(plantings, { catalogue, beds, harvests, frost, today }),
-    [catalogue, beds, harvests, plantings, frost, today],
+    () => catalogue && beds && harvests && { catalogue, beds, harvests, frost, today },
+    [catalogue, beds, harvests, frost, today],
   );
+}
+
+export function useGrown(): readonly Grown[] | undefined {
+  const known = useKnown();
+  const plantings = useRows('plantings');
+  return useMemo(() => known && plantings && joined(plantings, known), [known, plantings]);
 }
 
 /** What was done to the soil of these beds, with what their crops have to say about it. */

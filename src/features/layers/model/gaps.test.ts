@@ -50,6 +50,42 @@ describe('the ground that is free', () => {
     expect(gapWords(on(today, leeks), today)).toBe('About two thirds free, and nothing is planned');
   });
 
+  it('counts only what stays free for as long as the words say', () => {
+    const from = (x: number, w: number): Rect => ({ type: 'rect', x, y: 0, w, h: 120 });
+    const leeks = aGrown(
+      leek,
+      { id: 'leeks', region: from(120, 100), actual: { plantOut: '2027-03-20' } },
+      today,
+    );
+    /** Planned for the smaller end of the bed. */
+    const lettucesOn = (day: string) => {
+      const plan = { sowDirect: { from: day, to: day } };
+      return aGrown(lettuce, { id: 'planned', region: from(220, 80), plan }, today);
+    };
+    // However late that is, something is planned there.
+    for (const soon of [lettucesOn('2027-05-06'), lettucesOn('2027-12-01')]) {
+      const gap = on(today, leeks, soon);
+      expect(gap).toMatchObject({ ground: from(0, 120), next: null });
+      expect(gapWords(gap, today)).toBe('About a third free, and nothing is planned');
+    }
+    // On both ends, the larger one is what the words are about.
+    const later = aGrown(
+      runnerBean,
+      {
+        id: 'beans',
+        region: from(0, 120),
+        plan: { sowDirect: { from: '2027-06-10', to: '2027-06-10' } },
+      },
+      today,
+    );
+    expect(gapWords(on(today, leeks, later, lettucesOn('2027-05-06')), today)).toBe(
+      'About a third free for 10 weeks, until runner beans',
+    );
+    expect(gapWords(on(today, leeks, later, lettucesOn('2027-06-10')), today)).toBe(
+      'About two thirds free for 10 weeks, until runner beans',
+    );
+  });
+
   it('is not in a bed with a tree in it, or that is kept for something else', () => {
     const tree = { x: 150, y: 60 } as Tree;
     expect(isForCrops(bed, [])).toBe(true);

@@ -177,6 +177,16 @@ describe('Rotation', () => {
     expect(await words('2028-06-15')).toMatchObject({ text: 'Bed 1' });
   });
 
+  it('has it gone with the crop that followed, also when the bed was dug over after that', async () => {
+    const [one = ''] = await makeBeds({});
+    await repo.add('amendments', { bedId: one, kind: 'green-manure-sown', date: '2024-09-10' });
+    const inAndOut = { plantOut: '2025-04-15', clear: '2025-09-10' };
+    await grew(one, 'potato-maincrop', inAndOut, { methodId: 'tubers' });
+    await repo.add('amendments', { bedId: one, kind: 'dug', date: '2025-11-20' });
+    expect(await linesOf('rotation')).toEqual([['Bed 1', 'Potato family in 2025']]);
+    expect(await linesOf('soil')).toEqual([['Bed 1', 'Nothing added in the past year']]);
+  });
+
   it('has perennials in a bed of trees, and goes by the date of the map', async () => {
     const [one = '', two = ''] = await makeBeds({}, {});
     await repo.add('trees', {
