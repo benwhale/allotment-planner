@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, Shape } from '../types';
+import type { Polygon, Rect, Shape } from '../types';
 import {
   applyPinch,
   area,
@@ -23,6 +23,7 @@ import {
   refitRegion,
   regionToWorld,
   rotateShape,
+  samplePoints,
   screenToWorld,
   snapAngle,
   snapBounds,
@@ -87,6 +88,27 @@ describe('shapes', () => {
     expect(distanceToShape(rect(0, 0, 100, 100), { x: 130, y: 140 })).toBeCloseTo(50);
     expect(distanceToShape(rect(0, 0, 100, 100), { x: 50, y: 50 })).toBe(0);
     expect(distanceToShape(circle, { x: 200, y: 50 })).toBeCloseTo(100);
+  });
+
+  it('has points on a shape that is thinner than its grid is wide', () => {
+    expect(samplePoints(rect(0, 0, 100, 100), 4)).toHaveLength(16);
+    const borders: Polygon = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [60, 0],
+        [60, 540],
+        [600, 540],
+        [600, 600],
+        [0, 600],
+      ],
+    };
+    const points = samplePoints(borders, 4);
+    expect(points.length).toBeGreaterThanOrEqual(4);
+    // On both arms, by their length.
+    expect(points.filter((p) => p.x < 60).length).toBeCloseTo(points.length / 2, -1);
+    const line: Polygon = { ...borders, points: borders.points.map(([x]) => [x, 0]) };
+    expect(samplePoints(line, 4)).toEqual([]);
   });
 
   it('estimates overlap', () => {

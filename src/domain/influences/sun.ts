@@ -124,29 +124,20 @@ export function sunReaching(p: Vec, sun: SunPosition, dir: Vec, things: Obstacle
   return things.reduce((light, o) => light * lightPast(o, p, sun, dir, date), 1);
 }
 
-export interface SunDay {
-  /** Hours of sun the place gets on a clear day. */
-  sunHours: number;
-  /** Hours between sunrise and sunset. */
-  daylightHours: number;
-  /** Share of the day's direct sun energy lost to shade, 0 to 1. Low sun counts for little. */
-  shadeFrac: number;
-}
-
-/** Average over some points on the ground. */
-export function sunDay(
+/**
+ * The share of a clear day's direct sun that shade keeps off some points on the ground, 0 to 1. It
+ * counts energy, for what dries the soil, so low sun matters little.
+ */
+export function energyLost(
   points: Vec[],
   things: Obstacle[],
   plot: Pick<Plot, 'northBearingDeg' | 'location'>,
   date: ISODate,
-  stepHours = 1,
-): SunDay {
+): number {
   const lat = plot.location?.lat ?? DEFAULT_LATITUDE;
-  let sunHours = 0;
-  let daylightHours = 0;
   let energy = 0;
   let open = 0;
-  for (let h = stepHours / 2; h < 24; h += stepHours) {
+  for (let h = 0.5; h < 24; h++) {
     const sun = sunPosition(lat, date, h);
     if (sun.altitudeDeg <= 0) continue;
     const dir = towards(sun.azimuthDeg, plot.northBearingDeg);
@@ -154,12 +145,10 @@ export function sunDay(
     const light =
       points.reduce((sum, p) => sum + sunReaching(p, sun, dir, things, date), 0) /
       Math.max(1, points.length);
-    daylightHours += stepHours;
-    sunHours += light * stepHours;
     energy += light * strength;
     open += strength;
   }
-  return { sunHours, daylightHours, shadeFrac: open === 0 ? 0 : 1 - energy / open };
+  return open === 0 ? 0 : 1 - energy / open;
 }
 
 /** The furthest anything on the plot can throw a shadow worth counting. */

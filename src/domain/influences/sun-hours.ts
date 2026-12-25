@@ -1,5 +1,5 @@
 /** How many hours of direct sun a bed gets on a clear day, and what keeps the rest off it. */
-import { centroid, samplePoints } from '../geometry';
+import { samplePoints } from '../geometry';
 import type { Bed, ISODate } from '../types';
 import type { Surroundings } from '.';
 import {
@@ -59,8 +59,7 @@ export function sunOnBed(
   const things = near(obstacles(around), shape)
     .filter((thing) => thing.opacity(date) > CLEAR)
     .map((thing) => ({ thing, kept: { morning: 0, midday: 0, afternoon: 0 } }));
-  const inside = samplePoints(shape, CELLS);
-  const points = inside.length > 0 ? inside : [centroid(shape)];
+  const points = samplePoints(shape, CELLS);
   const share = STEP_HOURS / points.length;
   let hours = 0;
   let openHours = 0;

@@ -45,6 +45,19 @@ describe('sunOnBed', () => {
     expect(sunBeside({}, DECEMBER).openHours).toBeCloseTo(4, 0);
   });
 
+  it('knows a bed that is an L of narrow borders', () => {
+    const points: [number, number][] = [
+      [0, 0],
+      [60, 0],
+      [60, 540],
+      [600, 540],
+      [600, 600],
+      [0, 600],
+    ];
+    const { hours, openHours } = sunOnBed({ shape: { type: 'polygon', points } }, around(), JUNE);
+    expect(hours).toBeCloseTo(openHours, 5);
+  });
+
   it('says what keeps the sun off, and when', () => {
     const shadeOf = (shape: Rect, north = 0) =>
       sunBeside({ areas: [hedge(shape)] }, JUNE, north).shades.map((s) => [s.name, s.when]);

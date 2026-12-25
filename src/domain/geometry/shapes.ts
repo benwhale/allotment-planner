@@ -221,7 +221,13 @@ export function gapBetween(a: Shape, b: Shape): number {
   return Math.min(from(a, b), from(b, a));
 }
 
-/** Centres of an even grid of cells that fall inside the shape. */
+/** A shape that a grid as fine as this still misses has no area to speak of. */
+const FINEST_GRID = 200;
+
+/**
+ * Centres of an even grid of cells that fall inside the shape. An L of narrow borders lies between
+ * the centres of a coarse grid, so it gets a finer one, until enough of them are on it.
+ */
 export function samplePoints(shape: Shape, cells = 24): Vec[] {
   const b = bounds(shape);
   const points: Vec[] = [];
@@ -231,7 +237,7 @@ export function samplePoints(shape: Shape, cells = 24): Vec[] {
       if (contains(shape, p)) points.push(p);
     }
   }
-  return points;
+  return points.length < cells && cells < FINEST_GRID ? samplePoints(shape, cells * 2) : points;
 }
 
 /** The share of `shape` that lies under `other`, from 0 to 1, by sampling. */

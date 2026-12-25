@@ -15,7 +15,7 @@ import {
   rootZones,
   uptakePerEt0,
 } from './roots';
-import { near, obstacles, sunDay, towards } from './sun';
+import { energyLost, near, obstacles, towards } from './sun';
 
 export {
   leafFactor,
@@ -30,9 +30,7 @@ export {
   DEFAULT_LATITUDE,
   type Obstacle,
   obstacles,
-  type SunDay,
   type SunPosition,
-  sunDay,
   sunPosition,
   sunReaching,
   towards,
@@ -247,6 +245,6 @@ function shadeByMonth(bed: Pick<Bed, 'shape'>, around: Surroundings): number[] {
   const points = samplePoints(bed.shape, SHADE_CELLS);
   return Array.from({ length: 12 }, (_, m) => {
     const middle = `2026-${String(m + 1).padStart(2, '0')}-15`; // any year: only the day matters
-    return sunDay(points, things, around.plot, middle).shadeFrac;
+    return energyLost(points, things, around.plot, middle);
   });
 }
