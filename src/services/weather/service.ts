@@ -251,7 +251,9 @@ export function createWeatherService({
   const isClimateDue = (place: WeatherPlace) => {
     const { climate } = store.getState();
     const computedFor = climate && lastFullYear(dateInZone(climate.computedAt, place.timezone));
-    return computedFor !== lastFullYear(todayAt(place));
+    // An older version of the app did not work out what a cool and a warm year are like.
+    const isShort = climate?.normals !== undefined && climate.normals.coolC === undefined;
+    return isShort || computedFor !== lastFullYear(todayAt(place));
   };
 
   /** Makes one request, unless it is under way already or failed too recently. */

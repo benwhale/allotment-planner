@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomTask } from '../types';
-import { customDone, customIdOf, customJobs } from './custom';
+import { customDone, customIdOf, customJobs, firstDueOf } from './custom';
 
 const row = (over: Partial<CustomTask> = {}): CustomTask => ({
   id: 'c1',
@@ -69,5 +69,35 @@ describe('customDone', () => {
     expect(next('2027-01-31', 'monthly', '2027-01-31')).toBe('2027-02-28');
     expect(next('2027-12-31', 'monthly', '2027-12-31')).toBe('2028-01-31');
     expect(next('2028-02-29', 'yearly', '2028-02-29')).toBe('2029-02-28');
+  });
+
+  it('is back on the 31st after a shorter month', () => {
+    const days: (string | undefined)[] = [];
+    let job: Partial<CustomTask> = { due: '2027-01-31', repeat: 'monthly' };
+    for (let n = 0; n < 4; n++) {
+      job = { ...job, ...customDone(job, job.due ?? '') };
+      days.push(job.due);
+    }
+    expect(days).toEqual(['2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31']);
+    expect(job.firstDue).toBe('2027-01-31');
+  });
+});
+
+describe('firstDueOf', () => {
+  const before = { due: '2027-02-28', repeat: 'monthly', firstDue: '2027-01-31' } as const;
+
+  it('keeps the first day of a job whose days stay as they were', () => {
+    expect(firstDueOf({ due: '2027-02-28', repeat: 'monthly' }, before)).toBe('2027-01-31');
+  });
+
+  it('starts from the new day when the day or the repeat changes', () => {
+    expect(firstDueOf({ due: '2027-02-27', repeat: 'monthly' }, before)).toBe('2027-02-27');
+    expect(firstDueOf({ due: '2027-02-28', repeat: 'weekly' }, before)).toBe('2027-02-28');
+    expect(firstDueOf({ due: '2027-02-28', repeat: 'weekly' })).toBe('2027-02-28');
+  });
+
+  it('is nothing for a job that is done once, or has no day', () => {
+    expect(firstDueOf({ due: '2027-02-28' }, before)).toBeUndefined();
+    expect(firstDueOf({ repeat: 'weekly' })).toBeUndefined();
   });
 });

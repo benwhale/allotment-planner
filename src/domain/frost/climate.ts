@@ -1,6 +1,7 @@
 /** Turns a long daily history into the few numbers per place that planning needs. */
 import { dayOfYear, monthOf, onYear, yearOf } from '../dates';
 import type { ClimateStats, ISODate } from '../types';
+import { percentile } from './percentile';
 
 export interface DailyClimate {
   date: ISODate;
@@ -53,7 +54,7 @@ export function climateStats(
     return frosts.length ? Math.min(...frosts.map((d) => commonDay(d.date))) : null;
   };
 
-  const normals = monthlyNormals(years.flat());
+  const normals = monthlyNormals(years);
   return {
     key,
     computedAt,
@@ -65,27 +66,50 @@ export function climateStats(
   };
 }
 
-function monthlyNormals(daily: readonly DailyClimate[]): ClimateStats['normals'] | undefined {
-  const mean = (field: 'tMinC' | 'tMaxC' | 'rainMm' | 'et0Mm') => {
-    const sum = new Array<number>(12).fill(0);
-    const count = new Array<number>(12).fill(0);
-    for (const day of daily) {
-      const value = day[field];
-      if (value === undefined) continue;
-      const month = monthOf(day.date) - 1;
-      sum[month] = (sum[month] ?? 0) + value;
-      count[month] = (count[month] ?? 0) + 1;
-    }
-    return sum.map((total, m) => (count[m] ? total / count[m] : Number.NaN));
-  };
+type Measured = 'tMinC' | 'tMaxC' | 'rainMm' | 'et0Mm';
+
+/** The mean of what was measured in each month, January first. Not a number where nothing was. */
+function monthlyMeans(daily: readonly DailyClimate[], field: Measured): number[] {
+  const sum = new Array<number>(12).fill(0);
+  const count = new Array<number>(12).fill(0);
+  for (const day of daily) {
+    const value = day[field];
+    if (value === undefined) continue;
+    const month = monthOf(day.date) - 1;
+    sum[month] = (sum[month] ?? 0) + value;
+    count[month] = (count[month] ?? 0) + 1;
+  }
+  return sum.map((total, m) => (count[m] ? total / count[m] : Number.NaN));
+}
+
+function monthlyNormals(years: readonly DailyClimate[][]): ClimateStats['normals'] | undefined {
+  const daily = years.flat();
   const total = (means: number[]) => means.map((m, i) => m * (DAYS_IN_MONTH[i] ?? 30));
   const round = (values: number[]) => values.map((v) => Math.round(v * 10) / 10);
+  const [tMinC, tMaxC] = [monthlyMeans(daily, 'tMinC'), monthlyMeans(daily, 'tMaxC')];
+
+  const usual = tMinC.map((min, m) => (min + (tMaxC[m] as number)) / 2);
+  const eachYear = years.map((days) => {
+    const [min, max] = [monthlyMeans(days, 'tMinC'), monthlyMeans(days, 'tMaxC')];
+    return min.map((value, m) => (value + (max[m] as number)) / 2);
+  });
+  /** How far each month is from usual in the year at this place in the ranking, from 0 to 1. */
+  const yearAt = (share: number) =>
+    usual.map(
+      (mean, m) =>
+        percentile(
+          eachYear.map((year) => year[m] as number),
+          share,
+        ) - mean,
+    );
 
   const normals = {
-    tMinC: round(mean('tMinC')),
-    tMaxC: round(mean('tMaxC')),
-    rainMm: round(total(mean('rainMm'))),
-    et0Mm: round(total(mean('et0Mm'))),
+    tMinC: round(tMinC),
+    tMaxC: round(tMaxC),
+    rainMm: round(total(monthlyMeans(daily, 'rainMm'))),
+    et0Mm: round(total(monthlyMeans(daily, 'et0Mm'))),
+    coolC: round(yearAt(0.25)),
+    warmC: round(yearAt(0.75)),
   };
   return Object.values(normals).flat().every(Number.isFinite) ? normals : undefined;
 }

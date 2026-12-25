@@ -6,9 +6,11 @@ import {
   formatAbout,
   formatAgo,
   formatDay,
+  formatDuration,
   formatMonth,
   formatRange,
   formatRelative,
+  formatSpell,
   listOf,
   plural,
   type ReasonNames,
@@ -16,7 +18,7 @@ import {
 
 const names: ReasonNames = {
   crop: (id) => ({ 'broad-bean': 'Broad beans' })[id],
-  crops: (id) => ({ sweetcorn: 'sweetcorn', parsnip: 'parsnips' })[id],
+  crops: (id) => ({ sweetcorn: 'sweetcorn', parsnip: 'parsnips', leek: 'leeks' })[id],
   planting: (id) => ({ p1: 'Leeks in Bed 8' })[id],
   tree: (id) => ({ t1: 'Apple tree' })[id],
   area: (id) => ({ h1: 'East hedge' })[id],
@@ -139,6 +141,10 @@ describe('describeReason', () => {
       [
         { kind: 'observation', milestone: 'first-flower', date: '2027-05-13' },
         'First flowers, seen on Thu 13 May',
+      ],
+      [
+        { kind: 'observation', milestone: 'first-flower', date: '2027-05-13', notYet: true },
+        'First flowers: not yet on Thu 13 May',
       ],
     ],
     height: [
@@ -373,6 +379,171 @@ describe('describeReason', () => {
         'No bed has room for it from about late May 2027 to mid Feb 2028',
       ],
     ],
+    'counted-since': [
+      [
+        { kind: 'counted-since', event: 'sowDirect', date: '2027-04-12', planned: true },
+        'Counted from the sowing planned for Mon 12 Apr',
+      ],
+      [
+        { kind: 'counted-since', event: 'plantOut', date: '2027-05-20', days: [60, 85] },
+        'Counted from planting on Thu 20 May, with the first harvest usually 9 to 12 weeks later',
+      ],
+      [
+        { kind: 'counted-since', event: 'first-flower', date: '2027-05-06', days: [35, 50] },
+        'First flowers, seen on Thu 6 May, with the first harvest usually 5 to 7 weeks later',
+      ],
+      [
+        { kind: 'counted-since', event: 'firstHarvest', date: '2027-06-17' },
+        'Counted from the first picking on Thu 17 Jun',
+      ],
+    ],
+    'weather-pace': [
+      [{ kind: 'weather-pace', days: 8.4 }, 'Cool weather has put it back by about 8 days'],
+      [{ kind: 'weather-pace', days: -1 }, 'Warm weather has brought it on by about 1 day'],
+    ],
+    'own-record': [
+      [
+        { kind: 'own-record', days: 7, seasons: 2 },
+        'On this plot it comes about 7 days later than usual, going by 2 seasons',
+      ],
+      [
+        { kind: 'own-record', days: -4, seasons: 1 },
+        'On this plot it comes about 4 days earlier than usual, going by 1 season',
+      ],
+      [
+        { kind: 'own-record', days: 5, seasons: 3, general: true },
+        'On this plot crops tend to come about 5 days later than usual, going by 3 seasons',
+      ],
+    ],
+    readiness: [
+      [
+        { kind: 'readiness', answer: 'not-yet', date: '2027-06-10' },
+        'You found it not ready yet on Thu 10 Jun',
+      ],
+      [
+        { kind: 'readiness', answer: 'nearly', date: '2027-06-10' },
+        'You found it nearly ready on Thu 10 Jun',
+      ],
+    ],
+    vigour: [
+      [
+        { kind: 'vigour', vigour: 'behind', date: '2027-05-06' },
+        'You said it was behind on Thu 6 May',
+      ],
+    ],
+    'rough-figures': [
+      [
+        { kind: 'rough-figures' },
+        'Nobody has checked the figures for this crop, so this is a wider guess',
+      ],
+    ],
+    'ends-with': [
+      [
+        { kind: 'ends-with', what: 'frost', date: '2027-11-16' },
+        'Frost usually ends it, about mid Nov',
+      ],
+      [
+        { kind: 'ends-with', what: 'blight', date: '2027-08-04' },
+        'Blight ends it, about early Aug',
+      ],
+    ],
+    temperature: [
+      [
+        { kind: 'temperature', diffC: -2.04, days: 21 },
+        'The last 3 weeks were about 2 °C cooler than usual',
+      ],
+      [
+        { kind: 'temperature', diffC: 1.5, days: 10 },
+        'The last 10 days were about 1.5 °C warmer than usual',
+      ],
+    ],
+    'dry-bed': [
+      [
+        { kind: 'dry-bed', days: 6, since: '2027-06-03' },
+        'Its bed was short of water for 6 days from Thu 3 Jun',
+      ],
+    ],
+    shade: [[{ kind: 'shade', sharePct: 31.6 }, 'Shade takes about 32% of the sun here']],
+    transplant: [
+      [
+        { kind: 'transplant', date: '2027-05-13' },
+        'Planted out on Thu 13 May, and a plant stands still for a week or two after that',
+      ],
+      [
+        { kind: 'transplant', date: '2027-05-13', heldDays: 20 },
+        'Kept in pots about 3 weeks longer than is good, which sets a plant back',
+      ],
+    ],
+    'day-length': [
+      [
+        { kind: 'day-length' },
+        'The length of the day decides when it is ready, so the weather hardly moves it',
+      ],
+    ],
+    problem: [
+      [{ kind: 'problem', title: 'Slugs', date: '2027-05-13' }, 'Slugs, noted on Thu 13 May'],
+    ],
+    'follow-on': [
+      [
+        { kind: 'follow-on', cropId: 'leek', date: '2027-07-01' },
+        'Next on this ground: leeks, planned for Thu 1 Jul',
+      ],
+      [
+        { kind: 'follow-on', cropId: 'gone', date: '2027-07-01' },
+        'Next on this ground: another crop, planned for Thu 1 Jul',
+      ],
+    ],
+    'hold-limit': [
+      [
+        { kind: 'hold-limit', cropId: 'leek', days: 50 },
+        'Leeks can wait about 7 weeks in a bigger pot',
+      ],
+      [
+        { kind: 'hold-limit', cropId: 'gone', days: 0 },
+        'Young plants cannot wait in pots without harm',
+      ],
+    ],
+    'latest-date': [
+      [
+        { kind: 'latest-date', cropId: 'leek', date: '2027-08-07', stage: 'plant' },
+        'Plant leeks by Sat 7 Aug for a crop worth having',
+      ],
+      [
+        { kind: 'latest-date', cropId: 'gone', date: '2027-07-15', stage: 'sow' },
+        'Sow it by Thu 15 Jul for a crop worth having',
+      ],
+    ],
+    'no-show': [
+      [
+        { kind: 'no-show', sown: '2027-04-01', days: [10, 24] },
+        'Sown on Thu 1 Apr, and seedlings usually show after 10 to 24 days',
+      ],
+    ],
+    'free-ground': [
+      [
+        { kind: 'free-ground', from: '2027-07-01', to: '2027-08-12' },
+        'The ground is free from Thu 1 Jul to Thu 12 Aug',
+      ],
+      [{ kind: 'free-ground', from: '2027-07-01' }, 'The ground is free from Thu 1 Jul'],
+    ],
+    'first-picking': [
+      [
+        {
+          kind: 'first-picking',
+          cropId: 'leek',
+          window: { from: '2027-10-04', to: '2027-10-28' },
+        },
+        'First picking of leeks about early Oct to late Oct',
+      ],
+      [
+        {
+          kind: 'first-picking',
+          cropId: 'gone',
+          window: { from: '2027-10-04', to: '2027-10-08' },
+        },
+        'First picking about early Oct',
+      ],
+    ],
     text: [[{ kind: 'text', text: 'Anything else' }, 'Anything else']],
   };
 
@@ -574,6 +745,16 @@ describe('dates in words', () => {
       formatAbout('2027-07-11'),
       formatAbout('2027-07-21'),
     ]).toEqual(['early Jul', 'mid Jul', 'late Jul']);
+  });
+
+  it('says how long something takes in days, weeks or months', () => {
+    expect(formatDuration([5, 12])).toBe('5 to 12 days');
+    expect(formatDuration([35, 50])).toBe('5 to 7 weeks');
+    expect(formatDuration([25, 28])).toBe('about 4 weeks');
+    expect(formatDuration([0, 14])).toBe('up to 2 weeks');
+    expect(formatDuration([0, 5])).toBe('up to 5 days');
+    expect(formatDuration([120, 190])).toBe('4 to 6 months');
+    expect([9, 13, 14, 20].map(formatSpell)).toEqual(['9 days', '13 days', '2 weeks', '3 weeks']);
   });
 
   it('shortens ranges', () => {

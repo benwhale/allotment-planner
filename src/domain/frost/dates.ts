@@ -1,6 +1,7 @@
 /** Frost dates for a year, from the place's history, the plot's microclimate and the user's own dates. */
 import { addDays, onYear } from '../dates';
 import type { ClimateStats, FrostDates, FrostSettings, ISODate, MonthDay } from '../types';
+import { percentile } from './percentile';
 
 export type Microclimate = FrostSettings['microclimate'];
 
@@ -48,15 +49,6 @@ export interface FrostRanges {
   lastGrass: FrostRange;
   /** First air frost of autumn. */
   first: FrostRange;
-}
-
-/** A share of years, 0 to 1, by linear interpolation. `values` must not be empty. */
-function percentile(values: readonly number[], share: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const position = (sorted.length - 1) * share;
-  const below = sorted[Math.floor(position)] ?? 0;
-  const above = sorted[Math.ceil(position)] ?? below;
-  return below + (above - below) * (position - Math.floor(position));
 }
 
 /** Day of a 365-day year to a date, kept within the year. */

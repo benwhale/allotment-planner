@@ -97,6 +97,21 @@ describe('climateStats', () => {
     expect(normals?.et0Mm[3]).toBe(30);
     expect(thirtyYears.normals).toBeUndefined();
   });
+
+  it('says how far a cool and a warm year are from usual, month by month', () => {
+    // Five years, each a degree warmer than the one before, but for a February that never changes.
+    const years = [2021, 2022, 2023, 2024, 2025].flatMap((year, i) =>
+      Array.from({ length: 365 }, (_, n) => {
+        const date = addDays(`${year}-01-01`, n);
+        const warmth = date.slice(5, 7) === '02' ? 0 : i;
+        return { date, tMinC: 4 + warmth, tMaxC: 12 + warmth, rainMm: 2, et0Mm: 1 };
+      }),
+    );
+    const { normals } = climateStats('sample', years, 0);
+    expect(normals?.tMinC.slice(0, 3)).toEqual([6, 4, 6]);
+    expect(normals?.coolC?.slice(0, 3)).toEqual([-1, 0, -1]);
+    expect(normals?.warmC?.slice(0, 3)).toEqual([1, 0, 1]);
+  });
 });
 
 describe('frostRanges', () => {
