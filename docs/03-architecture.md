@@ -379,6 +379,8 @@ interface CropMethod {
   harvestDates?: [string, string];    // 'MM-DD', may run over new year: the season sets the harvest (garlic, purple sprouting broccoli)
 }
 interface Variety { id: string; name: string; type?: string; daysToMaturity?: [number, number]; harvestDates?: [string, string];
+  methods?: { id: CropMethod['id']; secondBest?: boolean;        // the crop's methods that suit it; absent = all alike, as far as anybody knows
+              sowWeeks?: [number, number]; sowDates?: [string, string]; lastSowWeeks?: number; lastSowDate?: string }[];   // times of its own, inside the method's
   overrides?: Partial<Pick<Crop, 'spacing' | 'hardiness' | 'height'>>; resistances?: string[]; agm?: boolean; notes?: string }
 interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disorder';
   affects: string[];                  // rotation groups or crop ids
@@ -388,6 +390,8 @@ interface Problem { id: string; name: string; kind: 'pest' | 'disease' | 'disord
 ```
 
 **Harvest rule.** Perennials crop in the variety's `harvestDates`, or else in every one of `perennial.harvestWindows`, once `yearsToFirstHarvest` have passed. For the rest, the first match wins: (1) the variety's `harvestDates`, if the method has them too; (2) the method's `harvestDates`; (3) the method's `daysToMaturity`, made shorter or longer by as much as the variety's own differs from the crop's; (4) the variety's; (5) the crop's. Dates mean the first such window that *starts* at least 60 days after the planting's first stage, so broccoli sown in late March for picking from 1 April crops next spring, not next week. Days count from the stage in `maturityFrom`, or from the first stage when the method has no such stage (`plants`, `sets`). A `plants` method carries its own `daysToMaturity` when the plants are bought part-grown.
+
+**A variety's own season.** In some crops the variety decides when it is grown, or how: Aquadulce Claudia is the broad bean for November, and some onions are only sold as sets for spring. `Variety.methods` names the methods of its crop that suit it. One with `secondBest` works, but is not what the variety is grown for: Aquadulce Claudia can be sown in March as well. A method can have a window and a last day of its own there, which lie inside those of the crop's method and count from the same anchor. When it has a window there but no last day, the end of the window is the last day for starting it, whatever the crop's method says. Everything else about it is as for the crop. The list is advice, so a method that is not on it can still be chosen, with a caution.
 
 **Care jobs** count from the stage they name. A `sowDirect` job, such as thinning, is left out for plants raised indoors. A `plantOut` job on a crop sown where it grows counts from sowing. Jobs that depend on how far the crop has got, such as pinching out beans or drying off onions, count back from `firstHarvest` with a negative offset, so that they suit spring and autumn sowings alike.
 
