@@ -81,7 +81,8 @@ test('the list says how wet every bed is, and asks for water where the map does'
   page,
 }) => {
   await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
-  await expect(onMap(page, 'Bed 1')).toBeVisible();
+  // On a slow start the map is there before the water has been worked out.
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
   const map = await page.locator('.map-target[data-target=bed]').evaluateAll((beds) =>
     beds.map((bed) => {
       const [name = '', ...words] = bed.getAttribute('aria-label')?.split(', ') ?? [];
