@@ -45,6 +45,7 @@ export function asPlanting(
     varietyId: variety?.id,
     methodId: wish.method.id,
     layout: wish.layout,
+    support: wish.support,
     plan,
     pinned,
     actual,

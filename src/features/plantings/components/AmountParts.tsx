@@ -1,5 +1,6 @@
 /** How much of a crop goes in, and how often. */
 import { useSetting } from '@/db';
+import { groupingOf } from '@/domain/spacing';
 import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -22,7 +23,7 @@ import { FormPart } from './FormPart';
 const stepFrom = (count: number) => (count < 20 ? 1 : count < 60 ? 5 : count < 300 ? 10 : 50);
 
 export function AmountPart({
-  proposal: { wish, sowings, mostPlants, company },
+  proposal: { wish, support, sowings, mostPlants, company },
   onChange,
 }: {
   proposal: Proposal;
@@ -32,6 +33,7 @@ export function AmountPart({
   const [first] = sowings;
   if (!first) return null;
   const { fit, region } = first;
+  const isGrouped = groupingOf(support) !== undefined;
   const setAmount = (amount: Amount) => onChange({ amount });
   const plants = fit.pattern !== 'scatter' && (
     <Stepper
@@ -67,16 +69,19 @@ export function AmountPart({
       {plants && (
         <>
           {plants}
-          <SegmentedControl
-            label="Set out in"
-            value={wish.layout}
-            options={[
-              { value: 'rows', label: 'Rows' },
-              { value: 'block', label: 'A block' },
-            ]}
-            onChange={(layout) => onChange({ layout })}
-          />
-          {wish.layout === 'rows' && fit.count > 1 && (
+          {/* Canes that lean on each other settle how the plants stand. */}
+          {!isGrouped && (
+            <SegmentedControl
+              label="Set out in"
+              value={wish.layout}
+              options={[
+                { value: 'rows', label: 'Rows' },
+                { value: 'block', label: 'A block' },
+              ]}
+              onChange={(layout) => onChange({ layout })}
+            />
+          )}
+          {fit.pattern === 'rows' && fit.count > 1 && (
             <SwitchRow
               label="Turn the rows"
               checked={wish.isTurned ?? false}

@@ -8,8 +8,10 @@ import {
   tasksForPlanting,
   tasksForTree,
   withHarvests,
+  withVariety,
 } from '../schedule';
-import { companyOf, hostOf } from '../sharing';
+import { companyOf, fitOf, hostOf, type Standing, standing } from '../sharing';
+import { growTogether, supportJobs, supportNeeds, supportOf, supportPieces } from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -60,7 +62,7 @@ export interface Placed {
   /** With its harvest log folded in. */
   planting: Planting;
   cover: Cover;
-  ctx: TaskContext;
+  ctx: TaskContext & Standing['ctx'];
 }
 
 /** Leaves out plantings whose crop is no longer in the library. */
@@ -68,13 +70,13 @@ export function placePlantings(
   { beds, plantings, harvests }: Pick<PlotRecords, 'beds' | 'plantings' | 'harvests'>,
   { library, frost, ...outlook }: PlotOutlook,
 ): Placed[] {
-  const coverOf = new Map(beds.map((bed) => [bed.id, bed.cover]));
+  const bedOf = new Map(beds.map((bed) => [bed.id, bed]));
   const picked = latestPicking(harvests);
   const placed = plantings.flatMap((row): Placed[] => {
     const crop = library.crop(row.cropId);
     if (!crop) return [];
-    const cover = coverOf.get(row.bedId ?? '') ?? 'open';
-    const ctx: TaskContext = {
+    const cover = bedOf.get(row.bedId ?? '')?.cover ?? 'open';
+    const ctx: Placed['ctx'] = {
       ...outlook,
       crop,
       variety: library.variety(row.cropId, row.varietyId),
@@ -84,12 +86,31 @@ export function placePlantings(
     };
     return [{ planting: withHarvests(row, harvests), cover, ctx }];
   });
-  // What a crop among another has to wait for goes by the dates of that other one.
-  return placed.map((guest) => {
-    const host = hostOf(guest, placed);
-    return host ? { ...guest, ctx: { ...guest.ctx, company: companyOf(guest, host) } } : guest;
+  return placed.map((one) => {
+    // What a crop among another has to wait for goes by the dates of that other one.
+    const host = hostOf(one, placed);
+    const company = host && companyOf(one, host);
+    const ctx = { ...one.ctx, company };
+    const bed = bedOf.get(one.planting.bedId ?? '');
+    return { ...one, ctx: { ...ctx, putUp: bed && putUpFor({ ...one, ctx }, bed, placed) } };
   });
 }
+
+/** What goes up to hold a planting, by where its plants stand. */
+function putUpFor(one: Placed, bed: Bed, all: readonly Placed[]): TaskContext['putUp'] {
+  const { planting, ctx } = one;
+  const crop = withVariety(ctx.crop, ctx.variety);
+  const support = supportOf(planting, crop, ctx.company?.way === 'climbs');
+  if (!supportJobs(support)) return undefined;
+  const mates = all.filter((other) => growTogether(other.planting, planting));
+  const fit = fitOf(standingOf(one), bed, mates.map(standingOf));
+  return {
+    pieces: supportPieces(support, fit).length,
+    needs: supportNeeds(support, fit, crop),
+  };
+}
+
+const standingOf = ({ planting, ctx }: Placed) => standing(planting, ctx);
 
 /** All of them, done or not and however far ahead. `agenda` picks what to show. */
 export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {

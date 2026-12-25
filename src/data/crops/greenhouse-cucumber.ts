@@ -58,6 +58,7 @@ export default {
     cm: 200,
     needsSupport: true,
   },
+  supports: ['strings', 'canes'],
   spreadCm: 60,
   water: {
     need: 'high',
@@ -102,7 +103,7 @@ export default {
   protection: [],
   care: [
     {
-      name: 'Train up a string',
+      name: 'Train the main stem up',
       afterStage: 'plantOut',
       offsetDays: 10,
       note: 'Pinch side shoots two leaves past a fruit. Stop the main stem at the roof.',

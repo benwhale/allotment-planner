@@ -42,6 +42,7 @@ export default {
     cm: 270,
     needsSupport: true,
   },
+  supports: ['stakes-and-string'],
   spreadCm: 45,
   water: {
     need: 'low',
@@ -77,6 +78,12 @@ export default {
         name: 'Earth up the stems',
         window: ['05-10', '06-15'],
         note: 'When they are about 30 cm tall, draw up 15 cm of soil to steady them.',
+      },
+      {
+        name: 'Hold up the stems',
+        window: ['06-10', '07-10'],
+        note: 'Only on a windy plot. Canes round the outside, with string between them.',
+        putsUpSupport: true,
       },
       {
         name: 'Shorten the stems',

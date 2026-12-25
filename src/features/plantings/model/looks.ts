@@ -57,7 +57,7 @@ export function looksOn(
 
 type Placed = Pick<
   Planting,
-  'id' | 'region' | 'layout' | 'spacing' | 'rowDirectionDeg' | 'plantCount' | 'seed'
+  'id' | 'region' | 'layout' | 'spacing' | 'support' | 'rowDirectionDeg' | 'plantCount' | 'seed'
 >;
 
 /** One planting as the map draws it. Its plants stand at `spots`, or else as they would alone. */

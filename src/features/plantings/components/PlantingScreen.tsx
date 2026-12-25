@@ -25,6 +25,7 @@ import { AdviceList } from './AdviceList';
 import { ChangePlan, GiveUpPlan } from './PlanParts';
 import { GrowAmong, matesNow, SameGround } from './SameGround';
 import { Steps } from './Steps';
+import { SupportCard } from './SupportParts';
 import { pathToBed, usePlantingLinks } from './use-planting-links';
 import { VarietyDialog } from './VarietyDialog';
 
@@ -100,6 +101,7 @@ function Planting({
       {series && <OtherSowings series={series} />}
       <SameGround grown={grown} all={all} />
       <Space grown={grown} bed={bed} all={all} />
+      <SupportCard grown={grown} bed={bed} all={all} />
       <VarietyPart grown={grown} series={series} box={box} />
       <Notes grown={grown} />
       {isPlan ? (

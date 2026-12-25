@@ -77,6 +77,7 @@ export default {
     cm: 75,
     needsSupport: true,
   },
+  supports: ['sticks', 'net'],
   spreadCm: 20,
   water: {
     need: 'medium',
@@ -146,6 +147,7 @@ export default {
       afterStage: 'firstHarvest',
       offsetDays: -60,
       note: 'Before the shoots reach about 8 cm and start to reach out for something to climb.',
+      putsUpSupport: true,
     },
   ],
   milestones: [

@@ -76,6 +76,7 @@ export default {
     cm: 60,
     needsSupport: false,
   },
+  supports: ['arch', 'net', 'wigwam'],
   spreadCm: 150,
   water: {
     need: 'medium',

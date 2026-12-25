@@ -16,7 +16,7 @@ import { isSprawling, wayToShare } from './way';
 export interface Member extends Stay {
   planting: Pick<
     Planting,
-    'id' | 'hostId' | 'layout' | 'spacing' | 'rowDirectionDeg' | 'plantCount'
+    'id' | 'hostId' | 'layout' | 'spacing' | 'support' | 'rowDirectionDeg' | 'plantCount'
   > &
     Partial<Pick<Planting, 'createdAt'>>;
   /** With what its variety changes. */

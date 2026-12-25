@@ -27,6 +27,8 @@ import { AmongPart, SharingSwitch } from './AmongParts';
 import { AmountPart, RepeatPart } from './AmountParts';
 import { DateChain } from './DateChain';
 import { FormPart } from './FormPart';
+import { SupportPart } from './SupportParts';
+import type { FormPlace } from './use-planting-links';
 import { chosenFrom, useSharing } from './use-sharing';
 import { VarietyPicker } from './VarietyPicker';
 import { MethodField, WhenFields } from './WhenFields';
@@ -44,6 +46,7 @@ export function PlantForm({
   records,
   items,
   box,
+  at,
   onChangeCrop,
   onSaved,
   save: keep = (title, write) => saved(title, write()),
@@ -58,6 +61,8 @@ export function PlantForm({
   items: readonly GrowItem[];
   /** The seed box, for what there is to start it from. */
   box: PacketBox;
+  /** The question that it is opened for, if that is not the first one. */
+  at?: FormPlace | undefined;
   onChangeCrop: () => void;
   onSaved: () => void;
   /** Where a mode has a way of its own to say what was done and to undo it. */
@@ -126,12 +131,14 @@ export function PlantForm({
   );
   useEffect(() => () => showOnMap(null), [showOnMap]);
 
-  // It begins with its first question, however far down the list the crop was. A sheet at half the
-  // height of the screen has no room for more above it.
+  // It begins with its first question, however far down the list the crop was, or with the one that it
+  // is opened for. A sheet at half the height of the screen has no room for more above it.
   const top = useRef<HTMLElement>(null);
+  const support = useRef<HTMLElement>(null);
   useEffect(() => {
-    top.current?.scrollIntoView({ block: 'start' });
-  }, []);
+    const first = (at === 'support' && support.current) || top.current;
+    first?.scrollIntoView({ block: 'start' });
+  }, [at]);
 
   const [isSaving, setSaving] = useState(false);
   const { sowings, wish, follows } = proposal;
@@ -219,6 +226,8 @@ export function PlantForm({
           }}
         />
       </FormPart>
+
+      <SupportPart ref={support} proposal={proposal} bed={bed} onChange={change} />
 
       <AmountPart proposal={proposal} onChange={change} />
 

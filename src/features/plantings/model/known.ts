@@ -1,5 +1,5 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
-import { area, localBedShape } from '@/domain/geometry';
+import { area, centroid, localBedShape } from '@/domain/geometry';
 import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
 import { hasTurnedRows } from '@/domain/grow-list/plots';
 import {
@@ -248,7 +248,7 @@ export function plannedAs(
   const [first] = plantings;
   if (!first) return {};
   const { crop, variety } = first;
-  const { methodId, layout, region } = first.row;
+  const { methodId, layout, support, region } = first.row;
   const method = methodOf(crop, methodId);
   const spots = plantings.map(({ row }) => ({ region: row.region, plantCount: row.plantCount }));
   const isHere = plantings.every(({ row }) => row.bedId === to.id);
@@ -260,9 +260,12 @@ export function plannedAs(
     season: seasonFor(crop, first.row),
     method,
     layout,
+    support,
     isTurned: from !== undefined && hasTurnedRows(first.row, withVariety(crop, variety), from),
     amount: isHere ? { spots } : asMuchAs(first.row, from),
     ...(isHere && { ground: { region } }),
+    // Should it need more ground or less, that is still at its own end of the bed.
+    ...(isHere && region && { near: centroid(region) }),
     kept: isLate ? undefined : dates,
     ...(plantings.length > 1 && { repeat: { everyDays, times: plantings.length } }),
   };

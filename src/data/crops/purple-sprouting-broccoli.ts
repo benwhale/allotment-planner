@@ -70,6 +70,7 @@ export default {
   },
   spacing: { inRowCm: 70, betweenRowCm: 70 },
   height: { cm: 90, needsSupport: true },
+  supports: ['canes'],
   spreadCm: 70,
   water: {
     need: 'medium',
@@ -109,10 +110,17 @@ export default {
       note: 'A nitrogen-rich feed when plants are about 20 cm tall, on poor soil only.',
     },
     {
-      name: 'Firm in and stake',
+      name: 'Draw soil up round the stems',
       afterStage: 'plantOut',
       offsetDays: 90,
-      note: 'Before the autumn gales. Draw soil up round the stem as well.',
+      note: 'Before the autumn gales. Firm it in well.',
+    },
+    {
+      name: 'Stake each plant',
+      afterStage: 'plantOut',
+      offsetDays: 90,
+      note: 'Before the autumn gales. Tie the main stem to it.',
+      putsUpSupport: true,
     },
   ],
   milestones: [

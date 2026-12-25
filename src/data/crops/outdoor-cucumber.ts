@@ -69,6 +69,7 @@ export default {
     cm: 150,
     needsSupport: true,
   },
+  supports: ['net', 'wigwam', 'arch'],
   spreadCm: 60,
   water: {
     need: 'high',
@@ -122,7 +123,7 @@ export default {
       name: 'Pinch out the tip',
       afterStage: 'plantOut',
       offsetDays: 21,
-      note: 'After about seven leaves, so side shoots grow. Tie them to a net or let them trail.',
+      note: 'After about seven leaves, so side shoots grow. Tie them in, or let them trail.',
     },
   ],
   milestones: [

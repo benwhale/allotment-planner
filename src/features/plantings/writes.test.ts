@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
 import { daysBetween } from '@/domain/dates';
-import { garlic, leek, lettuce, rhubarb } from '@/domain/schedule/test-crops';
+import { garlic, leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
 import type { Bed, Crop, CropMethod, GrowItem, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { type Growing, type Grown, grownFrom, placeIn } from './model/grown';
@@ -23,6 +23,7 @@ import {
   savePlantings,
   setFailed,
   setNotes,
+  setSupport,
   setVariety,
   takeOut,
   unlistCrop,
@@ -241,6 +242,17 @@ describe('changing a plan', () => {
     expect(await names()).toEqual(['Boltardy', 'Chioggia', 'Boltardy', 'Boltardy']);
     await replan(await again(), chosen(lettuce, four, otherBed, chioggia, opened), 'Rename');
     expect(await names()).toEqual(['Chioggia', 'Chioggia', 'Chioggia', 'Chioggia']);
+  });
+
+  it('keeps what holds it up, until the usual one will do again', async () => {
+    const june = { from: '2027-06-01', to: '2027-06-30' };
+    const { all, rows } = await plant(runnerBean, { support: 'wigwam' });
+    expect(rows).toMatchObject([{ support: 'wigwam', plantCount: 18 }]);
+    await replan(all, chosen(runnerBean, { support: 'net', start: june }), 'Change');
+    const [now] = await live();
+    expect(now?.support).toBe('net');
+    await replan([grown(now)], chosen(runnerBean, { start: june }), 'Change');
+    expect((await live())[0]).not.toHaveProperty('support');
   });
 
   it('leaves the sowings alone that have been made', async () => {
@@ -650,6 +662,17 @@ describe('the rest', () => {
     const [first] = await live();
     expect(first).not.toHaveProperty('varietyId');
     expect(first).not.toHaveProperty('varietyName');
+  });
+
+  it('notes what holds it up from now on', async () => {
+    const { all } = await plant(runnerBean);
+    const [one] = all as [Grown];
+    await setSupport(one, 'net', 'Net');
+    expect((await stored(one)).support).toBe('net');
+    const historyId = await setSupport(one, undefined, 'The usual one');
+    expect(await stored(one)).not.toHaveProperty('support');
+    await repo.undo({ historyId: historyId as number });
+    expect((await stored(one)).support).toBe('net');
   });
 
   it('notes that it failed, that a guess is right, and what the user writes', async () => {

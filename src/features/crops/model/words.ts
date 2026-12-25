@@ -2,6 +2,7 @@
 import { capital, formatEvery, formatRange, listOf, small } from '@/domain/reasons';
 import { countsAs, cropsOf, rotationGroups, rotationRules } from '@/domain/rotation';
 import { bestTimes, cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
+import { supportNouns } from '@/domain/spacing';
 import type {
   Crop,
   CropMethod,
@@ -48,7 +49,8 @@ export const isMany = (crop: Crop) =>
 
 // ── What it needs ────────────────────────────────────────────────────────────
 
-export function roomFact({ spacing, height, category }: Crop, unit: LengthUnit): Fact {
+export function roomFact(crop: Crop, unit: LengthUnit): Fact {
+  const { spacing, height, category } = crop;
   const { inRowCm, betweenRowCm, blockCm } = spacing;
   const [inRow, between] = [gap(inRowCm, unit), gap(betweenRowCm, unit)];
   const isScattered = category === 'green-manure';
@@ -58,11 +60,14 @@ export function roomFact({ spacing, height, category }: Crop, unit: LengthUnit):
       ? `${inRow} apart each way`
       : `${inRow} apart, with ${between} between rows`;
   const tall = `Grows about ${gap(height.cm, unit)} tall`;
+  const supports = anyOf(supportNouns(crop));
   return {
     title,
     detail: sentences(
       blockCm !== undefined && blockCm !== inRowCm && `In a block, ${gap(blockCm, unit)} each way.`,
-      height.needsSupport ? `${tall} and needs support.` : `${tall}.`,
+      height.needsSupport
+        ? `${tall} and needs support${supports && `: ${supports}`}.`
+        : sentences(`${tall}.`, supports && `Needs no support, but can have ${supports}.`),
     ),
   };
 }

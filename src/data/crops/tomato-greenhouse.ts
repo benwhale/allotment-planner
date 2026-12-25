@@ -65,6 +65,7 @@ export default {
     cm: 200,
     needsSupport: true,
   },
+  supports: ['strings', 'canes'],
   spreadCm: 50,
   water: {
     need: 'high',

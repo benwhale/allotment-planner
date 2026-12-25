@@ -7,6 +7,9 @@ interface FromBed {
   isFromBed?: boolean;
 }
 
+/** A question of the form that it can open at. */
+export type FormPlace = 'support';
+
 export const pathToBed = (bedId: string | null) =>
   bedId ? `/plot/bed/${encodeURIComponent(bedId)}` : '/plot';
 
@@ -32,8 +35,12 @@ export function usePlantingLinks() {
     showBed: (bedId: string) => (isFromBed ? navigate(-1) : navigate(pathToBed(bedId))),
     showList: (season: number) => navigate(`${GROW_LIST}?season=${season}`),
     showPacket: (packetId: string) => navigate(`${SEEDS}?packet=${encodeURIComponent(packetId)}`),
-    /** The form that it was planned with, over its bed. */
-    changePlan: ({ row }: Grown) => navigate(`${pathToBed(row.bedId)}?${about(row)}`),
+    /** The form that it was planned with, over its bed, from its first question or from another. */
+    changePlan: ({ row }: Grown, at?: FormPlace) => {
+      const params = about(row);
+      if (at) params.set('at', at);
+      navigate(`${pathToBed(row.bedId)}?${params}`);
+    },
     /** The choice of what is to grow among it, over its bed. */
     growAmong: ({ row }: Grown) => {
       const params = new URLSearchParams({ do: 'plant', with: row.id });
