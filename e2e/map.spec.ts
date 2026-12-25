@@ -580,7 +580,7 @@ test('a double tap brings a bed close', async ({ page }) => {
     .toBeGreaterThan(at.width * 2);
 });
 
-test('the map shows how far the roots of a tree reach, and so does a bed they drink from', async ({
+test('the map shows how far the roots of a tree reach, and those in a bed when asked', async ({
   page,
 }) => {
   const rings = () => page.locator('.map-surface path[stroke="var(--map-plate-water)"]').count();
@@ -595,8 +595,15 @@ test('the map shows how far the roots of a tree reach, and so does a bed they dr
     .getByRole('button', { name: /^Bed 1\b/ })
     .click();
   await expect(sheet(page).getByRole('heading', { name: 'Bed 1' })).toBeVisible();
-  await expect(sheet(page).getByText(/^Roots of /)).toBeVisible();
-  expect(await rings()).toBeGreaterThan(0);
+  const show = sheet(page).getByRole('button', { name: /^Show roots of / });
+  await expect(show).toBeVisible();
+  expect(await rings()).toBe(0);
+  await show.click();
+  await expect.poll(rings).toBeGreaterThan(0);
+  await sheet(page)
+    .getByRole('button', { name: /^Hide roots of / })
+    .click();
+  await expect.poll(rings).toBe(0);
 });
 
 test('a feature folder alone can say something about each bed on the map', async ({ page }) => {

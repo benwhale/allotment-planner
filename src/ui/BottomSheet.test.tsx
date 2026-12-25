@@ -151,6 +151,43 @@ describe('a sheet of a phone that is turned on its side', () => {
     expect(paper().hasAttribute('data-side-panel')).toBe(true);
   });
 
+  it('leaves the buttons of a mode free under a short one, until it lies beside them', () => {
+    const onHeightChange = vi.fn();
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    // There is no layout here, so it tells of one size, at once.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe: () => void;
+        disconnect = () => {};
+        constructor(tell: () => void) {
+          this.observe = tell;
+        }
+      },
+    );
+    const { rerender } = render(
+      <ShortSheet open title="View" onClose={vi.fn()} floorPx={112} onHeightChange={onHeightChange}>
+        <input aria-label="Note" />
+      </ShortSheet>,
+    );
+    const frame = () => paper().parentElement?.style.bottom;
+    expect(frame()).toBe('112px');
+    expect(onHeightChange).toHaveBeenLastCalledWith(412);
+    sideways();
+    expect(frame()).toBe('');
+    expect(onHeightChange).toHaveBeenLastCalledWith(0);
+    upright();
+    rerender(
+      <ShortSheet open title="View" onClose={vi.fn()} onHeightChange={onHeightChange}>
+        <input aria-label="Note" />
+      </ShortSheet>,
+    );
+    expect(frame()).toBe('0px');
+    expect(onHeightChange).toHaveBeenLastCalledWith(300);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it('is asked for by the styles in the same words as by the sheet', () => {
     expect(styles).toContain(`@custom-variant beside {\n  @media ${WIDE}, (${ON_ITS_SIDE}) {`);
     expect(styles).toContain(`@media not (${WIDE} or (${ON_ITS_SIDE})) {`);

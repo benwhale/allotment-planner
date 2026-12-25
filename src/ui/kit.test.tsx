@@ -27,6 +27,7 @@ import { Notice } from './Notice';
 import { SeedStamp } from './SeedStamp';
 import { SegmentedControl } from './SegmentedControl';
 import { Stamp } from './Stamp';
+import { StepBetween } from './StepBetween';
 import { SunChart, type SunChartMonth } from './SunChart';
 import { TickBox } from './TickBox';
 import { Tile, TileRow } from './Tile';
@@ -1591,6 +1592,29 @@ describe('the month strip', () => {
   it('draws a winter of frost at both ends of the year', () => {
     const { container } = render(<Strip />);
     expect(container.querySelectorAll('[data-frost="usual"]').length).toBe(2);
+  });
+});
+
+describe('steps between two ends', () => {
+  it('says what each of them does, and takes none past an end', () => {
+    const back = vi.fn();
+    render(
+      <StepBetween
+        label="Year"
+        less={{ label: 'Year before', onPress: back }}
+        more={{ label: 'Year after', onPress: undefined }}
+      >
+        2027
+      </StepBetween>,
+    );
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(screen.getByRole('group', { name: 'Year' }).textContent).toBe('2027');
+    fireEvent.click(button('Year before'));
+    expect(back).toHaveBeenCalledOnce();
+    expect([button('Year before'), button('Year after')].map((b) => b.disabled)).toEqual([
+      false,
+      true,
+    ]);
   });
 });
 
