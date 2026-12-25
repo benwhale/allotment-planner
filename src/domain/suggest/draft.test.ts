@@ -210,6 +210,36 @@ describe('why a crop has no place', () => {
   });
 });
 
+describe('the groundwork of the last draft', () => {
+  const input = inputFor(list('carrot', 'leek', 'onion'), plot());
+  const isBare = drafting(input);
+  const answersTo = (asked: typeof input, last?: typeof isBare.groundwork) => {
+    const { draft, propose } = drafting(asked, last);
+    return { draft, places: propose() };
+  };
+
+  it('serves again when crops have a place or are a must', () => {
+    const items = proposed(input).map((item) => ({ ...item, mustHave: item.id === 'leek' }));
+    const next = { ...input, items };
+    expect(drafting(next, isBare.groundwork).groundwork).toBe(isBare.groundwork);
+    expect(answersTo(next, isBare.groundwork)).toEqual(answersTo(next));
+  });
+
+  it('is made anew for anything else', () => {
+    const lots = input.items.map((item) => ({ ...item, amount: 'lots' as const }));
+    const others = [
+      { ...input, items: lots },
+      { ...input, items: input.items.slice(1) },
+      { ...input, today: '2027-05-20' },
+      { ...input, records: plot({ plantings: [grew('leek', 'Bed 1')] }) },
+    ];
+    for (const other of others) {
+      expect(drafting(other, isBare.groundwork).groundwork).not.toBe(isBare.groundwork);
+      expect(answersTo(other, isBare.groundwork)).toEqual(answersTo(other));
+    }
+  });
+});
+
 describe('what the draft leaves to its owner', () => {
   it('is the bed of a crop that stays for years, what was left out, and other seasons', () => {
     const items = list(
