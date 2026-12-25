@@ -6,10 +6,20 @@
 import { restDaysOf } from '../condition';
 import { addDays, daysBetween } from '../dates';
 import { area, localBedShape } from '../geometry';
-import { countsAs, groundSpan, rotationCheck, rotationRules, worstLevel } from '../rotation';
+import {
+  type BedHistory,
+  countsAs,
+  daysBefore,
+  groundSpan,
+  type HistoryCrop,
+  rotationCheck,
+  rotationRules,
+  seasonShare,
+  worstLevel,
+} from '../rotation';
 import { canLiftAll } from '../schedule';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
-import { type Con, isAvoided, rotationTerms, sumOf, type Term, TOO_SOON } from './fits';
+import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
 import type { Knowledge } from './knowledge';
 import { cut, isWhole, maskFor, PARTS, type Part } from './parts';
 import type { Site, Standing } from './sites';
@@ -190,7 +200,7 @@ export function createArranger(
         ...placeTerms(crop, at),
         ...option.terms,
         ...companyTerms(wish.crop, beside),
-        ...orderTerms(wish, { season, bed: site.bed, option, present, inPart, region }),
+        ...orderTerms(wish, { season, site, option, present, inPart, region }),
         { points: lean?.bedId === site.bed.id ? lean.points : 0 },
       ];
       if (isAvoided(terms) && hold === undefined && chosen !== crop) return null;
@@ -306,14 +316,14 @@ function orderTerms(
   { crop, variety }: Wanted,
   {
     season,
-    bed,
+    site: { bed, history },
     option,
     present,
     inPart,
     region,
   }: {
     season: number;
-    bed: Bed;
+    site: Site;
     option: Option;
     present: readonly Present[];
     inPart: readonly Present[];
@@ -335,12 +345,15 @@ function orderTerms(
   if (!rotationRules[group]) return terms;
   const checks = present.flatMap((other) => {
     if (other.group !== group || isTogether(other, chance)) return [];
+    const { source } = other;
+    // What stands there already may have been counted with the record of the bed.
+    const known = isSettled(source) ? undefined : onRecord(source.plantingId, history);
+    if (known && comesBefore(known, season, chance.from)) return [];
     const isBefore = other.until <= chance.from;
     const ground = other.region && {
       region: other.region,
       share: area(other.region) / area(localBedShape(bed.shape)),
     };
-    const { source } = other;
     const isAsPlanned = isSettled(source) && source.outBy === null;
     const kin = {
       from: other.from,
@@ -351,6 +364,7 @@ function orderTerms(
     const [first, second] = isBefore ? [kin, own] : [own, kin];
     // It is over by the time that the other goes in.
     if (first.to > second.from) first.to = second.from;
+    const filled = (isBefore && known?.crop.filled) || seasonShare(first.from, first.to);
     return rotationCheck(
       {
         crop,
@@ -360,16 +374,45 @@ function orderTerms(
         ...(second.region && { region: second.region }),
         ...(variety && { variety }),
       },
-      [{ year: season, groups: [group], crops: [{ group, family: crop.family, ...first }] }],
+      [
+        {
+          year: season,
+          groups: [group],
+          crops: [{ group, family: crop.family, ...first, filled }],
+        },
+      ],
     );
   });
   const worst = worstLevel(checks.map(({ level }) => level));
   const again = checks.find(({ level }) => level === worst);
-  // What stands there already is on record, so it may have been counted.
-  const isKnown = option.terms.some(({ con }) => con?.title === TOO_SOON && con.level === worst);
-  if (!again || worst === 'ok' || isKnown) return terms;
+  if (worst === 'ok') {
+    const repeat = Math.max(0, ...checks.map((check) => check.repeat));
+    return repeat > 0 ? [...terms, { points: -WEIGHTS.repeat * repeat }] : terms;
+  }
+  // There is no need to say it twice.
+  const isSaid = option.terms.some(({ con }) =>
+    con?.reasons.some(({ kind }) => kind === 'rotation'),
+  );
+  if (!again || isSaid) return terms;
   return [...terms, ...rotationTerms(crop, again, null)];
 }
+
+interface OnRecord {
+  year: number;
+  crop: HistoryCrop;
+}
+
+/** The latest season that a planting has on the record of its bed. */
+function onRecord(plantingId: string, history: BedHistory): OnRecord | undefined {
+  for (const { year, crops } of history) {
+    const crop = crops.find((h) => h.plantingId === plantingId);
+    if (crop) return { year, crop };
+  }
+  return undefined;
+}
+
+const comesBefore = ({ year, crop }: OnRecord, season: number, goesIn: ISODate): boolean =>
+  year < season || (year === season && daysBefore(crop, season, goesIn) !== null);
 
 /** The last day on which it may still be there. The rotation goes by that, and not by a likely one. */
 const lastDayOf = ({ sowings, until }: Chance): ISODate =>

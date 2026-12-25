@@ -148,13 +148,18 @@ describe('the reasons for a bed', () => {
           roomWords: 'Free by then, after the garlic.',
           goodWords: ['Good after the garlic.'],
           warnings: [
-            { id: 'rotation', level: 'avoid', title: 'Too soon', detail: 'Leeks were here.' },
+            {
+              id: 'rotation',
+              level: 'avoid',
+              title: 'Its family was here lately',
+              detail: 'Leeks were here.',
+            },
           ],
         }}
       />,
     );
     expect(container.textContent).toBe(
-      'Free by then, after the garlic. Good after the garlic.Too soon. Leeks were here.',
+      'Free by then, after the garlic. Good after the garlic.Its family was here lately. Leeks were here.',
     );
   });
 
@@ -171,6 +176,7 @@ describe('the beds to choose from', () => {
     bed: { id: name, name } as BedChoice['bed'],
     suits,
     isBest: false,
+    repeat: 0,
     room: 'free',
     roomWords: 'Nothing in it.',
     goodWords: [],

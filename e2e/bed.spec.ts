@@ -243,6 +243,7 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
   await expect(sheet(page).getByText(/^These do better in another bed for now:/)).toHaveText(
     'These do better in another bed for now: the carrot family until 2029, the potato family until 2028.',
   );
+  await expect(sheet(page).getByText(/^Nothing is written down before 2025,/)).toBeVisible();
   await expect(sheet(page).getByRole('list', { name: 'What grew here' })).toContainText(
     'Potato family first early potatoes',
   );

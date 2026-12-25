@@ -44,7 +44,7 @@ describe('the crops to choose from', () => {
     const history = bedHistory('bed', testRotation([leeks], { crops: cropOf }), 2028);
     const all = listed('2027-03-20', '', { history });
     const at = (id: string) => all.findIndex((o) => o.crop.id === id);
-    expect(all[at('leek')]?.rotation).toMatchObject({ level: 'avoid', lastYear: 2026 });
+    expect(all[at('leek')]?.rotation).toMatchObject({ level: 'caution', lastYear: 2026 });
     expect(at('leek')).toBeGreaterThan(at('parsnip'));
     // Garlic would only go in next autumn, for the year after.
     expect(all[at('garlic')]?.rotation.level).toBe('caution');
@@ -137,6 +137,6 @@ describe('the crops that the grow list has for a bed', () => {
     });
     const history = bedHistory('bed', testRotation([leeks], { crops: cropOf }), 2028);
     const found = options([item('leek'), item('lettuce')], { over: { history } });
-    expect(found.map(({ id, level }) => `${id} ${level}`)).toEqual(['leek avoid', 'lettuce ok']);
+    expect(found.map(({ id, level }) => `${id} ${level}`)).toEqual(['leek caution', 'lettuce ok']);
   });
 });

@@ -14,6 +14,7 @@ import { useReasonNames } from '../names';
 import { BeforeDialog } from './BeforeDialog';
 import { type BedRotation, useRotation } from './data';
 import { nounList } from './words';
+import { recordStart } from './years';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
 export function RotationSection({ target }: SheetProps) {
@@ -24,9 +25,10 @@ export function RotationSection({ target }: SheetProps) {
   if (!bed || !rotation) return <Loading />;
 
   const { ctx, rows, waiting, tooSoon } = rotation;
+  const since = recordStart(rows, season);
   return (
     <div className="flex flex-col gap-4">
-      {rows.length === 0 && (
+      {since === undefined && (
         <p>
           Add what grew here in the last few years, and the app can say what is too soon to come
           back.
@@ -38,6 +40,9 @@ export function RotationSection({ target }: SheetProps) {
           These do better in another bed for now:{' '}
           {waiting.map(({ group, backIn }) => `${cropsOf(group)} until ${backIn}`).join(', ')}.
         </p>
+      )}
+      {since !== undefined && since > season - 2 && (
+        <p>Nothing is written down before {since}, so this only goes by what grew from then on.</p>
       )}
       {rows.length > 0 && (
         <List label="What grew here">
@@ -76,7 +81,7 @@ function TooSoon({ all }: { all: BedRotation['tooSoon'] }) {
   const names = useReasonNames();
   if (all.length === 0) return null;
   return (
-    <ul aria-label="Too soon" className="flex flex-col gap-3">
+    <ul aria-label="Its family was here lately" className="flex flex-col gap-3">
       {all.map(({ planting, level, reasons, season }) => (
         <li key={planting.id}>
           <Stamp

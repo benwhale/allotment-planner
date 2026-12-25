@@ -330,7 +330,7 @@ export function rotationWords(crop: Crop, cropOf: (id: string) => Crop | undefin
   const [after, before] = [nounsOf(crop.goodAfter), nounsOf(crop.goodBefore)];
   return [
     rule &&
-      `Wait ${plural(rule.minGapYears, 'year')} before growing ${cropsOf(countsAs(crop))} in the same ground again.`,
+      `Ideally wait ${plural(rule.minGapYears, 'year')} before growing ${cropsOf(countsAs(crop))} in the same ground again.`,
     after && `It does well after ${after}.`,
     before && `Follow with ${before}.`,
   ].flatMap((line) => line || []);

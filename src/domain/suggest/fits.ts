@@ -2,7 +2,7 @@
 import { conditionRules, isOrganic, ledgerFor } from '../condition';
 import { daysBetween } from '../dates';
 import { sunLevel } from '../influences';
-import { countsAs, rotationCheck, rotationRules } from '../rotation';
+import { countsAs, REPEATED, rotationCheck, rotationRules, rotationTitle } from '../rotation';
 import { withVariety } from '../schedule';
 import type { Crop, ISODate, Reason } from '../types';
 import { cut, isWhole, type Part } from './parts';
@@ -10,7 +10,7 @@ import type { Site } from './sites';
 import type { Chance, Wanted } from './timing';
 import { WEIGHTS } from './weights';
 
-/** Something that speaks against a place, with what to call it: 'Too soon', 'Thirsty roots'. */
+/** Something that speaks against a place, with what to call it: 'Little sun', 'Thirsty roots'. */
 export interface Con {
   /** 'avoid' is never proposed. It is only there when the owner puts a crop in such a bed. */
   level: 'avoid' | 'caution';
@@ -121,20 +121,20 @@ function heightTerms({ height }: Crop, { bed, shades }: Site): Term[] {
   return terms;
 }
 
-export const TOO_SOON = 'Too soon';
-
 /** What the rotation rules say, also when a part of the bed comes after another one in a season. */
 export function rotationTerms(
   crop: Crop,
-  { level, reasons, lastYear, season, smallPatch }: ReturnType<typeof rotationCheck>,
+  { level, reasons, lastYear, season, note, repeat }: ReturnType<typeof rotationCheck>,
   since: number | null,
 ): Term[] {
   if (level !== 'ok') {
-    const points = level === 'avoid' ? -WEIGHTS.rotationAvoid : -WEIGHTS.rotationCaution;
-    return [{ points, con: { level, title: TOO_SOON, reasons } }];
+    const title = rotationTitle(reasons);
+    const disease = level === 'avoid' ? WEIGHTS.diseaseAvoid : WEIGHTS.diseaseCaution;
+    const points = -WEIGHTS.repeat * repeat - (title === REPEATED ? 0 : disease);
+    return [{ points, con: { level, title, reasons } }];
   }
-  if (smallPatch) {
-    return smallPatch.map((note, i) => ({ points: i === 0 ? -WEIGHTS.smallPatch : 0, note }));
+  if (note) {
+    return note.map((said, i) => ({ points: i === 0 ? -WEIGHTS.repeat * repeat : 0, note: said }));
   }
   const [pro] = reasons;
   if (pro) return [{ points: WEIGHTS.rotationClear, pro }];

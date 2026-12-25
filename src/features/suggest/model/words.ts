@@ -55,7 +55,7 @@ export const suggestionWords = (
   roomWords: dateWords(suggestion, today),
   goodWords: whyWords(suggestion, names),
   warnings: suggestion.cons.map(({ level, title, reasons }) => ({
-    id: title === 'Too soon' ? 'rotation' : title,
+    id: reasons.some(({ kind }) => kind === 'rotation') ? 'rotation' : title,
     level,
     title,
     detail: reasons.map((one) => `${against(one, suggestion.season, names)}.`).join(' '),

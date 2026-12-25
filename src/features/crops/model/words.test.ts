@@ -73,7 +73,7 @@ describe('what a crop needs', () => {
 
   it('says what follows what', () => {
     expect(rotationWords(crop('leek'), builtInCatalogue.crop)).toEqual([
-      'Wait 3 years before growing the onion family in the same ground again.',
+      'Ideally wait 3 years before growing the onion family in the same ground again.',
       'It does well after first early potatoes, broad beans or peas.',
       'Follow with peas and beans, or the potato family.',
     ]);

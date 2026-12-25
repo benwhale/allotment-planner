@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { aTree, frost, grew, list, planned, planting, plot } from '@/test/drafting';
-import { testBed } from '@/test/growing';
+import { testBed, testProblemLog } from '@/test/growing';
 import type { PlotRecords } from '../grow-list/beds';
 import type { SeedPacket } from '../types';
 import { type SuggestInput, suggestForBed } from './for-bed';
@@ -52,13 +52,25 @@ describe('what could go into a bed', () => {
     expect(new Set(families).size).toBeGreaterThanOrEqual(5);
   });
 
-  it('is never what the rotation says to avoid', () => {
-    const was = all(input());
-    expect(idsOf(was)).toContain('summer-cabbage');
-    const after = all(input({ plantings: [grew('summer-cabbage', 'Bed 1')] }));
+  it('is never what catches a disease in the soil', () => {
+    expect(idsOf(all(input()))).toContain('summer-cabbage');
+    const problemLogs = [testProblemLog('2026-07-01', 'clubroot', { bedId: 'Bed 1' })];
+    const after = all(input({ problemLogs }));
     expect(after.length).toBeGreaterThan(20);
     expect(idsOf(after)).not.toContain('summer-cabbage');
     expect(after.flatMap(({ cons }) => cons).filter(({ level }) => level === 'avoid')).toEqual([]);
+  });
+
+  it('is of another family than last year’s before it is of the same one', () => {
+    const after = input({ plantings: [grew('summer-cabbage', 'Bed 1')] });
+    const shown = forBed(after)?.suggestions ?? [];
+    expect(shown).toHaveLength(8);
+    expect(shown.map(({ crop }) => crop.family)).not.toContain('brassicaceae');
+    // It is not ruled out, but comes a long way down with a warning.
+    const cabbage = all(after).find(({ cropId }) => cropId === 'summer-cabbage');
+    expect(cabbage?.cons).toMatchObject([
+      { level: 'caution', title: 'Its family was here lately' },
+    ]);
   });
 
   it('is never what stays for years, a tree, or what needs a greenhouse', () => {

@@ -232,7 +232,7 @@ describe('bedHistory', () => {
       const next = { crop: mustCrop('carrot'), year: 2027, from: '2027-04-10' };
       const levelOn = (today: string) =>
         rotationCheck(next, bedHistory('bed', context([carrots], { today }), 2027)).level;
-      expect(levelOn('2026-05-31')).toBe('avoid');
+      expect(levelOn('2026-05-31')).toBe('caution');
       expect(levelOn('2026-06-01')).toBe('ok');
     });
 
@@ -361,11 +361,11 @@ describe('bedHistory', () => {
         expect(bedHistory('bed', ctx, 2027).map((h) => [h.year, h.groups])).toEqual([
           [2026, ['legume', 'brassica']],
         ]);
-        expect(check('cabbage', 2027, ctx, '2027-06-10').level).toBe('avoid');
-        expect(check('cabbage', 2027, ctx).level).toBe('avoid');
+        expect(check('cabbage', 2027, ctx, '2027-06-10').level).toBe('caution');
+        expect(check('cabbage', 2027, ctx).level).toBe('caution');
         expect(rankGroups('bed', ctx, 2027).at(-1)).toMatchObject({
           group: 'brassica',
-          level: 'avoid',
+          level: 'caution',
         });
       }
     },
@@ -389,7 +389,7 @@ describe('bedHistory', () => {
     ];
     expect(check('cabbage', 2027, context([], { amendments: later })).level).toBe('ok');
     const cabbages = context([testPlanting('bed', 'cabbage', 2027)]);
-    expect(check('mustard', 2027, cabbages, '2027-09-15').level).toBe('avoid');
+    expect(check('mustard', 2027, cabbages, '2027-09-15').level).toBe('caution');
   });
 
   it('remembers a crop that died late, though it was sown where it grew', () => {
@@ -406,20 +406,21 @@ describe('bedHistory', () => {
 });
 
 describe('rotationCheck', () => {
-  it('says no to brassicas the year after brassicas, and why', () => {
+  it('warns about brassicas the year after brassicas, and says why', () => {
     const ctx = context([testPlanting('bed', 'cabbage', 2026)]);
     expect(check('purple-sprouting-broccoli', 2027, ctx)).toEqual({
-      level: 'avoid',
+      level: 'caution',
       reasons: [{ kind: 'rotation', group: 'brassica', lastYear: 2026, minGapYears: 3 }],
       lastYear: 2026,
       season: 2027,
+      repeat: 1,
     });
   });
 
   it('warns about potatoes within three years, counting tomatoes', () => {
     const ctx = context([testPlanting('bed', 'tomato', 2024)]);
     expect(['2025', '2026', '2027'].map((y) => check('potato', Number(y), ctx).level)).toEqual([
-      'avoid',
+      'caution',
       'caution',
       'ok',
     ]);
@@ -427,7 +428,7 @@ describe('rotationCheck', () => {
     expect(check('potato', 2027, ctx).reasons).toHaveLength(1);
   });
 
-  it('is gentler with peas and beans, and silent with no history', () => {
+  it('lets peas and beans back sooner, and is silent with no history', () => {
     const ctx = context([testPlanting('bed', 'broad-bean', 2026)]);
     expect(check('broad-bean', 2027, ctx).level).toBe('caution');
     expect(check('broad-bean', 2028, ctx).level).toBe('ok');
@@ -436,6 +437,7 @@ describe('rotationCheck', () => {
       reasons: [],
       lastYear: null,
       season: 2027,
+      repeat: 0,
     });
   });
 
@@ -454,15 +456,15 @@ describe('rotationCheck', () => {
 
   it('counts mustard as a brassica, before and after cabbages', () => {
     const grown = context([testPlanting('bed', 'mustard', 2026)]);
-    expect(check('cabbage', 2027, grown).level).toBe('avoid');
+    expect(check('cabbage', 2027, grown).level).toBe('caution');
     const ledger = context([], {
       amendments: [
         testAmendment('bed', 'green-manure-sown', '2026-08-20', { material: 'white mustard' }),
       ],
     });
-    expect(check('cabbage', 2027, ledger).level).toBe('avoid');
+    expect(check('cabbage', 2027, ledger).level).toBe('caution');
     expect(check('mustard', 2027, context([testPlanting('bed', 'cabbage', 2026)])).level).toBe(
-      'avoid',
+      'caution',
     );
     expect(check('phacelia', 2027, context([testPlanting('bed', 'phacelia', 2026)])).level).toBe(
       'ok',
@@ -503,9 +505,9 @@ describe('rotationCheck', () => {
     const grown = (cropId: string, plantOut: string, clear: string) =>
       context([testPlanting('bed', cropId, 2027, { actual: { plantOut, clear } })]);
     const garlic = grown('onion', '2026-10-15', '2027-07-05');
-    expect(check('leek', 2027, garlic, '2027-07-15').level).toBe('avoid');
+    expect(check('leek', 2027, garlic, '2027-07-15').level).toBe('caution');
     const broccoli = grown('purple-sprouting-broccoli', '2026-06-25', '2027-05-10');
-    expect(check('cabbage', 2027, broccoli, '2027-06-10').level).toBe('avoid');
+    expect(check('cabbage', 2027, broccoli, '2027-06-10').level).toBe('caution');
     // The RHS three-year plan: brassicas in 2026, and again in 2029.
     expect(check('cabbage', 2028, broccoli, '2028-06-10').level).toBe('caution');
     expect(check('cabbage', 2029, broccoli, '2029-06-10').level).toBe('ok');
@@ -519,7 +521,7 @@ describe('rotationCheck', () => {
         clear: { from: '2028-04-30', to: '2028-05-07' },
       },
     });
-    expect(checkPlanting(broccoli, ctx)).toMatchObject({ level: 'avoid', season: 2027 });
+    expect(checkPlanting(broccoli, ctx)).toMatchObject({ level: 'caution', season: 2027 });
   });
 
   it('eases off when the earlier crop was in another part of the bed', () => {
@@ -530,7 +532,7 @@ describe('rotationCheck', () => {
         { crop: mustCrop('cabbage'), year, region: half(x) },
         bedHistory('bed', ctx, year),
       ).level;
-    expect([level(0), level(150), level(150, 2028)]).toEqual(['avoid', 'caution', 'ok']);
+    expect([level(0), level(150), level(150, 2028)]).toEqual(['caution', 'ok', 'ok']);
   });
 });
 
@@ -544,6 +546,7 @@ describe('soil diseases', () => {
       reasons: [{ kind: 'soil-disease', problemId: 'onion-white-rot', untilYear: 2041 }],
       lastYear: null,
       season: 2030,
+      repeat: 0,
     });
     expect(check('leek', 2041, ctx).level).toBe('ok');
     expect(check('carrot', 2027, ctx).level).toBe('ok');
@@ -811,7 +814,7 @@ describe('planNextYear', () => {
     ]);
     const plan = planNextYear(beds, ctx, 2026);
     expect(plan.alreadyPlanned).toEqual(['b']);
-    // Only bed a is free. The onions may go there; the cabbages have nowhere good to go.
+    // Only bed a is free. The onions may go there; the cabbages have nowhere to go.
     expect(plan.moves).toMatchObject([
       { fromBedId: 'a', toBedId: null, level: null, checks: {} },
       { fromBedId: 'b', toBedId: 'a', level: 'ok' },
@@ -875,8 +878,8 @@ describe('planNextYear, crops that stand over winter', () => {
     });
     const garlic = testPlanting('b', 'onion', 2027, { actual: { plantOut: '2026-10-15' } });
     const plan = moves([broccoli, garlic]);
-    // The only free bed is the one it is in, which is no use to it.
-    expect(plan.moves).toEqual([['a', null, null]]);
+    // The only free bed is the one it is in. That is worth a warning, but better than no bed.
+    expect(plan.moves).toEqual([['a', 'a', 'caution']]);
     expect(plan.alreadyPlanned).toEqual(['b']);
   });
 
@@ -920,7 +923,7 @@ describe('planNextYear, crops that stand over winter', () => {
     expect(carried([missed, again]).flatMap((m) => m.plantings)).toEqual([again]);
     // They never grew in the only bed there is, so it is as good for them as it was.
     expect(carried([missed])).toMatchObject([{ toBedId: 'a', level: 'ok', plantings: [missed] }]);
-    expect(carried([again])).toMatchObject([{ toBedId: null, level: null }]);
+    expect(carried([again])).toMatchObject([{ toBedId: 'a', level: 'caution' }]);
   });
 });
 
@@ -979,30 +982,47 @@ describe('a small patch of a family', () => {
 
   it('does not hold up the rest of the bed, and is worth a word', () => {
     for (const region of [undefined, other]) {
-      const { level, reasons, lastYear, smallPatch } = carrots([grown('parsnip', parsley)], region);
-      expect({ level, reasons, lastYear }).toEqual({ level: 'ok', reasons: [], lastYear: null });
-      expect(smallPatch?.[0]).toEqual({
-        kind: 'text',
-        text: 'Only a small patch had the carrot family in 2026, so the rest of the bed is fine',
-      });
-      expect(smallPatch).toHaveLength(2);
+      const { level, reasons, lastYear, note } = carrots([grown('parsnip', parsley)], region);
+      expect({ level, reasons, lastYear }).toEqual({ level: 'ok', reasons: [], lastYear: 2026 });
+      const text = region
+        ? 'Another part of the bed had the carrot family in 2026, so this part is fine'
+        : 'The bed had the carrot family in 2026, but not as a main crop, so this is fine';
+      expect(note?.[0]).toEqual({ kind: 'text', text });
+      expect(note).toHaveLength(2);
     }
-    expect(carrots([grown('parsnip', parsley, 2024)]).smallPatch).toBeUndefined();
+    expect(carrots([grown('parsnip', parsley, 2024)]).note).toBeUndefined();
   });
 
-  it('counts in full on the same ground, and when it was a real share of the bed', () => {
-    expect(carrots([grown('parsnip', parsley)], parsley).level).toBe('avoid');
-    expect(carrots([grown('parsnip', quarter)]).level).toBe('avoid');
-    expect(carrots([grown('parsnip')]).level).toBe('avoid');
-    // Two patches that make a quarter between them.
-    const patches = [parsley, { ...parsley, x: 200 }].map((region) => grown('parsnip', region));
-    expect(carrots(patches).level).toBe('avoid');
+  it('counts in full on the same ground, and when it was a main crop of the bed', () => {
+    expect(carrots([grown('parsnip', parsley)], parsley).level).toBe('caution');
+    expect(carrots([grown('parsnip')]).level).toBe('caution');
+    expect(carrots([grown('parsnip', other)]).level).toBe('caution');
+    // Two patches that make enough between them.
+    const patches = [quarter, { ...quarter, x: 200 }].map((region) => grown('parsnip', region));
+    expect(carrots(patches).level).toBe('caution');
+  });
+
+  it('is said in other words when it was a real share, or in another part', () => {
+    const words = (region?: Rect, own?: Rect) => {
+      const { level, note } = carrots([grown('parsnip', region)], own);
+      return [level, note?.[0]?.kind === 'text' && note[0].text];
+    };
+    expect(words({ ...quarter, w: 100 })).toEqual([
+      'ok',
+      expect.stringMatching(
+        /^The bed had the carrot family in 2026, but not as a main crop\. It can go in/,
+      ),
+    ]);
+    expect(words(other, { ...other, x: 150 })).toEqual([
+      'ok',
+      'Another part of the bed had the carrot family in 2026, so this part is fine',
+    ]);
   });
 
   it('says nothing of it beside a real warning', () => {
     const check = carrots([grown('parsnip', parsley), grown('parsnip', undefined, 2025)]);
     expect(check.level).toBe('caution');
-    expect(check.smallPatch).toBeUndefined();
+    expect(check.note).toBeUndefined();
   });
 
   it('counts for nothing against a disease of the soil', () => {
@@ -1019,7 +1039,7 @@ describe('a small patch of a family', () => {
         ({ group }) => group === 'umbellifer',
       )?.level;
     expect(level(parsley)).toBe('ok');
-    expect(level()).toBe('avoid');
+    expect(level()).toBe('caution');
   });
 });
 
@@ -1048,7 +1068,133 @@ describe('peppers and aubergines', () => {
   });
 
   it('are not like tomatoes, which count as potatoes do', () => {
-    expect(checkReal('potato-maincrop', [['tomato', 2026]])).toBe('avoid');
-    expect(checkReal('tomato', [['potato-maincrop', 2026]])).toBe('avoid');
+    expect(checkReal('potato-maincrop', [['tomato', 2026]])).toBe('caution');
+    expect(checkReal('tomato', [['potato-maincrop', 2026]])).toBe('caution');
+  });
+});
+
+describe('mixed beds', () => {
+  const beds = [testBed('bed')];
+  const grown = (cropId: string, from: string, to: string | null, region?: Rect, year = 2026) =>
+    testPlanting('bed', cropId, year, {
+      actual: { sowDirect: from, ...(to && { clear: to }) },
+      ...(region && { region }),
+    });
+  const following = (cropId: string, plantings: Planting[], year = 2027) => {
+    const ctx = context(plantings, { beds });
+    return rotationCheck({ crop: mustCrop(cropId), year }, bedHistory('bed', ctx, year));
+  };
+
+  it('count a quick crop among others for a part of the bed, though nobody drew where it was', () => {
+    const potatoes = grown('potato', '2026-04-01', '2026-06-24');
+    // Such as coriander among potatoes, for nine weeks.
+    const among = grown('parsnip', '2026-04-15', '2026-06-20');
+    const cabbages = grown('cabbage', '2026-06-25', null);
+    const all = [potatoes, among, cabbages];
+    expect(following('carrot', all)).toMatchObject({ level: 'ok', note: expect.any(Array) });
+    expect(following('potato', all).level).toBe('caution');
+    // What came after them did not share the ground with them.
+    expect(following('cabbage', all)).toMatchObject({ level: 'caution', repeat: 1 });
+    expect(following('carrot', [among]).level).toBe('caution');
+  });
+
+  it('share a strip out between the rows that were drawn on the whole of it', () => {
+    const strip = { type: 'rect', x: 0, y: 78, w: 300, h: 42 } as const;
+    const row = (id: string) => grown(id, '2026-04-10', '2026-08-01', strip);
+    const alone = following('onion', [row('onion')]).repeat;
+    const shared = following('onion', ['onion', 'carrot', 'beetroot'].map(row)).repeat;
+    expect(alone).toBeCloseTo(0.35, 1);
+    expect(shared).toBeCloseTo(alone / 3, 1);
+  });
+
+  it('count for less in a plan the less there was of the family, and the longer ago', () => {
+    const whole = (year: number) => [
+      grown('onion', `${year}-03-20`, `${year}-08-20`, undefined, year),
+    ];
+    const mixed = ['onion', 'carrot', 'beetroot'].map((id) =>
+      grown(id, '2026-03-20', '2026-08-20'),
+    );
+    const amounts = [whole(2026), whole(2025), mixed, whole(2024)].map(
+      (all) => following('onion', all).repeat,
+    );
+    expect(amounts[0]).toBe(1);
+    expect(amounts[1]).toBe(0.5);
+    expect(amounts[2]).toBeCloseTo(1 / 3);
+    expect(amounts[3]).toBe(0);
+  });
+
+  it('take crops that nobody has a date for as there together, all season', () => {
+    const undated = ['onion', 'carrot'].map((id) =>
+      testPlanting('bed', id, 2025, { actual: { clear: '2025-12-31' } }),
+    );
+    expect(following('onion', undated, 2026)).toMatchObject({ level: 'caution', repeat: 0.5 });
+  });
+
+  it('keep their main crop when others grow among it', () => {
+    const potatoes = grown('potato', '2026-05-25', '2026-10-10');
+    const guests = ['lettuce', 'onion'].map((id) => ({
+      ...grown(id, '2026-05-25', '2026-10-01'),
+      hostId: potatoes.id,
+    }));
+    const all = [potatoes, ...guests];
+    expect(following('potato', all)).toMatchObject({ level: 'caution', repeat: 1 });
+    expect(following('onion', all)).toMatchObject({ level: 'ok', note: expect.any(Array) });
+  });
+
+  it('are shared with what stays for years, whether or not its first day is known', () => {
+    const onions = grown('onion', '2026-03-20', '2026-08-20');
+    const repeats = [{}, { actual: { plantOut: '2023-03-01' } }].map((over) => {
+      const rhubarb = testPlanting('bed', 'rhubarb', 2023, over);
+      return following('onion', [rhubarb, onions]).repeat;
+    });
+    expect(repeats).toEqual([0.5, 0.5]);
+  });
+
+  it('say nothing untrue of a quick crop on all of the bed, or on the same strip', () => {
+    const quick = following('cabbage', [grown('cabbage', '2026-04-10', '2026-04-30')]);
+    expect(quick.note).toEqual([
+      {
+        kind: 'text',
+        text: 'The bed had brassicas in 2026, but not as a main crop, so this is fine',
+      },
+    ]);
+    const strip = { type: 'rect', x: 0, y: 0, w: 60, h: 120 } as const;
+    const ctx = context([grown('parsnip', '2026-04-10', '2026-05-12', strip)], { beds });
+    const { note } = rotationCheck(
+      { crop: mustCrop('carrot'), year: 2027, region: strip },
+      bedHistory('bed', ctx, 2027),
+    );
+    // Not a word about netting, as the carrots go on that very strip.
+    expect(note).toEqual([
+      { kind: 'text', text: expect.stringMatching(/another spot is a little better$/) },
+    ]);
+  });
+
+  it('say what the ground of the new crop had, where the family was on some of it', () => {
+    const on = (x: number, w: number): Rect => ({ type: 'rect', x, y: 0, w, h: 120 });
+    const words = (before: Rect, region: Rect) => {
+      const ctx = context([grown('parsnip', '2026-04-05', '2026-10-05', before)], { beds });
+      const history = bedHistory('bed', ctx, 2027);
+      const { note } = rotationCheck({ crop: mustCrop('carrot'), year: 2027, region }, history);
+      return note?.map((said) => said.kind === 'text' && said.text);
+    };
+    // It was a main crop of the bed, though not on this ground.
+    expect(words(on(0, 180), on(160, 140))).toEqual([
+      'Some of this ground had the carrot family in 2026, so this is fine',
+    ]);
+    // A small patch inside the new ground is not another part of the bed.
+    expect(words(on(60, 15), on(0, 240))).toEqual([
+      'The bed had the carrot family in 2026, but not as a main crop, so this is fine',
+    ]);
+  });
+
+  it('are never ruled out for a repeat, only for a disease', () => {
+    const every = ['cabbage', 'onion', 'potato', 'carrot', 'broad-bean', 'beetroot'];
+    for (const id of every) {
+      const years = [2024, 2025, 2026].map((y) =>
+        grown(id, `${y}-03-20`, `${y}-09-20`, undefined, y),
+      );
+      expect(following(id, years).level, id).toBe('caution');
+    }
   });
 });

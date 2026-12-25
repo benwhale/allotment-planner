@@ -76,8 +76,11 @@ describe('what is said about a crop', () => {
       lastYear: 2027,
       minGapYears: 3,
     } as const;
-    const cons = [{ level: 'caution', title: 'Too soon', reasons: [rotation] }] as const;
+    const cons = [
+      { level: 'caution', title: 'Its family was here lately', reasons: [rotation] },
+    ] as const;
     const { warnings } = suggestionWords({ ...listed, cons: [...cons] }, {}, APRIL);
+    expect(warnings[0]?.id).toBe('rotation');
     expect(warnings[0]?.detail).toBe('Brassicas have a place here in 2027 as well.');
   });
 });
