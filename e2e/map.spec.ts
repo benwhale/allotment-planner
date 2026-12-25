@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mapAtRest, sheet, sheetAtRest, showExamples, showLayer, showList } from './helpers';
+import { mapAtRest, sheet, sheetAtRest, showExamples, showLayer, showList, tab } from './helpers';
 
 // How the map moves is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
@@ -84,6 +84,16 @@ for (const size of [
     await expect.poll(() => marks.count()).toBe(turned);
   });
 }
+
+test('the ground is flat once its textures are switched off in Settings', async ({ page }) => {
+  const marks = page.locator('.map-root path[fill^="url(#art-"]');
+  await expect(marks.first()).toBeAttached();
+  await page.goto('./#/settings');
+  await page.getByRole('switch', { name: 'Textures' }).click();
+  await tab(page, 'Plot').click();
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  await expect(marks).toHaveCount(0);
+});
 
 test('the map lies the way round that fills the screen, or as it was left', async ({ page }) => {
   await expect(northPoint(page)).toHaveAccessibleName(/North is to the right/);
@@ -175,6 +185,40 @@ test('the controls stay on the map when the sheet leaves little of it', async ({
     const c = await settled(control);
     expect(c.y).toBeGreaterThanOrEqual(map.y);
     expect(c.y + c.height).toBeLessThanOrEqual(sheetTop);
+  }
+});
+
+test('the buttons of the map fit on it with larger letters too', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const map = page.getByRole('group', { name: /^Map of/ });
+  const buttons = page.getByRole('button', {
+    name: /^(Turn the map|View options|Zoom|Show the whole plot)/,
+  });
+  for (const [percent, rows] of [
+    [100, 1],
+    [125, 1],
+    [150, 2],
+  ] as const) {
+    await page.goto('./#/today');
+    // As a browser does whose letters have been set larger, which all sizes in the app go by.
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, percent);
+    await tab(page, 'Plot').click();
+    await expect(buttons).toHaveCount(5);
+    const { x, y, width, height } = await settled(map);
+    const boxes = await Promise.all((await buttons.all()).map(settled));
+    for (const [i, b] of boxes.entries()) {
+      expect(b.x).toBeGreaterThanOrEqual(x);
+      expect(b.x + b.width).toBeLessThanOrEqual(x + width);
+      expect(b.y + b.height).toBeLessThanOrEqual(y + height);
+      for (const other of boxes.slice(i + 1)) {
+        const isBeside = b.x + b.width <= other.x || other.x + other.width <= b.x;
+        const isAbove = b.y + b.height <= other.y || other.y + other.height <= b.y;
+        expect(isBeside || isAbove).toBe(true);
+      }
+    }
+    expect(new Set(boxes.map((b) => Math.round(b.y + b.height))).size).toBe(rows);
   }
 });
 

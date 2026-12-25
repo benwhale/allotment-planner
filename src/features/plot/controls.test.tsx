@@ -113,6 +113,28 @@ describe('MapControls', () => {
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull();
   });
 
+  it('grows with the letters, and takes two rows where they would not fit side by side', () => {
+    const letters = (px: number) => {
+      document.documentElement.style.fontSize = `${px}px`;
+      showMap(360, 500);
+      const { unmount } = render(
+        <MapControls northBearingDeg={0} unit="m" coveredPx={0} onPressView={vi.fn()} />,
+      );
+      const { bottom } = store().insets;
+      const hasScale = screen.queryByRole('img', { name: /^Scale bar/ }) !== null;
+      unmount();
+      return { bottom, hasScale };
+    };
+    const usual = letters(16);
+    const large = letters(20);
+    const larger = letters(24);
+    document.documentElement.style.fontSize = '';
+    expect(usual).toEqual({ bottom: 56, hasScale: true });
+    expect(large).toEqual({ bottom: 71, hasScale: false });
+    // The second row, with the gap between them.
+    expect(larger).toEqual({ bottom: 86 + 78, hasScale: false });
+  });
+
   it('has a scale bar as long as the row leaves room for, or none', () => {
     expect([320, 360, 390, 430].map((width) => scaleRoom(width, 5))).toEqual([0, 38, 68, 84]);
     expect(scaleRoom(320, 4)).toBe(54);

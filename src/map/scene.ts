@@ -56,6 +56,8 @@ export interface SceneInput {
   structureLooks?: Readonly<Record<string, StructureLook>>;
   date: ISODate;
   crops?: Crops;
+  /** False leaves the ground in flat colours. Marks that say something of a bed are still drawn. */
+  hasTextures?: boolean;
 }
 
 const surfaceFill: Record<Surface, string> = {
@@ -91,16 +93,28 @@ export const plotShape = ({ boundary, widthCm: w, heightCm: h }: Plot): Shape =>
  */
 export const MARKS_MIN_ZOOM = 0.2;
 
+/** Which marks are drawn: all, only those that say what has been done to a bed, or none. */
+type Marks = 'all' | 'telling' | 'none';
+const telling: readonly TextureKey[] = [
+  'manured',
+  'weedy',
+  'mulchCompost',
+  'mulchStraw',
+  'mulchWoodchip',
+  'membrane',
+];
+
 /** The printed marks that lie over a flat colour: one more fill of the same shape for each. */
 function marksOf(
   key: string,
   band: Band,
   shape: Shape,
   marks: readonly TextureKey[],
-  hasMarks: boolean,
+  which: Marks,
 ): SceneNode[] {
-  if (!hasMarks) return [];
-  return marks.map((texture) => ({
+  if (which === 'none') return [];
+  const drawn = which === 'all' ? marks : marks.filter((texture) => telling.includes(texture));
+  return drawn.map((texture) => ({
     key: `${key}:marks:${texture}`,
     band,
     type: 'shape',
@@ -110,7 +124,7 @@ function marksOf(
   }));
 }
 
-function groundNodes(plot: Plot, hasMarks: boolean): SceneNode[] {
+function groundNodes(plot: Plot, which: Marks): SceneNode[] {
   const shape = plotShape(plot);
   return [
     {
@@ -121,11 +135,11 @@ function groundNodes(plot: Plot, hasMarks: boolean): SceneNode[] {
       fill: surfaceFill[plot.ground],
       keyLine: true,
     },
-    ...marksOf('plot', 'ground', shape, surfaceGround(plot.ground).marks, hasMarks),
+    ...marksOf('plot', 'ground', shape, surfaceGround(plot.ground).marks, which),
   ];
 }
 
-function areaNodes(area: Area, hasMarks: boolean): SceneNode[] {
+function areaNodes(area: Area, which: Marks): SceneNode[] {
   const key = `area:${area.id}`;
   // Hedges and fences stand over the beds beside them, but a stump or gate in one still shows.
   const isTall = area.kind === 'hedge' || area.kind === 'fence';
@@ -161,7 +175,7 @@ function areaNodes(area: Area, hasMarks: boolean): SceneNode[] {
         : area.kind === 'fence'
           ? undefined
           : surfaceGround(surface);
-  const marks = marksOf(key, band, area.shape, ground?.marks ?? [], hasMarks);
+  const marks = marksOf(key, band, area.shape, ground?.marks ?? [], which);
   return isTall
     ? [shadowOf(key, area.shape, band, area.kind === 'hedge' ? TALL : SHADOW), body, ...marks]
     : [body, ...marks];
@@ -266,12 +280,12 @@ const bedMarks = (bed: Bed, look: BedLook): readonly TextureKey[] =>
     mulch: look.mulch ?? bed.mulch,
   }).marks;
 
-function bedNodes(bed: Bed, look: BedLook, isFree: boolean, hasMarks: boolean): SceneNode[] {
+function bedNodes(bed: Bed, look: BedLook, isFree: boolean, which: Marks): SceneNode[] {
   const key = `bed:${bed.id}`;
   const boards = boardsOf(bed);
   const soil = [
     paintBed(bed, soilTones[look.moisture ?? 'fine']),
-    ...marksOf(key, 'beds', soilOf(bed), bedMarks(bed, look), hasMarks),
+    ...marksOf(key, 'beds', soilOf(bed), bedMarks(bed, look), which),
   ];
   return [
     ...(boards > 0
@@ -308,7 +322,7 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean, hasMarks: boolean): 
  */
 function coverNodes(bed: Bed, look: BedLook): SceneNode[] {
   const texture = coverTexture(look.cover ?? bed.cover);
-  return texture ? marksOf(`bed:${bed.id}:cover`, 'plants', soilOf(bed), [texture], true) : [];
+  return texture ? marksOf(`bed:${bed.id}:cover`, 'plants', soilOf(bed), [texture], 'all') : [];
 }
 
 /** How thick the wall of a greenhouse, a tunnel or a cage is drawn. */
@@ -505,6 +519,7 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
     structureLooks = {},
     date,
     crops = 'drawn',
+    hasTextures = true,
   }) => {
     const now = new Map<string, { from: readonly unknown[]; nodes: SceneNode[] }>();
     const reuse = <T extends readonly unknown[]>(
@@ -528,12 +543,13 @@ export function createSceneBuilder(): (input: SceneInput) => Scene {
     const isFree = (bed: Bed) => !full.has(bed.id) && !promised.includes(bed.id);
     // Under a layer the beds are flat colours that tell their state, and marks would read as data.
     const isDrawn = crops === 'drawn';
+    const which = !isDrawn ? 'none' : hasTextures ? 'all' : 'telling';
     const lookOf = (bed: Bed) => bedLooks[bed.id] ?? noLook;
     const nodes: SceneNode[] = [
-      ...reuse('plot', groundNodes, layout.plot, isDrawn),
-      ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a, isDrawn)),
+      ...reuse('plot', groundNodes, layout.plot, which),
+      ...layout.areas.flatMap((a) => reuse(a.id, areaNodes, a, which)),
       ...layout.beds.flatMap((b) =>
-        reuse(b.id, bedNodes, b, lookOf(b), crops !== 'none' && isFree(b), isDrawn),
+        reuse(b.id, bedNodes, b, lookOf(b), crops !== 'none' && isFree(b), which),
       ),
       ...layout.structures.flatMap((s) =>
         reuse(s.id, structureNodes, s, structureLooks[s.id] ?? noLook, isDrawn),

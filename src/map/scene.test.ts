@@ -221,6 +221,29 @@ describe('buildScene', () => {
     }
   });
 
+  it('leaves out only the marks that say nothing when textures are off', () => {
+    const beds = [{}, { mulch: 'compost' }, { cover: 'mesh' }] as const;
+    const input = {
+      layout: layoutWith({ areas: [{ kind: 'path' }], beds: [...beds] }),
+      date,
+      bedLooks: { 'bed-0': { weedy: true }, 'bed-2': { moisture: 'today' } },
+    } as const;
+    const marks = (hasTextures: boolean) =>
+      keys(buildScene({ ...input, hasTextures }).nodes).flatMap((key) =>
+        key.includes(':marks:') ? key.replace(/^.*:marks:/, '') : [],
+      );
+    const said = ['weedy', 'mulchCompost', 'mesh'];
+    expect(marks(true)).toEqual([
+      'grass',
+      'woodchip',
+      'soil',
+      ...said.slice(0, 2),
+      'soilDry',
+      'mesh',
+    ]);
+    expect(marks(false)).toEqual(said);
+  });
+
   it('shows the cover a bed had on the day, when its look says so', () => {
     const covered = layoutWith({ beds: [{ cover: 'fleece' }] });
     const marks = (bedLooks: Parameters<typeof buildScene>[0]['bedLooks']) =>

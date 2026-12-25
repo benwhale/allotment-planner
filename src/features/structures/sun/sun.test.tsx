@@ -14,6 +14,7 @@ import { type Scene, type SceneNode, shapePath, useMapStore } from '@/map';
 import { aBed, aPlot } from '@/test/db';
 import { chooseSun } from './choice';
 import { useSunNodes } from './layer';
+import { useSunLines } from './lines';
 import { SunLegend } from './SunLegend';
 import { SunSection } from './SunSection';
 
@@ -166,6 +167,24 @@ it('says in its key what the layer shows, for the month of the map once it has o
   expect(inks()).toEqual([]);
   act(() => useMapStore.getState().setDate('2026-09-10'));
   expect(monthButton('September')).toBeTruthy();
+});
+
+it('says the same in the list of the plot, with the sunniest bed first', async () => {
+  const layout = (await readLayout()) as Layout;
+  const { result } = renderHook(() => useSunLines(layout));
+  const words = () => result.current.map((line) => [line.bedId, line.words]);
+  act(() => chooseSun({ month: 3 }));
+  expect(words()).toEqual([
+    [open, 'Full sun, about 9 hours on a clear day in March'],
+    [shaded, 'Shade, less than an hour on a clear day in March'],
+  ]);
+  act(() => chooseSun({ hour: 12 }));
+  expect(words()).toEqual([
+    [open, 'In the sun at 12:00 in March'],
+    [shaded, 'In shade at 12:00 in March'],
+  ]);
+  act(() => chooseSun({ month: 12, hour: 18 }));
+  expect(words()[0]).toEqual([open, 'In shade at 18:00 in December']);
 });
 
 it('asks for beds first on a plot that has none', async () => {

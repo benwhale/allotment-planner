@@ -12,6 +12,7 @@ export function DisplaySection() {
   const [theme, setTheme] = useStored('theme');
   const [unit, setUnit] = useStored('lengthUnit');
   const [tab, setTab] = useStored('pinnedTab');
+  const [textures, setTextures] = useStored('textures');
   const [awake, setAwake] = useStored('keepAwake');
   const [calm, setCalm] = useStored('calm');
   if (!theme || !unit || !tab) return null;
@@ -55,6 +56,12 @@ export function DisplaySection() {
         ]}
       />
       <div className="divide-y divide-line">
+        <SwitchRow
+          label="Textures"
+          detail="Small marks for grass, soil and paths on the plot"
+          checked={Boolean(textures)}
+          onChange={setTextures}
+        />
         <SwitchRow
           label="Keep the screen on"
           detail={canHoldScreen ? 'While the app is open' : 'This browser can’t do that'}

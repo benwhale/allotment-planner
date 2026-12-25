@@ -117,6 +117,7 @@ function PlotMapView({
   }, [toolId]);
   const today = useToday();
   const unit = useSetting('lengthUnit') ?? 'm';
+  const hasTextures = useSetting('textures') ?? true;
   const sources = useExtensions('mapSources');
   const layers = useExtensions('mapLayers');
   const tools = useExtensions('mapTools');
@@ -163,6 +164,7 @@ function PlotMapView({
             tools={tools}
             onLongPress={openQuickActions}
             isAtEdge
+            hasTextures={hasTextures}
           >
             <MapControls
               northBearingDeg={plot.northBearingDeg}

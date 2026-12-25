@@ -103,6 +103,7 @@ test('the list tells the same in words, for the layer that is chosen there', asy
   for (const [layer, name, words] of [
     ['Moisture', 'Bed 2', 'Water today'],
     ['Rotation', 'Bed 5', 'Legumes in 2025'],
+    ['Sun', 'Bed 4', 'Full sun, about 14 hours on a clear day in June'],
     ['Harvest', 'Bed 3', 'Hearting lettuce now'],
     ['Gaps', 'Bed 4', 'Free, and nothing is planned'],
   ] as const) {

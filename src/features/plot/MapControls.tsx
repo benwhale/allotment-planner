@@ -8,6 +8,7 @@ import { isUpright, turnMap } from './use-turn';
 
 const ZOOM_STEP = 1.5;
 
+// All of these are for letters of the usual size. With larger ones everything here grows with them.
 const BUTTON_PX = 48;
 const GAP_PX = 8;
 const EDGE_PX = 12;
@@ -15,6 +16,9 @@ const EDGE_PX = 12;
 const SCALE_PX = 84;
 const MIN_SCALE_PX = 36;
 const PLATE_PX = 18;
+/** The gap and the margin where there is little room. */
+const TIGHT_GAP_PX = 4;
+const TIGHT_EDGE_PX = 8;
 /** Three buttons, the gaps between them and a margin at both ends. */
 const COLUMN_PX = 3 * BUTTON_PX + 2 * GAP_PX + 2 * EDGE_PX;
 /** A map less wide than this has no room for a column at both sides and the plot between them. */
@@ -27,12 +31,16 @@ export function scaleRoom(mapPx: number, buttons: number): number {
   return room < MIN_SCALE_PX ? 0 : room;
 }
 
+/** How much larger than usual the letters are, which is a setting of some browsers. */
+const readLetterScale = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+
 /**
  * Everything a pinch does, for one thumb, with the north point and the scale bar of a printed plan,
  * and the button for how the plot is looked at. They stand in a row under the plot on a phone, and
  * on both sides of it where the map is wider than it is tall, so that nothing on the plot is ever
  * hidden behind them. They ride above the sheet, which covers `coveredPx` of the map. A panel that
- * leaves little of the map's width brings them into a row too.
+ * leaves little of the map's width brings them into a row too, and large letters into two rows.
  */
 export function MapControls({
   northBearingDeg,
@@ -54,31 +62,40 @@ export function MapControls({
   const zoom = useMapStore((s) => s.camera.zoom);
   const turn = useMapStore((s) => s.turn);
   const isSwinging = useMapStore((s) => s.motion === 'swing');
+  const [letters] = useState(readLetterScale);
   const isTall = useMapStore(isUpright);
   const isUnder = useMapStore(
-    (s) => isTall || (s.panelPx > 0 && s.viewport.width < TWO_COLUMNS_PX),
+    (s) => isTall || (s.panelPx > 0 && s.viewport.width < TWO_COLUMNS_PX * letters),
   );
-  const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX);
+  const isLow = useMapStore((s) => s.viewport.height - coveredPx < COLUMN_PX * letters);
   const isRow = isUnder || isLow;
   const isSeen = useIsSeen();
   const buttonCount = onPressView ? 5 : 4;
+  const buttonsPx = buttonCount * BUTTON_PX;
   const longestPx = useMapStore((s) =>
-    isRow ? scaleRoom(s.viewport.width, buttonCount) : SCALE_PX,
+    isRow ? scaleRoom(s.viewport.width / letters, buttonCount) * letters : SCALE_PX,
   );
   /** Beside a panel on a small phone the buttons only fit when they stand closer together. */
   const isTight = useMapStore(
-    (s) => isRow && s.viewport.width < 2 * EDGE_PX + buttonCount * (BUTTON_PX + GAP_PX),
+    (s) => isRow && s.viewport.width < (2 * EDGE_PX + buttonsPx + buttonCount * GAP_PX) * letters,
+  );
+  /** Those to zoom with then stand above the others. */
+  const isTwoRows = useMapStore(
+    (s) =>
+      isRow &&
+      s.viewport.width <
+        (2 * TIGHT_EDGE_PX + buttonsPx + (buttonCount - 1) * TIGHT_GAP_PX) * letters,
   );
 
   useLayoutEffect(() => {
     // The plot keeps a margin of its own, which is the gap between it and the controls.
-    const button = EDGE_PX + BUTTON_PX - 4;
-    const row = { bottom: button };
-    const columns = { left: button + SCALE_PX + PLATE_PX - BUTTON_PX, right: button };
+    const button = (EDGE_PX + BUTTON_PX) * letters - 4;
+    const row = { bottom: button + (isTwoRows ? (BUTTON_PX + TIGHT_GAP_PX) * letters : 0) };
+    const columns = { left: button + SCALE_PX + (PLATE_PX - BUTTON_PX) * letters, right: button };
     setInsets('controls', isUnder ? row : columns, isTall ? row : columns);
-    const lifted = coveredPx + (isUnder ? button : 0);
+    const lifted = coveredPx + (isUnder ? row.bottom : 0);
     setInsets('sheet', coveredPx > 0 ? { bottom: lifted } : null, null);
-  }, [setInsets, isTall, isUnder, coveredPx]);
+  }, [setInsets, isTall, isUnder, isTwoRows, letters, coveredPx]);
   useLayoutEffect(
     () => () => {
       setInsets('controls', null);
@@ -119,10 +136,11 @@ export function MapControls({
       className={cn(
         'pointer-events-none absolute flex items-end justify-between',
         isTight ? 'inset-x-2' : 'inset-x-3',
+        isTwoRows && 'flex-wrap-reverse',
         gap,
         isSeen && 'transition-[bottom] duration-250 ease-ui',
       )}
-      style={{ bottom: coveredPx + EDGE_PX }}
+      style={{ bottom: coveredPx + EDGE_PX * letters }}
     >
       <div className={cn('flex', gap, isRow ? 'items-end' : 'flex-col items-start')}>
         <div className="pointer-events-auto">
@@ -146,7 +164,7 @@ export function MapControls({
         )}
         {longestPx > 0 && <ScaleBar zoom={zoom} longestPx={longestPx} unit={unit} />}
       </div>
-      <div className={cn('flex', gap, !isRow && 'flex-col')}>
+      <div className={cn('ml-auto flex', gap, !isRow && 'flex-col')}>
         {isRow ? buttons.reverse() : buttons}
       </div>
     </div>
