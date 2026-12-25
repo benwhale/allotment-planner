@@ -387,6 +387,19 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
     }
     case 'no-room':
       return `No bed has room for it from about ${about(reason.from, names.today)} to ${about(reason.until, names.today)}`;
+    case 'blight-weather': {
+      const damp = `very damp air for ${plural(reason.humidHours, 'hour')} or more a day`;
+      return `Never below ${degrees(Math.floor(reason.minC))}, and ${damp}, on ${formatRange(reason)}`;
+    }
+    case 'gusts':
+      return `Gusts of about ${Math.round(reason.kmh)} km/h expected ${on(reason.date, names.today)}`;
+    case 'hot':
+      return `About ${degrees(reason.tMaxC)} expected ${on(reason.date, names.today)}`;
+    case 'pest-season': {
+      const { from, to } = reason.window;
+      const pest = names.problem?.(reason.problemId) ?? 'The pest';
+      return `${pest} is about from ${about(from, names.today)} to ${about(to, names.today)}`;
+    }
     case 'text':
       return reason.text;
   }

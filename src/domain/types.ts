@@ -1176,6 +1176,13 @@ export type Reason =
   /** Something else has the ground. `until` null = for years. */
   | { kind: 'taken'; cropId: string; until: ISODate | null }
   | { kind: 'no-room'; from: ISODate; until: ISODate } // in any bed, for as long as it needs it
+  // Why there is an alert (docs/03 §5.7). `rain` and `forecast-rain` too.
+  /** Days in a row that suit blight. Each was at least so warm, and damp for at least so long. */
+  | { kind: 'blight-weather'; from: ISODate; to: ISODate; minC: number; humidHours: number }
+  | { kind: 'gusts'; kmh: number; date: ISODate }
+  | { kind: 'hot'; tMaxC: number; date: ISODate }
+  /** When a pest is about that a cover keeps off. */
+  | { kind: 'pest-season'; problemId: string; window: DateWindow }
   | { kind: 'text'; text: string }; // escape hatch; prefer a structured kind
 
 export interface DateWindow {

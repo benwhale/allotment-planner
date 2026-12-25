@@ -480,6 +480,10 @@ type Reason =                                                          // struct
   | { kind: 'near-water'; structureId: string } | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
   | { kind: 'taken'; cropId: string; until: ISODate | null }           // null = for years
   | { kind: 'no-room'; from: ISODate; until: ISODate }                 // in any bed, for as long as it needs it
+  // why there is an alert (§5.7)
+  | { kind: 'blight-weather'; from: ISODate; to: ISODate; minC: number; humidHours: number }   // each of those days had at least that
+  | { kind: 'gusts'; kmh: number; date: ISODate } | { kind: 'hot'; tMaxC: number; date: ISODate }
+  | { kind: 'pest-season'; problemId: string; window: DateWindow }     // when a pest is about that a cover keeps off
   | { kind: 'text'; text: string };                                    // escape hatch; prefer a structured kind
 interface Task { key: string;                                          // stable; matches TaskState.taskKey
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'

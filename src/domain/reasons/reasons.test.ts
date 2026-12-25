@@ -376,6 +376,29 @@ describe('describeReason', () => {
       ],
       [{ kind: 'taken', cropId: 'mystery', until: null }, 'Taken by something else'],
     ],
+    'blight-weather': [
+      [
+        { kind: 'blight-weather', from: '2027-07-15', to: '2027-07-16', minC: 11.8, humidHours: 7 },
+        'Never below 11 °C, and very damp air for 7 hours or more a day, on 15 to 16 Jul',
+      ],
+    ],
+    gusts: [
+      [
+        { kind: 'gusts', kmh: 64.6, date: '2027-05-13' },
+        'Gusts of about 65 km/h expected on Thu 13 May',
+      ],
+    ],
+    hot: [[{ kind: 'hot', tMaxC: 28.7, date: '2027-05-13' }, 'About 29 °C expected on Thu 13 May']],
+    'pest-season': [
+      [
+        {
+          kind: 'pest-season',
+          problemId: 'clubroot',
+          window: { from: '2027-05-01', to: '2027-06-30' },
+        },
+        'Clubroot is about from early May 2027 to late Jun 2027',
+      ],
+    ],
     'no-room': [
       [
         { kind: 'no-room', from: '2027-05-26', until: '2028-02-13' },
