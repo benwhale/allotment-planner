@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { cn } from './cn';
 
 /**
@@ -14,7 +14,12 @@ export function SegmentedControl<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly {
+    value: T;
+    label: string;
+    /** A small drawing over the word, where it says more: a drop that is half full. */
+    mark?: ReactNode;
+  }[];
   onChange: (value: T) => void;
   showLabel?: boolean;
 }) {
@@ -46,6 +51,7 @@ export function SegmentedControl<T extends string>({
               'relative flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-(length:--stroke) border-control-line px-3 text-small font-semibold whitespace-nowrap',
               // As wide as a word, and with the padding never less than 48 px, for a single figure.
               'before:h-0 before:w-6',
+              o.mark !== undefined && 'gap-1 py-2',
               'not-first:-ml-(--stroke) first:rounded-l-control last:rounded-r-control',
               'has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-water',
               o.value === value ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',
@@ -59,6 +65,7 @@ export function SegmentedControl<T extends string>({
               checked={o.value === value}
               onChange={() => onChange(o.value)}
             />
+            {o.mark}
             {o.label}
           </label>
         ))}

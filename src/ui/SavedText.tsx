@@ -1,5 +1,5 @@
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { TextField } from '@/ui/Fields';
+import { TextField } from './Fields';
 
 /**
  * A line of text in the user's records. It is saved when the field is left, with Enter, and when it

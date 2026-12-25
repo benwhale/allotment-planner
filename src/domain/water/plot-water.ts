@@ -1,22 +1,17 @@
 /** Every bed on the plot at once, for the map and the Today screen. */
 import { type BedInfluences, influencesOnBed, type Surroundings } from '../influences';
-import type { Bed, ISODate, Plot, RainReading, WeatherDay } from '../types';
+import type { Bed, ISODate, Plot } from '../types';
 import { type WateringAdvice, wateringAdvice } from './advice';
 import { type BedRecords, type BedWater, bedWaterOver, stateOn } from './bed-water';
 import type { CropLookup } from './crop-demand';
-import { buildTimeline } from './timeline';
+import type { Timeline } from './timeline';
 
 export interface PlotWaterInput extends BedRecords {
-  plot: Plot;
+  plot: Pick<Plot, 'defaults'>;
   beds: Bed[];
   /** From `plotInfluences`. Kept apart because it only changes with the layout, and costs more. */
   influences: ReadonlyMap<string, BedInfluences>;
   cropOf: CropLookup;
-  weather: WeatherDay[];
-  rainReadings?: RainReading[];
-  today: ISODate;
-  /** The hour at the plot, 0 to 23, to tell rain that has fallen today from rain to come. */
-  hour?: number;
 }
 
 export interface AdvisedBedWater extends BedWater {
@@ -27,11 +22,11 @@ export function plotInfluences(beds: Bed[], around: Surroundings): Map<string, B
   return new Map(beds.map((bed) => [bed.id, influencesOnBed(bed, around)]));
 }
 
-/** By bed id. Null when there is no recent weather to work from. */
-export function computePlotWater(input: PlotWaterInput): Map<string, AdvisedBedWater> | null {
-  const { plot, beds, influences, ...records } = input;
-  const timeline = buildTimeline({ ...input, timeZone: plot.location?.timezone });
-  if (!timeline) return null;
+/** By bed id. The timeline is the one the water butts use. */
+export function computePlotWater(
+  timeline: Timeline,
+  { plot, beds, influences, ...records }: PlotWaterInput,
+): Map<string, AdvisedBedWater> {
   return new Map(
     beds.map((bed) => {
       const around = influences.get(bed.id);
@@ -56,6 +51,10 @@ export function thirstOn(water: AdvisedBedWater, date: ISODate): 'soon' | 'today
   const state = isAsked ? stateOn(water, date) : null;
   return state === 'soon' || state === 'today' ? state : null;
 }
+
+/** Whether a bed is dry, but nobody has to water it yet because rain may see to it. */
+export const canWaitForRain = ({ advice: { action } }: Pick<AdvisedBedWater, 'advice'>): boolean =>
+  action === 'hold-off' || action === 'maybe-rain';
 
 /** Driest first: today, then soon, then by how long there is to go. */
 export function byDryness<W extends BedWater>(beds: Iterable<W>): W[] {

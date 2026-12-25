@@ -9,6 +9,7 @@ import {
   type BedWater,
   type BedWaterInput,
   byDryness,
+  canWaitForRain,
   computeBedWater,
   computePlotWater,
   plotInfluences,
@@ -29,6 +30,7 @@ import {
   meta,
   pouring,
   steady,
+  timelineOf,
 } from './fixtures/build';
 
 const TODAY = '2026-07-15';
@@ -1312,10 +1314,11 @@ describe('any bed at all', () => {
 });
 
 describe('which beds ask for water', () => {
-  const thirst = (over: Partial<BedWaterInput>, date = TODAY) => {
+  const advised = (over: Partial<BedWaterInput>) => {
     const water = run(over);
-    return thirstOn({ ...water, advice: wateringAdvice(water) }, date);
+    return { ...water, advice: wateringAdvice(water) };
   };
+  const thirst = (over: Partial<BedWaterInput>, date = TODAY) => thirstOn(advised(over), date);
 
   it('are those that somebody has to water', () => {
     const states = [2, 4, 14].map((days) => thirst({ weather: dryFor(days) }));
@@ -1328,6 +1331,9 @@ describe('which beds ask for water', () => {
     const rainTonight = { weather, timeZone: 'UTC', hour: 9 };
     expect(run(rainTonight).state).toBe('today');
     expect(thirst(rainTonight)).toBeNull();
+    expect(canWaitForRain(advised(rainTonight))).toBe(true);
+    expect(canWaitForRain(advised({ weather: dryFor(14) }))).toBe(false);
+    expect(canWaitForRain(advised({ weather: dryFor(2) }))).toBe(false);
   });
 
   it('are found for another date by how dry it will be', () => {
@@ -1352,7 +1358,7 @@ describe('the whole plot', () => {
 
   it('works out every bed and puts the driest first', () => {
     const beds = [makeBed({ id: 'wet' }), makeBed({ id: 'dry' }), makeBed({ id: 'empty' })];
-    const all = computePlotWater({
+    const all = computePlotWater(timelineOf({ weather: dryFor(10), today: TODAY }), {
       plot,
       beds,
       influences: plotInfluences(beds, { plot, trees: [], areas: [], structures: [] }),
@@ -1360,31 +1366,26 @@ describe('the whole plot', () => {
         makePlanting({ bedId, actual: { plantOut: ago(70) } }),
       ),
       cropOf,
-      weather: dryFor(10),
       waterings: [pouring(TODAY, 300, { bedId: 'wet' })],
-      today: TODAY,
     });
-    expect(byDryness(all?.values() ?? []).map((w) => w.bedId)).toEqual(['dry', 'wet', 'empty']);
-    expect(all?.get('dry')?.advice.action).toBe('water');
-    expect(all?.get('dry')?.needLitres).toBeCloseTo((25 * 3.6) / 0.8, 5); // hoses waste more
+    expect(byDryness(all.values()).map((w) => w.bedId)).toEqual(['dry', 'wet', 'empty']);
+    expect(all.get('dry')?.advice.action).toBe('water');
+    expect(all.get('dry')?.needLitres).toBeCloseTo((25 * 3.6) / 0.8, 5); // hoses waste more
   });
 
   it("puts a soil check before or after the rain by the plot's own clock", () => {
     // It rained at noon by the clock of the plot, and the soil was felt at 23:00 UTC the day before.
     const wetNoon = hourly(dryFor(12), TODAY, { 12: 20 }, { fetchedAt: at(TODAY, 12) });
     const check = { ...felt(TODAY, 'dry'), createdAt: at(ago(1), 23) };
-    const stateIn = (timezone: string) =>
-      computePlotWater({
-        plot: { ...plot, location: { lat: 0, lon: 0, timezone } },
+    const stateIn = (timeZone: string) =>
+      computePlotWater(timelineOf({ weather: wetNoon, today: TODAY, hour: 23, timeZone }), {
+        plot,
         beds: [makeBed()],
         influences: new Map(),
         plantings: [potatoes],
         cropOf,
-        weather: wetNoon,
         soilChecks: [check],
-        today: TODAY,
-        hour: 23,
-      })?.get('bed')?.state;
+      }).get('bed')?.state;
     expect(stateIn('Etc/GMT-2')).toBe('wet'); // felt at 01:00, before the rain
     expect(stateIn('Etc/GMT-14')).toBe('today'); // felt at 13:00, after it
   });

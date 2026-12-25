@@ -69,6 +69,7 @@ export async function openBed(page: Page, n = 0): Promise<void> {
 
 /** Opens the sheet all the way, with this section and no other. */
 export async function openSection(page: Page, title: string): Promise<void> {
+  await expect(sheet(page)).toHaveCount(1); // the one before it is on its way out for a moment
   await expect(sheet(page)).toBeVisible();
   const more = page.getByRole('button', { name: 'Show more' });
   while (await more.isVisible()) {

@@ -2,12 +2,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { addDays } from '@/domain/dates';
-import type { ISODate, WateringEvent, WeatherDay } from '@/domain/types';
-import { resolveWatering, usualSoak, type WateringChoice } from '@/domain/water';
+import type { ISODate, Structure, WateringEvent, WeatherDay } from '@/domain/types';
+import { isButt, levelSeen, resolveWatering, usualSoak, type WateringChoice } from '@/domain/water';
 import { steady } from '@/domain/water/fixtures/build';
 import { aBed, aPlot } from '@/test/db';
-import { readBedWater, useBedWater, usePlotWater } from './hooks';
-import { changeWatering, logWatering } from './log';
+import { weatherService } from '../weather';
+import { readBedWater, readPlotWater, useBedWater, useButtAdvice, usePlotWater } from './hooks';
+import { changeWatering, correctWatering, logWatering, removeWatering } from './log';
 
 /** Midday on a summer's day in the UK. */
 const NOW = Date.UTC(2027, 6, 20, 11);
@@ -29,7 +30,9 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
   await act(() => Promise.all(db.tables.map((t) => t.clear())));
 });
-afterEach(() => {
+afterEach(async () => {
+  // It keeps what it knows of a place, and the next test has other weather there.
+  await act(() => weatherService.setLocation(null));
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -51,12 +54,32 @@ async function aPlotWithABed(over: Parameters<typeof aPlot>[0] = { location }) {
   return { plot, bed };
 }
 
+/** A shed of 4 square metres, and a butt that was half full a week ago. */
+async function aShedWithAButt(plotId: string) {
+  const { result: shed } = await repo.add('structures', {
+    plotId,
+    kind: 'shed',
+    name: 'Shed',
+    shape: { type: 'rect', x: 600, y: 0, w: 250, h: 160 },
+    z: 0,
+  });
+  const { result: butt } = await repo.add('structures', {
+    plotId,
+    kind: 'waterbutt',
+    name: 'Water butt',
+    shape: { type: 'circle', cx: 560, cy: 80, r: 34 },
+    z: 0,
+    butt: { capacityL: 200, roofStructureId: shed.id, levelL: 100, levelAt: addDays(TODAY, -7) },
+  });
+  return { shed, butt };
+}
+
 describe('usePlotWater', () => {
   it('works offline from what is on the phone, and follows what the user logs', async () => {
     await db.weatherDays.bulkPut(kept());
     const { plot, bed } = await aPlotWithABed();
     const { result } = renderHook(() => usePlotWater());
-    expect(result.current).toEqual({ status: 'loading', beds: new Map() });
+    expect(result.current).toEqual({ status: 'loading', beds: new Map(), butts: new Map() });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const dry = result.current.beds.get(bed.id);
     expect(dry).toMatchObject({ state: 'today', advice: { action: 'water' } });
@@ -208,6 +231,112 @@ describe('usePlotWater', () => {
       changeWatering(round, { kind: 'cans', cans: 4 }, defaults),
     ]);
     expect(await litres()).toEqual([40, 40]);
+  });
+
+  it('fills the butts from the rain on their roofs, and empties them by what is taken out', async () => {
+    await db.weatherDays.bulkPut(kept({ [addDays(TODAY, -2)]: 10.5 }));
+    const { plot, bed } = await aPlotWithABed();
+    const { shed, butt } = await aShedWithAButt(plot.id);
+    const { result } = renderHook(() => usePlotWater());
+    // 10 mm of it runs off 4 square metres, less a fifth: 32 litres.
+    await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132));
+    expect(result.current.lastButt).toBeUndefined();
+
+    const cans = { kind: 'cans', cans: 5 } as const;
+    const { defaults } = plot;
+    const size = usualSoak(bed, defaults);
+    const options = { date: TODAY, defaults, sourceButtId: butt.id };
+    const { result: poured, historyId } = await logWatering([size], cans, options);
+    await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(82));
+    expect(result.current.lastButt?.structureId).toBe(butt.id);
+    // It came from the tap after all.
+    const change = await correctWatering(poured, { sourceButtId: undefined });
+    await waitFor(() => expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132));
+    await repo.undo({ historyId: change.historyId ?? -1 });
+    await repo.undo({ historyId: historyId ?? -1 });
+    expect(await db.wateringEvents.filter((e) => e.deletedAt === null).count()).toBe(0);
+
+    // The rain of before is still in it once the shed has gone, but there is none to come.
+    await repo.remove('structures', shed.id);
+    await waitFor(() => expect(result.current.butts.get(butt.id)?.roofM2).toBe(0));
+    expect(result.current.butts.get(butt.id)?.levelL).toBeCloseTo(132);
+  });
+
+  it('goes on saying what the user saw in a butt when a watering from before is put right', async () => {
+    const { plot, bed } = await aPlotWithABed();
+    const { butt } = await aShedWithAButt(plot.id);
+    const { defaults } = plot;
+    const cans = (n: number) => ({ kind: 'cans', cans: n }) as const;
+    const levelNow = async () => (await readPlotWater()).butts.get(butt.id)?.levelL;
+    const logged = await logWatering([usualSoak(bed, defaults)], cans(4), {
+      date: TODAY,
+      defaults,
+    });
+
+    // An hour later the butt is half full.
+    vi.setSystemTime(NOW + 3_600_000);
+    const row = (await db.structures.get(butt.id)) as Structure;
+    if (!isButt(row)) throw new Error('Not a butt');
+    const now = { date: TODAY, hour: 13 };
+    const seen = { ...row.butt, ...levelSeen(row, 100, now, logged.result) };
+    await repo.update('structures', butt.id, { butt: seen });
+    expect(await levelNow()).toBe(100);
+
+    // The water came from there, and it was more, and yesterday, or not at all.
+    vi.setSystemTime(NOW + 7_200_000);
+    const steps = [
+      () => correctWatering(logged.result, { sourceButtId: butt.id }),
+      (event: WateringEvent) => changeWatering([{ event, bed }], cans(7), defaults),
+      (event: WateringEvent) => correctWatering([event], { date: addDays(TODAY, -1) }),
+      (event: WateringEvent) => correctWatering([event], { date: TODAY }),
+      (event: WateringEvent) => removeWatering(event),
+    ];
+    const history: (number | null)[] = [];
+    for (const step of steps) {
+      const [event] = await db.wateringEvents.toArray();
+      const { historyId } = await step(event as WateringEvent);
+      history.push(historyId);
+      expect(await levelNow()).toBe(100);
+    }
+    for (const historyId of history.reverse()) {
+      expect(await repo.undo({ historyId: historyId ?? -1 })).toMatchObject({ ok: true });
+      expect(await levelNow()).toBe(100);
+    }
+
+    // What is taken out after that does count.
+    const options = { date: TODAY, defaults, sourceButtId: butt.id };
+    const later = await logWatering([usualSoak(bed, defaults)], cans(3), options);
+    expect(await levelNow()).toBe(70);
+    await changeWatering(
+      later.result.map((event) => ({ event, bed })),
+      cans(5),
+      defaults,
+    );
+    expect(await levelNow()).toBe(50);
+  });
+
+  it('knows without any weather what was taken out of a butt', async () => {
+    const { plot, bed } = await aPlotWithABed({});
+    const { butt } = await aShedWithAButt(plot.id);
+    const { defaults } = plot;
+    const options = { date: TODAY, defaults, sourceButtId: butt.id };
+    await logWatering([usualSoak(bed, defaults)], { kind: 'cans', cans: 3 }, options);
+    // An action does not wait for the screens to hear about the weather either.
+    expect((await readPlotWater()).butts.get(butt.id)?.levelL).toBe(70);
+    const { result } = renderHook(() => usePlotWater());
+    await waitFor(() => expect(result.current.status).toBe('no-location'));
+    expect(result.current.butts.get(butt.id)).toMatchObject({ levelL: 70, name: 'Water butt' });
+  });
+
+  it('says where a butt would earn its keep, by the usual weather of the plot', async () => {
+    const { plot } = await aPlotWithABed();
+    const { result } = renderHook(() => useButtAdvice());
+    await waitFor(() => expect(result.current?.[0]?.kind).toBe('no-roof'));
+    const { shed, butt } = await aShedWithAButt(plot.id);
+    await repo.remove('structures', butt.id);
+    await waitFor(() =>
+      expect(result.current).toMatchObject([{ kind: 'add', roofId: shed.id, capacityL: 200 }]),
+    );
   });
 
   it('says what is missing', async () => {

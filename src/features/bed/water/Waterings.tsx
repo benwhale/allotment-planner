@@ -4,6 +4,7 @@ import { useRowsWhere } from '@/db';
 import { addDays } from '@/domain/dates';
 import type { Bed, Plot } from '@/domain/types';
 import { wateringWords } from '@/domain/water';
+import { usePlotWater } from '@/services/water';
 import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { dayWords } from '../day-words';
@@ -16,6 +17,7 @@ const DAYS_LISTED = 14;
 export function Waterings({ bed, plot }: { bed: Bed; plot: Plot }) {
   const today = useToday();
   const events = useRowsWhere('wateringEvents', 'bedId', bed.id);
+  const { butts } = usePlotWater();
   const [openId, setOpenId] = useState<string | null>(null);
   const recent = (events ?? [])
     .filter((e) => e.date > addDays(today, -DAYS_LISTED))
@@ -30,7 +32,7 @@ export function Waterings({ bed, plot }: { bed: Bed; plot: Plot }) {
           <ListRow
             key={event.id}
             title={`Watered ${dayWords(event.date, today)}`}
-            detail={wateringWords(event, plot.defaults)}
+            detail={wateringWords(event, plot.defaults, butts.get(event.sourceButtId ?? ''))}
             onSelect={() => setOpenId(event.id)}
           />
         ))}

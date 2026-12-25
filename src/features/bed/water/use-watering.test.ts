@@ -29,9 +29,9 @@ it('writes one watering down, and each further tap changes that one', async () =
   const { form, bed, onLogged } = await aForm();
   // In one go, before the screen has heard of the first.
   await Promise.all([
-    form.pour({ kind: 'soak' }, TODAY),
-    form.pour({ kind: 'cans', cans: 2 }, TODAY),
-    form.pour({ kind: 'cans', cans: 3 }, TODAY),
+    form.pour({ kind: 'soak' }, TODAY, undefined),
+    form.pour({ kind: 'cans', cans: 2 }, TODAY, undefined),
+    form.pour({ kind: 'cans', cans: 3 }, TODAY, undefined),
   ]);
   const [event, ...others] = await rows();
   expect(others).toEqual([]);
@@ -42,7 +42,7 @@ it('writes one watering down, and each further tap changes that one', async () =
 
 it('moves it to another day, and keeps the amount', async () => {
   const { form } = await aForm();
-  await form.pour({ kind: 'litres', litres: 25 }, TODAY);
+  await form.pour({ kind: 'litres', litres: 25 }, TODAY, undefined);
   await form.move('2027-07-18');
   expect(await rows()).toEqual([
     expect.objectContaining({ kind: 'litres', litres: 25, date: '2027-07-18' }),
@@ -57,7 +57,20 @@ it('writes nothing down for a day alone', async () => {
 
 it('carries on after a tap that could not be saved', async () => {
   const { form } = await aForm();
-  await expect(form.pour({ kind: 'cans', cans: 2 }, 'no date')).rejects.toThrow();
-  await form.pour({ kind: 'cans', cans: 1 }, TODAY);
+  await expect(form.pour({ kind: 'cans', cans: 2 }, 'no date', undefined)).rejects.toThrow();
+  await form.pour({ kind: 'cans', cans: 1 }, TODAY, undefined);
   expect(await rows()).toEqual([expect.objectContaining({ kind: 'cans', litres: 10 })]);
+});
+
+it('says where it came from, before or after the amount', async () => {
+  const { form } = await aForm();
+  await form.from('shed-butt');
+  expect(await rows()).toEqual([]);
+  await form.pour({ kind: 'cans', cans: 2 }, TODAY, 'shed-butt');
+  await form.pour({ kind: 'cans', cans: 3 }, TODAY, 'shed-butt');
+  expect(await rows()).toMatchObject([{ litres: 30, sourceButtId: 'shed-butt' }]);
+  await form.from(undefined);
+  const [event] = await rows();
+  expect(event).toMatchObject({ litres: 30 });
+  expect(event).not.toHaveProperty('sourceButtId');
 });

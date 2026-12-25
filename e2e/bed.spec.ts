@@ -77,7 +77,7 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/water today/);
 });
 
-test('the list says how wet every bed is, and asks for water where the map does', async ({
+test('the list and the sheet say how wet a bed is, and ask for water where the map does', async ({
   page,
 }) => {
   await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
@@ -105,6 +105,11 @@ test('the list says how wet every bed is, and asks for water where the map does'
   await expect(waiting).not.toHaveCount(0);
   await expect(waiting.getByText('Dry', { exact: true })).toHaveCount(await waiting.count());
   expect([...said.values()]).not.toContain('nothing');
+  await waiting.first().click();
+  await expect(sheet(page).getByText('Dry can wait for rain')).toBeVisible();
+  await openSection(page, 'Water');
+  await expect(sheet(page).getByText(/^About \d+ mm of rain is possible tomorrow/)).toBeVisible();
+  await expect(sheet(page).getByText(/^Water (soon|today)/)).toHaveCount(0);
 });
 
 test('what is logged moves the bed at once with no signal', async ({ page, context }) => {

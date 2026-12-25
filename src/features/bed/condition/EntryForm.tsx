@@ -5,9 +5,9 @@ import { amendmentName } from '@/domain/reasons';
 import type { Amendment } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { SavedStepper } from '@/ui/Fields';
+import { SavedText } from '@/ui/SavedText';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { DayChoice } from '../DayChoice';
-import { SavedText } from '../fields/SavedText';
 import { coverNames, hasAmount, hasMaterial, mulchNames, usuals } from './kinds';
 
 const entries = <K extends string>(names: Record<K, string>) =>

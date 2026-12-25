@@ -4,8 +4,8 @@ import type { Area, Tree } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { SelectField, SwitchRow } from '@/ui/Fields';
 import { formatLength } from '@/ui/format';
-import { LengthField } from '../fields/LengthField';
-import { SavedText } from '../fields/SavedText';
+import { LengthField } from '@/ui/LengthField';
+import { SavedText } from '@/ui/SavedText';
 
 /** What a tree is and how big. Each answer is saved at once, and the beds around it follow. */
 export function TreeFields({ tree }: { tree: Tree }) {
@@ -48,6 +48,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
       <LengthField
         label="Width of the leaves"
         cm={tree.canopyRadiusCm * 2}
+        unit={unit}
         onSave={(cm) => void save({ canopyRadiusCm: Math.round(cm / 2) })}
       />
       {rootstocks.includes(tree.rootstock ?? '') && usualCm !== tree.canopyRadiusCm && (
@@ -58,6 +59,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
       <LengthField
         label="Height"
         cm={tree.heightCm}
+        unit={unit}
         onSave={(heightCm) => void save({ heightCm })}
       />
       {/* The fruit trees in the library all drop theirs. */}
@@ -73,6 +75,7 @@ export function TreeFields({ tree }: { tree: Tree }) {
 }
 
 export function HedgeFields({ hedge }: { hedge: Area }) {
+  const unit = useSetting('lengthUnit') ?? 'm';
   const save = (patch: RecordPatch<'areas'>) => repo.update('areas', hedge.id, patch, 'Hedge');
   return (
     <>
@@ -85,6 +88,7 @@ export function HedgeFields({ hedge }: { hedge: Area }) {
       <LengthField
         label="Height"
         cm={hedge.heightCm ?? hedgeDefaults(hedge).heightCm}
+        unit={unit}
         onSave={(heightCm) => void save({ heightCm })}
       />
       <SwitchRow

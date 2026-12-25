@@ -39,6 +39,15 @@ export const HORIZON_DAYS = 14;
 /** Rain this likely is counted on. A forecast with no probability is taken to be this likely. */
 export const LIKELY_PCT = 70;
 
+/** For what the records can tell without any weather. */
+export const noWeather = (today: ISODate, timeZone = DEFAULT_TIME_ZONE): Timeline => ({
+  days: [],
+  today,
+  todayIndex: -1,
+  afterGap: false,
+  timeZone,
+});
+
 /** Null when there is no recent weather, for example before a location is set. */
 export function buildTimeline(input: {
   weather: WeatherDay[];

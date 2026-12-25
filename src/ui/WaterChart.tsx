@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
-import { formatDay } from '../domain/reasons';
 import type { ISODate } from '../domain/types';
 import { cn } from './cn';
+import { Bar, Day, DayLetters, dayColumns, Key, Line, rem, sides } from './day-bars';
 import type { WaterLevel } from './Water';
 
 export interface WaterChartDay {
@@ -18,7 +17,7 @@ export interface WaterChartDay {
   dryness: number;
 }
 
-/** Heights in rem, so that the bars grow with the letters when the phone's text is set larger. */
+/** Heights in rem. */
 const RAIN = 3;
 const SPARE = 3.75;
 const SHORT = 1.5;
@@ -26,8 +25,6 @@ const SHORT = 1.5;
 const LEAST_SCALE_MM = 10;
 /** Less than this in a day is not worth a bar. */
 const NOTABLE_MM = 0.5;
-
-const rem = (height: number) => ({ height: `${Math.round(height * 100) / 100}rem` });
 
 const totalMm = ({ rainMm, rainLaterMm = 0, wateredMm }: WaterChartDay) =>
   rainMm + rainLaterMm + wateredMm;
@@ -45,8 +42,7 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
   const most = Math.max(LEAST_SCALE_MM, ...days.map(totalMm));
   /** A bar's height on the scale for rain. */
   const tall = (mm: number) => rem((mm / most) * RAIN);
-  const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
-  const firstAhead = days.findIndex((d) => d.when === 'forecast') + 1;
+  const columns = dayColumns(days);
   const spare = days.map((d) => Math.min(1, Math.max(0, 1 - d.dryness)) * SPARE);
   const short = days.map((d) => (isShort(d) ? Math.min(1, d.dryness - 1) * SHORT : 0));
 
@@ -129,21 +125,7 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
             </Day>
           ))}
         </div>
-        <div className="grid pt-1 text-center font-semibold" style={columns}>
-          {days.map(({ date, when }) => (
-            <span
-              key={date}
-              className={cn('mx-auto w-full max-w-5', when === 'today' && 'bg-ink text-ground')}
-            >
-              {formatDay(date).charAt(0)}
-            </span>
-          ))}
-          {firstAhead > 0 && (
-            <span className="text-left whitespace-nowrap" style={{ gridColumnStart: firstAhead }}>
-              If you don’t water
-            </span>
-          )}
-        </div>
+        <DayLetters days={days} ahead="If you don’t water" />
       </div>
 
       {/* Each name is level with its line. */}
@@ -162,46 +144,5 @@ export function WaterChart({ days, label }: { days: readonly WaterChartDay[]; la
 
 const isShort = ({ dryness, state }: WaterChartDay) => dryness >= 1 && state === 'today';
 
-/** Joins the dashed level up where it steps: the taller of two days draws the side between them. */
-function sides(heights: readonly number[], i: number): string {
-  const [before = 0, own = 0, after = own] = [heights[i - 1], heights[i], heights[i + 1]];
-  return cn(
-    before < own && 'border-l-(length:--stroke)',
-    after < own && 'border-r-(length:--stroke)',
-  );
-}
-
 /** Rain to come, standing on the ground or on what has fallen. */
 const toCome = 'border-(length:--stroke) border-b-0 border-dashed border-water';
-
-function Key({ swatch, children }: { swatch: string; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={cn('size-3.5', swatch)} />
-      {children}
-    </span>
-  );
-}
-
-const Line = ({ className }: { className?: string }) => (
-  <div className={cn('border-t-(length:--stroke) border-rule', className)} />
-);
-
-const Day = ({ className, children }: { className: string; children: ReactNode }) => (
-  <div className={cn('flex', className)}>{children}</div>
-);
-
-interface BarProps {
-  of: 'rain' | 'rain-later' | 'watering' | 'spare' | 'short';
-  className: string;
-  style: { height: string };
-}
-
-/** Never so low that it cannot be seen. Moves when a watering is logged. */
-const Bar = ({ of, className, style }: BarProps) => (
-  <span
-    data-bar={of}
-    className={cn('block min-h-0.75 w-full transition-[height] duration-200 ease-ui', className)}
-    style={style}
-  />
-);

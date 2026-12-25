@@ -16,7 +16,7 @@ import { canopyOf, shapeOf } from './hit-test';
 import { createLabelLayout, type MeasureText, NAME_PX, roughWidth } from './labels';
 import { isDetailedAt, LabelView, MarkView, WorldNodeView } from './NodeView';
 import { cornersOf, grow, shapePath } from './outline';
-import { bedWords, plotShape } from './scene';
+import { plotShape, spokenWords } from './scene';
 import {
   type Band,
   bands,
@@ -42,7 +42,7 @@ interface SceneViewProps {
   nodes: readonly SceneNode[];
   /** What can be selected in this mode. */
   layout: MapLayout;
-  /** What the nodes were made from, for the words of each bed. */
+  /** What the nodes were made from, for the words of each thing. */
   scene: Scene;
   zoom: number;
   turn: MapTurn;
@@ -191,7 +191,7 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
 // ── What a keyboard or screen reader meets ───────────────────────────────────
 
 function Targets({ layout, scene, selection, onPress, onFocus }: SceneViewProps) {
-  const words = useMemo(() => bedWords(scene), [scene]);
+  const words = useMemo(() => spokenWords(scene), [scene]);
   const items: Pick<TargetProps, 'kind' | 'id' | 'name' | 'shape'>[] = [
     ...layout.beds.map(({ id, name, shape }) => ({
       kind: 'bed' as const,

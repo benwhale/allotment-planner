@@ -11,6 +11,7 @@ import type {
   WateringEvent,
   WeatherDay,
 } from '../../types';
+import { buildTimeline, type Timeline } from '../timeline';
 import summer from './summer.json';
 
 let serial = 0;
@@ -140,6 +141,12 @@ export function steady(input: {
     });
   }
   return days;
+}
+
+export function timelineOf(input: Parameters<typeof buildTimeline>[0]): Timeline {
+  const timeline = buildTimeline(input);
+  if (!timeline) throw new Error('No weather');
+  return timeline;
 }
 
 /** Epoch ms of a whole hour, for plots that keep UTC. */

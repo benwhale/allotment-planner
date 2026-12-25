@@ -13,10 +13,19 @@ import {
   spotByBeds,
   spotByRoof,
   thirstOf,
+  type UsualWeather,
   usualWeather,
   walkFrom,
 } from './butt-spot';
-import { FIRST_FLUSH_MM, isButt, roofM2Of, roofOf, roofYieldL } from './butts';
+import {
+  FIRST_FLUSH_MM,
+  hasRoof,
+  isButt,
+  roofM2Of,
+  roofOf,
+  roofYieldL,
+  shareOfRoof,
+} from './butts';
 
 export interface ButtAdvice {
   /** Stable, for remembering that a tip was dismissed. */
@@ -46,7 +55,7 @@ export interface ButtAdvice {
 }
 
 /** Butts as they are sold, up to a second-hand bulk tank, with the ground that each one takes. */
-const SIZES = [
+export const BUTT_SIZES = [
   { litres: 100, radiusCm: 20 },
   { litres: 200, radiusCm: 34 },
   { litres: 300, radiusCm: 40 },
@@ -70,9 +79,19 @@ const BY_THE_ROOF_CM = 100;
 /** Moving a butt is work: it has to save at least this much of the walk. */
 const WORTH_MOVING = { metres: 2, share: 0.3 };
 
-const ROOFED: ReadonlySet<Structure['kind']> = new Set(['shed', 'greenhouse', 'polytunnel']);
-/** Whether rain can run off it into a gutter and a butt. */
-export const hasRoof = (s: Structure): boolean => ROOFED.has(s.kind);
+/** What a roof sheds in an ordinary year, and in one storm of 10 mm. */
+export function roofSheds(
+  roofM2: number,
+  { yearRainMm }: Pick<UsualWeather, 'yearRainMm'>,
+): Pick<ButtAdvice, 'yearL' | 'stormL'> {
+  return {
+    yearL: roofYieldL(roofM2, yearRainMm - (RAIN_DAYS - 1) * FIRST_FLUSH_MM),
+    stormL: roofYieldL(roofM2, STORM_MM),
+  };
+}
+
+/** The name of the question whether the roof beside a butt fills it. */
+export const linkKey = (buttId: string): string => `butt:link:${buttId}`;
 
 /** What to do first comes first. */
 export function buttAdvice(
@@ -89,15 +108,12 @@ export function buttAdvice(
   const thirst = thirstOf(grounds.beds, around.influences, usual);
   const soakL = median(thirst.map(({ bed }) => usualSoak(bed, grounds.plot.defaults).soakLitres));
 
-  const yearL = (roofM2: number) =>
-    roofYieldL(roofM2, usual.yearRainMm - (RAIN_DAYS - 1) * FIRST_FLUSH_MM);
-  const wantedL = (roofM2: number) => STORED_SHARE * yearL(roofM2);
+  const wantedL = (roofM2: number) => STORED_SHARE * roofSheds(roofM2, usual).yearL;
   const figures = (roofM2: number, capacityL: number) => ({
     capacityL,
     soaks: capacityL / soakL,
     roofM2,
-    yearL: yearL(roofM2),
-    stormL: roofYieldL(roofM2, STORM_MM),
+    ...roofSheds(roofM2, usual),
   });
 
   const roofs = structures.filter(hasRoof);
@@ -118,15 +134,17 @@ export function buttAdvice(
   const forRoof = (roof: Structure): ButtAdvice[] => {
     const roofM2 = roofM2Of(roof);
     const own = butts.filter((b) => b.roof === roof);
+    // Butts that fill from it already may have a part of it to themselves, or all of it.
+    const { roofM2: leftM2 } = shareOfRoof(roof, structures);
     const tips = own
-      .filter(({ isLinked }) => !isLinked)
+      .filter(({ isLinked }) => !isLinked && leftM2 > 0)
       .map(
         ({ butt: { id, butt } }): ButtAdvice => ({
-          key: `butt:link:${id}`,
+          key: linkKey(id),
           kind: 'link',
           roofId: roof.id,
           buttId: id,
-          ...figures(roofM2, butt.capacityL),
+          ...figures(leftM2, butt.capacityL),
         }),
       );
 
@@ -169,7 +187,7 @@ export function buttAdvice(
 
 /** The roof that a butt stands by, unless the user has said how much roof it has without naming one. */
 function roofBeside({ shape, butt }: Structure, roofs: Structure[]): Structure | undefined {
-  if (butt?.roofAreaM2 !== undefined) return undefined;
+  if (butt?.roofAreaM2 !== undefined && !butt.roofStructureId) return undefined;
   const [nearest] = roofs
     .map((roof) => ({ roof, cm: gapBetween(shape, roof.shape) }))
     .sort((a, b) => a.cm - b.cm);
@@ -178,7 +196,8 @@ function roofBeside({ shape, butt }: Structure, roofs: Structure[]): Structure |
 
 /** The smallest butt on sale that holds this much, or else the largest there is. */
 const sizeFor = (litres: number) =>
-  SIZES.find((size) => size.litres >= litres) ?? (SIZES.at(-1) as (typeof SIZES)[number]);
+  BUTT_SIZES.find((size) => size.litres >= litres) ??
+  (BUTT_SIZES.at(-1) as (typeof BUTT_SIZES)[number]);
 
 /** The butt to buy for this much water, or the largest smaller one that there is room for. */
 function largestThatFits(
@@ -186,7 +205,7 @@ function largestThatFits(
   spotFor: (radiusCm: number) => Spot | undefined,
 ): { litres: number; spot?: Spot } {
   const wanted = sizeFor(wantedL);
-  for (const { litres, radiusCm } of SIZES.toReversed()) {
+  for (const { litres, radiusCm } of BUTT_SIZES.toReversed()) {
     const spot = litres <= wanted.litres && spotFor(radiusCm);
     if (spot) return { litres, spot };
   }

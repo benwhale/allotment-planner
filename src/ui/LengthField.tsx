@@ -1,6 +1,5 @@
-import { useSetting } from '@/db';
-import { SavedStepper } from '@/ui/Fields';
-import type { LengthUnit } from '@/ui/format';
+import { SavedStepper } from './Fields';
+import type { LengthUnit } from './format';
 
 const scales: Record<LengthUnit, { cm: number; step: number; decimals: number }> = {
   m: { cm: 100, step: 0.5, decimals: 2 },
@@ -15,13 +14,14 @@ const MOST_CM = 2000;
 export function LengthField({
   label,
   cm,
+  unit,
   onSave,
 }: {
   label: string;
   cm: number;
+  unit: LengthUnit;
   onSave: (cm: number) => void;
 }) {
-  const unit = useSetting('lengthUnit') ?? 'm';
   const scale = scales[unit];
   return (
     <SavedStepper

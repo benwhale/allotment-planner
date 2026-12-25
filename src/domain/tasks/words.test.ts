@@ -246,6 +246,10 @@ it('says how much was poured, for a round of beds all together', () => {
   expect(said('soak', 41)).toBe('A good soak, about 40 litres');
   expect(said('cans', 20)).toBe('2 cans, 20 litres');
   expect(said('soak', 96, 96, 117)).toBe('About 310 litres in all');
+  const three = [40, 40, 41].map((litres) => ({ kind: 'soak', litres, method: 'can' }) as const);
+  expect(pouredWords(three, defaults, { name: 'Water butt' })).toBe(
+    'About 120 litres in all from the water butt',
+  );
 });
 
 describe('leadSentence', () => {

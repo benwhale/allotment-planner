@@ -106,6 +106,15 @@
     text-rendering: geometricPrecision;
   }
 
+  /* The chosen one of several is ink reversed to white, as everywhere in the app. */
+  .map-chosen .map-plate {
+    fill: var(--map-plate-ink);
+  }
+
+  .map-chosen .map-name {
+    fill: var(--map-plate);
+  }
+
   /* The four states of a bed differ in the level of the drop, in its colour and in its ground. */
   .map-water {
     fill: var(--map-plate);

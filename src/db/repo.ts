@@ -209,7 +209,8 @@ function placedCrops(rows: Restored[]): Set<string> {
 }
 
 export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
-  const now = options.now ?? Date.now;
+  // Looked up each time, so that it follows a clock that a test has set.
+  const now = options.now ?? (() => Date.now());
   const memoryLocations = new Map<string, PlotLocation>();
 
   const allTables = () => [...recordTables.map((t) => db.table(t)), db.table('editHistory')];

@@ -143,13 +143,13 @@ export function PlotMap({
   // ── Touch ────────────────────────────────────────────────────────────────
 
   /** What was last drawn and passed in, for listeners that are attached once. */
-  const latest = useRef({ scene, zoom, orderedTools, onLongPress });
+  const latest = useRef({ scene, nodes, zoom, orderedTools, onLongPress });
   useLayoutEffect(() => {
-    latest.current = { scene, zoom, orderedTools, onLongPress };
+    latest.current = { scene, nodes, zoom, orderedTools, onLongPress };
   });
 
   const context = useCallback((): MapToolContext => {
-    const { scene } = latest.current;
+    const { scene, nodes } = latest.current;
     const s = store.getState();
     const zoomNow = () => {
       const [a, b] = [s.toScreen({ x: 0, y: 0 }), s.toScreen({ x: 100, y: 0 })];
@@ -158,7 +158,7 @@ export function PlotMap({
     return {
       ...s,
       getState: store.getState,
-      scene,
+      scene: { ...scene, nodes },
       zoom: zoomNow,
       hitTest: (at, kinds) =>
         hitTest(kinds ? scene.layout : selectable(scene.layout, s.mode), at, zoomNow(), kinds),
