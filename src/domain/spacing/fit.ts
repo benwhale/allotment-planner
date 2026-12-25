@@ -443,26 +443,32 @@ export function regionForCount(
         ? [90, 0]
         : [0, 90]
       : [options.rowDirectionDeg];
-  let best: { region: Rect; rowDirectionDeg: number } | null = null;
-  let shortest = Number.POSITIVE_INFINITY;
-  for (const rowDirectionDeg of directions) {
-    const least = depthOfOne(spacing, layout, rowDirectionDeg, alongX);
-    for (let step = Math.ceil(least / MARK_CM) * MARK_CM; ; step += MARK_CM) {
-      const length = Math.min(step, whole);
-      if (length >= shortest) break;
-      const region: Rect = alongX ? { ...free, w: length } : { ...free, h: length };
-      const { capacity, rows, tight } = fitPlants(region, spacing, layout, { rowDirectionDeg });
-      // One row of a pair has nothing to lean on, so there are both wherever there is room.
-      const isHalf = spacing.grouping?.by === 'pairs' && rows === 1 && plantCount > 1;
-      if (capacity >= plantCount && (length === whole || !(tight || isHalf))) {
-        best = { region, rowDirectionDeg };
-        shortest = length;
-        break;
+  const shortest = (isGood: (fit: Fit) => boolean) => {
+    let best: { region: Rect; rowDirectionDeg: number } | null = null;
+    let least = Number.POSITIVE_INFINITY;
+    for (const rowDirectionDeg of directions) {
+      const one = depthOfOne(spacing, layout, rowDirectionDeg, alongX);
+      for (let step = Math.ceil(one / MARK_CM) * MARK_CM; ; step += MARK_CM) {
+        const length = Math.min(step, whole);
+        if (length >= least) break;
+        const region: Rect = alongX ? { ...free, w: length } : { ...free, h: length };
+        const fit = fitPlants(region, spacing, layout, { rowDirectionDeg, plantCount });
+        if (fit.capacity >= plantCount && (!fit.tight || length === whole) && isGood(fit)) {
+          best = { region, rowDirectionDeg };
+          least = length;
+          break;
+        }
+        if (length === whole) break;
       }
-      if (length === whole) break;
     }
-  }
-  return best;
+    return best;
+  };
+  // One row of a pair has nothing to lean on, so there are both wherever they fit.
+  const isPaired = spacing.grouping?.by === 'pairs' && plantCount > 1;
+  const inTwos = isPaired
+    ? shortest(({ positions }) => new Set(positions.map(({ row }) => row)).size > 1)
+    : null;
+  return inTwos ?? shortest(() => true);
 }
 
 /** How much of a bed's length one plant or one row takes up, so that a strip is never thinner. */

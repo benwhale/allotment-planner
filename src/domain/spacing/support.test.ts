@@ -134,7 +134,9 @@ describe('a double row of canes', () => {
     const { rowDirectionDeg } = few ?? {};
     const fit = few && fitPlants(few.region, heldBy('double-row'), 'rows', { rowDirectionDeg });
     expect(fit?.rows).toBe(2);
-    expect(regionForCount(rect(300, 50), heldBy('double-row'), 'rows', 6)).not.toBeNull();
+    // Where two do not fit, one row takes no more ground than it needs.
+    const narrow = regionForCount(rect(300, 60), heldBy('double-row'), 'rows', 8);
+    expect(narrow?.region.w).toBe(160);
   });
 
   it('is one row where there is no room for two', () => {
