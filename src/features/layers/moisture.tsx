@@ -1,7 +1,7 @@
 /** The layer "Moisture": how wet the soil of each bed is, and which beds to water. */
 import { type ReactNode, useMemo } from 'react';
 import { usePlot } from '@/db';
-import { formatRange } from '@/domain/reasons/format';
+import { capital, formatRange } from '@/domain/reasons/format';
 import type { ISODate } from '@/domain/types';
 import {
   type AdvisedBedWater,
@@ -71,7 +71,7 @@ function Legend() {
   if (present.has(null) && first && last) {
     return (
       <Line>
-        Nothing is known for {onDay(date)}. It goes from {onDay(first)} to {onDay(last)}.
+        Only known from {onDay(first)} to {onDay(last)}.
       </Line>
     );
   }
@@ -103,7 +103,7 @@ const useLines: MapLayer['useLines'] = ({ beds }) => {
         const canWait = canWaitForRain(water);
         return {
           bedId: water.bedId,
-          words: stateDetail(water, defaults, canWait) ?? '',
+          words: capital(stateDetail(water, defaults, canWait) ?? ''),
           aside: <StateBadge level={water.state} canWait={canWait} inColumn />,
         };
       }),

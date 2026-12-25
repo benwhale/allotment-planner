@@ -416,7 +416,7 @@ export interface MapLayer {
   useNodes(scene: Scene): readonly SceneNode[];
   /**
    * Explains every mark in the layer. Always on screen while a 'choice' layer is on, and it takes its
-   * height from the plot, so it is a line or two.
+   * height from the plot, so it is one line, such as a `MapKey`.
    */
   Legend?: ComponentType;
   /**
