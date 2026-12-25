@@ -25,12 +25,12 @@ export const toCm = (value: number, unit: LengthUnit): number =>
 const SHORTEST_CM = 10;
 
 /**
- * What a typed number means in centimetres. In a field for metres, a tape's 120 can only be
- * centimetres when nothing there is longer than `longestCm`. A 5 is still 5 m, on however small a
+ * What a typed number means. In a field for metres, a tape's 120 can only be centimetres when
+ * nothing there is longer than `longestCm`, and so it is 1.2. A 5 is still 5 m, on however small a
  * plot.
  */
-export function fromTyped(value: number, unit: LengthUnit, longestCm: number): number {
-  const cm = toCm(value, unit);
-  const isCentimetres = unit === 'm' && Math.abs(cm) > longestCm && Math.abs(value) >= SHORTEST_CM;
-  return isCentimetres ? Math.round(value) : cm;
+export function meantBy(typed: number, unit: LengthUnit, longestCm: number): number {
+  const isTooLong = Math.abs(toCm(typed, unit)) > longestCm;
+  const isCentimetres = unit === 'm' && isTooLong && Math.abs(typed) >= SHORTEST_CM;
+  return isCentimetres ? typed / typedUnits.m.cm : typed;
 }

@@ -193,11 +193,16 @@ describe('the crops of a bed that gets smaller', () => {
     const { label, action } = { label: toasts.at(-1)?.title, action: toasts.at(-1)?.action };
     expect(label).toBe('1 crop has less room in Bed 1');
     await save(await thing(tree), 'resize', { type: 'circle', cx: 700, cy: 200, r: 90 });
-    // The older step is taken back from its message, and the later one with the button.
+    // The older step is taken back from its message, and is the one that Redo does again.
     action?.run();
     await vi.waitFor(async () => expect(await crops()).toEqual([100, 100]));
-    await undo();
     toasts.length = 0;
+    await redo();
+    expect(await crops()).toEqual([100, 50]);
+    expect(toasts.at(-1)).toMatchObject({ title: label });
+    // The later one has nothing to do with crops.
+    toasts.length = 0;
+    await undo();
     await redo();
     expect((await thing(tree)).record).toMatchObject({ canopyRadiusCm: 90 });
     expect(toasts).toEqual([]);

@@ -518,10 +518,10 @@ describe('steppers', () => {
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '1' } });
     fireEvent.change(field, { target: { value: '125' } });
-    expect(onChange).toHaveBeenLastCalledWith(125, true);
+    expect(onChange).toHaveBeenLastCalledWith(125, 'typed');
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.blur(field);
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125, true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
   });
 
   it('a field that is left empty goes back to the number it had', () => {
@@ -537,7 +537,7 @@ describe('steppers', () => {
     expect(field.value).toBe('300');
     expect(onCommit).not.toHaveBeenCalled();
     type('30', '3', '', '9', '95');
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith(95, true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(95);
     type('');
     expect(field.value).toBe('95');
   });
@@ -551,8 +551,20 @@ describe('steppers', () => {
     expect(field.value).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'More: Width' }));
     expect(field.value).toBe('301');
-    // By a press, and not as it was typed.
-    expect(onCommit).toHaveBeenLastCalledWith(301, false);
+    expect(onCommit).toHaveBeenLastCalledWith(301);
+  });
+
+  it('tells how each number came', () => {
+    const onChange = vi.fn();
+    render(<Stepper label="Width" value={90} onChange={onChange} />);
+    const field = screen.getByRole('textbox', { name: 'Width' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '9' } });
+    expect(onChange).toHaveBeenLastCalledWith(9, 'typed');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith(90, 'back');
+    fireEvent.click(screen.getByRole('button', { name: 'Less: Width' }));
+    expect(onChange).toHaveBeenLastCalledWith(89, 'stepped');
   });
 
   it('Enter ends the typing', () => {
@@ -562,7 +574,7 @@ describe('steppers', () => {
     field.focus();
     fireEvent.change(field, { target: { value: '125' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125, true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(125);
     expect(document.activeElement).not.toBe(field);
   });
 });

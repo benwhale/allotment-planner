@@ -97,8 +97,10 @@ function PlaceFields({ thing, plot, unit }: FieldsProps) {
   );
 }
 
-/** No tree on an allotment is as tall as this, however small the plot is. */
+/** Nothing on an allotment is taller than its tallest tree. */
 const TALLEST_CM = 3000;
+/** Sheds, fences and hedges end well below this, so that a 30 for a cold frame is 30 cm. */
+const TALLEST_OTHER_CM = 1000;
 
 /** How tall it is, which is how much shade it gives. A path or a stump gives none. */
 function HeightField({ thing, plot, unit }: FieldsProps) {
@@ -111,8 +113,10 @@ function HeightField({ thing, plot, unit }: FieldsProps) {
       cm={cm}
       plot={plot}
       unit={unit}
-      longestCm={TALLEST_CM}
-      onChange={(next, isTyping) => adjustHeight(thing, Math.max(MIN_CM, next), { isTyping })}
+      longestCm={thing.target.kind === 'tree' ? TALLEST_CM : TALLEST_OTHER_CM}
+      onChange={(next, isTyping) =>
+        adjustHeight(thing, Math.min(Math.max(MIN_CM, next), TALLEST_CM), { isTyping })
+      }
     />
   );
 }
@@ -125,7 +129,7 @@ function AngleField({ thing }: { thing: Thing }) {
       unit="degrees"
       step={15}
       value={rotationOf(thing.shape)}
-      onChange={(deg, { isTyping }) =>
+      onChange={(deg, isTyping) =>
         adjust(thing, 'turn', (_, base) => turnedTo(base, deg), { isTyping })
       }
     />

@@ -19,7 +19,10 @@ interface Press {
   y: number;
 }
 
-/** What a press is made of. Whoever hears none of it does not know that there was one. */
+/**
+ * What a press is made of. A finger's is stopped whole, so that nobody waits for a finger to come up
+ * that they heard going down.
+ */
 const parts = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
 
 /**
@@ -33,6 +36,7 @@ export function useSingleTaps(): void {
     let press: Press | null = null;
     /** The last press that became a click. */
     let last: (Press & { at: number }) | null = null;
+    let isMouse = false;
     let isStray = false;
 
     /** Something else has taken the place of what was pressed last, and is pressed now. */
@@ -45,17 +49,18 @@ export function useSingleTaps(): void {
       const { type, clientX: x, clientY: y, timeStamp } = e;
       if (type === 'pointerdown') {
         press = { control: controlOf(e.target), x, y };
+        isMouse = (e as PointerEvent).pointerType === 'mouse';
         const isSecond =
-          (e as PointerEvent).pointerType !== 'mouse' &&
+          !isMouse &&
           last !== null &&
           timeStamp - last.at <= DOUBLE_TAP_MS &&
           Math.hypot(x - last.x, y - last.y) <= SAME_PLACE_PX;
         isStray = isSecond && hasReplaced(press.control);
       }
-      // A mouse counts its clicks itself.
-      if (type === 'mousedown' && e.detail > 1) isStray ||= hasReplaced(controlOf(e.target));
       // Keys and scripts click as well, without a press.
       if (type === 'click' && e.detail === 0) return;
+      // A mouse counts its clicks itself, and tells it when the rest of the press has been heard.
+      if (type === 'click' && isMouse) isStray = e.detail > 1 && hasReplaced(controlOf(e.target));
       if (isStray) {
         e.stopPropagation();
         e.preventDefault();

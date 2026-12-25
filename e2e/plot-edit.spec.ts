@@ -567,6 +567,13 @@ test('a number counts once it is typed to its end, and a name also when Back is 
   await undo.click();
   await expect(across).toHaveValue(String(before.across / 100));
 
+  // A step goes on from what the typed number means, also when the button is held for a moment.
+  await across.fill('282');
+  await page.getByRole('button', { name: 'More: Across', exact: true }).click({ delay: 120 });
+  await expect(across).toHaveValue('2.92');
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+
   // An emptied one goes along with the bed again.
   const left = field(page, 'From the left');
   await left.fill('');
