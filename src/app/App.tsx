@@ -17,6 +17,7 @@ import { useToday } from './shell';
 import { start } from './start';
 import { useShellStore } from './store';
 import { TabBar } from './TabBar';
+import { useSingleTaps } from './taps';
 import { useAppearance, useKeepAwake } from './theme';
 import { useAppUpdates } from './update';
 
@@ -73,6 +74,7 @@ function Shell() {
   useKeepAwake();
   useAppUpdates();
   useSteadyPage();
+  useSingleTaps();
   const { pathname } = useLocation();
   // A mode's buttons take the same room as the tabs, also where there are none.
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
