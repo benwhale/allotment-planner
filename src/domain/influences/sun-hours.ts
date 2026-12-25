@@ -24,19 +24,6 @@ export const NOTABLE_HOURS = 0.5;
 /** The share of its shade that must fall in one part of the day to say that it is then. */
 const MOSTLY = 2 / 3;
 
-/** Glass, film and nets take a little of the light, but the sun shines in. */
-const CLEAR = 0.25;
-/** Behind leaves the light is dappled at best, and that is shade. */
-const DENSE = 0.5;
-
-/**
- * How much of an hour of direct sun something keeps off, from the share of the light that it stops:
- * all of it behind a wall or leaves, none behind glass, and some behind bare branches. Not for what
- * dries the soil, where all light counts.
- */
-export const sunTaken = (opacity: number): number =>
-  opacity >= DENSE ? 1 : opacity <= CLEAR ? 0 : opacity;
-
 /** By the sun: its midday is about 1 in the afternoon in summer. */
 export type PartOfDay = 'morning' | 'midday' | 'afternoon' | 'day';
 
@@ -70,7 +57,7 @@ export function sunOnBed(
   const things = near(obstacles(around), shape)
     .map((thing) => ({
       thing,
-      taken: sunTaken(thing.opacity(date)),
+      taken: thing.sunTaken(date),
       kept: { morning: 0, midday: 0, afternoon: 0 },
     }))
     .filter(({ taken }) => taken > 0);

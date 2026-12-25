@@ -97,7 +97,7 @@ describe('shade table', () => {
   });
 
   it('starts a crown as high as on the trees that people plant', () => {
-    // A bush tree has 75 cm of clear stem, and a standard 2 m.
-    expect([300, 800, 1000].map(crownBaseCm)).toEqual([75, 200, 200]);
+    // A bush has 75 cm of clear stem, whether it grows to 3 m or to 6.
+    expect([180, 300, 450, 600].map(crownBaseCm)).toEqual([45, 75, 75, 75]);
   });
 });

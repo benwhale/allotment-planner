@@ -54,8 +54,33 @@ export interface Obstacle extends Outlined {
   topCm: number;
   /** Sun can pass below this, as it does under a tree's crown. */
   baseCm: number;
-  /** Share of direct sun stopped on a date. */
+  /** Share of the light that it stops on a date, for how fast the soil dries behind it. */
   opacity: (date: ISODate) => number;
+  /** Share of the hours of direct sun that it takes on a date, for what people are told. */
+  sunTaken: (date: ISODate) => number;
+}
+
+type Stops = Pick<Obstacle, 'opacity' | 'sunTaken'>;
+
+/** Glass, film and nets take a little of the light, but the sun shines in. */
+const CLEAR = 0.25;
+
+/** What stands there all year in the same way. */
+const solid = (opacity: number): Stops => ({
+  opacity: () => opacity,
+  sunTaken: () => (opacity <= CLEAR ? 0 : 1),
+});
+
+/**
+ * What has leaves, from how much of the light they stop. Behind them the light is dappled at best, and
+ * that is shade. Bare branches let some of the sun through, and it is in between while leaves come and
+ * go.
+ */
+function leafy(opacity: number, evergreen: boolean, leafSeason: readonly [string, string]): Stops {
+  const bare = (opacity * foliage.bare) / foliage.inLeaf;
+  const withLeaves = (inLeaf: number) => (date: ISODate) =>
+    bare + (inLeaf - bare) * leafFactor({ evergreen, leafSeason }, date);
+  return { opacity: withLeaves(opacity), sunTaken: withLeaves(1) };
 }
 
 export function obstacles(place: {
@@ -63,9 +88,6 @@ export function obstacles(place: {
   areas: Area[];
   structures: Structure[];
 }): Obstacle[] {
-  const leafy = (evergreen: boolean, leafSeason: readonly [string, string]) => (date: ISODate) =>
-    foliage.bare + (foliage.inLeaf - foliage.bare) * leafFactor({ evergreen, leafSeason }, date);
-
   const found: Omit<Obstacle, 'corners'>[] = [];
   for (const t of place.trees) {
     found.push({
@@ -75,14 +97,12 @@ export function obstacles(place: {
       shape: { type: 'circle', cx: t.x, cy: t.y, r: t.canopyRadiusCm },
       topCm: t.heightCm,
       baseCm: crownBaseCm(t.heightCm),
-      opacity: leafy(t.evergreen, treeDefaults(t).leafSeason),
+      ...leafy(foliage.inLeaf, t.evergreen, treeDefaults(t).leafSeason),
     });
   }
   for (const a of place.areas) {
     const d = areaShade[a.kind];
     if (!d) continue;
-    const inLeaf =
-      a.kind === 'hedge' ? leafy(a.evergreen ?? false, hedgeDefaults(a).leafSeason) : null;
     found.push({
       kind: 'area',
       id: a.id,
@@ -90,8 +110,9 @@ export function obstacles(place: {
       shape: a.shape,
       topCm: a.heightCm ?? d.heightCm,
       baseCm: 0,
-      // A hedge is denser than a tree: scale its foliage up to its own opacity.
-      opacity: (date) => (inLeaf ? (d.opacity * inLeaf(date)) / foliage.inLeaf : d.opacity),
+      ...(a.kind === 'hedge'
+        ? leafy(d.opacity, a.evergreen ?? false, hedgeDefaults(a).leafSeason)
+        : solid(d.opacity)),
     });
   }
   for (const s of place.structures) {
@@ -103,7 +124,7 @@ export function obstacles(place: {
       shape: s.shape,
       topCm: s.heightCm ?? d.heightCm,
       baseCm: 0,
-      opacity: () => d.opacity,
+      ...solid(d.opacity),
     });
   }
   return found.filter((o) => o.topCm > 0).map((o) => ({ ...o, ...outlined(o.shape) }));

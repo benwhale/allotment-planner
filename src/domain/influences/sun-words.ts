@@ -47,13 +47,12 @@ export const isShaded = (year: readonly BedSun[]): boolean =>
     ({ hours, openHours, shades }) => shades.length > 0 || openHours - hours >= NOTABLE_HOURS,
   );
 
-/** Whether several things shade it at once in June, so that their hours add up to more than it loses. */
-export function shadesOverlap(year: readonly BedSun[]): boolean {
-  const june = year[MIDSUMMER - 1];
-  if (!june) return false;
-  const alone = june.shades.reduce((sum, { hours }) => sum + hours, 0);
-  return alone - (june.openHours - june.hours) >= 1;
-}
+/** Whether several things shade it at once, so that their hours add up to more than it loses. */
+export const shadesOverlap = (year: readonly BedSun[]): boolean =>
+  year.some(({ hours, openHours, shades }) => {
+    const alone = shades.reduce((sum, shade) => sum + shade.hours, 0);
+    return alone - (openHours - hours) >= 1;
+  });
 
 /** Something that shades a bed, with how much of the sun it takes and when. */
 export interface ShadeWords extends Pick<Shade, 'kind' | 'id' | 'name'> {

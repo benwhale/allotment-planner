@@ -54,7 +54,7 @@ export function SunLegend() {
             <Key ink="full">sun</Key>
             {shadows.some((s) => s.isThin) && (
               <Key ink="full" isHatched>
-                bare branches
+                some sun
               </Key>
             )}
             <Key ink="shade">shade</Key>
@@ -81,7 +81,8 @@ const Key = ({
       className="size-3.5 border-(length:--stroke) border-rule"
       style={{ background: sunInks[ink], color: sunInks.shade }}
     >
-      {isHatched && <span className="hatch block size-full" />}
+      {/* Lines as thin as on the map, or there would be no room for them in Bright sun. */}
+      {isHatched && <span className="hatch block size-full [--stroke:1.5px]" />}
     </span>
     {children}
   </li>

@@ -9,7 +9,7 @@ import {
   sunlitShare,
 } from '@/domain/influences';
 import type { Bed } from '@/domain/types';
-import { paintBed, plotShape, type Scene, type SceneNode, shapePath } from '@/map';
+import { paintBed, plotShape, type Scene, type SceneNode, shapePath, useMapStore } from '@/map';
 import { midMonth, useSunChoice } from './choice';
 import { sunOnBeds } from './hours';
 
@@ -121,9 +121,10 @@ function OnGround({ within, thin, dense }: ShadeProps) {
   );
 }
 
-/** Flat shade, and lines of it where some of the sun comes through between bare branches. */
+/** Flat shade, and lines of it where some of the sun comes through between the branches. */
 function OnBeds({ within, lines, thin, dense }: ShadeProps & { lines: string }) {
   const [clip, hatch] = [useId(), useId()];
+  const turn = useMapStore((s) => s.turn);
   return (
     <>
       <clipPath id={clip}>
@@ -134,7 +135,8 @@ function OnBeds({ within, lines, thin, dense }: ShadeProps & { lines: string }) 
         patternUnits="userSpaceOnUse"
         width={15}
         height={15}
-        patternTransform="rotate(45)"
+        // They lean the same way as in the key, whichever way the map is turned.
+        patternTransform={`rotate(${45 - turn})`}
       >
         <path d="M0 0H5V15H0Z" fill={sunInks.shade} />
       </pattern>

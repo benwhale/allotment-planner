@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Area, Plot, Rect, Structure, Tree } from '../types';
-import { type Surroundings, sunLevel, sunOnBed, sunThroughYear } from '.';
-import { sunTaken } from './sun-hours';
+import { obstacles, type Surroundings, sunLevel, sunOnBed, sunThroughYear } from '.';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1, plotId: 'plot', z: 0 };
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
@@ -34,6 +33,16 @@ const shed = (shape: Rect, kind: Structure['kind'] = 'shed'): Structure => ({
   kind,
   shape,
 });
+const apple: Tree = {
+  ...meta,
+  id: 'apple',
+  name: 'Apple',
+  x: 150,
+  y: 60,
+  canopyRadiusCm: 200,
+  heightCm: 350,
+  evergreen: false,
+};
 const sunBeside = (things: Partial<Omit<Surroundings, 'plot'>>, month = JUNE, north = 0) =>
   sunOnBed(bed, around(things, north), month);
 
@@ -94,37 +103,42 @@ describe('sunOnBed', () => {
   });
 
   it('counts the dappled light under a tree as shade, but not all of it between bare branches', () => {
-    const apple: Tree = {
-      ...meta,
-      id: 'apple',
-      name: 'Apple',
-      x: 150,
-      y: 60,
-      canopyRadiusCm: 200,
-      heightCm: 350,
-      evergreen: false,
-    };
     const under = (month: number) =>
       sunOnBed({ shape: rect(0, 0, 300, 120) }, around({ trees: [apple] }), month);
     // Only the lower sun of morning and evening shines in below its crown.
     expect(sunLevel(under(JUNE).hours)).toBe('part');
-    const holly = { ...apple, canopyRadiusCm: 400, heightCm: 1000, evergreen: true };
-    for (const month of [JUNE, DECEMBER]) {
-      const { hours } = sunOnBed(
-        { shape: rect(0, 0, 300, 120) },
-        around({ trees: [holly] }),
-        month,
-      );
-      expect(sunLevel(hours)).not.toBe('full');
-    }
     const late = under(2);
     expect(late.hours).toBeLessThan(late.openHours);
     expect(late.hours / late.openHours).toBeGreaterThan(0.7);
   });
 
+  it('never calls a bed right under a tree full sun, however tall the tree has grown', () => {
+    // A bush keeps its short stem, so it lets no more sun in below its crown when it is taller.
+    const under = (tree: Partial<Tree>) =>
+      sunOnBed({ shape: rect(90, 0, 120, 120) }, around({ trees: [{ ...apple, ...tree }] }), JUNE);
+    for (const heightCm of [200, 300, 400, 450, 500, 800]) {
+      const { hours } = under({ canopyRadiusCm: 150, heightCm });
+      expect(sunLevel(hours), `${heightCm} cm`).not.toBe('full');
+    }
+    const holly = { canopyRadiusCm: 400, heightCm: 1000, evergreen: true };
+    expect(sunLevel(under(holly).hours)).toBe('shade');
+  });
+
   it('goes by what a gardener calls shade, however much light gets through', () => {
-    // A shed, a hedge in leaf, a tree in leaf, bare branches, a polytunnel, glass and a net.
-    expect([1, 0.95, 0.75, 0.3, 0.25, 0.2, 0.1].map(sunTaken)).toEqual([1, 1, 1, 0.3, 0, 0, 0]);
+    const taken = (things: Partial<Surroundings>, date = '2026-07-15') =>
+      obstacles(around(things)).map((thing) => thing.sunTaken(date));
+    const kinds = ['shed', 'bench', 'greenhouse', 'polytunnel', 'fruitcage'] as const;
+    const structures = kinds.map((kind) => shed(rect(0, 0, 100, 100), kind));
+    expect(taken({ structures })).toEqual([1, 1, 0, 0, 0]);
+    const trees = [apple, { ...apple, evergreen: true }];
+    expect(taken({ trees })).toEqual([1, 1]);
+    expect(taken({ trees }, '2026-02-15')).toEqual([0.3, 1]);
+    // Its leaves are half out by the middle of April.
+    expect(taken({ trees: [apple] }, '2026-04-15')[0]).toBeCloseTo(0.65, 5);
+    // A bare hedge is denser than the branches of a tree.
+    const beech = [hedge(rect(0, 0, 100, 100), { evergreen: false })];
+    expect(taken({ areas: beech }, '2026-02-15')[0]).toBeCloseTo(0.38, 5);
+    expect(taken({ areas: beech })).toEqual([1]);
   });
 
   it('lets the sun into a tunnel, a greenhouse and a cage', () => {

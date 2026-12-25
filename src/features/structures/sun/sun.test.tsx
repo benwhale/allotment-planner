@@ -144,7 +144,7 @@ it('says in its key what the layer shows, for the month of the map once it has o
     heightCm: 350,
     evergreen: false,
   });
-  expect(await screen.findByText('bare branches')).toBeTruthy();
+  expect(await screen.findByText('some sun')).toBeTruthy();
   act(() => chooseSun({ month: 6 }));
   expect(inks()).toEqual(['sun', 'shade']); // it is in leaf
   act(() => chooseSun({ month: 12, hour: 18 }));

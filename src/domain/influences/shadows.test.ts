@@ -116,10 +116,11 @@ describe('shadowsAt', () => {
     }
   });
 
-  it('is thin under bare branches, and glass throws none', () => {
+  it('is thin under branches that are not in full leaf, and glass throws none', () => {
     const isThin = (place: Surroundings, date: string) =>
       shadowsAt(place, date, 12)?.map((shadow) => shadow.isThin);
     expect(isThin(around({ trees: [tree] }), JUNE)).toEqual([false]);
+    expect(isThin(around({ trees: [tree] }), '2026-04-15')).toEqual([true]);
     expect(isThin(around({ trees: [tree] }), DECEMBER)).toEqual([true]);
     expect(isThin(around({ structures: [{ ...shed, kind: 'greenhouse' }] }), JUNE)).toEqual([]);
   });

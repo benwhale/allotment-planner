@@ -35,8 +35,10 @@ export const areaShade: Partial<Record<Area['kind'], ShadeDefaults>> = {
 export const foliage = { inLeaf: 0.75, bare: 0.3 } as const;
 
 /**
- * How high up the crown of a tree starts, because low sun passes under it: at about a quarter of its
- * height, which is the 75 cm of clear stem of a bush tree 3 m high, but never above the 2 m of a
- * standard (https://www.rhs.org.uk/fruit/fruit-trees/choosing-the-best).
+ * How high up the crown of a tree starts, because low sun passes under it: above the 75 cm of clear
+ * stem of a bush, the form that most fruit trees have however tall they grow
+ * (https://www.rhs.org.uk/fruit/fruit-trees/choosing-the-best), and lower on a tree of less than 3 m.
+ * The map does not ask for the form. A standard has 2 m of stem, so the ground under one gets a little
+ * more sun than this says.
  */
-export const crownBaseCm = (treeHeightCm: number): number => Math.min(treeHeightCm / 4, 200);
+export const crownBaseCm = (treeHeightCm: number): number => Math.min(treeHeightCm / 4, 75);

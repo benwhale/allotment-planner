@@ -13,7 +13,6 @@ import {
   sunPosition,
   towards,
 } from './sun';
-import { sunTaken } from './sun-hours';
 
 /** The middle of England, as the latitude is. */
 const DEFAULT_LONGITUDE = -1.5;
@@ -24,7 +23,7 @@ export interface Shadow {
   id: string;
   /** They overlap, and run the same way round, so that one path of them all is filled as one shape. */
   outlines: Vec[][];
-  /** Some of the sun comes through: between bare branches. */
+  /** Some of the sun comes through: between branches that are bare, or not yet in full leaf. */
   isThin: boolean;
 }
 
@@ -58,7 +57,7 @@ function sunAt({ location }: Surroundings['plot'], date: ISODate, clockHour: num
 /** What takes direct sun away, and how much of it. */
 const inTheWay = (around: Surroundings, date: ISODate) =>
   obstacles(around)
-    .map((thing) => ({ thing, taken: sunTaken(thing.opacity(date)) }))
+    .map((thing) => ({ thing, taken: thing.sunTaken(date) }))
     .filter(({ taken }) => taken > 0);
 
 /** The shadow of all that keeps the sun off, at a time by the clock. Null while the sun is down. */

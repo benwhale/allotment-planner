@@ -114,6 +114,7 @@ describe('what shades a bed', () => {
     const both = [shade('Apple', 4), shade('Plum', 3)];
     expect(shadesOverlap(yearOf({ 6: sun(OPEN - 7, ...both) }))).toBe(false);
     expect(shadesOverlap(yearOf({ 6: sun(OPEN - 5, ...both) }))).toBe(true);
+    expect(shadesOverlap(yearOf({ 12: sun(OPEN - 4, ...both) }))).toBe(true);
     expect(shadesOverlap(yearOf({}))).toBe(false);
   });
 });

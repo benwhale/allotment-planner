@@ -70,9 +70,10 @@ test('the layer shows what is in the sun and what in shade at a time of day', as
   await expect(page.getByText('6 or more', { exact: true })).toBeHidden();
   await expect(button(page, 'Bed 4, empty, in the sun')).toBeVisible();
   await expect(button(page, 'Fruit bed, partly in shade')).toBeVisible();
-  await expect(page.getByText('bare branches', { exact: true })).toBeHidden();
+  // Bare branches let some of it through.
+  await expect(page.getByText('some sun', { exact: true })).toBeHidden();
   await choose(page, 'Mar');
-  await expect(page.getByText('bare branches', { exact: true })).toBeVisible();
+  await expect(page.getByText('some sun', { exact: true })).toBeVisible();
   await choose(page, '18:00');
   await choose(page, 'Dec');
   await expectKey(page, 'The sun is down at 18:00 in', 'December');
@@ -83,6 +84,18 @@ test('the layer shows what is in the sun and what in shade at a time of day', as
   await page.goBack();
   await expect(choices(page)).toBeHidden();
   await expect(monthButton(page, 'December')).toBeVisible();
+});
+
+test('taps alone reach every month, though they do not all fit', async ({ page }) => {
+  await plotWith(page, [shed]);
+  await showLayer(page, 'Sun');
+  await openChoices(page, 'June');
+  for (const month of ['Aug', 'Oct', 'Dec', 'Oct', 'Aug', 'Jun', 'Apr', 'Feb', 'Jan']) {
+    const cell = choices(page).getByRole('radio', { name: month, exact: true });
+    await expect(cell).toBeInViewport({ ratio: 0.95 });
+    await cell.check();
+  }
+  await expectKey(page, 'Hours on a clear day in', 'January');
 });
 
 test('a bed tells what takes its sun, through the year', async ({ page }) => {
