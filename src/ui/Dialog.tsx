@@ -17,19 +17,29 @@ export function Dialog({
   title,
   children,
   actions,
+  closeLabel = 'Close',
+  isUnasked = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  /** For a question that does not have to be answered: 'Skip'. */
+  closeLabel?: string;
+  /** It came up by itself, so a tap that was meant for the page below does not close it. */
+  isUnasked?: boolean;
 }) {
   // The first control can be far down, or the only one until the rest has loaded, and whatever has
   // the focus is scrolled into view. So the dialog itself has it: it opens at its title, and no
   // keyboard comes up over it.
   const top = useRef<HTMLDivElement>(null);
   return (
-    <Base.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Base.Root
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      disablePointerDismissal={isUnasked}
+    >
       <Base.Portal>
         <Base.Backdrop forceRender className={backdrop} />
         <Base.Popup ref={top} initialFocus={top} className={popup}>
@@ -38,7 +48,7 @@ export function Dialog({
           <div className="mt-2 flex flex-col gap-3">
             {actions}
             <Button variant="secondary" onClick={onClose}>
-              Close
+              {closeLabel}
             </Button>
           </div>
         </Base.Popup>

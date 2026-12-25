@@ -242,17 +242,21 @@ export function Stepper({
 export function SwitchRow({
   label,
   detail,
+  aside,
   checked,
   onChange,
   disabled,
 }: {
   label: string;
   detail?: ReactNode;
+  /** At the end of the row: a stamp. It is part of the target, so it must not be a control. */
+  aside?: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
 }) {
   const id = useId();
+  const notes = [detail && `${id}-note`, aside && `${id}-aside`].filter(Boolean);
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control
     <label className="flex min-h-14 items-center gap-3 py-2">
@@ -261,7 +265,7 @@ export function SwitchRow({
         onCheckedChange={onChange}
         disabled={disabled}
         aria-labelledby={id}
-        aria-describedby={detail ? `${id}-note` : undefined}
+        aria-describedby={notes.join(' ') || undefined}
         className={cn(
           tickSquare,
           'data-checked:border-leaf data-checked:bg-leaf',
@@ -282,6 +286,7 @@ export function SwitchRow({
           </span>
         )}
       </span>
+      {aside && <span id={`${id}-aside`}>{aside}</span>}
     </label>
   );
 }

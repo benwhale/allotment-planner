@@ -258,7 +258,9 @@ test('an address for something deleted closes the sheet', async ({ page }) => {
   await expect(sheet(page)).toBeHidden();
 });
 
-test('a feature folder alone adds a route, a card, and parts of the sheet', async ({ page }) => {
+test('a feature folder alone adds a route, a card, a question and parts of the sheet', async ({
+  page,
+}) => {
   await page.goto('./#/today');
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Example card')).toHaveCount(0);
@@ -269,6 +271,12 @@ test('a feature folder alone adds a route, a card, and parts of the sheet', asyn
   await expect(heading(page, 'Example')).toBeVisible();
   await page.goto('./#/today');
   await expect(page.getByText('Example card')).toBeVisible();
+
+  // It can come up over any page. The example has its reason for that in the address.
+  await page.goto('./#/plan/crops?example=question');
+  const question = page.getByRole('dialog', { name: 'Example question' });
+  await question.getByRole('button', { name: 'Skip' }).click();
+  await expect(question).toBeHidden();
 
   await openList(page);
   await openBed(page);

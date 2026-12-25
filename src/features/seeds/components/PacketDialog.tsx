@@ -1,18 +1,26 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { startWords } from '@/domain/schedule';
-import { isUsable, isUsedUp, type Packet, plannedIn, startOf } from '@/domain/seeds';
+import {
+  countWord,
+  isUsable,
+  isUsedUp,
+  type Packet,
+  plannedIn,
+  startOf,
+  whyWords,
+} from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { Stepper } from '@/ui/Fields';
+import { SeedStamp } from '@/ui/SeedStamp';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Box } from '../data';
 import { draftOf } from '../model/draft';
-import { AMOUNTS, countWord, HOW_TO_TEST, packetTitle, planWords, whyWords } from '../model/words';
+import { AMOUNTS, HOW_TO_TEST, packetTitle, planWords } from '../model/words';
 import { pathToCrop, pathToEditPacket, pathToPlant } from '../paths';
 import { say } from '../say';
 import { removePacket, saveAmount, saveCount, saveTested } from '../writes';
-import { StateStamp } from './StateStamp';
 
 /** Everything about one packet: how good it is and why, when to sow it, and how much is left. */
 export function PacketDialog({
@@ -79,7 +87,7 @@ export function PacketDialog({
         {!isGone && (
           <>
             <div className="flex flex-col items-start gap-1">
-              <StateStamp judged={kept} today={today} />
+              <SeedStamp judged={kept} today={today} />
               <p>{whyWords(reasons, box)}</p>
             </div>
             {state === 'test-first' && <p>{HOW_TO_TEST}</p>}

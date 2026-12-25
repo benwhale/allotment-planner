@@ -19,6 +19,7 @@ import * as icons from './icons';
 import { MonthField } from './MonthField';
 import { More } from './More';
 import { Notice } from './Notice';
+import { SeedStamp } from './SeedStamp';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
 import { Tile, TileRow } from './Tile';
@@ -168,7 +169,34 @@ describe('a dialog', () => {
     );
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
   });
+
+  it('stays when it came up by itself and a tap was meant for the page below', () => {
+    const onClose = vi.fn();
+    const question = (isUnasked: boolean) => (
+      <Dialog open onClose={onClose} title="How much is left?" closeLabel="Skip" {...{ isUnasked }}>
+        <p>Of your leek seed.</p>
+      </Dialog>
+    );
+    const { rerender } = render(question(true));
+    tapBeside();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(question(false));
+    tapBeside();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });
+
+/** On what lies behind a dialog. */
+function tapBeside() {
+  const backdrop = document.querySelector('.bg-scrim');
+  if (!backdrop) throw new Error('No backdrop');
+  fireEvent.pointerDown(backdrop);
+  fireEvent.mouseDown(backdrop);
+  fireEvent.click(backdrop);
+}
 
 describe('rows', () => {
   it('a row that opens something is all one target, with the stamp at its end', () => {
@@ -718,6 +746,18 @@ describe('tick boxes', () => {
     expect(control.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(control);
     expect(change.mock.calls[0]?.[0]).toBe(false);
+  });
+
+  it('says what stands at the end of the row of a setting along with its details', () => {
+    const packet = { label: 'Musselburgh', detail: '2023, some left', checked: false };
+    const stamp = (
+      <SeedStamp judged={{ state: 'test-first', nextUse: '2027-03-12' }} today="2026-12-24" />
+    );
+    render(<SwitchRow {...packet} aside={stamp} onChange={() => {}} />);
+    const control = screen.getByRole('switch', { name: 'Musselburgh' });
+    const notes = control.getAttribute('aria-describedby')?.split(' ') ?? [];
+    const said = notes.map((id) => document.getElementById(id)?.textContent);
+    expect(said).toEqual(['2023, some left', 'Test first']);
   });
 });
 

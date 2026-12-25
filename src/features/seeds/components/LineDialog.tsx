@@ -1,11 +1,18 @@
 import { useNavigate } from 'react-router';
 import { cropCount } from '@/domain/schedule';
-import { boughtFor, enoughKey, isUsedUp, notGrowingKey, type ReplaceLine } from '@/domain/seeds';
+import {
+  boughtFor,
+  enoughKey,
+  isUsedUp,
+  notGrowingKey,
+  type ReplaceLine,
+  whyWords,
+} from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import type { Box } from '../data';
-import { HOW_TO_TEST, isToTest, wantedTitle, whyWords, wishWords } from '../model/words';
+import { HOW_TO_TEST, isToTest, wantedTitle, wishWords } from '../model/words';
 import { pathToEditPacket } from '../paths';
 import { say } from '../say';
 import { dismiss, savePacket, saveTested } from '../writes';

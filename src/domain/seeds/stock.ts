@@ -1,5 +1,5 @@
 /** What a packet holds, which ways of growing the crop start from that, and what to call it. */
-import type { Crop, CropMethod, New, SeedPacket, SeedUnit, Variety } from '../types';
+import type { Crop, CropMethod, ISODate, New, SeedPacket, SeedUnit, Variety } from '../types';
 
 /** What is in a packet. Seed is seed, whether it is counted or weighed. */
 export type Stock = Exclude<SeedUnit, 'g'>;
@@ -80,7 +80,8 @@ export function varietyKey(
     .replace(/^-|-$/g, '');
 }
 
-type Amount = NonNullable<SeedPacket['amount']>;
+/** How much is left, by eye. */
+export type Amount = NonNullable<SeedPacket['amount']>;
 
 /** What is left once some of it has been used. */
 export function stepDown(amount: Amount | undefined): Amount {
@@ -90,3 +91,19 @@ export function stepDown(amount: Amount | undefined): Amount {
 /** Nothing is left in it. */
 export const isUsedUp = ({ amount, count, finishedOn }: New<SeedPacket>): boolean =>
   amount === 'empty' || count === 0 || finishedOn !== undefined;
+
+/**
+ * How much there is left. A number that was counted before is no longer true once some has been
+ * used, and what is used up has a day on which that was so.
+ */
+export function leftAs(
+  amount: Amount,
+  today: ISODate,
+  before?: Pick<SeedPacket, 'finishedOn'>,
+): Pick<SeedPacket, 'amount' | 'count' | 'finishedOn'> {
+  return {
+    amount,
+    count: undefined,
+    finishedOn: amount === 'empty' ? (before?.finishedOn ?? today) : undefined,
+  };
+}

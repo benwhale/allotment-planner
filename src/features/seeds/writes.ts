@@ -1,8 +1,7 @@
 /** Everything that the seed box saves. Each call is one step that can be undone. */
 import { type Repo, repo, type Tx } from '@/db';
+import { type Amount, leftAs } from '@/domain/seeds';
 import type { ISODate, New, SeedPacket, TaskState } from '@/domain/types';
-import { leftAs } from './model/draft';
-import type { Amount } from './model/words';
 
 type On = { repo: Repo };
 

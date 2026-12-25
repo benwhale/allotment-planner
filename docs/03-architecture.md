@@ -96,6 +96,7 @@ Rules that keep parallel threads from colliding:
    | `mapTools` | Map pointer routing | `{ id, order, isActive(state), entry?, onPointer, onTap, onLongPress, onKey, WorldOverlay, ScreenOverlay }` (Edit mode, region drawing), typed as `MapTool` in `src/map/types.ts`. `entry` is the button that switches the tool on: the Plot tab has it in its title bar, and gives it the focus back when the tool's mode ends |
    | `settingsSections` | Settings | `{ id, order, title, Component }` |
    | `planViews` | Plan tab segmented control | `{ id, order, label, Component }` |
+   | `overlays` | Over any page | `{ id, order, Component }`; it renders nothing until it has a reason to come up, such as the question after a sowing. One that nobody asked for is a `Dialog` with `isUnasked` |
 4. **All writes go through `db/repo.ts`** (`import { repo } from '@/db'`), which stamps sync metadata and keeps derived current-value fields in step (§4.6). No feature calls a Dexie table's `put` directly.
 5. **World units are integer centimetres.** Display converts to metres.
 6. **Read crops through the catalogue.** `useCatalogue()` from `@/db` gives the built-in crops together with the user's own crops and varieties, with `crop(id)` and `variety(cropId, varietyId)`. Pure code takes the crops it needs as arguments. `searchCrops(catalogue.crops, text)` from `@/data/crops` is the one crop search: it knows other names, varieties, plurals and typing slips. Reading `builtInCrops` directly would miss what the user added.
@@ -763,7 +764,8 @@ Pure functions over `SeedPacket`, crop data and the schedule (R28). Package U10 
 - What the buttons store. "Bought it" adds a full packet of the same variety and `unit`, with the year of the next use as its `packedYear`: parsnip seed bought in December is for next spring, and dated this year it would be due for replacing at once. "Still fine" sets `testedOn`, or for a `low` line a dismissed `TaskState` whose `taskKey` is `seed:<packetId>:<seasonYear>`. "Not growing it" is one whose `taskKey` is `seed:<cropId>:<variety>:<seasonYear>`, without the variety when none is named. The season is the year of the harvest of the next sowing, so a line that is put away comes back once that sowing season has ended. None of them needs a new stored field.
 - A new packet of sets, tubers, cloves or plants gets the year of their next planting and a `sowBy` date (`datesOfNew`), whether it comes from "Bought it" or from the form. The date is the last day of the planting season that is open or comes next, with autumn and the spring after it as one season. It is needed because the year alone does not say whether cloves were bought for autumn or for spring. When the year is changed in the form, the packet is an older one, and the date is left out.
 - `seedNews(box)` is what Today says: the shopping list between November and January, or else a packet whose season opened in the last two weeks, that the plan does not use and that has not been sown. Each has the `taskKey` under which it is put away.
-- `stepDown(amount)`: full to most, most to some, some to empty.
+- `stepDown(amount)`: full to most, most to some, some to empty. `leftAs(amount, today, before?)` is what is stored for an amount: a number that was counted before goes, and what is used up gets the day.
+- `packetWords`, `stateWords` and `whyWords` put a packet, its state and the reasons for that in words, for every screen that shows one. The state is drawn by `SeedStamp` in `src/ui`.
 
 ## 6. Map rendering
 
