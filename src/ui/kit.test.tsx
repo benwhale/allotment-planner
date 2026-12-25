@@ -1,8 +1,8 @@
 /** What the kit promises to screens and to screen readers, whatever it looks like. */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { type ReactElement, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BedChoice } from '../domain/grow-list/beds';
 import type { WateringEvent } from '../domain/types';
 import { type Conditions, conditionLabels } from '../domain/weather';
@@ -19,7 +19,9 @@ import { SavedStepper, Stepper, SwitchRow } from './Fields';
 import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
 import { LevelChart, type LevelChartDay } from './LevelChart';
+import { MapKey, MapKeyItem } from './MapKey';
 import { MonthField } from './MonthField';
+import { MonthStrip } from './MonthStrip';
 import { More } from './More';
 import { Notice } from './Notice';
 import { SeedStamp } from './SeedStamp';
@@ -34,7 +36,7 @@ import { WaterAmount } from './WaterAmount';
 import { WaterChart, type WaterChartDay } from './WaterChart';
 import { WaterSource } from './WaterSource';
 import { WeatherIcon } from './WeatherIcon';
-import { YearChart, yearSpans } from './YearChart';
+import { YearChart } from './YearChart';
 
 describe('stamps', () => {
   it('say a water state in a word, with what is known about it', () => {
@@ -1453,26 +1455,6 @@ describe('toasts', () => {
 });
 
 describe('the year chart', () => {
-  const span = (from: string, to: string) =>
-    yearSpans({ from, to }).map((ends) => ends.map((share) => Math.round(share * 1200) / 100));
-
-  it('gives each month the same room, and counts the last day in full', () => {
-    expect(span('2026-02-01', '2026-02-28')).toEqual([[1, 2]]);
-    expect(span('2026-03-16', '2026-04-15')).toEqual([[2.48, 3.5]]);
-  });
-
-  it('ends at the end of December, and carries on in January', () => {
-    expect(span('2026-10-01', '2026-12-31')).toEqual([[9, 12]]);
-    expect(span('2026-11-01', '2027-02-28')).toEqual([
-      [0, 2],
-      [10, 12],
-    ]);
-  });
-
-  it('is full for a window of a year or more', () => {
-    expect(span('2026-04-01', '2027-04-01')).toEqual([[0, 12]]);
-  });
-
   it('says every date in words, and hides the bars from a screen reader', () => {
     const { container } = render(
       <YearChart
@@ -1491,5 +1473,137 @@ describe('the year chart', () => {
     const drawn = [...container.querySelectorAll('[style]')];
     expect(drawn.length).toBe(2); // the bar and today
     expect(drawn.every((el) => el.closest('[aria-hidden]'))).toBe(true);
+  });
+});
+
+const christmas = '2026-12-25';
+
+/** Open or at rest, and with a winter of frost. */
+function Strip({ isAtRest, from = christmas }: { isAtRest?: boolean; from?: string }) {
+  const [date, setDate] = useState(from);
+  const [isOpen, setOpen] = useState(!isAtRest);
+  return (
+    <MonthStrip
+      label="Date shown on the plot"
+      date={date}
+      today={christmas}
+      flag={`Flag on ${date}`}
+      spoken={`${date} in words`}
+      frost={[{ window: { from: '2026-11-05', to: '2027-04-20' }, risk: 'usual' }]}
+      onChange={(day) => {
+        setDate(day);
+        setOpen(true);
+      }}
+      onOpen={isOpen ? undefined : () => setOpen(true)}
+    />
+  );
+}
+
+describe('the month strip', () => {
+  const today = christmas;
+
+  /** Twelve months of 30 px, from the edge of the screen. */
+  function show(strip: ReactElement) {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 360 }),
+    );
+    render(strip);
+    const slider = () => screen.getByRole('slider', { name: 'Date shown on the plot' });
+    const paper = screen.getByText(/^Flag on/).closest('.touch-none') as HTMLElement;
+    return {
+      date: () => slider().getAttribute('aria-valuetext')?.split(' ')[0],
+      slider,
+      press: (x: number) =>
+        fireEvent.pointerDown(paper, { clientX: x, isPrimary: true, button: 0 }),
+      move: (x: number) => fireEvent.pointerMove(paper, { clientX: x }),
+      lift: (x: number) => {
+        fireEvent.pointerUp(paper);
+        fireEvent.click(paper, { clientX: x, detail: 1 });
+      },
+    };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('goes to the week nearest to where it is tapped', () => {
+    const strip = show(<Strip />);
+    strip.press(255);
+    strip.lift(255);
+    expect(strip.date()).toBe('2026-09-18'); // Friday, as today is
+  });
+
+  it('follows a finger, also past its ends, and stays where it was let go', () => {
+    const strip = show(<Strip />);
+    strip.press(350);
+    strip.move(345); // still a tap
+    expect(strip.date()).toBe(today);
+    strip.move(195);
+    expect(strip.date()).toBe('2026-07-17');
+    strip.move(-40);
+    expect(strip.date()).toBe('2026-01-02');
+    strip.move(45);
+    strip.lift(195); // the click that a mouse sends after a drag
+    expect(strip.date()).toBe('2026-02-13');
+  });
+
+  it('at rest is a button that a tap opens without a change of date', () => {
+    const strip = show(<Strip isAtRest />);
+    expect(screen.queryByRole('slider')).toBeNull();
+    strip.press(30);
+    strip.lift(30);
+    expect(strip.date()).toBe(today);
+  });
+
+  it('at rest is opened by a key too', () => {
+    const strip = show(<Strip isAtRest />);
+    fireEvent.click(screen.getByRole('button', { name: `Flag on ${today}. Show another date` }));
+    expect(strip.date()).toBe(today);
+  });
+
+  it('at rest goes along with a finger that pulls to the side', () => {
+    const strip = show(<Strip isAtRest />);
+    strip.press(354);
+    strip.move(255);
+    expect(strip.date()).toBe('2026-09-18');
+  });
+
+  it('takes the keys of a slider, from the first week of its year to the last', () => {
+    const strip = show(<Strip from="2027-06-04" />);
+    const { max, min } = strip.slider() as HTMLInputElement;
+    fireEvent.change(strip.slider(), { target: { value: '0' } });
+    expect([min || '0', strip.date()]).toEqual(['0', '2027-01-01']);
+    fireEvent.change(strip.slider(), { target: { value: max } });
+    expect(strip.date()).toBe('2027-12-31');
+  });
+
+  it('marks today in its own year only, and not under the flag', () => {
+    const marks = (from: string) => {
+      const { container, unmount } = render(<Strip from={from} />);
+      const count = container.querySelectorAll('.w-2.bg-ink').length;
+      unmount();
+      return count;
+    };
+    expect([marks(today), marks('2026-06-05'), marks('2027-06-04')]).toEqual([0, 1, 0]);
+  });
+
+  it('draws a winter of frost at both ends of the year', () => {
+    const { container } = render(<Strip />);
+    expect(container.querySelectorAll('[data-frost="usual"]').length).toBe(2);
+  });
+});
+
+describe('the key of a layer', () => {
+  it('has the colour of the map beside each word, and dashes for what is empty', () => {
+    render(
+      <MapKey>
+        <MapKeyItem fill="var(--rot-legume)" letter="L">
+          Peas and beans
+        </MapKeyItem>
+        <MapKeyItem>Nothing yet</MapKeyItem>
+      </MapKey>,
+    );
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first?.textContent).toBe('LPeas and beans');
+    expect(first?.querySelector('span')?.style.background).toBe('var(--rot-legume)');
+    expect(second?.querySelector('span')?.className).toContain('border-dashed');
   });
 });

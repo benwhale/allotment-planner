@@ -1,6 +1,7 @@
-import { addDays, daysBetween, monthOf, yearOf } from '../domain/dates';
+import { monthOf } from '../domain/dates';
 import type { DateWindow, ISODate } from '../domain/types';
 import { cn } from './cn';
+import { MONTH_LETTERS, percent, shareOfYear, yearSpans } from './year';
 
 /** Under cover is hatched and outdoors is solid. Picking is ink. Frost is a band along the foot. */
 export type YearBarLook = 'indoors' | 'outdoors' | 'harvest' | 'frost';
@@ -22,31 +23,6 @@ const looks: Record<YearBarLook, string> = {
   frost: 'bottom-0 h-1/2 hatch border-t-(length:--stroke) border-ink text-ink',
 };
 
-const MONTHS = 'JFMAMJJASOND'.split('');
-
-/** Where a day stands in a year of twelve equal months, from 0 to 1. */
-function shareOfYear(date: ISODate): number {
-  const first = `${date.slice(0, 8)}01`;
-  const next = addDays(first, 32).slice(0, 8);
-  const share = daysBetween(first, date) / daysBetween(first, `${next}01`);
-  return (monthOf(date) - 1 + share) / 12;
-}
-
-/** The parts of the year that a window covers: two when it runs over the new year. */
-export function yearSpans({ from, to }: DateWindow): [number, number][] {
-  if (daysBetween(from, to) >= 365) return [[0, 1]];
-  const start = shareOfYear(from);
-  // The last day counts in full, and the end of December is the end of the chart.
-  const end = to.endsWith('-12-31') ? 1 : shareOfYear(addDays(to, 1));
-  if (yearOf(from) === yearOf(to)) return [[start, end]];
-  return [
-    [0, end],
-    [start, 1],
-  ];
-}
-
-const percent = (share: number) => `${Math.round(share * 1e4) / 100}%`;
-
 /**
  * When a crop is sown, planted and picked, on one line of twelve months for each. The dates stand
  * beside each name in words, so the bars are for the eye alone.
@@ -64,7 +40,7 @@ export function YearChart({ bars, today }: { bars: readonly YearBar[]; today?: I
             </p>
             <div aria-hidden className="relative mt-1 h-4">
               <div className="grid h-full grid-cols-12 divide-x divide-line border-x border-line">
-                {MONTHS.map((_, i) => (
+                {MONTH_LETTERS.map((_, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: the months never change places
                   <span key={i} />
                 ))}
@@ -90,7 +66,7 @@ export function YearChart({ bars, today }: { bars: readonly YearBar[]; today?: I
         aria-hidden
         className="mt-1 grid grid-cols-12 border-t-(length:--stroke) border-rule text-center text-label font-semibold"
       >
-        {MONTHS.map((letter, i) => (
+        {MONTH_LETTERS.map((letter, i) => (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: the months never change places
             key={i}
