@@ -159,6 +159,25 @@ test('Back closes View, or the bed that was tapped under it, and only then leave
   await expect(heading(page, 'Today')).toBeVisible();
 });
 
+test('View opens over a bed that was tapped so shortly before that nothing shows it yet', async ({
+  page,
+}) => {
+  await page.goto('./#/today');
+  await tab(page, 'Plot').click();
+  const button = await viewButton(page).elementHandle();
+  await bed(page, 'Bed 5').evaluate((shape, view) => {
+    shape.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    view?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }, button);
+  await expect(sheet(page).getByRole('heading', { name: 'View' })).toBeVisible();
+  await expect(bed(page, 'Bed 5')).toHaveAttribute('aria-pressed', 'false');
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(bed(page, 'Bed 5')).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, 'Today')).toBeVisible();
+});
+
 test('View leads to the list, and the list back to the map', async ({ page }) => {
   await openView(page);
   await sheet(page).getByRole('button', { name: 'Show as a list' }).press('Enter');

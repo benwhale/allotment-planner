@@ -222,7 +222,12 @@ function useViewSheet() {
     if (isInMode) leave(); // or it would be back when the mode ends
   }, [isInMode]);
   const isOpen = isInAddress && !hasSelection && !isInMode;
-  return { isOpen, close, toggle: isInMode ? undefined : isOpen ? close : open };
+  const show = () => {
+    // Not left to the address: it may never be drawn with a bed that was tapped only just before.
+    useMapStore.getState().select(null);
+    open();
+  };
+  return { isOpen, close, toggle: isInMode ? undefined : isOpen ? close : show };
 }
 
 /** How much of the map the sheet covers, in pixels. */
