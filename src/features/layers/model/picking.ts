@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '@/domain/dates';
 import { capital, formatAbout, listOf, monthName, plural } from '@/domain/reasons/format';
 import { cropNoun, isLifted, isPerennial, seasonAhead } from '@/domain/schedule';
-import type { DateWindow, ISODate } from '@/domain/types';
+import type { DateWindow, HarvestForecast, ISODate } from '@/domain/types';
 import type { Grown } from './grown';
 
 export interface Picking {
@@ -17,16 +17,32 @@ const SOON_DAYS = 30;
 /** What is further off than this is next year's business. */
 const HORIZON_DAYS = 365;
 
-/** The season of a planting that is open on a day, or else the next one. */
+type Forecast = Pick<HarvestForecast, 'firstHarvest' | 'lastHarvest'>;
+/** A forecast is about the season that comes next today. One this far from it is another. */
+const SAME_SEASON_DAYS = 120;
+
+/** The season as the forecast has it, which moves with the weather and with what was seen. */
+export function asForecast(season: DateWindow, forecast: Forecast | undefined): DateWindow {
+  if (!forecast) return season;
+  const { from } = forecast.firstHarvest;
+  if (Math.abs(daysBetween(season.from, from)) > SAME_SEASON_DAYS) return season;
+  return { from, to: forecast.lastHarvest.to };
+}
+
+/**
+ * The season of a planting that is open on a day, or else the next one. It starts when the forecast
+ * says, as on every other screen, if there is one.
+ */
 export function pickingOf(
   { planting, ctx, expectation, ground }: Grown,
   date: ISODate,
+  forecast?: Forecast,
 ): Picking | null {
   if (planting.failed || !ground) return null;
   const noun = cropNoun(ctx.crop);
   if (isPerennial(ctx.crop)) {
     const season = seasonAhead(expectation, { ...ctx, today: date });
-    return season && { noun, season };
+    return season && { noun, season: asForecast(season, forecast) };
   }
   const [first, last] = [expectation.get('firstHarvest'), expectation.get('lastHarvest')];
   if (!first) return null;
@@ -37,7 +53,11 @@ export function pickingOf(
   const isWaiting = isLifted(ctx.crop) && !isOver;
   const until = isOver ? addDays(picked, -1) : picked;
   const to = inBed && (isWaiting || inBed < until) ? inBed : until;
-  return to < date ? null : { noun, season: { from: first.expected.from, to } };
+  const planned = { from: first.expected.from, to };
+  const foreseen = isOver ? planned : asForecast(planned, forecast);
+  // What is lifted can wait in the ground, so its bed says until when, and not the crop.
+  const end = isWaiting && foreseen.from <= to ? to : foreseen.to;
+  return end < date ? null : { noun, season: { from: foreseen.from, to: end } };
 }
 
 export type Ripeness = 'now' | 'soon' | 'later';

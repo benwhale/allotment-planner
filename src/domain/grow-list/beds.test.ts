@@ -3,6 +3,7 @@ import { builtInCatalogue } from '@/data/crops';
 import { addDays } from '@/domain/dates';
 import { nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, GrowItem, Harvest, Planting, Tree } from '@/domain/types';
+import { aStructure } from '@/test/drafting';
 import { testBed } from '@/test/growing';
 import { type BedChoice, bedsFor, type PlotRecords } from './beds';
 import { outlookFor } from './index';
@@ -587,7 +588,11 @@ describe('trees and the beds for a crop', () => {
     expect(second).toMatchObject({
       suits: 'possible',
       roomWords: 'Nothing in it.',
-      warnings: [{ id: 'trees', title: 'Thirsty roots' }],
+      // So it stands in its shade as well.
+      warnings: [
+        { id: 'trees', title: 'Thirsty roots' },
+        { id: 'sun', title: 'Part shade' },
+      ],
     });
     expect(second?.warnings[0]?.detail).toMatch(/^Walnut tree takes about \d+% of its water/);
     // A small one takes too little to matter.
@@ -599,6 +604,27 @@ describe('trees and the beds for a crop', () => {
     expect(second?.warnings).toMatchObject([
       { title: 'A tree stands in it', detail: 'Leave room for it to grow.' },
     ]);
+  });
+});
+
+describe('the sun on the beds for a crop', () => {
+  // High walls to the south, east and west of the first bed.
+  const structures = [
+    { x: -150, y: 170, w: 600, h: 20 },
+    { x: -150, y: -300, w: 20, h: 470 },
+    { x: 430, y: -300, w: 20, h: 470 },
+  ].map((wall) => aStructure('shed', wall, 600));
+  const beds = [
+    bed('Bed 1'),
+    { ...bed('Bed 2'), shape: { type: 'rect' as const, x: 3000, y: 0, w: 300, h: 120 } },
+  ];
+  const inShade = (cropId: string) => choices(cropId, { ...records(beds, []), structures });
+
+  it('puts one with too little of it behind the others, and says how much it has', () => {
+    const [best, second] = inShade('courgette');
+    expect(best).toMatchObject({ bed: { name: 'Bed 2' }, suits: 'good', warnings: [] });
+    expect(second).toMatchObject({ suits: 'possible', warnings: [{ id: 'sun' }] });
+    expect(second?.warnings[0]?.detail).toMatch(/of sun on a clear day in June, and it likes 6 /);
   });
 });
 

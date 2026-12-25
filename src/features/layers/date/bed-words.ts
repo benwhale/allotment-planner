@@ -2,7 +2,7 @@
 import { daysBetween, yearOf } from '@/domain/dates';
 import { capital, formatAbout, formatRange, listOf } from '@/domain/reasons/format';
 import { cropNoun, harvestWords, titleOf } from '@/domain/schedule';
-import type { Crop, DateWindow, ISODate } from '@/domain/types';
+import type { Crop, DateWindow, HarvestForecast, ISODate } from '@/domain/types';
 import type { Grown } from '../model/grown';
 import { pickingOf } from '../model/picking';
 import { isThereOn } from './beds';
@@ -12,10 +12,17 @@ const dayWords = (day: ISODate, isLogged: boolean): string =>
   isLogged ? formatRange({ from: day, to: day }) : `about ${formatAbout(day)}`;
 
 /** 'In the bed from 12 May to about early Oct.' With the year, if it is not the one that is shown. */
-function stayWords({ ground, expectation, planting }: Grown, date: ISODate): string {
-  const { from = null, until = null } = ground ?? {};
+function stayWords(
+  { ground, expectation, planting }: Grown,
+  date: ISODate,
+  pickedUntil: ISODate | undefined,
+): string {
+  const { from = null, until: planned = null } = ground ?? {};
   const wentIn = expectation.get('plantOut') ?? expectation.get('sowDirect');
   const { clear, lastHarvest } = planting.actual;
+  // A crop that runs late is there for as long as there is some to pick.
+  const isLater = planned && !clear && pickedUntil && pickedUntil > planned;
+  const until = isLater ? pickedUntil : planned;
   const start = from && dayWords(from, wentIn?.state === 'done');
   const end = until && dayWords(until, until === clear || until === lastHarvest);
   const yearOfDay = (day: ISODate) => (yearOf(day) === yearOf(date) ? '' : ` ${yearOf(day)}`);
@@ -44,7 +51,11 @@ export interface CropLine {
 const NEXT_DAYS = 365;
 
 /** What stands in a bed on a day, and then what goes in within the year after it. */
-export function cropsThen(here: readonly Grown[], date: ISODate): CropLine[] {
+export function cropsThen(
+  here: readonly Grown[],
+  date: ISODate,
+  forecasts?: ReadonlyMap<string, HarvestForecast>,
+): CropLine[] {
   const there = here.filter((g) => isThereOn(g, date));
   const next = here
     .flatMap((g) => (g.ground?.from && g.ground.from > date ? [{ g, from: g.ground.from }] : []))
@@ -54,11 +65,11 @@ export function cropsThen(here: readonly Grown[], date: ISODate): CropLine[] {
     const { crop, variety } = g.ctx;
     // From the first day that it is there, so that the words stay the same as the date goes on.
     const day = g.ground?.from && g.ground.from > date ? g.ground.from : date;
-    const picking = pickingOf(g, day);
+    const picking = pickingOf(g, day, forecasts?.get(g.planting.id));
     return {
       id: g.planting.id,
       name: titleOf(crop, variety?.name ?? g.planting.varietyName),
-      detail: [stayWords(g, date), picking && readyWords(crop, picking.season)]
+      detail: [stayWords(g, date, picking?.season.to), picking && readyWords(crop, picking.season)]
         .filter(Boolean)
         .join(' '),
     };

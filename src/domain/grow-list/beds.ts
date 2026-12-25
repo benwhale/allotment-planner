@@ -2,7 +2,14 @@
 import { problemById } from '../../data/problems';
 import { conditionRules, fullLedger, isOrganic, ledgerFor } from '../condition';
 import { addDays, daysBetween, yearOf } from '../dates';
-import { bedsDrawnOnBy, rootZones, type Surroundings, treesIn } from '../influences';
+import {
+  bedsDrawnOnBy,
+  lackOfSun,
+  rootZones,
+  type Surroundings,
+  summerSunOn,
+  treesIn,
+} from '../influences';
 import { describeReason, describeReasons, listOf } from '../reasons';
 import { bedHistory, countsAs, rotationCheck, rotationTitle, soilDiseases } from '../rotation';
 import { cropNoun, frostUnderCover, isPerennial, seasonYearOf, withHarvests } from '../schedule';
@@ -300,6 +307,8 @@ export interface Site {
   drinkers: string[];
   /** The share of its water that they take together in summer. */
   thirstPct: number;
+  /** Hours of direct sun on a clear day in June. */
+  sunHours: number;
 }
 
 export function siteOf(bed: Pick<Bed, 'id' | 'shape' | 'use'>, around: Surroundings): Site {
@@ -314,6 +323,7 @@ export function siteOf(bed: Pick<Bed, 'id' | 'shape' | 'use'>, around: Surroundi
     trees: treesIn(bed, around.trees).length,
     drinkers: [...new Set(drinkers.map(({ name }) => name))],
     thirstPct: (100 * uptake) / (1 + uptake),
+    sunHours: summerSunOn(bed, around),
   };
 }
 
@@ -335,7 +345,7 @@ export const warningsAt = (
 ): Warning[] => siteWarnings(siteOf(bed, around), newcomer);
 
 function siteWarnings(site: Site, { crop, from, today }: Newcomer): Warning[] {
-  const { kept, trees, thirstPct } = site;
+  const { kept, trees, thirstPct, sunHours } = site;
   const takesIt =
     kept === 'any' ||
     (kept === 'staying' && isPerennial(crop)) ||
@@ -353,6 +363,11 @@ function siteWarnings(site: Site, { crop, from, today }: Newcomer): Warning[] {
     const standing = trees === 1 ? 'A tree stands in it' : 'Trees stand in it';
     const title = trees > 0 ? standing : 'Thirsty roots';
     warnings.push({ id: 'trees', level: 'caution', title, detail: treeWords(site) });
+  }
+  const lack = lackOfSun(crop.sun, sunHours);
+  if (lack && takesIt) {
+    const reason = { kind: 'sun', hours: sunHours, need: crop.sun } as const;
+    warnings.push({ id: 'sun', level: 'caution', title: lack, detail: describeReasons([reason]) });
   }
   return warnings;
 }

@@ -76,6 +76,32 @@ describe('when a crop is ready', () => {
     expect(pickingOf(crowns, '2027-07-16')?.season.from).toBe('2028-04-01');
   });
 
+  it('starts when the forecast says, on whatever day the map shows', () => {
+    const grown = aGrown(runnerBean, { actual: { sowDirect: '2027-05-20' } }, '2027-06-01');
+    const late = (from: string) => ({
+      firstHarvest: { from, to: '2027-09-01' },
+      lastHarvest: { from: '2027-11-01', to: '2027-11-20' },
+    });
+    for (const day of ['2027-04-01', '2027-06-01', '2027-08-30']) {
+      expect(pickingOf(grown, day, late('2027-08-20'))?.season).toEqual({
+        from: '2027-08-20',
+        to: '2027-11-20',
+      });
+    }
+    // It is still being picked after the last day of the plan.
+    expect(pickingOf(grown, '2027-11-15', late('2027-08-20'))).not.toBeNull();
+  });
+
+  it('keeps the seasons that a forecast is not about', () => {
+    const crowns = aGrown(rhubarb, { actual: { plantOut: '2024-11-20' } }, '2026-12-25');
+    const forecast = {
+      firstHarvest: { from: '2027-04-12', to: '2027-04-20' },
+      lastHarvest: { from: '2027-07-10', to: '2027-07-15' },
+    };
+    expect(pickingOf(crowns, '2027-05-01', forecast)?.season.from).toBe('2027-04-12');
+    expect(pickingOf(crowns, '2027-07-16', forecast)?.season.from).toBe('2028-04-01');
+  });
+
   it('never comes for one that failed', () => {
     const grown = aGrown(lettuce, { actual: { sowDirect: '2027-04-20' } });
     const failed = { ...grown, planting: { ...grown.planting, failed: true } };

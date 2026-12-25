@@ -1,6 +1,6 @@
 /** How many hours of direct sun a bed gets on a clear day, and what keeps the rest off it. */
 import { pointsEvery } from '../geometry';
-import type { Bed, ISODate } from '../types';
+import type { Bed, Crop, ISODate } from '../types';
 import type { Surroundings } from '.';
 import {
   DEFAULT_LATITUDE,
@@ -107,6 +107,17 @@ export type SunLevel = 'full' | 'part' | 'shade';
  * (https://www.rhs.org.uk/garden-design/shade-gardening).
  */
 export const LEAST_SUN = { full: 6, part: 3 } as const;
+
+/** At midsummer, for telling how well a place suits a crop. */
+export const summerSunOn = (bed: Pick<Bed, 'shape'>, around: Surroundings): number =>
+  sunOnBed(bed, around, 6).hours;
+
+/** What is too little about it for a crop. Null when it has enough. */
+export function lackOfSun(need: Crop['sun'], hours: number): 'Little sun' | 'Part shade' | null {
+  const level = sunLevel(hours);
+  if (level === 'shade') return 'Little sun';
+  return need === 'full' && level === 'part' ? 'Part shade' : null;
+}
 
 /** What gardeners call it. */
 export function sunLevel(hours: number): SunLevel {

@@ -5,6 +5,7 @@ import type { SheetProps } from '@/app/extensions';
 import { useSheet, useToday } from '@/app/shell';
 import { hostOf } from '@/domain/sharing';
 import type { ISODate } from '@/domain/types';
+import { useForecast } from '@/services/forecast';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
@@ -93,6 +94,7 @@ function PlantingRows({
   const { open } = usePlantingLinks();
   const log = useStep(grown);
   const { row } = grown;
+  const forecast = useForecast(row.id);
   const due = stepDue(grown, today);
   return (
     <>
@@ -102,7 +104,7 @@ function PlantingRows({
           <>
             {host && `${capital(amongWords([host]))}. `}
             {series && `Sowing ${series.nth} of ${series.all.length}. `}
-            {statusWords(grown, today)}
+            {statusWords(grown, today, forecast)}
             {row.needsConfirm && (
               <span className="mt-1 block">
                 <Stamp tone="soon" icon={CircleHelp}>
@@ -133,10 +135,11 @@ function PlantingRows({
 function TreeRow({ standing, today }: { standing: StandingTree; today: ISODate }) {
   const { open } = useSheet();
   const { id, name } = standing.tree;
+  const forecast = useForecast(id);
   return (
     <ListRow
       title={name}
-      detail={treeWords(standing, today) || undefined}
+      detail={treeWords(standing, today, forecast) || undefined}
       onSelect={() => open({ kind: 'tree', id })}
     />
   );
