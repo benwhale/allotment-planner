@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { heading, mapAtRest, misfits, sheet, sheetAtRest } from './helpers';
+import { heading, mapAtRest, misfits, openView, sheet, sheetAtRest } from './helpers';
 
 /** Two days before Christmas, with the whole of next year to plan. */
 const goToDate = (page: Page) => page.clock.setFixedTime('2026-12-23T10:00:00');
@@ -350,6 +350,18 @@ test('the page of a crop leads to its place on the plot, and back', async ({ pag
   await expect(page.getByRole('list', { name: 'On your plot' })).toHaveText(
     /Bed 5Planned: sow outdoors/,
   );
+});
+
+test('the sketch takes the place of View, and leads back to the plot', async ({ page }) => {
+  await goToDate(page);
+  await page.goto('./#/plot');
+  await openView(page);
+  await press(page, 'Sketch');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await press(page, 'Done');
+  await expect(page.getByRole('button', { name: 'Sketch', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/plot$/);
+  await expect(heading(page, 'View')).toBeHidden();
 });
 
 test('the sketch fits a phone', async ({ page }) => {
