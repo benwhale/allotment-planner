@@ -9,7 +9,7 @@ import { NameSection } from './components/NameSection';
 import { RepeatPanel } from './components/RepeatPanel';
 import { NudgePeek, SizeSection } from './components/SizeSection';
 import { flush, remove, setLocked } from './edits';
-import { checkMe, metreGrid } from './layers';
+import { checkMe } from './layers';
 import { type Thing, thingOf } from './thing';
 import { editTool, startEditing } from './tool';
 
@@ -22,7 +22,7 @@ export const mapTools: MapTool[] = [
   },
 ];
 
-export const mapLayers: MapLayer[] = [metreGrid, checkMe];
+export const mapLayers: MapLayer[] = [checkMe];
 
 const everything = ['bed', 'tree', 'structure', 'area'] as const;
 

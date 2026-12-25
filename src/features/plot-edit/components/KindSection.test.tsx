@@ -153,8 +153,34 @@ describe('how tall a thing is', () => {
     };
     await type('5');
     expect(await heightCm()).toBe(500);
+    await type('25');
+    expect(await heightCm()).toBe(2500);
     await type('320'); // off a tape
     expect(await heightCm()).toBe(320);
+  });
+
+  it('can be typed in centimetres, and no slip makes it a tower', async () => {
+    const target = await area({ heightCm: 200 });
+    render(<SizeSection target={target} />);
+    await vi.waitFor(() => expect(height()?.value).toBe('2'));
+    const heightCm = async () => {
+      await flush();
+      return (await db.areas.get(target.id))?.heightCm;
+    };
+    const type = (value: string) => {
+      const field = height() as HTMLInputElement;
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value } });
+      return field;
+    };
+    // Only a tree is as tall as 30 m, so this is a low hedge.
+    fireEvent.blur(type('30'));
+    expect(await heightCm()).toBe(30);
+    type('190');
+    fireEvent.click(screen.getByRole('button', { name: 'More: Height' }));
+    expect(await heightCm()).toBe(200);
+    fireEvent.blur(type('19000'));
+    expect(await heightCm()).toBe(3000);
   });
 
   it('is not asked of what is flat, or of a bed', async () => {

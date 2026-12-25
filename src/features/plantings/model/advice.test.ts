@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import {
   allCrops,
   firstEarlyPotato,
@@ -8,7 +9,7 @@ import {
   tomato,
 } from '@/domain/schedule/test-crops';
 import { aTree } from '@/domain/tasks/test-plot';
-import type { Amendment, Bed, Crop } from '@/domain/types';
+import type { Amendment, Bed, Crop, CropMethod } from '@/domain/types';
 import { adviceFor, type Records } from './advice';
 import { type Neighbour, type Place, propose, usualWish, type Wish } from './propose';
 import { aBed, aRow, day } from './test-grown';
@@ -175,6 +176,24 @@ describe('what to know before planting', () => {
         detail: 'The next good chance is to sow indoors from mid Feb.',
       },
     ]);
+  });
+
+  it('is that a way of growing is not for the variety, with or without a time', () => {
+    const crop = builtInCatalogue.crop('broad-bean') as Crop;
+    const autumn = crop.methods.find(({ id }) => id === 'autumn-direct-sow');
+    const about = (id: string, wish: Partial<Wish>) => {
+      const growing = { crop, variety: builtInCatalogue.variety('broad-bean', id) };
+      expect(growing.variety).toBeDefined();
+      const usual = usualWish(growing, place(), wish);
+      const proposal = propose(growing, { ...usual, ...wish }, place());
+      return adviceFor(proposal, aBed, place(), records()).map(({ title }) => title);
+    };
+    const caution = 'Not how Witkiem Manita is usually grown';
+    const chosen = { method: autumn as CropMethod, isMethodChosen: true };
+    expect(about('witkiem-manita', chosen)).toEqual([caution]);
+    expect(about('witkiem-manita', { start: day('2027-11-05') })).toEqual([caution]);
+    expect(about('witkiem-manita', {})).toEqual([]);
+    expect(about('aquadulce-claudia', chosen)).toEqual([]);
   });
 
   it('puts the most serious first', () => {

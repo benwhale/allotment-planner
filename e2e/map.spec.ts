@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mapAtRest, sheet, sheetAtRest, showExamples } from './helpers';
+import { mapAtRest, sheet, sheetAtRest, showExamples, showLayer, showList } from './helpers';
 
 // How the map moves is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
@@ -51,7 +51,7 @@ test('the starter plot is drawn to scale, whichever way round it lies', async ({
   await northPoint(page).click();
   await expect(northPoint(page)).toHaveAccessibleName(/North is up/);
   const level = await measure();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
   const [fiveM, fruitM] = [await metres('Bed 5'), await metres('Fruit bed')];
 
   const pxPerMetre = level.five.width / fiveM.w;
@@ -155,16 +155,20 @@ test('at rest, nothing on the plot is hidden behind the controls', async ({ page
 test('the controls stay on the map when the sheet leaves little of it', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 }); // a small phone, held sideways
   await page.goto('./#/dev/gallery');
-  await showExamples(page); // brings the layer strip, which takes some of the height
+  await showExamples(page);
   await page.goto('./#/plot');
+  await showLayer(page, 'Example'); // brings its key, which takes some of the height
   await bed(page, 'Bed 5').press('Enter');
+  await expect(sheet(page)).toHaveCount(1); // the choices have gone
   await sheetAtRest(page);
   const map = await boxOf(page.getByRole('group', { name: /^Map of/ }));
   const { y: sheetTop } = await boxOf(sheet(page));
   const controls = page
     .getByRole('img', { name: /^Scale bar/ })
-    .or(page.getByRole('button', { name: /^(Turn the map|Zoom|Show the whole plot)/ }));
-  await expect(controls).toHaveCount(5);
+    .or(
+      page.getByRole('button', { name: /^(Turn the map|View options|Zoom|Show the whole plot)/ }),
+    );
+  await expect(controls).toHaveCount(6);
   for (const control of await controls.all()) {
     const c = await settled(control);
     expect(c.y).toBeGreaterThanOrEqual(map.y);
@@ -560,7 +564,9 @@ test('a feature folder alone can say something about each bed on the map', async
 
   // It can add a way of looking at the plot as well, which has a key while it is on.
   await expect(page.getByText('Green: every bed')).toBeHidden();
-  await page.getByText('Example', { exact: true }).click();
+  await showLayer(page, 'Example');
   await expect(page.getByText('Green: every bed')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Example' })).toBeChecked();
+  await page.getByRole('button', { name: 'Hide Example' }).click();
+  await expect(page.getByText('Green: every bed')).toBeHidden();
+  await expect(sheet(page).getByRole('radio', { name: 'Natural' })).toBeChecked();
 });

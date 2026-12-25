@@ -31,6 +31,11 @@
     outline-offset: -3px;
   }
 
+  .map-table {
+    position: absolute;
+    inset: 0;
+  }
+
   .map-paper {
     position: absolute;
     transform-origin: 0 0;
@@ -49,6 +54,31 @@
     stroke-width: calc(var(--stroke) * 0.6);
     stroke-linejoin: miter;
     vector-effect: non-scaling-stroke;
+  }
+
+  /* Hairlines: there when they are looked for, and quieter than any edge. They are as fine on screen
+     at every zoom, and stronger in Bright sun, as every line is. */
+  .map-grid path {
+    fill: none;
+    stroke: var(--map-key);
+    stroke-width: calc(var(--stroke) * 0.4);
+    vector-effect: non-scaling-stroke;
+  }
+
+  .map-grid .map-grid-light {
+    stroke: var(--map-plate);
+  }
+
+  .map-grid-metre {
+    stroke-opacity: 0.32;
+  }
+
+  .map-grid-strong {
+    stroke-opacity: 0.6;
+  }
+
+  .map-grid-fine {
+    stroke-opacity: 0.18;
   }
 
   /* An outline inside another one, with a hole in it. */
@@ -195,22 +225,14 @@
     color: var(--map-plate);
   }
 
-  .map-north-ink {
+  .map-north-needle {
     fill: currentColor;
-  }
-
-  .map-north-ink,
-  .map-north-lit {
     stroke: currentColor;
     stroke-width: 1.5px;
     stroke-linejoin: round;
   }
 
-  .map-north-lit {
-    fill: none;
-  }
-
-  .map-north-letter {
+  .map-north-line {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.4px;

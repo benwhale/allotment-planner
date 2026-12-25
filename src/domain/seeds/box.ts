@@ -9,6 +9,7 @@ import {
   nextStart,
   type Start,
   seasonYearOf,
+  suitedWays,
 } from '../schedule';
 import type {
   Bed,
@@ -71,16 +72,15 @@ const byNameAndAge = (a: Packet, b: Packet) =>
  * better way that has to wait, because the question is what to do with the packet in your hand.
  */
 export function startOf(kept: Kept, frost: FrostDates, today: ISODate): Start {
-  const { crop, stock } = kept;
-  const variety = varietyOf(crop, kept);
-  const methods = [...waysFrom(crop, stock)];
-  const open = methods
+  const variety = varietyOf(kept.crop, kept);
+  const crop = { ...kept.crop, methods: [...waysFrom(kept.crop, kept.stock)] };
+  const open = suitedWays({ crop, variety })
     .map((method) => nextStart({ crop, variety, method }, frost, today))
     .filter(({ isOpen }) => isOpen);
   return (
     open.find(({ bestUntil }) => bestUntil >= today) ??
     open[0] ??
-    nextStart({ crop: { ...crop, methods }, variety }, frost, today)
+    nextStart({ crop, variety }, frost, today)
   );
 }
 

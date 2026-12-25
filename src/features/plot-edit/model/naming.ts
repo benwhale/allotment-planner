@@ -23,7 +23,7 @@ export function nextName(name: string, taken: readonly string[]): string {
   return `${number ? words : `${name} `}${Math.max(...numbers) + 1}`;
 }
 
-const escaped = (word: string): string => word.replace(/[$()*+./?[\\\]^{|}-]/g, '\\$&');
+const escaped = (word: string): string => word.replace(/[$()*+./?[\\\]^{|}]/g, '\\$&');
 
 /**
  * What it is called once it is something else: "East hedge" becomes the "East fence", and "Plum/gage

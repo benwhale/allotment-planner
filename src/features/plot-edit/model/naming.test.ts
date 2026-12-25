@@ -46,6 +46,9 @@ describe('the name of something that became something else', () => {
   it('takes a word for what it is, whatever signs are in it', () => {
     expect(renamedAs('Plum (gage)', ['Plum (gage)'], 'Pear tree')).toBe('Pear tree');
     expect(renamedAs('Plum (', ['Plum ('], 'Pear tree')).toBe('Pear tree');
+    expect(renamedAs('Cherry-plum tree', ['tree', 'Plum', 'Cherry-plum'], 'Fig tree')).toBe(
+      'Fig tree',
+    );
     expect(renamedAs('Plum', ['Pl.m', 'P*'], 'Pear tree')).toBe('Plum');
   });
 

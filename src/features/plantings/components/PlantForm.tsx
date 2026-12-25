@@ -80,7 +80,7 @@ export function PlantForm({
     return {
       variety: { id: found?.id, name: found?.name ?? said?.varietyName },
       own: plan
-        ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
+        ? plannedAs(plan.plantings, bed, plan.bed ?? undefined)
         : item
           ? listedAs(item, { crop, variety: found ?? varietyIn(varietyId) }, place)
           : {},
@@ -94,10 +94,10 @@ export function PlantForm({
   const [own, setOwn] = useState<Own>(opened.own);
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
 
-  const { start, started, notBefore } = own;
+  const { start, started, season, method: way } = own;
   const usual = useMemo(
-    () => usualWish({ crop, variety }, place, { start, started, notBefore }),
-    [crop, variety, place, start, started, notBefore],
+    () => usualWish({ crop, variety }, place, { start, started, season, method: way }),
+    [crop, variety, place, start, started, season, way],
   );
   const proposal = useMemo(() => {
     const method = own.method ?? usual.method;
@@ -179,7 +179,12 @@ export function PlantForm({
       </section>
 
       <Part title="Variety">
-        <VarietyPicker crop={crop} choice={choice} onChange={setChoice} />
+        <VarietyPicker
+          crop={crop}
+          choice={choice}
+          toStart={wish.started ? undefined : { ...place, method: wish.method }}
+          onChange={setChoice}
+        />
       </Part>
 
       <Part title="How much">

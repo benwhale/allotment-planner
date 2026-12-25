@@ -3,7 +3,7 @@ import { builtInCatalogue } from '../../data/crops';
 import { monthAhead, nextPlan, referenceFrost } from '../schedule';
 import type { Crop, GrowItem, Planting } from '../types';
 import { outlookFor } from '.';
-import { amountWords, groundWords, placedWords, varietyNameOf, whenWords } from './words';
+import { amountWords, groundWords, placedWords, saidOf, varietyNameOf, whenWords } from './words';
 
 const frost = referenceFrost(2027);
 const today = '2026-12-24';
@@ -47,6 +47,33 @@ describe('the words for a crop on the list', () => {
       'Musselburgh',
     );
     expect(varietyNameOf({ varietyName: 'From a neighbour' }, undefined)).toBe('From a neighbour');
+  });
+});
+
+describe('a caution about a crop on the list', () => {
+  const beans = crop('broad-bean');
+  const said = (id: string, asked: Partial<Pick<GrowItem, 'start' | 'methodId'>>) => {
+    const variety = builtInCatalogue.variety('broad-bean', id);
+    if (!variety) throw new Error(id);
+    const item = { seasonYear: 2028, ...asked };
+    return saidOf(item, { crop: beans, variety }, { frost, today }).caution;
+  };
+  const autumn = { methodId: 'autumn-direct-sow' } as const;
+
+  it('is given for a way of growing that is not for its variety, without a time too', () => {
+    const caution = {
+      title: 'Not how Witkiem Manita is usually grown',
+      detail:
+        'Choose a variety that suits this, such as Aquadulce Claudia, The Sutton or De Monica.',
+    };
+    expect(said('witkiem-manita', autumn)).toEqual(caution);
+    expect(said('witkiem-manita', { start: monthAhead(11, today) })?.title).toBe(caution.title);
+  });
+
+  it('is not given for one that works, nor for what the app chose itself', () => {
+    expect(said('aquadulce-claudia', autumn)).toBeNull();
+    expect(said('aquadulce-claudia', { methodId: 'direct-sow' })).toBeNull();
+    expect(said('witkiem-manita', {})).toBeNull();
   });
 });
 

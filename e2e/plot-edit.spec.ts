@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mapAtRest, misfits, openSection, sheet, sheetAtRest } from './helpers';
+import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showList } from './helpers';
 
 const map = (page: Page) => page.getByRole('group', { name: /^Map of/ });
 /** By its name, whatever the map says of it after that: "Bed 5, empty". But not "Bed 50". */
@@ -463,7 +463,7 @@ test('a bed in the wrong place is moved from its own sheet, on the map or in the
   await expect(page.getByTestId('edit-handles')).toBeInViewport();
   await press(page, 'Done');
 
-  await press(page, 'Show as a list');
+  await showList(page);
   await page.getByRole('button', { name: /^Bed 6\b/ }).click();
   await press(page, 'Show more');
   await press(page, 'Move or resize');
@@ -564,6 +564,13 @@ test('a number counts once it is typed to its end, and a name also when Back is 
   await expect(across).toHaveValue('');
   await press(page, 'More: Across');
   await expect(across).toHaveValue(String((before.across + 10) / 100));
+  await undo.click();
+  await expect(across).toHaveValue(String(before.across / 100));
+
+  // A step goes on from what the typed number means, also when the button is held for a moment.
+  await across.fill('282');
+  await page.getByRole('button', { name: 'More: Across', exact: true }).click({ delay: 120 });
+  await expect(across).toHaveValue('2.92');
   await undo.click();
   await expect(across).toHaveValue(String(before.across / 100));
 

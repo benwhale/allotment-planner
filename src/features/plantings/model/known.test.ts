@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
+import { nextPlan } from '@/domain/schedule';
 import {
   allCrops,
   firstEarlyPotato,
@@ -7,7 +9,7 @@ import {
   leek,
   lettuce,
 } from '@/domain/schedule/test-crops';
-import type { Crop, GrowItem, Planting, Shape } from '@/domain/types';
+import type { Crop, CropMethod, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
 import { askedOn, listedAs, listedFor, plannedAs, wishOf } from './known';
 import { type Place, propose, usualWish } from './propose';
@@ -18,6 +20,11 @@ const today = '2027-01-05';
 const april = { from: '2027-04-01', to: '2027-04-30' };
 const at = (on = today): Place => ({ bed: aBed, neighbours: [], frost, today: on });
 const growing = (crop: Crop) => ({ crop, variety: undefined });
+/** Beans that are meant for autumn, and can be sown in spring. */
+const aquadulce = {
+  crop: builtInCatalogue.crop('broad-bean') as Crop,
+  variety: builtInCatalogue.variety('broad-bean', 'aquadulce-claudia'),
+};
 
 const item = (crop: Crop, over: Partial<GrowItem> = {}): GrowItem => ({
   id: crop.id,
@@ -74,13 +81,33 @@ describe('a crop from the grow list', () => {
 
   it('goes in at the best time once the one that was asked for has gone by', () => {
     const late = listedAs(item(lettuce, { start: april }), growing(lettuce), at('2027-05-03'));
-    expect(late.start).toBeUndefined();
-    expect(late.notBefore).toMatch(/^2027-05/);
+    expect(late).toMatchObject({ season: 2027 });
+    expect(late).not.toHaveProperty('start');
+    expect(usualWish(growing(lettuce), at('2027-05-03'), late).notBefore).toMatch(/^2027-05/);
   });
 
   it('waits for its season when that is still far off', () => {
     const far = listedAs(item(leek, { seasonYear: 2028 }), growing(leek), at());
-    expect(far.notBefore).toMatch(/^2028-0/);
+    expect(usualWish(growing(leek), at(), far).notBefore).toMatch(/^2028-0/);
+  });
+
+  it('goes in for its season, though its variety is at its best in another', () => {
+    const beans = { ...item(leek), cropId: 'broad-bean' };
+    const inSeason = (seasonYear: number) => {
+      const own = listedAs({ ...beans, seasonYear }, aquadulce, at('2026-12-24'));
+      const { method, notBefore } = usualWish(aquadulce, at('2026-12-24'), own);
+      return { isChosen: own.method !== undefined, way: method.id, from: notBefore };
+    };
+    expect(inSeason(2027)).toEqual({
+      isChosen: false,
+      way: 'direct-sow',
+      from: expect.stringMatching(/^2027-03/),
+    });
+    expect(inSeason(2028)).toEqual({
+      isChosen: false,
+      way: 'autumn-direct-sow',
+      from: expect.stringMatching(/^2027-10/),
+    });
   });
 });
 
@@ -92,7 +119,7 @@ describe('a plan that is changed or moved', () => {
 
   it('keeps its dates and its place in its own bed', () => {
     const [leeks] = planned(leek, { start: april }) as [Grown];
-    const known = plannedAs([leeks], aBed, aBed, at());
+    const known = plannedAs([leeks], aBed, aBed);
     expect(known).toMatchObject({
       method: { id: leeks.row.methodId },
       kept: [{ plan: leeks.row.plan, pinned: [] }],
@@ -102,16 +129,29 @@ describe('a plan that is changed or moved', () => {
     expect(known).not.toHaveProperty('repeat');
   });
 
+  it('keeps its way of growing and its dates, whatever the library now says of its variety', () => {
+    const { crop } = aquadulce;
+    const variety = builtInCatalogue.variety('broad-bean', 'witkiem-manita');
+    const method = crop.methods.find(({ id }) => id === 'autumn-direct-sow') as CropMethod;
+    const plan = nextPlan({ crop, variety, method }, frost, today);
+    const over = { methodId: method.id, varietyId: variety?.id, plan };
+    const beans = aGrown(today, crop, over, { catalogue: builtInCatalogue });
+    const known = plannedAs([beans], aBed, aBed);
+    expect(known).toMatchObject({ method, season: 2028, kept: [{ plan, pinned: [] }] });
+    const wish = { ...usualWish({ crop, variety }, at(), known), ...known, method };
+    expect(propose({ crop, variety }, wish, at()).sowings[0]?.plan).toEqual(plan);
+  });
+
   it('takes as many plants to another bed', () => {
     const [half] = planned(leek, {}, today, { region, plantCount: 40 }) as [Grown];
-    expect(plannedAs([half], { id: 'elsewhere' }, aBed, at()).amount).toEqual({ plants: 40 });
+    expect(plannedAs([half], { id: 'elsewhere' }, aBed).amount).toEqual({ plants: 40 });
     const [all] = planned(leek) as [Grown];
-    expect(plannedAs([all], { id: 'elsewhere' }, aBed, at()).amount).toEqual({ share: 1 });
+    expect(plannedAs([all], { id: 'elsewhere' }, aBed).amount).toEqual({ share: 1 });
   });
 
   it('keeps its repeat sowings together, as far apart as they are', () => {
     const three = planned(lettuce, { repeat: { everyDays: 14, times: 3 } });
-    const known = plannedAs(three, aBed, aBed, at());
+    const known = plannedAs(three, aBed, aBed);
     expect(known.repeat).toEqual({ everyDays: 14, times: 3 });
     expect(known.kept).toHaveLength(3);
   });
@@ -121,7 +161,7 @@ describe('a plan that is changed or moved', () => {
       Grown,
     ];
     const turned = (rowDirectionDeg: number) =>
-      plannedAs([{ ...leeks, row: { ...leeks.row, rowDirectionDeg } }], aBed, aBed, at()).isTurned;
+      plannedAs([{ ...leeks, row: { ...leeks.row, rowDirectionDeg } }], aBed, aBed).isTurned;
     const usual = leeks.row.rowDirectionDeg ?? 0;
     expect(turned(usual)).toBe(false);
     expect(turned((usual + 90) % 180)).toBe(true);
@@ -131,9 +171,10 @@ describe('a plan that is changed or moved', () => {
     const [potatoes] = planned(firstEarlyPotato) as [Grown];
     const late = aGrown('2027-08-01', firstEarlyPotato, potatoes.row);
     expect(late.expectation.lapsed).toBe(true);
-    const known = plannedAs([late], aBed, aBed, at('2027-08-01'));
+    const known = plannedAs([late], aBed, aBed);
     expect(known.kept).toBeUndefined();
-    expect(known.notBefore).toMatch(/^2028-0/);
+    const { notBefore } = usualWish(growing(firstEarlyPotato), at('2027-08-01'), known);
+    expect(notBefore).toMatch(/^2028-0/);
   });
 });
 
@@ -173,7 +214,7 @@ describe('what was asked for on a form', () => {
   });
 
   it('is another time once a plan does not keep its dates', () => {
-    const opened = { own: plannedAs(planned(leek), aBed, aBed, at()), variety: {} };
+    const opened = { own: plannedAs(planned(leek), aBed, aBed), variety: {} };
     expect(askedOn(opened, opened)).toEqual({});
     const { kept: _, method, ...anew } = opened.own;
     expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({

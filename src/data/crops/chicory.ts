@@ -116,30 +116,35 @@ export default {
       name: 'Palla Rossa',
       type: 'Radicchio, round',
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'rossa-di-verona',
       name: 'Rossa di Verona',
       type: 'Radicchio, round',
       daysToMaturity: [90, 118],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'rossa-di-treviso',
       name: 'Rossa di Treviso',
       type: 'Radicchio, long',
       daysToMaturity: [90, 118],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'variegata-di-castelfranco',
       name: 'Variegata di Castelfranco',
       type: 'Radicchio, speckled',
       daysToMaturity: [90, 118],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'pan-di-zucchero',
       name: 'Pan di Zucchero',
       type: 'Sugarloaf',
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'Large, pale and mild. It blanches itself.',
     },
     {
@@ -153,6 +158,7 @@ export default {
           betweenRowCm: 30,
         },
       },
+      methods: [{ id: 'direct-sow', sowWeeks: [2, 6.5] }],
       notes:
         'Lift the roots in November, trim the tops, pot them up and keep them dark for four weeks.',
     },

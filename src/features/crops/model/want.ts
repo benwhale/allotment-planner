@@ -2,7 +2,7 @@
 import { monthOf } from '@/domain/dates';
 import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
 import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
-import { type CropChoice, isWholeMonth, monthAhead } from '@/domain/schedule';
+import { type CropChoice, isWholeMonth, monthAhead, varietyHint } from '@/domain/schedule';
 import type { Crop, CropMethod, GrowItem, ISODate } from '@/domain/types';
 
 export type When = 'best' | 'month' | 'day';
@@ -53,8 +53,10 @@ export interface Answer {
   outlook: Outlook;
   /** Why it cannot be saved like this. */
   problem: string | undefined;
-  /** What to know about a time that does not suit the crop. */
+  /** What to know about a time that does not suit the crop, or a way that is not for its variety. */
   caution: Caution | null;
+  /** When the variety is best started, or which ones to look for while none is chosen. */
+  hint: string | null;
 }
 
 /** What the form comes to. */
@@ -71,6 +73,7 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
   const seasonYear = item.start ? nextSeason(growing, frost, today) : item.seasonYear;
   const methodId = draft.methodId || undefined;
   const outlook = outlookFor(growing, { start, methodId, seasonYear }, frost, today);
+  const isUnknown = draft.varietyId === TYPED;
   const problem =
     draft.when === 'day'
       ? !draft.day
@@ -85,13 +88,16 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
       start,
       methodId,
       varietyId: variety?.id,
-      varietyName: variety?.name ?? (draft.varietyId === TYPED ? item.varietyName : undefined),
+      varietyName: variety?.name ?? (isUnknown ? item.varietyName : undefined),
       amount: draft.amount === 'some' ? undefined : draft.amount,
       succession: draft.succession || undefined,
     },
     outlook,
     problem,
-    caution: start && !problem ? seasonCaution(growing, methodId, outlook, { frost, today }) : null,
+    caution: problem
+      ? null
+      : seasonCaution(growing, { start, methodId }, outlook, { frost, today }),
+    hint: isUnknown ? null : varietyHint({ ...growing, method: outlook.method }, frost, today),
   };
 }
 

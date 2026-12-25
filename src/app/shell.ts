@@ -3,7 +3,7 @@
  * part of `src/app` that a feature imports.
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useMatch, useSearchParams } from 'react-router';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import type { ISODate } from '../domain/types';
@@ -107,6 +107,21 @@ export function useSheet() {
     /** Shows something, in place of what the sheet shows now. `action` opens its choices. */
     open: (target: MapTarget, { action }: { action?: string } = {}) => open(target, action),
     close,
+  };
+}
+
+/**
+ * A sheet about the plot as a whole, such as View, by a name of its own. It has an address too,
+ * `#/plot?sheet=<name>`: Back closes it, and the sheet of whatever is tapped next takes its place.
+ */
+export function usePlotSheet(name: string) {
+  const { open, closeIfAt } = useSheetNavigation();
+  const [params] = useSearchParams();
+  const isOnPlot = useMatch('/plot') !== null;
+  return {
+    isOpen: isOnPlot && params.get('sheet') === name,
+    open: () => open(name),
+    close: () => closeIfAt(name),
   };
 }
 

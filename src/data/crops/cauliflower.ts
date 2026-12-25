@@ -188,6 +188,7 @@ export default {
           betweenRowCm: 55,
         },
       },
+      methods: [{ id: 'indoor-sow', sowWeeks: [-11, -3] }, { id: 'direct-sow' }, { id: 'plants' }],
     },
     {
       id: 'candid-charm',
@@ -224,6 +225,11 @@ export default {
       name: 'Romanesco',
       type: 'Lime green spires',
       daysToMaturity: [120, 170],
+      methods: [
+        { id: 'indoor-sow', sowWeeks: [-6, 0] },
+        { id: 'direct-sow', sowWeeks: [-6, 1] },
+        { id: 'plants' },
+      ],
     },
     {
       id: 'autumn-giant',
@@ -251,6 +257,7 @@ export default {
     'https://www.rhs.org.uk/vegetables/cauliflower/grow-your-own',
     'https://www.kingsseeds.com/11201-Cauliflower-All-The-Year-Round',
     'https://www.kingsseeds.com/11207-Cauliflower-Snowball-Award-of-Garden-Merit',
+    'https://victoriananursery.co.uk/Cauliflower-Seed-Snowball/',
     'https://www.kingsseeds.com/11208-Cauliflower-Candid-Charm-F1',
     'https://www.kingsseeds.com/11231-Cauliflower-Clapton-F1',
     'https://www.kingsseeds.com/11236-Cauliflower-Graffiti-F1',

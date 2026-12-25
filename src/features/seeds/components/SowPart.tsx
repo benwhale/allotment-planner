@@ -5,11 +5,11 @@ import type { Sowable, Sowables } from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
+import { SeedStamp } from '@/ui/SeedStamp';
 import type { Box } from '../data';
 import { packetTitle, planWords, waitWords } from '../model/words';
 import { pathToNewPacket, pathToPlant } from '../paths';
 import { CropTile } from './CropTile';
-import { StateStamp } from './StateStamp';
 
 const GROUPS: readonly { key: keyof Sowables; title: string }[] = [
   { key: 'now', title: 'Now' },
@@ -85,7 +85,7 @@ function SowRow({
           {startWords(crop, start, today)}.{isPlanned && ` ${planWords(row, beds)}`}
           {state !== 'good' && (
             <span className="mt-1 block">
-              <StateStamp judged={row} today={today} />
+              <SeedStamp judged={row} today={today} />
             </span>
           )}
         </>

@@ -8,7 +8,7 @@ import { Notice } from '../ui/Notice';
 import { showToast, Toaster } from '../ui/Toast';
 import { defaultTab } from './default-tab';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
-import { collectRoutes } from './registry';
+import { collectRoutes, extensions } from './registry';
 import { useScrollPlace, useSteadyPage } from './scroll';
 import { SheetLift } from './sheet/height';
 import { ObjectSheet } from './sheet/ObjectSheet';
@@ -108,6 +108,11 @@ function Shell() {
       <ObjectSheet />
       <SheetLift />
       <QuickActions />
+      {extensions().overlays.map(({ id, Component }) => (
+        <ErrorBoundary key={id} inline resetKey={section}>
+          <Component />
+        </ErrorBoundary>
+      ))}
       <Toaster />
     </div>
   );

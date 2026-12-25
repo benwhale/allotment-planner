@@ -23,7 +23,7 @@ import {
   withYear,
 } from '../schedule';
 import { isForBeds } from '../spacing';
-import type { Crop, CropMethod, FrostDates, GrowItem, ISODate, Planting, Variety } from '../types';
+import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '../types';
 import { type Outlook, outlookFor, shareWords } from './index';
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
@@ -51,7 +51,7 @@ export function saidOf(
   growing: Growing,
   { frost, today }: Now,
 ): Said {
-  const { start, methodId, seasonYear } = item;
+  const { start, seasonYear } = item;
   const outlook = outlookFor(growing, item, frost, today);
   if (outlook.seasonYear > seasonYear) {
     const detail = 'These are the next good dates.';
@@ -64,18 +64,21 @@ export function saidOf(
       caution: { title: `${when} has gone by`, detail: 'This is the next chance.' },
     };
   }
-  const caution = start ? seasonCaution(growing, methodId, outlook, { frost, today }) : null;
-  return { outlook, caution };
+  return { outlook, caution: seasonCaution(growing, item, outlook, { frost, today }) };
 }
 
-/** A time that somebody asked for can be well outside the season for the crop. */
+/**
+ * A time that somebody asked for can be well outside the season for the crop, and a way of growing
+ * can be one that is not for its variety. What the app chose itself is neither.
+ */
 export function seasonCaution(
   growing: Growing,
-  methodId: CropMethod['id'] | undefined,
+  asked: Pick<GrowItem, 'start' | 'methodId'>,
   { method, start }: Outlook,
   { frost, today }: Now,
 ): Caution | null {
-  const off = offSeason({ ...growing, method: methodId && method }, start, frost);
+  if (!asked.start && !asked.methodId) return null;
+  const off = offSeason({ ...growing, method: asked.methodId && method }, start, frost);
   return off && offSeasonWords(off, growing.crop, today);
 }
 

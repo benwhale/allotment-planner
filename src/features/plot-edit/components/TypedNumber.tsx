@@ -1,21 +1,13 @@
-import { useState } from 'react';
-import { Stepper } from '@/ui/Fields';
+import { useRef, useState } from 'react';
+import { type NumberEntry, Stepper } from '@/ui/Fields';
 import type { LengthUnit } from '@/ui/format';
 import { endTyping } from '../edits';
 import type { Plot } from '../model/shape';
-import { fromTyped, toCm, toTyped, typedUnits } from '../model/typed';
-
-/** How a number came into its field. */
-interface Entry {
-  /** It is not typed to its end yet. */
-  isTyping: boolean;
-  /** By typing, and not a step at a time. */
-  isTyped: boolean;
-}
+import { meantBy, toCm, toTyped, typedUnits } from '../model/typed';
 
 /**
  * A stepper whose number stays as it is typed until typing ends, even while what comes of it is
- * something else: a bed is never 0 cm wide, but 0.5 starts with a nought.
+ * something else: a bed is never 0 cm wide, but 0.5 starts with a nought, and 282 is 2.82 m.
  */
 export function TypedNumber({
   label,
@@ -23,6 +15,7 @@ export function TypedNumber({
   step,
   value,
   min,
+  read = (typed) => typed,
   onChange,
   stacked,
 }: {
@@ -31,13 +24,25 @@ export function TypedNumber({
   step: number;
   value: number;
   min?: number;
-  onChange: (value: number, entry: Entry) => void;
+  /** What a typed number means, where that can be something else than it says. */
+  read?: (typed: number) => number;
+  /** `isTyping` while the number is not typed to its end, or a button is still held. */
+  onChange: (value: number, isTyping: boolean) => void;
   stacked?: boolean;
 }) {
   const [typed, setTyped] = useState<number | null>(null);
-  const change = (next: number, entry: Entry) => {
-    setTyped(entry.isTyping ? next : null);
-    onChange(next, entry);
+  /** What the last change came to, until it counts. The field only knows what it said itself. */
+  const latest = useRef<number | null>(null);
+  const change = (says: number, entry: NumberEntry) => {
+    // A step goes on from what was typed. From 282 it leads to 282.1, and that means 2.92.
+    const ahead = entry === 'stepped' && typed !== null ? typed - read(typed) : 0;
+    latest.current = entry === 'typed' ? read(says) : says - ahead;
+    setTyped(entry === 'typed' ? says : null);
+    onChange(latest.current, true);
+  };
+  const end = () => {
+    latest.current = null;
+    setTyped(null);
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only hears of the field losing the focus
@@ -49,7 +54,7 @@ export function TypedNumber({
       }}
       onBlur={() => {
         // An emptied field takes its number back without a commit, but typing has ended there too.
-        setTyped(null);
+        end();
         endTyping();
       }}
     >
@@ -60,8 +65,12 @@ export function TypedNumber({
         min={min}
         stacked={stacked}
         value={typed ?? value}
-        onChange={(next, isTyped) => change(next, { isTyping: true, isTyped })}
-        onCommit={(next, isTyped) => change(next, { isTyping: false, isTyped })}
+        onChange={change}
+        onCommit={(says) => {
+          const next = latest.current ?? says;
+          end();
+          onChange(next, false);
+        }}
       />
     </div>
   );
@@ -95,9 +104,8 @@ export function LengthField({
       // Below nought an iPhone brings up letters, because its number keys have no minus. Only what
       // stands off the plot has such a place.
       min={Math.min(0, toTyped(cm, unit))}
-      onChange={(value, { isTyping, isTyped }) =>
-        onChange(isTyped ? fromTyped(value, unit, longestCm) : toCm(value, unit), isTyping)
-      }
+      read={(typed) => meantBy(typed, unit, longestCm)}
+      onChange={(next, isTyping) => onChange(toCm(next, unit), isTyping)}
     />
   );
 }

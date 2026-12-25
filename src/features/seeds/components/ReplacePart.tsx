@@ -1,7 +1,7 @@
 import { Copy, ListChecks } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { boughtFor, lineKey, plannedFirst, type ReplaceLine } from '@/domain/seeds';
+import { boughtFor, lineKey, plannedFirst, type ReplaceLine, whyWords } from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
@@ -9,7 +9,7 @@ import { LogIcon } from '@/ui/icons';
 import { TickBox } from '@/ui/TickBox';
 import { showToast } from '@/ui/Toast';
 import type { Box } from '../data';
-import { HOW_TO_TEST, isToTest, listText, wantedTitle, whyWords } from '../model/words';
+import { HOW_TO_TEST, isToTest, listText, wantedTitle } from '../model/words';
 import { pathToEditPacket } from '../paths';
 import { say, takeBack, unsay } from '../say';
 import { type Saved, savePacket } from '../writes';

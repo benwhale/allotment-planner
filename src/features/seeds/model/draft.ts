@@ -2,8 +2,10 @@
 
 import { yearOf } from '@/domain/dates';
 import {
+  type Amount,
   datesOfNew,
   type Kept,
+  leftAs,
   type SeedBox,
   type Stock,
   stockIn,
@@ -11,7 +13,6 @@ import {
   varietyKey,
 } from '@/domain/seeds';
 import type { Crop, ISODate, New, SeedPacket } from '@/domain/types';
-import type { Amount } from './words';
 
 type Clock = Pick<SeedBox, 'frost' | 'today'>;
 
@@ -142,21 +143,5 @@ export function packetFrom(
     count: amount === 'empty' ? undefined : count,
     supplier: draft.supplier.trim() || undefined,
     notes: draft.notes.trim() || undefined,
-  };
-}
-
-/**
- * How much there is left. A number that was counted before is no longer true once some has been
- * used, and what is used up has a day on which that was so.
- */
-export function leftAs(
-  amount: Amount,
-  today: ISODate,
-  before?: Pick<SeedPacket, 'finishedOn'>,
-): Pick<SeedPacket, 'amount' | 'count' | 'finishedOn'> {
-  return {
-    amount,
-    count: undefined,
-    finishedOn: amount === 'empty' ? (before?.finishedOn ?? today) : undefined,
   };
 }

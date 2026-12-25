@@ -146,6 +146,9 @@ export function SearchField({
   );
 }
 
+/** How a number came into its field: typed, by a step more or less, or back after it was emptied. */
+export type NumberEntry = 'typed' | 'stepped' | 'back';
+
 /**
  * A number with large minus and plus buttons. It can be typed as well. For one that is in the user's
  * records, use `SavedStepper`.
@@ -164,12 +167,12 @@ export function Stepper({
   label: string;
   value: number;
   /**
-   * At every step on the way, and for every figure that is typed. `isTyped` tells one from the other,
+   * At every step on the way, and for every figure that is typed. `entry` tells one from the other,
    * for a number that can mean something else when it is typed.
    */
-  onChange: (value: number, isTyped: boolean) => void;
+  onChange: (value: number, entry: NumberEntry) => void;
   /** When typing ends or a button is let go, for a number that is saved. */
-  onCommit?: (value: number, isTyped: boolean) => void;
+  onCommit?: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
@@ -180,7 +183,7 @@ export function Stepper({
   const id = useId();
   /** The number from before the typing began, to go back to when the field is left empty. */
   const earlier = useRef<number | null>(null);
-  const isTyped = useRef(false);
+  const entry = useRef<NumberEntry>('back');
   // Three joined cells: less, the number, more. The cells at the ends press like any block. At the
   // end of the range a cell is dashed off from the number, as a block that cannot be pressed is.
   const button =
@@ -195,16 +198,16 @@ export function Stepper({
       locale="en-GB"
       onValueChange={(next, { reason }) => {
         earlier.current ??= value;
+        const isTyped = reason === 'input-change' || reason === 'input-paste';
+        if (next === null) entry.current = 'back';
         // Leaving the field may tidy up the number, whichever way it came there.
-        if (reason !== 'input-blur') {
-          isTyped.current = reason === 'input-change' || reason === 'input-paste';
-        }
+        else if (reason !== 'input-blur') entry.current = isTyped ? 'typed' : 'stepped';
         // "1.2" is rubbed out by way of "1", which must not be what an empty field stands for.
-        onChange(next ?? earlier.current, isTyped.current);
+        onChange(next ?? earlier.current, entry.current);
       }}
       onValueCommitted={(next) => {
-        if (next !== null) onCommit?.(next, isTyped.current);
-        else if (earlier.current !== null) onChange(earlier.current, false);
+        if (next !== null) onCommit?.(next);
+        else if (earlier.current !== null) onChange(earlier.current, 'back');
         earlier.current = null;
       }}
       className={
@@ -250,17 +253,21 @@ export function Stepper({
 export function SwitchRow({
   label,
   detail,
+  aside,
   checked,
   onChange,
   disabled,
 }: {
   label: string;
   detail?: ReactNode;
+  /** At the end of the row: a stamp. It is part of the target, so it must not be a control. */
+  aside?: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
 }) {
   const id = useId();
+  const notes = [detail && `${id}-note`, aside && `${id}-aside`].filter(Boolean);
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control
     <label className="flex min-h-14 items-center gap-3 py-2">
@@ -269,7 +276,7 @@ export function SwitchRow({
         onCheckedChange={onChange}
         disabled={disabled}
         aria-labelledby={id}
-        aria-describedby={detail ? `${id}-note` : undefined}
+        aria-describedby={notes.join(' ') || undefined}
         className={cn(
           tickSquare,
           'data-checked:border-leaf data-checked:bg-leaf',
@@ -290,6 +297,7 @@ export function SwitchRow({
           </span>
         )}
       </span>
+      {aside && <span id={`${id}-aside`}>{aside}</span>}
     </label>
   );
 }

@@ -196,6 +196,24 @@ describe('the beds for a crop', () => {
     expect(asked('2027-08-20')).toBe('free');
   });
 
+  it('are judged for the season that it is wanted for, whatever its variety is best at', () => {
+    // Beans that are meant for autumn, and garlic that is in the way of a sowing in spring alone.
+    const variety = builtInCatalogue.variety('broad-bean', 'aquadulce-claudia');
+    const garlic = planting('garlic', 'bed-1', 2026, { actual: { plantOut: '2026-10-20' } });
+    const [spring, autumn] = [2027, 2028].map(
+      (seasonYear) =>
+        bedsFor(
+          { crop: crop('broad-bean'), variety, seasonYear },
+          records([bed('Bed 1')], [garlic]),
+          frost,
+          today,
+        )[0],
+    );
+    expect(variety).toBeDefined();
+    expect(spring?.roomWords).toMatch(/^Taken by the garlic until about /);
+    expect(autumn?.roomWords).toBe('Free by then, after the garlic.');
+  });
+
   it('can be shared when only part is taken', () => {
     const half = planting('garlic', 'bed-1', 2027, {
       plan: {},

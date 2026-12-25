@@ -147,18 +147,21 @@ export default {
       name: 'Medania',
       type: 'Spring and summer',
       agm: true,
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }],
     },
     {
       id: 'matador',
       name: 'Matador',
       type: 'Spring and summer',
       agm: true,
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }],
     },
     {
       id: 'apollo',
       name: 'Apollo',
       type: 'Baby leaf or full size',
       agm: true,
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }],
     },
     {
       id: 'missouri',
@@ -166,12 +169,14 @@ export default {
       type: 'Spring and summer',
       resistances: ['bolting'],
       agm: true,
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }],
     },
     {
       id: 'monterey',
       name: 'Monterey',
       type: 'Spring and autumn',
       resistances: ['downy-mildew'],
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }, { id: 'autumn-direct-sow' }],
     },
     {
       id: 'mikado',
@@ -179,11 +184,16 @@ export default {
       type: 'Oriental, pointed',
       resistances: ['bolting'],
       agm: true,
+      methods: [{ id: 'indoor-sow' }, { id: 'direct-sow' }, { id: 'autumn-direct-sow' }],
     },
     {
       id: 'giant-winter',
       name: 'Giant Winter',
       type: 'Autumn and winter',
+      methods: [
+        { id: 'autumn-direct-sow' },
+        { id: 'direct-sow', sowWeeks: [7, 13], lastSowDate: '08-20', secondBest: true },
+      ],
       notes: 'The one to sow in August and September.',
     },
   ],

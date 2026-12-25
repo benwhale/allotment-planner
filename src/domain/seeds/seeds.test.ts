@@ -8,6 +8,7 @@ import {
   boughtFor,
   datesOfNew,
   enoughKey,
+  leftAs,
   notGrowingKey,
   packetState,
   replaceList,
@@ -133,6 +134,15 @@ describe('what is in a packet', () => {
     expect(stepDown('some')).toBe('empty');
     expect(stepDown('empty')).toBe('empty');
     expect(stepDown(undefined)).toBe('most');
+  });
+
+  it('forgets a number that was counted before some was used, and the day of an empty one', () => {
+    expect(leftAs('some', DECEMBER)).toEqual({
+      amount: 'some',
+      count: undefined,
+      finishedOn: undefined,
+    });
+    expect(leftAs('empty', DECEMBER)).toMatchObject({ amount: 'empty', finishedOn: DECEMBER });
   });
 });
 
@@ -326,6 +336,49 @@ describe('sowableFromBox', () => {
       rows.find(({ packet: { id } }) => id === p?.id)?.start.method.id;
     expect(methodOf(packets[0])).toBe('sets');
     expect(methodOf(packets[1])).toMatch(/sow$/);
+  });
+
+  it('has a variety wait for the season that it is meant for, unless another one is open', () => {
+    const beans = (varietyId: string) => packet('broad-bean', { varietyId, packedYear: 2026 });
+    const [autumn, spring] = [beans('aquadulce-claudia'), beans('witkiem-manita')];
+    const startOf = (row: SeedPacket, day: ISODate) => {
+      const { now, soon, later, nextYear } = sowableFromBox(boxOf({ packets: [row], today: day }));
+      const start = [...now, ...soon, ...later, ...nextYear][0]?.start;
+      return start && { isOpen: start.isOpen, id: start.method.id, from: start.window.from };
+    };
+    expect(startOf(autumn, DECEMBER)).toEqual({
+      isOpen: false,
+      id: 'autumn-direct-sow',
+      from: '2027-10-29',
+    });
+    expect(startOf(spring, DECEMBER)).toMatchObject({ id: 'direct-sow', from: '2027-03-03' });
+    // They can go in now, though this is not what they are for.
+    expect(startOf(autumn, today)).toMatchObject({ isOpen: true, id: 'indoor-sow' });
+    expect(startOf(spring, '2027-11-05')).toMatchObject({ isOpen: false, id: 'direct-sow' });
+    // Hardly any onion can be sown in August. Sets that are sold in autumn all can go in then.
+    const onions = (over: Partial<SeedPacket>) => packet('onion', { packedYear: 2027, ...over });
+    const august = '2027-08-15';
+    expect(startOf(onions({}), august)).toMatchObject({ isOpen: false, id: 'indoor-sow' });
+    expect(startOf(onions({ varietyId: 'toughball' }), august)).toMatchObject({
+      isOpen: true,
+      id: 'autumn-indoor-sow',
+    });
+    expect(startOf(onions({ unit: 'sets' }), '2027-09-20')).toMatchObject({
+      isOpen: true,
+      id: 'autumn-sets',
+    });
+  });
+
+  it('judges it by the age that it will have by then', () => {
+    const beans = (varietyId: string) => packet('broad-bean', { varietyId, packedYear: 2025 });
+    expect(judged(beans('aquadulce-claudia'), DECEMBER).nextUse).toBe('2027-10-29');
+    expect(judged(beans('aquadulce-claudia'), '2027-03-10').nextUse).toBe('2027-03-10');
+    expect(judged(beans('witkiem-manita'), DECEMBER).nextUse).toMatch(/^2027-0[23]/);
+    // Onions for spring are too old by the next one, and are not saved by an autumn planting.
+    const sets = (varietyId: string) =>
+      packet('onion', { varietyId, unit: 'sets', packedYear: 2026 });
+    expect(stateOf(sets('sturon'))).toBe('replace');
+    expect(stateOf(sets('shakespeare'), '2026-10-20')).toBe('good');
   });
 
   it('leaves out old sets, and keeps old seed with its state', () => {

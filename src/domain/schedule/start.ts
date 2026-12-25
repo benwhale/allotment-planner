@@ -2,7 +2,7 @@
 import { daysBetween, yearOf } from '../dates';
 import { formatAbout, formatDay } from '../reasons/format';
 import type { Crop, CropMethod, DateWindow, FrostDates, ISODate } from '../types';
-import { type CropChoice, firstStage } from './crop';
+import { bestWays, type CropChoice, firstStage } from './crop';
 import { lastStartDate, nextPlan, startWindow } from './resolve';
 import { stageWords } from './words';
 
@@ -27,14 +27,15 @@ const SAME_SEASON_DAYS = 120;
 
 /**
  * How the crop is best started from now on: in the way that the library puts first, unless that has
- * to wait for another season, or another way can begin now.
+ * to wait for another season, or another way can begin now. A variety is only started in the ways
+ * that it is meant for, so beans for autumn wait until then.
  */
 export function usualMethod(
   { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
   frost: FrostDates,
   today: ISODate,
 ): CropMethod {
-  const ways = crop.methods.map((method) => {
+  const ways = bestWays({ crop, variety }).map((method) => {
     const plan = nextPlan({ crop, variety, method }, frost, today);
     const start = plan[firstStage(method)]?.from ?? today;
     const ready = (plan.firstHarvest ?? plan.clear)?.from ?? start;

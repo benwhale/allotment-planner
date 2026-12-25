@@ -1,8 +1,17 @@
 /** What a crop needs, in plain sentences. For dates see `ways.ts`. */
 import { capital, formatEvery, formatRange, listOf, small } from '@/domain/reasons';
 import { countsAs, cropsOf, rotationGroups, rotationRules } from '@/domain/rotation';
-import { cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
-import type { Crop, CropMethod, MonthDay, RotationGroup, StageKey, Variety } from '@/domain/types';
+import { bestTimes, cropNoun, firstStage, harvestWords, isTransplanted } from '@/domain/schedule';
+import type {
+  Crop,
+  CropMethod,
+  FrostDates,
+  ISODate,
+  MonthDay,
+  RotationGroup,
+  StageKey,
+  Variety,
+} from '@/domain/types';
 import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import { yearlyWindow } from './months';
 
@@ -264,12 +273,17 @@ export const coverFact = ({ type, why, fromStage }: Crop['protection'][number]):
 
 // ── Varieties ────────────────────────────────────────────────────────────────
 
-/** What sets a variety apart: 'Early, F1. Pick early to late Aug. RHS award.' */
-export function varietyWords({ type, harvestDates, agm }: Variety, crop: Crop): string {
-  const verb = harvestWords(crop).verb;
+/**
+ * What sets a variety apart: 'Early, F1. Pick early to late Aug. RHS award.' or 'Longpod. Best sown
+ * in November. RHS award.'
+ */
+export function varietyWords(variety: Variety, crop: Crop, frost: FrostDates, today: ISODate) {
+  const { type, harvestDates, agm } = variety;
+  const [best] = bestTimes({ crop, variety }, frost, today) ?? [];
   return sentences(
     type && asSentence(type),
-    harvestDates && `${verb} ${seasonWords(harvestDates)}.`,
+    best,
+    harvestDates && `${harvestWords(crop).verb} ${seasonWords(harvestDates)}.`,
     agm && 'RHS award.',
   );
 }

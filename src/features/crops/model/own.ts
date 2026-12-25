@@ -1,6 +1,6 @@
 /** Crops and varieties of the user's own, made from what the back of a seed packet says. */
 import { addWeeks, daysBetween, monthsIn, onYear, yearOf } from '@/domain/dates';
-import { capital, formatAbout } from '@/domain/reasons';
+import { capital, formatAbout, inMonths, type Spell, spellsOf } from '@/domain/reasons';
 import {
   firstStage,
   isPerennial,
@@ -9,8 +9,8 @@ import {
   startWindow,
 } from '@/domain/schedule';
 import type { Crop, CropMethod, FrostDates, ISODate, Variety } from '@/domain/types';
-import { datesOf, inMonths, monthsOf, spellsOf, yearlyWindow } from './months';
-import { faultsOf, type Packet, type PacketWay, type Spell, type Start, waysIn } from './packet';
+import { datesOf, monthsOf, yearlyWindow } from './months';
+import { faultsOf, type Packet, type PacketWay, type Start, waysIn } from './packet';
 
 /** No crop that is grown afresh takes longer than this from its first day to its first picking. */
 const LONGEST_SEASON_DAYS = 400;
@@ -225,6 +225,8 @@ export function idFor(name: string, isTaken: (id: string) => boolean): string {
 
 export interface VarietyPacket {
   name: string;
+  /** The ways of growing the crop that suit it. */
+  ways: CropMethod['id'][];
   /** When it is picked, for a crop whose season decides that. */
   picking: number[];
   /** Weeks until it is picked, for one that goes by its age. Null = as for the crop. */
@@ -238,11 +240,12 @@ export const goesBySeason = (crop: Crop): boolean =>
 
 /** What cannot be saved as it is, by field. */
 export function varietyFaultsOf(
-  { name, picking }: VarietyPacket,
+  { name, ways, picking }: VarietyPacket,
   crop: Crop,
 ): Partial<Record<keyof VarietyPacket, string>> {
   return defined<Partial<Record<keyof VarietyPacket, string>>>({
     name: name.trim() ? undefined : 'Give it a name.',
+    ways: ways.length > 0 ? undefined : 'Tick at least one.',
     picking:
       goesBySeason(crop) && spellsOf(picking).length > 1
         ? 'This can hold one season. Join the months up.'
@@ -253,9 +256,12 @@ export function varietyFaultsOf(
 export function varietyFrom(packet: VarietyPacket, crop: Crop, id: string): Variety {
   const [season] = goesBySeason(crop) ? spellsOf(packet.picking) : [];
   const days = packet.weeks !== null && !goesBySeason(crop) ? packet.weeks * 7 : null;
+  const suited = crop.methods.filter((way) => packet.ways.includes(way.id));
   return defined({
     id,
     name: packet.name.trim(),
+    methods:
+      suited.length < crop.methods.length ? suited.map((way) => ({ id: way.id })) : undefined,
     harvestDates: season && datesOf(season),
     daysToMaturity: days === null ? undefined : [Math.max(7, days - 7), days + 7],
     notes: packet.notes.trim() || undefined,
@@ -263,10 +269,11 @@ export function varietyFrom(packet: VarietyPacket, crop: Crop, id: string): Vari
 }
 
 /** The same back again, to change a variety of the user's own. */
-export function varietyPacketOf(variety: Variety | undefined): VarietyPacket {
+export function varietyPacketOf(variety: Variety | undefined, crop: Crop): VarietyPacket {
   const { harvestDates, daysToMaturity } = variety ?? {};
   return {
     name: variety?.name ?? '',
+    ways: (variety?.methods ?? crop.methods).map((way) => way.id),
     picking: harvestDates ? monthsOf(harvestDates) : [],
     weeks: daysToMaturity ? Math.round((daysToMaturity[0] + daysToMaturity[1]) / 14) : null,
     notes: variety?.notes ?? '',

@@ -1,6 +1,7 @@
 /**
  * Where the sheet is in the browser history. Its state is the address: `/plot/bed/<id>`, with
- * `?do=<action id>` while an action's choices are open.
+ * `?do=<action id>` while an action's choices are open, or `/plot?sheet=<name>` for a sheet about the
+ * plot as a whole, such as View.
  *
  * What is on the screen can be a step behind the address: a slow phone has yet to draw the last
  * tap when the next one comes, and a slow save ends after the user has moved on. So every move
@@ -10,8 +11,14 @@ import { matchPath, type NavigateFunction, parsePath, useNavigate } from 'react-
 import type { MapTarget } from '../extensions';
 import { parseTarget } from './records';
 
-export const sheetPath = ({ kind, id }: MapTarget, actionId?: string): string =>
-  `/plot/${kind}/${encodeURIComponent(id)}${actionId ? `?do=${encodeURIComponent(actionId)}` : ''}`;
+/** What a sheet is about: one thing on the plot, or the plot as a whole, by the name of the sheet. */
+type About = MapTarget | string;
+
+export function sheetPath(about: About, actionId?: string): string {
+  if (typeof about === 'string') return `/plot?sheet=${encodeURIComponent(about)}`;
+  const action = actionId ? `?do=${encodeURIComponent(actionId)}` : '';
+  return `/plot/${about.kind}/${encodeURIComponent(about.id)}${action}`;
+}
 
 /** Kept with each sheet's entry in the browser history, so that closing takes all of it away. */
 interface SheetEntry {
@@ -24,17 +31,19 @@ interface SheetEntry {
 /** The entry of the history that the browser is at. */
 function whereNow() {
   const { pathname = '/', search } = parsePath(window.location.hash.slice(1));
+  const params = new URLSearchParams(search);
   const { kind, id } = matchPath('/plot/:kind/:id', pathname)?.params ?? {};
-  const target = parseTarget(kind, id);
+  const isPlot = matchPath('/plot', pathname) !== null;
+  const about = parseTarget(kind, id) ?? (isPlot ? params.get('sheet') : null);
   // React Router's own shape. An address that was typed has none of it.
   const state = window.history.state as { key?: string; usr?: SheetEntry | null } | null;
-  const entry = target ? state?.usr : { depth: 0, onPlot: pathname === '/plot' };
+  const entry = about ? state?.usr : { depth: 0, onPlot: isPlot };
   return {
     /** The same as `useLocation().key`, once that has caught up. */
     key: state?.key ?? 'default',
     /** The sheet's address without its action; null when no sheet is open. */
-    sheet: target && sheetPath(target),
-    action: new URLSearchParams(search).get('do'),
+    sheet: about && sheetPath(about),
+    action: params.get('do'),
     depth: entry?.depth ?? 1,
     onPlot: entry?.onPlot ?? false,
   };
@@ -79,10 +88,10 @@ export function useSheetNavigation() {
    * In place of what the sheet shows now. Only the choices of an action go on top of their own
    * sheet, so that Back returns to it.
    */
-  const show = (target: MapTarget, action?: string) => {
+  const show = (about: About, action?: string) => {
     const { sheet, action: isChoosing, depth, onPlot } = whereNow();
-    const isOnTop = action !== undefined && !isChoosing && sheet === sheetPath(target);
-    navigate(sheetPath(target, action), {
+    const isOnTop = action !== undefined && !isChoosing && sheet === sheetPath(about);
+    navigate(sheetPath(about, action), {
       replace: sheet !== null && !isOnTop,
       state: { depth: isOnTop ? depth + 1 : 1, onPlot } satisfies SheetEntry,
     });
@@ -100,18 +109,18 @@ export function useSheetNavigation() {
   };
 
   return {
-    open: (target: MapTarget, action?: string) =>
+    open: (about: About, action?: string) =>
       whenArrived(() => {
-        if (whereNow().depth > 1) goBack(navigate, 1, () => show(target, action));
-        else show(target, action);
+        if (whereNow().depth > 1) goBack(navigate, 1, () => show(about, action));
+        else show(about, action);
       }),
 
     close: () => whenArrived(close),
 
-    /** Closes the sheet of something that has gone, unless it shows something else by now. */
-    closeIfAt: (target: MapTarget) =>
+    /** Closes one sheet, such as that of something that has gone, unless another is open by now. */
+    closeIfAt: (about: About) =>
       whenArrived(() => {
-        if (whereNow().sheet === sheetPath(target)) close();
+        if (whereNow().sheet === sheetPath(about)) close();
       }),
 
     /** Goes one level deeper, into an action's choices. Back returns to the sheet. */

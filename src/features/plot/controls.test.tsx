@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLayer } from '@/app/extensions';
 import { useMapStore } from '@/map';
-import { LayerStrip } from './LayerStrip';
-import { MapControls } from './MapControls';
+import { LayerKey } from './LayerKey';
+import { MapControls, scaleRoom } from './MapControls';
+import { ViewSheet } from './ViewSheet';
 
 const store = () => useMapStore.getState();
-const Key = () => <p>Key to the colours</p>;
 
 beforeEach(() => {
   localStorage.clear();
@@ -63,31 +63,93 @@ describe('MapControls', () => {
     act(() => store().setViewport(1200, 650));
     expect(order()).toEqual(['Zoom in', 'Zoom out', 'Show the whole plot']);
   });
-});
 
-describe('LayerStrip', () => {
-  const layer = (id: string, over: Partial<MapLayer> = {}): MapLayer => ({
-    id,
-    order: 1,
-    label: id,
-    useNodes: () => [],
-    Legend: id === 'Rotation' ? Key : undefined,
-    ...over,
+  it('opens the choices about the view, except in a mode', () => {
+    store().setViewport(390, 650);
+    const onPressView = vi.fn();
+    const { rerender } = render(
+      <MapControls northBearingDeg={0} unit="m" coveredPx={0} onPressView={onPressView} />,
+    );
+    const button = screen.getByRole('button', { name: 'View options', expanded: false });
+    expect(button.textContent).toBe('View');
+    fireEvent.click(button);
+    expect(onPressView).toHaveBeenCalledOnce();
+    rerender(controls());
+    expect(screen.queryByRole('button', { name: 'View options' })).toBeNull();
   });
 
-  it('offers one layer at a time, with its key while it is on', () => {
-    render(<LayerStrip layers={[layer('Moisture'), layer('Rotation')]} />);
+  it('has a scale bar as long as the row leaves room for, or none', () => {
+    expect([320, 360, 390, 430].map((width) => scaleRoom(width, 5))).toEqual([0, 38, 68, 84]);
+    expect(scaleRoom(320, 4)).toBe(54);
+  });
+});
+
+const Key = () => <p>Key to the colours</p>;
+const layer = (id: string, over: Partial<MapLayer> = {}): MapLayer => ({
+  id,
+  order: 1,
+  label: id,
+  useNodes: () => [],
+  Legend: id === 'Rotation' ? Key : undefined,
+  ...over,
+});
+const layers = [layer('Moisture'), layer('Rotation'), layer('Roots', { kind: 'always' })];
+
+describe('ViewSheet', () => {
+  const sheet = (over: Partial<Parameters<typeof ViewSheet>[0]> = {}) => (
+    <ViewSheet open onClose={vi.fn()} layers={layers} onShowList={vi.fn()} {...over} />
+  );
+
+  it('offers one layer at a time, and says nothing of layers while there are none', () => {
+    const { rerender } = render(sheet());
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     expect(screen.getByRole('radio', { name: 'Natural' })).toHaveProperty('checked', true);
     fireEvent.click(screen.getByRole('radio', { name: 'Rotation' }));
     expect(store().layerId).toBe('Rotation');
-    expect(screen.getByText('Key to the colours')).toBeDefined();
     fireEvent.click(screen.getByRole('radio', { name: 'Natural' }));
     expect(store().layerId).toBeNull();
-    expect(screen.queryByText(/^Key to/)).toBeNull();
+    rerender(sheet({ layers: layers.slice(2) }));
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  it('is not there while there is nothing to choose', () => {
-    const { container } = render(<LayerStrip layers={[layer('Roots', { kind: 'always' })]} />);
+  it('switches the grid, turns the plot either way and leads to the list', () => {
+    const onShowList = vi.fn();
+    render(sheet({ onShowList }));
+    expect(screen.getByRole('switch', { name: 'Metre grid', checked: true })).toBeDefined();
+    fireEvent.click(screen.getByText('Metre grid'));
+    expect(store().hasGrid).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+    expect(store().turn).toBe(90);
+    fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+    expect(store().turn).toBe(270);
+    fireEvent.click(screen.getByRole('button', { name: 'Show as a list' }));
+    expect(onShowList).toHaveBeenCalledOnce();
+  });
+
+  it('shows the whole plot above it, and gives it its size back afterwards', () => {
+    store().setViewport(390, 650);
+    store().setTurn(90);
+    const { zoom } = store().camera;
+    const { rerender } = render(sheet());
+    act(() => store().setInsets('sheet', { bottom: 300 }));
+    expect(store().camera.zoom).toBeLessThan(zoom);
+    rerender(sheet({ open: false }));
+    expect(store().camera.zoom).toBe(zoom);
+  });
+});
+
+describe('LayerKey', () => {
+  it('says what is on the map and takes it off again, and hands the focus on', () => {
+    const onHide = vi.fn();
+    const { container } = render(<LayerKey layers={layers} onHide={onHide} />);
     expect(container.childElementCount).toBe(0);
+    act(() => store().setLayer('Rotation'));
+    expect(screen.getByText('Rotation')).toBeDefined();
+    expect(screen.getByText('Key to the colours')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Rotation' }));
+    expect(store().layerId).toBeNull();
+    expect(container.childElementCount).toBe(0);
+    expect(onHide).toHaveBeenCalledOnce();
   });
 });

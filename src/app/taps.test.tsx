@@ -22,11 +22,19 @@ function Bar() {
       Cancel
     </button>
   ) : (
-    <button key="undo" type="button" onPointerDown={hear('down on undo')} onClick={hear('undo')}>
+    <button
+      key="undo"
+      type="button"
+      onPointerDown={hear('down on undo')}
+      onPointerUp={hear('up from undo')}
+      onClick={hear('undo')}
+    >
       Undo
     </button>
   );
 }
+
+const wholePress = ['down on undo', 'up from undo', 'undo'];
 
 const button = (name: string) => screen.getByRole('button', { name });
 
@@ -74,20 +82,20 @@ it('keeps the second of two quick taps from the button that comes up under it', 
   expect(heard).toEqual([]);
   // The one after that is meant.
   await press({ after: 300 });
-  expect(heard).toEqual(['down on undo', 'undo']);
+  expect(heard).toEqual(wholePress);
 });
 
 it('lets a tap through that comes later, or elsewhere', async () => {
   openBar();
   await press();
   await press({ after: 500 });
-  expect(heard).toEqual(['down on undo', 'undo']);
+  expect(heard).toEqual(wholePress);
   cleanup();
   heard.length = 0;
   openBar();
   await press();
   await press({ x: 160 });
-  expect(heard).toEqual(['down on undo', 'undo']);
+  expect(heard).toEqual(wholePress);
 });
 
 it('leaves two taps on the same button to that button, and one beside it to its neighbour', async () => {
@@ -113,15 +121,16 @@ it('leaves two taps on the same button to that button, and one beside it to its 
   expect(heard).toEqual(['more', 'more', 'less']);
 });
 
-it('stops the second click of a mouse, which counts them itself', async () => {
+it('keeps the second click of a mouse from the button, but lets its button come up', async () => {
   const mouse = { pointerType: 'mouse' };
   openBar();
   await press(mouse);
   await press({ ...mouse, count: 2 });
-  expect(heard).not.toContain('undo');
+  expect(heard).toEqual(['down on undo', 'up from undo']);
+  heard.length = 0;
   // Two clicks that are not a double one are two clicks.
   await press(mouse);
-  expect(heard).toContain('undo');
+  expect(heard).toEqual(wholePress);
 });
 
 it('has nothing against keys, also right after a tap that was stopped', async () => {

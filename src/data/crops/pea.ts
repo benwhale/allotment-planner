@@ -185,6 +185,11 @@ export default {
         },
       },
       agm: true,
+      methods: [
+        { id: 'direct-sow' },
+        { id: 'indoor-sow' },
+        { id: 'autumn-direct-sow', secondBest: true },
+      ],
       notes: 'Quick enough for the last sowing in early July.',
     },
     {
@@ -198,6 +203,7 @@ export default {
           needsSupport: false,
         },
       },
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }, { id: 'autumn-direct-sow' }],
       notes: 'Very hardy. A good choice for autumn and the earliest spring sowings.',
     },
     {
@@ -211,6 +217,7 @@ export default {
           needsSupport: false,
         },
       },
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }, { id: 'autumn-direct-sow' }],
       notes: 'Sweet, and hardy enough to sow in autumn.',
     },
     {
@@ -224,6 +231,16 @@ export default {
           needsSupport: true,
         },
       },
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
+    },
+    {
+      id: 'onward',
+      name: 'Onward',
+      type: 'Maincrop, dwarf',
+      daysToMaturity: [96, 110],
+      overrides: { height: { cm: 60, needsSupport: true } },
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
+      notes: 'Heavy crops of blunt pods, about ten days after Early Onward.',
     },
     {
       id: 'jaguar',
@@ -232,6 +249,7 @@ export default {
       daysToMaturity: [91, 102],
       resistances: ['powdery-mildew'],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
     },
     {
       id: 'hurst-green-shaft',
@@ -239,6 +257,7 @@ export default {
       type: 'Second early',
       daysToMaturity: [95, 108],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'Long pods in pairs near the top of the plant, so it is easy to pick.',
     },
     {
@@ -247,6 +266,7 @@ export default {
       type: 'Maincrop, semi-leafless',
       daysToMaturity: [98, 112],
       resistances: ['powdery-mildew'],
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'The plants hold each other up. A good choice for sowings after May.',
     },
     {
@@ -256,6 +276,7 @@ export default {
       daysToMaturity: [98, 112],
       resistances: ['powdery-mildew', 'downy-mildew'],
       agm: true,
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'The safest choice for a late crop, when mildew is worst.',
     },
     {
@@ -273,6 +294,7 @@ export default {
           needsSupport: true,
         },
       },
+      methods: [{ id: 'direct-sow' }, { id: 'indoor-sow' }],
       notes: 'An old variety that climbs to eye level and crops for longer than dwarf peas.',
     },
   ],
@@ -287,6 +309,8 @@ export default {
     'https://www.kingsseeds.com/30325-Pea-Alderman-PPP-APisum-sativum-BGB40557-Clot-pkt-DGB',
     'https://www.kingsseeds.com/30360-pea-terrain',
     'https://www.pgro.org/downloads/TU46-ViningPea-GrowthandHarvest.pdf',
+    'https://www.mr-fothergills.co.uk/products/pea-onward-seeds',
+    'https://www.mr-fothergills.co.uk/products/pea-kelvedon-wonder-veg-plants',
   ],
   quality: 'reviewed',
 } satisfies Crop;
