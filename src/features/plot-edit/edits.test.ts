@@ -1,5 +1,6 @@
+import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, readLayout, repo } from '@/db';
+import { db, readLayout, repo, useUndoState } from '@/db';
 import { translate } from '@/domain/geometry';
 import type { Rect } from '@/domain/types';
 import { type MapLayout, type MapTarget, useMapStore } from '@/map';
@@ -60,6 +61,7 @@ const aCrop = (plotId: string, region?: Rect) => ({
 });
 const steps = async () => (await db.editHistory.where({ scope }).toArray()).map((s) => s.label);
 const drafts = () => useMapStore.getState().drafts;
+const settled = () => vi.waitFor(() => expect(useEdits.getState().isPending).toBe(false));
 
 beforeEach(async () => {
   await db.open();
@@ -244,7 +246,26 @@ describe('what buttons do', () => {
     expect(await steps()).toEqual([]);
     await vi.waitFor(async () => expect(await steps()).toEqual(['Move Bed 1']), 2000);
     expect((await thing(bed)).shape).toEqual({ ...shape, x: 140 });
-    expect(useEdits.getState().isPending).toBe(false);
+    await settled();
+  });
+
+  it('can be undone at any moment, also while it is being saved', async () => {
+    const seen: boolean[] = [];
+    const { result } = renderHook(() => {
+      const { canUndo } = useUndoState(scope);
+      const isPending = useEdits((s) => s.isPending);
+      seen.push(canUndo || isPending);
+      return { canUndo, isPending };
+    });
+    await waitFor(() => expect(result.current).toEqual({ canUndo: false, isPending: false }));
+    const it = await thing(bed);
+    seen.length = 0;
+    adjust(it, 'move', (now) => translate(now, 10, 0));
+    await waitFor(() => expect(result.current).toEqual({ canUndo: true, isPending: false }), {
+      timeout: 2000,
+    });
+    // The button never went out under a finger on its way to it.
+    expect(seen).not.toContain(false);
   });
 
   it('waits for the rest of a number that is being typed', async () => {
@@ -283,7 +304,7 @@ describe('what buttons do', () => {
     expect(useEdits.getState().isPending).toBe(true);
     await vi.waitFor(async () => expect(await steps()).toEqual(['Move Bed 1']), 2000);
     endTyping(); // nothing to end
-    expect(useEdits.getState().isPending).toBe(false);
+    await settled();
   });
 
   it('is a step for each sort of change, and for each thing', async () => {
