@@ -47,7 +47,7 @@ export function BedChooser({
   const navigate = useNavigate();
   const records = usePlotRecords(catalogue);
   const wanted = useMemo((): Wanted | undefined => {
-    if (moving) return records && wantedToMove(moving, records, frost, today);
+    if (moving) return records && wantedToMove(moving, records, today);
     if (!item) return { crop, variety, seasonYear: nextSeason({ crop, variety }, frost, today) };
     const listed = catalogue.variety(crop.id, item.varietyId);
     return wantedFor(item, { crop, variety: listed ?? variety });

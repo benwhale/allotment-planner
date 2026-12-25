@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { nextPlan } from '@/domain/schedule';
+import { frostUnderCover, nextPlan } from '@/domain/schedule';
 import {
   allCrops,
   firstEarlyPotato,
@@ -119,7 +119,7 @@ describe('a plan that is changed or moved', () => {
 
   it('keeps its dates and its place in its own bed', () => {
     const [leeks] = planned(leek, { start: april }) as [Grown];
-    const known = plannedAs([leeks], aBed, aBed);
+    const known = plannedAs([leeks], aBed, aBed, at());
     expect(known).toMatchObject({
       method: { id: leeks.row.methodId },
       kept: [{ plan: leeks.row.plan, pinned: [] }],
@@ -136,7 +136,7 @@ describe('a plan that is changed or moved', () => {
     const plan = nextPlan({ crop, variety, method }, frost, today);
     const over = { methodId: method.id, varietyId: variety?.id, plan };
     const beans = aGrown(today, crop, over, { catalogue: builtInCatalogue });
-    const known = plannedAs([beans], aBed, aBed);
+    const known = plannedAs([beans], aBed, aBed, at());
     expect(known).toMatchObject({ method, season: 2028, kept: [{ plan, pinned: [] }] });
     const wish = { ...usualWish({ crop, variety }, at(), known), ...known, method };
     expect(propose({ crop, variety }, wish, at()).sowings[0]?.plan).toEqual(plan);
@@ -144,14 +144,15 @@ describe('a plan that is changed or moved', () => {
 
   it('takes as many plants to another bed', () => {
     const [half] = planned(leek, {}, today, { region, plantCount: 40 }) as [Grown];
-    expect(plannedAs([half], { id: 'elsewhere' }, aBed).amount).toEqual({ plants: 40 });
+    expect(plannedAs([half], { id: 'elsewhere' }, aBed, at()).amount).toEqual({ plants: 40 });
     const [all] = planned(leek) as [Grown];
-    expect(plannedAs([all], { id: 'elsewhere' }, aBed).amount).toEqual({ share: 1 });
+    const before = all.row.plantCount;
+    expect(plannedAs([all], { id: 'elsewhere' }, aBed, at()).amount).toEqual({ share: 1, before });
   });
 
   it('keeps its repeat sowings together, as far apart as they are', () => {
     const three = planned(lettuce, { repeat: { everyDays: 14, times: 3 } });
-    const known = plannedAs(three, aBed, aBed);
+    const known = plannedAs(three, aBed, aBed, at());
     expect(known.repeat).toEqual({ everyDays: 14, times: 3 });
     expect(known.kept).toHaveLength(3);
   });
@@ -161,7 +162,7 @@ describe('a plan that is changed or moved', () => {
       Grown,
     ];
     const turned = (rowDirectionDeg: number) =>
-      plannedAs([{ ...leeks, row: { ...leeks.row, rowDirectionDeg } }], aBed, aBed).isTurned;
+      plannedAs([{ ...leeks, row: { ...leeks.row, rowDirectionDeg } }], aBed, aBed, at()).isTurned;
     const usual = leeks.row.rowDirectionDeg ?? 0;
     expect(turned(usual)).toBe(false);
     expect(turned((usual + 90) % 180)).toBe(true);
@@ -171,10 +172,22 @@ describe('a plan that is changed or moved', () => {
     const [potatoes] = planned(firstEarlyPotato) as [Grown];
     const late = aGrown('2027-08-01', firstEarlyPotato, potatoes.row);
     expect(late.expectation.lapsed).toBe(true);
-    const known = plannedAs([late], aBed, aBed);
+    const known = plannedAs([late], aBed, aBed, at('2027-08-01'));
     expect(known.kept).toBeUndefined();
     const { notBefore } = usualWish(growing(firstEarlyPotato), at('2027-08-01'), known);
     expect(notBefore).toMatch(/^2028-0/);
+  });
+
+  it('goes by the bed that it is for, because a cover changes when it is too late', () => {
+    const late = '2027-08-15';
+    const open = at(late);
+    const under = { ...open, frost: frostUnderCover(frost, 'polytunnel') };
+    const [method] = lettuce.methods as [CropMethod];
+    const plan = nextPlan({ crop: lettuce, method }, under.frost, today);
+    const row = aGrown(late, lettuce, { methodId: method.id, plan });
+    const keptIn = (place: Place) => plannedAs([row], aBed, aBed, place).kept;
+    expect(keptIn(under)).toEqual([{ plan, pinned: [] }]);
+    expect(keptIn(open)).toBeUndefined();
   });
 });
 
@@ -214,7 +227,7 @@ describe('what was asked for on a form', () => {
   });
 
   it('is another time once a plan does not keep its dates', () => {
-    const opened = { own: plannedAs(planned(leek), aBed, aBed), variety: {} };
+    const opened = { own: plannedAs(planned(leek), aBed, aBed, at()), variety: {} };
     expect(askedOn(opened, opened)).toEqual({});
     const { kept: _, method, ...anew } = opened.own;
     expect(askedOn({ own: anew, variety: {} }, opened)).toStrictEqual({

@@ -1,6 +1,6 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
 import { area, localBedShape } from '@/domain/geometry';
-import { itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
+import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
 import {
   daysFor,
   firstStage,
@@ -211,21 +211,23 @@ function amountOf(
 
 /**
  * A planting that is only planned, with its repeat sowings, for the bed that it is in (`from`) or
- * for another one. It keeps its dates, unless it is too late for them, and as many plants.
+ * for another one. It keeps its dates, unless it is too late for them there, and as many plants.
  */
 export function plannedAs(
-  plantings: readonly Pick<Grown, 'row' | 'crop' | 'variety' | 'expectation'>[],
+  plantings: readonly Pick<Grown, 'row' | 'crop' | 'variety'>[],
   to: Pick<Bed, 'id'>,
   from: Pick<Bed, 'shape'> | undefined,
+  { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Own {
   const [first] = plantings;
   if (!first) return {};
-  const { crop, variety, expectation } = first;
+  const { crop, variety } = first;
   const { methodId, layout, region, rowDirectionDeg } = first.row;
   const method = methodOf(crop, methodId);
   const spots = plantings.map(({ row }) => ({ region: row.region, plantCount: row.plantCount }));
   const isHere = plantings.every(({ row }) => row.bedId === to.id);
   const dates = plantings.map(({ row: { plan, pinned = [] } }) => ({ plan, pinned }));
+  const isLate = dates[0] && isTooLate({ crop, variety, method }, dates[0], frost, today);
   const everyDays = daysApart(dates, method) ?? usualRepeat(crop).everyDays;
   const spacing = spacingOf(withVariety(crop, variety), first.row);
   const usual = from && fitPlants(region ?? localBedShape(from.shape), spacing, layout);
@@ -239,7 +241,7 @@ export function plannedAs(
       rowDirectionDeg !== undefined &&
       rowDirectionDeg !== usual.rowDirectionDeg,
     amount: isHere ? { spots } : asMuchAs(first.row, from),
-    kept: expectation.lapsed ? undefined : dates,
+    kept: isLate ? undefined : dates,
     ...(plantings.length > 1 && { repeat: { everyDays, times: plantings.length } }),
   };
 }

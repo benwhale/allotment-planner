@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nextPlan, usualMethod } from '../schedule';
 import { frost, garlic, kale, leek, lettuce } from '../schedule/test-crops';
 import type { Crop, ISODate, Rect } from '../types';
-import { firstSlot, type Neighbour, type Place, planned, slotFor, spaceIn } from './slot';
+import { firstSlot, type Neighbour, type Place, planned, slotFor, spaceIn, strips } from './slot';
 
 const today = '2027-01-10';
 /** Three metres by one and twenty. */
@@ -124,6 +124,24 @@ describe('the room that a crop has', () => {
     expect(spaceWith(strip(0, 60), { plants: 8 })).toBe('enough');
     expect(spaceWith(strip(0, 200), { plants: 200 })).toBe('little');
     expect(spaceWith(null, { plants: 1 })).toBe('none');
+  });
+
+  it('turns the rows for a number of plants, but not for what fills the ground', () => {
+    // Sixteen in rows along the strip, and twenty in rows across it.
+    expect(spaceWith(strip(0, 80), { plants: 20 })).toBe('enough');
+    expect(spaceWith(strip(0, 80), { plants: 21 })).toBe('little');
+    expect(spaceWith(strip(0, 80), { plants: 16, fills: true })).toBe('enough');
+    expect(spaceWith(strip(0, 80), { plants: 20, fills: true })).toBe('little');
+  });
+
+  it('cuts the ground into strips for repeat sowings', () => {
+    expect(strips(strip(0, 160), 2)).toEqual([strip(0, 80), strip(80, 80)]);
+    expect(strips(strip(0, 90), 2).map(({ w, h }) => [w, h])).toEqual([
+      [90, 60],
+      [90, 60],
+    ]);
+    expect(spaceWith(strip(0, 160), { plants: 20, times: 2 })).toBe('enough');
+    expect(spaceWith(strip(0, 160), { plants: 21, times: 2 })).toBe('little');
   });
 
   it('is none for a sliver between two others', () => {

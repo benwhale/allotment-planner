@@ -2,7 +2,7 @@
 import { daysBetween } from '../dates';
 import { asPlanned, type CropChoice, firstStage, successionPlan } from '../schedule';
 import type { Crop, CropMethod, FrostDates, ISODate } from '../types';
-import type { Dates } from './index';
+import { type Dates, isTooLate } from './index';
 import {
   type Chance,
   type Dated,
@@ -45,7 +45,7 @@ export function daysApart(
 export interface Timing extends Chance {
   /** The first sowing has these dates. Absent = those that it had, or else at its next chance. */
   dated?: Dated | undefined;
-  /** The dates that its sowings have, which stay as they are. */
+  /** The dates that its sowings have, which stay as they are until it is too late for them here. */
   kept?: readonly Dates[] | undefined;
   /** Sow the same again later. Absent = once. */
   repeat?: Repeat | undefined;
@@ -65,7 +65,8 @@ export function standIn(
   place: Place,
   { dated, kept = [], repeat, ...chance }: Timing,
 ): Stand {
-  const before = kept.map((dates) => keptIn(choice, dates, place));
+  const isLate = kept[0] !== undefined && isTooLate(choice, kept[0], place.frost, place.today);
+  const before = isLate ? [] : kept.map((dates) => keptIn(choice, dates, place));
   const settled = dated ?? before[0];
   const first = settled ? slotFor(choice, settled, place) : firstSlot(choice, place, chance);
   const all = repeated(first.dated, { choice, frost: place.frost, before, repeat });

@@ -74,9 +74,23 @@ export interface Dates {
   pinned: Pin[];
 }
 
+/**
+ * Whether it is too late for the dates of a plan, so that it needs new ones. In another bed that can
+ * be sooner or later, because a cover moves the last day for most crops.
+ */
+export const isTooLate = (
+  { crop, variety, method }: CropChoice,
+  { plan, pinned }: Dates,
+  frost: FrostDates,
+  today: ISODate,
+): boolean => {
+  const stored = { plan, pinned, actual: {}, methodId: method.id };
+  return expectationOf(stored, { crop, variety, frost, today }).lapsed;
+};
+
 /** When a crop is wanted, as the grow list says it or a plan has it. */
 export type Asked = Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'> & {
-  /** The dates that a plan has, for each of its sowings. It keeps them, also when it is late. */
+  /** The dates that a plan has, for each of its sowings. It keeps them until it is too late. */
   kept?: readonly Dates[] | undefined;
 };
 
@@ -88,8 +102,10 @@ export function outlookFor(
   today: ISODate,
 ): Outlook {
   if (kept?.[0] && methodId) {
-    const method = methodOf(crop, methodId);
-    return outlookOf({ crop, variety, method }, kept[0], seasonYear, frost, today);
+    const choice = { crop, variety, method: methodOf(crop, methodId) };
+    if (!isTooLate(choice, kept[0], frost, today)) {
+      return outlookOf(choice, kept[0], seasonYear, frost, today);
+    }
   }
   const isPast = asked !== undefined && asked.to < today;
   const seasonOfPlan = (plan: Plan) => seasonFor(crop, { plan, seasonYear });

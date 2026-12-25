@@ -97,22 +97,23 @@ const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
 describe('a plan that goes to another bed', () => {
   it('asks for the time and the way of growing that it has', () => {
     const row = planting('leek', 'bed-1', 2027, { varietyId: 'musselburgh' });
-    const ctx = { crop: crop('leek'), variety: undefined, frost, today };
-    expect(wantedBy([row], ctx)).toMatchObject({
+    const leeks = { crop: crop('leek'), variety: undefined };
+    expect(wantedBy([row], leeks)).toMatchObject({
       methodId: row.methodId,
       seasonYear: 2027,
       layout: 'rows',
       kept: [{ plan: row.plan, pinned: [] }],
     });
     const counted = { ...row, plantCount: 20 };
-    expect(wantedBy([counted], ctx)).toMatchObject({ plants: 20 });
-    expect(wantedBy([counted, counted, counted], ctx)).toMatchObject({
-      plants: 60,
+    expect(wantedBy([counted], leeks)).toMatchObject({ plants: 20 });
+    expect(wantedBy([counted, counted, counted], leeks)).toMatchObject({
+      plants: 20,
       repeat: { times: 3 },
     });
-    // It is wanted for the same season still once nobody can start on it any more.
-    const over = wantedBy([row], { ...ctx, today: '2027-08-20' });
-    expect(over).toMatchObject({ seasonYear: 2027, kept: undefined });
+    // Once nobody can start on it any more, it is for the season after.
+    const seasonOn = (day: string) =>
+      outlookFor(leeks, wantedBy([row], leeks), frost, day).seasonYear;
+    expect([today, '2027-08-20'].map(seasonOn)).toEqual([2027, 2028]);
   });
 
   it('goes by the time that it has, also when that has just gone by', () => {
@@ -124,7 +125,7 @@ describe('a plan that goes to another bed', () => {
     const late = addDays(last, 2);
     const found = (day: string) => {
       const r = records([bed('Bed 1'), free, taken], [spuds, kales]);
-      return bedsFor(wantedToMove(spuds, r, frost, day) as Wanted, r, frost, day);
+      return bedsFor(wantedToMove(spuds, r, day) as Wanted, r, frost, day);
     };
     for (const day of [today, late]) {
       expect(names(found(day), 'good')).toEqual(['Bed 1', 'Bed 2']);
@@ -133,7 +134,7 @@ describe('a plan that goes to another bed', () => {
     expect(
       outlookFor(
         { crop: crop('potato-maincrop'), variety: undefined },
-        wantedToMove(spuds, records([], [spuds]), frost, late) as Wanted,
+        wantedToMove(spuds, records([], [spuds]), late) as Wanted,
         frost,
         late,
       ),
@@ -153,28 +154,35 @@ describe('a plan that goes to another bed', () => {
     expect(isSameSeries(lone, lone)).toBe(true);
     expect(isSameSeries(lone, first)).toBe(false);
     expect(isSameSeries(lone, planting('radish', 'bed-1', 2027))).toBe(false);
-    const wanted = wantedToMove(second, records([], [lone, second, first]), frost, today);
+    const wanted = wantedToMove(second, records([], [lone, second, first]), today);
     expect(wanted).toMatchObject({ own: [first.id, second.id], repeat: { times: 2 } });
   });
 
   it('leaves the sowings that have been made where they are, and has to do with the rest', () => {
-    const whole = { type: 'rect', x: 0, y: 0, w: 300, h: 120 } as const;
-    const [made, ...toCome] = [0, 1, 2].map((n) =>
-      planting('radish', 'bed-1', 2027, {
-        successionGroupId: 'group',
-        successionIndex: n,
-        region: whole,
-        ...(n === 0 && { actual: { sowDirect: '2027-03-10' } }),
-      }),
-    ) as [Planting, Planting, Planting];
-    const r = records([bed('Bed 1'), bed('Bed 2')], [made, ...toCome]);
-    const wanted = wantedToMove(toCome[1] as Planting, r, frost, '2027-03-12') as Wanted;
-    expect(wanted.own).toEqual(toCome.map(({ id }) => id));
-    const found = bedsFor(wanted, r, frost, '2027-03-12');
-    expect(found.map((c) => [c.bed.name, c.room])).toEqual([
+    const found = (firstTakes: number) => {
+      const [made, ...toCome] = [0, 1, 2].map((n) =>
+        planting('radish', 'bed-1', 2027, {
+          successionGroupId: 'group',
+          successionIndex: n,
+          region: { type: 'rect', x: 0, y: 0, w: n === 0 ? firstTakes : 300, h: 120 },
+          ...(n === 0 && { actual: { sowDirect: '2027-03-10' } }),
+        }),
+      ) as [Planting, Planting, Planting];
+      const r = records([bed('Bed 1'), bed('Bed 2')], [made, ...toCome]);
+      const wanted = wantedToMove(toCome[1] as Planting, r, '2027-03-12') as Wanted;
+      expect(wanted.own).toEqual(toCome.map(({ id }) => id));
+      return bedsFor(wanted, r, frost, '2027-03-12');
+    };
+    expect(found(300).map((c) => [c.bed.name, c.room])).toEqual([
       ['Bed 2', 'free'],
       ['Bed 1', 'full'],
     ]);
+    // What is growing beside them now is no reason to wait for years.
+    expect(found(100).find((c) => c.bed.name === 'Bed 1')).toMatchObject({
+      suits: 'good',
+      room: 'part',
+      warnings: [],
+    });
   });
 });
 

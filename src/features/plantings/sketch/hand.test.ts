@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { addDays } from '@/domain/dates';
+import { localBedShape } from '@/domain/geometry';
+import { isTooLate } from '@/domain/grow-list';
 import type { BedChoice, PlotRecords } from '@/domain/grow-list/beds';
-import { firstStage, nextPlan, successionPlan, usualMethod } from '@/domain/schedule';
+import {
+  firstStage,
+  frostUnderCover,
+  nextPlan,
+  successionPlan,
+  usualMethod,
+} from '@/domain/schedule';
 import { garlic, kale, leek, lettuce } from '@/domain/schedule/test-crops';
-import { isForBeds, usualLayout } from '@/domain/spacing';
+import { fitPlants, isForBeds, usualLayout } from '@/domain/spacing';
 import type { Bed, Crop, GrowItem } from '@/domain/types';
 import { type Grown, grownFrom } from '../model/grown';
 import { aBed, aGrown, aRow, growing } from '../model/test-grown';
@@ -181,29 +189,35 @@ function put({ proposal: { crop, wish, sowings } }: Landing, now: Sketched, day:
   return { ...now, all: [...now.all, ...rows] };
 }
 
-/** Plans for a crop in the other bed, also with repeat sowings, and days around their time. */
-function plansFor(crop: Crop) {
-  const { frost } = library(today);
+/**
+ * Plans for a crop that has all of the other bed, also with repeat sowings, and days around their
+ * time.
+ */
+function plansFor(crop: Crop, cover: Bed['cover'] = 'open') {
+  const frost = frostUnderCover(library(today).frost, cover);
   const method = usualMethod({ crop, variety: undefined }, frost, '2027-01-02');
   const choice = { crop, variety: undefined, method };
   const next = nextPlan(choice, frost, '2027-01-02');
   const { from, to } = next[firstStage(method)] ?? { from: today, to: today };
+  const layout = usualLayout(crop);
+  const { count } = fitPlants(localBedShape(other.shape), crop.spacing, layout);
   const row = (plan: Grown['row']['plan'], n: number, group?: string) => ({
     id: n === 0 ? 'plan' : `plan-${n}`,
     bedId: other.id,
     methodId: method.id,
     seasonYear: 2027,
-    plantCount: 12,
-    layout: usualLayout(crop),
+    plantCount: count,
+    layout,
     plan,
     ...(group && { successionGroupId: group, successionIndex: n }),
   });
   const options = { firstSow: from, count: 3, intervalDays: 14 };
   const { sowings } = successionPlan(choice, frost, options);
+  const beds = [{ ...other, cover }];
   const grown = (rows: ReturnType<typeof row>[]) => (day: string) =>
-    rows.map((over) => aGrown(day, crop, over, { catalogue: builtInCatalogue }));
+    rows.map((over) => aGrown(day, crop, over, { catalogue: builtInCatalogue, beds }));
   return {
-    days: [-3, 4, 24].map((n) => addDays(to, n)),
+    days: [-3, 4, 24, 38].map((n) => addDays(to, n)),
     plans: [
       grown([row(next, 0)]),
       ...(crop.succession ? [grown(sowings.map(({ plan }, n) => row(plan, n, 'again')))] : []),
@@ -236,6 +250,29 @@ function promised({ room }: Pick<BedChoice, 'room'>): string {
 function found({ proposal: { space, follows }, fewer }: Landing): string {
   if (space === 'none') return 'no room';
   return space !== 'enough' || fewer ? 'little room' : follows ? 'later' : 'room';
+}
+
+/** Where a plan that goes to the first bed does not do what the sign there says, or is over. */
+function surprises(now: Sketched, name: string): string[] {
+  const hand = handFrom(plan, now);
+  const [to = bed] = now.beds;
+  if (!hand) throw new Error(`${name} is not in hand`);
+  const { proposal, ...landing } = landIn(hand.subject, to, null, now, 2027);
+  const [sign, truth] = [promised(choiceOf(hand, now, to.id)), found({ proposal, ...landing })];
+  const { crop, variety, wish, sowings } = proposal;
+  const { frost, today: day } = now.growing;
+  const isOver =
+    sowings[0] &&
+    isTooLate(
+      { crop, variety, method: wish.method },
+      sowings[0],
+      frostUnderCover(frost, to.cover),
+      day,
+    );
+  return [
+    ...(sign === truth ? [] : [`${name}: ${sign}, but ${truth}`]),
+    ...(isOver ? [`${name}: too late once it is there`] : []),
+  ];
 }
 
 describe('a crop does what the sign on the bed says', () => {
@@ -281,26 +318,55 @@ describe('a crop does what the sign on the bed says', () => {
     LONG_MS,
   );
 
-  it('also for a plan, on time or a few days late, and with repeat sowings', () => {
-    const differ: string[] = [];
-    for (const crop of crops) {
-      const { days, plans } = plansFor(crop);
-      for (const day of days) {
-        for (const all of plans) {
-          const now = sketched({ growing: library(day), all: [...inItsWay(day), ...all(day)] });
-          const hand = handFrom(plan, now);
-          if (!hand) throw new Error(`${crop.id} is not in hand on ${day}`);
-          const landing = landIn(hand.subject, bed, null, now, 2027);
-          const [sign, truth] = [promised(choiceOf(hand, now)), found(landing)];
-          const name = `${crop.id} on ${day}, ${all(day).length} sowings`;
-          if (sign !== truth) differ.push(`${name}: ${sign}, but ${truth}`);
-          const late = lateFor(hand, 2027, now.growing)?.season;
-          if (landing.newSeason !== late) differ.push(`${name}: ${landing.newSeason}, not ${late}`);
+  it(
+    'also for a plan, on time or late, and with repeat sowings',
+    () => {
+      const differ: string[] = [];
+      for (const crop of crops) {
+        const { days, plans } = plansFor(crop);
+        for (const day of days) {
+          for (const all of plans) {
+            const now = sketched({ growing: library(day), all: [...inItsWay(day), ...all(day)] });
+            const name = `${crop.id} on ${day}, ${all(day).length} sowings`;
+            differ.push(...surprises(now, name));
+            const hand = handFrom(plan, now) as Hand;
+            const { newSeason } = landIn(hand.subject, bed, null, now, 2027);
+            const late = lateFor(hand, 2027, now.growing)?.season;
+            if (newSeason !== late) differ.push(`${name}: ${newSeason}, not ${late}`);
+          }
         }
       }
-    }
+      expect(differ).toEqual([]);
+    },
+    LONG_MS,
+  );
+
+  it('also for a plan that goes from under a cover to the open, and the other way', () => {
+    // How late each of these can be started is another day under a cover.
+    const ids = ['aubergine', 'lambs-lettuce', 'sweetcorn', 'broad-bean', 'chives', 'cornflower'];
+    const ways = [
+      ['polytunnel', 'open'],
+      ['open', 'polytunnel'],
+    ] as const;
+    const differ = ways.flatMap(([from, to]) =>
+      ids.flatMap((id) => {
+        const { days, plans } = plansFor(known(id), from);
+        const beds = [
+          { ...bed, cover: to },
+          { ...other, cover: from },
+        ];
+        return days.flatMap((day) =>
+          plans.flatMap((all) => [
+            ...surprises(
+              sketched({ growing: library(day), beds, all: all(day) }),
+              `${id} from ${from} on ${day}`,
+            ),
+          ]),
+        );
+      }),
+    );
     expect(differ).toEqual([]);
-  }, 30_000);
+  });
 
   it('and stays in its season, although the bed would have more room for it a year later', () => {
     const day = '2026-12-23';

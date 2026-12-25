@@ -40,7 +40,7 @@ export function knownFor(
   return {
     variety: { id: found?.id, name: found?.name ?? said?.varietyName },
     own: plan
-      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined)
+      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
       : item
         ? listedAs(item, { crop, variety: found ?? varietyIn(crop, varietyId) }, place)
         : {},

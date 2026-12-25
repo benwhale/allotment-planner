@@ -15,6 +15,7 @@ import {
   type Slot,
   type Space,
   spaceIn,
+  strips,
 } from '@/domain/grow-list/slot';
 import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
 import {
@@ -43,6 +44,7 @@ import {
   type FreeSpace,
   fitPlants,
   type Layout,
+  mostPlants as mostPlantsIn,
   regionForCount,
   type Spacing,
   usualLayout,
@@ -65,8 +67,8 @@ export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
 export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
 export type Amount =
-  /** Part of the ground that is free, for each sowing. */
-  | { share: number }
+  /** Part of the ground that is free, for each sowing. Room for `before` plants is enough of it. */
+  | { share: number; before?: number | undefined }
   /** Plants in each sowing. */
   | { plants: number }
   /** Drawn in the bed, for all sowings together. */
@@ -192,7 +194,7 @@ export function asMuchAs(
   bed: Pick<Bed, 'shape'> | undefined,
 ): Amount {
   if (plantCount && (region || !bed)) return { plants: plantCount };
-  if (!region || !bed) return { share: 1 };
+  if (!region || !bed) return { share: 1, before: plantCount };
   return { share: Math.min(1, area(region) / area(localBedShape(bed.shape))) };
 }
 
@@ -399,8 +401,9 @@ function spaceFor(slot: Slot, { choice, wish, place }: Brief): Space {
       sharing({ ...slot, region }, slot.neighbours, place).length > 0;
     return spots.some(isTaken) ? 'none' : 'enough';
   }
-  const plants = 'plants' in amount ? amount.plants * (repeat?.times ?? 1) : undefined;
-  return spaceIn(slot, choice, place.bed, { plants, layout });
+  const plants = 'plants' in amount ? amount.plants : 'share' in amount ? amount.before : undefined;
+  const quantity = { plants, times: repeat?.times, fills: 'share' in amount, layout };
+  return spaceIn(slot, choice, place.bed, quantity);
 }
 
 /** Neighbours on the same ground at the same time. */
@@ -464,13 +467,14 @@ function allot(
   const parts = strips(ground, times);
   const [strip] = parts as [Rect, ...Rect[]];
   const most = roomIn(strip);
-  const mostPlants = isWhole ? roomIn(undefined) : most;
-  if (isAll && times === 1) return { plots: [fill(ground)], mostPlants };
+  const mostInRect = mostPlantsIn(strip, spacing, layout);
+  const mostPlants = isWhole ? Math.max(mostInRect, roomIn(undefined)) : mostInRect;
+  if (isAll) return { plots: parts.map((part) => fill(part)), mostPlants };
   const share = 'share' in amount ? Math.min(1, amount.share * times) : 1;
   const wanted =
     'plants' in amount ? Math.min(amount.plants, mostPlants) : Math.max(1, Math.ceil(most * share));
   // Beds that are not rectangles have corners where a few more can go.
-  if (isWhole && wanted > most) return { plots: [fill(undefined, wanted)], mostPlants };
+  if (isWhole && wanted > mostInRect) return { plots: [fill(undefined, wanted)], mostPlants };
   const picked = regionForCount(strip, spacing, layout, wanted);
   const rowDirectionDeg = acrossIf(isTurned, picked?.rowDirectionDeg ?? 0);
   const turned =
@@ -504,13 +508,6 @@ const fromFarEnd = (strip: Rect, ground: Rect, times: number): Rect =>
   isLong(ground)
     ? { ...strip, x: ground.x + ground.w - strip.w * times }
     : { ...strip, y: ground.y + ground.h - strip.h * times };
-
-/** A rectangle cut into equal parts across its longer side. */
-function strips(ground: Rect, parts: number): Rect[] {
-  const length = Math.floor((isLong(ground) ? ground.w : ground.h) / parts);
-  const part = isLong(ground) ? { ...ground, w: length } : { ...ground, h: length };
-  return Array.from({ length: parts }, (_, i) => shifted(part, ground, i));
-}
 
 /** The nth of several equal strips that lie next to each other. */
 function shifted(strip: Rect, ground: Rect, n: number): Rect {

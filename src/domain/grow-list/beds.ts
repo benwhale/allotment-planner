@@ -8,19 +8,15 @@ import { bedHistory, countsAs, rotationCheck, soilDiseases } from '../rotation';
 import {
   type CropChoice,
   cropNoun,
-  expectationOf,
   frostUnderCover,
   groundPeriod,
   isPerennial,
   methodOf,
-  type ScheduleContext,
   seasonYearOf,
   statusOf,
   withHarvests,
-  withVariety,
   withYear,
 } from '../schedule';
-import { fitPlants, usualLayout } from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -40,6 +36,7 @@ import {
   type Period,
   planned,
   type Quantity,
+  roomForEach,
   type Slot,
   type Space,
   spaceIn,
@@ -63,7 +60,7 @@ export type PlotRecords = Records & Surroundings;
 /** What is wanted: a crop, with what the grow list or its plan knows about it. */
 export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
   Asked &
-  Quantity & {
+  Omit<Quantity, 'times'> & {
     /** Sow the same again later. Absent = once. */
     repeat?: Repeat | undefined;
     /** The plantings that it is by now, if it is a plan already. They make way for themselves. */
@@ -87,10 +84,12 @@ export const wantedFor = (
  * What a planting that is only planned asks of a bed, with its repeat sowings, the first of them
  * first. It keeps its dates until it is too late for them.
  */
-export function wantedBy(plan: readonly [Planting, ...Planting[]], ctx: ScheduleContext): Wanted {
+export function wantedBy(
+  plan: readonly [Planting, ...Planting[]],
+  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
+): Wanted {
   const [first] = plan;
-  const { crop, variety } = ctx;
-  const { methodId, layout, plantCount } = first;
+  const { methodId, layout, plantCount, region, bedId } = first;
   const dates = plan.map(({ plan, pinned = [] }) => ({ plan, pinned }));
   const usual = usualRepeat(crop).everyDays;
   const everyDays = daysApart(dates, methodOf(crop, methodId)) ?? usual;
@@ -99,9 +98,11 @@ export function wantedBy(plan: readonly [Planting, ...Planting[]], ctx: Schedule
     variety,
     methodId,
     seasonYear: seasonFor(crop, first),
-    kept: expectationOf(first, ctx).lapsed ? undefined : dates,
+    kept: dates,
     layout,
-    plants: plantCount && plantCount * plan.length,
+    plants: plantCount,
+    // One that has all of its bed gets all that is free in another.
+    fills: bedId !== null && region === undefined,
     repeat: plan.length > 1 ? { everyDays, times: plan.length } : undefined,
     own: plan.map(({ id }) => id),
   };
@@ -110,24 +111,17 @@ export function wantedBy(plan: readonly [Planting, ...Planting[]], ctx: Schedule
 /** The same for one that goes to another bed, with the repeat sowings that nobody has made either. */
 export function wantedToMove(
   planting: Planting,
-  { plantings, beds, crop: cropOf, variety: varietyOf }: Records,
-  openFrost: FrostDates,
+  { plantings, crop: cropOf, variety: varietyOf }: Records,
   today: ISODate,
 ): Wanted | undefined {
-  const { cropId, varietyId, bedId } = planting;
+  const { cropId, varietyId } = planting;
   const [crop, variety] = [cropOf(cropId), varietyOf(cropId, varietyId)];
   if (!crop) return undefined;
-  const cover = beds.find(({ id }) => id === bedId)?.cover ?? 'open';
   const isToCome = (row: Planting) => statusOf(row, today, crop, variety) === 'planned';
   const [first = planting, ...later] = plantings
     .filter((row) => isSameSeries(row, planting) && isToCome(row))
     .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
-  return wantedBy([first, ...later], {
-    crop,
-    variety,
-    frost: frostUnderCover(openFrost, cover),
-    today,
-  });
+  return wantedBy([first, ...later], { crop, variety });
 }
 
 type InSeries = Pick<Planting, 'id' | 'successionGroupId'>;
@@ -227,7 +221,8 @@ interface Question {
  * way as for a crop that is put down in the bed, so that it does what its sign says.
  */
 function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Judgement {
-  const { crop, variety, start, kept, repeat, plants, layout } = wanted;
+  const { crop, variety, start, kept, repeat, plants, fills, layout } = wanted;
+  const quantity = { plants, times: repeat?.times, fills, layout };
   const frost = frostUnderCover(openFrost, bed.cover);
   const neighbours = neighboursIn({ bed, wanted, records, frost, today });
   const next = outlookFor(wanted, wanted, frost, today);
@@ -243,7 +238,7 @@ function bedFor({ bed, wanted, records, frost: openFrost, today }: Question): Ju
       repeat,
       from: next.start.from,
       season: next.seasonYear,
-      spaceOf: (slot) => spaceIn(slot, choice, bed, { plants, layout }),
+      spaceOf: (slot) => spaceIn(slot, choice, bed, quantity),
     },
   );
   const room = roomOf(slot, space);
@@ -485,7 +480,7 @@ const aboutDay = (day: ISODate, today: ISODate) => withYear(formatAbout(day), da
 function roomWords({
   slot,
   space,
-  wanted: { crop, variety, plants, layout = usualLayout(crop) },
+  wanted,
   neighbours,
   today,
 }: {
@@ -513,11 +508,13 @@ function roomWords({
     little: 'Only a little of it is free',
     enough: isAll ? 'Free' : 'Part of it is free',
   }[space];
-  const fit =
-    plants && space !== 'enough' && free.largest
-      ? fitPlants(free.largest, withVariety(crop, variety).spacing, layout).capacity
-      : undefined;
-  const room = fit === undefined ? usual : `Room for ${fit} of the ${plants}`;
+  const { plants, repeat, fills, layout } = wanted;
+  const times = repeat?.times ?? 1;
+  let room = usual;
+  if (plants && space !== 'enough' && free.largest) {
+    const each = roomForEach(free.largest, wanted, { times, fills, layout });
+    room = `Room for ${each * times} of the ${plants * times}`;
+  }
   if (follows) {
     const { by, isHurried, neighbours: leaving } = follows;
     const nouns = nounsOf(leaving);

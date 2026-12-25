@@ -77,7 +77,7 @@ export function handFrom(held: Held, { all, items, beds, growing }: Sketched): H
       held,
       name: nameOf(first),
       subject: { crop, plan: { plantings, bed } },
-      wanted: wantedBy([first.row, ...later.map(({ row }) => row)], first.ctx),
+      wanted: wantedBy([first.row, ...later.map(({ row }) => row)], first),
       way: bed ? wayOutOf(plantings, all, items) : undefined,
     };
   }

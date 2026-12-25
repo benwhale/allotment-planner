@@ -13,11 +13,11 @@ import {
   fitPlants,
   freeDuring,
   type Layout,
+  mostPlants,
   type Occupant,
-  regionForCount,
   usualLayout,
 } from '../spacing';
-import type { Bed, FrostDates, ISODate, Pin, Planting } from '../types';
+import type { Bed, FrostDates, ISODate, Pin, Planting, Rect } from '../types';
 import { type Dates, seasonFor } from './index';
 
 /** Another planting in the bed, for as long as it is there. */
@@ -90,24 +90,54 @@ export function groundIn(
   return isSliver ? { ...free, largest: null } : free;
 }
 
+/** A rectangle cut into equal parts across its longer side: one for each of several sowings. */
+export function strips(ground: Rect, parts: number): Rect[] {
+  const isLong = ground.w >= ground.h;
+  const length = Math.floor((isLong ? ground.w : ground.h) / parts);
+  return Array.from({ length: parts }, (_, i) =>
+    isLong
+      ? { ...ground, x: ground.x + length * i, w: length }
+      : { ...ground, y: ground.y + length * i, h: length },
+  );
+}
+
 /** How much of a crop is to go in, as far as anybody has said. */
 export interface Quantity {
+  /** In each sowing. */
   plants?: number | undefined;
+  /** How many sowings there are to be, side by side. Absent = one. */
+  times?: number | undefined;
+  /** It takes all the ground that it can get, with its rows as they usually run. */
+  fills?: boolean | undefined;
   /** Absent = as it is usually grown. */
   layout?: Layout | undefined;
+}
+
+type Growing = Pick<CropChoice, 'crop' | 'variety'>;
+
+/** How many plants each sowing has room for on a piece of ground. */
+export function roomForEach(
+  ground: Rect,
+  { crop, variety }: Growing,
+  { times = 1, fills = false, layout = usualLayout(crop) }: Quantity,
+): number {
+  const { spacing } = withVariety(crop, variety);
+  const [strip = ground] = strips(ground, times);
+  return fills ? fitPlants(strip, spacing, layout).capacity : mostPlants(strip, spacing, layout);
 }
 
 /** Whether there is room for that. Without a number, a good part of the bed is enough. */
 export function spaceIn(
   { free: { largest } }: Pick<Slot, 'free'>,
-  { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
+  growing: Growing,
   bed: Pick<Bed, 'shape'>,
-  { plants, layout = usualLayout(crop) }: Quantity = {},
+  quantity: Quantity = {},
 ): Space {
   if (!largest) return 'none';
-  const { spacing } = withVariety(crop, variety);
-  if (plants && regionForCount(largest, spacing, layout, plants)) return 'enough';
-  if (fitPlants(largest, spacing, layout).tight) return 'tight';
+  const { crop, variety } = growing;
+  const { plants, layout = usualLayout(crop) } = quantity;
+  if (plants && roomForEach(largest, growing, quantity) >= plants) return 'enough';
+  if (fitPlants(largest, withVariety(crop, variety).spacing, layout).tight) return 'tight';
   const enough = Math.min(ROOMY_CM2, area(localBedShape(bed.shape)) * ROOMY_SHARE);
   return plants || area(largest) < enough ? 'little' : 'enough';
 }
