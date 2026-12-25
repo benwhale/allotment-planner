@@ -1,12 +1,13 @@
 import type { SheetProps } from '@/app/extensions';
 import { useCatalogue } from '@/db';
-import type { Area, Surface, Tree } from '@/domain/types';
+import type { Area, Tree } from '@/domain/types';
 import { SelectField, SwitchRow } from '@/ui/Fields';
 import { changeSort, changeTree } from '../adding';
 import { change } from '../edits';
 import { type Sort, sorts, usualSurfaces } from '../model/kinds';
 import { sortOf, type Thing } from '../thing';
 import { useThing } from '../use-thing';
+import { surfaceOptions } from '../words';
 
 /** What a thing is, for whatever was drawn as something else or added in a hurry. */
 export function KindSection({ target }: SheetProps) {
@@ -65,15 +66,6 @@ function TreeKind({ thing }: { thing: Thing }) {
   );
 }
 
-const surfaces: Record<Surface, string> = {
-  woodchip: 'Bark or woodchip',
-  grass: 'Grass',
-  gravel: 'Gravel',
-  paving: 'Slabs or bricks',
-  fabric: 'Landscape fabric',
-  soil: 'Bare soil',
-};
-
 function SurfaceField({ thing }: { thing: Thing }) {
   const sort = sortOf(thing);
   const usual = sort && usualSurfaces[sort];
@@ -82,10 +74,7 @@ function SurfaceField({ thing }: { thing: Thing }) {
     <SelectField
       label="Made of"
       value={(thing.record as Area).surface ?? usual}
-      options={(Object.entries(surfaces) as [Surface, string][]).map(([value, label]) => ({
-        value,
-        label,
-      }))}
+      options={surfaceOptions}
       onChange={(next) =>
         void change(thing, { surface: next }, `Change what ${thing.name} is made of`)
       }

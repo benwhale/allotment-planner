@@ -20,6 +20,7 @@ import {
   undo,
   useEdits,
 } from './edits';
+import { asForm } from './model/form';
 import { resized, turnedTo } from './model/shape';
 import { type Thing, thingOf } from './thing';
 
@@ -206,6 +207,21 @@ describe('the crops of a bed that gets smaller', () => {
     await redo();
     expect((await thing(tree)).record).toMatchObject({ canopyRadiusCm: 90 });
     expect(toasts).toEqual([]);
+  });
+
+  it('stay where they stand in one that becomes an L-shape, unless they stood in its missing corner', async () => {
+    const [left, top, corner] = [
+      part(0, 100),
+      { ...part(200, 100), h: 60 },
+      { ...part(200, 100), y: 60, h: 60 },
+    ];
+    await plant(left, top, corner);
+    await save(await thing(bed), 'shape', asForm(shape, 'ell', 0));
+    const regions = (await db.plantings.toArray()).map((p) => (p.bedId ? p.region : null));
+    expect(regions).toEqual([left, top, null]);
+    expect(toasts.at(-1)?.title).toBe('1 crop no longer fits in Bed 1');
+    await undo();
+    expect(await crops()).toEqual([100, 100, 100]);
   });
 
   it('are not mentioned when they keep their ground', async () => {

@@ -145,7 +145,7 @@ function isInRing(points: Vec[], p: Vec): boolean {
   return inside;
 }
 
-function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
+export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;

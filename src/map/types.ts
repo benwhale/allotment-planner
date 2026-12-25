@@ -342,6 +342,7 @@ export interface MapActions {
   fit(): void;
   /** Steps about the middle of what is visible: 1.5 zooms in, 1 / 1.5 zooms out. */
   zoomBy(factor: number): void;
+  /** While a tool has the finger, this is the map going along, and not somebody moving the map. */
   panBy(dxPx: number, dyPx: number): void;
   /**
    * Moves just enough to show a shape clear of the insets. `zoom` also brings it close. `minZoom`

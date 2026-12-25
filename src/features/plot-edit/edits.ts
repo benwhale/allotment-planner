@@ -10,7 +10,7 @@ import { reportUndo, toastUndo } from '@/app/shell';
 import { db, type HistoryRow, type RecordPatch, repo } from '@/db';
 import { area, type Vec } from '@/domain/geometry';
 import { plural } from '@/domain/reasons';
-import type { Bed, Planting, Shape } from '@/domain/types';
+import type { Bed, Planting, Plot, Shape } from '@/domain/types';
 import { isDeepEqual, type MapTarget, useMapStore } from '@/map';
 import { showToast } from '@/ui/Toast';
 import type { Grip } from './model/handles';
@@ -42,6 +42,9 @@ export interface Copying {
   leave: () => void;
 }
 
+/** The numbers of the plot itself that can be changed. */
+export type PlotNumbers = Pick<Plot, 'widthCm' | 'heightCm' | 'northBearingDeg'>;
+
 interface Edits {
   drag: Drag | null;
   /** Something has been changed with buttons and is not saved yet. */
@@ -51,32 +54,46 @@ interface Edits {
    * record it is in, and it counts only until the screen has that record.
    */
   height: { id: string; cm: number; rev?: number } | null;
+  /** The numbers of the plot, which count for as long. */
+  plot: { now: PlotNumbers; rev?: number } | null;
   copying: Copying | null;
+  /** An L-shape that somebody has called odd, so that its corners need not stay square. */
+  freed: string | null;
+  /** The corner of an odd shape that the arrows in its sheet move, while they are there. */
+  corner: number | null;
 }
 
 export const useEdits = create<Edits>(() => ({
   drag: null,
   isPending: false,
   height: null,
+  plot: null,
   copying: null,
+  freed: null,
+  corner: null,
 }));
 
-export type Shaping = 'move' | 'resize' | 'turn';
-const verbs: Record<Shaping, string> = { move: 'Move', resize: 'Resize', turn: 'Turn' };
+export type Shaping = 'move' | 'resize' | 'turn' | 'shape';
+const verbs: Record<Shaping, string> = {
+  move: 'Move',
+  resize: 'Resize',
+  turn: 'Turn',
+  shape: 'Change the shape of',
+};
 
 // ── Saving ───────────────────────────────────────────────────────────────────
 
 /** Saves run one after the other, so that undo finds them in the order they were made. */
 let saves: Promise<void> = Promise.resolve();
 
-const later = (work: () => Promise<unknown>): Promise<void> => {
+export const later = (work: () => Promise<unknown>): Promise<void> => {
   // One that fails must not keep those after it from being saved.
   saves = saves.then(async () => void (await work())).catch(console.error);
   return saves;
 };
 
 /** Stores something as one step in the history, and tells which. If it cannot be, it is put back. */
-async function attempt(
+export async function attempt(
   name: string,
   store: () => Promise<number | null>,
   putBack: () => void,
@@ -184,7 +201,7 @@ interface Run<T> {
 let run: Run<unknown> | null = null;
 
 /** One press, or one more figure of a number. Gives what it comes to. */
-function press<T>(
+export function press<T>(
   key: string,
   drawn: T,
   make: (now: T, base: T) => T,
@@ -226,13 +243,14 @@ export function endTyping(): void {
 /**
  * Changes a thing with a button or a typed number. `make` gets the shape from before the first of
  * several presses as well as the present one: sizes are worked out from the former, because each
- * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number.
+ * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number, and
+ * `part` tells apart what is not one change, such as the lengths of two sides.
  */
 export function adjust(
   thing: Thing,
   change: Shaping,
   make: (now: Shape, base: Shape) => Shape,
-  { isTyping = false } = {},
+  { isTyping = false, part = '' } = {},
 ): void {
   const { id } = thing.target;
   const store = (shape: Shape, base: Shape) =>
@@ -240,8 +258,22 @@ export function adjust(
     isDeepEqual(shape, base) ? settle(id, shape) : save(thing, change, shape);
   // The screen may be a press behind what is drawn.
   const drawn = useMapStore.getState().drafts[id] ?? thing.shape;
-  const next = press(`${id} ${change}`, drawn, make, store, isTyping);
+  const next = press(`${id} ${change} ${part}`, drawn, make, store, isTyping);
   useMapStore.getState().setDraft(id, next);
+}
+
+/** Whether the screen still has the record from before a change that the map does not draw. */
+export const isAhead = (change: { rev?: number }, record: { rev: number }): boolean =>
+  change.rev === undefined || record.rev < change.rev;
+
+/** Says which record has such a change, unless it was changed again meanwhile. */
+export function handOver(
+  key: 'height' | 'plot',
+  change: object | null,
+  record: { rev: number } | undefined,
+): void {
+  if (!change || useEdits.getState()[key] !== change) return;
+  useEdits.setState({ [key]: record ? { ...change, rev: record.rev } : null });
 }
 
 /** How tall something is. The map does not draw that, so `height` holds it until it is stored. */
@@ -259,10 +291,7 @@ export function adjustHeight(thing: Thing, cm: number, { isTyping = false } = {}
           () => {}, // what is stored counts again from here on
         );
       }
-      const row = await db.table<Thing['record']>(tables[target.kind]).get(id);
-      // Unless it was changed again meanwhile.
-      if (!height || useEdits.getState().height !== height) return;
-      useEdits.setState({ height: row ? { ...height, rev: row.rev } : null });
+      handOver('height', height, await db.table<Thing['record']>(tables[target.kind]).get(id));
     });
   };
   const drawn = heightNow(thing, useEdits.getState().height);
@@ -272,8 +301,7 @@ export function adjustHeight(thing: Thing, cm: number, { isTyping = false } = {}
 
 /** The height to show, which may be ahead of the record on the screen. */
 export function heightNow({ target, record }: Thing, height: Edits['height']): number | undefined {
-  const isAhead = height?.id === target.id && (height.rev === undefined || record.rev < height.rev);
-  if (isAhead) return height.cm;
+  if (height?.id === target.id && isAhead(height, record)) return height.cm;
   return 'heightCm' in record ? record.heightCm : undefined;
 }
 

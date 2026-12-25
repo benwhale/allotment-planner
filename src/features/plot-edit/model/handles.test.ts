@@ -6,6 +6,7 @@ import {
   gripAt,
   type Handle,
   handlesOf,
+  inReach,
   spreadOf,
   type View,
   withHandles,
@@ -167,5 +168,16 @@ describe('the room to work in', () => {
       h: 206,
     });
     expect(withHandles(bed, { zoom: 2, turn: 0 })).toMatchObject({ x: 91.5, y: 165.5 });
+  });
+
+  it('is for the handles only where they fit, because from further off they need no less', () => {
+    // 96 pixels from one to the next, with a half of each, and the turn handle at the top.
+    const least = { w: 96 + 34, h: 96 + 34 / 2 + 52 + 34 / 2 };
+    for (const turn of [0, 90, 180, 270] as const) {
+      const view = { zoom: 0.5, turn };
+      expect(inReach(bed, view, least)).toEqual(withHandles(bed, view));
+      expect(inReach(bed, view, { ...least, h: least.h - 1 })).toEqual(bed);
+      expect(inReach(bed, view, { ...least, w: least.w - 1 })).toEqual(bed);
+    }
   });
 });
