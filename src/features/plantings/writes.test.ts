@@ -680,13 +680,18 @@ describe('the rest', () => {
     const [one] = all as [Grown];
     await repo.update('plantings', one.row.id, { needsConfirm: true });
     await confirmPlanting(one, 'Right');
-    await setFailed(one, true, 'Failed');
+    await setFailed(one, '2027-04-10', 'Failed');
     await setNotes(one, '  Slugs again. ', 'Note');
-    expect(await stored(one)).toMatchObject({ failed: true, notes: 'Slugs again.' });
+    expect(await stored(one)).toMatchObject({
+      failed: true,
+      actual: { clear: '2027-04-10' },
+      notes: 'Slugs again.',
+    });
     expect(await stored(one)).not.toHaveProperty('needsConfirm');
-    await setFailed(one, false, 'Not failed');
+    await setFailed(one, null, 'Not failed');
     await setNotes(one, ' ', 'Note');
     expect(await stored(one)).not.toHaveProperty('failed');
+    expect((await stored(one)).actual).toEqual({});
     expect(await stored(one)).not.toHaveProperty('notes');
   });
 

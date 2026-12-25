@@ -6,7 +6,7 @@ import { useRow, useRows, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
 import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
 import { fitOf, hostOf } from '@/domain/sharing';
-import type { Bed } from '@/domain/types';
+import type { Bed, ISODate } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
@@ -19,6 +19,7 @@ import { usePacketBox, usePlantings } from '../data';
 import { placesAdvice } from '../model/advice';
 import { type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { nextTime } from '../model/plan';
+import { dateProblem } from '../model/steps';
 import { cropLabel, cropsWords, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
 import { AdviceList } from './AdviceList';
@@ -186,8 +187,9 @@ function OtherSowings({ series }: { series: Series }) {
 }
 
 function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly Grown[] }) {
-  const { showBed, changeSpace } = usePlantingLinks();
+  const { showBed, changeSpace, chooseBed } = usePlantingLinks();
   const isGone = grown.status === 'cleared' || grown.status === 'failed';
+  const isStarted = !isGone && grown.status !== 'planned';
   const unit = useSetting('lengthUnit') ?? 'm';
   const { region } = grown.row;
   const host = hostOf(grown, all);
@@ -211,11 +213,19 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
                 Change the space
               </Button>
             )}
+            {isStarted && (
+              <Button variant="secondary" onClick={() => chooseBed(grown)}>
+                Move to another bed
+              </Button>
+            )}
             {matesNow(grown, all).length === 0 && <GrowAmong grown={grown} />}
           </div>
         </div>
       ) : (
-        <p>It has no bed yet, for example because it is still in pots at home.</p>
+        <div className="flex flex-col items-start gap-3">
+          <p>It has no bed yet. In pots at home it can wait for one until it is planted out.</p>
+          {isStarted && <Button onClick={() => chooseBed(grown)}>Choose a bed</Button>}
+        </div>
       )}
     </Card>
   );
@@ -281,6 +291,7 @@ function Notes({ grown }: { grown: Grown }) {
 
 function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
   const { leave } = usePlantingLinks();
+  const [isAsking, setAsking] = useState(false);
   const { crop, status, row } = grown;
   const name = cropLabel(crop);
   const remove = async (plantings: readonly Grown[], title: string) => {
@@ -293,16 +304,13 @@ function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
         {status === 'failed' ? (
           <Button
             variant="secondary"
-            onClick={() => void saved(`${name} growing after all`, setFailed(grown, false, name))}
+            onClick={() => void saved(`${name} growing after all`, setFailed(grown, null, name))}
           >
             It is growing after all
           </Button>
         ) : (
           status !== 'cleared' && (
-            <Button
-              variant="secondary"
-              onClick={() => void saved(`${name} failed`, setFailed(grown, true, `${name} failed`))}
-            >
+            <Button variant="secondary" onClick={() => setAsking(true)}>
               It failed
             </Button>
           )
@@ -321,6 +329,40 @@ function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
           </Button>
         )}
       </div>
+      {isAsking && <FailedDialog grown={grown} onClose={() => setAsking(false)} />}
     </Card>
+  );
+}
+
+/** From when on its ground is free again. */
+function FailedDialog({ grown, onClose }: { grown: Grown; onClose: () => void }) {
+  const today = useToday();
+  const [on, setOn] = useState<ISODate>(today);
+  const problem = dateProblem(grown, 'clear', on, today);
+  const save = async () => {
+    const title = `${cropLabel(grown.crop)} failed`;
+    if (await saved(title, setFailed(grown, on, title))) onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="When did it fail?"
+      actions={
+        <Button disabled={Boolean(problem)} onClick={() => void save()}>
+          Save
+        </Button>
+      }
+    >
+      <TextField
+        type="date"
+        label="Failed on"
+        hint="Its ground is free from then on. About right is fine."
+        error={problem}
+        max={today}
+        value={on}
+        onChange={(e) => e.target.value && setOn(e.target.value)}
+      />
+    </Dialog>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leek, phacelia } from '@/domain/schedule/test-crops';
 import type { Planting, Rect } from '@/domain/types';
-import { canSplit, othersOn, reshape, togetherWith } from './reshape';
+import { canSplit, othersOn, placeFor, reshape, togetherWith } from './reshape';
 import { aBed, aGrown, onMixGround, threeSisters } from './test-grown';
 
 const today = '2027-07-05';
@@ -82,6 +82,24 @@ describe('another space for what is growing', () => {
     const halves = reshape([standing, beans], rect(0, 0, 240, 120), aBed, { isSplit: true });
     expect(halves.map((half) => half.length)).toEqual([2, 1]);
     expect(canSplit([beans], aBed)).toBe(false);
+  });
+
+  it('goes to another bed with as many plants as it had, where there is room for them', () => {
+    const few = leeks({ plantCount: 40, region: rect(0, 0, 150, 120) });
+    const other = { ...aBed, id: 'other' };
+    const taken = leeks({ id: 'taken', bedId: 'other', region: rect(0, 0, 100, 120) });
+    const space = placeFor([few], other, aBed, [few, taken]);
+    expect(space.x).toBeGreaterThanOrEqual(100);
+    expect(counts(reshape([few], space, other, { from: aBed }))).toEqual([[40]]);
+    expect(counts(reshape([few], rect(0, 0, 300, 120), other, { from: aBed }))).toEqual([[40]]);
+    // From pots at home, where nobody has said how many there are, it takes what is free.
+    const pots = leeks({
+      bedId: null,
+      plantCount: undefined,
+      actual: { sowIndoors: '2027-03-10' },
+    });
+    const [[potted] = []] = reshape([pots], rect(0, 0, 150, 120), other, { from: null });
+    expect(potted?.plantCount).toBe(40);
   });
 
   it('says what else is there', () => {

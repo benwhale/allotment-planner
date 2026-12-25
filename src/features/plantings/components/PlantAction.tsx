@@ -7,7 +7,7 @@ import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
 import { useGrowing, usePacketBox, usePlantings, useRecords } from '../data';
 import { type Grown, placeIn } from '../model/grown';
-import { besides } from '../model/mix';
+import { besides, isPlan } from '../model/mix';
 import { amongFor, plannedWith } from '../model/plan';
 import type { Subject } from '../model/subject';
 import { AmongPicker } from './AmongPicker';
@@ -23,7 +23,8 @@ import { SpaceForm } from './SpaceForm';
  *   #/plot/bed/<id>?do=plant&crop=leek&packet=<id>      from a packet in the seed box
  *   #/plot/bed/<id>?do=plant&crop=leek&method=plants    to be started in this way
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
- *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed
+ *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed. Or
+ *                                                       what has been started, to move here
  *   #/plot/bed/<id>?do=plant&with=<id>                  something to grow among a planting
  *   #/plot/bed/<id>?do=plant&space=<id>                 where in the bed a planting stands
  */
@@ -69,10 +70,14 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     !all || !place || !growing || !records || !items || !box || plannedBed === undefined;
   if (!bed || isLoading) return <Loading />;
   if (planned?.length === 0) {
+    return <p>It is not on the plot any more, or it is over.</p>;
+  }
+  const [started] = planned?.filter((g) => !isPlan(g)) ?? [];
+  if (started) {
+    if (started.row.bedId === bed.id) return <p>It is in this bed already.</p>;
+    const { id } = started.row;
     return (
-      <p>
-        It has been started since, or it is not on the plot any more. There is no plan to change.
-      </p>
+      <SpaceForm key={id} grown={started} bed={bed} from={plannedBed} all={all} onSaved={onDone} />
     );
   }
 
@@ -144,9 +149,13 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   );
 }
 
-/** A planting with its repeat sowings, as far as they are only planned. Undefined for a new one. */
+/**
+ * A planting with its repeat sowings, as far as they are only planned. One that has been started is by
+ * itself, and there is none once it is over. Undefined for a new one.
+ */
 function planOf(id: string | null, all: readonly Grown[] | undefined): Grown[] | undefined {
   if (!id || !all) return undefined;
   const planting = all.find((g) => g.row.id === id);
-  return planting ? plannedWith(planting, all) : [];
+  if (!planting || planting.status === 'cleared' || planting.status === 'failed') return [];
+  return isPlan(planting) ? plannedWith(planting, all) : [planting];
 }

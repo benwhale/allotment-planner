@@ -125,6 +125,10 @@ What is ticked stays where it is for two seconds, so that nothing moves under a 
 
 "Change the space", on that screen, opens the bed with the planting marked out. Its corners are dragged on the map, or its size and place are set in centimetres. Ground that was full is full again, no plants are added anywhere else, and rows run on the way that they did. "Split it in two" makes two plantings of it side by side, with the same dates and steps, so that one half can be cleared or changed by itself. What was logged so far stays with the first half. What shares its ground goes along in both, and one Undo takes it all back.
 
+What has been started can go to another bed too. "Move to another bed" lists the beds as for a plan, by the time from today on, and the chosen bed opens with the planting marked out where there is room for it. It has as many plants as before, as far as they fit, and its dates and what was logged stay. What shares its ground goes along. "It failed" asks on which day, because the ground is free from then on.
+
+A crop that starts in pots needs no bed to begin with. The choice of a bed ends with "Plan it without a bed" for those: it is planned with its dates, its jobs come up on Today, and its steps can be ticked. It stands on the grow list under "No bed yet", and "Choose a bed" on its screen gives it one at any time.
+
 In the bed's sheet, "Growing now and next" lists the same plantings, each with the job that is due within two weeks as a tick box under it. The trees that stand in the bed come between what grows now and what comes next, and a tap opens the sheet of the tree. What is over is folded away.
 
 Status of a planting moves through planned → sown → (pricked out) → hardening → planted out → harvesting → cleared.

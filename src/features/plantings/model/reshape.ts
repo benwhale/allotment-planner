@@ -1,11 +1,15 @@
 /** Gives what grows somewhere another space in its bed, or parts it in two. */
-import { strips } from '@/domain/grow-list/slot';
+import { laterOf } from '@/domain/dates';
+import { allot, usualAmount } from '@/domain/grow-list/plots';
+import { groundIn, strips } from '@/domain/grow-list/slot';
+import { withVariety } from '@/domain/schedule';
 import { fitOf, hostFirst, isPlaced, matesOf } from '@/domain/sharing';
-import { clashes, type Fit } from '@/domain/spacing';
+import { clashes, type Fit, spacingOf } from '@/domain/spacing';
 import type { Bed, Planting, Rect } from '@/domain/types';
 import { type Grown, placeIn } from './grown';
 import { grownAs } from './mix';
 import type { Neighbour } from './propose';
+import { spaceOf } from './space';
 
 type Ground = Pick<Bed, 'shape'>;
 
@@ -38,23 +42,30 @@ export function canSplit(mix: readonly Grown[], bed: Ground): boolean {
 
 /**
  * How a mix stands in a space, or in each half of it. Ground that was full is full again. Anywhere
- * else no plants are added that nobody put there, and none are kept that have no room.
+ * else no plants are added that nobody put there, and none are kept that have no room. What comes
+ * `from` another bed, or from none, has as many plants here as it had, set out as suits this ground.
  */
 export function reshape(
   mix: readonly Grown[],
   space: Rect,
   bed: Ground,
-  { isSplit = false } = {},
+  { isSplit = false, from }: { isSplit?: boolean; from?: Ground | null } = {},
 ): Reshaped[][] {
   const parts = isSplit ? strips(space, 2) : [space];
   const { shape } = bed;
+  const isMove = from !== undefined;
   const isWhole = shape.type === 'rect' && space.w >= shape.w && space.h >= shape.h && !isSplit;
-  const wanted = new Map(mix.map((grown) => [grown, countsIn(grown, mix, bed, parts.length)]));
+  const wanted = new Map(
+    mix.map((grown) => [
+      grown,
+      isMove ? countFrom(grown, mix, from) : countsIn(grown, mix, bed, parts.length),
+    ]),
+  );
   return parts.map((part, n) => {
     const region = isWhole ? undefined : part;
     let there = mix.map((grown) => {
       const { planting } = grown;
-      const rowDirectionDeg = directionOf(grown, mix, bed);
+      const rowDirectionDeg = isMove ? undefined : directionOf(grown, mix, bed);
       const moved = { ...planting, region, rowDirectionDeg, plantCount: undefined };
       return grownAs({ ...grown, planting: moved });
     });
@@ -101,6 +112,44 @@ function countsIn(
   const { count, capacity, pattern } = fitOf(grown, bed, mix);
   if (pattern === 'scatter' || (count >= capacity && parts === 1)) return undefined;
   return Array.from({ length: parts }, (_, i) => Math.floor((count + parts - 1 - i) / parts));
+}
+
+/** How many there are to be moved. Undefined for what is scattered, and where nobody has said. */
+function countFrom(grown: Grown, mix: readonly Grown[], from: Ground | null): number[] | undefined {
+  const { layout, plantCount } = grown.planting;
+  const count = from && layout !== 'broadcast' ? fitOf(grown, from, mix).count : plantCount;
+  return count === undefined ? undefined : [count];
+}
+
+/** Where in another bed there is room for a mix by the time that it is there: where it begins. */
+export function placeFor(
+  mix: readonly Grown[],
+  bed: Pick<Bed, 'id' | 'shape' | 'cover'>,
+  from: Ground | null,
+  all: readonly Grown[],
+): Rect {
+  const [main] = mix;
+  const [plot] = main ? plotsFor(main, mix, bed, from, all) : [];
+  return spaceOf({ sowings: [{ region: plot?.region }], room: null }, bed);
+}
+
+function plotsFor(
+  main: Grown,
+  mix: readonly Grown[],
+  bed: Pick<Bed, 'id' | 'shape' | 'cover'>,
+  from: Ground | null,
+  all: readonly Grown[],
+) {
+  const { crop, planting, ground, ctx } = main;
+  const rest = all.filter((g) => !mix.includes(g));
+  const start = laterOf(ground?.from ?? ctx.today, ctx.today);
+  const free = groundIn(placeIn(bed, rest, ctx), start, ground?.until ?? null);
+  const [plants] = countFrom(main, mix, from) ?? [];
+  return allot(free, 1, bed, {
+    spacing: spacingOf(withVariety(crop, ctx.variety), planting),
+    amount: plants === undefined ? usualAmount(crop) : { plants },
+    layout: planting.layout,
+  }).plots;
 }
 
 /** What else is on that ground at the same time. */

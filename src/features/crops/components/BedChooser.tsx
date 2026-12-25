@@ -1,11 +1,15 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
+import { saved } from '@/app/shell';
+import { usePlot } from '@/db';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
 import { type BedChoice, bedsFor } from '@/domain/grow-list/beds';
 import { type Wanted, wantedFor, wantedToMove } from '@/domain/grow-list/wanted';
 import { groundWords } from '@/domain/grow-list/words';
-import { cropNoun } from '@/domain/schedule';
+import { capital } from '@/domain/reasons';
+import { cropNoun, firstStage } from '@/domain/schedule';
 import { cropFrom, stockIn } from '@/domain/seeds';
+import { usualLayout } from '@/domain/spacing';
 import type { Crop, CropMethod, GrowItem, Planting, SeedPacket, Variety } from '@/domain/types';
 import { usePlotRecords } from '@/services/plan';
 import { BedChoices } from '@/ui/BedChoices';
@@ -14,7 +18,8 @@ import { Dialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import type { Library } from '../data';
-import { pathToPlant, pathToSketch } from '../paths';
+import { pathToPlant, pathToPlanting, pathToSketch } from '../paths';
+import { planInPots } from '../writes';
 
 /**
  * Which bed a crop goes in, at the time that the grow list says or else at the best one. The beds
@@ -47,6 +52,7 @@ export function BedChooser({
 }) {
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
+  const plot = usePlot();
   const records = usePlotRecords(catalogue);
   // What the plan or the list says of when and how comes first.
   const way = moving || item?.start || item?.methodId ? undefined : method;
@@ -95,6 +101,34 @@ export function BedChooser({
         : { crop: crop.id, variety: variety?.id };
     navigate(pathToSketch(season, first), { replace: true });
   };
+  // Repeat sowings get their places in a bed all at once.
+  const canWait =
+    outlook && firstStage(outlook.method) === 'sowIndoors' && !moving && !item?.succession;
+  const planInPotsFirst = async () => {
+    if (!plot || !outlook) return;
+    const { method, plan, seasonYear } = outlook;
+    const isNamed = item && (item.varietyId ?? item.varietyName) !== undefined;
+    const named = isNamed ? item : { varietyId: variety?.id, varietyName: variety?.name };
+    const title = `${capital(cropNoun(crop))} planned, with no bed yet`;
+    const row = {
+      plotId: plot.id,
+      cropId: crop.id,
+      varietyId: named.varietyId,
+      varietyName: named.varietyName,
+      seedPacketId: packet?.id ?? item?.seedPacketId,
+      methodId: method.id,
+      growItemId: item?.id,
+      layout: usualLayout(crop),
+      seasonYear,
+      plan,
+    };
+    let id = '';
+    const write = planInPots(row, title).then((done) => {
+      id = done.id;
+      return done.historyId;
+    });
+    if (await saved(title, write)) navigate(pathToPlanting(id), { replace: true });
+  };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
   return (
@@ -119,10 +153,12 @@ export function BedChooser({
       ) : (
         <div className="flex flex-col gap-4">
           <p>
-            {outlook.words}. {groundWords(crop, outlook, today)}
+            {wanted.actual
+              ? 'What has been done so far stays noted, and its dates do too.'
+              : `${outlook.words}. ${groundWords(crop, outlook, today)}`}
           </p>
           {/* The sketch knows nothing of packets, and would plan the crop as if there were none. */}
-          {!packet && (
+          {!packet && !wanted.actual && (
             <Button
               block
               variant="secondary"
@@ -133,6 +169,14 @@ export function BedChooser({
             </Button>
           )}
           <BedChoices choices={beds} onPick={plantIn} />
+          {canWait && (
+            <div className="flex flex-col gap-3 border-t-(length:--stroke) border-rule pt-3">
+              <p>It starts in pots, so the bed can wait until it is planted out.</p>
+              <Button block variant="secondary" onClick={() => void planInPotsFirst()}>
+                Plan it without a bed
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Dialog>

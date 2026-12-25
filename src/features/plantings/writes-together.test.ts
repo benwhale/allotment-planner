@@ -160,7 +160,7 @@ describe('a new main crop', () => {
 
   it('can take the place of one that failed, among the same beans and squash', async () => {
     const { corn: lost } = await plan();
-    await setFailed(lost, true, 'Failed');
+    await setFailed(lost, today, 'Failed');
     const { corn, all } = await add(await live());
     expect(corn.row.id).not.toBe(lost.row.id);
     const hosts = all.filter((g) => g.crop.id !== 'sweetcorn').map((g) => g.row.hostId);

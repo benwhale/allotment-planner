@@ -1,13 +1,14 @@
 /** What is asked of a bed, and how it would stand there: on ground of its own, or with others. */
+import { laterOf } from '../dates';
 import { contains, type Vec } from '../geometry';
 import { type CropChoice, methodOf, seasonYearOf, statusOf, withVariety } from '../schedule';
 import { goWellTogether, type Standing, standing, unsaved } from '../sharing';
 import { spacingOf, usualLayout } from '../spacing';
-import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
+import type { Bed, Crop, CropMethod, GrowItem, ISODate, Planting, Variety } from '../types';
 import { followersOf, type Newcomer, type Shared, sharedWith } from './company';
 import { type Asked, type Dates, isTooLate, outlookFor, seasonFor, shareOfBed } from './index';
 import { type Amount, allot, hasTurnedRows, setOut, usualAmount } from './plots';
-import { type Place, planned, type Quantity, spaceIn } from './slot';
+import { groundIn, type Place, planned, type Quantity, slotFor, spaceIn } from './slot';
 import { daysApart, type Repeat, type Stand, standIn, usualRepeat } from './stand';
 
 /** What is wanted: a crop, with what the grow list or its plan knows about it. */
@@ -20,6 +21,8 @@ export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
     repeat?: Repeat | undefined;
     /** The plantings that it is by now, if it is a plan already. They make way for themselves. */
     own?: readonly Planting['id'][] | undefined;
+    /** What has been done, for one that is growing already. Its dates stay, wherever it goes. */
+    actual?: Planting['actual'] | undefined;
   };
 
 /** What a crop on the grow list asks of a bed. */
@@ -78,7 +81,10 @@ interface Lookup {
   variety: (cropId: string, varietyId: string | undefined) => Variety | undefined;
 }
 
-/** The same for one that goes to another bed, with the repeat sowings that nobody has made either. */
+/**
+ * The same for one that goes to another bed, with the repeat sowings that nobody has made either. One
+ * that has been started goes by itself.
+ */
 export function wantedToMove(
   planting: Planting,
   { plantings, crop: cropOf, variety: varietyOf }: Lookup,
@@ -88,6 +94,9 @@ export function wantedToMove(
   const [crop, variety] = [cropOf(cropId), varietyOf(cropId, varietyId)];
   if (!crop) return undefined;
   const isToCome = (row: Planting) => statusOf(row, today, crop, variety) === 'planned';
+  if (!isToCome(planting)) {
+    return { ...wantedBy([planting], { crop, variety }), actual: planting.actual };
+  }
   const [first = planting, ...later] = plantings
     .filter((row) => isSameSeries(row, planting) && isToCome(row))
     .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
@@ -117,6 +126,7 @@ export interface StandingIn extends Stand {
 export function aloneIn(wanted: Wanted, place: Place, at?: Vec): StandingIn {
   const { crop, variety, start, kept, repeat, plants, fills, layout, support } = wanted;
   const { bed, frost, today } = place;
+  if (wanted.actual) return startedIn(wanted, wanted.actual, place);
   const next = outlookFor(wanted, wanted, frost, today);
   const choice: CropChoice = { crop, variety, method: next.method };
   // On a day that somebody chose, it does not wait for the ground.
@@ -132,6 +142,20 @@ export function aloneIn(wanted: Wanted, place: Place, at?: Vec): StandingIn {
     spaceOf: (slot) => spaceIn(slot, choice, bed, quantity),
   });
   return { ...stand, choice, isDated };
+}
+
+/** How one that has been started would stand in another bed, from today or from when it goes out. */
+function startedIn(wanted: Wanted, actual: Planting['actual'], place: Place): StandingIn {
+  const { crop, variety, kept, plants, fills, layout, support } = wanted;
+  const [usual] = crop.methods;
+  const method = wanted.methodId ? methodOf(crop, wanted.methodId) : (usual as CropMethod);
+  const choice: CropChoice = { crop, variety, method };
+  const [dates = { plan: {}, pinned: [] }] = kept ?? [];
+  const slot = slotFor(choice, { ...dates, actual }, place);
+  const from = laterOf(slot.from, place.today);
+  const whole = { ...slot, from, free: groundIn(place, from, slot.until) };
+  const space = spaceIn(whole, choice, place.bed, { plants, fills, layout, support });
+  return { whole, sowings: [whole], space, choice, isDated: false };
 }
 
 const hasRoom = ({ space, whole }: Stand): boolean => space === 'enough' && !whole.follows;
@@ -168,7 +192,8 @@ export function sharedIn<T extends Standing>(
   const own = all.filter(({ planting }) => wanted.own?.includes(planting.id));
   const isHere = own.some(({ planting }) => planting.bedId === bedId);
   // A plan stays as it is in its own bed, and repeat sowings have a time and a place each.
-  if (isHere || wanted.repeat || hasRoom(alone) || isMeant(alone, at)) return undefined;
+  if (isHere || wanted.repeat || wanted.actual || hasRoom(alone) || isMeant(alone, at))
+    return undefined;
   const here = all.filter(({ planting }) => planting.bedId === bedId && !isGoing(planting, own));
   if (!here.some(({ ctx }) => isPair(ctx.crop, crop))) return undefined;
 

@@ -11,7 +11,7 @@ import { SaveBar } from '@/ui/SaveBar';
 import { type Grown, nameOf } from '../model/grown';
 import { lookOf, toCome } from '../model/looks';
 import { lowFirst } from '../model/mix';
-import { canSplit, othersOn, reshape, togetherWith } from '../model/reshape';
+import { canSplit, othersOn, placeFor, reshape, togetherWith } from '../model/reshape';
 import { LEAST_CM, spaceOf } from '../model/space';
 import { cropLabel, cropsWords, fitWords, nounsOf } from '../model/words';
 import { usePreview } from '../preview';
@@ -20,27 +20,37 @@ import { SpaceFields } from './SpaceFields';
 
 /**
  * Where in its bed something stands that is there already, or that is planned: marked out on the map
- * or in figures, and split in two when only a part of it is to be cleared or moved.
+ * or in figures, and split in two when only a part of it is to be cleared or moved. The same for
+ * something that comes from another bed, or that has none yet.
  */
 export function SpaceForm({
   grown,
   bed,
+  from,
   all,
   onSaved,
 }: {
   grown: Grown;
   bed: Bed;
+  /** The bed that it comes from, or null for pots at home. Absent = it is in this one. */
+  from?: Bed | null | undefined;
   all: readonly Grown[];
   onSaved: () => void;
 }) {
   const unit = useSetting('lengthUnit') ?? 'm';
   const mix = useMemo(() => togetherWith(grown, all), [grown, all]);
+  const isMove = from !== undefined;
   const [space, setSpace] = useState<Rect>(() =>
-    spaceOf({ sowings: [{ region: grown.row.region }], room: null }, bed),
+    isMove
+      ? placeFor(mix, bed, from, all)
+      : spaceOf({ sowings: [{ region: grown.row.region }], room: null }, bed),
   );
   const [isSplit, setSplit] = useState(false);
   const [isSaving, setSaving] = useState(false);
-  const parts = useMemo(() => reshape(mix, space, bed, { isSplit }), [mix, space, bed, isSplit]);
+  const parts = useMemo(
+    () => reshape(mix, space, bed, { isSplit, from }),
+    [mix, space, bed, isSplit, from],
+  );
   const others = useMemo(() => othersOn(mix, space, bed, all), [mix, space, bed, all]);
 
   const showOnMap = usePreview((s) => s.show);
@@ -70,10 +80,20 @@ export function SpaceForm({
 
   const save = async () => {
     setSaving(true);
-    const title = isSplit ? `${nameOf(grown)} split in two` : `${nameOf(grown)}: space changed`;
-    if (await saved(title, saveSpace(parts, title))) onSaved();
+    const title = isMove
+      ? `${what} ${from ? 'moved to' : 'now in'} ${bed.name}`
+      : isSplit
+        ? `${nameOf(grown)} split in two`
+        : `${nameOf(grown)}: space changed`;
+    const write = saveSpace(parts, title, isMove ? bed : undefined);
+    if (await saved(title, write)) onSaved();
     else setSaving(false);
   };
+  const own = parts[0]?.find(({ before }) => before === grown);
+  const what =
+    !own || own.fit.pattern === 'scatter'
+      ? cropLabel(grown.crop)
+      : cropCount(grown.crop, own.fit.count);
   const mates = mix.filter((g) => g !== grown).map(({ crop }) => crop);
   const isPossible = Math.max(space.w, space.h) >= 2 * LEAST_CM && canSplit(mix, bed);
   const halves = parts.map((part, n) => ({
@@ -85,13 +105,15 @@ export function SpaceForm({
       <h3 className="text-heading">{nameOf(grown)}</h3>
       {mates.length > 0 && <p>What shares its ground goes with it: the {cropsWords(mates)}.</p>}
       <SpaceFields space={space} bed={bed} onChange={setSpace} />
-      <SwitchRow
-        label="Split it in two"
-        detail="Two halves side by side, so that one can be cleared or changed by itself."
-        checked={isSplit}
-        disabled={!isPossible && !isSplit}
-        onChange={setSplit}
-      />
+      {!isMove && (
+        <SwitchRow
+          label="Split it in two"
+          detail="Two halves side by side, so that one can be cleared or changed by itself."
+          checked={isSplit}
+          disabled={!isPossible && !isSplit}
+          onChange={setSplit}
+        />
+      )}
       <ul className="flex flex-col gap-2">
         {halves.flatMap(({ half, part }) =>
           part.map(({ before, fit }) => (
@@ -111,7 +133,13 @@ export function SpaceForm({
       {others.length > 0 && <p>This ground has {nounsOf(others)} in it too.</p>}
       <SaveBar>
         <Button block disabled={isSaving} onClick={() => void save()}>
-          {isSplit ? 'Split it in two' : 'Save the space'}
+          {isMove
+            ? from
+              ? 'Move here'
+              : 'Put it here'
+            : isSplit
+              ? 'Split it in two'
+              : 'Save the space'}
         </Button>
       </SaveBar>
     </div>

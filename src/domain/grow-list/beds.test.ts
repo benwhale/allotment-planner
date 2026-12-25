@@ -139,6 +139,33 @@ describe('a plan that goes to another bed', () => {
     });
   });
 
+  it('goes by itself and with its dates once it has been started', () => {
+    const day = '2027-05-20';
+    const leeks = planting('leek', 'bed-1', 2027, {
+      successionGroupId: 'group',
+      actual: { sowIndoors: '2027-03-10' },
+    });
+    const later = planting('leek', 'bed-1', 2027, { successionGroupId: 'group' });
+    // Out before the leeks are planted, there now, and there for the rest of the year.
+    const was = planting('radish', 'bed-2', 2027, {
+      plan: {},
+      actual: { sowDirect: '2027-03-20', clear: '2027-05-10' },
+    });
+    const stays = planting('kale', 'bed-3', 2027, { plan: {}, actual: { plantOut: '2027-05-15' } });
+    const r = records([bed('Bed 1'), bed('Bed 2'), bed('Bed 3')], [leeks, later, was, stays]);
+    const wanted = wantedToMove(leeks, r, day) as Wanted;
+    expect(wanted).toMatchObject({ own: [leeks.id], repeat: undefined, actual: leeks.actual });
+    const found = new Map(bedsFor(wanted, r, frost, day).map((c) => [c.bed.name, c]));
+    expect(found.get('Bed 2')).toMatchObject({ suits: 'good', room: 'free' });
+    expect(found.get('Bed 3')).toMatchObject({ suits: 'poor', room: 'full' });
+    // What stood somewhere until today is in nobody's way there.
+    const out = { ...leeks, actual: { sowIndoors: '2027-02-10', plantOut: '2027-04-20' } };
+    const [first] = bedsFor(wantedToMove(out, r, day) as Wanted, r, frost, day).filter(
+      (c) => c.bed.name === 'Bed 2',
+    );
+    expect(first?.room).toBe('free');
+  });
+
   it('takes its repeat sowings along, and nothing else', () => {
     const lone = planting('radish', 'bed-1', 2027);
     const [first, second] = [0, 1].map((n) =>

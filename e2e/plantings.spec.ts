@@ -228,6 +228,40 @@ test('what is growing gets another space, and is split in two', async ({ page })
   await expect(growing(page)).toHaveCount(1);
 });
 
+test('what is growing goes to another bed, and can fail on a day', async ({ page }) => {
+  await goToDate(page, '2027-06-20');
+  await openBed(page, 'Bed 8');
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Move to another bed' }).click();
+  const where = page.getByRole('dialog', { name: 'Where will the leeks move to?' });
+  await expect(where.getByText('What has been done so far stays noted')).toBeVisible();
+  await expect(where.getByRole('button', { name: /^Bed 8/ })).toHaveCount(0);
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await expect(sheet(page).getByText('80 leeks.')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Move here' }).press('Enter');
+  await putAway(page, '80 leeks moved to Bed 5');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+
+  await growing(page).click();
+  await page.getByRole('button', { name: 'It failed' }).press('Enter');
+  await page.getByLabel('Failed on').fill('2027-06-15');
+  await page.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'It is growing after all' })).toBeVisible();
+});
+
+test('a crop starts in pots before it has a bed', async ({ page }) => {
+  await goToDate(page, '2027-03-10');
+  await page.goto('/#/crops/tomato?do=plant');
+  await page.getByRole('button', { name: 'Plan it without a bed' }).press('Enter');
+  await expect(page.getByText(/not in a bed yet\./)).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Sow indoors.*done today/ }).click();
+  await page.getByRole('button', { name: 'Choose a bed' }).press('Enter');
+  const where = page.getByRole('dialog', { name: 'Where will the outdoor tomatoes go?' });
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await sheet(page).getByRole('button', { name: 'Put it here' }).press('Enter');
+  await expect(growing(page)).toHaveCount(1);
+});
+
 test('another support is picked for a plan, and for what has been sown', async ({ page }) => {
   await goToDate(page, '2027-05-25');
   await choose(page, 'Bed 5', 'Runner bean');
