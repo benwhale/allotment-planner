@@ -241,9 +241,9 @@ describe('the advice on a plan', () => {
         clear: day('2027-09-01'),
       },
     });
-    const offered = (cropId: string, sharers: Sharers) => {
+    const offered = (cropId: string, sharers: Sharers, on = today) => {
       const all = [...(sharers.around ?? []), ...(sharers.among ?? [])];
-      const there = growing(today, { catalogue: builtInCatalogue });
+      const there = growing(on, { catalogue: builtInCatalogue });
       const place = placeIn(bed, all, there);
       const offer = proposalFor({ crop: libraryCrop(cropId), variety: undefined }, sharers, place);
       const site = {
@@ -276,6 +276,25 @@ describe('the advice on a plan', () => {
     expect(cutFrom).toBeGreaterThan(fit?.count as number);
     expect(full.doubts).toEqual([
       `Climbing French beans: room for ${fit?.count} of the ${cutFrom}.`,
+    ]);
+    // They are as many when they are in the ground.
+    const inMay = '2027-05-25';
+    const full30 = { ...alone(beans).row, plantCount: 30, actual: { sowDirect: '2027-05-20' } };
+    const sown = onMixGround(inMay, 'climbing-french-bean', full30);
+    expect(offered('sweetcorn', { around: [sown] }, inMay).doubts).toEqual([
+      'Climbing French beans: room for 21 of the 30.',
+    ]);
+    // Sowings of their own time that would both have to wait for the sweetcorn.
+    const sowings = [day('2027-04-14'), day('2027-05-05')].map((sowIndoors, nth) => {
+      const { row } = alone(squash);
+      const plan = { ...row.plan, sowIndoors, plantOut: day(`2027-06-0${nth + 1}`) };
+      return alone({
+        ...squash,
+        row: { ...row, id: `squash ${nth}`, plan, plantCount: 1, successionGroupId: 'squash' },
+      });
+    });
+    expect(offered('sweetcorn', { around: sowings }).doubts).toEqual([
+      'Winter squashes: the sowings would come closer together.',
     ]);
     // What it takes in is not in the way of itself.
     const taken = offered('sweetcorn', { around: [alone(squash)] });

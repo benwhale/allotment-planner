@@ -1,7 +1,7 @@
 /** The sketch in words: one short line in the title bar, and the whole story for a screen reader. */
 import type { BedChoice, Warning } from '@/domain/grow-list/beds';
 import { formatAbout, formatRange } from '@/domain/reasons';
-import { cropNoun } from '@/domain/schedule';
+import { cropCount, cropNoun } from '@/domain/schedule';
 import { isOverfull } from '@/domain/sharing';
 import type { Bed, Crop } from '@/domain/types';
 import { plural } from '@/ui/format';
@@ -52,7 +52,7 @@ export type Told = Pick<Landing, 'newSeason' | 'fewer'> & {
     wish: Pick<Proposal['wish'], 'among' | 'around'>;
   };
   /** What grows among it from then on. What was there before it is not planned now. */
-  followers?: readonly Pick<Follower, 'isTakenIn' | 'grown' | 'before' | 'fit'>[];
+  followers?: readonly Pick<Follower, 'isTakenIn' | 'grown' | 'before' | 'fit' | 'cutFrom'>[];
 };
 /** The plan that it was before, if it was one. */
 type Before = { bed: Pick<Bed, 'id'> | null } | undefined;
@@ -64,15 +64,24 @@ const seasonWords = ({ newSeason }: Pick<Told, 'newSeason'>) =>
 function roomWords({ proposal: { space, follows, wish }, fewer, followers = [] }: Told): string[] {
   if (space === 'none') return ['No room for it'];
   if (fewer) return [`Room for ${fewer.fit} of ${fewer.of}`];
-  const short = followers.find(({ fit }) => isOverfull(fit));
-  if (short) {
-    return [`No room for all the ${cropNoun(short.grown.crop)}`, 'No room for all the others'];
-  }
+  const short = followers.find(({ fit, cutFrom }) => cutFrom !== undefined || isOverfull(fit));
+  if (short) return shortWords(short);
   if (wish.around) return withWhom(wish.around, followers);
   const host = sharersWords(wish);
   if (host) return [capital(host)];
   if (follows) return [`Free from ${formatAbout(follows.by)}`];
   return space === 'enough' ? [] : ['Little room for it'];
+}
+
+/** There are not places for all of a crop that goes along or that is taken in. */
+function shortWords({
+  grown: { crop },
+  fit: { count, capacity, tight },
+  cutFrom = count,
+}: Pick<Follower, 'grown' | 'fit' | 'cutFrom'>): string[] {
+  const words = [`No room for all the ${cropNoun(crop)}`, 'No room for all the others'];
+  if (tight) return words;
+  return [`Room for ${Math.min(count, capacity)} of ${cropCount(crop, cutFrom)}`, ...words];
 }
 
 /** What it takes in, and when that is to start now. The names of several do not fit together. */

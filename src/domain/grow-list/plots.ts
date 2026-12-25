@@ -8,6 +8,7 @@ import {
   mostPlants as mostPlantsIn,
   regionForCount,
   type Spacing,
+  spacingOf,
 } from '../spacing';
 import type { Bed, Crop, Planting, Rect, Shape } from '../types';
 import { strips } from './slot';
@@ -68,6 +69,18 @@ export const setOut = ({
 export interface Plot {
   region?: Shape | undefined;
   fit: Fit;
+}
+
+/** Whether the rows of a planting run the other way from how they would by themselves. */
+export function hasTurnedRows(
+  planting: Pick<Planting, 'region' | 'rowDirectionDeg' | 'layout' | 'spacing'>,
+  crop: Pick<Crop, 'spacing'>,
+  bed: Pick<Bed, 'shape'>,
+): boolean {
+  const { region, rowDirectionDeg, layout } = planting;
+  if (rowDirectionDeg === undefined) return false;
+  const usual = fitPlants(region ?? localBedShape(bed.shape), spacingOf(crop, planting), layout);
+  return rowDirectionDeg !== usual.rowDirectionDeg;
 }
 
 /** Areas are sampled, so an empty bed can seem to miss a sliver. */

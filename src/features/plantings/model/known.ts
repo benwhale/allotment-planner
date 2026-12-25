@@ -1,6 +1,7 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
 import { area, localBedShape } from '@/domain/geometry';
 import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
+import { hasTurnedRows } from '@/domain/grow-list/plots';
 import {
   daysFor,
   firstStage,
@@ -10,7 +11,6 @@ import {
   withVariety,
 } from '@/domain/schedule';
 import { wayWith } from '@/domain/seeds';
-import { fitPlants, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
 import type { Grown } from './grown';
 import { asMuchAs, daysApart, type Place, type Proposal, type Spot, usualRepeat } from './propose';
@@ -247,24 +247,19 @@ export function plannedAs(
   const [first] = plantings;
   if (!first) return {};
   const { crop, variety } = first;
-  const { methodId, layout, region, rowDirectionDeg } = first.row;
+  const { methodId, layout, region } = first.row;
   const method = methodOf(crop, methodId);
   const spots = plantings.map(({ row }) => ({ region: row.region, plantCount: row.plantCount }));
   const isHere = plantings.every(({ row }) => row.bedId === to.id);
   const dates = plantings.map(({ row: { plan, pinned = [] } }) => ({ plan, pinned }));
   const isLate = dates[0] && isTooLate({ crop, variety, method }, dates[0], frost, today);
   const everyDays = daysApart(dates, method) ?? usualRepeat(crop).everyDays;
-  const spacing = spacingOf(withVariety(crop, variety), first.row);
-  const usual = from && fitPlants(region ?? localBedShape(from.shape), spacing, layout);
   return {
     // The best time for it is one in the season that it was planned for, if there still is any.
     season: seasonFor(crop, first.row),
     method,
     layout,
-    isTurned:
-      usual !== undefined &&
-      rowDirectionDeg !== undefined &&
-      rowDirectionDeg !== usual.rowDirectionDeg,
+    isTurned: from !== undefined && hasTurnedRows(first.row, withVariety(crop, variety), from),
     amount: isHere ? { spots } : asMuchAs(first.row, from),
     ...(isHere && { ground: { region } }),
     kept: isLate ? undefined : dates,

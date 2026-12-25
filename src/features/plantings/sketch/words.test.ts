@@ -45,6 +45,7 @@ const follower = (grown: Grown, over: Partial<Follower> = {}) => ({
   grown,
   before: grown,
   fit: fitOf(grown, aBed, [corn, beans, squash]),
+  cutFrom: undefined,
   isTakenIn: true,
   ...over,
 });
@@ -62,6 +63,7 @@ const putOff: Partial<Told> = {
   ...takingIn(squash),
   followers: [follower(later, { before: squash })],
 };
+const lettuces = onMixGround(today, 'lettuce-loose-leaf', { plantCount: 8 });
 /** There are no longer places for all the beans. */
 const tooMany: Partial<Told> = {
   followers: [follower(beans, { isTakenIn: false, fit: { ...follower(beans).fit, capacity: 2 } })],
@@ -259,7 +261,13 @@ describe('what was done', () => {
     });
     expect(planned(tooMany)).toEqual({
       short: 'No room for all the climbing French beans.',
-      full: 'Leeks and climbing French beans planned in Bed 5. No room for all the climbing French beans.',
+      full: 'Leeks and climbing French beans planned in Bed 5. Room for 2 of 18 climbing French bean plants.',
+    });
+    // It had all the places that there were, and has all of them here too.
+    const cut = { followers: [follower(lettuces, { isTakenIn: false, cutFrom: 13 })] };
+    expect(planned(cut)).toEqual({
+      short: 'No room for all the loose-leaf lettuce.',
+      full: 'Leeks and loose-leaf lettuce planned in Bed 5. Room for 8 of 13 loose-leaf lettuce plants.',
     });
   });
 

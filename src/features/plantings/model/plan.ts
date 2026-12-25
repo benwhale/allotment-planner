@@ -1,9 +1,10 @@
 /** A crop that is only planned: with its repeat sowings, how it does there, and how it can leave. */
-import { followersOf } from '@/domain/grow-list/company';
+import { followersOf, isOutOfTurn } from '@/domain/grow-list/company';
 import { isSameSeries } from '@/domain/grow-list/wanted';
 import { methodOf, nextPlan, type Plan } from '@/domain/schedule';
 import {
   companyFor,
+  fitOf,
   isPlaced,
   isPossibleAmong,
   isThereAmong,
@@ -19,6 +20,7 @@ import {
   bySeriousness,
   companyAdvice,
   groundAdvice,
+  placesAdvice,
   type Records,
   recordsWithout,
   upsetsOf,
@@ -133,21 +135,27 @@ export function doubtsOn(offer: Proposal, followers: readonly Follower[], site: 
   const [own] = groundAdvice(offer, site.place).filter(({ level }) => level !== 'tip');
   const others = [
     ...upsetsOf(offer).map(({ one, advice: [first] }) => ({ one, title: first?.title })),
-    ...followers.map((follower) => {
-      const { grown: one, fit, cutFrom } = follower;
-      const [first] = adviceAlong(follower, site);
-      return { one, title: cutFrom ? placesWords(fit.count, cutFrom) : first?.title };
-    }),
+    ...followers.map((follower) => ({ one: follower.grown, title: doubtAlong(follower, site) })),
   ];
-  return [
-    ...(own ? [`${own.title}. ${own.detail}`] : []),
-    ...others.flatMap(({ one, title }) => (title ? doubtWords(one, title) : [])),
-  ];
+  const words = others.flatMap(({ one, title }) => (title ? doubtWords(one, title) : []));
+  // Several sowings of one crop can all say the same.
+  return [...(own ? [`${own.title}. ${own.detail}`] : []), ...new Set(words)];
+}
+
+function doubtAlong(follower: Follower, site: Site): string | undefined {
+  const { grown: there, before: guest, fit, cutFrom } = follower;
+  if (cutFrom) return placesWords(fit.count, cutFrom);
+  if (isOutOfTurn({ guest, there })) return 'The sowings would come closer together';
+  return adviceAlong(follower, site)[0]?.title;
 }
 
 /** For one that has been started, all that is left to settle is how it does among the others. */
 function guestAdvice(guest: Grown, among: Among | undefined, site: Site): Advice[] {
-  if (!isPlan(guest)) return companyAdvice(companyFor(guest, among ?? []));
+  if (!isPlan(guest)) {
+    if (!among) return [];
+    const places = placesAdvice(fitOf(guest, site.bed, among), among);
+    return [...places, ...companyAdvice(companyFor(guest, among))];
+  }
   // One that is too late this season has no place, and its dates say so.
   if (!guest.ground) return [];
   if (among && !isThereAmong(guest.ground, among)) return [aloneAdvice(among[0])];

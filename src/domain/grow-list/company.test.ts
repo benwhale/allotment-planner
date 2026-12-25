@@ -6,7 +6,7 @@ import { aBed, idsOf, inBed, later, libraryCrop, startedFrom, today } from '../s
 import type { Bed, Planting, Rect } from '../types';
 import { followersOf, guestsThere, settle } from './company';
 import { neighbourFrom } from './room';
-import { aloneIn, sharedIn, type Wanted } from './wanted';
+import { aloneIn, sharedIn, type Wanted, wantedBy } from './wanted';
 
 const wanted = (cropId: string, over: Partial<Wanted> = {}): Wanted => ({
   crop: libraryCrop(cropId),
@@ -17,11 +17,11 @@ const wanted = (cropId: string, over: Partial<Wanted> = {}): Wanted => ({
 const bed = aBed as unknown as Bed;
 
 /** With whom a crop shares the bed that these are in, and how it stands there. */
-function sharersOf(crop: Wanted, all: readonly Standing[], day = today) {
+function sharersOf(crop: Wanted, all: readonly Standing[], day = today, from?: Pick<Bed, 'shape'>) {
   const here = all.filter(({ planting }) => planting.bedId === bed.id);
   const neighbours = here.flatMap((one) => neighbourFrom(one, day));
   const place = { bed, neighbours, frost, today: day };
-  return sharedIn(crop, aloneIn(crop, place), { place, bedId: bed.id, all });
+  return sharedIn(crop, aloneIn(crop, place), { place, bedId: bed.id, all, from });
 }
 const withWhom = (...asked: Parameters<typeof sharersOf>) => {
   const { among, around } = sharersOf(...asked) ?? {};
@@ -228,6 +228,21 @@ describe('a plan in a bed', () => {
     expect(sown >= (radishes.ground?.until as string)).toBe(true);
   });
 
+  it('is judged on the ground that it is to have, also when its rows are turned', () => {
+    const few = inBed('lettuce-loose-leaf', { plantCount: 4 });
+    const groundOf = (rowDirectionDeg: number) => {
+      const region = { ...aBed.shape, w: 200 };
+      const ground = { bedId: 'other', plantCount: 4, region, rowDirectionDeg };
+      const sprouts = inBed('brussels-sprouts', ground);
+      const asked = wantedBy([sprouts.planting], sprouts.ctx);
+      const { around, there } = sharersOf(asked, [few, sprouts], today, aBed) ?? {};
+      expect(idsOf(around)).toEqual(['lettuce-loose-leaf']);
+      return there?.planting;
+    };
+    expect(groundOf(0)).toMatchObject({ rowDirectionDeg: 90, region: { w: 150, h: 120 } });
+    expect(groundOf(90)).toMatchObject({ rowDirectionDeg: 0, region: { w: 240, h: 120 } });
+  });
+
   it('does not go in among anything itself while others are to grow among it', () => {
     const own = later(beans, today, { id: 'own', bedId: 'other' });
     const lettuces = inBed('lettuce-loose-leaf', { bedId: 'other', hostId: 'own' });
@@ -281,6 +296,34 @@ describe('what goes along with a main crop', () => {
       'winter-squash',
       'missed',
     ]);
+  });
+});
+
+describe('what is to go in beside what is in the ground already', () => {
+  const inApril = '2027-04-20';
+  const sown = (cropId: string, from: string, over: Partial<Planting> = {}) =>
+    later(inBed(cropId, startedFrom(cropId, 'direct-sow', { from, to: from })), inApril, over);
+  const hostId = 'parsnip';
+  const parsnips = sown('parsnip', '2027-04-25');
+  const radishes = sown('radish', '2027-04-10', { hostId, actual: { sowDirect: '2027-04-10' } });
+  const lettuces = sown('lettuce-loose-leaf', '2027-04-28', { hostId });
+  const all = [parsnips, radishes, lettuces];
+  const settledIn = (main: Standing) =>
+    settle(main, followersOf([parsnips], all), { to: aBed, from: aBed, all });
+
+  it('has only the places that are left there', () => {
+    const { count } = fitOf(lettuces, aBed, all);
+    expect(count).toBeLessThan(fitOf(lettuces, aBed, [parsnips, lettuces]).count);
+    const [settled, ...others] = settledIn(parsnips);
+    expect(others).toEqual([]);
+    expect(settled?.fit.count).toBe(count);
+    expect(idsOf(settled?.among)).toEqual(['parsnip', 'radish']);
+  });
+
+  it('has all the places in another bed, where that does not go', () => {
+    const [settled] = settledIn(later(parsnips, inApril, { bedId: 'other' }));
+    expect(settled?.fit.count).toBe(fitOf(lettuces, aBed, [parsnips, lettuces]).count);
+    expect(idsOf(settled?.among)).toEqual(['parsnip']);
   });
 });
 

@@ -188,9 +188,12 @@ function doesWell(
  * Whether it loses nothing by it: none of its plants, and not the time between it and its repeat
  * sowings either, which would be ready all at once.
  */
-const keepsAll = ({ guest, there, cutFrom }: Settled): boolean =>
-  cutFrom === undefined &&
-  (!guest.planting.successionGroupId || there.planting.plan === guest.planting.plan);
+const keepsAll = (settled: Settled): boolean =>
+  settled.cutFrom === undefined && !isOutOfTurn(settled);
+
+/** Whether it is one of several sowings, and no longer has the time that it had among those. */
+export const isOutOfTurn = ({ guest, there }: Pick<Settled, 'guest' | 'there'>): boolean =>
+  guest.planting.successionGroupId !== undefined && there.planting.plan !== guest.planting.plan;
 
 // ── What goes along with a main crop ─────────────────────────────────────────
 
@@ -243,7 +246,15 @@ export function settle<T extends Standing>(
   guests: readonly T[],
   move: Move<T>,
 ): Settled<T>[] {
-  let mix: Among = [main];
+  // What is in the ground among it does not go anywhere, and has its places in this bed.
+  const staying = move.all.filter(
+    (one) =>
+      isStanding(one) &&
+      isIn(one) &&
+      !guests.includes(one) &&
+      growTogether(one.planting, main.planting),
+  );
+  let mix: Among = [main, ...staying];
   const settled = [...guests].sort(bySoonest).flatMap((guest) => {
     const placed = isIn(guest) ? staysIn(guest, mix) : goesWith(guest, mix, move);
     if (!placed) return [];
@@ -252,7 +263,7 @@ export function settle<T extends Standing>(
   });
   return settled.map((one) => {
     const others = settled.flatMap(({ there }) => (there === one.there ? [] : there));
-    return { ...one, among: [main, ...others] };
+    return { ...one, among: [main, ...staying, ...others] };
   });
 }
 

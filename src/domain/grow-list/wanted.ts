@@ -6,7 +6,7 @@ import { usualLayout } from '../spacing';
 import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
 import { followersOf, type Newcomer, type Shared, sharedWith } from './company';
 import { type Asked, type Dates, isTooLate, outlookFor, seasonFor, shareOfBed } from './index';
-import { type Amount, allot, setOut, usualAmount } from './plots';
+import { type Amount, allot, hasTurnedRows, setOut, usualAmount } from './plots';
 import { type Place, planned, type Quantity, spaceIn } from './slot';
 import { daysApart, type Repeat, type Stand, standIn, usualRepeat } from './stand';
 
@@ -200,9 +200,12 @@ export function sharedIn<T extends Standing>(
       const stand = aloneIn(wanted, { ...place, neighbours }, at);
       if (!hasRoom(stand)) return undefined;
       const { dated, free } = stand.whole;
+      const grown = withVariety(crop, variety);
       const setting = {
-        spacing: withVariety(crop, variety).spacing,
+        spacing: grown.spacing,
         layout,
+        // As the form and the sketch set it out, or it would be judged on other ground.
+        isTurned: first && from && hasTurnedRows(first.planting, grown, from),
         amount: amountOf(wanted),
         near: at,
       };
