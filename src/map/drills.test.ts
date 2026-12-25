@@ -115,6 +115,15 @@ describe('drillsOf', () => {
     }
   });
 
+  it('makes them shorter in a bed that is too narrow for any', () => {
+    const soil: Rect = { type: 'rect', x: 5, y: 5, w: 15, h: 90 };
+    const positions = rows(5, 1, 18, 20).map(({ y }) => ({ x: 8, y }));
+    const { dashes } = drillsOf({ positions, plantCm: 20, spreadCm: 25, planned: true }, soil);
+    const lengths = strokes(dashes).map(([x1 = 0, , x2 = 0]) => x2 - x1);
+    expect(lengths).toHaveLength(5);
+    expect(Math.min(...lengths)).toBeGreaterThan(3);
+  });
+
   it('draws a single plant, and nothing for none', () => {
     const one = drillsOf({ positions: rows(1, 1, 10, 10), plantCm: 40, spreadCm: 40 });
     expect(one.lines).not.toBe('');

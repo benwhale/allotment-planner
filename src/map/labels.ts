@@ -69,12 +69,15 @@ export function labelRoom(shape: Shape): Rect {
   return room;
 }
 
-type LabelText = Pick<LabelNode, 'text' | 'short' | 'moisture' | 'edgeCm' | 'isHung'>;
+type LabelText = Pick<
+  LabelNode,
+  'text' | 'short' | 'shortest' | 'moisture' | 'edgeCm' | 'isHung' | 'cornerPx'
+>;
 
 /** Fits a label in the top left of a room, or returns null when it has nothing that fits. */
 export function placeLabel(
   room: Rect,
-  { text, short, moisture, edgeCm = 0, isHung }: LabelText,
+  { text, short, shortest, moisture, edgeCm = 0, isHung, cornerPx }: LabelText,
   zoom: number,
   measure: MeasureText = roughWidth,
 ): PlacedLabel | null {
@@ -87,7 +90,7 @@ export function placeLabel(
     left: number,
     top: number,
     name: PlacedLabel['name'],
-    [widthPx, heightPx]: [number, number],
+    [widthPx, heightPx]: readonly [number, number],
   ): PlacedLabel => ({
     at: rotatePoint(
       { x: centre.x + (left - w / 2) / zoom, y: centre.y + (top - h / 2) / zoom },
@@ -123,16 +126,19 @@ export function placeLabel(
     const start = across(aside);
     if (start === null || long > along - inset * 2) return null;
     const name = { text: shown, widthPx, isUp };
-    return isUp
-      ? placed(start, inset, name, [PLATE_PX, long])
-      : placed(inset, start, name, [long, PLATE_PX]);
+    const [left, top, size] = isUp
+      ? ([start, inset, [PLATE_PX, long]] as const)
+      : ([inset, start, [long, PLATE_PX]] as const);
+    const isTaken = cornerPx && left + size[0] > w - cornerPx.w && top + size[1] > h - cornerPx.h;
+    return isTaken ? null : placed(left, top, name, size);
   };
   /** Across, or up a bed that is taller than it is wide. */
   const either = (shown: string) => {
     const widthPx = measure(shown) + PAD_PX * 2;
     return attempt(shown, widthPx, false) ?? (h > w ? attempt(shown, widthPx, true) : null);
   };
-  const found = either(text) ?? (short ? either(short) : null);
+  const found =
+    either(text) ?? (short ? either(short) : null) ?? (shortest ? either(shortest) : null);
   if (found || !moisture) return found;
 
   // The square alone: always whole, so in the middle of a bed that is smaller than it.

@@ -1,6 +1,7 @@
 /**
  * Plates that a layer puts on the map as the `content` of a mark: a letter for each of several
- * places, and how full a water butt is. They are as large as the plates of names, and stay upright.
+ * places, a plant label, and how full a water butt is. They are as large as the plates of names, and
+ * stay upright.
  */
 import { BUTT_PATH, buttWater } from '../ui/icons/butt';
 import { NAME_PX, PLATE_PX } from './labels';
@@ -30,6 +31,27 @@ export function PlateMark({
     >
       <rect className="map-plate map-key" {...square} />
       <text className="map-name" fontSize={NAME_PX} textAnchor="middle" y={BASELINE_PX}>
+        {text}
+      </text>
+    </g>
+  );
+}
+
+/** The height of a plant label, down to its point. */
+export const LABEL_PX = 23;
+/** What one more letter adds to its width. */
+const LETTER_PX = 12;
+/** The width of a plant label with some letters on it, which have a space between them. */
+export const labelWidth = (text: string): number =>
+  PLATE_PX + LETTER_PX * (text.split(' ').length - 1);
+
+/** A plant label, stuck in the ground: for what is over, or for another year than the plates. */
+export function LabelMark({ text }: { text: string }) {
+  const [x, y] = [labelWidth(text) / 2, LABEL_PX / 2];
+  return (
+    <g>
+      <path className="map-plate map-key" d={`M${-x} ${-y}H${x}V${y - 6}L0 ${y}L${-x} ${y - 6}Z`} />
+      <text className="map-name" fontSize={NAME_PX} textAnchor="middle" y={BASELINE_PX - 2}>
         {text}
       </text>
     </g>

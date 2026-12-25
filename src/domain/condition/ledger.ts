@@ -54,7 +54,7 @@ const isGreenManure = (p: Planting, crops: SoilContext['crops']) =>
  * The ledger with what the plantings say about the soil, which is what the rest of this folder
  * needs. A green manure can be added as a planting, and then counts as sown, and as dug in when it
  * is cleared. And one is gone, whether or not anyone logged digging it in, once crops have gone into
- * most of its ground.
+ * most of its ground. Digging that bed over afterwards does not bring it back.
  */
 export function fullLedger(ctx: SoilContext): LedgerLine[] {
   const { beds, plantings, amendments, crops } = ctx;
@@ -92,10 +92,12 @@ export function fullLedger(ctx: SoilContext): LedgerLine[] {
     const bed = beds.find((b) => b.id === sown.bedId);
     if (sown.kind !== 'green-manure-sown' || !bed) return [];
     const here = lines.filter((a) => a.bedId === bed.id);
-    if (turnedInOn(sown, here)) return [];
     const { ground, since } = greenManureGround(sown, bed, here, ctx);
     const last = since.find((_, i) => takesMost(since.slice(0, i + 1), ground));
     if (!last) return [];
+    // Digging that was logged says when, but not if crops had the ground by then: that was later work.
+    const logged = turnedInOn(sown, here);
+    if (logged && logged.date <= last.day) return [];
     // Nobody knows the day it was dug in, so it gets the benefit of the doubt.
     const inTime = addDays(last.day, -GREEN_MANURE_RESTS_DAYS);
     const date = inTime > sown.date ? inTime : addDays(sown.date, 1);

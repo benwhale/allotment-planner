@@ -1,15 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
 import { Fence, Layers2, Shovel, TreeDeciduous, Warehouse } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Screen, useSheet } from '@/app/shell';
+import type { MapLayer } from '@/app/extensions';
+import { Screen, useSheet, useToday } from '@/app/shell';
 import { type Layout, useSetting } from '@/db';
 import { type AdvisedBedWater, canWaitForRain } from '@/domain/water';
+import { useMapStore } from '@/map';
 import type { MapTarget } from '@/map/types';
 import { usePlotWater } from '@/services/water';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
+import { Loading } from '@/ui/EmptyState';
 import { formatLength, formatSize } from '@/ui/format';
 import { StateBadge } from '@/ui/Water';
+import { choicesIn, LayerChoice } from './LayerChoice';
 
 interface Row {
   target: MapTarget;
@@ -20,9 +24,20 @@ interface Row {
   water?: AdvisedBedWater | undefined;
 }
 
-/** Everything on the plot as lists: the map without the drawing. */
-export function PlotList({ layout, aside }: { layout: Layout; aside?: ReactNode }) {
+/** Everything on the plot as lists: the map without the drawing, and its layers in words. */
+export function PlotList({
+  layout,
+  layers = [],
+  aside,
+}: {
+  layout: Layout;
+  layers?: readonly MapLayer[];
+  aside?: ReactNode;
+}) {
   const unit = useSetting('lengthUnit') ?? 'm';
+  const layerId = useMapStore((s) => s.layerId);
+  const worded = choicesIn(layers).filter(({ useLines }) => useLines);
+  const chosen = worded.find(({ id }) => id === layerId);
   const { beds: waters } = usePlotWater();
   const { plot, beds, trees, structures, areas } = layout;
   const groups: { title: string; icon: LucideIcon; rows: Row[] }[] = [
@@ -75,8 +90,50 @@ export function PlotList({ layout, aside }: { layout: Layout; aside?: ReactNode 
       subtitle={`${formatLength(plot.widthCm, unit)} by ${formatLength(plot.heightCm, unit)}`}
       aside={aside}
     >
-      {groups.map((group) => group.rows.length > 0 && <Group key={group.title} {...group} />)}
+      {worded.length > 0 && <LayerChoice label="Show" layers={worded} />}
+      {chosen?.useLines ? (
+        <LayerLines
+          key={chosen.id}
+          title={chosen.label}
+          useLines={chosen.useLines}
+          layout={layout}
+        />
+      ) : (
+        groups.map((group) => group.rows.length > 0 && <Group key={group.title} {...group} />)
+      )}
     </Screen>
+  );
+}
+
+/** What a layer tells about each bed. */
+function LayerLines({
+  title,
+  useLines,
+  layout,
+}: {
+  title: string;
+  useLines: NonNullable<MapLayer['useLines']>;
+  layout: Layout;
+}) {
+  const today = useToday();
+  const lines = useLines(layout, today);
+  const { open } = useSheet();
+  if (!lines) return <Loading />;
+  const names = new Map(layout.beds.map((bed) => [bed.id, bed.name]));
+  return (
+    <Card title={title}>
+      <List label={title}>
+        {lines.map(({ bedId, words }) => (
+          <ListRow
+            key={bedId}
+            icon={Shovel}
+            title={names.get(bedId)}
+            detail={words}
+            onSelect={() => open({ kind: 'bed', id: bedId })}
+          />
+        ))}
+      </List>
+    </Card>
   );
 }
 

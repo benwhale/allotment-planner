@@ -171,11 +171,9 @@ export function treeSeason(
   { ended = null }: Partial<Pick<Stay, 'ended'>> = {},
 ): DateWindow | null {
   const { firstHarvest } = ageOf(tree, crop);
-  const next = seasonFrom(later(today, firstHarvest ?? today), { crop, variety: undefined });
-  if (!next) return null;
-  const isOver = ended !== null && ended >= next.from;
-  if (isOver) return seasonFrom(addDays(next.to, 1), { crop, variety: undefined });
-  return { from: later(next.from, firstHarvest ?? next.from), to: next.to };
+  const day = later(today, firstHarvest ?? today);
+  const next = seasonFrom(day, { crop, variety: undefined }, ended);
+  return next && { from: later(next.from, firstHarvest ?? next.from), to: next.to };
 }
 
 const bedOf = ({ bedId }: TaskPlanting) => (bedId ? { bedId } : {});
@@ -576,9 +574,9 @@ export function nextOccurrence(when: readonly [string, string], today: ISODate):
 
 /**
  * The season in which a perennial is picked next, or now while that is open, but not before it has
- * settled in, and only for as long as it is to stay. Null when there is none: it is to be cleared
- * before that, or the crop has no season of its own every year. It takes the plants to be there
- * still, so ask `statusOf` and `e.lapsed` first.
+ * settled in, and only for as long as it is to stay. Once the last of a season is in, that is next
+ * year's. Null when there is none: it is to be cleared before that, or the crop has no season of its
+ * own every year. It takes the plants to be there still, so ask `statusOf` and `e.lapsed` first.
  */
 export function seasonAhead(
   e: Expectation,
@@ -586,21 +584,29 @@ export function seasonAhead(
 ): DateWindow | null {
   if (!isPerennial(crop)) return null;
   const settled = firstHarvestDay(e);
-  const next = seasonFrom(later(today, settled ?? today), { crop, variety });
+  const last = e.get('lastHarvest');
+  const ended = last?.state === 'done' ? last.expected.from : null;
+  const next = seasonFrom(later(today, settled ?? today), { crop, variety }, ended);
   if (!next) return null;
   const season = { from: later(next.from, settled ?? next.from), to: next.to };
   return whileThere(season, clearingDay(e), today);
 }
 
-/** The season of a perennial that is open on a day, or else the next one. */
+/**
+ * The season of a perennial that is open on a day, or else the next one. `ended` is the day on which
+ * the last of a season was picked.
+ */
 function seasonFrom(
   day: ISODate,
   { crop, variety }: Pick<ScheduleContext, 'crop' | 'variety'>,
+  ended: ISODate | null = null,
 ): DateWindow | null {
   const [next] = perennialSeasons(crop, variety)
     .map((w) => nextOccurrence(w, day))
     .sort((a, b) => a.from.localeCompare(b.from));
-  return next ?? null;
+  if (!next) return null;
+  const isOver = ended !== null && ended >= next.from && ended <= day;
+  return isOver ? seasonFrom(addDays(next.to, 1), { crop, variety }) : next;
 }
 
 /** The part of a window that comes before a clearing. Null when nothing is left of it from today. */
