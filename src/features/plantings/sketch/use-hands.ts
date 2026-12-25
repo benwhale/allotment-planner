@@ -116,7 +116,7 @@ export function useHands(
       settling.current = now.all;
       const write = plan
         ? replan(instead, chosen, label, { ...steps, followers })
-        : savePlantings({ ...chosen, growItemId: listed }, label, steps);
+        : savePlantings({ ...chosen, growItemId: listed }, label, { ...steps, followers });
       if (!(await doing.keep(write, landedWords(landing, plan)))) return;
       // A crop that is not in the ground on the day that is drawn would seem to have gone nowhere.
       const [first] = proposal.sowings;

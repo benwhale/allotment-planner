@@ -20,8 +20,8 @@ import { AdviceList } from '../../components/AdviceList';
 import { CropPicker, type Picked } from '../../components/CropPicker';
 import { PlantForm } from '../../components/PlantForm';
 import { type Grown, nameOf, placeIn } from '../../model/grown';
-import { leaderOf } from '../../model/mix';
-import { adviceOn, amongFor, besides, leavingWith, plannedWith, wayOutOf } from '../../model/plan';
+import { besides, leaderOf } from '../../model/mix';
+import { adviceOn, amongFor, leavingWith, plannedWith, wayOutOf } from '../../model/plan';
 import { type Subject, varietyIn } from '../../model/subject';
 import { cropsWords, lostWords, statusWords } from '../../model/words';
 import { listCrop, unlistCrop } from '../../writes';
@@ -225,7 +225,8 @@ function ChangePlan({ now, planting, bed, hands }: PlanProps) {
   const { crop } = planting;
   const [subject] = useState((): Subject => {
     const plantings = plannedWith(planting, now.all);
-    return { crop, plan: { plantings, bed }, among: amongFor(plantings, bed, now.all) };
+    const among = amongFor(plantings, bed, now.all);
+    return { crop, plan: { plantings, bed }, sharers: among && { among } };
   });
   const place = useMemo(
     () => placeIn(bed, besides(subject.plan?.plantings ?? [], now.all), now.growing),

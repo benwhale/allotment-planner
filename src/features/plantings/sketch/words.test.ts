@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { BedChoice, Suits, Warning } from '@/domain/grow-list/beds';
 import { leek } from '@/domain/schedule/test-crops';
-import { placeIn } from '../model/grown';
+import { fitOf } from '@/domain/sharing';
+import { type Grown, placeIn } from '../model/grown';
+import type { Follower } from '../model/guests';
 import { proposalFor } from '../model/subject';
-import { aBed, aGrown, growing, threeSisters } from '../model/test-grown';
+import { aBed, aGrown, day, growing, onMixGround, threeSisters } from '../model/test-grown';
 import {
   bestWords,
   carriedWords,
@@ -37,6 +39,35 @@ const waits: Partial<Told> = {
 };
 const cramped: Partial<Told> = { proposal: { ...proposal, space: 'little' } };
 const fewer: Partial<Told> = { fewer: { fit: 20, of: 40 } };
+const [corn, beans, squash] = threeSisters(today);
+/** One that is there with a main crop from then on, as it was before unless told otherwise. */
+const follower = (grown: Grown, over: Partial<Follower> = {}) => ({
+  grown,
+  before: grown,
+  fit: fitOf(grown, aBed, [corn, beans, squash]),
+  cutFrom: undefined,
+  isTakenIn: true,
+  ...over,
+});
+/** Sweetcorn that takes in what it finds there. */
+const takingIn = (...around: Grown[]): Partial<Told> => ({
+  proposal: { ...proposal, crop: corn.crop, wish: { ...proposal.wish, around } },
+  followers: around.map((one) => follower(one)),
+});
+/** The squash has to wait for it. */
+const later = onMixGround(today, 'winter-squash', {
+  ...squash.row,
+  plan: { ...squash.row.plan, sowIndoors: day('2027-06-10'), plantOut: day('2027-07-08') },
+});
+const putOff: Partial<Told> = {
+  ...takingIn(squash),
+  followers: [follower(later, { before: squash })],
+};
+const lettuces = onMixGround(today, 'lettuce-loose-leaf', { plantCount: 8 });
+/** There are no longer places for all the beans. */
+const tooMany: Partial<Told> = {
+  followers: [follower(beans, { isTakenIn: false, fit: { ...follower(beans).fit, capacity: 2 } })],
+};
 
 describe('the line in the title bar', () => {
   it('names the best beds as long as they fit', () => {
@@ -86,7 +117,11 @@ describe('the line in the title bar', () => {
         { bed: { id: name } },
         { bed: { id: 'x' } },
       ]) {
-        for (const over of [{}, full, waits, cramped, fewer, { newSeason: 2028 }]) {
+        const cases = [
+          ...[{}, full, waits, cramped, fewer, tooMany, putOff],
+          ...[takingIn(squash), takingIn(beans, squash)],
+        ];
+        for (const over of [...cases, ...cases.map((one) => ({ ...one, newSeason: 2028 }))]) {
           const { short } = landedWords(inBed(name, over), before);
           expect(short.length).toBeLessThanOrEqual(42);
           if ('newSeason' in over) expect(short).toContain('for 2028');
@@ -119,6 +154,30 @@ describe('the line over a bed, before it is let go there', () => {
     expect(over(waits)).toBe('Bed 4: could work. Free from mid Jul.');
     expect(over(fewer)).toBe('Bed 4: could work. Room for 20 of 40.');
     expect(over(cramped)).toBe('Bed 4: could work. Little room for it.');
+  });
+
+  it('says with whom it shares its ground, unless that leaves less room than it had', () => {
+    const wish = { ...proposal.wish, among: [corn] as const };
+    const among: Partial<Told> = { proposal: { ...proposal, wish } };
+    expect(over(among)).toBe('Bed 4: could work. Among the sweetcorn.');
+    expect(over(takingIn(squash))).toBe('Could work. With the winter squashes.');
+    // The names of several do not fit there.
+    expect(over(takingIn(beans, squash))).toBe('Could work. With what is there already.');
+    expect(over(putOff)).toBe('With the winter squashes, now from 10 Jun.');
+    expect(over({ ...among, ...fewer })).toBe('Bed 4: could work. Room for 20 of 40.');
+    expect(landedLabel(inBed('Bed 4', among), undefined)).toBe(
+      '80 leeks planned in Bed 4, among the sweetcorn',
+    );
+    // What was in the bed already is not among what was planned.
+    expect(landedLabel(inBed('Bed 4', takingIn(beans, squash)), undefined)).toBe(
+      '80 sweetcorn plants planned in Bed 4, with the climbing French beans and winter squashes',
+    );
+  });
+
+  it('says it when there are not places for all of those that go along', () => {
+    expect(over(tooMany)).toBe('No room for all the climbing French beans.');
+    expect(over({ ...tooMany, newSeason: 2028 })).toBe('For 2028. No room for all the others.');
+    expect(over({ ...tooMany, ...full })).toBe('Bed 4: could work. No room for it.');
   });
 
   it('says that before a caution, and after what speaks against the bed', () => {
@@ -161,8 +220,8 @@ describe('what was done', () => {
   });
 
   it('names what goes along, for the history and as far as there is room in the title bar', () => {
-    const [corn, beans, squash] = threeSisters(today);
-    const mix = inBed('Bed 5', { followers: [{ grown: beans }, { grown: squash }] });
+    const followers = [beans, squash].map((one) => follower(one, { isTakenIn: false }));
+    const mix = inBed('Bed 5', { followers });
     const names = 'Leeks, climbing French beans and winter squashes';
     expect(landedLabel(mix, { bed: { id: 'Bed 2' } })).toBe(`${names} moved to Bed 5`);
     expect(landedWords(mix, { bed: { id: 'Bed 2' } })).toEqual({
@@ -176,6 +235,39 @@ describe('what was done', () => {
       label: 'Sweetcorn, climbing French beans and winter squashes taken out of Bed 5',
       short: 'Taken out of Bed 5, without its note.',
       full: 'Sweetcorn, climbing French beans and winter squashes taken out of Bed 5, without its note.',
+    });
+  });
+
+  it('is said with whom it shares its ground now, and with what has to wait for it', () => {
+    const planned = (over: Partial<Told>, name = 'Bed 5') =>
+      landedWords(inBed(name, over), undefined);
+    expect(planned(takingIn(squash))).toEqual({
+      short: 'In Bed 5, with the winter squashes.',
+      full: '80 sweetcorn plants planned in Bed 5. With the winter squashes.',
+    });
+    expect(planned({ ...takingIn(squash), newSeason: 2028 }).short).toBe(
+      'With the winter squashes, for 2028.',
+    );
+    expect(planned(takingIn(squash), 'The long bed by the shed').short).toBe(
+      'With the winter squashes.',
+    );
+    expect(planned(takingIn(beans, squash))).toEqual({
+      short: 'In Bed 5, with what is there already.',
+      full: '80 sweetcorn plants planned in Bed 5. With the climbing French beans and winter squashes.',
+    });
+    expect(planned(putOff)).toEqual({
+      short: 'With the winter squashes, now from 10 Jun.',
+      full: '80 sweetcorn plants planned in Bed 5. With the winter squashes, now from 10 Jun.',
+    });
+    expect(planned(tooMany)).toEqual({
+      short: 'No room for all the climbing French beans.',
+      full: 'Leeks and climbing French beans planned in Bed 5. Room for 2 of 18 climbing French bean plants.',
+    });
+    // It had all the places that there were, and has all of them here too.
+    const cut = { followers: [follower(lettuces, { isTakenIn: false, cutFrom: 13 })] };
+    expect(planned(cut)).toEqual({
+      short: 'No room for all the loose-leaf lettuce.',
+      full: 'Leeks and loose-leaf lettuce planned in Bed 5. Room for 8 of 13 loose-leaf lettuce plants.',
     });
   });
 

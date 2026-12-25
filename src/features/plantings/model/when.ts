@@ -2,7 +2,7 @@
 import { monthOf } from '@/domain/dates';
 import { firstStage, isWholeMonth, monthAhead } from '@/domain/schedule';
 import type { CropMethod, ISODate } from '@/domain/types';
-import type { Among } from './mix';
+import type { Sharers } from './mix';
 import {
   guessStarted,
   type Place,
@@ -62,14 +62,14 @@ export function sayWhen(
 }
 
 /**
- * Goes in among others, or turns to ground of its own again. How much there is room for, and the
- * dates that a plan had, are not for the other ground.
+ * Shares its ground with others from now on, or with nobody any more. Among others there is another
+ * amount of room at another time, so the number and the dates that a plan had do not go along. The
+ * main crop keeps both. Nothing is sown again and again on ground that is shared.
  */
-export function growAmong(
-  among: Among | undefined,
-  { amount, kept, repeat, near, ...own }: Own,
-): Own {
-  return { ...own, among };
+export function shareGround({ among, around }: Sharers, { repeat, near, ...own }: Own): Own {
+  const { amount, kept, ...anew } = own;
+  const isAmong = among !== undefined || own.among !== undefined;
+  return { ...(isAmong ? anew : own), among, around };
 }
 
 /** Another way of growing it. What is sown where it is to grow was never planted out. */

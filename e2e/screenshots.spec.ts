@@ -55,6 +55,14 @@ const planSisters = async (page: Page) => {
   await choose(page, 'Plan 3 crops');
   await dismiss(page);
 };
+/** Plans one crop for a bed, as the form has it, and leaves the bed open. */
+const planAlone = async (page: Page, crop: RegExp) => {
+  await openBed(page, /^Bed 5\b/);
+  await choose(page, 'Plant');
+  await choose(page, crop);
+  await choose(page, /^Plan \d+ /);
+  await dismiss(page);
+};
 
 /** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
 const showSeeds = (part: 'box' | 'sow' | 'replace') => async (page: Page) => {
@@ -235,6 +243,27 @@ const screens: Picture[] = [
   },
   // Crops that share the same ground: in the form, on the page of the main crop, and in the sketch.
   { name: 'together', path: './#/plot', steps: pickSisters },
+  // A main crop that comes last, and what a bed with one is worth to a crop that does well among it.
+  {
+    name: 'together-around',
+    path: './#/plot',
+    steps: async (page) => {
+      await planAlone(page, /^Winter squash/);
+      await choose(page, 'Plant');
+      await choose(page, /^Sweetcorn/);
+    },
+  },
+  {
+    name: 'together-beds',
+    path: './#/plot',
+    steps: async (page) => {
+      await planAlone(page, /^Sweetcorn/);
+      await page.goto('./#/crops/climbing-french-bean?do=plant');
+      // Behind the beds that have nothing in them.
+      await page.getByText('Among the sweetcorn.').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+    },
+  },
   {
     name: 'together-planting',
     path: './#/plot',

@@ -3,7 +3,7 @@ import { frost, garlic, leek, lettuce, tomato } from '@/domain/schedule/test-cro
 import type { Crop } from '@/domain/types';
 import { type Place, propose, usualWish } from './propose';
 import { day, threeSisters } from './test-grown';
-import { growAmong, growBy, type Own, sayWhen, type When, whenOf, whenProblem } from './when';
+import { growBy, type Own, sayWhen, shareGround, type When, whenOf, whenProblem } from './when';
 
 const bed = { shape: { type: 'rect', x: 0, y: 0, w: 300, h: 120 } } as const;
 const today = '2027-06-10';
@@ -117,20 +117,21 @@ describe('another way of growing it', () => {
 });
 
 describe('the same ground as another crop', () => {
+  const [corn, , squash] = threeSisters(today);
+  const picked = { method: way(lettuce, 'indoor-sow'), start: july };
+  const planned = { ...picked, kept, amount: { plants: 6 } };
+  const own = { ...planned, repeat: { everyDays: 14, times: 3 }, near: { x: 0, y: 0 } };
+
   it('has room and dates of its own, and leaves the way of growing and the day that were picked', () => {
-    const [corn] = threeSisters(today);
-    const picked = { method: way(lettuce, 'indoor-sow'), start: july };
-    const own = {
-      ...picked,
-      kept,
-      amount: { plants: 6 },
-      repeat: { everyDays: 14, times: 3 },
-      near: { x: 0, y: 0 },
-    };
-    expect(growAmong([corn], own)).toEqual({ ...picked, among: [corn] });
-    expect(growAmong(undefined, { ...own, among: [corn] })).toEqual({
-      ...picked,
-      among: undefined,
+    expect(shareGround({ among: [corn] }, own)).toEqual({ ...picked, among: [corn] });
+    expect(shareGround({}, { ...own, among: [corn] })).toEqual({ ...picked, among: undefined });
+  });
+
+  it('is what a main crop had before, with as many plants, on the days that it was planned for', () => {
+    expect(shareGround({ around: [squash] }, own)).toEqual({ ...planned, around: [squash] });
+    expect(shareGround({}, { ...own, around: [squash] })).toEqual({
+      ...planned,
+      around: undefined,
     });
   });
 });

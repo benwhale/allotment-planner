@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { frost } from '@/domain/schedule/test-crops';
-import { asPlanting, companionsOf, guestOptions, pickedOf } from './model/guests';
+import { companionsOf, guestOptions, pickedOf } from './model/guests';
+import { asPlanting } from './model/mix';
 import { proposalFor } from './model/subject';
 import { aBed, libraryCrop, threeSisters } from './model/test-grown';
 import { previewOf } from './preview';

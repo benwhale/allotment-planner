@@ -1,35 +1,36 @@
-/** Crops on the same ground: what could go in among one, and what goes along with a plan. */
+/** Crops on the same ground: with whom a crop shares it, and what grows among it from then on. */
 import { cropNoun, titleOf } from '@/domain/schedule';
 import { noteFor } from '@/domain/sharing';
 import type { Crop, ISODate } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SwitchRow } from '@/ui/Fields';
-import { adviceFor } from '../model/advice';
+import { adviceFor, upsetAdvice } from '../model/advice';
 import { nameOf } from '../model/grown';
 import type { Follower, GuestOption } from '../model/guests';
-import type { Among } from '../model/mix';
+import type { Sharers } from '../model/mix';
 import { adviceAlong, type Site } from '../model/plan';
 import type { Proposal } from '../model/propose';
 import {
   alongWords,
-  amongWords,
   capital,
   cropsWords,
   guestWords,
+  offerWords,
+  sharedWords,
+  sharersWords,
   stayWords,
   tooLateWords,
-  whyWords,
 } from '../model/words';
 import { AdviceList, AdviceStamp } from './AdviceList';
 import { FormPart } from './FormPart';
 import type { Sharing } from './use-sharing';
 
 /**
- * Whether a crop goes in among another that is there at that time, with what it comes to there. That
- * settles its dates and its number, so the form asks for it before those.
+ * Whether a crop shares the ground of others that are there at that time, with what it comes to
+ * then. That settles its dates and its number, so the form asks for it before those.
  */
-export function AmongSwitch({
-  sharing: { among, offer },
+export function SharingSwitch({
+  sharing: { sharers, offer, doubts },
   proposal,
   today,
   onShare,
@@ -37,63 +38,102 @@ export function AmongSwitch({
   sharing: Sharing;
   proposal: Proposal;
   today: ISODate;
-  /** With whom it is to share its ground from now on, or nobody. */
-  onShare: (among: Among | undefined) => void;
+  /** With whom it is to share its ground from now on. */
+  onShare: (sharers: Sharers) => void;
 }) {
-  if (!among) return null;
-  const why = whyWords(proposal) || 'Set out round its plants, on the same ground.';
+  const words = sharersWords(sharers);
+  if (!words) return null;
   return (
     <SwitchRow
-      label={capital(amongWords(among))}
-      detail={offer ? guestWords(offer, today) : why}
+      label={capital(words)}
+      detail={offer ? offerWords(offer, today, doubts) : sharedWords(proposal)}
       checked={!offer}
       disabled={offer?.sowings[0]?.fit.tight}
-      onChange={(isOn) => onShare(isOn ? among : undefined)}
+      onChange={(isOn) => onShare(isOn ? sharers : {})}
     />
   );
 }
 
 /**
- * What goes in among a crop, or goes along with its plan. Nothing at all for one that has others on
- * its ground itself.
+ * What grows among a crop: what is there already, what goes along with a plan, and what could be
+ * planned with it in one go. Nothing at all for one that goes in among others itself.
  */
 export function AmongPart({
-  sharing: { among, partners, picked, setPicked, options, followers, staying },
+  sharing,
   proposal: { crop },
-  ...site
-}: Site & { sharing: Sharing; proposal: Proposal }) {
-  if (followers.length > 0 || staying.length > 0) {
-    return (
-      <FormPart title="On the same ground">
-        {followers.length > 0 && (
-          <>
-            <p>What is planned among the {cropNoun(crop)} goes along.</p>
-            <List label="What goes along">
-              {followers.map((follower) => (
-                <FollowerRow key={follower.grown.row.id} follower={follower} site={site} />
-              ))}
-            </List>
-          </>
-        )}
-        {staying.length > 0 && <p>{stayWords(staying.map((g) => g.crop))}</p>}
-      </FormPart>
-    );
-  }
-  if (among || partners.length === 0) return null;
+  bed,
+}: Pick<Site, 'bed'> & { sharing: Sharing; proposal: Proposal }) {
+  const { sharers, offer, partners, picked, setPicked, options } = sharing;
+  const { along, takenIn, staying, place, records } = sharing;
+  const site = { bed, place, records };
+  // What it could go in among is settled first.
+  const canPick = partners.length > 0 && !(offer && sharers.among);
+  if (along.length + takenIn.length + staying.length === 0 && !canPick) return null;
+  const noun = cropNoun(crop);
   const pick = (cropId: Crop['id'], isPicked: boolean) => {
     const others = (picked ?? []).filter((id) => id !== cropId);
     setPicked(isPicked ? [...others, cropId] : others);
   };
   return (
     <FormPart title="On the same ground">
-      <SwitchRow
-        label={`Grow something among the ${cropNoun(crop)}`}
-        detail={`${capital(cropsWords(partners))} do well there.`}
-        checked={picked !== null}
-        onChange={(isOn) => setPicked(isOn ? [] : null)}
-      />
-      {picked && <GuestRows host={crop} isAlone options={options} onPick={pick} {...site} />}
+      {along.length > 0 && (
+        <FollowerRows
+          intro={`What is planned among the ${noun} goes along.`}
+          label="What goes along"
+          followers={along}
+          site={site}
+        />
+      )}
+      {takenIn.length > 0 && (
+        <FollowerRows
+          intro={`In the bed already, and among the ${noun} from then on.`}
+          label="What is there already"
+          followers={takenIn}
+          site={site}
+        />
+      )}
+      {staying.length > 0 && <p>{stayWords(staying.map((g) => g.crop))}</p>}
+      {canPick && (
+        <SwitchRow
+          label={`Grow ${takenIn.length > 0 ? 'more' : 'something'} among the ${noun}`}
+          detail={`${capital(cropsWords(partners))} do well there.`}
+          checked={picked !== null}
+          onChange={(isOn) => setPicked(isOn ? [] : null)}
+        />
+      )}
+      {canPick && picked && (
+        <GuestRows
+          host={crop}
+          isAlone={takenIn.length === 0}
+          options={options}
+          onPick={pick}
+          {...site}
+        />
+      )}
     </FormPart>
+  );
+}
+
+function FollowerRows({
+  intro,
+  label,
+  followers,
+  site,
+}: {
+  intro: string;
+  label: string;
+  followers: readonly Follower[];
+  site: Site;
+}) {
+  return (
+    <div>
+      <p>{intro}</p>
+      <List label={label}>
+        {followers.map((follower) => (
+          <FollowerRow key={follower.grown.row.id} follower={follower} site={site} />
+        ))}
+      </List>
+    </div>
   );
 }
 
@@ -144,9 +184,10 @@ function GuestRow({
   onPick,
 }: Site & { option: GuestOption; onPick: (isPicked: boolean) => void }) {
   const { crop, item, isPicked, proposal } = option;
-  const warnings = isPicked
-    ? adviceFor(proposal, bed, place, records).filter(({ level }) => level !== 'tip')
+  const advice = isPicked
+    ? [...adviceFor(proposal, bed, place, records), ...upsetAdvice(proposal)]
     : [];
+  const warnings = advice.filter(({ level }) => level !== 'tip');
   return (
     <li className="py-1">
       <SwitchRow
@@ -166,7 +207,7 @@ function GuestRow({
   );
 }
 
-/** One that goes where a plan goes, with its dates there and what to look out for. */
+/** One that grows among the crop, with its dates there and what to look out for. */
 function FollowerRow({ follower, site }: { follower: Follower; site: Site }) {
   return (
     <ListRow

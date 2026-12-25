@@ -3,12 +3,12 @@ import { stageToDraw } from '@/art';
 import { area, contains, localBedShape } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
 import { type Growth, growthOn, withVariety } from '@/domain/schedule';
-import { fitMix } from '@/domain/sharing';
+import { bySoonest, fitMix, isPlaced, memberOf, startOf } from '@/domain/sharing';
 import { fitPlants, growTogether, type Spacing, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, ISODate, Planting, Shape } from '@/domain/types';
 import type { PlantLook, PlantSpot } from '@/map/types';
 import type { Grown } from './grown';
-import { bySoonest, isPlaced, lowFirst, memberOf, mixesIn, startOf } from './mix';
+import { lowFirst, mixesIn } from './mix';
 import { cropLabel, monthName } from './words';
 
 /** Plants that are still to come are drawn nearly grown, to show how much room they will need. */

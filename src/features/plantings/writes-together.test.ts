@@ -2,19 +2,27 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
-import { hostOf } from '@/domain/sharing';
+import { amongOf, fitOf, hostOf } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { chosenFrom } from './components/use-sharing';
 import { type Grown, grownFrom, placeIn } from './model/grown';
-import { asPlanting, companionsOf, following, guestOptions, pickedOf } from './model/guests';
+import { companionsOf, following, guestOptions, pickedOf, usualSharers } from './model/guests';
 import { listedWith } from './model/known';
-import { type Among, amongOf, fitOf } from './model/mix';
-import { besides, leavingWith, nextTime } from './model/plan';
+import { type Among, asPlanting, besides } from './model/mix';
+import { leavingWith, nextTime } from './model/plan';
 import { proposalFor } from './model/subject';
 import { growing, libraryCrop } from './model/test-grown';
 import type { Own } from './model/when';
-import { planAgain, removePlantings, replan, saveGuests, savePlantings, takeOut } from './writes';
+import {
+  planAgain,
+  removePlantings,
+  replan,
+  saveGuests,
+  savePlantings,
+  setFailed,
+  takeOut,
+} from './writes';
 
 const today = '2027-01-05';
 const now = growing(today, { catalogue: builtInCatalogue });
@@ -106,6 +114,55 @@ describe('crops that are planned together', () => {
     const after = await live();
     expect(after).toHaveLength(4);
     expect(after.slice(1).every((g) => hostOf(g, after) === after[0])).toBe(true);
+  });
+});
+
+describe('a new main crop', () => {
+  /** Plans sweetcorn for the bed as it is, with whatever the app would have it share that with. */
+  async function add(there: readonly Grown[]) {
+    const around = { bed, place: place(bed, there), all: there };
+    const { crop } = proposeCorn();
+    const sharers = usualSharers({ crop }, around);
+    const proposal = proposalFor({ crop, variety: undefined }, { ...sharers }, around.place);
+    const followers = following([], proposal, bed, undefined, there, around.place);
+    const chosen = { proposal, bed, variety: {}, asked: {} };
+    const historyId = await savePlantings(chosen, 'Plan', { followers });
+    const all = await live();
+    const corn = all.at(-1) as Grown;
+    return { followers, historyId: historyId as number, all, corn };
+  }
+
+  it('takes in what is planned in its bed, and one undo gives that its own ground back', async () => {
+    const squash = libraryCrop('winter-squash');
+    const alone = proposalFor({ crop: squash, variety: undefined }, {}, place());
+    const item = await list('winter-squash');
+    const chosen = { proposal: alone, bed, variety: {}, asked: {}, growItemId: item.id };
+    await savePlantings(chosen, 'Plan');
+    const [before] = (await live()) as [Grown];
+    const { all, corn, followers, historyId } = await add([before]);
+    expect(all.map((g) => [g.crop.id, g.row.hostId])).toEqual([
+      ['winter-squash', corn.row.id],
+      ['sweetcorn', undefined],
+    ]);
+    const [after] = all as [Grown];
+    expect(hostOf(after, all)).toBe(corn);
+    // It stands where the form showed it, and is still the one on the grow list.
+    expect(fitOf(after, bed, all).positions).toEqual(followers[0]?.fit.positions);
+    expect(after.row).toMatchObject({ id: before.row.id, growItemId: item.id });
+    await repo.undo({ historyId });
+    const [{ row }] = (await live()) as [Grown];
+    const { rev, updatedAt, ...stored } = before.row;
+    expect(row).toMatchObject(stored);
+    expect(row).not.toHaveProperty('hostId');
+  });
+
+  it('can take the place of one that failed, among the same beans and squash', async () => {
+    const { corn: lost } = await plan();
+    await setFailed(lost, true, 'Failed');
+    const { corn, all } = await add(await live());
+    expect(corn.row.id).not.toBe(lost.row.id);
+    const hosts = all.filter((g) => g.crop.id !== 'sweetcorn').map((g) => g.row.hostId);
+    expect(hosts).toEqual([corn.row.id, corn.row.id]);
   });
 });
 
