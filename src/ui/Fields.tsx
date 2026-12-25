@@ -69,6 +69,30 @@ export function TextField({
   );
 }
 
+/** Room for a few sentences. */
+export function LongTextField({
+  label,
+  hint,
+  error,
+  rows = 4,
+  className,
+  ...props
+}: FieldProps & Omit<ComponentProps<'textarea'>, 'id'>) {
+  const id = useId();
+  return (
+    <Labelled id={id} label={label} hint={hint} error={error}>
+      <textarea
+        id={id}
+        rows={rows}
+        className={cn(box, 'py-2', error && 'border-alert', className)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={hint || error ? `${id}-note` : undefined}
+        {...props}
+      />
+    </Labelled>
+  );
+}
+
 export function SelectField<T extends string>({
   label,
   hint,

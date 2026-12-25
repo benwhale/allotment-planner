@@ -2,10 +2,12 @@ import type { SheetProps } from '@/app/extensions';
 import { useCatalogue, useLayout } from '@/db';
 import { treesIn } from '@/domain/influences';
 import { cropNoun, treeSeason } from '@/domain/schedule';
+import { useForecasts } from '@/services/forecast';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { useDrawnDate, useGrown } from '../data';
 import { gapOn, gapWords, isForCrops, neighboursIn } from '../model/gaps';
+import { asForecast } from '../model/picking';
 import { bedThenWords, cropsThen, readyWords } from './bed-words';
 
 /** A bed on the day that the map shows: its plantings, its trees and the ground that is free. */
@@ -37,9 +39,10 @@ export function BedThenPeek({ target }: SheetProps) {
 /** What stands there that day, from when to when, and what comes after it. */
 export function BedThen({ target }: SheetProps) {
   const then = useBedThen(target.id);
-  if (!then) return <Loading />;
+  const forecasts = useForecasts()?.of;
+  if (!then || !forecasts) return <Loading />;
   const { date, here, trees } = then;
-  const lines = cropsThen(here, date);
+  const lines = cropsThen(here, date, forecasts);
   if (lines.length + trees.length === 0) {
     return <p>Nothing is growing here, and nothing is planned for the year after.</p>;
   }
@@ -51,7 +54,9 @@ export function BedThen({ target }: SheetProps) {
           <ListRow
             key={tree.id}
             title={tree.name}
-            detail={season ? readyWords(crop, season) : undefined}
+            detail={
+              season ? readyWords(crop, asForecast(season, forecasts.get(tree.id))) : undefined
+            }
           />
         );
       })}

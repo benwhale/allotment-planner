@@ -21,8 +21,9 @@ export async function plotFrom(
   page: Page,
   change: (tables: Tables) => void,
   weather: MadeUpWeather = {},
+  now?: Date,
 ) {
-  await summerWeather(page, weather);
+  await summerWeather(page, weather, now);
   await setPlace(page);
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a backup' }).click();
@@ -30,7 +31,7 @@ export async function plotFrom(
   change(backup.tables);
   const buffer = Buffer.from(JSON.stringify(backup));
   const file = { name: 'backup.json', mimeType: 'application/json', buffer };
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.getByLabel('Backup file').setInputFiles(file);
   await page.getByRole('button', { name: 'Replace with backup' }).click();
   await page.getByText('Backup restored').waitFor();
   await page.goto('./#/plot');

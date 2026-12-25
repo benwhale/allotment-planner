@@ -17,6 +17,7 @@ import {
 } from '@/domain/tasks';
 import type { ISODate, Plot } from '@/domain/types';
 import { type AdvisedBedWater, byDryness } from '@/domain/water';
+import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
 import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
 import { type Records, useRecords } from './records';
@@ -60,6 +61,7 @@ export function useWorkedOutDay(): Day | undefined {
   const weather = useWeather();
   const frost = useFrostDates(yearOf(today));
   const water = usePlotWater();
+  const forecasts = useForecasts()?.of;
   const isPatient = !useElapsed(WAIT_MS);
 
   const day = useMemo(() => {
@@ -72,6 +74,7 @@ export function useWorkedOutDay(): Day | undefined {
       frost,
       frostSettings: plot.frost,
       weather: weather.days.length > 0 ? weather.days : undefined,
+      forecasts,
     };
     const names = namesIn(records);
     const frosty = frostWatch(placePlantings(records, outlook), outlook);
@@ -87,7 +90,7 @@ export function useWorkedOutDay(): Day | undefined {
       month: monthJobs({ ...records, plot }, outlook),
       frost: isDealtWith ? null : frosty,
     };
-  }, [records, today, hour, frost, weather.days]);
+  }, [records, today, hour, frost, weather.days, forecasts]);
 
   const beds = useMemo(() => {
     const all = byDryness(water.beds.values());

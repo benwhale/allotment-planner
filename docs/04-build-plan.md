@@ -412,6 +412,8 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Owns:** `src/features/observe/` (the "Observe" sheet action and screen, the forecast lines on a planting's row and on its own screen, Today cards for prompts, readiness tests and adjustments, the forecast bars on the Plan timeline, the yearly diary on the tree sheet). **Needs:** D8, U1, U4, U5.
 
+**Where it stands.** All of it is built except the forecast bars, which wait for the timeline of U5, and photos, which wait for the journal. The forecasts themselves are worked out once for the whole app in `src/services/forecast`, and Today, the Harvest layer of the map, the sheets and the pages of plantings all read them there.
+
 **First, two extension points.** Nothing lets a feature add to a planting's row or screen, or draw on the timeline: `sheetSections` adds whole sections to a sheet, and a `planViews` item is a whole view. So U9 opens with a small PR for `src/app/extensions.ts` that adds one for each, agreed with the owners of U1 and U5, who place them in their screens.
 
 **Acceptance**

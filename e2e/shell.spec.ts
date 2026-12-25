@@ -421,7 +421,7 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
   await expect(beds(fresh).first()).toContainText('Check me');
   await fresh.goto('./#/settings');
   const choose = async (name: string, buffer: Buffer) =>
-    fresh.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/json', buffer });
+    fresh.getByLabel('Backup file').setInputFiles({ name, mimeType: 'application/json', buffer });
   await choose('holiday.json', Buffer.from('{"a":1}'));
   await expect(fresh.getByText('That file isn’t a backup from this app.')).toBeVisible();
 
@@ -540,6 +540,7 @@ test('a mode’s buttons stay in reach under a sheet of any height', async ({ pa
     await bar.getByRole('button', { name: 'Undo' }).click({ trial: true });
     await bar.getByRole('button', { name: 'Done' }).click({ trial: true });
   }
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
   // A toast stays clear of them too, on a screen that has no tabs.

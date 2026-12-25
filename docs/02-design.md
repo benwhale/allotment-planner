@@ -184,6 +184,8 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 - Problem: camera or pick from likely problems for that crop and season → bed is pre-filled → optional note. Logged problems with soil persistence (clubroot, white rot) create a long rotation exclusion for that bed.
 - Note: free text or dictation via the keyboard, optional photo.
 
+The **Journal** tab starts with the same three (harvest, problem, note), then the harvest of a year by crop, and then everything that happened, the latest first: harvests, problems, notes, what was sown and planted, and what was done to the soil. It can be narrowed to a kind, and to one bed or tree, which is that bed's history. "Problems and notes" in the sheet of a bed or tree shows its latest four and leads there. A tap on an entry changes or deletes it.
+
 ### 4.5 First run
 
 The bare address opens the welcome until it has been through once on the device, or until anything was entered or restored there without it. From then on the plot is somebody's: no other layout ever takes its place, also not from a tab that still shows the welcome. A plot from before is never asked. The tabs are away meanwhile, and Back goes a page back.
@@ -207,7 +209,7 @@ After that, **"Set up"** on Today says what is left: the home screen, things wit
 ### 4.7 Problems and alerts
 
 - **Alert card** on Today: an icon and title ("Blight weather Thursday and Friday"), which plantings it affects, what to do, why, and when it stops applying, with Done ("I've looked", "It's covered"), "Later" and "Not this year". Two show at most, and the rest are behind "3 more warnings". Frost tonight is the only alert promoted to a banner.
-- **Problem picker** (from "Log" or long-press): first the camera button, then "Likely now" (problems for that bed's crops that are active this month), then search of the full catalogue, then "Something else" with free text. Severity is three chips: a few, some, bad.
+- **Problem picker** (from "Log" on a bed or tree, or from the Journal tab): first the camera button, then search of the full catalogue by name or by what you see, then "Likely now" (up to six problems of that bed's crops that are active this month, the worst first), and "I don't know what it is". Whatever was typed can be logged as it stands. Then how to tell it, what to do, and until when a bed is out of use if it lives on in the soil. Severity is three choices: a few, some, bad.
 - Each catalogue problem has a page, which the pages of its crops lead to: how to tell it, what to do and how to prevent it, its months on a year chart, the crops that it harms most, and which of your beds have had it, with the year until which such a bed is out of use.
 - A logged soil-persistent problem shows as a red corner flag on the bed in the Rotation layer with "Avoid alliums here until 2041".
 
@@ -242,19 +244,19 @@ Rules for the seed box:
 
 The evidence and the per-crop numbers are in [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The idea in one line: **the forecast counts from the latest thing the grower has seen**, so it gets firmer as the season goes on, and the final call is a ten-second readiness test, not a date.
 
-**Observing.** Every planting (and every fruit tree and bush) has an "Observe" action, on its row in the bed sheet and under "Log". It opens one screen of large chips, with the most likely one for that crop and week first:
+**Observing.** The sheet of a bed and of a fruit tree or bush has an "Observe" button, and the page of a planting has the same under "What do you see?". In a bed with several crops each has a section. It is one list of boxes to tick, and says which one to look for now:
 
-- **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap logs it today; the date can be changed.
+- **Milestones for the crop, in order, reached ones ticked.** Broad beans: Up, First flowers, Pods forming, Pods filling. Sweetcorn: Up, Tassels, Silks showing. Onions: Bulbing, Tops falling. Potatoes: Up, Flowers open, Tops dying back. Apple: Bud burst, Full blossom, Fruit set, Colouring. One tap on the box logs it today, and another takes it back. Tapping the row opens it, to give another day or to say "Looked, and not yet".
 - **How much of the crop**, only where it matters: tops fallen (some, about half, most), seedlings up (patchy, most).
 - **"How is it doing?"** Behind, On track, Ahead.
 - **"How tall?"** Offered only for crops where height says something (peas, broad beans, runner beans, climbing French beans, sweetcorn, tomatoes, Brussels sprouts): Ankle, Knee, Waist, Chest, Top of the canes, or a stepper in 10 cm steps beside a 1 m cane for scale. Never asked for roots, leaves, onions or squash.
-- Optional photo and note. Photos sit on the planting's timeline so that next year can be compared with this one.
+- Optional note, and a photo once the journal can take them. Photos sit on the planting's timeline so that next year can be compared with this one.
 
 The app also asks at the right moment, as a Today job: "Are the broad beans flowering yet?" with **Yes**, **Not yet** and **Skip**. "Not yet" is recorded and moves the forecast, so the answer is never wasted. Limits: one prompt per planting per week, two prompts a day at most, only inside the window when the milestone is expected, and never a leaf count or a growth-stage code.
 
-**Sowings that have not come up.** Each direct sowing gets an expected emergence date from the crop and the soil temperature. If it has passed with no "Up", Today asks "Any sign of the carrots in Bed 7?" with Up, Patchy, Nothing yet. After about one and a half times the expected wait it offers "Re-sow?" and says whether a re-sow is still worth it ("still worth re-sowing until about 5 Jul").
+**Sowings that have not come up.** Each direct sowing gets an expected emergence date from the crop and the soil temperature. If it has passed with no "Up", Today asks "Any sign of the carrots in Bed 7?" with Up, Patchy, Nothing yet and Skip. After about one and a half times the expected wait it offers "Re-sow?" and says whether a re-sow is still worth it ("still worth re-sowing until about 5 Jul").
 
-**Forecast.** Each planting row shows its forecast in words, never as a single date:
+**Forecast.** Each planting row shows its forecast in one short sentence, never as a single date. The page of the planting, and the sheet of a tree, have all of it:
 
 > **Picking from about 10 to 24 Jun, most likely the week of 17 Jun.** Rough estimate.
 > Counted from first flowers on 6 May; pods usually follow 5 to 7 weeks later. A cool April put it about 8 days behind plan.
@@ -265,17 +267,17 @@ The app also asks at the right moment, as a Today job: "Are the broad beans flow
 - After a season or two the forecast uses the plot's own record: "On your plot peas have run about a week slower than the book."
 - On the timeline the planned harvest bar is an outline and the forecast is solid, so drift is visible at a glance.
 
-**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready starts the harvest. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower) say so: "Pick within about 5 days."
+**The readiness test.** When the window opens the date gives way to a test: "Check the sweetcorn: press a thumbnail into a kernel. Milky juice means ready." with **Not yet**, **Nearly** and **Ready**. Ready opens the harvest log, for whoever picks some straight away. Crops that spoil fast once ready (sweetcorn, calabrese, cauliflower) say so: "Pick within about 5 days."
 
 **While it crops.** Pick-over crops remind at their own rhythm only while they are cropping ("Runner beans: pick every 2 to 3 days, or they stop flowering"). The end of cropping is forecast from the crop's usual run, cut short by first frost, blight or bolting, and stretched while pickings are still being logged ("Still cropping: extended a week"). After about ten quiet days it asks "Finished?". "That was the last of it" on a harvest log closes the planting and frees the bed.
 
 **Late or early, and why.** When a milestone has not appeared by its cautious date, or arrives well off the likely date, the app says so once and names the most likely cause from what it already knows, in this order: temperature ("the last three weeks ran 2 °C cool"), water (the bed was dry at a critical stage), light (the bed is shaded by the apple tree), a check at planting out (plants were held too long in pots), day length (the date will not move), then logged pests and disease.
 
-**Adjusting.** When a forecast moves a bed's free date by more than about a week and something depends on it, one card appears on Today and on the bed sheet:
+**Adjusting.** When a forecast moves a bed's free date by more than about a week and something depends on it, one card appears on Today and on the pages of the plantings that it is about:
 
 > **Broad beans in Bed 4 are running about 10 days late.**
 > The leeks were due to follow on 1 Jul. Leeks are happy to wait: **pot them on and plant on 11 Jul**.
-> [Accept] [Other options] [Dismiss]
+> [Do that] [Other ways] [Leave the plan]
 
 The proposal depends on how long the follow-on can wait and its latest worthwhile planting date:
 

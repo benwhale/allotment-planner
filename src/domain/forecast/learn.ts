@@ -150,7 +150,11 @@ export function learnSeason(
         );
         return date ? [subject.given(milestone, date)] : [];
       });
-      offsets.push(daysBetween((seen.at(-1) ?? planned).likely, picked));
+      // Picking can begin long after it could have, which says nothing about the plant. Where the
+      // library itself is unsure by more, as for all the kinds of apple, that much can be true.
+      const most = Math.max(MOST_DAYS, widthOf(planned));
+      const days = daysBetween((seen.at(-1) ?? planned).likely, picked);
+      offsets.push(within(days, -most, most));
       widest = Math.max(widest, widthOf(planned));
     }
   }

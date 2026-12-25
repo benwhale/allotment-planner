@@ -27,14 +27,23 @@ export const canShareFiles = (): boolean =>
  * a choice, which is not a failure. Anything else that goes wrong is thrown.
  */
 export async function saveBackup(how: 'share' | 'download', today: ISODate): Promise<boolean> {
-  const file = await makeFile(today);
+  const isDone = await handOver(await makeFile(today), how, 'Allotment backup');
+  if (isDone) await repo.setSetting('lastBackupAt', Date.now());
+  return isDone;
+}
+
+/** Gives a file to the phone. False when the share sheet was closed without a choice. */
+export async function handOver(
+  file: File,
+  how: 'share' | 'download',
+  title: string,
+): Promise<boolean> {
   try {
-    if (how === 'share') await navigator.share({ files: [file], title: 'Allotment backup' });
+    if (how === 'share') await navigator.share({ files: [file], title });
     else download(file);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return false;
     throw error;
   }
-  await repo.setSetting('lastBackupAt', Date.now());
   return true;
 }
