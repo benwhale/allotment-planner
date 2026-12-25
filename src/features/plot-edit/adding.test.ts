@@ -5,11 +5,14 @@ import type { Rect } from '@/domain/types';
 import { type MapLayout, type MapTarget, useMapStore } from '@/map';
 import { aBed, aPlot } from '@/test/db';
 import { add, changeSort, changeTree, duplicate, repeat } from './adding';
-import { adjust, flush, scope, undo, useEdits, useSaid } from './edits';
+import { adjust, adjustHeight, flush, scope, undo, useEdits, useSaid } from './edits';
 import { type Kind, kindsFor } from './model/kinds';
 import { type Thing, thingOf } from './thing';
 
-vi.mock('@/ui/Toast', () => ({ showToast: () => {} }));
+const toasts = vi.hoisted(() => [] as { title: string; action?: { run: () => void } }[]);
+vi.mock('@/ui/Toast', () => ({
+  showToast: (toast: { title: string }) => void toasts.push(toast),
+}));
 
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ type: 'rect', x, y, w, h });
 const targets = {} as Record<'bed' | 'hedge' | 'tree', MapTarget>;
@@ -78,6 +81,7 @@ afterEach(async () => {
   await flush();
   useMapStore.getState().clearDrafts();
   useEdits.setState({ drag: null, isPending: false });
+  toasts.length = 0;
   await db.delete();
 });
 
@@ -117,6 +121,16 @@ describe('something added', () => {
     expect((await chosen()).shape).toEqual(rect(0, 680, 300, 120));
   });
 
+  it('does not hide another one that was added there', async () => {
+    for (const label of ['Tree', 'Path']) {
+      await add(await kind(label));
+      const first = pivot((await chosen()).shape);
+      await add(await kind(label));
+      const second = pivot((await chosen()).shape);
+      expect(Math.hypot(second.x - first.x, second.y - first.y)).toBeGreaterThan(40);
+    }
+  });
+
   it('counts what the buttons did just before', async () => {
     adjust(await thing(targets.bed), 'move', (now) => translate(now, 0, 200));
     await add(await kind('Bed'));
@@ -143,7 +157,7 @@ describe('a copy', () => {
       actual: {},
       seed: 1,
     });
-    await duplicate(await thing(targets.bed));
+    await duplicate(targets.bed);
     const { record, name, shape } = await chosen();
     expect(record.id).not.toBe(id);
     expect(record).toMatchObject({ ...made, cover: 'open', mulch: 'none', z: 5 });
@@ -154,12 +168,21 @@ describe('a copy', () => {
     expect(await steps()).toEqual(['Duplicate Bed 1']);
   });
 
-  it('of a tree is a tree of the same sort and size', async () => {
-    await duplicate(await thing(targets.tree));
+  it('of a tree is a tree of the same sort and size, beside the first', async () => {
+    // Its leaves reach over the corner of the plot.
+    await repo.update('trees', targets.tree.id, { x: 120, y: 90 });
+    await duplicate(targets.tree);
     const { record, name } = await chosen();
     expect(name).toBe('Plum tree 2');
     expect(record).toMatchObject({ cropId: 'plum', canopyRadiusCm: 150, heightCm: 300 });
     expect(record).not.toHaveProperty('locked');
+    expect(record).toMatchObject({ x: 460, y: 90 });
+  });
+
+  it('is like the first as it is by then, also when a button changed that just before', async () => {
+    adjustHeight(await thing(targets.hedge), 180);
+    await duplicate(targets.hedge);
+    expect((await chosen()).record).toMatchObject({ heightCm: 180 });
   });
 
   it('of a water butt has yet to be measured and looked into', async () => {
@@ -173,7 +196,7 @@ describe('a copy', () => {
       heightCm: 95,
       butt: { capacityL: 210, levelL: 150, levelAt: '2027-05-01' },
     });
-    await duplicate(await thing({ kind: 'structure', id: result.id }));
+    await duplicate({ kind: 'structure', id: result.id });
     const { record, name } = await chosen();
     expect(name).toBe('Water butt 2');
     expect(record).toMatchObject({ kind: 'waterbutt', heightCm: 95 });
@@ -182,7 +205,7 @@ describe('a copy', () => {
 
   it('comes in rows, numbered in their order, as one step', async () => {
     const places = [rect(890, 340, 300, 120), rect(550, 500, 300, 120), rect(890, 500, 300, 120)];
-    await repeat(await thing(targets.bed), places);
+    await repeat(targets.bed, places);
     const { beds } = await layoutNow();
     const made = beds.filter((bed) => bed.id !== targets.bed.id);
     const byName = Object.fromEntries(made.map(({ name, shape }) => [name, shape]));
@@ -194,14 +217,14 @@ describe('a copy', () => {
   });
 
   it('of nothing is no step', async () => {
-    await repeat(await thing(targets.bed), []);
+    await repeat(targets.bed, []);
     expect(await steps()).toEqual([]);
   });
 });
 
 describe('something that is something else', () => {
   it('keeps its place and its name says what it is', async () => {
-    await changeSort(await thing(targets.hedge), 'area:fence');
+    await changeSort(targets.hedge, 'area:fence');
     const { record, name, shape } = await thing(targets.hedge);
     expect(name).toBe('East fence');
     expect(shape).toEqual(rect(1400, 0, 100, 800));
@@ -214,7 +237,7 @@ describe('something that is something else', () => {
   });
 
   it('is chosen still when it is kept in another table, and comes back in one step', async () => {
-    await changeSort(await thing(targets.hedge), 'structure:stump');
+    await changeSort(targets.hedge, 'structure:stump');
     expect((await layoutNow()).areas).toEqual([]);
     const { target, record, name, shape } = await chosen();
     expect(target.kind).toBe('structure');
@@ -230,35 +253,87 @@ describe('something that is something else', () => {
   it('gets the next number when something is called that already', async () => {
     await add(await kind('Fence'));
     await repo.update('areas', targets.hedge.id, { name: 'Hedge' });
-    await changeSort(await thing(targets.hedge), 'area:fence');
+    await changeSort(targets.hedge, 'area:fence');
     expect((await thing(targets.hedge)).name).toBe('Fence 2');
   });
 
   it('keeps no name of its own when it had none', async () => {
     await repo.update('areas', targets.hedge.id, { name: undefined });
-    await changeSort(await thing(targets.hedge), 'area:pond');
+    await changeSort(targets.hedge, 'area:pond');
     const pond = await thing(targets.hedge);
     expect(pond.record).not.toHaveProperty('name');
     expect(pond.name).toBe('Pond');
-    await changeSort(pond, 'structure:bench');
+    await changeSort(targets.hedge, 'structure:bench');
     expect((await chosen()).record.name).toBe('Bench');
   });
 
   it('stays as it is when it is that already', async () => {
-    await changeSort(await thing(targets.hedge), 'area:hedge');
+    await changeSort(targets.hedge, 'area:hedge');
     expect(await steps()).toEqual([]);
+    expect(toasts).toEqual([]);
     expect((await thing(targets.hedge)).record).toMatchObject({ heightCm: 210 });
   });
 
-  it('is another tree, in its name too', async () => {
-    const words = { before: 'Plum tree', now: 'Pear tree' };
-    await changeTree(await thing(targets.tree), 'pear', words);
+  it('is still locked, and made of what it was made of', async () => {
+    const { plot } = await layoutNow();
+    await repo.update('areas', targets.hedge.id, { locked: true });
+    await changeSort(targets.hedge, 'structure:stump');
+    expect((await chosen()).record.locked).toBe(true);
+
+    const slabs = { kind: 'path', surface: 'paving' } as const;
+    const { result } = await repo.add('areas', {
+      ...slabs,
+      plotId: plot.id,
+      shape: rect(0, 0, 90, 60),
+      z: 1,
+    });
+    const path: MapTarget = { kind: 'area', id: result.id };
+    await changeSort(path, 'area:other');
+    expect((await thing(path)).record).toMatchObject({ kind: 'other', surface: 'paving' });
+    await changeSort(path, 'area:pond');
+    expect((await thing(path)).record).not.toHaveProperty('surface');
+    await changeSort(path, 'area:other');
+    expect((await thing(path)).record).not.toHaveProperty('surface');
+  });
+
+  it('holds no water any more when it is not a water butt', async () => {
+    await add(await kind('Water butt'));
+    const { target } = await chosen();
+    const butt = { capacityL: 210, levelL: 150, levelAt: '2027-05-01' };
+    await repo.update('structures', target.id, { butt });
+    await changeSort(target, 'structure:shed');
+    expect((await thing(target)).record).toMatchObject({ kind: 'shed' });
+    expect((await thing(target)).record).not.toHaveProperty('butt');
+  });
+
+  it('is what it was again with one press, whatever else went with it', async () => {
+    const before = (await thing(targets.hedge)).record;
+    await changeSort(targets.hedge, 'structure:stump');
+    expect(toasts.at(-1)?.title).toBe('East hedge changed to tree stump');
+    toasts.at(-1)?.action?.run();
+    await vi.waitFor(async () => expect((await layoutNow()).structures).toEqual([]));
+    const { rev: _, updatedAt: __, ...same } = before;
+    expect((await thing(targets.hedge)).record).toMatchObject(same);
+
+    await changeSort(targets.hedge, 'area:fence');
+    expect(toasts.at(-1)?.title).toBe('East hedge changed to fence');
+    toasts.at(-1)?.action?.run();
+    await vi.waitFor(async () =>
+      expect((await thing(targets.hedge)).record).toMatchObject({ kind: 'hedge', heightCm: 210 }),
+    );
+  });
+
+  it('is another tree, in its name too, without what was said of the old one', async () => {
+    const trees = ['tree', 'Plum', 'gage', 'Pear'];
+    await repo.update('trees', targets.tree.id, { rootstock: 'St Julien A', evergreen: true });
+    await changeTree(targets.tree, 'pear', { trees, now: 'Pear tree' });
     const { record, name } = await thing(targets.tree);
     expect(name).toBe('Pear tree');
-    expect(record).toMatchObject({ cropId: 'pear', canopyRadiusCm: 150 });
-    expect(record).not.toHaveProperty('needsConfirm');
+    expect(record).toMatchObject({ cropId: 'pear', canopyRadiusCm: 150, evergreen: false });
+    for (const key of ['needsConfirm', 'rootstock']) expect(record).not.toHaveProperty(key);
     expect(await steps()).toEqual(['Change Plum tree to pear tree']);
-    await changeTree(await thing(targets.tree), undefined, { before: 'Pear tree', now: 'Tree' });
+    expect(toasts.at(-1)?.title).toBe('Plum tree changed to pear tree');
+    await changeTree(targets.tree, undefined, { trees, now: 'Tree' });
     expect((await thing(targets.tree)).record).not.toHaveProperty('cropId');
     expect((await thing(targets.tree)).name).toBe('Tree');
   });

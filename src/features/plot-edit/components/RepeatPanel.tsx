@@ -8,8 +8,8 @@ import { Stepper } from '@/ui/Fields';
 import { repeat } from '../adding';
 import { useEdits } from '../edits';
 import { copiesOf, roomFor } from '../model/grid';
-import { isFree, PATH_CM } from '../model/place';
-import { groundOf } from '../thing';
+import { isClear, PATH_CM } from '../model/place';
+import { footingOf, groundFor } from '../thing';
 import { useThing } from '../use-thing';
 import { LengthField } from './TypedNumber';
 
@@ -30,12 +30,12 @@ function Repeat({
 }: NonNullable<ReturnType<typeof useThing>> & { onDone: () => void }) {
   const unit = useSetting('lengthUnit') ?? 'm';
   const turn = useMapStore((s) => s.turn);
-  const { shape } = thing;
-  const ground = useMemo(() => groundOf(layout), [layout]);
-  const { plot } = ground;
+  const { target, shape } = thing;
+  const footing = footingOf(thing);
+  const ground = useMemo(() => groundFor(layout, footing), [layout, footing]);
   const gaps = useGaps();
   const { gapAcross, gapDown } = gaps;
-  const room = roomFor(shape, { across: 1, down: 1, ...gaps }, plot, turn);
+  const room = roomFor(shape, { across: 1, down: 1, ...gaps }, ground, turn);
   // A row of two to begin with, so that there is something to see.
   const [wanted, setWanted] = useState(() =>
     room.across > 1 ? { across: 2, down: 1 } : { across: 1, down: 2 },
@@ -43,11 +43,11 @@ function Repeat({
   const across = Math.min(wanted.across, room.across);
   const down = Math.min(wanted.down, room.down);
   const copies = useMemo(
-    () => copiesOf(shape, { across, down, gapAcross, gapDown }, plot, turn),
-    [shape, across, down, gapAcross, gapDown, plot, turn],
+    () => copiesOf(shape, { across, down, gapAcross, gapDown }, ground, turn),
+    [shape, across, down, gapAcross, gapDown, ground, turn],
   );
-  const covered = copies.filter((copy) => !isFree(copy, ground)).length;
-  const isBed = thing.target.kind === 'bed';
+  const covered = copies.filter((copy) => !isClear(copy, ground)).length;
+  const isBed = target.kind === 'bed';
   const label =
     copies.length === 0
       ? 'No room for more'
@@ -57,18 +57,20 @@ function Repeat({
   const isSaving = useRef(false);
   useEffect(() => {
     const make = async () => {
-      // The second tap of two comes before the first is done.
+      // The second tap of two comes before the first is done, or before all this has gone.
       if (isSaving.current) return;
       isSaving.current = true;
       try {
-        await repeat(thing, copies);
-        onDone();
-      } finally {
+        await repeat(target, copies);
+      } catch (error) {
+        // The shell says that it did not work. Here it can be tried again.
         isSaving.current = false;
+        throw error;
       }
+      onDone();
     };
     useEdits.setState({ copying: { shapes: copies, covered, label, make, leave: onDone } });
-  }, [thing, copies, covered, label, onDone]);
+  }, [target, copies, covered, label, onDone]);
   useEffect(() => () => useEdits.setState({ copying: null }), []);
 
   const count = (label: string, key: 'across' | 'down', value: number) => (
@@ -85,7 +87,7 @@ function Repeat({
     <LengthField
       label={label}
       cm={gaps[key]}
-      plot={plot}
+      plot={ground.plot}
       unit={unit}
       onChange={(cm) => useGaps.setState({ [key]: Math.max(0, cm) })}
     />

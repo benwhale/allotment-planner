@@ -4,31 +4,60 @@ import type { Shape } from '@/domain/types';
 import type { MapTurn } from '@/map';
 import { type Plot, toPlot } from './shape';
 
+/**
+ * What a thing needs of the plot. A bed or a shed needs all the ground that it covers. Paths and
+ * grass lie under other things, and a tree has room under it, so these are only in the way of their
+ * own sort, and only where their middles meet: that is where a tree has its trunk.
+ */
+export type Footing = 'solid' | 'ground' | 'tree';
+
+/** The plot as it is for things of one footing. */
 export interface Ground {
   plot: Plot;
-  /** What stands there already. Paths and the leaves of trees are not in the way. */
+  footing: Footing;
+  /** What stands there that is in their way. */
   taken: readonly Shape[];
 }
 
 /** Room to walk past. */
 export const PATH_CM = 40;
+const TRUNK_CM = 10;
 const GRID_CM = 10;
 const STEP_CM = 20;
 const REACH_CM = 600;
 
-/** Whether a shape is wholly on the plot, and as far as `gap` from everything that stands there. */
-export function isFree(shape: Shape, { plot, taken }: Ground, gap = 0): boolean {
-  const { x, y, w, h } = bounds(shape);
-  if (x < 0 || y < 0 || x + w > plot.w || y + h > plot.h) return false;
-  return taken.every((other) => {
+const middleOf = (shape: Shape): Shape => {
+  const { x, y } = pivot(shape);
+  return { type: 'circle', cx: x, cy: y, r: TRUNK_CM };
+};
+
+/** The part of a thing that has to be on the plot. The leaves of a tree may reach over its edge. */
+export const footOf = (shape: Shape, { footing }: Ground): Shape =>
+  footing === 'tree' ? middleOf(shape) : shape;
+
+/** Whether a shape is as far as `gap` from everything that is in its way. */
+export function isClear(shape: Shape, { footing, taken }: Ground, gap = 0): boolean {
+  const own = (whole: Shape) => (footing === 'solid' ? whole : middleOf(whole));
+  const here = own(shape);
+  const { x, y, w, h } = bounds(here);
+  return taken.every((whole) => {
+    const other = own(whole);
     // The boxes round them settle most of it, and cost next to nothing.
     const b = bounds(other);
     const across = Math.max(b.x - (x + w), x - (b.x + b.w));
     const down = Math.max(b.y - (y + h), y - (b.y + b.h));
     if (Math.max(across, down) >= gap) return true;
-    return gap > 0 ? gapBetween(shape, other) >= gap : !overlaps(shape, other);
+    return gap > 0 ? gapBetween(here, other) >= gap : !overlaps(here, other);
   });
 }
+
+function isWithin(shape: Shape, plot: Plot): boolean {
+  const { x, y, w, h } = bounds(shape);
+  return x >= 0 && y >= 0 && x + w <= plot.w && y + h <= plot.h;
+}
+
+const isFree = (shape: Shape, ground: Ground, gap: number): boolean =>
+  isWithin(footOf(shape, ground), ground.plot) && isClear(shape, ground, gap);
 
 /** Steps away from a point in every direction, the shortest first. */
 function* stepsFrom(reach: number): Generator<Vec> {
@@ -89,9 +118,11 @@ const aslant: readonly Vec[] = [
 
 /**
  * For a copy of something: to the right or below as they are seen, or else wherever there is room
- * for it. Where there is none it lies partly over the first, so that both can be seen.
+ * for it. Where there is none it lies partly over the first, so that both can be seen. It is never
+ * exactly on the first, where nobody would find it.
  */
 export function placedBeside(shape: Shape, ground: Ground, turn: MapTurn): Shape {
+  const { plot } = ground;
   const { w, h } = bounds(shape);
   const moved = (ways: readonly Vec[], across: number, down: number) =>
     ways.map((seen) => {
@@ -101,7 +132,13 @@ export function placedBeside(shape: Shape, ground: Ground, turn: MapTurn): Shape
   const places = moved(beside, w + PATH_CM, h + PATH_CM);
   // Rather on another side with room to walk past than squeezed in on the first.
   const free = [PATH_CM, 0].flatMap((gap) => places.filter((p) => isFree(p, ground, gap)));
-  const partlyOver = () =>
-    moved(aslant, PATH_CM, PATH_CM).find((p) => isFree(p, { ...ground, taken: [] }));
-  return free[0] ?? freeNear(shape, pivot(shape), ground) ?? partlyOver() ?? shape;
+  const partlyOver = [...moved(aslant, PATH_CM, PATH_CM), ...moved(beside, PATH_CM, PATH_CM)];
+  return (
+    // And rather with all its leaves over the plot than over the neighbour's.
+    free.find((p) => isWithin(p, plot)) ??
+    free[0] ??
+    freeNear(shape, pivot(shape), { ...ground, taken: [...ground.taken, shape] }) ??
+    partlyOver.find((p) => isWithin(footOf(p, ground), plot)) ??
+    (partlyOver[0] as Shape)
+  );
 }

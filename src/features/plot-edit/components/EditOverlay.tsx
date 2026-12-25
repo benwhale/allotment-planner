@@ -40,6 +40,10 @@ function Editing({ scene }: { scene: Scene }) {
     useMapStore.getState().select(null);
     setIsAdding(true);
   };
+  useEffect(() => {
+    // And the list does, for whatever is chosen on the map or with Back while it is open.
+    if (hasSelection) setIsAdding(false);
+  }, [hasSelection]);
 
   if (copying) return <Copies {...copying} />;
   return (
@@ -120,14 +124,16 @@ function useInReach(scene: Scene): void {
   const cameClose = useRef<{ id: string; moves: number }>(null);
   const reach = useEffectEvent(() => {
     const thing = thingOf(scene.layout, selection);
-    const { reveal, isHeld, moves } = useMapStore.getState();
+    const { reveal, isHeld, moves, camera } = useMapStore.getState();
     if (!thing || isHeld) return;
     const { shape, target } = thing;
     if (cameClose.current?.id !== target.id) cameClose.current = { id: target.id, moves };
     if (copies) {
       // From here on the map shows what there is around it, and stays as far off when they are made.
       cameClose.current.moves = -1;
-      reveal({ type: 'rect', ...boundsOfPoints([shape, ...copies].flatMap(outline)) });
+      const all = boundsOfPoints([shape, ...copies].flatMap(outline));
+      // No closer than it is, and further off if they need more room.
+      reveal({ type: 'rect', ...all }, { minZoom: camera.zoom, centre: true });
       return;
     }
     const minZoom = cameClose.current.moves === moves ? workingZoom(shape) : undefined;

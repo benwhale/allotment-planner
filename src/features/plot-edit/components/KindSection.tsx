@@ -4,7 +4,7 @@ import type { Area, Surface, Tree } from '@/domain/types';
 import { SelectField, SwitchRow } from '@/ui/Fields';
 import { changeSort, changeTree } from '../adding';
 import { change } from '../edits';
-import { type Sort, sorts } from '../model/kinds';
+import { type Sort, sorts, usualSurfaces } from '../model/kinds';
 import { sortOf, type Thing } from '../thing';
 import { useThing } from '../use-thing';
 
@@ -32,7 +32,7 @@ function SortField({ thing }: { thing: Thing }) {
       label="Kind"
       value={sort}
       options={options}
-      onChange={(to) => void changeSort(thing, to)}
+      onChange={(to) => void changeSort(thing.target, to)}
     />
   );
 }
@@ -42,12 +42,16 @@ const UNKNOWN = '';
 function TreeKind({ thing }: { thing: Thing }) {
   const catalogue = useCatalogue();
   const { cropId = UNKNOWN } = thing.record as Tree;
-  const trees = catalogue?.crops.filter((crop) => crop.glyph === 'tree') ?? [];
-  const wordOf = (id: string) => {
-    const crop = trees.find((c) => c.id === id);
-    return crop ? `${crop.name} tree` : 'Tree';
-  };
   if (!catalogue) return null;
+  const trees = catalogue.crops.filter((crop) => crop.glyph === 'tree');
+  const choose = (id: string) => {
+    const crop = trees.find((c) => c.id === id);
+    const words = ['tree', ...trees.flatMap(({ name, aliases }) => [name, ...aliases])];
+    void changeTree(thing.target, crop?.id, {
+      trees: words,
+      now: crop ? `${crop.name} tree` : 'Tree',
+    });
+  };
   return (
     <SelectField
       label="Kind"
@@ -56,9 +60,7 @@ function TreeKind({ thing }: { thing: Thing }) {
         ...trees.map((crop) => ({ value: crop.id, label: crop.name })),
         { value: UNKNOWN, label: 'Another tree' },
       ]}
-      onChange={(id) =>
-        void changeTree(thing, id || undefined, { before: wordOf(cropId), now: wordOf(id) })
-      }
+      onChange={choose}
     />
   );
 }
@@ -73,13 +75,13 @@ const surfaces: Record<Surface, string> = {
 };
 
 function SurfaceField({ thing }: { thing: Thing }) {
-  if (thing.target.kind !== 'area') return null;
-  const { kind, surface } = thing.record as Area;
-  if (kind !== 'path' && kind !== 'other') return null;
+  const sort = sortOf(thing);
+  const usual = sort && usualSurfaces[sort];
+  if (!usual) return null;
   return (
     <SelectField
       label="Made of"
-      value={surface ?? (kind === 'path' ? 'woodchip' : 'grass')}
+      value={(thing.record as Area).surface ?? usual}
       options={(Object.entries(surfaces) as [Surface, string][]).map(([value, label]) => ({
         value,
         label,

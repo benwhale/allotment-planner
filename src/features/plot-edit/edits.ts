@@ -46,8 +46,11 @@ interface Edits {
   drag: Drag | null;
   /** Something has been changed with buttons and is not saved yet. */
   isPending: boolean;
-  /** A height that was changed, and what was stored before. It counts until something else is. */
-  height: { id: string; cm: number; base: number | undefined } | null;
+  /**
+   * A height that was changed, which the map does not draw. Once it is stored, `rev` is that of the
+   * record it is in, and it counts only until the screen has that record.
+   */
+  height: { id: string; cm: number; rev?: number } | null;
   copying: Copying | null;
 }
 
@@ -243,30 +246,36 @@ export function adjust(
 
 /** How tall something is. The map does not draw that, so `height` holds it until it is stored. */
 export function adjustHeight(thing: Thing, cm: number, { isTyping = false } = {}): void {
-  const { target, name, record } = thing;
-  const stored = 'heightCm' in record ? record.heightCm : undefined;
-  const store = (heightCm: number | undefined, base: number | undefined) =>
-    heightCm === base
-      ? saves
-      : later(() =>
-          attempt(
-            name,
-            () => amend(thing, { heightCm }, `Change the height of ${name}`),
-            () => useEdits.setState({ height: null }),
-          ),
+  const { target, name } = thing;
+  const { id } = target;
+  const store = (heightCm: number | undefined, base: number | undefined) => {
+    const { height } = useEdits.getState();
+    return later(async () => {
+      if (heightCm !== base) {
+        const label = `Change the height of ${name}`;
+        await attempt(
+          name,
+          () => amend(target, { heightCm }, label),
+          () => {}, // what is stored counts again from here on
         );
-  press<number | undefined>(`${target.id} height`, stored, () => cm, store, isTyping);
-  useEdits.setState({ height: { id: target.id, cm, base: stored } });
+      }
+      const row = await db.table<Thing['record']>(tables[target.kind]).get(id);
+      // Unless it was changed again meanwhile.
+      if (!height || useEdits.getState().height !== height) return;
+      useEdits.setState({ height: row ? { ...height, rev: row.rev } : null });
+    });
+  };
+  const drawn = heightNow(thing, useEdits.getState().height);
+  press<number | undefined>(`${id} height`, drawn, () => cm, store, isTyping);
+  useEdits.setState({ height: { id, cm } });
 }
 
-/** The height to show, which may be ahead of what is stored. */
-export const heightNow = (
-  { target, record }: Thing,
-  height: Edits['height'],
-): number | undefined => {
-  const stored = 'heightCm' in record ? record.heightCm : undefined;
-  return height?.id === target.id && height.base === stored ? height.cm : stored;
-};
+/** The height to show, which may be ahead of the record on the screen. */
+export function heightNow({ target, record }: Thing, height: Edits['height']): number | undefined {
+  const isAhead = height?.id === target.id && (height.rev === undefined || record.rev < height.rev);
+  if (isAhead) return height.cm;
+  return 'heightCm' in record ? record.heightCm : undefined;
+}
 
 // ── Undo ─────────────────────────────────────────────────────────────────────
 
@@ -275,14 +284,12 @@ export const useSaid = create<{ text: string }>(() => ({ text: '' }));
 
 export async function undo(): Promise<void> {
   await flush();
-  useEdits.setState({ height: null });
   const result = await repo.undo({ scope });
   reportUndo(result);
   if (!result.ok) return;
   useSaid.setState({ text: `Undone: ${result.label}` });
   // A bed that was made larger may have been planted since, on the ground that has gone now.
-  const undone = db.editHistory.where({ scope }).filter((step) => step.undoneSeq !== null);
-  const step = (await undone.sortBy('undoneSeq')).at(-1);
+  const step = await db.editHistory.get(result.historyId);
   const lost = step && lostGround(step.after, step.before);
   if (lost) {
     showToast({
@@ -294,28 +301,33 @@ export async function undo(): Promise<void> {
 
 export async function redo(): Promise<void> {
   await flush();
-  useEdits.setState({ height: null });
   const result = await repo.redo({ scope });
   reportUndo(result);
   if (!result.ok) return;
   useSaid.setState({ text: `Done again: ${result.label}` });
-  const steps = await db.editHistory.where({ scope }).toArray();
-  await tellOfCrops(steps.findLast((step) => step.undoneSeq === null)?.id ?? null);
+  await tellOfCrops(result.historyId);
 }
 
 // ── Other changes ────────────────────────────────────────────────────────────
 
 /** Changes what is said of a thing. Whoever does that has looked at it. */
-async function amend({ target }: Thing, patch: object, label: string): Promise<number | null> {
+async function amend(
+  { kind, id }: MapTarget,
+  patch: object,
+  label: string,
+): Promise<number | null> {
   const next = { ...patch, needsConfirm: undefined } as RecordPatch<'areas'>;
   // The repository checks every row against its table.
-  const { historyId } = await repo.update(tables[target.kind], target.id, next, label, { scope });
-  return historyId;
+  return (await repo.update(tables[kind], id, next, label, { scope })).historyId;
 }
 
-export async function change(thing: Thing, patch: object, label: string): Promise<number | null> {
+export async function change(
+  { target }: Thing,
+  patch: object,
+  label: string,
+): Promise<number | null> {
   await flush();
-  return amend(thing, patch, label);
+  return amend(target, patch, label);
 }
 
 export async function setLocked(thing: Thing, locked: boolean): Promise<void> {

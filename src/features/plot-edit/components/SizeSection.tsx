@@ -97,6 +97,9 @@ function PlaceFields({ thing, plot, unit }: FieldsProps) {
   );
 }
 
+/** No tree on an allotment is as tall as this, however small the plot is. */
+const TALLEST_CM = 3000;
+
 /** How tall it is, which is how much shade it gives. A path or a stump gives none. */
 function HeightField({ thing, plot, unit }: FieldsProps) {
   const pending = useEdits((s) => s.height);
@@ -108,6 +111,7 @@ function HeightField({ thing, plot, unit }: FieldsProps) {
       cm={cm}
       plot={plot}
       unit={unit}
+      longestCm={TALLEST_CM}
       onChange={(next, isTyping) => adjustHeight(thing, Math.max(MIN_CM, next), { isTyping })}
     />
   );
@@ -121,7 +125,7 @@ function AngleField({ thing }: { thing: Thing }) {
       unit="degrees"
       step={15}
       value={rotationOf(thing.shape)}
-      onChange={(deg, isTyping) =>
+      onChange={(deg, { isTyping }) =>
         adjust(thing, 'turn', (_, base) => turnedTo(base, deg), { isTyping })
       }
     />

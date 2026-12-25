@@ -111,6 +111,18 @@ describe('what a thing is', () => {
   });
 });
 
+describe('how wide a thing is', () => {
+  it('goes on from the width of the plot when a button is pressed', async () => {
+    const { widthCm = 0 } = (await db.plots.get(plotId)) ?? {};
+    const shape = { type: 'rect', x: 0, y: 0, w: widthCm, h: 60 } as const;
+    const target = await area({ kind: 'path', shape });
+    render(<SizeSection target={target} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More: Across' }));
+    await flush();
+    expect(await db.areas.get(target.id)).toMatchObject({ shape: { w: widthCm + 10 } });
+  });
+});
+
 describe('how tall a thing is', () => {
   const height = () => screen.queryByRole<HTMLInputElement>('textbox', { name: /^Height/ });
 
@@ -121,6 +133,28 @@ describe('how tall a thing is', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More: Height' }));
     await flush();
     expect(await db.areas.get(target.id)).toMatchObject({ heightCm: 190 });
+  });
+
+  it('is not mistaken for centimetres because the plot is small', async () => {
+    await repo.update('plots', plotId, { widthCm: 400, heightCm: 300 });
+    const target = await tree({ heightCm: 400 });
+    render(<SizeSection target={target} />);
+    await vi.waitFor(() => expect(height()?.value).toBe('4'));
+    const heightCm = async () => (await db.trees.get(target.id))?.heightCm;
+    fireEvent.click(screen.getByRole('button', { name: 'More: Height' }));
+    await flush();
+    expect(await heightCm()).toBe(410);
+    const type = async (value: string) => {
+      const field = height() as HTMLInputElement;
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+      await flush();
+    };
+    await type('5');
+    expect(await heightCm()).toBe(500);
+    await type('320'); // off a tape
+    expect(await heightCm()).toBe(320);
   });
 
   it('is not asked of what is flat, or of a bed', async () => {

@@ -130,8 +130,11 @@ export function contains(shape: Shape, p: Vec): boolean {
       q.y <= shape.y + shape.h + e
     );
   }
+  return isInRing(outline(shape), p);
+}
+
+function isInRing(points: Vec[], p: Vec): boolean {
   let inside = false;
-  const points = outline(shape);
   for (const [i, a] of points.entries()) {
     const b = points[(i + 1) % points.length] as Vec;
     if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
@@ -169,24 +172,23 @@ export function isSideways(shape: Shape, turnDeg: number): boolean {
 }
 
 /** Rounding to whole centimetres makes this much of two shapes that only touch. */
-const SLACK_CM = 1;
+const SLACK_CM = 2;
 
-/** The same shape, smaller by that much on every side. */
-function shrunk(shape: Shape): Shape {
-  if (shape.type === 'circle') return { ...shape, r: shape.r - SLACK_CM };
-  const { x, y, w, h } = unrotatedBounds(shape);
-  const less = SLACK_CM * 2;
-  if (shape.type === 'rect') {
-    return { ...shape, x: x + SLACK_CM, y: y + SLACK_CM, w: w - less, h: h - less };
-  }
-  const middle = pivot(shape);
-  return {
-    ...shape,
-    points: shape.points.map(([px, py]) => [
-      middle.x + (px - middle.x) * (1 - less / w),
-      middle.y + (py - middle.y) * (1 - less / h),
-    ]),
-  };
+/** An outline with every side of it moved inwards. */
+function inset(points: Vec[], by: number): Vec[] {
+  const turn = Math.sign(ringSums(points).doubleArea);
+  /** The way inwards from the side that begins at each point. */
+  const inwards = points.map((p, i): Vec => {
+    const q = points[(i + 1) % points.length] as Vec;
+    const length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    return { x: ((p.y - q.y) * turn) / length, y: ((q.x - p.x) * turn) / length };
+  });
+  return points.map((p, i) => {
+    const [a, b] = [inwards.at(i - 1), inwards[i]] as [Vec, Vec];
+    // Both sides that meet here move by that much. In a sharp corner they would meet far away.
+    const far = by / Math.max(0.2, 1 + a.x * b.x + a.y * b.y);
+    return { x: p.x + (a.x + b.x) * far, y: p.y + (a.y + b.y) * far };
+  });
 }
 
 /** Whether two lines cross, each with its ends on either side of the other. */
@@ -201,12 +203,12 @@ const sidesOf = (points: Vec[]): [Vec, Vec][] =>
 
 /** Whether one shape lies on the other. Two that only touch do not. */
 export function overlaps(a: Shape, b: Shape): boolean {
-  const [inA, inB] = [shrunk(a), shrunk(b)];
-  const [cornersA, cornersB] = [outline(inA), outline(inB)];
+  // Only one of them is taken smaller, so that two that are alike in the same place do overlap.
+  const [inner, corners] = [inset(outline(a), SLACK_CM), outline(b)];
   return (
-    cornersA.some((p) => contains(inB, p)) ||
-    cornersB.some((p) => contains(inA, p)) ||
-    sidesOf(cornersA).some((side) => sidesOf(cornersB).some((other) => isCrossing(side, other)))
+    inner.some((p) => contains(b, p)) ||
+    corners.some((p) => isInRing(inner, p)) ||
+    sidesOf(inner).some((side) => sidesOf(corners).some((other) => isCrossing(side, other)))
   );
 }
 
