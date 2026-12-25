@@ -1,5 +1,6 @@
 /** What a draft becomes once its owner says "Use this plan": plantings, in their beds. */
 import { yearOf } from '../dates';
+import { setOut } from '../grow-list/plots';
 import { seasonYearOf } from '../schedule';
 import { packetAfter } from '../seeds';
 import { usualLayout } from '../spacing';
@@ -13,7 +14,6 @@ export type NewPlanting = Omit<New<Planting>, 'seed' | 'successionGroupId' | 'su
 export function plantingsOf(placement: Placement): NewPlanting[] {
   const { item, crop, bed, method, sowings } = placement;
   return sowings.map(({ plan, pinned, actual, region, fit }) => {
-    const isScattered = fit.pattern === 'scatter';
     return {
       plotId: bed.plotId,
       bedId: bed.id,
@@ -29,8 +29,7 @@ export function plantingsOf(placement: Placement): NewPlanting[] {
       actual,
       region,
       seasonYear: seasonYearOf(plan) ?? yearOf(placement.from),
-      plantCount: isScattered ? undefined : fit.count,
-      rowDirectionDeg: isScattered ? undefined : fit.rowDirectionDeg,
+      ...setOut(fit),
     };
   });
 }

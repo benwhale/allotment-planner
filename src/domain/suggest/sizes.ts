@@ -4,7 +4,7 @@ import { shareOfBed } from '../grow-list';
 import { strips } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
 import { withVariety } from '../schedule';
-import { type Fit, fitPlants, usualLayout } from '../spacing';
+import { type Fit, fitPlants, spacingOf, usualLayout } from '../spacing';
 import type { GrowItem, Rect, Shape } from '../types';
 import { cut, isWhole, PARTS, type Part } from './parts';
 import type { Site } from './sites';
@@ -61,7 +61,7 @@ function leastIn({ item, crop: plain, variety }: Wanted, ground: Rect): number |
     SIZES.find((size) => {
       const { tight, capacity } = fitPlants(
         cut(ground, { from: 0, to: size }),
-        crop.spacing,
+        spacingOf(crop),
         layout,
       );
       return !tight && capacity >= least * times;
@@ -83,7 +83,8 @@ export function plotsFor(
   part: Part,
   sowings: number,
 ): Plot[] {
-  const { spacing } = withVariety(crop, variety);
+  // As its usual support has it: beans on canes stand in pairs of rows.
+  const spacing = spacingOf(withVariety(crop, variety));
   const layout = usualLayout(crop);
   const all = isWhole(part) && sowings === 1 ? undefined : cut(ground, part);
   return (all && sowings > 1 ? strips(all, sowings) : [all]).map((region) => {
