@@ -1,8 +1,7 @@
 import { FlaskConical, Hourglass, type LucideIcon, RefreshCw, Sprout } from 'lucide-react';
-import type { Judgement, PacketState } from '@/domain/seeds';
-import type { ISODate } from '@/domain/types';
-import { Stamp, type StampTone } from '@/ui/Stamp';
-import { stateWords } from '../model/words';
+import { type Judgement, type PacketState, stateWords } from '../domain/seeds';
+import type { ISODate } from '../domain/types';
+import { Stamp, type StampTone } from './Stamp';
 
 /** The two that ask for something are solid. Red is kept for today and for problems. */
 const LOOKS: Record<PacketState, { tone: StampTone; icon: LucideIcon }> = {
@@ -12,8 +11,8 @@ const LOOKS: Record<PacketState, { tone: StampTone; icon: LucideIcon }> = {
   replace: { tone: 'soon', icon: RefreshCw },
 };
 
-/** How good the contents of a packet still are, in a word with its mark. */
-export function StateStamp({
+/** How good what is in a packet of seed still is, in a word with its mark. */
+export function SeedStamp({
   judged,
   today,
   inColumn,

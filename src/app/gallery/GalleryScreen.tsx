@@ -40,6 +40,7 @@ import {
 import { MonthField } from '../../ui/MonthField';
 import { Notice } from '../../ui/Notice';
 import { Section } from '../../ui/Section';
+import { SeedStamp } from '../../ui/SeedStamp';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Stamp } from '../../ui/Stamp';
 import { TickBox } from '../../ui/TickBox';
@@ -386,6 +387,13 @@ function Specimens() {
           </Stamp>
         </div>
       </Specimen>
+      <Specimen name="Seed stamp">
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {(['good', 'use-this-year', 'test-first', 'replace'] as const).map((state) => (
+            <SeedStamp key={state} judged={{ state, nextUse: '2026-06-01' }} today="2026-05-14" />
+          ))}
+        </div>
+      </Specimen>
       <Specimen name="Segmented control">
         <SegmentedControl
           label="Span"
@@ -425,6 +433,19 @@ function Specimens() {
         <MonthField label="Sow in" value={month} usual={[3, 4]} onChange={setMonth} />
         <SearchField label="Find a crop" value={text} onChange={setText} />
         <SwitchRow label="Frost warnings" detail="From April" checked={on} onChange={setOn} />
+        <SwitchRow
+          label="Musselburgh"
+          detail="2023, some left"
+          aside={
+            <SeedStamp
+              judged={{ state: 'test-first', nextUse: '2026-06-01' }}
+              today="2026-05-14"
+              inColumn
+            />
+          }
+          checked={on}
+          onChange={setOn}
+        />
         <SwitchRow label="A setting that is fixed" checked disabled onChange={() => {}} />
       </Specimen>
       <Specimen name="Card and list row">
