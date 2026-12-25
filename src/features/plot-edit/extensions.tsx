@@ -7,6 +7,7 @@ import { KindSection } from './components/KindSection';
 import { Marks } from './components/Marks';
 import { NameSection } from './components/NameSection';
 import { RepeatPanel } from './components/RepeatPanel';
+import { ShapeSection } from './components/ShapeSection';
 import { NudgePeek, SizeSection } from './components/SizeSection';
 import { flush, remove, setLocked } from './edits';
 import { checkMe } from './layers';
@@ -35,6 +36,14 @@ export const sheetSections: SheetSection[] = [
     title: 'Size and place',
     Component: SizeSection,
     Peek: NudgePeek,
+  },
+  {
+    id: 'shape',
+    order: 12,
+    appliesTo: ['bed', 'area'],
+    mode: 'edit',
+    title: 'Shape',
+    Component: ShapeSection,
   },
   {
     id: 'what-it-is',
