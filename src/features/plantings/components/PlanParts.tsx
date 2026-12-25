@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { saved } from '@/app/shell';
 import { useRows } from '@/db';
 import { seasonFor } from '@/domain/grow-list';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { SwitchRow } from '@/ui/Fields';
 import type { Grown, Series } from '../model/grown';
-import { plannedWith, wayOutOf } from '../model/plan';
-import { cropLabel, lostWords } from '../model/words';
+import { leavingWith, plannedWith, wayOutOf } from '../model/plan';
+import { cropLabel, cropLabels, cropsWords, lostWords } from '../model/words';
 import { removePlantings, takeOut } from '../writes';
 import { usePlantingLinks } from './use-planting-links';
 
@@ -45,40 +47,60 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
   const { grown, bed, series, all } = props;
   const { leave, showList } = usePlantingLinks();
   const items = useRows('growItems');
-  const sowings = plannedWith(grown, all);
+  const [isWhole, setWhole] = useState(true);
   if (!items) return null;
-  const name = cropLabel(grown.crop);
+  const sowings = plannedWith(grown, all);
   const { wanted, isOpen } = wayOutOf(sowings, all, items);
+  const guests = leavingWith(sowings, all, items);
+  const among = [...new Set(guests.flatMap(({ plantings }) => plantings.map((g) => g.crop)))];
+  const along = isWhole ? guests : [];
   const isOne = sowings.length === 1;
+  const isMix = along.length > 0;
+  const name = cropLabels(isMix ? [grown.crop, ...among] : [grown.crop]);
+  const what = isMix ? 'them all' : isOne ? 'it' : sowingsWords(sowings, series);
   const take = async () => {
     if (!bed) return;
     const title = `${name} back on your grow list`;
     const season = seasonFor(grown.crop, (sowings[0] ?? grown).row);
     const list = { otherAction: { label: 'Show the list', run: () => showList(season) } };
-    if (await saved(title, takeOut(sowings, wanted, bed, title), list)) leave(bed.id);
+    if (await saved(title, takeOut(sowings, wanted, bed, title, { along }), list)) leave(bed.id);
   };
   const drop = async () => {
-    const title = isOne ? `${name} dropped` : `${name}: ${sowings.length} sowings dropped`;
-    if (await saved(title, removePlantings(sowings, title, wanted))) leave(grown.row.bedId);
+    const isAll = isOne || isMix;
+    const title = isAll ? `${name} dropped` : `${name}: ${sowings.length} sowings dropped`;
+    const write = removePlantings(sowings, title, wanted, { along });
+    if (await saved(title, write)) leave(grown.row.bedId);
   };
   const dropOne = async () => {
-    const title = `${name}: one sowing dropped`;
-    if (await saved(title, removePlantings([grown], title))) leave(grown.row.bedId);
+    const title = `${cropLabel(grown.crop)}: one sowing dropped`;
+    const its = isWhole ? leavingWith([grown], all, items) : [];
+    const write = removePlantings([grown], title, undefined, { along: its });
+    if (await saved(title, write)) leave(grown.row.bedId);
   };
   const canTakeOut = bed !== null && isOpen;
-  const lost = lostWords(sowings);
+  const lost = lostWords([...sowings, ...along.flatMap(({ plantings }) => plantings)]);
   return (
     <Card title="If you change your mind">
       <p>
         {canTakeOut
-          ? 'Out of its bed, it goes back on your grow list until you know where. Dropping it takes it off the list as well.'
-          : 'Nothing has been sown, so dropping it leaves no trace.'}
+          ? `Out of the bed, ${isMix ? 'they go' : 'it goes'} back on your grow list until you know where. Dropping ${isMix ? 'them takes them' : 'it takes it'} off the list as well.`
+          : `Nothing has been sown, so dropping ${isMix ? 'them' : 'it'} leaves no trace.`}
         {lost && ` ${lost}`}
       </p>
+      {guests.length > 0 && (
+        <div className="mt-2">
+          <SwitchRow
+            label={`With the ${cropsWords(among)}`}
+            detail="Planned to grow among it."
+            checked={isWhole}
+            onChange={setWhole}
+          />
+        </div>
+      )}
       <div className="mt-3 flex flex-col gap-3">
         {canTakeOut && (
           <Button variant="secondary" onClick={() => void take()}>
-            Take {isOne ? 'it' : sowingsWords(sowings, series)} out of the bed
+            Take {what} out of the bed
           </Button>
         )}
         {!isOne && (
@@ -87,7 +109,7 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
           </Button>
         )}
         <Button variant="destructive" onClick={() => void drop()}>
-          Drop {isOne ? 'it' : sowingsWords(sowings, series)}
+          Drop {what}
         </Button>
       </div>
     </Card>

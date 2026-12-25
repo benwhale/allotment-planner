@@ -40,6 +40,22 @@ const sketch = async (page: Page) => {
   await page.waitForTimeout(400);
 };
 
+/** Opens the form for sweetcorn in a bed, with the other two of the three sisters ticked. */
+const pickSisters = async (page: Page) => {
+  await openBed(page, /^Bed 5\b/);
+  await choose(page, 'Plant');
+  await choose(page, /^Sweetcorn/);
+  for (const name of ['Grow something among', 'Climbing French bean', 'Winter squash']) {
+    await page.getByRole('switch', { name }).check();
+  }
+  await page.waitForTimeout(400);
+};
+const planSisters = async (page: Page) => {
+  await pickSisters(page);
+  await choose(page, 'Plan 3 crops');
+  await dismiss(page);
+};
+
 /** Seed of every age: good, on its last good year, one to test, one to replace and one used up. */
 const showSeeds = (part: 'box' | 'sow' | 'replace') => async (page: Page) => {
   const year = new Date().getFullYear();
@@ -195,6 +211,27 @@ const screens: Picture[] = [
     steps: async (page) => {
       await openBed(page, /^Rhubarb bed\b/);
       await choose(page, /^Rhubarb/);
+    },
+  },
+  // Crops that share the same ground: in the form, on the page of the main crop, and in the sketch.
+  { name: 'together', path: './#/plot', steps: pickSisters },
+  {
+    name: 'together-planting',
+    path: './#/plot',
+    fullPage: true,
+    steps: async (page) => {
+      await planSisters(page);
+      await choose(page, /^Sweetcorn/);
+    },
+  },
+  {
+    name: 'together-sketch',
+    path: './#/plot',
+    steps: async (page) => {
+      await planSisters(page);
+      await page.goto('./#/plot?tool=sketch');
+      await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
+      await page.waitForTimeout(400);
     },
   },
   { name: 'plan', path: './#/plan' },

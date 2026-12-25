@@ -3,7 +3,7 @@ import type { BedChoice, Suits, Warning } from '@/domain/grow-list/beds';
 import { leek } from '@/domain/schedule/test-crops';
 import { placeIn } from '../model/grown';
 import { proposalFor } from '../model/subject';
-import { aBed, aGrown, growing } from '../model/test-grown';
+import { aBed, aGrown, growing, threeSisters } from '../model/test-grown';
 import {
   bestWords,
   carriedWords,
@@ -157,6 +157,25 @@ describe('what was done', () => {
     expect(landedWords(inBed('The long bed by the shed'), undefined)).toEqual({
       short: 'Leeks planned in The long bed by the shed.',
       full: '80 leeks planned in The long bed by the shed.',
+    });
+  });
+
+  it('names what goes along, for the history and as far as there is room in the title bar', () => {
+    const [corn, beans, squash] = threeSisters(today);
+    const mix = inBed('Bed 5', { followers: [{ grown: beans }, { grown: squash }] });
+    const names = 'Leeks, climbing French beans and winter squashes';
+    expect(landedLabel(mix, { bed: { id: 'Bed 2' } })).toBe(`${names} moved to Bed 5`);
+    expect(landedWords(mix, { bed: { id: 'Bed 2' } })).toEqual({
+      short: 'Leeks moved to Bed 5.',
+      full: `${names} moved to Bed 5.`,
+    });
+    const noted = { ...squash, row: { ...squash.row, notes: 'From the neighbours.' } };
+    const along = [{ plantings: [beans] }, { plantings: [noted] }];
+    const way = { isOpen: true, hasBegun: false, along };
+    expect(leftWords(corn.crop, [corn], { name: 'Bed 5' }, way)).toEqual({
+      label: 'Sweetcorn, climbing French beans and winter squashes taken out of Bed 5',
+      short: 'Taken out of Bed 5, without its note.',
+      full: 'Sweetcorn, climbing French beans and winter squashes taken out of Bed 5, without its note.',
     });
   });
 

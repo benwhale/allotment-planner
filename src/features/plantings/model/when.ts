@@ -2,6 +2,7 @@
 import { monthOf } from '@/domain/dates';
 import { firstStage, isWholeMonth, monthAhead } from '@/domain/schedule';
 import type { CropMethod, ISODate } from '@/domain/types';
+import type { Among } from './mix';
 import {
   guessStarted,
   type Place,
@@ -58,6 +59,17 @@ export function sayWhen(
       ? { as: root === 'plantOut' ? 'planted' : 'sown', date: start.from }
       : guessStarted({ crop, variety }, { frost, today });
   return { ...none, started: done, repeat: undefined };
+}
+
+/**
+ * Goes in among others, or turns to ground of its own again. How much there is room for, and the
+ * dates that a plan had, are not for the other ground.
+ */
+export function growAmong(
+  among: Among | undefined,
+  { amount, kept, repeat, near, ...own }: Own,
+): Own {
+  return { ...own, among };
 }
 
 /** Another way of growing it. What is sown where it is to grow was never planted out. */

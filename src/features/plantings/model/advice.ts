@@ -14,10 +14,11 @@ import {
   offSeason,
   offSeasonWords,
 } from '@/domain/schedule';
-import type { Amendment, Bed, Crop, Planting, ProblemLog } from '@/domain/types';
+import { isWarning } from '@/domain/sharing';
+import type { Amendment, Bed, Crop, Planting, ProblemLog, SharingFact } from '@/domain/types';
 import { plural } from '@/ui/format';
 import type { Place, Proposal } from './propose';
-import { aboutWords, dayWords, nounsOf } from './words';
+import { aboutWords, amongWords, dayWords, nounsOf } from './words';
 
 export interface Advice {
   id: string;
@@ -43,6 +44,10 @@ export const historyOf = (bedId: string, records: Records, through: number) => (
 
 const levels: readonly Advice['level'][] = ['avoid', 'caution', 'tip'];
 
+/** The most serious first. */
+export const bySeriousness = (advice: readonly Advice[]): Advice[] =>
+  [...advice].sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level));
+
 /** Everything worth saying about a proposal, most serious first. */
 export function adviceFor(
   proposal: Proposal,
@@ -57,9 +62,10 @@ export function adviceFor(
   // Whether a crop should go in is no help once it is growing, nor is what was there before it.
   const isGrowing = proposal.wish.started !== undefined;
   const condition = isGrowing ? [] : conditionRules(bed, ledger, crop, from);
-  const advice = [
+  return bySeriousness([
     ...(isGrowing ? [] : warningsAt(bed, records.around, { crop, from, today })),
     ...roomAdvice(proposal, place),
+    ...companyAdvice(proposal.company),
     ...rotationAdvice(checkRotation(proposal, bed.id, records)),
     ...condition.map(({ rule, level, title, reasons }) => ({
       id: rule,
@@ -68,8 +74,7 @@ export function adviceFor(
       detail: describeReasons(reasons),
     })),
     ...timingAdvice(proposal, place),
-  ];
-  return advice.sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level));
+  ]);
 }
 
 /** Whether the crop may follow what grew in the bed before. */
@@ -105,11 +110,19 @@ function rotationAdvice({ level, reasons, season }: RotationCheck): Advice[] {
 }
 
 function roomAdvice(
-  { crop, shares, follows, holdDays, wish }: Proposal,
+  { crop, shares, follows, holdDays, wish, sowings }: Proposal,
   { today }: Place,
 ): Advice[] {
   const advice: Advice[] = [];
   const noun = cropNoun(crop);
+  if (wish.among && sowings[0]?.fit.tight) {
+    advice.push({
+      id: 'tight',
+      level: 'caution',
+      title: 'No room left for them',
+      detail: `There is less than they need ${amongWords(wish.among)}.`,
+    });
+  }
   if (shares.length > 0) {
     const ends = shares.map((n) => n.until);
     const last = ends.includes(null) ? undefined : ends.sort().at(-1);
@@ -143,6 +156,25 @@ function roomAdvice(
     });
   }
   return advice;
+}
+
+/** What to look out for when it goes in among others. */
+export function companyAdvice(company: Proposal['company']): Advice[] {
+  if (!company) return [];
+  const { reasons, host, nounOf } = company;
+  const noun = cropNoun(host.crop);
+  const titles: Partial<Record<SharingFact, string>> = {
+    'too-soon': `Too soon for the ${noun}`,
+    crowded: 'They would crowd each other',
+    shaded: 'Short of light later on',
+    swamps: `Too strong for the ${noun}`,
+  };
+  return reasons.filter(isWarning).map((reason) => ({
+    id: `${reason.fact} ${reason.cropId}`,
+    level: 'caution',
+    title: titles[reason.fact] ?? '',
+    detail: describeReasons([reason], { crops: nounOf }),
+  }));
 }
 
 function timingAdvice(

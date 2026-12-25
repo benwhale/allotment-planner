@@ -45,10 +45,10 @@ export interface Fit {
   capacity: number;
   rows: number;
   /**
-   * How the plants are set out. `scatter` is broadcast seed, which has no positions, and `beside`
-   * is one at each plant of another crop.
+   * How the plants are set out. `scatter` is broadcast seed, which has no positions. Among another
+   * crop, `beside` is one at each of its plants, and `gaps` a few spread out between them.
    */
-  pattern: 'rows' | 'square' | 'staggered' | 'single' | 'scatter' | 'beside';
+  pattern: 'rows' | 'square' | 'staggered' | 'single' | 'scatter' | 'beside' | 'gaps';
   inRowCm: number;
   betweenRowCm: number;
   rowDirectionDeg: number;

@@ -8,17 +8,25 @@ export interface GoodTogether {
   /** Picked before the host needs the room, or sharing the season with it. */
   how: 'quick' | 'season';
   source: string;
+  /** What the guests do for the main crop, where that does not follow from how the two grow. */
+  why?: string;
+  /** What to know before starting. */
+  note?: { text: string; source: string };
 }
 
 const LETTUCE = ['lettuce-loose-leaf', 'lettuce-hearting'];
 
 export const GOOD_TOGETHER: readonly GoodTogether[] = [
   {
-    // The three sisters. Runner beans are left out, because they pull the sweetcorn over.
+    // Runner beans are left out, because they pull the sweetcorn over.
     hosts: ['sweetcorn'],
     guests: ['climbing-french-bean', 'winter-squash', 'pumpkin'],
     how: 'season',
     source: 'https://www.rhs.org.uk/advice/grow-your-own/features/three-sisters',
+    note: {
+      text: 'With climbing beans and squash these are the three sisters. They do best in a warm, sunny bed, and with beans to dry, because the squash soon closes the way in.',
+      source: 'https://www.inkl.com/news/three-sisters-planting',
+    },
   },
   {
     // Lettuce bolts in the heat, so the shade of a tall crop suits it in summer.
@@ -46,17 +54,18 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.bhaf.org.uk/content/advice/gardening-advice-a-z/gardening-terminology',
   },
   {
-    // Their scent keeps aphids away.
     hosts: ['tomato', 'runner-bean'],
     guests: ['french-marigold'],
     how: 'season',
     source: 'https://www.rhs.org.uk/advice/grow-your-own/features/three-sisters',
+    why: 'Their smell helps to keep aphids away.',
   },
   {
-    // From the start of the season, against whitefly.
+    // This only works from the start of the season.
     hosts: ['tomato-greenhouse'],
     guests: ['french-marigold'],
     how: 'season',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/',
+    why: 'Their smell helps to keep whitefly away.',
   },
 ];

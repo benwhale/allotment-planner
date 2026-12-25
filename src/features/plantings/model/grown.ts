@@ -1,6 +1,5 @@
 /** Plantings joined with everything that the screens say about them. */
 import type { Catalogue } from '@/data/crops';
-import { localBedShape } from '@/domain/geometry';
 import {
   cropNoun,
   type Expectation,
@@ -13,9 +12,7 @@ import {
   statusOf,
   titleOf,
   withHarvests,
-  withVariety,
 } from '@/domain/schedule';
-import { type Fit, fitPlants, spacingOf } from '@/domain/spacing';
 import type {
   Bed,
   Crop,
@@ -35,7 +32,7 @@ export interface Grown {
   planting: Planting;
   crop: Crop;
   variety: Variety | undefined;
-  ctx: ScheduleContext & { frost: FrostDates };
+  ctx: ScheduleContext & { variety: Variety | undefined; frost: FrostDates };
   expectation: Expectation;
   status: PlantingStatus;
   ground: GroundPeriod | null;
@@ -58,7 +55,12 @@ export function grownFrom(row: Planting, growing: Growing): Grown | null {
   const variety = catalogue.variety(row.cropId, row.varietyId);
   const cover = beds.find((b) => b.id === row.bedId)?.cover ?? 'open';
   const ctx = { crop, variety, frost: frostUnderCover(frost, cover), today };
-  const planting = withHarvests(row, harvests);
+  return grownIn(row, ctx, withHarvests(row, harvests));
+}
+
+/** The same where the crop is known, with the frost dates of the bed. */
+export function grownIn(row: Planting, ctx: Grown['ctx'], planting: Planting = row): Grown {
+  const { crop, variety, today } = ctx;
   return {
     row,
     planting,
@@ -143,20 +145,10 @@ export function placeIn(
 ): Place {
   const neighbours = all.flatMap((g) => {
     if (g.row.bedId !== bed.id || !g.ground || phaseOf(g) === 'past') return [];
-    return [{ id: g.row.id, region: g.row.region, noun: cropNoun(g.crop), ...g.ground }];
+    const { id, hostId, region } = g.row;
+    return [{ id, hostId, region, noun: cropNoun(g.crop), ...g.ground }];
   });
   return { bed, neighbours, frost: frostUnderCover(frost, bed.cover), today };
-}
-
-/** How a planting is set out in its bed. */
-export function fitOf({ row, crop, variety }: Grown, bed: Pick<Bed, 'shape'>): Fit {
-  const { layout, region, rowDirectionDeg, plantCount } = row;
-  const spacing = spacingOf(withVariety(crop, variety), row);
-  const options = {
-    ...(rowDirectionDeg !== undefined && { rowDirectionDeg }),
-    ...(plantCount !== undefined && { plantCount }),
-  };
-  return fitPlants(region ?? localBedShape(bed.shape), spacing, layout, options);
 }
 
 /** A planting among its repeat sowings. */

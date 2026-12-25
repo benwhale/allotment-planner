@@ -66,7 +66,7 @@ describe('climbers', () => {
 describe('what sprawls below a tall crop', () => {
   it('gets a square metre each, in the gaps between four plants', () => {
     const fit = fitAmong(bed, corn, 'covers', { spacing: squash, layout: 'rows' });
-    expect(fit).toMatchObject({ count: 2, tight: false });
+    expect(fit).toMatchObject({ count: 2, pattern: 'gaps', tight: false });
     expect(nearest(fit, corn)).toBeCloseTo(Math.hypot(20, 20));
     const [one, other] = fit.positions;
     expect(apart(one as Vec, other as Vec)).toBeGreaterThanOrEqual(75);

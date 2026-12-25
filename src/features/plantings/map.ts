@@ -16,11 +16,15 @@ export const plants: MapSource = {
     const looks = useMemo(() => (all ? looksOn(all, beds, date) : []), [all, beds, date]);
     return useMemo(() => {
       if (!preview) return { plants: looks };
+      const { instead, among, below } = preview;
       // What is there now would be gone by the time that the new crop goes in.
       const isInTheWay = (look: (typeof looks)[number]) =>
-        preview.instead.has(look.plantingId) ||
-        preview.looks.some((p) => p.bedId === look.bedId && !apart(p.region, look.region));
-      return { plants: [...looks.filter((look) => !isInTheWay(look)), ...preview.looks] };
+        instead.has(look.plantingId) ||
+        (!among.has(look.plantingId) &&
+          preview.looks.some((p) => p.bedId === look.bedId && !apart(p.region, look.region)));
+      const kept = looks.filter((look) => !isInTheWay(look));
+      const over = kept.findIndex((look) => look.plantingId === below);
+      return { plants: kept.toSpliced(over < 0 ? kept.length : over, 0, ...preview.looks) };
     }, [looks, preview]);
   },
 };

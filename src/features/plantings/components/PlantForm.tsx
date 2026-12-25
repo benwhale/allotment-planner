@@ -1,39 +1,27 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { saved } from '@/app/shell';
-import { useSetting } from '@/db';
 import { cropFrom, type PacketBox, packetsFor, startsFrom } from '@/domain/seeds';
 import type { Bed, GrowItem } from '@/domain/types';
 import { Button } from '@/ui/Button';
-import { Stepper, SwitchRow } from '@/ui/Fields';
-import { formatSize, plural } from '@/ui/format';
+import { plural } from '@/ui/format';
 import { SaveBar } from '@/ui/SaveBar';
-import { SegmentedControl } from '@/ui/SegmentedControl';
 import { adviceFor, type Records } from '../model/advice';
 import type { Grown } from '../model/grown';
+import { type Companion, usualCompany } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import { takenFrom } from '../model/packet';
-import {
-  type Amount,
-  LEAST_DAYS,
-  mostTimes,
-  type Place,
-  type Proposal,
-  usualRepeat,
-} from '../model/propose';
+import type { Place, Proposal } from '../model/propose';
 import { knownFor, proposalFor, type Subject, varietyIn } from '../model/subject';
-import { type Own, type When, whenProblem } from '../model/when';
-import {
-  aboutWords,
-  amountWords,
-  doneWords,
-  fitWords,
-  nounsOf,
-  proposalWords,
-} from '../model/words';
+import { growAmong, type Own, type When, whenProblem } from '../model/when';
+import { aboutWords, amountWords, doneWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
 import { replan, type Saved, type Steps, savePlantings } from '../writes';
 import { AdviceList } from './AdviceList';
+import { AmongPart, AmongSwitch } from './AmongParts';
+import { AmountPart, RepeatPart } from './AmountParts';
 import { DateChain } from './DateChain';
+import { FormPart } from './FormPart';
+import { chosenFrom, useSharing } from './use-sharing';
 import { VarietyPicker } from './VarietyPicker';
 import { MethodField, WhenFields } from './WhenFields';
 
@@ -44,8 +32,9 @@ import { MethodField, WhenFields } from './WhenFields';
  */
 export function PlantForm({
   bed,
-  subject,
+  subject: asked,
   place,
+  all,
   records,
   items,
   box,
@@ -56,6 +45,8 @@ export function PlantForm({
   bed: Bed;
   subject: Subject;
   place: Place;
+  /** Everything on the plot, for what shares its ground. */
+  all: readonly Grown[];
   records: Records;
   /** The grow list, for a crop that is on it but was not picked from it. */
   items: readonly GrowItem[];
@@ -66,9 +57,10 @@ export function PlantForm({
   /** Where a mode has a way of its own to say what was done and to undo it. */
   save?: (title: string, write: (steps?: Steps) => Saved) => Promise<boolean>;
 }) {
-  const { crop, item, plan } = subject;
+  const { crop, item, plan } = asked;
   const { today } = place;
-  const unit = useSetting('lengthUnit') ?? 'm';
+  const [among] = useState(() => asked.among ?? usualCompany(asked, all, bed, place));
+  const subject = { ...asked, among };
   // What was known about it before.
   const [opened] = useState<Filled>(() => knownFor(subject, bed, place));
   const planted = plan?.plantings[0]?.row.seedPacketId;
@@ -110,11 +102,14 @@ export function PlantForm({
     [problem, proposal, bed, place, records],
   );
 
+  const sharing = useSharing({ subject, own, from, proposal, bed, place, all, records, items });
+  const { guests, companions, followers } = sharing;
+
   const showOnMap = usePreview((s) => s.show);
   const replaced = plan?.plantings;
   useEffect(
-    () => showOnMap(previewOf(proposal, bed, replaced)),
-    [showOnMap, proposal, bed, replaced],
+    () => showOnMap(previewOf(proposal, bed, { instead: replaced, companions })),
+    [showOnMap, proposal, bed, replaced, companions],
   );
   useEffect(() => () => showOnMap(null), [showOnMap]);
 
@@ -127,22 +122,28 @@ export function PlantForm({
 
   const [isSaving, setSaving] = useState(false);
   const { sowings, wish, follows } = proposal;
-  const [first] = sowings;
-  const amount = amountWords(proposal);
   const save = async () => {
     setSaving(true);
-    const asked = askedOn({ own, variety: choice }, opened, {
-      crop,
-      methodId: wish.method.id,
+    const chosen = {
+      proposal,
+      bed,
       variety: taken.variety,
-    });
-    const chosen = { proposal, bed, variety: taken.variety, asked };
-    const title = doneWords(proposal, bed, plan);
+      asked: askedOn({ own, variety: choice }, opened, {
+        crop,
+        methodId: wish.method.id,
+        variety: taken.variety,
+      }),
+    };
+    const crops = companions.map(({ grown }) => grown.crop);
+    const title = doneWords(proposal, bed, plan, crops);
     const listed = item ?? listedWith(proposal, taken.variety, items, records.plantings, today);
     const write = (steps?: Steps) =>
       plan
-        ? replan(plan.plantings, chosen, title, steps)
-        : savePlantings(chosen, listed?.id, title, steps);
+        ? replan(plan.plantings, chosen, title, { ...steps, followers })
+        : savePlantings({ ...chosen, growItemId: listed?.id }, title, {
+            ...steps,
+            guests: guests.map((guest) => chosenFrom(guest, bed)),
+          });
     if (await keep(title, write)) onSaved();
     else setSaving(false);
   };
@@ -168,6 +169,14 @@ export function PlantForm({
           onChange={change}
         />
         <p className="text-lead">{proposalWords(proposal, today)}</p>
+        {/* Before the advice, which comes and goes with it and would move it away under the finger. */}
+        <AmongSwitch
+          sharing={sharing}
+          proposal={proposal}
+          today={today}
+          onShare={(others) => setOwn(growAmong(others, own))}
+        />
+        {sharing.words && <p>{sharing.words}</p>}
         {follows && !follows.isHurried && (
           <p>
             They go in after {nounsOf(follows.neighbours)}, which should be out by about{' '}
@@ -179,7 +188,7 @@ export function PlantForm({
         <DateChain proposal={proposal} today={today} />
       </section>
 
-      <Part title="Variety">
+      <FormPart title="Variety">
         <VarietyPicker
           crop={crop}
           choice={choice}
@@ -193,33 +202,24 @@ export function PlantForm({
             if (next.packetId !== choice.packetId) setOwn(startFrom(next.packetId, own));
           }}
         />
-      </Part>
+      </FormPart>
 
-      <Part title="How much">
-        <AmountFields proposal={proposal} onChange={change} />
-        <p className="text-ink-muted">
-          {first?.region
-            ? `${sowings.length > 1 ? 'Each takes' : 'They take'} ${formatSize(first.region, unit)}. `
-            : 'They fill the whole bed. '}
-          {first && `${fitWords(first.fit, unit)}.`}
-        </p>
-      </Part>
+      <AmountPart proposal={proposal} onChange={change} />
 
-      <RepeatFields
-        proposal={proposal}
-        place={place}
-        dropped={plan?.plantings.slice(sowings.length) ?? []}
-        onChange={change}
-      />
+      <AmongPart sharing={sharing} proposal={proposal} {...{ bed, place, records }} />
+
+      {guests.length === 0 && (
+        <RepeatPart
+          proposal={proposal}
+          place={place}
+          dropped={plan?.plantings.slice(sowings.length) ?? []}
+          onChange={change}
+        />
+      )}
 
       <SaveBar>
         <Button block disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
-          {saveWords(
-            sowings.length > 1 ? plural(sowings.length, 'sowing') : amount,
-            wish,
-            bed,
-            plan,
-          )}
+          {saveWords(whatFrom(proposal, companions), wish, bed, plan)}
         </Button>
       </SaveBar>
     </div>
@@ -239,148 +239,20 @@ const waysToSay = ({ kept }: Own, plan: Plan): When[] => [
   ...(plan ? [] : (['started'] as const)),
 ];
 
+/** '80 leeks', '4 sowings' or '3 crops' */
+const whatFrom = (proposal: Proposal, companions: readonly Companion[]): string => {
+  const crops = new Set([proposal.crop.id, ...companions.map(({ grown }) => grown.crop.id)]);
+  if (crops.size > 1) return `${crops.size} crops`;
+  const { length } = proposal.sowings;
+  return length > 1 ? plural(length, 'sowing') : amountWords(proposal);
+};
+
 /** 'Plan 80 leeks', because that is all it does until they are ticked off as sown. */
 function saveWords(what: string, { started }: Proposal['wish'], bed: Bed, plan: Plan): string {
   if (plan) return isIn(bed, plan) ? 'Save the plan' : `Move ${what} here`;
   return `${started ? 'Add' : 'Plan'} ${what}`;
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 border-t-(length:--stroke) border-rule pt-3">
-      <h4 className="font-display text-lead">{title}</h4>
-      {children}
-    </section>
-  );
-}
-
 /** How many plants are to come from a packet. What is scattered is not counted. */
 const plantsIn = (sowings: Proposal['sowings']): number =>
   sowings.reduce((sum, { fit }) => (fit.pattern === 'scatter' ? sum : sum + fit.count), 0);
-
-// ── How much ─────────────────────────────────────────────────────────────────
-
-/** One at a time while there are few, and in bigger steps for a bed full of leeks. */
-const stepFrom = (count: number) => (count < 20 ? 1 : count < 60 ? 5 : count < 300 ? 10 : 50);
-
-function AmountFields({
-  proposal: { wish, sowings, mostPlants },
-  onChange,
-}: {
-  proposal: Proposal;
-  onChange: (part: Own) => void;
-}) {
-  const fit = sowings[0]?.fit;
-  if (!fit) return null;
-  const share = 'share' in wish.amount ? String(wish.amount.share) : '';
-  const setAmount = (amount: Amount) => onChange({ amount });
-  return (
-    <>
-      <SegmentedControl
-        label="How much of the free ground"
-        value={share}
-        options={[
-          { value: '1', label: 'All of it' },
-          { value: '0.5', label: 'Half' },
-          { value: '0.25', label: 'A quarter' },
-        ]}
-        onChange={(value) => setAmount({ share: Number(value) })}
-      />
-      {fit.pattern !== 'scatter' && (
-        <>
-          <Stepper
-            label={sowings.length > 1 ? 'Plants in each sowing' : 'Plants'}
-            value={fit.count}
-            min={1}
-            max={mostPlants}
-            step={stepFrom(fit.count)}
-            onChange={(plants) => setAmount({ plants })}
-          />
-          <SegmentedControl
-            label="Set out in"
-            value={wish.layout}
-            options={[
-              { value: 'rows', label: 'Rows' },
-              { value: 'block', label: 'A block' },
-            ]}
-            onChange={(layout) => onChange({ layout })}
-          />
-          {wish.layout === 'rows' && fit.count > 1 && (
-            <SwitchRow
-              label="Turn the rows"
-              checked={wish.isTurned ?? false}
-              onChange={(isTurned) => onChange({ isTurned })}
-            />
-          )}
-        </>
-      )}
-    </>
-  );
-}
-
-// ── Again ────────────────────────────────────────────────────────────────────
-
-function RepeatFields({
-  proposal,
-  place,
-  dropped,
-  onChange,
-}: {
-  proposal: Proposal;
-  place: Place;
-  /** Sowings of the plan that are left out by now. */
-  dropped: readonly Grown[];
-  onChange: (part: Own) => void;
-}) {
-  const { crop, wish } = proposal;
-  if (crop.perennial || wish.started) return null;
-  const usual = usualRepeat(crop);
-  const { repeat } = wish;
-  const { everyDays, times } = repeat ?? usual;
-  const most = mostTimes(proposal, place.frost);
-  const set = (part: Partial<typeof usual>) =>
-    onChange({ repeat: { everyDays, times: Math.min(times, most), ...part } });
-  return (
-    <Part title="Again later">
-      <SwitchRow
-        label="Repeat sowings"
-        detail={`Sow the same again every ${everyDays} days, for a steady supply.`}
-        checked={repeat !== undefined}
-        onChange={(isOn) => onChange({ repeat: isOn ? usual : undefined })}
-      />
-      {repeat && (
-        <>
-          {most > 1 && (
-            <Stepper
-              label="Sowings"
-              value={Math.min(times, most)}
-              min={2}
-              max={most}
-              onChange={(n) => set({ times: n })}
-            />
-          )}
-          <Stepper
-            label="Days between them"
-            value={everyDays}
-            min={LEAST_DAYS}
-            max={90}
-            onChange={(n) => onChange({ repeat: { times, everyDays: n } })}
-          />
-          {times >= most && most < MANY_TIMES && (
-            <p>
-              {most === 1
-                ? 'There is time for only one sowing before the season ends.'
-                : `There is time for ${most} sowings before the season ends.`}
-            </p>
-          )}
-        </>
-      )}
-      {dropped.some(({ row }) => row.notes) && (
-        <p>A sowing that is left out has a note, which is not kept.</p>
-      )}
-    </Part>
-  );
-}
-
-/** No more than this are ever offered, however long the season is. */
-const MANY_TIMES = 12;

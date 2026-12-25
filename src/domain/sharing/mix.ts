@@ -17,7 +17,8 @@ export interface Member extends Stay {
   planting: Pick<
     Planting,
     'id' | 'hostId' | 'layout' | 'spacing' | 'rowDirectionDeg' | 'plantCount'
-  >;
+  > &
+    Partial<Pick<Planting, 'createdAt'>>;
   /** With what its variety changes. */
   crop: Crop;
   /** Its ground, bed-local. */
@@ -30,11 +31,11 @@ export interface Member extends Stay {
  * grew there together, also a host that is gone, so that the rest stay where they are.
  */
 export function fitMix(members: readonly Member[]): Map<string, Fit> {
-  const inOrder = [...members].sort(byStart);
-  const host = inOrder.find((m) => isHostIn(inOrder, m));
-  const guests = inOrder.filter((m) => m !== host);
+  const sorted = [...members].sort(byStart);
+  const host = sorted.find((m) => isHostIn(sorted, m));
+  const guests = sorted.filter((m) => m !== host);
   // Climbers come last, so that what they climb is there, also when that is a guest itself.
-  const climbed = new Map(guests.map((m) => [m, climbedBy(m, inOrder)]));
+  const climbed = new Map(guests.map((m) => [m, climbedBy(m, sorted)]));
   const order = [
     ...(host ? [host] : []),
     ...guests.filter((m) => !climbed.get(m)),
@@ -55,13 +56,21 @@ export function fitMix(members: readonly Member[]): Map<string, Fit> {
   return fits;
 }
 
-/** By name where two go in on the same day, so that the order in which they are given is all one. */
+/**
+ * On the same day the one that was planned first has the first choice of places, and after that it
+ * goes by name, so that the order in which they are given is all one.
+ */
 function byStart(a: Member, b: Member): number {
-  const names = (m: Member) => [m.from ?? '', m.crop.id, m.planting.id];
-  const [one, other] = [names(a), names(b)];
-  const i = one.findIndex((name, n) => name !== other[n]);
-  return i < 0 ? 0 : (one[i] as string) < (other[i] as string) ? -1 : 1;
+  const plannedOn = (m: Member) => m.planting.createdAt ?? 0;
+  return (
+    inOrder(a.from ?? '', b.from ?? '') ||
+    plannedOn(a) - plannedOn(b) ||
+    inOrder(a.crop.id, b.crop.id) ||
+    inOrder(a.planting.id, b.planting.id)
+  );
 }
+
+const inOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The one that the others name. After an undo that one can name another itself. */
 function isHostIn(members: readonly Member[], { planting }: Member): boolean {

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import { allCrops, garlic, leek, lettuce } from '@/domain/schedule/test-crops';
 import type { Bed, GrowItem } from '@/domain/types';
 import type { Records } from './advice';
-import { adviceOn, plannedWith, wayOutOf } from './plan';
-import { aBed, aGrown, growing } from './test-grown';
+import { adviceOn, amongFor, besides, leavingWith, plannedWith, wayOutOf } from './plan';
+import { aBed, aGrown, day, growing, onMixGround, threeSisters } from './test-grown';
 
 const today = '2027-01-05';
 const item = { id: 'lettuces', cropId: 'lettuce', seasonYear: 2027 } as GrowItem;
@@ -58,6 +59,44 @@ describe('the way out of a bed', () => {
   });
 });
 
+describe('a plan with others among it', () => {
+  const [corn, beans, squash] = threeSisters(today);
+  const leeks = onMixGround(today, 'leek');
+  const all = [corn, beans, squash, leeks];
+
+  it('is not in the way of itself, and nor is what goes along', () => {
+    expect(ids(besides([corn], all))).toEqual(['leek']);
+    // One of the others leaves the rest where they are.
+    expect(ids(besides([beans], all))).toEqual(['sweetcorn', 'winter-squash', 'leek']);
+  });
+
+  it('is what its guests are to grow among, for as long as they stay in that bed', () => {
+    expect(amongFor([beans], aBed, all)?.map(({ row }) => row.id)).toEqual([
+      'sweetcorn',
+      'winter-squash',
+    ]);
+    expect(amongFor([beans], { id: 'other' }, all)).toBeUndefined();
+    expect(amongFor([corn], aBed, all)).toBeUndefined();
+    const failed = onMixGround(today, 'sweetcorn', { ...corn.row, failed: true });
+    const gone = onMixGround(today, 'winter-squash', { ...squash.row, failed: true });
+    expect(amongFor([beans], aBed, [failed, beans, gone])).toBeUndefined();
+  });
+
+  it('leaves with what is only planned among it, each on its own way out', () => {
+    const wanted = { id: 'squash', cropId: 'winter-squash', seasonYear: 2027 } as GrowItem;
+    const listed = onMixGround(today, 'winter-squash', { ...squash.row, growItemId: wanted.id });
+    expect(leavingWith([corn], [corn, beans, listed], [wanted])).toEqual([
+      { plantings: [beans], wanted: undefined, isOpen: true },
+      { plantings: [listed], wanted, isOpen: true },
+    ]);
+    // What has been sown already stays where it is.
+    const sown = { ...squash.row, actual: { sowIndoors: '2027-01-02' } };
+    const pots = onMixGround(today, 'winter-squash', sown);
+    expect(leavingWith([corn], [corn, pots], [])).toEqual([]);
+    expect(leavingWith([beans], all, [])).toEqual([]);
+  });
+});
+
 describe('the advice on a plan', () => {
   const bed = { ...aBed, name: 'Bed 1' } as Bed;
   const records = (all: ReturnType<typeof aGrown>[]): Records => ({
@@ -83,6 +122,21 @@ describe('the advice on a plan', () => {
     });
     expect(advised([leeks], [before])).toMatchObject([
       { id: 'rotation', level: 'avoid', title: 'Too soon for this bed' },
+    ]);
+  });
+
+  it('tells what to look out for with each crop among it, by its name', () => {
+    const [corn, beans, squash] = threeSisters(today);
+    const early = { ...beans.row, plan: { ...beans.row.plan, sowDirect: day('2027-06-02') } };
+    const all = [corn, onMixGround(today, 'climbing-french-bean', early), squash];
+    const advice = adviceOn([corn], bed, {
+      all,
+      growing: growing(today, { catalogue: builtInCatalogue }),
+      records: { ...records(all), crops: builtInCatalogue.crop },
+    });
+    expect(advice.map(({ level, title }) => [level, title])).toEqual([
+      ['caution', 'Climbing French beans: too soon for the sweetcorn'],
+      ['tip', 'Add manure or compost first'],
     ]);
   });
 

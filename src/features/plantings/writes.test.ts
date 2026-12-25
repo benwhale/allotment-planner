@@ -74,7 +74,7 @@ async function plant(crop: Crop, wish: Partial<Wish> = {}, item?: GrowItem) {
     'Start again',
   );
   const { proposal, ...rest } = chosen(crop, wish);
-  const historyId = await savePlantings({ proposal, ...rest }, item?.id, 'Plant');
+  const historyId = await savePlantings({ proposal, ...rest, growItemId: item?.id }, 'Plant');
   const rows = await live();
   return { proposal, historyId, rows, all: rows.map((row) => grown(row)) };
 }
@@ -142,7 +142,10 @@ describe('a crop from the grow list', () => {
     const start = { from: '2027-10-01', to: '2027-10-31' };
     const item = await list(garlic, { start });
     const opened = { own: { start }, variety: {} };
-    await savePlantings(chosen(garlic, { start }, bed, {}, opened), item.id, 'Plant');
+    await savePlantings(
+      { ...chosen(garlic, { start }, bed, {}, opened), growItemId: item.id },
+      'Plant',
+    );
     expect(await listed(item)).toMatchObject({ start, seasonYear: 2028 });
     // The same when the season is only noticed on the way back to the list.
     await repo.update('growItems', item.id, { seasonYear: 2027 });
@@ -281,7 +284,7 @@ describe('a packet from the seed box', () => {
     // The way followed from the packet. Nobody asked for it.
     const { methodId: _, ...asked } = plan.asked;
     expect(asked).toMatchObject(fields);
-    await savePlantings(plan, item.id, 'Plant');
+    await savePlantings({ ...plan, growItemId: item.id }, 'Plant');
     expect(await live()).toMatchObject([fields, fields]);
     expect(await listed(item)).toMatchObject({ ...fields, methodId: 'indoor-sow' });
   });
@@ -292,11 +295,8 @@ describe('a packet from the seed box', () => {
     const plan = chosen(leek);
     const variety = { name: 'Musselburgh', packetId: 'packet' };
     const planted = { crop: leek, methodId: plan.proposal.wish.method.id, variety };
-    await savePlantings(
-      { ...plan, variety, asked: askedOn(none, none, planted) },
-      item.id,
-      'Plant',
-    );
+    const asked = askedOn(none, none, planted);
+    await savePlantings({ ...plan, variety, asked, growItemId: item.id }, 'Plant');
     expect(await live()).toMatchObject([{ seedPacketId: 'packet', varietyName: 'Musselburgh' }]);
     expect(await listed(item)).not.toHaveProperty('seedPacketId');
     // It is on the list once the plan is taken out of its bed, as the variety is.
@@ -310,7 +310,7 @@ describe('a packet from the seed box', () => {
 
   it('stays with a plan that is changed, until that needs something else', async () => {
     const item = await list(onion);
-    await savePlantings(chosen(onion, bySeed, bed, seed), item.id, 'Plant');
+    await savePlantings({ ...chosen(onion, bySeed, bed, seed), growItemId: item.id }, 'Plant');
     const opened = { own: bySeed, variety: seed };
     const later = { ...bySeed, start: april };
     await replan(await again(), chosen(onion, later, otherBed, seed, opened), 'Move');
@@ -364,7 +364,7 @@ describe('a packet from the seed box', () => {
 
   it('is on the list when the crop was planned straight into a bed', async () => {
     const before = await wishes();
-    await savePlantings(chosen(onion, bySeed, bed, seed), undefined, 'Plant');
+    await savePlantings(chosen(onion, bySeed, bed, seed), 'Plant');
     await takeOut(await again(), undefined, bed, 'Out');
     const added = (await wishes()).filter(({ id }) => !before.some((item) => item.id === id));
     expect(added).toMatchObject([{ ...fields, methodId: 'indoor-sow' }]);
@@ -409,7 +409,10 @@ describe('taking a plan out of its bed', () => {
     const item = await list(lettuce);
     const started = { as: 'sown', date: '2026-12-20' } as const;
     await removePlantings(await again(), 'Start again');
-    await savePlantings(chosen(lettuce, { started }, bed, claret), item.id, 'Growing');
+    await savePlantings(
+      { ...chosen(lettuce, { started }, bed, claret), growItemId: item.id },
+      'Growing',
+    );
     expect(await listed(item)).not.toHaveProperty('varietyId');
     await markStage((await again())[0] as Grown, 'sowDirect', null, 'Not sown');
     await takeOut(await again(), item, bed, 'Out');
@@ -477,7 +480,7 @@ describe('the steps of the sketch', () => {
     const choice = { crop: leek, variety: undefined };
     const proposal = propose(choice, usualWish(choice, place, {}), place);
     const there = { proposal, bed: otherBed, variety: {}, asked: {} };
-    await savePlantings(there, item.id, 'Leeks planned in Bed 2', sketch);
+    await savePlantings({ ...there, growItemId: item.id }, 'Leeks planned in Bed 2', sketch);
     const leeks = async () => (await live()).filter(({ cropId }) => cropId === 'leek');
     const [planned] = await leeks();
     await replan([grown(planned)], { ...there, bed }, 'Leeks moved to Bed 1', sketch);

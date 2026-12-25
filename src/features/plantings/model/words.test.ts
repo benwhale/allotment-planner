@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '@/data/crops';
 import {
   firstEarlyPotato,
   frost,
@@ -12,13 +13,31 @@ import {
 } from '@/domain/schedule/test-crops';
 import { fitPlants } from '@/domain/spacing';
 import type { Crop, Planting, Shape } from '@/domain/types';
+import { guestOptions } from './guests';
+import { fitOf } from './mix';
 import { propose, usualWish, type Wish } from './propose';
-import { aBed, aGrown, day, toBeCleared } from './test-grown';
+import {
+  aBed,
+  aGrown,
+  day,
+  libraryCrop,
+  mixGround,
+  onMixGround,
+  threeSisters,
+  toBeCleared,
+} from './test-grown';
 import {
   aboutWords,
+  alongWords,
   cropLabel,
+  cropLabels,
+  cropsWords,
   dayWords,
+  doneWords,
   fitWords,
+  groundOfItsOwnWords,
+  guestsDoneWords,
+  guestWords,
   listOf,
   nounsOf,
   peekWords,
@@ -263,6 +282,104 @@ describe('how the plants are set out', () => {
   it('uses inches for a plot in feet', () => {
     const fit = fitPlants(bed, leek.spacing, 'rows');
     expect(fitWords(fit, 'ft')).toBe('4 rows of 20, 6 in apart with 1 ft between the rows');
+  });
+});
+
+describe('crops on the same ground', () => {
+  const today = '2027-01-05';
+  const all = threeSisters(today);
+  const [corn, beans, squash] = all;
+  const place = { bed: aBed, neighbours: [], frost, today };
+  const optionFor = (cropId: string, among = all as typeof all | [typeof corn]) => {
+    const options = guestOptions(among, [], place, { cropOf: builtInCatalogue.crop });
+    const option = options.find(({ crop }) => crop.id === cropId);
+    if (!option) throw new Error(`no ${cropId}`);
+    return option;
+  };
+  const fitIn = (id: string, others = all.slice()) => {
+    const grown = others.find(({ row }) => row.id === id);
+    return grown ? fitWords(fitOf(grown, aBed, others), 'm', corn.crop) : '';
+  };
+
+  it('are set out round the plants of the main crop', () => {
+    expect(fitIn('climbing-french-bean')).toBe('One at the foot of each plant that they climb');
+    expect(fitIn('winter-squash')).toBe('In the gaps between the sweetcorn, about 100 cm apart');
+    const fewer = onMixGround(today, 'climbing-french-bean', { ...beans.row, plantCount: 6 });
+    expect(fitIn('climbing-french-bean', [corn, fewer])).toBe(
+      'One at the foot of 6 of the 18 plants that they climb',
+    );
+    const lone = onMixGround(today, 'winter-squash', { ...squash.row, plantCount: 1 });
+    expect(fitIn('winter-squash', [corn, lone])).toBe('One, between the sweetcorn');
+    const lettuces = onMixGround(today, 'lettuce-hearting', { hostId: 'sweetcorn' });
+    expect(fitIn('lettuce-hearting', [corn, lettuces])).toMatch(
+      /^2 rows of \d+ between the sweetcorn, 25 cm apart$/,
+    );
+  });
+
+  it('are offered with their number, the first thing to do and what they gain', () => {
+    expect(guestWords(optionFor('winter-squash', [corn]).proposal, today)).toMatch(
+      /^\d plants\. Sow indoors from .+\. Their leaves cover the soil below the sweetcorn, which keeps it moist and the weeds down\.$/,
+    );
+    // With squash there already, there is no room for pumpkins.
+    expect(guestWords(optionFor('pumpkin').proposal, today)).toBe(
+      'There is no room left for them.',
+    );
+  });
+
+  it('say what one does for the other when that does not follow from how they grow', () => {
+    const tomatoes = onMixGround(today, 'tomato', { plan: { plantOut: day('2027-06-05') } });
+    const marigolds = guestOptions([tomatoes], [], place, { cropOf: builtInCatalogue.crop });
+    const words = marigolds.map(({ proposal }) => guestWords(proposal, today)).join('\n');
+    expect(words).toContain('Their smell helps to keep aphids away.');
+  });
+
+  it('are planned, moved and changed under all of their names', () => {
+    const proposal = propose(
+      { crop: corn.crop, variety: undefined },
+      usualWish({ crop: corn.crop, variety: undefined }, place),
+      place,
+    );
+    const [here, there] = [
+      { id: 'bed', name: 'Bed 5' },
+      { id: 'other', name: 'Bed 2' },
+    ];
+    const guests = [beans.crop, squash.crop];
+    const names = 'Sweetcorn, climbing French beans and winter squashes';
+    expect(doneWords(proposal, here, undefined, guests)).toBe(`${names} planned in Bed 5`);
+    expect(doneWords(proposal, there, { bed: here }, guests)).toBe(`${names} moved to Bed 2`);
+    expect(doneWords(proposal, here, { bed: here }, guests)).toBe(`${names}: plan changed`);
+    expect(doneWords(proposal, here)).toBe('21 sweetcorn plants planned in Bed 5');
+    const joining = optionFor('lettuce-hearting').proposal;
+    expect(doneWords(joining, here)).toMatch(
+      /^\d+ hearting lettuce plants among the sweetcorn in Bed 5$/,
+    );
+    expect(guestsDoneWords(guests, [corn], here)).toBe(
+      'Climbing French beans and winter squashes planned among the sweetcorn in Bed 5',
+    );
+  });
+
+  it('go along with a plan, or get ground of their own', () => {
+    const fit = fitOf(squash, aBed, all);
+    expect(alongWords({ grown: squash, fit }, today)).toBe('2 plants. Sow indoors 18 May.');
+    const clover = aGrown(today, phacelia, { layout: 'broadcast' });
+    const scattered = fitPlants(mixGround, phacelia.spacing, 'broadcast');
+    expect(alongWords({ grown: clover, fit: scattered }, today)).not.toMatch(/\d plant/);
+    expect(groundOfItsOwnWords(corn)).toBe(
+      'They were to grow among the sweetcorn. Here they have ground of their own.',
+    );
+  });
+
+  it('are named once each, and counted when there are many', () => {
+    const crops = all.map(({ crop }) => crop);
+    expect(cropLabels([...crops, corn.crop])).toBe(
+      'Sweetcorn, climbing French beans and winter squashes',
+    );
+    const many = [...crops, libraryCrop('leek'), libraryCrop('beetroot')];
+    expect(cropsWords(many)).toBe('sweetcorn, climbing French beans, winter squashes and 2 more');
+    // One more is as short as its name.
+    expect(cropsWords(many.slice(0, 4))).toBe(
+      'sweetcorn, climbing French beans, winter squashes and leeks',
+    );
   });
 });
 

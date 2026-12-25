@@ -5,6 +5,7 @@ import { Screen, saved, useToday } from '@/app/shell';
 import { useRow, useRows, useSetting } from '@/db';
 import { cropCount } from '@/domain/schedule';
 import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
+import { hostOf } from '@/domain/sharing';
 import type { Bed } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -15,10 +16,12 @@ import { formatSize } from '@/ui/format';
 import { SeedStamp } from '@/ui/SeedStamp';
 import { Stamp } from '@/ui/Stamp';
 import { usePacketBox, usePlantings } from '../data';
-import { fitOf, type Grown, nameOf, type Series, seriesOf } from '../model/grown';
+import { type Grown, nameOf, type Series, seriesOf } from '../model/grown';
+import { fitOf, matesOf } from '../model/mix';
 import { cropLabel, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
 import { ChangePlan, GiveUpPlan } from './PlanParts';
+import { GrowAmong, SameGround } from './SameGround';
 import { Steps } from './Steps';
 import { pathToBed, usePlantingLinks } from './use-planting-links';
 import { VarietyDialog } from './VarietyDialog';
@@ -76,7 +79,7 @@ function Planting({
   const today = useToday();
   const { row, crop, status } = grown;
   const isPlan = status === 'planned';
-  const fit = bed && row.layout !== 'broadcast' ? fitOf(grown, bed) : null;
+  const fit = bed && row.layout !== 'broadcast' ? fitOf(grown, bed, all) : null;
   const amount = fit ? cropCount(crop, fit.count) : cropLabel(crop);
   const where = bed ? `in ${bed.name}` : 'not in a bed yet';
   const which = series ? `Sowing ${series.nth} of ${series.all.length}. ` : '';
@@ -93,7 +96,8 @@ function Planting({
         <Steps grown={grown} series={series} />
       </Card>
       {series && <OtherSowings series={series} />}
-      <Space grown={grown} bed={bed} />
+      <SameGround grown={grown} all={all} />
+      <Space grown={grown} bed={bed} all={all} />
       <VarietyPart grown={grown} series={series} box={box} />
       <Notes grown={grown} />
       {isPlan ? (
@@ -177,21 +181,26 @@ function OtherSowings({ series }: { series: Series }) {
   );
 }
 
-function Space({ grown, bed }: Omit<PartProps, 'series'>) {
+function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly Grown[] }) {
   const { showBed } = usePlantingLinks();
   const unit = useSetting('lengthUnit') ?? 'm';
   const { region } = grown.row;
+  const host = hostOf(grown, all);
+  const size = region ? `It takes ${formatSize(region, unit)}. ` : 'It fills the whole bed. ';
   return (
     <Card title="Space">
       {bed ? (
         <>
           <p>
-            {region ? `It takes ${formatSize(region, unit)}. ` : 'It fills the whole bed. '}
-            {fitWords(fitOf(grown, bed), unit)}.
+            {!host && size}
+            {fitWords(fitOf(grown, bed, all), unit, host?.crop)}.
           </p>
-          <Button variant="secondary" className="mt-3" onClick={() => showBed(bed.id)}>
-            Show {bed.name}
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={() => showBed(bed.id)}>
+              Show {bed.name}
+            </Button>
+            {matesOf(grown, all).length === 0 && <GrowAmong grown={grown} />}
+          </div>
         </>
       ) : (
         <p>It has no bed yet, for example because it is still in pots at home.</p>
