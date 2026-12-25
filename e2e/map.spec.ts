@@ -597,6 +597,7 @@ test('the map shows how far the roots of a tree reach, and those in a bed when a
   await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
   await expect(sheet(page).getByRole('heading', { level: 3, name: /roots/i })).toHaveCount(1);
+  await sheet(page).getByRole('button', { name: 'Size and roots' }).click();
   await sheet(page)
     .getByRole('button', { name: /^Bed 1\b/ })
     .click();

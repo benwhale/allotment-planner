@@ -540,6 +540,7 @@ test('a mode’s buttons stay in reach under a sheet of any height', async ({ pa
     await bar.getByRole('button', { name: 'Undo' }).click({ trial: true });
     await bar.getByRole('button', { name: 'Done' }).click({ trial: true });
   }
+  await sheetAtRest(page);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
   // A toast stays clear of them too, on a screen that has no tabs.
