@@ -1,8 +1,8 @@
 import type { SheetAction } from '@/app/extensions';
 import { toastUndo } from '@/app/shell';
 import { db, readLayout } from '@/db';
-import { usualSoak, wateringWords } from '@/domain/water';
-import { logWatering, readBedWater } from '@/services/water';
+import { usualSoak, usualSource, wateringWords } from '@/domain/water';
+import { logWatering, readPlotWater } from '@/services/water';
 import { latestOn } from './waterings';
 
 /** Two taps this close together are one, made twice by a wet thumb. */
@@ -28,13 +28,15 @@ export const waterNow: NonNullable<SheetAction['run']> = async ({ target, today,
   if (latestOn(logged, today)) return choose();
 
   const { defaults } = layout.plot;
-  const size = (await readBedWater(bedId)) ?? usualSoak(bed, defaults);
+  const { beds, butts, lastButt } = await readPlotWater();
+  const size = beds.get(bedId) ?? usualSoak(bed, defaults);
+  const sourceButtId = usualSource(lastButt, [size], defaults);
   const { result, historyId } = await logWatering(
     [size],
     { kind: 'soak' },
-    { date: today, defaults },
+    { date: today, defaults, sourceButtId },
   );
-  const detail = result[0] && wateringWords(result[0], defaults);
+  const detail = result[0] && wateringWords(result[0], defaults, butts.get(sourceButtId ?? ''));
   toastUndo(`Watered ${bed.name}`, historyId, {
     ...(detail ? { detail } : {}),
     otherAction: { label: 'Change amount', run: choose },

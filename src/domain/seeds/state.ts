@@ -5,7 +5,7 @@
 import { daysBetween, monthOf, yearOf } from '../dates';
 import { bestWays, nextWindow, suitedWays } from '../schedule';
 import type { Crop, DateWindow, FrostDates, ISODate, New, Reason, SeedPacket } from '../types';
-import { isUsedUp, type Stock, stockIn, varietyOf, waysFrom } from './stock';
+import { cropFrom, isUsedUp, type Stock, stockIn, varietyOf } from './stock';
 
 /** From best to worst. */
 const STATES = ['good', 'use-this-year', 'test-first', 'replace'] as const;
@@ -139,14 +139,14 @@ const isSpring = (date: ISODate) => monthOf(date) < 7;
 
 /** When each way of using it is next worth starting. */
 const windowsOf = (
-  { crop, varietyId, stock }: Kept,
+  kept: Kept,
   frost: FrostDates,
   today: ISODate,
   only = suitedWays,
 ): DateWindow[] => {
-  const variety = varietyOf(crop, { varietyId });
-  const methods = [...waysFrom(crop, stock)];
-  return only({ crop: { ...crop, methods }, variety }).map((method) =>
+  const variety = varietyOf(kept.crop, kept);
+  const crop = cropFrom(kept);
+  return only({ crop, variety }).map((method) =>
     nextWindow({ crop, variety, method }, frost, today),
   );
 };

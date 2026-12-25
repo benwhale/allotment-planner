@@ -6,9 +6,9 @@ import type { Bed } from '@/domain/types';
 import { Loading } from '@/ui/EmptyState';
 import { SelectField, SwitchRow } from '@/ui/Fields';
 import { formatLength } from '@/ui/format';
+import { SavedText } from '@/ui/SavedText';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { coverNames, mulchNames } from '../condition/kinds';
-import { SavedText } from '../fields/SavedText';
 
 const uses: Record<Bed['use'], string> = {
   annual: 'Vegetables, in rotation',

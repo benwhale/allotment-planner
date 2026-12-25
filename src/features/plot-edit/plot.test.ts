@@ -237,4 +237,13 @@ describe('north and the ground', () => {
     await undo();
     expect((await plotIs()).ground).toBe('grass');
   });
+
+  it('stays as it is, with a word, when it cannot be stored', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(repo, 'update').mockRejectedValueOnce(new Error('Full'));
+    await changeGround(await plotIs(), 'woodchip');
+    expect(toasts.map((t) => t.title)).toEqual(['The plot could not be changed']);
+    expect((await plotIs()).ground).toBe('grass');
+    error.mockRestore();
+  });
 });

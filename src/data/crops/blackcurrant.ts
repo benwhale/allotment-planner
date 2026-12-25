@@ -60,7 +60,7 @@ export default {
   feed: 'heavy',
   manure: 'wants',
   ph: [6, 7],
-  sun: 'full',
+  sun: 'part',
   goodAfter: [],
   goodBefore: [],
   problems: [

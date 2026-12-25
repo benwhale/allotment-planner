@@ -67,7 +67,7 @@ export default {
   feed: 'moderate',
   manure: 'avoid-fresh',
   ph: [6, 7.5],
-  sun: 'full',
+  sun: 'part',
   goodAfter: [],
   goodBefore: [],
   problems: [

@@ -1,5 +1,6 @@
 import { monthOf } from '@/domain/dates';
 import { cropNoun, monthAhead, usualMonths } from '@/domain/schedule';
+import type { Crop } from '@/domain/types';
 import { SelectField, TextField } from '@/ui/Fields';
 import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -23,12 +24,15 @@ interface FieldsProps {
 /** When it is started, as roughly or as exactly as the user knows. */
 export function WhenFields({
   proposal,
+  from,
   place,
   known,
   ways,
   problem,
   onChange,
 }: FieldsProps & {
+  /** The crop, with only the ways that it can be started in from the packet that was ticked. */
+  from: Crop;
   /** What the form began with. */
   known: Own;
   /** The ways to say it that make sense here. */
@@ -52,7 +56,7 @@ export function WhenFields({
           label="Start in"
           value={monthOf(start.from)}
           usual={usualMonths(
-            { crop, variety, method: isMethodChosen ? method : undefined },
+            { crop: from, variety, method: isMethodChosen ? method : undefined },
             frost,
             today,
           )}

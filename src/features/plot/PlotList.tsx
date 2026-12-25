@@ -3,14 +3,13 @@ import { Fence, Layers2, Shovel, TreeDeciduous, Warehouse } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Screen, useSheet } from '@/app/shell';
 import { type Layout, useSetting } from '@/db';
-import type { AdvisedBedWater } from '@/domain/water';
+import { type AdvisedBedWater, canWaitForRain } from '@/domain/water';
 import type { MapTarget } from '@/map/types';
 import { usePlotWater } from '@/services/water';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { formatLength, formatSize } from '@/ui/format';
-import { Stamp } from '@/ui/Stamp';
-import { DropletGauge, StateBadge } from '@/ui/Water';
+import { StateBadge } from '@/ui/Water';
 
 interface Row {
   target: MapTarget;
@@ -93,31 +92,18 @@ function Group({ title, icon, rows }: { title: string; icon: LucideIcon; rows: R
             title={name}
             detail={
               <span className="flex flex-wrap items-center gap-2">
-                {water && canWait(water) ? `${detail}, can wait for rain` : detail}
+                {water && canWaitForRain(water) ? `${detail}, can wait for rain` : detail}
                 {needsConfirm && <Tag tone="amber">Check me</Tag>}
               </span>
             }
-            aside={water && <Wetness water={water} />}
+            // It says "water" only of a bed that the map and Today say it of as well.
+            aside={
+              water && <StateBadge level={water.state} canWait={canWaitForRain(water)} inColumn />
+            }
             onSelect={() => open(target)}
           />
         ))}
       </List>
     </Card>
-  );
-}
-
-/** Dry, but rain is on its way. */
-const canWait = ({ advice: { action } }: AdvisedBedWater): boolean =>
-  action === 'hold-off' || action === 'maybe-rain';
-
-/** How wet a bed is. It says "water" only of a bed that the map and Today say it of as well. */
-function Wetness({ water }: { water: AdvisedBedWater }) {
-  const { state } = water;
-  if (!canWait(water)) return <StateBadge level={state} inColumn />;
-  const drop = <DropletGauge fill={state === 'soon' ? 1 / 3 : 0} className="size-4" />;
-  return (
-    <Stamp mark={drop} inColumn>
-      Dry
-    </Stamp>
   );
 }

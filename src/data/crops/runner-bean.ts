@@ -83,6 +83,7 @@ export default {
       afterStage: 'plantOut',
       offsetDays: -7,
       note: 'A double row 45 to 60 cm apart, or a wigwam, with 2.4 m canes pushed in firmly.',
+      putsUpSupport: true,
     },
     {
       name: 'Tie in the first shoots',
@@ -91,10 +92,10 @@ export default {
       note: 'After that they climb by themselves.',
     },
     {
-      name: 'Pinch out at the top of the canes',
+      name: 'Pinch out at the top',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'So the plants put their strength into side shoots and beans.',
+      note: 'Once they outgrow what they climb, so that they put their strength into side shoots and beans.',
     },
   ],
   milestones: [

@@ -77,6 +77,8 @@ describe('a side that has been given a length', () => {
   };
   const { points } = before;
   const wider: Polygon = { ...before, points: points.map(([x, y]) => [x === 300 ? 320 : x, y]) };
+  const larger: Polygon = { ...before, points: points.map(([x, y]) => [x * 2, y]) };
+  const byAHair: Polygon = { ...before, points: points.map(([x, y]) => [x === 300 ? 299 : x, y]) };
   const said = (now: Polygon | null, typed: number[], unit: LengthUnit = 'm') =>
     sideWords(before, now, { side: 2, cm: 200, typed, unit });
 
@@ -84,6 +86,12 @@ describe('a side that has been given a length', () => {
     expect(said(wider, [1, 0])).toBe('Side A is 3.2 m now, to fit side C.');
     expect(said(wider, [0], 'ft')).toBe('Side A is 10 ft 6 in now, to fit side C.');
     expect(said(wider, [1])).toBeNull();
+    expect(said(larger, [4, 1, 0])).toBe('Side A is 6 m and side E is 2.4 m now, to fit side C.');
+  });
+
+  it('is no news when it is said as before', () => {
+    expect(said(byAHair, [0], 'ft')).toBeNull();
+    expect(said(byAHair, [0])).toBe('Side A is 2.99 m now, to fit side C.');
   });
 
   it('is news when it cannot be', () => {

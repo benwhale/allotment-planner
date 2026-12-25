@@ -2,9 +2,9 @@
 import { yearOf } from '../dates';
 import { describeReasons, plural } from '../reasons';
 import type { Crop, ISODate, Reason, SeedPacket } from '../types';
-import type { SeedBox } from './box';
+import type { Packet, SeedBox } from './box';
 import type { Judgement, PacketState } from './state';
-import { type Amount, type Stock, stockIn, stockName } from './stock';
+import { type Amount, type Stock, stockIn, stockName, varietyOf } from './stock';
 
 const LEFT: Record<Amount, string> = {
   full: 'full',
@@ -28,6 +28,10 @@ export const stockWord = (stock: Stock): string => STOCKS[stock];
 export const countWord = (stock: Stock, { unit }: Pick<SeedPacket, 'unit'> = {}): string =>
   unit === 'g' && stock === 'seeds' ? 'grams' : stock;
 
+/** What sets a packet apart from others of its crop: 'Musselburgh', 'No variety named' */
+export const nameOn = ({ crop, variety, packet }: Packet): string =>
+  variety ? (varietyOf(crop, packet)?.name ?? packet.varietyName) : 'No variety named';
+
 /** '2024, some left', 'Sets for 2027, 40 sets left' */
 export function packetWords(packet: SeedPacket, crop: Crop): string {
   const stock = stockIn(packet, crop);
@@ -40,8 +44,10 @@ export function packetWords(packet: SeedPacket, crop: Crop): string {
   return left ? `${what}, ${left}` : what;
 }
 
+type Left = Pick<SeedPacket, 'amount' | 'count' | 'unit' | 'finishedOn'>;
+
 /** 'some left', '40 seeds left' */
-function leftWords({ amount, count, unit, finishedOn }: SeedPacket): string | undefined {
+export function leftWords({ amount, count, unit, finishedOn }: Left): string | undefined {
   if (amount === 'empty' || count === 0 || finishedOn) return LEFT.empty;
   if (count !== undefined && unit) {
     return `${unit === 'g' ? `${count} g` : plural(count, unit.slice(0, -1))} left`;

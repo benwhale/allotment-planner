@@ -3,6 +3,7 @@ import { monthOf } from '@/domain/dates';
 import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
 import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
 import { type CropChoice, isWholeMonth, monthAhead, varietyHint } from '@/domain/schedule';
+import { packetAfter } from '@/domain/seeds';
 import type { Crop, CropMethod, GrowItem, ISODate } from '@/domain/types';
 
 export type When = 'best' | 'month' | 'day';
@@ -28,7 +29,14 @@ export const TYPED = '*';
 /** What an item says that the form can change, and the season that follows from it. */
 export type Item = Pick<
   GrowItem,
-  'seasonYear' | 'start' | 'methodId' | 'varietyId' | 'varietyName' | 'amount' | 'succession'
+  | 'seasonYear'
+  | 'start'
+  | 'methodId'
+  | 'varietyId'
+  | 'varietyName'
+  | 'seedPacketId'
+  | 'amount'
+  | 'succession'
 >;
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
@@ -74,6 +82,7 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
   const methodId = draft.methodId || undefined;
   const outlook = outlookFor(growing, { start, methodId, seasonYear }, frost, today);
   const isUnknown = draft.varietyId === TYPED;
+  const isSameVariety = draft.varietyId === (item.varietyId ?? (item.varietyName ? TYPED : ''));
   const problem =
     draft.when === 'day'
       ? !draft.day
@@ -89,6 +98,8 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
       methodId,
       varietyId: variety?.id,
       varietyName: variety?.name ?? (isUnknown ? item.varietyName : undefined),
+      // A packet is of one variety, and for what starts from it.
+      seedPacketId: isSameVariety ? packetAfter(crop, item, methodId) : undefined,
       amount: draft.amount === 'some' ? undefined : draft.amount,
       succession: draft.succession || undefined,
     },

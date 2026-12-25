@@ -3,13 +3,14 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CropTile } from '@/art';
 import { titleOf } from '@/domain/schedule';
+import { isOfUse, type Packet } from '@/domain/seeds';
 import { Button, IconButton } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { type Library, useLibrary } from '../data';
+import { type Library, useLibrary, usePackets } from '../data';
 import { bedsWords } from '../model/in-plan';
 import { cropGroups, type Entry, type Show, showFrom, showsOf, whenWords } from '../model/list';
 import { pathToCrop, pathToNewCrop } from '../paths';
@@ -19,16 +20,33 @@ import { useKept } from './use-kept';
 /** The crop library, as a view of Plan. What it shows is kept in the address, for the way back. */
 export function CropsView() {
   const library = useLibrary();
-  return library ? <CropList library={library} /> : <Loading />;
+  return library ? <Crops library={library} /> : <Loading />;
 }
 
-function CropList({ library }: { library: Library }) {
-  const { catalogue, frost, today } = library;
-  const navigate = useNavigate();
+function Crops({ library }: { library: Library }) {
   const growList = useGrowList(library);
+  const packets = usePackets(library);
+  if (growList === undefined || !packets) return <Loading />;
+  return <CropList library={library} growList={growList} packets={packets} />;
+}
+
+function CropList({
+  library: { catalogue, frost, today },
+  growList,
+  packets,
+}: {
+  library: Library;
+  growList: GrowList | null;
+  packets: readonly Packet[];
+}) {
+  const navigate = useNavigate();
   const { kept, keep } = useKept();
   const [search, setSearch] = useState(kept.get('q') ?? '');
-  const show = showFrom(kept.get('show'), catalogue);
+  const shelf = useMemo(
+    () => ({ ...catalogue, inBox: new Set(packets.filter(isOfUse).map(({ crop }) => crop.id)) }),
+    [catalogue, packets],
+  );
+  const show = showFrom(kept.get('show'), shelf);
   const type = (text: string) => {
     setSearch(text);
     keep('q', text);
@@ -36,11 +54,10 @@ function CropList({ library }: { library: Library }) {
 
   const shown = useDeferredValue(search);
   const groups = useMemo(
-    () => cropGroups(catalogue, { show, search: shown }, frost, today),
-    [catalogue, show, shown, frost, today],
+    () => cropGroups(shelf, { show, search: shown }, frost, today),
+    [shelf, show, shown, frost, today],
   );
   const name = shown.trim();
-  if (growList === undefined) return <Loading />;
   return (
     <div className="flex flex-col gap-4">
       <SearchField label="Find a crop or variety" value={search} onChange={type} />
@@ -48,7 +65,7 @@ function CropList({ library }: { library: Library }) {
         <SegmentedControl<Show>
           label="Kind of crop"
           value={show}
-          options={showsOf(catalogue)}
+          options={showsOf(shelf)}
           onChange={(next) => keep('show', next === 'all' ? '' : next)}
         />
       )}

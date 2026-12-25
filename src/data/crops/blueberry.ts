@@ -52,7 +52,7 @@ export default {
   feed: 'light',
   manure: 'avoid-fresh',
   ph: [4, 5.5],
-  sun: 'full',
+  sun: 'part',
   goodAfter: [],
   goodBefore: [],
   problems: [

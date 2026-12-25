@@ -1,6 +1,6 @@
 /** Everything that the seed box saves. Each call is one step that can be undone. */
 import { type Repo, repo, type Tx } from '@/db';
-import { type Amount, leftAs } from '@/domain/seeds';
+import { type Amount, leftAs, startedFrom, type Used } from '@/domain/seeds';
 import type { ISODate, New, SeedPacket, TaskState } from '@/domain/types';
 
 type On = { repo: Repo };
@@ -46,6 +46,28 @@ export const saveAmount = (
 /** Says how many are left in one that was counted. */
 export const saveCount = (label: string, { id }: SeedPacket, count: number, on: On = { repo }) =>
   change(label, on, (tx) => tx.update('seedPackets', id, { count }));
+
+/**
+ * Says how much is left in a packet, by eye or by number, after something was started from it. With
+ * that it is known to be from this packet, which the plan does not always say.
+ */
+export const saveLeft = (
+  label: string,
+  { packet: from, plantings }: Used,
+  left: Amount | number,
+  today: ISODate,
+  on: On = { repo },
+) =>
+  change(label, on, async (tx) => {
+    const { packet } = from;
+    const amount = typeof left === 'number' ? { count: left } : leftAs(left, today, packet);
+    await tx.update('seedPackets', packet.id, amount);
+    for (const { id } of plantings) {
+      const planting = await tx.get('plantings', id);
+      const names = planting && startedFrom(from, planting);
+      if (names) await tx.update('plantings', id, names);
+    }
+  });
 
 /** The user has tried it, or looked it over, and it is still fine. */
 export const saveTested = (label: string, { id }: SeedPacket, today: ISODate, on: On = { repo }) =>

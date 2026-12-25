@@ -126,16 +126,16 @@ export default {
   ],
   care: [
     {
-      name: 'Help them on to the canes',
+      name: 'Help them start to climb',
       afterStage: 'firstHarvest',
       offsetDays: -32,
-      note: 'Wind the first shoots round, anticlockwise from above. After that they climb by themselves.',
+      note: 'Wind the first shoots round their cane, anticlockwise from above. After that they climb by themselves.',
     },
     {
-      name: 'Pinch out at the top of the canes',
+      name: 'Pinch out at the top',
       afterStage: 'firstHarvest',
       offsetDays: 0,
-      note: 'It keeps the tangle in reach and sends the plant into side shoots.',
+      note: 'Once they outgrow what they climb. It keeps the tangle in reach and sends the plant into side shoots.',
     },
   ],
   milestones: [

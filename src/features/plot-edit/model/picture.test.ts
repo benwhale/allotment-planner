@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contains, type Vec } from '@/domain/geometry';
+import { contains, distanceToSegment, type Vec } from '@/domain/geometry';
 import type { Polygon, Shape } from '@/domain/types';
 import type { MapTurn } from '@/map';
 import { asForm, type Ell, ellOf, withMissing } from './form';
@@ -45,18 +45,26 @@ describe('the picture of an outline', () => {
     }
   });
 
-  it('finds a place for the letters of a small notch, whichever corner it is in', () => {
+  it('has room for the letters of a small notch or a thin arm, each beside its own side', () => {
     const box = { type: 'rect', x: 0, y: 0, w: 800, h: 340 } as const;
-    for (const cut of [
-      { w: 80, h: 34 },
-      { w: 500, h: 90 },
-      { w: 80, h: 300 },
-    ]) {
-      for (const x of [-1, 1] as const) {
-        for (const y of [-1, 1] as const) {
-          const ell = asForm(box, 'ell', 0) as Polygon;
-          const shape = withMissing(ell, { ...(ellOf(ell) as Ell), cut }, { x, y }, 0);
-          expect(closest(picture(shape).letters)).toBeGreaterThanOrEqual(LETTER_PX);
+    const cuts = [40, 400, 760].flatMap((w) => [20, 170, 320].map((h) => ({ w, h })));
+    const signs = [-1, 1] as const;
+    for (const turn of [0, 90] as const) {
+      const ell = asForm(box, 'ell', turn) as Polygon;
+      for (const cut of cuts) {
+        for (const missing of signs.flatMap((x) => signs.map((y) => ({ x, y })))) {
+          const shape = withMissing(ell, { ...(ellOf(ell) as Ell), cut }, missing, turn);
+          const { corners, letters } = picture(shape, turn);
+          for (const at of [corners.map((c) => c.x), corners.map((c) => c.y)]) {
+            expect(new Set(at.map(Math.round)).size).toBe(3);
+          }
+          expect(closest(letters)).toBeGreaterThanOrEqual(LETTER_PX);
+          const away = (letter: Vec, side: number) =>
+            distanceToSegment(letter, corners[side] as Vec, corners[(side + 1) % 6] as Vec);
+          for (const [i, letter] of letters.entries()) {
+            const others = letters.flatMap((_, side) => (side === i ? [] : away(letter, side)));
+            expect(away(letter, i)).toBeLessThanOrEqual(Math.min(...others));
+          }
         }
       }
     }

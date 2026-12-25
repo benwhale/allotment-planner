@@ -4,6 +4,7 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import type { PacketBox } from '@/domain/seeds';
 import { useFrostDates } from '@/services/weather';
 import type { Records } from './model/advice';
 import { createJoin, type Growing, type Grown } from './model/grown';
@@ -35,6 +36,17 @@ export function usePlantings(): Grown[] | undefined {
 export function useBedPlantings(bedId: string): Grown[] | undefined {
   const all = usePlantings();
   return useMemo(() => all?.filter((g) => g.row.bedId === bedId), [all, bedId]);
+}
+
+/** What is in the seed box, to start something from. */
+export function usePacketBox(): PacketBox | undefined {
+  const growing = useGrowing();
+  const packets = useRows('seedPackets');
+  return useMemo(() => {
+    if (!growing || !packets) return undefined;
+    const { catalogue, frost, today } = growing;
+    return { packets, crops: catalogue.crop, frost, today };
+  }, [growing, packets]);
 }
 
 /** The trees that stand in a bed. */

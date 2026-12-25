@@ -7,7 +7,7 @@ import { LONG_PRESS_MS } from './gestures';
 import { PlotMap, type PlotMapProps } from './PlotMap';
 import { paintBed } from './scene';
 import { createMapStore, type MapStore } from './store';
-import type { MapLayer, MapSource, MapTool } from './types';
+import type { MapLayer, MapSource, MapTap, MapTool, MapToolContext, SceneNode } from './types';
 
 // The test browser has no layout, so the map is given a phone's size.
 beforeEach(() => {
@@ -708,6 +708,25 @@ describe('plug-ins from outside src/map', () => {
     expect(store.getState().camera).toBe(camera);
     fireEvent.keyDown(surface, { key: '+' });
     expect(store.getState().camera).not.toBe(camera);
+  });
+
+  it('a tool can find what a layer has drawn', () => {
+    const pin: SceneNode = {
+      key: 'pin',
+      band: 'badges',
+      type: 'mark',
+      at: { x: 0, y: 0 },
+      content: null,
+    };
+    const onTap = vi.fn((_: MapTap, { scene }: MapToolContext) =>
+      scene.nodes.some(({ key }) => key === 'pin'),
+    );
+    const { store, surface } = show({
+      layers: [{ id: 'pins', order: 1, label: 'Pins', kind: 'always', useNodes: () => [pin] }],
+      tools: [{ id: 't', order: 1, isActive: () => true, onTap }],
+    });
+    tap(store, surface, { x: 150, y: 360 });
+    expect(onTap).toHaveReturnedWith(true);
   });
 
   describe('a draft that has been saved', () => {

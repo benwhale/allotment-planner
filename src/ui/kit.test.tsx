@@ -18,17 +18,20 @@ import { Dialog } from './Dialog';
 import { SavedStepper, Stepper, SwitchRow } from './Fields';
 import { HarvestAmount, isNoAmount } from './HarvestAmount';
 import * as icons from './icons';
+import { LevelChart, type LevelChartDay } from './LevelChart';
 import { MonthField } from './MonthField';
 import { More } from './More';
 import { Notice } from './Notice';
 import { SeedStamp } from './SeedStamp';
+import { SegmentedControl } from './SegmentedControl';
 import { Stamp } from './Stamp';
 import { TickBox } from './TickBox';
 import { Tile, TileRow } from './Tile';
 import { showToast, Toaster } from './Toast';
-import { DropletGauge, StateBadge } from './Water';
+import { ButtGauge, DropletGauge, StateBadge } from './Water';
 import { WaterAmount } from './WaterAmount';
 import { WaterChart, type WaterChartDay } from './WaterChart';
+import { WaterSource } from './WaterSource';
 import { WeatherIcon } from './WeatherIcon';
 import { YearChart, yearSpans } from './YearChart';
 
@@ -37,6 +40,15 @@ describe('stamps', () => {
     render(<StateBadge level="today" detail="about 18 litres" />);
     expect(screen.getByText('Water today')).toBeTruthy();
     expect(screen.getByText(/about 18 litres/)).toBeTruthy();
+  });
+
+  it('ask for no water where rain may see to it', () => {
+    const word = (level: 'soon' | 'today' | 'fine') => {
+      const { container } = render(<StateBadge level={level} canWait detail="can wait for rain" />);
+      return container.textContent;
+    };
+    expect([word('soon'), word('today')]).toEqual(Array(2).fill('Dry can wait for rain'));
+    expect(word('fine')).toMatch(/^Fine/);
   });
 
   it('keep the mark out of the way of a screen reader, since the word says it', () => {
@@ -1084,6 +1096,111 @@ describe('the water chart', () => {
     expect(screen.getByText('M')).toBeTruthy();
     expect(screen.getByText('W')).toBeTruthy();
   });
+});
+
+describe('the level chart', () => {
+  const day = (date: string, levelL: number, over: Partial<LevelChartDay> = {}): LevelChartDay => ({
+    date,
+    when: 'past',
+    levelL,
+    drawnL: 0,
+    ...over,
+  });
+  const heights = (container: HTMLElement, of: string) =>
+    [...container.querySelectorAll<HTMLElement>(`[data-bar="${of}"]`)].map((bar) =>
+      Number.parseFloat(bar.style.height),
+    );
+  const draw = (days: LevelChartDay[], capacityL = 200) =>
+    render(<LevelChart label="How much is in it" days={days} capacityL={capacityL} />).container;
+
+  it('stands each day between the foot and the rim, whatever the size', () => {
+    const [half, full, over] = heights(
+      draw([day('2026-06-08', 100), day('2026-06-09', 200), day('2026-06-10', 230)]),
+      'level',
+    );
+    expect(half).toBeCloseTo((full as number) / 2);
+    expect(over).toBe(full);
+    const [tank] = heights(draw([day('2026-06-08', 100)], 1000), 'level');
+    expect(tank).toBeCloseTo((full as number) / 10);
+    expect(screen.getAllByRole('img', { name: 'How much is in it' })).toHaveLength(2);
+  });
+
+  it('stacks what was taken out on what it left, up to the rim', () => {
+    const days = [day('2026-06-08', 100, { drawnL: 40 }), day('2026-06-09', 180, { drawnL: 60 })];
+    const container = draw(days);
+    const [left] = heights(container, 'level') as [number];
+    const [forty, sixty] = heights(container, 'taken');
+    expect(forty).toBeCloseTo(left * 0.4);
+    // There was only room for 20 litres above what it left, so the rest came in on the day itself.
+    expect(sixty).toBeCloseTo(left * 0.2);
+    expect(screen.getByText('taken out')).toBeTruthy();
+  });
+
+  it('dashes what is still to come, and joins it up only at a real step', () => {
+    const ahead = [96, 92, 180, 176].map((levelL, i) =>
+      day(`2026-06-1${i}`, levelL, { when: 'forecast', drawnL: 4 }),
+    );
+    const container = draw([day('2026-06-09', 100, { when: 'today' }), ...ahead]);
+    const bars = [...container.querySelectorAll('[data-bar="level"]')].map((b) => b.className);
+    expect(bars.map((c) => c.includes('border-dashed'))).toEqual([false, true, true, true, true]);
+    expect(bars.map((c) => /border-[lr]-/.test(c))).toEqual([false, false, false, true, false]);
+    // What will be used is a guess, so it is in the level and not a bar of its own.
+    expect(heights(container, 'taken')).toEqual([]);
+    expect(screen.queryByText('taken out')).toBeNull();
+    expect(screen.getByText('If you use it as now')).toBeTruthy();
+  });
+});
+
+describe('where water comes from', () => {
+  const butts = new Map([
+    ['a', { name: 'Shed butt', levelL: 104, capacityL: 200 }],
+    ['b', { name: 'Old butt', levelL: 3, capacityL: 100 }],
+  ]);
+
+  it('is the tap or one of the butts, with what is in the one that is chosen', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <WaterSource butts={butts} value={undefined} onChange={onChange} />,
+    );
+    const names = screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent);
+    expect(names).toEqual(['Tap', 'Shed butt', 'Old butt']);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Tap' }).checked).toBe(true);
+    expect(screen.queryByText(/It now holds/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Shed butt' }));
+    expect(onChange).toHaveBeenLastCalledWith('a');
+
+    rerender(<WaterSource butts={butts} value="a" onChange={onChange} />);
+    expect(screen.getByText('It now holds about 100 of 200 litres.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Tap' }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    rerender(<WaterSource butts={butts} value="b" onChange={onChange} />);
+    expect(screen.getByText('It is empty now, as far as the app can tell.')).toBeTruthy();
+  });
+
+  it('is not asked while there is only the tap', () => {
+    const { container } = render(
+      <WaterSource butts={new Map()} value={undefined} onChange={() => {}} />,
+    );
+    expect(container.textContent).toBe('');
+  });
+});
+
+it('puts a drawing over the words of a strip, which keep their names', () => {
+  render(
+    <SegmentedControl
+      label="How full does it look?"
+      value=""
+      onChange={() => {}}
+      options={[
+        { value: '0', label: 'Empty', mark: <ButtGauge fill={0} /> },
+        { value: '1', label: 'Full', mark: <ButtGauge fill={1} /> },
+      ]}
+    />,
+  );
+  const cells = screen.getAllByRole('radio');
+  expect(cells.map((c) => (c as HTMLInputElement).checked)).toEqual([false, false]);
+  expect(screen.getByRole('radio', { name: 'Full' })).toBe(cells[1]);
+  expect(cells[1]?.closest('label')?.querySelector('svg')).toBeTruthy();
 });
 
 describe('weather icons', () => {

@@ -1,10 +1,10 @@
+import { useSaving } from '@/app/shell';
 import { type FrostWatch, frostWords } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { FrostIcon } from '@/ui/icons';
 import { Notice } from '@/ui/Notice';
 import { useDay } from './day';
 import { save } from './save';
-import { useSaving } from './use-saving';
 import { settle } from './writes';
 
 /** The frost that would harm something on the plot. */

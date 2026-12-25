@@ -210,12 +210,13 @@ export function press<T>(
   make: (now: T, base: T) => T,
   save: Run<T>['save'],
   isTyping: boolean,
+  isTrying = false,
 ): T {
   if (run && run.key !== key) void flush();
   const { base, now } = (run as Run<T> | null) ?? { base: drawn, now: drawn };
   clearTimeout(run?.timer);
   const next = make(now, base);
-  const timer = isTyping ? undefined : setTimeout(() => void flush(), PAUSE_MS);
+  const timer = isTyping || isTrying ? undefined : setTimeout(() => void flush(), PAUSE_MS);
   run = { key, base, now: next, save, isTyping, timer } as Run<unknown>;
   useEdits.setState({ isPending: true });
   return next;
@@ -246,15 +247,16 @@ export function endTyping(): void {
 /**
  * Changes a thing with a button or a typed number. `make` gets the shape from before the first of
  * several presses as well as the present one: sizes are worked out from the former, because each
- * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number, and
- * `part` tells apart what is not one change, such as the lengths of two sides. Gives both shapes, the
- * present one as it is after the change.
+ * step rounds a turned shape to whole centimetres. `isTyping` waits for the rest of the number,
+ * `isTrying` until something else is done, for a choice that somebody may only look at. `part` tells
+ * apart what is not one change, such as the lengths of two sides. Gives both shapes, the present one
+ * as it is after the change.
  */
 export function adjust(
   thing: Thing,
   change: Shaping,
   make: (now: Shape, base: Shape) => Shape,
-  { isTyping = false, part = '' } = {},
+  { isTyping = false, isTrying = false, part = '' } = {},
 ): { now: Shape; base: Shape } {
   const { id } = thing.target;
   const store = (shape: Shape, base: Shape) =>
@@ -267,7 +269,7 @@ export function adjust(
     base = first;
     return make(now, first);
   };
-  const now = press(`${id} ${change} ${part}`, drawn, makeFrom, store, isTyping);
+  const now = press(`${id} ${change} ${part}`, drawn, makeFrom, store, isTyping, isTrying);
   useMapStore.getState().setDraft(id, now);
   return { now, base };
 }

@@ -2,7 +2,7 @@
 import { boundsOfPoints, distanceToSegment, type Vec } from '@/domain/geometry';
 import type { Polygon } from '@/domain/types';
 import type { MapTurn } from '@/map';
-import { quarterTurn } from './form';
+import { ellOf, quarterTurn } from './form';
 import { type Size, toSeen } from './shape';
 
 /** How wide and high a letter is with its frame. */
@@ -12,6 +12,8 @@ const BESIDE_PX = LETTER_PX / 2 + 5;
 const FURTHER_PX = BESIDE_PX + LETTER_PX;
 /** A long thin bed is drawn wider than it is, so that the letters of an L find room in it. */
 const NARROWEST_PX = 76;
+/** The least length of a side of an L in the picture, however small its notch or thin its arm. */
+const SHORTEST_PX = 32;
 
 export interface Picture {
   corners: Vec[];
@@ -33,11 +35,25 @@ export function pictureOf(polygon: Polygon, turn: MapTurn, { w, h }: Size): Pict
   const by = (size: number, most: number) =>
     Math.min(most, Math.max(size * scale, NARROWEST_PX)) / size;
   const [byX, byY] = [by(box.w, room.w), by(box.h, room.h)];
-  const corners = points.map(({ x, y }) => ({
+  const drawn = points.map(({ x, y }) => ({
     x: w / 2 + (x - box.x - box.w / 2) * byX,
     y: h / 2 + (y - box.y - box.h / 2) * byY,
   }));
+  const corners = ellOf(polygon) ? withRoom(drawn) : drawn;
   return { corners, letters: lettersOf(corners, { w, h }) };
+}
+
+/** An L whose inner corner stands far enough from the outer sides for a letter beside each side. */
+function withRoom(corners: Vec[]): Vec[] {
+  const box = boundsOfPoints(corners);
+  const moved = (at: number, from: number, to: number) => {
+    const isOuter = at < from + 0.01 || at > to - 0.01; // sums of fractions are not exact
+    return isOuter ? at : Math.min(Math.max(at, from + SHORTEST_PX), to - SHORTEST_PX);
+  };
+  return corners.map(({ x, y }) => ({
+    x: moved(x, box.x, box.x + box.w),
+    y: moved(y, box.y, box.y + box.h),
+  }));
 }
 
 /**
@@ -56,21 +72,27 @@ function lettersOf(corners: readonly Vec[], { w, h }: Size): Vec[] {
     const outwards = doubleArea > 0 ? 1 / length : -1 / length;
     const places = SHARES.flatMap((share) =>
       [BESIDE_PX, -BESIDE_PX, FURTHER_PX, -FURTHER_PX].map((px) => ({
+        px: Math.abs(px),
         x: a.x + (b.x - a.x) * share + (b.y - a.y) * outwards * px,
         y: a.y + (b.y - a.y) * share - (b.x - a.x) * outwards * px,
       })),
     );
-    /** How much of the room that a letter needs there is at a place, up to all of it: 1. */
-    const roomAt = ({ x, y }: Vec) =>
-      Math.min(
+    /**
+     * How good a place is: 1 where a letter has all the room that it needs, and next to nothing less
+     * where another side is closer to it than its own.
+     */
+    const worth = ({ x, y, px }: Vec & { px: number }) => {
+      const others = sides.filter((_, j) => j !== i);
+      const gap = Math.min(...others.map(([a, b]) => distanceToSegment({ x, y }, a, b)));
+      const room = Math.min(
         1,
         ...letters.map((l) => Math.max(Math.abs(l.x - x), Math.abs(l.y - y)) / LETTER_PX),
-        ...sides.map(([a, b], j) =>
-          j === i ? 1 : distanceToSegment({ x, y }, a, b) / (LETTER_PX / 2),
-        ),
+        gap / (LETTER_PX / 2),
         Math.min(x, w - x, y, h - y) / (LETTER_PX / 2),
       );
-    letters.push(places.reduce((best, place) => (roomAt(place) > roomAt(best) ? place : best)));
+      return gap < px ? room - 0.01 : room;
+    };
+    letters.push(places.reduce((best, place) => (worth(place) > worth(best) ? place : best)));
   }
   return letters;
 }

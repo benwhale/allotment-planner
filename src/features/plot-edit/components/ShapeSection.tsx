@@ -10,7 +10,7 @@ import { cn } from '@/ui/cn';
 import { type NumberEntry, SelectField } from '@/ui/Fields';
 import { formatLength, type LengthUnit } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { adjust, useEdits } from '../edits';
+import { adjust, flush, useEdits } from '../edits';
 import { asForm, ellOf, type Form, formOf, missingCorner, withMissing } from '../model/form';
 import { inFrame, type Plot, toPlot, withCornerMoved } from '../model/shape';
 import { lengthOf, letterOf, withCornerAdded, withoutCorner, withSideLength } from '../model/sides';
@@ -28,8 +28,8 @@ const forms: readonly { value: Form; label: string }[] = [
   { value: 'own', label: 'Odd' },
 ];
 
-/** Room for the title of the sheet, the picture and a row of fields, one below the other. */
-const LEAST_PX = 440;
+/** Room for the title of the sheet, the picture with its line and a row of fields. */
+const LEAST_PX = 464;
 const onVisibleChange = (tell: () => void) => {
   const seen = window.visualViewport ?? window;
   seen.addEventListener('resize', tell);
@@ -53,8 +53,6 @@ export function ShapeSection({ target }: SheetProps) {
   const [marked, setMarked] = useState<number | null>(null);
   /** What to know of the last length, for as long as the outline is what came of it. */
   const [note, setNote] = useState<{ text: string; shape: Shape } | null>(null);
-  /** The shapes that choosing a form has led through, so that the way back is to the same ones. */
-  const tried = useRef<Shape[]>([]);
   const hasRoom = useHasRoom();
   if (!found) return null;
   const { thing, layout } = found;
@@ -66,13 +64,11 @@ export function ShapeSection({ target }: SheetProps) {
   const plot = { w: layout.plot.widthCm, h: layout.plot.heightCm };
   const choose = (next: Form) => {
     useEdits.setState({ freed: next === 'own' ? target.id : null });
-    adjust(thing, 'shape', (now) => {
-      // Once it has been changed in any other way, the earlier ones are of no use.
-      const known = tried.current.some((shape) => isDeepEqual(shape, now)) ? tried.current : [now];
-      const made = known.find((shape) => formOf(shape) === next) ?? asForm(now, next, turn);
-      tried.current = known.includes(made) ? known : [...known, made];
-      return made;
-    });
+    // Each is made of what it was before the first was tried, and nothing is stored until something
+    // else is done. So whoever goes back has all of it again, the crops too.
+    const make = (_: Shape, base: Shape) => asForm(base, next, turn);
+    const { now, base } = adjust(thing, 'shape', make, { isTrying: true, part: 'form' });
+    if (isDeepEqual(now, base)) void flush();
   };
   return (
     <div className="flex flex-col gap-4">

@@ -73,7 +73,10 @@ export async function summerWeather(
 export async function setPlace(page: Page): Promise<void> {
   await page.goto('./#/settings');
   await page.getByRole('button', { name: 'Type coordinates' }).click();
-  await page.getByRole('textbox', { name: 'Latitude, longitude' }).fill('50.1, -1.9');
+  const coordinates = page.getByRole('textbox', { name: 'Latitude, longitude' });
+  await coordinates.fill('50.1, -1.9');
   await page.getByRole('button', { name: 'Use these' }).click();
   await page.getByText('Location saved').waitFor();
+  // The form closes a moment later, and what stands below it moves up under a press.
+  await coordinates.waitFor({ state: 'detached' });
 }

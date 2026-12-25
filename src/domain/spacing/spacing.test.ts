@@ -329,4 +329,20 @@ describe('a bed over time', () => {
     expect(clashes({ shape }, [potatoes], { ...leek, from: '2027-07-20' })).toEqual([]);
     expect(clashes({ shape }, [potatoes], { ...garlic, until: null })).toEqual([]);
   });
+
+  it('lets crops that share their ground stand together', () => {
+    const here = { region: rect(0, 0, 100, 120), from: '2027-05-26', until: '2027-09-23' };
+    const corn: Occupant = { ...here, id: 'corn' };
+    const beans: Occupant = { ...here, id: 'beans', hostId: 'corn' };
+    const squash: Occupant = { ...here, id: 'squash', hostId: 'corn' };
+    const ids = (candidate: Occupant, others: Occupant[]) =>
+      clashes({ shape }, others, candidate).map((c) => c.id);
+    expect(ids(beans, [corn, squash])).toEqual([]);
+    expect(ids(corn, [beans, squash])).toEqual([]);
+    // What is nobody's guest is in the way of all three.
+    expect(ids({ ...here, id: 'leeks' }, [corn, beans, squash])).toHaveLength(3);
+    // The link says nothing once the two are no longer in the same place.
+    const strayed = { ...beans, region: rect(80, 0, 100, 120) };
+    expect(ids(strayed, [corn])).toEqual(['corn']);
+  });
 });

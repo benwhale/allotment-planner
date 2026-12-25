@@ -9,6 +9,7 @@ import {
   nextPlan,
   withVariety,
 } from '@/domain/schedule';
+import { wayWith } from '@/domain/seeds';
 import { fitPlants, spacingOf } from '@/domain/spacing';
 import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
 import type { Grown } from './grown';
@@ -74,11 +75,13 @@ export function listedWith(
 
 // ── From a bed to the list ───────────────────────────────────────────────────
 
-/** What the plants are called, where the library does not say it all. */
+/** Which plants they are, and what they are started from. */
 export interface VarietyChoice {
   id?: string | undefined;
   /** Always set with an id as well, in case the library loses the variety. */
   name?: string | undefined;
+  /** The packet in the seed box. Null when it is from none of them, and absent if nobody said. */
+  packetId?: string | null | undefined;
 }
 
 /** A form, as it was opened or as it is now. */
@@ -94,16 +97,23 @@ export interface Asked {
   succession?: boolean | undefined;
   varietyId?: string | undefined;
   varietyName?: string | undefined;
+  seedPacketId?: string | undefined;
 }
+
+/** What a form comes to, with what the app filled in. */
+export type Planted = Pick<Planting, 'methodId'> & { crop: Crop; variety: VarietyChoice };
 
 /**
  * What was changed on a form. Only that is written to the crop on the grow list, and to the repeat
  * sowings of a plan: the form shows one variety for all of them, and it is not always opened with
- * what the list says.
+ * what the list says. A packet that the app took by itself is not in it.
  */
-export function askedOn({ own, variety }: Filled, opened: Filled): Asked {
+export function askedOn({ own, variety }: Filled, opened: Filled, planted: Planted): Asked {
   const { own: known } = opened;
-  const isRenamed = variety.id !== opened.variety.id || variety.name !== opened.variety.name;
+  const isRenamed =
+    variety.id !== opened.variety.id ||
+    variety.name !== opened.variety.name ||
+    (variety.packetId ?? null) !== (opened.variety.packetId ?? null);
   const isDatedAnew = known.kept !== undefined && own.kept === undefined;
   const isRetimed =
     own.start?.from !== known.start?.from || own.start?.to !== known.start?.to || isDatedAnew;
@@ -112,8 +122,14 @@ export function askedOn({ own, variety }: Filled, opened: Filled): Asked {
   const isWayAsked =
     own.method?.id !== known.method?.id || (isDatedAnew && own.method !== undefined);
   const isRepeated = own.repeat !== undefined;
+  const seedPacketId = planted.variety.packetId ?? undefined;
   return {
-    ...(isRenamed && { varietyId: variety.id, varietyName: variety.name }),
+    ...(isRenamed && {
+      varietyId: planted.variety.id,
+      varietyName: planted.variety.name,
+      seedPacketId,
+      ...wayWith(planted.crop, { methodId: planted.methodId, seedPacketId }),
+    }),
     ...(isRetimed && { start: own.start }),
     ...(isWayAsked && { methodId: own.method?.id }),
     ...(isRepeated !== (known.repeat !== undefined) && { succession: isRepeated || undefined }),
@@ -147,12 +163,19 @@ export function wishOf(
   { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Pick<
   GrowItem,
-  'seasonYear' | 'start' | 'methodId' | 'varietyId' | 'varietyName' | 'amount' | 'succession'
+  | 'seasonYear'
+  | 'start'
+  | 'methodId'
+  | 'varietyId'
+  | 'varietyName'
+  | 'seedPacketId'
+  | 'amount'
+  | 'succession'
 > {
   const [first] = sowings;
   if (!first) throw new RangeError('No planting to go by');
   const { row, crop, variety } = first;
-  const { methodId, varietyId, varietyName } = row;
+  const { methodId, varietyId, varietyName, seedPacketId } = row;
   const isRepeated = sowings.length > 1;
   const method = methodOf(crop, methodId);
   const days = row.plan[firstStage(method)];
@@ -168,8 +191,10 @@ export function wishOf(
     seasonYear,
     start,
     methodId: isChosen ? methodId : undefined,
+    ...wayWith(crop, row),
     varietyId,
     varietyName,
+    seedPacketId,
     amount: amountOf(crop, row, bed),
     succession: isRepeated || undefined,
   };

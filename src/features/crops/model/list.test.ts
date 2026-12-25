@@ -2,17 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalogue, builtInCatalogue } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
-import { cropGroups, type Show, showFrom, showsOf, whenWords } from './list';
+import { cropGroups, type Shelf, type Show, showFrom, showsOf, whenWords } from './list';
 
 const frost = referenceFrost(2027);
 const today = '2027-03-10';
-const groups = (show: Show, search = '', catalogue = builtInCatalogue) =>
-  cropGroups(catalogue, { show, search }, frost, today);
+const builtIn: Shelf = { ...builtInCatalogue, inBox: new Set() };
+const groups = (show: Show, search = '', shelf = builtIn) =>
+  cropGroups(shelf, { show, search }, frost, today);
 const names = (show: Show, search = '') =>
   groups(show, search).map((g) => [g.title, ...g.entries.map((e) => e.crop.name)]);
 
 const oca: Crop = { ...(builtInCatalogue.crop('leek') as Crop), id: 'oca', name: 'Oca' };
-const withOwn = buildCatalogue([{ crop: oca }]);
+const withOwn: Shelf = { ...buildCatalogue([{ crop: oca }]), inBox: new Set() };
 
 describe('the crop list', () => {
   it('shows every crop by name', () => {
@@ -33,7 +34,7 @@ describe('the crop list', () => {
 
   it('puts what closes first at the top of what can be started now', () => {
     for (const day of [today, '2027-05-10']) {
-      const [now] = cropGroups(builtInCatalogue, { show: 'now', search: '' }, frost, day);
+      const [now] = cropGroups(builtIn, { show: 'now', search: '' }, frost, day);
       const starts = now?.entries.map(({ start }) => start) ?? [];
       // Each row names the end of its best time or, once that is over, the very last day.
       const ends = starts.map((s) => (s.bestUntil < day ? s.window.to : s.bestUntil));
@@ -54,7 +55,7 @@ describe('the crop list', () => {
 
   it('has what only some varieties are for while it is the time for that, and says so', () => {
     const on = (day: string, show: Show, search = '') =>
-      cropGroups(builtInCatalogue, { show, search }, frost, day).flatMap(({ title, entries }) =>
+      cropGroups(builtIn, { show, search }, frost, day).flatMap(({ title, entries }) =>
         entries.map((e) => `${title}: ${e.variety?.name ?? e.crop.name}. ${whenWords(e, day)}`),
       );
     const beans = (rows: string[]) => rows.filter((row) => /: (Broad bean|Aquadulce)/.test(row));
@@ -82,7 +83,7 @@ describe('the crop list', () => {
   });
 
   it('offers the user’s own crops once there are any', () => {
-    expect(showsOf(builtInCatalogue).map((s) => s.value)).not.toContain('own');
+    expect(showsOf(builtIn).map((s) => s.value)).not.toContain('own');
     expect(showsOf(withOwn).map((s) => s.value)).toContain('own');
     expect(groups('own', '', withOwn)[0]?.entries.map((e) => e.crop.id)).toEqual(['oca']);
     expect(groups('veg', '', withOwn).flatMap((g) => g.entries.map((e) => e.crop.id))).toContain(
@@ -90,10 +91,18 @@ describe('the crop list', () => {
     );
   });
 
+  it('offers the crops in the seed box once there are any', () => {
+    const withSeed: Shelf = { ...builtIn, inBox: new Set(['leek', 'carrot']) };
+    expect(showsOf(builtIn).map((s) => s.value)).not.toContain('box');
+    expect(showsOf(withSeed).map((s) => s.value)).toContain('box');
+    expect(groups('box', '', withSeed)).toMatchObject([
+      { title: 'Seed box', entries: [{ crop: { id: 'carrot' } }, { crop: { id: 'leek' } }] },
+    ]);
+  });
+
   it('shows everything when the address asks for something unknown', () => {
-    expect(showFrom('fruit', builtInCatalogue)).toBe('fruit');
-    expect(showFrom('own', builtInCatalogue)).toBe('all');
-    expect(showFrom('nonsense', builtInCatalogue)).toBe('all');
-    expect(showFrom(null, builtInCatalogue)).toBe('all');
+    expect(showFrom('fruit', builtIn)).toBe('fruit');
+    for (const text of ['own', 'box', 'nonsense', null])
+      expect(showFrom(text, builtIn)).toBe('all');
   });
 });

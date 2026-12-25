@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { repo } from '@/db';
 import type { Bed, ISODate, Plot, WateringEvent } from '@/domain/types';
 import { usualSoak, type WateringChoice } from '@/domain/water';
-import { changeWatering, logWatering, readBedWater } from '@/services/water';
+import { changeWatering, correctWatering, logWatering, readBedWater } from '@/services/water';
 
 /**
  * Saves what is said about one watering, tap by tap and in that order: a soak takes longer to work
@@ -25,6 +24,11 @@ export function useWatering({
     latest.current = event;
   }, [event]);
 
+  const correct = async (patch: Parameters<typeof correctWatering>[1]) => {
+    const known = latest.current;
+    return known && (await correctWatering([known], patch)).result[0];
+  };
+
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inTurn = async (save: () => Promise<WateringEvent | undefined>) => {
     const saving = queue.current.then(save);
@@ -33,7 +37,7 @@ export function useWatering({
   };
 
   return {
-    pour: (choice: WateringChoice, date: ISODate) =>
+    pour: (choice: WateringChoice, date: ISODate, sourceButtId: string | undefined) =>
       inTurn(async () => {
         const known = latest.current;
         if (known) {
@@ -41,15 +45,12 @@ export function useWatering({
           return result[0];
         }
         const size = (await readBedWater(bed.id, { on: date })) ?? usualSoak(bed, defaults);
-        const [logged] = (await logWatering([size], choice, { date, defaults })).result;
+        const options = { date, defaults, sourceButtId };
+        const [logged] = (await logWatering([size], choice, options)).result;
         if (logged) onLogged(logged);
         return logged;
       }),
-    move: (date: ISODate) =>
-      inTurn(async () => {
-        const known = latest.current;
-        if (!known) return undefined;
-        return (await repo.update('wateringEvents', known.id, { date }, 'Watering')).result;
-      }),
+    move: (date: ISODate) => inTurn(() => correct({ date })),
+    from: (sourceButtId: string | undefined) => inTurn(() => correct({ sourceButtId })),
   };
 }

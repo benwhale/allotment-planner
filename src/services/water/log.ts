@@ -1,7 +1,15 @@
-/** Writes down that beds were watered. */
-import { type Repo, repo, type TransactionResult } from '@/db';
-import type { Bed, ISODate, Plot, WateringEvent } from '@/domain/types';
-import { resolveWatering, type SoakSize, usualSoak, type WateringChoice } from '@/domain/water';
+/** Writes down that beds were watered, and puts right what was written down. */
+import { type RecordPatch, type Repo, repo, type TransactionResult, type Tx } from '@/db';
+import { DEFAULT_TIME_ZONE } from '@/domain/dates';
+import type { Bed, ISODate, Plot, Structure, WateringEvent } from '@/domain/types';
+import {
+  isButt,
+  levelCorrected,
+  resolveWatering,
+  type SoakSize,
+  usualSoak,
+  type WateringChoice,
+} from '@/domain/water';
 import { type PlotWater, readPlotWater } from './hooks';
 
 /** One bed, or a round of several, as a single step to undo. */
@@ -16,7 +24,7 @@ export function logWatering(
   }: {
     date: ISODate;
     defaults: Plot['defaults'];
-    /** The butt it came from, when the user said. */
+    /** The butt it came from. Without one it came from the tap. */
     sourceButtId?: string | undefined;
     on?: { repo: Repo };
   },
@@ -49,15 +57,67 @@ export function changeWatering(
     const before = new Map<ISODate, PlotWater['beds']>();
     if (isMeasured) {
       for (const on of new Set(round.map(({ event }) => event.date))) {
-        before.set(on, await readPlotWater({ on, without }));
+        before.set(on, (await readPlotWater({ on, without })).beds);
       }
     }
-    const events: WateringEvent[] = [];
-    for (const { event, bed } of round) {
-      const size = before.get(event.date)?.get(bed.id) ?? usualSoak(bed, defaults);
-      const poured = resolveWatering(choice, size, defaults);
-      events.push(await tx.update('wateringEvents', event.id, poured));
-    }
-    return events;
+    const corrections = round.map(({ event: { id, date }, bed }) => {
+      const size = before.get(date)?.get(bed.id) ?? usualSoak(bed, defaults);
+      return { id, patch: resolveWatering(choice, size, defaults) };
+    });
+    return putRight(tx, corrections);
   });
+}
+
+/**
+ * Says where a watering came from, or on which day it was, for one or for each one of a round, as a
+ * single step to undo. Without a butt it came from the tap.
+ */
+export const correctWatering = (
+  round: readonly WateringEvent[],
+  patch: Pick<Patch, 'sourceButtId' | 'date'>,
+): Promise<TransactionResult<WateringEvent[]>> =>
+  repo.transaction('Watering', (tx) =>
+    putRight(
+      tx,
+      round.map(({ id }) => ({ id, patch })),
+    ),
+  );
+
+/** Takes a watering away that never was. */
+export const removeWatering = (
+  { id }: WateringEvent,
+  label = 'Watering',
+): Promise<TransactionResult<WateringEvent[]>> =>
+  repo.transaction(label, (tx) => putRight(tx, [{ id, patch: null }]));
+
+/** The time zone in which something on a plot was written down. */
+export const zoneOf = async (tx: Tx, { plotId }: Pick<Structure, 'plotId'>): Promise<string> =>
+  (await tx.get('plots', plotId))?.location?.timezone ?? DEFAULT_TIME_ZONE;
+
+type Patch = RecordPatch<'wateringEvents'>;
+
+/**
+ * Changes waterings, or takes away those that have no patch. What somebody saw in a butt stays what
+ * they saw, whatever had been taken out of it before they looked.
+ */
+async function putRight(
+  tx: Tx,
+  corrections: readonly { id: string; patch: Patch | null }[],
+): Promise<WateringEvent[]> {
+  const was: WateringEvent[] = [];
+  const is: WateringEvent[] = [];
+  for (const { id, patch } of corrections) {
+    const event = await tx.get('wateringEvents', id);
+    if (event) was.push(event);
+    if (patch) is.push(await tx.update('wateringEvents', id, patch));
+    else await tx.remove('wateringEvents', id);
+  }
+  for (const id of new Set([...was, ...is].flatMap((event) => event.sourceButtId ?? []))) {
+    const butt = await tx.get('structures', id);
+    if (!butt || !isButt(butt)) continue;
+    const levelL = levelCorrected(butt, was, is, await zoneOf(tx, butt));
+    if (levelL === butt.butt.levelL) continue;
+    await tx.update('structures', id, { butt: { ...butt.butt, levelL } });
+  }
+  return is;
 }

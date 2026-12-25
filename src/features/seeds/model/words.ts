@@ -7,9 +7,10 @@ import {
   type ReplaceLine,
   type Sowable,
   stockName,
+  type Used,
   type Wish,
 } from '@/domain/seeds';
-import type { Bed, Crop, SeedPacket } from '@/domain/types';
+import type { Bed, Crop, ISODate, SeedPacket, StageKey } from '@/domain/types';
 
 /** On a button. */
 export const AMOUNTS: readonly { value: Amount; label: string }[] = [
@@ -18,6 +19,15 @@ export const AMOUNTS: readonly { value: Amount; label: string }[] = [
   { value: 'some', label: 'Some' },
   { value: 'empty', label: 'Empty' },
 ];
+
+/** What can be left once some of it has been used: never more than there was. */
+export const amountsAfter = ({ amount = 'full' }: Pick<SeedPacket, 'amount'>) =>
+  AMOUNTS.slice(
+    Math.max(
+      1,
+      AMOUNTS.findIndex(({ value }) => value === amount),
+    ),
+  );
 
 /** Leek ‘Musselburgh’ */
 export const packetTitle = (crop: Crop, { varietyName }: Pick<SeedPacket, 'varietyName'>): string =>
@@ -44,9 +54,19 @@ export function planWords({ inPlan, underWay }: Planned, beds: Beds): string {
   return `In your plan: ${place}, ${when}${more}.`;
 }
 
-/** 'sown 2 Mar', 'planted 14 Oct' */
-const doneWords = ({ stock, start }: Wish): string =>
-  `${stock === 'seeds' ? 'sown' : 'planted'} ${formatRange({ from: start, to: start })}`;
+const DONE: Partial<Record<StageKey, string>> = {
+  sowIndoors: 'sown',
+  sowDirect: 'sown',
+  plantOut: 'planted',
+};
+
+/** 'sown 2 Mar', 'planted 14 Oct', 'growing already' when nobody noted that */
+function doneWords({ planting }: Pick<Wish, 'planting'>): string {
+  const [first] = Object.entries(planting?.actual ?? {}).sort(([, a], [, b]) => a.localeCompare(b));
+  const [stage, day] = (first ?? []) as [StageKey?, ISODate?];
+  const done = stage && DONE[stage];
+  return done && day ? `${done} ${formatRange({ from: day, to: day })}` : 'growing already';
+}
 
 /** While nothing can be started: 'Nothing to sow from your box until mid Feb.' */
 export const waitWords = ({ start }: Pick<Sowable, 'start'>): string =>
@@ -60,6 +80,28 @@ export function wantedTitle({ crop, stock, varietyName }: Wanted): string {
   if (varietyName) return `${name} ‘${varietyName}’`;
   const [, kind] = /[,(]\s*([^)]+)/.exec(crop.name) ?? [];
   return kind ? `${name}, ${kind}` : name;
+}
+
+const HELD: Record<Amount, string> = {
+  full: 'It was full before.',
+  most: 'Most of it was left before.',
+  some: 'Some of it was left before.',
+  empty: 'It was used up before.',
+};
+
+/**
+ * Which packet something was started from, and what it held until then: 'Leek seed ‘Musselburgh’
+ * from 2026. It was full before.' For one that was counted, with what that leaves: 'There were 50
+ * before, so about 26 should be left.'
+ */
+export function heldWords({ packet: { crop, packet, stock }, left }: Used): string {
+  const { amount = 'full', count, packedYear, unit, varietyName } = packet;
+  const year = packedYear ? ` ${stock === 'seeds' ? 'from' : 'for'} ${packedYear}` : '';
+  const name = `${wantedTitle({ crop, stock, varietyName })}${year}.`;
+  if (count === undefined) return `${name} ${HELD[amount]}`;
+  const held = `There were ${count}${unit === 'g' ? ' g' : ''} before`;
+  if (left === undefined || left >= count) return `${name} ${held}.`;
+  return `${name} ${held}, so ${left > 0 ? `about ${left}` : 'none'} should be left.`;
 }
 
 /** The list as plain text for a seed order or a note, a line for each thing. */

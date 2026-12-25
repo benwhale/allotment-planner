@@ -1,8 +1,11 @@
 /** Which plantings grow among each other, such as beans up the sweetcorn. */
 import { area, intersectionArea } from '../geometry';
-import type { Planting } from '../types';
+import type { Planting, Shape } from '../types';
 
-type Placed = Pick<Planting, 'id' | 'hostId' | 'bedId' | 'region'>;
+type Placed = Pick<Planting, 'id' | 'bedId'> & {
+  hostId?: string | undefined;
+  region?: Shape | undefined;
+};
 
 /** One of them names the other, or both name the same one. */
 const isLinked = (a: Placed, b: Placed): boolean =>

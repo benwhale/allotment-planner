@@ -85,7 +85,7 @@ export default {
   feed: 'moderate',
   manure: 'ok',
   ph: [6, 7.5],
-  sun: 'full',
+  sun: 'part',
   goodAfter: ['legume', 'brassica'],
   goodBefore: ['legume', 'spring-onion'],
   problems: [

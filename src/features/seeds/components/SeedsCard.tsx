@@ -48,7 +48,7 @@ function News({ box, news }: { box: Box; news: SeedNews }) {
         />
       </List>
       <div className="mt-1 flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => navigate(pathToPlant(packet))}>
+        <Button variant="secondary" onClick={() => navigate(pathToPlant(packet, start))}>
           Plan it
         </Button>
         <Button

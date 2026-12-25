@@ -40,7 +40,8 @@ describe('amountWords', () => {
     expect(aboutLitres(32.4)).toBe('about 30 litres');
     expect(aboutLitres(98)).toBe('about 100 litres');
     expect(aboutLitres(134)).toBe('about 130 litres');
-    expect(aboutLitres(1234)).toBe('about 1,230 litres');
+    expect(aboutLitres(984)).toBe('about 980 litres');
+    expect(aboutLitres(1234)).toBe('about 1,200 litres');
   });
 
   it('speaks of one can and one minute', () => {
@@ -63,6 +64,13 @@ describe('stateDetail', () => {
     expect(say({ state: 'soon', daysUntilWater: 1, needLitres: 40 })).toBe('by tomorrow');
     expect(say({ state: 'soon', daysUntilWater: 3, needLitres: 40 })).toBe('in about 3 days');
     expect(say({ state: 'fine', daysUntilWater: 6 })).toBe('for about 6 days');
+  });
+
+  it('asks for nothing where rain may see to it', () => {
+    const say = (state: 'soon' | 'today' | 'fine') =>
+      stateDetail({ state, daysUntilWater: 6, needLitres: 40 }, defaults, true);
+    expect([say('soon'), say('today')]).toEqual(['can wait for rain', 'can wait for rain']);
+    expect(say('fine')).toBe('for about 6 days');
   });
 
   it('adds nothing where there is nothing to add', () => {
@@ -168,6 +176,16 @@ describe('wateringWords', () => {
     expect(say('minutes', 36, { method: 'hose' })).toBe('3 minutes with the hose, about 35 litres');
     const drip = { method: 'drip', wateringMethod: 'drip', hoseLitresPerMin: 2 } as const;
     expect(say('minutes', 60, drip)).toBe('30 minutes of the drip line, about 60 litres');
+  });
+
+  it('says which butt it came from', () => {
+    const event = { kind: 'cans', litres: 30, method: 'can' } as const;
+    expect(wateringWords(event, defaults, { name: 'Water butt' })).toBe(
+      '3 cans, 30 litres from the water butt',
+    );
+    expect(wateringWords(event, defaults, { name: 'Blue barrel' })).toBe(
+      '3 cans, 30 litres from Blue barrel',
+    );
   });
 
   it('counts cans that do not hold a whole number of litres', () => {

@@ -11,7 +11,8 @@ export const CROPS = '/plan/crops';
 
 /**
  * What is open on the page of a crop: a variety or its form (`variety`), the choice of a bed
- * (`plant`), or when and how much of it to grow (`want`).
+ * (`plant`), or when and how much of it to grow (`want`). The seed box opens the choice of a bed
+ * with the packet that the crop is to be started from (`packet`), and in which way (`method`).
  */
 export interface CropDialog {
   variety?: string | undefined;
@@ -34,11 +35,19 @@ export const pathToBed = (bedId: string) => `/plot/bed/${encodeURIComponent(bedI
 
 export const pathToPlanting = (plantingId: string) => `/planting/${encodeURIComponent(plantingId)}`;
 
+/** A packet as the seed box shows it. */
+export const pathToPacket = (packetId: string) => within('/plan/seeds', { packet: packetId });
+
+/** The form for a packet of a variety, which is all that has to be known about it. */
+export const pathToNewPacket = (cropId: string, varietyId: string) =>
+  within('/seeds/new', { crop: cropId, variety: varietyId });
+
 export const pathToTree = (treeId: string) => `/plot/tree/${encodeURIComponent(treeId)}`;
 
 /**
  * The sheet of a bed with its planting form filled in: for a crop, with what the grow list knows
- * about it (`item`), or to move a planting that is only planned (`planting`).
+ * about it (`item`), a packet to start it from (`packet`) and the way to do that (`method`), or to
+ * move a planting that is only planned (`planting`).
  */
 export const pathToPlant = (
   bedId: string,
@@ -46,9 +55,18 @@ export const pathToPlant = (
   {
     variety,
     item,
+    packet,
+    method,
     planting,
-  }: { variety?: string | undefined; item?: string | undefined; planting?: string | undefined },
-) => within(pathToBed(bedId), { do: 'plant', crop: cropId, variety, item, planting });
+  }: {
+    variety?: string | undefined;
+    item?: string | undefined;
+    packet?: string | undefined;
+    method?: string | undefined;
+    planting?: string | undefined;
+  },
+) =>
+  within(pathToBed(bedId), { do: 'plant', crop: cropId, variety, item, packet, method, planting });
 
 /**
  * The plot in the mode that puts crops in beds, on a season of the grow list. It can begin with

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, repo } from '@/db';
 import { bounds } from '@/domain/geometry';
@@ -112,18 +112,11 @@ describe('an L-shape', () => {
     pick('Missing corner', '-1 1');
     type('A', '1.5');
     const before = await corners();
-    for (const name of ['Round', 'Rectangle', 'Odd', 'L-shape']) await choose(name);
+    const steps = await db.editHistory.count();
+    for (const name of ['Round', 'Rectangle', 'Odd', 'Round', 'L-shape']) await choose(name);
+    expect(useEdits.getState().isPending).toBe(false);
     expect(await corners()).toEqual(before);
-    // Once it has another size, there is no going back to that one.
-    await choose('Rectangle');
-    await stored();
-    useMapStore.getState().clearDrafts(); // as the map does once it has what is stored
-    await act(() => repo.update('beds', bed.id, { shape: { ...shape, w: 200 } }));
-    await waitFor(() =>
-      expect(screen.queryByRole('combobox', { name: 'Missing corner' })).toBeNull(),
-    );
-    await choose('L-shape');
-    expect(sides()).toEqual([2, 1.5, 1, 1.5, 1, 3]);
+    expect(await db.editHistory.count()).toBe(steps);
   });
 
   it('has its missing corner where the plot has it', async () => {
@@ -191,6 +184,48 @@ describe('an odd shape', () => {
     expect(useEdits.getState().corner).toBe(3);
     unmount();
     expect(useEdits.getState().corner).toBeNull();
+  });
+});
+
+describe('trying one shape after another', () => {
+  it('leaves the crops alone until something else is done', async () => {
+    const { plotId } = (await db.beds.get(bed.id)) as Bed;
+    const region: Rect = { type: 'rect', x: 0, y: 0, w: 120, h: 60 };
+    const { result: crop } = await repo.add('plantings', {
+      plotId,
+      bedId: bed.id,
+      cropId: 'leek',
+      methodId: 'plants',
+      layout: 'rows',
+      seasonYear: 2027,
+      plan: {},
+      actual: {},
+      seed: 1,
+      region,
+    });
+    render(<ShapeSection target={bed} />);
+    await choose('Round');
+    await new Promise((resolve) => setTimeout(resolve, 700)); // longer than between two presses
+    await choose('Rectangle');
+    expect(await stored()).toEqual(shape);
+    expect(await db.plantings.get(crop.id)).toEqual(crop);
+
+    // The end of the bed is no part of a round one.
+    await choose('Round');
+    expect(await stored()).toMatchObject({ type: 'circle' });
+    expect((await db.plantings.get(crop.id))?.bedId).toBeNull();
+  });
+
+  it('makes each of them of the bed as it was, whichever was tried before', async () => {
+    render(<ShapeSection target={bed} />);
+    await choose('Round');
+    await choose('Odd');
+    expect(await corners()).toEqual([
+      [180, 100],
+      [300, 100],
+      [300, 400],
+      [180, 400],
+    ]);
   });
 });
 

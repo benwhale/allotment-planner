@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openSection, sheet } from './helpers';
+import { shoot } from './pictures';
 import { setPlace, summerWeather } from './weather';
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
@@ -83,21 +84,6 @@ function driver(page: Page, project: string) {
       await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
       await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
     },
-    async shoot(name: string) {
-      await page.waitForTimeout(400);
-      for (const theme of ['light', 'dark', 'sun', 'grey']) {
-        await page.evaluate((theme) => {
-          const { documentElement: root } = document;
-          root.dataset.theme = theme === 'grey' ? 'light' : theme;
-          root.style.filter = theme === 'grey' ? 'grayscale(1)' : '';
-          return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        }, theme);
-        await page.screenshot({ path: `screenshots/bed-${name}-${theme}-${project}.png` });
-      }
-      await page.evaluate(() => {
-        document.documentElement.style.filter = '';
-        document.documentElement.dataset.theme = 'light';
-      });
-    },
+    shoot: (name: string) => shoot(page, `bed-${name}`, project),
   };
 }
