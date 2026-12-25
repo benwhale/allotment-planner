@@ -23,3 +23,10 @@ it('keeps looking at the plot and editing it apart', () => {
   expect(applies(size, 'bed', bed, 'view')).toBe(false);
   expect(applies({ appliesTo: 'bed' }, 'bed', bed, 'edit')).toBe(false);
 });
+
+it('has nothing about today on another day, unless that is asked for', () => {
+  expect(applies({ appliesTo: 'bed' }, 'bed', bed, 'date')).toBe(false);
+  const both = { appliesTo: 'bed', mode: ['view', 'date'] } as const;
+  const modes = ['view', 'date', 'edit'] as const;
+  expect(modes.map((mode) => applies(both, 'bed', bed, mode))).toEqual([true, true, false]);
+});

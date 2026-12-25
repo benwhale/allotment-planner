@@ -1,7 +1,8 @@
 /**
  * Where the sheet is in the browser history. Its state is the address: `/plot/bed/<id>`, with
  * `?do=<action id>` while an action's choices are open, or `/plot?sheet=<name>` for a sheet about the
- * plot as a whole, such as View.
+ * plot as a whole, such as View. With `?tool=<id>` a tool of the map is on. Some of them stay on under
+ * the sheets that open over them, and those keep it in their address.
  *
  * What is on the screen can be a step behind the address: a slow phone has yet to draw the last
  * tap when the next one comes, and a slow save ends after the user has moved on. So every move
@@ -9,23 +10,36 @@
  */
 import { matchPath, type NavigateFunction, parsePath, useNavigate } from 'react-router';
 import type { MapTarget } from '../extensions';
+import { extensions } from '../registry';
 import { parseTarget } from './records';
 
 /** What a sheet is about: one thing on the plot, or the plot as a whole, by the name of the sheet. */
 type About = MapTarget | string;
 
-export function sheetPath(about: About, actionId?: string): string {
-  if (typeof about === 'string') return `/plot?sheet=${encodeURIComponent(about)}`;
-  const action = actionId ? `?do=${encodeURIComponent(actionId)}` : '';
-  return `/plot/${about.kind}/${encodeURIComponent(about.id)}${action}`;
+export function sheetPath(about: About, actionId?: string, tool?: string | null): string {
+  if (typeof about === 'string') return pathWith('/plot', { tool, sheet: about });
+  const path = `/plot/${about.kind}/${encodeURIComponent(about.id)}`;
+  return pathWith(path, { tool, do: actionId });
 }
 
-/** Kept with each sheet's entry in the browser history, so that closing takes all of it away. */
-interface SheetEntry {
+/** The plot without a sheet, and with a tool that is on. */
+const plotPath = (tool: string | null) => pathWith('/plot', { tool });
+
+function pathWith(path: string, params: Record<string, string | null | undefined>): string {
+  const query = Object.entries(params).flatMap(([name, value]) =>
+    value ? [`${name}=${encodeURIComponent(value)}`] : [],
+  );
+  return query.length > 0 ? `${path}?${query.join('&')}` : path;
+}
+
+/** Kept with each of these entries in the browser history, so that closing takes all of it away. */
+interface Entry {
   /** How many entries the sheet has added so far: a second one while an action is open. */
   depth: number;
-  /** Whether the bare plot is right underneath them. */
+  /** Whether the plot without a sheet is right underneath them. */
   onPlot: boolean;
+  /** Whether the plot without a tool is right underneath the entry in which the tool came on. */
+  toolOnPlot?: boolean;
 }
 
 /** The entry of the history that the browser is at. */
@@ -36,16 +50,19 @@ function whereNow() {
   const isPlot = matchPath('/plot', pathname) !== null;
   const about = parseTarget(kind, id) ?? (isPlot ? params.get('sheet') : null);
   // React Router's own shape. An address that was typed has none of it.
-  const state = window.history.state as { key?: string; usr?: SheetEntry | null } | null;
-  const entry = about ? state?.usr : { depth: 0, onPlot: isPlot };
+  const state = window.history.state as { key?: string; usr?: Entry | null } | null;
+  const entry = state?.usr;
   return {
     /** The same as `useLocation().key`, once that has caught up. */
     key: state?.key ?? 'default',
-    /** The sheet's address without its action; null when no sheet is open. */
+    tool: params.get('tool'),
+    about,
+    /** The sheet's address without its action or a tool; null when no sheet is open. */
     sheet: about && sheetPath(about),
     action: params.get('do'),
-    depth: entry?.depth ?? 1,
-    onPlot: entry?.onPlot ?? false,
+    depth: about ? (entry?.depth ?? 1) : 0,
+    onPlot: about ? (entry?.onPlot ?? false) : isPlot,
+    toolOnPlot: entry?.toolOnPlot ?? false,
   };
 }
 
@@ -80,32 +97,48 @@ function goBack(navigate: NavigateFunction, steps: number, then: () => void): vo
   navigate(-steps);
 }
 
+/** The tool that is on, if it stays on when a sheet opens or closes. */
+function toolToKeep(): string | null {
+  const { tool } = whereNow();
+  if (!tool) return null;
+  const isKept = extensions().mapTools.some((t) => t.id === tool && t.staysUnderSheets);
+  return isKept ? tool : null;
+}
+
+/** How far it is back to the plot without a sheet, or else to the first entry of the sheet. */
+const stepsToPlot = ({ depth, onPlot }: Pick<Entry, 'depth' | 'onPlot'>) =>
+  onPlot ? depth : Math.max(0, depth - 1);
+
 /** What the shell uses. Features get the part of it that is theirs from `useSheet`. */
 export function useSheetNavigation() {
   const navigate = useNavigate();
+
+  /** Goes that far back and then does the rest, or does it at once. */
+  const goDown = (steps: number, then: () => void) => {
+    if (steps > 0) goBack(navigate, steps, then);
+    else then();
+  };
 
   /**
    * In place of what the sheet shows now. Only the choices of an action go on top of their own
    * sheet, so that Back returns to it.
    */
   const show = (about: About, action?: string) => {
-    const { sheet, action: isChoosing, depth, onPlot } = whereNow();
+    const { sheet, action: isChoosing, depth, onPlot, toolOnPlot } = whereNow();
     const isOnTop = action !== undefined && !isChoosing && sheet === sheetPath(about);
-    navigate(sheetPath(about, action), {
+    navigate(sheetPath(about, action, toolToKeep()), {
       replace: sheet !== null && !isOnTop,
-      state: { depth: isOnTop ? depth + 1 : 1, onPlot } satisfies SheetEntry,
+      state: { depth: isOnTop ? depth + 1 : 1, onPlot, toolOnPlot } satisfies Entry,
     });
   };
   const close = () => {
-    const { sheet, depth, onPlot } = whereNow();
-    if (!sheet) return;
+    const now = whereNow();
+    if (!now.sheet) return;
+    const tool = toolToKeep();
     // To the plot if that is underneath. Otherwise the plot takes the place of the first entry.
-    const steps = onPlot ? depth : depth - 1;
-    const toPlot = () => {
-      if (whereNow().sheet) navigate('/plot', { replace: true });
-    };
-    if (steps > 0) goBack(navigate, steps, toPlot);
-    else toPlot();
+    goDown(stepsToPlot(now), () => {
+      if (whereNow().sheet) navigate(plotPath(tool), { replace: true });
+    });
   };
 
   return {
@@ -126,10 +159,10 @@ export function useSheetNavigation() {
     /** Goes one level deeper, into an action's choices. Back returns to the sheet. */
     openAction: (from: string, target: MapTarget, action: string) =>
       whenArrived(() => {
-        const { key, depth, onPlot } = whereNow();
+        const { key, depth, onPlot, toolOnPlot } = whereNow();
         if (key !== from) return;
-        navigate(sheetPath(target, action), {
-          state: { depth: depth + 1, onPlot } satisfies SheetEntry,
+        navigate(sheetPath(target, action, toolToKeep()), {
+          state: { depth: depth + 1, onPlot, toolOnPlot } satisfies Entry,
         });
       }),
 
@@ -144,6 +177,38 @@ export function useSheetNavigation() {
         };
         if (depth > 1) goBack(navigate, 1, toSheet);
         else toSheet();
+      }),
+
+    /**
+     * Switches a tool on that stays on under sheets. It goes in between the plot and the sheet that
+     * is open, so that Back closes the sheet first and then leaves the tool.
+     */
+    openTool: (id: string) =>
+      whenArrived(() => {
+        const now = whereNow();
+        const { about } = now;
+        if (now.tool === id) return;
+        goDown(stepsToPlot(now), () => {
+          const toolOnPlot = whereNow().sheet === null;
+          navigate(plotPath(id), {
+            replace: !toolOnPlot,
+            state: { depth: 0, onPlot: true, toolOnPlot } satisfies Entry,
+          });
+          if (!about) return;
+          navigate(sheetPath(about, undefined, id), {
+            state: { depth: 1, onPlot: true, toolOnPlot } satisfies Entry,
+          });
+        });
+      }),
+
+    /** Back to the plot without a tool, from whatever sheet is open over it. */
+    leaveTool: () =>
+      whenArrived(() => {
+        const now = whereNow();
+        if (!now.tool) return;
+        goDown(stepsToPlot(now) + (now.onPlot && now.toolOnPlot ? 1 : 0), () => {
+          if (whereNow().tool) navigate(plotPath(null), { replace: true });
+        });
       }),
   };
 }

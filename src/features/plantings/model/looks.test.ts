@@ -36,6 +36,8 @@ describe('what the map draws', () => {
       actual: { plantOut: '2027-06-02', clear: '2027-12-01' },
     });
     expect(on('2027-06-01', cleared)).toMatchObject([{ planned: true }]);
+    expect(on('2026-06-02', cleared)).toHaveLength(1);
+    expect(on('2026-06-01', cleared)).toEqual([]); // more than a year before
     expect(on('2027-11-30', cleared)).toHaveLength(1);
     expect(on('2027-12-01', cleared)).toEqual([]);
   });

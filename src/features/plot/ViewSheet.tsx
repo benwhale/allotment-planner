@@ -25,6 +25,8 @@ export function ViewSheet({
   onShowList: () => void;
 }) {
   const hasGrid = useMapStore((s) => s.hasGrid);
+  // The list is about today.
+  const hasList = useMapStore((s) => s.mode !== 'date');
   const choices = choicesIn(layers);
   useLayoutEffect(() => {
     if (!open) return;
@@ -59,13 +61,15 @@ export function ViewSheet({
               word="Right"
               onClick={() => turnMap('right')}
             />
-            <IconButton
-              raised
-              icon={List}
-              label="Show as a list"
-              word="List"
-              onClick={onShowList}
-            />
+            {hasList && (
+              <IconButton
+                raised
+                icon={List}
+                label="Show as a list"
+                word="List"
+                onClick={onShowList}
+              />
+            )}
           </div>
         </div>
       </div>
