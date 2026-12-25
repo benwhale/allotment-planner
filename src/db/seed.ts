@@ -197,7 +197,8 @@ function startOf(
 }
 
 /**
- * Adds the starter plot when the database has never held a plot, and says whether it did.
+ * Adds the starter plot when the database has never held a plot, and says whether it did. The app
+ * then welcomes its user first, which a plot from before does not need.
  * Safe to call twice at once: the check and the writes share one transaction.
  */
 export async function seedIfEmpty(
@@ -247,6 +248,7 @@ export async function seedIfEmpty(
     },
     { undoable: false },
   );
+  if (result) await repo.setSetting('onboardingChecklist', { welcome: false });
   return result;
 }
 

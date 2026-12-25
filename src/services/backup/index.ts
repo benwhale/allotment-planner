@@ -1,0 +1,40 @@
+/** Makes the backup file and hands it to the phone, for Settings and for the weekly reminder. */
+import { db, exportBackup, repo } from '@/db';
+import type { ISODate } from '@/domain/types';
+
+async function makeFile(today: ISODate): Promise<File> {
+  const backup = await exportBackup(db, Date.now());
+  const name = `allotment-backup-${today}.json`;
+  return new File([JSON.stringify(backup)], name, { type: 'application/json' });
+}
+
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Whether this browser can hand a file to another app, such as Files or a mail. */
+export const canShareFiles = (): boolean =>
+  typeof navigator.canShare === 'function' &&
+  navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] });
+
+/**
+ * Shares or saves a backup, and remembers when. Says false when the share sheet was closed without
+ * a choice, which is not a failure. Anything else that goes wrong is thrown.
+ */
+export async function saveBackup(how: 'share' | 'download', today: ISODate): Promise<boolean> {
+  const file = await makeFile(today);
+  try {
+    if (how === 'share') await navigator.share({ files: [file], title: 'Allotment backup' });
+    else download(file);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return false;
+    throw error;
+  }
+  await repo.setSetting('lastBackupAt', Date.now());
+  return true;
+}
