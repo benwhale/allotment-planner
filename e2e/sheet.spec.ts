@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { beds, heading, openBed, sheet, sheetAtRest, showExamples, tab } from './helpers';
+import { beds, heading, openBed, sheet, sheetAtRest, showExamples, showList, tab } from './helpers';
 
 // The sheet's movement is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
@@ -10,7 +10,7 @@ async function openPlot(page: Page) {
   await showExamples(page);
   await page.goto('./#/today');
   await tab(page, 'Plot').click();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
+  await showList(page);
   await expect(beds(page).first()).toBeVisible();
 }
 

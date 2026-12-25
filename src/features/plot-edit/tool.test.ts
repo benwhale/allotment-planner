@@ -20,7 +20,7 @@ const settled = vi.hoisted(() => [] as unknown[][]);
 vi.mock('./edits', async () => {
   const { create } = await import('zustand');
   return {
-    useEdits: create(() => ({ drag: null })),
+    useEdits: create(() => ({ drag: null, copying: null })),
     save: async (...args: unknown[]) => void saved.push(args),
     adjust: (...args: unknown[]) => void saved.push(args),
     remove: async (...args: unknown[]) => void saved.push(['remove', ...args]),
@@ -28,6 +28,10 @@ vi.mock('./edits', async () => {
     settle: async (...args: unknown[]) => void settled.push(args),
   };
 });
+
+vi.mock('./adding', () => ({
+  duplicate: async (...args: unknown[]) => void saved.push(['duplicate', ...args]),
+}));
 
 const rect = (x: number, y: number, w: number, h: number): Shape => ({ type: 'rect', x, y, w, h });
 const layout = {
@@ -111,6 +115,13 @@ describe('a finger on the map', () => {
     expect(touch('down', 250, 260)).toBe(false);
     useMapStore.setState({ mode: 'edit', selection: bed('locked') });
     expect(touch('down', 650, 460)).toBe(false);
+  });
+
+  it('moves the map, and nothing on it, while copies are laid out', () => {
+    useEdits.setState({ copying: { shapes: [] } as never });
+    expect(touch('down', 250, 260)).toBe(false);
+    useEdits.setState({ copying: null });
+    expect(touch('down', 250, 260)).toBe(true);
   });
 
   it('takes a bed from under a tree, but a path only where nothing lies on it', () => {

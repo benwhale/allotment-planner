@@ -83,6 +83,7 @@ export function PlotMap({
   const date = store((s) => s.date) ?? today;
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
+  const hasGrid = store((s) => s.hasGrid);
   const turn = store((s) => s.turn);
   const viewport = store((s) => s.viewport);
   const selection = store((s) => s.selection);
@@ -170,6 +171,7 @@ export function PlotMap({
   );
 
   const root = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const group = useRef<SVGGElement>(null);
   const surface = useRef<Surface>(null);
@@ -180,7 +182,7 @@ export function PlotMap({
 
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el || !paper.current || !group.current) return;
+    if (!el || !table.current || !paper.current || !group.current) return;
     const measure = () => {
       const edge = document.documentElement.clientWidth;
       const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
@@ -200,7 +202,8 @@ export function PlotMap({
       const world = ctx.toWorld(at);
       return { screen: at, world, hits: ctx.hitTest(world) };
     };
-    const made = createSurface({ root: el, paper: paper.current, group: group.current }, store, {
+    const parts = { root: el, table: table.current, paper: paper.current, group: group.current };
+    const made = createSurface(parts, store, {
       toolPointer(event: MapPointer) {
         const ctx = context();
         if (event.type === 'down') {
@@ -294,7 +297,7 @@ export function PlotMap({
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the size or turn changes
   useLayoutEffect(() => {
     const { camera, motion } = store.getState();
-    if (motion === 'jump') setZoom(camera.zoom);
+    if (motion === 'jump' || motion === 'swing') setZoom(camera.zoom);
     surface.current?.repaint();
   }, [store, viewport, turn]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when text has its new size
@@ -333,7 +336,8 @@ export function PlotMap({
       e.preventDefault();
       return;
     }
-    const actions: Record<string, () => void> = {
+    const { selection } = ctx.getState();
+    const actions: Record<string, (() => void) | null> = {
       ArrowLeft: () => ctx.panBy(PAN_STEP_PX, 0),
       ArrowRight: () => ctx.panBy(-PAN_STEP_PX, 0),
       ArrowUp: () => ctx.panBy(0, PAN_STEP_PX),
@@ -342,9 +346,10 @@ export function PlotMap({
       '=': () => ctx.zoomBy(1.4),
       '-': () => ctx.zoomBy(1 / 1.4),
       '0': () => ctx.fit(),
-      Escape: () => ctx.select(null),
+      // With nothing to let go of, it is for whatever else is open.
+      Escape: selection && (() => ctx.select(null)),
     };
-    const action = e.ctrlKey || e.metaKey || e.altKey ? undefined : actions[e.key];
+    const action = e.ctrlKey || e.metaKey || e.altKey ? null : actions[e.key];
     if (!action) return;
     e.preventDefault();
     action();
@@ -377,29 +382,34 @@ export function PlotMap({
         className="map-surface"
         role="group"
         aria-label={`Map of ${stored.plot.name}`}
+        // Two quick taps bring something close, so the shell must not take the second for a slip.
+        data-own-taps
         // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys pan it and + and - zoom it
         tabIndex={0}
         onKeyDown={onKeyDown}
       >
-        <div ref={paper} className="map-paper" style={{ left: -pad, top: -pad }}>
-          <SceneView
-            ref={group}
-            {...size}
-            nodes={nodes}
-            layout={targets}
-            scene={scene}
-            zoom={zoom}
-            turn={turn}
-            hasPegs={mode === 'view'}
-            selection={selection}
-            onPress={onPress}
-            onFocus={onFocus}
-          >
-            {activeTools.map(
-              ({ id, WorldOverlay }) =>
-                WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
-            )}
-          </SceneView>
+        <div ref={table} className="map-table">
+          <div ref={paper} className="map-paper" style={{ left: -pad, top: -pad }}>
+            <SceneView
+              ref={group}
+              {...size}
+              nodes={nodes}
+              layout={targets}
+              scene={scene}
+              zoom={zoom}
+              turn={turn}
+              mode={mode}
+              hasGrid={hasGrid || mode === 'edit'}
+              selection={selection}
+              onPress={onPress}
+              onFocus={onFocus}
+            >
+              {activeTools.map(
+                ({ id, WorldOverlay }) =>
+                  WorldOverlay && <WorldOverlay key={id} scene={scene} zoom={zoom} />,
+              )}
+            </SceneView>
+          </div>
         </div>
       </div>
       {activeTools.map(

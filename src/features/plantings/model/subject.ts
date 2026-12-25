@@ -56,7 +56,7 @@ export function knownFor(
       packetId: said?.seedPacketId ?? (plan ? null : undefined),
     },
     own: plan
-      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined)
+      ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
       : item
         ? listedAs(item, { crop, variety: found ?? varietyIn(crop, varietyId) }, place)
         : {},

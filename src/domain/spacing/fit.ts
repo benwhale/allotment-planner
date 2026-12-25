@@ -344,6 +344,13 @@ function innerPoint(points: Vec[], box: Bounds): Vec {
 /** Beds are measured to about this when a planting is marked out. */
 const MARK_CM = 5;
 
+/** The most plants that a rectangle has room for, whichever way the rows have to run for that. */
+export function mostPlants(ground: Rect, spacing: Spacing, layout: Layout): number {
+  const usual = fitPlants(ground, spacing, layout);
+  const rowDirectionDeg = (usual.rowDirectionDeg + 90) % 180;
+  return Math.max(usual.capacity, fitPlants(ground, spacing, layout, { rowDirectionDeg }).capacity);
+}
+
 /**
  * The part of a free rectangle that a number of plants needs, "I have twelve leeks", with the way
  * to run the rows that takes least ground. It is cut from one end, so that what is left stays in

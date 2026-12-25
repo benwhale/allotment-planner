@@ -137,6 +137,14 @@ describe('the line over a bed, before it is let go there', () => {
       'Could work, for 2028.',
     );
   });
+
+  it('gives the reason before the sign, which is on the bed too', () => {
+    const soon: Warning = { id: 'rotation', level: 'avoid', title: 'Too soon', detail: '' };
+    const landing = inBed('Bed 1', { newSeason: 2028 });
+    expect(carriedWords(landing, { warnings: [soon] }, 'poor')).toBe(
+      'For 2028. Too soon for this bed.',
+    );
+  });
 });
 
 describe('what was done', () => {

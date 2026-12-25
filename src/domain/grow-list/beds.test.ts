@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { firstStage, nextPlan, referenceFrost } from '@/domain/schedule';
+import { addDays } from '@/domain/dates';
+import { nextPlan, referenceFrost } from '@/domain/schedule';
 import type { Amendment, Bed, Crop, GrowItem, Planting, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { type BedChoice, bedsFor, isSameSeries, type PlotRecords, wantedBy } from './beds';
+import {
+  type BedChoice,
+  bedsFor,
+  isSameSeries,
+  type PlotRecords,
+  type Wanted,
+  wantedBy,
+  wantedToMove,
+} from './beds';
+import { outlookFor } from './index';
 import type { Quantity } from './slot';
 
 const frost = referenceFrost(2027);
@@ -87,19 +97,52 @@ const tree = (name: string, x: number, over: Partial<Tree> = {}): Tree => ({
 describe('a plan that goes to another bed', () => {
   it('asks for the time and the way of growing that it has', () => {
     const row = planting('leek', 'bed-1', 2027, { varietyId: 'musselburgh' });
-    const method = crop('leek').methods[0] as Crop['methods'][number];
-    const start = row.plan[firstStage(method)];
-    expect(start).toBeDefined();
-    expect(wantedBy(row, crop('leek'))).toEqual({
-      start,
-      methodId: method.id,
+    const leeks = { crop: crop('leek'), variety: undefined };
+    expect(wantedBy([row], leeks)).toMatchObject({
+      methodId: row.methodId,
       seasonYear: 2027,
-      varietyId: 'musselburgh',
       layout: 'rows',
+      kept: [{ plan: row.plan, pinned: [] }],
     });
     const counted = { ...row, plantCount: 20 };
-    expect(wantedBy(counted, crop('leek'))).toMatchObject({ plants: 20 });
-    expect(wantedBy(counted, crop('leek'), 3)).toMatchObject({ plants: 60 });
+    expect(wantedBy([counted], leeks)).toMatchObject({ plants: 20 });
+    expect(wantedBy([counted, counted, counted], leeks)).toMatchObject({
+      plants: 20,
+      repeat: { times: 3 },
+    });
+    // Once nobody can start on it any more, it is for the season after.
+    const seasonOn = (day: string) =>
+      outlookFor(leeks, wantedBy([row], leeks), frost, day).seasonYear;
+    expect([today, '2027-08-20'].map(seasonOn)).toEqual([2027, 2028]);
+  });
+
+  it('goes by the time that it has, also when that has just gone by', () => {
+    const spuds = planting('potato-maincrop', 'bed-1', 2027);
+    const last = spuds.plan.plantOut?.to as string;
+    const [free, taken] = [bed('Bed 2'), bed('Bed 3')];
+    // There for the rest of the year from the day that the potatoes were to go in.
+    const kales = planting('kale', 'bed-3', 2027, { plan: {}, actual: { plantOut: last } });
+    const late = addDays(last, 2);
+    const found = (day: string) => {
+      const r = records([bed('Bed 1'), free, taken], [spuds, kales]);
+      return bedsFor(wantedToMove(spuds, r, day) as Wanted, r, frost, day);
+    };
+    for (const day of [today, late]) {
+      expect(names(found(day), 'good')).toEqual(['Bed 1', 'Bed 2']);
+      expect(found(day).at(-1)).toMatchObject({ suits: 'poor', room: 'full' });
+    }
+    expect(
+      outlookFor(
+        { crop: crop('potato-maincrop'), variety: undefined },
+        wantedToMove(spuds, records([], [spuds]), late) as Wanted,
+        frost,
+        late,
+      ),
+    ).toMatchObject({
+      words: 'Plant soon',
+      seasonYear: 2027,
+      isPast: false,
+    });
   });
 
   it('takes its repeat sowings along, and nothing else', () => {
@@ -111,6 +154,35 @@ describe('a plan that goes to another bed', () => {
     expect(isSameSeries(lone, lone)).toBe(true);
     expect(isSameSeries(lone, first)).toBe(false);
     expect(isSameSeries(lone, planting('radish', 'bed-1', 2027))).toBe(false);
+    const wanted = wantedToMove(second, records([], [lone, second, first]), today);
+    expect(wanted).toMatchObject({ own: [first.id, second.id], repeat: { times: 2 } });
+  });
+
+  it('leaves the sowings that have been made where they are, and has to do with the rest', () => {
+    const found = (firstTakes: number) => {
+      const [made, ...toCome] = [0, 1, 2].map((n) =>
+        planting('radish', 'bed-1', 2027, {
+          successionGroupId: 'group',
+          successionIndex: n,
+          region: { type: 'rect', x: 0, y: 0, w: n === 0 ? firstTakes : 300, h: 120 },
+          ...(n === 0 && { actual: { sowDirect: '2027-03-10' } }),
+        }),
+      ) as [Planting, Planting, Planting];
+      const r = records([bed('Bed 1'), bed('Bed 2')], [made, ...toCome]);
+      const wanted = wantedToMove(toCome[1] as Planting, r, '2027-03-12') as Wanted;
+      expect(wanted.own).toEqual(toCome.map(({ id }) => id));
+      return bedsFor(wanted, r, frost, '2027-03-12');
+    };
+    expect(found(300).map((c) => [c.bed.name, c.room])).toEqual([
+      ['Bed 2', 'free'],
+      ['Bed 1', 'full'],
+    ]);
+    // What is growing beside them now is no reason to wait for years.
+    expect(found(100).find((c) => c.bed.name === 'Bed 1')).toMatchObject({
+      suits: 'good',
+      room: 'part',
+      warnings: [],
+    });
   });
 });
 

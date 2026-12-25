@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextTurn, roomiestTurn } from './turn';
+import { roomiestTurn, turnBy } from './turn';
 import type { Frame } from './view';
 
 const frame = (width: number, height: number): Omit<Frame, 'turn'> => ({
@@ -26,8 +26,9 @@ describe('roomiestTurn', () => {
   });
 });
 
-describe('nextTurn', () => {
-  it('goes round in quarters', () => {
-    expect(([0, 90, 180, 270] as const).map(nextTurn)).toEqual([90, 180, 270, 0]);
+describe('turnBy', () => {
+  it('goes round in quarters, either way', () => {
+    expect(([0, 90, 180, 270] as const).map((turn) => turnBy(turn, 1))).toEqual([90, 180, 270, 0]);
+    expect(([0, 90, 180, 270] as const).map((turn) => turnBy(turn, -1))).toEqual([270, 0, 90, 180]);
   });
 });

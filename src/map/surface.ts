@@ -22,11 +22,13 @@ import {
 } from './gestures';
 import type { MapStore, MapStoreState } from './store';
 import type { MapPointer } from './types';
-import { type Frame, keepOnPlot, turnedBox, zoomLimits } from './view';
+import { type Frame, keepOnPlot, turnedBox, turnPivot, zoomLimits } from './view';
 
 export interface SurfaceElements {
   /** Receives the touches. */
   root: HTMLElement;
+  /** What the paper lies on. It swings round with it. */
+  table: HTMLElement;
   /** The layer that is moved with CSS. */
   paper: HTMLElement;
   /** The group inside the SVG that holds the camera's transform when painted. */
@@ -59,6 +61,8 @@ const MAX_STRETCH = 3;
 const AHEAD = 0.55;
 
 const EASE_MS = 260;
+/** How the plot goes round when it is turned, and the north point with it. */
+export const SWING = { duration: 340, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' };
 const WHEEL_REST_MS = 140;
 /** A notch of a mouse wheel is at least this many pixels; a swipe on a trackpad starts smaller. */
 const WHEEL_NOTCH_PX = 50;
@@ -87,7 +91,7 @@ export interface Surface {
 }
 
 export function createSurface(
-  { root, paper, group }: SurfaceElements,
+  { root, table, paper, group }: SurfaceElements,
   store: MapStore,
   handlers: SurfaceHandlers,
 ): Surface {
@@ -226,10 +230,25 @@ export function createSurface(
     show();
   }
 
+  /**
+   * The picture is drawn turned already. It starts out as it lay before, and swings round from there,
+   * so that whoever pressed the button sees what turns, and which way.
+   */
+  function swing(before: MapStoreState, s: MapStoreState) {
+    const degrees = ((s.turn - before.turn + 540) % 360) - 180; // the short way round
+    const last = getComputedStyle(table); // which may still be on its way
+    const rotate = (Number.parseFloat(last.rotate) || 0) - degrees;
+    const scale = ((Number.parseFloat(last.scale) || 1) * live.zoom) / s.camera.zoom;
+    const { x, y } = turnPivot(s.plot, { camera: live, turn: before.turn }, s);
+    table.style.transformOrigin = `${x}px ${y}px`;
+    table.animate({ rotate: [`${rotate}deg`, '0deg'], scale: [String(scale), '1'] }, SWING);
+  }
+
   /** Straight to the store's camera, or there in steps. */
   function follow(s: MapStoreState) {
     const to = s.camera;
-    if (s.motion === 'jump' || isNew || isStill() || isSameCamera(live, to)) {
+    const isCut = s.motion === 'jump' || s.motion === 'swing' || isNew;
+    if (isCut || isStill() || isSameCamera(live, to)) {
       tween = null;
       live = to;
       rest();
@@ -466,6 +485,7 @@ export function createSurface(
 
   store.getState().setLiveCamera(() => live);
   const unsubscribe = store.subscribe((s, before) => {
+    if (s.turn !== before.turn && s.motion === 'swing' && !isStill()) swing(before, s);
     if (s.camera !== before.camera || s.viewport !== before.viewport) follow(s);
   });
   repaint();

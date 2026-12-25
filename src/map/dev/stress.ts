@@ -24,7 +24,13 @@ const crops: { name: string; glyph: GlyphKey; colour: string }[] = [
   { name: 'Carrot', glyph: 'root', colour: 'var(--rot-umbellifer)' },
   { name: 'Beetroot', glyph: 'beet', colour: 'var(--rot-allium)' },
 ];
-const moistures = ['wet', 'fine', 'soon', 'today'] as const;
+/** From wet to dry. A bed has a mark on the map when it needs water. */
+const waters: BedLook[] = [
+  { moisture: 'wet' },
+  { moisture: 'fine' },
+  { moisture: 'soon', needsWater: 'soon' },
+  { moisture: 'today', needsWater: 'today' },
+];
 
 export function stressScene(): {
   layout: MapLayout;
@@ -101,7 +107,7 @@ export function stressScene(): {
     },
     plants,
     bedLooks: Object.fromEntries(
-      beds.map((b, i) => [b.id, { moisture: moistures[i % 4], manured: i % 5 === 0 }]),
+      beds.map((b, i) => [b.id, { ...waters[i % 4], manured: i % 5 === 0 }]),
     ),
   };
 }

@@ -69,7 +69,9 @@ export function carriedWords(
   const why = isPlaceBad ? place : (roomWords(landing) ?? place);
   const short = when ? `${words}, ${when}` : words;
   const line = `${bed.name}: ${short.charAt(0).toLowerCase()}${short.slice(1)}`;
-  const reasons = why ? [`${line}. ${why}.`, `${short}. ${why}.`] : [];
+  // The sign is on the bed as well, so it is the first thing to go.
+  const heads = [line, short, ...(when ? [capital(when)] : [])];
+  const reasons = why ? heads.map((head) => `${head}. ${why}.`) : [];
   return fitting(...reasons, `${line}.`, `${short}.`);
 }
 

@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Shape } from '@/domain/types';
 import { type MapLayout, type Scene, type SceneNode, useMapStore } from '@/map';
-import { checkMe, gridPath, metreGrid } from './layers';
+import { checkMe } from './layers';
 import { linesOf, neighboursOf, type Thing, thingOf } from './thing';
 
 const rect = (x: number, y: number, w: number, h: number, rotationDeg?: number): Shape => ({
@@ -93,24 +93,5 @@ describe('the marks for what nobody has checked', () => {
     const { areas, beds, trees } = layout;
     const seen = { areas: checked(areas), beds: checked(beds), trees: checked(trees) };
     expect(marks(0, { ...layout, ...seen })).toEqual([]);
-  });
-});
-
-describe('the grid', () => {
-  it('has a line every metre from the left and the top that are seen', () => {
-    expect(gridPath({ w: 250, h: 150 }, 0)).toBe('M100 0V150M200 0V150M0 100H250');
-    expect(gridPath({ w: 250, h: 150 }, 90)).toBe('M100 0V150M200 0V150M0 50H250');
-    expect(gridPath({ w: 250, h: 150 }, 180)).toBe('M150 0V150M50 0V150M0 50H250');
-    expect(gridPath({ w: 200, h: 100 }, 0)).toBe('M100 0V100');
-  });
-
-  it('shows only while the layout is edited', () => {
-    const { result, rerender } = renderHook(() =>
-      metreGrid.useNodes({ layout } as unknown as Scene),
-    );
-    expect(result.current).toEqual([]);
-    useMapStore.setState({ mode: 'edit' });
-    rerender();
-    expect(result.current).toHaveLength(1);
   });
 });

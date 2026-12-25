@@ -1,6 +1,7 @@
 export { isDeepEqual } from './equal';
 export { NorthPoint, RootsKey, ScaleBar } from './Furniture';
 export { hitTest, isBackground, nextSelection, shapeOf } from './hit-test';
+export { MapPicture } from './MapPicture';
 export { grow, shapePath } from './outline';
 export { PlotMap, type PlotMapProps } from './PlotMap';
 export { STRING_GAP_PX, useTextMeasure } from './SceneView';
@@ -13,5 +14,5 @@ export {
   shownLayerId,
   useMapStore,
 } from './store';
-export { nextTurn, roomiestTurn } from './turn';
+export { roomiestTurn, turnBy } from './turn';
 export * from './types';

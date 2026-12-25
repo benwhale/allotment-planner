@@ -4,9 +4,9 @@ import { nextSeason, outlookFor } from '@/domain/grow-list';
 import {
   type BedChoice,
   bedsFor,
-  isSameSeries,
   type Wanted,
-  wantedBy,
+  wantedFor,
+  wantedToMove,
 } from '@/domain/grow-list/beds';
 import { groundWords } from '@/domain/grow-list/words';
 import { cropNoun } from '@/domain/schedule';
@@ -60,29 +60,25 @@ export function BedChooser({
     if (way) return { ...crop, methods: [way] };
     return packet ? cropFrom({ crop, stock: stockIn(packet, crop) }) : crop;
   }, [crop, way, packet]);
-  const wanted = useMemo((): Wanted => {
-    const wish = moving ? wantedBy(moving, crop) : item;
-    const season = () => nextSeason({ crop: from, variety }, frost, today);
-    if (!wish) return { crop: from, variety, seasonYear: season() };
-    const { start, methodId, seasonYear, varietyId } = wish;
-    return {
-      crop: from,
-      variety: catalogue.variety(crop.id, varietyId) ?? (moving ? undefined : variety),
-      start,
-      methodId: from.methods.find(({ id }) => id === methodId)?.id,
-      seasonYear,
-      ...('plants' in wish && { plants: wish.plants, layout: wish.layout }),
-    };
-  }, [catalogue, crop, from, variety, item, moving, frost, today]);
+  const wanted = useMemo((): Wanted | undefined => {
+    if (moving) return records && wantedToMove(moving, records, today);
+    if (!item) {
+      const choice = { crop: from, variety };
+      return { ...choice, seasonYear: nextSeason(choice, frost, today) };
+    }
+    const listed = catalogue.variety(crop.id, item.varietyId);
+    const wish = wantedFor(item, { crop: from, variety: listed ?? variety });
+    // The list can name a way that does not start from this packet.
+    return { ...wish, methodId: from.methods.find(({ id }) => id === wish.methodId)?.id };
+  }, [catalogue, records, crop, from, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
-    if (!records) return undefined;
-    // It and its repeat sowings make way for themselves.
-    const plantings = records.plantings.filter((row) => !moving || !isSameSeries(row, moving));
-    return bedsFor(wanted, { ...records, plantings }, frost, today).filter(
-      ({ bed }) => bed.id !== moving?.bedId,
-    );
+    if (!records || !wanted) return undefined;
+    return bedsFor(wanted, records, frost, today).filter(({ bed }) => bed.id !== moving?.bedId);
   }, [records, wanted, moving, frost, today]);
-  const outlook = useMemo(() => outlookFor(wanted, wanted, frost, today), [wanted, frost, today]);
+  const outlook = useMemo(
+    () => wanted && outlookFor(wanted, wanted, frost, today),
+    [wanted, frost, today],
+  );
 
   // In place of this question, so that Back from the bed leads to the page of the crop.
   const plantIn = ({ bed }: BedChoice) =>
@@ -96,13 +92,13 @@ export function BedChooser({
       }),
       { replace: true },
     );
-  const chooseOnPlot = () => {
+  const chooseOnPlot = (season: number) => {
     const first = moving
       ? { plan: moving.id }
       : item
         ? { item: item.id }
         : { crop: crop.id, variety: variety?.id };
-    navigate(pathToSketch(wanted.seasonYear, first), { replace: true });
+    navigate(pathToSketch(season, first), { replace: true });
   };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
@@ -117,7 +113,7 @@ export function BedChooser({
         )
       }
     >
-      {!beds ? (
+      {!beds || !wanted || !outlook ? (
         <Loading />
       ) : beds.length === 0 ? (
         <p>
@@ -132,7 +128,12 @@ export function BedChooser({
           </p>
           {/* The sketch knows nothing of packets, and would plan the crop as if there were none. */}
           {!packet && (
-            <Button block variant="secondary" icon={SketchIcon} onClick={chooseOnPlot}>
+            <Button
+              block
+              variant="secondary"
+              icon={SketchIcon}
+              onClick={() => chooseOnPlot(wanted.seasonYear)}
+            >
               Choose on the plot
             </Button>
           )}

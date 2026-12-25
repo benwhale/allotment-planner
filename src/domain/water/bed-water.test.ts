@@ -14,6 +14,7 @@ import {
   plotInfluences,
   resolveWatering,
   stateOn,
+  thirstOn,
   wateringAdvice,
 } from '.';
 import { type ColumnDay, isThirsty } from './column';
@@ -1307,6 +1308,34 @@ describe('any bed at all', () => {
         if (i > 0) expect(step).toBeLessThanOrEqual((steps[i - 1] ?? 0) + 0.01);
       }
     }
+  });
+});
+
+describe('which beds ask for water', () => {
+  const thirst = (over: Partial<BedWaterInput>, date = TODAY) => {
+    const water = run(over);
+    return thirstOn({ ...water, advice: wateringAdvice(water) }, date);
+  };
+
+  it('are those that somebody has to water', () => {
+    const states = [2, 4, 14].map((days) => thirst({ weather: dryFor(days) }));
+    expect(states).toEqual([null, 'soon', 'today']);
+    expect(thirst({ weather: dryFor(14), plantings: [] })).toBeNull();
+  });
+
+  it('are not those that can wait for the rain', () => {
+    const weather = hourly(dryFor(14), TODAY, { 18: 25 }, { probPct: 90, fetchedAt: 0 });
+    const rainTonight = { weather, timeZone: 'UTC', hour: 9 };
+    expect(run(rainTonight).state).toBe('today');
+    expect(thirst(rainTonight)).toBeNull();
+  });
+
+  it('are found for another date by how dry it will be', () => {
+    const dry = { weather: dryFor(2) };
+    expect(thirst(dry, addDays(TODAY, 10))).toBe('today');
+    expect(thirst({ ...dry, plantings: [] }, addDays(TODAY, 10))).toBeNull();
+    // Nobody knows that yet.
+    expect(thirst(dry, addDays(TODAY, 100))).toBeNull();
   });
 });
 

@@ -140,9 +140,9 @@ describe('useTurnThatFits', () => {
     turnOnScreen(390, 650);
     const { unmount } = renderHook(useTurnThatFits);
     expect(store().turn).toBe(90);
-    act(turnMap);
-    act(turnMap);
-    act(turnMap);
+    act(() => turnMap());
+    act(() => turnMap());
+    act(() => turnMap());
     expect(store().turn).toBe(0);
     unmount();
     // As when the app is opened again.
@@ -157,20 +157,35 @@ describe('useTurnThatFits', () => {
   it('follows the phone again once it has been turned all the way round', () => {
     turnOnScreen(390, 650);
     renderHook(useTurnThatFits);
-    for (let i = 0; i < 4; i++) act(turnMap);
+    for (let i = 0; i < 4; i++) act(() => turnMap());
     expect(store().turn).toBe(90);
     turnOnScreen(844, 260);
     expect(store().turn).toBe(0);
     // Held this way, north up is how it lies by itself.
-    act(turnMap);
+    act(() => turnMap());
     turnOnScreen(390, 650);
     turnOnScreen(844, 260);
     expect(store().turn).toBe(90);
-    for (let i = 0; i < 3; i++) act(turnMap);
+    for (let i = 0; i < 3; i++) act(() => turnMap());
     turnOnScreen(390, 650);
     expect(store().turn).toBe(90);
     turnOnScreen(844, 260);
     expect(store().turn).toBe(0);
+  });
+
+  it('turns either way, and comes back the way it went', () => {
+    turnOnScreen(390, 650);
+    const { unmount } = renderHook(useTurnThatFits);
+    act(() => turnMap('left'));
+    expect(store().turn).toBe(0);
+    act(() => turnMap('left'));
+    expect(store().turn).toBe(270);
+    act(() => turnMap('right'));
+    act(() => turnMap('right'));
+    expect(store().turn).toBe(90);
+    // As it lies by itself, so there is nothing to remember.
+    expect(localStorage).toHaveLength(0);
+    unmount();
   });
 
   it('works where storage is blocked', () => {
@@ -185,9 +200,9 @@ describe('useTurnThatFits', () => {
     turnOnScreen(390, 650);
     renderHook(useTurnThatFits);
     expect(store().turn).toBe(90);
-    act(turnMap);
+    act(() => turnMap());
     expect(store().turn).toBe(180);
-    for (let i = 0; i < 3; i++) act(turnMap);
+    for (let i = 0; i < 3; i++) act(() => turnMap());
     expect(store().turn).toBe(90);
     vi.restoreAllMocks();
   });

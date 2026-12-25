@@ -1,12 +1,15 @@
-import { Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-react';
+import { Copy, Grid2x2Plus, Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-react';
 import type { MapLayer, MapTool, SheetAction, SheetProps, SheetSection } from '@/app/extensions';
 import { readLayout } from '@/db';
+import { duplicate } from './adding';
 import { EditOverlay } from './components/EditOverlay';
+import { KindSection } from './components/KindSection';
 import { Marks } from './components/Marks';
 import { NameSection } from './components/NameSection';
+import { RepeatPanel } from './components/RepeatPanel';
 import { NudgePeek, SizeSection } from './components/SizeSection';
 import { flush, remove, setLocked } from './edits';
-import { checkMe, metreGrid } from './layers';
+import { checkMe } from './layers';
 import { type Thing, thingOf } from './thing';
 import { editTool, startEditing } from './tool';
 
@@ -19,7 +22,7 @@ export const mapTools: MapTool[] = [
   },
 ];
 
-export const mapLayers: MapLayer[] = [metreGrid, checkMe];
+export const mapLayers: MapLayer[] = [checkMe];
 
 const everything = ['bed', 'tree', 'structure', 'area'] as const;
 
@@ -32,6 +35,14 @@ export const sheetSections: SheetSection[] = [
     title: 'Size and place',
     Component: SizeSection,
     Peek: NudgePeek,
+  },
+  {
+    id: 'what-it-is',
+    order: 15,
+    appliesTo: ['tree', 'structure', 'area'],
+    mode: 'edit',
+    title: 'What it is',
+    Component: KindSection,
   },
   {
     id: 'name',
@@ -62,6 +73,26 @@ export const sheetActions: SheetAction[] = [
     label: 'Move or resize',
     icon: PencilRuler,
     run: ({ target }) => startEditing(target),
+  },
+  {
+    id: 'duplicate',
+    order: 10,
+    appliesTo: everything,
+    mode: 'edit',
+    label: 'Duplicate',
+    icon: Copy,
+    showsOnMap: true,
+    run: ({ target }) => duplicate(target),
+  },
+  {
+    id: 'repeat',
+    order: 15,
+    appliesTo: everything,
+    mode: 'edit',
+    label: 'Repeat',
+    icon: Grid2x2Plus,
+    showsOnMap: true,
+    Component: RepeatPanel,
   },
   {
     id: 'lock',

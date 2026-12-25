@@ -11,5 +11,6 @@ export function roomiestTurn(frame: Omit<Frame, 'turn'>): MapTurn {
   return zoom(90) >= zoom(0) * WORTH_TURNING ? 90 : 0;
 }
 
-/** A quarter further round, clockwise. */
-export const nextTurn = (turn: MapTurn): MapTurn => ((turn + 90) % 360) as MapTurn;
+/** So many quarters further round, clockwise. */
+export const turnBy = (turn: MapTurn, quarters: number): MapTurn =>
+  ((((turn + quarters * 90) % 360) + 360) % 360) as MapTurn;

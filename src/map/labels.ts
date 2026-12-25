@@ -183,7 +183,7 @@ export function createLabelLayout(
 
   /**
    * The labels to draw, bottom one first. One that would cover an earlier label is left out, unless
-   * it shows water, which a bed always does.
+   * it has a drop on it, which is there to be seen.
    */
   return (nodes) => {
     const taken: Bounds[] = [];

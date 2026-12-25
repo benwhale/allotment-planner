@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { openSection, sheet } from './helpers';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openSection, sheet, showList } from './helpers';
 import { setPlace, summerWeather } from './weather';
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
@@ -7,8 +7,12 @@ test.use({ serviceWorkers: 'block' }); // for the made-up weather
 /** A wet spring, then ten days without a drop: every bed with something in it is thirsty. */
 const spring = { [-52]: 12, [-45]: 15, [-38]: 9, [-31]: 16, [-24]: 11, [-17]: 14, [-11]: 6 };
 
-async function dryPlot(page: Page, lately: Record<number, number> = {}) {
-  await summerWeather(page, { rain: { ...spring, ...lately } });
+async function dryPlot(
+  page: Page,
+  lately: Record<number, number> = {},
+  chance: Record<number, number> = {},
+) {
+  await summerWeather(page, { rain: { ...spring, ...lately }, chance });
   await setPlace(page);
   await page.goto('./#/plot');
   await page.reload(); // without the message that the place was saved
@@ -17,6 +21,9 @@ async function dryPlot(page: Page, lately: Record<number, number> = {}) {
 /** A bed or tree on the map, whatever it says about itself after its name. */
 const onMap = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name}\\b`) });
+
+/** The map says when a bed needs water, and nothing of the kind when it has enough. */
+const needsNoWater = (bed: Locator) => expect(bed).not.toHaveAccessibleName(/water/);
 
 async function open(page: Page, name: string) {
   await onMap(page, name).press('Enter');
@@ -49,7 +56,7 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await block(page, 'Watered').click();
   await expect(toast(page, 'Watered Bed 1')).toBeVisible();
   await expect(toast(page, /^A good soak, about \d+ litres/)).toBeVisible();
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 1'));
 
   await page.getByRole('button', { name: 'Change amount' }).click();
   await sheet(page).getByRole('radio', { name: '1', exact: true }).click();
@@ -57,7 +64,7 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
   await sheet(page).getByRole('radio', { name: 'Good soak' }).click();
   await expect(sheet(page).getByRole('status')).toHaveText(/^A good soak/);
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 1'));
   await block(page, 'Done').click();
 
   // The same from the menu of another bed, and taken back.
@@ -65,9 +72,39 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await expect(sheet(page)).toBeHidden();
   await longPress(page, 'Bed 8');
   await page.getByRole('menuitem', { name: 'Watered' }).click();
-  await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 8'));
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/water today/);
+});
+
+test('the list says how wet every bed is, and asks for water where the map does', async ({
+  page,
+}) => {
+  await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
+  // On a slow start the map is there before the water has been worked out.
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
+  const map = await page.locator('.map-target[data-target=bed]').evaluateAll((beds) =>
+    beds.map((bed) => {
+      const [name = '', ...words] = bed.getAttribute('aria-label')?.split(', ') ?? [];
+      return [name, words.find((word) => word.startsWith('water')) ?? null] as const;
+    }),
+  );
+  await showList(page);
+  const said = new Map<string, string>();
+  for (const [name, asks] of map) {
+    const row = page
+      .getByRole('list', { name: 'Beds' })
+      .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+    const [state = 'nothing'] =
+      (await row.innerText()).match(/Water (soon|today)|Wet|Fine|Dry/) ?? [];
+    expect(state.startsWith('Water') ? state.toLowerCase() : null, name).toBe(asks);
+    said.set(name, state);
+  }
+  // Rain that may come tomorrow is worth waiting for, except for what is young.
+  const waiting = page.getByRole('button', { name: /can wait for rain/ });
+  await expect(waiting).not.toHaveCount(0);
+  await expect(waiting.getByText('Dry', { exact: true })).toHaveCount(await waiting.count());
+  expect([...said.values()]).not.toContain('nothing');
 });
 
 test('what is logged moves the bed at once with no signal', async ({ page, context }) => {
@@ -79,11 +116,11 @@ test('what is logged moves the bed at once with no signal', async ({ page, conte
   const feel = (name: string) => sheet(page).getByRole('radio', { name });
 
   await feel('Moist').click();
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine/);
+  await needsNoWater(onMap(page, 'Bed 1'));
   await feel('Dry').click();
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
   await block(page, 'Watered').click();
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 1'));
   // It was dry before the water, which says nothing about how it is now.
   await expect(feel('Dry')).not.toBeChecked();
 
@@ -102,7 +139,7 @@ test('a soil check in the evening overrules rain that missed the plot', async ({
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
 
   await page.clock.fastForward('10:00:00');
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 1'));
   // It has rained since the last look, or so they say.
   await expect(dry).not.toBeChecked();
   await dry.click();
@@ -129,9 +166,9 @@ test('the reason names the rain, what was used and the tree, and a gauge counts 
   await gauge.getByRole('textbox', { name: 'Rain in it' }).fill('30');
   await gauge.getByRole('button', { name: 'Save the reading' }).click();
   await expect(gauge).toBeHidden();
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 1'));
   // It rained on the bed next door as well.
-  await expect(onMap(page, 'Bed 8')).toHaveAccessibleName(/fine|wet/);
+  await needsNoWater(onMap(page, 'Bed 8'));
 
   // Put right, it takes the place of what was there and does not come on top.
   await sheet(page).getByRole('button', { name: 'Change today’s rain gauge reading' }).click();
@@ -233,7 +270,8 @@ test('soil and cover change how long the water lasts', async ({ page }) => {
   await setting('Soil').selectOption('Loam');
   await expect(leeks).toHaveAccessibleName(/water soon/);
   await setting('Cover').selectOption('Fleece');
-  await expect(leeks).toHaveAccessibleName(/fine, covered/);
+  await expect(leeks).toHaveAccessibleName(/, covered/);
+  await needsNoWater(leeks);
   await openSection(page, 'Condition');
   await expect(sheet(page).getByRole('list', { name: 'What was done' })).toContainText(
     'Covered today',

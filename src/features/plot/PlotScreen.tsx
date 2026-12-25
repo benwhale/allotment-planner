@@ -1,5 +1,12 @@
-import { List, Map as MapIcon } from 'lucide-react';
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Map as MapIcon } from 'lucide-react';
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useMatch, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { MapTarget, MapTool } from '@/app/extensions';
@@ -7,6 +14,7 @@ import {
   openQuickActions,
   Screen,
   useExtensions,
+  usePlotSheet,
   useSheet,
   useSheetHeight,
   useToday,
@@ -15,10 +23,12 @@ import { type Layout, useLayout, useSetting } from '@/db';
 import { PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { LayerStrip } from './LayerStrip';
+import { LayerKey } from './LayerKey';
 import { MapControls } from './MapControls';
 import { PlotList } from './PlotList';
+import { useKeptGrid } from './use-grid';
 import { useTurnThatFits } from './use-turn';
+import { ViewSheet } from './ViewSheet';
 
 /** Kept while the app is open, so that the tab comes back as it was left. */
 const useView = create<{ view: 'map' | 'list'; toggle(): void }>((set) => ({
@@ -30,6 +40,7 @@ export function PlotScreen() {
   const layout = useLayout();
   const view = useView((s) => s.view);
   const toggle = useView((s) => s.toggle);
+  const [isSwitched, setSwitched] = useState(false);
   const isEditing = useMapStore((s) => s.mode === 'edit');
   const toolId = useToolInAddress();
   if (!layout) {
@@ -50,12 +61,31 @@ export function PlotScreen() {
   return view === 'list' && !isEditing && !toolId ? (
     <PlotList
       layout={layout}
-      aside={<IconButton icon={MapIcon} label="Show the map" onClick={toggle} />}
+      aside={
+        <IconButton
+          ref={isSwitched ? takeLostFocus : undefined}
+          icon={MapIcon}
+          label="Show the map"
+          onClick={toggle}
+        />
+      }
     />
   ) : (
-    <PlotMapView layout={layout} toolId={toolId} onShowList={toggle} />
+    <PlotMapView
+      layout={layout}
+      toolId={toolId}
+      onShowList={() => {
+        setSwitched(true);
+        toggle();
+      }}
+    />
   );
 }
+
+/** The sheet that led here has gone, and the focus with it. */
+const takeLostFocus = (button: HTMLButtonElement | null) => {
+  if (document.activeElement === document.body) button?.focus({ preventScroll: true });
+};
 
 /** The tool that the address has on, `#/plot?tool=<id>`, if there is one of that name. */
 function useToolInAddress(): string | null {
@@ -88,37 +118,39 @@ function PlotMapView({
   const sources = useExtensions('mapSources');
   const layers = useExtensions('mapLayers');
   const tools = useExtensions('mapTools');
-  const isEditing = useMapStore((s) => s.mode === 'edit');
   const lastPressed = useRef<string>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
   const coveredPx = useCoveredBySheet(frame);
+  const viewSheet = useViewSheet();
+  // In place of View, or Back from the tool would open that again.
+  const switchOn = (id: string) => navigate(`/plot?tool=${id}`, { replace: viewSheet.isOpen });
   useSelectionInAddress();
   useTurnThatFits();
+  useKeptGrid();
   const { plot } = layout;
 
   return (
     <Screen
       title={plot.name}
-      aside={
-        <>
-          {tools.map(
-            ({ id, entry }) =>
-              entry && (
-                <ToolButton
-                  key={id}
-                  id={id}
-                  entry={{ onPress: () => navigate(`/plot?tool=${id}`), ...entry }}
-                  lastPressed={lastPressed}
-                />
-              ),
-          )}
-          <IconButton icon={List} label="Show as a list" onClick={onShowList} />
-        </>
-      }
+      aside={tools.map(
+        ({ id, entry }) =>
+          entry && (
+            <ToolButton
+              key={id}
+              id={id}
+              entry={{ onPress: () => switchOn(id), ...entry }}
+              lastPressed={lastPressed}
+            />
+          ),
+      )}
       fill
     >
       <div className="absolute inset-0 flex flex-col">
-        {!isEditing && !toolId && <LayerStrip layers={layers} />}
+        <LayerKey
+          layers={layers}
+          onHide={() => viewButton.current?.focus({ preventScroll: true })}
+        />
         <div ref={frame} className="relative min-h-0 flex-1">
           <PlotMap
             className="h-full"
@@ -130,10 +162,26 @@ function PlotMapView({
             onLongPress={openQuickActions}
             isAtEdge
           >
-            <MapControls northBearingDeg={plot.northBearingDeg} unit={unit} coveredPx={coveredPx} />
+            <MapControls
+              northBearingDeg={plot.northBearingDeg}
+              unit={unit}
+              coveredPx={coveredPx}
+              viewButton={viewButton}
+              isViewOpen={viewSheet.isOpen}
+              onPressView={viewSheet.toggle}
+            />
           </PlotMap>
         </div>
       </div>
+      <ViewSheet
+        open={viewSheet.isOpen}
+        onClose={viewSheet.close}
+        layers={layers}
+        onShowList={() => {
+          viewSheet.close();
+          onShowList();
+        }}
+      />
     </Screen>
   );
 }
@@ -203,6 +251,27 @@ function useSelectionInAddress(): void {
       }),
     [],
   );
+}
+
+/**
+ * The choices about the view. They make way for the sheet of whatever is selected, and there are none
+ * in a mode, which shows the plot its own way.
+ */
+function useViewSheet() {
+  const { isOpen: isInAddress, open, close } = usePlotSheet('view');
+  const hasSelection = useMapStore((s) => s.selection !== null);
+  const isInMode = useMapStore((s) => s.mode === 'edit' || s.toolId !== null);
+  const leave = useEffectEvent(close);
+  useEffect(() => {
+    if (isInMode) leave(); // or it would be back when the mode ends
+  }, [isInMode]);
+  const isOpen = isInAddress && !hasSelection && !isInMode;
+  const show = () => {
+    // Not left to the address: it may never be drawn with a bed that was tapped only just before.
+    useMapStore.getState().select(null);
+    open();
+  };
+  return { isOpen, close, toggle: isInMode ? undefined : isOpen ? close : show };
 }
 
 /** How much of the map the sheet covers, in pixels. */

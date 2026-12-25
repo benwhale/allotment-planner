@@ -66,7 +66,7 @@ function setUpCamera(stillMs: number) {
  */
 function changesIn(pictures: Picture[]): string[] {
   const isOpening = ({ things }: Picture) =>
-    things.every((thing) => thing.includes('Opening your plot'));
+    things.length > 0 && things.every((thing) => thing.includes('Opening your plot'));
   const [first, ...later] = pictures.filter((picture) => !isOpening(picture));
   if (!first) return ['nothing was shown'];
   const changes = later.flatMap(({ ms, things }) => [

@@ -3,21 +3,28 @@ import { Fence, Layers2, Shovel, TreeDeciduous, Warehouse } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Screen, useSheet } from '@/app/shell';
 import { type Layout, useSetting } from '@/db';
+import type { AdvisedBedWater } from '@/domain/water';
 import type { MapTarget } from '@/map/types';
+import { usePlotWater } from '@/services/water';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { formatLength, formatSize } from '@/ui/format';
+import { Stamp } from '@/ui/Stamp';
+import { DropletGauge, StateBadge } from '@/ui/Water';
 
 interface Row {
   target: MapTarget;
   name: string;
   detail: string;
   needsConfirm?: boolean;
+  /** Once there is weather to work it out from. */
+  water?: AdvisedBedWater | undefined;
 }
 
 /** Everything on the plot as lists: the map without the drawing. */
 export function PlotList({ layout, aside }: { layout: Layout; aside?: ReactNode }) {
   const unit = useSetting('lengthUnit') ?? 'm';
+  const { beds: waters } = usePlotWater();
   const { plot, beds, trees, structures, areas } = layout;
   const groups: { title: string; icon: LucideIcon; rows: Row[] }[] = [
     {
@@ -28,6 +35,7 @@ export function PlotList({ layout, aside }: { layout: Layout; aside?: ReactNode 
         name: b.name,
         detail: formatSize(b.shape, unit),
         needsConfirm: b.needsConfirm,
+        water: waters.get(b.id),
       })),
     },
     {
@@ -78,21 +86,38 @@ function Group({ title, icon, rows }: { title: string; icon: LucideIcon; rows: R
   return (
     <Card title={title}>
       <List label={title}>
-        {rows.map((row) => (
+        {rows.map(({ target, name, detail, needsConfirm, water }) => (
           <ListRow
-            key={row.target.id}
+            key={target.id}
             icon={icon}
-            title={row.name}
+            title={name}
             detail={
               <span className="flex flex-wrap items-center gap-2">
-                {row.detail}
-                {row.needsConfirm && <Tag tone="amber">Check me</Tag>}
+                {water && canWait(water) ? `${detail}, can wait for rain` : detail}
+                {needsConfirm && <Tag tone="amber">Check me</Tag>}
               </span>
             }
-            onSelect={() => open(row.target)}
+            aside={water && <Wetness water={water} />}
+            onSelect={() => open(target)}
           />
         ))}
       </List>
     </Card>
+  );
+}
+
+/** Dry, but rain is on its way. */
+const canWait = ({ advice: { action } }: AdvisedBedWater): boolean =>
+  action === 'hold-off' || action === 'maybe-rain';
+
+/** How wet a bed is. It says "water" only of a bed that the map and Today say it of as well. */
+function Wetness({ water }: { water: AdvisedBedWater }) {
+  const { state } = water;
+  if (!canWait(water)) return <StateBadge level={state} inColumn />;
+  const drop = <DropletGauge fill={state === 'soon' ? 1 / 3 : 0} className="size-4" />;
+  return (
+    <Stamp mark={drop} inColumn>
+      Dry
+    </Stamp>
   );
 }

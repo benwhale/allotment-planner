@@ -404,7 +404,7 @@ describe('a plan that is changed', () => {
   it('is as large in another bed, or takes all of it when it had all of this one', () => {
     const region: Shape = { type: 'rect', x: 0, y: 0, w: 150, h: 120 };
     expect(asMuchAs({ region, plantCount: 12 }, bed)).toEqual({ plants: 12 });
-    expect(asMuchAs({ region: undefined, plantCount: 80 }, bed)).toEqual({ share: 1 });
+    expect(asMuchAs({ region: undefined, plantCount: 80 }, bed)).toEqual({ share: 1, before: 80 });
     // What is scattered is not counted, and what has lost its bed only has its number.
     expect(asMuchAs({ region }, bed)).toEqual({ share: 0.5 });
     expect(asMuchAs({ region: undefined, plantCount: 12 }, undefined)).toEqual({ plants: 12 });

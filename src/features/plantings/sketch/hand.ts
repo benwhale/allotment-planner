@@ -5,10 +5,10 @@ import { nextSeason, outlookFor, plantedItems, seasonFor } from '@/domain/grow-l
 import {
   type BedChoice,
   bedsFor,
-  isSameSeries,
   type PlotRecords,
   type Wanted,
   wantedBy,
+  wantedFor,
 } from '@/domain/grow-list/beds';
 import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
@@ -70,14 +70,14 @@ export function handFrom(held: Held, { all, items, beds, growing }: Sketched): H
     const planting = all.find(({ row }) => row.id === id);
     const plantings = planting ? plannedWith(planting, all) : [];
     if (!planting || !plantings.includes(planting)) return null;
-    const [first = planting] = plantings;
-    const { crop, variety } = first;
+    const [first = planting, ...later] = plantings;
+    const { crop } = first;
     const bed = beds.find((b) => b.id === first.row.bedId) ?? null;
     return {
       held,
       name: nameOf(first),
       subject: { crop, plan: { plantings, bed } },
-      wanted: { crop, variety, ...wantedBy(first.row, crop, plantings.length) },
+      wanted: wantedBy([first.row, ...later.map(({ row }) => row)], first),
       way: bed ? wayOutOf(plantings, all, items) : undefined,
     };
   }
@@ -85,12 +85,11 @@ export function handFrom(held: Held, { all, items, beds, growing }: Sketched): H
   const crop = item && catalogue.crop(item.cropId);
   if (!crop || !isForBeds(crop) || plantedItems(all.map(({ row }) => row)).has(id)) return null;
   const variety = catalogue.variety(crop.id, item.varietyId);
-  const { start, methodId, seasonYear } = item;
   return {
     held,
     name: titleOf(crop, variety?.name ?? item.varietyName),
     subject: { crop, item },
-    wanted: { crop, variety, start, methodId, seasonYear },
+    wanted: wantedFor(item, { crop, variety }),
   };
 }
 
@@ -125,9 +124,7 @@ export function bedsForHand(
   records: PlotRecords,
   { frost, today }: Pick<Growing, 'frost' | 'today'>,
 ): BedChoice[] {
-  const own = ownOf(hand.subject);
-  const plantings = records.plantings.filter((row) => !own.some((g) => isSameSeries(g.row, row)));
-  return bedsFor(hand.wanted, { ...records, plantings }, frost, today);
+  return bedsFor(hand.wanted, records, frost, today);
 }
 
 /** How something would stand in a bed. */

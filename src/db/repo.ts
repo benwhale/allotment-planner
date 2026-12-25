@@ -73,6 +73,7 @@ export interface TransactionResult<R> {
 }
 
 export type UndoResult =
+  /** Which step it was, for whoever wants to tell more about it. */
   | { ok: true; label: string; historyId: number }
   | { ok: false; reason: 'nothing' | 'changed-since' };
 
