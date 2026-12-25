@@ -1,6 +1,7 @@
 /** How much of a crop goes in, and how often. */
 import { useSetting } from '@/db';
 import { groupingOf } from '@/domain/spacing';
+import type { Bed } from '@/domain/types';
 import { Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -13,28 +14,37 @@ import {
   type Proposal,
   usualRepeat,
 } from '../model/propose';
+import { spaceOf } from '../model/space';
 import type { Own } from '../model/when';
 import { fitWords } from '../model/words';
 import { FormPart } from './FormPart';
+import { SpaceFields } from './SpaceFields';
 
 // ── How much ─────────────────────────────────────────────────────────────────
 
 /** One at a time while there are few, and in bigger steps for a bed full of leeks. */
 const stepFrom = (count: number) => (count < 20 ? 1 : count < 60 ? 5 : count < 300 ? 10 : 50);
 
+/** The space is marked out by hand. */
+const OWN = 'own';
+
 export function AmountPart({
-  proposal: { wish, support, sowings, mostPlants, company },
+  proposal,
+  bed,
   onChange,
 }: {
   proposal: Proposal;
+  bed: Pick<Bed, 'shape'>;
   onChange: (part: Own) => void;
 }) {
+  const { wish, support, sowings, mostPlants, company } = proposal;
   const unit = useSetting('lengthUnit') ?? 'm';
   const [first] = sowings;
   if (!first) return null;
   const { fit, region } = first;
   const isGrouped = groupingOf(support) !== undefined;
   const setAmount = (amount: Amount) => onChange({ amount });
+  const own = 'region' in wish.amount ? wish.amount.region : undefined;
   const plants = fit.pattern !== 'scatter' && (
     <Stepper
       label={sowings.length > 1 ? 'Plants in each sowing' : 'Plants'}
@@ -42,7 +52,7 @@ export function AmountPart({
       min={1}
       max={mostPlants}
       step={stepFrom(fit.count)}
-      onChange={(count) => setAmount({ plants: count })}
+      onChange={(count) => setAmount(own ? { region: own, count } : { plants: count })}
     />
   );
   // Among others it stands where they leave room, so there is nothing else to choose.
@@ -58,14 +68,20 @@ export function AmountPart({
     <FormPart title="How much">
       <SegmentedControl
         label="How much of the free ground"
-        value={'share' in wish.amount ? String(wish.amount.share) : ''}
+        value={own ? OWN : 'share' in wish.amount ? String(wish.amount.share) : ''}
         options={[
           { value: '1', label: 'All of it' },
           { value: '0.5', label: 'Half' },
           { value: '0.25', label: 'A quarter' },
+          { value: OWN, label: 'My own' },
         ]}
-        onChange={(value) => setAmount({ share: Number(value) })}
+        onChange={(value) =>
+          setAmount(value === OWN ? { region: spaceOf(proposal, bed) } : { share: Number(value) })
+        }
       />
+      {own?.type === 'rect' && (
+        <SpaceFields space={own} bed={bed} onChange={(region) => setAmount({ region })} />
+      )}
       {plants && (
         <>
           {plants}

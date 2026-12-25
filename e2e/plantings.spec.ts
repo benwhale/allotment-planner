@@ -165,6 +165,41 @@ test('a plan is changed, moved to another bed, and dropped', async ({ page }) =>
   await expect(growing(page)).toHaveCount(0);
 });
 
+test('a space is marked out for a crop, on the map and in figures', async ({ page }) => {
+  await goToDate(page, '2027-02-20');
+  await choose(page, 'Bed 5', 'Leek');
+  await sheet(page).getByText('My own', { exact: true }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await expect(along).toHaveValue('300');
+  await along.fill('200');
+  await along.press('Enter');
+  await expect(sheet(page).getByText(/^They take 2 × 1\.2 m\./)).toBeVisible();
+
+  // From full height the sheet lies over the bed.
+  await page.getByRole('button', { name: 'Show less' }).press('Enter');
+  await sheetAtRest(page);
+  await mapAtRest(page);
+  const corner = await page.locator('[data-corner="se"]').boundingBox();
+  if (!corner) throw new Error('no corner');
+  const [x, y] = [corner.x + corner.width / 2, corner.y + corner.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 15, { steps: 3 });
+  await page.mouse.move(x, y - 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await along.inputValue())).toBeLessThan(180);
+  await along.fill('150');
+  await along.press('Enter');
+  await save(page).press('Enter');
+  await putAway(page, '40 leeks planned in Bed 5');
+  await expect(page.locator('[data-corner]')).toHaveCount(0);
+
+  // The plan keeps that space when something else about it is changed.
+  await growing(page).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await expect(sheet(page).getByText(/^They take 1\.5 × 1\.2 m\./)).toBeVisible();
+});
+
 test('another support is picked for a plan, and for what has been sown', async ({ page }) => {
   await goToDate(page, '2027-05-25');
   await choose(page, 'Bed 5', 'Runner bean');
