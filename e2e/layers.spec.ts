@@ -75,7 +75,7 @@ test('a layer writes what it shows on the beds, and says what its colours mean',
   await expect(bed(page, "Bed 4, empty, Manured Nov '25")).toBeVisible();
   await expect(bed(page, 'Bed 8, Leeks, water today')).toBeVisible();
   await expect(key(page, 'Soil')).toHaveText(
-    /Manure.*Compost.*Leaf mould.*Lime.*Nothing this year/,
+    /Manure.*Compost.*Leaf mould.*Lime.*None in the past year/,
   );
 
   await showLayer(page, 'Harvest');

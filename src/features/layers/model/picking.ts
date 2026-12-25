@@ -1,7 +1,7 @@
 /** When there is next something to pick in a bed. */
 import { addDays, daysBetween } from '@/domain/dates';
 import { capital, formatAbout, listOf, monthName, plural } from '@/domain/reasons/format';
-import { cropNoun, isPerennial, seasonAhead } from '@/domain/schedule';
+import { cropNoun, isLifted, isPerennial, seasonAhead } from '@/domain/schedule';
 import type { DateWindow, ISODate } from '@/domain/types';
 import type { Grown } from './grown';
 
@@ -29,12 +29,15 @@ export function pickingOf(
     return season && { noun, season };
   }
   const [first, last] = [expectation.get('firstHarvest'), expectation.get('lastHarvest')];
-  const from = first?.expected.from;
-  if (!from) return null;
-  const picked = planting.actual.lastHarvest ?? last?.expected.to ?? first.expected.to;
-  const gone = ground.until && addDays(ground.until, -1);
-  const to = gone && gone < picked ? gone : picked;
-  return to < date ? null : { noun, season: { from, to } };
+  if (!first) return null;
+  const isOver = last?.state === 'done';
+  const picked = last?.expected.to ?? addDays(first.expected.to, ctx.crop.harvest.durationDays);
+  const inBed = ground.until && addDays(ground.until, -1);
+  // Leeks and roots wait in the ground until somebody says that the last of them are out.
+  const isWaiting = isLifted(ctx.crop) && !isOver;
+  const until = isOver ? addDays(picked, -1) : picked;
+  const to = inBed && (isWaiting || inBed < until) ? inBed : until;
+  return to < date ? null : { noun, season: { from: first.expected.from, to } };
 }
 
 export type Ripeness = 'now' | 'soon' | 'later';

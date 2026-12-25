@@ -1,8 +1,8 @@
 /** The layer "Moisture": how wet the soil of each bed is, and which beds to water. */
 import { type ReactNode, useMemo } from 'react';
 import { usePlot } from '@/db';
-import { capital, formatRange } from '@/domain/reasons/format';
-import type { ISODate } from '@/domain/types';
+import { formatRange } from '@/domain/reasons/format';
+import type { ISODate, Plot } from '@/domain/types';
 import {
   type AdvisedBedWater,
   byDryness,
@@ -91,6 +91,13 @@ function Legend() {
 const onDay = (date: ISODate) => formatRange({ from: date, to: date });
 const Line = ({ children }: { children: ReactNode }) => <p className="text-small">{children}</p>;
 
+/** As in the sheet of the bed: 'Water soon in about 3 days'. */
+function stampOf(water: AdvisedBedWater, defaults: Plot['defaults']) {
+  const canWait = canWaitForRain(water);
+  const detail = stateDetail(water, defaults, canWait);
+  return <StateBadge level={water.state} canWait={canWait} detail={detail} />;
+}
+
 const useLines: MapLayer['useLines'] = ({ beds }) => {
   const { status, beds: waters } = usePlotWater();
   const defaults = usePlot()?.defaults;
@@ -99,14 +106,7 @@ const useLines: MapLayer['useLines'] = ({ beds }) => {
     const known = byDryness(beds.flatMap(({ id }) => waters.get(id) ?? []));
     const missing = beds.filter(({ id }) => !waters.has(id));
     return [
-      ...known.map((water) => {
-        const canWait = canWaitForRain(water);
-        return {
-          bedId: water.bedId,
-          words: capital(stateDetail(water, defaults, canWait) ?? ''),
-          aside: <StateBadge level={water.state} canWait={canWait} inColumn />,
-        };
-      }),
+      ...known.map((water) => ({ bedId: water.bedId, words: stampOf(water, defaults) })),
       ...missing.map(({ id }) => ({ bedId: id, words: 'Not known' })),
     ];
   }, [status, beds, waters, defaults]);

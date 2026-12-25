@@ -392,9 +392,8 @@ export interface MapActions {
 /** What a layer tells about one bed. */
 export interface BedLine {
   bedId: string;
-  words: string;
-  /** At the end of its row, such as the stamp of its water. */
-  aside?: ReactNode;
+  /** 'Alliums in 2026', or a stamp of the kit with a few words after it. */
+  words: ReactNode;
 }
 
 /** A way of colouring or adding to the map. Export these as `mapLayers` from a feature. */

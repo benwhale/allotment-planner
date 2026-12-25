@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Planting } from '@/domain/types';
+import type { Amendment, Planting } from '@/domain/types';
 import { testAmendment, testCrops, testPlanting } from '@/test/growing';
 import { type Families, familiesOn, familyWords, lettersOf, namesOf, presentIn } from './families';
 
@@ -59,10 +59,31 @@ describe('the families of a bed', () => {
     expect(on('2027-12-25', crowns)).toEqual({ season: 2027, now: ['perennial'], before: [] });
   });
 
-  it('come from the ledger too, for a green manure', () => {
+  it('come from the ledger too, for a green manure, until it is dug in or a year has gone by', () => {
     const sown = testAmendment('Bed 1', 'green-manure-sown', '2025-09-10');
-    const ctx = { plantings: [], crops: testCrops, amendments: [sown] };
-    expect(familiesOn('Bed 1', ctx, '2025-12-01').now).toEqual(['green-manure']);
+    const green = (date: string, ...amendments: Amendment[]) => {
+      const ctx = { plantings: [], crops: testCrops, amendments: [sown, ...amendments] };
+      const { now, before } = familiesOn('Bed 1', ctx, date);
+      return [now, before];
+    };
+    const [there, over, forgotten] = [
+      [['green-manure'], []],
+      [[], ['green-manure']],
+      [[], []],
+    ];
+    expect(green('2025-12-01')).toEqual(there);
+    expect(green('2026-02-01')).toEqual(there);
+    expect(green('2026-09-10')).toEqual(over);
+    expect(green('2028-06-15')).toEqual(forgotten);
+    const dugIn = testAmendment('Bed 1', 'green-manure-dug-in', '2026-03-10');
+    expect(green('2026-03-09', dugIn)).toEqual(there);
+    expect(green('2026-03-10', dugIn)).toEqual(over);
+  });
+
+  it('go with their season when nobody has said or planned when a crop is over', () => {
+    const forgotten = testPlanting('Bed 1', 'leek', 2026, { actual: { plantOut: '2026-06-25' } });
+    expect(on('2026-12-25', forgotten).now).toEqual(['allium']);
+    expect(on('2027-06-15', forgotten)).toEqual({ season: 2027, now: [], before: ['allium'] });
   });
 });
 
@@ -75,7 +96,7 @@ describe('the words for them', () => {
   ];
 
   it('name each family once in the key, in the same order every time', () => {
-    expect(presentIn(beds)).toEqual(['allium', 'umbellifer']);
+    expect(presentIn(beds.map(({ now }) => now))).toEqual(['allium', 'umbellifer']);
   });
 
   it('are names, or letters where there is little room', () => {

@@ -63,6 +63,19 @@ afterEach(() => {
 
 const wrapper = MemoryRouter;
 
+function Rows() {
+  const lines = moisture.useLines?.(layout, today);
+  return (
+    <ul>
+      {lines?.map(({ bedId, words }) => (
+        <li key={bedId}>
+          {bedId}: {words}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The words on every plate, with a drop where the layer asks for water. */
 function plates(date: ISODate = today) {
   const { nodes } = buildScene({ layout, date, crops: 'none' });
@@ -95,14 +108,13 @@ it('goes by the day of the map, and says how far it can see', async () => {
 });
 
 it('lists the driest first, with how much they need or how soon', async () => {
-  const useLines = moisture.useLines ?? (() => undefined);
-  const { result } = renderHook(() => useLines(layout, today), { wrapper });
-  await vi.waitFor(() => expect(result.current).toBeDefined());
-  expect(result.current?.map(({ bedId, words }) => [bedId, words])).toEqual([
-    ['Bone dry bed', expect.stringMatching(/^About 40 litres/)],
-    ['Patient bed', 'Can wait for rain'],
-    ['Dry bed', 'In about 3 days'],
-    ['Good bed', 'For about 3 days'],
-    ['Empty bed', ''],
+  render(<Rows />, { wrapper });
+  await screen.findAllByRole('listitem');
+  expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/^Bone dry bed: Water today about 40 litres/),
+    'Patient bed: Dry can wait for rain',
+    'Dry bed: Water soon in about 3 days',
+    'Good bed: Fine for about 3 days',
+    'Empty bed: Fine',
   ]);
 });

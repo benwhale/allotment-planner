@@ -123,13 +123,12 @@ function LayerLines({
   return (
     <Card title={title}>
       <List label={title}>
-        {lines.map(({ bedId, words, aside }) => (
+        {lines.map(({ bedId, words }) => (
           <ListRow
             key={bedId}
             icon={Shovel}
             title={names.get(bedId)}
             detail={words}
-            aside={aside}
             onSelect={() => open({ kind: 'bed', id: bedId })}
           />
         ))}

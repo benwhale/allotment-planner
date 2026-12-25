@@ -132,7 +132,13 @@ describe('Rotation', () => {
     expect(node(`rotation:${three}:before`)).toBeUndefined();
     expect(node(`bed:${four}:label`)).toMatchObject({ spoken: 'Nothing written down' });
 
-    expect(await keyOf('rotation')).toEqual(['BNow', 'BYear before', 'AAlliums', 'RCarrot family']);
+    expect(await keyOf('rotation')).toEqual([
+      'AThis season',
+      'LThe season before',
+      'AAlliums',
+      'RCarrot family',
+      'LLegumes', // only on a label
+    ]);
     expect(await linesOf('rotation')).toEqual([
       ['Bed 1', 'Carrot family in 2026. Legumes in 2025'],
       ['Bed 2', 'Alliums in 2025'],
@@ -155,6 +161,22 @@ describe('Rotation', () => {
     expect(await at(270)).toMatchObject({ at: { x: 5, y: 115 } });
   });
 
+  it('has a green manure that nobody logged as dug in only until crops took its ground', async () => {
+    const [one = ''] = await makeBeds({});
+    await repo.add('amendments', { bedId: one, kind: 'green-manure-sown', date: '2025-09-10' });
+    await grew(one, 'potato-maincrop', { plantOut: '2026-04-15' }, { methodId: 'tubers' });
+    const words = async (date: string) => (await nodesOf('rotation', date))(`bed:${one}:label`);
+    // The season has both, until the crop goes in.
+    expect(await words('2026-02-15')).toMatchObject({
+      spoken: 'Green manure, Potato family in 2026',
+    });
+    expect(await words(today)).toMatchObject({
+      text: 'Potato family',
+      spoken: 'Potato family in 2026. Green manure in 2025',
+    });
+    expect(await words('2028-06-15')).toMatchObject({ text: 'Bed 1' });
+  });
+
   it('has perennials in a bed of trees, and goes by the date of the map', async () => {
     const [one = '', two = ''] = await makeBeds({}, {});
     await repo.add('trees', {
@@ -171,7 +193,12 @@ describe('Rotation', () => {
     const node = await nodesOf('rotation', '2027-05-01');
     expect(node(`bed:${one}:label`)).toMatchObject({ text: 'Perennials' });
     expect(node(`bed:${two}:label`)).toMatchObject({ spoken: 'Carrot family in 2026' });
-    expect(await keyOf('rotation')).toEqual(['BThen', 'BYear before', 'PPerennials']);
+    expect(await keyOf('rotation')).toEqual([
+      'PThis season',
+      'RThe season before',
+      'PPerennials',
+      'RCarrot family',
+    ]);
   });
 
   it('says what to do on a plot with no history', async () => {
@@ -197,10 +224,10 @@ describe('Soil', () => {
     });
     expect(node(`bed:${two}`)).toMatchObject({ fill: 'var(--map-plate)' });
     expect(node(`bed:${two}:label`)).toMatchObject({ text: 'Bed 2' });
-    expect(await keyOf('soil')).toEqual(['MManure', 'Nothing this year']);
+    expect(await keyOf('soil')).toEqual(['MManure', 'None in the past year']);
     // The one that has had nothing comes first.
     expect(await linesOf('soil')).toEqual([
-      ['Bed 2', 'Nothing in the past year'],
+      ['Bed 2', 'Nothing added in the past year'],
       ['Bed 1', "Manured Nov '25"],
     ]);
   });

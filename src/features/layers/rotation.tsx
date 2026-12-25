@@ -1,7 +1,7 @@
 /** The layer "Rotation": the families that each bed has in a season, and those it had before. */
 import { type ReactNode, useId, useMemo } from 'react';
-import { useToday } from '@/app/shell';
-import { useCatalogue, useLayout, useRows } from '@/db';
+import { useCatalogue, useLayout } from '@/db';
+import { isFromPlanting } from '@/domain/condition';
 import { bounds, localBedShape, outline, regionToWorld } from '@/domain/geometry';
 import { treesIn } from '@/domain/influences';
 import { rotationGroups } from '@/domain/rotation';
@@ -24,7 +24,7 @@ import {
   writePlate,
 } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useShownDate } from './data';
+import { useGrown, useLedger, useShownDate } from './data';
 import {
   type Families,
   familiesOn,
@@ -42,10 +42,12 @@ function useFamilies(
   date: ISODate,
 ): ReadonlyMap<string, Families> | undefined {
   const grown = useGrown();
-  const amendments = useRows('amendments');
+  const ledger = useLedger(layout?.beds, grown);
   const crops = useCatalogue()?.crop;
   return useMemo(() => {
-    if (!layout || !grown || !amendments || !crops) return undefined;
+    if (!layout || !grown || !ledger || !crops) return undefined;
+    // A green manure that was added as a planting is among the plantings.
+    const amendments = ledger.filter((line) => !isFromPlanting(line));
     const ctx = { plantings: grown.map(({ planting }) => planting), crops, amendments };
     return new Map(
       layout.beds.map((bed) => {
@@ -55,7 +57,7 @@ function useFamilies(
         return [bed.id, { ...families, now }];
       }),
     );
-  }, [layout, grown, amendments, crops, date]);
+  }, [layout, grown, ledger, crops, date]);
 }
 
 function useNodes({ layout, nodes, date }: Scene) {
@@ -165,29 +167,44 @@ function lastYear(bed: Bed, text: string, turn: MapTurn): MarkNode {
 }
 
 function Legend() {
-  const date = useShownDate();
-  const today = useToday();
-  const families = useFamilies(useLayout(), date);
+  const families = useFamilies(useLayout(), useShownDate());
   if (!families) return null;
   const all = [...families.values()];
-  if (all.every(({ now, before }) => now.length + before.length === 0)) {
+  const now = presentIn(all.map((bed) => bed.now));
+  const before = presentIn(all.map((bed) => bed.before));
+  if (now.length + before.length === 0) {
     return (
       <p className="text-small">
         Nothing is written down yet. Tap a bed and then Rotation, to add what grew there.
       </p>
     );
   }
+  const letterOf = (group: RotationGroup) => rotationGroups[group].letter;
   return (
     <MapKey>
-      <MapKeyItem mark={<Sample of={<PlateMark text="B" />} />}>
-        {date === today ? 'Now' : 'Then'}
-      </MapKeyItem>
-      <MapKeyItem mark={<Sample of={<LabelMark text="B" />} />}>Year before</MapKeyItem>
-      {presentIn(all).map((group) => (
-        <MapKeyItem key={group} fill={fillOf(group)} letter={rotationGroups[group].letter}>
+      {now.slice(0, 1).map((group) => (
+        <MapKeyItem key="now" mark={<Sample of={<PlateMark text={letterOf(group)} />} />}>
+          This season
+        </MapKeyItem>
+      ))}
+      {before.slice(0, 1).map((group) => (
+        <MapKeyItem key="before" mark={<Sample of={<LabelMark text={letterOf(group)} />} />}>
+          The season before
+        </MapKeyItem>
+      ))}
+      {now.map((group) => (
+        <MapKeyItem key={group} fill={fillOf(group)} letter={letterOf(group)}>
           {rotationGroups[group].name}
         </MapKeyItem>
       ))}
+      {/* These have no bed in their colour, only a label. */}
+      {before
+        .filter((group) => !now.includes(group))
+        .map((group) => (
+          <MapKeyItem key={group} mark={<Sample of={<LabelMark text={letterOf(group)} />} />}>
+            {rotationGroups[group].name}
+          </MapKeyItem>
+        ))}
     </MapKey>
   );
 }

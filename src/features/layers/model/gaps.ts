@@ -3,17 +3,18 @@ import { addDays, daysBetween } from '@/domain/dates';
 import { area, intersectionArea } from '@/domain/geometry';
 import { keptFor } from '@/domain/grow-list/beds';
 import { groundIn, type Neighbour } from '@/domain/grow-list/slot';
+import { treesIn } from '@/domain/influences';
 import { formatAbout, plural } from '@/domain/reasons/format';
 import { cropNoun } from '@/domain/schedule';
 import type { Bed, ISODate, Rect, Tree } from '@/domain/types';
 import type { Grown } from './grown';
 
 export interface Gap {
-  /** Bed-local. */
+  /** The largest free piece that is square, bed-local. */
   ground: Rect;
-  /** How much of the bed that is, from 0 to 1. */
+  /** How much of the bed is free, from 0 to 1. That can be more than the one piece. */
   share: number;
-  /** What comes next on some of that ground, and when. Null when nothing is planned there. */
+  /** What comes next on some of that piece, and when. Null when nothing is planned there. */
   next: { noun: string; from: ISODate } | null;
 }
 
@@ -38,16 +39,20 @@ export const neighboursIn = (bedId: string, grown: readonly Grown[]): Neighbour[
       : [],
   );
 
-/** Beds for what stays, for trees or for seedlings are not looked at, nor are those that rest. */
+/**
+ * Beds for what stays, for trees or for seedlings are not looked at, nor are those that rest. One
+ * with a tree in it is that tree's, whatever its settings say.
+ */
 export const isForCrops = (bed: Bed, trees: readonly Tree[]): boolean =>
-  keptFor(bed, trees) === 'any';
+  keptFor(bed, trees) === 'any' && treesIn(bed, trees).length === 0;
 
 export function gapOn(
   bed: Pick<Bed, 'shape'>,
   neighbours: readonly Neighbour[],
   date: ISODate,
 ): Gap | null {
-  const { largest } = groundIn({ bed, neighbours }, date, addDays(date, LEAST_DAYS - 1));
+  const until = addDays(date, LEAST_DAYS - 1);
+  const { largest, freeFraction } = groundIn({ bed, neighbours }, date, until);
   if (!largest) return null;
   const isOnIt = ({ region }: Neighbour) =>
     !region || intersectionArea(region, largest) > area(largest) * 0.02;
@@ -56,7 +61,7 @@ export function gapOn(
     .sort((a, b) => a.from.localeCompare(b.from));
   return {
     ground: largest,
-    share: area(largest) / area(bed.shape),
+    share: freeFraction,
     next: next ? { noun: next.noun, from: next.from } : null,
   };
 }

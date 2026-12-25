@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { kale, leek, lettuce, rhubarb, runnerBean, strawberry } from '@/domain/schedule/test-crops';
-import type { DateWindow } from '@/domain/types';
+import { builtInCrops } from '@/data/crops';
+import { addDays } from '@/domain/dates';
+import { firstStage, resolveMethod, tasksForPlanting } from '@/domain/schedule';
+import {
+  frost,
+  kale,
+  leek,
+  lettuce,
+  rhubarb,
+  runnerBean,
+  strawberry,
+} from '@/domain/schedule/test-crops';
+import type { DateWindow, ISODate } from '@/domain/types';
+import { grownOf } from './grown';
 import { type Picking, pickingOf, pickingOn, pickingShort, pickingWords } from './picking';
-import { aGrown } from './test-grown';
+import { aGrown, aPlant, known } from './test-grown';
 
 const ripe = (noun: string, from: string, to: string): Picking => ({ noun, season: { from, to } });
 
@@ -31,6 +43,27 @@ describe('when a crop is ready', () => {
       to: '2027-08-19',
     });
     expect(pickingOf(cleared, '2027-08-20')).toBeNull();
+  });
+
+  it('goes on for leeks and roots until somebody says that the last of them are out', () => {
+    const leeks = (today: ISODate, over: { lastHarvest?: ISODate } = {}) =>
+      pickingOf(aGrown(leek, { actual: { plantOut: '2027-06-25', ...over } }, today), today);
+    // A good while after the last day to lift them.
+    expect(leeks('2028-05-20')?.season).toEqual({ from: '2027-09-02', to: '2028-05-20' });
+    expect(leeks('2028-01-10', { lastHarvest: '2028-01-10' })).toBeNull();
+  });
+
+  it('is over on the day that the last was picked', () => {
+    const actual = { sowDirect: '2027-05-20', firstHarvest: '2027-08-10' };
+    const beans = (over: { lastHarvest?: ISODate }) =>
+      pickingOf(aGrown(runnerBean, { actual: { ...actual, ...over } }, '2027-09-10'), '2027-09-10');
+    expect(beans({})).not.toBeNull();
+    expect(beans({ lastHarvest: '2027-09-10' })).toBeNull();
+    // What stays has a season next year as well.
+    const fruit = { plantOut: '2025-09-01', firstHarvest: '2026-06-10', lastHarvest: '2027-06-12' };
+    expect(pickingOf(aGrown(strawberry, { actual: fruit }, '2027-06-15'), '2027-06-15')).toEqual(
+      ripe('strawberries', '2028-06-05', '2028-07-10'),
+    );
   });
 
   it('comes round every year for what stays', () => {
@@ -87,6 +120,39 @@ describe('what a bed has to pick', () => {
     expect(told('2027-01-10', fruit)).toEqual(['Jun', 'Strawberries from early Jun']);
     expect(told('2027-01-10')).toEqual([null, 'Nothing to pick in the year ahead']);
   });
+});
+
+it('says that a crop is ready on the same days as Today does, for every crop there is', {
+  timeout: 30_000,
+}, () => {
+  const differ: string[] = [];
+  for (const crop of builtInCrops) {
+    if (crop.glyph === 'tree') continue;
+    for (const method of crop.methods) {
+      const plan = resolveMethod({ crop, method }, frost, 2027);
+      const stage = firstStage(method);
+      const start = plan[stage]?.from as ISODate;
+      // Nothing is written down but the start.
+      const row = aPlant(crop, { methodId: method.id, plan, actual: { [stage]: start } });
+      for (let days = 10; days < 610; days += 30) {
+        const today = addDays(start, days);
+        const catalogue = { crop: () => crop, variety: () => undefined };
+        const [grown] = grownOf([row], known({ catalogue, today }));
+        const picking = grown && pickingOf(grown, today);
+        const jobs = tasksForPlanting(row, { crop, frost, today, bed: { cover: 'open' } });
+        const isDue = jobs.some(
+          ({ kind, window, action }) =>
+            kind === 'harvest' &&
+            window.from <= today &&
+            // The last of it is asked for until it is done. See `agenda`.
+            (window.to >= today || (action && 'stage' in action && action.stage === 'lastHarvest')),
+        );
+        const isRipe = Boolean(picking && picking.season.from <= today);
+        if (isRipe !== isDue) differ.push(`${crop.id}, ${method.id}, ${today}`);
+      }
+    }
+  }
+  expect(differ).toEqual([]);
 });
 
 it('takes a crop by the name it has in a sentence', () => {

@@ -1,5 +1,5 @@
 /** Which plant families a bed has on a day and in the season around it, and which it had before. */
-import { yearOf } from '@/domain/dates';
+import { daysBetween, yearOf } from '@/domain/dates';
 import {
   bedHistory,
   type HistoryCrop,
@@ -20,10 +20,16 @@ export interface Families {
 export function familiesOn(bedId: string, ctx: RotationContext, date: ISODate): Families {
   const year = yearOf(date);
   const history = bedHistory(bedId, ctx, year + 1);
-  const isThere = ({ from, to, failed }: HistoryCrop) =>
-    !failed && from !== null && from <= date && (to === null || to > date);
-  const firstSeason = (crop: HistoryCrop) =>
-    Math.min(...history.filter(({ crops }) => crops.includes(crop)).map((h) => h.year));
+  const seasonsOf = (crop: HistoryCrop) =>
+    history.filter(({ crops }) => crops.includes(crop)).map((h) => h.year);
+  const firstSeason = (crop: HistoryCrop) => Math.min(...seasonsOf(crop));
+  const isThere = (crop: HistoryCrop) => {
+    const { from, to, failed, greenManure } = crop;
+    if (failed || from === null || from > date) return false;
+    if (to !== null) return to > date;
+    // Nobody knows when it goes. What stays has every season to come.
+    return greenManure ? daysBetween(from, date) < 365 : year <= Math.max(...seasonsOf(crop));
+  };
 
   const standing = new Set(history.flatMap(({ crops }) => crops.filter(isThere)));
   const season = Math.max(year, ...[...standing].map(firstSeason));
@@ -47,8 +53,8 @@ export const namesOf = (groups: readonly RotationGroup[]): string =>
   groups.map((group) => rotationGroups[group].name).join(', ');
 
 /** The families in the order of the design's table, each once. */
-export function presentIn(all: Iterable<Families>): RotationGroup[] {
-  const found = new Set([...all].flatMap(({ now }) => now));
+export function presentIn(beds: readonly (readonly RotationGroup[])[]): RotationGroup[] {
+  const found = new Set(beds.flat());
   return (Object.keys(rotationGroups) as RotationGroup[]).filter((group) => found.has(group));
 }
 

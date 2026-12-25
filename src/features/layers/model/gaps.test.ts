@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
-import type { Rect } from '@/domain/types';
+import type { Rect, Shape, Tree } from '@/domain/types';
 import { testBed } from '@/test/growing';
-import { gapOn, gapWords, neighboursIn, weeksFree } from './gaps';
+import { gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './gaps';
 import { aGrown } from './test-grown';
 
 const bed = testBed('bed'); // 3 by 1.2 m
@@ -36,6 +36,26 @@ describe('the ground that is free', () => {
     const weeks = gap && weeksFree(gap, today);
     expect(weeks).toBeGreaterThan(4);
     expect(gapWords(gap, today)).toBe(`About half free for ${weeks} weeks, until runner beans`);
+  });
+
+  it('is measured over all of the bed, whatever its form and however many pieces are free', () => {
+    const shareOf = (shape: Shape) => gapOn({ shape }, [], today)?.share;
+    expect(shareOf({ type: 'circle', cx: 100, cy: 100, r: 100 })).toBeCloseTo(1);
+    const inL = '0,0 300,0 300,100 100,100 100,300 0,300';
+    const points = inL.split(' ').map((p) => p.split(',').map(Number) as [number, number]);
+    expect(shareOf({ type: 'polygon', points })).toBeCloseTo(1);
+    // Two thirds are free, one at each end.
+    const middle: Rect = { type: 'rect', x: 100, y: 0, w: 100, h: 120 };
+    const leeks = aGrown(leek, { region: middle, actual: { plantOut: '2027-03-20' } }, today);
+    expect(gapWords(on(today, leeks), today)).toBe('About two thirds free, and nothing is planned');
+  });
+
+  it('is not in a bed with a tree in it, or that is kept for something else', () => {
+    const tree = { x: 150, y: 60 } as Tree;
+    expect(isForCrops(bed, [])).toBe(true);
+    expect(isForCrops(bed, [tree])).toBe(false);
+    expect(isForCrops(bed, [{ ...tree, x: 900 }])).toBe(true);
+    expect(isForCrops({ ...bed, use: 'nursery' }, [])).toBe(false);
   });
 
   it('is told by how much of the bed it is, unless that is nearly all', () => {

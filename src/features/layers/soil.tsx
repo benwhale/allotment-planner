@@ -1,25 +1,17 @@
 /** The layer "Soil": what last went on each bed, and when. */
 import { useMemo } from 'react';
-import { useCatalogue, useLayout, useRows } from '@/db';
-import { fullLedger } from '@/domain/condition';
+import { useLayout } from '@/db';
 import type { Bed, ISODate } from '@/domain/types';
 import { blankBed, type MapLayer, paintBed, type Scene, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useGrown, useShownDate } from './data';
+import { useGrown, useLedger, useShownDate } from './data';
 import { type BedSoil, SOIL_KINDS, soilLooks, soilOn, soilWords } from './model/soil';
 
 function useSoils(
   beds: readonly Bed[] | undefined,
   date: ISODate,
 ): ReadonlyMap<string, BedSoil> | undefined {
-  const grown = useGrown();
-  const amendments = useRows('amendments');
-  const crops = useCatalogue()?.crop;
-  const ledger = useMemo(() => {
-    if (!beds || !grown || !amendments || !crops) return undefined;
-    const plantings = grown.map(({ planting }) => planting);
-    return fullLedger({ beds, plantings, amendments, crops });
-  }, [beds, grown, amendments, crops]);
+  const ledger = useLedger(beds, useGrown());
   return useMemo(
     () => beds && ledger && new Map(beds.map((bed) => [bed.id, soilOn(bed, ledger, date)])),
     [beds, ledger, date],
@@ -51,7 +43,7 @@ function Legend() {
   if (present.size === 0 || (present.size === 1 && present.has(null))) {
     return (
       <p className="text-small">
-        Nothing is written down yet. Tap a bed and then Condition, to say what went on it.
+        No manure, compost or lime in the past year. Tap a bed and then Condition, to add some.
       </p>
     );
   }
@@ -62,7 +54,7 @@ function Legend() {
           {soilLooks[kind].name}
         </MapKeyItem>
       ))}
-      {present.has(null) && <MapKeyItem>Nothing this year</MapKeyItem>}
+      {present.has(null) && <MapKeyItem>None in the past year</MapKeyItem>}
     </MapKey>
   );
 }
@@ -73,12 +65,12 @@ const useLines: MapLayer['useLines'] = ({ beds }, date) => {
     () =>
       soils &&
       beds
-        .map(({ id }) => ({ bedId: id, labels: soils.get(id)?.labels ?? [] }))
-        // Those that have had nothing are the ones to see to.
-        .sort((a, b) => Number(a.labels.length > 0) - Number(b.labels.length > 0))
+        .map(({ id }) => ({ bedId: id, kind: null, labels: [], ...soils.get(id) }))
+        // Those that have had none are the ones to see to.
+        .sort((a, b) => Number(a.kind !== null) - Number(b.kind !== null))
         .map(({ bedId, labels }) => ({
           bedId,
-          words: labels.length > 0 ? labels.join(', ') : 'Nothing in the past year',
+          words: labels.length > 0 ? labels.join(', ') : 'Nothing added in the past year',
         })),
     [soils, beds],
   );

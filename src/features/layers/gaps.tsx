@@ -4,7 +4,7 @@ import { useLayout } from '@/db';
 import { regionToWorld } from '@/domain/geometry';
 import { plural } from '@/domain/reasons/format';
 import type { ISODate } from '@/domain/types';
-import { type MapLayer, type Scene, type SceneNode, writePlate } from '@/map';
+import { type MapLayer, type Scene, type SceneNode, soilOf, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
 import { useGrown, useShownDate } from './data';
 import { type Gap, gapOn, gapWords, isForCrops, neighboursIn, weeksFree } from './model/gaps';
@@ -38,7 +38,9 @@ function useNodes({ layout, nodes, date }: Scene) {
     return layout.beds.flatMap((bed): SceneNode[] => {
       const gap = gaps.get(bed.id);
       if (!gap) return writePlate({ nodes }, bed);
-      const shape = regionToWorld(bed.shape, gap.ground);
+      // The whole of a round bed, and not the largest square in it.
+      const isAll = gap.share > 0.99;
+      const shape = isAll ? soilOf(bed) : regionToWorld(bed.shape, gap.ground);
       const weeks = weeksFree(gap, date);
       const short = weeks === null ? undefined : `${weeks} wks`;
       return [
@@ -54,7 +56,7 @@ function useNodes({ layout, nodes, date }: Scene) {
           dashPx: [6, 5],
         },
         ...writePlate({ nodes }, bed, {
-          within: shape,
+          ...(!isAll && { within: shape }),
           text: short ? `Free ${short}` : 'Free',
           ...(short && { short }),
           spoken: gapWords(gap, date),
