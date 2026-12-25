@@ -16,8 +16,8 @@ import {
 // The sheet's movement is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });
 
-test('first run has the starter plot, and four tabs that work', async ({ page }) => {
-  await page.goto('./');
+test('there is a plot from the start, and four tabs that work', async ({ page }) => {
+  await page.goto('./#/today');
   for (const name of ['Today', 'Plan', 'Journal']) {
     await tab(page, name).click();
     await expect(heading(page, name)).toBeVisible();
@@ -435,6 +435,10 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
   await fresh.goto('./#/plot');
   await expect(beds(fresh).first()).toBeVisible();
   expect(await beds(fresh).allInnerTexts()).toEqual(confirmed);
+  // Nobody went through the welcome on that phone, and now it must not offer another layout.
+  await fresh.goto('about:blank');
+  await fresh.goto('./');
+  await expect(fresh.getByRole('navigation')).toBeVisible();
   await phone.close();
 });
 

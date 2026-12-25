@@ -2,7 +2,7 @@
  * Where the sun is and what stands in its way. A simple estimate from height, distance and bearing:
  * flat ground, clear sky, solar time.
  */
-import { areaShade, CROWN_BASE_SHARE, foliage, structureShade } from '../../data/tables/shade';
+import { areaShade, crownBaseCm, foliage, structureShade } from '../../data/tables/shade';
 import { hedgeDefaults, treeDefaults } from '../../data/tables/trees';
 import { dayOfYear } from '../dates';
 import { bounds, type Vec } from '../geometry';
@@ -54,8 +54,33 @@ export interface Obstacle extends Outlined {
   topCm: number;
   /** Sun can pass below this, as it does under a tree's crown. */
   baseCm: number;
-  /** Share of direct sun stopped on a date. */
+  /** Share of the light that it stops on a date, for how fast the soil dries behind it. */
   opacity: (date: ISODate) => number;
+  /** Share of the hours of direct sun that it takes on a date, for what people are told. */
+  sunTaken: (date: ISODate) => number;
+}
+
+type Stops = Pick<Obstacle, 'opacity' | 'sunTaken'>;
+
+/** Glass, film and nets take a little of the light, but the sun shines in. */
+const CLEAR = 0.25;
+
+/** What stands there all year in the same way. */
+const solid = (opacity: number): Stops => ({
+  opacity: () => opacity,
+  sunTaken: () => (opacity <= CLEAR ? 0 : 1),
+});
+
+/**
+ * What has leaves, from how much of the light they stop. Behind them the light is dappled at best, and
+ * that is shade. Bare branches let some of the sun through, and it is in between while leaves come and
+ * go.
+ */
+function leafy(opacity: number, evergreen: boolean, leafSeason: readonly [string, string]): Stops {
+  const bare = (opacity * foliage.bare) / foliage.inLeaf;
+  const withLeaves = (inLeaf: number) => (date: ISODate) =>
+    bare + (inLeaf - bare) * leafFactor({ evergreen, leafSeason }, date);
+  return { opacity: withLeaves(opacity), sunTaken: withLeaves(1) };
 }
 
 export function obstacles(place: {
@@ -63,9 +88,6 @@ export function obstacles(place: {
   areas: Area[];
   structures: Structure[];
 }): Obstacle[] {
-  const leafy = (evergreen: boolean, leafSeason: readonly [string, string]) => (date: ISODate) =>
-    foliage.bare + (foliage.inLeaf - foliage.bare) * leafFactor({ evergreen, leafSeason }, date);
-
   const found: Omit<Obstacle, 'corners'>[] = [];
   for (const t of place.trees) {
     found.push({
@@ -74,15 +96,13 @@ export function obstacles(place: {
       name: t.name,
       shape: { type: 'circle', cx: t.x, cy: t.y, r: t.canopyRadiusCm },
       topCm: t.heightCm,
-      baseCm: t.heightCm * CROWN_BASE_SHARE,
-      opacity: leafy(t.evergreen, treeDefaults(t).leafSeason),
+      baseCm: crownBaseCm(t.heightCm),
+      ...leafy(foliage.inLeaf, t.evergreen, treeDefaults(t).leafSeason),
     });
   }
   for (const a of place.areas) {
     const d = areaShade[a.kind];
     if (!d) continue;
-    const inLeaf =
-      a.kind === 'hedge' ? leafy(a.evergreen ?? false, hedgeDefaults(a).leafSeason) : null;
     found.push({
       kind: 'area',
       id: a.id,
@@ -90,8 +110,9 @@ export function obstacles(place: {
       shape: a.shape,
       topCm: a.heightCm ?? d.heightCm,
       baseCm: 0,
-      // A hedge is denser than a tree: scale its foliage up to its own opacity.
-      opacity: (date) => (inLeaf ? (d.opacity * inLeaf(date)) / foliage.inLeaf : d.opacity),
+      ...(a.kind === 'hedge'
+        ? leafy(d.opacity, a.evergreen ?? false, hedgeDefaults(a).leafSeason)
+        : solid(d.opacity)),
     });
   }
   for (const s of place.structures) {
@@ -103,49 +124,43 @@ export function obstacles(place: {
       shape: s.shape,
       topCm: s.heightCm ?? d.heightCm,
       baseCm: 0,
-      opacity: () => d.opacity,
+      ...solid(d.opacity),
     });
   }
   return found.filter((o) => o.topCm > 0).map((o) => ({ ...o, ...outlined(o.shape) }));
 }
 
+/** Whether something stands between a point on the ground and the sun. `dir` is towards the sun. */
+export function isBehind(o: Obstacle, p: Vec, sun: SunPosition, dir: Vec): boolean {
+  const rise = Math.tan(sun.altitudeDeg * RAD);
+  return stretchesOver(o, p, dir).some(
+    ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
+  );
+}
+
 /** Share of direct sun that reaches a point on the ground, 0 to 1. */
 export function sunReaching(p: Vec, sun: SunPosition, dir: Vec, things: Obstacle[], date: ISODate) {
   if (sun.altitudeDeg <= 0) return 0;
-  const rise = Math.tan(sun.altitudeDeg * RAD);
-  let light = 1;
-  for (const o of things) {
-    const blocked = stretchesOver(o, p, dir).some(
-      ([near, far]) => near * rise < o.topCm && far * rise > o.baseCm,
-    );
-    if (blocked) light *= 1 - o.opacity(date);
-  }
-  return light;
+  return things.reduce(
+    (light, o) => (isBehind(o, p, sun, dir) ? light * (1 - o.opacity(date)) : light),
+    1,
+  );
 }
 
-export interface SunDay {
-  /** Hours of sun the place gets on a clear day. */
-  sunHours: number;
-  /** Hours between sunrise and sunset. */
-  daylightHours: number;
-  /** Share of the day's direct sun energy lost to shade, 0 to 1. Low sun counts for little. */
-  shadeFrac: number;
-}
-
-/** Average over some points on the ground. */
-export function sunDay(
+/**
+ * The share of a clear day's direct sun that shade keeps off some points on the ground, 0 to 1. It
+ * counts energy, for what dries the soil, so low sun matters little.
+ */
+export function energyLost(
   points: Vec[],
   things: Obstacle[],
   plot: Pick<Plot, 'northBearingDeg' | 'location'>,
   date: ISODate,
-  stepHours = 1,
-): SunDay {
+): number {
   const lat = plot.location?.lat ?? DEFAULT_LATITUDE;
-  let sunHours = 0;
-  let daylightHours = 0;
   let energy = 0;
   let open = 0;
-  for (let h = stepHours / 2; h < 24; h += stepHours) {
+  for (let h = 0.5; h < 24; h++) {
     const sun = sunPosition(lat, date, h);
     if (sun.altitudeDeg <= 0) continue;
     const dir = towards(sun.azimuthDeg, plot.northBearingDeg);
@@ -153,12 +168,10 @@ export function sunDay(
     const light =
       points.reduce((sum, p) => sum + sunReaching(p, sun, dir, things, date), 0) /
       Math.max(1, points.length);
-    daylightHours += stepHours;
-    sunHours += light * stepHours;
     energy += light * strength;
     open += strength;
   }
-  return { sunHours, daylightHours, shadeFrac: open === 0 ? 0 : 1 - energy / open };
+  return open === 0 ? 0 : 1 - energy / open;
 }
 
 /** The furthest anything on the plot can throw a shadow worth counting. */

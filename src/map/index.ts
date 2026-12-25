@@ -6,7 +6,7 @@ export { ButtMark, PlateMark } from './marks';
 export { grow, shapePath } from './outline';
 export { PlotMap, type PlotMapProps } from './PlotMap';
 export { STRING_GAP_PX, useTextMeasure } from './SceneView';
-export { buildScene, cased, paintBed } from './scene';
+export { buildScene, cased, paintBed, plotShape } from './scene';
 export {
   createMapStore,
   homeFrame,

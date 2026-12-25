@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
-/** How far down each page in the history was left, by the key that the router gives it. */
+/**
+ * How far down each page in the history was left, by the key that the router gives it. One that was
+ * opened with an address from outside the app has no key, and goes by its own name.
+ */
 const places = new Map<string, number>();
+const NO_KEY = 'default';
 
 /** Long enough for a list to be read from the database. */
 const WAIT_MS = 2000;
@@ -11,16 +15,11 @@ const WAIT_MS = 2000;
 const takeOver = ['wheel', 'pointerdown', 'keydown'] as const;
 
 /**
- * Goes down the page and holds that place while the page is being read, because what grows above it
+ * Goes to a place on the page and holds it while the page is being read, because what grows above it
  * would push it away. Stops when the user starts to scroll.
  */
-function scrollBackTo(y: number): () => void {
-  const goThere = () => {
-    window.scrollTo(0, y); // newer browsers return a promise here, which must not reach React
-  };
+function hold(goThere: () => void): () => void {
   goThere();
-  if (y === 0) return () => {};
-
   const page = new ResizeObserver(goThere);
   const timer = setTimeout(stop, WAIT_MS);
   function stop() {
@@ -33,29 +32,47 @@ function scrollBackTo(y: number): () => void {
   return stop;
 }
 
-/** A new page starts at the top. Going back returns to where that page was left. */
+// Newer browsers return a promise for each of these, which must not reach React.
+const scrollTo = (y: number) => {
+  window.scrollTo(0, y);
+};
+const showPart = (id: string) => {
+  const part = document.getElementById(id);
+  if (part) part.scrollIntoView();
+  else window.scrollTo(0, 0);
+};
+
+/**
+ * A new page starts at the top, or at the part of it that the address names, as `/settings#backup`
+ * does. Going back returns to where that page was left.
+ */
 export function useScrollPlace(page: string): void {
-  const { key } = useLocation();
+  const { key, hash } = useLocation();
   const isBack = useNavigationType() === 'POP';
+  const part = hash.slice(1);
+  const entry = key === NO_KEY ? `${NO_KEY} ${page}` : key;
 
   // Before the page is painted, or it would show for a moment as far down as the last one was.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page or a part is shown
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual';
-    return scrollBackTo((isBack && places.get(key)) || 0);
-  }, [page]);
+    const left = isBack ? places.get(entry) : undefined;
+    if (part && (left === undefined || key === NO_KEY)) return hold(() => showPart(part));
+    if (left) return hold(() => scrollTo(left));
+    scrollTo(0);
+  }, [page, part, part && key]);
 
   useEffect(() => {
     // A page that keeps a choice in its address has a new key for each choice, without moving.
-    if (!places.has(key)) places.set(key, window.scrollY);
+    if (!places.has(entry)) places.set(entry, window.scrollY);
     const note = () => {
       // The address changes a moment before the page does. What moves in between is neither's.
-      const current: unknown = window.history.state?.key ?? 'default';
-      if (current === key) places.set(key, window.scrollY);
+      const current: unknown = window.history.state?.key ?? NO_KEY;
+      if (current === key) places.set(entry, window.scrollY);
     };
     window.addEventListener('scroll', note, { passive: true });
     return () => window.removeEventListener('scroll', note);
-  }, [key]);
+  }, [key, entry]);
 }
 
 // ── A phone that is turned ───────────────────────────────────────────────────

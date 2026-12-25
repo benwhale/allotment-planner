@@ -7,6 +7,13 @@ import { cn } from '../ui/cn';
 import { useReportedHeight } from './sheet/height';
 import { useShellStore } from './store';
 
+/** Goes a page back, or to the page given when there is none before this one in the app. */
+export function useBack(otherwise: string): () => void {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  return () => void (key === 'default' ? navigate(otherwise, { replace: true }) : navigate(-1));
+}
+
 /** Its first line is level with the buttons, which are 48 px high. */
 const titleBlock = 'min-w-0 flex-1 pt-1.5';
 
@@ -32,8 +39,7 @@ export function Screen({
   fill?: boolean;
   children: ReactNode;
 }) {
-  const navigate = useNavigate();
-  const { key } = useLocation();
+  const goBack = useBack(back ?? '/');
   const mode = useShellStore((s) => s.mode);
   const setModeAside = useShellStore((s) => s.setModeAside);
   useEffect(() => {
@@ -73,14 +79,7 @@ export function Screen({
         ) : (
           <>
             {back && (
-              <IconButton
-                icon={ArrowLeft}
-                label="Back"
-                className="-ml-3"
-                onClick={() =>
-                  key === 'default' ? navigate(back, { replace: true }) : navigate(-1)
-                }
-              />
+              <IconButton icon={ArrowLeft} label="Back" className="-ml-3" onClick={goBack} />
             )}
             <div className={titleBlock}>
               {/* On one line where a panel can take some of its width, or the map would lose height.

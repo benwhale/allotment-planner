@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SoilTypeSchema } from '../../domain/types';
 import { builtInCrops } from '../crops';
 import { kcFallback } from './kc-fallback';
-import { areaShade, structureShade } from './shade';
+import { areaShade, crownBaseCm, structureShade } from './shade';
 import { soils } from './soil';
 import { fruitTree, rootstocks, rootstocksOf, treeDefaults } from './trees';
 
@@ -94,5 +94,10 @@ describe('shade table', () => {
       expect(structureShade[kind].heightCm).toBe(0);
     }
     expect(areaShade.path).toBeUndefined();
+  });
+
+  it('starts a crown as high as on the trees that people plant', () => {
+    // A bush has 75 cm of clear stem, whether it grows to 3 m or to 6.
+    expect([180, 300, 450, 600].map(crownBaseCm)).toEqual([45, 75, 75, 75]);
   });
 });
