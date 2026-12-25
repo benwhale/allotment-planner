@@ -11,9 +11,9 @@ import { SaveBar } from '@/ui/SaveBar';
 import { type Grown, nameOf } from '../model/grown';
 import { lookOf, toCome } from '../model/looks';
 import { lowFirst } from '../model/mix';
-import { canSplit, othersOn, placeFor, reshape, togetherWith } from '../model/reshape';
+import { canSplit, isStanding, othersOn, placeFor, reshape, togetherWith } from '../model/reshape';
 import { LEAST_CM, spaceOf } from '../model/space';
-import { cropLabel, cropsWords, fitWords, nounsOf } from '../model/words';
+import { cropLabel, cropsWords, fitWords, nounsOf, placesWords } from '../model/words';
 import { usePreview } from '../preview';
 import { saveSpace } from '../writes';
 import { SpaceFields } from './SpaceFields';
@@ -40,6 +40,8 @@ export function SpaceForm({
   const unit = useSetting('lengthUnit') ?? 'm';
   const mix = useMemo(() => togetherWith(grown, all), [grown, all]);
   const isMove = from !== undefined;
+  // What stands in the ground was in this bed all the time.
+  const isRight = Boolean(from) && isStanding(mix);
   const [space, setSpace] = useState<Rect>(() =>
     isMove
       ? placeFor(mix, bed, from, all)
@@ -81,7 +83,7 @@ export function SpaceForm({
   const save = async () => {
     setSaving(true);
     const title = isMove
-      ? `${what} ${from ? 'moved to' : 'now in'} ${bed.name}`
+      ? `${what} ${from && !isRight ? 'moved to' : 'now in'} ${bed.name}`
       : isSplit
         ? `${nameOf(grown)} split in two`
         : `${nameOf(grown)}: space changed`;
@@ -116,7 +118,7 @@ export function SpaceForm({
       )}
       <ul className="flex flex-col gap-2">
         {halves.flatMap(({ half, part }) =>
-          part.map(({ before, fit }) => (
+          part.map(({ before, fit, cutFrom }) => (
             <li key={`${half}${before.row.id}`}>
               <span className="font-semibold">
                 {half}
@@ -126,6 +128,9 @@ export function SpaceForm({
                 .
               </span>{' '}
               {fitWords(fit, unit, hostOf(before, mix)?.crop)}.
+              {cutFrom && (
+                <span className="font-semibold"> {placesWords(fit.count, cutFrom)}.</span>
+              )}
             </li>
           )),
         )}
@@ -134,9 +139,11 @@ export function SpaceForm({
       <SaveBar>
         <Button block disabled={isSaving} onClick={() => void save()}>
           {isMove
-            ? from
-              ? 'Move here'
-              : 'Put it here'
+            ? isRight
+              ? 'This is the right bed'
+              : from
+                ? 'Move here'
+                : 'Put it here'
             : isSplit
               ? 'Split it in two'
               : 'Save the space'}

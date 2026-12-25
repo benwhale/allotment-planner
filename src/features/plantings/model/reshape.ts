@@ -2,7 +2,7 @@
 import { laterOf } from '@/domain/dates';
 import { allot, usualAmount } from '@/domain/grow-list/plots';
 import { groundIn, strips } from '@/domain/grow-list/slot';
-import { withVariety } from '@/domain/schedule';
+import { isInBed, withVariety } from '@/domain/schedule';
 import { fitOf, hostFirst, isPlaced, matesOf } from '@/domain/sharing';
 import { clashes, type Fit, spacingOf } from '@/domain/spacing';
 import type { Bed, Planting, Rect } from '@/domain/types';
@@ -23,7 +23,13 @@ export interface Reshaped {
   /** Undefined for what is scattered. */
   plantCount: number | undefined;
   fit: Fit;
+  /** How many there were to be, when there is only room for fewer. */
+  cutFrom?: number | undefined;
 }
+
+/** Whether any of a mix stands in the ground already, and is not only in pots or planned. */
+export const isStanding = (mix: readonly Grown[]): boolean =>
+  mix.some(({ status, expectation }) => status !== 'planned' && isInBed(expectation));
 
 /** The planting with all that shares its ground, which goes where it goes: the main crop first. */
 export const togetherWith = (grown: Grown, all: readonly Grown[]): Grown[] =>
@@ -86,7 +92,8 @@ export function reshape(
       const plantCount = Math.min(most, room.capacity);
       const counted = grownAs({ ...asIt, planting: { ...asIt.planting, plantCount } });
       there = there.map((g, k) => (k === i ? counted : g));
-      return { ...at, plantCount, fit: fitOf(counted, bed, there) };
+      const cutFrom = plantCount < most ? most : undefined;
+      return { ...at, plantCount, fit: fitOf(counted, bed, there), cutFrom };
     });
     // One squash among the sweetcorn cannot be in both parts.
     return n === 0 ? stand : stand.filter(({ plantCount }) => plantCount !== 0);

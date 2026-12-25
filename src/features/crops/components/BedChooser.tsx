@@ -4,7 +4,7 @@ import { saved } from '@/app/shell';
 import { usePlot } from '@/db';
 import { nextSeason, outlookFor } from '@/domain/grow-list';
 import { type BedChoice, bedsFor } from '@/domain/grow-list/beds';
-import { type Wanted, wantedFor, wantedToMove } from '@/domain/grow-list/wanted';
+import { standsInBed, type Wanted, wantedFor, wantedToMove } from '@/domain/grow-list/wanted';
 import { groundWords } from '@/domain/grow-list/words';
 import { capital } from '@/domain/reasons';
 import { cropNoun, firstStage } from '@/domain/schedule';
@@ -18,6 +18,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import type { Library } from '../data';
+import { isMany } from '../model/words';
 import { pathToPlant, pathToPlanting, pathToSketch } from '../paths';
 import { planInPots } from '../writes';
 
@@ -131,11 +132,16 @@ export function BedChooser({
   };
   // One that has lost its bed has nowhere to move from.
   const isMove = Boolean(moving?.bedId);
+  const isStanding = Boolean(moving && records && standsInBed(moving, records, { frost, today }));
   return (
     <Dialog
       open
       onClose={onClose}
-      title={`Where will the ${cropNoun(crop)} ${isMove ? 'move to' : 'go'}?`}
+      title={
+        isStanding
+          ? `Which bed ${isMany(crop) ? 'are' : 'is'} the ${cropNoun(crop)} in?`
+          : `Where will the ${cropNoun(crop)} ${isMove ? 'move to' : 'go'}?`
+      }
       actions={
         beds?.length === 0 && (
           <Button onClick={() => navigate('/plot', { replace: true })}>Go to the plot</Button>
@@ -153,9 +159,11 @@ export function BedChooser({
       ) : (
         <div className="flex flex-col gap-4">
           <p>
-            {wanted.actual
-              ? 'What has been done so far stays noted, and its dates do too.'
-              : `${outlook.words}. ${groundWords(crop, outlook, today)}`}
+            {isStanding
+              ? 'This puts a slip right, as if they had been there from the start. If you dig them up and move them, clear them here and plant them there as “Growing now”.'
+              : wanted.actual
+                ? 'What has been done so far stays noted, and its dates do too.'
+                : `${outlook.words}. ${groundWords(crop, outlook, today)}`}
           </p>
           {/* The sketch knows nothing of packets, and would plan the crop as if there were none. */}
           {!packet && !wanted.actual && (

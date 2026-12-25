@@ -1,9 +1,17 @@
 /** What is asked of a bed, and how it would stand there: on ground of its own, or with others. */
 import { laterOf } from '../dates';
 import { contains, type Vec } from '../geometry';
-import { type CropChoice, methodOf, seasonYearOf, statusOf, withVariety } from '../schedule';
+import {
+  type CropChoice,
+  expectationOf,
+  isInBed,
+  methodOf,
+  seasonYearOf,
+  statusOf,
+  withVariety,
+} from '../schedule';
 import { goWellTogether, type Standing, standing, unsaved } from '../sharing';
-import { spacingOf, usualLayout } from '../spacing';
+import { growTogether, spacingOf, usualLayout } from '../spacing';
 import type { Bed, Crop, CropMethod, GrowItem, ISODate, Planting, Variety } from '../types';
 import { followersOf, type Newcomer, type Shared, sharedWith } from './company';
 import { type Asked, type Dates, isTooLate, outlookFor, seasonFor, shareOfBed } from './index';
@@ -101,6 +109,26 @@ export function wantedToMove(
     .filter((row) => isSameSeries(row, planting) && isToCome(row))
     .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
   return wantedBy([first, ...later], { crop, variety });
+}
+
+/**
+ * Whether it stands in the ground of its bed already, or something does that shares its ground and
+ * so goes along. Another bed for it then puts right where it has been all the time, because its past
+ * goes with it: rotation and water read that from its bed.
+ */
+export function standsInBed(
+  planting: Planting,
+  { plantings, crop: cropOf, variety: varietyOf }: Lookup,
+  { frost, today }: Pick<Place, 'frost' | 'today'>,
+): boolean {
+  if (!planting.bedId) return false;
+  return plantings.some((row) => {
+    const crop = cropOf(row.cropId);
+    if (!crop || (row.id !== planting.id && !growTogether(row, planting))) return false;
+    const ctx = { crop, variety: varietyOf(row.cropId, row.varietyId), frost, today };
+    const isOver = ['cleared', 'failed'].includes(statusOf(row, today, crop, ctx.variety));
+    return !isOver && isInBed(expectationOf(row, ctx));
+  });
 }
 
 type InSeries = Pick<Planting, 'id' | 'successionGroupId'>;

@@ -92,6 +92,9 @@ describe('another space for what is growing', () => {
     expect(space.x).toBeGreaterThanOrEqual(100);
     expect(counts(reshape([few], space, other, { from: aBed }))).toEqual([[40]]);
     expect(counts(reshape([few], rect(0, 0, 300, 120), other, { from: aBed }))).toEqual([[40]]);
+    const [[less] = []] = reshape([few], rect(0, 0, 75, 120), other, { from: aBed });
+    expect(less?.cutFrom).toBe(40);
+    expect(less?.plantCount).toBeLessThan(40);
     // From pots at home, where nobody has said how many there are, it takes what is free.
     const pots = leeks({
       bedId: null,

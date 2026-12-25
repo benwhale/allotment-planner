@@ -7,7 +7,7 @@ import { testBed } from '@/test/growing';
 import { type BedChoice, bedsFor, type PlotRecords } from './beds';
 import { outlookFor } from './index';
 import type { Quantity } from './slot';
-import { isSameSeries, type Wanted, wantedBy, wantedToMove } from './wanted';
+import { isSameSeries, standsInBed, type Wanted, wantedBy, wantedToMove } from './wanted';
 
 const frost = referenceFrost(2027);
 const today = '2027-02-20';
@@ -164,6 +164,25 @@ describe('a plan that goes to another bed', () => {
       (c) => c.bed.name === 'Bed 2',
     );
     expect(first?.room).toBe('free');
+  });
+
+  it('is known to stand in its bed once it is in the ground, or a crop that goes along is', () => {
+    const now = { frost, today: '2027-06-20' };
+    const pots = planting('winter-squash', 'bed-1', 2027, {
+      actual: { sowIndoors: '2027-05-01' },
+      hostId: 'corn',
+    });
+    const corn = planting('sweetcorn', 'bed-1', 2027, {
+      id: 'corn',
+      actual: { plantOut: '2027-06-01' },
+    });
+    const stands = (row: Planting, all: Planting[]) => standsInBed(row, records([], all), now);
+    expect(stands(pots, [pots])).toBe(false);
+    expect(stands(corn, [corn])).toBe(true);
+    expect(stands(pots, [pots, corn])).toBe(true);
+    const gone = { ...corn, actual: { ...corn.actual, clear: '2027-06-10' } };
+    expect(stands(pots, [pots, gone])).toBe(false);
+    expect(stands({ ...corn, bedId: null }, [{ ...corn, bedId: null }])).toBe(false);
   });
 
   it('takes its repeat sowings along, and nothing else', () => {

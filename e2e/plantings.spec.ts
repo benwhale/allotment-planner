@@ -228,18 +228,18 @@ test('what is growing gets another space, and is split in two', async ({ page })
   await expect(growing(page)).toHaveCount(1);
 });
 
-test('what is growing goes to another bed, and can fail on a day', async ({ page }) => {
+test('the bed of what is growing is put right, and it can fail on a day', async ({ page }) => {
   await goToDate(page, '2027-06-20');
   await openBed(page, 'Bed 8');
   await growing(page).click();
-  await page.getByRole('button', { name: 'Move to another bed' }).click();
-  const where = page.getByRole('dialog', { name: 'Where will the leeks move to?' });
-  await expect(where.getByText('What has been done so far stays noted')).toBeVisible();
+  await page.getByRole('button', { name: 'It is in another bed' }).click();
+  const where = page.getByRole('dialog', { name: 'Which bed are the leeks in?' });
+  await expect(where.getByText('This puts a slip right')).toBeVisible();
   await expect(where.getByRole('button', { name: /^Bed 8/ })).toHaveCount(0);
   await where.getByRole('button', { name: /^Bed 5/ }).click();
   await expect(sheet(page).getByText('80 leeks.')).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Move here' }).press('Enter');
-  await putAway(page, '80 leeks moved to Bed 5');
+  await sheet(page).getByRole('button', { name: 'This is the right bed' }).press('Enter');
+  await putAway(page, '80 leeks now in Bed 5');
   await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
 
   await growing(page).click();
@@ -260,6 +260,18 @@ test('a crop starts in pots before it has a bed', async ({ page }) => {
   await where.getByRole('button', { name: /^Bed 5/ }).click();
   await sheet(page).getByRole('button', { name: 'Put it here' }).press('Enter');
   await expect(growing(page)).toHaveCount(1);
+
+  // Still in pots, it can go elsewhere, with a word when there is less room for it.
+  await growing(page).press('Enter');
+  await page.getByRole('button', { name: 'Move to another bed' }).press('Enter');
+  const other = page.getByRole('dialog', { name: 'Where will the outdoor tomatoes move to?' });
+  await other.getByRole('button', { name: /^Bed 7/ }).click();
+  const along = page.getByRole('textbox', { name: 'Along the bed (cm)' });
+  await along.fill('60');
+  await along.press('Enter');
+  await expect(sheet(page).getByText(/Room for \d+ of the \d+\./)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Move here' }).press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 7' })).toBeVisible();
 });
 
 test('another support is picked for a plan, and for what has been sown', async ({ page }) => {

@@ -19,6 +19,7 @@ import { usePacketBox, usePlantings } from '../data';
 import { placesAdvice } from '../model/advice';
 import { type Grown, nameOf, type Series, seriesOf } from '../model/grown';
 import { nextTime } from '../model/plan';
+import { isStanding, togetherWith } from '../model/reshape';
 import { dateProblem } from '../model/steps';
 import { cropLabel, cropsWords, fitWords, statusWords } from '../model/words';
 import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
@@ -117,6 +118,7 @@ function Planting({
 /** What only the user can say: whether a guess is right, and what to do about a missed season. */
 function ToDecide({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly Grown[] }) {
   const items = useRows('growItems') ?? [];
+  const { chooseBed } = usePlantingLinks();
   if (grown.expectation.lapsed) {
     const next = nextTime(grown, bed, all);
     const along = next.followers.map((follower) => follower.grown.crop);
@@ -127,6 +129,15 @@ function ToDecide({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readon
       <Notice title="Too late this season." detail={detail.join(' ')}>
         <Button variant="secondary" onClick={() => void saved('Planned again', again())}>
           Plan it again
+        </Button>
+      </Notice>
+    );
+  }
+  if (!bed && isStanding([grown])) {
+    return (
+      <Notice title="Where is it?" detail="It is planted out, and no bed is noted for it.">
+        <Button variant="secondary" onClick={() => chooseBed(grown)}>
+          Choose its bed
         </Button>
       </Notice>
     );
@@ -215,7 +226,9 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
             )}
             {isStarted && (
               <Button variant="secondary" onClick={() => chooseBed(grown)}>
-                Move to another bed
+                {isStanding(togetherWith(grown, all))
+                  ? 'It is in another bed'
+                  : 'Move to another bed'}
               </Button>
             )}
             {matesNow(grown, all).length === 0 && <GrowAmong grown={grown} />}
