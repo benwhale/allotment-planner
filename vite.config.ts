@@ -94,6 +94,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Only Latin subsets are needed offline; the rest load on demand.
         globIgnores: ['design/**', '**/*-{vietnamese,cyrillic,cyrillic-ext,greek}-*.woff2'],
+        // All of the app has to be on the phone. A file over the limit would be left out, so the build
+        // fails instead. The usual 2 MiB is too little for one with the whole crop library in it.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
         // Previews and the concept page live under our scope but are not this app.
         navigateFallbackDenylist: [/\/pr-preview\//, /\/design\//],

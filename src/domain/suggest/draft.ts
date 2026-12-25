@@ -11,6 +11,8 @@ import {
   type Board,
   boardOf,
   type DraftInput,
+  type Groundwork,
+  groundworkOf,
   type ItemId,
   type Places,
   placesIn,
@@ -77,25 +79,36 @@ export interface ProposeOptions {
 }
 
 export interface Drafting {
-  /** With the places that are on the grow list now. */
-  draft: Draft;
+  /** There are beds and crops, and none of the crops has a place yet. */
+  isBlank: boolean;
+  /** With the places that are on the grow list now. It is worked out when it is first asked for. */
+  readonly draft: Draft;
   propose(options?: ProposeOptions): Places;
   /** Every other bed that a crop can go in, the best first. */
   movesFor(itemId: ItemId): Move[];
+  groundwork: Groundwork;
 }
 
-export function drafting(input: DraftInput): Drafting {
+/** The groundwork of the draft before makes this one quicker. The answer is the same without it. */
+export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   const { wanted, staying, leftOut } = sortOut(input);
-  const board = boardOf(wanted, input);
+  const groundwork = groundworkOf(wanted, input, last);
+  const board = boardOf(wanted, input, groundwork);
   const { sites, plans, stored } = board;
+  let draft: Draft | undefined;
   return {
-    draft: {
-      beds: sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? [])),
-      unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
-      staying,
-      leftOut,
-      asked: askedIn(board),
-      room: roomIn(board),
+    groundwork,
+    isBlank: sites.length > 0 && wanted.length > 0 && stored.size === 0,
+    get draft() {
+      draft ??= {
+        beds: sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? [])),
+        unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
+        staying,
+        leftOut,
+        asked: askedIn(board),
+        room: roomIn(board),
+      };
+      return draft;
     },
     propose: (options) => propose(board, options),
     movesFor(itemId) {

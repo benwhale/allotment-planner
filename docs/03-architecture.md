@@ -289,11 +289,11 @@ type MilestoneKey = 'bud-burst' | 'germinated' | 'true-leaves' | 'established' |
   | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing'
   | 'june-drop';                                            // only in a tree's yearly diary (02 §4.9): no crop file lists it
 interface ProblemLog extends SyncMeta {
-  bedId?: string; plantingId?: string; date: ISODate;
+  bedId?: string; plantingId?: string; treeId?: string; date: ISODate;
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
 }
-interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; photoIds?: string[] }
-interface Photo extends SyncMeta { blob: Blob; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
+interface Note extends SyncMeta { date: ISODate; text: string; bedId?: string; plantingId?: string; treeId?: string; photoIds?: string[] }
+interface Photo extends SyncMeta { jpeg: ArrayBuffer; width: number; height: number; takenAt: number }   // resized to ≤ 1600 px
 interface TaskState extends SyncMeta {                    // user decisions about generated tasks
   taskKey: string;                                        // stable key, e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
   state: 'done' | 'snoozed' | 'dismissed'; until?: ISODate; doneAt?: ISODate;
@@ -480,6 +480,10 @@ type Reason =                                                          // struct
   | { kind: 'near-water'; structureId: string } | { kind: 'tall-crop'; effect: 'clear' | 'shades' | 'windy' }
   | { kind: 'taken'; cropId: string; until: ISODate | null }           // null = for years
   | { kind: 'no-room'; from: ISODate; until: ISODate }                 // in any bed, for as long as it needs it
+  // why there is an alert (§5.7)
+  | { kind: 'blight-weather'; from: ISODate; to: ISODate; minC: number; humidHours: number }   // each of those days had at least that
+  | { kind: 'gusts'; kmh: number; date: ISODate } | { kind: 'hot'; tMaxC: number; date: ISODate }
+  | { kind: 'pest-season'; problemId: string; window: DateWindow }     // when a pest is about that a cover keeps off
   | { kind: 'text'; text: string };                                    // escape hatch; prefer a structured kind
 interface Task { key: string;                                          // stable; matches TaskState.taskKey
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
@@ -697,7 +701,7 @@ Both are pure and read raw rows. `crops` is a lookup by id, and a `RotationConte
   - It never says "this bed needs water" or "fill the butt". That is for 5.3 and 5.9.
   - The dates of a suggestion go to the planting form in its address (`dates`, by `datesToText`), so that the form says the same. By itself it could find another time, such as after the next crop.
   - Aubergines, sweet peppers and chillies are only suggested under glass or in a tunnel, unless they are on the grow list.
-- **"Draft my plan"** (R29) is `drafting(input) → { draft, propose, movesFor }`. `input` has the grow list, the season, the records that `bedsFor` goes by, the plot's own frost dates and `today`. `propose()` finds a place for each crop, or null, and the screen saves those on the list (`withPlaces`, 4.6). `draft` is what the places on the list come to now. So nothing else has to be stored, and the same records always give the same draft.
+- **"Draft my plan"** (R29) is `drafting(input, groundwork?) → { draft, propose, movesFor, isBlank, groundwork }`. `input` has the grow list, the season, the records that `bedsFor` goes by, the plot's own frost dates and `today`. `propose()` finds a place for each crop, or null, and the screen saves those on the list (`withPlaces`, 4.6). `draft` is what the places on the list come to now. So nothing else has to be stored, and the same records always give the same draft. What does not depend on the places (the beds, and what is known of each crop in each of them) is the `groundwork`. Handing on that of the last draft makes the next one quicker, and changes nothing about it.
   1. **What is drafted.** Every crop on the list for that season that has no planting yet. Each gets one part of one bed, with its repeat sowings side by side. A crop that stays for years is only listed (`staying`), because its owner has to choose the bed. One that is `leftOut` gets no place, and trees are no part of it.
   2. **The ground.** Only beds that are kept for any crop (`keptFor`). Each has twelve parts, across its longer side (`parts`), and what stands there or is planned there by hand has its own for as long as `groundPeriod` says. In a bed that is no rectangle the parts are of the largest one in it. What stands beside them is only in the way of a crop that gets all of the bed. A crop asks for a strip, a quarter, a third, a half and so on, up to all of a bed. That comes from its `amount` as a share of the plot's ordinary bed (`shareOfBed`, which the words on the list and the planting form go by too): a herb gets a quarter of what others do, and each repeat sowing half of what a single one would. It is never less than a few plants need: nine for sweetcorn, which has to stand in a block. Tomatoes and cucumbers for a greenhouse only go into a bed under glass or in a tunnel.
   3. **The time.** `timingOf` knows the best time for a crop under the cover of a bed, and how to fit it in between two days: later, or grown in another way, as long as it is not much later than usual and most of its harvest is left. The crops of a bed are settled in the order of their best times. Each goes in then if its part is free, and otherwise once the others have gone. A crop of the draft that is lifted all at once can be lifted sooner for the next one. What is in the bed already is never hurried. After a green manure the ground rests until it has rotted down. A crop waits for its soil when that is a matter of days, such as carrots for manure to be six months old. A time or a way of growing that the owner gave it is not changed for any of this.
@@ -855,7 +859,7 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 
 ## 8. Self-hosting and sync (Release 3)
 
-- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as blobs by id.
+- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as files by id.
 - Before sync exists, self-hosting is just serving `dist/`: package H1 ships a tiny static server script and Dockerfile with `tailscale serve` instructions, and data moves by export and import.
 - Run with `docker compose up` or `node server`, exposed with `tailscale serve` to get HTTPS on the tailnet (required for service workers). Access control is the tailnet plus a shared token.
 - Every row already carries `updatedAt` and tombstones, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".

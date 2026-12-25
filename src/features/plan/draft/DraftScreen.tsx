@@ -1,0 +1,409 @@
+import { ClipboardList, Lock, SquareDashed } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Screen, useSaving, useToday } from '@/app/shell';
+import { CropTile } from '@/art';
+import { amountWords, varietyNameOf } from '@/domain/grow-list/words';
+import { listOf } from '@/domain/reasons';
+import { seasonAfter } from '@/domain/rotation';
+import { titleOf } from '@/domain/schedule';
+import type { BedDraft, Placement, Standing, Unplaced, Wanted } from '@/domain/suggest';
+import type { ISODate } from '@/domain/types';
+import { BedReasons } from '@/ui/BedReasons';
+import { Button } from '@/ui/Button';
+import { Card, List, ListRow } from '@/ui/Card';
+import { EmptyState, Loading } from '@/ui/EmptyState';
+import { SketchIcon } from '@/ui/icons';
+import { CropSheet } from './CropSheet';
+import { DraftPicture } from './DraftPicture';
+import { type Drafted, useDraft } from './data';
+import {
+  CROPS,
+  GROW_LIST,
+  PLOT,
+  pathToBed,
+  pathToBeds,
+  pathToPlanting,
+  pathToSketch,
+} from './paths';
+import { type Tweaks, tweaksOf } from './tweaks';
+import { placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
+
+/** "Draft my plan": a place in the plot for everything on the grow list, to be changed at will. */
+export function DraftScreen() {
+  const [params] = useSearchParams();
+  const today = useToday();
+  const asked = Number(params.get('season'));
+  const season = asked > 2000 && asked < 2100 ? Math.round(asked) : seasonAfter(today);
+  const drafted = useDraft(season);
+  return (
+    <Screen
+      title="Draft my plan"
+      subtitle={`For ${season}. Nothing is planned until you use it.`}
+      back={GROW_LIST}
+    >
+      {drafted ? <Pages key={season} drafted={drafted} /> : <Loading />}
+    </Screen>
+  );
+}
+
+/** The draft, or what has to come before it. */
+function Pages({ drafted }: { drafted: Drafted }) {
+  const { input, isBlank } = drafted;
+  const navigate = useNavigate();
+  const tweaks = useMemo(() => tweaksOf(drafted), [drafted]);
+  const [isBeginning, setBeginning] = useState(isBlank);
+  const hasStarted = useRef(false);
+  useEffect(() => {
+    if (!isBeginning || hasStarted.current) return;
+    hasStarted.current = true;
+    // The places come with the grow list, which can take a moment longer.
+    void tweaks.begin().then((hasPlaces) => {
+      if (!hasPlaces) setBeginning(false);
+    });
+  }, [isBeginning, tweaks]);
+  useEffect(() => {
+    if (!isBlank) setBeginning(false);
+  }, [isBlank]);
+  if (isBeginning && isBlank) return <Loading label="Drafting your plan" />;
+
+  const { beds, unplaced, staying, leftOut } = drafted.draft;
+  const isDrafted = beds.some(({ placements }) => placements.length > 0);
+  const hasCrops = isDrafted || unplaced.length + staying.length + leftOut.length > 0;
+  if (!hasCrops) {
+    const { season, items } = input;
+    const isAllPlanned = items.some(({ seasonYear }) => seasonYear === season);
+    return isAllPlanned ? (
+      <EmptyState
+        icon={SketchIcon}
+        title="Everything on your list is in the plan"
+        action={<Button onClick={() => navigate(pathToSketch(season))}>See it on the plot</Button>}
+      >
+        Add more crops to your list to draft a place for them.
+      </EmptyState>
+    ) : (
+      <EmptyState
+        icon={ClipboardList}
+        title={`Nothing on your list for ${season} yet`}
+        action={<Button onClick={() => navigate(CROPS)}>Choose crops</Button>}
+      >
+        Say what you want to grow, and this finds a place and a time for each.
+      </EmptyState>
+    );
+  }
+  if (beds.length === 0) {
+    return (
+      <EmptyState
+        icon={SquareDashed}
+        title="No bed to plan for yet"
+        action={<Button onClick={() => navigate(PLOT)}>Go to the plot</Button>}
+      >
+        Draw your beds first. Those that are kept for trees, seedlings or crops that stay are left
+        as they are.
+      </EmptyState>
+    );
+  }
+  return <Draft drafted={drafted} tweaks={tweaks} />;
+}
+
+const partId = (bedId: string) => `draft-${bedId}`;
+const FREE = partId('free');
+
+function goToPart(bedId: string) {
+  const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const part = document.getElementById(partId(bedId)) ?? document.getElementById(FREE);
+  part?.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth' });
+}
+
+function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
+  const { draft, input, names } = drafted;
+  const { beds, unplaced, staying, leftOut } = draft;
+  const { season } = input;
+  const navigate = useNavigate();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [isSaving, saveOnce, letAgain] = useSaving();
+
+  const all = beds.flatMap(({ placements }) => placements);
+  const waiting = unplaced.filter(({ why }) => why === 'untried');
+  const free = beds.filter(({ placements, standing }) => placements.length + standing.length === 0);
+  const again = (work: () => Promise<unknown>) => saveOnce(() => work().finally(letAgain));
+
+  const takeAll = () =>
+    saveOnce(async () => {
+      const isUsed = await tweaks.use(all, `Your plan for ${season}`);
+      if (isUsed) navigate(pathToSketch(season));
+      letAgain();
+    });
+  const canUse = all.length > 0 && !isSaving;
+  return (
+    <>
+      <DraftPicture drafted={drafted} onPickBed={goToPart} />
+      <p>{summaryWords(draft)}</p>
+      <div className="flex gap-3">
+        <Button className="flex-1" disabled={!canUse} onClick={takeAll}>
+          Use this plan
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1"
+          disabled={!canUse}
+          onClick={() => again(tweaks.tryAnother)}
+        >
+          Try another
+        </Button>
+      </div>
+
+      {unplaced.length > 0 && (
+        <Card title="No place yet">
+          <List label="No place yet">
+            {unplaced.map((one) => (
+              <CropRow
+                key={one.item.id}
+                wish={one}
+                detail={whyWords(one, names)}
+                onSelect={() => setOpenId(one.item.id)}
+              />
+            ))}
+          </List>
+          {waiting.length > 0 && (
+            <Button
+              block
+              className="mt-3"
+              disabled={isSaving}
+              onClick={() => again(() => tweaks.findPlaces(waiting.map(({ item }) => item.id)))}
+            >
+              {waiting.length === 1 ? 'Find a place for it' : `Find places for ${waiting.length}`}
+            </Button>
+          )}
+        </Card>
+      )}
+
+      {beds
+        .filter((one) => !free.includes(one))
+        .map((one) => (
+          <BedPart
+            key={one.bed.id}
+            part={one}
+            drafted={drafted}
+            isSaving={isSaving}
+            onOpen={setOpenId}
+            onUse={() =>
+              again(() => tweaks.use(one.placements, `${one.bed.name}: planned for ${season}`))
+            }
+          />
+        ))}
+      {free.length > 0 && (
+        <div id={FREE} className="scroll-mt-4">
+          <Card title="Still free">
+            <p>
+              Nothing is drafted for{' '}
+              {listOf(
+                free.map(({ bed }) => bed.name),
+                'or',
+              )}
+              .
+            </p>
+          </Card>
+        </div>
+      )}
+
+      {staying.length > 0 && (
+        <Card title="These stay for years">
+          <p className="mb-2">So the bed is yours to choose.</p>
+          <List label="These stay for years">
+            {staying.map((wish) => (
+              <CropRow
+                key={wish.item.id}
+                wish={wish}
+                detail="Choose a bed"
+                onSelect={() => navigate(pathToBeds(wish.crop.id, wish.item.id))}
+              />
+            ))}
+          </List>
+        </Card>
+      )}
+      {leftOut.length > 0 && (
+        <Card title={`Left out for ${season}`}>
+          <List label={`Left out for ${season}`}>
+            {leftOut.map((wish) => (
+              <CropRow
+                key={wish.item.id}
+                wish={wish}
+                detail={amountWords(wish.crop, wish.item)}
+                action={
+                  <Button
+                    variant="secondary"
+                    disabled={isSaving}
+                    aria-label={`Put back: ${wish.crop.name}`}
+                    onClick={() => again(() => tweaks.putBack(wish))}
+                  >
+                    Put back
+                  </Button>
+                }
+              />
+            ))}
+          </List>
+        </Card>
+      )}
+
+      <Card title="Happy with it?">
+        <p>
+          It turns into plans with dates and jobs, and you can still move them on the plot. One Undo
+          takes it all back.
+        </p>
+        <div className="mt-3 flex flex-col items-start gap-2">
+          <Button block disabled={!canUse} onClick={takeAll}>
+            Use all of it
+          </Button>
+          <Button
+            variant="quiet"
+            className="-ml-4"
+            disabled={isSaving}
+            onClick={() => again(tweaks.draftAll)}
+          >
+            Draft again from the start
+          </Button>
+        </div>
+      </Card>
+      <CropSheet
+        drafted={drafted}
+        tweaks={tweaks}
+        itemId={openId}
+        onClose={() => setOpenId(null)}
+      />
+    </>
+  );
+}
+
+function CropRow({
+  wish: { item, crop, variety },
+  ...row
+}: { wish: Wanted | Unplaced } & Pick<
+  Parameters<typeof ListRow>[0],
+  'detail' | 'action' | 'aside' | 'onSelect'
+>) {
+  return (
+    <ListRow
+      picture={<CropTile crop={crop} />}
+      title={titleOf(crop, varietyNameOf(item, variety))}
+      {...row}
+    />
+  );
+}
+
+/** What is in a bed, and what the draft has for it, in the order in which it goes in. */
+function BedPart({
+  part: { bed, placements, standing, isUnrecorded },
+  drafted: { input, names },
+  isSaving,
+  onOpen,
+  onUse,
+}: {
+  part: BedDraft;
+  drafted: Drafted;
+  isSaving: boolean;
+  onOpen: (itemId: string) => void;
+  onUse: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div id={partId(bed.id)} className="scroll-mt-4">
+      <Card
+        title={bed.name}
+        aside={
+          placements.length > 0 && (
+            <Button
+              variant="secondary"
+              disabled={isSaving}
+              aria-label={`Use the draft for ${bed.name}`}
+              onClick={onUse}
+            >
+              Use
+            </Button>
+          )
+        }
+      >
+        <List label={bed.name}>
+          {inOne(standing).map((one) => (
+            <StandingRow key={one.crop.id} standing={one} today={input.today} />
+          ))}
+          {placements.map((placement) => (
+            <PlacementRow
+              key={placement.item.id}
+              placement={placement}
+              names={names}
+              onSelect={() => onOpen(placement.item.id)}
+            />
+          ))}
+        </List>
+        {isUnrecorded && placements.length > 0 && (
+          <div className="mt-2 flex flex-col items-start">
+            <p className="text-small">
+              Nobody has noted what grew here before, so its rotation can’t be checked.
+            </p>
+            <Button variant="quiet" className="-ml-4" onClick={() => navigate(pathToBed(bed.id))}>
+              Add what grew here
+            </Button>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function PlacementRow({
+  placement,
+  names,
+  onSelect,
+}: {
+  placement: Placement;
+  names: Drafted['names'];
+  onSelect: () => void;
+}) {
+  const reasons = reasonsOf(placement, names, 2);
+  return (
+    <CropRow
+      wish={placement}
+      detail={
+        <>
+          <BedReasons choice={{ ...reasons, roomWords: placeWords(placement) }} />
+          {placement.place.kept && (
+            <span className="mt-1 flex items-center gap-1.5 font-semibold text-ink">
+              <Lock aria-hidden className="size-4" />
+              Kept here
+            </span>
+          )}
+        </>
+      }
+      onSelect={onSelect}
+    />
+  );
+}
+
+function StandingRow({ standing, today }: { standing: Standing; today: ISODate }) {
+  const navigate = useNavigate();
+  const { crop, plantingId } = standing;
+  return (
+    <ListRow
+      picture={<CropTile crop={crop} />}
+      title={crop.name}
+      detail={standingWords(standing, today)}
+      onSelect={() => navigate(pathToPlanting(plantingId))}
+    />
+  );
+}
+
+/** Several plantings of a crop in a bed are one row, from the first of them to the last. */
+function inOne(standing: readonly Standing[]): Standing[] {
+  const all = standing.toSorted((a, b) => a.from.localeCompare(b.from));
+  const crops = [...new Set(all.map(({ crop }) => crop.id))];
+  return crops.flatMap((cropId) => {
+    const some = all.filter(({ crop }) => crop.id === cropId);
+    const [first] = some;
+    const until = some
+      .map((one) => one.until)
+      .sort()
+      .at(-1);
+    return first && until ? { ...first, until } : [];
+  });
+}

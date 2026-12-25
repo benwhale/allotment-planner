@@ -44,6 +44,8 @@ export interface BedPlan {
 export interface Arranger extends Pick<Knowledge, 'wanted' | 'sites' | 'usual'> {
   /** What some crops come to in a bed. Null when one of them has no room or should not be there. */
   settle(site: number, entries: readonly Entry[]): BedPlan | null;
+  /** The same with one crop more. */
+  settleWith(site: number, entries: readonly Entry[], entry: Entry): BedPlan | null;
   /** How many arrangements of a bed were worked out so far: the measure of the effort. */
   effort(): number;
 }
@@ -217,22 +219,43 @@ export function createArranger(
 
   const plans = sites.map(() => new Map<string, BedPlan | null>());
   let effort = 0;
+  function planOf(site: number, entries: readonly Entry[]): BedPlan | null {
+    const known = plans[site] as Map<string, BedPlan | null>;
+    const key = entries.map(numberOf).sort(upwards).join();
+    let found = known.get(key);
+    if (found === undefined) {
+      effort++;
+      found = settle(site, entries);
+      known.set(key, found);
+    }
+    return found;
+  }
+
+  // Most beds are the same from one try to the next, down to the very list of their crops. So nine
+  // questions in ten have been asked before, and a list and a number are quicker than a key.
+  const asked = sites.map(() => new WeakMap<readonly Entry[], Map<number, BedPlan | null>>());
+  function answer(site: number, entries: readonly Entry[], entry?: Entry): BedPlan | null {
+    const bySite = asked[site] as WeakMap<readonly Entry[], Map<number, BedPlan | null>>;
+    let answers = bySite.get(entries);
+    if (!answers) {
+      answers = new Map();
+      bySite.set(entries, answers);
+    }
+    const number = entry ? numberOf(entry) : -1;
+    let found = answers.get(number);
+    if (found === undefined) {
+      found = planOf(site, entry ? [...entries, entry] : entries);
+      answers.set(number, found);
+    }
+    return found;
+  }
   return {
     wanted,
     sites,
     usual: known.usual,
     effort: () => effort,
-    settle(site, entries) {
-      const known = plans[site] as Map<string, BedPlan | null>;
-      const key = entries.map(numberOf).sort(upwards).join();
-      let found = known.get(key);
-      if (found === undefined) {
-        effort++;
-        found = settle(site, entries);
-        known.set(key, found);
-      }
-      return found;
-    },
+    settle: (site, entries) => answer(site, entries),
+    settleWith: answer,
   };
 }
 
