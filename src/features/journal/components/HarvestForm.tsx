@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saved, useSaving } from '@/app/shell';
-import { capital } from '@/domain/reasons';
+import { capital, formatDay } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { countedAs, lastPickWords, usualAmount } from '@/domain/tasks';
 import type { Crop, Harvest, ISODate } from '@/domain/types';
@@ -10,7 +10,7 @@ import { Loading } from '@/ui/EmptyState';
 import { SelectField } from '@/ui/Fields';
 import { HarvestAmount, isNoAmount } from '@/ui/HarvestAmount';
 import { HarvestFields, type Picked } from '@/ui/HarvestFields';
-import { isGrowing, usePlaced } from '../data';
+import { clearedLately, usePlaced, writable } from '../data';
 import type { JournalRecords, Place } from '../model/entries';
 import { changeHarvest } from '../writes';
 import { DayField } from './parts';
@@ -20,6 +20,8 @@ interface Source {
   label: string;
   crop: Crop;
   from: Picking['from'];
+  /** Its ground was cleared on this day, so nothing was picked after it. */
+  clearedOn?: ISODate | null;
 }
 
 /** Logs a harvest from anything that grows on the plot, or in one bed or on one tree. */
@@ -35,18 +37,22 @@ export function HarvestForm(props: {
   if (!plot) return <Loading />;
   const isHere = (bedId: string | null) => !place || ('bedId' in place && place.bedId === bedId);
   const sources: Source[] = [
-    ...plot.placed
-      .filter((one) => isHere(one.planting.bedId) && isGrowing(one))
-      .map(({ planting, ctx: { crop } }) => {
-        const bed = journal.beds.find(({ id }) => id === planting.bedId);
-        const noun = capital(cropNoun(crop));
-        return {
-          id: planting.id,
-          label: !place && bed ? `${noun}, ${bed.name}` : noun,
-          crop,
-          from: { plantingId: planting.id, bedId: planting.bedId ?? undefined },
-        };
-      }),
+    ...writable(plot.placed.filter((one) => isHere(one.planting.bedId))).map((one) => {
+      const {
+        planting,
+        ctx: { crop },
+      } = one;
+      const clearedOn = clearedLately(one);
+      const bed = journal.beds.find(({ id }) => id === planting.bedId);
+      const noun = capital(cropNoun(crop));
+      return {
+        id: planting.id,
+        label: [noun, !place && bed?.name, clearedOn && 'cleared'].filter(Boolean).join(', '),
+        clearedOn,
+        crop,
+        from: { plantingId: planting.id, bedId: planting.bedId ?? undefined },
+      };
+    }),
     ...journal.trees
       .filter(({ id }) => !place || ('treeId' in place && place.treeId === id))
       .flatMap(({ id, name, cropId }) => {
@@ -74,7 +80,7 @@ export function HarvestForm(props: {
 }
 
 function Amounts({
-  source: { id, crop, from },
+  source: { id, crop, from, clearedOn },
   journal: { harvests },
   today,
   onDone,
@@ -90,7 +96,7 @@ function Amounts({
       harvests.filter((h) => h.plantingId === id || h.treeId === id),
     ),
     isLast: false,
-    on: today,
+    on: clearedOn ?? today,
   }));
   const { quantity, isLast, on: date } = picked;
   const [isSaving, saveOnce, letAgain] = useSaving();
@@ -105,6 +111,7 @@ function Amounts({
   };
   return (
     <>
+      {clearedOn && <p>Cleared on {formatDay(clearedOn)}, so it counts for that day.</p>}
       <HarvestFields
         value={picked}
         today={today}

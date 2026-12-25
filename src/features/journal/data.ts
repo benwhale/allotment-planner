@@ -4,6 +4,7 @@ import { useCatalogue, usePlot, useRemoved, useRows } from '@/db';
 import { addDays, yearOf } from '@/domain/dates';
 import { expectationOf, isInBed, statusOf } from '@/domain/schedule';
 import { type Placed, type PlotOutlook, placePlantings } from '@/domain/tasks';
+import type { ISODate } from '@/domain/types';
 import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
 import type { JournalRecords } from './model/entries';
 
@@ -62,13 +63,24 @@ export function usePlaced(): { placed: Placed[]; outlook: PlotOutlook } | undefi
 /** How long after a crop was cleared somebody may still write down what it gave, or what it had. */
 const LATELY_DAYS = 14;
 
-/**
- * Whether it stands in its bed now, so that it can be picked, or have something wrong with it. Or
- * did until lately, because clubroot is found when the cabbages come up.
- */
+/** Whether it stands in its bed now, so that it can be picked, or have something wrong with it. */
 export function isGrowing({ planting, ctx }: Placed): boolean {
   const status = statusOf(planting, ctx.today, ctx.crop, ctx.variety);
-  const { clear } = planting.actual;
-  if (status === 'cleared' && clear) return clear >= addDays(ctx.today, -LATELY_DAYS);
   return status !== 'failed' && status !== 'cleared' && isInBed(expectationOf(planting, ctx));
 }
+
+/**
+ * The day on which it was cleared, if that was only lately. Clubroot is found when the cabbages come
+ * up, and what was picked on the last day may be written down on the next.
+ */
+export function clearedLately({ planting, ctx }: Placed): ISODate | null {
+  const { clear } = planting.actual;
+  if (!clear || statusOf(planting, ctx.today, ctx.crop, ctx.variety) !== 'cleared') return null;
+  return clear >= addDays(ctx.today, -LATELY_DAYS) ? clear : null;
+}
+
+/** What something can be written down about: first what stands there now, then what lately did. */
+export const writable = (placed: readonly Placed[]): Placed[] => [
+  ...placed.filter(isGrowing),
+  ...placed.filter((one) => clearedLately(one) !== null),
+];

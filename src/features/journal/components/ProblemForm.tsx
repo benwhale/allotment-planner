@@ -3,13 +3,14 @@ import { saved, useSaving } from '@/app/shell';
 import { builtInProblems, problemById } from '@/data/problems';
 import { capital } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
+import type { Placed } from '@/domain/tasks';
 import type { Crop, ISODate, Problem, ProblemLog } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { LongTextField, SearchField, SelectField, SwitchRow } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { isGrowing, usePlaced } from '../data';
+import { isGrowing, usePlaced, writable } from '../data';
 import { type JournalRecords, type Place, SEVERITY } from '../model/entries';
 import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems';
 import { saveProblem } from '../writes';
@@ -65,11 +66,7 @@ export function ProblemForm({
   const plants = useMemo(
     () =>
       place && 'bedId' in place
-        ? (plot?.placed ?? []).filter(
-            (one) =>
-              one.planting.bedId === place.bedId &&
-              (isGrowing(one) || one.planting.id === before?.plantingId),
-          )
+        ? plantsIn(plot?.placed ?? [], place.bedId, before?.plantingId)
         : [],
     [plot, place, before?.plantingId],
   );
@@ -101,8 +98,9 @@ export function ProblemForm({
   }
 
   const { problem, title } = named;
-  // The only crop there that gets it is the one that has it.
-  const hosts = problem ? plants.filter(({ ctx }) => harmOf(problem, ctx.crop) > 0) : plants;
+  // The only crop there now that gets it is the one that has it.
+  const now = plants.filter(isGrowing);
+  const hosts = problem ? now.filter(({ ctx }) => harmOf(problem, ctx.crop) > 0) : now;
   const usual = hosts.length === 1 ? hosts[0]?.planting.id : undefined;
   const plantingId = (asked ?? usual) || undefined;
   const save = async () => {
@@ -157,9 +155,9 @@ export function ProblemForm({
           value={plantingId ?? ''}
           options={[
             { value: '', label: 'The bed as a whole' },
-            ...plants.map(({ planting, ctx }) => ({
-              value: planting.id,
-              label: capital(cropNoun(ctx.crop)),
+            ...plants.map((one) => ({
+              value: one.planting.id,
+              label: `${capital(cropNoun(one.ctx.crop))}${isGrowing(one) ? '' : ', cleared'}`,
             })),
           ]}
           onChange={setAsked}
@@ -190,6 +188,14 @@ export function ProblemForm({
       {!place && <p className="text-small">Say where it is first.</p>}
     </div>
   );
+}
+
+/** With the one that the entry was about, however long that has been gone. */
+function plantsIn(placed: readonly Placed[], bedId: string, about: string | undefined): Placed[] {
+  const here = placed.filter(({ planting }) => planting.bedId === bedId);
+  const found = writable(here);
+  const other = here.find(({ planting }) => planting.id === about);
+  return other && !found.includes(other) ? [...found, other] : found;
 }
 
 /** What is likely there at this time of the year, and a search through all the others. */
