@@ -203,6 +203,7 @@ export const MilestoneKeySchema = z.enum([
   'first-flower',
   'full-flower',
   'fruit-set',
+  'june-drop', // a fruit tree has shed the fruit that it cannot carry
   'pods-filling',
   'bulbing',
   'heading',
@@ -604,6 +605,8 @@ export const CropSchema = z.strictObject({
   quality: z.enum(['reviewed', 'unreviewed']),
 });
 export type Crop = z.infer<typeof CropSchema>;
+/** What can put an end to a harvest before its time is up. */
+export type HarvestEnd = NonNullable<Crop['harvest']['endsWith']>[number];
 
 export const ProblemSchema = z.strictObject({
   id: Kebab,
@@ -925,6 +928,11 @@ export const CustomTaskSchema = stored({
   bedId: Id.optional(),
   doneAt: ISODateSchema.optional(),
   repeat: z.enum(['weekly', 'monthly', 'yearly']).optional(),
+  /**
+   * The first day that a job with a `repeat` was for. The next ones are counted from it, so that a
+   * job for the 31st is back on the 31st after a shorter month. Absent = counted from `due`.
+   */
+  firstDue: ISODateSchema.optional(),
 });
 export type CustomTask = z.infer<typeof CustomTaskSchema>;
 
@@ -977,10 +985,19 @@ export const ClimateStatsSchema = z.strictObject({
   lastGrassFrostDoy: DayOfYear,
   /**
    * Usual weather over the same years: the mean daily minimum and maximum temperature of each
-   * month, and its mean total of rain and ET0.
+   * month, and its mean total of rain and ET0. `coolC` and `warmC` say what a cool and a warm year
+   * add to those temperatures, as in −0.9 and 0.8: one year in four is cooler still in that month,
+   * and one in four is warmer. They are missing from what an older version of the app worked out.
    */
   normals: z
-    .strictObject({ tMinC: Monthly, tMaxC: Monthly, rainMm: Monthly, et0Mm: Monthly })
+    .strictObject({
+      tMinC: Monthly,
+      tMaxC: Monthly,
+      rainMm: Monthly,
+      et0Mm: Monthly,
+      coolC: Monthly.optional(),
+      warmC: Monthly.optional(),
+    })
     .optional(),
 });
 export type ClimateStats = z.infer<typeof ClimateStatsSchema>;
@@ -1066,11 +1083,56 @@ export type Reason =
   | { kind: 'season'; note: string }
   | { kind: 'soil-temp'; c: number; needC: number }
   | { kind: 'frost-risk'; date: ISODate; tMinC: number }
-  | { kind: 'observation'; milestone: MilestoneKey; date: ISODate }
+  /** `notYet`: somebody looked for it on that day, and it was not there. */
+  | { kind: 'observation'; milestone: MilestoneKey; date: ISODate; notYet?: boolean }
   | { kind: 'height'; cm: number; expectedCm: number; date: ISODate }
   | { kind: 'thermal-time'; pct: number }
   | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
+  /**
+   * What a forecast counts from. `days` is how long after it the first harvest usually comes, as
+   * [soonest, latest]. `planned`: it has yet to happen.
+   */
+  | {
+      kind: 'counted-since';
+      event: StageKey | MilestoneKey;
+      date: ISODate;
+      days?: [number, number];
+      planned?: boolean;
+    }
+  /** Days that the weather has put on (+) or taken off, against a usual year on this plot. */
+  | { kind: 'weather-pace'; days: number }
+  /**
+   * The same for how the crop has done on this plot in the seasons before. `general`: it goes by the
+   * other crops here, because this one has no record yet.
+   */
+  | { kind: 'own-record'; days: number; seasons: number; general?: boolean }
+  | { kind: 'readiness'; answer: NonNullable<Observation['readiness']>; date: ISODate }
+  | { kind: 'vigour'; vigour: NonNullable<Observation['vigour']>; date: ISODate }
+  /** Nobody has checked what the library says about this crop, so the forecast is wider. */
+  | { kind: 'rough-figures' }
+  /** What is likely to end the picking, and about when. */
+  | { kind: 'ends-with'; what: HarvestEnd; date: ISODate }
+  /** Why a crop runs late or early: the weather of so many days against a usual year. */
+  | { kind: 'temperature'; diffC: number; days: number }
+  | { kind: 'dry-bed'; days: number; since: ISODate }
+  /** The share of the sun's energy that shade takes from the bed. */
+  | { kind: 'shade'; sharePct: number }
+  /** A check from being moved. `heldDays`: how much longer than is good they waited in their pots. */
+  | { kind: 'transplant'; date: ISODate; heldDays?: number }
+  | { kind: 'day-length' }
+  | { kind: 'problem'; title: string; date: ISODate }
+  /** What was to go in next, and on which day. */
+  | { kind: 'follow-on'; cropId: string; date: ISODate }
+  /** How long a young plant can wait in a bigger pot. 0 = it does not stand it. */
+  | { kind: 'hold-limit'; cropId: string; days: number }
+  /** The last day on which it is worth sowing, or planting out. */
+  | { kind: 'latest-date'; cropId: string; date: ISODate; stage: 'sow' | 'plant' }
+  /** Seed that should have come up: when it was sown, and the days that it takes as a rule. */
+  | { kind: 'no-show'; sown: ISODate; days: [number, number] }
+  /** Ground with nothing on it. Without `to`, nothing is planned after it. */
+  | { kind: 'free-ground'; from: ISODate; to?: ISODate }
+  | { kind: 'first-picking'; cropId: string; window: DateWindow }
   /**
    * About a planting with a `hostId`. `cropId` is the host's crop. `date` is the day from which the
    * host can take company, needs the room or shades the ground, but for `in-time` the day by which
@@ -1148,7 +1210,9 @@ export interface Task {
   action?:
     | { stage: StageKey }
     | { amendment: Amendment['kind'] }
+    | { cover: Exclude<Cover, 'open'> } // the bed counts as covered once it is done
     | { observe: MilestoneKey }
+    | { readiness: true } // to be answered with not yet, nearly or ready
     | { water: true };
 }
 
@@ -1176,31 +1240,67 @@ export interface Suggestion {
   cautions: Reason[];
 }
 
-/** When a planting should crop, corrected by what was observed. `Planting.plan` stays the user's. */
+/**
+ * When a planting or a tree should crop, corrected by what was observed. `Planting.plan` stays the
+ * user's. Just one of `plantingId` and `treeId` is set.
+ */
 export interface HarvestForecast {
-  plantingId: string;
+  plantingId?: string;
+  treeId?: string;
   firstHarvest: DateWindow;
+  /** The likeliest day for it. It is no more exact than 'most likely the week of'. */
+  likelyFirst: ISODate;
   lastHarvest: DateWindow;
   driftDays: number; // against the plan; positive = later
+  /** 'check': something should have shown by now, and nobody has said so. Ask, and do not guess. */
+  status: 'on-track' | 'late' | 'early' | 'check';
   confidence: 'low' | 'medium' | 'high';
+  /** What to look for next, and when it is due. Saying so makes the forecast firmer. */
+  nextMilestone?: { key: MilestoneKey; window: DateWindow };
   basis: Reason[];
 }
 
 /**
- * A suggested change to the plan. Accepting it writes `changes` to `Planting.plan` in one
- * transaction. Dismissing it stores a TaskState whose taskKey is this key.
+ * A suggested change to the plan. Nothing changes until it is accepted, and then all of it at once.
+ * Dismissing it stores a TaskState whose taskKey is this key.
  */
 export interface PlanAdjustment {
   key: string;
   kind:
     | 'shift-follow-on'
+    | 'hold-and-pot-on'
+    | 'interplant'
+    | 'part-clear'
+    | 'move-bed'
+    | 'swap-crop'
+    | 'green-manure'
+    | 'bring-forward'
+    | 'catch-crop'
     | 'delay-sowing'
     | 'resow'
-    | 'swap-crop'
-    | 'clear-early'
-    | 'extend-harvest';
+    | 'clear-early';
   title: string;
+  /** The planting that it is about: the one that runs late or early, failed, or is over. */
+  about: string;
+  bedId: string;
+  /** The key of the proposal that this is another way out for. */
+  alternativeTo?: string;
+  /** New dates. `schedule.editWindow` turns each into what to store. */
   changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
-  create?: { cropId: string; methodId: CropMethod['id']; bedId: string; window?: DateWindow }[];
+  /** Plantings that go to other ground, or in among another crop. */
+  moves?: { plantingId: string; bedId: string; region?: Shape; hostId?: string }[];
+  /** Plantings to give up, because something else takes their place. */
+  drops?: string[];
+  /** `like` is the planting to copy the variety, the layout and the ground from. */
+  create?: {
+    cropId: string;
+    methodId: CropMethod['id'];
+    bedId: string;
+    region?: Shape;
+    window?: DateWindow;
+    like?: string;
+  }[];
+  /** What to do besides, such as potting on. */
+  jobs?: { title: string; due: ISODate }[];
   reasons: Reason[];
 }

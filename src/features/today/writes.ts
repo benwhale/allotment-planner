@@ -1,7 +1,7 @@
 /** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
 import { type Repo, repo, type Tx } from '@/db';
 import { logStage } from '@/domain/schedule';
-import { customDone, customIdOf } from '@/domain/tasks';
+import { customDone, customIdOf, firstDueOf } from '@/domain/tasks';
 import type { Amendment, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
 import type { Records } from './records';
 
@@ -150,8 +150,10 @@ export async function saveCustomJob(
 ): Saved {
   const { title, due, repeat, bedId } = fields;
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    if (id) await tx.update('customTasks', id, { title, due, repeat, bedId });
-    else await tx.add('customTasks', { title, due, repeat, bedId });
+    const before = id ? await tx.get('customTasks', id) : undefined;
+    const job = { title, due, repeat, bedId, firstDue: firstDueOf(fields, before) };
+    if (id) await tx.update('customTasks', id, job);
+    else await tx.add('customTasks', job);
   });
   return historyId;
 }

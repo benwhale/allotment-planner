@@ -7,8 +7,26 @@ import { LEAST_SUN, sunLevel } from '../influences/sun-hours';
 import { aboutHours } from '../influences/sun-words';
 import { cropsOf } from '../rotation/groups';
 import { withYear } from '../schedule/start';
-import type { Amendment, Cover, ISODate, MilestoneKey, Reason, SeedUnit } from '../types';
-import { formatAbout, formatDay, formatMonth, formatRelative, plural } from './format';
+import type {
+  Amendment,
+  Cover,
+  HarvestEnd,
+  ISODate,
+  MilestoneKey,
+  Reason,
+  SeedUnit,
+  StageKey,
+} from '../types';
+import {
+  formatAbout,
+  formatDay,
+  formatDuration,
+  formatMonth,
+  formatRange,
+  formatRelative,
+  formatSpell,
+  plural,
+} from './format';
 
 /** Looks up what the user calls things. Anything missing is worded without its name. */
 export interface ReasonNames {
@@ -73,6 +91,7 @@ const milestones: Record<MilestoneKey, string> = {
   'first-flower': 'First flowers',
   'full-flower': 'In full flower',
   'fruit-set': 'Fruit set',
+  'june-drop': 'June drop over',
   'pods-filling': 'Pods filling',
   bulbing: 'Bulbs swelling',
   heading: 'Heads forming',
@@ -87,6 +106,31 @@ const milestones: Record<MilestoneKey, string> = {
 
 /** What was seen: 'First flowers'. */
 export const milestoneName = (key: MilestoneKey): string => milestones[key];
+
+const stages: Record<StageKey, string> = {
+  sowIndoors: 'sowing',
+  sowDirect: 'sowing',
+  prickOut: 'pricking out',
+  hardenOff: 'hardening off',
+  plantOut: 'planting',
+  firstHarvest: 'first picking',
+  lastHarvest: 'last picking',
+  clear: 'clearing',
+};
+
+const isStage = (event: StageKey | MilestoneKey): event is StageKey => event in stages;
+
+/** What cuts a harvest short, before its date. */
+const ends: Record<HarvestEnd, string> = {
+  frost: 'Frost usually ends it',
+  bolting: 'Bolting ends it',
+  blight: 'Blight ends it',
+  heat: 'Hot weather ends it',
+  mildew: 'Mildew ends it',
+};
+
+const readiness = { 'not-yet': 'not ready yet', nearly: 'nearly ready', ready: 'ready' } as const;
+const vigour = { behind: 'behind', 'on-track': 'on track', ahead: 'ahead' } as const;
 
 const stocks: Record<SeedUnit, string> = {
   seeds: 'Seed like this',
@@ -182,8 +226,12 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return reason.tMinC <= 0
         ? `Frost risk ${on(reason.date)}, down to ${degrees(reason.tMinC)}`
         : `Ground frost risk ${on(reason.date)}, with the air down to about ${degrees(reason.tMinC)}`;
-    case 'observation':
-      return `${names.milestone?.(reason.milestone) ?? milestones[reason.milestone]}, seen ${on(reason.date)}`;
+    case 'observation': {
+      const what = nameOfMilestone(reason.milestone, names);
+      return reason.notYet
+        ? `${what}: not yet ${on(reason.date)}`
+        : `${what}, seen ${on(reason.date)}`;
+    }
     case 'height':
       return `${Math.round(reason.cm)} cm tall ${on(reason.date)}, about ${Math.round(reason.expectedCm)} cm expected`;
     case 'thermal-time':
@@ -204,6 +252,69 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
         reason.trend
       ];
       return `Last picked ${on(reason.lastDate)}, and the crop is ${trend}`;
+    }
+    case 'counted-since':
+      return describeStart(reason, names);
+    case 'weather-pace': {
+      const days = `about ${plural(Math.abs(Math.round(reason.days)), 'day')}`;
+      return reason.days > 0
+        ? `Cool weather has put it back by ${days}`
+        : `Warm weather has brought it on by ${days}`;
+    }
+    case 'own-record': {
+      const days = `about ${plural(Math.abs(Math.round(reason.days)), 'day')}`;
+      const side = reason.days > 0 ? 'later' : 'earlier';
+      const who = reason.general ? 'On this plot crops tend to come' : 'On this plot it comes';
+      return `${who} ${days} ${side} than usual, going by ${plural(reason.seasons, 'season')}`;
+    }
+    case 'readiness':
+      return `You found it ${readiness[reason.answer]} ${on(reason.date, names.today)}`;
+    case 'vigour':
+      return `You said it was ${vigour[reason.vigour]} ${on(reason.date, names.today)}`;
+    case 'rough-figures':
+      return 'Nobody has checked the figures for this crop, so this is a wider guess';
+    case 'ends-with':
+      return `${ends[reason.what]}, about ${formatAbout(reason.date)}`;
+    case 'temperature': {
+      const by = Math.abs(Math.round(reason.diffC * 10) / 10);
+      const side = reason.diffC < 0 ? 'cooler' : 'warmer';
+      return `The last ${formatSpell(reason.days)} were about ${by} °C ${side} than usual`;
+    }
+    case 'dry-bed':
+      return `Its bed was short of water for ${plural(reason.days, 'day')} from ${formatDay(reason.since)}`;
+    case 'shade':
+      return `Shade takes about ${Math.round(reason.sharePct)}% of the sun here`;
+    case 'transplant':
+      return reason.heldDays
+        ? `Kept in pots about ${formatSpell(reason.heldDays)} longer than is good, which sets a plant back`
+        : `Planted out ${on(reason.date, names.today)}, and a plant stands still for a week or two after that`;
+    case 'day-length':
+      return 'The length of the day decides when it is ready, so the weather hardly moves it';
+    case 'problem':
+      return `${reason.title}, noted ${on(reason.date, names.today)}`;
+    case 'follow-on':
+      return `Next on this ground: ${names.crops?.(reason.cropId) ?? 'another crop'}, planned for ${formatDay(reason.date)}`;
+    case 'hold-limit': {
+      const who = capital(names.crops?.(reason.cropId) ?? 'young plants');
+      return reason.days > 0
+        ? `${who} can wait about ${formatSpell(reason.days)} in a bigger pot`
+        : `${who} cannot wait in pots without harm`;
+    }
+    case 'latest-date': {
+      const verb = reason.stage === 'sow' ? 'Sow' : 'Plant';
+      return `${verb} ${names.crops?.(reason.cropId) ?? 'it'} by ${formatDay(reason.date)} for a crop worth having`;
+    }
+    case 'no-show': {
+      const [soonest, latest] = reason.days;
+      return `Sown ${on(reason.sown)}, and seedlings usually show after ${soonest} to ${plural(latest, 'day')}`;
+    }
+    case 'free-ground':
+      return reason.to
+        ? `The ground is free from ${formatDay(reason.from)} to ${formatDay(reason.to)}`
+        : `The ground is free from ${formatDay(reason.from)}`;
+    case 'first-picking': {
+      const crops = names.crops?.(reason.cropId);
+      return `First picking${crops ? ` of ${crops}` : ''} about ${formatRange(reason.window, { about: true })}`;
     }
     case 'sharing':
       return describeSharing(reason, names.crops?.(reason.cropId) ?? 'main crop');
@@ -293,6 +404,22 @@ function describeSun({ hours, need }: ReasonOf<'sun'>): string {
   const isEnough = need === 'part' && level !== 'shade';
   const verdict = isEnough ? 'which is enough for it' : `and it likes ${LEAST_SUN[need]} or more`;
   return `${capital(aboutHours(hours))} of sun a day in June, ${verdict}`;
+}
+
+const nameOfMilestone = (key: MilestoneKey, names: ReasonNames) =>
+  names.milestone?.(key) ?? milestones[key];
+
+/** What a forecast counts from, and how long the harvest usually takes from there. */
+function describeStart(
+  { event, date, days, planned }: Extract<Reason, { kind: 'counted-since' }>,
+  names: ReasonNames,
+): string {
+  const day = formatDay(date);
+  let from: string;
+  if (!isStage(event)) from = `${nameOfMilestone(event, names)}, seen on ${day}`;
+  else if (planned) from = `Counted from the ${stages[event]} planned for ${day}`;
+  else from = `Counted from ${event === 'firstHarvest' ? 'the ' : ''}${stages[event]} on ${day}`;
+  return days ? `${from}, with the first harvest usually ${formatDuration(days)} later` : from;
 }
 
 /** 'They' are the plants of the crop that goes among the others. */

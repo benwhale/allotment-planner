@@ -285,7 +285,8 @@ interface Observation extends SyncMeta {                  // growth observations
   photoIds?: string[]; notes?: string;
 }                                                         // notYet and extent say something about a milestone, so they need one, and never go together
 type MilestoneKey = 'bud-burst' | 'germinated' | 'true-leaves' | 'established' | 'first-flower' | 'full-flower' | 'fruit-set'
-  | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing';
+  | 'pods-filling' | 'bulbing' | 'heading' | 'tasselling' | 'silking' | 'tops-falling' | 'dying-back' | 'colouring' | 'bolting' | 'cropping-slowing'
+  | 'june-drop';                                            // only in a tree's yearly diary (02 §4.9): no crop file lists it
 interface ProblemLog extends SyncMeta {
   bedId?: string; plantingId?: string; date: ISODate;
   problemId?: string; title: string; severity: 1 | 2 | 3; photoIds?: string[]; notes?: string; resolvedAt?: ISODate;
@@ -296,7 +297,8 @@ interface TaskState extends SyncMeta {                    // user decisions abou
   taskKey: string;                                        // stable key, e.g. `${plantingId}:plantOut` or `alert:frost:2027-04-18`
   state: 'done' | 'snoozed' | 'dismissed'; until?: ISODate; doneAt?: ISODate;
 }
-interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: string; doneAt?: ISODate; repeat?: 'weekly' | 'monthly' | 'yearly' }
+interface CustomTask extends SyncMeta { title: string; due?: ISODate; bedId?: string; doneAt?: ISODate; repeat?: 'weekly' | 'monthly' | 'yearly';
+  firstDue?: ISODate }                                     // counts the repeats from here, so that a job for the 31st comes back to it after February
 ```
 
 ### 4.4 Caches (not synced)
@@ -310,7 +312,8 @@ interface WeatherDay { key: string /* `${lat2},${lon2}:${date}` */; date: ISODat
   fetchedAt: number }
 interface ClimateStats { key: string; computedAt: number; years: number;
   lastFrostDoy: (number | null)[]; firstFrostDoy: (number | null)[]; lastGrassFrostDoy: (number | null)[];   // one entry per year; null = no frost that year
-  normals?: { tMinC: number[]; tMaxC: number[]; rainMm: number[]; et0Mm: number[] } }   // 12 monthly values each: mean daily minimum and maximum, mean monthly total of rain and ET0
+  normals?: { tMinC: number[]; tMaxC: number[]; rainMm: number[]; et0Mm: number[];      // 12 monthly values each: mean daily minimum and maximum, mean monthly total of rain and ET0
+    coolC?: number[]; warmC?: number[] } }                 // how far below and above the mean a cool and a warm year are: the quartiles of each month's mean over the years
 interface Setting { key: string; value: unknown }
 ```
 
@@ -445,9 +448,21 @@ type Reason =                                                          // struct
   | { kind: 'rotation'; group: string; lastYear: number; minGapYears: number } | { kind: 'soil-disease'; problemId: string; untilYear: number }
   | { kind: 'amendment'; amendment: Amendment['kind']; date: ISODate } | { kind: 'season'; note: string }
   | { kind: 'soil-temp'; c: number; needC: number } | { kind: 'frost-risk'; date: ISODate; tMinC: number }
-  | { kind: 'observation'; milestone: MilestoneKey; date: ISODate } | { kind: 'height'; cm: number; expectedCm: number; date: ISODate }
+  | { kind: 'observation'; milestone: MilestoneKey; date: ISODate; notYet?: boolean } | { kind: 'height'; cm: number; expectedCm: number; date: ISODate }
   | { kind: 'thermal-time'; pct: number } | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
+  // forecasts (5.10)
+  | { kind: 'counted-since'; event: StageKey | MilestoneKey; date: ISODate; days?: [number, number]; planned?: boolean }
+  | { kind: 'weather-pace'; days: number } | { kind: 'own-record'; days: number; seasons: number; general?: boolean }
+  | { kind: 'readiness'; answer: Observation['readiness']; date: ISODate } | { kind: 'vigour'; vigour: Observation['vigour']; date: ISODate }
+  | { kind: 'rough-figures' } | { kind: 'ends-with'; what: HarvestEnd; date: ISODate }
+  // why a crop is late
+  | { kind: 'temperature'; diffC: number; days: number } | { kind: 'dry-bed'; days: number; since: ISODate } | { kind: 'shade'; sharePct: number }
+  | { kind: 'transplant'; date: ISODate; heldDays?: number } | { kind: 'day-length' } | { kind: 'problem'; title: string; date: ISODate }
+  // changes to the plan
+  | { kind: 'follow-on'; cropId: string; date: ISODate } | { kind: 'hold-limit'; cropId: string; days: number }
+  | { kind: 'latest-date'; cropId: string; date: ISODate; stage: 'sow' | 'plant' } | { kind: 'no-show'; sown: ISODate; days: [number, number] }
+  | { kind: 'free-ground'; from: ISODate; to?: ISODate } | { kind: 'first-picking'; cropId: string; window: DateWindow }
   | { kind: 'sharing'; fact: SharingFact; cropId: string; date?: ISODate; cm?: number }   // about a planting with a hostId; cropId is the host's crop
   | { kind: 'seed-age'; cropId: string; ageYears?: number; keepsYears: [number, number]; general?: boolean }  // age at its next sowing; [short, typical]
   | { kind: 'seed-season'; cropId: string; unit: Exclude<SeedUnit, 'seeds' | 'g'>;
@@ -469,19 +484,28 @@ interface Task { key: string;                                          // stable
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
       | 'water' | 'protect' | 'condition' | 'tree-care' | 'custom' | 'wait' | 'observe';
   title: string; window: { from: ISODate; to: ISODate }; bedId?: string; plantingId?: string; treeId?: string;
-  reasons: Reason[]; action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true } | { observe: MilestoneKey } }
+  reasons: Reason[]; action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true } | { observe: MilestoneKey }
+    | { readiness: true } | { cover: Exclude<Cover, 'open'> } }          // the readiness test; and the bed counts as covered once it is done
 interface Alert { key: string; kind: 'frost' | 'blight' | 'pest-window' | 'wind' | 'heat' | 'dry-spell';
   severity: 1 | 2 | 3; title: string; problemId?: string; affects: { plantingId: string }[];
   from: ISODate; to: ISODate; whatToDo: string; reasons: Reason[] }
 interface Suggestion { key: string; cropId: string; methodId: string; bedId: string;
   window: { from: ISODate; to: ISODate }; score: number; reasons: Reason[]; cautions: Reason[] }
-interface HarvestForecast { plantingId: string;                        // derived, never stored; Planting.plan stays the user's plan
-  firstHarvest: { from: ISODate; to: ISODate }; lastHarvest: { from: ISODate; to: ISODate };
-  driftDays: number; confidence: 'low' | 'medium' | 'high'; basis: Reason[] }
+type HarvestEnd = Crop['harvest']['endsWith'][number];
+interface HarvestForecast { plantingId?: string; treeId?: string;      // exactly one. Derived, never stored; Planting.plan stays the user's plan
+  firstHarvest: DateWindow; likelyFirst: ISODate; lastHarvest: DateWindow;
+  driftDays: number; status: 'on-track' | 'late' | 'early' | 'check';  // 'check': it should have shown by now, so ask
+  confidence: 'low' | 'medium' | 'high'; nextMilestone?: { key: MilestoneKey; window: DateWindow }; basis: Reason[] }
 interface PlanAdjustment { key: string;                                // derived; dismissed through TaskState with taskKey = key
-  kind: 'shift-follow-on' | 'delay-sowing' | 'resow' | 'swap-crop' | 'clear-early' | 'extend-harvest';
-  title: string; changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
-  create?: { cropId: string; methodId: string; bedId: string; window?: DateWindow }[]; reasons: Reason[] }
+  kind: 'hold-and-pot-on' | 'shift-follow-on' | 'interplant' | 'clear-early' | 'part-clear' | 'move-bed' | 'swap-crop'
+      | 'green-manure' | 'bring-forward' | 'catch-crop' | 'delay-sowing' | 'resow';
+  title: string; about: string; bedId: string;                         // about = the planting that runs late or early, failed, or is over
+  alternativeTo?: string;                                              // the key of the proposal that this is another way out for
+  changes: { plantingId: string; stage: StageKey; from: ISODate; to: ISODate }[];
+  moves?: { plantingId: string; bedId: string; region?: Shape; hostId?: string }[];
+  drops?: string[];                                                    // plantings that something else takes the place of
+  create?: { cropId: string; methodId: string; bedId: string; region?: Shape; window?: DateWindow; like?: string }[];
+  jobs?: { title: string; due: ISODate }[]; reasons: Reason[] }        // `like` = the planting to copy variety, layout and ground from
 ```
 
 A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
@@ -506,16 +530,9 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Whether there is seed, and how good it is | `domain/seeds` (U10). `domain/suggest` and the planting form ask it. |
 | How well a crop suits a bed | `bedsFor` in `domain/grow-list` for one crop at one time, and `domain/suggest` (D7) for a whole season. Both ask `rotation`, `condition` and `influences`, and have no rules of their own for what those cover. |
 
-### 4.8 Still to come in `types.ts`
+### 4.8 Adding to `types.ts`
 
-The fields for growth observations, harvest forecasts and seed stock are in the contract, and in the sections above. What follows is not there yet. The package named beside each piece lands it in a small contract PR of its own, moves it into the sections above and deletes it here. Anything stored needs the next numbered migration and its test. For a new field, or a new value in an old one, that can be an empty step (`src/db/migrations/index.ts` says why).
-
-```ts
-// D8, stored: the yearly diary of a fruit tree (02 §4.9)
-MilestoneKey += 'june-drop'                      // the June drop is over
-```
-
-Package D8 refines the derived types in its own contract PR as it builds: `HarvestForecast` is for a planting or for a tree, so it gains `treeId?: string`, `plantingId` becomes optional, and exactly one of the two is set; it also gains `likelyFirst: ISODate`, `status: 'on-track' | 'late' | 'early' | 'check'` and `nextMilestone?: { key: MilestoneKey; window: DateWindow }`; `ClimateStats.normals` gains the temperatures of a cool and a warm year (5.10, step 2); `PlanAdjustment.kind` gains `'hold-and-pot-on' | 'interplant' | 'part-clear' | 'move-bed' | 'bring-forward' | 'catch-crop' | 'green-manure'`, with `alternativeTo?: string` (the key of the proposal it is an option for) and `jobs?: { title: string; due: ISODate }[]`; `Reason` gains `{ kind: 'weather-pace'; days: number }`, `{ kind: 'own-record'; days: number; seasons: number }`, `{ kind: 'readiness'; answer: 'not-yet' | 'nearly' | 'ready'; date: ISODate }`, `{ kind: 'hold-limit'; cropId: string; days: number }` and `{ kind: 'latest-date'; cropId: string; date: ISODate }`.
+Everything that was planned is in the contract now, in the sections above. Whatever comes next lands in a small contract PR of its own. Anything stored needs the next numbered migration and its test. For a new field, or a new value in an old one, that can be an empty step (`src/db/migrations/index.ts` says why). Every new `Reason` kind gets its sentence in `domain/reasons` in the same PR (5.0a).
 
 ## 5. Domain modules
 

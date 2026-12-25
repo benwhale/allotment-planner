@@ -71,6 +71,19 @@ export function formatEvery(days: number): string {
   return days === 7 ? 'every week' : `every ${days / 7} weeks`;
 }
 
+/** '3 weeks', or '9 days' for a time too short to count in weeks. */
+export function formatSpell(days: number): string {
+  return days < 14 ? plural(Math.round(days), 'day') : plural(Math.round(days / 7), 'week');
+}
+
+/** '5 to 12 days', '5 to 7 weeks', '4 to 6 months' or 'up to 2 weeks': how long something takes. */
+export function formatDuration([least, most]: readonly [number, number]): string {
+  const [size, unit] = most <= 21 ? [1, 'day'] : most < 120 ? [7, 'week'] : [30.4, 'month'];
+  const [from, to] = [Math.round(least / size), Math.round(most / size)];
+  if (from === 0) return `up to ${formatSpell(most)}`;
+  return from === to ? `about ${plural(to, unit)}` : `${from} to ${plural(to, unit)}`;
+}
+
 /** With a capital letter, to begin a sentence. */
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 

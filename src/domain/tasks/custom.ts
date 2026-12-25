@@ -38,14 +38,24 @@ export const customIdOf = ({ key }: Pick<Task, 'key'>): string | null =>
  * next is the first of them after both that day and the one it was due.
  */
 export function customDone(
-  { due, repeat }: Pick<CustomTask, 'due' | 'repeat'>,
+  { due, firstDue, repeat }: Pick<CustomTask, 'due' | 'firstDue' | 'repeat'>,
   doneAt: ISODate,
-): Pick<CustomTask, 'doneAt' | 'due'> {
+): Pick<CustomTask, 'doneAt' | 'due' | 'firstDue'> {
   if (!repeat) return { doneAt };
   const start = due ?? doneAt;
-  let next = start;
-  for (let n = 1; next <= start || next <= doneAt; n++) next = timesLater(start, repeat, n);
-  return { doneAt, due: next };
+  const first = firstDue ?? start;
+  let next = first;
+  for (let n = 1; next <= start || next <= doneAt; n++) next = timesLater(first, repeat, n);
+  return { doneAt, due: next, firstDue: first };
+}
+
+/** The day that a job is counted from after an edit: the old one, unless its days have changed. */
+export function firstDueOf(
+  { due, repeat }: Pick<CustomTask, 'due' | 'repeat'>,
+  before?: Pick<CustomTask, 'due' | 'firstDue' | 'repeat'>,
+): ISODate | undefined {
+  if (!repeat) return undefined;
+  return before?.due === due && before?.repeat === repeat ? (before.firstDue ?? due) : due;
 }
 
 function timesLater(date: ISODate, repeat: Repeat, times: number): ISODate {

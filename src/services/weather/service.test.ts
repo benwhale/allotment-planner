@@ -277,6 +277,18 @@ describe('with a cache', () => {
     expect(later.provider.history.mock.calls[0]?.slice(1, 3)).toEqual(['1997-01-01', '2026-12-31']);
   });
 
+  it('asks for the history once more when an older app version kept less of it', async () => {
+    const monthly = Array(12).fill(1);
+    const normals = { tMinC: monthly, tMaxC: monthly, rainMm: monthly, et0Mm: monthly };
+    const cache = memoryCache(stretch(addDays(TODAY, -92), 108), aClimate({ normals }));
+    const { provider, service, state, open } = setUp(cache);
+    await open();
+    expect(provider.history).toHaveBeenCalledTimes(1);
+    expect(state().climate?.normals?.coolC).toHaveLength(12);
+    await service.refresh({ force: true });
+    expect(provider.history).toHaveBeenCalledTimes(1);
+  });
+
   it('takes what another tab fetched instead of asking again', async () => {
     const cache = freshCache(2 * HOUR);
     const { provider, state, open } = setUp(cache);

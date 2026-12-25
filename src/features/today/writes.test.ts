@@ -141,7 +141,9 @@ describe('jobs of my own', () => {
     const jobs = customJobs(await rows('customTasks'), date);
     expect(jobs.map((job) => job.title)).toEqual(['Pay the allotment rent']);
     await finish('Done', jobs, date, await known(), {}, on);
-    expect(await rows('customTasks')).toMatchObject([{ due: '2028-04-08', doneAt: date }]);
+    expect(await rows('customTasks')).toMatchObject([
+      { due: '2028-04-08', firstDue: '2027-04-08', doneAt: date },
+    ]);
     expect(await rows('taskStates')).toEqual([]);
   });
 
