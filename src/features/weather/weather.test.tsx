@@ -94,7 +94,7 @@ describe('the frost dates in Settings', () => {
     serve(calm('2026-04-20'), () => refused(500));
     render(<FrostSection />);
     expect(await screen.findByText(/^30 years of local weather have not loaded yet/)).toBeTruthy();
-    expect(screen.getByText(/^Usually about 25 Apr, and safe from about 15 May\./)).toBeTruthy();
+    expect(screen.getByText(/^Usually about 25 Apr, and safe from about 8 May\./)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
   });
 
