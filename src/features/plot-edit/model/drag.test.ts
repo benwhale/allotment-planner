@@ -54,7 +54,7 @@ describe('dragging the whole of it', () => {
 
   it('puts the trunk of a tree on the grid, and not the edge of its leaves', () => {
     const tree = { type: 'circle', cx: 505, cy: 300, r: 142 } as const;
-    const { shape } = ok(dragged({ type: 'move' }, tree, pull(23, 0), none, 'middle'));
+    const { shape } = ok(dragged({ type: 'move' }, tree, pull(23, 0), none, { lines: 'middle' }));
     expect(shape).toEqual({ ...tree, cx: 530 });
   });
 });

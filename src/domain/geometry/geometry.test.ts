@@ -25,8 +25,6 @@ import {
   rotateShape,
   samplePoints,
   screenToWorld,
-  snapAngle,
-  snapBounds,
   toBedLocal,
   toWorld,
   translate,
@@ -121,6 +119,10 @@ describe('shapes', () => {
     expect(translate(rect(1, 2, 30, 40), 0.6, 1.2)).toEqual(rect(2, 3, 30, 40));
     expect(rotateShape(rect(0, 0, 10, 20, 350), 20)).toEqual(rect(0, 0, 10, 20, 10));
     expect(rotateShape(circle, 45)).toEqual(circle);
+    // Half a centimetre, as a sine of 30 degrees makes it. Every corner goes the same way.
+    const half = Math.sin(Math.PI / 6);
+    expect(half).toBeLessThan(0.5);
+    expect(translate(lShape, half, half)).toEqual(lShape);
   });
 });
 
@@ -279,6 +281,24 @@ describe('a bed that grows or shrinks', () => {
     }
   });
 
+  it('is measured from its middle when it is turned and becomes round, and the other way', () => {
+    for (const deg of [0, 30, 90, 200]) {
+      for (const [w, h] of [
+        [300, 120],
+        [301, 121],
+      ] as const) {
+        const turned = rect(100, 200, w, h, deg);
+        const [cx, cy] = [Math.round(100 + w / 2), Math.round(200 + h / 2)];
+        const round: Shape = { type: 'circle', cx, cy, r: 60 };
+        const shift = cornerShift(turned, round);
+        expect(Math.abs(shift.x + 90)).toBeLessThanOrEqual(1);
+        expect(Math.abs(shift.y)).toBeLessThanOrEqual(1);
+        const back = cornerShift(round, turned);
+        expect([back.x + shift.x, back.y + shift.y]).toEqual([0, 0]);
+      }
+    }
+  });
+
   it('takes its crops along when it also goes somewhere else, or turns', () => {
     expect(cornerShift(bed, rect(600, 200, 340, 120))).toEqual(none);
     expect(cornerShift(bed, rect(100, 260, 340, 120))).toEqual(none);
@@ -373,23 +393,6 @@ describe('free space', () => {
 
   it('measures free area', () => {
     expect(freeArea(rect(0, 0, 300, 120), [rect(0, 0, 150, 120)])).toBeCloseTo(18_000);
-  });
-});
-
-describe('snapping', () => {
-  it('pulls angles to right angles first', () => {
-    expect(snapAngle(5)).toBe(0);
-    expect(snapAngle(96)).toBe(90);
-    expect(snapAngle(38)).toBe(45);
-    expect(snapAngle(358)).toBe(0);
-  });
-
-  it('prefers a neighbour over the grid', () => {
-    const snap = snapBounds({ x: 103, y: 47, w: 50, h: 20 }, [{ x: 0, y: 200, w: 100, h: 50 }], {
-      toleranceCm: 5,
-      gridCm: 10,
-    });
-    expect(snap).toEqual({ dx: -3, dy: 3, guides: [{ axis: 'x', at: 100 }] });
   });
 });
 

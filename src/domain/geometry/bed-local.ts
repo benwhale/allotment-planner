@@ -54,17 +54,25 @@ export function regionToWorld(bed: Shape, region: Shape): Shape {
  * side, because the corner it is measured from then moved.
  *
  * A bed that also turned, or that went further than its change of size explains, takes its crops
- * along: zero.
+ * along: zero. One that is turned and becomes round gives up its angle, and its crops with it. They
+ * keep their places round its middle, and are never turned in their bed, which is always upright to
+ * them.
  */
 export function cornerShift(before: Shape, after: Shape): Vec {
   const still = { x: 0, y: 0 };
-  if (rotationOf(before) !== rotationOf(after)) return still;
-  const [was, is] = [unrotatedBounds(before), unrotatedBounds(after)];
-  const corner = toBedLocal(after, toWorld(before, still));
+  // A circle is the same at every angle, so also at that of the bed that it was or becomes.
+  const [old, now] = [boxAt(before, rotationOf(after)), boxAt(after, rotationOf(before))];
+  if (rotationOf(old) !== rotationOf(now)) return still;
+  const [was, is] = [unrotatedBounds(old), unrotatedBounds(now)];
+  const corner = toBedLocal(now, toWorld(old, still));
   const x = shiftAlong(corner.x, is.w - was.w);
   const y = shiftAlong(corner.y, is.h - was.h);
   return x === null || y === null ? still : { x, y };
 }
+
+/** The box round a circle, turned to an angle. Any other shape has one of its own. */
+const boxAt = (shape: Shape, rotationDeg: number): Shape =>
+  shape.type === 'circle' ? { type: 'rect', ...unrotatedBounds(shape), rotationDeg } : shape;
 
 /**
  * How far the near side went along one axis: not at all, by the whole change of size, or by a part

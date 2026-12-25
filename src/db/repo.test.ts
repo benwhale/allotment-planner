@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clipRegion, localBedShape, toWorld, translate } from '../domain/geometry';
+import {
+  bounds,
+  centroid,
+  clipRegion,
+  localBedShape,
+  toWorld,
+  translate,
+} from '../domain/geometry';
 import type { New, Pin, Planting, Rect, Shape } from '../domain/types';
 import { aBed, aPlot, testDb } from '../test/db';
 import { InvalidRecordError, type RecordPatch, type Tx } from './repo';
@@ -218,6 +225,34 @@ describe('plantings and their bed', () => {
       [region(250), undefined],
     ]);
     expect((await db.plantings.get(later.id))?.region).toEqual(region(170, 50));
+  });
+
+  it('keeps the crop in the middle of a turned bed that becomes round, and gives back the others', async () => {
+    const { db, repo, plot, bed } = await plotAndBed();
+    const scope = 'layout';
+    const region = (x: number) => ({ type: 'rect', x, y: 0, w: 100, h: 120 }) as const;
+    const turned = { type: 'rect', x: 0, y: 0, w: 300, h: 120, rotationDeg: 90 } as const;
+    await repo.update('beds', bed.id, { shape: turned }, 'Turn', { scope });
+    const ids: string[] = [];
+    for (const x of [0, 100, 200]) {
+      const { result } = await repo.add('plantings', aPlanting(plot.id, bed.id, region(x)));
+      ids.push(result.id);
+    }
+    const before = await db.plantings.bulkGet(ids);
+    const round = { type: 'circle', cx: 150, cy: 60, r: 60 } as const;
+    await repo.update('beds', bed.id, { shape: round }, 'Shape', { scope });
+    const [left, middle, right] = await db.plantings.bulkGet(ids);
+    // 100 to 200 of 300 cm is 10 to 110 of 120, still in the middle.
+    expect(middle?.bedId).toBe(bed.id);
+    expect(bounds(middle?.region as Shape).x).toBeGreaterThanOrEqual(10);
+    expect(centroid(middle?.region as Shape).x).toBeCloseTo(60, -1);
+    expect([left?.bedId, right?.bedId]).toEqual([null, null]);
+
+    expect((await repo.undo({ scope })).ok).toBe(true);
+    const after = await db.plantings.bulkGet(ids);
+    expect(after.map((p) => [p?.bedId, p?.region])).toEqual(
+      before.map((p) => [p?.bedId, p?.region]),
+    );
   });
 
   it('does not touch plantings when the bed only moves', async () => {

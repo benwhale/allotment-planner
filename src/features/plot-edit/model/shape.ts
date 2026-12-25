@@ -137,16 +137,21 @@ function turnsClockwise(points: Polygon['points']): boolean {
 }
 
 /**
- * Moves corners in the upright frame. Null when that would fold the outline over itself, turn it
- * inside out or leave a side of next to nothing.
+ * The polygon with other corners, in its upright frame. Null when they would fold the outline over
+ * itself, turn it inside out or leave a side of next to nothing.
  */
-function withCorners(polygon: Polygon, moves: ReadonlyMap<number, Vec>): Polygon | null {
+export function withPoints(polygon: Polygon, points: Polygon['points']): Polygon | null {
+  const isKept = isSound(points) && turnsClockwise(points) === turnsClockwise(polygon.points);
+  return isKept ? reseat({ ...polygon, points }, pivot(polygon)) : null;
+}
+
+/** Moves some of the corners, in the upright frame. */
+export function withCorners(polygon: Polygon, moves: ReadonlyMap<number, Vec>): Polygon | null {
   const points = polygon.points.map(([x, y], i): [number, number] => {
     const by = moves.get(i) ?? origin;
     return [Math.round(x + by.x), Math.round(y + by.y)];
   });
-  const isKept = isSound(points) && turnsClockwise(points) === turnsClockwise(polygon.points);
-  return isKept ? reseat({ ...polygon, points }, pivot(polygon)) : null;
+  return withPoints(polygon, points);
 }
 
 /** One side moved straight out, or in when `by` is negative, with the corners at its ends. */
@@ -164,12 +169,18 @@ export function withEdgeMoved(polygon: Polygon, edge: number, by: number): Polyg
 }
 
 /**
- * One corner moved, `by` in the upright frame. Where the sides beside it run straight across and
- * down, they go with it, so that a square corner stays square.
+ * One corner moved, `by` in the upright frame. It goes by itself if it is `free`. Otherwise the
+ * sides beside it that run straight across or down go with it, so that a square corner stays square.
  */
-export function withCornerMoved(polygon: Polygon, corner: number, by: Vec): Polygon | null {
+export function withCornerMoved(
+  polygon: Polygon,
+  corner: number,
+  by: Vec,
+  isFree = false,
+): Polygon | null {
   const n = polygon.points.length;
   const moves = new Map([[corner, by]]);
+  if (isFree) return withCorners(polygon, moves);
   for (const other of [(corner + n - 1) % n, (corner + 1) % n]) {
     const [a, b] = [corner, other].map((i) => polygon.points[i] as [number, number]) as [
       [number, number],

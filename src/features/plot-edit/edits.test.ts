@@ -20,6 +20,7 @@ import {
   undo,
   useEdits,
 } from './edits';
+import { asForm } from './model/form';
 import { resized, turnedTo } from './model/shape';
 import { type Thing, thingOf } from './thing';
 
@@ -208,6 +209,21 @@ describe('the crops of a bed that gets smaller', () => {
     expect(toasts).toEqual([]);
   });
 
+  it('stay where they stand in one that becomes an L-shape, unless they stood in its missing corner', async () => {
+    const [left, top, corner] = [
+      part(0, 100),
+      { ...part(200, 100), h: 60 },
+      { ...part(200, 100), y: 60, h: 60 },
+    ];
+    await plant(left, top, corner);
+    await save(await thing(bed), 'shape', asForm(shape, 'ell', 0));
+    const regions = (await db.plantings.toArray()).map((p) => (p.bedId ? p.region : null));
+    expect(regions).toEqual([left, top, null]);
+    expect(toasts.at(-1)?.title).toBe('1 crop no longer fits in Bed 1');
+    await undo();
+    expect(await crops()).toEqual([100, 100, 100]);
+  });
+
   it('are not mentioned when they keep their ground', async () => {
     await plant(undefined, part(0, 100)); // one that fills the bed, whatever its size
     await resizeTo(140);
@@ -242,6 +258,21 @@ describe('what buttons do', () => {
     await flush();
     expect((await thing(bed)).shape).toEqual({ ...shape, x: 120 });
     expect(await steps()).toEqual(['Move Bed 1']);
+  });
+
+  it('keeps what is only tried until something else is done', async () => {
+    const it = await thing(bed);
+    const round = { type: 'circle', cx: 160, cy: 250, r: 60 } as const;
+    adjust(it, 'shape', () => round, { isTrying: true });
+    endTyping(); // nothing to end
+    expect(isTypingNow()).toBe(false); // so an app that is put away saves it
+    await new Promise((done) => setTimeout(done, 700));
+    expect(await steps()).toEqual([]);
+    expect(drafts()[bed.id]).toEqual(round);
+    adjust(it, 'move', (now) => translate(now, 10, 0));
+    await vi.waitFor(async () => expect((await steps()).at(-1)).toBe('Move Bed 1'), 2000);
+    expect(await steps()).toHaveLength(2);
+    expect((await thing(bed)).shape).toEqual({ ...round, cx: 170 });
   });
 
   it('takes a field that is left for the end of the typing, whatever was in it', async () => {
