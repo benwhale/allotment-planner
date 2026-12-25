@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { FreeSpace, Spacing } from '../spacing';
-import type { Rect } from '../types';
-import { allot, asMuchAs, type SetOut, setOut, usualAmount } from './plots';
+import { type FreeSpace, type Spacing, spacingOf } from '../spacing';
+import type { Rect, Support } from '../types';
+import { allot, asMuchAs, hasTurnedRows, type SetOut, setOut, usualAmount } from './plots';
 
 const bed = { shape: { type: 'rect', x: 40, y: 60, w: 300, h: 120 } } as const;
 const whole: Rect = { type: 'rect', x: 0, y: 0, w: 300, h: 120 };
@@ -53,6 +53,39 @@ describe('the ground for a crop', () => {
     expect(plotsFor(empty, 1, drawn).plots[0]).toMatchObject({ region: right, fit: { rows: 4 } });
     const [turned] = plotsFor(empty, 1, { ...drawn, isTurned: true }).plots;
     expect(turned?.fit).toMatchObject({ rowDirectionDeg: 90, rows: 5 });
+  });
+});
+
+describe('the ground for as many plants as before', () => {
+  const crop = {
+    spacing: { inRowCm: 20, betweenRowCm: 55 },
+    height: { cm: 240, needsSupport: true },
+  };
+  /** Set out as one support has them, and then as another does. */
+  const change = (plants: number, before: Support, after: Support) => {
+    const held = (support: Support, over: Partial<SetOut> = {}) => {
+      const amount = { plants };
+      return plotsFor(empty, 1, { spacing: spacingOf(crop, { support }), amount, ...over });
+    };
+    const [first] = held(before).plots;
+    const stored = { layout: 'rows', support: after, ...first, ...setOut(first?.fit as never) };
+    const isTurned = hasTurnedRows(stored as never, crop, bed);
+    return held(after, { isTurned }).plots[0]?.fit;
+  };
+
+  it('holds them all when something else holds them up, whichever way their rows ran', () => {
+    for (let plants = 5; plants <= 18; plants++) {
+      expect(change(plants, 'wigwam', 'double-row')).toMatchObject({ count: plants, rows: 2 });
+      expect(change(plants, 'double-row', 'wigwam')?.count).toBe(plants);
+    }
+    for (let plants = 5; plants <= 30; plants++) {
+      expect(change(plants, 'net', 'double-row')?.count).toBe(plants);
+    }
+  });
+
+  it('has no way that rows run for what stands round a wigwam', () => {
+    const [ring] = plotsFor(empty, 1, { spacing: spacingOf(crop, { support: 'wigwam' }) }).plots;
+    expect(setOut(ring?.fit as never)).toEqual({ plantCount: 18, rowDirectionDeg: undefined });
   });
 });
 

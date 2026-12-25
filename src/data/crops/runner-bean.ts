@@ -52,6 +52,7 @@ export default {
   },
   spacing: { inRowCm: 20, betweenRowCm: 55 },
   height: { cm: 240, needsSupport: true },
+  supports: ['double-row', 'wigwam', 'arch', 'net'],
   spreadCm: 35,
   water: {
     need: 'high',
@@ -82,7 +83,7 @@ export default {
       name: 'Put up canes',
       afterStage: 'plantOut',
       offsetDays: -7,
-      note: 'A double row 45 to 60 cm apart, or a wigwam, with 2.4 m canes pushed in firmly.',
+      note: 'Canes 15 to 30 cm apart in two rows 45 to 60 cm apart, pushed in firmly.',
       putsUpSupport: true,
     },
     {

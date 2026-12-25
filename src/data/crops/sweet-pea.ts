@@ -71,6 +71,7 @@ export default {
     cm: 180,
     needsSupport: true,
   },
+  supports: ['net', 'wigwam', 'double-row', 'sticks'],
   spreadCm: 25,
   water: {
     need: 'medium',
@@ -117,7 +118,7 @@ export default {
   ],
   care: [
     {
-      name: 'Tie in to the canes',
+      name: 'Tie in the shoots',
       afterStage: 'plantOut',
       offsetDays: 14,
       note: 'Until the tendrils take hold, then every week or so.',

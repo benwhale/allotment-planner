@@ -48,10 +48,10 @@ export function previewOf(
   bed: Pick<Bed, 'id' | 'shape'>,
   { instead = [], companions = [] }: Around = {},
 ): Preview {
-  const { layout, among = [] } = wish;
+  const { layout, support, among = [] } = wish;
   const grown = withVariety(crop, variety);
   const main = sowings.map(({ region, fit }, i) => {
-    const row = { id: `preview-${i}`, region, layout, seed: i + 1, ...setOut(fit) };
+    const row = { id: `preview-${i}`, region, layout, support, seed: i + 1, ...setOut(fit) };
     const spots = among.length > 0 ? spotsOf(fit) : undefined;
     return { crop, row, look: lookOf(row, grown, bed, toCome(grown), cropLabel(crop), spots) };
   });

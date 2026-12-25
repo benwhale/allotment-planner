@@ -5,7 +5,14 @@
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import type { Vec } from '@/domain/geometry';
 import { type Dates, isTooLate, outlookFor } from '@/domain/grow-list';
-import { type Amount, allot, type Plot, type Spot, usualAmount } from '@/domain/grow-list/plots';
+import {
+  type Amount,
+  allot,
+  asMuchAs,
+  type Plot,
+  type Spot,
+  usualAmount,
+} from '@/domain/grow-list/plots';
 import {
   type Dated,
   type Follows,
@@ -50,8 +57,17 @@ import {
   upsetBy,
   whenAmong,
 } from '@/domain/sharing';
-import { clashes, type Fit, type Layout, type Spacing, usualLayout } from '@/domain/spacing';
+import {
+  clashes,
+  type Fit,
+  type Layout,
+  type Spacing,
+  spacingOf,
+  supportOf,
+  usualLayout,
+} from '@/domain/spacing';
 import type {
+  Bed,
   Crop,
   CropMethod,
   DateWindow,
@@ -61,6 +77,7 @@ import type {
   Planting,
   Rect,
   Shape,
+  Support,
   Variety,
 } from '@/domain/types';
 
@@ -85,6 +102,8 @@ export interface Wish {
   isMethodChosen?: boolean;
   layout: Layout;
   amount: Amount;
+  /** What holds it up, if that is not the usual one for it. */
+  support?: Support | undefined;
   /** Rows run the other way from what suits the ground best. */
   isTurned?: boolean;
   /**
@@ -135,6 +154,8 @@ export interface Proposal {
   crop: Crop;
   variety: Variety | undefined;
   wish: Wish;
+  /** What holds it up: `none` for a crop that stands by itself, or that climbs another one. */
+  support: Support;
   sowings: Sowing[];
   follows: Follows | null;
   /** Days that young plants wait in their pots for the ground. */
@@ -291,7 +312,8 @@ interface Brief {
 
 export function propose({ crop, variety }: Growing, wish: Wish, there: Place): Proposal {
   const choice: CropChoice = { crop, variety, method: wish.method };
-  const { spacing } = withVariety(crop, variety);
+  const itself = withVariety(crop, variety);
+  const spacing = spacingOf(itself, wish);
   const place = without(there, wish.around);
   const brief: Brief = { choice, spacing, wish, place };
   const { whole, sowings: slots, space } = stand(brief);
@@ -309,10 +331,12 @@ export function propose({ crop, variety }: Growing, wish: Wish, there: Place): P
   const others = sowings.flatMap((s) => sharing(s, whole.neighbours, brief).map((n) => n.id));
   // Where somebody drew it or it stands already, it is there whether there is room or not.
   const isPlaced = Boolean(guest) || 'region' in wish.amount || 'spots' in wish.amount;
+  const company = guest && among && companyFor(guest, among);
   return {
     crop,
     variety,
     wish,
+    support: supportOf(wish, itself, company?.way === 'climbs'),
     sowings,
     follows: whole.follows,
     holdDays: whole.holdDays,
@@ -323,7 +347,7 @@ export function propose({ crop, variety }: Growing, wish: Wish, there: Place): P
     ...(guest &&
       among && {
         guest,
-        company: companyFor(guest, among),
+        company,
         upset: upsetBy(guest, among, place.bed),
       }),
   };
@@ -412,7 +436,7 @@ function alreadyStarted(choice: CropChoice, { as, date }: Started, frost: FrostD
 /** How much ground there is for what the user wants, all the time that the crop is there. */
 function spaceFor(slot: Slot, brief: Brief): Space {
   const { choice, wish, place } = brief;
-  const { amount, layout, repeat, among } = wish;
+  const { amount, layout, support, repeat, among } = wish;
   const drawn = 'region' in amount ? [amount] : 'spots' in amount ? amount.spots : undefined;
   const spots = among ? [{ region: groundAmong(among, joiningFor(brief)) }] : drawn;
   if (spots) {
@@ -421,7 +445,7 @@ function spaceFor(slot: Slot, brief: Brief): Space {
     return spots.some(isTaken) ? 'none' : 'enough';
   }
   const plants = 'plants' in amount ? amount.plants : 'share' in amount ? amount.before : undefined;
-  const quantity = { plants, times: repeat?.times, fills: 'share' in amount, layout };
+  const quantity = { plants, times: repeat?.times, fills: 'share' in amount, layout, support };
   return spaceIn(slot, choice, place.bed, quantity);
 }
 
@@ -438,9 +462,9 @@ function sharing(
 
 const joiningFor = ({
   choice,
-  wish: { layout, createdAt, ground },
+  wish: { layout, support, createdAt, ground },
   place: { frost, today },
-}: Brief): Joining => ({ growing: choice, createdAt, layout, ground, frost, today });
+}: Brief): Joining => ({ growing: choice, createdAt, layout, support, ground, frost, today });
 
 /** The crop as one of those that it goes in among, with the number of plants that was asked for. */
 function guestIn({ dated }: Slot, among: Among, brief: Brief): Grown {
@@ -464,4 +488,19 @@ function amongThem(
 ): { plots: Plot[]; mostPlants: number } {
   const fit = fitOf(guest, place.bed, among);
   return { plots: [{ region: guest.row.region, fit }], mostPlants: fit.capacity };
+}
+
+/**
+ * What changes on the form when another support is picked. A plan keeps its number of plants, and has
+ * as much ground as they need in the new way. Among another crop it has no ground of its own, also
+ * where that one has all of the bed, so there only its number counts.
+ */
+export function heldUpBy(
+  support: Support | undefined,
+  { wish: { amount }, company }: Pick<Proposal, 'wish' | 'company'>,
+  bed: Pick<Bed, 'shape'>,
+): Pick<Wish, 'support'> & Partial<Pick<Wish, 'amount' | 'isTurned'>> {
+  const [spot] = 'spots' in amount ? amount.spots : [];
+  if (!spot) return { support };
+  return { support, amount: asMuchAs(spot, company ? undefined : bed), isTurned: false };
 }

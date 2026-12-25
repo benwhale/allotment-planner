@@ -11,6 +11,7 @@ import {
   logStage,
   methodOf,
   nextPlan,
+  planFrom,
   reflow,
   STAGES,
   stageWords,
@@ -51,6 +52,92 @@ const soilAt = (today: string, c: number, over: Partial<WeatherDay> = {}) =>
   });
 const summary = (tasks: ReturnType<typeof tasksForPlanting>) =>
   tasks.map((t) => [t.kind, t.title, t.window.from]);
+
+describe('holding a crop up', () => {
+  const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
+  const jobs = (
+    id: string,
+    methodId: Planting['methodId'],
+    over: Partial<Planting> = {},
+    ctx: Partial<TaskContext> = {},
+  ) =>
+    tasksForPlanting(aPlanting(crop(id), { methodId, ...over }), {
+      crop: crop(id),
+      frost,
+      today: '2027-05-01',
+      ...ctx,
+    });
+  const upFrom = (...asked: Parameters<typeof jobs>) =>
+    jobs(...asked)
+      .filter(({ key }) => key.includes(':support:'))
+      .map(({ title, window }) => [title, window.from]);
+  /** Sown outdoors on a day, with all that follows from that. */
+  const onDay = (day: string, id = 'runner-bean') => {
+    const method = methodOf(crop(id), 'direct-sow');
+    return { plan: planFrom({ crop: crop(id), method }, { from: day, to: day }, frost) };
+  };
+
+  it('is a job of the week before what climbs goes in, and comes down with it', () => {
+    const inMay = onDay('2027-05-20');
+    expect(upFrom('runner-bean', 'direct-sow', inMay)).toEqual([
+      ['Put up a double row of canes', '2027-05-13'],
+    ]);
+    const wigwam = { ...inMay, support: 'wigwam' as const };
+    expect(upFrom('runner-bean', 'direct-sow', wigwam)).toEqual([
+      ['Put up a wigwam', '2027-05-13'],
+    ]);
+    const clears = (over: Partial<Planting>) =>
+      jobs('runner-bean', 'direct-sow', { ...inMay, ...over }).find((t) => t.kind === 'clear')
+        ?.title;
+    expect(clears({ support: 'net' })).toBe('Clear the runner beans and take down the net');
+    // What stands there anyway stays, and a cane for each goes out with its plant.
+    expect(clears({ support: 'existing' })).toBe('Clear the runner beans');
+    expect(clears({ support: 'canes' })).toBe('Clear the runner beans');
+  });
+
+  it('is a cane on the day that a plant goes in, so that it harms no roots later', () => {
+    const out = { plan: { plantOut: { from: '2027-06-05', to: '2027-06-05' } } };
+    expect(upFrom('tomato', 'indoor-sow', out)).toEqual([['Put in a cane for each', '2027-06-05']]);
+    // A bush tomato stands by itself.
+    const bush = crop('tomato').varieties.find(({ id }) => id === 'gold-nugget');
+    expect(upFrom('tomato', 'indoor-sow', out, { variety: bush })).toEqual([]);
+  });
+
+  it('is when the file of the crop says so, for what only leans', () => {
+    const inMarch = onDay('2027-03-10', 'broad-bean');
+    const [[title, from] = []] = upFrom('broad-bean', 'direct-sow', inMarch, {
+      today: '2027-03-01',
+    });
+    expect(title).toBe('Put stakes and string round them');
+    expect(from && from > '2027-04-15' && from < '2027-06-10').toBe(true);
+  });
+
+  it('is no job where there is nothing to put up', () => {
+    for (const support of ['none', 'existing'] as const) {
+      expect(upFrom('runner-bean', 'direct-sow', { ...onDay('2027-05-20'), support })).toEqual([]);
+    }
+    expect(upFrom('leek', 'indoor-sow')).toEqual([]);
+  });
+
+  it('is a yearly one for what comes up again each year', () => {
+    const years = { methodId: 'crowns' as const, plan: {}, actual: { plantOut: '2023-04-10' } };
+    const titles = (support?: Planting['support']) =>
+      jobs('asparagus', 'crowns', { ...years, ...(support && { support }) }).map((t) => t.title);
+    expect(titles()).toContain('Hold up the ferns');
+    expect(titles().filter((title) => title.startsWith('Put stakes'))).toEqual([]);
+    expect(titles('none')).not.toContain('Hold up the ferns');
+  });
+
+  it('waits with the crop, and is off the list two weeks after that has gone in', () => {
+    const upOn = (today: string, actual: Planting['actual'] = {}) =>
+      upFrom('runner-bean', 'direct-sow', { ...onDay('2027-05-20'), actual }, { today });
+    const [[, late] = []] = upOn('2027-06-05');
+    expect(late && late > '2027-05-20').toBe(true);
+    const sown = { sowDirect: '2027-05-20' };
+    expect(upOn('2027-06-02', sown)).toEqual([['Put up a double row of canes', '2027-05-13']]);
+    expect(upOn('2027-06-05', sown)).toEqual([]);
+  });
+});
 
 describe('jobs for a planting', () => {
   it('hands out windows of its own, which a caller may change', () => {

@@ -55,6 +55,7 @@ export default {
     cm: 100,
     needsSupport: true,
   },
+  supports: ['canes', 'sticks'],
   spreadCm: 40,
   water: {
     need: 'low',
@@ -87,6 +88,13 @@ export default {
       afterStage: 'plantOut',
       offsetDays: 14,
       note: 'At about 20 cm tall, for bushier plants.',
+    },
+    {
+      name: 'Stake the tall kinds',
+      afterStage: 'plantOut',
+      offsetDays: 30,
+      note: 'When they are about 60 cm tall. Tie in every stem, or wind breaks off the outer ones.',
+      putsUpSupport: true,
     },
     {
       name: 'Take off dead flowers',
@@ -154,6 +162,7 @@ export default {
   sources: [
     'https://www.kingsseeds.com/58120-Cosmos-Dazzler',
     'https://www.kingsseeds.com/58112-Cosmos-bipinnatus-Xanthos',
+    'https://www.sarahraven.com/blogs/growing-guides/how-to-plant-and-grow-cosmos',
   ],
   quality: 'reviewed',
 } satisfies Crop;

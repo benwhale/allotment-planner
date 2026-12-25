@@ -58,6 +58,7 @@ export default {
     cm: 75,
     needsSupport: true,
   },
+  supports: ['canes'],
   spreadCm: 55,
   water: {
     need: 'medium',

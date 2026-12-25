@@ -60,6 +60,7 @@ export default {
   },
   spacing: { inRowCm: 20, betweenRowCm: 45 },
   height: { cm: 110, needsSupport: true },
+  supports: ['stakes-and-string'],
   spreadCm: 30,
   water: {
     need: 'low',
@@ -98,7 +99,8 @@ export default {
       name: 'Stake and string the rows',
       afterStage: 'firstHarvest',
       offsetDays: -45,
-      note: 'A stake at each corner and about every 1.2 m, with string every 30 cm up.',
+      note: 'At the corners and along the sides, before wind and heavy pods push the stems over.',
+      putsUpSupport: true,
     },
     {
       name: 'Pinch out the tips',

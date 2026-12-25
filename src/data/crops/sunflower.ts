@@ -56,6 +56,7 @@ export default {
     cm: 180,
     needsSupport: true,
   },
+  supports: ['canes'],
   spreadCm: 45,
   water: {
     need: 'medium',
@@ -96,8 +97,9 @@ export default {
     {
       name: 'Stake tall kinds',
       afterStage: 'plantOut',
-      offsetDays: 28,
-      note: 'A stout cane for anything over about 1.5 m.',
+      offsetDays: 0,
+      note: 'As tall as the flower will get, for anything over about 1.5 m. Tie the stem to it loosely as it grows.',
+      putsUpSupport: true,
     },
   ],
   milestones: [

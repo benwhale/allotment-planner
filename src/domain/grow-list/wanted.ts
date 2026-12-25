@@ -2,7 +2,7 @@
 import { contains, type Vec } from '../geometry';
 import { type CropChoice, methodOf, seasonYearOf, statusOf, withVariety } from '../schedule';
 import { goWellTogether, type Standing, standing, unsaved } from '../sharing';
-import { usualLayout } from '../spacing';
+import { spacingOf, usualLayout } from '../spacing';
 import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
 import { followersOf, type Newcomer, type Shared, sharedWith } from './company';
 import { type Asked, type Dates, isTooLate, outlookFor, seasonFor, shareOfBed } from './index';
@@ -51,7 +51,7 @@ export function wantedBy(
   { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
 ): Wanted {
   const [first] = plan;
-  const { methodId, layout, plantCount, region, bedId } = first;
+  const { methodId, layout, support, plantCount, region, bedId } = first;
   const dates = plan.map(({ plan, pinned = [] }) => ({ plan, pinned }));
   const usual = usualRepeat(crop).everyDays;
   const everyDays = daysApart(dates, methodOf(crop, methodId)) ?? usual;
@@ -62,6 +62,7 @@ export function wantedBy(
     seasonYear: seasonFor(crop, first),
     kept: dates,
     layout,
+    support,
     plants: plantCount,
     // One that has all of its bed gets all that is free in another.
     fills: bedId !== null && region === undefined,
@@ -114,13 +115,13 @@ export interface StandingIn extends Stand {
  * long as there is any room there.
  */
 export function aloneIn(wanted: Wanted, place: Place, at?: Vec): StandingIn {
-  const { crop, variety, start, kept, repeat, plants, fills, layout } = wanted;
+  const { crop, variety, start, kept, repeat, plants, fills, layout, support } = wanted;
   const { bed, frost, today } = place;
   const next = outlookFor(wanted, wanted, frost, today);
   const choice: CropChoice = { crop, variety, method: next.method };
   // On a day that somebody chose, it does not wait for the ground.
   const isDated = !kept && start !== undefined && !next.isPast;
-  const quantity = { plants, times: repeat?.times, fills, layout };
+  const quantity = { plants, times: repeat?.times, fills, layout, support };
   const stand = standIn(choice, place, {
     dated: isDated ? planned(next.plan) : undefined,
     kept,
@@ -163,7 +164,7 @@ export function sharedIn<T extends Standing>(
   { place, bedId, all, from }: Around<T>,
   at?: Vec,
 ): Shared<T> | undefined {
-  const { crop, variety, methodId, kept, layout = usualLayout(crop) } = wanted;
+  const { crop, variety, methodId, kept, layout = usualLayout(crop), support } = wanted;
   const own = all.filter(({ planting }) => wanted.own?.includes(planting.id));
   const isHere = own.some(({ planting }) => planting.bedId === bedId);
   // A plan stays as it is in its own bed, and repeat sowings have a time and a place each.
@@ -202,7 +203,7 @@ export function sharedIn<T extends Standing>(
       const { dated, free } = stand.whole;
       const grown = withVariety(crop, variety);
       const setting = {
-        spacing: grown.spacing,
+        spacing: spacingOf(grown, { support }),
         layout,
         // As the form and the sketch set it out, or it would be judged on other ground.
         isTurned: first && from && hasTurnedRows(first.planting, grown, from),

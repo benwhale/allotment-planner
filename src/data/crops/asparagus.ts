@@ -41,6 +41,7 @@ export default {
     cm: 150,
     needsSupport: true,
   },
+  supports: ['stakes-and-string'],
   spreadCm: 45,
   water: {
     need: 'low',
@@ -103,6 +104,7 @@ export default {
         name: 'Hold up the ferns',
         window: ['06-25', '07-20'],
         note: 'Canes and string down each side stop the wind from rocking the crowns.',
+        putsUpSupport: true,
       },
       {
         name: 'Cut down the ferns',

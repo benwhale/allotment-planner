@@ -296,7 +296,7 @@ function goesWith<T extends Standing>(
   { to, from, all }: Move<T>,
 ): Placed | undefined {
   const { planting, ctx } = guest;
-  const { id, createdAt, methodId, layout, plan, pinned = [], actual } = planting;
+  const { id, createdAt, methodId, layout, support, plan, pinned = [], actual } = planting;
   const { crop, variety } = ctx;
   const { frost, today } = among[0].ctx;
   const isFollower = planting.hostId === hostIdOf(among);
@@ -308,6 +308,7 @@ function goesWith<T extends Standing>(
     createdAt,
     growing: { crop, variety },
     layout,
+    support,
     ground: !isFollower || hasOwnGround(guest, among, all) ? planting : undefined,
     frost,
     today,
