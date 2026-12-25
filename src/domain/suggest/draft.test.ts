@@ -600,3 +600,13 @@ it('puts carrots beside what was a small patch of parsley, with a word about it'
   expect(carrots?.notes.map(({ kind }) => kind)).toEqual(['text', 'text']);
   expect(carrots?.pros.map(({ kind }) => kind)).not.toContain('rotation-clear');
 });
+
+it('does not mind potatoes or tomatoes before peppers and aubergines', () => {
+  const records = plot({ beds: oneBed, plantings: [grew('tomato', 'Bed 1')] });
+  for (const id of ['aubergine', 'sweet-pepper']) {
+    const said = first(list(id), records);
+    expect(said?.cons.map(({ title }) => title)).not.toContain('Too soon');
+    expect(said?.notes.map(({ kind }) => kind)).not.toContain('rotation');
+    expect(said?.pros.map(({ kind }) => kind)).not.toContain('rotation-clear');
+  }
+});

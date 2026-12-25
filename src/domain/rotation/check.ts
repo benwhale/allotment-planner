@@ -89,6 +89,8 @@ export function apart(a: Shape | undefined, b: Shape | undefined): boolean {
 const isOnSameGround = (own: Shape | undefined, other: Shape | undefined): boolean =>
   own !== undefined && other !== undefined && overlapFraction(own, other) >= 0.5;
 
+const ELSEWHERE = 'Only that patch had them, so another part of the bed is fine';
+
 function patchWords(group: RotationGroup, year: number | null): Reason[] {
   const words = [
     `Only a small patch had ${cropsOf(group)} in ${year}, so the rest of the bed is fine`,
@@ -128,8 +130,9 @@ export function rotationCheck(
   let reason: Reason | null = null;
   let lastYear: number | null = null;
   let patchIn: number | null = null;
-  const raise = (to: RotationLevel, because: Reason) => {
-    if (rank(to) > rank(level)) [level, reason] = [to, because];
+  let isOnlyPatch = false;
+  const raise = (to: RotationLevel, because: Reason, isPatch = false) => {
+    if (rank(to) > rank(level)) [level, reason, isOnlyPatch] = [to, because, isPatch];
   };
 
   if (rule) {
@@ -157,7 +160,7 @@ export function rotationCheck(
         const isNext = gap === 1 || (stood ?? 0) >= LONG_CROP_DAYS;
         const found = isNext ? rule.nextYear : 'caution';
         // Soil still moves between two halves of a bed, so that only eases it.
-        raise(apart(region, h.region) ? eased(found) : found, because);
+        raise(apart(region, h.region) ? eased(found) : found, because, isSmall);
       }
     }
   } else {
@@ -180,6 +183,7 @@ export function rotationCheck(
   }
 
   const reasons: Reason[] = reason ? [reason] : [];
+  if (isOnlyPatch) reasons.push({ kind: 'text', text: ELSEWHERE });
   for (const d of diseases) {
     const hosts = [group, crop.rotationGroup, crop.id];
     if (season < d.seenYear || season >= d.persistsUntilYear) continue;

@@ -2,7 +2,7 @@
 import { conditionRules, isOrganic, ledgerFor } from '../condition';
 import { daysBetween } from '../dates';
 import { sunLevel } from '../influences';
-import { countsAs, rotationCheck } from '../rotation';
+import { countsAs, rotationCheck, rotationRules } from '../rotation';
 import { withVariety } from '../schedule';
 import type { Crop, ISODate, Reason } from '../types';
 import { cut, isWhole, type Part } from './parts';
@@ -139,6 +139,8 @@ export function rotationTerms(
   const [pro] = reasons;
   if (pro) return [{ points: WEIGHTS.rotationClear, pro }];
   if (since === null) return [{ points: -WEIGHTS.noHistory, note: { kind: 'no-history' } }];
+  // Peppers and aubergines go anywhere, although they are of the potato family.
+  if (Object.hasOwn(rotationRules, crop.family) && !rotationRules[countsAs(crop)]) return [];
   const group = kinOf(crop);
   if (lastYear === null) {
     return [{ points: WEIGHTS.rotationClear, pro: { kind: 'rotation-clear', group, since } }];

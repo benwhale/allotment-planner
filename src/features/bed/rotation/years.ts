@@ -35,7 +35,7 @@ export function yearRows(history: BedHistory, season: number): YearRow[] {
 }
 
 /**
- * The groups that do better in another bed for now, but for those that had only a small patch, and the first year they can be back. That goes by the season
+ * The groups that it is too soon for, unless they had only a small patch, and the first year they can be back. That goes by the season
  * that something planted today would be for: this year's until August, and then the next.
  */
 export function groupsToWait(
