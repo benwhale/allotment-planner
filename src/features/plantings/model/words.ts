@@ -396,26 +396,49 @@ export const gapWords = (cm: number, unit: LengthUnit): string =>
  * '2 rows of 12 between the sweetcorn, 25 cm apart'.
  */
 export function fitWords(fit: Fit, unit: LengthUnit, host?: Crop): string {
-  const { pattern, rows, positions, inRowCm, betweenRowCm, count, capacity } = fit;
+  const { pattern, rows, positions, inRowCm, betweenRowCm, pathCm, count, capacity } = fit;
   if (pattern === 'scatter') return 'Scattered over the ground and raked in';
   if (pattern === 'beside') {
     const some = count < capacity ? `${count} of the ${capacity} plants` : 'each plant';
     return `One at the foot of ${some} that they climb`;
   }
   const between = host && `between the ${cropNoun(host)}`;
+  const [ring] = fit.rings ?? [];
+  if (ring) return ringWords(fit, gapWords(ring.acrossCm, unit));
   if (pattern === 'single' || positions.length === 1) return `One, ${between ?? 'in the middle'}`;
   const apart = gapWords(inRowCm, unit);
   if (between && pattern === 'gaps') return `In the gaps ${between}, about ${apart} apart`;
-  const inRow = new Map<number, number>();
-  for (const p of positions) inRow.set(p.row, (inRow.get(p.row) ?? 0) + 1);
-  const most = Math.max(...inRow.values());
-  const isEven = [...inRow.values()].every((n) => n === most);
-  const several = isEven ? `${rows} rows of ${most}` : `${rows} rows of up to ${most}`;
-  const across = rows === 1 ? `One row of ${most}` : several;
+  const most = mostInRow(fit);
+  const across = rows === 1 ? `One row of ${most}` : `${rows} rows of ${most}`;
   if (between) return `${across} ${between}, ${apart} apart`;
   if (rows === 1) return `${across}, ${apart} apart`;
   if (pattern !== 'rows') return `${across}, ${apart} apart each way`;
-  return `${across}, ${apart} apart with ${gapWords(betweenRowCm, unit)} between the rows`;
+  const wide = gapWords(betweenRowCm, unit);
+  if (pathCm !== undefined && rows > 2) {
+    const path = gapWords(pathCm, unit);
+    return `${across} in pairs, ${apart} apart with ${wide} between two rows and ${path} between the pairs`;
+  }
+  return `${across}, ${apart} apart with ${wide} between the rows`;
+}
+
+/** '20', or 'up to 20' where not every row has as many. */
+function mostInRow({ positions }: Fit): string {
+  const inRow = new Map<number, number>();
+  for (const { row } of positions) inRow.set(row, (inRow.get(row) ?? 0) + 1);
+  const counts = [...inRow.values()];
+  const most = Math.max(...counts);
+  return counts.every((n) => n === most) ? `${most}` : `up to ${most}`;
+}
+
+/** '9 round a wigwam, 90 cm across' */
+function ringWords(fit: Fit, across: string): string {
+  const { rows, positions } = fit;
+  const isOneEach = positions.length === rows;
+  const what =
+    rows === 1
+      ? `${isOneEach ? 'One' : positions.length} round a wigwam`
+      : `${rows} wigwams with ${isOneEach ? 'one' : mostInRow(fit)} round each`;
+  return `${what}, ${across} across`;
 }
 
 /** 'Leeks' at the start of a label. */

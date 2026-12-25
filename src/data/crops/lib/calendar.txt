@@ -730,13 +730,16 @@ broad-bean                 indoor-sow         Pinch out the tips                
 broad-bean                 autumn-direct-sow  Stake and string the rows              1 Apr'28 to 27 May'28
 broad-bean                 autumn-direct-sow  Pinch out the tips                     26 Apr'28 to 21 Jun'28
 brussels-sprouts           indoor-sow         Feed in early summer                   5 Jun to 24 Jul
-brussels-sprouts           indoor-sow         Draw soil up and stake                 30 Jul to 17 Sep
+brussels-sprouts           indoor-sow         Draw soil up round the stems           30 Jul to 17 Sep
+brussels-sprouts           indoor-sow         Stake tall plants                      30 Jul to 17 Sep
 brussels-sprouts           indoor-sow         Take off yellow leaves                 1 Oct to 6 Nov
 brussels-sprouts           direct-sow         Feed in early summer                   26 Jun to 31 Jul
-brussels-sprouts           direct-sow         Draw soil up and stake                 20 Aug to 24 Sep
+brussels-sprouts           direct-sow         Draw soil up round the stems           20 Aug to 24 Sep
+brussels-sprouts           direct-sow         Stake tall plants                      20 Aug to 24 Sep
 brussels-sprouts           direct-sow         Take off yellow leaves                 1 Oct to 6 Nov
 brussels-sprouts           plants             Feed in early summer                   5 Jun to 24 Jul
-brussels-sprouts           plants             Draw soil up and stake                 30 Jul to 17 Sep
+brussels-sprouts           plants             Draw soil up round the stems           30 Jul to 17 Sep
+brussels-sprouts           plants             Stake tall plants                      30 Jul to 17 Sep
 brussels-sprouts           plants             Take off yellow leaves                 1 Oct to 6 Nov
 buckwheat                  direct-sow         Cut down and dig in                    17 Jul to 23 Oct
 calabrese                  indoor-sow         Feed as the head forms                 7 May to 6 Aug
@@ -753,9 +756,12 @@ cauliflower                direct-sow         Feed for bigger leaves            
 cauliflower                direct-sow         Fold leaves over the curd              10 Jul to 1 Nov
 cauliflower                plants             Feed for bigger leaves                 22 May to 7 Aug
 cauliflower                plants             Fold leaves over the curd              21 Jun to 26 Oct
-cavolo-nero                indoor-sow         Stake and firm in                      30 Jul to 5 Nov
-cavolo-nero                direct-sow         Stake and firm in                      20 Aug to 12 Nov
-cavolo-nero                plants             Stake and firm in                      13 Aug to 5 Nov
+cavolo-nero                indoor-sow         Firm in before the gales               30 Jul to 5 Nov
+cavolo-nero                indoor-sow         Stake each plant                       30 Jul to 5 Nov
+cavolo-nero                direct-sow         Firm in before the gales               20 Aug to 12 Nov
+cavolo-nero                direct-sow         Stake each plant                       20 Aug to 12 Nov
+cavolo-nero                plants             Firm in before the gales               13 Aug to 5 Nov
+cavolo-nero                plants             Stake each plant                       13 Aug to 5 Nov
 celeriac                   indoor-sow         Mulch while the soil is wet            5 Jun to 10 Jul
 celeriac                   indoor-sow         Take off lower leaves and side shoots  29 Jul to 2 Oct
 celeriac                   indoor-sow         Cover with straw before hard frost     11 Nov to 15 Jan'28
@@ -782,8 +788,10 @@ cornflower                 direct-sow         Take off dead flowers             
 cornflower                 autumn-direct-sow  Thin the seedlings                     3 Oct to 31 Oct
 cornflower                 autumn-direct-sow  Take off dead flowers                  30 May'28 to 10 Jun'28
 cosmos                     indoor-sow         Pinch out the tips                     5 Jun to 10 Jul
+cosmos                     indoor-sow         Stake the tall kinds                   21 Jun to 26 Jul
 cosmos                     indoor-sow         Take off dead flowers                  22 Jun to 28 Aug
 cosmos                     direct-sow         Pinch out the tips                     29 May to 26 Jun
+cosmos                     direct-sow         Stake the tall kinds                   14 Jun to 12 Jul
 cosmos                     direct-sow         Take off dead flowers                  7 Aug to 25 Sep
 courgette                  indoor-sow         Mulch round the plants                 5 Jun to 26 Jun
 courgette                  direct-sow         Mulch round the plants                 9 Jun to 26 Jun
@@ -816,15 +824,18 @@ garlic                     sets               Stop watering                     
 globe-artichoke            indoor-sow         Take off the first buds                21 Jul to 25 Aug
 globe-artichoke            plants             Take off the first buds                9 Jun to 18 Aug
 grazing-rye                autumn-direct-sow  Cut down and dig in                    1 Mar'28 to 25 Apr'28
-greenhouse-cucumber        indoor-sow         Train up a string                      8 Jun to 13 Jul
+greenhouse-cucumber        indoor-sow         Train the main stem up                 8 Jun to 13 Jul
 greenhouse-cucumber        indoor-sow         Start a high-potash feed               26 Jun to 31 Jul
 greenhouse-cucumber        indoor-sow         Damp down the floor                    3 Jul to 7 Aug
-greenhouse-cucumber        plants             Train up a string                      8 Jun to 12 Jul
+greenhouse-cucumber        plants             Train the main stem up                 8 Jun to 12 Jul
 greenhouse-cucumber        plants             Start a high-potash feed               26 Jun to 30 Jul
 greenhouse-cucumber        plants             Damp down the floor                    3 Jul to 6 Aug
 kale                       indoor-sow         Firm in before the gales               30 Jul to 5 Nov
+kale                       indoor-sow         Stake the tall kinds                   30 Jul to 5 Nov
 kale                       direct-sow         Firm in before the gales               20 Aug to 12 Nov
+kale                       direct-sow         Stake the tall kinds                   20 Aug to 12 Nov
 kale                       plants             Firm in before the gales               13 Aug to 5 Nov
+kale                       plants             Stake the tall kinds                   13 Aug to 5 Nov
 kohlrabi                   direct-sow         Thin to one every 15 cm                12 May to 25 Aug
 leek                       direct-sow         Draw soil up round the stems           21 Jul to 15 Sep
 leek                       indoor-sow         Draw soil up round the stems           16 Jun to 1 Sep
@@ -881,11 +892,14 @@ pumpkin                    plants             Guide the stems                   
 pumpkin                    plants             Pinch out the tips                     4 Aug to 25 Aug
 pumpkin                    plants             Lift the fruit off the soil            8 Aug to 24 Sep
 purple-sprouting-broccoli  indoor-sow         Feed if growth is slow                 29 Jun to 21 Sep
-purple-sprouting-broccoli  indoor-sow         Firm in and stake                      13 Aug to 5 Nov
+purple-sprouting-broccoli  indoor-sow         Draw soil up round the stems           13 Aug to 5 Nov
+purple-sprouting-broccoli  indoor-sow         Stake each plant                       13 Aug to 5 Nov
 purple-sprouting-broccoli  direct-sow         Feed if growth is slow                 6 Jul to 28 Sep
-purple-sprouting-broccoli  direct-sow         Firm in and stake                      20 Aug to 12 Nov
+purple-sprouting-broccoli  direct-sow         Draw soil up round the stems           20 Aug to 12 Nov
+purple-sprouting-broccoli  direct-sow         Stake each plant                       20 Aug to 12 Nov
 purple-sprouting-broccoli  plants             Feed if growth is slow                 13 Jul to 21 Sep
-purple-sprouting-broccoli  plants             Firm in and stake                      27 Aug to 5 Nov
+purple-sprouting-broccoli  plants             Draw soil up round the stems           27 Aug to 5 Nov
+purple-sprouting-broccoli  plants             Stake each plant                       27 Aug to 5 Nov
 radish                     direct-sow         Thin to 3 cm apart                     25 Mar to 16 Sep
 red-cabbage                indoor-sow         Feed if growth is slow                 3 Jun to 5 Aug
 red-cabbage                direct-sow         Feed if growth is slow                 1 Jul to 12 Aug
@@ -921,16 +935,16 @@ summer-cabbage             direct-sow         Feed if growth is slow            
 summer-cabbage             plants             Feed if growth is slow                 15 May to 7 Aug
 summer-raspberry           bare-root          Cut new canes to 25 cm                 1 Nov to 20 Mar'28
 summer-raspberry           plants             Cut new canes to 25 cm                 1 Oct to 30 Apr'28
-sunflower                  indoor-sow         Stake tall kinds                       16 Jun to 10 Jul
-sunflower                  direct-sow         Stake tall kinds                       12 Jun to 10 Jul
+sunflower                  indoor-sow         Stake tall kinds                       19 May to 12 Jun
+sunflower                  direct-sow         Stake tall kinds                       15 May to 12 Jun
 swede                      direct-sow         Thin in stages                         29 May to 17 Jul
 swede                      direct-sow         Water in dry spells                    20 Jul to 27 Oct
 swede                      indoor-sow         Water in dry spells                    20 Jul to 23 Oct
-sweet-pea                  indoor-sow         Tie in to the canes                    17 Apr to 29 May
+sweet-pea                  indoor-sow         Tie in the shoots                      17 Apr to 29 May
 sweet-pea                  indoor-sow         Cut every flower                       11 Jun to 24 Aug
-sweet-pea                  direct-sow         Tie in to the canes                    17 Apr to 22 May
+sweet-pea                  direct-sow         Tie in the shoots                      17 Apr to 22 May
 sweet-pea                  direct-sow         Cut every flower                       6 Jul to 31 Aug
-sweet-pea                  autumn-indoor-sow  Tie in to the canes                    28 Mar'28 to 12 May'28
+sweet-pea                  autumn-indoor-sow  Tie in the shoots                      28 Mar'28 to 12 May'28
 sweet-pea                  autumn-indoor-sow  Cut every flower                       11 Jun'28 to 26 Jun'28
 sweet-pepper               indoor-sow         Stake and tie in                       20 Jun to 11 Jul
 sweet-pepper               indoor-sow         Start a high-potash feed               30 Jun to 21 Jul

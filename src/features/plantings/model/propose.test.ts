@@ -14,6 +14,7 @@ import {
 } from '@/domain/schedule/test-crops';
 import type { Crop, DateWindow, Pin, Rect, Shape } from '@/domain/types';
 import {
+  asMuchAs,
   guessStarted,
   mostTimes,
   type Neighbour,
@@ -321,6 +322,60 @@ describe('what the user can change', () => {
     expect(s?.actual).toEqual({ sowIndoors: '2027-03-20' });
     expect(s?.from).toBe(s?.plan.plantOut?.from);
     expect(s && s.from > '2027-05-01').toBe(true);
+  });
+});
+
+describe('what holds it up', () => {
+  const beans: Crop = {
+    ...runnerBean,
+    height: { cm: 240, needsSupport: true },
+    supports: ['double-row', 'wigwam', 'net'],
+  };
+  const inBed = (wish: Partial<Wish> = {}) => proposed(beans, place(), wish);
+  const size = (p: Proposal) => (regions(p)[0] as Rect).w;
+
+  it('is the usual one until another is picked, and has the plants stand its own way', () => {
+    expect(inBed()).toMatchObject({
+      support: 'double-row',
+      sowings: [{ fit: { count: 30, rows: 2, pattern: 'rows' } }],
+    });
+    expect(inBed({ support: 'wigwam' })).toMatchObject({
+      support: 'wigwam',
+      sowings: [{ fit: { count: 18, rows: 2, pattern: 'rings' } }],
+    });
+    expect(inBed({ support: 'none' })).toMatchObject({ support: 'none' });
+    expect(proposed(leek, place()).support).toBe('none');
+  });
+
+  it('goes with the variety', () => {
+    const variety = {
+      id: 'bush',
+      name: 'Bush',
+      overrides: { height: { cm: 45, needsSupport: false } },
+    };
+    const crop = { ...beans, varieties: [variety] };
+    const wish = usualWish({ crop, variety }, place());
+    expect(propose({ crop, variety }, wish, place()).support).toBe('none');
+    expect(propose({ crop, variety }, { ...wish, support: 'net' }, place()).support).toBe('net');
+  });
+
+  it('settles how much ground a number of plants takes', () => {
+    const nine = { amount: { plants: 9 } };
+    const [rows, ring] = [inBed(nine), inBed({ ...nine, support: 'wigwam' })];
+    expect([rows, ring].map(plantsIn)).toEqual([9, 9]);
+    expect(size(rows)).toBe(100);
+    expect(size(ring)).toBeGreaterThan(100);
+    expect(size(ring)).toBeLessThan(130);
+  });
+
+  it('gives a plan that gets another one the ground that its plants need then', () => {
+    const [sowing] = inBed({ amount: { plants: 9 } }).sowings;
+    const spot = { region: sowing?.region, plantCount: 9 };
+    const stays = inBed({ support: 'wigwam', amount: { spots: [spot] } });
+    // In the ground of its rows there is less room round a wigwam.
+    expect(stays.sowings[0]?.fit).toMatchObject({ count: 9, capacity: 8 });
+    const moved = inBed({ support: 'wigwam', amount: asMuchAs(spot, bed) });
+    expect(moved.sowings[0]?.fit).toMatchObject({ count: 9, capacity: 9 });
   });
 });
 

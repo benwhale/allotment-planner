@@ -128,6 +128,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
       records={records}
       items={items}
       box={box}
+      at={params.get('at') === 'support' ? 'support' : undefined}
       onChangeCrop={() => choose(null)}
       onSaved={onDone}
     />

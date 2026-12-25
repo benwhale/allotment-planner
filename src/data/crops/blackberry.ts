@@ -49,6 +49,7 @@ export default {
     cm: 180,
     needsSupport: true,
   },
+  supports: ['wires'],
   spreadCm: 250,
   water: {
     need: 'medium',

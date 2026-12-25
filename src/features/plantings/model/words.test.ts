@@ -12,8 +12,8 @@ import {
   tomato,
 } from '@/domain/schedule/test-crops';
 import { fitOf } from '@/domain/sharing';
-import { fitPlants } from '@/domain/spacing';
-import type { Crop, Planting, Shape } from '@/domain/types';
+import { fitPlants, spacingOf } from '@/domain/spacing';
+import type { Crop, Planting, Shape, Support } from '@/domain/types';
 import { placeIn } from './grown';
 import { guestOptions } from './guests';
 import { propose, usualWish, type Wish } from './propose';
@@ -275,6 +275,28 @@ describe('how the plants are set out', () => {
   it('is counted in rows', () => {
     expect(words(leek, 'rows')).toBe('4 rows of 20, 15 cm apart with 30 cm between the rows');
     expect(words(tomato, 'rows', { ...bed, h: 80 })).toBe('One row of 6, 50 cm apart');
+  });
+
+  it('is counted in wigwams, or in pairs of rows', () => {
+    const beans = libraryCrop('runner-bean');
+    const held = (support: Support, region = bed) =>
+      fitWords(fitPlants(region, spacingOf(beans, { support }), 'rows'), 'm');
+    expect(held('wigwam')).toBe('2 wigwams with 9 round each, 90 cm across');
+    expect(held('wigwam', { ...bed, w: 120 })).toBe('9 round a wigwam, 90 cm across');
+    const squash = spacingOf(libraryCrop('winter-squash'), { support: 'wigwam' });
+    const few = (plantCount: number) =>
+      fitWords(fitPlants(bed, squash, 'rows', { plantCount }), 'm');
+    // Squash needs more room to the edge of the bed than beans, so its wigwams are smaller.
+    expect(few(2)).toBe('2 wigwams with one round each, 60 cm across');
+    expect(few(1)).toBe('One round a wigwam, 60 cm across');
+    const eleven = fitPlants(bed, spacingOf(beans, { support: 'wigwam' }), 'rows', {
+      plantCount: 11,
+    });
+    expect(fitWords(eleven, 'm')).toBe('2 wigwams with up to 6 round each, 90 cm across');
+    expect(held('double-row')).toBe('2 rows of 15, 20 cm apart with 55 cm between the rows');
+    expect(held('double-row', { ...bed, w: 400, h: 320 })).toBe(
+      '4 rows of 20 in pairs, 20 cm apart with 55 cm between two rows and 150 cm between the pairs',
+    );
   });
 
   it('is the same each way in a block', () => {

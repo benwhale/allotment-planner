@@ -57,6 +57,7 @@ export default {
     cm: 75,
     needsSupport: true,
   },
+  supports: ['sticks'],
   spreadCm: 30,
   water: {
     need: 'medium',

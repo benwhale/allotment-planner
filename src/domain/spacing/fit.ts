@@ -20,10 +20,11 @@ import {
   spansAt,
   turned,
 } from './spans';
+import { type Grouping, groupingOf, supportOf } from './support';
 
 export type Layout = Planting['layout'];
-/** A crop's own spacing, or a planting's override. */
-export type Spacing = Crop['spacing'];
+/** A crop's own spacing, or a planting's override, with what its support does to the rows. */
+export type Spacing = Crop['spacing'] & { grouping?: Grouping | undefined };
 
 export interface FitOptions {
   /** 0 = rows run along the bed's own x axis; turns clockwise. Default: along the longer side. */
@@ -45,15 +46,27 @@ export interface Fit {
   capacity: number;
   rows: number;
   /**
-   * How the plants are set out. `scatter` is broadcast seed, which has no positions. Among another
-   * crop, `beside` is one at each of its plants, and `gaps` a few spread out between them.
+   * How the plants are set out. `scatter` is broadcast seed, which has no positions. `rings` go
+   * round the foot of a wigwam each, and have a `row` of their own. Among another crop, `beside` is
+   * one at each of its plants, and `gaps` a few spread out between them.
    */
-  pattern: 'rows' | 'square' | 'staggered' | 'single' | 'scatter' | 'beside' | 'gaps';
+  pattern: 'rows' | 'square' | 'staggered' | 'single' | 'scatter' | 'rings' | 'beside' | 'gaps';
+  /** The wigwams, with the pattern `rings`. */
+  rings?: Ring[] | undefined;
   inRowCm: number;
   betweenRowCm: number;
+  /** The way between one pair of rows and the next, where two rows lean on each other. */
+  pathCm?: number | undefined;
   rowDirectionDeg: number;
   /** The region is smaller than the space one plant needs. */
   tight: boolean;
+}
+
+/** Where a wigwam stands. It can have more canes than plants, because a few would not hold it up. */
+export interface Ring {
+  at: Vec;
+  acrossCm: number;
+  canes: number;
 }
 
 /** Equal spacing each way for block planting: half way between the two row spacings. */
@@ -61,14 +74,23 @@ export function blockSpacing({ inRowCm, betweenRowCm, blockCm }: Spacing): numbe
   return blockCm ?? (inRowCm + betweenRowCm) / 2;
 }
 
-/** The spacing in force for a planting: its own where it has one, otherwise the crop's. */
+/**
+ * The spacing in force for a planting: its own where it has one, otherwise the crop's. It goes with
+ * the support that the planting has on ground of its own.
+ */
 export function spacingOf(
-  crop: Pick<Crop, 'spacing'>,
-  planting: Pick<Planting, 'spacing'>,
+  crop: Pick<Crop, 'spacing' | 'height' | 'supports'>,
+  planting: { [K in 'spacing' | 'support']?: Planting[K] | undefined } = {},
 ): Spacing {
-  const { perStation } = crop.spacing;
-  if (!planting.spacing) return crop.spacing;
-  return { ...planting.spacing, ...(perStation === undefined ? {} : { perStation }) };
+  const { perStation, betweenRowCm } = crop.spacing;
+  const grouping = groupingOf(supportOf(planting, crop, false));
+  const apartCm = grouping?.by === 'pairs' ? grouping.apartCm : betweenRowCm;
+  return {
+    ...(planting.spacing
+      ? { ...planting.spacing, ...(perStation === undefined ? {} : { perStation }) }
+      : { ...crop.spacing, betweenRowCm: Math.min(betweenRowCm, apartCm) }),
+    ...(grouping && { grouping }),
+  };
 }
 
 /**
@@ -114,10 +136,16 @@ export function fitPlants(
     };
   }
 
+  if (spacing.grouping?.by === 'rings') {
+    return ringsIn(upright, box, spacing, spacing.grouping, direction, options.plantCount);
+  }
+
   let pattern: 'rows' | 'square' | 'staggered' = 'rows';
-  let grid = bestGrid(upright, box, spacing.inRowCm, spacing.betweenRowCm, 0);
+  const pathCm = spacing.grouping?.pathCm;
+  let grid = bestGrid(upright, box, spacing.inRowCm, spacing.betweenRowCm, 0, pathCm);
   let [inRowCm, betweenRowCm] = [spacing.inRowCm, spacing.betweenRowCm];
-  if (layout === 'block') {
+  // Two rows that lean on each other are rows, whatever was picked before that support was.
+  if (layout === 'block' && !spacing.grouping) {
     const s = blockSpacing(spacing);
     // Offset rows keep the same distance between plants with the rows closer together.
     const close = s * (Math.sqrt(3) / 2);
@@ -147,6 +175,7 @@ export function fitPlants(
     pattern,
     inRowCm,
     betweenRowCm,
+    pathCm,
   };
 }
 
@@ -175,12 +204,14 @@ function bestGrid(
   along: number,
   across: number,
   stagger: number,
+  /** Rows go in pairs, with this between one pair and the next. */
+  pathCm?: number,
 ): PlantPosition[] {
-  const grid = gridIn(points, box, along, across, stagger);
+  const grid = gridIn(points, box, along, across, stagger, pathCm);
   if (isRectangle(points, box)) return grid;
   const inside = largestRectIn(points, box);
   if (!inside) return grid;
-  const plain = gridIn(outline(inside), inside, along, across, stagger);
+  const plain = gridIn(outline(inside), inside, along, across, stagger, pathCm);
   return plain.length > grid.length ? plain : grid;
 }
 
@@ -205,11 +236,12 @@ function gridIn(
   along: number,
   across: number,
   stagger: number,
+  pathCm: number | undefined,
 ): PlantPosition[] {
   // Staggered rows stand closer than a plant is wide, so the outer ones keep the full half width.
   const reach = (stagger > 0 ? along : across) / 2 - GIVE_CM / 2;
-  const count = Math.floor((box.h - 2 * reach + HAIR) / across) + 1;
-  const slack = box.h - 2 * reach - Math.max(0, count - 1) * across;
+  const room = box.h - 2 * reach;
+  const slack = room - depthOfRows(room, across, pathCm);
   if (box.h + HAIR < 2 * reach)
     return isRectangle(points, box) ? singleRow(points, box, along) : [];
   // Centred first, so that an even bed gets even margins.
@@ -224,21 +256,43 @@ function gridIn(
   }
   let best: PlantPosition[] = [];
   for (const first of starts) {
-    const grid = gridFrom(points, first, box.y + box.h, along, across, reach, stagger, box);
+    const levels = levelsFrom(first, box.y + box.h - reach, across, pathCm);
+    const grid = gridOn(points, levels, along, reach, stagger, box);
     if (grid.length > best.length) best = grid;
   }
   return best;
 }
 
+/** How far it is from the first row to the last of those that there is room for. */
+function depthOfRows(room: number, across: number, pathCm: number | undefined): number {
+  if (pathCm === undefined) return Math.max(0, Math.floor((room + HAIR) / across)) * across;
+  const pairs = Math.floor((room + pathCm + HAIR) / (across + pathCm));
+  return pairs * across + Math.max(0, pairs - 1) * pathCm;
+}
+
+/** Where the rows run from the first one on. Of a pair there are both, or only one in all. */
+function levelsFrom(
+  first: number,
+  last: number,
+  across: number,
+  pathCm: number | undefined,
+): number[] {
+  const levels: number[] = [];
+  if (pathCm === undefined) {
+    for (let y = first; y <= last + HAIR; y += across) levels.push(y);
+    return levels;
+  }
+  for (let y = first; y + across <= last + HAIR; y += across + pathCm) levels.push(y, y + across);
+  return levels.length > 0 || first > last + HAIR ? levels : [first];
+}
+
 /** How many places to try for the first row of a bed that is not a rectangle. */
 const ROW_STARTS = 16;
 
-function gridFrom(
+function gridOn(
   points: Vec[],
-  firstRow: number,
-  end: number,
+  levels: readonly number[],
   along: number,
-  across: number,
   reach: number,
   stagger: number,
   box: { x: number; w: number },
@@ -246,8 +300,7 @@ function gridFrom(
   const grid: PlantPosition[] = [];
   // Staggered rows share one lattice, so that neighbours interlock.
   const latticeSlack = (box.w - plantsAlong(0, box.w, along) * along) / 2;
-  let row = 0;
-  for (let y = firstRow; y + reach <= end + HAIR; y += across, row++) {
+  for (const [row, y] of levels.entries()) {
     for (const [from, to] of clearSpans(points, y - reach, y + reach)) {
       if (stagger > 0) {
         const start = box.x + latticeSlack + along / 2 + (row % 2) * stagger;
@@ -277,6 +330,73 @@ function singleRow(points: Vec[], box: { y: number; h: number }, along: number):
       row: 0,
     }));
   });
+}
+
+/** A ring smaller than this has its canes so steep that they fall over. */
+const SMALLEST_RING_CM = 40;
+/** Nobody measures one out more exactly than this. */
+const RING_STEP_CM = 5;
+
+/**
+ * Plants at the feet of wigwams, as many of those as there is room for, all of the same size. They
+ * share the plants between them, so that none is left with only a few.
+ */
+function ringsIn(
+  points: Vec[],
+  box: Bounds,
+  { inRowCm, perStation = 1 }: Spacing,
+  { acrossCm: widest, everyCm, least, pathCm }: Extract<Grouping, { by: 'rings' }>,
+  direction: number,
+  plantCount: number | undefined,
+): Fit {
+  const ground = isRectangle(points, box) ? box : (largestRectIn(points, box) ?? box);
+  // Each has half its spacing to the edge, as in a row, but what grows upwards spreads only so far.
+  const reachCm = Math.min(inRowCm, 2 * everyCm);
+  const room = Math.min(ground.w, ground.h) - reachCm + GIVE_CM;
+  const whole = Math.floor(room / RING_STEP_CM) * RING_STEP_CM;
+  const acrossCm = Math.max(SMALLEST_RING_CM, Math.min(widest, whole));
+  const roundCm = Math.PI * acrossCm;
+  // Beans go one to a cane, which is further apart than in a row. A squash needs more than that.
+  const most = Math.max(1, Math.floor((roundCm + HAIR) / Math.max(everyCm, inRowCm)));
+  const middles = (from: number, size: number): number[] => {
+    const pitch = acrossCm + pathCm;
+    const n = Math.max(1, Math.floor((size - reachCm + pathCm + GIVE_CM) / pitch));
+    return Array.from({ length: n }, (_, i) => from + size / 2 + (i - (n - 1) / 2) * pitch);
+  };
+  const xs = middles(ground.x, ground.w);
+  const places = middles(ground.y, ground.h).flatMap((y) => xs.map((x) => ({ x, y })));
+  const capacity = places.length * most * perStation;
+  const stations = Math.min(places.length * most, Math.ceil((plantCount ?? capacity) / perStation));
+  const used = places.slice(0, Math.max(1, Math.ceil(stations / most)));
+  const there = used.map((at, row) => {
+    // The first few take one more when it does not come out even.
+    const plants = Math.floor((stations + used.length - 1 - row) / used.length);
+    const canes = Math.max(least, plants);
+    const feet = Array.from({ length: plants }, (_, i) => {
+      const turn = (2 * Math.PI * Math.floor((i * canes) / plants)) / canes - Math.PI / 2;
+      const [x, y] = [Math.cos(turn), Math.sin(turn)].map((v) => (v * acrossCm) / 2);
+      return { x: at.x + (x as number), y: at.y + (y as number) };
+    });
+    return { at, canes, feet, row };
+  });
+  return {
+    positions: there.flatMap(({ feet, row }) =>
+      feet.map((foot) => ({ ...rotatePoint(foot, ORIGIN, direction), row })),
+    ),
+    rings: there.map(({ at, canes }) => ({
+      at: rotatePoint(at, ORIGIN, direction),
+      acrossCm,
+      canes,
+    })),
+    count: plantCount ?? capacity,
+    capacity,
+    rows: used.length,
+    pattern: 'rings',
+    inRowCm: roundCm / most,
+    betweenRowCm: acrossCm + pathCm,
+    rowDirectionDeg: direction,
+    tight: room < SMALLEST_RING_CM,
+  };
 }
 
 const middleOf = ({ x, y, w, h }: Bounds): Vec => ({ x: x + w / 2, y: y + h / 2 });
@@ -351,6 +471,7 @@ function depthOfOne(
   alongX: boolean,
 ): number {
   if (layout === 'broadcast') return MARK_CM;
+  if (spacing.grouping?.by === 'rings') return SMALLEST_RING_CM + spacing.inRowCm;
   if (layout === 'block') return blockSpacing(spacing);
   const turn = ((rowDirectionDeg - (alongX ? 0 : 90)) * Math.PI) / 180;
   const isAcross = Math.abs(Math.sin(turn)) > 0.7;

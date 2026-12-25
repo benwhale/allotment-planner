@@ -43,6 +43,10 @@ const NEAR_ENOUGH = 0.75;
 export function fitAmong(region: Shape, host: Fit, way: Way, joining: Joining): Fit {
   const { spacing, layout, plantCount } = joining;
   if (way === 'under') return fitPlants(region, spacing, 'broadcast', { plantCount });
+  // Round a wigwam there are no rows to go by.
+  if (host.pattern === 'rings') {
+    return fitBeside(region, { ...joining, others: [...(joining.others ?? []), host] });
+  }
   // What stands outside its own ground is no concern of this one.
   const stands = rowsOf(host, region);
   if (stands.length === 0) return fitBeside(region, joining);
@@ -73,7 +77,8 @@ export function fitAmong(region: Shape, host: Fit, way: Way, joining: Joining): 
 /** Sets out a crop as if it were alone, but for the places that others take. */
 export function fitBeside(region: Shape, joining: Joining): Fit {
   const { spacing, layout, plantCount, rowDirectionDeg, others = [] } = joining;
-  if (others.length === 0 || layout === 'broadcast') {
+  const isInRings = spacing.grouping?.by === 'rings';
+  if (others.length === 0 || layout === 'broadcast' || isInRings) {
     return fitPlants(region, spacing, layout, { rowDirectionDeg, plantCount });
   }
   const alone = fitPlants(region, spacing, layout, { rowDirectionDeg });

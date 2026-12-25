@@ -367,6 +367,13 @@ describe('what a new crop goes in among unless the user says otherwise', () => {
     expect(inBed({ started })).toEqual([undefined, '2026']);
   });
 
+  it('holds up what climbs it, whatever was picked for that in a place of its own', () => {
+    const upWith = (own: Own) =>
+      propose('climbing-french-bean', { support: 'wigwam', ...own }).support;
+    expect(upWith({ among: [sweetcorn] })).toBe('none');
+    expect(upWith({})).toBe('wigwam');
+  });
+
   it('is nothing where that has its drawbacks', () => {
     // Beans that are up before the sweetcorn is as tall as a foot pull it over.
     const start = day('2027-05-20');

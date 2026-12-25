@@ -15,9 +15,10 @@ import {
   type Layout,
   mostPlants,
   type Occupant,
+  spacingOf,
   usualLayout,
 } from '../spacing';
-import type { Bed, FrostDates, ISODate, Pin, Planting, Rect } from '../types';
+import type { Bed, FrostDates, ISODate, Pin, Planting, Rect, Support } from '../types';
 import { type Dates, seasonFor } from './index';
 
 /** Another planting in the bed, for as long as it is there. */
@@ -111,6 +112,8 @@ export interface Quantity {
   fills?: boolean | undefined;
   /** Absent = as it is usually grown. */
   layout?: Layout | undefined;
+  /** What holds it up. Absent = what usually does. */
+  support?: Support | undefined;
 }
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
@@ -119,9 +122,9 @@ type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 export function roomForEach(
   ground: Rect,
   { crop, variety }: Growing,
-  { times = 1, fills = false, layout = usualLayout(crop) }: Quantity,
+  { times = 1, fills = false, layout = usualLayout(crop), support }: Quantity,
 ): number {
-  const { spacing } = withVariety(crop, variety);
+  const spacing = spacingOf(withVariety(crop, variety), { support });
   const [strip = ground] = strips(ground, times);
   return fills ? fitPlants(strip, spacing, layout).capacity : mostPlants(strip, spacing, layout);
 }
@@ -135,9 +138,10 @@ export function spaceIn(
 ): Space {
   if (!largest) return 'none';
   const { crop, variety } = growing;
-  const { plants, layout = usualLayout(crop) } = quantity;
+  const { plants, layout = usualLayout(crop), support } = quantity;
   if (plants && roomForEach(largest, growing, quantity) >= plants) return 'enough';
-  if (fitPlants(largest, withVariety(crop, variety).spacing, layout).tight) return 'tight';
+  const spacing = spacingOf(withVariety(crop, variety), { support });
+  if (fitPlants(largest, spacing, layout).tight) return 'tight';
   const enough = Math.min(ROOMY_CM2, area(localBedShape(bed.shape)) * ROOMY_SHARE);
   return plants || area(largest) < enough ? 'little' : 'enough';
 }

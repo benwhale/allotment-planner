@@ -58,6 +58,7 @@ export default {
     cm: 70,
     needsSupport: true,
   },
+  supports: ['canes'],
   spreadCm: 40,
   water: {
     need: 'medium',
@@ -114,6 +115,7 @@ export default {
       afterStage: 'plantOut',
       offsetDays: 25,
       note: 'Laden branches snap easily.',
+      putsUpSupport: true,
     },
     {
       name: 'Start a high-potash feed',

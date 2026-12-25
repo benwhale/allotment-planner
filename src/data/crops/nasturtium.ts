@@ -56,6 +56,7 @@ export default {
     cm: 30,
     needsSupport: false,
   },
+  supports: ['net', 'wigwam'],
   spreadCm: 45,
   water: {
     need: 'low',
@@ -147,6 +148,7 @@ export default {
   notes:
     'Does best on poor soil. Blackfly and cabbage white butterflies pile on to it, so check it often: it can lure them off crops nearby, or breed them.',
   sources: [
+    'https://www.rhs.org.uk/plants/nasturtiums/annual-nasturtiums/how-to-grow-annual-nasturtiums',
     'https://www.kingsseeds.com/68713-Nasturtium-Empress-Of-India',
     'https://www.kingsseeds.com/68707-Nasturtium-Tom-Thumb-Mxd',
   ],

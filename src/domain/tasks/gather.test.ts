@@ -68,6 +68,30 @@ describe('crops that share their ground', () => {
     expect(titles([corn, beans])).not.toContainEqual(expect.stringMatching(/canes/i));
   });
 
+  it('have as many canes as there are plants where they stand', () => {
+    const upFor = (over: Partial<Planting>, others: Planting[] = []) =>
+      jobsFor([{ ...beans, hostId: undefined, ...over }, ...others]).find(({ key }) =>
+        key.endsWith(':support'),
+      );
+    const half = { region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } } as const;
+    expect(upFor(half)).toMatchObject({
+      title: 'Put up a double row of canes',
+      reasons: [
+        { kind: 'text', text: '14 canes of 2.4 m, and 1 more to lie along the top.' },
+        { kind: 'text', text: expect.stringMatching(/^Canes 15 to 30 cm apart/) },
+      ],
+    });
+    // What the crop's file says is about the usual one.
+    expect(upFor({ ...half, support: 'wigwam' })).toMatchObject({
+      title: 'Put up a wigwam',
+      reasons: [{ kind: 'text', text: '9 canes of 2.4 m, tied together at the top.' }],
+    });
+    expect(upFor({ region: undefined, support: 'wigwam' })?.title).toBe('Put up 2 wigwams');
+    expect(upFor({ ...half, support: 'existing' })).toBeUndefined();
+    // Nobody knows yet how many go where, but the job is there.
+    expect(upFor({ bedId: null })?.reasons).toHaveLength(1);
+  });
+
   it.each([
     ['stands elsewhere', { bedId: '2' }],
     ['failed', { failed: true }],
