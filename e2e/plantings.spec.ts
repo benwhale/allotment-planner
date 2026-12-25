@@ -28,6 +28,11 @@ const growing = (page: Page) =>
 const step = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Steps' }).getByRole('button', { name });
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 test('a bed is planted in four taps, without a connection', async ({ page, context }) => {
   await goToDate(page, '2027-02-20');
   await openBed(page, 'Bed 5');
@@ -179,13 +184,24 @@ test('a space is marked out for a crop, on the map and in figures', async ({ pag
   await page.getByRole('button', { name: 'Make smaller' }).press('Enter');
   await sheetAtRest(page);
   await mapAtRest(page);
-  const corner = await page.locator('[data-corner="se"]').boundingBox();
-  if (!corner) throw new Error('no corner');
-  const [x, y] = [corner.x + corner.width / 2, corner.y + corner.height / 2];
-  await page.mouse.move(x, y);
+  // The bed runs up the screen or across it, whichever way the map makes the most of the room.
+  const boxes = await Promise.all(
+    ['se', 'ne', 'sw'].map((name) => page.locator(`[data-corner="${name}"]`).boundingBox()),
+  );
+  const [from, ...others] = boxes.map((box) => {
+    if (!box) throw new Error('no corner');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }) as [Point, Point, Point];
+  const farFrom = ({ x, y }: Point) => Math.hypot(x - from.x, y - from.y);
+  const [end] = others.sort((a, b) => farFrom(b) - farFrom(a)) as [Point, Point];
+  const towards = (px: number): [number, number] => [
+    from.x + ((end.x - from.x) * px) / farFrom(end),
+    from.y + ((end.y - from.y) * px) / farFrom(end),
+  ];
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(x, y - 15, { steps: 3 });
-  await page.mouse.move(x, y - 80, { steps: 5 });
+  await page.mouse.move(...towards(15), { steps: 3 });
+  await page.mouse.move(...towards(80), { steps: 5 });
   await page.mouse.up();
   await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await expect.poll(async () => Number(await along.inputValue())).toBeLessThan(180);
