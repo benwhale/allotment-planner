@@ -1,41 +1,102 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCrops } from '../../data/crops';
-import { generalJobs } from '../../data/tables/general-jobs';
+import { builtInProblems } from '../../data/problems';
+import { generalJobs, stepText } from '../../data/tables/general-jobs';
 import { conditionTasks } from '../condition';
 import { describeReasons } from '../reasons';
 import type { Amendment, Bed, Planting } from '../types';
 import { aBed } from './test-plot';
 
 /**
- * The plot is not dug (docs/01-product-scope.md §2), so no job may ask for it. Moving compost from
- * one bay to the next is not digging.
+ * The plot is not dug (docs/01-product-scope.md §2), so nothing in the app may ask for it. Moving
+ * compost from one bay to the next is not digging.
  */
-const DIGS = /\b(dig|digs|digging|dug|fork|forks|forking|rotavat\w*|plough\w*|till|tilling)\b/i;
+const DIGS = new RegExp(
+  [
+    /\b(dig|digs|digging|dug|fork|forks|forking|rot[ao]vat\w*|plough\w*|till|tilling)\b/,
+    /\b(loosen\w*|break up|turn|turning|work) (\w+ ){0,3}(soil|ground|earth|beds?)\b/,
+    /\b(soil|ground|earth|beds?) (is |has been )?(loosened|turned|worked|broken up)\b/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'i',
+);
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
 
-describe('no job asks for digging', () => {
+/** Every text in a page, whatever field it is in. */
+const textsOf = (value: unknown): string[] => {
+  if (typeof value === 'string') return value.startsWith('https:') ? [] : [value];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : [];
+};
+
+/** What the pages say about digging, up to the next comma or full stop. */
+const diggingIn = (pages: readonly { id: string }[]): string[] =>
+  pages.flatMap((page) =>
+    textsOf(page)
+      .flatMap((text) => text.split(/[.,] ?/))
+      .filter((part) => DIGS.test(part))
+      .map((part) => `${page.id}: ${part.trim()}`),
+  );
+
+describe('nothing asks for digging', () => {
+  it('and this would find it', () => {
+    const asked = [
+      'Loosen the soil as deep as the roots will go',
+      'Dig in manure',
+      'Fork the bed over',
+      'Clear grass and turn the soil over',
+      'Break up heavy ground',
+      'Sow once the bed has been turned',
+    ];
+    for (const text of asked) expect(text).toMatch(DIGS);
+    const fine = [
+      'Turn the compost',
+      'Lift and loosen it where it is',
+      'Work in from the edges',
+      'Leaves turn brown',
+      'Forked roots',
+    ];
+    for (const text of fine) expect(text).not.toMatch(DIGS);
+  });
+
   it('among the general jobs', () => {
     for (const { id, title, why, how } of generalJobs) {
-      for (const text of [title, why, ...how])
+      for (const text of [title, why, ...how.map(stepText)])
         expect(text.replace(/no-dig/gi, ''), id).not.toMatch(DIGS);
     }
   });
 
-  it('among the jobs of a crop, apart from lifting what is in the ground', () => {
-    const jobs = builtInCrops.flatMap(({ id, care, perennial }) =>
-      [...care, ...(perennial?.yearlyCare ?? [])].map(({ name, note = '' }) => ({
-        id,
-        text: `${name}. ${note}`,
-      })),
-    );
-    const digging = jobs.filter(({ text }) => DIGS.test(text));
-    expect(digging.map(({ id, text }) => [id, text.match(/[^.]*\bdig[^.]*/i)?.[0].trim()])).toEqual(
-      [
-        ['asparagus', 'The roots are shallow, so do not hoe or dig'],
-        ['jerusalem-artichoke', 'Dig out every tuber'],
-      ],
-    );
+  it('on the pages of the crops, apart from lifting what is in the ground', () => {
+    expect(diggingIn(builtInCrops)).toEqual([
+      'asparagus: so do not hoe or dig',
+      'grazing-rye: It is the slowest to finish off without digging',
+      'jerusalem-artichoke: Cut the stems down and dig tubers as you need them',
+      'jerusalem-artichoke: Dig out every tuber',
+      'leek: Ease them out with a fork',
+      'redcurrant: Pick whole strings and strip them with a fork',
+    ]);
+  });
+
+  it('on the pages of what can go wrong, apart from taking out a plant that is ill', () => {
+    expect(diggingIn(builtInProblems).sort()).toEqual([
+      'badgers: dug in at least 50 cm deep', // the mesh round it
+      'big-bud-mite: Dig out a bush that is badly affected once it has fruited',
+      'blackleg: Dig up the plant and every tuber under it',
+      'cats: Cats digging in beds',
+      'crown-rot: Dig the plant out with the soil round it and bin it',
+      'cutworms: Expect more of them where grass has just been dug up',
+      'honey-fungus: Dig out the plant with all the root you can find',
+      'late-blight: Dig out every last potato',
+      'mint-rust: Dig the clump out with every bit of root and bin it',
+      'potato-viruses: Dig up potatoes that come up from last year',
+      'potato-viruses: Dig up the worst plants and bin them',
+      'reversion: Dig the bush out as soon as you are sure',
+      'squirrels: seeds dug up',
+      'strawberry-viruses: Dig up the old plants after picking and bin them',
+      'wireworm: Expect it in the first two years after digging up grass',
+      'wireworm: There are usually far fewer within two years of digging up the grass',
+    ]);
   });
 
   it('among the jobs for the soil of a bed, at any time of the year', () => {

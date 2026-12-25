@@ -12,6 +12,7 @@ import type {
   Structure,
   Support,
   TaskState,
+  WateringMethod,
 } from '../types';
 import type { CropLibrary, PlotOutlook } from './gather';
 import {
@@ -89,9 +90,14 @@ const defaults = {
   canLitres: 9,
   hoseLitresPerMin: 10,
 } as const;
+const wateredBy = (wateringMethod: WateringMethod): PlotContents['plot'] => ({
+  ground: 'soil',
+  defaults: { ...defaults, wateringMethod },
+  createdAt: 0,
+});
 const plotOf = (over: Partial<PlotContents> = {}): PlotContents => ({
   ...records(),
-  plot: { ground: 'soil', defaults, createdAt: 0 },
+  plot: wateredBy('can'),
   areas: [],
   structures: [],
   seedPackets: [],
@@ -229,10 +235,15 @@ describe('what the user has said about a general job', () => {
       const [job] = monthJobs(plotOf(), at(today), jobs).shown;
       return job && showAgain(job, today).map(({ when, until }) => `${inMonth(when)}: ${until}`);
     };
-    expect(times(once, '2026-12-05')).toEqual(['in November: 2027-03-01']);
-    expect(times(once, '2027-01-05')).toEqual(['in November: 2027-03-01']);
+    expect(times(once, '2026-12-05')).toEqual([
+      'next month: 2027-01-01',
+      'in November: 2027-03-01',
+    ]);
     // In November itself, that would be taken for this one.
-    expect(times(once, '2026-11-20')).toEqual(['next November: 2027-03-01']);
+    expect(times(once, '2026-11-20')).toEqual([
+      'next month: 2026-12-04',
+      'next November: 2027-03-01',
+    ]);
     expect(times(monthly, '2027-05-05')).toEqual([
       'next month: 2027-06-01',
       'in March: 2027-10-01',
@@ -242,6 +253,7 @@ describe('what the user has said about a general job', () => {
     expect(times(monthly, '2027-08-31')?.[0]).toBe('next month: 2027-09-14');
     // In the last month of the season, there is no next one.
     expect(times(monthly, '2027-09-05')).toEqual(['in March: 2027-10-01']);
+    expect(times(once, '2027-02-05')).toEqual(['in November: 2027-03-01']);
   });
 
   it('holds until the day that was offered', () => {
@@ -319,7 +331,7 @@ describe('which plots a general job is for', () => {
       'Get the polytunnel ready for hot days',
     ],
     ['hedge', '2027-10-10', { areas: [anArea('hedge')] }, 'Cut the hedge'],
-    ['hose', '2027-11-10', { structures: [aStructure('tap')] }, 'Drain the hose and put it away'],
+    ['hose', '2027-11-10', { plot: wateredBy('hose') }, 'Drain the hose and put it away'],
     ['pond', '2027-10-10', { areas: [anArea('pond')] }, 'Put a net over the pond'],
     [
       'stored-crop',
@@ -336,7 +348,7 @@ describe('which plots a general job is for', () => {
     [
       'timber-bed',
       '2027-02-10',
-      { beds: [aBed('1', { edging: 'timber' })] },
+      { beds: [aBed('1', { raised: true })] },
       'Look behind the boards of the beds',
     ],
     [
@@ -406,15 +418,35 @@ describe('which plots a general job is for', () => {
     );
   });
 
-  it('takes a hose for one, whether or not there is a tap on the plot', () => {
-    const plot = {
-      ground: 'soil',
-      defaults: { ...defaults, wateringMethod: 'drip' },
-      createdAt: 0,
-    };
-    expect(titles(plotOf({ plot: plot as PlotContents['plot'] }), '2027-11-10')).toContain(
-      'Drain the hose and put it away',
-    );
+  it('goes by how the plot is watered, and not by a tap, which can be a trough', () => {
+    const drain = 'Drain the hose and put it away';
+    const structures = [aStructure('tap')];
+    expect(titles(plotOf({ structures }), '2027-11-10')).not.toContain(drain);
+    expect(titles(plotOf({ plot: wateredBy('drip') }), '2027-11-10')).toContain(drain);
+  });
+
+  it('leaves out the steps for what is not there', () => {
+    const steps = (over: Partial<PlotContents>) =>
+      jobOf('ready-to-water', plotOf(over), '2027-04-10')?.how.join(' ');
+    expect(steps({})).toMatch(/^Scrub out the watering cans\. Find out when/);
+    const structures = [aStructure('waterbutt')];
+    expect(steps({ structures })).toMatch(/cans\. Clear the gutter .+ works\. Find out when/);
+    expect(steps({ structures, plot: wateredBy('hose') })).toMatch(/gutter .+hose back on/);
+  });
+
+  it('leaves a hedge that is green all winter until it grows', () => {
+    const evergreen = anArea('hedge', { evergreen: true });
+    expect(titles(plotOf({ areas: [evergreen] }), '2027-11-10')).not.toContain('Cut the hedge');
+    const areas = [evergreen, anArea('hedge', { evergreen: false })];
+    expect(titles(plotOf({ areas }), '2027-11-10')).toContain('Cut the hedge');
+  });
+
+  it('takes a raised bed to have boards, until it is said to have none', () => {
+    const boards = 'Look behind the boards of the beds';
+    const beds = (over: Partial<Bed>) => titles(plotOf({ beds: [aBed('1', over)] }), '2027-02-10');
+    expect(beds({ raised: false })).not.toContain(boards);
+    expect(beds({ raised: true, edging: 'brick' })).not.toContain(boards);
+    expect(beds({ raised: false, edging: 'timber' })).toContain(boards);
   });
 });
 
@@ -502,8 +534,8 @@ describe('the nets in winter', () => {
 });
 
 describe('the canes in autumn', () => {
-  const canes = (plantings: Planting[]) =>
-    jobOf('store-canes', plotOf({ plantings }), '2027-11-10')?.title;
+  const canes = (plantings: Planting[], today = '2027-11-10') =>
+    jobOf('store-canes', plotOf({ plantings }), today)?.title;
   const with_ = (support: Support) => grown('runner-bean', { support });
 
   it('are what held up the crops of this year', () => {
@@ -521,12 +553,44 @@ describe('the canes in autumn', () => {
     expect(canes([grown('summer-raspberry')])).toBe(undefined);
   });
 
+  it('stay where they are for as long as a crop still leans on them', () => {
+    const winter = ['brussels-sprouts', 'cavolo-nero', 'purple-sprouting-broccoli'];
+    const sown = grown('broad-bean', {
+      methodId: 'autumn-direct-sow',
+      actual: { sowDirect: '2027-10-19' },
+    });
+    for (const day of ['2027-10-20', '2027-11-20', '2027-12-10']) {
+      for (const id of winter) expect(canes([grown(id)], day), id).toBe(undefined);
+      expect(canes([sown], day)).toBe(undefined);
+    }
+    const cleared = { plantOut: '2027-06-01', clear: '2027-12-01' };
+    for (const id of winter) {
+      expect(canes([grown(id, { actual: cleared })], '2027-12-10'), id).toBe(
+        'Clean the canes and put them away',
+      );
+    }
+    // Tomatoes go on until the first frost, and are over by November, logged or not.
+    const [picked, over] = ['2027-10-15', '2027-11-01'].map((day) => canes([grown('tomato')], day));
+    expect([picked, over]).toEqual([undefined, 'Clean the canes and put them away']);
+  });
+
   it('are not for beans that went up the sweetcorn, also once that has been cleared', () => {
     const actual = { plantOut: '2027-06-01', clear: '2027-10-10' };
     const corn = grown('sweetcorn', { id: 'corn', actual });
     const beans = grown('climbing-french-bean', { hostId: 'corn', actual });
     expect(canes([corn, beans])).toBe(undefined);
     expect(canes([{ ...corn, cropId: 'kale' }, beans])).toBe('Clean the canes and put them away');
+    // It fell over in July, so something else had to hold them up.
+    const fallen = { ...corn, failed: true, actual: { plantOut: '2027-06-01' } };
+    expect(canes([fallen, beans])).toBe('Clean the canes and put them away');
+    // All three sisters, where the squash is the one that the others joined.
+    const squash = grown('winter-squash', { id: 'squash', actual });
+    const [tall, up] = [corn, beans].map((one) => ({ ...one, hostId: 'squash' })) as [
+      Planting,
+      Planting,
+    ];
+    expect(canes([squash, tall, up])).toBe(undefined);
+    expect(canes([squash, up])).toBe('Clean the canes and put them away');
   });
 });
 

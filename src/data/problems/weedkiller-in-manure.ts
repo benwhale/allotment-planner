@@ -24,7 +24,7 @@ export default {
   signs:
     'New leaves come out narrow, cupped and fern-like, with bold veins, a few weeks after planting into manured ground or bought compost.',
   whatToDo:
-    'Rake off what lies on top. What is in the soil takes a year or more to go, or less if you dig that bed over while it is warm. Test it before you plant beans or potatoes there. Never compost the manure or the damaged plants. The crop is safe to eat.',
+    'Rake off what lies on top. What is in the soil takes a year or more to go. Test it before you plant beans or potatoes there. Never compost the manure or the damaged plants. The crop is safe to eat.',
   soilPersistenceYears: 1,
   sources: [
     'https://www.rhs.org.uk/soil-composts-mulches/weedkiller-in-manure',

@@ -1,5 +1,11 @@
 /** The upkeep that no crop, tree or bed asks for by itself: a few general jobs for each month. */
-import { type GeneralJob, generalJobs, type JobSource } from '../../data/tables/general-jobs';
+import {
+  type GeneralJob,
+  generalJobs,
+  type JobNeed,
+  type JobSource,
+  stepText,
+} from '../../data/tables/general-jobs';
 import { addDays, monthOf, onYear, yearOf } from '../dates';
 import { areaM2 } from '../geometry';
 import { capital, formatRange, monthName, plural } from '../reasons';
@@ -69,8 +75,9 @@ export function monthJobs(
       const at: InSeason = { records, outlook, season };
       const found = job.needs ? foundFor(job.needs, at) : [];
       if (job.needs && found.length === 0) return [];
-      const { how, sources, isMonthly = false } = job;
+      const { sources, isMonthly = false } = job;
       const why = [job.why, job.fact && facts[job.fact](at)].filter(Boolean).join(' ');
+      const how = stepsFor(job, (need) => foundFor(need, at).length > 0);
       const title = titleFor(job, found);
       return [{ key: keyOf(job), title, why, how, season, isMonthly, sources }];
     })
@@ -84,6 +91,10 @@ const titleFor = ({ title }: GeneralJob, found: readonly string[]): string =>
   title.replace(/\{(.+)\}/, (_, usual: string) =>
     found.length === 0 || found.length > NAMED ? usual : joined(found),
   );
+
+/** Without the steps for what the plot does not have. */
+const stepsFor = ({ how }: GeneralJob, has: (need: JobNeed) => boolean): string[] =>
+  how.filter((step) => typeof step === 'string' || has(step.needs)).map(stepText);
 
 const isDoneInMonthOf = (day: ISODate, decision: TaskState | undefined): boolean =>
   decision?.state === 'done' && decision.doneAt?.slice(0, 7) === day.slice(0, 7);
@@ -171,16 +182,11 @@ export interface ShowAgain {
 }
 
 /** When a job can be shown again to somebody who leaves it out this time, the soonest first. */
-export function showAgain(
-  { season, isMonthly }: MonthJob,
-  today: ISODate,
-): [ShowAgain, ...ShowAgain[]] {
+export function showAgain({ season }: MonthJob, today: ISODate): [ShowAgain, ...ShowAgain[]] {
   const opens = onYear(season.from.slice(5), yearOf(season.from) + 1);
   const nextSeason = { when: monthAhead(opens, today), until: addDays(season.to, 1) };
   const until = later(nextMonth(today), addDays(today, AGAIN_AFTER_DAYS));
-  return isMonthly && until <= season.to
-    ? [{ when: 'next month', until }, nextSeason]
-    : [nextSeason];
+  return until <= season.to ? [{ when: 'next month', until }, nextSeason] : [nextSeason];
 }
 
 /** 'November', or 'next November' when it is November now. */

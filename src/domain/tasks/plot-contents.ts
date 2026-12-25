@@ -1,14 +1,14 @@
 /** What a plot has that asks for upkeep, in the words that go into the title of a job. */
 import type { JobNeed } from '../../data/tables/general-jobs';
 import { ledgerFor } from '../condition';
-import { dateInZone, yearOf } from '../dates';
+import { addDays, dateInZone, yearOf } from '../dates';
 import { areaWords, nameOf, structureWords } from '../names';
 import { small } from '../reasons';
 import { groundUseOn } from '../rotation';
-import { cropNoun, isPerennial, statusOf, withVariety } from '../schedule';
+import { cropNoun, groundPeriod, statusOf, withVariety } from '../schedule';
 import { replaceList } from '../seeds';
-import { wayToShare } from '../sharing';
-import { supportOf } from '../spacing';
+import { isThereWith, wayToShare } from '../sharing';
+import { growTogether, supportOf } from '../spacing';
 import type {
   Area,
   Bed,
@@ -57,9 +57,9 @@ const structuresOf =
     });
 
 const areasOf =
-  (kind: Area['kind']) =>
+  (kind: Area['kind'], isFit: (area: Area) => boolean = () => true) =>
   ({ records }: InSeason): string[] => {
-    const count = records.areas.filter((area) => area.kind === kind).length;
+    const count = records.areas.filter((area) => area.kind === kind && isFit(area)).length;
     const noun = small(areaWords[kind]);
     return count > 1 ? [`${noun}s`] : count === 1 ? [noun] : [];
   };
@@ -130,20 +130,33 @@ const TAKEN_DOWN: Partial<Record<Support, string>> = {
   cage: 'cages',
 };
 
-/** What held up the annual crops of this year. */
+const cropIn = ({ ctx }: Placed): Crop => withVariety(ctx.crop, ctx.variety);
+const stayOf = ({ planting, ctx }: Placed) => groundPeriod(planting, ctx);
+
+/** Cleared, or due to be by now. What nobody has cleared counts as there until tomorrow at least. */
+function isOver(placed: Placed): boolean {
+  const until = stayOf(placed)?.until;
+  return Boolean(until && until <= addDays(placed.ctx.today, 1));
+}
+
+/** Whether one went up the other, as beans go up sweetcorn. Both may be gone by now. */
+function wentUp(guest: Placed, host: Placed): boolean {
+  if (!growTogether(guest.planting, host.planting) || host.planting.failed) return false;
+  if (wayToShare(cropIn(host), cropIn(guest), guest.planting.layout) !== 'climbs') return false;
+  const [stay, other] = [stayOf(guest), stayOf(host)];
+  return Boolean(stay && other && isThereWith(stay, other));
+}
+
+/** What held up the crops of this year that are over. Sprouts lean on their stakes all winter. */
 function supports({ records, outlook, season }: InSeason): string[] {
-  const byId = new Map(records.plantings.map((planting) => [planting.id, planting]));
-  const climbs = ({ hostId = '', layout }: Placed['planting'], crop: Crop) => {
-    const host = outlook.library.crop(byId.get(hostId)?.cropId ?? '');
-    return host !== undefined && wayToShare(host, crop, layout) === 'climbs';
-  };
+  const placed = placePlantings(records, outlook);
   return unique(
-    placePlantings(records, outlook).flatMap(({ planting, ctx }) => {
-      const crop = withVariety(ctx.crop, ctx.variety);
-      const status = statusOf(planting, ctx.today, crop, ctx.variety);
-      const isOfThisYear = planting.seasonYear === yearOf(season.from) && !isPerennial(crop);
-      if (!isOfThisYear || status === 'planned' || status === 'failed') return [];
-      return TAKEN_DOWN[supportOf(planting, crop, climbs(planting, crop))] ?? [];
+    placed.flatMap((one) => {
+      const { planting } = one;
+      const isOfThisYear = planting.seasonYear === yearOf(season.from);
+      if (!isOfThisYear || planting.failed || !isOver(one)) return [];
+      const isHeld = placed.some((other) => wentUp(one, other));
+      return TAKEN_DOWN[supportOf(planting, cropIn(one), isHeld)] ?? [];
     }),
   );
 }
@@ -154,6 +167,9 @@ function lacksSeed({ records, outlook: { library, frost, today } }: InSeason): b
   const box = { ...records, packets: records.seedPackets, crops: library.crop, frost, today };
   return replaceList(box).length === 0;
 }
+
+/** Nobody has to say what the sides of a raised bed are made of. Boards are the usual thing. */
+const hasBoards = ({ raised, edging = raised ? 'timber' : 'none' }: Bed) => edging === 'timber';
 
 const isGrass = ({ kind, surface }: Area) => kind === 'grass' || surface === 'grass';
 /** As the map draws it, where nobody has said what a path is made of. */
@@ -170,16 +186,12 @@ const finders: Record<JobNeed, (at: InSeason) => string[]> = {
   grass: ({ records: { plot, areas } }) =>
     word('grass', plot.ground === 'grass' || areas.some(isGrass)),
   greenhouse: structuresOf('greenhouse', 'polytunnel'),
-  hedge: areasOf('hedge'),
-  hose: ({ records: { plot, structures } }) =>
-    word(
-      'hose',
-      plot.defaults.wateringMethod !== 'can' || structures.some(({ kind }) => kind === 'tap'),
-    ),
+  hedge: areasOf('hedge', ({ evergreen = false }) => !evergreen),
+  hose: ({ records: { plot } }) => word('hose', plot.defaults.wateringMethod !== 'can'),
   pond: areasOf('pond'),
   'stored-crop': inStore,
   support: supports,
-  'timber-bed': ({ records }) => records.beds.filter((bed) => bed.edging === 'timber').map(nameOf),
+  'timber-bed': ({ records }) => records.beds.filter(hasBoards).map(nameOf),
   'under-cover': structuresOf('greenhouse', 'polytunnel', 'coldframe'),
   'winter-net': nettedInWinter,
   woodchip: ({ records: { plot, areas } }) =>

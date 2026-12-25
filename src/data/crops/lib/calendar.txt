@@ -788,8 +788,8 @@ cosmos                     direct-sow         Take off dead flowers             
 courgette                  indoor-sow         Mulch round the plants                 5 Jun to 26 Jun
 courgette                  direct-sow         Mulch round the plants                 9 Jun to 26 Jun
 courgette                  plants             Mulch round the plants                 5 Jun to 3 Jul
-crimson-clover             direct-sow         Cut down and leave on top              15 May to 24 Nov
-crimson-clover             autumn-direct-sow  Cut down and leave on top              1 Apr'28 to 20 May'28
+crimson-clover             direct-sow         Cut down and cover                     15 May to 24 Nov
+crimson-clover             autumn-direct-sow  Cut down and cover                     1 Apr'28 to 20 May'28
 dahlia                     indoor-sow         Pinch out the main stem                10 Jun to 29 Jul
 dahlia                     indoor-sow         Stake and tie in                       17 Jun to 5 Aug
 dahlia                     indoor-sow         Lift or cover the tubers               22 Oct to 22 Oct

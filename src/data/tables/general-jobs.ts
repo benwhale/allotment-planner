@@ -16,11 +16,11 @@ export type JobNeed =
   | 'empty-seed-box'
   | 'grass'
   | 'greenhouse' // or a polytunnel
-  | 'hedge'
-  | 'hose' // or a tap
+  | 'hedge' // one that loses its leaves, because the others are cut while they grow
+  | 'hose' // or drip lines
   | 'pond'
   | 'stored-crop'
-  | 'support'
+  | 'support' // of a crop that is over
   | 'timber-bed'
   | 'under-cover' // a greenhouse, a polytunnel or a cold frame
   | 'winter-net'
@@ -30,6 +30,15 @@ export interface JobSource {
   name: string;
   page: string;
 }
+
+/** A step that makes sense only where the plot has what it is about. */
+export interface JobStep {
+  needs: JobNeed;
+  step: string;
+}
+
+export const stepText = (step: string | JobStep): string =>
+  typeof step === 'string' ? step : step.step;
 
 export interface GeneralJob {
   /** What the user decides about a job is saved with this, so it never changes. */
@@ -42,7 +51,7 @@ export interface GeneralJob {
   /** One sentence or two. */
   why: string;
   /** A few short steps. */
-  how: readonly string[];
+  how: readonly (string | JobStep)[];
   /** When it is worth doing. May run over new year. */
   season: readonly [MonthDay, MonthDay];
   /** Worth doing in each month of its season, and not only once. */
@@ -182,7 +191,7 @@ export const generalJobs: readonly GeneralJob[] = [
     how: [
       'Look for nests first. It is an offence to damage one that a bird is using or building.',
       'Cut back nearly all the growth of the past year.',
-      'Leave conifers until they are growing again. Cut after August, they can stay bare in patches.',
+      'Leave evergreens until they are growing again. Conifers cut after August can stay bare in patches.',
     ],
     season: ['09-01', '02-29'],
     needs: 'hedge',
@@ -267,11 +276,14 @@ export const generalJobs: readonly GeneralJob[] = [
   {
     id: 'ready-to-water',
     title: 'Get everything ready for watering',
-    why: 'Clean cans and clear gutters keep disease away from young plants.',
+    why: 'Dirty cans and stale water can pass diseases on to young plants.',
     how: [
       'Scrub out the watering cans.',
-      'Clear the gutter that feeds a butt, and see that its lid fits and its tap works.',
-      'Put the hose back on, and look for leaks.',
+      {
+        needs: 'butt',
+        step: 'Clear the gutter that feeds the butt, and see that its lid fits and its tap works.',
+      },
+      { needs: 'hose', step: 'Put the hose back on, and look for leaks.' },
       'Find out when your site turns its water on. It is often off from November to March.',
     ],
     season: ['03-15', '04-30'],
@@ -466,7 +478,7 @@ export const generalJobs: readonly GeneralJob[] = [
     ],
     season: ['10-15', '11-30'],
     needs: 'hose',
-    sources: [rhsStructures('November'), rhsStructures('December')],
+    sources: [rhsStructures('October'), rhsStructures('November'), rhsStructures('December')],
   },
   {
     id: 'get-compost',

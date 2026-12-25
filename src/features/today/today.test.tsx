@@ -533,10 +533,11 @@ describe('the jobs of the month', () => {
     pull(await rowOf(/^Look for slugs/), 200);
     await screen.findByText('Done: look for slugs after dark');
     pull(await rowOf(/^Make a feed/), -200);
-    await screen.findByText('Put off until next May: make a feed from comfrey or nettles');
+    // It can be done until August, so it is not gone for a year.
+    await screen.findByText('Put off until next month: make a feed from comfrey or nettles');
     expect(await decisions()).toEqual([
       expect.objectContaining({ taskKey: 'month:look-for-slugs', state: 'done' }),
-      expect.objectContaining({ taskKey: 'month:make-feed', until: '2027-09-01' }),
+      expect.objectContaining({ taskKey: 'month:make-feed', until: '2027-06-03' }),
     ]);
   });
 

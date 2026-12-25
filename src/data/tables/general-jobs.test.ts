@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MonthDaySchema } from '../../domain/types';
-import { generalJobs } from './general-jobs';
+import { generalJobs, stepText } from './general-jobs';
 
 const ALLOWED = [
   'https://www.rhs.org.uk/',
@@ -55,11 +55,13 @@ describe('the general jobs', () => {
     expect(job.title.length, job.title).toBeLessThanOrEqual(46);
     expect(job.title).toMatch(/^[A-Z][^.]*$/);
     expect(job.why.length, job.why).toBeLessThanOrEqual(95);
-    expect(job.how.length).toBeGreaterThanOrEqual(2);
-    expect(job.how.length).toBeLessThanOrEqual(4);
-    for (const step of job.how) expect(step.length, step).toBeLessThanOrEqual(105);
-    for (const text of [job.why, ...job.how]) expect(text).toMatch(/^[A-Z].*\.$/);
-    for (const text of [job.title, job.why, ...job.how]) expect(text).not.toMatch(/[–—;!]| {2}/);
+    const how = job.how.map(stepText);
+    expect(how.length).toBeLessThanOrEqual(4);
+    // Whatever a plot lacks, there is something left to say.
+    expect(job.how.filter((step) => typeof step === 'string').length).toBeGreaterThanOrEqual(2);
+    for (const step of how) expect(step.length, step).toBeLessThanOrEqual(105);
+    for (const text of [job.why, ...how]) expect(text).toMatch(/^[A-Z].*\.$/);
+    for (const text of [job.title, job.why, ...how]) expect(text).not.toMatch(/[–—;!]| {2}/);
 
     // Only what the plot has can take the place of what stands in braces.
     if (job.title.includes('{')) expect(job.needs).toBeDefined();
