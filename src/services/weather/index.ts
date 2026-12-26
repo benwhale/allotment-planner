@@ -1,3 +1,4 @@
+export { frostBands, useFrostBands } from './bands';
 export * from './hooks';
 export { weatherService, weatherSource } from './instance';
 export type { WeatherErrorKind, WeatherPlace } from './provider';
