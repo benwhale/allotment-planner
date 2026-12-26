@@ -56,15 +56,16 @@ export function rotationOf(
   const diseases = soilDiseases(bedId, ctx).filter(
     ({ persistsUntilYear }) => persistsUntilYear > seasonAfter(today),
   );
-  const isKeptOut = (group: RotationGroup) =>
-    diseases.some((d) => d.groups[group] === 'all' && d.avoidUntilYear > seasonAfter(today));
+  // As long as a disease keeps a family out, there is no need for the wish as well.
+  const isKeptOut = (group: RotationGroup, before: number) =>
+    diseases.some((d) => d.groups[group] === 'all' && d.avoidUntilYear >= before);
   return {
     ctx,
     diseases,
     rows: yearRows(bedHistory(bedId, ctx, season + 1), season),
     // What is only planned can still change, and is judged by itself.
     waiting: groupsToWait(bedHistory(bedId, { ...ctx, plantings: been }, season + 1), today).filter(
-      ({ group, backIn }) => !isWelcome(group, backIn) && !isKeptOut(group),
+      ({ group, backIn }) => !isWelcome(group, backIn) && !isKeptOut(group, backIn),
     ),
     tooSoon,
   };

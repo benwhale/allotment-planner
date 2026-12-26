@@ -173,6 +173,22 @@ describe('which bed suits which family', () => {
     ]);
   });
 
+  it('waits for the rotation too when that takes longer than the disease', () => {
+    const blight = [testProblemLog('2024-08-01', 'late-blight', { bedId: one.id })];
+    const been = [grew('potato', one, 2026)];
+    const mild = plot([one, two], { been }, { problemLogs: blight });
+    expect(family(mild, 'solanaceae')).toEqual([
+      'Another bed than Bed 1 is safer for the potato family until 2028. Blight was found there in 2024.',
+      'Good places: Bed 2.',
+      'Better left for now: Bed 1 until 2029.',
+    ]);
+    // The sheet of the bed says the same.
+    const ctx = testRotation([], { today: WINTER, problemLogs: blight, problems: problemById });
+    expect(rotationOf(one.id, { been, toCome: [] }, ctx).waiting).toEqual([
+      { group: 'solanaceae', backIn: 2029 },
+    ]);
+  });
+
   it('names the crops where a disease does not catch their whole family', () => {
     const smut = { ...mustProblem('clubroot'), id: 'made-up', affects: ['carrot', 'sweetcorn'] };
     const problems = (id: string) => (id === 'made-up' ? smut : undefined);
@@ -214,6 +230,10 @@ describe('which bed suits which family', () => {
     expect(family(few, 'legume')).toEqual(['Good places: Bed 1.']);
     const full = plot([one], { been: [strawberries({})] });
     expect(family(full, 'legume')).toEqual([]);
+    const half = { region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 } } as const;
+    expect(family(plot([one], { been: [strawberries(half)] }), 'legume')).toEqual([
+      'Good places: Bed 1.',
+    ]);
     expect(limitWords(full)).toEqual(['Bed 1 is full of crops that stay, so it is not counted.']);
   });
 
@@ -221,6 +241,11 @@ describe('which bed suits which family', () => {
     const recent = plot([one, two], { been: [grew('onion', one, 2026)] });
     expect(limitWords(recent)).toEqual([
       'Nothing is written down before 2026, and what grew then could change it.',
+      'Nothing at all is written down for Bed 2, so what suits there is a guess.',
+    ]);
+    // A plan is no record of what grew.
+    const plan = { been: [grew('onion', one, 2025)], toCome: [planned('carrot', two, 2027)] };
+    expect(limitWords(plot([one, two], plan))).toEqual([
       'Nothing at all is written down for Bed 2, so what suits there is a guess.',
     ]);
     // The longest gap is three years.
@@ -235,5 +260,14 @@ describe('a plan where a disease is in the soil', () => {
     expect(made.repeats).toMatchObject([{ level: 'avoid' }]);
     const mark = made.lines[0]?.seasons.at(-1)?.marks[0];
     expect(mark).toMatchObject({ isTooSoon: false, isInfected: true });
+
+    const later = plot(
+      [one],
+      { toCome: [planned('cabbage', one, 2034)] },
+      { problemLogs, today: '2034-03-01' },
+    );
+    expect(later.repeats).toMatchObject([{ level: 'caution' }]);
+    const last = later.lines[0]?.seasons.at(-1)?.marks[0];
+    expect(last).toMatchObject({ isTooSoon: false, isInfected: true });
   });
 });

@@ -14,7 +14,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LetterMark } from '@/ui/LetterMark';
 import { pathToChoose, pathToPlanting } from '../draft/paths';
-import { type BedLine, type PlotRotation, plotRotation, type Repeat } from './model';
+import { type BedLine, isForDisease, type PlotRotation, plotRotation, type Repeat } from './model';
 import { apartWords, familyWords, infectedWords, limitWords, lineWords } from './words';
 
 const problemName = (id: string) => problemById(id)?.name;
@@ -70,12 +70,12 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
       </div>
       <Repeats
         title="Planned where a disease is in the soil"
-        repeats={repeats.filter(({ level }) => level === 'avoid')}
+        repeats={repeats.filter(isForDisease)}
         catalogue={catalogue}
       />
       <Repeats
         title="Back sooner than is best"
-        repeats={repeats.filter(({ level }) => level !== 'avoid')}
+        repeats={repeats.filter((one) => !isForDisease(one))}
         catalogue={catalogue}
       />
       <Card title={`What suits which bed in ${season}`}>

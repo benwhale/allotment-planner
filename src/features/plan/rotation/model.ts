@@ -117,7 +117,7 @@ export function plotRotation({ beds, trees, rotations, today }: RotationInput): 
     apart: kept.filter((one) => !takesPart(one)),
     repeats: taking
       .flatMap(({ bed, rotation }) => rotation.tooSoon.map((one) => ({ ...one, bed })))
-      .sort((a, b) => Number(b.level === 'avoid') - Number(a.level === 'avoid')),
+      .sort((a, b) => Number(isForDisease(b)) - Number(isForDisease(a))),
     families: familiesOf(open, season, open.length === taking.length),
     others: open.flatMap((one) =>
       infectedIn(one, season).flatMap(({ groups, crops, ...found }) => {
@@ -131,7 +131,7 @@ export function plotRotation({ beds, trees, rotations, today }: RotationInput): 
     blank:
       starts.length > 0
         ? open.flatMap(({ bed, rotation }) =>
-            recordStart(rotation.rows, season) === undefined ? bed : [],
+            recordStart(rotation.rows, season - 1) === undefined ? bed : [],
           )
         : [],
     since: starts.length > 0 ? Math.min(...starts) : undefined,
@@ -139,19 +139,28 @@ export function plotRotation({ beds, trees, rotations, today }: RotationInput): 
 }
 
 function marksOf({ rows, tooSoon }: BedRotation, year: number): Mark[] {
-  const levels = new Map(tooSoon.map(({ planting, level }) => [planting.id, level]));
+  const against = new Map(
+    tooSoon.map((one) => [one.planting.id, isForDisease(one) ? 'disease' : 'repeat']),
+  );
   const groups = rows.find((row) => row.year === year)?.groups ?? [];
   return groups.map(({ group, crops }) => {
-    const own = crops.map(({ plantingId }) => levels.get(plantingId ?? ''));
+    const own = crops.map(({ plantingId }) => against.get(plantingId ?? ''));
     return {
       group,
       crops,
       isMain: isMain(shareOf(crops)),
-      isTooSoon: own.includes('caution'),
-      isInfected: own.includes('avoid'),
+      isTooSoon: own.includes('repeat'),
+      isInfected: own.includes('disease'),
     };
   });
 }
+
+/** Whether a plan is spoken against for a disease in the soil, and not only for a repeat. */
+export const isForDisease = ({ reasons }: Pick<RotationCheck, 'reasons'>): boolean =>
+  reasons.some(({ kind }) => kind === 'soil-disease');
+
+/** From this share of a bed on, there is no room worth a rotation. */
+const FULL = 0.8;
 
 /** Whether something new can go in for a season: not where it rests, or is full of what stays. */
 function isOpen(bed: Bed, { rows }: BedRotation, season: number): boolean {
@@ -163,7 +172,7 @@ function isOpen(bed: Bed, { rows }: BedRotation, season: number): boolean {
         .flatMap(({ crops }) => crops)
         .filter(({ group, to }) => group === 'perennial' && (!to || to > `${season}-06-30`)),
     );
-  return !staying.some((crops) => isMain(shareOf(crops)));
+  return !staying.some((crops) => shareOf(crops) >= FULL);
 }
 
 function infectedIn({ bed, rotation }: { bed: Bed; rotation: BedRotation }, season: number) {
@@ -211,9 +220,14 @@ function familiesOf(
       line.infected.push(...found);
       // What is planned counts too, as it does when a crop is checked.
       const main = had.find(({ year, isMain }) => isMain && year < season);
+      const whole = found.filter(({ crops }) => !crops);
       if (had.some(({ year }) => year === season)) line.here.push(bed);
-      else if (found.some(({ crops }) => !crops)) continue;
-      else if (main) line.wait.push({ bed, backIn: main.year + gap });
+      else if (
+        main &&
+        !whole.some((d) => d.isStrict && d.disease.avoidUntilYear >= main.year + gap)
+      )
+        line.wait.push({ bed, backIn: main.year + gap });
+      else if (whole.length > 0) continue;
       else if (had.length > 0) line.patch.push(bed);
       else line.good.push(bed);
     }
