@@ -54,7 +54,8 @@ export async function mapAtRest(page: Page, zoom?: number): Promise<number> {
     const read = (selector: string, value: RegExp) =>
       Number(paper?.querySelector(selector)?.getAttribute('transform')?.match(value)?.[1]);
     const zoom = read('svg > g', /matrix\(([\d.]+)/);
-    const isDrawn = Math.abs(zoom * read('.map-label', /scale\(([\d.]+)\)/) - 1) < 0.01;
+    const drawnFor = paper?.querySelector<SVGElement>('[data-labels-zoom]')?.dataset.labelsZoom;
+    const isDrawn = Math.abs(Number(drawnFor) / zoom - 1) < 0.01;
     const isThere = wanted === undefined || Math.abs(zoom / wanted - 1) < 0.01;
     return paper?.style.transform === 'none' && !isTurning && isDrawn && isThere && zoom;
   }, zoom);

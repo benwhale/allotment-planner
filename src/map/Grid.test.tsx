@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Grid, gridPath } from './Grid';
-import type { MapTurn } from './types';
+import type { GridStep, MapTurn } from './types';
 
 const plot = (widthCm: number, heightCm: number) => ({ widthCm, heightCm });
 
@@ -25,11 +25,18 @@ describe('the lines of the grid', () => {
 });
 
 describe('the grid', () => {
-  const lines = (zoom: number, isFine = false) => {
+  const lines = (zoom: number, isEditing = false, finestCm: GridStep = 100) => {
     const { container, unmount } = render(
       <svg>
         <title>Grid</title>
-        <Grid plot={plot(1200, 800)} turn={0} zoom={zoom} isFine={isFine} clip="edge" />
+        <Grid
+          plot={plot(1200, 800)}
+          turn={0}
+          zoom={zoom}
+          finestCm={finestCm}
+          isEditing={isEditing}
+          clip="edge"
+        />
       </svg>,
     );
     const found = [...container.querySelectorAll('.map-grid > g')].map((group) => {
@@ -52,5 +59,13 @@ describe('the grid', () => {
     expect(lines(1.5, true)).toEqual(['50 fine', '10 fine', '100 metre', '500 strong']);
     // While the plot is only looked at, a metre is close enough.
     expect(lines(1.5)).toEqual(['100 metre', '500 strong']);
+  });
+
+  it('is as fine as somebody asks for, once there is room for the lines', () => {
+    expect(lines(0.2, false, 50)).toEqual(['50 fine', '100 metre', '500 strong']);
+    expect(lines(1.5, false, 50)).toEqual(['50 fine', '100 metre', '500 strong']);
+    expect(lines(0.4, false, 10)).toEqual(['50 fine', '100 metre', '500 strong']);
+    expect(lines(0.8, false, 10)).toEqual(['50 fine', '10 fine', '100 metre', '500 strong']);
+    expect(lines(0.1, false, 10)).toEqual(['500 strong']);
   });
 });

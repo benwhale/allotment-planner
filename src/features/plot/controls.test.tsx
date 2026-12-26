@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLayer } from '@/app/extensions';
 import { useMapStore } from '@/map';
@@ -201,22 +201,28 @@ describe('ViewSheet', () => {
 
   it('offers one layer at a time, and says nothing of layers while there are none', () => {
     const { rerender } = render(sheet());
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    const choice = screen.getByRole('group', { name: 'Show on the map' });
+    expect(within(choice).getAllByRole('radio')).toHaveLength(3);
     expect(screen.getByRole('radio', { name: 'Natural' })).toHaveProperty('checked', true);
     fireEvent.click(screen.getByRole('radio', { name: 'Rotation' }));
     expect(store().layerId).toBe('Rotation');
     fireEvent.click(screen.getByRole('radio', { name: 'Natural' }));
     expect(store().layerId).toBeNull();
     rerender(sheet({ layers: layers.slice(2) }));
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Show on the map' })).toBeNull();
   });
 
-  it('switches the grid, turns the plot either way and leads to the list', () => {
+  it('chooses the grid, shows names, turns the plot either way and leads to the list', () => {
     const onShowList = vi.fn();
     render(sheet({ onShowList }));
-    expect(screen.getByRole('switch', { name: 'Metre grid', checked: true })).toBeDefined();
-    fireEvent.click(screen.getByText('Metre grid'));
-    expect(store().hasGrid).toBe(false);
+    expect(screen.getByRole('radio', { name: '1 m' })).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('radio', { name: '10 cm' }));
+    expect(store().gridCm).toBe(10);
+    fireEvent.click(screen.getByRole('radio', { name: 'Off' }));
+    expect(store().gridCm).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Names', checked: false })).toBeDefined();
+    fireEvent.click(screen.getByText('Names'));
+    expect(store().hasNames).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Turn the plot right' }));
     expect(store().turn).toBe(90);
     fireEvent.click(screen.getByRole('button', { name: 'Turn the plot left' }));

@@ -8,8 +8,15 @@ import {
   sunLevel,
   sunlitShare,
 } from '@/domain/influences';
-import type { Bed } from '@/domain/types';
-import { paintBed, plotShape, type Scene, type SceneNode, shapePath, useMapStore } from '@/map';
+import {
+  paintBed,
+  plotShape,
+  type Scene,
+  type SceneNode,
+  shapePath,
+  useMapStore,
+  writePlate,
+} from '@/map';
 import { midMonth, useSunChoice } from './choice';
 import { sunOnBeds } from './hours';
 
@@ -40,20 +47,8 @@ const hoursOnBeds = ({ layout, nodes }: Drawn, month: number) =>
     const spoken = `${aboutHours(hours)} of sun`;
     return [
       paintBed(bed, sunInks[sunLevel(hours)]),
-      ...plateOf(bed, nodes).map(({ short: _, ...plate }) => ({
-        ...plate,
-        text: `${Math.round(hours)} h`,
-        spoken,
-      })),
+      ...writePlate({ nodes }, bed, { text: `${Math.round(hours)} h`, spoken }),
     ];
-  });
-
-/** The name on a bed, without the state of its water, which this layer is not about. */
-const plateOf = ({ id }: Bed, nodes: Scene['nodes']) =>
-  nodes.flatMap((node) => {
-    if (node.key !== `bed:${id}:label` || node.type !== 'label') return [];
-    const { moisture: _, ...plate } = node;
-    return [plate];
   });
 
 /** The beds in two flat colours, sun and shade, and the same shadows on the ground between them. */
@@ -62,10 +57,7 @@ function shadowsOnPlot({ layout, nodes }: Drawn, month: number, hour: number): S
   const shadows = shadowsAt(layout, date, hour);
   const soils = layout.beds.map((bed) => paintBed(bed, shadows ? sunInks.full : sunInks.shade));
   const plates = layout.beds.flatMap((bed) =>
-    plateOf(bed, nodes).map((plate) => ({
-      ...plate,
-      spoken: litWords(sunlitShare(bed, layout, date, hour)),
-    })),
+    writePlate({ nodes }, bed, { spoken: litWords(sunlitShare(bed, layout, date, hour)) }),
   );
   if (!shadows) return [...soils, ...plates];
   const [thin, dense] = [true, false].map((isThin) =>

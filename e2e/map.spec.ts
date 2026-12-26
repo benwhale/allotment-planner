@@ -235,6 +235,10 @@ test('every name lies on its own bed and on no other, with the fonts of the app'
   await showExamples(page); // gives every bed its square
   await page.goto('./#/plot');
   await expect(bed(page, 'Bed 5')).toBeVisible();
+  await page.getByRole('button', { name: 'View' }).click();
+  await sheet(page).getByText('Names').click();
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await expect(sheet(page)).toBeHidden();
   await page.evaluate(() => document.fonts.ready);
   const strays = () =>
     page.evaluate(() => {
