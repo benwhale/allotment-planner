@@ -1,8 +1,8 @@
 /** The weather as a gardener asks for it: what it is like out there, tonight's low, and the rain. */
 import { addDays, daysBetween } from '../dates';
 import { nightLow } from '../frost';
-import { formatDay } from '../reasons';
-import type { FrostSettings, ISODate, WeatherDay } from '../types';
+import { formatDay, formatWind } from '../reasons';
+import type { FrostSettings, ISODate, WeatherDay, WindUnit } from '../types';
 import { NOTABLE_MM, type Timeline } from '../water';
 import {
   type Conditions,
@@ -24,12 +24,18 @@ const ENOUGH_HOURS = 36;
 const figure = (c: number) => `${Math.round(c) || 0}`.replace('-', '−');
 const degrees = (c: number) => `${figure(c)} °C`;
 
+/** 'Gusts up to 31 mph'. Empty when nobody knows. */
+export const gustWords = ({ gustKmh }: Pick<WeatherDay, 'gustKmh'>, unit?: WindUnit): string =>
+  gustKmh === undefined ? '' : `Gusts up to ${formatWind(gustKmh, unit)}`;
+
 export interface SkyWords {
   conditions: Conditions;
   /** 'Sunny spells, up to 12 °C', and in the evening 'Cloudy tomorrow, up to 9 °C'. */
   day: string;
   /** 'Down to about 3 °C tonight.' Empty when nobody knows. */
   night: string;
+  /** Of the same day as `day`: 'Gusts up to 31 mph.' Empty when nobody knows. */
+  gusts: string;
 }
 
 /** Null when there is no weather for the day. The night is as cold as the frost warning says. */
@@ -37,6 +43,7 @@ export function skyWords(
   days: readonly WeatherDay[],
   now: PlotTime,
   frost?: FrostSettings,
+  windUnit?: WindUnit,
 ): SkyWords | null {
   const isEvening = now.hour >= EVENING_HOUR;
   const on = (date: ISODate) => days.find((day) => day.date === date);
@@ -44,10 +51,12 @@ export function skyWords(
   if (!day) return null;
   const conditions = conditionsOf(day);
   const night = on(endOfTonight(now));
+  const gusts = gustWords(day, windUnit);
   return {
     conditions,
     day: `${conditionLabels[conditions]}${isEvening ? ' tomorrow' : ''}, up to ${degrees(day.tMaxC)}`,
     night: night ? `Down to about ${degrees(nightLow(night, frost))} tonight.` : '',
+    gusts: gusts && `${gusts}.`,
   };
 }
 
@@ -58,6 +67,8 @@ export interface DayAhead {
   conditions: Conditions;
   /** 'Rain, 3 to 7 °C' */
   sky: string;
+  /** 'Gusts up to 31 mph'. Empty when nobody knows. */
+  gusts: string;
   /** Whole millimetres. 0 on a day that is as good as dry. */
   rainMm: number;
   /** The chance of rain, when it is known and there is any to speak of. */
@@ -69,6 +80,7 @@ export function weekAhead(
   days: readonly WeatherDay[],
   today: ISODate,
   frost?: FrostSettings,
+  windUnit?: WindUnit,
 ): DayAhead[] {
   return Array.from({ length: 7 }, (_, n) => addDays(today, n + 1)).flatMap((date, n) => {
     const day = days.find((d) => d.date === date);
@@ -82,6 +94,7 @@ export function weekAhead(
         name: n === 0 ? 'Tomorrow' : formatDay(date),
         conditions,
         sky: `${conditionLabels[conditions]}, ${figure(low)} to ${degrees(day.tMaxC)}`,
+        gusts: gustWords(day, windUnit),
         rainMm: isDry ? 0 : Math.max(1, Math.round(day.rainMm)),
         probPct: isDry || day.rainProb === undefined ? undefined : Math.round(day.rainProb),
       },

@@ -386,7 +386,7 @@ describe('describeReason', () => {
     gusts: [
       [
         { kind: 'gusts', kmh: 64.6, date: '2027-05-13' },
-        'Gusts of about 65 km/h expected on Thu 13 May',
+        'Gusts of about 40 mph expected on Thu 13 May',
       ],
     ],
     hot: [[{ kind: 'hot', tMaxC: 28.7, date: '2027-05-13' }, 'About 29 °C expected on Thu 13 May']],
@@ -825,4 +825,11 @@ describe('dates in words', () => {
     expect(formatRelative('2027-05-22', today)).toBe('in 9 days');
     expect(formatRelative('2027-05-10', today)).toBe('3 days ago');
   });
+});
+
+it('tells wind in the unit that was chosen', () => {
+  const gusts = { kind: 'gusts', kmh: 64.6, date: '2027-05-13' } as const;
+  expect(describeReason(gusts, { windUnit: 'kmh' })).toBe(
+    'Gusts of about 65 km/h expected on Thu 13 May',
+  );
 });

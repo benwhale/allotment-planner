@@ -16,6 +16,7 @@ import type {
   Reason,
   SeedUnit,
   StageKey,
+  WindUnit,
 } from '../types';
 import {
   formatAbout,
@@ -25,6 +26,7 @@ import {
   formatRange,
   formatRelative,
   formatSpell,
+  formatWind,
   plural,
 } from './format';
 
@@ -50,6 +52,8 @@ export interface ReasonNames {
    * that is not far off go without its year.
    */
   today?: ISODate;
+  /** What the user thinks of wind in. */
+  windUnit?: WindUnit | undefined;
 }
 
 const covers: Record<Cover, string> = {
@@ -392,7 +396,7 @@ export function describeReason(reason: Reason, names: ReasonNames = {}): string 
       return `Never below ${degrees(Math.floor(reason.minC))}, and ${damp}, on ${formatRange(reason)}`;
     }
     case 'gusts':
-      return `Gusts of about ${Math.round(reason.kmh)} km/h expected ${on(reason.date, names.today)}`;
+      return `Gusts of about ${formatWind(reason.kmh, names.windUnit)} expected ${on(reason.date, names.today)}`;
     case 'hot':
       return `About ${degrees(reason.tMaxC)} expected ${on(reason.date, names.today)}`;
     case 'pest-season': {

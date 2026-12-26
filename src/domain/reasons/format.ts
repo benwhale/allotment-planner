@@ -1,6 +1,6 @@
 /** Dates and counts as people write them. Done by hand so that every device words them the same way. */
 import { daysBetween, monthOf, yearOf } from '../dates';
-import type { ISODate } from '../types';
+import type { ISODate, WindUnit } from '../types';
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 export const MONTH_NAMES: readonly string[] =
@@ -92,6 +92,12 @@ export const capital = (text: string): string => text.charAt(0).toUpperCase() + 
 
 /** The same the other way round, to go on in the middle of a sentence. */
 export const small = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+const KM_IN_A_MILE = 1.609344;
+
+/** '31 mph' or '50 km/h' */
+export const formatWind = (kmh: number, unit: WindUnit = 'mph'): string =>
+  unit === 'mph' ? `${Math.round(kmh / KM_IN_A_MILE)} mph` : `${Math.round(kmh)} km/h`;
 
 /** '1 day', '3 days', '1,200 litres' */
 export function plural(count: number, one: string, many = `${one}s`): string {

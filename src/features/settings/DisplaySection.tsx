@@ -11,11 +11,12 @@ function useStored<K extends SettingKey>(key: K) {
 export function DisplaySection() {
   const [theme, setTheme] = useStored('theme');
   const [unit, setUnit] = useStored('lengthUnit');
+  const [wind, setWind] = useStored('windUnit');
   const [tab, setTab] = useStored('pinnedTab');
   const [textures, setTextures] = useStored('textures');
   const [awake, setAwake] = useStored('keepAwake');
   const [calm, setCalm] = useStored('calm');
-  if (!theme || !unit || !tab) return null;
+  if (!theme || !unit || !wind || !tab) return null;
   const canHoldScreen = 'wakeLock' in navigator;
 
   return (
@@ -41,6 +42,16 @@ export function DisplaySection() {
           { value: 'm', label: 'Metres' },
           { value: 'cm', label: 'Centimetres' },
           { value: 'ft', label: 'Feet' },
+        ]}
+      />
+      <SegmentedControl
+        label="Wind"
+        showLabel
+        value={wind}
+        onChange={setWind}
+        options={[
+          { value: 'mph', label: 'Miles an hour' },
+          { value: 'kmh', label: 'Kilometres an hour' },
         ]}
       />
       <SelectField

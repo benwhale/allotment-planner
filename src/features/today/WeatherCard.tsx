@@ -1,6 +1,7 @@
 import { CloudOff, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useSetting } from '@/db';
 import { rainAheadWords, rainPastWords, skyWords, weekAhead, weekOfWater } from '@/domain/tasks';
 import { buildTimeline } from '@/domain/water';
 import { rainAhead } from '@/domain/weather';
@@ -23,6 +24,7 @@ export function WeatherCard() {
   const { status, days, problem, age, updatedAt } = useWeather();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const windUnit = useSetting('windUnit');
 
   if (status === 'loading') return <Loading label="Getting the weather" />;
   if (status === 'no-location') {
@@ -38,7 +40,7 @@ export function WeatherCard() {
   }
 
   const now = { date: today, hour };
-  const sky = skyWords(days, now, plot.frost);
+  const sky = skyWords(days, now, plot.frost, windUnit);
   const timeline = buildTimeline({
     weather: days,
     rainReadings: records.rainReadings,
@@ -62,6 +64,7 @@ export function WeatherCard() {
   const isStale = updatedAt !== null && problem !== null && Date.now() - updatedAt > STALE_MS;
   const more = [
     sky.night,
+    sky.gusts,
     ...(isDry ? [] : [rainPastWords(rainMm), rainAheadWords(ahead, now)]),
     isStale && `This forecast is from ${age}.`,
   ];
@@ -90,13 +93,13 @@ export function WeatherCard() {
       )}
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="The week ahead">
         <List label="The week ahead">
-          {weekAhead(days, today, plot.frost).map(
-            ({ date, name, conditions, sky, rainMm, probPct }) => (
+          {weekAhead(days, today, plot.frost, windUnit).map(
+            ({ date, name, conditions, sky, gusts, rainMm, probPct }) => (
               <ListRow
                 key={date}
                 lead={<WeatherIcon conditions={conditions} />}
                 title={name}
-                detail={sky}
+                detail={gusts ? `${sky}. ${gusts}` : sky}
                 aside={
                   <span className="shrink-0 text-right">
                     {rainMm > 0 ? (
