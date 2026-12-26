@@ -335,7 +335,7 @@ test('repeat sowings that nobody has started on move together', async ({ page })
   await goToDate(page, '2027-03-01');
   await choose(page, 'Bed 5', 'Lettuce, loose-leaf');
   await sheet(page).getByRole('radio', { name: 'A day' }).check();
-  await sheet(page).getByLabel('Start on').fill('2027-05-01');
+  await sheet(page).getByLabel('Start on').fill('2027-04-30');
   await sheet(page).getByRole('switch', { name: 'Repeat sowings' }).check();
   await save(page).click();
   await expect(growing(page)).toHaveCount(4);
@@ -366,9 +366,9 @@ test('repeat sowings that nobody has started on move together', async ({ page })
   await sheet(page).getByRole('textbox', { name: 'Days between them' }).fill('10');
   await sheet(page).getByRole('button', { name: 'Save the plan' }).press('Enter');
   await expect(growing(page)).toHaveText([
-    /^Lettuce, loose-leafSowing 2 of 4\. Sow outdoors 5 to 11 Jun\./,
-    /^Lettuce, loose-leaf ‘Salad Bowl’Sowing 3 of 4\. Sow outdoors 15 to 21 Jun\./,
-    /^Lettuce, loose-leafSowing 4 of 4\. Sow outdoors 25 Jun to 1 Jul\./,
+    /^Lettuce, loose-leafSowing 2 of 4\. Sow outdoors 4 to 10 Jun\./,
+    /^Lettuce, loose-leaf ‘Salad Bowl’Sowing 3 of 4\. Sow outdoors 14 to 20 Jun\./,
+    /^Lettuce, loose-leafSowing 4 of 4\. Sow outdoors 24 to 30 Jun\./,
   ]);
   await openBed(page, 'Bed 5');
   await expect(growing(page)).toHaveText([/Sown outdoors Mon 3 May/]);

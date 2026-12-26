@@ -404,7 +404,7 @@ describe('a plan that is changed', () => {
     const [sowing] = proposed(leek, place(), { kept: set }).sowings;
     expect(sowing).toMatchObject({ pinned, plan: { plantOut } });
     // Under cover the last frost comes sooner, so the same seedlings can go out sooner.
-    const under = place({ frost: { ...frost, lastSafe: '2027-04-10' } });
+    const under = place({ frost: { ...frost, lastGrassSafe: '2027-04-10' } });
     const [open, covered] = [place(), under].map(
       (at) => proposed(leek, at, { kept: kept(leek) }).sowings[0]?.plan,
     );

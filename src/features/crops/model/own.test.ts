@@ -210,7 +210,7 @@ describe('what the form says about a packet', () => {
   });
 
   it('is that frost holds it back', () => {
-    const waits = 'Frost can harm it, so your plan has it out from late May.';
+    const waits = 'Frost can harm it, so your plan has it out from mid May.';
     const raised = { indoors: [3], planting: [4], picking: [8, 9] };
     expect(check(raised, 'tomato')).toEqual({ faults: {}, hints: { planting: waits } });
     expect(check({ planting: [4], picking: [8, 9] }, 'tomato').hints).toEqual({ planting: waits });
@@ -219,7 +219,7 @@ describe('what the form says about a packet', () => {
   });
 
   it('is that it cannot be ready so early', () => {
-    const packet = { indoors: [2, 3, 4], planting: [3, 4, 5], picking: [5, 6, 7] };
+    const packet = { indoors: [2, 3, 4], planting: [3, 4, 5], picking: [4, 5, 6] };
     expect(check(packet, 'sweet-pepper').faults).toEqual({
       picking: 'It cannot be ready that early in the year. Start with a later month.',
     });

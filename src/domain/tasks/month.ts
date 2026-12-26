@@ -155,8 +155,8 @@ const facts: Record<NonNullable<GeneralJob['fact']>, (at: InSeason) => string> =
   'first-frost': ({ outlook: { frost } }) => {
     // The usual dates for the whole country say nothing about this plot.
     if (frost.source === 'default') return '';
-    const day = formatRange({ from: frost.firstMedian, to: frost.firstMedian });
-    return `The first frost usually comes about ${day}.`;
+    const day = formatRange({ from: frost.firstSafe, to: frost.firstSafe });
+    return `Frost can come from about ${day}.`;
   },
 };
 

@@ -3,14 +3,17 @@ import { addDays, addWeeks, onYear, yearOf } from '../dates';
 import type { Cover, CropMethod, DateWindow, FrostDates, ISODate } from '../types';
 
 /**
- * The climate that calendar dates in the research were written for: Somerset, with a safe last
- * frost in mid May and a first frost in mid October (docs/research/02 §1.3).
+ * The climate that calendar dates in the research were written for: Somerset, where growers call
+ * mid May safe and look out for frost from mid October (docs/research/02 §1.3). On the weather
+ * record those are the dates of ground frost, one year in ten. Air frost ends a week or two sooner
+ * and usually starts a month later, so counting from that sows too early and too late.
  */
 const REFERENCE = {
   lastMedian: '04-20',
-  lastSafe: '05-15',
-  lastGrassSafe: '05-22',
-  first: '10-15',
+  lastSafe: '05-05',
+  lastGrassSafe: '05-15',
+  firstSafe: '10-15',
+  firstMedian: '11-15',
 };
 
 /** Frost dates to plan with before the plot has any of its own. */
@@ -19,7 +22,8 @@ export function referenceFrost(year: number): FrostDates {
     lastMedian: onYear(REFERENCE.lastMedian, year),
     lastSafe: onYear(REFERENCE.lastSafe, year),
     lastGrassSafe: onYear(REFERENCE.lastGrassSafe, year),
-    firstMedian: onYear(REFERENCE.first, year),
+    firstSafe: onYear(REFERENCE.firstSafe, year),
+    firstMedian: onYear(REFERENCE.firstMedian, year),
     source: 'default',
   };
 }
@@ -33,6 +37,7 @@ export function frostInYear(frost: FrostDates, year: number): FrostDates {
     lastMedian: move(frost.lastMedian),
     lastSafe: move(frost.lastSafe),
     lastGrassSafe: move(frost.lastGrassSafe),
+    firstSafe: move(frost.firstSafe),
     firstMedian: move(frost.firstMedian),
   };
 }
@@ -61,19 +66,20 @@ export function frostUnderCover(frost: FrostDates, cover: Cover): FrostDates {
     lastMedian: addDays(frost.lastMedian, -days),
     lastSafe: addDays(frost.lastSafe, -days),
     lastGrassSafe: addDays(frost.lastGrassSafe, -days),
+    firstSafe: addDays(frost.firstSafe, days),
     firstMedian: addDays(frost.firstMedian, days),
   };
 }
 
-/** A window in weeks from the method's anchor: the safe last frost, or the median first one. */
+/** A window in weeks from the method's anchor: the end of ground frosts, or their start. */
 export function weeksWindow(
   method: CropMethod,
   [from, to]: readonly [number, number],
   frost: FrostDates,
   year: number,
 ): DateWindow {
-  const { firstMedian, lastSafe } = frostInYear(frost, year);
-  const base = method.anchor === 'first-frost' ? firstMedian : lastSafe;
+  const { firstSafe, lastGrassSafe } = frostInYear(frost, year);
+  const base = method.anchor === 'first-frost' ? firstSafe : lastGrassSafe;
   return { from: addWeeks(base, from), to: addWeeks(base, to) };
 }
 

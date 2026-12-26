@@ -394,7 +394,7 @@ export const CropMethodSchema = z.strictObject({
   /** Unique within a crop, because a planting points at its method by this id. */
   id: z.enum(Object.keys(firstStageOf) as (keyof typeof firstStageOf)[]),
   label: z.string().min(1),
-  anchor: z.enum(['last-frost', 'first-frost', 'fixed']), // the SAFE last frost, the MEDIAN first
+  anchor: z.enum(['last-frost', 'first-frost', 'fixed']), // FrostDates.lastGrassSafe, firstSafe
   /** Window for the first stage (see firstStageOf), relative to the anchor (negative = before). */
   sowWeeks: Range.optional(),
   sowDates: z.tuple([MonthDaySchema, MonthDaySchema]).optional(), // instead, for 'fixed'
@@ -1039,7 +1039,10 @@ export const defaultSettings: Settings = {
 export interface FrostDates {
   lastMedian: ISODate;
   lastSafe: ISODate;
+  /** Nine springs in ten have no frost on the ground after it. Crops count from this one. */
   lastGrassSafe: ISODate;
+  /** Nine autumns in ten have no frost on the ground before it. Crops count from this one. */
+  firstSafe: ISODate;
   firstMedian: ISODate;
   source: 'computed' | 'override' | 'default'; // 'default' = UK-wide fallback until history loads
   years?: number;

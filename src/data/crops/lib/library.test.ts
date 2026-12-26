@@ -20,13 +20,14 @@ import {
 import { builtInCrops, cropFiles } from '..';
 import { careDates, type Grown, grow } from './calendar';
 
-/** The sources' own growing year: last frost mid-May, first frost mid-October. */
+/** The sources' own growing year: frost over by mid-May, and likely again from mid-October. */
 const usual = referenceFrost(2027);
 const place = (springDays: number, autumnDays: number): FrostDates => ({
   ...usual,
   lastMedian: addDays(usual.lastMedian, springDays),
   lastSafe: addDays(usual.lastSafe, springDays),
   lastGrassSafe: addDays(usual.lastGrassSafe, springDays),
+  firstSafe: addDays(usual.firstSafe, autumnDays),
   firstMedian: addDays(usual.firstMedian, autumnDays),
 });
 const colder = place(21, -14);
@@ -248,6 +249,42 @@ describe('crop library', () => {
     ).toEqual([]);
   });
 
+  /**
+   * The dates for an ordinary inland town, from its own weather record (research 03 §4.2), against
+   * what the RHS prints for the country. Counted from the air frosts, they came out weeks early in
+   * spring and a month late in autumn.
+   */
+  it.each([
+    ['potato-first-early', 'tubers', '03-20', '04-10'],
+    ['potato-second-early', 'tubers', '04-01', '04-26'],
+    ['potato-maincrop', 'tubers', '04-13', '05-10'],
+    ['dwarf-french-bean', 'indoor-sow', '04-23', '06-20'],
+    ['dwarf-french-bean', 'direct-sow', '05-20', '07-05'],
+    ['runner-bean', 'indoor-sow', '04-15', '05-31'],
+    ['courgette', 'indoor-sow', '04-15', '05-10'],
+    ['outdoor-cucumber', 'indoor-sow', '04-23', '05-31'],
+    ['pumpkin', 'indoor-sow', '04-14', '05-20'],
+    ['tomato', 'indoor-sow', '03-20', '04-10'],
+    ['carrot', 'direct-sow', '03-31', '07-10'],
+    ['chard', 'direct-sow', '04-01', '07-31'],
+    ['celery', 'indoor-sow', '03-13', '04-12'],
+    ['broad-bean', 'autumn-direct-sow', '10-20', '11-20'],
+  ] as const)('starts %s (%s) when the RHS does, in the Midlands', (id, methodId, from, to) => {
+    const midlands: FrostDates = {
+      lastMedian: '2027-04-16',
+      lastSafe: '2027-05-06',
+      lastGrassSafe: '2027-05-16',
+      firstSafe: '2027-10-11',
+      firstMedian: '2027-11-16',
+      source: 'computed',
+      years: 30,
+    };
+    const crop = crops.find((c) => c.id === id) as Crop;
+    const open = startWindow({ crop, method: methodOf(crop, methodId) }, midlands, 2027);
+    expect(open.from >= `2027-${from}`, `from ${open.from}`).toBe(true);
+    expect(open.to <= `2027-${to}`, `to ${open.to}`).toBe(true);
+  });
+
   it('keeps tender plants in until the safe frost date', () => {
     expect(
       problemsIn((c) =>
@@ -261,7 +298,10 @@ describe('crop library', () => {
               if (m.anchor === 'fixed') return false;
               const { start, plantOut } = grow({ crop: c, method: m }, usual);
               const out = plantOut ?? start;
-              return out.from < usual.lastSafe && `${m.id} goes out ${out.from}`;
+              return (
+                out.from < (c.hardiness === 'tender' ? usual.lastGrassSafe : usual.lastSafe) &&
+                `${m.id} goes out ${out.from}`
+              );
             }),
       ),
     ).toEqual([]);
@@ -454,7 +494,7 @@ describe('crop library', () => {
           problemsGrowing(frost, ({ harvest }, { crop }) => [
             crop.hardiness === 'tender' &&
               crop.category !== 'green-manure' &&
-              harvest.to > frost.firstMedian &&
+              harvest.to > frost.firstSafe &&
               `picked until ${harvest.to}`,
           ]),
         ).toEqual([]);
@@ -545,7 +585,7 @@ describe('crop library', () => {
       );
     };
     const lines = [
-      `Every crop resolved for a last frost of ${usual.lastSafe} and a first frost of ${usual.firstMedian}.`,
+      `Every crop resolved for a last frost of ${usual.lastGrassSafe} and a first frost of ${usual.firstSafe}.`,
       '',
       ...table([
         ['Crop', 'Method', 'Sow or plant', 'Plant out', 'First to last harvest'],

@@ -17,7 +17,7 @@ export default {
       id: 'indoor-sow',
       label: 'Sow indoors, plant out',
       anchor: 'last-frost',
-      sowWeeks: [-4, 1],
+      sowWeeks: [-3, 1],
       depthCm: 2,
       germinationDays: [5, 10],
       weeksToTransplant: 4.5,

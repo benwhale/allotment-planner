@@ -62,7 +62,8 @@ describe('the ways of growing a crop', () => {
       ...frost,
       lastSafe: '2027-06-20',
       lastGrassSafe: '2027-06-25',
-      firstMedian: '2027-09-10',
+      firstSafe: '2027-09-10',
+      firstMedian: '2027-10-10',
     };
     const all = ways('courgette', today, cold);
     // The first is the one that the list names, whatever comes of it.

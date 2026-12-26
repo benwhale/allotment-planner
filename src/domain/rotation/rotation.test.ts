@@ -266,8 +266,8 @@ describe('bedHistory', () => {
       ];
       const beans = { ...mustCrop('broad-bean'), methods };
       const crops = () => beans;
-      const { firstMedian } = frostDates(null, undefined, 2026);
-      const last = addDays(firstMedian, -70);
+      const { firstSafe } = frostDates(null, undefined, 2026);
+      const last = addDays(firstSafe, -70);
       const plan = { sowDirect: { from: addDays(last, -28), to: addDays(last, -28) } };
       const sowing = { ...carrots, plan };
       const day = addDays(last, 10);

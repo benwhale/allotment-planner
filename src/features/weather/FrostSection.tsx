@@ -151,7 +151,7 @@ function Spring({ season, own }: SeasonProps) {
 
 function Autumn({ season, own }: SeasonProps) {
   const { dates, past } = season;
-  const usual = dayOf(dates.firstMedian);
+  const [usual, ground] = [dates.firstMedian, dates.firstSafe].map(dayOf);
   const mark = { date: dates.firstMedian, label: own ? 'Your date' : 'Usually' };
   return (
     <Season
@@ -159,15 +159,27 @@ function Autumn({ season, own }: SeasonProps) {
       dates={past?.range.dates}
       marks={own || isUsual(season) ? [mark] : []}
     >
-      {own
-        ? `You said ${usual}.`
-        : past
-          ? pastWords(
-              season,
-              `In one year out of ten, it came before ${dayOf(past.range.early)}.`,
-              'before New Year',
-            )
-          : `Usually about ${usual}.`}
+      {own ? (
+        `You said ${usual}. The plan has tender crops finished by then.`
+      ) : (
+        <>
+          {past
+            ? pastWords(
+                season,
+                `In one year out of ten, it came before ${dayOf(past.range.early)}.`,
+                'before New Year',
+              )
+            : `Usually about ${usual}.`}
+          {past?.range.dates.length !== 0 && (
+            <>
+              {' '}
+              The ground can freeze from about{' '}
+              <strong className="font-semibold text-ink">{ground}</strong>, so the plan has tender
+              crops finished by then.
+            </>
+          )}
+        </>
+      )}
     </Season>
   );
 }
@@ -240,7 +252,8 @@ function OwnDates({
   onChange: (own: FrostSettings['override']) => void;
 }) {
   const isOn = Boolean(own?.lastFrost || own?.firstFrost);
-  const [lastFrost, firstFrost] = [spring.dates.lastSafe, autumn.dates.firstMedian];
+  // They start as the dates that the plan goes by, so turning this on changes nothing by itself.
+  const [lastFrost, firstFrost] = [spring.dates.lastGrassSafe, autumn.dates.firstSafe];
   return (
     <div>
       <SwitchRow
@@ -264,7 +277,7 @@ function OwnDates({
             onChange={(date) => onChange({ ...own, lastFrost: date })}
           />
           <DateField
-            label="First frost around"
+            label="Frost can come from"
             value={firstFrost}
             year={autumn.year}
             months={['08-01', '12-31']}
