@@ -3,8 +3,10 @@
  * remembers it until the day is over, because a phone may close the app between two beds.
  */
 import { useState } from 'react';
-import type { ISODate, WateringMethod } from '@/domain/types';
+import type { ISODate, Plot, WateringEvent, WateringMethod } from '@/domain/types';
+import { unitsFor } from '@/domain/water';
 import { localKey } from '@/env';
+import { readPoured } from '@/services/water';
 
 interface Choice {
   on: ISODate;
@@ -12,8 +14,8 @@ interface Choice {
   method: WateringMethod;
   /** Null for as many as it takes. */
   units: number | null;
-  /** What had been poured that day before they said so, in the same units. It does not count. */
-  before: number;
+  /** The waterings that were there when they said so. Those do not count. */
+  before: WateringEvent['id'][];
 }
 
 export interface Carry {
@@ -21,7 +23,7 @@ export interface Carry {
   units: number | null | undefined;
   /** How many of them there still are. */
   left: number;
-  choose: (units: number | null) => void;
+  choose: (units: number | null) => Promise<void>;
 }
 
 function kept(): Choice | null {
@@ -42,19 +44,23 @@ function keep(choice: Choice): void {
 
 export function useCarry(
   on: ISODate,
-  method: WateringMethod,
-  /** Today so far, in cans or in minutes. */
-  poured: number,
+  defaults: Plot['defaults'],
+  /** Today so far, as the screen shows it. */
+  poured: readonly WateringEvent[],
 ): Carry {
   const [choice, setChoice] = useState(kept);
+  const method = defaults.wateringMethod;
   const isNow = choice?.on === on && choice.method === method;
   const units = isNow ? choice.units : undefined;
-  const since = isNow ? Math.max(0, poured - choice.before) : 0;
+  const since = poured.filter(({ id }) => isNow && !choice.before.includes(id));
+  const spent = since.reduce((sum, { litres }) => sum + unitsFor(litres, defaults), 0);
   return {
     units,
-    left: Math.max(0, (units ?? Number.POSITIVE_INFINITY) - since),
-    choose: (units) => {
-      const next = { on, method, units, before: poured };
+    left: Math.max(0, (units ?? Number.POSITIVE_INFINITY) - spent),
+    choose: async (units) => {
+      // With what was ticked a moment ago, which the screen does not show yet.
+      const before = (await readPoured(on)).map(({ id }) => id);
+      const next = { on, method, units, before };
       keep(next);
       setChoice(next);
     },

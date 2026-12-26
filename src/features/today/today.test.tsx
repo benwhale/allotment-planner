@@ -58,11 +58,11 @@ async function grow(
 }
 
 /** A plot with a bed. */
-async function aBedOfOurs(name = 'Bed 1') {
+async function aBedOfOurs(name = 'Bed 1', over: Partial<Bed> = {}) {
   const location = { lat: 1.23, lon: 2.34, timezone: 'Europe/London' };
   const [known] = await db.plots.toArray();
   const plot = known ?? (await repo.add('plots', aPlot({ location }))).result;
-  return (await repo.add('beds', aBed(plot.id, { name }))).result;
+  return (await repo.add('beds', aBed(plot.id, { name, ...over }))).result;
 }
 
 /** Beds with chard that has stood there since April, by name. */
@@ -234,29 +234,51 @@ describe('watering from Today', () => {
         .map((box) => box.getAttribute('aria-label')?.replace('Watered: ', ''));
     const choose = (cans: string) => fireEvent.click(screen.getByRole('radio', { name: cans }));
 
+    /** Everything stays as it was for two seconds after a tick. */
+    const later = { timeout: 5000 };
+
     it('opens with what matters most, and says how much there is after that', async () => {
       await aDrySpell();
       const { textContent } = await card();
       expect(textContent).toMatch(/\d\d cans in all, about \d\d\d litres\. The 3 that matter most/);
       expect(rows()).toEqual(['Bed 4']);
       expect(textContent).toContain('Courgettes, newly planted.');
+      expect(textContent).toContain('Water close to the plants, not all over the bed.');
       expect(textContent).toContain('Next in line: Bed 1, Bed 2 and Bed 3.');
       await press('Water it');
-      await screen.findByText(
-        /^What matters most has had its water\. The rest would take/,
-        undefined,
-        {
-          timeout: 5000,
-        },
-      );
+      const done = /^What matters most has had its water\. The rest would take/;
+      await screen.findByText(done, undefined, later);
       expect(rows()).toEqual(['Bed 1', 'Bed 2', 'Bed 3']);
+      // The chard is big enough to water all of its ground.
+      expect(screen.queryByText(/^Water close to the plants/)).toBeNull();
+    });
+
+    it('asks how much of one big bed somebody can do', async () => {
+      comeOn('2026-06-18');
+      const shape = { type: 'rect', x: 0, y: 0, w: 600, h: 120 } as const;
+      const lettuces = await aBedOfOurs('Salad bed', { shape });
+      await grow(lettuces, {
+        cropId: 'lettuce-hearting',
+        methodId: 'plants',
+        actual: { plantOut: '2026-04-20' },
+      });
+      await open();
+      // Nothing here can wait, so it opens with all of it.
+      expect((await card()).textContent).toMatch(/^Needs waterWater it20 cans in all, about/);
+      expect(screen.getByRole('radio', { name: 'All' })).toHaveProperty('checked', true);
+      choose('5');
+      await screen.findByText(/A good soak would take 20 cans\.$/);
+      await press('Water it');
+      expect(await screen.findByText('5 cans, 50 litres')).toBeDefined();
+      // That will do them for today.
+      await waitFor(() => expect(screen.queryByText('Needs water')).toBeNull(), later);
     });
 
     it('goes as far as somebody can carry, and then says that this was it', async () => {
       await aDrySpell();
       await card();
       choose('20');
-      expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2']);
+      await waitFor(() => expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2']));
       await press('Water these 3');
       await screen.findByText('Watered 3 beds');
       const poured = await waterings();
@@ -268,14 +290,45 @@ describe('watering from Today', () => {
       expect(last.textContent).toBe('That was your 20 cans. Next in line: Bed 3.');
       // Another round of as many, after a rest.
       choose('20');
-      expect(rows()).toEqual(['Bed 3']);
+      await waitFor(() => expect(rows()).toEqual(['Bed 3']));
+      // The first round was a mistake after all. There are still 20 cans to go round.
+      await press('Undo');
+      await waitFor(() => expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2']));
+      expect((await card()).textContent).not.toContain('of your 20 cans');
+    });
+
+    it('counts the cans from when somebody said how many', async () => {
+      await aDrySpell();
+      await tick('Watered: Bed 4');
+      await screen.findByText('Watered Bed 4');
+      // The row of Bed 4 still stands there with its tick, but its cans were not among these ten.
+      choose('10');
+      await waitFor(() => expect(rows()).toEqual(['Bed 1']), later);
+      const { textContent } = await card();
+      expect(textContent).toContain('10 cans');
+      expect(textContent).not.toContain('of your 10 cans');
+    });
+
+    it('says how many are left of them, and does not take cans for minutes', async () => {
+      await aDrySpell();
+      await card();
+      choose('10');
+      await waitFor(() => expect(rows()).toEqual(['Bed 4', 'Bed 1']));
+      await tick('Watered: Bed 4');
+      await screen.findByText('7 of your 10 cans are left.', undefined, later);
+      const [plot] = await db.plots.toArray();
+      const defaults = { ...aPlot().defaults, wateringMethod: 'hose' } as const;
+      await repo.update('plots', plot?.id ?? '', { defaults });
+      await screen.findByText('How many minutes do you have?');
+      expect(screen.queryByText(/^\d of your/)).toBeNull();
+      expect(screen.getByRole('radio', { name: 'All' })).toHaveProperty('checked', true);
     });
 
     it('remembers it until the day is over', async () => {
       await aDrySpell();
       await card();
       choose('All');
-      expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2', 'Bed 3']);
+      await waitFor(() => expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2', 'Bed 3']));
       await comeBackOn('2026-06-18');
       await screen.findByRole('button', { name: 'Water all 4' });
       await comeBackOn('2026-06-19');

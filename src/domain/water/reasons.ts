@@ -16,6 +16,8 @@ export function waterReasons(input: {
   timeline: Timeline;
   dayAt: (index: number) => ColumnDay;
   cropId: string | undefined;
+  /** Whether the bed wants water. Only then does it matter who needs it most. */
+  isAsking: boolean;
   conditions: Conditions[];
   watered: { litres: number; mm: number }[];
   checks: Map<ISODate, SoilCheck['state']>;
@@ -67,7 +69,7 @@ export function waterReasons(input: {
   if (now.surface.mulch !== 'none') reasons.push({ kind: 'mulch' });
 
   const { because } = dayAt(todayIndex).demand.priority;
-  if (input.cropId && because) {
+  if (input.cropId && because && input.isAsking) {
     reasons.push({
       kind: 'critical-stage',
       cropId: input.cropId,

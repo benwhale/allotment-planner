@@ -24,7 +24,9 @@ function wants(needLitres: number, turn: number, over: Partial<PlantingWater> = 
     leaveDry: null,
     priority: { rank: 'next', because: null },
     turn,
-    areaM2: 2,
+    isServed: false,
+    areaM2: needLitres / 25,
+    wetted: 1,
     needLitres,
     ...over,
   };
@@ -89,7 +91,7 @@ describe('planRound', () => {
     expect(salad?.soakUnits).toBeNull();
   });
 
-  it('within a turn takes the new, then the driest, then what asks for the least', () => {
+  it('within a turn takes the new, then the driest, then the smallest', () => {
     const soon = { state: 'soon', daysUntilWater: 1 } as const;
     const turn = [
       bed('big', wants(80, 0)),
@@ -105,6 +107,18 @@ describe('planRound', () => {
       'tomorrow',
       'never',
     ]);
+  });
+
+  it('keeps to that order while the cans go round', () => {
+    const seeds = wants(14, 0, { priority: { rank: 'first', because: 'sown' }, young: 'sown' });
+    const cabbages = wants(63, 1);
+    const kale = bed('kale', wants(60, 1));
+    const names = (...at: PlantingWater[]) =>
+      planRound([bed('mixed', ...at), kale], CAN).stops.map((stop) => stop.bed.bedId);
+    expect(names(seeds, cabbages)).toEqual(['mixed', 'kale']);
+    // Two cans were more than the seeds asked for, so the cabbages have had a drop already.
+    expect(names(cabbages)).toEqual(['kale', 'mixed']);
+    expect(names({ ...cabbages, needLitres: 57 })).toEqual(['kale', 'mixed']);
   });
 
   it('counts in minutes with a hose', () => {

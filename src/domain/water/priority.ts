@@ -3,15 +3,9 @@
  * the crops' own files say what each one minds (`data/tables/dry-spells.ts`), and the dates of the
  * planting tell when that is.
  */
-import {
-  type AtStake,
-  type CriticalTime,
-  criticalTime,
-  isHardy,
-} from '../../data/tables/dry-spells';
-import { addDays, inYearlyWindow, onYear, yearOf } from '../dates';
-import { expectationOf, perennialSeasons } from '../schedule';
+import { type AtStake, criticalTime, hardiness } from '../../data/tables/dry-spells';
 import type { Crop, ISODate, Planting } from '../types';
+import { type Standing, seasonPart } from './season';
 
 /**
  * `first`: a dry spell now costs the crop, or part of it. `next`: it grows less, and makes up for
@@ -31,49 +25,26 @@ export interface WaterPriority {
 export interface DryLife {
   /** What it cannot do without water for, and whether this is a day for that. */
   critical: { stake: AtStake; isOn: (date: ISODate) => boolean } | null;
-  isHardy: boolean;
+  /** Whether it can do without for a good while on a day, once it has settled in. */
+  isHardyOn: (date: ISODate) => boolean;
 }
 
-export function dryLife(planting: Planting, crop: Crop | undefined, today: ISODate): DryLife {
-  const time = crop && criticalTime(crop);
-  return {
-    critical: time ? { stake: time.stake, isOn: whenCritical(planting, crop, time, today) } : null,
-    isHardy: crop !== undefined && isHardy(crop),
-  };
-}
-
-function whenCritical(
+export function dryLife(
   planting: Planting,
-  crop: Crop,
-  time: CriticalTime,
+  crop: Crop | undefined,
   today: ISODate,
-): (date: ISODate) => boolean {
-  if (!time.from) return () => true;
-  const { milestones = [] } = crop;
-  /** The most days that lie between a milestone and the first picking. */
-  const daysAhead = (key: CriticalTime['from']) =>
-    Math.max(0, ...(milestones.find((m) => m.key === key)?.daysToFirstHarvest ?? []));
-  const lead = daysAhead(time.from) + (time.leadDays ?? 0);
-  const variety = crop.varieties.find(({ id }) => id === planting.varietyId);
-
-  if (crop.lifecycle === 'perennial') {
-    // Every year anew, until it has been picked. The year makes no difference to a day in summer.
-    const seasons = perennialSeasons(crop, variety).map(([from, to]) => {
-      const start = addDays(onYear(from, 2001), -lead).slice(5);
-      return [start, to] as const;
-    });
-    const { lastHarvest: over } = planting.actual;
-    return (date) =>
-      seasons.some((season) => inYearlyWindow(date, season)) &&
-      !(over && over <= date && yearOf(over) === yearOf(date));
-  }
-
-  const first = expectationOf(planting, { crop, variety, today }).get('firstHarvest')?.expected;
-  // One that was here before the app is taken to be full grown.
-  if (!first) return () => true;
-  const from = addDays(first.from, -lead);
-  const until = time.until && addDays(first.from, -daysAhead(time.until));
-  return (date) => date >= from && (!until || date < until);
+  standing: Standing = {},
+): DryLife {
+  if (!crop) return { critical: null, isHardyOn: () => false };
+  const time = criticalTime(crop);
+  const hardy = hardiness(crop);
+  const asksMore = hardy?.except && seasonPart(hardy.except, planting, crop, today, standing);
+  return {
+    critical: time
+      ? { stake: time.stake, isOn: seasonPart(time, planting, crop, today, standing) }
+      : null,
+    isHardyOn: (date) => hardy !== undefined && !asksMore?.(date),
+  };
 }
 
 /**
@@ -87,12 +58,12 @@ export const turnOf = ({ rank }: WaterPriority, lastsDays: number): number =>
 export const TURNS: readonly number[] = [...RANKS.keys(), RANKS.length];
 
 export function priorityOf(
-  { critical, isHardy }: DryLife,
+  { critical, isHardyOn }: DryLife,
   date: ISODate,
-  /** In its first fortnight, and since when it has been here. */
+  /** Whether it is new here, and whether it has settled in by now. */
   { young, hasSettled }: { young: 'sown' | 'planted' | null; hasSettled: boolean },
 ): WaterPriority {
   if (young) return { rank: 'first', because: young };
   if (critical?.isOn(date)) return { rank: 'first', because: critical.stake };
-  return { rank: isHardy && hasSettled ? 'last' : 'next', because: null };
+  return { rank: hasSettled && isHardyOn(date) ? 'last' : 'next', because: null };
 }

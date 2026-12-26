@@ -42,13 +42,15 @@ interface Need<Bed extends BedWater> {
   turn: number;
   plantings: PlantingWater[];
   litres: number;
+  areaM2: number;
 }
 
 function needsOf<Bed extends BedWater>(bed: Bed): Need<Bed>[] {
   return TURNS.flatMap((turn) => {
     const plantings = bed.plantings.filter((p) => p.turn === turn && p.needLitres > 0);
-    const litres = plantings.reduce((sum, { needLitres }) => sum + needLitres, 0);
-    return plantings.length > 0 ? [{ bed, turn, plantings, litres }] : [];
+    if (plantings.length === 0) return [];
+    const total = (of: 'needLitres' | 'areaM2') => plantings.reduce((sum, p) => sum + p[of], 0);
+    return [{ bed, turn, plantings, litres: total('needLitres'), areaM2: total('areaM2') }];
   });
 }
 
@@ -59,14 +61,15 @@ const waits = ({ plantings }: Need<BedWater>) =>
 
 /**
  * Turn by turn. Within one, new plants come first, because they are the first to die, then what is
- * dry before what soon will be. After that comes what asks for the least, so that a few cans help
- * as many crops as they can.
+ * dry before what soon will be. After that comes the smallest patch of ground, so that a few cans
+ * help as many crops as they can. The litres that it lacks would do as well at the start, but they
+ * change with every can, and so would the order.
  */
 const byNeed = (a: Need<BedWater>, b: Need<BedWater>): number =>
   a.turn - b.turn ||
   Number(isNew(b)) - Number(isNew(a)) ||
   Math.sign(waits(a) - waits(b)) || // two that never need it are alike
-  a.litres - b.litres;
+  a.areaM2 - b.areaM2;
 
 /**
  * Plans a round of the beds that ask for water. With a limit, in cans or minutes, it goes to what

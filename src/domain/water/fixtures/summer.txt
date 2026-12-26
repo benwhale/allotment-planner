@@ -4,7 +4,8 @@ Dryness runs from 0 (plenty) through 1 (water needed) to 2 (nothing left). Brack
 there wants water, such as seed potatoes before their shoots are up.
 Trees draw on the Fruit bed and Bed 1. Bed 4 is lettuce to 10 July, Bed 5 potatoes to
 1 September. Leeks (Bed 8) and broccoli (Bed 6) go in at the end of June. Leeks and rhubarb
-can do without once they have settled in, so for them it is 1 when they lack half a drink.
+can do without once they have settled in. For them it is 1 when they get about a third of
+what they would drink.
 
 IF NOBODY WATERS
 Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6      Bed 8      Bed 9      Rhubarb bed  Strawberry bed
@@ -26,8 +27,8 @@ Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6     
 2023-07-03  11 mm  (0.9)      TODAY 2.0  (0.5)  TODAY 1.9  TODAY 2.0  TODAY 1.7  TODAY 1.8  fine 0.8   TODAY 1.6    TODAY 1.8
 2023-07-10  19 mm  (0.9)      TODAY 2.0  (0.3)  (1.9)      TODAY 2.0  TODAY 1.5  TODAY 1.6  SOON 0.9   TODAY 1.6    TODAY 1.7
 2023-07-17  29 mm  (0.7)      SOON 0.8   (0.1)  (0.4)      fine 0.7   fine 0.3   fine 0.5   SOON 0.7   fine 0.4     SOON 0.8
-2023-07-24  18 mm  (0.6)      SOON 0.8   (0.0)  (0.2)      fine 0.7   fine 0.4   wet 0.1    fine 0.8   fine 0.5     wet 0.2
-2023-07-31  22 mm  (0.5)      TODAY 1.5  (0.0)  (0.0)      TODAY 1.4  wet 0.2    wet 0.2    SOON 0.9   fine 0.5     fine 0.6
+2023-07-24  18 mm  (0.6)      SOON 0.8   (0.0)  (0.2)      fine 0.7   fine 0.4   wet 0.2    fine 0.8   fine 0.5     wet 0.2
+2023-07-31  22 mm  (0.5)      TODAY 1.5  (0.0)  (0.0)      TODAY 1.4  wet 0.2    fine 0.3   SOON 0.9   fine 0.5     fine 0.6
 2023-08-07  31 mm  (0.1)      fine 0.6   (0.0)  (0.0)      fine 0.4   wet 0.1    wet 0.1    SOON 0.7   fine 0.4     fine 0.3
 2023-08-14  9 mm   (0.3)      SOON 0.9   (0.1)  (0.0)      SOON 0.8   fine 0.6   fine 0.4   SOON 0.9   fine 0.5     fine 0.5
 2023-08-21  8 mm   (0.5)      TODAY 1.9  (0.2)  (0.1)      TODAY 2.0  TODAY 1.1  fine 0.9   TODAY 1.8  TODAY 1.6    TODAY 1.6
@@ -55,14 +56,14 @@ Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6     
 2023-05-22  2 mm   (0.4)      SOON 0.8   (0.2)  SOON 0.9   SOON 0.9   (0.2)      (0.2)      (0.2)      fine 0.3     TODAY 1.0
 2023-05-29  0 mm   (0.7)      SOON 0.7   (0.4)  TODAY 1.3  SOON 0.9   (0.3)      (0.3)      TODAY 2.0  fine 0.7     TODAY 1.1
 2023-06-05  1 mm   (1.0)      fine 0.6   (0.6)  TODAY 1.1  SOON 0.9   (0.4)      (0.4)      TODAY 1.3  fine 0.9     TODAY 1.3
-2023-06-12  4 mm   (0.9)      SOON 0.7   (0.7)  SOON 0.8   SOON 0.9   (0.4)      (0.4)      fine 0.4   SOON 0.6     SOON 0.7
-2023-06-19  23 mm  (0.5)      fine 0.4   (0.4)  wet 0.2    wet 0.2    (0.0)      (0.0)      wet 0.1    fine 0.3     fine 0.4
+2023-06-12  4 mm   (0.9)      fine 0.7   (0.7)  SOON 0.8   SOON 0.9   (0.4)      (0.4)      fine 0.4   SOON 0.6     SOON 0.7
+2023-06-19  23 mm  (0.5)      wet 0.2    (0.4)  wet 0.2    wet 0.2    (0.0)      (0.0)      wet 0.1    fine 0.3     fine 0.4
 2023-06-26  7 mm   (0.8)      TODAY 1.2  (0.5)  TODAY 1.3  TODAY 1.2  TODAY 2.0  TODAY 1.5  fine 0.6   fine 1.0     TODAY 1.2
 2023-07-03  11 mm  (0.9)      SOON 0.8   (0.5)  SOON 0.9   SOON 0.8   TODAY 1.2  TODAY 1.2  fine 0.8   TODAY 1.2    TODAY 1.1
-2023-07-10  19 mm  (0.9)      fine 0.6   (0.3)  (1.0)      TODAY 1.3  SOON 0.8   TODAY 1.4  SOON 0.9   fine 0.3     TODAY 1.2
-2023-07-17  29 mm  (0.7)      SOON 0.7   (0.1)  (0.4)      fine 0.4   fine 0.3   fine 0.5   wet 0.2    fine 0.3     SOON 0.7
-2023-07-24  18 mm  (0.6)      fine 0.3   (0.0)  (0.1)      fine 0.7   fine 0.3   wet 0.1    fine 0.3   fine 0.4     wet 0.2
-2023-07-31  22 mm  (0.5)      fine 0.5   (0.0)  (0.0)      SOON 1.0   wet 0.2    wet 0.2    fine 0.3   fine 0.4     fine 0.6
+2023-07-10  19 mm  (0.9)      fine 0.6   (0.3)  (0.8)      TODAY 1.3  SOON 0.8   TODAY 1.4  SOON 0.9   fine 0.3     TODAY 1.2
+2023-07-17  29 mm  (0.7)      SOON 0.7   (0.1)  (0.2)      fine 0.4   fine 0.3   fine 0.5   wet 0.2    fine 0.3     SOON 0.7
+2023-07-24  18 mm  (0.6)      fine 0.3   (0.0)  (0.0)      fine 0.7   fine 0.3   wet 0.2    fine 0.3   fine 0.4     wet 0.2
+2023-07-31  22 mm  (0.5)      fine 0.5   (0.0)  (0.0)      SOON 1.0   wet 0.2    fine 0.3   fine 0.3   fine 0.4     fine 0.6
 2023-08-07  31 mm  (0.1)      fine 0.3   (0.0)  (0.0)      fine 0.4   wet 0.1    wet 0.1    wet 0.2    fine 0.3     fine 0.3
 2023-08-14  9 mm   (0.3)      SOON 0.9   (0.1)  (0.0)      fine 0.3   fine 0.6   fine 0.4   fine 0.5   fine 0.5     fine 0.5
 2023-08-21  8 mm   (0.5)      SOON 0.8   (0.2)  (0.1)      fine 0.4   fine 0.3   fine 0.9   fine 0.4   TODAY 1.1    SOON 1.0
@@ -77,12 +78,12 @@ Week to     Rain   Fruit bed  Bed 1      Bed 2  Bed 4      Bed 5      Bed 6     
 2023-10-23  47 mm  (0.0)      wet 0.0    (0.0)  (0.0)      (0.0)      wet 0.0    wet 0.0    (0.0)      wet 0.0      wet 0.0
 
 Fruit bed: 0 soaks, 0 litres
-Bed 1: 12 soaks, 1055 litres
+Bed 1: 12 soaks, 1080 litres
 Bed 2: 0 soaks, 0 litres
-Bed 4: 7 soaks, 357 litres
+Bed 4: 7 soaks, 406 litres
 Bed 5: 9 soaks, 769 litres
 Bed 6: 7 soaks, 368 litres
-Bed 8: 5 soaks, 187 litres
+Bed 8: 5 soaks, 244 litres
 Bed 9: 9 soaks, 483 litres
 Rhubarb bed: 4 soaks, 912 litres
 Strawberry bed: 19 soaks, 1550 litres

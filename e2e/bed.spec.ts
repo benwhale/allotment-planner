@@ -61,8 +61,7 @@ test('a bed is watered in one tap, and the toast changes how much or takes it ba
   await page.getByRole('button', { name: 'Change amount' }).click();
   await sheet(page).getByRole('radio', { name: '1', exact: true }).click();
   await expect(sheet(page).getByRole('status')).toHaveText('1 can, 10 litres');
-  // One can only puts it off.
-  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water soon/);
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
   await sheet(page).getByRole('radio', { name: 'Good soak' }).click();
   await expect(sheet(page).getByRole('status')).toHaveText(/^A good soak/);
   await needsNoWater(onMap(page, 'Bed 1'));
@@ -83,7 +82,7 @@ test('the list and the sheet say how wet a bed is, and ask for water where the m
 }) => {
   await dryPlot(page, { [-5]: 10, [-3]: 8, 1: 9 }, { 1: 50 });
   // On a slow start the map is there before the water has been worked out.
-  await expect(onMap(page, 'Bed 6')).toHaveAccessibleName(/water soon/);
+  await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/water today/);
   const map = await page.locator('.map-target[data-target=bed]').evaluateAll((beds) =>
     beds.map((bed) => {
       const [name = '', ...words] = bed.getAttribute('aria-label')?.split(', ') ?? [];

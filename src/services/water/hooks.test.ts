@@ -79,7 +79,8 @@ describe('usePlotWater', () => {
     await db.weatherDays.bulkPut(kept());
     const { plot, bed } = await aPlotWithABed();
     const { result } = renderHook(() => usePlotWater());
-    expect(result.current).toEqual({ status: 'loading', beds: new Map(), butts: new Map() });
+    const none = { beds: new Map(), butts: new Map(), poured: [] };
+    expect(result.current).toEqual({ status: 'loading', ...none });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const dry = result.current.beds.get(bed.id);
     expect(dry).toMatchObject({ state: 'today', advice: { action: 'water' } });
@@ -90,8 +91,10 @@ describe('usePlotWater', () => {
       { date: TODAY, defaults: plot.defaults },
     );
     await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('wet'));
+    expect(result.current.poured).toMatchObject([{ bedId: bed.id, date: TODAY, kind: 'soak' }]);
     await repo.undo({ historyId: historyId ?? -1 });
     await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('today'));
+    expect(result.current.poured).toEqual([]);
 
     await repo.add('soilChecks', { bedId: bed.id, date: TODAY, state: 'moist' });
     await waitFor(() => expect(result.current.beds.get(bed.id)?.state).toBe('fine'));

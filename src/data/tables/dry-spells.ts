@@ -2,11 +2,11 @@
  * What a dry spell does to each crop, for telling which to water first when there is not the water,
  * or the time, for all of them.
  *
- * After the RHS (https://www.rhs.org.uk/vegetables/watering, which has the fruit as well): what is
- * newly sown or planted needs steady water. Once it has settled in, water as little as you can, and
- * do it when a drought would cost the part that is eaten. What that page leaves out follows from
- * `criticalStages` in the crop's own file and the sources there. When such a time comes is worked
- * out from the crop's `milestones`.
+ * After the RHS (https://www.rhs.org.uk/vegetables/watering, which has the fruit as well, and its
+ * page for each crop): what is newly sown or planted needs steady water. Once it has settled in,
+ * water as little as you can, and do it when a drought would cost the part that is eaten. What those
+ * pages leave out follows from `criticalStages` in the crop's own file and the sources there. When
+ * such a time comes is worked out from the crop's `milestones`.
  */
 import type { Crop, MilestoneKey } from '../../domain/types';
 
@@ -19,16 +19,21 @@ export type AtStake =
   | 'pods'
   | 'fruit'
   | 'tubers'
-  | 'cobs';
+  | 'cobs'
+  | 'steady'; // nothing more is known than that it needs a lot of water
 
-export interface CriticalTime {
-  stake: AtStake;
-  /** It lasts from here until the crop has been picked, or all along when this is left out. */
+/** A part of a crop's season, told by its milestones. It is over when the crop has been picked. */
+export interface PartOfSeason {
+  /** It lasts from here, or all along when this is left out. */
   from?: MilestoneKey;
   /** It begins so many days before that. */
   leadDays?: number;
-  /** It is over by this milestone, and not only when the crop has been picked. */
+  /** It is over by this milestone already. */
   until?: MilestoneKey;
+}
+
+export interface CriticalTime extends PartOfSeason {
+  stake: AtStake;
 }
 
 const CRITICAL: readonly (CriticalTime & { crops: readonly string[] })[] = [
@@ -49,7 +54,10 @@ const CRITICAL: readonly (CriticalTime & { crops: readonly string[] })[] = [
       'dill',
     ],
   },
-  { stake: 'spoils', crops: ['celery', 'celeriac', 'cauliflower', 'radish'] },
+  {
+    stake: 'spoils',
+    crops: ['celery', 'celeriac', 'cauliflower', 'radish', 'turnip', 'kohlrabi'],
+  },
   { stake: 'thirsty', crops: ['courgette', 'outdoor-cucumber', 'greenhouse-cucumber'] },
   {
     stake: 'heads',
@@ -97,41 +105,80 @@ const CRITICAL: readonly (CriticalTime & { crops: readonly string[] })[] = [
 ];
 
 /**
- * Crops that do without for a good while once they have settled in, besides those that need little
- * water in any case. Peas are among them until they flower, because water before that goes into
- * leaves and not pods.
+ * Crops that do without for a good while once they have settled in. They are named one by one,
+ * because a crop that needs little water in all is not always one of them: parsnips split, Jerusalem
+ * artichokes stay small, and lamb's lettuce wants water at every stage.
  */
-const HARDY: ReadonlySet<string> = new Set([
-  'leek',
-  'pea',
-  'mangetout',
-  'marrow',
-  'pumpkin',
-  'winter-squash',
-  'rhubarb',
-  'blackberry',
-  'blackcurrant',
-  'redcurrant',
-  'gooseberry',
-]);
+const HARDY: readonly {
+  crops: readonly string[];
+  /** But for a time in which they grow so much less without it that they are asked about sooner. */
+  except?: PartOfSeason;
+}[] = [
+  { crops: ['garlic', 'onion', 'shallot', 'leek', 'asparagus', 'rhubarb', 'new-zealand-spinach'] },
+  // Until they flower, which is when they cannot do without. Before that, water goes into leaves.
+  { crops: ['pea', 'mangetout', 'broad-bean'] },
+  { crops: ['pumpkin', 'winter-squash'], except: { from: 'first-flower', until: 'colouring' } },
+  { crops: ['marrow'], except: { from: 'first-flower' } },
+  { crops: ['apple', 'cherry', 'pear', 'plum'] },
+  {
+    crops: ['blackberry', 'blackcurrant', 'redcurrant', 'gooseberry'],
+    except: { from: 'full-flower' },
+  },
+  { crops: ['oregano', 'rosemary', 'sage', 'thyme'] },
+  { crops: ['calendula', 'cornflower', 'cosmos', 'french-marigold', 'nasturtium'] },
+  {
+    crops: [
+      'buckwheat',
+      'crimson-clover',
+      'grazing-rye',
+      'mustard',
+      'phacelia',
+      'red-clover',
+      'winter-field-bean',
+      'winter-tares',
+    ],
+  },
+];
 
-/**
- * They need little water as well, but not that little: after two weeks without rain the RHS has
- * parsnips watered along with carrots and beetroot, or their roots split when it does come.
- */
-const SPLITS: ReadonlySet<string> = new Set(['parsnip']);
+/** The growing seasons that a plant takes to settle in, for those that take more than one. */
+const SETTLING_YEARS: ReadonlyMap<string, number> = new Map([
+  ['apple', 3],
+  ['cherry', 3],
+  ['pear', 3],
+  ['plum', 3],
+  ['asparagus', 2],
+  ['blackcurrant', 2],
+  ['redcurrant', 2],
+  ['gooseberry', 2],
+]);
 
 const criticalOf = new Map(
   CRITICAL.flatMap(({ crops, ...time }) => crops.map((id): [string, CriticalTime] => [id, time])),
 );
+const hardyOf = new Map(
+  HARDY.flatMap(({ crops, ...hardy }) => crops.map((id): [string, typeof hardy] => [id, hardy])),
+);
 
 /** Every crop that is named above, for the test that holds them against the library. */
-export const drySpells = { critical: criticalOf, hardy: HARDY, splits: SPLITS } as const;
+export const drySpells = {
+  critical: criticalOf,
+  hardy: hardyOf,
+  settling: SETTLING_YEARS,
+} as const;
 
-/** When it must not run dry, if there is such a time. */
-export const criticalTime = ({ id }: Pick<Crop, 'id'>): CriticalTime | undefined =>
-  criticalOf.get(id);
+type Named = Pick<Crop, 'id' | 'water'>;
 
-/** Whether it can do without for a good while at any other time, once it has settled in. */
-export const isHardy = ({ id, water }: Pick<Crop, 'id' | 'water'>): boolean =>
-  HARDY.has(id) || (water.need === 'low' && !SPLITS.has(id));
+/**
+ * When it must not run dry, if there is such a time. Of a crop of the user's own nothing is known
+ * but how much water it needs.
+ */
+export const criticalTime = ({ id, water }: Named): CriticalTime | undefined =>
+  criticalOf.get(id) ??
+  (water.need === 'high' && !hardyOf.has(id) ? { stake: 'steady' } : undefined);
+
+/** Set for a crop that can do without for a good while, once it has settled in. */
+export const hardiness = ({ id }: Pick<Crop, 'id'>): { except?: PartOfSeason } | undefined =>
+  hardyOf.get(id);
+
+/** How many growing seasons a plant that stays needs steady water for, after it was planted. */
+export const settlingYears = ({ id }: Pick<Crop, 'id'>): number => SETTLING_YEARS.get(id) ?? 1;

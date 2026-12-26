@@ -11,8 +11,8 @@ import {
   roundAdviceWords,
   roundWords,
   type Stop,
-  unitsFor,
   usualSource,
+  whereWords,
 } from '@/domain/water';
 import { logWatering, removeWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
@@ -40,16 +40,12 @@ const NAMED = 4;
 
 /** Which beds to water first, how much each one gets, and which can wait for the rain. */
 export function WaterCard() {
-  const { today, plot, names, thirsty, waiting, poured, ticks } = useDay();
+  const { today, plot, names, thirsty, waiting, poured, isServed, ticks } = useDay();
   const { defaults } = plot;
   const { butts, lastButt } = usePlotWater();
   const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
-  const carry = useCarry(
-    today,
-    defaults.wateringMethod,
-    poured.reduce((sum, litres) => sum + unitsFor(litres, defaults), 0),
-  );
+  const carry = useCarry(today, defaults, poured);
 
   const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
 
@@ -100,8 +96,9 @@ export function WaterCard() {
 
   const all = planRound(thirsty, defaults);
   // Nobody measures the water of a drip line out from bed to bed.
-  const isMuch = defaults.wateringMethod !== 'drip' && thirsty.length > 1 && all.units > MANY;
-  const usual = isMuch && all.urgentUnits > 0 ? all.urgentUnits : Number.POSITIVE_INFINITY;
+  const isMuch = defaults.wateringMethod !== 'drip' && all.units > MANY;
+  const hasFirst = all.urgentUnits > 0 && all.urgentUnits < all.units;
+  const usual = isMuch && hasFirst ? all.urgentUnits : Number.POSITIVE_INFINITY;
   const most = carry.units === undefined ? usual : carry.left;
   const { stops, next, units } = planRound(thirsty, defaults, most);
   const rest = stops.filter(({ bed }) => !ticks.isTicked(bed.bedId));
@@ -109,6 +106,10 @@ export function WaterCard() {
   const rain = roundAdviceWords(
     stops.map(({ bed }) => bed),
     today,
+  );
+  const where = whereWords(
+    stops.flatMap(({ plantings }) => plantings),
+    defaults,
   );
   return (
     <>
@@ -130,8 +131,11 @@ export function WaterCard() {
         >
           {thirsty.length > 0 && (
             <div className="flex flex-col gap-3 pb-2">
-              {thirsty.length > 1 && <p>{roundWords(all, defaults, poured.length > 0)}</p>}
+              {(thirsty.length > 1 || isMuch) && (
+                <p>{roundWords(all, defaults, { isUnderWay: poured.length > 0, isServed })}</p>
+              )}
               {rain && <p>{rain}</p>}
+              {where && <p>{where}</p>}
               {(isMuch || carry.units !== undefined) && (
                 <CarryChoice carry={carry} usual={usual} total={all.units} />
               )}
@@ -196,20 +200,31 @@ function CarryChoice({ carry, usual, total }: { carry: Carry; usual: number; tot
   const chosen = carry.units === undefined ? usual : (carry.units ?? Number.POSITIVE_INFINITY);
   const numbers = new Set([...(usesCan ? CANS : MINUTES), usual].filter((n) => n < total));
   if (chosen < Number.POSITIVE_INFINITY) numbers.add(chosen);
+  const isBegun = !isSpent && carry.left < chosen;
   return (
-    <SegmentedControl
-      label={`How many ${isSpent ? 'more ' : ''}${usesCan ? 'cans can you carry' : 'minutes do you have'}?`}
-      showLabel
-      value={isSpent ? '' : String(chosen)}
-      options={[
-        ...[...numbers].sort((a, b) => a - b).map((n) => ({ value: String(n), label: String(n) })),
-        { value: String(Number.POSITIVE_INFINITY), label: 'All' },
-      ]}
-      onChange={(value) => {
-        const units = Number(value);
-        carry.choose(units === Number.POSITIVE_INFINITY ? null : units);
-      }}
-    />
+    <>
+      <SegmentedControl
+        label={`How many ${isSpent ? 'more ' : ''}${usesCan ? 'cans can you carry' : 'minutes do you have'}?`}
+        showLabel
+        value={isSpent ? '' : String(chosen)}
+        options={[
+          ...[...numbers]
+            .sort((a, b) => a - b)
+            .map((n) => ({ value: String(n), label: String(n) })),
+          { value: String(Number.POSITIVE_INFINITY), label: 'All' },
+        ]}
+        onChange={(value) => {
+          const units = Number(value);
+          void carry.choose(units === Number.POSITIVE_INFINITY ? null : units);
+        }}
+      />
+      {isBegun && (
+        <p>
+          {carry.left} of your {unitWords(chosen, plot.defaults)} {carry.left === 1 ? 'is' : 'are'}{' '}
+          left.
+        </p>
+      )}
+    </>
   );
 }
 

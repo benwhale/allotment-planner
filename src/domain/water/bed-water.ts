@@ -18,6 +18,7 @@ import type {
   Bed,
   Harvest,
   ISODate,
+  Observation,
   Planting,
   RainReading,
   Reason,
@@ -38,17 +39,19 @@ import {
   isPatient,
   isThirsty,
   LIGHT_RAIN_MM,
+  lastsFor,
   newColumn,
   noteForecast,
   pour,
   soakIn,
+  soakLeft,
   soakMm,
   startDay,
   turnAt,
 } from './column';
 import { type CropLookup, cropDemand, type LeaveDry } from './crop-demand';
 import { ownShares, type Patch, patchesOf, presentOn, wholeBedDemand } from './patches';
-import type { WaterPriority } from './priority';
+import { turnOf, type WaterPriority } from './priority';
 import { waterReasons } from './reasons';
 import { surfaceHistory } from './surface';
 import { buildTimeline, type DayWeather, type Timeline } from './timeline';
@@ -74,9 +77,16 @@ export interface PlantingWater {
   priority: WaterPriority;
   /** Its turn when there is not enough water for everything. 0 = first. */
   turn: number;
-  /** The ground to pour on: all that it has to itself, or a ring round each plant while they are small. */
+  /** It could not wait, and has had its soak today. */
+  isServed: boolean;
+  /** The ground to pour on, in square metres. */
   areaM2: number;
-  /** Its part of the bed's `needLitres`. 0 = it can wait, whatever its neighbours want. */
+  /** That as a share of the ground that it has to itself: less than all while the plants are small. */
+  wetted: number;
+  /**
+   * Its part of the bed's `needLitres`. 0 = it can wait, whatever its neighbours want. The last drops
+   * of a soak that a neighbour had earlier today are on the bill of whoever comes after it.
+   */
   needLitres: number;
 }
 
@@ -124,7 +134,8 @@ export interface BedWater {
   /**
    * 0 = plenty, 1 = it is time to water, 2 = nothing left. For most crops it is time once the easy
    * water has gone, and past 1 it is the share of its daily drink that a crop goes without: at 1.3,
-   * about a third. A crop that can do without is left until it lacks half. For soil tone and charts.
+   * about a third. A crop that can do without is left until it gets no more than about a third. For
+   * soil tone and charts.
    */
   dryness: number;
   /** Millimetres missing within reach of the roots, subsoil included. */
@@ -171,6 +182,8 @@ export interface BedRecords {
   plantings: Planting[];
   /** They tell that a crop past its season is still there. */
   harvests?: Harvest[];
+  /** What was seen of a crop tells better how far along it is than the usual dates do. */
+  observations?: Observation[];
   waterings?: WateringEvent[];
   soilChecks?: SoilCheck[];
   amendments?: Amendment[];
@@ -231,12 +244,8 @@ export function bedWaterOver(
   const now = dayAt(lead, todayIndex) as ColumnDay;
   const state = stateAt(run, todayIndex);
 
-  const soakOf = (day: ColumnDay) => (soakMm(day) * day.areaM2) / EFFICIENCY[method];
-  if (isDue(state)) {
-    for (const { day, water } of wants) {
-      if (isDue(water.state) || isThirsty(day, day)) water.needLitres = soakOf(day);
-    }
-  }
+  const litresOf = (mm: number, day: ColumnDay) => (mm * day.areaM2) / EFFICIENCY[method];
+  if (isDue(state)) askFor(wants, litresOf);
   const all = neediest ? wants.map((w) => w.day) : [now];
   const asking = wants.filter((w) => w.water.needLitres > 0).map((w) => w.day);
   const waits = growing.flatMap((g) => g.water.daysUntilWater ?? []);
@@ -281,7 +290,7 @@ export function bedWaterOver(
     daysUntilWater: waits.length > 0 ? Math.min(...waits) : null,
     horizonDays: days.length - 1 - todayIndex,
     needLitres: wants.reduce((sum, w) => sum + w.water.needLitres, 0),
-    soakLitres: all.reduce((sum, day) => sum + soakOf(day), 0),
+    soakLitres: all.reduce((sum, day) => sum + litresOf(soakMm(day), day), 0),
     wateredAreaM2: (asking.length > 0 ? asking : all).reduce((sum, day) => sum + day.areaM2, 0),
     plantings: growing.map((g) => g.water),
     series,
@@ -289,6 +298,7 @@ export function bedWaterOver(
       timeline,
       dayAt: (index) => dayAt(lead, index) ?? (dayAt(run.whole, index) as ColumnDay),
       cropId: lead.patch?.planting.cropId,
+      isAsking: isDue(state),
       conditions: run.conditions,
       watered: run.watered,
       checks: run.checks,
@@ -297,6 +307,44 @@ export function bedWaterOver(
     confidence: confidence(run.lastSure === null ? null : todayIndex - run.lastSure, missingDays),
     missingDays,
   };
+}
+
+/**
+ * Says what each planting asks for, and at which turn, in line with the way in which `pour` will
+ * share it out. A soak that was begun earlier today is finished before the next one gets any, so what
+ * it still lacks comes along with that one, although the plants could wait for it by now.
+ */
+function askFor(
+  wants: readonly { day: ColumnDay; water: PlantingWater }[],
+  litresOf: (mm: number, day: ColumnDay) => number,
+): void {
+  const inOrder = wants
+    .filter(({ day, water }) => {
+      const isBegun = (day.soak?.turn ?? null) !== null;
+      return isBegun || isDue(water.state) || isThirsty(day, day);
+    })
+    .map(({ day, water }) => {
+      const canWait = (day.soak?.mm ?? 0) > 0 && lastsFor(day, day) > 1;
+      return { day, water, turn: turnAt(day, day), canWait };
+    })
+    .sort((a, b) => a.turn - b.turn || Number(b.canWait) - Number(a.canWait));
+  let begun: PlantingWater[] = [];
+  let lastDrops = 0;
+  for (const { day, water, canWait } of inOrder) {
+    const { mm, isNearlyDone } = soakLeft(day);
+    const litres = litresOf(mm, day);
+    if (canWait && isNearlyDone) {
+      lastDrops += litres;
+      continue;
+    }
+    water.needLitres = litres + lastDrops;
+    lastDrops = 0;
+    if (canWait) begun.push(water);
+    else {
+      for (const other of begun) other.turn = water.turn;
+      begun = [];
+    }
+  }
 }
 
 interface Run {
@@ -322,7 +370,7 @@ function simulate(
     depthCm: bed.soilDepthCm ?? Number.POSITIVE_INFINITY,
   };
   const surfaceOn = surfaceHistory(bed, input.amendments ?? []);
-  const patches = patchesOf(bed, input.plantings, input.cropOf, today, input.harvests);
+  const patches = patchesOf(bed, input.plantings, input.cropOf, today, input);
   const events = new Map<ISODate, (WateringEvent | SoilCheck)[]>();
   for (const e of [...(input.waterings ?? []), ...(input.soilChecks ?? [])]
     .filter((e) => e.bedId === bed.id && e.date <= today)
@@ -457,17 +505,20 @@ function dayAt(column: Column, index: number): ColumnDay | undefined {
 
 function plantingWater(column: Column, now: ColumnDay): PlantingWater {
   const { id, cropId } = (column.patch as Patch).planting;
+  const { young, leaveDry, priority, wetted } = now.demand;
   return {
     plantingId: id,
     cropId,
     state: stateOf(now),
     dryness: now.dryness,
     daysUntilWater: now.daysUntilWater,
-    young: now.demand.young,
-    leaveDry: now.demand.leaveDry,
-    priority: now.demand.priority,
-    turn: turnAt(now, now),
+    young,
+    leaveDry,
+    priority,
+    turn: turnOf(priority, lastsFor(now, now)),
+    isServed: now.soak?.turn === 0 && soakLeft(now).isNearlyDone,
     areaM2: now.areaM2,
+    wetted,
     needLitres: 0,
   };
 }

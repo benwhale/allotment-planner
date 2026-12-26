@@ -4,18 +4,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { usePlot, useRow } from '@/db';
-import { capital, formatDay } from '@/domain/reasons';
+import { formatDay } from '@/domain/reasons';
 import type { Plot } from '@/domain/types';
 import {
   type AdvisedBedWater,
   adviceWords,
   canWaitForRain,
   dayWords,
-  leaveDryWords,
-  type PlantingWater,
-  priorityWords,
-  stateDetail,
+  growingWords,
+  patientWords,
   type WaterDay,
+  whereWords,
   whyWords,
 } from '@/domain/water';
 import { useBedWater } from '@/services/water';
@@ -61,11 +60,19 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
   const start = Math.max(0, at - DAYS_BACK);
   const days = water.series.slice(start, start + DAYS_SHOWN);
   const { plantings, missingDays } = water;
+  const where =
+    !canWait &&
+    whereWords(
+      plantings.filter((p) => p.needLitres > 0),
+      plot.defaults,
+    );
+  const patient = patientWords(water, (cropId) => names.crops?.(cropId));
   return (
     <>
       <div className="flex flex-col gap-2">
         {advice && <p className="font-semibold">{advice}</p>}
-        <p>{whyWords(water, names)}</p>
+        <p>{[whyWords(water, names), patient].filter(Boolean).join(' ')}</p>
+        {where && <p>{where}</p>}
         {missingDays > 0 && (
           <p>
             There is no weather for {plural(missingDays, 'day')} of the last fortnight, so this is a
@@ -79,7 +86,7 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
             <ListRow
               key={p.plantingId}
               title={names.crop?.(p.cropId) ?? 'Unknown crop'}
-              detail={growingWords(p, plot, canWait)}
+              detail={growingWords(p, plantings, plot.defaults, canWait)}
               aside={<StateBadge level={p.state} canWait={canWait} inColumn />}
             />
           ))}
@@ -88,16 +95,6 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
       <Chart days={days} canWait={canWait} />
     </>
   );
-}
-
-/** What a crop wants, and whether it comes before the others: 'About 30 litres, or 3 cans.' */
-function growingWords(planting: PlantingWater, { defaults }: Plot, canWait: boolean): string {
-  const { leaveDry, needLitres, priority } = planting;
-  if (leaveDry) return leaveDryWords(leaveDry);
-  const { because } = priority;
-  const isFirst = because && needLitres > 0 && !canWait;
-  const detail = capital(stateDetail(planting, defaults, canWait) ?? '');
-  return isFirst ? `${detail}. Water it first: ${priorityWords(because)}.` : detail;
 }
 
 /** Two weeks as a picture, and in words for whoever wants the figures or cannot see it. */

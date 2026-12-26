@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SoilTypeSchema } from '../../domain/types';
+import { type Crop, SoilTypeSchema } from '../../domain/types';
 import { builtInCatalogue, builtInCrops } from '../crops';
-import { criticalTime, drySpells, isHardy } from './dry-spells';
+import { criticalTime, drySpells, hardiness, settlingYears } from './dry-spells';
 import { kcFallback } from './kc-fallback';
 import { areaShade, crownBaseCm, structureShade } from './shade';
 import { soils } from './soil';
@@ -51,29 +51,56 @@ describe('tree table', () => {
 });
 
 describe('crops in a dry spell', () => {
+  const { critical, hardy, settling } = drySpells;
+
   it('are crops of the library, with the milestones that they are timed by', () => {
-    for (const [id, { from, until }] of drySpells.critical) {
+    const parts = [...hardy].flatMap(([id, { except }]) => (except ? [[id, except] as const] : []));
+    for (const [id, { from, until }] of [...critical, ...parts]) {
       const milestones = builtInCatalogue.crop(id)?.milestones?.map(({ key }) => key);
       expect(milestones, id).toEqual(
         expect.arrayContaining([from, until].filter((key) => key !== undefined)),
       );
     }
-    for (const id of [...drySpells.hardy, ...drySpells.splits]) {
+    for (const id of [...hardy.keys(), ...settling.keys()]) {
       expect(builtInCatalogue.crop(id), id).toBeDefined();
+    }
+    for (const id of settling.keys()) {
+      expect(builtInCatalogue.crop(id)?.lifecycle, id).toBe('perennial');
     }
   });
 
-  it('do without for long when they need little water, but not roots that would split', () => {
-    const hardy = builtInCrops.filter(isHardy).map(({ id }) => id);
-    expect(hardy).toEqual(expect.arrayContaining(['onion', 'shallot', 'leek', 'pumpkin']));
-    for (const id of ['carrot', 'beetroot', 'parsnip']) expect(hardy).not.toContain(id);
+  it('are not hardy just because they need little water in all', () => {
+    const soft = builtInCrops.filter(({ id, water }) => water.need === 'low' && !hardy.has(id));
+    // Split roots, small tubers, and leaves that want water at every stage.
+    expect(soft.map(({ id }) => id).sort()).toEqual([
+      'jerusalem-artichoke',
+      'lambs-lettuce',
+      'parsnip',
+      'spring-cabbage',
+      'winter-purslane',
+    ]);
   });
 
-  it('have a time that they cannot do without when they need a lot of water', () => {
+  it('have a time of their own when they need a lot of water', () => {
     const thirsty = builtInCrops.filter(({ water }) => water.need === 'high');
-    // The RHS has marrows “often yield reasonably with minimal watering”.
-    expect(thirsty.filter((crop) => !criticalTime(crop)).map(({ id }) => id)).toEqual(['marrow']);
-    expect(thirsty.filter(isHardy).map(({ id }) => id)).toEqual(['marrow']);
+    // The RHS has marrows crop reasonably on little.
+    expect(thirsty.filter(({ id }) => !critical.has(id)).map(({ id }) => id)).toEqual(['marrow']);
+    expect(hardiness({ id: 'marrow' })).toBeDefined();
+  });
+
+  it('are thirsty or not when nothing else is known of them, as with one’s own', () => {
+    const { water } = builtInCatalogue.crop('tomato') as Crop;
+    const mine = (need: Crop['water']['need']) => ({ id: 'my-crop', water: { ...water, need } });
+    expect(criticalTime(mine('high'))).toEqual({ stake: 'steady' });
+    expect([mine('medium'), mine('low')].map(criticalTime)).toEqual([undefined, undefined]);
+    expect(hardiness(mine('low'))).toBeUndefined();
+    expect(criticalTime({ id: 'marrow', water: { ...water, need: 'high' } })).toBeUndefined();
+  });
+
+  it('settle in within a year, but for trees, bushes and asparagus', () => {
+    expect(
+      ['apple', 'gooseberry', 'asparagus', 'rhubarb'].map((id) => settlingYears({ id })),
+    ).toEqual([3, 2, 2, 1]);
   });
 });
 

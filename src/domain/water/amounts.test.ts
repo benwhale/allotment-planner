@@ -96,6 +96,19 @@ describe('unitsFor', () => {
       expect(resolveWatering(choiceOf(7, by), water, by).litres).toBe(litresIn(7, by));
     }
   });
+
+  it('comes to the same for a need as for the litres that are written down for it', () => {
+    const drip = { ...defaults, wateringMethod: 'drip', hoseLitresPerMin: 2 } as const;
+    // 72.14 litres are 7 cans and a bit over 2 litres, and are written down as 73.
+    const needs = [0.4, 1, 12.5, 32.5, 72.02, 72.14, 72.5, 79.94, 82.51];
+    for (const by of [defaults, { ...defaults, canLitres: 5 }, drip]) {
+      for (const needLitres of needs) {
+        const { litres } = resolveWatering({ kind: 'soak' }, { ...water, needLitres }, by);
+        expect(unitsFor(litres, by), `${needLitres} litres`).toBe(unitsFor(needLitres, by));
+      }
+    }
+    expect([72.02, 72.14].map((litres) => unitsFor(litres, defaults))).toEqual([7, 8]);
+  });
 });
 
 describe('surfaceHistory', () => {

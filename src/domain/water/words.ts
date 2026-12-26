@@ -3,8 +3,9 @@ import { addDays } from '../dates';
 import { capital, describeReasons, formatDay, listOf, plural, type ReasonNames } from '../reasons';
 import type { ISODate, Plot, Structure, WateringEvent, WateringMethod } from '../types';
 import type { WateringAdvice } from './advice';
-import { cansFor, howMany, minutesOf } from './amounts';
+import { howMany, minutesOf, unitsFor } from './amounts';
 import type { BedWater, PlantingWater, WaterDay } from './bed-water';
+import { HARDY_SPARE } from './column';
 import type { LeaveDry } from './crop-demand';
 import type { WaterPriority } from './priority';
 import type { RoundPlan } from './round';
@@ -33,14 +34,12 @@ const minutesWords = (minutes: number, method: WateringMethod): string =>
 
 /** What to pour, in what the user waters with: 'about 40 litres, or 4 cans'. */
 export function amountWords(litres: number, defaults: Defaults): string {
-  const { wateringMethod, canLitres, hoseLitresPerMin } = defaults;
-  const minutes = Math.max(1, Math.round(litres / hoseLitresPerMin));
-  return `${aboutLitres(litres)}, or ${
-    wateringMethod === 'can'
-      ? plural(cansFor(litres, canLitres), 'can')
-      : minutesWords(minutes, wateringMethod)
-  }`;
+  return `${aboutLitres(litres)}, or ${unitsWords(Math.max(1, unitsFor(litres, defaults)), defaults)}`;
 }
+
+/** So many cans, or minutes, in full: '4 cans', '3 minutes with the hose' */
+const unitsWords = (units: number, { wateringMethod }: Defaults): string =>
+  wateringMethod === 'can' ? plural(units, 'can') : minutesWords(units, wateringMethod);
 
 /**
  * What several beds ask for together: '86 cans in all, about 820 litres. The 26 that matter most
@@ -48,20 +47,36 @@ export function amountWords(litres: number, defaults: Defaults): string {
  */
 export function roundWords(
   { units, litres, urgentUnits: urgent }: Pick<RoundPlan, 'units' | 'litres' | 'urgentUnits'>,
-  { wateringMethod }: Defaults,
-  /** Some beds have had their water today. */
-  isUnderWay = false,
+  defaults: Defaults,
+  /** Whether anything was watered today, and whether that was something that could not wait. */
+  { isUnderWay = false, isServed = false } = {},
 ): string {
-  const cans =
-    wateringMethod === 'can' ? plural(units, 'can') : minutesWords(units, wateringMethod);
-  if (urgent === 0 && isUnderWay) {
-    return `What matters most has had its water. The rest would take ${cans}, ${aboutLitres(litres)}.`;
-  }
-  const all = `${cans} in all, ${aboutLitres(litres)}.`;
-  if (urgent === 0 || urgent >= units) return all;
+  const cans = unitsWords(units, defaults);
+  const all = isUnderWay
+    ? `The rest would take ${cans}, ${aboutLitres(litres)}.`
+    : `${cans} in all, ${aboutLitres(litres)}.`;
+  if (urgent === 0) return isServed ? `What matters most has had its water. ${all}` : all;
+  if (urgent >= units) return all;
   const most =
     urgent === 1 ? 'The one that matters most comes' : `The ${urgent} that matter most come`;
   return `${all} ${most} first.`;
+}
+
+/** Less of its ground than this to pour on is worth a word. */
+const NEARLY_ALL_OVER = 0.75;
+
+/**
+ * Where to pour while the plants are small, because the litres are for the ground round them, and
+ * not for all of the bed. A drip line does that by itself.
+ */
+export function whereWords(
+  plantings: readonly Pick<PlantingWater, 'wetted'>[],
+  { wateringMethod }: Defaults,
+): string | null {
+  const areSmall = plantings.some(({ wetted }) => wetted < NEARLY_ALL_OVER);
+  return areSmall && wateringMethod !== 'drip'
+    ? 'Water close to the plants, not all over the bed.'
+    : null;
 }
 
 /**
@@ -130,6 +145,25 @@ export function whyWords(
   );
 }
 
+/** From here on the scale of `dryness`, a crop that can do without is past the easy water. */
+const PAST_EASY = 1 / (1 + HARDY_SPARE);
+
+/**
+ * Why a bed is Fine although it has not rained for weeks, or somebody found it dry: 'Onions can do
+ * without for a good while.' Null where there is nothing to wonder at.
+ */
+export function patientWords(
+  { state, plantings }: Pick<BedWater, 'state' | 'plantings'>,
+  cropsOf: NonNullable<ReasonNames['crops']>,
+): string | null {
+  if (state !== 'fine') return null;
+  const names = plantings
+    .filter((p) => p.priority.rank === 'last' && !p.leaveDry && p.dryness >= PAST_EASY)
+    .flatMap(({ cropId }) => cropsOf(cropId) ?? []);
+  if (names.length === 0) return null;
+  return `${capital(listOf([...new Set(names)], 'and'))} can do without for a good while.`;
+}
+
 const because: Record<NonNullable<WaterPriority['because']>, string> = {
   sown: 'newly sown',
   planted: 'newly planted',
@@ -141,10 +175,35 @@ const because: Record<NonNullable<WaterPriority['because']>, string> = {
   fruit: 'in flower or in fruit',
   tubers: 'making tubers',
   cobs: 'making cobs',
+  steady: 'a thirsty crop',
 };
 
 /** Why a crop comes first when water is short, to stand behind its name. */
 export const priorityWords = (why: keyof typeof because): string => because[why];
+
+/**
+ * What a crop in a bed of several wants, and whether to start with it: 'About 30 litres, or 3 cans.
+ * Water it first: making tubers.' Undefined when there is nothing to say.
+ */
+export function growingWords(
+  planting: PlantingWater,
+  neighbours: readonly PlantingWater[],
+  defaults: Defaults,
+  canWait = false,
+): string | undefined {
+  const { state, leaveDry, needLitres, priority, turn } = planting;
+  if (leaveDry) return leaveDryWords(leaveDry);
+  const detail = stateDetail(planting, defaults, canWait);
+  const isFirst =
+    !canWait &&
+    turn === 0 &&
+    needLitres > 0 &&
+    (state === 'soon' || state === 'today') &&
+    neighbours.some((other) => other.needLitres > 0 && other.turn > 0);
+  if (!isFirst || !priority.because) return detail && capital(detail);
+  const first = `Water it first: ${because[priority.because]}.`;
+  return detail ? `${capital(detail)}. ${first}` : first;
+}
 
 /** More crops than this are counted and not named, when there is nothing to say about them. */
 const NAMED_CROPS = 4;

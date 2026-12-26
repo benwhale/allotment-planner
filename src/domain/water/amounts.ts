@@ -44,8 +44,7 @@ export function resolveWatering(
   const litres = () => {
     switch (choice.kind) {
       case 'soak':
-        // Rounded up, so that it is enough, but not for the sake of a few drops.
-        return Math.max(1, Math.ceil(soak - 0.05));
+        return wholeLitres(soak);
       case 'light':
         return Math.max(1, Math.min(sprinkle, soak));
       case 'cans':
@@ -59,9 +58,15 @@ export function resolveWatering(
   return { kind: choice.kind, litres: Math.max(0, Math.round(litres())), method };
 }
 
-/** Whole cans to carry. Nobody carries part of one, but a splash over does not mean another trip. */
+/** A need as it is written down: rounded up, so that it is enough, but not for a few drops. */
+const wholeLitres = (litres: number): number => Math.max(1, Math.ceil(litres - 0.05));
+
+/**
+ * Whole cans to carry. Nobody carries part of one, but a splash over does not mean another trip. It
+ * counts whole litres, so that a need comes to the same number of cans before and after it is met.
+ */
 export function cansFor(litres: number, canLitres: number): number {
-  return litres <= 0 ? 0 : Math.max(1, Math.ceil(litres / canLitres - 0.25));
+  return litres <= 0 ? 0 : Math.max(1, Math.ceil(wholeLitres(litres) / canLitres - 0.25));
 }
 
 /** An amount in what the plot is watered with: whole cans to carry, or whole minutes to stand there. */
@@ -70,7 +75,7 @@ export function unitsFor(
   { wateringMethod, canLitres, hoseLitresPerMin }: Plot['defaults'],
 ): number {
   if (wateringMethod === 'can') return cansFor(litres, canLitres);
-  return litres <= 0 ? 0 : Math.max(1, Math.round(litres / hoseLitresPerMin));
+  return litres <= 0 ? 0 : Math.max(1, Math.round(wholeLitres(litres) / hoseLitresPerMin));
 }
 
 /** What so many cans, or minutes, come to. */

@@ -47,6 +47,8 @@ export interface PlotWater {
   butts: ReadonlyMap<string, ButtLevel>;
   /** The butt that the last watering came from. `usualSource` says whether the next one does. */
   lastButt?: ButtLevel | undefined;
+  /** What was poured on the beds today. */
+  poured: readonly WateringEvent[];
 }
 
 /** Every bed's water, the reasons for it and what to do. */
@@ -123,10 +125,15 @@ export async function readBedWater(
   return (await readPlotWater(options)).beds.get(bedId);
 }
 
+/** What was poured on the beds on a day, as it is written down at this moment. */
+export const readPoured = async (date: ISODate): Promise<WateringEvent[]> =>
+  (await db.wateringEvents.where({ date }).toArray()).filter((e) => e.deletedAt === null);
+
 const recordsUsed = [
   'structures',
   'plantings',
   'harvests',
+  'observations',
   'wateringEvents',
   'soilChecks',
   'amendments',
@@ -145,6 +152,7 @@ const readRecords = () =>
     return {
       plantings: await live('plantings'),
       harvests: await live('harvests'),
+      observations: await live('observations'),
       waterings: await live('wateringEvents'),
       soilChecks: await live('soilChecks'),
       amendments: await live('amendments'),
@@ -175,7 +183,7 @@ function workOut(
   today: ISODate,
   hour: number,
 ): PlotWater {
-  const none = { beds: new Map(), butts: new Map() };
+  const none = { beds: new Map(), butts: new Map(), poured: [] };
   if (layout === undefined || records === undefined || weather === 'loading') {
     return { status: 'loading', ...none };
   }
@@ -190,9 +198,13 @@ function workOut(
     waterings,
     timeline: timeline ?? noWeather(today, timeZone),
   });
-  const butts = { butts: levels, lastButt: lastButt(waterings, levels) };
+  const known = {
+    butts: levels,
+    lastButt: lastButt(waterings, levels),
+    poured: waterings.filter(({ date }) => date === today),
+  };
   if (!timeline) {
-    return { status: weather === 'no-location' ? weather : 'no-weather', ...none, ...butts };
+    return { status: weather === 'no-location' ? weather : 'no-weather', ...none, ...known };
   }
   const beds = computePlotWater(timeline, {
     ...records,
@@ -200,7 +212,7 @@ function workOut(
     beds: layout.beds,
     influences: influencesOf(layout),
   });
-  return { status: 'ready', beds, ...butts };
+  return { status: 'ready', beds, ...known };
 }
 
 /** What the screens share. */

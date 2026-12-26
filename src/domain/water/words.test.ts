@@ -6,7 +6,10 @@ import {
   amountWords,
   dayWords,
   forWhom,
+  growingWords,
   leaveDryWords,
+  type PlantingWater,
+  patientWords,
   roundAdviceWords,
   roundWords,
   stateDetail,
@@ -14,6 +17,7 @@ import {
   type WateringAdvice,
   type WaterPriority,
   wateringWords,
+  whereWords,
   whyWords,
 } from '.';
 
@@ -48,12 +52,20 @@ describe('roundWords', () => {
     }
   });
 
-  it('says so when what matters most is done', () => {
+  it('speaks of the rest once some of it is done, and says so when that was what matters most', () => {
     const rest = { units: 60, litres: 594, urgentUnits: 0 };
-    expect(roundWords(rest, defaults, true)).toBe(
+    const soFar = { isUnderWay: true, isServed: true };
+    expect(roundWords(rest, defaults, soFar)).toBe(
       'What matters most has had its water. The rest would take 60 cans, about 590 litres.',
     );
-    expect(roundWords(round, defaults, true)).toBe(roundWords(round, defaults));
+    // Beetroot was watered, and nothing here was ever in a hurry.
+    expect(roundWords(rest, defaults, { isUnderWay: true })).toBe(
+      'The rest would take 60 cans, about 590 litres.',
+    );
+    // The lettuces are done, and the potatoes are not.
+    expect(roundWords(round, defaults, soFar)).toBe(
+      'The rest would take 86 cans, about 820 litres. The 26 that matter most come first.',
+    );
   });
 });
 
@@ -101,7 +113,7 @@ describe('amountWords', () => {
       'about 40 litres, or 3 minutes with the hose',
     );
     expect(amountWords(38.2, { ...defaults, wateringMethod: 'drip', hoseLitresPerMin: 2 })).toBe(
-      'about 40 litres, or 19 minutes of the drip line',
+      'about 40 litres, or 20 minutes of the drip line',
     );
   });
 
@@ -121,6 +133,104 @@ describe('amountWords', () => {
     expect(amountWords(6, { ...defaults, wateringMethod: 'hose' })).toBe(
       'about 6 litres, or 1 minute with the hose',
     );
+  });
+});
+
+describe('patientWords', () => {
+  const crop = (cropId: string, dryness: number, over: Partial<PlantingWater> = {}) =>
+    ({
+      cropId,
+      dryness,
+      leaveDry: null,
+      priority: { rank: 'last', because: null },
+      ...over,
+    }) as PlantingWater;
+  const say = (state: 'fine' | 'soon', ...plantings: PlantingWater[]) =>
+    patientWords({ state, plantings }, (id) => (id === 'unknown' ? undefined : id));
+
+  it('says why a bed is Fine although its soil is dry', () => {
+    expect(say('fine', crop('rhubarb', 0.8))).toBe('Rhubarb can do without for a good while.');
+    expect(
+      say('fine', crop('onions', 0.9), crop('leeks', 0.7), crop('onions', 0.6), crop('peas', 0.2)),
+    ).toBe('Onions and leeks can do without for a good while.');
+  });
+
+  it('has nothing to say where nobody would wonder', () => {
+    expect(say('fine', crop('rhubarb', 0.3))).toBeNull();
+    expect(say('soon', crop('rhubarb', 0.95))).toBeNull();
+    expect(say('fine', crop('onions', 0.9, { leaveDry: 'ripening' }))).toBeNull();
+    expect(
+      say('fine', crop('beetroot', 0.65, { priority: { rank: 'next', because: null } })),
+    ).toBeNull();
+    expect(say('fine', crop('unknown', 0.9))).toBeNull();
+  });
+});
+
+describe('whereWords', () => {
+  const whole = { wetted: 1 };
+  const small = { wetted: 0.5 };
+
+  it('says where to pour round small plants, unless a drip line does it by itself', () => {
+    const words = 'Water close to the plants, not all over the bed.';
+    expect(whereWords([whole, small], defaults)).toBe(words);
+    expect(whereWords([whole, small], { ...defaults, wateringMethod: 'hose' })).toBe(words);
+    expect(whereWords([whole, small], { ...defaults, wateringMethod: 'drip' })).toBeNull();
+  });
+
+  it('has nothing to say once they fill their ground, or near enough', () => {
+    expect(whereWords([whole, { wetted: 0.8 }], defaults)).toBeNull();
+    expect(whereWords([], defaults)).toBeNull();
+  });
+});
+
+describe('growingWords', () => {
+  const crop = (over: Partial<PlantingWater> = {}): PlantingWater => ({
+    plantingId: 'p',
+    cropId: 'lettuce',
+    state: 'today',
+    dryness: 1.2,
+    daysUntilWater: 0,
+    young: null,
+    leaveDry: null,
+    priority: { rank: 'first', because: 'bolts' },
+    turn: 0,
+    isServed: false,
+    areaM2: 1,
+    wetted: 1,
+    needLitres: 30,
+    ...over,
+  });
+  const chard = crop({ priority: { rank: 'next', because: null }, turn: 1 });
+
+  it('says to start with what cannot wait, when something else in the bed asks as well', () => {
+    expect(growingWords(crop(), [chard], defaults)).toBe(
+      'About 30 litres, or 3 cans. Water it first: quick to run to seed when dry.',
+    );
+    expect(growingWords(crop({ state: 'soon', daysUntilWater: 1 }), [chard], defaults)).toBe(
+      'By tomorrow. Water it first: quick to run to seed when dry.',
+    );
+    expect(growingWords(chard, [crop()], defaults)).toBe('About 30 litres, or 3 cans');
+  });
+
+  it('does not say so where it makes no difference', () => {
+    const amount = 'About 30 litres, or 3 cans';
+    expect(growingWords(crop(), [], defaults)).toBe(amount);
+    expect(growingWords(crop(), [crop()], defaults)).toBe(amount);
+    // The other wants nothing today.
+    expect(growingWords(crop(), [{ ...chard, needLitres: 0 }], defaults)).toBe(amount);
+    // It can wait itself, for rain or for longer.
+    expect(growingWords(crop(), [chard], defaults, true)).toBe('Can wait for rain');
+    expect(growingWords(crop({ turn: 1 }), [{ ...chard, turn: 2 }], defaults)).toBe(amount);
+    const fine = crop({ state: 'fine', daysUntilWater: 4, needLitres: 0 });
+    expect(growingWords(fine, [chard], defaults)).toBe('For about 4 days');
+  });
+
+  it('says why something is left dry, and nothing where there is nothing to say', () => {
+    expect(growingWords(crop({ leaveDry: 'ripening' }), [chard], defaults)).toBe(
+      leaveDryWords('ripening'),
+    );
+    const unknown = crop({ state: 'fine', daysUntilWater: null, needLitres: 0 });
+    expect(growingWords(unknown, [chard], defaults)).toBeUndefined();
   });
 });
 
