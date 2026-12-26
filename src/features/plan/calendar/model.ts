@@ -187,6 +187,8 @@ function choicesOf(
 
 const byTitle = (a: CalendarRow, b: CalendarRow) => a.title.localeCompare(b.title);
 
+type Named = Pick<Choice, 'title' | 'start'>;
+
 /** What waits on the grow list for a bed, at the time and in the way that it is wanted. */
 function listedIn(input: CalendarInput, month: DateWindow): Choice[] {
   const { items, forecasts, cropOf, varietyOf, frost, today } = input;
@@ -195,7 +197,20 @@ function listedIn(input: CalendarInput, month: DateWindow): Choice[] {
     const crop = cropOf(item.cropId);
     if (!crop || planted.has(item.id) || item.seasonYear < yearOf(today)) return [];
     const variety = varietyOf(crop.id, item.varietyId);
-    const { method, start, words } = outlookFor({ crop, variety }, item, frost, today);
+    const next = outlookFor({ crop, variety }, item, frost, today);
+    const { method, start, words, seasonYear } = next;
+    // Its season has gone by without it.
+    if (seasonYear > item.seasonYear) return [];
+    if (!item.start || next.isPast) {
+      // Nobody has said when, so any time will do from its first chance on.
+      const ways = item.methodId ? [method] : bestWays({ crop, variety });
+      return start.from > month.to
+        ? []
+        : choicesOf({ crop, variety }, ways, 'list', month, input).map((row) => ({
+            ...row,
+            key: `${item.id} ${row.start}`,
+          }));
+    }
     if (!overlaps(start, month)) return [];
     return [
       {
@@ -224,17 +239,23 @@ function boxedIn(input: CalendarInput, month: DateWindow): Choice[] {
 
 /** What has been started before, or is planned: to sow again. What stands for years is not. */
 function grownIn(input: CalendarInput, month: DateWindow): Choice[] {
-  const crops = new Map<string, { crop: Crop; mine: Mine }>();
-  for (const { planting, ctx } of input.forecasts.plantings) {
+  const { forecasts, today } = input;
+  const found = new Map<string, { crop: Crop; ways: Set<CropMethod>; mine: Mine }>();
+  for (const { planting, ctx } of forecasts.plantings) {
+    const { crop, variety } = ctx;
     const isPlanned = Object.keys(planting.actual).length === 0;
-    const { crop } = ctx;
     if (planting.failed || (isPerennial(crop) && !planting.actual.clear)) continue;
-    if (isPlanned || !crops.has(crop.id)) {
-      crops.set(crop.id, { crop, mine: isPlanned ? 'plan' : 'grown' });
+    // A plan of years ago that came to nothing.
+    if (isPlanned && (planting.seasonYear < yearOf(today) || expectationOf(planting, ctx).lapsed)) {
+      continue;
     }
+    const known = found.get(crop.id) ?? { crop, ways: new Set(), mine: 'grown' };
+    if (isPlanned) known.mine = 'plan';
+    for (const way of bestWays({ crop, variety })) known.ways.add(way);
+    found.set(crop.id, known);
   }
-  return [...crops.values()].flatMap(({ crop, mine }) =>
-    choicesOf({ crop, variety: undefined }, bestWays({ crop }), mine, month, input),
+  return [...found.values()].flatMap(({ crop, ways, mine }) =>
+    choicesOf({ crop, variety: undefined }, [...ways], mine, month, input),
   );
 }
 
@@ -243,17 +264,22 @@ function grownIn(input: CalendarInput, month: DateWindow): Choice[] {
  * the grow list, what is in the seed box, and what has been grown or planned before.
  */
 export function yoursIn(input: CalendarInput, month: DateWindow): Choice[] {
-  const rows = listedIn(input, month);
-  const place = ({ id, start }: Pick<Choice, 'id' | 'start'>) => `${id} ${start}`;
-  const taken = new Set([
-    ...rows.map(place),
-    ...jobsIn(input, month).map(({ crop, stage }) => place({ id: crop.id, start: stage })),
-  ]);
-  for (const source of [boxedIn, grownIn]) {
-    const more = source(input, month).filter((row) => !taken.has(place(row)));
-    rows.push(...more);
-    for (const row of more) taken.add(place(row));
-  }
+  const jobs = jobsIn(input, month).map(({ crop, title, stage }) => ({
+    id: crop.id,
+    title,
+    start: stage,
+  }));
+  const isSame = (a: Named, b: Named) => a.start === b.start && a.title === b.title;
+  const listed = listedIn(input, month);
+  const boxed = boxedIn(input, month).filter(
+    (row) => ![...jobs, ...listed].some((o) => isSame(o, row)),
+  );
+  // One of a crop is enough to be reminded of it.
+  const known = [...jobs, ...listed, ...boxed];
+  const grown = grownIn(input, month).filter(
+    ({ id, start }) => !known.some((o) => o.id === id && o.start === start),
+  );
+  const rows = [...listed, ...boxed, ...grown];
   return rows.sort(byTitle);
 }
 

@@ -156,6 +156,13 @@ describe('what could be started', () => {
     expect(yoursIn(input, monthAhead(6, WINTER))).toMatchObject([
       { id: 'carrot', mine: 'list', words: 'Sow outdoors in June.' },
     ]);
+    // Without a time it is there for as long as it can be sown.
+    const whenever = inputOn(WINTER, [], { items: list('carrot') });
+    for (const month of [3, 4, 5, 6]) {
+      expect(yours(whenever, monthAhead(month, WINTER))).toContain('carrot sowDirect list');
+    }
+    const missed = list(['carrot', { seasonYear: 2026 }]);
+    expect(yours(inputOn(WINTER, [], { items: missed }), monthAhead(5, WINTER))).toEqual([]);
     // Also in September, when the next season has begun for the rest of the plan.
     const [radish] = list('radish');
     if (!radish) throw new Error('It should be there');
@@ -163,7 +170,7 @@ describe('what could be started', () => {
     expect(yours(late)).toEqual(['radish sowDirect list']);
   });
 
-  it('has a crop again after it was grown, but not after it was only planned or failed', () => {
+  it('has a crop again after it was grown, but not after it was missed or failed', () => {
     const leeks = planned('leek', 'Bed 1', '2026-03-10');
     const actual = { sowDirect: '2026-03-12', clear: '2026-11-30' };
     const inMarch = (over: Partial<Planting>) => {
@@ -171,8 +178,28 @@ describe('what could be started', () => {
       return [...new Set(rows.map(({ mine }) => mine))];
     };
     expect(inMarch({ actual })).toEqual(['grown']);
-    expect(inMarch({})).toEqual(['plan']);
+    expect(inMarch({})).toEqual([]);
+    const { plan } = planned('leek', 'Bed 1', '2027-04-10');
+    expect(inMarch({ plan, seasonYear: 2027 })).toEqual(['plan']);
     expect(inMarch({ actual, failed: true })).toEqual([]);
+    const forgotten = { ...planned('leek', 'Bed 1', '2025-03-10'), id: 'forgotten' };
+    expect(yours(inputOn(WINTER, [forgotten]), MARCH)).toEqual([]);
+    const both = inputOn(WINTER, [{ ...leeks, actual }, forgotten]);
+    expect(yoursIn(both, MARCH).map(({ mine }) => mine)).toContain('grown');
+    expect(yoursIn(both, MARCH).map(({ mine }) => mine)).not.toContain('plan');
+  });
+
+  it('goes by the variety that was grown, and keeps other varieties of what is listed', () => {
+    const beans = planned('broad-bean', 'Bed 1', '2025-11-05', {
+      varietyId: 'aquadulce-claudia',
+      actual: { sowDirect: '2025-11-05', clear: '2026-07-10' },
+    });
+    expect(yours(inputOn(NOVEMBER, [beans]))).toEqual(['broad-bean sowDirect grown']);
+    const items = list(['broad-bean', { varietyId: 'witkiem-manita' }]);
+    const input = inputOn(WINTER, [], { items, packets: [packet('imperial-green-longpod')] });
+    const mine = yoursIn(input, MARCH).map((row) => row.mine);
+    expect(mine).toContain('list');
+    expect(mine).toContain('box');
   });
 
   it('is beside what the plan starts then, and not hidden by what it plants out', () => {
