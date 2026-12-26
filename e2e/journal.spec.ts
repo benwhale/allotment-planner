@@ -66,6 +66,8 @@ test('a harvest counts towards the year, and can be put right', async ({ page })
   await sheet(page).getByText('Trug', { exact: true }).click();
   await button(page, 'Log harvest').click();
   await expect(said(page, 'Harvest logged: strawberries')).toBeVisible();
+  // The form goes a step back in the history to close. Going on before that has happened is undone.
+  await expect(page).not.toHaveURL(/do=log/);
 
   await page.goto('./#/journal');
   const totals = page.getByRole('list', { name: 'Harvest in 2026' });
