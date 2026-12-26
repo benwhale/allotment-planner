@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../domain/dates';
-import { dayAtShare, nearestWeek, shareOfYear, weekOfYear, yearSpans } from './year';
+import { alongYear, dayAtShare, nearestWeek, shareOfYear, weekOfYear, yearSpans } from './year';
 
 describe('a window on the line of a year', () => {
   const span = (from: string, to: string) =>
@@ -59,5 +59,13 @@ describe('the days to choose from', () => {
     expect(weekOfYear('2027-01-01', '2026-12-25')).toEqual({ first: '2027-01-01', week: 0 });
     expect(weekOfYear('2027-12-31', '2026-12-25')).toEqual({ first: '2027-01-01', week: 52 });
     expect(weekOfYear('2026-12-25', '2026-12-25')).toEqual({ first: '2026-01-02', week: 51 });
+  });
+});
+
+describe('a day along a year that is not its own', () => {
+  it('lies before it or after it', () => {
+    expect(alongYear('2027-07-01', 2027)).toBe(0.5);
+    expect(alongYear('2026-07-01', 2027)).toBe(-0.5);
+    expect(alongYear('2028-01-01', 2027)).toBe(1);
   });
 });

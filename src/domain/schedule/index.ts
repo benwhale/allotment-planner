@@ -1,4 +1,4 @@
-export { frostInYear, frostUnderCover, referenceFrost } from './anchors';
+export { frostInYear, frostUnderCover, referenceFrost, yearlyWindow } from './anchors';
 export {
   bestWays,
   type CropChoice,
@@ -18,6 +18,7 @@ export {
 } from './crop';
 export * from './edit';
 export * from './growth';
+export { type Phases, phasesOf, type Stay as PhaseStay } from './phases';
 export {
   asPlanned,
   canWaitUntil,

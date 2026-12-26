@@ -17,6 +17,10 @@ export function shareOfYear(date: ISODate): number {
   return (monthOf(date) - 1 + share) / 12;
 }
 
+/** Where a day stands along a year that need not be its own: below 0 before it, 1 or more after. */
+export const alongYear = (date: ISODate, year: number): number =>
+  yearOf(date) - year + shareOfYear(date);
+
 /** The day at that place in a year. */
 export function dayAtShare(year: number, share: number): ISODate {
   const months = Math.min(1, Math.max(0, share)) * 12;
