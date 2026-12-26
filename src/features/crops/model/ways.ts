@@ -94,7 +94,7 @@ function harvestBar(
 
 /** Why a tender crop waits: from the first frost of autumn to the last one that is likely. */
 function frostBar(frost: FrostDates): YearBar {
-  const spring = frostInYear(frost, yearOf(frost.lastSafe) + 1).lastSafe;
-  const when = { from: frost.firstMedian, to: spring };
+  const spring = frostInYear(frost, yearOf(frost.lastSafe) + 1).lastGrassSafe;
+  const when = { from: frost.firstSafe, to: spring };
   return { label: 'Frost', when: about(when), look: 'frost', windows: [when] };
 }

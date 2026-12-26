@@ -56,7 +56,10 @@ export function packetOf(crop: Crop, frost: FrostDates, isOwn = false): Packet {
     if (method.anchor !== 'fixed') return monthsIn(plantOut);
     // As it was typed, even if the plan has to wait for the last frost.
     const [from, to] = method.plantOutWeeks;
-    return monthsIn({ from: addWeeks(frost.lastSafe, from), to: addWeeks(frost.lastSafe, to) });
+    return monthsIn({
+      from: addWeeks(frost.lastGrassSafe, from),
+      to: addWeeks(frost.lastGrassSafe, to),
+    });
   };
   const pickingOf = (method: CropMethod) => {
     if (method.harvestDates) return monthsOf(method.harvestDates);

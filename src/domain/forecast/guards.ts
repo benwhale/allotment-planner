@@ -26,8 +26,8 @@ export function seasonGuards(plantings: readonly Foreseen[]): Task[] {
     if (isOver || signs.harvests.some((h) => h.final) || !isInBed(expectationOf(planting, ctx))) {
       return [];
     }
-    const { firstMedian } = frostUnderCover(frostOr(ctx.frost, today), cover);
-    const from = addDays(firstMedian, -ripens[1]);
+    const { firstSafe } = frostUnderCover(frostOr(ctx.frost, today), cover);
+    const from = addDays(firstSafe, -ripens[1]);
     const to = addDays(from, DAYS_TO_DO_IT);
     if (today > to) return [];
     return [
@@ -39,7 +39,7 @@ export function seasonGuards(plantings: readonly Foreseen[]): Task[] {
         plantingId: planting.id,
         ...(bedId && { bedId }),
         reasons: [
-          { kind: 'ends-with', what: 'frost', date: firstMedian },
+          { kind: 'ends-with', what: 'frost', date: firstSafe },
           {
             kind: 'text',
             text: 'What sets now will not ripen in time, and the rest will do better',
