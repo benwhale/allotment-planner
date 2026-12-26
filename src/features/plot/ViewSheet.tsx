@@ -5,13 +5,16 @@ import { ScreenSheet } from '@/app/shell';
 import { useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { SwitchRow } from '@/ui/Fields';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { choicesIn, LayerChoice } from './LayerChoice';
-import { switchGrid } from './use-grid';
+import { chooseGrid, switchNames } from './use-marks';
 import { turnMap } from './use-turn';
 
+const gridSteps = { off: null, '100': 100, '50': 50, '10': 10 } as const;
+
 /**
- * How the plot is looked at: what is shown on it, the metre grid, which way round it lies, or not
- * as a map at all. The map stays in sight and shows at once what each choice does.
+ * How the plot is looked at: what is shown on it, how fine its grid is, names, which way round it
+ * lies, or not as a map at all. The map stays in sight and shows at once what each choice does.
  */
 export function ViewSheet({
   open,
@@ -24,7 +27,8 @@ export function ViewSheet({
   layers: readonly MapLayer[];
   onShowList: () => void;
 }) {
-  const hasGrid = useMapStore((s) => s.hasGrid);
+  const gridCm = useMapStore((s) => s.gridCm);
+  const hasNames = useMapStore((s) => s.hasNames);
   // The list is about today.
   const hasList = useMapStore((s) => s.mode !== 'date');
   const choices = choicesIn(layers);
@@ -37,15 +41,29 @@ export function ViewSheet({
 
   return (
     <ScreenSheet open={open} onClose={onClose} title="View">
-      {/* Low, so that the plot has room above it: two rows, or one where there is the width. */}
+      {/* Low, so that the plot has room above it: three rows, or one where there is the width. */}
       <div className="@container">
-        <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-2">
           {choices.length > 0 && (
             <div className="min-w-0 basis-full @xl:mr-4 @xl:flex-1">
               <LayerChoice label="Show on the map" layers={choices} />
             </div>
           )}
-          <SwitchRow label="Metre grid" checked={hasGrid} onChange={switchGrid} />
+          <div className="flex min-w-0 basis-full items-end justify-between gap-2 @xl:basis-auto">
+            <SegmentedControl
+              showLabel
+              label="Grid"
+              value={gridCm === null ? 'off' : `${gridCm}`}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: '100', label: '1 m' },
+                { value: '50', label: '50 cm' },
+                { value: '10', label: '10 cm' },
+              ]}
+              onChange={(step) => chooseGrid(gridSteps[step])}
+            />
+            <SwitchRow label="Names" checked={hasNames} onChange={switchNames} />
+          </div>
           <div className="flex gap-1 @xs:gap-2">
             <IconButton
               raised

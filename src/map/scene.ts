@@ -245,8 +245,9 @@ export const writePlate = (
 ): SceneNode[] =>
   nodes.flatMap((node) => {
     if (node.type !== 'label' || node.key !== `bed:${id}:label`) return [];
-    const { short, moisture: _, ...plate } = node;
-    return [{ ...plate, ...(words.text === undefined && short && { short }), ...words }];
+    const { short, isName, moisture: _, ...plate } = node;
+    const name = words.text === undefined && { ...(short && { short }), ...(isName && { isName }) };
+    return [{ ...plate, ...name, ...words }];
   });
 
 /** For layers: a bed with nothing to show. It is white and dashed, as what is not there always is. */
@@ -308,6 +309,7 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean, which: Marks): Scene
       band: 'labels',
       type: 'label',
       text: bed.name,
+      isName: true,
       ...shortName(bed.name),
       ...(look.needsWater && { moisture: look.needsWater }),
       within: bed.shape,
@@ -391,6 +393,7 @@ function structureNodes(
       band: 'labels',
       type: 'label',
       text: structure.name,
+      isName: true,
       within: shape,
       edgeCm: isWalkIn(structure) ? WALL_CM : 0,
     },
@@ -440,6 +443,7 @@ function treeNodes(tree: Tree, isOutline: boolean, state: CanopyState): SceneNod
       band: 'labels',
       type: 'label',
       text: tree.name,
+      isName: true,
       within: canopy,
       isHung: true,
     },
