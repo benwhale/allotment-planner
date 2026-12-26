@@ -5,8 +5,13 @@ import type { Bed, Planting } from '@/domain/types';
 import { rotationOf } from '@/services/rotation';
 import { testBed, testCrops, testPlanting, testProblemLog, testRotation } from '@/test/growing';
 import { plotRotation } from './model';
-import { apartWords, familyWords, lineWords } from './words';
+import { apartWords, familyWords, limitWords, lineWords } from './words';
 
+const mustProblem = (id: string) => {
+  const problem = problemById(id);
+  if (!problem) throw new Error(id);
+  return problem;
+};
 const WINTER = '2026-12-26';
 const [one, two, three] = [testBed('Bed 1'), testBed('Bed 2'), testBed('Bed 3')];
 const grew = (cropId: string, bed: Bed, year: number, over: Partial<Planting> = {}) =>
@@ -38,7 +43,7 @@ function plot(
 const family = (made: ReturnType<typeof plot>, group: string) => {
   const found = made.families.find((f) => f.group === group);
   if (!found) throw new Error(group);
-  return familyWords(found, made.season);
+  return familyWords(found, made.season, (id) => problemById(id)?.name);
 };
 
 describe('the table', () => {
@@ -146,8 +151,8 @@ describe('which bed suits which family', () => {
     const problemLogs = [testProblemLog('2026-07-01', 'clubroot', { bedId: one.id })];
     const made = plot([one, two], { been: [grew('cabbage', one, 2026)] }, { problemLogs });
     expect(family(made, 'brassica')).toEqual([
+      'Keep brassicas out of Bed 1 until 2033. Clubroot was found there in 2026.',
       'Good places: Bed 2.',
-      'Keep brassicas out of Bed 1: a disease was found there.',
     ]);
     expect(family(made, 'allium')).toEqual(['Good in any bed.']);
   });
@@ -157,5 +162,78 @@ describe('which bed suits which family', () => {
     expect(family(plot([one, two], { been: [rhubarb] }), 'legume')).toEqual([
       'Good places: Bed 2.',
     ]);
+  });
+
+  it('still speaks of a disease when the worst is over', () => {
+    const problemLogs = [testProblemLog('2026-07-01', 'clubroot', { bedId: one.id })];
+    const made = plot([one, two], {}, { problemLogs, today: '2034-03-01' });
+    expect(family(made, 'brassica')).toEqual([
+      'Another bed than Bed 1 is safer for brassicas until 2046. Clubroot was found there in 2026.',
+      'Good places: Bed 2.',
+    ]);
+  });
+
+  it('names the crops where a disease does not catch their whole family', () => {
+    const smut = { ...mustProblem('clubroot'), id: 'made-up', affects: ['carrot', 'sweetcorn'] };
+    const problems = (id: string) => (id === 'made-up' ? smut : undefined);
+    const problemLogs = [testProblemLog('2026-07-01', 'made-up', { bedId: one.id })];
+    const made = plot([one, two], {}, { problemLogs, problems });
+    expect(family(made, 'umbellifer')).toEqual([
+      'Keep carrots out of Bed 1 until 2046. A disease was found there in 2026.',
+      'Good places: Bed 1 and Bed 2.',
+    ]);
+    expect(made.others).toMatchObject([{ bed: one, crops: [{ id: 'sweetcorn' }], isStrict: true }]);
+  });
+
+  it('names a disease also where the family stands already', () => {
+    const problemLogs = [testProblemLog('2026-07-01', 'onion-white-rot', { bedId: one.id })];
+    const garlic = testPlanting(one.id, 'garlic', 2027, { actual: { plantOut: '2026-10-20' } });
+    const [first, second] = family(plot([one], { been: [garlic] }, { problemLogs }), 'allium');
+    expect(first).toMatch(/^Keep the onion family out of Bed 1 until 2041/);
+    expect(second).toBe('In 2027: Bed 1.');
+  });
+
+  it('counts a crop that is still to come this season as what it will be', () => {
+    const mustard = testPlanting(one.id, 'mustard', 2026, {
+      plan: {
+        sowDirect: { from: '2026-09-05', to: '2026-09-12' },
+        clear: { from: '2026-12-10', to: '2026-12-20' },
+      },
+    });
+    const made = plot([one, two], { toCome: [mustard] }, { today: '2026-09-01' });
+    expect(family(made, 'brassica')).toEqual([
+      'Good places: Bed 2.',
+      'Better left for now: Bed 1 until 2029.',
+    ]);
+  });
+
+  it('counts a bed with a few plants that stay, and says why others are left out', () => {
+    const strawberries = (over: Partial<Planting>) =>
+      testPlanting(one.id, 'rhubarb', 2025, { actual: { plantOut: '2025-03-10' }, ...over });
+    const few = plot([one], { been: [strawberries(patch)] });
+    expect(family(few, 'legume')).toEqual(['Good places: Bed 1.']);
+    const full = plot([one], { been: [strawberries({})] });
+    expect(family(full, 'legume')).toEqual([]);
+    expect(limitWords(full)).toEqual(['Bed 1 is full of crops that stay, so it is not counted.']);
+  });
+
+  it('says what the record cannot tell', () => {
+    const recent = plot([one, two], { been: [grew('onion', one, 2026)] });
+    expect(limitWords(recent)).toEqual([
+      'Nothing is written down before 2026, and what grew then could change it.',
+      'Nothing at all is written down for Bed 2, so what suits there is a guess.',
+    ]);
+    // The longest gap is three years.
+    expect(limitWords(plot([one], { been: [grew('onion', one, 2025)] }))).toEqual([]);
+  });
+});
+
+describe('a plan where a disease is in the soil', () => {
+  it('is told apart from a mere repeat', () => {
+    const problemLogs = [testProblemLog('2026-07-01', 'clubroot', { bedId: one.id })];
+    const made = plot([one], { toCome: [planned('cabbage', one, 2027)] }, { problemLogs });
+    expect(made.repeats).toMatchObject([{ level: 'avoid' }]);
+    const mark = made.lines[0]?.seasons.at(-1)?.marks[0];
+    expect(mark).toMatchObject({ isTooSoon: false, isInfected: true });
   });
 });

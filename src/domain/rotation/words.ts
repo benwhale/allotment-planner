@@ -25,14 +25,25 @@ export function waitingWords(
   ];
 }
 
-/** What a disease catches: 'the onion family and chives' */
-export function hostWords({ groups, affects }: SoilDisease, crops: CropLookup): string {
+/** What a disease catches: whole groups, and crops of the others by themselves. */
+export function hostsOf(
+  { groups, affects }: Pick<SoilDisease, 'groups' | 'affects'>,
+  crops: CropLookup,
+): { groups: RotationGroup[]; crops: Crop[] } {
   const whole = typedKeys(groups).filter((group) => groups[group] === 'all');
-  const others = affects.flatMap((id) => {
-    const crop = crops(id);
-    return crop && !whole.includes(countsAs(crop)) ? cropNoun(crop) : [];
-  });
-  return list.format([...new Set([...whole.map(cropsOf), ...others])]);
+  return {
+    groups: whole,
+    crops: affects.flatMap((id) => {
+      const crop = crops(id);
+      return crop && !whole.includes(countsAs(crop)) ? crop : [];
+    }),
+  };
+}
+
+/** 'the onion family and chives' */
+export function hostWords(disease: SoilDisease, crops: CropLookup): string {
+  const hosts = hostsOf(disease, crops);
+  return list.format([...new Set([...hosts.groups.map(cropsOf), ...hosts.crops.map(cropNoun)])]);
 }
 
 /** What a disease in the soil means for a season. It follows its name: 'Clubroot', 'found here…' */

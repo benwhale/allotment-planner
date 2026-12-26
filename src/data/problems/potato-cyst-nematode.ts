@@ -4,7 +4,14 @@ export default {
   id: 'potato-cyst-nematode',
   name: 'Potato cyst eelworm',
   kind: 'pest',
-  affects: ['potato-first-early', 'potato-maincrop', 'potato-second-early', 'tomato', 'aubergine'],
+  affects: [
+    'potato-first-early',
+    'potato-maincrop',
+    'potato-second-early',
+    'tomato',
+    'tomato-greenhouse',
+    'aubergine',
+  ],
   activeMonths: [5, 6, 7, 8, 9],
   prevention: [
     'Leave as many years as you can between potato crops in the same bed.',

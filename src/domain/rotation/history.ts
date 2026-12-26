@@ -286,8 +286,8 @@ export interface SoilDisease {
   /** Rotation groups or crop ids. */
   affects: string[];
   /**
-   * The groups with hosts in them. 'some' when only one of a group's crops is a host. Potatoes and
-   * tomatoes together stand for their whole group.
+   * The groups with hosts in them. 'all' for one that is named itself, and 'some' when only crops of
+   * it are. Potatoes and tomatoes together stand for their whole group.
    */
   groups: Partial<Record<RotationGroup, 'all' | 'some'>>;
 }
@@ -326,7 +326,10 @@ function hostGroups(affects: readonly string[], crops: CropLookup): SoilDisease[
   for (const id of affects) {
     const crop = crops(id);
     const group = crop ? countsAs(crop) : (id as RotationGroup);
-    groups[group] = crop && !groups[group] ? 'some' : 'all';
+    if (!crop) groups[group] = 'all';
+    else groups[group] ??= 'some';
   }
+  const catches = (kind: string) => affects.some((id) => id.includes(kind));
+  if (groups.solanaceae && catches('potato') && catches('tomato')) groups.solanaceae = 'all';
   return groups;
 }

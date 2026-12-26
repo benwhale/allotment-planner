@@ -15,8 +15,9 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LetterMark } from '@/ui/LetterMark';
 import { pathToChoose, pathToPlanting } from '../draft/paths';
 import { type BedLine, type PlotRotation, plotRotation, type Repeat } from './model';
-import { apartWords, familyWords, lineWords } from './words';
+import { apartWords, familyWords, infectedWords, limitWords, lineWords } from './words';
 
+const problemName = (id: string) => problemById(id)?.name;
 const fillOf = (group: RotationGroup) => `var(--rot-${group})`;
 
 /** Which family each bed has had, what comes back too soon, and which bed suits which one next. */
@@ -36,7 +37,7 @@ type Crops = Pick<Catalogue, 'crop'>;
 
 function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops }) {
   const navigate = useNavigate();
-  const { season, years, lines, apart, repeats, families, since } = plot;
+  const { season, years, lines, apart, repeats, families, others, since } = plot;
   const shown = new Set(
     lines.flatMap((l) => l.seasons.flatMap((s) => s.marks.map((m) => m.group))),
   );
@@ -67,14 +68,18 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
           </p>
         ))}
       </div>
-      {repeats.length > 0 && <Repeats repeats={repeats} catalogue={catalogue} />}
+      <Repeats
+        title="Planned where a disease is in the soil"
+        repeats={repeats.filter(({ level }) => level === 'avoid')}
+        catalogue={catalogue}
+      />
+      <Repeats
+        title="Back sooner than is best"
+        repeats={repeats.filter(({ level }) => level !== 'avoid')}
+        catalogue={catalogue}
+      />
       <Card title={`What suits which bed in ${season}`}>
-        <p>
-          This goes only by what grew there.
-          {since !== undefined &&
-            since > season - 3 &&
-            ` Nothing is written down before ${since}, and what grew then could change it.`}
-        </p>
+        <p>{['This goes only by what grew there.', ...limitWords(plot)].join(' ')}</p>
         <List label="Families">
           {families.map((family) => (
             <ListRow
@@ -86,7 +91,7 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
                 />
               }
               title={rotationGroups[family.group].name}
-              detail={familyWords(family, season).map((words) => (
+              detail={familyWords(family, season, problemName).map((words) => (
                 <span key={words} className="block">
                   {words}
                 </span>
@@ -95,8 +100,14 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
           ))}
         </List>
         <p className="mt-2">
-          Everything else fits in anywhere, such as squash, salads and sweetcorn.
+          Squash, salads, sweetcorn and the rest can go almost anywhere, and are only better off in
+          another bed after two years in the same one.
         </p>
+        {others.map((one) => (
+          <p key={`${one.bed.id} ${one.disease.problemId}`} className="mt-2">
+            {infectedWords(one, '', problemName)}
+          </p>
+        ))}
       </Card>
       <Button block onClick={() => navigate(pathToChoose(season))}>
         Choose crops for {season}
@@ -105,7 +116,7 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
   );
 }
 
-/** Wide enough for two letters side by side in each of five seasons. */
+/** On a narrow phone, a season of five is as wide as one main crop with its flag. */
 const columns = 'grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-x-2';
 const seasonGrid = 'grid auto-cols-fr grid-flow-col gap-x-1';
 
@@ -139,12 +150,12 @@ function BedRow({ line, season, catalogue }: { line: BedLine; season: number; ca
           {seasons.map(({ year, marks }) => (
             <span key={year} className="flex flex-wrap content-center gap-1">
               {marks.length === 0 && '–'}
-              {marks.map(({ group, isMain, isTooSoon }) => (
+              {marks.map(({ group, isMain, isTooSoon, isInfected }) => (
                 <LetterMark
                   key={group}
                   letter={rotationGroups[group].letter}
                   fill={isMain ? fillOf(group) : undefined}
-                  isFlagged={isTooSoon}
+                  flag={isInfected ? 'today' : isTooSoon ? 'soon' : undefined}
                 />
               ))}
             </span>
@@ -172,13 +183,22 @@ const Key = ({ groups }: { groups: ReadonlySet<RotationGroup> }) => (
   </div>
 );
 
-/** Plans that bring a family back sooner than is best. A tap leads to the plan. */
-function Repeats({ repeats, catalogue }: { repeats: readonly Repeat[]; catalogue: Crops }) {
+/** Plans that the rotation speaks against. A tap leads to the plan. */
+function Repeats({
+  title,
+  repeats,
+  catalogue,
+}: {
+  title: string;
+  repeats: readonly Repeat[];
+  catalogue: Crops;
+}) {
   const navigate = useNavigate();
   const today = useToday();
+  if (repeats.length === 0) return null;
   return (
-    <Card title="Back sooner than is best">
-      <List label="Back sooner than is best">
+    <Card title={title}>
+      <List label={title}>
         {repeats.map(({ bed, planting, reasons, season }) => (
           <ListRow
             key={planting.id}
@@ -187,7 +207,7 @@ function Repeats({ repeats, catalogue }: { repeats: readonly Repeat[]; catalogue
             detail={describeReasons(reasons, {
               year: season,
               today,
-              problem: (id) => problemById(id)?.name,
+              problem: problemName,
             })}
             onSelect={() => navigate(pathToPlanting(planting.id))}
           />

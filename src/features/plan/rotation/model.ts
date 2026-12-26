@@ -1,18 +1,19 @@
 /** The rotation of the whole plot: beds by seasons, and which bed suits which family next. */
 import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import {
+  countsAs,
   type HistoryCrop,
+  hostsOf,
   isMain,
   type RotationCheck,
   recordStart,
-  rotatingBeds,
   rotationGroups,
   rotationRules,
   type SoilDisease,
   seasonAfter,
   shareOf,
 } from '@/domain/rotation';
-import type { Bed, ISODate, Planting, RotationGroup, Tree } from '@/domain/types';
+import type { Bed, Crop, ISODate, Planting, RotationGroup, Tree } from '@/domain/types';
 import type { BedRotation } from '@/services/rotation';
 
 const SEASONS_SHOWN = 5;
@@ -32,6 +33,8 @@ export interface Mark {
   isMain: boolean;
   /** Some of it is planned sooner than the family does well there again. */
   isTooSoon: boolean;
+  /** Some of it is planned where a disease that it catches is in the soil. */
+  isInfected: boolean;
 }
 
 export interface BedLine {
@@ -41,7 +44,17 @@ export interface BedLine {
 
 export type Repeat = RotationCheck & { bed: Bed; planting: Planting };
 
-/** Where a family could go in the season to plan for. Each bed is in one of the lists. */
+/** A disease in the soil of a bed. */
+export interface Infected {
+  bed: Bed;
+  disease: SoilDisease;
+  /** It catches only these, and not the whole family. */
+  crops?: Crop[];
+  /** They are to be kept out of there. Later on, another bed is only safer. */
+  isStrict: boolean;
+}
+
+/** Where a family could go in the season to plan for. */
 export interface FamilyLine {
   group: RotationGroup;
   /** It is in the ground there for that season, or planned. */
@@ -54,8 +67,7 @@ export interface FamilyLine {
   patch: Bed[];
   /** Better left for now, the first to be ready again at the top. */
   wait: { bed: Bed; backIn: number }[];
-  /** A disease that it catches was found there, so this is more than a wish. */
-  keepOut: { bed: Bed; disease: SoilDisease }[];
+  infected: Infected[];
 }
 
 export interface PlotRotation {
@@ -68,6 +80,12 @@ export interface PlotRotation {
   apart: { bed: Bed; kept: KeptFor }[];
   repeats: Repeat[];
   families: FamilyLine[];
+  /** Diseases that catch crops which no family has a line for, such as sweetcorn. */
+  others: Infected[];
+  /** Beds of the table that nothing new can go in, because they rest or are full of what stays. */
+  closed: { bed: Bed; rests: boolean }[];
+  /** Beds of the table with nothing on record, although others have something. */
+  blank: Bed[];
   /** The first season with anything on record. */
   since: number | undefined;
 }
@@ -88,6 +106,7 @@ export function plotRotation({ beds, trees, rotations, today }: RotationInput): 
   const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
 
   const starts = taking.flatMap(({ rotation }) => recordStart(rotation.rows, season) ?? []);
+  const open = taking.filter(({ bed, rotation }) => isOpen(bed, rotation, season));
   return {
     season,
     years,
@@ -99,53 +118,103 @@ export function plotRotation({ beds, trees, rotations, today }: RotationInput): 
     repeats: taking
       .flatMap(({ bed, rotation }) => rotation.tooSoon.map((one) => ({ ...one, bed })))
       .sort((a, b) => Number(b.level === 'avoid') - Number(a.level === 'avoid')),
-    families: familiesOf(taking, season),
+    families: familiesOf(open, season, open.length === taking.length),
+    others: open.flatMap((one) =>
+      infectedIn(one, season).flatMap(({ groups, crops, ...found }) => {
+        const rest = crops.filter((crop) => !rotationRules[countsAs(crop)]);
+        return rest.length > 0 ? { ...found, crops: rest } : [];
+      }),
+    ),
+    closed: taking.flatMap((one) =>
+      open.includes(one) ? [] : { bed: one.bed, rests: one.bed.use !== 'annual' },
+    ),
+    blank:
+      starts.length > 0
+        ? open.flatMap(({ bed, rotation }) =>
+            recordStart(rotation.rows, season) === undefined ? bed : [],
+          )
+        : [],
     since: starts.length > 0 ? Math.min(...starts) : undefined,
   };
 }
 
 function marksOf({ rows, tooSoon }: BedRotation, year: number): Mark[] {
-  const soon = new Set(tooSoon.map(({ planting }) => planting.id));
+  const levels = new Map(tooSoon.map(({ planting, level }) => [planting.id, level]));
   const groups = rows.find((row) => row.year === year)?.groups ?? [];
-  return groups.map(({ group, crops }) => ({
-    group,
-    crops,
-    isMain: isMain(shareOf(crops)),
-    isTooSoon: crops.some(({ plantingId }) => plantingId !== undefined && soon.has(plantingId)),
+  return groups.map(({ group, crops }) => {
+    const own = crops.map(({ plantingId }) => levels.get(plantingId ?? ''));
+    return {
+      group,
+      crops,
+      isMain: isMain(shareOf(crops)),
+      isTooSoon: own.includes('caution'),
+      isInfected: own.includes('avoid'),
+    };
+  });
+}
+
+/** Whether something new can go in for a season: not where it rests, or is full of what stays. */
+function isOpen(bed: Bed, { rows }: BedRotation, season: number): boolean {
+  if (bed.use !== 'annual') return false;
+  const staying = rows
+    .filter(({ year }) => year === season || year === season - 1)
+    .map(({ groups }) =>
+      groups
+        .flatMap(({ crops }) => crops)
+        .filter(({ group, to }) => group === 'perennial' && (!to || to > `${season}-06-30`)),
+    );
+  return !staying.some((crops) => isMain(shareOf(crops)));
+}
+
+function infectedIn({ bed, rotation }: { bed: Bed; rotation: BedRotation }, season: number) {
+  return rotation.diseases.map((disease) => ({
+    bed,
+    disease,
+    isStrict: season < disease.avoidUntilYear,
+    ...hostsOf(disease, rotation.ctx.crops),
   }));
 }
 
-/** The families that the rotation moves about, by the same advice as on the sheet of a bed. */
+/** The families that the rotation moves about, by the same rules as on the sheet of a bed. */
 function familiesOf(
-  taking: readonly { bed: Bed; rotation: BedRotation }[],
+  open: readonly { bed: Bed; rotation: BedRotation }[],
   season: number,
+  isAll: boolean,
 ): FamilyLine[] {
-  const open = taking.filter(
-    ({ bed, rotation }) =>
-      bed.use === 'annual' && rotatingBeds([bed], rotation.ctx, season).length > 0,
-  );
   const groups = (Object.keys(rotationGroups) as RotationGroup[]).filter((g) => rotationRules[g]);
   return groups.map((group) => {
     const line: FamilyLine = {
       group,
       here: [],
       good: [],
-      isRest: open.length === taking.length,
+      isRest: isAll,
       patch: [],
       wait: [],
-      keepOut: [],
+      infected: [],
     };
     const gap = rotationRules[group]?.minGapYears ?? 0;
-    for (const { bed, rotation } of open) {
-      const { rows, waiting, diseases } = rotation;
-      const had = (from: number, to: number) =>
-        rows.some((r) => r.year >= from && r.year <= to && r.groups.some((g) => g.group === group));
-      const disease = diseases.find((d) => d.groups[group] === 'all' && season < d.avoidUntilYear);
-      const later = waiting.find((one) => one.group === group);
-      if (had(season, season)) line.here.push(bed);
-      else if (disease) line.keepOut.push({ bed, disease });
-      else if (later) line.wait.push({ bed, backIn: later.backIn });
-      else if (had(season - gap + 1, season - 1)) line.patch.push(bed);
+    for (const one of open) {
+      const { bed, rotation } = one;
+      const had = rotation.rows.flatMap(({ year, groups }) => {
+        const crops = groups.find((g) => g.group === group)?.crops;
+        return crops && year <= season && year > season - gap
+          ? { year, isMain: isMain(shareOf(crops)) }
+          : [];
+      });
+      const found = infectedIn(one, season).flatMap(
+        ({ groups, crops, ...infected }): Infected[] => {
+          const own = crops.filter((crop) => countsAs(crop) === group);
+          if (groups.includes(group)) return [infected];
+          return own.length > 0 ? [{ ...infected, crops: own }] : [];
+        },
+      );
+      line.infected.push(...found);
+      // What is planned counts too, as it does when a crop is checked.
+      const main = had.find(({ year, isMain }) => isMain && year < season);
+      if (had.some(({ year }) => year === season)) line.here.push(bed);
+      else if (found.some(({ crops }) => !crops)) continue;
+      else if (main) line.wait.push({ bed, backIn: main.year + gap });
+      else if (had.length > 0) line.patch.push(bed);
       else line.good.push(bed);
     }
     line.wait.sort((a, b) => a.backIn - b.backIn);
