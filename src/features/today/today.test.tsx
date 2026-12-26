@@ -139,6 +139,7 @@ function leave() {
 }
 
 beforeEach(async () => {
+  localStorage.clear();
   await Promise.all(db.tables.map((table) => table.clear()));
 });
 afterEach(() => {
@@ -232,7 +233,12 @@ describe('watering from Today', () => {
       within(screen.getByRole('list', { name: 'Beds to water' }))
         .getAllByRole('checkbox')
         .map((box) => box.getAttribute('aria-label')?.replace('Watered: ', ''));
-    const choose = (cans: string) => fireEvent.click(screen.getByRole('radio', { name: cans }));
+    /** The strip shows it at once, before anything has been looked up. */
+    const choose = (cans: string) => {
+      const choice = screen.getByRole('radio', { name: cans });
+      fireEvent.click(choice);
+      expect(choice).toHaveProperty('checked', true);
+    };
 
     /** Everything stays as it was for two seconds after a tick. */
     const later = { timeout: 5000 };

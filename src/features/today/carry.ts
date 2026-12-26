@@ -2,7 +2,7 @@
  * How many cans somebody can carry today, or how many minutes they have with the hose. The device
  * remembers it until the day is over, because a phone may close the app between two beds.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ISODate, Plot, WateringEvent, WateringMethod } from '@/domain/types';
 import { unitsFor } from '@/domain/water';
 import { localKey } from '@/env';
@@ -49,6 +49,9 @@ export function useCarry(
   poured: readonly WateringEvent[],
 ): Carry {
   const [choice, setChoice] = useState(kept);
+  useEffect(() => {
+    if (choice) keep(choice);
+  }, [choice]);
   const method = defaults.wateringMethod;
   const isNow = choice?.on === on && choice.method === method;
   const units = isNow ? choice.units : undefined;
@@ -58,11 +61,12 @@ export function useCarry(
     units,
     left: Math.max(0, (units ?? Number.POSITIVE_INFINITY) - spent),
     choose: async (units) => {
-      // With what was ticked a moment ago, which the screen does not show yet.
+      // The strip answers the finger at once, with what the screen shows.
+      const chosen = { on, method, units, before: poured.map(({ id }) => id) };
+      setChoice(chosen);
+      // What was ticked a moment ago is not on the screen yet, and does not count either.
       const before = (await readPoured(on)).map(({ id }) => id);
-      const next = { on, method, units, before };
-      keep(next);
-      setChoice(next);
+      setChoice((now) => (now === chosen ? { ...chosen, before } : now));
     },
   };
 }
