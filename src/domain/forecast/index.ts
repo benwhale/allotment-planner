@@ -6,6 +6,7 @@ export * from './forecast';
 export * from './guards';
 export type { ForecastContext } from './pace';
 export * from './plot';
+export * from './progress';
 export * from './prompts';
 export type { OwnRecord } from './record';
 export * from './words';

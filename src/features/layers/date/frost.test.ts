@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClimateStats, FrostSettings } from '@/domain/types';
-import { frostBands, frostWords } from './frost';
+import { frostBands } from '@/services/weather';
+import { frostWords } from './frost';
 
 /** Frosts of the past years, as days of the year. */
 const seen = (
