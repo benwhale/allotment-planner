@@ -13,14 +13,15 @@ import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { pathToCrop, pathToPlanting } from '../draft/paths';
 import {
+  allIn,
   busyMonths,
   type CalendarInput,
   type CalendarRow,
   type Choice,
-  choicesIn,
   jobsIn,
   monthAhead,
   readyIn,
+  yoursIn,
 } from './model';
 
 /** What to sow, plant and pick in a month, as a view of Plan. */
@@ -63,12 +64,8 @@ function Months({ input }: { input: CalendarInput }) {
   const busy = useMemo(() => busyMonths(input), [input]);
   const jobs = useMemo(() => jobsIn(input, when), [input, when]);
   const ready = useMemo(() => readyIn(input, when), [input, when]);
-  const all = useMemo(() => {
-    // What the plan starts this month is on the list above.
-    const inJobs = new Set(jobs.map(({ crop }) => crop.id));
-    return choicesIn(input, when).filter(({ id }) => !inJobs.has(id));
-  }, [input, when, jobs]);
-  const mine = all.filter((one) => one.mine !== null);
+  const mine = useMemo(() => yoursIn(input, when), [input, when]);
+  const all = useMemo(() => allIn(input, when), [input, when]);
   const isAll = params.get('show') === 'all' || mine.length === 0;
   const choose = (key: string, value: string) => {
     params.set(key, value);

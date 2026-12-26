@@ -228,7 +228,7 @@ One month at a time, for the twelve months from this one, with a bar under each 
 
 - **Your plan**: what is to be sown, planted and planted out, soonest first, with its bed and its dates. What is late stays in this month until it is done.
 - **Ready to pick**: the crops and trees whose harvest bar on the timeline is in the month, so the two views always agree.
-- **What else could be started**: sowing indoors, sowing outdoors and planting, each with its best time at this plot, or "Late, but worth doing until 20 May". "Your crops" are those in the plan of that season, on the grow list, in the seed box or grown before, and each says which. "All crops" has the whole library. What stands for years already is not one to start again. The dates are the schedule's, as on the page of the crop and in the seed box.
+- **What else could be started**: sowing indoors, sowing outdoors and planting, each with its best time at this plot, or "Late, but worth doing until 20 May". "Your crops" has what waits on the grow list, at the time and in the way that it is wanted, then what each packet in the seed box is good for, and then what is planned or was grown before, to sow again. Each says which it is. What the plan starts in the month is not repeated, nor what stands for years already. "All crops" has the whole library, and says "Some varieties" for a time that suits few of them. The dates are the schedule's, as on the page of the crop and in the seed box.
 
 ### 4.8 Crops and the seed box
 

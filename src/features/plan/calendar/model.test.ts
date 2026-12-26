@@ -1,17 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { plotForecasts } from '@/domain/forecast';
-import { bestWays, firstStage, nextStart } from '@/domain/schedule';
-import type { GrowItem, ISODate, Planting, Tree } from '@/domain/types';
+import { bestWays, firstStage, nextStart, otherWays } from '@/domain/schedule';
+import type { GrowItem, ISODate, Planting, SeedPacket, Tree } from '@/domain/types';
 import { aTree, frost, list, planned, plot } from '@/test/drafting';
-import { busyMonths, type CalendarInput, choicesIn, jobsIn, monthAhead, readyIn } from './model';
+import {
+  allIn,
+  busyMonths,
+  type CalendarInput,
+  jobsIn,
+  monthAhead,
+  readyIn,
+  yoursIn,
+} from './model';
 
 const WINTER = '2026-12-26';
 
 function inputOn(
   today: ISODate,
   plantings: Planting[] = [],
-  { items = [], trees = [] }: { items?: GrowItem[]; trees?: Tree[] } = {},
+  {
+    items = [],
+    trees = [],
+    packets = [],
+  }: Partial<Pick<CalendarInput, 'items' | 'packets'>> & { trees?: Tree[] } = {},
 ): CalendarInput {
   const { beds } = plot();
   const forecasts = plotForecasts(
@@ -19,7 +31,7 @@ function inputOn(
     { library: builtInCatalogue, frost, today },
   );
   const { crops, crop: cropOf, variety: varietyOf } = builtInCatalogue;
-  return { forecasts, beds, trees, crops, cropOf, varietyOf, items, packets: [], frost, today };
+  return { forecasts, beds, trees, crops, cropOf, varietyOf, items, packets, frost, today };
 }
 const MARCH = monthAhead(3, WINTER);
 
@@ -72,35 +84,111 @@ describe('what is ready', () => {
 });
 
 describe('what could be started', () => {
+  const NOVEMBER = '2026-11-02';
+  const packet = (varietyId: string, over: Partial<SeedPacket> = {}): SeedPacket => ({
+    ...{ id: varietyId, plotId: 'plot', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 },
+    ...{ cropId: 'broad-bean', varietyId, varietyName: varietyId, packedYear: 2026 },
+    ...over,
+  });
+  const nowOn = (today: ISODate) => monthAhead(Number(today.slice(5, 7)), today);
+  const yours = (input: CalendarInput, month = nowOn(input.today)) =>
+    yoursIn(input, month).map(({ id, start, mine }) => `${id} ${start} ${mine}`);
+
   it('is all that the schedule has open then, and nothing else', () => {
-    for (const today of ['2027-01-10', '2027-04-12', '2027-07-20', '2027-10-05']) {
+    for (const today of ['2027-01-10', '2027-04-12', '2027-07-20', '2027-10-05', NOVEMBER]) {
       const input = inputOn(today);
-      const month = monthAhead(Number(today.slice(5, 7)), today);
-      const open = builtInCatalogue.crops.flatMap((crop) =>
-        bestWays({ crop, variety: undefined })
-          .filter((method) => nextStart({ crop, variety: undefined, method }, frost, today).isOpen)
-          .map((method) => `${crop.id} ${firstStage(method)}`),
+      const month = nowOn(today);
+      const starts = builtInCatalogue.crops.flatMap((crop) =>
+        [...bestWays({ crop, variety: undefined }), ...otherWays({ crop, variety: undefined })].map(
+          (method) => ({
+            key: `${crop.id} ${firstStage(method)}`,
+            next: nextStart({ crop, variety: undefined, method }, frost, today),
+          }),
+        ),
       );
-      const keys = choicesIn(input, month).map(({ key }) => key);
-      for (const one of open) expect(keys, `${today} ${one}`).toContain(one);
-      for (const { key, id } of choicesIn(input, month)) {
-        const crop = builtInCatalogue.crop(id);
-        const opens = crop?.methods
-          .filter((method) => key === `${id} ${firstStage(method)}`)
-          .map((method) => nextStart({ crop, variety: undefined, method }, frost, today).window);
+      const found = new Set(allIn(input, month).map(({ id, start }) => `${id} ${start}`));
+      for (const { key, next } of starts) {
+        if (next.isOpen) expect(found, `${today} ${key}`).toContain(key);
+      }
+      for (const key of found) {
+        const opens = starts.filter((one) => one.key === key).map(({ next }) => next.window.from);
         expect(
-          opens?.some(({ from }) => from <= month.to),
+          opens.some((from) => from <= month.to),
           `${today} ${key}`,
         ).toBe(true);
       }
     }
   });
 
-  it('says whose it is, the plan first', () => {
-    const items = list('carrot', 'leek');
-    const input = inputOn(WINTER, [planned('leek', 'Bed 1', '2027-03-10')], { items });
-    const mine = Object.fromEntries(choicesIn(input, MARCH).map(({ id, mine }) => [id, mine]));
-    expect(mine).toMatchObject({ leek: 'plan', carrot: 'list', parsnip: null });
+  it('says it when only some varieties are for that time', () => {
+    const beans = allIn(inputOn(NOVEMBER), nowOn(NOVEMBER)).find(({ id }) => id === 'broad-bean');
+    expect(beans?.words).toMatch(/^Some varieties: best /);
+  });
+
+  it('goes by what each packet in the box can do', () => {
+    const packets = [packet('aquadulce-claudia'), packet('witkiem-manita')];
+    const input = inputOn(NOVEMBER, [], { packets });
+    expect(yoursIn(input, nowOn(NOVEMBER)).map(({ title }) => title)).toEqual([
+      'Broad bean ‘Aquadulce Claudia’',
+    ]);
+    const spring = yoursIn(input, monthAhead(3, NOVEMBER)).map(({ title }) => title);
+    expect(spring).toContain('Broad bean ‘Witkiem Manita’');
+  });
+
+  it('is not hidden by a packet that is empty, nor made of sets that are too old', () => {
+    const empty = inputOn(WINTER, [], {
+      packets: [packet('aquadulce-claudia', { amount: 'empty' })],
+    });
+    expect(yours(empty, MARCH)).toEqual([]);
+    expect(allIn(empty, MARCH).map(({ id }) => id)).toContain('broad-bean');
+    const sets = (packedYear: number) => {
+      const { varietyId: _, ...onions } = packet('onions', { cropId: 'onion', unit: 'sets' });
+      return yours(inputOn(WINTER, [], { packets: [{ ...onions, packedYear }] }), MARCH);
+    };
+    expect(sets(2023)).toEqual([]);
+    expect(sets(2027)).toEqual(['onion plantOut box']);
+  });
+
+  it('has what is on the grow list in the month and the way that it is wanted', () => {
+    const items = list(['carrot', { start: { from: '2027-06-01', to: '2027-06-30' } }]);
+    const input = inputOn(WINTER, [], { items });
+    expect(yours(input, MARCH)).toEqual([]);
+    expect(yoursIn(input, monthAhead(6, WINTER))).toMatchObject([
+      { id: 'carrot', mine: 'list', words: 'Sow outdoors in June.' },
+    ]);
+    // Also in September, when the next season has begun for the rest of the plan.
+    const [radish] = list('radish');
+    if (!radish) throw new Error('It should be there');
+    const late = inputOn('2027-09-02', [], { items: [radish] });
+    expect(yours(late)).toEqual(['radish sowDirect list']);
+  });
+
+  it('has a crop again after it was grown, but not after it was only planned or failed', () => {
+    const leeks = planned('leek', 'Bed 1', '2026-03-10');
+    const actual = { sowDirect: '2026-03-12', clear: '2026-11-30' };
+    const inMarch = (over: Partial<Planting>) => {
+      const rows = yoursIn(inputOn(WINTER, [{ ...leeks, ...over }]), MARCH);
+      return [...new Set(rows.map(({ mine }) => mine))];
+    };
+    expect(inMarch({ actual })).toEqual(['grown']);
+    expect(inMarch({})).toEqual(['plan']);
+    expect(inMarch({ actual, failed: true })).toEqual([]);
+  });
+
+  it('is beside what the plan starts then, and not hidden by what it plants out', () => {
+    const lettuce = planned('lettuce-loose-leaf', 'Bed 1', '2027-03-01', {
+      methodId: 'indoor-sow',
+      plan: {
+        sowIndoors: { from: '2027-03-01', to: '2027-03-15' },
+        plantOut: { from: '2027-04-05', to: '2027-04-20' },
+      },
+    });
+    const input = inputOn(WINTER, [lettuce]);
+    expect(jobsIn(input, MARCH).map(({ stage }) => stage)).toContain('sowIndoors');
+    expect(yours(input, MARCH)).not.toContain('lettuce-loose-leaf sowIndoors plan');
+    const april = monthAhead(4, WINTER);
+    expect(jobsIn(input, april).map(({ stage }) => stage)).toEqual(['plantOut']);
+    expect(yours(input, april)).toContain('lettuce-loose-leaf sowDirect plan');
   });
 
   it('is not what stands for years already, unless it is wanted', () => {
@@ -108,16 +196,19 @@ describe('what could be started', () => {
       plan: {},
       actual: { plantOut: '2020-03-01' },
     });
-    const mineOf = (items: GrowItem[]) =>
-      choicesIn(inputOn(WINTER, [rhubarb], { items }), MARCH).filter(({ id }) => id === 'rhubarb');
-    expect(mineOf([])).toMatchObject([{ mine: null }]);
-    expect(mineOf(list('rhubarb'))).toMatchObject([{ mine: 'list' }]);
+    const mineOf = (items: GrowItem[]) => {
+      const input = inputOn(WINTER, [rhubarb], { items });
+      return Array.from({ length: 12 }, (_, i) => yours(input, monthAhead(i + 1, WINTER))).flat();
+    };
+    expect(mineOf([])).toEqual([]);
+    expect(mineOf(list('rhubarb')).join()).toContain('rhubarb plantOut list');
   });
 
   it('says so when the best time has gone', () => {
     const april = '2027-04-29';
-    const words = choicesIn(inputOn(april), monthAhead(4, april)).map((one) => one.words);
+    const words = allIn(inputOn(april), nowOn(april)).map((one) => one.words);
     expect(words.some((w) => /^Late, but worth doing until /.test(w))).toBe(true);
-    expect(words.every((w) => /^(Late, but worth doing until|Best) .*\.$/.test(w))).toBe(true);
+    const some = /^(Some varieties: l|L)ate, but worth doing until |^(Some varieties: b|B)est /;
+    expect(words.filter((w) => !some.test(w))).toEqual([]);
   });
 });
