@@ -1,4 +1,12 @@
-import { correctGuesses, db, readAhead, readLayout, repo, seedIfEmpty } from '../db';
+import {
+  correctGuesses,
+  db,
+  readAhead,
+  readLayout,
+  refileVarieties,
+  repo,
+  seedIfEmpty,
+} from '../db';
 import { weatherService } from '../services/weather';
 
 /** After this the first screen opens with what there is, and the rest follows. */
@@ -13,6 +21,7 @@ export async function start(): Promise<void> {
   const letters = loadLetters();
   await seedIfEmpty(db, repo);
   await correctGuesses(db, repo);
+  await refileVarieties(db, repo);
   await repo.settleLedger();
   // What cannot be read is for the screens to say.
   const everything = Promise.allSettled([readAhead(), readWeather(), letters]);

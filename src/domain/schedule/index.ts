@@ -40,6 +40,7 @@ export {
   cropsBeforeFrost,
   type Gap,
   type GapPlan,
+  harvestPlan,
   isMovable,
   isSeasonTooShort,
   type Lead,

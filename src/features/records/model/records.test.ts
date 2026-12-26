@@ -106,6 +106,14 @@ describe('a file of records', () => {
   });
 });
 
+it('knows a variety that was filed under the wrong crop when the file was made', () => {
+  const [entry] = contents.plantings;
+  const old = { ...entry, cropId: 'calabrese', methodId: 'plants', varietyName: 'Tenderette' };
+  expect(readRecords(JSON.stringify({ ...contents, plantings: [old] }))).toMatchObject({
+    plantings: [{ cropId: 'summer-sprouting-broccoli', varietyId: 'tenderette' }],
+  });
+});
+
 describe('adding records', () => {
   it('fills in what a crop on the plot lacks, and keeps what was entered', async () => {
     const store = await starter();

@@ -11,6 +11,8 @@ describe('crop search', () => {
     expect(find('corn on the cob')[0]).toBe('sweetcorn');
     expect(find('PSB')[0]).toBe('purple-sprouting-broccoli');
     expect(find('greengage')[0]).toBe('plum');
+    expect(find('tenderstem')[0]).toBe('summer-sprouting-broccoli');
+    expect(find('tenderette')[0]).toBe('summer-sprouting-broccoli');
   });
 
   it('ignores case, plurals, accents and punctuation', () => {

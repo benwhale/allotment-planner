@@ -3,6 +3,7 @@
  * holds no ids, so it fits any copy of the plot. Unlike a backup, it replaces nothing: see `plan.ts`.
  */
 import { z } from 'zod';
+import { refiled } from '@/data/crops';
 import { AmendmentSchema, AreaSchema, PlantingSchema, StructureSchema } from '@/domain/types';
 
 const bed = z.string().min(1);
@@ -106,5 +107,8 @@ export function readRecords(text: string): RecordsFile | FileProblem {
   if (head.data.kind !== 'records') return 'backup';
   if ((head.data.version ?? 0) > 1) return 'newer';
   const file = RecordsFileSchema.safeParse(json);
-  return file.success ? file.data : 'damaged';
+  if (!file.success) return 'damaged';
+  // A file from before is compared with a plot on which these have been put right.
+  const plantings = file.data.plantings.map((entry) => ({ ...entry, ...refiled(entry) }));
+  return { ...file.data, plantings };
 }
