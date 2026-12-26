@@ -1,5 +1,5 @@
 /** Everything that grows on the plot in a year, as rows with bars. */
-import { yearOf } from '@/domain/dates';
+import { daysBetween, yearOf } from '@/domain/dates';
 import { type Foreseen, forecastInShort, type PlotForecasts, statusWords } from '@/domain/forecast';
 import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import { treesIn } from '@/domain/influences';
@@ -61,11 +61,12 @@ const isIn = ({ from, to }: Pick<YearSpan, 'from' | 'to'>, year: number): boolea
  * The bars of a planting. The harvest that is planned stands beside the one that is expected as soon
  * as it has been started, so that any drift shows. Until then there is only the plan.
  */
-export function spansOf({ planting, ctx, forecast }: Foreseen, year: number): YearSpan[] {
+export function spansOf(one: Foreseen, year: number): YearSpan[] {
+  const { planting, ctx, forecast } = one;
   const { raised, inBed, picked } = phasesOf(planting, ctx, yearWindow(year));
   const isPlanned = statusOf(planting, ctx.today, ctx.crop, ctx.variety) === 'planned';
   const coming = isPlanned ? null : comingHarvest(forecast);
-  const harvests = coming ? [...others(picked, coming, ctx.crop), coming] : picked;
+  const harvests = coming ? harvestsOf(one, picked, coming) : picked;
   const last = harvests
     .map(({ to }) => to)
     .sort()
@@ -86,13 +87,27 @@ export function spansOf({ planting, ctx, forecast }: Foreseen, year: number): Ye
   return shown.toSpliced(at, 0, { look: 'harvest', isPlanned: true, ...plan });
 }
 
-/** What the forecast does not speak of: another season, or the cuts of the next spring. */
-const others = (picked: readonly DateWindow[], coming: DateWindow, crop: Crop): DateWindow[] =>
-  picked.filter(({ from, to }) =>
-    isPerennial(crop)
-      ? yearOf(from) !== yearOf(coming.from) && (to < coming.from || from > coming.to)
-      : from > coming.to,
-  );
+/** Two windows of one yearly season begin closer together than this. */
+const SAME_SEASON_DAYS = 183;
+
+/** The forecast for the season that it speaks of, and the usual or logged days for the others. */
+function harvestsOf(
+  { planting, ctx, signs }: Foreseen,
+  picked: readonly DateWindow[],
+  coming: DateWindow,
+): DateWindow[] {
+  // The words go by both of its seasons too, once chard is to be cut again in spring.
+  if (!isPerennial(ctx.crop)) return picked.length > 1 ? [...picked] : [coming];
+  const lasts = signs.harvests.filter(({ final }) => final).map(({ date }) => date);
+  const ends = [...lasts, planting.actual.lastHarvest].filter((day) => day !== undefined).sort();
+  const seasons = picked
+    .filter(({ from }) => Math.abs(daysBetween(from, coming.from)) > SAME_SEASON_DAYS)
+    .map(({ from, to }) => ({
+      from,
+      to: ends.find((day) => from <= day && day <= to) ?? to,
+    }));
+  return [...seasons, coming];
+}
 
 function plannedHarvest({ plan }: Foreseen['planting'], crop: Crop): DateWindow | null {
   const { firstHarvest: first, lastHarvest, clear } = plan;

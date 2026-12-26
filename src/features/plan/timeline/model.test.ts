@@ -120,6 +120,30 @@ describe('a harvest', () => {
     expect(before?.to?.slice(0, 4)).toBe('2026');
   });
 
+  it('of what stays ends with the last picking of that season', () => {
+    const rhubarb = planned('rhubarb', 'Bed 1', '2020-03-01', {
+      plan: {},
+      actual: { plantOut: '2020-03-01' },
+    });
+    const harvests = [picking('a', '2027-05-20', { plantingId: rhubarb.id, final: true })];
+    const input = inputOn('2027-06-20', [rhubarb], { harvests });
+    expect(solid(input, 2027).map(({ to }) => to)).toEqual(['2027-05-20']);
+    expect(solid(input, 2028)).toHaveLength(1);
+  });
+
+  it('that runs over new year is there at both ends of a year', () => {
+    const artichokes = planned('jerusalem-artichoke', 'Bed 1', '2024-03-01', {
+      plan: {},
+      actual: { plantOut: '2024-03-01' },
+    });
+    const harvests = [picking('a', '2027-01-10', { plantingId: artichokes.id })];
+    const months = solid(inputOn('2027-01-20', [artichokes], { harvests }), 2027).map(
+      ({ from, to }) => [from?.slice(0, 7), to?.slice(0, 7)],
+    );
+    expect(months).toContainEqual(['2027-01', '2027-03']);
+    expect(months).toContainEqual(['2027-11', '2028-03']);
+  });
+
   it('is one, and where the forecast has it, after somebody has said not yet', () => {
     const beetroot = planned('beetroot', 'Bed 1', '2027-04-15', {
       actual: { sowDirect: '2027-04-15' },
@@ -139,7 +163,11 @@ describe('a harvest', () => {
     });
     const input = inputOn('2027-02-01', [chard]);
     expect(rowsIn(input)[0]?.words).toContain('again');
-    expect(solid(input, 2027).at(-1)).toMatchObject({ from: '2027-03-15', to: '2027-05-31' });
+    const spring = { from: '2027-03-15', to: '2027-05-31' };
+    expect(solid(input, 2027).at(-1)).toMatchObject(spring);
+    // Also once the first of those cuts is logged.
+    const harvests = [picking('a', '2027-04-01', { plantingId: chard.id })];
+    expect(solid(inputOn('2027-04-20', [chard], { harvests }), 2027).at(-1)).toMatchObject(spring);
   });
 
   it('that never came is not drawn, and keeps no bed taken in the year after', () => {
