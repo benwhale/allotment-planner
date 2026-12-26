@@ -107,7 +107,7 @@ export function YearTrack({
         // One that runs on into another year has no end here, so its own edge is out of sight.
         const start = Math.max(-0.02, span.from ? alongYear(span.from, year) : -1);
         const end = Math.min(1.02, span.to ? alongYear(span.to, year) : 2);
-        if (start >= 1 || end <= 0) return null;
+        if (start >= 1 || end < 0 || (end === 0 && start < 0)) return null;
         return (
           <span
             key={`${span.look} ${span.isPlanned} ${span.from}`}
@@ -130,6 +130,7 @@ export function YearRow({
   title,
   aside,
   detail,
+  spoken,
   onSelect,
   children,
 }: {
@@ -137,8 +138,9 @@ export function YearRow({
   title: string;
   /** A few words at the end of the line, such as where it stands. */
   aside?: string | undefined;
-  /** What the track shows, in words. */
   detail: string;
+  /** What the track shows, for a screen reader. */
+  spoken?: string | undefined;
   onSelect: () => void;
   /** The `YearTrack`. */
   children: ReactNode;
@@ -157,6 +159,7 @@ export function YearRow({
             {aside && <span className="shrink-0 text-small">{aside}</span>}
           </span>
           <span className="mb-1.5 block text-small">{detail}</span>
+          {spoken && <span className="sr-only">{spoken}</span>}
           {children}
         </span>
       </button>

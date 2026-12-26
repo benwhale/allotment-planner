@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { forecastInShort, plotForecasts } from '@/domain/forecast';
-import type { Harvest, ISODate, Planting, Tree } from '@/domain/types';
+import type { Harvest, ISODate, Observation, Planting, Tree } from '@/domain/types';
 import { aTree, crop, frost, grew, planned, plot } from '@/test/drafting';
 import { byCrop, type TimelineInput, timelineOf, yearsOf } from './model';
-import { emptyWords } from './words';
+import { emptyWords, spokenWords } from './words';
 
 const WINTER = '2026-12-26';
 
 interface Known {
   trees?: Tree[];
   harvests?: Harvest[];
+  observations?: Observation[];
   over?: Partial<ReturnType<typeof plot>>;
 }
 
 function inputOn(today: ISODate, plantings: Planting[], known: Known = {}): TimelineInput {
-  const { trees = [], harvests = [], over = {} } = known;
+  const { trees = [], harvests = [], observations = [], over = {} } = known;
   const { beds } = plot(over);
   const forecasts = plotForecasts(
-    { beds, plantings, trees, harvests, observations: [], problemLogs: [] },
+    { beds, plantings, trees, harvests, observations, problemLogs: [] },
     { library: builtInCatalogue, frost, today },
   );
   return { forecasts, beds, trees, cropOf: builtInCatalogue.crop, today };
@@ -82,6 +83,88 @@ describe('the bars of a planting', () => {
   });
 });
 
+describe('a harvest', () => {
+  const picking = (id: string, date: ISODate, over: Partial<Harvest>): Harvest => ({
+    ...{ id, plotId: 'plot', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 },
+    ...{ date, quantity: { kind: 'g', g: 500 } },
+    ...over,
+  });
+  const solid = (input: TimelineInput, year: number) =>
+    rowsIn(input, year)[0]?.spans.filter((s) => s.look === 'harvest' && !s.isPlanned) ?? [];
+
+  it('of one day still shows', () => {
+    const day = '2027-07-10';
+    const garlic = planned('garlic', 'Bed 1', '2027-02-10', {
+      actual: {
+        plantOut: '2027-02-10',
+        sowDirect: '2027-02-10',
+        firstHarvest: day,
+        lastHarvest: day,
+      },
+    });
+    expect(solid(inputOn('2027-08-01', [garlic]), 2027)).toMatchObject([{ from: day, to: day }]);
+  });
+
+  it('of what stays is that of its own season', () => {
+    const rhubarb = planned('rhubarb', 'Bed 1', '2020-03-01', {
+      plan: {},
+      actual: { plantOut: '2020-03-01' },
+    });
+    const harvests = [
+      picking('a', '2026-05-01', { plantingId: rhubarb.id }),
+      picking('b', '2027-04-20', { plantingId: rhubarb.id }),
+    ];
+    const input = inputOn('2027-05-20', [rhubarb], { harvests });
+    expect(solid(input, 2027).map(({ from }) => from)).toEqual(['2027-04-20']);
+    const [before] = solid(input, 2026);
+    expect(before?.to?.slice(0, 4)).toBe('2026');
+  });
+
+  it('is one, and where the forecast has it, after somebody has said not yet', () => {
+    const beetroot = planned('beetroot', 'Bed 1', '2027-04-15', {
+      actual: { sowDirect: '2027-04-15' },
+    });
+    const observation = {
+      ...picking('o', '2027-08-20', { plantingId: beetroot.id }),
+      readiness: 'not-yet',
+    } as unknown as Observation;
+    const input = inputOn('2027-08-21', [beetroot], { observations: [observation] });
+    const forecast = input.forecasts.of.get(beetroot.id);
+    expect(solid(input, 2027)).toMatchObject([{ from: forecast?.firstHarvest.from }]);
+  });
+
+  it('comes again in spring for chard that was left standing', () => {
+    const chard = planned('chard', 'Bed 1', '2026-04-20', {
+      actual: { sowDirect: '2026-04-20', firstHarvest: '2026-08-01' },
+    });
+    const input = inputOn('2027-02-01', [chard]);
+    expect(rowsIn(input)[0]?.words).toContain('again');
+    expect(solid(input, 2027).at(-1)).toMatchObject({ from: '2027-03-15', to: '2027-05-31' });
+  });
+
+  it('that never came is not drawn, and keeps no bed taken in the year after', () => {
+    const leeks = planned('leek', 'Bed 1', '2027-03-15');
+    const inPots = { ...leeks, failed: true, actual: { sowIndoors: '2027-03-15' } };
+    const actual = { sowIndoors: '2027-03-15', plantOut: '2027-06-10', clear: '2027-09-01' };
+    for (const gone of [inPots, { ...leeks, actual }, { ...leeks, failed: true, actual }]) {
+      const input = inputOn('2027-10-01', [gone]);
+      expect(rowsIn(input, 2027)).toHaveLength(1);
+      expect(looks(input, 2027)).not.toContain('planned harvest');
+      expect(timelineOf(input, 2028).empty.map(({ name }) => name)).toContain('Bed 1');
+    }
+  });
+
+  it('of a tree is over once its last picking is logged', () => {
+    const tree = { ...aTree(100, 60), plantedYear: 2010 };
+    const harvests = [picking('a', '2026-09-15', { treeId: tree.id, final: true })];
+    const input = inputOn('2026-09-20', [], { trees: [tree], harvests });
+    const over = { words: 'Its season of 2026 is over.', spans: [] };
+    expect(rowsIn(input, 2026)[0]).toMatchObject(over);
+    expect(rowsIn(inputOn(WINTER, [], { trees: [tree] }), 2026)[0]).toMatchObject(over);
+    expect(rowsIn(input, 2028)[0]?.words).toMatch(/^Usually ready mid Aug to /);
+  });
+});
+
 describe('the words of a row', () => {
   it('are the forecast that every other screen has', () => {
     const beans = planned('broad-bean', 'Bed 1', '2027-03-10', {
@@ -92,6 +175,18 @@ describe('the words of a row', () => {
     if (!forecast) throw new Error('It should have one');
     expect(rowsIn(input)[0]?.words).toContain(
       forecastInShort(forecast, crop('broad-bean'), '2027-04-20'),
+    );
+  });
+});
+
+describe('the bars', () => {
+  it('are told to a screen reader, as far as they are in the year', () => {
+    const spans = [
+      { look: 'ground', from: '2026-10-20', to: '2027-07-20' },
+      { look: 'harvest', isPlanned: true, from: '2027-07-01', to: '2027-07-20' },
+    ] as const;
+    expect(spokenWords({ spans: [...spans] }, 2027)).toBe(
+      'In the ground early Jan to mid Jul. Planned: Harvest early Jul to mid Jul.',
     );
   });
 });
@@ -116,7 +211,7 @@ describe('a tree', () => {
   it('is not picked before it is old enough', () => {
     const young = { ...inBed, plantedYear: 2026 };
     const [row] = rowsIn(inputOn(WINTER, [], { trees: [young] }));
-    expect(row).toMatchObject({ words: 'Too young to pick from that year.', spans: [] });
+    expect(row).toMatchObject({ words: 'Too young to pick in 2027.', spans: [] });
   });
 });
 

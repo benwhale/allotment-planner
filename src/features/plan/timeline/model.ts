@@ -1,13 +1,6 @@
 /** Everything that grows on the plot in a year, as rows with bars. */
 import { yearOf } from '@/domain/dates';
-import {
-  type Foreseen,
-  forecastInShort,
-  isBegun,
-  type PlotForecasts,
-  seasonWords,
-  statusWords,
-} from '@/domain/forecast';
+import { type Foreseen, forecastInShort, type PlotForecasts, statusWords } from '@/domain/forecast';
 import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import { treesIn } from '@/domain/influences';
 import { formatRange } from '@/domain/reasons/format';
@@ -22,7 +15,7 @@ import {
   treeSeason,
   yearlyWindow,
 } from '@/domain/schedule';
-import type { Bed, Crop, HarvestForecast, ISODate, Tree } from '@/domain/types';
+import type { Bed, Crop, DateWindow, HarvestForecast, ISODate, Tree } from '@/domain/types';
 import type { YearSpan } from '@/ui/YearTrack';
 
 export interface TimelineRow {
@@ -58,9 +51,11 @@ export interface Timeline {
 
 const yearWindow = (year: number) => ({ from: `${year}-01-01`, to: `${year}-12-31` });
 
-/** Whether a stretch of time, which ends on the day it is given up to, shows in a year. */
-const isIn = ({ from, to }: Pick<YearSpan, 'from' | 'to'>, year: number): boolean =>
-  (from ?? '') <= `${year}-12-31` && (to === null || to > `${year}-01-01`);
+/** Whether a stretch of time shows in a year. One that ends on 1 January does not, unless it is that day. */
+const isIn = ({ from, to }: Pick<YearSpan, 'from' | 'to'>, year: number): boolean => {
+  const first = `${year}-01-01`;
+  return (from ?? '') <= `${year}-12-31` && (to === null || to > first || from === first);
+};
 
 /**
  * The bars of a planting. The harvest that is planned stands beside the one that is expected as soon
@@ -69,10 +64,8 @@ const isIn = ({ from, to }: Pick<YearSpan, 'from' | 'to'>, year: number): boolea
 export function spansOf({ planting, ctx, forecast }: Foreseen, year: number): YearSpan[] {
   const { raised, inBed, picked } = phasesOf(planting, ctx, yearWindow(year));
   const isPlanned = statusOf(planting, ctx.today, ctx.crop, ctx.variety) === 'planned';
-  const coming = isPlanned ? null : comingHarvest(planting.actual.firstHarvest, forecast);
-  const harvests = coming
-    ? [...picked.filter(({ from, to }) => to < coming.from || from > coming.to), coming]
-    : picked;
+  const coming = isPlanned ? null : comingHarvest(forecast);
+  const harvests = coming ? [...others(picked, coming, ctx.crop), coming] : picked;
   const last = harvests
     .map(({ to }) => to)
     .sort()
@@ -84,21 +77,36 @@ export function spansOf({ planting, ctx, forecast }: Foreseen, year: number): Ye
     const to = inBed.to && coming && last && last > inBed.to ? last : inBed.to;
     spans.push({ look: 'ground', isPlanned, from: inBed.from, to });
   }
-  const { firstHarvest: first, lastHarvest, clear } = planting.plan;
-  const end = lastHarvest?.to ?? clear?.to;
-  if (!isPlanned && first && end && !isPerennial(ctx.crop)) {
-    spans.push({ look: 'harvest', isPlanned: true, from: first.from, to: end });
-  }
   spans.push(...harvests.map((w): YearSpan => ({ look: 'harvest', isPlanned, ...w })));
-  return spans.filter((span) => isIn(span, year));
+  const shown = spans.filter((span) => isIn(span, year));
+  const plan = isPlanned || shown.length === 0 ? null : plannedHarvest(planting, ctx.crop);
+  // Under the real one, and never alone: what has failed or gone has no harvest to compare it with.
+  if (!plan || !harvests.some((w) => isIn(w, year)) || !isIn(plan, year)) return shown;
+  const at = shown.findIndex(({ look }) => look === 'harvest');
+  return shown.toSpliced(at, 0, { look: 'harvest', isPlanned: true, ...plan });
 }
 
-/** From the first day that it may be ready, or that it was picked, to the last that is expected. */
-function comingHarvest(picked: ISODate | undefined, forecast: HarvestForecast | null) {
+/** What the forecast does not speak of: another season, or the cuts of the next spring. */
+const others = (picked: readonly DateWindow[], coming: DateWindow, crop: Crop): DateWindow[] =>
+  picked.filter(({ from, to }) =>
+    isPerennial(crop)
+      ? yearOf(from) !== yearOf(coming.from) && (to < coming.from || from > coming.to)
+      : from > coming.to,
+  );
+
+function plannedHarvest({ plan }: Foreseen['planting'], crop: Crop): DateWindow | null {
+  const { firstHarvest: first, lastHarvest, clear } = plan;
+  const to = lastHarvest?.to ?? clear?.to;
+  return first && to && !isPerennial(crop) ? { from: first.from, to } : null;
+}
+
+/** From the first day that it may be ready, or was picked this season, to the last one expected. */
+function comingHarvest(forecast: HarvestForecast | null): DateWindow | null {
   if (!forecast) return null;
   const { firstHarvest, lastHarvest } = forecast;
-  const from = picked && isBegun(forecast) ? picked : firstHarvest.from;
-  return from < lastHarvest.to ? { from, to: lastHarvest.to } : null;
+  return firstHarvest.from <= lastHarvest.to
+    ? { from: firstHarvest.from, to: lastHarvest.to }
+    : null;
 }
 
 function plantingRow(one: Foreseen, year: number): TimelineRow | null {
@@ -120,30 +128,35 @@ function plantingRow(one: Foreseen, year: number): TimelineRow | null {
   };
 }
 
-/** Nobody has written down when a tree was picked in the years before, so those are left out. */
+/**
+ * A tree that is picked. Nobody has written down when it was in the years before, so those are left
+ * out. Its forecast is for the season that is open or comes next.
+ */
 function treeRow(tree: Tree, input: TimelineInput, year: number): TimelineRow | null {
   const { cropOf, forecasts, today } = input;
   const crop = tree.cropId ? cropOf(tree.cropId) : undefined;
-  if (!crop || year < yearOf(today)) return null;
   const forecast = forecasts.of.get(tree.id);
-  const next = treeSeason(tree, crop, today);
-  const usual = perennialSeasons(crop, undefined)
-    .map((season) => yearlyWindow(season, year))
-    .filter(({ from }) => next && from >= next.from.slice(0, 4));
+  if (!crop || !forecast || year < yearOf(today)) return null;
   const row = { kind: 'tree', id: tree.id, crop, title: tree.name } as const;
-  const coming = forecast && { from: forecast.firstHarvest.from, to: forecast.lastHarvest.to };
+  const coming = comingHarvest(forecast);
   if (coming && isIn(coming, year)) {
-    const spans: YearSpan[] = [{ look: 'harvest', ...coming }];
-    return { ...row, words: forecastInShort(forecast, crop, today), spans };
+    const words = forecastInShort(forecast, crop, today);
+    return { ...row, words, spans: [{ look: 'harvest', ...coming }] };
   }
-  const spans = usual.map((w): YearSpan => ({ look: 'harvest', isPlanned: true, ...w }));
-  const [first] = usual;
-  if (!first || !next) return { ...row, words: 'Too young to pick from that year.', spans };
-  const isNext = yearOf(next.from) === year;
-  const words = isNext
-    ? seasonWords(next, crop, today)
-    : `Usually ready ${formatRange(first, { about: true })}.`;
-  return { ...row, words, spans };
+  if (year < yearOf(forecast.firstHarvest.from)) {
+    const first = treeSeason(tree, crop, `${year}-01-01`);
+    const isYoung = first !== null && yearOf(first.from) > year;
+    const words = isYoung ? `Too young to pick in ${year}.` : `Its season of ${year} is over.`;
+    return { ...row, words, spans: [] };
+  }
+  const usual = perennialSeasons(crop, undefined).map((season) => yearlyWindow(season, year));
+  const [next] = usual;
+  if (!next) return null;
+  return {
+    ...row,
+    words: `Usually ready ${formatRange(next, { about: true })}.`,
+    spans: usual.map((w): YearSpan => ({ look: 'harvest', isPlanned: true, ...w })),
+  };
 }
 
 const startOf = ({ spans }: TimelineRow): string =>

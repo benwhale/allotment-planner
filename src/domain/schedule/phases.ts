@@ -16,7 +16,10 @@ export interface Phases {
   raised: DateWindow | null;
   /** In its bed. Null when it never got there, or never will. */
   inBed: Stay | null;
-  /** When there is something to pick, within that. A perennial has its seasons every year. */
+  /**
+   * When there is something to pick, within that: one day for what is lifted at once. A perennial has
+   * its seasons every year, and chard that stood the winter is cut again in spring.
+   */
   picked: DateWindow[];
 }
 
@@ -37,12 +40,17 @@ export function phasesOf(planting: Scheduled, ctx: ScheduleContext, during: Date
   const raised = isRaised ? { from: sown.expected.from, to: out.expected.from } : null;
   if (!ground) return { ...NEVER, raised };
 
-  const inBed = { from: ground.from, to: ground.until };
+  // What was left standing is cut once more in spring, and is there until then.
+  const isOver = e.get('lastHarvest')?.expected.to ?? '9999';
+  const spring = planting.actual.firstHarvest && isOver < ctx.today ? e.again : null;
+  const inBed = { from: ground.from, to: spring ? spring.to : ground.until };
   const first = e.get('firstHarvest')?.expected.from;
   const within = ({ from, to }: DateWindow): DateWindow[] => {
     const start = later(from, later(inBed.from ?? from, first ?? from));
     const end = inBed.to ? earlier(to, inBed.to) : to;
-    return start < end ? [{ from: start, to: end }] : [];
+    // One day is a harvest only if somebody logged it: it may just be the day of the clearing.
+    const isLogged = from === to && planting.actual.firstHarvest !== undefined;
+    return start < end || (start === end && isLogged) ? [{ from: start, to: end }] : [];
   };
   if (planting.failed && !planting.actual.firstHarvest) return { raised, inBed, picked: [] };
   if (isPerennial(ctx.crop)) {
@@ -60,5 +68,6 @@ export function phasesOf(planting: Scheduled, ctx: ScheduleContext, during: Date
     };
   }
   const last = e.get('lastHarvest')?.expected.to ?? inBed.to;
-  return { raised, inBed, picked: first && last ? within({ from: first, to: last }) : [] };
+  const picked = first && last ? within({ from: first, to: last }) : [];
+  return { raised, inBed, picked: spring ? [...picked, ...within(spring)] : picked };
 }

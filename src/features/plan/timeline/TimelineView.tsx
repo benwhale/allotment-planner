@@ -14,7 +14,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { YearHead, YearKey, YearRow, YearTrack } from '@/ui/YearTrack';
 import { pathToChoose } from '../draft/paths';
 import { byCrop, type TimelineInput, type TimelineRow, timelineOf, yearsOf } from './model';
-import { emptyWords } from './words';
+import { emptyWords, spokenWords } from './words';
 
 /** What grows where through a year, as a view of Plan. */
 export function TimelineView() {
@@ -148,6 +148,7 @@ function Row({
       title={title}
       aside={bed}
       detail={words}
+      spoken={spokenWords({ spans }, year)}
       onSelect={() => (kind === 'tree' ? open({ kind: 'tree', id }) : navigate(`/planting/${id}`))}
     >
       <YearTrack year={year} spans={spans} today={today} />
