@@ -1,16 +1,13 @@
 /** Moves what was filed under the wrong crop to the right one, with everything recorded about it. */
 import { builtInCatalogue, refiled } from '../data/crops';
-import { harvestPlan, referenceFrost } from '../domain/schedule';
+import { clearingAfter, harvestPlan, referenceFrost } from '../domain/schedule';
 import type { Planting, StageKey } from '../domain/types';
 import type { Repo } from './repo';
 import type { AllotmentDb } from './schema';
 
-/** What the crop decides. The user or the time of year decides when it is started. */
-const BY_CROP = ['firstHarvest', 'lastHarvest', 'clear'] as const satisfies StageKey[];
-
 /**
- * The plan with its harvest worked out for the crop that it turned out to be. What the user set stays,
- * and what was never planned is not made up. None of these crops waits for the frost.
+ * The plan with its harvest worked out for the crop that it turned out to be. What the user set stays
+ * and moves what comes after it, and what was never planned is not made up. None of these crops waits for the frost.
  */
 function planAs(
   { cropId, varietyId }: { cropId: string; varietyId: string },
@@ -20,17 +17,22 @@ function planAs(
   const method = crop?.methods.find(({ id }) => id === methodId);
   if (!crop || !method) return plan;
   const choice = { crop, variety: builtInCatalogue.variety(cropId, varietyId), method };
-  const isSet = (stage: StageKey) => pinned?.some((pin) => pin.stage === stage);
-  const harvest = harvestPlan(choice, plan, referenceFrost(seasonYear));
-  const now = { ...plan };
-  for (const stage of BY_CROP) {
-    if (now[stage] && harvest[stage] && !isSet(stage)) now[stage] = harvest[stage];
-  }
-  return now;
+  const set = (stage: StageKey) =>
+    pinned?.some((pin) => pin.stage === stage) ? plan[stage] : undefined;
+  const own = set('firstHarvest');
+  const { firstHarvest, lastHarvest } = harvestPlan(choice, plan, referenceFrost(seasonYear), own);
+  const last = set('lastHarvest') ?? lastHarvest;
+  const clear = set('clear') ?? (last && clearingAfter(last));
+  return {
+    ...plan,
+    ...(plan.firstHarvest && firstHarvest && { firstHarvest: own ?? firstHarvest }),
+    ...(plan.lastHarvest && last && { lastHarvest: last }),
+    ...(plan.clear && clear && { clear }),
+  };
 }
 
 /**
- * Runs whenever the app opens, because a backup from before can bring the old rows back. Harvests,
+ * Runs whenever the app opens and after a backup is restored, which can bring the old rows back. Harvests,
  * observations and notes name the planting and not the crop, so they come along by themselves.
  */
 export async function refileVarieties(db: AllotmentDb, repo: Repo): Promise<void> {

@@ -37,6 +37,7 @@ export {
   withHarvests,
 } from './reflow';
 export {
+  clearingAfter,
   cropsBeforeFrost,
   type Gap,
   type GapPlan,
