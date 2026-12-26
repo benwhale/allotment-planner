@@ -24,6 +24,7 @@ export {
   canWaitUntil,
   choiceOf,
   type Expectation,
+  endingBy,
   expectationOf,
   type GroundPeriod,
   groundPeriod,

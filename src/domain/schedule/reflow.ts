@@ -155,7 +155,7 @@ const notBefore = (w: DateWindow, limit: DateWindow): DateWindow => ({
 const pushed = (w: DateWindow, limit: DateWindow): DateWindow =>
   w.from === w.to ? day(later(w.from, limit.to)) : notBefore(w, limit);
 
-const endingBy = (w: DateWindow, limit: DateWindow): DateWindow => ({
+export const endingBy = (w: DateWindow, limit: DateWindow): DateWindow => ({
   from: earlier(w.from, limit.from),
   to: earlier(w.to, limit.to),
 });

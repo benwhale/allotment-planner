@@ -1,13 +1,14 @@
 /** Moves what was filed under the wrong crop to the right one, with everything recorded about it. */
 import { builtInCatalogue, refiled } from '../data/crops';
-import { clearingAfter, harvestPlan, referenceFrost } from '../domain/schedule';
-import type { Planting, StageKey } from '../domain/types';
+import { clearingAfter, endingBy, harvestPlan, referenceFrost } from '../domain/schedule';
+import type { DateWindow, Planting, StageKey } from '../domain/types';
 import type { Repo } from './repo';
 import type { AllotmentDb } from './schema';
 
 /**
- * The plan with its harvest worked out for the crop that it turned out to be. What the user set stays
- * and moves what comes after it, and what was never planned is not made up. None of these crops waits for the frost.
+ * The plan with its harvest worked out for the crop that it turned out to be. What the user set stays,
+ * moves what comes after it and ends what comes before it. What was never planned is not made up. None of these
+ * crops waits for the frost.
  */
 function planAs(
   { cropId, varietyId }: { cropId: string; varietyId: string },
@@ -21,11 +22,15 @@ function planAs(
     pinned?.some((pin) => pin.stage === stage) ? plan[stage] : undefined;
   const own = set('firstHarvest');
   const { firstHarvest, lastHarvest } = harvestPlan(choice, plan, referenceFrost(seasonYear), own);
-  const last = set('lastHarvest') ?? lastHarvest;
-  const clear = set('clear') ?? (last && clearingAfter(last));
+  const cleared = set('clear');
+  const by = (window: DateWindow | undefined, end: DateWindow | undefined) =>
+    window && end ? endingBy(window, end) : window;
+  const last = set('lastHarvest') ?? by(lastHarvest, cleared);
+  const first = own ?? by(by(firstHarvest, set('lastHarvest')), cleared);
+  const clear = cleared ?? (last && clearingAfter(last));
   return {
     ...plan,
-    ...(plan.firstHarvest && firstHarvest && { firstHarvest: own ?? firstHarvest }),
+    ...(plan.firstHarvest && first && { firstHarvest: first }),
     ...(plan.lastHarvest && last && { lastHarvest: last }),
     ...(plan.clear && clear && { clear }),
   };

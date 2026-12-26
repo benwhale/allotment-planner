@@ -88,6 +88,24 @@ describe('Tenderette under calabrese', () => {
     expect((now?.clear?.from ?? '') >= day.from).toBe(true);
   });
 
+  it.each([
+    ['clear', '2026-09-01'],
+    ['clear', '2026-08-10'],
+    ['lastHarvest', '2026-08-10'],
+  ] as const)('ends the harvest by a %s that the user set to %s', async (stage, date) => {
+    const { db, repo, planting } = await misfiled();
+    const { plantOut } = planting.plan;
+    const day = { from: date, to: date };
+    const plan = { plantOut, firstHarvest: day, lastHarvest: day, clear: day };
+    await repo.update('plantings', planting.id, { plan, pinned: [{ stage, sooner: 0 }] });
+    await refileVarieties(db, repo);
+    const now = (await db.plantings.get(planting.id))?.plan;
+    expect(now?.[stage]).toEqual(day);
+    const ends = [now?.firstHarvest, now?.lastHarvest, now?.clear].map((w) => w?.to ?? '');
+    expect(ends).toEqual([...ends].sort());
+    expect((now?.firstHarvest?.to ?? '') <= date).toBe(true);
+  });
+
   it('takes the user’s own entry for it along', async () => {
     const { db, repo, planting } = await misfiled('tenderette-f1');
     const { result: own } = await repo.add('customVarieties', {
