@@ -34,6 +34,7 @@ describe('skyWords', () => {
       conditions: 'bright',
       day: 'Sunny spells, up to 18 °C',
       night: 'Down to about 3 °C tonight.',
+      gusts: '',
     });
   });
   it('speaks of tomorrow in the evening', () => {
@@ -41,10 +42,20 @@ describe('skyWords', () => {
       conditions: 'rain',
       day: 'Rain tomorrow, up to 12 °C',
       night: 'Down to about 3 °C tonight.',
+      gusts: '',
     });
     expect(skyWords(days, { date: '2027-06-11', hour: 12 })?.night).toBe(
       'Down to about 0 °C tonight.',
     );
+  });
+  it('tells the gusts of the same day, in miles or kilometres an hour', () => {
+    const windy = [aDay('2027-06-10', { gustKmh: 50 }), aDay('2027-06-11', { gustKmh: 30 })];
+    const gusts = (hour: number, unit?: 'mph' | 'kmh') =>
+      skyWords(windy, { date: '2027-06-10', hour }, undefined, unit)?.gusts;
+    expect(gusts(9)).toBe('Gusts up to 31 mph.');
+    expect(gusts(9, 'kmh')).toBe('Gusts up to 50 km/h.');
+    expect(gusts(20, 'kmh')).toBe('Gusts up to 30 km/h.');
+    expect(weekAhead(windy, '2027-06-10')[0]?.gusts).toBe('Gusts up to 19 mph');
   });
   it('gives the low of the night itself, as cold as the plot is', () => {
     // The day after tomorrow's evening is colder than its morning.
@@ -145,6 +156,7 @@ describe('weekAhead', () => {
       name: 'Tomorrow',
       conditions: 'bright',
       sky: 'Sunny spells, 8 to 18 °C',
+      gusts: '',
       rainMm: 0,
       probPct: undefined,
     });

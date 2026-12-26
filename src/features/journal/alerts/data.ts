@@ -1,7 +1,7 @@
 /** The warnings for today, and what it takes to put them into words. */
 import { useMemo } from 'react';
 import { builtInProblems, problemById } from '@/data/problems';
-import { usePlot, useRows } from '@/db';
+import { usePlot, useRows, useSetting } from '@/db';
 import { alertPlants, alerts, meshedBeds } from '@/domain/problems';
 import { describeReasons } from '@/domain/reasons';
 import { latestDecisions, type PlotNames } from '@/domain/tasks';
@@ -30,6 +30,7 @@ export function useWarnings(): Warnings | undefined {
   const beds = useRows('beds');
   const taskStates = useRows('taskStates');
   const rainReadings = useRows('rainReadings');
+  const windUnit = useSetting('windUnit');
   return useMemo(() => {
     if (!plot || !beds || !taskStates || !rainReadings) return undefined;
     const { placed, outlook } = plot;
@@ -52,8 +53,8 @@ export function useWarnings(): Warnings | undefined {
         alert,
         plants: alertPlants(alert, placed, names),
         meshedBedIds: meshedBeds(alert, placed),
-        why: describeReasons(alert.reasons, { today, problem }),
+        why: describeReasons(alert.reasons, { today, problem, windUnit }),
       })),
     };
-  }, [plot, beds, taskStates, rainReadings, timeZone]);
+  }, [plot, beds, taskStates, rainReadings, timeZone, windUnit]);
 }

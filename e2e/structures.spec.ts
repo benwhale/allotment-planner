@@ -39,8 +39,12 @@ const level = (page: Page) =>
   sheet(page).getByText(/^(Empty|.* full|Full) (holds|about) .* litres$/);
 
 async function open(page: Page, name: string) {
+  const isAnotherOpen = (await sheet(page).count()) > 0;
   await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
   await expect(sheet(page).getByRole('heading', { name, exact: true })).toBeVisible();
+  // A sheet that opens takes the focus a frame or two after its title shows. In the middle of the
+  // next press, that is after the focus and before the key, it would get the key as well.
+  if (!isAnotherOpen) await expect(sheet(page)).toBeFocused();
 }
 
 test('the map says where a butt would earn its keep, and the rain fills it', async ({ page }) => {

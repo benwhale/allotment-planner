@@ -1010,6 +1010,8 @@ export const SettingsSchema = z.strictObject({
   theme: z.enum(['system', 'light', 'dark', 'sun']),
   pinnedTab: z.enum(['auto', 'today', 'plot', 'plan', 'journal']),
   lengthUnit: z.enum(['m', 'cm', 'ft']),
+  /** By itself, because many who measure in metres think of wind in miles an hour. */
+  windUnit: z.enum(['mph', 'kmh']),
   textures: z.boolean(),
   calm: z.boolean(),
   keepAwake: z.boolean(),
@@ -1020,11 +1022,13 @@ export const SettingsSchema = z.strictObject({
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type SettingKey = keyof Settings;
+export type WindUnit = Settings['windUnit'];
 
 export const defaultSettings: Settings = {
   theme: 'system',
   pinnedTab: 'auto',
   lengthUnit: 'm',
+  windUnit: 'mph',
   textures: true,
   calm: false,
   keepAwake: false,

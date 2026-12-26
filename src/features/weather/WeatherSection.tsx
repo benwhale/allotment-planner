@@ -1,6 +1,7 @@
 import { CloudOff, RefreshCw } from 'lucide-react';
-import { usePlot } from '@/db';
+import { usePlot, useSetting } from '@/db';
 import { DEFAULT_TIME_ZONE } from '@/domain/dates';
+import { gustWords } from '@/domain/tasks';
 import type { WeatherDay } from '@/domain/types';
 import { conditionLabels, conditionsOf, type PlotTime, rainAhead } from '@/domain/weather';
 import { usePlotTime, useWeather, type Weather } from '@/services/weather/hooks';
@@ -59,6 +60,7 @@ function TodaysWeather({
   now: PlotTime;
 }) {
   const { mm, hoursKnown } = rainAhead(days, now);
+  const gusts = gustWords(today, useSetting('windUnit'));
   const conditions = conditionsOf(today);
   const rain = mm < 0.5 ? 'No rain to speak of' : `About ${Math.round(mm)} mm of rain`;
   return (
@@ -69,6 +71,7 @@ function TodaysWeather({
           {conditionLabels[conditions]} today, {Math.round(today.tMinC)} to{' '}
           {Math.round(today.tMaxC)} °C
         </span>
+        {gusts && <span className="block text-small">{gusts}</span>}
         <span className="block text-small text-ink-muted">
           {hoursKnown < ENOUGH_HOURS
             ? 'This forecast ends before the next two days are over'
