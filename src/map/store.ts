@@ -160,7 +160,8 @@ export function createMapStore(): MapStore {
       mode: 'view',
       selection: null,
       layerId: null,
-      hasGrid: true,
+      gridCm: 100,
+      hasNames: false,
       toolId: null,
       date: null,
       drawnDate: null,
@@ -189,7 +190,8 @@ export function createMapStore(): MapStore {
         goBack();
       },
       setLayer: (layerId) => set({ layerId }),
-      setGrid: (hasGrid) => set({ hasGrid }),
+      setGrid: (gridCm) => set({ gridCm }),
+      setNames: (hasNames) => set({ hasNames }),
       setTool: (toolId) => set({ toolId }),
       setDate: (date) => set({ date }),
       setTurn: (turn, isSeen) => {

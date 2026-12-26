@@ -20,6 +20,7 @@ import { plotShape, spokenWords } from './scene';
 import {
   type Band,
   bands,
+  type GridStep,
   type LabelNode,
   type MapLayout,
   type MapState,
@@ -47,7 +48,8 @@ interface SceneViewProps {
   zoom: number;
   turn: MapTurn;
   mode: MapState['mode'];
-  hasGrid: boolean;
+  gridCm: GridStep | null;
+  hasNames: boolean;
   selection: MapTarget | null;
   /** A key or a screen reader has pressed something. */
   onPress(target: MapTarget): void;
@@ -58,15 +60,21 @@ interface SceneViewProps {
 }
 
 export const SceneView = memo(function SceneView(props: SceneViewProps) {
-  const { nodes, layout, zoom, turn, selection } = props;
+  const { nodes, layout, zoom, turn, selection, hasNames } = props;
   const isEditing = props.mode === 'edit';
   const measure = useTextMeasure();
   const plotClip = useId();
   const matrix = turnMatrix(layout.plot, turn);
 
   const layoutLabels = useMemo(
-    () => createLabelLayout(zoom, (room) => turnShape(room, layout.plot, turn) as Rect, measure),
-    [zoom, layout.plot, turn, measure],
+    () =>
+      createLabelLayout(
+        zoom,
+        (room) => turnShape(room, layout.plot, turn) as Rect,
+        measure,
+        hasNames,
+      ),
+    [zoom, layout.plot, turn, measure, hasNames],
   );
   const labels = useMemo(
     () => layoutLabels(nodes.filter((n): n is LabelNode => n.type === 'label')),
@@ -102,8 +110,15 @@ export const SceneView = memo(function SceneView(props: SceneViewProps) {
         <g ref={props.ref}>
           <g transform={matrix} {...drawing}>
             {drawn(groundBands)}
-            {props.hasGrid && (
-              <Grid plot={layout.plot} turn={turn} zoom={zoom} isFine={isEditing} clip={plotClip} />
+            {(props.gridCm || isEditing) && (
+              <Grid
+                plot={layout.plot}
+                turn={turn}
+                zoom={zoom}
+                finestCm={props.gridCm ?? 100}
+                isEditing={isEditing}
+                clip={plotClip}
+              />
             )}
             {drawn(standingBands)}
             {selected && <StringLine shape={selected} zoom={zoom} hasPegs={!isEditing} />}
@@ -114,7 +129,7 @@ export const SceneView = memo(function SceneView(props: SceneViewProps) {
           <g transform={matrix} {...drawing}>
             {drawn(nameBands)}
           </g>
-          <g {...drawing}>
+          <g {...drawing} data-labels-zoom={zoom}>
             {labels.map(({ key, placed }) => (
               <LabelView key={key} placed={placed} zoom={zoom} />
             ))}

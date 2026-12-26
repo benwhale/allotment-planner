@@ -87,6 +87,7 @@ describe('PlotMap', () => {
 
   it('fits its names in the same picture in which it is turned', () => {
     const { store, container } = show();
+    act(() => store.getState().setNames(true));
     const zoomOfNames = () => {
       const [, scale] =
         /scale\(([\d.]+)\)/.exec(
@@ -525,7 +526,11 @@ describe('PlotMap', () => {
     const name = 'Bed 1, Leek, water soon, manured, shaded';
     expect(screen.getByRole('button', { name })).toBeDefined();
     expect(container.querySelectorAll('[data-water]')).toHaveLength(1);
-    expect(container.querySelector('[data-water=soon]')?.textContent).toBe('1');
+    // The mark is there without the name, which comes when it is asked for.
+    const plate = () => container.querySelector('[data-water=soon]')?.textContent;
+    expect(plate()).toBe('');
+    act(() => store.getState().setNames(true));
+    expect(plate()).toBe('1');
 
     // Rows from afar, and every plant once it is large enough to be seen.
     const drawn = () => container.querySelector('[data-plants]')?.getAttribute('data-plants');

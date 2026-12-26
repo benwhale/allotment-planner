@@ -11,7 +11,11 @@ import type { MapSource, MapTool } from '../types';
 import { STRESS_BEDS, STRESS_PLANTS, stressScene } from './stress';
 
 export function StressPage() {
-  const store = useMemo(() => createMapStore(), []);
+  const store = useMemo(() => {
+    const own = createMapStore();
+    own.getState().setNames(true); // the most that a map can have to draw
+    return own;
+  }, []);
   const { layout, plants, bedLooks } = useMemo(stressScene, []);
   const sources = useMemo<MapSource[]>(() => {
     const looks = { plants, beds: bedLooks };

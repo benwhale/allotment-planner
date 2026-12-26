@@ -237,6 +237,9 @@ export interface ArtNode extends NodeBase {
   opacity?: number;
 }
 
+/** The steps that the grid can be read to. */
+export type GridStep = 100 | 50 | 10;
+
 /**
  * A name on a plate. It keeps its size on screen and stays inside its shape: across it, else up it,
  * else shortened, else left out (docs/02-design.md §5.2).
@@ -244,6 +247,8 @@ export interface ArtNode extends NodeBase {
 export interface LabelNode extends NodeBase {
   type: 'label';
   text: string;
+  /** The name of the thing itself, which is only drawn when names are asked for. */
+  isName?: boolean;
   /** Tried when the text does not fit, such as a number. */
   short?: string;
   /** Tried when that does not fit either. */
@@ -339,8 +344,13 @@ export interface MapState {
   selection: MapTarget | null;
   /** The layer chosen in View; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
-  /** Lines a metre apart over the ground in View mode. Edit mode always has them, and finer ones. */
-  hasGrid: boolean;
+  /**
+   * How far apart the closest lines of the grid are in View mode, or null without a grid. Edit mode
+   * always has one, which gets finer as the map comes closer.
+   */
+  gridCm: GridStep | null;
+  /** Names on the plates. What a layer writes there and the marks for water are always drawn. */
+  hasNames: boolean;
   /** The tool a feature has switched on, for tools that test it in `isActive`. */
   toolId: string | null;
   /** A date picked with the season scrubber; null = today. */
@@ -361,7 +371,8 @@ export interface MapActions {
   select(target: MapTarget | null): void;
   setMode(mode: MapState['mode']): void;
   setLayer(id: string | null): void;
-  setGrid(isOn: boolean): void;
+  setGrid(gridCm: GridStep | null): void;
+  setNames(isOn: boolean): void;
   setTool(id: string | null): void;
   setDate(date: ISODate | null): void;
   /** Straight away, or `isSeen` for somebody who has just asked for it: then the plot swings round. */

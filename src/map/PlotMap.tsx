@@ -97,7 +97,8 @@ export function PlotMap({
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
   const date = useFollowing(store((s) => s.date) ?? today, mode === 'date');
-  const hasGrid = store((s) => s.hasGrid);
+  const gridCm = store((s) => s.gridCm);
+  const hasNames = store((s) => s.hasNames);
   const turn = store((s) => s.turn);
   const viewport = store((s) => s.viewport);
   const selection = store((s) => s.selection);
@@ -449,7 +450,8 @@ export function PlotMap({
               zoom={zoom}
               turn={turn}
               mode={mode}
-              hasGrid={hasGrid || mode === 'edit'}
+              gridCm={gridCm}
+              hasNames={hasNames || mode === 'edit'}
               selection={selection}
               onPress={onPress}
               onFocus={onFocus}

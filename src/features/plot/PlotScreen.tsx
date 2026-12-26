@@ -28,7 +28,7 @@ import { takeFocus } from '@/ui/focus';
 import { LayerKey } from './LayerKey';
 import { MapControls } from './MapControls';
 import { PlotList } from './PlotList';
-import { useKeptGrid } from './use-grid';
+import { useKeptMarks } from './use-marks';
 import { useTurnThatFits } from './use-turn';
 import { ViewSheet } from './ViewSheet';
 
@@ -140,7 +140,7 @@ function PlotMapView({
   const switchOn = (id: string) => navigate(`/plot?tool=${id}`, { replace: viewSheet.isOpen });
   useSelectionInAddress();
   useTurnThatFits();
-  useKeptGrid();
+  useKeptMarks();
   const { plot } = layout;
   const Strip = tools.find((tool) => tool.Strip)?.Strip;
   const isInOtherMode = useMapStore((s) => !isForLooking(s));

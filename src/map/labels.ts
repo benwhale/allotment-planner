@@ -74,12 +74,16 @@ type LabelText = Pick<
   'text' | 'short' | 'shortest' | 'moisture' | 'edgeCm' | 'isHung' | 'cornerPx'
 >;
 
-/** Fits a label in the top left of a room, or returns null when it has nothing that fits. */
+/**
+ * Fits a label in the top left of a room, or returns null when it has nothing that fits. With
+ * `isMarkOnly` that is the square for water, without the words.
+ */
 export function placeLabel(
   room: Rect,
   { text, short, shortest, moisture, edgeCm = 0, isHung, cornerPx }: LabelText,
   zoom: number,
   measure: MeasureText = roughWidth,
+  isMarkOnly = false,
 ): PlacedLabel | null {
   const centre = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
   const { leanDeg, isSideways } = leanOf(room);
@@ -104,6 +108,7 @@ export function placeLabel(
     heightPx,
   });
 
+  if (isMarkOnly && !moisture) return null;
   if (isHung) {
     const nameWidth = measure(text) + PAD_PX * 2;
     if (nameWidth > w * HUNG_SHARE || HANG_PX + PLATE_PX > h / 2) return null;
@@ -148,11 +153,12 @@ export function placeLabel(
       (h > w ? attempt(shown, widthPx, true, isOverBoards) : null)
     );
   };
-  const found =
-    either(text) ??
-    (short ? either(short) : null) ??
-    (shortest ? either(shortest) : null) ??
-    either(short ?? text, true);
+  const found = isMarkOnly
+    ? null
+    : (either(text) ??
+      (short ? either(short) : null) ??
+      (shortest ? either(shortest) : null) ??
+      either(short ?? text, true));
   if (found || !moisture) return found;
 
   // The square alone: always whole, so in the middle of a bed that is smaller than it.
@@ -188,6 +194,7 @@ export function createLabelLayout(
   zoom: number,
   toView: (room: Rect) => Rect = (room) => room,
   measure: MeasureText = roughWidth,
+  hasNames = true,
 ): (nodes: readonly LabelNode[]) => { key: string; placed: PlacedLabel }[] {
   type Place = { placed: PlacedLabel; box: Bounds } | null;
   const known = new WeakMap<LabelNode, Place>();
@@ -195,7 +202,8 @@ export function createLabelLayout(
   const placeOf = (node: LabelNode): Place => {
     const before = known.get(node);
     if (before !== undefined) return before;
-    const placed = placeLabel(toView(labelRoom(node.within)), node, zoom, measure);
+    const room = toView(labelRoom(node.within));
+    const placed = placeLabel(room, node, zoom, measure, node.isName && !hasNames);
     const place = placed && { placed, box: boundsOfPoints(labelCorners(placed, zoom)) };
     known.set(node, place);
     return place;
