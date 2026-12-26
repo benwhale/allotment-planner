@@ -1,12 +1,11 @@
 /** The plantings that the rotation, the soil and the map go by. */
 import { useMemo } from 'react';
-import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
 import { expectationOf, frostUnderCover, isInBed, withHarvests } from '@/domain/schedule';
 import type { Bed, FrostDates, Harvest, ISODate, Planting } from '@/domain/types';
-import { useFrostDates } from '@/services/weather';
+import { useFrostDates, usePlotTime } from '../weather';
 
 /**
  * Plantings by what has become of them. A plan that was never carried out and now comes too late is
@@ -52,7 +51,7 @@ export function sorted(plantings: readonly Planting[], known: Known): Sorted {
 
 /** Undefined while loading. */
 export function useKnown(): Known | undefined {
-  const today = useToday();
+  const { date: today } = usePlotTime();
   const catalogue = useCatalogue();
   const beds = useRows('beds');
   const harvests = useRows('harvests');

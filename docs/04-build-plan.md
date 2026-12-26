@@ -328,7 +328,7 @@ A pill, card, tint, shadow, grey text or emoji that a screen makes for itself is
 
 **Owns:** `src/features/plan/`. **Needs:** D4, D5, C1.
 
-**Scope:** crop timeline grouped by bed or by crop with bars for indoors, in ground and harvest, today and frost lines, tap to open the planting (its page changes the dates, so the bars are not dragged, and a whole year fits a phone without a zoom); sowing calendar ("what to sow this month", indoors versus direct); rotation view (beds by years with family letters and warnings, template assignment, "plan next year from this year"); year switcher.
+**Scope:** crop timeline grouped by bed or by crop with bars for indoors, in ground and harvest, today and frost lines, tap to open the planting (its page changes the dates, so the bars are not dragged, and a whole year fits a phone without a zoom); sowing calendar ("what to sow this month", indoors versus direct); rotation view (beds by years with family letters and warnings, which bed suits which family next, and the way to choosing the crops of the next season; no template, 02 §4.7d); year switcher.
 
 **Acceptance**
 - The timeline is readable at 390 px wide with nine beds and twenty plantings.

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useCatalogue, useRow, useRowsWhere } from '@/db';
 import { fullLedger } from '@/domain/condition';
 import type { Amendment, Crop } from '@/domain/types';
-import { usePlantings } from '../plantings';
+import { usePlantings } from '@/services/rotation';
 
 /**
  * A bed's ledger, twice over: the lines that were written down, which can be changed, and those
