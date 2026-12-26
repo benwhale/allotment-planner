@@ -222,6 +222,14 @@ The first view of Plan. It shows one year, from the first on record to the one t
 - Beds for any crop with nothing in the year are named once, at the end, with the way to Gaps. A bed of fruit trees has its trees and is never among them.
 - Years before this one have what was noted then. A crop of which only the year is known has a row without a bar.
 
+### 4.7c The sowing calendar
+
+One month at a time, for the twelve months from this one, with a bar under each month in which the plan has something to sow or plant. It opens on this month.
+
+- **Your plan**: what is to be sown, planted and planted out, soonest first, with its bed and its dates. What is late stays in this month until it is done.
+- **Ready to pick**: the crops and trees whose harvest bar on the timeline is in the month, so the two views always agree.
+- **What else could be started**: sowing indoors, sowing outdoors and planting, each with its best time at this plot, or "Late, but worth doing until 20 May". "Your crops" has what waits on the grow list, at the time and in the way that it is wanted, then what each packet in the seed box is good for, and then what is planned or was grown before, to sow again. Each says which it is. What the plan starts in the month is not repeated, nor what stands for years already. "All crops" has the whole library, and says "Some varieties" for a time that suits few of them. The dates are the schedule's, as on the page of the crop and in the seed box.
+
 ### 4.8 Crops and the seed box
 
 The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Grow list, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. A variety that is in the box shows its packets, and the action goes once one of them is good. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.

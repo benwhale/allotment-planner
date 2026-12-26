@@ -314,7 +314,8 @@ const screens: Picture[] = [
       await page.waitForTimeout(400);
     },
   },
-  { name: 'plan', path: './#/plan' },
+  { name: 'plan', path: './#/plan', fullPage: true },
+  { name: 'calendar', path: './#/plan/calendar?month=3&show=all', fullPage: true },
   {
     name: 'gaps',
     path: './#/plan/gaps',
