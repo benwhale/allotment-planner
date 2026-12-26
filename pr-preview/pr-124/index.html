@@ -1,0 +1,45 @@
+<!doctype html>
+<html data-build="preview" lang="en-GB" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="description" content="Plan and run your allotment plot." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Allotment" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <script>
+      // Sets the theme before the first paint. src/app/theme.ts keeps it right afterwards.
+      var theme = 'light';
+      var folder = location.pathname.replace(/[^/]*$/, '');
+      try {
+        // The same key as localKey('theme') in src/env.ts.
+        theme = localStorage.getItem(`allotment-theme:${folder}`) || 'system';
+      } catch {}
+      if (theme === 'system') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+    </script>
+    <title>Allotment Planner</title>
+    <script type="module" crossorigin src="./assets/index-CDR1wPVC.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-Cpi4S72i.js">
+    <link rel="modulepreload" crossorigin href="./assets/crops-CPndvTRj.js">
+    <link rel="stylesheet" crossorigin href="./assets/vendor-CW0zVNMV.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DmlToqA9.css">
+  </head>
+  <body>
+    <!-- iOS blurs the top of the page, under the status bar, unless something with a background is
+         fixed there that is as wide as the page and more than 10 px high. This is. It paints nothing
+         itself, because its background only shows through its text, and it has none. -->
+    <div
+      class="pointer-events-none fixed inset-x-0 top-0 z-80 h-3 bg-ground bg-clip-text"
+      aria-hidden="true"
+      data-status-bar
+    ></div>
+    <div id="root"></div>
+  </body>
+</html>
