@@ -514,6 +514,8 @@ interface PlanAdjustment { key: string;                                // derive
   jobs?: { title: string; due: ISODate }[]; reasons: Reason[] }        // `like` = the planting to copy variety, layout and ground from
 ```
 
+**A variety filed under the wrong crop** is listed in `src/data/crops/lib/refiled.ts`. Each time the app opens, and after a backup is restored, `refileVarieties` (`src/db/refile.ts`) moves plantings, grow list rows, seed packets and own varieties to the right crop, with their ids and all that was recorded, and works out the unset harvest dates of a plan again. Old backups and files of records are put right the same way. The two crops must have the same method ids.
+
 A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
 
 Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. `onboardingChecklist.welcome` is false only on a plot in which nobody has entered anything yet. The repository makes it true together with the first step that can be undone, or with a restored backup. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.

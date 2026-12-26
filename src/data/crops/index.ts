@@ -37,4 +37,5 @@ export const buildCatalogue = (
 export const builtInCatalogue: Catalogue = buildCatalogue();
 
 export { type Catalogue, withVariety } from './lib/catalogue';
+export { refiled } from './lib/refiled';
 export { asName, type CropMatch, searchCrops, varietyIn } from './lib/search';

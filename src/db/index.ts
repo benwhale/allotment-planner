@@ -12,6 +12,7 @@ export { useCatalogue } from './catalogue';
 export * from './export';
 export * from './hooks';
 export { shared } from './live';
+export { refileVarieties } from './refile';
 export type { NewRecord, RecordPatch, Repo, TransactionResult, Tx, UndoResult } from './repo';
 export * from './schema';
 export { correctGuesses, plotDefaults, seedIfEmpty } from './seed';

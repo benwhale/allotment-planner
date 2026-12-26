@@ -36,7 +36,7 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://extension.umd.edu/resource/growing-lettuce-home-garden',
   },
   {
-    hosts: ['calabrese', 'brussels-sprouts'],
+    hosts: ['calabrese', 'summer-sprouting-broccoli', 'brussels-sprouts'],
     guests: LETTUCE,
     how: 'quick',
     source: 'https://extension.umd.edu/resource/growing-lettuce-home-garden',

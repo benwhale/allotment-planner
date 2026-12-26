@@ -7,6 +7,7 @@ export default {
   affects: [
     'beetroot',
     'calabrese',
+    'summer-sprouting-broccoli',
     'cauliflower',
     'celeriac',
     'celery',

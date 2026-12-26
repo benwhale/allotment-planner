@@ -64,6 +64,7 @@ const CRITICAL: readonly (CriticalTime & { crops: readonly string[] })[] = [
     from: 'heading',
     crops: [
       'calabrese',
+      'summer-sprouting-broccoli',
       'spring-cabbage',
       'summer-cabbage',
       'red-cabbage',

@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useToday } from '@/app/shell';
 import {
   type BackupContents,
+  db,
   ImportError,
   type ImportProblem,
   readBackup,
+  refileVarieties,
   repo,
   usePlot,
   useSetting,
@@ -61,6 +63,8 @@ export function BackupSection() {
     setBusy(true);
     try {
       await repo.importBackup(chosen, 'replace');
+      // The app does this again whenever it opens, so the backup is no worse for a failure here.
+      await refileVarieties(db, repo).catch(() => undefined);
       // What is here now is in that file, so there is no need for another one yet.
       await repo.setSetting('lastBackupAt', Date.parse(chosen.exportedAt));
       showToast({ title: 'Backup restored' });

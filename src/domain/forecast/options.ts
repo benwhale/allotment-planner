@@ -292,6 +292,7 @@ const QUICK_DAYS = 75;
 /** What does well as a second crop: research 10 §6.3. It goes first when nothing else tells. */
 const SECOND_CROPS = new Set([
   ...['leek', 'kale', 'cavolo-nero', 'purple-sprouting-broccoli', 'winter-cabbage', 'calabrese'],
+  ...['summer-sprouting-broccoli'],
   ...['spring-cabbage', 'beetroot', 'swede', 'carrot', 'turnip', 'winter-radish', 'spring-onion'],
   ...['chard', 'perpetual-spinach', 'spinach', 'florence-fennel', 'dwarf-french-bean', 'radish'],
   ...['lettuce-hearting', 'lettuce-loose-leaf', 'pak-choi', 'mizuna', 'rocket', 'lambs-lettuce'],

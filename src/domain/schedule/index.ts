@@ -24,6 +24,7 @@ export {
   canWaitUntil,
   choiceOf,
   type Expectation,
+  endingBy,
   expectationOf,
   type GroundPeriod,
   groundPeriod,
@@ -37,9 +38,11 @@ export {
   withHarvests,
 } from './reflow';
 export {
+  clearingAfter,
   cropsBeforeFrost,
   type Gap,
   type GapPlan,
+  harvestPlan,
   isMovable,
   isSeasonTooShort,
   type Lead,
