@@ -16,7 +16,7 @@ import {
   plotTasks,
 } from '@/domain/tasks';
 import type { ISODate, Plot, WateringEvent } from '@/domain/types';
-import { type AdvisedBedWater, byDryness } from '@/domain/water';
+import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
 import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
@@ -42,7 +42,7 @@ export interface Day {
   waiting: AdvisedBedWater[];
   /** What was poured today. */
   poured: readonly WateringEvent[];
-  /** Whether something that could not wait for water has had its soak today. */
+  /** Whether everything that could not wait for water has had its soak today. */
   isServed: boolean;
 }
 
@@ -104,7 +104,7 @@ export function useWorkedOutDay(): Day | undefined {
       thirsty: advised('water'),
       waiting: advised('hold-off', 'maybe-rain'),
       poured: water.poured,
-      isServed: all.some(({ plantings }) => plantings.some(({ isServed }) => isServed)),
+      isServed: isUrgentServed(all),
     };
   }, [water.beds, water.poured]);
 

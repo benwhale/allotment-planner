@@ -115,10 +115,9 @@ const HARDY: readonly {
   except?: PartOfSeason;
 }[] = [
   { crops: ['garlic', 'onion', 'shallot', 'leek', 'asparagus', 'rhubarb', 'new-zealand-spinach'] },
-  // Until they flower, which is when they cannot do without. Before that, water goes into leaves.
-  { crops: ['pea', 'mangetout', 'broad-bean'] },
+  // Before peas and beans flower, water only goes into leaves.
+  { crops: ['pea', 'mangetout', 'broad-bean', 'marrow'], except: { from: 'first-flower' } },
   { crops: ['pumpkin', 'winter-squash'], except: { from: 'first-flower', until: 'colouring' } },
-  { crops: ['marrow'], except: { from: 'first-flower' } },
   { crops: ['apple', 'cherry', 'pear', 'plum'] },
   {
     crops: ['blackberry', 'blackcurrant', 'redcurrant', 'gooseberry'],

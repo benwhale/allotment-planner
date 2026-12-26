@@ -1323,18 +1323,20 @@ describe('when water is short', () => {
       ]);
       // Radishes are up within days, and stay small for the usual fortnight.
       expect([13, 14].map((days) => now(sown('radish', days))?.young)).toEqual(['sown', null]);
-      // Somebody saw them come up sooner.
-      const planting = makePlanting(sown('onion', 20));
-      const seen: Observation = {
-        ...meta(),
-        plantingId: planting.id,
-        date: ago(5),
-        milestone: 'germinated',
+      // Unless somebody looks: they came up sooner, or a day ago they were not there yet.
+      const youngWhen = (days: number, seenDaysAgo: number, notYet?: true) => {
+        const planting = makePlanting(sown('onion', days));
+        const seen: Observation = {
+          ...meta(),
+          plantingId: planting.id,
+          date: ago(seenDaysAgo),
+          milestone: 'germinated',
+          ...(notYet && { notYet }),
+        };
+        return library({ plantings: [planting], observations: [seen] }).plantings[0]?.young;
       };
-      const youngWith = (observation: Observation) =>
-        library({ plantings: [planting], observations: [observation] }).plantings[0]?.young;
-      expect(youngWith(seen)).toBeNull();
-      expect(youngWith({ ...seen, notYet: true })).toBe('sown');
+      expect(youngWhen(20, 5)).toBeNull();
+      expect([youngWhen(26, 1, true), youngWhen(35, 8, true)]).toEqual(['sown', null]);
     });
   });
 
@@ -1466,7 +1468,7 @@ describe('a second round on the same day', () => {
     expect([dry.lettuces?.turn, dry.kale?.turn]).toEqual([0, 1]);
     const begun = bedAfter([pouring(TODAY, 20)]);
     // The lettuces can wait for the rest of their soak now, and get it along with the kale.
-    expect(begun.lettuces).toMatchObject({ turn: 1, isServed: false });
+    expect(begun.lettuces).toMatchObject({ turn: 1, served: 'part' });
     expect(begun.lettuces?.needLitres).toBeCloseTo(soak - 20, 5);
     expect(begun.kale).toMatchObject({ turn: 1, needLitres: dry.kale?.needLitres });
     const done = bedAfter([pouring(TODAY, 20), pouring(TODAY, begun.needLitres)]);
@@ -1475,15 +1477,46 @@ describe('a second round on the same day', () => {
 
   it('is only for the others once those that could not wait have had their soak', () => {
     const served = bedAfter([pouring(TODAY, soak)]);
-    expect(served.lettuces).toMatchObject({ isServed: true, needLitres: 0 });
-    expect(served.kale).toMatchObject({ isServed: false, turn: 1 });
+    expect(served.lettuces).toMatchObject({ served: 'all', needLitres: 0 });
+    expect(served.kale).toMatchObject({ served: null, turn: 1 });
     expect(served.needLitres).toBeCloseTo(dry.kale?.needLitres ?? 0, 5);
-    // Nearly all of a soak will do, and its last drops are on the bill of the kale.
-    const nearly = bedAfter([pouring(TODAY, 0.8 * soak)]);
-    expect(nearly.lettuces).toMatchObject({ isServed: true, needLitres: 0 });
-    expect(nearly.needLitres).toBeCloseTo(served.needLitres + 0.2 * soak, 5);
-    const done = bedAfter([pouring(TODAY, 0.8 * soak), pouring(TODAY, nearly.needLitres)]);
+    // The last drops of a soak go without a word, on the bill of the kale.
+    const nearly = bedAfter([pouring(TODAY, 0.95 * soak)]);
+    expect(nearly.lettuces).toMatchObject({ served: 'all', needLitres: 0 });
+    expect(nearly.kale?.needLitres).toBeCloseTo(served.needLitres + 0.05 * soak, 5);
+    const done = bedAfter([pouring(TODAY, 0.95 * soak), pouring(TODAY, nearly.needLitres)]);
     expect(done).toMatchObject({ needLitres: 0, state: 'wet' });
+  });
+
+  it('names what gets the next can, when that is what had most of a soak', () => {
+    const begun = bedAfter([pouring(TODAY, 0.8 * soak)]);
+    expect(begun.lettuces).toMatchObject({ served: 'all', turn: 1 });
+    expect(begun.lettuces?.needLitres).toBeCloseTo(0.2 * soak, 5);
+    expect(begun.kale?.needLitres).toBeCloseTo(dry.kale?.needLitres ?? 0, 5);
+    // One more can goes to the lettuces, and does nothing for the kale.
+    const more = bedAfter([pouring(TODAY, 0.8 * soak), pouring(TODAY, 0.2 * soak)]);
+    expect(more.kale?.dryness).toBeCloseTo(begun.kale?.dryness ?? 0, 5);
+    expect(more.lettuces?.dryness).toBe(0);
+  });
+
+  it('is not for a bed that had most of its soak, where nothing else asks', () => {
+    // Its roots go so deep that it will want water again soon, however much it was given today.
+    const sweetcorn = makePlanting({ ...planted, cropId: 'sweetcorn' });
+    const cornAfter = (litres: number) =>
+      run({
+        plantings: [{ ...sweetcorn, actual: { plantOut: ago(60) } }],
+        cropOf: builtInCatalogue.crop,
+        weather: dryFor(60),
+        waterings: litres > 0 ? [pouring(TODAY, litres)] : [],
+      });
+    const all = cornAfter(0).needLitres;
+    const half = cornAfter(0.5 * all);
+    expect(half.state).toBe('soon');
+    expect(half.needLitres).toBeCloseTo(0.5 * all, 5);
+    expect(wateringAdvice(half).action).toBe('water');
+    const most = cornAfter(0.76 * all);
+    expect(most).toMatchObject({ state: 'soon', needLitres: 0 });
+    expect(wateringAdvice(most).action).toBe('none');
   });
 
   it('comes to what one round would have been, however it is split', () => {
@@ -1502,7 +1535,7 @@ describe('a second round on the same day', () => {
   it('starts anew when the soil was felt in between', () => {
     const check = { ...felt(TODAY, 'dry'), createdAt: Number.MAX_SAFE_INTEGER };
     const again = bedAfter([pouring(TODAY, soak)], [check]);
-    expect(again.lettuces).toMatchObject({ turn: 0, isServed: false });
+    expect(again.lettuces).toMatchObject({ turn: 0, served: null });
     expect(again.lettuces?.needLitres).toBeGreaterThan(20);
   });
 });

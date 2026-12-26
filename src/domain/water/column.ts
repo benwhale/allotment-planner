@@ -69,8 +69,6 @@ const WORTH_WATERING = 0.5;
  * ordinary July, and rhubarb a month.
  */
 export const HARDY_SPARE = 0.7;
-/** This much of a soak will do: nobody goes back to a bed for the rest of it. */
-const NEARLY_ALL = 0.75;
 
 /** Whether it is only to be watered in its own time, and not along with the others. */
 export const isPatient = ({ priority }: Demand): boolean => priority.rank === 'last';
@@ -312,11 +310,11 @@ export function soakMm(day: ColumnDay): number {
 const restOf = ({ soak }: ColumnDay, gapMm: number): number =>
   Math.max(0, Math.min(MAX_SOAK_MM - (soak?.mm ?? 0), gapMm));
 
-/** The soak that was begun that day: what it still lacks, and whether it was nearly all of one. */
-export function soakLeft(day: ColumnDay): { mm: number; isNearlyDone: boolean } {
+/** What the soak that was begun that day still lacks, and how much of it is done, from 0 to 1. */
+export function soakLeft(day: ColumnDay): { mm: number; done: number } {
   const mm = restOf(day, soakMm(day));
   const had = day.soak?.mm ?? 0;
-  return { mm, isNearlyDone: had > 0 && had >= NEARLY_ALL * (had + mm) };
+  return { mm, done: had > 0 ? had / (had + mm) : 0 };
 }
 
 /**

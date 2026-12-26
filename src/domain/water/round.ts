@@ -36,6 +36,12 @@ export interface RoundPlan<Bed extends BedWater = BedWater> {
   urgentUnits: number;
 }
 
+/** Whether everything that could not wait for water has had a soak today. */
+export function isUrgentServed(beds: readonly BedWater[]): boolean {
+  const served = beds.flatMap(({ plantings }) => plantings.map((planting) => planting.served));
+  return served.includes('all') && !served.includes('part');
+}
+
 /** What plants of one bed ask for that have the same turn. Water poured there is shared among them. */
 interface Need<Bed extends BedWater> {
   bed: Bed;

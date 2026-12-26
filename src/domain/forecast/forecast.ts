@@ -29,7 +29,15 @@ import {
   stretched,
 } from './estimate';
 import type { ForecastContext } from './pace';
-import { firstSeen, lastMissed, latestWith, type Milestone, milestonesOf } from './sightings';
+import {
+  dueAfterLooking,
+  firstSeen,
+  lastMissed,
+  latestWith,
+  type Milestone,
+  milestonesOf,
+  NEWS_DAYS,
+} from './sightings';
 import { annual, lasting, type Subject } from './subject';
 
 type Told = Omit<HarvestForecast, 'plantingId' | 'treeId'>;
@@ -45,9 +53,6 @@ const UNCHECKED_SHARE = 1.25;
 const NUDGE_SHARE = 0.3;
 /** The soonest, likeliest and last day after somebody has looked whether it is ready. */
 const AFTER_ANSWER = { 'not-yet': [3, 7, 14], nearly: [2, 5, 10] } as const;
-/** What somebody looked for or found is news for a week. After that it is worth asking again. */
-const NEWS_DAYS = 7;
-
 /**
  * What to expect of a planting, or null when there is nothing to wait for: it failed, it has been
  * cleared or was never started, or it is grown for the soil. `signs` are the ones about this
@@ -302,10 +307,7 @@ function waitingFor(
 ): Waiting[] {
   return ahead.map((milestone): Waiting => {
     const due = subject.dueBefore(milestone, estimate, anchor);
-    const missed = lastMissed(observations, milestone.key);
-    if (!missed) return { milestone, due };
-    const from = later(due.from, addDays(missed, 1));
-    return { milestone, due: { from, to: later(due.to, addDays(missed, NEWS_DAYS)) } };
+    return { milestone, due: dueAfterLooking(due, observations, milestone.key) };
   });
 }
 

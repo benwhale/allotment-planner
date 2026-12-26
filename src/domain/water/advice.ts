@@ -30,9 +30,7 @@ const MIN_USEFUL_MM = 2;
 
 export function wateringAdvice(water: BedWater): WateringAdvice {
   const { reasons } = water;
-  if (!water.planted || (water.state !== 'soon' && water.state !== 'today')) {
-    return { action: 'none', reasons };
-  }
+  if (water.needLitres === 0) return { action: 'none', reasons };
   const isCovered = reasons.some((r) => r.kind === 'cover');
   const isYoung = water.plantings.some((p) => p.young && p.state !== 'fine' && p.state !== 'wet');
   if (isCovered || isYoung) {

@@ -52,7 +52,7 @@ const HOT_C = 27;
 const HOT_DAYS = 3;
 
 /** Whoever picks in the last week of a crop finds that it goes on for at least another. */
-const STILL_CROPPING_DAYS = 7;
+export const STILL_CROPPING_DAYS = 7;
 
 /**
  * The end of what will first be picked in `first`. `usual` is where the schedule has the last

@@ -8,7 +8,7 @@ import type { BedWater, PlantingWater, WaterDay } from './bed-water';
 import { HARDY_SPARE } from './column';
 import type { LeaveDry } from './crop-demand';
 import type { WaterPriority } from './priority';
-import type { RoundPlan } from './round';
+import type { RoundPlan, Stop } from './round';
 import { LIKELY_PCT } from './timeline';
 
 type Defaults = Plot['defaults'];
@@ -48,7 +48,7 @@ const unitsWords = (units: number, { wateringMethod }: Defaults): string =>
 export function roundWords(
   { units, litres, urgentUnits: urgent }: Pick<RoundPlan, 'units' | 'litres' | 'urgentUnits'>,
   defaults: Defaults,
-  /** Whether anything was watered today, and whether that was something that could not wait. */
+  /** Whether anything was watered today, and whether all that could not wait has had its soak. */
   { isUnderWay = false, isServed = false } = {},
 ): string {
   const cans = unitsWords(units, defaults);
@@ -77,6 +77,21 @@ export function whereWords(
   return areSmall && wateringMethod !== 'drip'
     ? 'Water close to the plants, not all over the bed.'
     : null;
+}
+
+/** The same for a round, said once, with the names of the beds unless it goes for all of them. */
+export function roundWhereWords<OneStop extends Pick<Stop, 'plantings'>>(
+  stops: readonly OneStop[],
+  namesOf: (stops: readonly OneStop[]) => string,
+  defaults: Defaults,
+): string | null {
+  const where = whereWords(
+    stops.flatMap(({ plantings }) => plantings),
+    defaults,
+  );
+  const some = stops.filter(({ plantings }) => whereWords(plantings, defaults));
+  if (!where || some.length === stops.length) return where;
+  return `${namesOf(some)}: ${where.charAt(0).toLowerCase()}${where.slice(1)}`;
 }
 
 /**
@@ -147,6 +162,8 @@ export function whyWords(
 
 /** From here on the scale of `dryness`, a crop that can do without is past the easy water. */
 const PAST_EASY = 1 / (1 + HARDY_SPARE);
+/** Fewer days than this until it wants water are not a good while. */
+const GOOD_WHILE_DAYS = 8;
 
 /**
  * Why a bed is Fine although it has not rained for weeks, or somebody found it dry: 'Onions can do
@@ -157,8 +174,10 @@ export function patientWords(
   cropsOf: NonNullable<ReasonNames['crops']>,
 ): string | null {
   if (state !== 'fine') return null;
+  const isLong = (days: number | null) => days === null || days >= GOOD_WHILE_DAYS;
   const names = plantings
     .filter((p) => p.priority.rank === 'last' && !p.leaveDry && p.dryness >= PAST_EASY)
+    .filter((p) => isLong(p.daysUntilWater))
     .flatMap(({ cropId }) => cropsOf(cropId) ?? []);
   if (names.length === 0) return null;
   return `${capital(listOf([...new Set(names)], 'and'))} can do without for a good while.`;

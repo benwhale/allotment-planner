@@ -35,7 +35,7 @@ export { type CropLookup, type GroundSpell, groundSpell, type LeaveDry } from '.
 export { spreadGaugeTotal } from './gauge';
 export * from './plot-water';
 export type { WaterPriority, WaterRank } from './priority';
-export { planRound, type RoundPlan, type Stop } from './round';
+export { isUrgentServed, planRound, type RoundPlan, type Stop } from './round';
 export { type BedSurface, blocksRain, surfaceHistory } from './surface';
 export {
   buildTimeline,

@@ -77,8 +77,8 @@ export interface PlantingWater {
   priority: WaterPriority;
   /** Its turn when there is not enough water for everything. 0 = first. */
   turn: number;
-  /** It could not wait, and has had its soak today. */
-  isServed: boolean;
+  /** How much of a soak it has had today, if it could not wait for one: all, or near enough, or part. */
+  served: 'all' | 'part' | null;
   /** The ground to pour on, in square metres. */
   areaM2: number;
   /** That as a share of the ground that it has to itself: less than all while the plants are small. */
@@ -309,6 +309,17 @@ export function bedWaterOver(
   };
 }
 
+/** This much of a soak will do: nobody goes back to a bed for the rest of it alone. */
+const ENOUGH = 0.75;
+/** When this much is done, the last drops go without a word to whoever comes next in the bed. */
+const ALL_BUT_DROPS = 0.9;
+
+function servedOf(day: ColumnDay): PlantingWater['served'] {
+  const { done } = soakLeft(day);
+  if (day.soak?.turn !== 0 || done === 0) return null;
+  return done >= ENOUGH ? 'all' : 'part';
+}
+
 /**
  * Says what each planting asks for, and at which turn, in line with the way in which `pour` will
  * share it out. A soak that was begun earlier today is finished before the next one gets any, so what
@@ -324,16 +335,16 @@ function askFor(
       return isBegun || isDue(water.state) || isThirsty(day, day);
     })
     .map(({ day, water }) => {
-      const canWait = (day.soak?.mm ?? 0) > 0 && lastsFor(day, day) > 1;
-      return { day, water, turn: turnAt(day, day), canWait };
+      const { mm, done } = soakLeft(day);
+      const canWait = done > 0 && lastsFor(day, day) > 1;
+      return { water, turn: turnAt(day, day), litres: litresOf(mm, day), done, canWait };
     })
     .sort((a, b) => a.turn - b.turn || Number(b.canWait) - Number(a.canWait));
+  if (inOrder.every(({ canWait, done }) => canWait && done >= ENOUGH)) return;
   let begun: PlantingWater[] = [];
   let lastDrops = 0;
-  for (const { day, water, canWait } of inOrder) {
-    const { mm, isNearlyDone } = soakLeft(day);
-    const litres = litresOf(mm, day);
-    if (canWait && isNearlyDone) {
+  for (const { water, litres, done, canWait } of inOrder) {
+    if (canWait && done >= ALL_BUT_DROPS) {
       lastDrops += litres;
       continue;
     }
@@ -516,7 +527,7 @@ function plantingWater(column: Column, now: ColumnDay): PlantingWater {
     leaveDry,
     priority,
     turn: turnOf(priority, lastsFor(now, now)),
-    isServed: now.soak?.turn === 0 && soakLeft(now).isNearlyDone,
+    served: servedOf(now),
     areaM2: now.areaM2,
     wetted,
     needLitres: 0,

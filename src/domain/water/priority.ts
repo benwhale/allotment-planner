@@ -3,7 +3,12 @@
  * the crops' own files say what each one minds (`data/tables/dry-spells.ts`), and the dates of the
  * planting tell when that is.
  */
-import { type AtStake, criticalTime, hardiness } from '../../data/tables/dry-spells';
+import {
+  type AtStake,
+  criticalTime,
+  hardiness,
+  type PartOfSeason,
+} from '../../data/tables/dry-spells';
 import type { Crop, ISODate, Planting } from '../types';
 import { type Standing, seasonPart } from './season';
 
@@ -36,14 +41,15 @@ export function dryLife(
   standing: Standing = {},
 ): DryLife {
   if (!crop) return { critical: null, isHardyOn: () => false };
+  const during = (part: PartOfSeason) => seasonPart(part, planting, crop, today, standing);
   const time = criticalTime(crop);
+  const isTime = time && during(time);
   const hardy = hardiness(crop);
-  const asksMore = hardy?.except && seasonPart(hardy.except, planting, crop, today, standing);
+  const asksMore = hardy?.except && during(hardy.except);
   return {
-    critical: time
-      ? { stake: time.stake, isOn: seasonPart(time, planting, crop, today, standing) }
-      : null,
-    isHardyOn: (date) => hardy !== undefined && !asksMore?.(date),
+    critical: time && isTime ? { stake: time.stake, isOn: (day) => isTime(day) === 'yes' } : null,
+    // As long as it may still have something to lose, it is not left to do without.
+    isHardyOn: (day) => hardy !== undefined && (!asksMore || asksMore(day) === 'no'),
   };
 }
 

@@ -86,32 +86,81 @@ describe('what a crop minds about a dry spell', () => {
     for (const over of [{ notYet: true }, { plantingId: 'another' }]) {
       expect(ranksOn(planting, days, saw('dying-back', over))).toEqual(['tubers', 'tubers']);
     }
+    // They would have been over on 11 September. This gives them another week.
+    const notYet = saw('dying-back', { date: '2026-09-09', notYet: true });
+    expect(ranksOn(planting, ['2026-09-15', '2026-09-16'], notYet)).toEqual(['tubers', 'next']);
     const late = saw('first-flower', { date: '2026-07-10' });
     expect(ranksOn(planting, ['2026-06-25', '2026-06-26'], late)).toEqual(['next', 'tubers']);
   });
 
-  it('is over with the last picking', () => {
-    const peas: Grown = {
-      cropId: 'pea',
-      methodId: 'direct-sow',
-      actual: { sowDirect: '2026-04-01' },
-    };
-    const days = ['2026-08-09', '2026-08-10', '2026-09-10'];
-    expect(ranksOn(peas, days)).toEqual(['pods', 'last', 'last']);
-    // They are still being picked.
-    const planting = { ...makePlanting(peas), id: 'peas' };
-    const harvests = [
-      { plantingId: 'peas', date: '2026-07-10' },
-      { plantingId: 'peas', date: '2026-08-14' },
-    ];
-    const late = ['2026-08-14', '2026-08-15'];
-    expect(ranksOn(planting, late, { harvests })).toEqual(['pods', 'last']);
+  const peas: Grown = {
+    cropId: 'pea',
+    methodId: 'direct-sow',
+    actual: { sowDirect: '2026-04-01' },
+  };
+  /** The same planting, with a line in the harvest log for each of these days. */
+  const pickedOn = (over: Grown, dates: readonly ISODate[], days: readonly ISODate[]) =>
+    ranksOn({ ...over, id: 'picked' }, days, {
+      harvests: [...dates.map((date) => ({ plantingId: 'picked', date })), OF_ANOTHER],
+    });
+  const OF_ANOTHER = { plantingId: 'another', date: '2026-09-30' };
+
+  it('is over when the last of it must have been picked', () => {
+    // Ready from 24 June to 22 July, and then for about 18 days.
+    expect(ranksOn(peas, ['2026-08-09', '2026-08-10', '2026-09-10'])).toEqual([
+      'pods',
+      'last',
+      'last',
+    ]);
     const earlies: Grown = {
       cropId: 'potato-first-early',
       methodId: 'tubers',
       actual: { plantOut: '2026-04-01' },
     };
     expect(ranksOn(earlies, ['2026-07-30', '2026-10-01'])).toEqual(['tubers', 'next']);
+  });
+
+  it('goes on for as long as it is being picked', () => {
+    const everyThird = ['06-24', '06-27', '06-30', '07-03', '07-06', '07-09', '07-12'];
+    const log = everyThird.map((date) => `2026-${date}`);
+    // Two days after the last picking there is more to come. After a week there may not be, but as
+    // long as nobody says so it gets its water with the rest.
+    const days = ['2026-07-14', '2026-07-19', '2026-07-20', '2026-08-09', '2026-08-10'];
+    expect(pickedOn(peas, log, days)).toEqual(['pods', 'pods', 'next', 'next', 'last']);
+    const late = ['2026-08-14', '2026-08-21', '2026-08-22'];
+    expect(pickedOn(peas, ['2026-07-10', '2026-08-14'], late)).toEqual(['pods', 'pods', 'last']);
+  });
+
+  it('goes by the first picking when nothing was noted after that', () => {
+    const days = ['2026-07-12', '2026-07-13'];
+    expect(pickedOn(peas, ['2026-06-24'], days)).toEqual(['pods', 'next']);
+    // Whoever ticked it off says as much.
+    const ticked = { ...peas.actual, firstHarvest: '2026-06-24' };
+    expect(ranksOn({ ...peas, actual: ticked }, days)).toEqual(['pods', 'next']);
+    // A few that were ready long before the rest say nothing about the rest.
+    expect(pickedOn(peas, ['2026-06-10'], ['2026-06-10', ...days])).toEqual([
+      'pods',
+      'pods',
+      'next',
+    ]);
+  });
+
+  it('is not cut short by a few that were taken early', () => {
+    const days = ['2026-08-07', '2026-09-10', '2026-09-11'];
+    const usual = ['tubers', 'tubers', 'next'];
+    expect(ranksOn(maincrop, days)).toEqual(usual);
+    for (const date of ['2026-07-20', '2026-08-05']) {
+      expect(pickedOn(maincrop, [date], days), date).toEqual(usual);
+      const ticked = { ...maincrop.actual, firstHarvest: date };
+      expect(ranksOn({ ...maincrop, actual: ticked }, days), date).toEqual(usual);
+    }
+    const pumpkins: Grown = {
+      cropId: 'pumpkin',
+      methodId: 'plants',
+      actual: { plantOut: '2026-06-01' },
+    };
+    const autumn = ['2026-08-21', '2026-09-20', '2026-09-21'];
+    expect(pickedOn(pumpkins, ['2026-08-20'], autumn)).toEqual(['next', 'next', 'last']);
   });
 
   it('comes back every year for fruit, until it has been picked', () => {
@@ -128,14 +177,28 @@ describe('what a crop minds about a dry spell', () => {
     // Last year's picking says nothing about this year.
     const lastYear = { ...raspberries.actual, lastHarvest: '2025-07-20' };
     expect(ranksOn({ ...raspberries, actual: lastYear }, days)[2]).toBe('fruit');
+    // They are still being picked, later than is usual.
+    const late = ['2026-08-16', '2026-08-23', '2026-08-24'];
+    expect(ranksOn(raspberries, late)).toEqual(['next', 'next', 'next']);
+    expect(pickedOn(raspberries, ['2026-07-10', '2026-08-16'], late)).toEqual([
+      'fruit',
+      'fruit',
+      'next',
+    ]);
   });
 
   it('comes at the usual time for a crop of which nobody knows when it began', () => {
     const [spring, summer, autumn] = ['2026-04-15', TODAY, '2026-11-15'];
-    const unknown = (cropId: string, methodId: Planting['methodId']) =>
-      ranksOn({ cropId, methodId, actual: {}, plan: {} }, [spring, summer, autumn]);
+    const unknown = (cropId: string, methodId: Planting['methodId'], days: ISODate[] = []) =>
+      ranksOn({ cropId, methodId, actual: {}, plan: {} }, [spring, summer, autumn, ...days]);
     expect(unknown('tomato', 'indoor-sow')).toEqual(['next', 'fruit', 'next']);
-    expect(unknown('pea', 'direct-sow')).toEqual(['last', 'pods', 'last']);
+    // On 1 October only the very last peas are still in pod.
+    expect(unknown('pea', 'direct-sow', ['2026-10-01'])).toEqual(['last', 'pods', 'last', 'next']);
+    const courgettes = { cropId: 'courgette', methodId: 'plants', actual: {}, plan: {} } as Grown;
+    expect(pickedOn(courgettes, ['2026-07-01'], ['2026-07-02', '2026-08-30'])).toEqual([
+      'thirsty',
+      'thirsty',
+    ]);
     // Planted in one year and ready in the next.
     expect(unknown('spring-cabbage', 'autumn-plants')).toEqual(['heads', 'next', 'next']);
   });

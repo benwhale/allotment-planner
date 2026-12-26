@@ -279,6 +279,7 @@ describe('watering from Today', () => {
       await card();
       choose('20');
       await waitFor(() => expect(rows()).toEqual(['Bed 4', 'Bed 1', 'Bed 2']));
+      expect((await card()).textContent).toContain('Bed 4: water close to the plants, not all');
       await press('Water these 3');
       await screen.findByText('Watered 3 beds');
       const poured = await waterings();

@@ -11,6 +11,7 @@ import {
   type PlantingWater,
   patientWords,
   roundAdviceWords,
+  roundWhereWords,
   roundWords,
   stateDetail,
   type WaterDay,
@@ -141,6 +142,7 @@ describe('patientWords', () => {
     ({
       cropId,
       dryness,
+      daysUntilWater: null,
       leaveDry: null,
       priority: { rank: 'last', because: null },
       ...over,
@@ -163,6 +165,9 @@ describe('patientWords', () => {
       say('fine', crop('beetroot', 0.65, { priority: { rank: 'next', because: null } })),
     ).toBeNull();
     expect(say('fine', crop('unknown', 0.9))).toBeNull();
+    // It stands beside "Fine for about 8 days".
+    expect(say('fine', crop('leeks', 0.9, { daysUntilWater: 7 }))).toBeNull();
+    expect(say('fine', crop('leeks', 0.9, { daysUntilWater: 8 }))).toMatch(/^Leeks can do without/);
   });
 });
 
@@ -181,6 +186,25 @@ describe('whereWords', () => {
     expect(whereWords([whole, { wetted: 0.8 }], defaults)).toBeNull();
     expect(whereWords([], defaults)).toBeNull();
   });
+
+  it('names the beds of a round that it is for, unless that is all of them', () => {
+    const stop = (name: string, ...plantings: { wetted: number }[]) => ({
+      name,
+      plantings: plantings as PlantingWater[],
+    });
+    const say = (...stops: ReturnType<typeof stop>[]) =>
+      roundWhereWords(stops, (some) => some.map(({ name }) => name).join(' and '), defaults);
+    const [lettuces, rocket, mixed] = [
+      stop('Bed 1', small),
+      stop('Bed 2', whole),
+      stop('Bed 3', whole, small),
+    ];
+    expect(say(lettuces, mixed)).toBe('Water close to the plants, not all over the bed.');
+    expect(say(lettuces, rocket, mixed)).toBe(
+      'Bed 1 and Bed 3: water close to the plants, not all over the bed.',
+    );
+    expect([say(rocket), say()]).toEqual([null, null]);
+  });
 });
 
 describe('growingWords', () => {
@@ -194,7 +218,7 @@ describe('growingWords', () => {
     leaveDry: null,
     priority: { rank: 'first', because: 'bolts' },
     turn: 0,
-    isServed: false,
+    served: null,
     areaM2: 1,
     wetted: 1,
     needLitres: 30,

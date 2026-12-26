@@ -9,10 +9,10 @@ import {
   forWhom,
   planRound,
   roundAdviceWords,
+  roundWhereWords,
   roundWords,
   type Stop,
   usualSource,
-  whereWords,
 } from '@/domain/water';
 import { logWatering, removeWatering, usePlotWater } from '@/services/water';
 import { Button } from '@/ui/Button';
@@ -107,8 +107,9 @@ export function WaterCard() {
     stops.map(({ bed }) => bed),
     today,
   );
-  const where = whereWords(
-    stops.flatMap(({ plantings }) => plantings),
+  const where = roundWhereWords(
+    stops,
+    (some) => nameList(some.map(({ bed }) => nameOf(bed.bedId))),
     defaults,
   );
   return (

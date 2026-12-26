@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Plot } from '../types';
 import type { BedWater, PlantingWater } from './bed-water';
-import { planRound } from './round';
+import { isUrgentServed, planRound } from './round';
 
 const CAN: Plot['defaults'] = {
   soil: 'loam',
@@ -24,7 +24,7 @@ function wants(needLitres: number, turn: number, over: Partial<PlantingWater> = 
     leaveDry: null,
     priority: { rank: 'next', because: null },
     turn,
-    isServed: false,
+    served: null,
     areaM2: needLitres / 25,
     wetted: 1,
     needLitres,
@@ -139,5 +139,21 @@ describe('planRound', () => {
       next: [],
       urgentUnits: 0,
     });
+  });
+});
+
+describe('isUrgentServed', () => {
+  const had = (served: PlantingWater['served']) => wants(0, 1, { served });
+
+  it('is so once what could not wait has had its soak, all of it', () => {
+    expect(isUrgentServed([bed('salad', had('all'), had(null)), bed('beans', had(null))])).toBe(
+      true,
+    );
+    expect(isUrgentServed([bed('salad', had('all')), bed('potatoes', had('part'))])).toBe(false);
+  });
+
+  it('is not so where only what could wait was watered', () => {
+    expect(isUrgentServed([bed('beetroot', had(null))])).toBe(false);
+    expect(isUrgentServed([])).toBe(false);
   });
 });
