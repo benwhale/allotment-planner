@@ -2,14 +2,13 @@ import { useMemo, useState } from 'react';
 import { useToday } from '@/app/shell';
 import { searchCrops } from '@/data/crops';
 import { repo, useCatalogue } from '@/db';
-import { type RotationContext, rotationGroups } from '@/domain/rotation';
+import { nounList, type RotationContext, rotationGroups } from '@/domain/rotation';
 import type { Bed, Crop } from '@/domain/types';
 import { Chip } from '@/ui/Chip';
 import { Dialog } from '@/ui/Dialog';
 import { SearchField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
-import { nounList } from './words';
 
 /** Fills in the years before the app: a tap for each crop, another to take it back. */
 export function BeforeDialog({

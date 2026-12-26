@@ -316,6 +316,7 @@ const screens: Picture[] = [
   },
   { name: 'plan', path: './#/plan', fullPage: true },
   { name: 'calendar', path: './#/plan/calendar?month=3&show=all', fullPage: true },
+  { name: 'rotation-plan', path: './#/plan/rotation', fullPage: true },
   {
     name: 'gaps',
     path: './#/plan/gaps',
