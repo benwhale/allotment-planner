@@ -271,7 +271,7 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
 });
 
 test('soil and cover change how long the water lasts', async ({ page }) => {
-  await dryPlot(page, { [-3]: 14 });
+  await dryPlot(page, { [-3]: 11 });
   const leeks = onMap(page, 'Bed 8');
   await expect(leeks).toHaveAccessibleName(/water soon/);
   await open(page, 'Bed 8');
@@ -281,7 +281,7 @@ test('soil and cover change how long the water lasts', async ({ page }) => {
   await expect(leeks).toHaveAccessibleName(/water today/);
   await setting('Soil').selectOption('Loam');
   await expect(leeks).toHaveAccessibleName(/water soon/);
-  await setting('Cover').selectOption('Fleece');
+  await setting('Cover').selectOption('Polytunnel');
   await expect(leeks).toHaveAccessibleName(/, covered/);
   await needsNoWater(leeks);
   await openSection(page, 'Condition');

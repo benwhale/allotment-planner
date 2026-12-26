@@ -323,6 +323,8 @@ From https://www.rhs.org.uk/vegetables/watering:
 
 Overwatering has costs too: leafy peas with no more pods, split carrots, more slugs.
 
+In the app: `src/data/tables/dry-spells.ts` has the crops and their times, and docs/03-architecture.md §5.3 says how a round of so many cans follows from them.
+
 ### 7.4 Bans and holidays
 
 - A temporary use ban treats an allotment as a garden: cans and buckets are allowed, handheld hoses are not; fines up to £1,000; people on a priority services register may be exempt (https://www.countryfile.com/how-to/gardening/hosepipe-ban). In one 2026 ban, drip or trickle systems with a pressure reducer and timer were exempt (https://thenas.org.uk/Hosepipe-Ban-Allotment). Details differ by water company and by ban.

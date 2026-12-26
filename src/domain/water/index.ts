@@ -34,6 +34,8 @@ export { EFFICIENCY, MAX_SOAK_MM } from './column';
 export { type CropLookup, type GroundSpell, groundSpell, type LeaveDry } from './crop-demand';
 export { spreadGaugeTotal } from './gauge';
 export * from './plot-water';
+export type { WaterPriority, WaterRank } from './priority';
+export { isUrgentServed, planRound, type RoundPlan, type Stop } from './round';
 export { type BedSurface, blocksRain, surfaceHistory } from './surface';
 export {
   buildTimeline,

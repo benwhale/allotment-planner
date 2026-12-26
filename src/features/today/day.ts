@@ -15,8 +15,8 @@ import {
   placePlantings,
   plotTasks,
 } from '@/domain/tasks';
-import type { ISODate, Plot } from '@/domain/types';
-import { type AdvisedBedWater, byDryness } from '@/domain/water';
+import type { ISODate, Plot, WateringEvent } from '@/domain/types';
+import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
 import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
@@ -40,6 +40,10 @@ export interface Day {
   thirsty: AdvisedBedWater[];
   /** Beds that would be among them if rain were not on its way. */
   waiting: AdvisedBedWater[];
+  /** What was poured today. */
+  poured: readonly WateringEvent[];
+  /** Whether everything that could not wait for water has had its soak today. */
+  isServed: boolean;
 }
 
 /** The day as the screen shows it, with what has just been ticked off. */
@@ -96,8 +100,13 @@ export function useWorkedOutDay(): Day | undefined {
     const all = byDryness(water.beds.values());
     const advised = (...actions: AdvisedBedWater['advice']['action'][]) =>
       all.filter(({ advice }) => actions.includes(advice.action));
-    return { thirsty: advised('water'), waiting: advised('hold-off', 'maybe-rain') };
-  }, [water.beds]);
+    return {
+      thirsty: advised('water'),
+      waiting: advised('hold-off', 'maybe-rain'),
+      poured: water.poured,
+      isServed: isUrgentServed(all),
+    };
+  }, [water.beds, water.poured]);
 
   const isEarly = isPatient && (weather.status === 'loading' || water.status === 'loading');
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);

@@ -117,7 +117,9 @@ describe('the starter plot through a recorded summer', () => {
       'Dryness runs from 0 (plenty) through 1 (water needed) to 2 (nothing left). Brackets: nothing',
       'there wants water, such as seed potatoes before their shoots are up.',
       'Trees draw on the Fruit bed and Bed 1. Bed 4 is lettuce to 10 July, Bed 5 potatoes to',
-      '1 September. Leeks (Bed 8) and broccoli (Bed 6) go in at the end of June.',
+      '1 September. Leeks (Bed 8) and broccoli (Bed 6) go in at the end of June. Leeks and rhubarb',
+      'can do without once they have settled in. For them it is 1 when they get about a third of',
+      'what they would drink.',
       '',
       'IF NOBODY WATERS',
       weekly(dry),
@@ -132,27 +134,34 @@ describe('the starter plot through a recorded summer', () => {
   });
 
   it('asks for water in the June drought and never in a soaking October', () => {
-    for (const bed of ['Bed 1', 'Bed 5', 'Rhubarb bed', 'Strawberry bed']) {
-      expect(dry.get('2023-06-05')?.get(bed)?.state).toBe('today');
-      expect(dry.get('2023-10-23')?.get(bed)?.state).toBe('wet');
+    const stateOn = (date: ISODate, bed: string) => dry.get(date)?.get(bed)?.state;
+    for (const bed of ['Bed 1', 'Bed 5', 'Strawberry bed']) {
+      expect(stateOn('2023-05-29', bed)).toBe('today');
+      expect(stateOn('2023-10-23', bed)).toBe('wet');
     }
+    // Rhubarb can do without for four weeks longer, but not all summer.
+    expect(['2023-05-29', '2023-06-26'].map((date) => stateOn(date, 'Rhubarb bed'))).toEqual([
+      'fine',
+      'today',
+    ]);
   });
 
   it('keeps grown crops out of trouble for someone who does as it says', () => {
-    /** The share of its water that a bed went without, over the main season. */
-    const wentWithout = (states: ReturnType<typeof waterOn> | undefined, bed: string) => {
+    /** How far a bed went past the point of needing water, over the main season. */
+    const wentShort = (states: ReturnType<typeof waterOn> | undefined, bed: string) => {
       const days = (states?.get(bed)?.series ?? []).filter(
         (d) => d.date >= '2023-05-15' && d.date <= '2023-09-01',
       );
       return days.reduce((sum, d) => sum + Math.max(0, d.dryness - 1), 0) / days.length;
     };
+    const soaks = (bed: string) => waterings.filter((w) => w.bedId === bed).length;
     for (const bed of ['Bed 1', 'Bed 5', 'Rhubarb bed']) {
-      expect(wentWithout(dry.get('2023-10-23'), bed)).toBeGreaterThan(0.2);
-      expect(wentWithout(kept.get('2023-10-23'), bed)).toBeLessThan(0.02);
-      const soaks = waterings.filter((w) => w.bedId === bed).length;
-      expect(soaks).toBeGreaterThanOrEqual(4);
-      expect(soaks).toBeLessThanOrEqual(14); // about weekly in dry spells, not daily
+      expect(wentShort(dry.get('2023-10-23'), bed)).toBeGreaterThan(0.1);
+      expect(wentShort(kept.get('2023-10-23'), bed)).toBeLessThan(0.02);
+      expect(soaks(bed)).toBeGreaterThanOrEqual(4);
+      expect(soaks(bed)).toBeLessThanOrEqual(14); // about weekly in dry spells, not daily
     }
+    expect(soaks('Rhubarb bed')).toBeLessThan(soaks('Bed 1') / 2);
   });
 
   it('never asks for water where nothing grows', () => {

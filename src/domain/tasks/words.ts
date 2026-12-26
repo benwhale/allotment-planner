@@ -10,7 +10,7 @@ import {
 } from '../reasons';
 import { cropNoun, lastPickedOf } from '../schedule';
 import type { ISODate, Plot, Structure, Task, WateringEvent } from '../types';
-import { aboutLitres, cansFor, fromButt, wateringWords } from '../water';
+import { aboutLitres, fromButt, unitsFor, wateringWords } from '../water';
 import type { Agenda, Job } from './agenda';
 import { ANY_TIME_DAYS } from './custom';
 import type { FrostWatch, PlantAtRisk } from './frost-watch';
@@ -148,13 +148,11 @@ export function harvestWords(task: Task, today: ISODate, names: PlotNames): RowW
 /** How much to pour, at a glance: ['4', 'cans'], or ['3', 'min'] with a hose or a drip line. */
 export function pourFigure(
   litres: number,
-  { wateringMethod, canLitres, hoseLitresPerMin }: Plot['defaults'],
+  defaults: Plot['defaults'],
 ): [figure: string, unit: string] {
-  if (wateringMethod !== 'can') {
-    return [String(Math.max(1, Math.round(litres / hoseLitresPerMin))), 'min'];
-  }
-  const cans = cansFor(litres, canLitres);
-  return [String(cans), cans === 1 ? 'can' : 'cans'];
+  const units = unitsFor(litres, defaults);
+  if (defaults.wateringMethod !== 'can') return [String(units), 'min'];
+  return [String(units), units === 1 ? 'can' : 'cans'];
 }
 
 /** What was poured: 'A good soak, about 40 litres', and for several beds 'About 310 litres in all'. */

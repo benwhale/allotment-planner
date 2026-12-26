@@ -54,6 +54,17 @@ const waters: Record<string, Crop['water'] & { lifecycle?: Crop['lifecycle'] }> 
   strawberry: { ...water([0.4, 0.85, 0.75], [30, 40, 90, 45], 20, 0.2), lifecycle: 'perennial' },
   rhubarb: { ...water([0.4, 0.95, 0.75], [30, 40, 90, 45], 50, 0.4), lifecycle: 'perennial' },
 };
+/** Centimetres in the row and between the rows, for telling where a can is poured. */
+const spacings: Record<string, [number, number]> = {
+  parsnip: [15, 30],
+  leek: [15, 30],
+  'purple-sprouting-broccoli': [70, 70],
+  lettuce: [25, 30],
+  potato: [35, 70],
+  tomato: [50, 75],
+  strawberry: [38, 75],
+  rhubarb: [100, 120],
+};
 
 function water(
   kc: Crop['water']['kc'],
@@ -78,10 +89,12 @@ export function cropOf(id: string): Crop | undefined {
   const found = waters[id];
   if (!found) return undefined;
   const { lifecycle = 'annual', ...rest } = found;
+  const [inRowCm, betweenRowCm] = spacings[id] ?? [30, 30];
   // All it reads. It takes so long to ripen that none is ever taken to be long gone.
   const harvest = { style: 'pick-over', durationDays: 365 };
   const lists = { care: [], varieties: [], methods: ways, daysToMaturity: [365, 365] };
-  return { id, name: id, lifecycle, water: rest, harvest, ...lists } as unknown as Crop;
+  const spacing = { inRowCm, betweenRowCm };
+  return { id, name: id, lifecycle, water: rest, harvest, spacing, ...lists } as unknown as Crop;
 }
 
 export function makePlanting(over: Partial<New<Planting>> = {}): Planting {

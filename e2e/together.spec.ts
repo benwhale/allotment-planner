@@ -378,6 +378,8 @@ test('a plan joins what it does well with in the sketch, and waits for it', asyn
   await expect(sheet(page).getByText(/With climbing French beans among it\.$/)).toBeVisible();
 
   await button(page, 'Done').click();
+  // The browser takes a moment to go back, and until then a press is one on the sketch.
+  await expect(heading(page, 'My plot')).toBeVisible();
   await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
   await expect(growing(page)).toHaveText([
     /^SweetcornSow indoors /,

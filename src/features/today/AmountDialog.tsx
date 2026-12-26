@@ -30,6 +30,11 @@ export function AmountDialog({
   const { butts } = usePlotWater();
   const [{ events }, setRound] = useState(before);
   const [first] = events;
+  // In a round that only went part of the way, each bed got its own number of cans.
+  const isSame = events.every(
+    ({ kind, litres }) =>
+      kind === first?.kind && (kind === 'soak' || kind === 'light' || litres === first.litres),
+  );
   const litres = events.reduce((sum, event) => sum + event.litres, 0);
 
   // One after the other: a good soak takes longer to work out than a number of cans.
@@ -65,7 +70,7 @@ export function AmountDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <WaterAmount value={first} defaults={plot.defaults} onChange={pour} />
+        <WaterAmount value={isSame ? first : undefined} defaults={plot.defaults} onChange={pour} />
         <WaterSource
           butts={butts}
           value={first?.sourceButtId}
