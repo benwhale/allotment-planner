@@ -48,6 +48,8 @@ export interface FamilyLine {
   here: Bed[];
   /** None on record, or long enough ago. */
   good: Bed[];
+  /** Those are all the beds of the table that are in none of the other lists. */
+  isRest: boolean;
   /** They had a small patch of it lately, which hardly matters. */
   patch: Bed[];
   /** Better left for now, the first to be ready again at the top. */
@@ -124,7 +126,15 @@ function familiesOf(
   );
   const groups = (Object.keys(rotationGroups) as RotationGroup[]).filter((g) => rotationRules[g]);
   return groups.map((group) => {
-    const line: FamilyLine = { group, here: [], good: [], patch: [], wait: [], keepOut: [] };
+    const line: FamilyLine = {
+      group,
+      here: [],
+      good: [],
+      isRest: open.length === taking.length,
+      patch: [],
+      wait: [],
+      keepOut: [],
+    };
     const gap = rotationRules[group]?.minGapYears ?? 0;
     for (const { bed, rotation } of open) {
       const { rows, waiting, diseases } = rotation;

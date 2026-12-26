@@ -114,7 +114,22 @@ describe('which bed suits which family', () => {
       'In 2027: Bed 3.',
       'Better left for now: Bed 2 until 2028, Bed 1 until 2029.',
     ]);
-    expect(family(made, 'legume')).toEqual(['Good places: Bed 1, Bed 2 and Bed 3.']);
+    expect(family(made, 'legume')).toEqual(['Good in any bed.']);
+  });
+
+  it('names the exceptions where most beds are good', () => {
+    const beds = ['1', '2', '3', '4', '5', '6'].map((n) => testBed(`Bed ${n}`));
+    const been = [grew('potato', one, 2026)];
+    expect(family(plot(beds, { been }), 'solanaceae')).toEqual([
+      'Better left for now: Bed 1 until 2029.',
+      'Good in all the other beds.',
+    ]);
+    // Not when one of the others rests.
+    const resting = testBed('Bed 7', { use: 'fallow' });
+    expect(family(plot([...beds, resting], { been }), 'solanaceae')).toEqual([
+      'Good places: Bed 2, Bed 3, Bed 4, Bed 5 and Bed 6.',
+      'Better left for now: Bed 1 until 2029.',
+    ]);
   });
 
   it('does not turn away a bed that had only a small patch of it', () => {
@@ -134,7 +149,7 @@ describe('which bed suits which family', () => {
       'Good places: Bed 2.',
       'Keep brassicas out of Bed 1: a disease was found there.',
     ]);
-    expect(family(made, 'allium')).toEqual(['Good places: Bed 1 and Bed 2.']);
+    expect(family(made, 'allium')).toEqual(['Good in any bed.']);
   });
 
   it('offers no bed where a crop still stands that stays for years', () => {
