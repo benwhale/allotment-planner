@@ -2,29 +2,38 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { SheetProps } from '@/app/extensions';
 import { useToday } from '@/app/shell';
+import { problemById } from '@/data/problems';
 import { useRow } from '@/db';
 import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
-import { type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
+import {
+  diseaseWords,
+  type HistoryCrop,
+  nounList,
+  type RotationContext,
+  recordStart,
+  rotationGroups,
+  seasonAfter,
+  waitingWords,
+} from '@/domain/rotation';
+import { type BedRotation, useRotation } from '@/services/rotation';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { Stamp } from '@/ui/Stamp';
 import { useReasonNames } from '../names';
 import { BeforeDialog } from './BeforeDialog';
-import { type BedRotation, useRotation } from './data';
-import { nounList, waitingWords } from './words';
-import { recordStart } from './years';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
 export function RotationSection({ target }: SheetProps) {
-  const season = yearOf(useToday());
+  const today = useToday();
+  const season = yearOf(today);
   const bed = useRow('beds', target.id);
   const rotation = useRotation(target.id);
   const [isAdding, setAdding] = useState(false);
   if (!bed || !rotation) return <Loading />;
 
-  const { ctx, rows, waiting, tooSoon } = rotation;
+  const { ctx, rows, waiting, diseases, tooSoon } = rotation;
   const since = recordStart(rows, season);
   return (
     <div className="flex flex-col gap-4">
@@ -34,6 +43,16 @@ export function RotationSection({ target }: SheetProps) {
           back.
         </p>
       )}
+      {diseases.map((disease) => (
+        <Stamp
+          key={disease.problemId}
+          tone="today"
+          icon={TriangleAlert}
+          detail={diseaseWords(disease, seasonAfter(today), ctx.crops)}
+        >
+          {problemById(disease.problemId)?.name ?? 'A disease'}
+        </Stamp>
+      ))}
       <TooSoon all={tooSoon} />
       {waitingWords(waiting).map((words) => (
         <p key={words}>{words}</p>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
+import { problemById } from '@/data/problems';
 import { useCatalogue, useLayout } from '@/db';
 import type { ReasonNames } from '@/domain/reasons';
 
@@ -15,6 +16,7 @@ export function useReasonNames(): ReasonNames {
       crop: (id) => catalogue?.crop(id)?.name,
       tree: (id) => trees.get(id),
       area: (id) => areas.get(id),
+      problem: (id) => problemById(id)?.name,
       today,
     };
   }, [catalogue, layout, today]);

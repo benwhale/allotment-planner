@@ -4,8 +4,8 @@ import { useCatalogue, useRows } from '@/db';
 import { conditionOf, fullLedger } from '@/domain/condition';
 import type { Amendment, Bed, ISODate } from '@/domain/types';
 import { type AdvisedBedWater, stateOn, thirstOn } from '@/domain/water';
+import { usePlantings } from '@/services/rotation';
 import { usePlotWater } from '@/services/water';
-import { usePlantings } from './plantings';
 
 type Looks = ReturnType<MapSource['useLooks']>;
 type BedLook = NonNullable<Looks['beds']>[string];

@@ -55,7 +55,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R12 | Problems | Pest, disease and disorder catalogue; weather- and calendar-driven alerts gated on what is planted; problem log per bed that feeds rotation | 02 §4.7, 03 §5.7 | C1, D6, U7 |
 | R13 | Suggestions | "What could go here now", gap fillers, follow-on crops, rotation-aware and condition-aware, each with reasons | 02 §4.6, 03 §5.8 | D7, U6 |
 | R14 | Structures and water butt placement | Shed, greenhouse, polytunnel, cold frame, compost bays, water butts, fruit cage, fences, taps; butts fill from a roof and track level; placement advice | 02 §3.4, 03 §5.9 | P2, D3, U8 |
-| R15 | Rotation | Per-bed family history, years-since warnings with disease-specific gaps, optional 3 or 4 year template, year-on-year ghost overlay | 03 §5.6 | D5, U5 |
+| R15 | Rotation | Per-bed family history, years-since warnings with disease-specific gaps, a table of the whole plot with which bed suits which family next (no fixed template: 02 §4.7d), year-on-year ghost overlay | 03 §5.6 | D5, U5 |
 | R16 | Sow indoors, plant out, harden off | Separate tasks in the chain with correct lead times; hardening-off start prompted 10 to 14 days before plant-out | 03 §5.5 | D4, U4 |
 | R17 | When to sow directly | Direct-sow windows gated on soil temperature and frost | 03 §5.5 | D4, D2 |
 | R18 | Last frost predicted | Median and "safe" last frost and first autumn frost computed from 30 years of local history, microclimate nudge, manual override, short-range frost alerts | 03 §5.2 | D2, U4 |
