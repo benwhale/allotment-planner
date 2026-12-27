@@ -31,8 +31,8 @@ export const WEIGHTS = {
   /** A crop that wants manure in a bed that was fed, by how hungry it is, and in one that was not. */
   fed: { heavy: 30, moderate: 22, light: 15 },
   unfed: { heavy: 20, moderate: 12, light: 6 },
-  /** Manure that a crop has no use for. */
-  wasted: 6,
+  /** Manure that a crop has no use for, and a hungry one would. */
+  wasted: 16,
 
   /** For each tenth of the water that roots take, by what the crop needs. */
   thirst: { high: 12, medium: 6, low: 2 },
