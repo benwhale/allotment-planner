@@ -3,8 +3,9 @@
  * This file is part of the shared contract: change it only in its own small PR.
  * Every theme defines the same names. tokens.test.ts checks completeness and contrast.
  *
- * The look is print, not glass: flat opaque inks on white, one ink for words, ruled lines
- * in place of cards, and no soft shadows. Read the seven rules in §5 before adding a value here.
+ * The look is print, not glass: flat opaque inks on plain paper, one ink for words, ruled lines
+ * in place of cards, and no soft shadows. The paper is a warm off-white, and pure white in Bright
+ * sun. Read the seven rules in §5 before adding a value here.
  */
 
 :root,
@@ -12,10 +13,10 @@
   color-scheme: light;
 
   /* Paper and ink. `parchment` is the old name of `ground` and goes when nothing uses it. */
-  --ground: #ffffff;
-  --parchment: #ffffff;
-  --surface: #ffffff;
-  --wash: #eef1ec;
+  --ground: #f8f4e9;
+  --parchment: #f8f4e9;
+  --surface: #f8f4e9;
+  --wash: #ebe6d8;
   --ink: #0e1a14;
   --ink-muted: #3b4a41;
 
@@ -44,7 +45,7 @@
   /* Lines. `rule` and `control-line` are ink; `line` only divides rows that spacing already separates. */
   --rule: #0e1a14;
   --control-line: #0e1a14;
-  --line: #8a958e;
+  --line: #7f8a83;
   --stroke: 2px;
 
   /* The weight of running text. Bright sun sets it heavier. */
@@ -70,9 +71,11 @@
   --map-shadow: rgb(31 20 10 / 0.28);
   /* Names on the map sit on a plate, never on soil or grass. The key line edges built things.
      `plate-water` is the blue of a drop or a root-zone ring drawn on the plate colour.
+     `furniture` is the ground of the north point and the scale bar, which stand among the controls.
      `selection` is the line round what is chosen, drawn over a casing in the plate colour. */
   --map-key: #0e1a14;
   --map-plate: #ffffff;
+  --map-furniture: #f8f4e9;
   --map-plate-ink: #0e1a14;
   --map-plate-water: #1259b5;
   --map-selection: #0e1a14;
@@ -167,6 +170,7 @@
   --map-shadow: rgb(0 0 0 / 0.4);
   --map-key: #0b0f0d;
   --map-plate: #eef3ee;
+  --map-furniture: #eef3ee;
   --map-plate-ink: #0f1512;
   --map-plate-water: #1b4f96;
   --map-selection: #0b0f0d;
@@ -257,6 +261,7 @@
   --map-shadow: rgb(0 0 0 / 0.35);
   --map-key: #000000;
   --map-plate: #ffffff;
+  --map-furniture: #ffffff;
   --map-plate-ink: #000000;
   --map-plate-water: #0a3f8a;
   --map-selection: #000000;

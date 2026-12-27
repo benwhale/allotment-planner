@@ -46,6 +46,7 @@ const textPairs: [string, string][] = [
   ['alert', 'alert-soft'],
   ['on-alert', 'alert'],
   ['map-plate-ink', 'map-plate'],
+  ['map-plate-ink', 'map-furniture'],
 ];
 
 /**
