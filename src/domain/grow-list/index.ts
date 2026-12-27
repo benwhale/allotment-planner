@@ -185,7 +185,7 @@ const MANY_SOWINGS = 4;
  * How much of a bed is 'some' of a crop, where that is not half of it. These are our own judgements:
  * the staples get the most ground, and what is quick to grow gets a row in ground that is to spare.
  */
-const USUAL_SHARES: Readonly<Record<string, number>> = {
+export const USUAL_SHARES: Readonly<Record<string, number>> = {
   'potato-first-early': 1,
   'potato-second-early': 1,
   'potato-maincrop': 1,

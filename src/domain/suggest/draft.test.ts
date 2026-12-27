@@ -303,6 +303,14 @@ describe('what the draft leaves to its owner', () => {
     expect(draftOf({ start: { from: '2027-04-01', to: '2027-04-14' } })).toEqual(isWanted);
     expect(draftOf({ succession: true })).toEqual(isWanted);
     expect(draftOf({ mustHave: true })).toEqual(isWanted);
+    // Nor are those that nobody sowed, that have lost their bed, or that were asked for as well.
+    const missed = { sowDirect: { from: '2026-10-29', to: '2026-11-11' } };
+    expect(draftOf({}, [{ ...autumn, plan: missed, actual: {} }])).toEqual(isWanted);
+    expect(draftOf({}, [{ ...autumn, id: 'homeless', bedId: null }])).toEqual(isWanted);
+    expect(draftOf({}, [{ ...autumn, id: 'homeless', bedId: null }, autumn])).toEqual(isThere);
+    const two = list('broad-bean', ['broad-bean', { id: 'others' }]);
+    const plantings = [{ ...autumn, growItemId: 'others' }];
+    expect(drafting(inputFor(two, plot({ plantings }))).draft.already).toEqual([]);
     // Those of last year are no reason to go without.
     expect(draftOf({}, [grew('broad-bean', 'Bed 1')])).toEqual(isWanted);
   });
@@ -416,6 +424,9 @@ describe('the bed that a crop gets', () => {
     // With no other bed they are still sown in time, with a warning.
     const manured = plot({ beds: oneBed, amendments });
     expect(consOf(first(list('parsnip'), manured))).toEqual(['caution: Manured recently']);
+    // Radishes are out before they go deep.
+    const radishes = first(list('radish'), manured, { today: '2027-05-20' });
+    expect(radishes?.notes.filter(({ kind }) => kind === 'text')).toEqual([]);
     // Carrots lose little by waiting, and say what for.
     const carrots = first(list('carrot'), manured);
     expect(carrots?.from.slice(0, 7)).toBe('2027-05');

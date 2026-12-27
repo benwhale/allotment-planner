@@ -214,7 +214,7 @@ function candidatesFor(
 ): Candidate[] {
   const planted = plantedItems(records.plantings);
   const box = { packets, crops: records.crop, frost, today };
-  const bedOf = alreadyIn({ items, records, season, today });
+  const bedOf = alreadyIn({ items, records, season, frost, today });
   const listed = items.filter(
     (item) =>
       item.seasonYear === season &&

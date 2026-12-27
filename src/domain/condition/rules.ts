@@ -69,6 +69,8 @@ const misses = (by: number) => Math.round(by * 10) > PH_ERROR * 10;
 export const isPotato = (crop: Crop) =>
   crop.family === 'solanaceae' && crop.methods.some((m) => m.id === 'tubers');
 export const isRoot = (crop: Crop) => crop.glyph === 'root' || countsAs(crop) === 'umbellifer';
+/** Radishes and turnips are out before they go deep. */
+const isLongRoot = (crop: Crop) => isRoot(crop) && crop.daysToMaturity[0] >= 60;
 const isEatenRaw = (crop: Crop) => crop.glyph === 'salad' || crop.glyph === 'strawberry';
 export const wantsLime = (crop: Crop) =>
   crop.limeBefore ?? (countsAs(crop) === 'brassica' && crop.category !== 'green-manure');
@@ -254,7 +256,7 @@ function manureAdvice(
     const isDugIn = ledger.some((a) => isDigging(a) && a.date >= manure.date);
     if (fresh === false && !isDugIn) return null;
     const soon = say('caution', 'Manured recently', why, MANURE_BEFORE_ROOTS_DAYS);
-    if (soon || !isRoot(crop)) return soon;
+    if (soon || !isLongRoot(crop)) return soon;
     // The year before is best (https://www.rhs.org.uk/vegetables/parsnips/grow-your-own).
     const unless = isDugIn ? '' : ', unless it was well rotted and stayed on the surface';
     return say(

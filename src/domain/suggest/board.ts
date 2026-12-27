@@ -2,7 +2,7 @@
 import { isSameVariety, plantedItems } from '../grow-list';
 import type { PlotRecords } from '../grow-list/beds';
 import { type Current, currentPlan } from '../grow-list/season';
-import { isPerennial } from '../schedule';
+import { expectationOf, frostUnderCover, isPerennial, methodOf } from '../schedule';
 import { isForBeds } from '../spacing';
 import type { Bed, FrostDates, GrowItem, ISODate } from '../types';
 import {
@@ -207,14 +207,25 @@ export function alreadyIn({
   items,
   records,
   season,
+  frost,
   today,
-}: Pick<DraftInput, 'items' | 'records' | 'season' | 'today'>): (
-  item: GrowItem,
-) => Bed | undefined {
+}: DraftInput): (item: GrowItem) => Bed | undefined {
   const { placed } = currentPlan({ ...records, items }, records.crop, today);
+  const bedOf = (id: string | null) => records.beds.find((bed) => bed.id === id);
+  const listed = new Set(items.flatMap((item) => (item.seasonYear === season ? item.id : [])));
   const there = new Map<string, Current[]>();
   for (const one of placed) {
-    if (one.season !== season) continue;
+    const { row, crop } = one;
+    const bed = bedOf(row.bedId);
+    // What stays for years needs a bed from its owner in any case.
+    if (!bed || one.season !== season || isPerennial(crop)) continue;
+    // One that is on the list by itself was asked for beside the others.
+    if (row.growItemId && listed.has(row.growItemId)) continue;
+    const variety = records.variety(crop.id, row.varietyId);
+    const choice = { crop, variety, method: methodOf(crop, row.methodId) };
+    const around = { ...choice, frost: frostUnderCover(frost, bed.cover), today };
+    // Nobody sowed it in time, so nothing will come of that plan.
+    if (expectationOf(row, around).lapsed) continue;
     there.set(one.crop.id, [...(there.get(one.crop.id) ?? []), one]);
   }
   return (item) => {
@@ -227,12 +238,13 @@ export function alreadyIn({
           (!item.methodId || item.methodId === row.methodId) &&
           (!isNamed || isSameVariety(item, row)),
       );
-    return same && records.beds.find(({ id }) => id === same.row.bedId);
+    return same && bedOf(same.row.bedId);
   };
 }
 
 /** The crops of the season's grow list that have no planting yet, by what the draft does with them. */
-export function sortOut({ items, records, season, today }: DraftInput) {
+export function sortOut(input: DraftInput) {
+  const { items, records, season } = input;
   const planted = plantedItems(records.plantings);
   const all = items.flatMap((item): Wanted[] => {
     const crop = records.crop(item.cropId);
@@ -240,7 +252,7 @@ export function sortOut({ items, records, season, today }: DraftInput) {
     return [{ item, crop, variety: records.variety(crop.id, item.varietyId) }];
   });
   const leftOut = all.filter(({ item }) => item.leftOut === season);
-  const bedOf = alreadyIn({ items, records, season, today });
+  const bedOf = alreadyIn(input);
   const already = all.flatMap((wish): Already[] => {
     const bed = wish.item.leftOut === season ? undefined : bedOf(wish.item);
     return bed ? [{ ...wish, bed }] : [];

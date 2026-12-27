@@ -5,6 +5,7 @@ import { capital, listOf } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import {
   type Amount,
+  alreadyIn,
   type DraftInput,
   type Drafting,
   drafting,
@@ -173,7 +174,12 @@ export function tweaksOf(page: Page) {
       act(async (now) => {
         const changes: Changes = new Map([[item.id, { mustHave: mustHave || undefined }]]);
         const title = `${crop.name}: ${mustHave ? 'a must' : 'no longer a must'}`;
-        if (!mustHave || placedIn(now, item.id)) return save(title, changes);
+        if (!mustHave) {
+          const bed = alreadyIn(now.input)({ ...item, mustHave: undefined });
+          const detail = bed && `${bed.name} has it already, so it is out of the draft.`;
+          return save(title, changes, { detail });
+        }
+        if (placedIn(now, item.id)) return save(title, changes);
         const places = proposeWith(now, changes);
         const lost = lostIn(now, places).map((one) => the(one.crop));
         const detail = lost.length > 0 ? `No place now for ${listOf(lost, 'or')}.` : undefined;
@@ -198,12 +204,13 @@ export function tweaksOf(page: Page) {
     /** A second lot of what is in a bed already. That makes it a must, or it would not be drafted. */
     draftMore: ({ item, crop }: Wish) =>
       act((now) => {
-        const changes: Changes = new Map([[item.id, { mustHave: true }]]);
+        // Where it was before the others were planted counts no more, even if it was kept there.
+        const changes: Changes = new Map([[item.id, { mustHave: true, place: undefined }]]);
         const places = proposeWith(now, changes, { only: new Set([item.id]) });
         const title = places.get(item.id)
           ? `More ${cropNoun(crop)} in the draft`
           : `No room for more ${cropNoun(crop)}`;
-        return save(title, changesFor(places, changes));
+        return save(title, changesFor(places, changes), { detail: 'It is a must-have now.' });
       }),
 
     /** Turns them into plans, with their dates and jobs, where they are by now. */
