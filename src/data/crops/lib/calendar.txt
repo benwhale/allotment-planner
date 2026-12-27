@@ -17,9 +17,9 @@ blackberry                 plants             1 Oct to 30 Apr'28                
 blackcurrant               bare-root          1 Nov to 15 Mar'28                           1 Jul'29 to 10 Aug'29
 blackcurrant               plants             1 Oct to 30 Apr'28                           1 Jul'29 to 10 Aug'29
 blueberry                  plants             1 Oct to 15 Apr'28                           10 Jul'28 to 15 Sep'28
-broad-bean                 direct-sow         3 Mar to 5 May                               1 Jun to 22 Sep
-broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr        3 Jun to 30 Aug
-broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                             16 May'28 to 8 Aug'28
+broad-bean                 direct-sow         3 Mar to 5 May                               1 Jun to 15 Sep
+broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr        3 Jun to 23 Aug
+broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                             6 May'28 to 17 Jul'28
 brussels-sprouts           indoor-sow         6 Mar to 24 Apr      1 May to 19 Jun         15 Oct to 28 Feb'28
 brussels-sprouts           direct-sow         20 Mar to 24 Apr     22 May to 26 Jun        15 Oct to 28 Feb'28
 brussels-sprouts           plants             1 May to 19 Jun                              15 Oct to 28 Feb'28
@@ -284,8 +284,8 @@ blueberry                  Bluecrop                   20 Jul'28 to 25 Aug'28  20
 blueberry                  Brigitta                   5 Aug'28 to 10 Sep'28   5 Aug'28 to 10 Sep'28
 blueberry                  Chandler                   5 Aug'28 to 20 Sep'28   5 Aug'28 to 20 Sep'28
 blueberry                  Ozarkblue                  12 Aug'28 to 25 Sep'28  12 Aug'28 to 25 Sep'28
-broad-bean                 Witkiem Manita             22 May to 13 Aug        22 May to 10 Sep
-broad-bean                 De Monica                  22 May to 13 Aug        22 May to 10 Sep
+broad-bean                 Witkiem Manita             22 May to 13 Aug        22 May to 3 Sep
+broad-bean                 De Monica                  22 May to 13 Aug        22 May to 3 Sep
 brussels-sprouts           Crispus                    15 Sep to 22 Sep        15 Sep to 30 Nov
 brussels-sprouts           Maximus                    15 Sep to 22 Sep        15 Sep to 30 Nov
 brussels-sprouts           Brigitte                   1 Oct to 8 Oct          1 Oct to 31 Dec
@@ -521,30 +521,30 @@ winter-squash              Turk's Turban              3 Sep to 15 Oct         3 
 Varieties where the season depends on which one it is, with the methods that suit them.
 
 Crop                       Variety                    Method             Suits        Sow or plant      First to last harvest
-broad-bean                 Aquadulce Claudia          autumn-direct-sow  best         29 Oct to 19 Nov  16 May'28 to 8 Aug'28
-broad-bean                 Aquadulce Claudia          direct-sow         second best  3 Mar to 31 Mar   1 Jun to 18 Aug
-broad-bean                 Aquadulce Claudia          indoor-sow         second best  13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 The Sutton                 direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 The Sutton                 indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 The Sutton                 autumn-direct-sow  best         29 Oct to 19 Nov  16 May'28 to 8 Aug'28
-broad-bean                 Witkiem Manita             direct-sow         best         3 Mar to 5 May    22 May to 10 Sep
-broad-bean                 Witkiem Manita             indoor-sow         best         13 Feb to 20 Mar  24 May to 18 Aug
-broad-bean                 Dreadnought                direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Dreadnought                indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 Bunyard's Exhibition       direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Bunyard's Exhibition       indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 Bunyard's Exhibition       autumn-direct-sow  second best  29 Oct to 19 Nov  16 May'28 to 8 Aug'28
-broad-bean                 De Monica                  direct-sow         best         3 Mar to 5 May    22 May to 10 Sep
-broad-bean                 De Monica                  indoor-sow         best         13 Feb to 20 Mar  24 May to 18 Aug
-broad-bean                 De Monica                  autumn-direct-sow  best         29 Oct to 19 Nov  6 May'28 to 27 Jul'28
-broad-bean                 Masterpiece Green Longpod  direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Masterpiece Green Longpod  indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 Imperial Green Longpod     direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Imperial Green Longpod     indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 Karmazyn                   direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Karmazyn                   indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
-broad-bean                 Crimson Flowered           direct-sow         best         3 Mar to 5 May    1 Jun to 22 Sep
-broad-bean                 Crimson Flowered           indoor-sow         best         13 Feb to 20 Mar  3 Jun to 30 Aug
+broad-bean                 Aquadulce Claudia          autumn-direct-sow  best         29 Oct to 19 Nov  6 May'28 to 17 Jul'28
+broad-bean                 Aquadulce Claudia          direct-sow         second best  3 Mar to 31 Mar   1 Jun to 11 Aug
+broad-bean                 Aquadulce Claudia          indoor-sow         second best  13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 The Sutton                 direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 The Sutton                 indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 The Sutton                 autumn-direct-sow  best         29 Oct to 19 Nov  6 May'28 to 17 Jul'28
+broad-bean                 Witkiem Manita             direct-sow         best         3 Mar to 5 May    22 May to 3 Sep
+broad-bean                 Witkiem Manita             indoor-sow         best         13 Feb to 20 Mar  24 May to 11 Aug
+broad-bean                 Dreadnought                direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Dreadnought                indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 Bunyard's Exhibition       direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Bunyard's Exhibition       indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 Bunyard's Exhibition       autumn-direct-sow  second best  29 Oct to 19 Nov  6 May'28 to 17 Jul'28
+broad-bean                 De Monica                  direct-sow         best         3 Mar to 5 May    22 May to 3 Sep
+broad-bean                 De Monica                  indoor-sow         best         13 Feb to 20 Mar  24 May to 11 Aug
+broad-bean                 De Monica                  autumn-direct-sow  best         29 Oct to 19 Nov  26 Apr'28 to 5 Jul'28
+broad-bean                 Masterpiece Green Longpod  direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Masterpiece Green Longpod  indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 Imperial Green Longpod     direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Imperial Green Longpod     indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 Karmazyn                   direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Karmazyn                   indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
+broad-bean                 Crimson Flowered           direct-sow         best         3 Mar to 5 May    1 Jun to 15 Sep
+broad-bean                 Crimson Flowered           indoor-sow         best         13 Feb to 20 Mar  3 Jun to 23 Aug
 cauliflower                Snowball                   indoor-sow         best         27 Feb to 24 Apr  22 Jun to 8 Oct
 cauliflower                Snowball                   direct-sow         best         27 Mar to 22 May  20 Jul to 5 Nov
 cauliflower                Snowball                   plants             best         17 Apr to 3 Jul   1 Jul to 30 Oct
@@ -736,8 +736,8 @@ broad-bean                 direct-sow         Stake and string the rows         
 broad-bean                 direct-sow         Pinch out the tips                     12 May to 5 Aug
 broad-bean                 indoor-sow         Stake and string the rows              19 Apr to 18 Jun
 broad-bean                 indoor-sow         Pinch out the tips                     14 May to 13 Jul
-broad-bean                 autumn-direct-sow  Stake and string the rows              1 Apr'28 to 27 May'28
-broad-bean                 autumn-direct-sow  Pinch out the tips                     26 Apr'28 to 21 Jun'28
+broad-bean                 autumn-direct-sow  Stake and string the rows              22 Mar'28 to 12 May'28
+broad-bean                 autumn-direct-sow  Pinch out the tips                     16 Apr'28 to 6 Jun'28
 brussels-sprouts           indoor-sow         Feed in early summer                   5 Jun to 24 Jul
 brussels-sprouts           indoor-sow         Draw soil up round the stems           30 Jul to 17 Sep
 brussels-sprouts           indoor-sow         Stake tall plants                      30 Jul to 17 Sep

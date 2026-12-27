@@ -381,3 +381,16 @@ export const isOrganic = (a: Amendment): boolean =>
   a.kind === 'compost' ||
   a.kind === 'green-manure-dug-in' ||
   (a.kind === 'mulch' && a.mulch === 'compost');
+
+/** Manure or compost feeds a bed for about this long. */
+const FED_DAYS = 365;
+
+/** What the bed was last fed with, if it still has something of that on a day. */
+export function fedOn(
+  bedId: string,
+  amendments: readonly Amendment[],
+  date: ISODate,
+): Amendment | undefined {
+  const fed = ledgerFor(bedId, amendments, date).findLast(isOrganic);
+  return fed && daysBetween(fed.date, date) < FED_DAYS ? fed : undefined;
+}

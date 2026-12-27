@@ -18,17 +18,19 @@ export const WEIGHTS = {
   diseaseAvoid: 200,
   diseaseCaution: 60,
   /** A warning about the soil. */
-  soilCaution: 45,
+  soilCaution: 70,
+  /** Roots within a year of manure, which is more than they lose by a week or two of waiting. */
+  manuredForRoots: 40,
   /** The bed has a record, and its family was not in it for long enough. */
   rotationClear: 12,
   /** Nobody knows what grew there: better than a warning, and worse than a clean record. */
   noHistory: 0,
   /** A family that needs no gap, but was there last year. Manure alone does not make up for it. */
-  againNextYear: 30,
+  againNextYear: 45,
 
   /** A crop that wants manure in a bed that was fed, by how hungry it is, and in one that was not. */
   fed: { heavy: 30, moderate: 22, light: 15 },
-  unfed: 8,
+  unfed: { heavy: 20, moderate: 12, light: 6 },
   /** Manure that a crop has no use for. */
   wasted: 6,
 
@@ -47,8 +49,11 @@ export const WEIGHTS = {
   shadesOthers: 14,
   windy: 25,
 
-  /** At the end of the time for starting it. Halfway there, a quarter of this. */
-  late: 30,
+  /**
+   * At the end of the time for starting it. Halfway there, a quarter of this. It is more than what an
+   * earlier crop does for it, so that nothing waits until summer for a bed when another is free.
+   */
+  late: 50,
   /** For each week that it is started after that. */
   overdueWeek: 5,
   /** For all of the harvest that starting later takes. A part of it counts for as much less. */
@@ -62,8 +67,8 @@ export const WEIGHTS = {
   /** For each side of its part that is neither at the end of the bed nor beside another crop. */
   loose: 1.5,
 
-  /** After a crop that does the ground good for it. */
-  goodAfter: 10,
+  /** After a crop that does the ground good for it. One that needs little gains little. */
+  goodAfter: { heavy: 10, moderate: 10, light: 4 },
   /** Beside its own family, and beside another one that has a place in the rotation. */
   family: 10,
   mixed: 5,

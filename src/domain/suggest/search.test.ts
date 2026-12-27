@@ -56,7 +56,7 @@ describe('the search for the best plan', () => {
   it('is over after a set amount of work, for 25 crops on nine beds', () => {
     const { effort, beds } = run();
     // The last round can go over it a little.
-    expect(effort).toBeLessThan(10_000);
+    expect(effort).toBeLessThan(18_000);
     expect(beds.flat()).toHaveLength(25);
   });
 

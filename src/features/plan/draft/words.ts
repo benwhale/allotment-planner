@@ -68,20 +68,24 @@ const afterWords = (after: Crop | null) => (after ? `, after the ${cropNoun(afte
 const sowingsWords = ({ sowings: { length } }: Pick<Placement, 'sowings'>) =>
   length > 1 ? ` in ${length} sowings` : '';
 
-/** 'Half of the bed, late Jul to late Feb, after the second early potatoes.' */
+/** ' for about 40 leeks', but nothing for what is scattered. */
+function plantsWords({ crop, sowings }: Pick<Placement, 'crop' | 'sowings'>): string {
+  if (sowings.some(({ fit }) => fit.pattern === 'scatter')) return '';
+  const count = sowings.reduce((sum, { fit }) => sum + fit.count, 0);
+  return ` for about ${cropCount(crop, count)}`;
+}
+
+/** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
 export const placeWords = (placement: Placement): string => {
   const { place, from, until, after } = placement;
-  const part = `${partOf(place, 'the bed')}${sowingsWords(placement)}`;
+  const part = `${partOf(place, 'the bed')}${plantsWords(placement)}${sowingsWords(placement)}`;
   return `${part}, ${about({ from, to: until })}${afterWords(after)}.`;
 };
 
 /** 'Half of Bed 4 for about 40 leeks, after the second early potatoes.' */
 export function aboutWords(placement: Placement): string {
-  const { crop, bed, place, sowings, after } = placement;
-  const count = sowings.reduce((sum, { fit }) => sum + fit.count, 0);
-  const isCounted = sowings.every(({ fit }) => fit.pattern !== 'scatter');
-  const plants = isCounted ? ` for about ${cropCount(crop, count)}` : '';
-  return `${partOf(place, bed.name)}${plants}${sowingsWords(placement)}${afterWords(after)}.`;
+  const { bed, place, after } = placement;
+  return `${partOf(place, bed.name)}${plantsWords(placement)}${sowingsWords(placement)}${afterWords(after)}.`;
 }
 
 /** What to know about it that is neither for the place nor against it. */

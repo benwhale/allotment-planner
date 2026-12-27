@@ -195,6 +195,17 @@ export function tweaksOf(page: Page) {
         return save(`${capital(the(crop))} back in the draft`, changesFor(places, changes));
       }),
 
+    /** A second lot of what is in a bed already. That makes it a must, or it would not be drafted. */
+    draftMore: ({ item, crop }: Wish) =>
+      act((now) => {
+        const changes: Changes = new Map([[item.id, { mustHave: true }]]);
+        const places = proposeWith(now, changes, { only: new Set([item.id]) });
+        const title = places.get(item.id)
+          ? `More ${cropNoun(crop)} in the draft`
+          : `No room for more ${cropNoun(crop)}`;
+        return save(title, changesFor(places, changes));
+      }),
+
     /** Turns them into plans, with their dates and jobs, where they are by now. */
     use: (placements: readonly Placement[], title: string) =>
       act((now) => {

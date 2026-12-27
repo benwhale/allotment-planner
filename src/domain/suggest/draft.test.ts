@@ -278,6 +278,35 @@ describe('what the draft leaves to its owner', () => {
     expect(Object.keys(bedsOf(drafted(inputFor(items, plot()))))).toHaveLength(2);
   });
 
+  it('is a crop that has a bed for the season already, unless it asks for something else', () => {
+    const autumn = planned('broad-bean', 'Bed 1', '2026-11-05', {
+      methodId: 'autumn-direct-sow',
+      varietyId: 'aquadulce-claudia',
+      seasonYear: SEASON,
+      actual: { sowDirect: '2026-11-05' },
+    });
+    const draftOf = (over: Partial<GrowItem>, plantings = [autumn]) => {
+      const { draft, propose } = drafting(
+        inputFor(list(['broad-bean', over]), plot({ plantings })),
+      );
+      return { there: draft.already.map(({ bed }) => bed.name), places: propose().size };
+    };
+    const isThere = { there: ['Bed 1'], places: 0 };
+    const isWanted = { there: [], places: 1 };
+    expect(draftOf({})).toEqual(isThere);
+    // It has a place from before the others were sown.
+    expect(draftOf(at('Bed 2', 0, 6))).toEqual(isThere);
+    expect(draftOf({ varietyId: 'aquadulce-claudia' })).toEqual(isThere);
+    expect(draftOf({ methodId: 'autumn-direct-sow' })).toEqual(isThere);
+    expect(draftOf({ varietyId: 'karmazyn' })).toEqual(isWanted);
+    expect(draftOf({ methodId: 'direct-sow' })).toEqual(isWanted);
+    expect(draftOf({ start: { from: '2027-04-01', to: '2027-04-14' } })).toEqual(isWanted);
+    expect(draftOf({ succession: true })).toEqual(isWanted);
+    expect(draftOf({ mustHave: true })).toEqual(isWanted);
+    // Those of last year are no reason to go without.
+    expect(draftOf({}, [grew('broad-bean', 'Bed 1')])).toEqual(isWanted);
+  });
+
   it('is a crop in a bed where it had better not be', () => {
     const records = plot({ beds: oneBed, plantings: [grew('kale', 'Bed 1')] });
     const where = at('Bed 1', 0, 6, { kept: true });
@@ -334,7 +363,14 @@ describe('the bed that a crop gets', () => {
 
   it('says how long ago its family was there, also when it needs no gap', () => {
     const courgette = (...plantings: Planting[]) =>
-      first(list('courgette'), plot({ beds: oneBed, plantings }));
+      first(
+        list('courgette'),
+        plot({
+          beds: oneBed,
+          plantings,
+          amendments: [testAmendment('Bed 1', 'compost', '2027-03-01')],
+        }),
+      );
     const kale = grew('kale', 'Bed 1', 2024);
     const clear = { kind: 'rotation-clear', group: 'cucurbit', since: 2024 };
     expect(courgette(kale)?.pros).toContainEqual(clear);
@@ -342,10 +378,56 @@ describe('the bed that a crop gets', () => {
     const since = { kind: 'rotation', group: 'cucurbit', minGapYears: 1 };
     expect(squashIn(2025)?.pros).toContainEqual({ ...since, lastYear: 2025 });
     expect(squashIn(2025)?.pros).not.toContainEqual(clear);
-    expect(squashIn(2026)?.pros).toEqual([expect.objectContaining({ kind: 'sun' })]);
+    expect(squashIn(2026)?.pros.map(({ kind }) => kind)).toEqual(['amendment', 'sun']);
     expect(squashIn(2026)?.notes).toEqual([
       { kind: 'text', text: expect.stringMatching(/^The squash family grew here in 2026 too\./) },
     ]);
+  });
+
+  it('says when a hungry crop has nothing to live on, and praises no hungry crop before it', () => {
+    const kale = planting('cavolo-nero', 'Bed 1', {
+      methodId: 'indoor-sow',
+      actual: { plantOut: '2026-06-25', clear: '2027-02-15' },
+    });
+    const courgetteIn = (records: Partial<DraftInput['records']>) =>
+      first(list('courgette'), plot({ beds: oneBed, ...records }));
+    const praise = expect.objectContaining({ kind: 'follows' });
+    const feed = {
+      kind: 'text',
+      text: expect.stringMatching(/^Add manure or compost first\. A hungry crop, and there is no/),
+    };
+    const unfed = courgetteIn({ plantings: [kale] });
+    expect(unfed?.notes).toContainEqual(feed);
+    expect(unfed?.pros).not.toContainEqual(praise);
+    const amendments = [testAmendment('Bed 1', 'compost', '2027-03-01')];
+    const fed = courgetteIn({ plantings: [kale], amendments });
+    expect(fed?.notes).not.toContainEqual(feed);
+    expect(fed?.pros).toContainEqual(praise);
+    // Peas leave something behind.
+    const peas = { ...kale, cropId: 'pea', methodId: 'direct-sow' as const };
+    expect(courgetteIn({ plantings: [peas] })?.pros).toContainEqual(praise);
+  });
+
+  it('is not a manured one for roots, which are sown in spring then', () => {
+    const amendments = [testAmendment('Bed 1', 'manure', '2026-11-01')];
+    const parsnips = first(list('parsnip'), plot({ amendments }));
+    expect(parsnips?.bed.name).toBe('Bed 2');
+    expect(parsnips?.from.slice(0, 7)).toBe('2027-03');
+    // With no other bed they are still sown in time, with a warning.
+    const manured = plot({ beds: oneBed, amendments });
+    expect(consOf(first(list('parsnip'), manured))).toEqual(['caution: Manured recently']);
+    // Carrots lose little by waiting, and say what for.
+    const carrots = first(list('carrot'), manured);
+    expect(carrots?.from.slice(0, 7)).toBe('2027-05');
+    expect(carrots?.notes).toEqual(
+      expect.arrayContaining([
+        { kind: 'text', text: expect.stringMatching(/^Roots can fork within a year of manure/) },
+        {
+          kind: 'text',
+          text: 'It goes in later than is best, to leave time for the manure to rot down',
+        },
+      ]),
+    );
   });
 
   it('is another one than last year’s, for squash as well, also when that one has manure', () => {
@@ -433,7 +515,11 @@ describe('the bed that a crop gets', () => {
     const nightshades = bedsOf(drafted(inputFor(both, plot())));
     expect(nightshades.tomato).not.toBe(nightshades['potato-maincrop']);
     // Potatoes are where blight comes from.
-    const together = placements(drafted(inputFor(both, plot({ beds: oneBed }))));
+    const little = list(
+      ['potato-maincrop', { amount: 'little' }],
+      ['tomato', { amount: 'little' }],
+    );
+    const together = placements(drafted(inputFor(little, plot({ beds: oneBed }))));
     const spreads = { kind: 'spreads', problemId: 'late-blight', cropId: 'potato-maincrop' };
     expect(together.at(-1)?.notes).toContainEqual(spreads);
   });
@@ -682,7 +768,8 @@ describe('what stands in the bed already, of the same family', () => {
 
   it('is told once, and is no warning after a few weeks of radishes', () => {
     const plantings = [radish(`${SEASON}-03-25`, `${SEASON}-04-28`)];
-    const there = first(kale(), plot({ beds: oneBed, plantings }));
+    const amendments = [testAmendment('Bed 1', 'compost', `${SEASON}-03-01`)];
+    const there = first(kale(), plot({ beds: oneBed, plantings, amendments }));
     expect(consOf(there)).toEqual([]);
     expect(there?.notes.filter(({ kind }) => kind === 'text')).toHaveLength(1);
   });

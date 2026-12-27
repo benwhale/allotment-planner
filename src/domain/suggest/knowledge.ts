@@ -1,5 +1,5 @@
 /** What is known about each crop in each bed. Each answer is worked out once. */
-import { conditionRules } from '../condition';
+import { type ConditionAdvice, conditionRules } from '../condition';
 import type { FrostDates, ISODate } from '../types';
 import type { Entry } from './arrange';
 import { placeTerms, type Term, timeTerms } from './fits';
@@ -21,10 +21,22 @@ export interface Knowledge {
   placeTerms(crop: number, site: number): Term[];
   timeTerms(crop: number, site: number, part: Part, chance: Chance): Term[];
   /** The days on which the soil of a bed is ready for a crop, if it is not yet at its best time. */
-  soilWaits(crop: number, site: number): ISODate[];
+  soilWaits(crop: number, site: number): SoilWait[];
   /** The order in which crops are settled. It is the same in every bed, and whatever else is there. */
   byStart(a: Entry, b: Entry): number;
 }
+
+/** A day on which the soil is ready, and what it needs the time for. */
+export interface SoilWait {
+  day: ISODate;
+  why: string;
+}
+
+const NEEDS_TIME: Partial<Record<ConditionAdvice['rule'], string>> = {
+  'fresh-manure': 'for the manure to rot down',
+  'green-manure-resting': 'for the green manure to rot down',
+  'limed-potatoes': 'after the lime',
+};
 
 export function knowledgeOf(
   wanted: readonly Wanted[],
@@ -67,13 +79,15 @@ export function knowledgeOf(
       const { best } = timing(crop, site);
       return best ? [...placeOf(crop, site), ...timeOf(crop, site, part, best)] : [];
     },
-    soilWaits: remember((crop: number, site: number): ISODate[] => {
+    soilWaits: remember((crop: number, site: number): SoilWait[] => {
       const { best, isDated } = timing(crop, site);
       if (!best || isDated) return [];
       const { bed, ledger } = at(site);
       const advice = conditionRules(bed, ledger, wish(crop).crop, best.from);
-      return advice.flatMap(({ level, until }) =>
-        level !== 'tip' && until && until > best.from ? until : [],
+      return advice.flatMap(({ rule, level, until }) =>
+        level !== 'tip' && until && until > best.from
+          ? { day: until, why: NEEDS_TIME[rule] ?? 'for the soil' }
+          : [],
       );
     }),
     byStart: (a, b) => (turns[a.crop] ?? 0) - (turns[b.crop] ?? 0),

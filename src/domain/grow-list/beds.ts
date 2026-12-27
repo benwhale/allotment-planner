@@ -1,7 +1,7 @@
 /** Which beds a crop could go in at a time, the best of them first, and why. */
 import { problemById } from '../../data/problems';
-import { conditionRules, fullLedger, isOrganic, ledgerFor } from '../condition';
-import { addDays, daysBetween, yearOf } from '../dates';
+import { conditionRules, fedOn, fullLedger, leavesItHungry } from '../condition';
+import { addDays, yearOf } from '../dates';
 import {
   bedsDrawnOnBy,
   lackOfSun,
@@ -218,7 +218,13 @@ function bedFor(bed: Bed, plot: Plot): Judgement {
     goodWords: [
       ...found.goodWords,
       ...feedWords(bed, crop, records.amendments, from),
-      ...followWords(crop, history, from, records),
+      ...followWords(
+        crop,
+        history,
+        from,
+        records,
+        fedOn(bed.id, records.amendments, from) !== undefined,
+      ),
     ],
     ...(check.note && { noteWords: describeReasons(check.note) }),
     repeat: check.repeat,
@@ -233,8 +239,8 @@ function suitsFrom(room: Room, warnings: readonly Warning[]): Suits {
 
 // ── What speaks for a bed ────────────────────────────────────────────────────
 
-/** Manure or compost feeds a bed for about this long. */
-const FED_DAYS = 365;
+/** Longer ago than this does nothing for the next crop. */
+const BEFORE_DAYS = 365;
 
 /** For a hungry crop: when the bed was fed, if that was not too long ago. */
 function feedWords(
@@ -244,8 +250,8 @@ function feedWords(
   from: ISODate,
 ): string[] {
   if (crop.manure !== 'wants') return [];
-  const fed = ledgerFor(bed.id, amendments, from).findLast(isOrganic);
-  if (!fed || daysBetween(fed.date, from) >= FED_DAYS) return [];
+  const fed = fedOn(bed.id, amendments, from);
+  if (!fed) return [];
   const reason = describeReason({ kind: 'amendment', amendment: fed.kind, date: fed.date });
   return [`${reason}, which this hungry crop likes.`];
 }
@@ -256,14 +262,17 @@ function followWords(
   history: ReturnType<typeof bedHistory>,
   from: ISODate,
   { crop: cropOf }: Records,
+  isFed: boolean,
 ): string[] {
   const before = history
     .flatMap(({ crops }) => crops)
-    .filter(({ to, failed }) => !failed && to && to <= from && to > addDays(from, -FED_DAYS));
+    .filter(({ to, failed }) => !failed && to && to <= from && to > addDays(from, -BEFORE_DAYS));
   const nouns = before.flatMap(({ cropId, group }) => {
     const known = cropId ? cropOf(cropId) : undefined;
     const suits =
-      known && [known.id, group, countsAs(known)].some((id) => crop.goodAfter.includes(id));
+      known &&
+      (isFed || !leavesItHungry(known, crop)) &&
+      [known.id, group, countsAs(known)].some((id) => crop.goodAfter.includes(id));
     return suits ? cropNoun(known) : [];
   });
   return nouns.length > 0 ? [`Good after ${theNouns(nouns)}.`] : [];

@@ -24,12 +24,12 @@ export interface SearchOptions {
 }
 
 /**
- * Enough for a list to come out well. More than this finds next to nothing better, and a phone would
- * need longer than a second for it.
+ * Enough for a list to come out well when some of its crops ask for a whole bed. With half of this,
+ * beds stood empty in spring while crops waited for others. It takes a phone about a second.
  */
-const budgetFor = (crops: number) => Math.min(7_000, 10 * crops ** 2);
+const budgetFor = (crops: number) => Math.min(14_000, 20 * crops ** 2);
 /** It stops when this many tries in a row have found nothing better. */
-const PATIENCE = 400;
+const PATIENCE = 800;
 /** At first it also goes on from something that is this much worse, to get out of a dead end. */
 const LEEWAY = 40;
 /** How often it sets out to find a place for a crop that has none. */
