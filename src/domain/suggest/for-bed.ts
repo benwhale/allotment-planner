@@ -30,7 +30,7 @@ import type {
   Variety,
 } from '../types';
 import { createArranger, type Settled } from './arrange';
-import { needsCover } from './board';
+import { alreadyIn, needsCover } from './board';
 import type { Con } from './fits';
 import { type Gap, gapsOf, YEAR_DAYS } from './free';
 import { judged } from './judge';
@@ -214,8 +214,13 @@ function candidatesFor(
 ): Candidate[] {
   const planted = plantedItems(records.plantings);
   const box = { packets, crops: records.crop, frost, today };
+  const bedOf = alreadyIn({ items, records, season, frost, today });
   const listed = items.filter(
-    (item) => item.seasonYear === season && !planted.has(item.id) && item.leftOut !== season,
+    (item) =>
+      item.seasonYear === season &&
+      !planted.has(item.id) &&
+      item.leftOut !== season &&
+      !bedOf(item),
   );
   const asked = new Set(listed.map(({ cropId }) => cropId));
   // Their owner does not want them this season.

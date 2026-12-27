@@ -1,8 +1,7 @@
 /** How well a crop does in a bed at a time, as points with the reason for each. */
-import { conditionRules, isOrganic, ledgerFor } from '../condition';
-import { daysBetween } from '../dates';
+import { conditionRules, fedOn } from '../condition';
 import { lackOfSun, sunLevel } from '../influences';
-import { capital } from '../reasons';
+import { capital, describeReason } from '../reasons';
 import {
   countsAs,
   cropsOf,
@@ -175,9 +174,6 @@ function kinOf(crop: Crop): string {
 
 const SOWN = 'green-manure-sown';
 
-/** Manure or compost feeds a bed for about this long. */
-const FED_DAYS = 365;
-
 function soilTerms(crop: Crop, { bed, ledger }: Site, from: ISODate): Term[] {
   // One that was added as a planting has its own ground, and nothing goes in there before it is out.
   // The lines of the ledger that come from plantings have the kind in their id.
@@ -187,11 +183,16 @@ function soilTerms(crop: Crop, { bed, ledger }: Site, from: ISODate): Term[] {
       if (rule === 'green-manure-growing' && !isLogged) return [];
       if (level !== 'tip')
         return [{ points: -WEIGHTS.soilCaution, con: { level, title, reasons } }];
-      return rule === 'feed-first' ? [{ points: -WEIGHTS.unfed }] : [];
+      // A tip says what to do in its title, and why in the last of its reasons.
+      const why = reasons.at(-1) as Reason;
+      if (rule === 'fresh-manure') return [{ points: -WEIGHTS.manuredForRoots, note: why }];
+      if (rule !== 'feed-first') return [];
+      const text = `${title}. ${describeReason(why)}`;
+      return [{ points: -WEIGHTS.unfed[crop.feed], note: { kind: 'text', text } }];
     },
   );
-  const fed = ledgerFor(bed.id, ledger, from).findLast(isOrganic);
-  if (!fed || daysBetween(fed.date, from) >= FED_DAYS) return terms;
+  const fed = fedOn(bed.id, ledger, from);
+  if (!fed) return terms;
   if (crop.manure === 'wants') {
     const pro: Reason = { kind: 'amendment', amendment: fed.kind, date: fed.date };
     return [...terms, { points: WEIGHTS.fed[crop.feed], pro }];

@@ -105,6 +105,7 @@ describe('how much of a bed', () => {
   it('is a quarter for each sowing of what is sown little and often', () => {
     const often = { everyDays: 14, maxSowings: 6 };
     expect(usualAmount({ succession: often } as never)).toEqual({ share: 0.25 });
+    expect(usualAmount({ id: 'radish', succession: often } as never)).toEqual({ share: 1 / 12 });
     expect(usualAmount({} as never)).toEqual({ share: 1 });
   });
 

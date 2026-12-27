@@ -1,7 +1,8 @@
 /** The grow list on the beds, as the draft has it now: what every question about it starts from. */
-import { plantedItems } from '../grow-list';
+import { isSameVariety, plantedItems } from '../grow-list';
 import type { PlotRecords } from '../grow-list/beds';
-import { isPerennial } from '../schedule';
+import { type Current, currentPlan } from '../grow-list/season';
+import { expectationOf, frostUnderCover, isPerennial, methodOf } from '../schedule';
 import { isForBeds } from '../spacing';
 import type { Bed, FrostDates, GrowItem, ISODate } from '../types';
 import {
@@ -192,8 +193,58 @@ export function placesIn(board: Board, beds: Arrangement, crops: readonly number
   return places;
 }
 
+/** A crop on the list that has a bed for the season by another planting. */
+export interface Already extends Wanted {
+  bed: Bed;
+}
+
+/**
+ * The bed that has a crop of the list for the season already, such as broad beans from autumn. One
+ * that asks for something else than what is there, or is a must-have, is wanted all the same: another
+ * variety, a time or a way of its own, or to be sown again and again.
+ */
+export function alreadyIn({
+  items,
+  records,
+  season,
+  frost,
+  today,
+}: DraftInput): (item: GrowItem) => Bed | undefined {
+  const { placed } = currentPlan({ ...records, items }, records.crop, today);
+  const bedOf = (id: string | null) => records.beds.find((bed) => bed.id === id);
+  const listed = new Set(items.flatMap((item) => (item.seasonYear === season ? item.id : [])));
+  const there = new Map<string, Current[]>();
+  for (const one of placed) {
+    const { row, crop } = one;
+    const bed = bedOf(row.bedId);
+    // What stays for years needs a bed from its owner in any case.
+    if (!bed || one.season !== season || isPerennial(crop)) continue;
+    // One that is on the list by itself was asked for beside the others.
+    if (row.growItemId && listed.has(row.growItemId)) continue;
+    const variety = records.variety(crop.id, row.varietyId);
+    const choice = { crop, variety, method: methodOf(crop, row.methodId) };
+    const around = { ...choice, frost: frostUnderCover(frost, bed.cover), today };
+    // Nobody sowed it in time, so nothing will come of that plan.
+    if (expectationOf(row, around).lapsed) continue;
+    there.set(one.crop.id, [...(there.get(one.crop.id) ?? []), one]);
+  }
+  return (item) => {
+    if (item.mustHave || item.succession || item.start) return undefined;
+    const isNamed = item.varietyId !== undefined || item.varietyName !== undefined;
+    const same = there
+      .get(item.cropId)
+      ?.find(
+        ({ row }) =>
+          (!item.methodId || item.methodId === row.methodId) &&
+          (!isNamed || isSameVariety(item, row)),
+      );
+    return same && bedOf(same.row.bedId);
+  };
+}
+
 /** The crops of the season's grow list that have no planting yet, by what the draft does with them. */
-export function sortOut({ items, records, season }: DraftInput) {
+export function sortOut(input: DraftInput) {
+  const { items, records, season } = input;
   const planted = plantedItems(records.plantings);
   const all = items.flatMap((item): Wanted[] => {
     const crop = records.crop(item.cropId);
@@ -201,9 +252,16 @@ export function sortOut({ items, records, season }: DraftInput) {
     return [{ item, crop, variety: records.variety(crop.id, item.varietyId) }];
   });
   const leftOut = all.filter(({ item }) => item.leftOut === season);
-  const others = all.filter(({ item }) => item.leftOut !== season);
+  const bedOf = alreadyIn(input);
+  const already = all.flatMap((wish): Already[] => {
+    const bed = wish.item.leftOut === season ? undefined : bedOf(wish.item);
+    return bed ? [{ ...wish, bed }] : [];
+  });
+  const isThere = new Set(already.map(({ item }) => item));
+  const others = all.filter(({ item }) => item.leftOut !== season && !isThere.has(item));
   return {
     leftOut,
+    already,
     /** They stay for years, so only their owner can choose a bed for them. */
     staying: others.filter(({ crop }) => isPerennial(crop)),
     wanted: others.filter(({ crop }) => !isPerennial(crop)),

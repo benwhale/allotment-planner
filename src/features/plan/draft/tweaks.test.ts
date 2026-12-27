@@ -138,6 +138,27 @@ it('leaves a crop out and puts it back', async () => {
   expect(await placeOf('leek')).toBeDefined();
 });
 
+it('drafts a second lot of what is in a bed already, when asked to', async () => {
+  await begin('leek', 'broad-bean');
+  let page = await open();
+  const { item } = the(page.draft, 'broad-bean');
+  const beans = placements(page.draft).filter(({ crop }) => crop.id === 'broad-bean');
+  await page.tweaks.use(beans, 'Broad beans');
+  // That planting belongs to no entry on the list any more, as if it had been logged by hand.
+  const [row] = await plantings();
+  if (!row) throw new Error('It is planned');
+  await repo.update('plantings', row.id, { growItemId: undefined });
+  page = await open();
+  expect(page.draft.already.map((one) => [one.item.id, one.bed.id])).toEqual([
+    [item.id, row.bedId],
+  ]);
+  expect(placements(page.draft).map(({ crop }) => crop.id)).toEqual(['leek']);
+  await page.tweaks.draftMore({ item, crop: crop('broad-bean') });
+  page = await open();
+  expect(page.draft.already).toEqual([]);
+  expect(placements(page.draft).map(({ crop }) => crop.id)).toContain('broad-bean');
+});
+
 it('gives a must a place before the others', async () => {
   const lots = { amount: 'lots' as const };
   await begin(['winter-squash', lots], ['sweetcorn', lots], ['potato-maincrop', lots]);
@@ -209,7 +230,7 @@ it('refuses more of what is kept in a bed than there is room for', async () => {
   const [first] = beds;
   if (!first) throw new Error('No bed');
   beds = [first];
-  await begin(['sweetcorn', { amount: 'some' }], ['tomato', { amount: 'some' }]);
+  await begin(['sweetcorn', { amount: 'some' }], ['tomato', { amount: 'little' }]);
   let page = await open();
   await page.tweaks.lock(the(page.draft, 'tomato'), true);
   const before = await ofCrop('tomato');

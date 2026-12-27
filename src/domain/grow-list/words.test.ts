@@ -34,8 +34,8 @@ describe('the words for a crop on the list', () => {
 
   it('say how much of a bed it takes', () => {
     expect(amountWords(crop('leek'), {})).toBe('About half a bed.');
-    expect(amountWords(crop('radish'), { succession: true, amount: 'lots' })).toBe(
-      'About a quarter of a bed at a time, every 2 weeks.',
+    expect(amountWords(crop('beetroot'), { succession: true, amount: 'lots' })).toBe(
+      'About a quarter of a bed at a time, every 24 days.',
     );
     expect(amountWords(crop('apple'), {})).toBe('');
   });

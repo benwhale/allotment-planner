@@ -182,19 +182,46 @@ export function nextSeason(growing: Growing, frost: FrostDates, today: ISODate):
 const MANY_SOWINGS = 4;
 
 /**
- * How much of a bed is asked for, for each sowing. Crops that are sown little and often need half as
+ * How much of a bed is 'some' of a crop, where that is not half of it. These are our own judgements:
+ * the staples get the most ground, and what is quick to grow gets a row in ground that is to spare.
+ */
+export const USUAL_SHARES: Readonly<Record<string, number>> = {
+  'potato-first-early': 1,
+  'potato-second-early': 1,
+  'potato-maincrop': 1,
+  courgette: 1,
+  tomato: 0.75,
+  'tomato-greenhouse': 0.75,
+  pea: 0.5,
+  mangetout: 0.5,
+  'dwarf-french-bean': 0.5,
+  radish: 1 / 12,
+  rocket: 1 / 12,
+  mizuna: 1 / 12,
+  'spring-onion': 1 / 12,
+};
+
+function usualShare({ id, succession, category }: Sized): number {
+  const known = USUAL_SHARES[id];
+  if (known !== undefined) return known;
+  const share = category === 'herb' ? 0.125 : 0.5;
+  return succession && succession.maxSowings >= MANY_SOWINGS ? share / 2 : share;
+}
+
+type Sized = Pick<Crop, 'id' | 'succession' | 'category'>;
+
+/**
+ * How much of a bed is asked for, for each sowing, and never more than all of it. Crops that are sown little and often need half as
  * much, and so does each sowing of one that is sown again. A few plants of a herb go a long way.
  */
 export function shareOfBed(
-  { succession, category }: Pick<Crop, 'succession' | 'category'>,
+  crop: Sized,
   {
     amount = 'some',
     succession: isSownAgain = false,
   }: Pick<GrowItem, 'amount' | 'succession'> = {},
 ): number {
-  let share = { little: 0.25, some: 0.5, lots: 1 }[amount];
-  if (category === 'herb') share /= 4;
-  if (succession && succession.maxSowings >= MANY_SOWINGS) share /= 2;
+  const share = Math.min(1, usualShare(crop) * { little: 0.5, some: 1, lots: 2 }[amount]);
   return isSownAgain ? share / 2 : share;
 }
 
@@ -202,6 +229,7 @@ export function shareOfBed(
 export function shareWords(crop: Crop, asked?: Pick<GrowItem, 'amount' | 'succession'>): string {
   const share = shareOfBed(crop, asked);
   if (share >= 1) return 'about a whole bed';
+  if (share >= 0.75) return 'about three quarters of a bed';
   if (share >= 0.5) return 'about half a bed';
   if (share >= 0.25) return 'about a quarter of a bed';
   return share >= 0.125 ? 'about an eighth of a bed' : 'a corner of a bed';

@@ -189,7 +189,17 @@ describe('conditionRules', () => {
         until: '2027-05-10',
       },
     ]);
-    expect(brief('carrot', '2027-05-10', winter)).toEqual([]);
+    // The year before is best, so it is still worth a word, but not for what is no root.
+    expect(rules('carrot', '2027-05-10', winter)).toMatchObject([
+      {
+        level: 'tip',
+        title: 'Manured in the last year',
+        reasons: [{ kind: 'amendment' }, { text: expect.stringMatching(/, unless it was well/) }],
+        until: '2027-11-08',
+      },
+    ]);
+    expect(brief('carrot', '2027-11-08', winter)).toEqual([]);
+    expect(brief('onion', '2027-05-10', winter)).toEqual([]);
   });
 
   it('is stricter about fresh manure, and lets rotted manure lie on the surface', () => {

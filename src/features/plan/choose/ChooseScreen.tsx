@@ -11,7 +11,7 @@ import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, isPerennial, titleOf } from '@/domain/schedule';
 import { packetsIn } from '@/domain/seeds';
 import { AMOUNTS, type Need } from '@/domain/suggest';
-import type { Crop } from '@/domain/types';
+import type { Bed, Crop } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -81,6 +81,7 @@ function soFarWords(wishes: readonly Wish[], need: Need): string {
 function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
   const { input } = drafted;
   const { season, records, items, frost, today } = input;
+  const already = new Map(drafted.draft.already.map(({ item, bed }) => [item.id, bed]));
   const navigate = useNavigate();
   const catalogue = useCatalogue();
   const rows = useRows('seedPackets');
@@ -176,6 +177,7 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
                   wish={wish}
                   season={season}
                   plants={drafted.plantsOf(wish.item.id)}
+                  bed={already.get(wish.item.id)}
                   tweaks={tweaks}
                   onGone={() => heading.current?.focus({ preventScroll: true })}
                 />
@@ -242,12 +244,15 @@ function WishRow({
   wish,
   season,
   plants,
+  bed,
   tweaks,
   onGone,
 }: {
   wish: Wish;
   season: number;
   plants: number | null;
+  /** The one that has the crop for this season already. */
+  bed: Bed | undefined;
   tweaks: Tweaks;
   onGone: () => void;
 }) {
@@ -263,6 +268,7 @@ function WishRow({
             <p className="text-small text-ink-muted">
               {outlook.words}. {howMuchWords(wish, plants)}
               {item.leftOut === season && ' Left out of the draft for now.'}
+              {bed && ` ${bed.name} has it already, so the draft leaves it out.`}
             </p>
             {caution && (
               <Stamp tone="soon" icon={TriangleAlert} detail={caution.detail}>

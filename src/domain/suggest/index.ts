@@ -1,5 +1,5 @@
 export { type NewPlanting, plantingsOf } from './accept';
-export { type DraftInput, type ItemId, type Places, withPlaces } from './board';
+export { alreadyIn, type DraftInput, type ItemId, type Places, withPlaces } from './board';
 export {
   type BedDraft,
   type Draft,

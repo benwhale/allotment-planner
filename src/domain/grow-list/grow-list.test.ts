@@ -229,13 +229,23 @@ describe('how much of a bed', () => {
 
   it('goes by the amount, and by half as much for what is sown little and often', () => {
     expect(shares('leek')).toEqual([0.5, 0.25, 0.5, 1]);
-    expect(shares('radish')).toEqual([0.25, 0.125, 0.25, 0.5]);
+    expect(shares('beetroot')).toEqual([0.25, 0.125, 0.25, 0.5]);
     expect(shareOfBed(crop('leek'))).toBe(0.5);
+  });
+
+  it('is more for the staples, half a bed for each bean and pea, and a row of what is quick', () => {
+    expect(shares('potato-first-early')).toEqual([1, 0.5, 1, 1]);
+    expect(shares('courgette')).toEqual([1, 0.5, 1, 1]);
+    expect(shares('tomato')).toEqual([0.75, 0.375, 0.75, 1]);
+    const some = (ids: string[]) => ids.map((id) => shareOfBed(crop(id)));
+    const pods = ['broad-bean', 'runner-bean', 'dwarf-french-bean', 'climbing-french-bean'];
+    expect(some([...pods, 'pea', 'mangetout'])).toEqual(Array(6).fill(0.5));
+    expect(some(['radish', 'rocket', 'mizuna', 'spring-onion'])).toEqual(Array(4).fill(1 / 12));
   });
 
   it('is half as much again for each sowing of a crop that is sown again', () => {
     expect(shares('broad-bean', { succession: true })).toEqual([0.25, 0.125, 0.25, 0.5]);
-    expect(shares('radish', { succession: true })).toEqual([0.125, 0.0625, 0.125, 0.25]);
+    expect(shares('beetroot', { succession: true })).toEqual([0.125, 0.0625, 0.125, 0.25]);
   });
 
   it('is a few plants for a herb', () => {
@@ -246,8 +256,10 @@ describe('how much of a bed', () => {
   it('has words for it', () => {
     expect(shareWords(crop('leek'))).toBe('about half a bed');
     expect(shareWords(crop('leek'), { amount: 'lots' })).toBe('about a whole bed');
-    expect(shareWords(crop('radish'))).toBe('about a quarter of a bed');
-    expect(shareWords(crop('radish'), { succession: true })).toBe('about an eighth of a bed');
+    expect(shareWords(crop('beetroot'))).toBe('about a quarter of a bed');
+    expect(shareWords(crop('beetroot'), { succession: true })).toBe('about an eighth of a bed');
+    expect(shareWords(crop('tomato'))).toBe('about three quarters of a bed');
+    expect(shareWords(crop('radish'))).toBe('a corner of a bed');
     expect(shareWords(crop('parsley'), { amount: 'little' })).toBe('a corner of a bed');
   });
 });

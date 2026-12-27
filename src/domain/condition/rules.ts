@@ -4,6 +4,7 @@ import { formatMonth, plural } from '../reasons/format';
 import { countsAs } from '../rotation/groups';
 import type { Amendment, Bed, Crop, ISODate, Reason } from '../types';
 import {
+  fedOn,
   greenManureOn,
   isFresh,
   isOrganic,
@@ -52,7 +53,6 @@ const FRESH_BEFORE_ROOTS_DAYS = 365;
 export const MANURE_BEFORE_ROOTS_DAYS = 183;
 const FRESH_ROTS_DAYS = 183;
 export const LIME_BEFORE_POTATOES_DAYS = 365;
-const FED_DAYS = 365;
 /** RHS: "pH 6.5 is the best all-round", and above it no lime is needed. */
 const NEUTRAL_ENOUGH = 6.5;
 /** What needs it more acid than this, such as blueberries, does not do in any ordinary bed. */
@@ -69,9 +69,15 @@ const misses = (by: number) => Math.round(by * 10) > PH_ERROR * 10;
 export const isPotato = (crop: Crop) =>
   crop.family === 'solanaceae' && crop.methods.some((m) => m.id === 'tubers');
 export const isRoot = (crop: Crop) => crop.glyph === 'root' || countsAs(crop) === 'umbellifer';
+/** Radishes and turnips are out before they go deep. */
+const isLongRoot = (crop: Crop) => isRoot(crop) && crop.daysToMaturity[0] >= 60;
 const isEatenRaw = (crop: Crop) => crop.glyph === 'salad' || crop.glyph === 'strawberry';
 export const wantsLime = (crop: Crop) =>
   crop.limeBefore ?? (countsAs(crop) === 'brassica' && crop.category !== 'green-manure');
+
+/** One hungry crop after another gets little out of it, unless the ground was fed for it. */
+export const leavesItHungry = (before: Pick<Crop, 'feed'>, crop: Pick<Crop, 'manure'>): boolean =>
+  crop.manure === 'wants' && before.feed !== 'light';
 
 /**
  * Advice for growing a crop in a bed from a date (when it goes in the ground). Most serious first,
@@ -198,7 +204,7 @@ export function conditionRules(
   }
 
   const fed = ledger.findLast(isOrganic);
-  if (crop.manure === 'wants' && !(fed && daysBetween(fed.date, date) < FED_DAYS)) {
+  if (crop.manure === 'wants' && !fedOn(bed.id, amendments, date)) {
     // Compost is the safe choice beside lime, which wastes the nitrogen in manure.
     const nearLime = limedAgo < LIME_MANURE_GAP_DAYS || advice.some((a) => a.action === 'lime');
     advice.push({
@@ -230,7 +236,7 @@ function manureAdvice(
 ): (ConditionAdvice & { until: ISODate }) | null {
   const age = daysBetween(manure.date, date);
   const fresh = isFresh(manure);
-  const say = (level: 'avoid' | 'caution', title: string, why: string, days: number) =>
+  const say = (level: ConditionAdvice['level'], title: string, why: string, days: number) =>
     age < days
       ? {
           rule: 'fresh-manure' as const,
@@ -249,7 +255,16 @@ function manureAdvice(
     // The RHS allows well-rotted manure on the surface even for carrots; dug in, it forks them.
     const isDugIn = ledger.some((a) => isDigging(a) && a.date >= manure.date);
     if (fresh === false && !isDugIn) return null;
-    return say('caution', 'Manured recently', why, MANURE_BEFORE_ROOTS_DAYS);
+    const soon = say('caution', 'Manured recently', why, MANURE_BEFORE_ROOTS_DAYS);
+    if (soon || !isLongRoot(crop)) return soon;
+    // The year before is best (https://www.rhs.org.uk/vegetables/parsnips/grow-your-own).
+    const unless = isDugIn ? '' : ', unless it was well rotted and stayed on the surface';
+    return say(
+      'tip',
+      'Manured in the last year',
+      `Roots can fork within a year of manure${unless}`,
+      FRESH_BEFORE_ROOTS_DAYS,
+    );
   }
   if (!fresh) return null;
   return isEatenRaw(crop)

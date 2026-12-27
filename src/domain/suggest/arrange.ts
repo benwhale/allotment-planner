@@ -3,7 +3,7 @@
  * order in which they would go in at their best time. Each goes in then if its part of the bed is
  * free, and otherwise once the others have made way.
  */
-import { restDaysOf } from '../condition';
+import { fedOn, leavesItHungry, restDaysOf } from '../condition';
 import { addDays, daysBetween } from '../dates';
 import { area, localBedShape } from '../geometry';
 import {
@@ -122,7 +122,7 @@ export function createArranger(
     if (!best) return null;
     const waits = soilWaits(crop, site);
     const restDays = restAfter((wanted[crop] as Wanted).crop);
-    const days = new Set([best.from, ...waits]);
+    const days = new Set([best.from, ...waits.map((wait) => wait.day)]);
     if (!isDated) for (const other of others) days.add(other.until).add(other.soonest);
     let found: (Option & { points: number }) | null = null;
     for (const day of days) {
@@ -138,14 +138,19 @@ export function createArranger(
       if (others.some((other) => !leaving.includes(other) && isTogether(other, stay))) continue;
       const hurried = leaving.filter((other) => other.until > chance.from);
       const days = hurried.reduce((sum, { until }) => sum + daysBetween(chance.from, until), 0);
-      const terms = [
+      const wait = chance.from > best.from && waits.find((one) => one.day === day);
+      const terms: Term[] = [
         ...timeTerms(crop, site, part, chance),
         { points: (-WEIGHTS.hurriedWeek * days) / 7 },
       ];
+      if (wait) {
+        const text = `It goes in later than is best, to leave time ${wait.why}`;
+        terms.push({ points: 0, note: { kind: 'text', text } });
+      }
       const points = sumOf(terms);
       if (found && found.points >= points) continue;
       const before = others.filter((other) => other.until <= day || leaving.includes(other));
-      const isWaiting = chance.from > best.from && !waits.includes(day);
+      const isWaiting = chance.from > best.from && !wait;
       found = { chance, terms, points, after: isWaiting ? lastOf(before) : null, hurried };
     }
     return found;
@@ -316,7 +321,7 @@ function orderTerms(
   { crop, variety }: Wanted,
   {
     season,
-    site: { bed, history },
+    site: { bed, history, ledger },
     option,
     present,
     inPart,
@@ -333,14 +338,19 @@ function orderTerms(
   const terms: Term[] = [];
   const { chance } = option;
   const group = countsAs(crop);
+  const isFed = fedOn(bed.id, ledger, chance.from) !== undefined;
   const good = inPart.find(
     (other) =>
       crop.goodAfter.some((id) => id === other.crop.id || id === other.group) &&
       other.until <= chance.from &&
-      daysBetween(other.until, chance.from) < 365,
+      daysBetween(other.until, chance.from) < 365 &&
+      (isFed || !leavesItHungry(other.crop, crop)),
   );
   if (good) {
-    terms.push({ points: WEIGHTS.goodAfter, pro: { kind: 'follows', cropId: good.crop.id } });
+    terms.push({
+      points: WEIGHTS.goodAfter[crop.feed],
+      pro: { kind: 'follows', cropId: good.crop.id },
+    });
   }
   if (!rotationRules[group]) return terms;
   const checks = present.flatMap((other) => {

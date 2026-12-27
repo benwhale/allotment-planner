@@ -66,7 +66,9 @@ describe('a crop in its bed', () => {
   if (!potatoes || !leeks) throw new Error('Both have a place');
 
   it('is a part of it, from when to when, after what', () => {
-    expect(placeWords(potatoes)).toMatch(/^All of the bed, \w+ \w+ to \w+ \w+\.$/);
+    expect(placeWords(potatoes)).toMatch(
+      /^All of the bed for about \d+ second early potato plants, \w+ \w+ to \w+ \w+\.$/,
+    );
     expect(placeWords(leeks)).toMatch(/, after the second early potatoes\.$/);
     expect(aboutWords(leeks)).toMatch(
       /^All of Bed 1 for about \d+ leeks, after the second early potatoes\.$/,

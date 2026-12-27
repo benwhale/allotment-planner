@@ -11,6 +11,7 @@ import {
   spacingOf,
 } from '../spacing';
 import type { Bed, Crop, Planting, Rect, Shape } from '../types';
+import { USUAL_SHARES } from './index';
 import { strips } from './slot';
 
 export type Amount =
@@ -27,8 +28,8 @@ export type Amount =
 export type Spot = Pick<Planting, 'region' | 'plantCount'>;
 
 /** Crops that are sown little and often get part of the free ground, and the rest all of it. */
-export const usualAmount = ({ succession }: Crop): Amount => ({
-  share: succession && succession.maxSowings >= 4 ? 0.25 : 1,
+export const usualAmount = ({ id, succession }: Crop): Amount => ({
+  share: succession && succession.maxSowings >= 4 ? (USUAL_SHARES[id] ?? 0.25) : 1,
 });
 
 /**

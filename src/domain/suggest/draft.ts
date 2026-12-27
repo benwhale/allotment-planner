@@ -9,6 +9,7 @@ import { usualLayout } from '../spacing';
 import type { Bed, Crop, CropMethod, DateWindow, ISODate } from '../types';
 import type { Settled } from './arrange';
 import {
+  type Already,
   type Board,
   boardOf,
   type DraftInput,
@@ -73,6 +74,8 @@ export interface Draft extends Need {
   /** These stay for years, so only their owner can choose a bed for them. */
   staying: Wanted[];
   leftOut: Wanted[];
+  /** These have a bed for the season by another planting. */
+  already: Already[];
 }
 
 export interface ProposeOptions {
@@ -104,7 +107,7 @@ export interface Drafting {
 
 /** The groundwork of the draft before makes this one quicker. The answer is the same without it. */
 export function drafting(input: DraftInput, last?: Groundwork): Drafting {
-  const { wanted, staying, leftOut } = sortOut(input);
+  const { wanted, staying, leftOut, already } = sortOut(input);
   const groundwork = groundworkOf(wanted, input, last);
   const board = boardOf(wanted, input, groundwork);
   const { sites, plans, stored } = board;
@@ -118,6 +121,7 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
         unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
         staying,
         leftOut,
+        already,
         ...needOf(board),
       };
       return draft;

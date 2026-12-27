@@ -67,9 +67,10 @@ function Pages({ drafted }: { drafted: Drafted }) {
   }, [isBlank]);
   if (isBeginning && isBlank) return <Loading label="Drafting your plan" />;
 
-  const { beds, unplaced, staying, leftOut } = drafted.draft;
+  const { beds, unplaced, staying, leftOut, already } = drafted.draft;
   const isDrafted = beds.some(({ placements }) => placements.length > 0);
-  const hasCrops = isDrafted || unplaced.length + staying.length + leftOut.length > 0;
+  const hasCrops =
+    isDrafted || [unplaced, staying, leftOut, already].some((some) => some.length > 0);
   if (!hasCrops) {
     const { season, items } = input;
     const isAllPlanned = items.some(({ seasonYear }) => seasonYear === season);
@@ -117,7 +118,7 @@ function goToPart(bedId: string) {
 
 function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
   const { draft, input, names } = drafted;
-  const { beds, unplaced, staying, leftOut } = draft;
+  const { beds, unplaced, staying, leftOut, already } = draft;
   const { season } = input;
   const navigate = useNavigate();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -207,6 +208,30 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
         </div>
       )}
 
+      {already.length > 0 && (
+        <Card title="In a bed already">
+          <p className="mb-2">So the draft has no second lot of them.</p>
+          <List label="In a bed already">
+            {already.map((wish) => (
+              <CropRow
+                key={wish.item.id}
+                wish={wish}
+                detail={`In ${wish.bed.name} for ${season}`}
+                action={
+                  <Button
+                    variant="secondary"
+                    disabled={isSaving}
+                    aria-label={`Draft more: ${wish.crop.name}`}
+                    onClick={() => again(() => tweaks.draftMore(wish))}
+                  >
+                    Draft more
+                  </Button>
+                }
+              />
+            ))}
+          </List>
+        </Card>
+      )}
       {staying.length > 0 && (
         <Card title="These stay for years">
           <p className="mb-2">So the bed is yours to choose.</p>
