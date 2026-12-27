@@ -377,7 +377,7 @@ The app is used in full sun, in one hand. Sunlight squeezes every pair of colour
 
 **Seven rules.** Every screen is judged against them (§7).
 
-1. **Print, not glass.** Flat opaque inks on a white ground. No gradients, blur, glow, translucent panels or soft shadows. A tree's canopy is the one thing drawn see-through, because the beds under it matter.
+1. **Print, not glass.** Flat opaque inks on plain paper. No gradients, blur, glow, translucent panels or soft shadows. A tree's canopy is the one thing drawn see-through, because the beds under it matter.
 2. **One ink for words.** Text is `--ink`. A softer second ink, `--ink-muted`, is allowed for supporting sentences and a test holds it above 7 to 1. There is no grey text. Rank comes from size, weight and position.
 3. **Ruled, not boxed.** A section starts under an ink rule with its heading. Rows are divided by a line. Nothing sits in a rounded card. Outlines are kept for things that can be pressed and for labels.
 4. **Shape says what a thing is.** A fact is written on a pointed plant **label**. A state is a **stamp**: a small square that holds the state's mark, with its word beside it in ink. An action is a **block**, with its word inside it. A quiet stamp is outlined and one that asks for action is solid. A stamp's word is never inside a fill, so a state cannot be taken for a button, even with all colour removed.
@@ -391,17 +391,17 @@ The app is used in full sun, in one hand. Sunlight squeezes every pair of colour
 
 | Token | Light | Use |
 |---|---|---|
-| `--ground` | `#FFFFFF` | The page. `--surface` (sheets and dialogs) is the same white: one paper. `--parchment` is the old name of `--ground`, kept until nothing uses it |
-| `--wash` | `#EEF1EC` | Pressed and resting fills behind controls. Never the only sign of a state |
+| `--ground` | `#F8F4E9` | The page: a warm off-white, like the paper of a seed packet. Only Bright sun is pure white. `--surface` (sheets and dialogs) is the same colour: one paper. `--parchment` is the old name of `--ground`, kept until nothing uses it |
+| `--wash` | `#EBE6D8` | Pressed and resting fills behind controls. Never the only sign of a state |
 | `--ink` | `#0E1A14` | Words, rules, outlines |
-| `--ink-muted` | `#3B4A41` | Supporting sentences. 9 to 1 on white |
+| `--ink-muted` | `#3B4A41` | Supporting sentences. More than 8 to 1 on the page |
 | `--leaf` | `#1F5A3A` | "Do this": primary blocks, the active tab, ticked boxes. Text on it is `--on-leaf` |
 | `--water` | `#1259B5` | Water: watering actions, rain, the drop. `--water-deep` is water text on `--water-soft` |
 | `--caution` | `#F2A100` | "Soon": the solid square of a Water soon stamp, with its mark in `--on-caution`. It always keeps an ink outline, because yellow has no edge on white |
 | `--amber` | `#7A4400` | The same warning as text or an icon on white |
 | `--alert` | `#C0221A` | "Today", problems, frost tonight. Text on it is `--on-alert` |
 | `--rule`, `--control-line` | `#0E1A14` | Section rules and the outlines of controls, drawn at `--stroke` |
-| `--line` | `#8A958E` | The line between rows that spacing already separates. It never carries meaning |
+| `--line` | `#7F8A83` | The line between rows that spacing already separates. It never carries meaning |
 | `--stroke` | `2px` | The thickness of every rule and outline that carries meaning. 3 px in Bright sun |
 | `--weight-text` | `400` | The weight of running text. 500 in Bright sun |
 | `--shadow-card` | `none` | There are no soft shadows. `--shadow-sheet` is a hard ink rule along the top of a sheet |
@@ -409,7 +409,7 @@ The app is used in full sun, in one hand. Sunlight squeezes every pair of colour
 
 Dark theme: ground `#0F1512`, ink `#EEF3EE`, leaf `#8FD9A8`, water `#8FBCFF`, caution `#FFC24A`, alert `#FF8F80`, with dark text on the solid colours. **Bright sun**: pure white and pure black, a darker green, blue and red, `--stroke` at 3 px and running text at weight 500. Bright sun is a light theme and stays one, because light grounds read better in glare.
 
-Map fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `gravel` `#B9B5A9`, `paving` `#C8C2B4`, `fabric` `#373E41` (black landscape fabric), `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity, and `shadow`, one flat tone. New with this design: `key` `#0E1A14`, the line round built things; `plate` `#FFFFFF` with `plate-ink` `#0E1A14`, for names on the map; `plate-water` `#1259B5`, the blue of a drop or a root-zone ring drawn on the plate colour; and `selection` `#0E1A14`, the ink of the line round what is chosen, which is drawn over a casing in the plate colour. A plate is light in every theme, so in the dark theme `plate-water` is a dark blue where `--water` is a pale one, and a test holds it, the key line and the selection line to 4.5 to 1 on the plate. Moisture: `--moist-wet` `#0A2E63`, `--moist-fine` `#3F86BB`, `--moist-soon` `#F2A100`, `--moist-today` `#C0221A`. Hours of direct sun on a clear day: `--sun-full` `#FFD940` for 6 or more, `--sun-part` `#A8A077` for 3 to 6, `--sun-shade` `#4A5470` for fewer. They step from light to dark, so that they can be told apart in grey, and so do the next two sets. What last went on the soil: `--soil-manure` `#3B2314`, `--soil-compost` `#7D5230`, `--soil-mould` `#CC9142` for leaf mould, and `--soil-lime` `#EFE3C2`; green manure has its colour of the table below. When a bed is next picked: `--pick-now` `#1F6B35`, `--pick-soon` `#85B236` within a month, and `--pick-later` `#DCE3B4`. On every layer a bed with nothing to tell is the plate colour with a dashed outline.
+Map fills, as tokens `--map-<name>`: `soil` `#6B4A33`, `soil-wet` `#4A3223`, `soil-dry` `#A07D5E`, `soil-manured` `#553726`, `grass` `#9DBF7A`, `grass-shade` `#86AC66`, `woodchip` `#C9A46B`, `gravel` `#B9B5A9`, `paving` `#C8C2B4`, `fabric` `#373E41` (black landscape fabric), `timber` `#8A6A45`, `hedge` `#3E6B3A`, `canopy` `#5E9A55` at 70% opacity, and `shadow`, one flat tone. New with this design: `key` `#0E1A14`, the line round built things; `furniture` `#F8F4E9`, the ground of the north point and the scale bar; `plate` `#FFFFFF` with `plate-ink` `#0E1A14`, for names on the map; `plate-water` `#1259B5`, the blue of a drop or a root-zone ring drawn on the plate colour; and `selection` `#0E1A14`, the ink of the line round what is chosen, which is drawn over a casing in the plate colour. A plate is light in every theme, so in the dark theme `plate-water` is a dark blue where `--water` is a pale one, and a test holds it, the key line and the selection line to 4.5 to 1 on the plate. Moisture: `--moist-wet` `#0A2E63`, `--moist-fine` `#3F86BB`, `--moist-soon` `#F2A100`, `--moist-today` `#C0221A`. Hours of direct sun on a clear day: `--sun-full` `#FFD940` for 6 or more, `--sun-part` `#A8A077` for 3 to 6, `--sun-shade` `#4A5470` for fewer. They step from light to dark, so that they can be told apart in grey, and so do the next two sets. What last went on the soil: `--soil-manure` `#3B2314`, `--soil-compost` `#7D5230`, `--soil-mould` `#CC9142` for leaf mould, and `--soil-lime` `#EFE3C2`; green manure has its colour of the table below. When a bed is next picked: `--pick-now` `#1F6B35`, `--pick-soon` `#85B236` within a month, and `--pick-later` `#DCE3B4`. On every layer a bed with nothing to tell is the plate colour with a dashed outline.
 
 Rotation groups use the Okabe–Ito set, each with a letter and a token:
 

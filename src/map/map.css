@@ -212,12 +212,12 @@
   }
 
   /* The north point and the scale bar are plates, like the names, and not part of the app's own
-     controls: they stay plate and ink in every theme. */
+     controls: they stay light with dark ink in every theme. In the light one they match the page. */
   .map-north,
   .map-scale {
     flex-shrink: 0;
     border: var(--stroke) solid var(--map-key);
-    background: var(--map-plate);
+    background: var(--map-furniture);
     color: var(--map-plate-ink);
   }
 
@@ -231,7 +231,7 @@
 
   .map-north:active {
     background: var(--map-plate-ink);
-    color: var(--map-plate);
+    color: var(--map-furniture);
   }
 
   .map-north-needle {
