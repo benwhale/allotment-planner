@@ -43,6 +43,8 @@ export interface CropResult {
   failedBefore: number[];
 }
 
+const STARTS = ['sowIndoors', 'sowDirect', 'plantOut'] as const;
+
 /** In a season up to this one, by the id of the crop. */
 export function resultsUntil(
   season: number,
@@ -53,11 +55,12 @@ export function resultsUntil(
   const harvests = byPlanting(records.harvests);
   const problems = byPlanting(records.problemLogs);
   // One that was planned and never went in is marked as failed too, but the crop did nothing wrong.
-  // At most it has the day on which it was given up, as has one from before the app, without a plan.
+  // At most it has the day on which it was given up. So has one that was in the ground before the app
+  // knew of it, but that one has no start in its plan.
   const isStarted = ({ id, actual, plan }: Planting) =>
     harvests.has(id) ||
     Object.keys(actual).some((stage) => stage !== 'clear') ||
-    (actual.clear !== undefined && Object.keys(plan).length === 0);
+    (actual.clear !== undefined && !STARTS.some((stage) => plan[stage]));
   const grown = records.plantings.filter((row) => row.seasonYear <= season && isStarted(row));
 
   const results = new Map<string, CropResult>();
@@ -112,10 +115,10 @@ function seasonOf(
     .sort((a, b) => b.severity - a.severity);
   if (failures.length === 0 && picked.times === 0 && seen.length === 0) return null;
 
-  const plants = sown.reduce<number | null>(
-    (sum, { plantCount }) => (sum === null || !plantCount ? null : sum + plantCount),
-    0,
-  );
+  const plants = {
+    plants: sown.reduce((sum, { plantCount = 0 }) => sum + plantCount, 0),
+    isAll: sown.every(({ plantCount }) => plantCount),
+  };
   let outcome: CropResult['outcome'] = 'grown';
   if (failures.length > 0) {
     outcome = failures.length === sown.length && picked.times === 0 ? 'failed' : 'partly';
@@ -152,19 +155,23 @@ const SEVERAL_EACH: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * At least half of what so many plants should give. Where nobody has a figure, or not everything can
- * be held against it, about three bowls. `plants` is null where their number is not known.
+ * At least half of what so many plants should give, by number or by weight. Where nobody has a figure
+ * it is about three bowls, and never less than that where only some of the plants were counted.
  */
-function isPlenty(crop: Crop, plants: number | null, { g, count, rough }: Amount): boolean {
-  const expected = plants ? yieldOf(crop, plants) : null;
-  if (expected?.unit && count > 0) return count >= expected.amount / 2;
-  if (plants && count > 0 && isLifted(crop) && !SEVERAL_EACH.has(crop.id)) {
-    return count >= plants / 2;
-  }
+function isPlenty(
+  crop: Crop,
+  { plants, isAll }: { plants: number; isAll: boolean },
+  { g, count, rough }: Amount,
+): boolean {
+  const { amount, unit } = yieldOf(crop, plants) ?? {};
+  const eachGivesOne = isLifted(crop) && !SEVERAL_EACH.has(crop.id);
+  const number = unit ? amount : eachGivesOne ? plants : undefined;
+  if (isAll && number && count >= number / 2) return true;
   const kg =
     g / 1000 +
     rough.trug * HOLDS_KG.trug +
     rough.bowl * HOLDS_KG.bowl +
     rough.handful * HOLDS_KG.handful;
-  return kg >= (expected && !expected.unit ? expected.amount / 2 : PLENTY_KG);
+  const half = amount && !unit ? amount / 2 : PLENTY_KG;
+  return kg >= (isAll ? half : Math.max(half, PLENTY_KG));
 }

@@ -73,12 +73,13 @@ const themes: { name: ThemeName; label: string }[] = [
 ];
 
 const [firstCrop] = builtInCrops;
-/** One that failed, one that did well and one that was just grown. */
+/** One of each outcome. */
 const results: CropResult[] = firstCrop
-  ? (['failed', 'well', 'grown'] as const).map((outcome) => {
+  ? (['failed', 'partly', 'well', 'grown'] as const).map((outcome) => {
       const size = outcome === 'well' ? 'trug' : 'handful';
-      const isFailed = outcome === 'failed';
-      const picked = isFailed ? [] : [{ quantity: { kind: 'rough' as const, size } as const }];
+      const isFailed = outcome === 'failed' || outcome === 'partly';
+      const picked =
+        outcome === 'failed' ? [] : [{ quantity: { kind: 'rough' as const, size } as const }];
       return {
         ...{ crop: firstCrop, season: 2027, outcome, sowings: 1, cameThrough: [], problems: [] },
         failures: isFailed ? [{ why: { cause: 'disease' }, varietyName: undefined }] : [],

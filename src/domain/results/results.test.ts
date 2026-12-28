@@ -142,6 +142,14 @@ describe('how a crop did', () => {
     expect(of('potato-maincrop', 9, { kind: 'count', n: 5 })).toBe('grown');
     expect(of('tomato', 6, trug, trug)).toBe('well');
     expect(of('courgette', 3, trug)).toBe('well');
+    // A few were counted, and that hides nothing of the rest.
+    expect(of('leek', 20, { kind: 'g', g: 3000 }, { kind: 'count', n: 5 })).toBe('well');
+    expect(of('sweetcorn', 16, trug, trug, { kind: 'count', n: 2 })).toBe('well');
+    const some = {
+      plantings: [sown('potato-maincrop', 'a', { plantCount: 30 }), sown('potato-maincrop', 'b')],
+      harvests: [pick('a', { kind: 'g', g: 1600 })],
+    };
+    expect(resultOf('potato-maincrop', some)?.outcome).toBe('grown');
     // Nobody knows how many plants gave it.
     expect(of('leek', undefined, { kind: 'g', g: 1600 })).toBe('well');
   });
@@ -216,8 +224,11 @@ describe('how a crop did', () => {
       expect(resultOf('leek', { plantings: [skipped] })).toBeUndefined();
     }
     // Of a year before the app only the end is known.
-    const old = sown('leek', 'a', { actual: { clear: '2027-07-01' }, failed: true });
-    expect(resultOf('leek', { plantings: [old] })?.outcome).toBe('failed');
+    const stillThere = { lastHarvest: { from: '2027-07-01', to: '2027-07-20' } };
+    for (const was of [{}, stillThere]) {
+      const old = sown('leek', 'a', { plan: was, actual: { clear: '2027-07-01' }, failed: true });
+      expect(resultOf('leek', { plantings: [old] })?.outcome).toBe('failed');
+    }
     expect(resultOf('leek', { plantings: [sown('leek', 'a')] })).toBeUndefined();
     const harvests = [pick('a', trug)];
     expect(resultOf('rhubarb', { plantings: [sown('rhubarb', 'a')], harvests })).toBeUndefined();
