@@ -1031,11 +1031,32 @@ export const SettingsSchema = z.strictObject({
       lastSyncedAt: z.number().nullable(),
     })
     .nullable(),
+  /**
+   * The frosts that were forecast when Today was last open here, so that it can say when the forecast
+   * has changed since. Null before the first look.
+   */
+  frostSeen: z
+    .strictObject({
+      /** `updatedAt` of the plot then. A plot that has moved, or sits colder, has another forecast. */
+      plotAt: z.number(),
+      /** When that forecast was fetched. An older one, as in another tab, never takes its place. */
+      forecastAt: z.number(),
+      /** The last night that was looked at, by the morning that it ends on, as for all of these. */
+      until: ISODateSchema,
+      /** Every night at risk, soonest first. */
+      nights: z.array(z.strictObject({ date: ISODateSchema, tMinC: z.number() })),
+      /** The night that was warned of before the latest change, how cold it was to be, and the day of the change. */
+      shift: z
+        .strictObject({ date: ISODateSchema, tMinC: z.number(), on: ISODateSchema })
+        .nullable(),
+    })
+    .nullable(),
   demoMode: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type SettingKey = keyof Settings;
 export type WindUnit = Settings['windUnit'];
+export type FrostSeen = NonNullable<Settings['frostSeen']>;
 
 export const defaultSettings: Settings = {
   theme: 'system',
@@ -1048,6 +1069,7 @@ export const defaultSettings: Settings = {
   lastBackupAt: null,
   onboardingChecklist: {},
   sync: null,
+  frostSeen: null,
   demoMode: false,
 };
 
