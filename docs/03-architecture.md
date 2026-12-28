@@ -900,7 +900,7 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 **Merging** is done on the devices, by `domain/sync` (pure) and `db/sync.ts`, with three versions of a record: the one last held in common, mine and theirs.
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
-- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
+- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, a crop with its way of growing, its dates and its season, or a failure and its cause. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one, and so do those in `about`: when both logged the same step, whether its day is only about right goes along with the day.
 - The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.

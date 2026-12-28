@@ -110,6 +110,25 @@ describe('mergeRow', () => {
     expect(both.lost).toBeNull();
   });
 
+  it('takes a day as exact or rough from whoever logged it last', () => {
+    const day = { sowDirect: '2027-04-15' };
+    const crop: SyncedRow = { ...base, actual: {} };
+    const rough = edited(20, { actual: day, about: day });
+    const exact = edited(30, { actual: day });
+    expect(mergeRow('plantings', crop, rough, exact).row).toEqual(exact);
+    const { row, lost } = mergeRow('plantings', crop, exact, rough);
+    expect(row).toEqual(exact);
+    expect(lost && restoreLost(row, lost)).toMatchObject({ about: day });
+
+    // Put right on one device, while the other one only wrote a note.
+    const was: SyncedRow = { ...base, actual: day, about: day };
+    const right = edited(20, { actual: day });
+    const noted = edited(30, { actual: day, about: day, notes: 'x' });
+    const merged = mergeRow('plantings', was, right, noted).row;
+    expect(merged).toMatchObject({ actual: day, notes: 'x' });
+    expect(merged).not.toHaveProperty('about');
+  });
+
   it('makes a mixture a version of its own, so that it is sent', () => {
     const mine = edited(20, { soil: 'clay' });
     const theirs = edited(30, { name: 'Theirs' });
