@@ -9,6 +9,8 @@ export const pathToCrop = (cropId: string) => `/crops/${id(cropId)}`;
 export const YEAR = '/plan';
 export const GROW_LIST = '/plan/list';
 export const CROPS = '/plan/crops';
+/** What to replace in the seed box, by the plan. */
+export const SEEDS = '/plan/seeds';
 export const PLOT = '/plot';
 export const pathToBed = (bedId: string) => `/plot/bed/${id(bedId)}`;
 export const pathToPlanting = (plantingId: string) => `/planting/${id(plantingId)}`;

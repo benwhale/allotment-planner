@@ -14,7 +14,7 @@ import {
 } from '../../test/drafting';
 import { testBed } from '../../test/growing';
 import type { GrowItem, SeedPacket } from '../types';
-import { type DraftInput, drafting, plantingsOf, reopened, spareIn, withPlaces } from '.';
+import { type DraftInput, drafting, plantingsOf, reopened, seedFor, spareIn, withPlaces } from '.';
 
 const oneBed = plot({ beds: [testBed('Bed 1')] });
 const find = (input: DraftInput, id: string) =>
@@ -130,6 +130,17 @@ describe('seed that is in the box', () => {
       varietyId: 'musselburgh',
       seedPacketId: 'packet',
     });
+  });
+
+  it('is told from what there is to get', () => {
+    const draft = drafted(inputFor(list('leek', 'carrot'), plot(), { packets: [packet] }));
+    const { frost, today, records } = inputFor([], plot());
+    const { fromBox, toGet } = seedFor(draft, {
+      ...{ packets: [packet], plantings: [], taskStates: [], beds: records.beds },
+      ...{ crops: records.crop, frost, today },
+    });
+    expect(fromBox.map(({ crop }) => crop.id)).toEqual(['leek']);
+    expect(toGet.map(({ crop, why }) => [crop.id, why])).toEqual([['carrot', 'missing']]);
   });
 
   it('is left alone when the list names another variety', () => {

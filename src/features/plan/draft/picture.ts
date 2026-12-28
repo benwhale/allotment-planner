@@ -37,13 +37,14 @@ export function seenOn(
       return { ...about, isDrafted: false, flag: undefined, looks: [look] };
     });
     const drafted = placements.flatMap((placement) => {
-      const { item, crop, variety, place, cons } = placement;
+      const { item, crop, variety, place, cons, among, sowings } = placement;
       const ctx = { crop, variety, frost, today };
       const looks = plantingsOf(placement).flatMap((row, i) => {
         const growth = growthOn(row, date, ctx);
         if (!growth) return [];
         const planting = { ...row, id: `${item.id}:${i}`, seed: numberFor(item.id) + i };
-        const look = lookOf(planting, withVariety(crop, variety), bed, growth, crop.name);
+        const fit = among ? sowings[i]?.fit : undefined;
+        const look = lookOf(planting, withVariety(crop, variety), bed, growth, crop.name, fit);
         return { ...look, planned: true };
       });
       if (looks.length === 0) return [];

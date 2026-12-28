@@ -305,3 +305,41 @@ it('lists a crop once however often it is tapped, and takes all of it off', asyn
   await tweaks.unlist(leek.crop, await ofCrop('leek'));
   expect(await ofCrop('leek')).toEqual([]);
 });
+
+it('plans a quick crop with the crop that it grows among, also when only that one is used', async () => {
+  await begin('leek', ['radish', { plants: 30 }]);
+  const { draft, tweaks } = await open();
+  const radish = the(draft, 'radish') as Placement;
+  expect(radish.among?.crop.id).toBe('leek');
+  await tweaks.use([radish], 'Radishes');
+  const rows = await plantings();
+  const leek = rows.find(({ cropId }) => cropId === 'leek');
+  expect(leek).toBeDefined();
+  expect(rows.find(({ cropId }) => cropId === 'radish')).toMatchObject({
+    hostId: leek?.id,
+    bedId: leek?.bedId,
+  });
+});
+
+it('takes back a plan that nobody has started, and leaves the rest of it', async () => {
+  await begin('leek', 'carrot', 'garlic');
+  let page = await open();
+  const places = (await items()).map(({ cropId, place }) => [cropId, place?.bedId]);
+  await page.tweaks.use(placements(page.draft), 'Your plan');
+  const garlic = (await plantings()).find(({ cropId }) => cropId === 'garlic');
+  await repo.update('plantings', garlic?.id ?? '', { actual: { plantOut: '2026-11-01' } });
+  page = await open();
+  await page.tweaks.reopen();
+  expect((await plantings()).map(({ cropId }) => cropId)).toEqual(['garlic']);
+  const now = (await items()).map(({ cropId, place }) => [cropId, place?.bedId]);
+  expect(now).toEqual(places.map(([id, bed]) => (id === 'garlic' ? [id, undefined] : [id, bed])));
+});
+
+it('puts a crop that is not on the list into ground that is left', async () => {
+  await begin('leek');
+  const { draft, tweaks } = await open();
+  const free = draft.beds.find(({ placements }) => placements.length === 0)?.bed.id ?? '';
+  await tweaks.addTo({ crop: crop('beetroot'), bedId: free });
+  expect(await placeOf('beetroot')).toMatchObject({ bedId: free, seasonYear: SEASON });
+  expect(await plantings()).toEqual([]);
+});

@@ -146,6 +146,31 @@ test('the draft fits a phone', async ({ page }) => {
   await isRoomy();
 });
 
+test('ground that is left gets ideas, and a plan that is not started can be drafted again', async ({
+  page,
+}) => {
+  await draft(page, 'Leek', 'Courgette');
+  await press(page, 'Suggest crops for it');
+  const add = page.getByRole('button', { name: /^Add to Bed/ }).first();
+  await expect(add).toBeVisible({ timeout: 20_000 });
+  const crop = (await add.getAttribute('aria-label'))?.replace(/^.*: /, '') ?? '';
+  const { width, small } = await misfits(page);
+  expect(small).toEqual([]);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await add.click();
+  await expect(page.getByText(/ added to Bed/).first()).toBeVisible();
+  await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
+  expect(crop).not.toBe('');
+
+  await press(page, 'Use this plan');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await page.goto('./#/plan/draft?season=2027');
+  await expect(page.getByText('Everything on your list is in the plan')).toBeVisible();
+  await press(page, 'Rearrange what isn’t started');
+  await expect(placed(page, 'Leek')).toBeVisible();
+  await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
+});
+
 test('Plan opens on the year with the one button that comes next', async ({ page }) => {
   await listForNextYear(page, 'Leek', 'Carrot');
   await page.goto('./#/plan');

@@ -7,6 +7,7 @@ import { cropNoun } from '@/domain/schedule';
 import {
   type Amount,
   alreadyIn,
+  type BedSuggestion,
   type DraftInput,
   type Drafting,
   drafting,
@@ -15,6 +16,7 @@ import {
   type Placement,
   type Places,
   type ProposeOptions,
+  reopened,
 } from '@/domain/suggest';
 import type { Crop, GrowItem } from '@/domain/types';
 import { plural } from '@/ui/format';
@@ -26,6 +28,7 @@ import {
   changesFor,
   listCrops,
   plantDraft,
+  reopenPlans,
   unlistCrops,
 } from './writes';
 
@@ -215,11 +218,44 @@ export function tweaksOf(page: Page) {
         return save(title, changesFor(places, changes), { detail: 'It is a must-have now.' });
       }),
 
+    /** Plans that nobody has started, back in the draft at the places that they have. */
+    reopen: () =>
+      act((now) => {
+        const plans = reopened(now.input);
+        const title = `${plural(plans.length, 'crop')} back in the draft`;
+        return saved(title, reopenPlans(plans, title));
+      }),
+
+    /** One that is not on the list, for ground that the draft leaves in a bed. */
+    addTo: ({ crop, bedId }: Pick<BedSuggestion, 'crop' | 'bedId'>) =>
+      act(async ({ input, groundwork }) => {
+        const plotId = input.records.beds.find(({ id }) => id === bedId)?.plotId;
+        if (!plotId) return false;
+        const base = { plotId, cropId: crop.id, seasonYear: season };
+        const saves = { id: 'new', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0 };
+        for (const size of [{}, { amount: 'little' }] as const) {
+          const item: GrowItem = { ...base, ...size, ...saves };
+          const next = drafting({ ...input, items: [...input.items, item] }, groundwork);
+          const place = next.propose({ only: new Set([item.id]), within: bedId }).get(item.id);
+          if (!place) continue;
+          const title = `${capital(the(crop))} added to ${bedNamed(bedId)}`;
+          return saved(title, listCrops([{ ...base, ...size, place }], title));
+        }
+        showToast({ title: `No room for ${the(crop)} in ${bedNamed(bedId)} now` });
+        return false;
+      }),
+
     /** Turns them into plans, with their dates and jobs, where they are by now. */
     use: (placements: readonly Placement[], title: string) =>
       act((now) => {
         const there = placements.flatMap(({ item }) => placedIn(now, item.id) ?? []);
-        return saved(title, plantDraft(there, title));
+        // What is to grow among another crop needs that one there.
+        const hosts = there.flatMap(({ among }) =>
+          among?.itemId && !there.some(({ item }) => item.id === among.itemId)
+            ? (placedIn(now, among.itemId) ?? [])
+            : [],
+        );
+        return saved(title, plantDraft([...new Set([...hosts, ...there])], title));
       }),
 
     /**

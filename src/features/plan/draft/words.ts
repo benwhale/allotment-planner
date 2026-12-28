@@ -89,16 +89,22 @@ function plantsWords(placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>): 
   return ` for about ${cropCount(crop, count)}${over}`;
 }
 
+/** 'Among the courgettes with room for about 40 radishes' */
+const amongWords = (host: Crop, placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>) =>
+  `Among the ${cropNoun(host)}${plantsWords(placement).replace(/^ for/, ' with room for')}`;
+
 /** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
 export const placeWords = (placement: Placement): string => {
-  const { place, from, until, after } = placement;
+  const { place, from, until, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)}, ${about({ from, to: until })}.`;
   const part = `${partOf(place, 'the bed')}${plantsWords(placement)}${sowingsWords(placement)}`;
   return `${part}, ${about({ from, to: until })}${afterWords(after)}.`;
 };
 
 /** 'Half of Bed 4 for about 40 leeks, after the second early potatoes.' */
 export function aboutWords(placement: Placement): string {
-  const { bed, place, after } = placement;
+  const { bed, place, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)} in ${bed.name}.`;
   return `${partOf(place, bed.name)}${plantsWords(placement)}${sowingsWords(placement)}${afterWords(after)}.`;
 }
 

@@ -100,7 +100,10 @@ const growsOutside = (one: Candidate): boolean =>
   !needsCover(one) && (one.isListed || !BETTER_COVERED.has(one.crop.id));
 
 /** The beds for crops of a season: not those for what stays, for trees or seedlings, or that rest. */
-export const sitesOf = ({ records, frost, today, drafted }: SuggestInput, season: number): Site[] =>
+export const sitesOf = (
+  { records, frost, today, drafted }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted'>,
+  season: number,
+): Site[] =>
   sitesFor({ records, season, frost, today })
     .filter(({ bed }) => treesIn(bed, records.trees).length === 0)
     .map((site) => ({

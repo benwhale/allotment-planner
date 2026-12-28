@@ -21,6 +21,12 @@ export function reopened({
   season,
   today,
 }: Pick<DraftInput, 'items' | 'records' | 'season' | 'today'>): Reopened[] {
+  const listed = new Set(items.map(({ id }) => id));
+  // Something that nobody can take back grows among it.
+  const isHost = ({ id }: Planting) =>
+    records.plantings.some(
+      ({ hostId, growItemId }) => hostId === id && !(growItemId && listed.has(growItemId)),
+    );
   return items.flatMap((item): Reopened[] => {
     const crop = records.crop(item.cropId);
     if (!crop || item.seasonYear !== season) return [];
@@ -28,7 +34,7 @@ export function reopened({
     const isPlan = (row: Planting) =>
       Object.keys(row.actual).length === 0 &&
       statusOf(row, today, crop, records.variety(crop.id, row.varietyId)) === 'planned';
-    if (plantings.length === 0 || !plantings.every(isPlan)) return [];
+    if (plantings.length === 0 || !plantings.every(isPlan) || plantings.some(isHost)) return [];
     return [{ item, plantings, place: placeOf(plantings, records.beds, season) }];
   });
 }
