@@ -206,7 +206,10 @@ describe('how a crop did', () => {
       sown('tomato', 'b', { ...blight, seasonYear: 2026 }),
       sown('tomato', 'c', { seasonYear: 2028 }),
     ];
-    expect(said('tomato', { plantings }, 2028)?.[0]).toBe('Failed in 2027 and 2026');
+    expect(said('tomato', { plantings }, 2028)).toEqual([
+      'Failed in 2027',
+      'Blight. It failed in 2026 as well.',
+    ]);
     expect(said('tomato', { plantings }, 2026)?.[0]).toBe('Failed in 2026');
     const harvests = [pick('a', trug)];
     const better = [sown('tomato', 'a'), ...plantings.slice(1)];

@@ -4,6 +4,7 @@ import { outlookFor, plantedItems } from '@/domain/grow-list';
 import { type HowMuch, plantsEach, tooFewWords } from '@/domain/grow-list/numbers';
 import { currentPlan } from '@/domain/grow-list/season';
 import { amountWords, usualWords } from '@/domain/grow-list/words';
+import { type CropResult, resultsUntil } from '@/domain/results';
 import { isPerennial, titleOf } from '@/domain/schedule';
 import { isUsable, type Packet, usualPacket, varietyOn } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
@@ -23,7 +24,14 @@ export interface OfferGroup {
   offers: Offer[];
 }
 
+/** A crop with how it did the last time. */
+export interface Known extends Offer {
+  result: CropResult;
+}
+
 export interface Offers {
+  /** What was grown this season or the one before, and has a result. What failed comes first. */
+  known: Known[];
   groups: OfferGroup[];
   /** They are in a bed for the season already, or are planned for one. */
   planned: Crop[];
@@ -49,9 +57,12 @@ export function listedAs(
 export const offerName = ({ crop, varietyName, isOfVariety }: Offer): string =>
   titleOf(crop, isOfVariety ? varietyName : undefined);
 
+const OUTCOMES: readonly CropResult['outcome'][] = ['failed', 'partly', 'well', 'grown'];
+
 /**
- * What there is seed of, what grew on the plot the year before, and what most plots have. A crop is
- * in the first of them that it belongs to. What the season has in a bed already is in none.
+ * How things went last time, what there is seed of, what else grew on the plot the year before, and
+ * what most plots have. A crop is in the first of them that it belongs to, but one that went somehow
+ * last time is in the seed box too. What the season has in a bed already is in none.
  */
 export function offersFor(
   crops: readonly Crop[],
@@ -85,6 +96,22 @@ export function offersFor(
     );
     return { crop, ...(packet && varietyOn(packet)) };
   });
+  // They stay in the seed box as well, so that "Add all" there leaves none out. Their variety comes
+  // from it, as it does for the others.
+  const known = [...resultsUntil(season, records).values()]
+    .filter(({ crop, season: year }) => {
+      return year >= season - 1 && !seen.has(crop.id) && isForBeds(crop);
+    })
+    .map((result): Known => {
+      const { crop } = result;
+      return { ...(inBox.find((offer) => offer.crop.id === crop.id) ?? { crop }), result };
+    })
+    .sort(
+      (a, b) =>
+        OUTCOMES.indexOf(a.result.outcome) - OUTCOMES.indexOf(b.result.outcome) || byName(a, b),
+    );
+  const box = group('box', 'From your seed box', inBox);
+  for (const { crop } of known) seen.add(crop.id);
   const lastYear = records.plantings.flatMap(({ cropId, seasonYear }): Offer[] => {
     const crop = records.crop(cropId);
     const isAgain = crop && !isPerennial(crop) && crop.category !== 'green-manure';
@@ -95,8 +122,12 @@ export function offersFor(
     season;
   const usual = crops.filter((crop) => USUAL_CROPS.has(crop.id) && isInTime(crop));
   const groups = [
-    group('box', 'From your seed box', inBox),
-    group('last', `You grew in ${season - 1}`, lastYear),
+    box,
+    group(
+      'last',
+      known.length > 0 ? `Also grown in ${season - 1}` : `You grew in ${season - 1}`,
+      lastYear,
+    ),
     group(
       'usual',
       'Popular on allotments',
@@ -104,6 +135,7 @@ export function offersFor(
     ),
   ];
   return {
+    known,
     groups: groups.filter(({ offers }) => offers.length > 0),
     planned: cropsIn(present.filter(({ bedName }) => bedName !== null)),
     homeless: cropsIn(present.filter(({ bedName }) => bedName === null)),
