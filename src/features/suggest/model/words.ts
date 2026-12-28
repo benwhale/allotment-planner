@@ -20,8 +20,8 @@ import {
 import type { Crop, ISODate, Reason } from '@/domain/types';
 import type { BedReasons } from '@/ui/BedReasons';
 
-export const suggestionTitle = ({ crop, variety, item }: BedSuggestion): string =>
-  titleOf(crop, variety?.name ?? item?.varietyName);
+export const suggestionTitle = ({ crop, varietyName }: BedSuggestion): string =>
+  titleOf(crop, varietyName);
 
 /** More of them than this is a lecture. */
 const MOST_REASONS = 2;

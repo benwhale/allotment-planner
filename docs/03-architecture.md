@@ -519,6 +519,7 @@ interface PlanAdjustment { key: string;                                // derive
   moves?: { plantingId: string; bedId: string; region?: Shape; hostId?: string }[];
   drops?: string[];                                                    // plantings that something else takes the place of
   create?: { cropId: string; methodId: string; bedId: string; region?: Shape; window?: DateWindow; like?: string;
+    plants?: number;                                                   // for each of these; more than one are repeat sowings
     growItemId?: string; varietyId?: string; varietyName?: string; seedPacketId?: string }[];   // of the suggestion that it is
   jobs?: { title: string; due: ISODate }[]; reasons: Reason[] }        // `like` = the planting to copy variety, layout and ground from
 ```

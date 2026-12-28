@@ -162,7 +162,7 @@ function waysOut(late: Late, plot: Plot): Option[] {
     fitting
       .filter((one) => isGreenManure(one) === isGreen)
       .slice(0, count)
-      .map((one) => growInstead(one, next.planting, { drops: [id] }));
+      .map((one) => growInstead(one, next.planting, plot, { drops: [id] }));
   const keeping = present([
     hold(late),
     shift(late),
@@ -194,7 +194,7 @@ function earlyGround(plot: Plot): Matter[] {
       ? whatFits({ of: first.planting, from, gone: [first.planting.id] }, plot)
           .filter((one) => !due || isQuick(one))
           .slice(0, 2)
-          .map((fits) => growInstead(fits, first.planting, { isBefore: due !== null }))
+          .map((fits) => growInstead(fits, first.planting, plot, { isBefore: due !== null }))
       : [];
     const options = present([
       follower && due ? bringForward(follower.next, due, now) : null,
@@ -238,7 +238,9 @@ function notUp(one: Foreseen, plot: Plot): Matter | null {
     reasons: [{ kind: 'no-show', sown, days }],
     options: present([
       sowAgain(one, sown, plot),
-      ...instead.slice(0, 2).map((fits) => growInstead(fits, planting, { drops: [planting.id] })),
+      ...instead
+        .slice(0, 2)
+        .map((fits) => growInstead(fits, planting, plot, { drops: [planting.id] })),
     ]),
   };
 }

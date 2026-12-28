@@ -1375,7 +1375,10 @@ export interface PlanAdjustment {
   moves?: { plantingId: string; bedId: string; region?: Shape; hostId?: string }[];
   /** Plantings to give up, because something else takes their place. */
   drops?: string[];
-  /** `like` is the planting to copy the variety, the layout and the ground from. */
+  /**
+   * More than one are the repeat sowings of a crop, the first of them first.
+   * `like` is the planting to copy the variety, the layout and the ground from.
+   */
   create?: {
     cropId: string;
     methodId: CropMethod['id'];
@@ -1383,6 +1386,8 @@ export interface PlanAdjustment {
     region?: Shape;
     window?: DateWindow;
     like?: string;
+    /** Plants in it. Absent = as many as its ground has room for. */
+    plants?: number;
     /** For what was suggested: the entry on the grow list that it is, and which variety and packet. */
     growItemId?: string;
     varietyId?: string;

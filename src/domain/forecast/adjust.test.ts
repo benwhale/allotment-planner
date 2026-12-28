@@ -11,6 +11,7 @@ import { aBed } from '../tasks/test-plot';
 import type {
   Crop,
   DateWindow,
+  GrowItem,
   ISODate,
   PlanAdjustment,
   Planting,
@@ -20,7 +21,7 @@ import type {
 } from '../types';
 import { acceptance, givenUpWith } from './accept';
 import { type AdjustRecords, type Plot, planAdjustments } from './adjust';
-import { whatFits } from './options';
+import { growInstead, whatFits } from './options';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
 
@@ -628,6 +629,76 @@ describe('accepting a change to the plan', () => {
       const again = whatFits({ of: failed, from: today, gone: [failed.id] }, after);
       expect(again.map(({ crop }) => crop.item?.id)).not.toContain(items[0]?.id);
     }
+  });
+
+  describe('from the grow list', () => {
+    const failedOn = (day: ISODate) =>
+      grown('tomato', 'indoor-sow', '2027-03-25', {
+        failed: true,
+        actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: day },
+      });
+    /** What accepting it would add, when a crop is proposed in some way. */
+    const addedFor = (
+      cropId: string,
+      over: Partial<GrowItem> = {},
+      seed: Partial<SeedPacket>[] = [],
+      { today, isWay = () => true }: { today: ISODate; isWay?: (way: string) => boolean } = {
+        today: '2027-06-20',
+      },
+    ) => {
+      const failed = failedOn(today);
+      const seedPackets = seed.map(
+        (one) => ({ id: 'packet', cropId, unit: 'seeds', packedYear: 2026, ...one }) as SeedPacket,
+      );
+      const plot = {
+        ...plotOf(today, { plantings: [failed], seedPackets }),
+        items: list([cropId, { mustHave: true, ...over }]),
+      };
+      const fits = whatFits({ of: failed, from: today, gone: [failed.id] }, plot).find(
+        ({ crop }) => crop.cropId === cropId && isWay(crop.methodId),
+      );
+      if (!fits) throw new Error(`${cropId} should fit`);
+      const option = growInstead(fits, failed, plot, { drops: [failed.id] });
+      const proposal = { ...option, key: 'x', about: failed.id } as PlanAdjustment;
+      return { ...acceptance(proposal, plot), proposal };
+    };
+
+    it('has the number of plants and the repeat sowings that the list asks for', () => {
+      const { added, isSeries, proposal } = addedFor('beetroot', { plants: 10, succession: true });
+      expect(added.length).toBeGreaterThan(1);
+      expect(isSeries).toBe(true);
+      expect(added.map(({ plantCount }) => plantCount)).toEqual(added.map(() => 10));
+      expect(new Set(added.map(({ growItemId }) => growItemId)).size).toBe(1);
+      const starts = added.map(({ plan }) => plan.sowDirect?.from as ISODate);
+      expect(starts).toEqual([...new Set(starts)].sort());
+      const [one, two] = added.map(({ region }) => region as Rect);
+      expect(overlapFraction(one as Rect, two as Rect)).toBe(0);
+      expect(JSON.stringify(proposal.reasons)).toContain(`Sown ${added.length} times`);
+      const single = addedFor('beetroot', { plants: 10 });
+      expect([single.added.length, single.isSeries]).toEqual([1, undefined]);
+      expect(single.added[0]?.plantCount).toBe(10);
+    });
+
+    it('stands as far apart as its variety does', () => {
+      const [big] = addedFor('kohlrabi', { varietyId: 'superschmelz', plants: 500 }).added;
+      const [usual] = addedFor('kohlrabi', { plants: 500 }).added;
+      expect(big?.plantCount).toBeGreaterThan(0);
+      expect(big?.plantCount).toBeLessThan((usual?.plantCount ?? 0) / 2);
+    });
+
+    it('is of the variety on a packet only when it is started from that', () => {
+      const sown = addedFor('beetroot', {}, [{ varietyId: 'boltardy' }]).added[0];
+      expect(sown).toMatchObject({ varietyId: 'boltardy', seedPacketId: 'packet' });
+      const own = addedFor('beetroot', {}, [{ varietyName: 'Grandad Red' }]).added[0];
+      expect(own).toMatchObject({ varietyName: 'Grandad Red', seedPacketId: 'packet' });
+      const kale = addedFor('kale', {}, [{ varietyId: 'red-russian' }], {
+        today: '2027-07-14',
+        isWay: (way) => way === 'plants',
+      });
+      expect(kale.added[0]?.methodId).toBe('plants');
+      for (const field of ['varietyId', 'varietyName', 'seedPacketId'])
+        expect(kale.added[0]).not.toHaveProperty(field);
+    });
   });
 
   it('takes what grows among a crop along to another bed', () => {

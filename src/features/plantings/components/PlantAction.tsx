@@ -103,7 +103,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     const like = next?.suggested;
     const chosen = {
       crop: next?.crop.id,
-      variety: like?.variety?.id ?? next?.varietyId,
+      variety: like ? like.variety?.id : next?.varietyId,
       item: next?.item?.id,
       packet: like?.packet?.id,
       method: like?.methodId,

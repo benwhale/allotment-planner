@@ -146,7 +146,7 @@ export function CropPicker({
             {best.filter(isOfKind).map((one) => (
               <CropRow
                 key={one.key}
-                title={titleOf(one.crop, one.variety?.name ?? one.item?.varietyName)}
+                title={titleOf(one.crop, one.varietyName)}
                 words={dateWords(one, today)}
                 rotation={options.find(({ crop }) => crop.id === one.cropId)?.rotation}
                 onSelect={() =>

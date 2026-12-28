@@ -184,6 +184,36 @@ describe('a change to the plan', () => {
     await waitFor(async () => expect((await db.plantings.get(guest))?.hostId).toBe(corn));
   });
 
+  it('sows what the grow list has instead, as often as that says, in one linked series', async () => {
+    comeOn('2027-06-20');
+    const actual = { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: '2027-06-20' };
+    await put(grown('tomato', 'indoor-sow', '2027-03-25'), { failed: true, actual });
+    const wish = { cropId: 'beetroot', seasonYear: 2027, plants: 10, succession: true };
+    const { result: item } = await repo.add('growItems', {
+      ...wish,
+      plotId: bed.plotId,
+      mustHave: true,
+      varietyId: 'boltardy',
+    });
+    open(<AdjustmentsCard />);
+    await screen.findByText(/Sown \d times, as on your grow list/);
+    await press('Do that');
+    const rows = async () =>
+      (await db.plantings.toArray())
+        .filter(({ cropId, deletedAt }) => cropId === 'beetroot' && deletedAt === null)
+        .sort((a, b) => (a.successionIndex ?? 0) - (b.successionIndex ?? 0));
+    await waitFor(async () => expect((await rows()).length).toBeGreaterThan(1));
+    const series = await rows();
+    for (const [successionIndex, row] of series.entries()) {
+      expect(row).toMatchObject({
+        ...{ growItemId: item.id, varietyId: 'boltardy', plantCount: 10, successionIndex },
+        successionGroupId: series[0]?.id,
+      });
+    }
+    await press('Undo');
+    await waitFor(async () => expect(await rows()).toEqual([]));
+  });
+
   it('does not come back for the same delay once it was turned down', async () => {
     const { leeks, plantOut } = await lateGarlic();
     open(<AdjustmentsCard />);
