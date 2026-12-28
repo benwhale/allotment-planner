@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Amendment, Planting } from '../src/domain/types';
 import { mapAtRest, misfits, openView, sheet, sheetAtRest, showLayer, showList } from './helpers';
-import { sharp, shoot } from './pictures';
+import { sharpPictures, shoot } from './pictures';
 import { plotFrom } from './things';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 
@@ -142,6 +142,8 @@ test('pictures of the layers', async ({ page }, info) => {
   for (const layer of ['Moisture', 'Rotation', 'Soil', 'Harvest', 'Gaps']) {
     await showLayer(page, layer);
     await page.getByRole('button', { name: 'View options' }).click();
+    // Or the next layer is looked for in what is closing.
+    await expect(page.getByRole('dialog', { name: 'View', exact: true })).toBeHidden();
     await mapAtRest(page);
     await shoot(page, `layer-${layer.toLowerCase()}`, info.project.name);
   }

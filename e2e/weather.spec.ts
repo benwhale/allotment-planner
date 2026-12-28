@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { serveWeather, setLocation } from './helpers';
-import { sharp } from './pictures';
+import { sharpPictures, snap } from './pictures';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
@@ -95,7 +95,7 @@ test('pictures of the weather and frost settings', async ({ page }, info) => {
     }, theme);
     for (const name of ['Weather', 'Frost dates']) {
       const file = `settings-${name.toLowerCase().replace(' ', '-')}-${theme}`;
-      await card(page, name).screenshot({ path: `screenshots/${file}-${info.project.name}.png` });
+      await snap(card(page, name), { path: `screenshots/${file}-${info.project.name}.png` });
     }
   }
 });
