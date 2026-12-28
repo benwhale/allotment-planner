@@ -1,4 +1,5 @@
 export { type NewPlanting, plantingsOf } from './accept';
+export { isFiller } from './among';
 export { alreadyIn, type DraftInput, type ItemId, type Places, withPlaces } from './board';
 export {
   type BedDraft,

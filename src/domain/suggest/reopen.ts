@@ -5,7 +5,7 @@ import type { PlotRecords } from '../grow-list/beds';
 import { statusOf } from '../schedule';
 import type { Bed, Crop, FrostDates, GrowItem, ISODate, Planting } from '../types';
 import { groundOf, maskOf, type Place, partOf } from './parts';
-import { plantsAsked } from './sizes';
+import { plantsAsked, plotsFor } from './sizes';
 import { timingOf } from './timing';
 
 /** A crop of the list with its plantings, and the place that they have now. */
@@ -53,13 +53,15 @@ export function reopened({
       statusOf(row, today, crop, records.variety(crop.id, row.varietyId)) === 'planned';
     const [first] = plantings;
     if (!first || !plantings.every(isPlan)) return [];
-    const asked = changesIn(plantings, item, crop, plot.household);
+    const place = placeOf(plantings, beds, season);
+    const bed = beds.find(({ id }) => id === first.bedId);
+    const asked = changesIn(plantings, { item, crop, household: plot.household, bed, place });
     const variety = records.variety(crop.id, asked.varietyId ?? item.varietyId);
-    const cover = beds.find(({ id }) => id === first.bedId)?.cover ?? 'open';
-    const { place: _, ...wish } = { ...item, ...asked };
+    const cover = bed?.cover ?? 'open';
+    const { place: _place, ...wish } = { ...item, ...asked };
     const { best } = timingOf({ item: wish, crop, variety }, cover, { frost, today });
     const isKept = best === null || plantings.some(({ notes }) => notes?.trim());
-    return [{ item, plantings, place: placeOf(plantings, beds, season), asked, crop, isKept }];
+    return [{ item, plantings, place, asked, crop, isKept }];
   });
   // What grows among a crop needs it there, so that one stays as well, and so on.
   let plans = waiting.filter(({ isKept }) => !isKept);
@@ -79,9 +81,19 @@ export function reopened({
 /** The variety, the packet and the number of plants that the plan has by now. */
 function changesIn(
   plantings: readonly Planting[],
-  item: GrowItem,
-  crop: Crop,
-  household: number | undefined,
+  {
+    item,
+    crop,
+    household,
+    bed,
+    place,
+  }: {
+    item: GrowItem;
+    crop: Crop;
+    household: number | undefined;
+    bed: Bed | undefined;
+    place: Place | undefined;
+  },
 ): Reopened['asked'] {
   const [first] = plantings;
   if (!first) return {};
@@ -89,10 +101,19 @@ function changesIn(
   const isNamed =
     (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p, first));
   const isFromOne = plantings.every((p) => p.seedPacketId === seedPacketId);
+  const wanted = plantsAsked({ item, crop }, household);
+  const ground = bed && groundOf(bed);
+  const plots =
+    bed && ground && place
+      ? plotsFor({ crop, variety: undefined }, { bed, ground }, place, plantings.length)
+      : [];
+  const most = Math.min(...plots.map(({ fit }) => fit.capacity));
+  // As many as the bed had room for says nothing about how many were wanted.
   const isCounted =
     plantCount !== undefined &&
-    plantCount !== plantsAsked({ item, crop }, household) &&
-    plantsAsked({ item, crop }, household) !== null &&
+    wanted !== null &&
+    plantCount !== wanted &&
+    (plantCount > wanted || plantCount < most) &&
     plantings.every((p) => p.plantCount === plantCount);
   return {
     ...(isNamed && { varietyId, varietyName }),

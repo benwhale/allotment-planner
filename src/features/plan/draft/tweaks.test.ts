@@ -358,3 +358,26 @@ it('sees what was sown on another phone before it takes a plan back', async () =
   await page.tweaks.reopen();
   expect(await plantings()).toHaveLength(2);
 });
+
+it('gives a main crop the room of quick ones, and says which lost their place', async () => {
+  await begin('rocket', 'spinach', 'kohlrabi', 'turnip', 'pak-choi', 'endive', 'lambs-lettuce');
+  for (const cropId of ['potato-maincrop', 'onion']) {
+    const [{ id: _, createdAt, updatedAt, deletedAt, rev, ...item }] = list([
+      cropId,
+      { plants: 60 },
+    ]) as [GrowItem];
+    await repo.add('growItems', { ...item, plotId: beds[0]?.plotId ?? '' });
+  }
+  await (await open()).tweaks.placeNew();
+  await (await open()).tweaks.placeNew();
+  expect(await placeOf('potato-maincrop')).toBeDefined();
+  expect(await placeOf('onion')).toBeDefined();
+});
+
+it('does not take the size of the bed for the number that was wanted', async () => {
+  await begin(['leek', { plants: 400 }]);
+  const page = await open();
+  await page.tweaks.use(placements(page.draft), 'Your plan');
+  await (await open()).tweaks.reopen();
+  expect((await items())[0]?.plants).toBe(400);
+});

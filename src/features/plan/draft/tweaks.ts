@@ -12,6 +12,7 @@ import {
   type Drafting,
   drafting,
   type ItemId,
+  isFiller,
   type Move,
   type Placement,
   type Places,
@@ -110,6 +111,10 @@ export function tweaksOf(page: Page) {
       const there = place === null && placedIn(now, id);
       return there ? there : [];
     });
+  const lostWords = (now: Page, places: Places): string | undefined => {
+    const lost = lostIn(now, places).map((one) => the(one.crop));
+    return lost.length > 0 ? `No place now for ${listOf(lost, 'or')}.` : undefined;
+  };
   const bedNamed = (id: string) => records.beds.find((bed) => bed.id === id)?.name ?? 'its bed';
 
   return {
@@ -122,11 +127,13 @@ export function tweaksOf(page: Page) {
 
     /** Places for some crops, with all the others where they are. */
     findPlaces: (ids: readonly ItemId[]) =>
-      act(async ({ propose }) => {
-        const places = propose({ only: new Set(ids), overFillers: true });
-        const found = [...places.values()].filter(Boolean).length;
-        if (found > 0)
-          return save(`${plural(found, 'crop')} added to the draft`, changesFor(places));
+      act(async (now) => {
+        const places = now.propose({ only: new Set(ids), overFillers: true });
+        const found = ids.filter((id) => places.get(id)).length;
+        if (found > 0) {
+          const title = `${plural(found, 'crop')} added to the draft`;
+          return save(title, changesFor(places), { detail: lostWords(now, places) });
+        }
         showToast({ title: 'No bed has room for that now' });
         return false;
       }),
@@ -186,9 +193,7 @@ export function tweaksOf(page: Page) {
         }
         if (placedIn(now, item.id)) return save(title, changes);
         const places = proposeWith(now, changes);
-        const lost = lostIn(now, places).map((one) => the(one.crop));
-        const detail = lost.length > 0 ? `No place now for ${listOf(lost, 'or')}.` : undefined;
-        return save(title, changesFor(places, changes), { detail });
+        return save(title, changesFor(places, changes), { detail: lostWords(now, places) });
       }),
 
     /** Out of the draft for this season. It stays on the list. */
@@ -203,7 +208,8 @@ export function tweaksOf(page: Page) {
       act((now) => {
         const changes: Changes = new Map([[item.id, { leftOut: undefined }]]);
         const places = proposeWith(now, changes, { only: new Set([item.id]), overFillers: true });
-        return save(`${capital(the(crop))} back in the draft`, changesFor(places, changes));
+        const title = `${capital(the(crop))} back in the draft`;
+        return save(title, changesFor(places, changes), { detail: lostWords(now, places) });
       }),
 
     /** A second lot of what is in a bed already. That makes it a must, or it would not be drafted. */
@@ -215,7 +221,8 @@ export function tweaksOf(page: Page) {
         const title = places.get(item.id)
           ? `More ${cropNoun(crop)} in the draft`
           : `No room for more ${cropNoun(crop)}`;
-        return save(title, changesFor(places, changes), { detail: 'It is a must-have now.' });
+        const detail = ['It is a must-have now.', lostWords(now, places)].filter(Boolean).join(' ');
+        return save(title, changesFor(places, changes), { detail });
       }),
 
     /** Plans that nobody has started, back in the draft at the places that they have. */
@@ -302,7 +309,10 @@ export function tweaksOf(page: Page) {
     placeNew: () =>
       act(async (now) => {
         const { unplaced } = now.draft;
-        const fresh = unplaced.filter(({ why }) => why === 'untried').map(({ item }) => item.id);
+        // A main crop that found no room can have it from the quick ones.
+        const fresh = unplaced
+          .filter((one) => one.why === 'untried' || (one.why === 'room' && !isFiller(one)))
+          .map(({ item }) => item.id);
         const beside: Places =
           fresh.length > 0
             ? now.propose({ only: new Set(fresh), overFillers: true })
@@ -316,15 +326,13 @@ export function tweaksOf(page: Page) {
             musts.some(({ item }) => places.get(item.id)) &&
             !lost.some(({ item }) => item.mustHave);
           if (isBetter) {
-            const names = lost.map(({ crop }) => the(crop));
-            const detail =
-              names.length > 0 ? `No place now for ${listOf(names, 'or')}.` : undefined;
             const title = 'Must-haves put before the others';
-            return save(title, changesFor(places), { detail });
+            return save(title, changesFor(places), { detail: lostWords(now, places) });
           }
         }
-        const found = [...beside.values()].filter(Boolean).length;
-        return found > 0 && save(`${plural(found, 'crop')} added to the draft`, changesFor(beside));
+        const found = fresh.filter((id) => beside.get(id)).length;
+        const title = `${plural(found, 'crop')} added to the draft`;
+        return found > 0 && save(title, changesFor(beside), { detail: lostWords(now, beside) });
       }),
 
     /** Puts crops on the list, but for those that are on it by now. Says so where it is several. */
