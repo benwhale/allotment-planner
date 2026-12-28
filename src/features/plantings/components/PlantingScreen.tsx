@@ -428,6 +428,8 @@ function Failing({ grown, onClose }: { grown: Grown; onClose: () => void }) {
           const why = whyOf(causes, causeId, note);
           if (await saved(title, fail(title, { id: row.id, crop }, { date, isRough }, why))) {
             onClose();
+            // What became of it stands at the top, with what could have its ground.
+            window.scrollTo(0, 0);
           }
         })
       }

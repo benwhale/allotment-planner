@@ -28,7 +28,7 @@ describe('roughly when something was done', () => {
   it('is exact only for a crop that failed today', () => {
     const [first, ...others] = failedAnswers(today, { actual: { plantOut: '2027-06-12' } });
     expect(first).toEqual({ id: 'today', label: 'Today', date: today, isRough: false });
-    expect(others.map(({ label }) => label)).toEqual([...['Early Jul', 'Late Jun', 'Mid Jun']]);
+    expect(others.map(({ label }) => label)).toEqual([...['Late Jun', 'Mid Jun']]);
     expect(others.every(({ isRough }) => isRough)).toBe(true);
   });
 });

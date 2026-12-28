@@ -53,13 +53,17 @@ export function doneAnswers(
 }
 
 /** How far back most people notice that something has died. */
-const LOOK_BACK_DAYS = 35;
+const LOOK_BACK_DAYS = 28;
+/** More recent than this is as good as today, or a day that they know. */
+const JUST_NOW_DAYS = 3;
 
 /** When a crop failed: today, or some time in the last weeks, the latest first. */
 export function failedAnswers(today: ISODate, planting?: Pick<Scheduled, 'actual'>): WhenAnswer[] {
   const from = Object.values(planting?.actual ?? {}).reduce(later, addDays(today, -LOOK_BACK_DAYS));
   return [
     { id: 'today', label: 'Today', date: today, isRough: false },
-    ...partsOfMonths(earlier(from, today), today).reverse(),
+    ...partsOfMonths(earlier(from, today), today)
+      .filter(({ date }) => date <= addDays(today, -JUST_NOW_DAYS))
+      .reverse(),
   ];
 }

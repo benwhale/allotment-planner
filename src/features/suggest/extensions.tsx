@@ -33,5 +33,6 @@ export const todayCards: TodayCard[] = [
 ];
 
 export const plantingSections: PlantingSection[] = [
-  { id: 'place', order: 5, Component: InItsPlace },
+  // After what can be done there in one tap.
+  { id: 'place', order: 15, Component: InItsPlace },
 ];

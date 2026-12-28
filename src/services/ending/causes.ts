@@ -35,7 +35,11 @@ const causeOf = ({ id, kind }: Problem): Failure['cause'] => {
 };
 
 /** What can have gone wrong: first what this crop is known for at that time of year, by name. */
-export function causesFor(crop: Crop, planting: Pick<Planting, 'methodId'>, on: ISODate): Cause[] {
+export function causesFor(
+  crop: Crop,
+  planting: Pick<Planting, 'methodId'> & Partial<Pick<Planting, 'actual'>>,
+  on: ISODate,
+): Cause[] {
   const month = monthOf(on);
   const known = crop.problems
     .filter(({ severity }) => severity >= LEAST_SEVERITY)
@@ -50,8 +54,10 @@ export function causesFor(crop: Crop, planting: Pick<Planting, 'methodId'>, on: 
       return { id: problem.id, label: problem.name, why };
     });
   const { germinationDays } = methodOf(crop, planting.methodId);
+  const { plantOut, firstHarvest } = planting.actual ?? {};
+  const canFailToShow = germinationDays !== undefined && !(plantOut ?? firstHarvest);
   const plain = (Object.keys(WORDS) as Failure['cause'][])
-    .filter((cause) => cause !== 'no-show' || germinationDays !== undefined)
+    .filter((cause) => cause !== 'no-show' || canFailToShow)
     .map((cause): Cause => {
       const isMore = known.some(({ why }) => why.cause === cause);
       const label = isMore && cause === 'pest' ? 'Another pest' : WORDS[cause];
