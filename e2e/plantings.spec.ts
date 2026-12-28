@@ -120,6 +120,9 @@ test('repeat sowings are changed one at a time or together', async ({ page }) =>
   await page.getByRole('button', { name: 'Say which variety' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Salad Bowl' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
+  // A tap while the dialog is on its way out can miss the row.
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(page.getByText('Salad Bowl.', { exact: true })).toBeVisible();
   await others.last().click();
   await expect(heading(page, 'Lettuce, loose-leaf ‘Salad Bowl’')).toBeVisible();
   await expect(page.getByText('Sowing 4 of 4.')).toBeVisible();

@@ -169,8 +169,10 @@ test('what has been typed and chosen in a sheet is still there after the phone w
   for (const size of [upright, sideways, upright]) {
     await page.setViewportSize(size);
     await expect(sheet(page).getByRole('radio', { name: 'A month' })).toBeChecked();
-    const { x, right, bottom } = await placeOf(sheet(page));
-    expect(right).toBe(size.width);
+    // The choice was made before the turn, so it does not tell that the sheet has moved.
+    await expect.poll(async () => (await placeOf(sheet(page))).right).toBe(size.width);
+    await sheetAtRest(page);
+    const { x, bottom } = await placeOf(sheet(page));
     expect(bottom).toBeGreaterThanOrEqual(size.height);
     expect(x > 0).toBe(size === sideways);
   }

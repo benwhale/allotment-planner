@@ -553,3 +553,12 @@ test('the crop screens fit a phone', async ({ page }) => {
   await expect(heading(page, 'Leek rust')).toBeVisible();
   expect(await misfits(page), 'a problem').toEqual(fits);
 });
+
+test('a crop says what sowing it early or late does to its harvest', async ({ page }) => {
+  await goToDate(page, '2027-01-10');
+  await page.goto('./#/crops/carrot');
+  const words = page.getByText(/^Sown in \w+ \w+, ready about .* Sown in \w+ Jul, ready about /);
+  await expect(words).toBeVisible();
+  await words.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: `screenshots/crop-early-or-late-${test.info().project.name}.png` });
+});

@@ -48,14 +48,22 @@ export function nightLow(day: WeatherDay, frost?: FrostSettings): number {
   return Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10 + 0;
 }
 
+/** The first and the last night that warnings look at, by the mornings that they end on. */
+export function nightsAhead(
+  today: ISODate,
+  { hour = 12, nights = NIGHTS_AHEAD }: Pick<OutlookOptions, 'hour' | 'nights'> = {},
+): { from: ISODate; to: ISODate } {
+  const from = hour < MORNING_HOUR ? today : addDays(today, 1);
+  return { from, to: addDays(from, nights - 1) };
+}
+
 /** The nights ahead with a risk of frost, soonest first. */
 export function frostOutlook(
   days: readonly WeatherDay[],
   today: ISODate,
-  { frost, hour = 12, nights = NIGHTS_AHEAD }: OutlookOptions = {},
+  { frost, ...options }: OutlookOptions = {},
 ): FrostNight[] {
-  const from = hour < MORNING_HOUR ? today : addDays(today, 1);
-  const to = addDays(from, nights - 1);
+  const { from, to } = nightsAhead(today, options);
   return days
     .filter((d) => d.date >= from && d.date <= to)
     .sort((a, b) => a.date.localeCompare(b.date))
