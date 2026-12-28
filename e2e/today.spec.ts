@@ -511,8 +511,11 @@ test('after a while away, what is overdue is settled in one go', async ({ page }
   await button(page, /^Catch up on all 5$/).click();
   const dialog = page.getByRole('dialog', { name: 'Catch up' });
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await dialog.getByRole('checkbox', { name: /^Done: Used up the endive/ }).check();
-  await dialog.getByRole('radio', { name: 'Drop them' }).check();
+  const endive = dialog.getByRole('listitem').filter({ hasText: /endive/ });
+  await endive.getByRole('radio').first().check();
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await endive.getByRole('button', { name: 'Can’t remember' }).click();
+  await endive.scrollIntoViewIfNeeded();
   for (const theme of ['light', 'dark', 'sun']) {
     await page.evaluate((t) => {
       document.documentElement.dataset.theme = t;
@@ -521,7 +524,7 @@ test('after a while away, what is overdue is settled in one go', async ({ page }
   }
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(button(page, /^Catch up on all/)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
   await button(page, 'Undo').click();
   await expect(button(page, /^Catch up on all 5$/)).toBeVisible();
 });

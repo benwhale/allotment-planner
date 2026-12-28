@@ -315,7 +315,16 @@ describe('leadSentence', () => {
   });
   const lead = (over: Partial<Agenda>, thirsty = 0) =>
     leadSentence(
-      { overdue: [], today: [], week: [], later: [], harvest: [], next: null, ...over },
+      {
+        closing: [],
+        overdue: [],
+        today: [],
+        week: [],
+        later: [],
+        harvest: [],
+        next: null,
+        ...over,
+      },
       thirsty,
       today,
     );

@@ -152,7 +152,13 @@ describe('how a planting is doing', () => {
     const actual = { plantOut: '2026-02-20', clear: '2026-08-02' };
     expect(says('2026-09-01', garlic, { actual })).toBe('Cleared Sun 2 Aug.');
     expect(says('2027-08-01', garlic, { actual })).toBe('Cleared Aug 2026.');
-    expect(says('2026-09-01', garlic, { failed: true })).toBe('It failed.');
+    expect(says('2026-09-01', garlic, { actual, failed: true })).toBe('It failed Sun 2 Aug.');
+    const about = { clear: actual.clear };
+    expect(says('2026-09-01', garlic, { actual, about })).toBe('Cleared about early Aug.');
+    expect(says('2026-09-01', garlic, { actual, about, failed: true })).toBe(
+      'It failed about early Aug.',
+    );
+    expect(says('2026-09-01', garlic, { failed: true })).toMatch(/^You left it out/);
   });
 
   it('does not make up a day for a crop from before the app, of which only the year is known', () => {

@@ -1,5 +1,5 @@
 /** The day, worked out once for all the blocks on the screen. */
-import { createContext, use, useEffect, useMemo, useState } from 'react';
+import { createContext, use, useMemo } from 'react';
 import { yearOf } from '@/domain/dates';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
@@ -19,7 +19,7 @@ import type { ISODate, Plot, WateringEvent } from '@/domain/types';
 import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
-import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
+import { useFrostDates, useIsWeatherAwaited, usePlotTime, useWeather } from '@/services/weather';
 import { type Records, useRecords } from './records';
 import type { Ticks } from './use-held';
 
@@ -55,9 +55,6 @@ export function useDay() {
   return day;
 }
 
-/** Nobody waits longer than this for the weather. Without it nothing is held back for it. */
-const WAIT_MS = 1000;
-
 /** Undefined while loading. The weather comes with the rest, unless it takes too long. */
 export function useWorkedOutDay(): Day | undefined {
   const { date: today, hour } = usePlotTime();
@@ -66,7 +63,7 @@ export function useWorkedOutDay(): Day | undefined {
   const frost = useFrostDates(yearOf(today));
   const water = usePlotWater();
   const forecasts = useForecasts()?.of;
-  const isPatient = !useElapsed(WAIT_MS);
+  const isAwaited = useIsWeatherAwaited(water.status === 'loading');
 
   const day = useMemo(() => {
     if (!records?.plot) return undefined;
@@ -108,17 +105,9 @@ export function useWorkedOutDay(): Day | undefined {
     };
   }, [water.beds, water.poured]);
 
-  const isEarly = isPatient && (weather.status === 'loading' || water.status === 'loading');
+  // The forecasts come out of the records, so they are never long. Only the weather can take its time.
+  const isEarly = !forecasts || isAwaited;
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);
-}
-
-function useElapsed(ms: number): boolean {
-  const [isOver, setIsOver] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setIsOver(true), ms);
-    return () => clearTimeout(timer);
-  }, [ms]);
-  return isOver;
 }
 
 function namesIn({ beds, trees, plantings, library }: Records): PlotNames {

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { addDays, daysBetween } from '../dates';
-import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
+import type { Crop, CropMethod, Planting, Task, Variety, WeatherDay } from '../types';
 import {
   asPlanned,
   cropCount,
   cropNoun,
   editWindow,
   expectationOf,
+  isAskingIf,
   logStage,
   methodOf,
   nextPlan,
@@ -251,8 +252,50 @@ describe('jobs for a planting', () => {
     const ctx = { crop: garlic, frost, today: '2027-07-10' };
     expect(tasksForPlanting(over, ctx)).toEqual([]);
     expect(tasksForPlanting({ ...over, actual: {}, failed: true }, ctx)).toEqual([]);
-    const missed = aPlanting(parsnip);
-    expect(tasksForPlanting(missed, { crop: parsnip, frost, today: '2027-09-01' })).toEqual([]);
+  });
+
+  it('asks whether a crop went in once its time is over, for half a year', () => {
+    const on = (today: string, over: Partial<Planting> = {}) =>
+      tasksForPlanting(aPlanting(parsnip, over), { crop: parsnip, frost, today });
+    const [question, ...others] = on('2027-09-01');
+    expect(others).toEqual([]);
+    expect(question).toMatchObject({
+      key: 'p1:missed',
+      title: 'Did you sow parsnips?',
+      action: { stage: 'sowDirect' },
+    });
+    expect(isAskingIf(question as Task)).toBe(true);
+    expect(on('2028-02-01')).toEqual([]);
+    expect(on('2027-09-01', { failed: true })).toEqual([]);
+  });
+
+  it('says until when a start is worth while, always before it asks whether it was done', () => {
+    // Raised crops have to be sown long before they could still be planted.
+    for (const [cropId, methodId] of [
+      ['tomato', 'indoor-sow'],
+      ['pea', 'indoor-sow'],
+      ['parsnip', 'direct-sow'],
+      ['kale', 'direct-sow'],
+      ['garlic', 'autumn-sets'],
+      ['leek', 'plants'],
+    ] as const) {
+      const crop = builtInCatalogue.crop(cropId) as Crop;
+      const plan = nextPlan({ crop, method: methodOf(crop, methodId) }, frost, '2027-01-05');
+      const on = (today: string) =>
+        tasksForPlanting(aPlanting(crop, { methodId, plan }), { crop, frost, today });
+      const start = on('2027-01-05').find(({ lastChance }) => lastChance);
+      const last = start?.lastChance ?? '';
+      expect(last >= (start?.window.to ?? ''), cropId).toBe(true);
+      expect(on(last).some(isAskingIf), cropId).toBe(false);
+      expect(on(addDays(last, 22)).some(isAskingIf), cropId).toBe(true);
+    }
+  });
+
+  it('gives no last chance to a crop that is in', () => {
+    const inGround = aPlanting(parsnip, { actual: { sowDirect: '2027-04-10' } });
+    const rest = tasksForPlanting(inGround, { crop: parsnip, frost, today: '2027-05-10' });
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest.filter(({ lastChance }) => lastChance)).toEqual([]);
   });
 
   it('numbers repeat sowings', () => {

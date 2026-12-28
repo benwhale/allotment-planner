@@ -16,11 +16,20 @@ export interface HarvestFieldsProps {
   counted: string | undefined;
   /** What it means that it was the last of it. */
   lastWords: string;
+  /** What is wrong with the day, if it is more than that it is still to come. */
+  problem?: string | undefined;
   onChange: (picked: Picked) => void;
 }
 
 /** What is asked about a harvest: how much, whether that was the last of it, and the day. */
-export function HarvestFields({ value, today, counted, lastWords, onChange }: HarvestFieldsProps) {
+export function HarvestFields({
+  value,
+  today,
+  counted,
+  lastWords,
+  problem,
+  onChange,
+}: HarvestFieldsProps) {
   const say = (part: Partial<Picked>) => onChange({ ...value, ...part });
   return (
     <>
@@ -40,7 +49,7 @@ export function HarvestFields({ value, today, counted, lastWords, onChange }: Ha
           type="date"
           label="Picked on"
           max={today}
-          error={value.on > today ? 'That day is still to come.' : undefined}
+          error={problem ?? (value.on > today ? 'That day is still to come.' : undefined)}
           value={value.on}
           onChange={(e) => e.target.value && say({ on: e.target.value })}
         />

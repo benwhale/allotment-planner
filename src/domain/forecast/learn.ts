@@ -3,7 +3,7 @@
  * One season can be odd, so it takes a few before a record weighs much.
  */
 import { addDays, daysBetween, yearOf } from '../dates';
-import { expectationOf, isPerennial, perennialSeasons } from '../schedule';
+import { expectationOf, isPerennial, isRoughly, perennialSeasons } from '../schedule';
 import { yearlyWindow } from '../schedule/anchors';
 import type { Crop, Harvest, ISODate, Observation, Planting, Variety } from '../types';
 import { widthOf } from './estimate';
@@ -88,6 +88,8 @@ function resultOf({ planting, ctx }: Grown): Result | null {
   const picked = actual.firstHarvest;
   // Without the day on which it was started, nobody knows how long it took.
   if (!picked || isPerennial(ctx.crop) || !STARTS.some((stage) => actual[stage])) return null;
+  // A date that is only about right would teach it something that never happened.
+  if ([...STARTS, 'firstHarvest' as const].some((stage) => isRoughly(planting, stage))) return null;
   const started = STARTS.filter((stage) => actual[stage]).map((stage) => [stage, actual[stage]]);
   const before: Planting = {
     ...planting,
