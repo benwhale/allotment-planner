@@ -3,6 +3,7 @@
  * One season can be odd, so it takes a few before a record weighs much.
  */
 import { addDays, daysBetween, yearOf } from '../dates';
+import { groupBy } from '../group-by';
 import { expectationOf, isPerennial, perennialSeasons } from '../schedule';
 import { yearlyWindow } from '../schedule/anchors';
 import type { Crop, Harvest, ISODate, Observation, Planting, Variety } from '../types';
@@ -36,15 +37,6 @@ const within = (value: number, least: number, most: number) =>
 const settled = (values: readonly number[], library: number) =>
   (LIBRARY_SEASONS * library + values.reduce((a, b) => a + b, 0)) /
   (LIBRARY_SEASONS + values.length);
-
-function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
-  const groups = new Map<K, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return groups;
-}
 
 /** How each crop that is sown or planted anew has done here, by its id. */
 export function learnRecords(grown: readonly Grown[]): (cropId: string) => OwnRecord | undefined {
