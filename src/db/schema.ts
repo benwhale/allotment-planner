@@ -1,6 +1,7 @@
 /** The database: which tables exist, how they are indexed, and the row type of each. */
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { z } from 'zod';
+import type { Lost, SyncedRow } from '../domain/sync';
 import {
   AmendmentSchema,
   AreaSchema,
@@ -85,11 +86,32 @@ export interface StoredSetting {
   value: unknown;
 }
 
+/** A record as this device and the sync service last had it in common. */
+export interface SyncBase {
+  /** `${table}:${id}` */
+  key: string;
+  /** The service's number for that version, which a change to it has to name. */
+  seq: number;
+  /** The schema version that `row` was stored with. */
+  version: number;
+  row: SyncedRow;
+}
+
+/** What one device wrote and another replaced, so that the owner can put it back. */
+export interface SyncClash extends Lost {
+  id: number;
+  at: number;
+  table: RecordTable;
+  rowId: string;
+}
+
 export type AllotmentDb = Dexie & { [T in RecordTable]: Table<RecordOf<T>, string> } & {
   weatherDays: EntityTable<WeatherDay, 'key'>;
   climateStats: EntityTable<ClimateStats, 'key'>;
   settings: EntityTable<StoredSetting, 'key'>;
   editHistory: EntityTable<EditHistoryEntry, 'id'>;
+  syncBase: EntityTable<SyncBase, 'key'>;
+  syncClashes: EntityTable<SyncClash, 'id'>;
 };
 
 export const schemaVersion = migrations.at(-1)?.version ?? 0;

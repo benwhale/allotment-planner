@@ -16,6 +16,7 @@ import {
   translate,
   type Vec,
 } from '../domain/geometry';
+import { changedFields, isLasting, type SyncedRow, sameContent, TOGETHER } from '../domain/sync';
 import {
   type Amendment,
   type Bed,
@@ -97,51 +98,10 @@ export interface RepoOptions {
 
 const HISTORY_LIMIT = 100;
 
-/**
- * Things that stay, and whose fields change at different times and in different places. Undo goes
- * field by field for these. A line in a log is taken back whole.
- */
-const LASTING: readonly RecordTable[] = [
-  'plots',
-  'beds',
-  'areas',
-  'trees',
-  'structures',
-  'plantings',
-  'growItems',
-];
-
-/** Fields that make sense only together, so undo takes back both or neither. */
-const TOGETHER = [
-  ['bedId', 'region', 'hostId'], // measured from that bed, and shared with that planting
-  ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
-  ['plan', 'pinned'],
-  ['start', 'methodId'], // the day on which that way of growing begins
-  ['start', 'seasonYear'], // and the season in which that is
-  ['kind', 'butt'],
-];
-
-type AnyRow = SyncMeta & Record<string, unknown>;
+type AnyRow = SyncedRow;
 
 function withoutUndefined<T extends object>(row: T): T {
   return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as T;
-}
-
-/** Equal in content, ignoring key order and the bookkeeping that every write changes. */
-function sameContent(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every((k) => sameContent(left[k], right[k]));
-}
-
-/** The fields that differ between two states of a row, leaving out those that every write changes. */
-function changedFields(a: AnyRow, b: AnyRow): string[] {
-  const keys = Object.keys({ ...a, ...b }).filter((k) => k !== 'updatedAt' && k !== 'rev');
-  return keys.filter((k) => !sameContent(a[k], b[k]));
 }
 
 function sameRow(a: AnyRow | null, b: AnyRow | null): boolean {
@@ -262,7 +222,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
   ): AnyRow | null | undefined {
     const current = historyRow(table, stored.id, stored).row as AnyRow | null;
     // What the step added or deleted goes or comes back whole too.
-    if (!current || !expected || !target || !LASTING.includes(table)) {
+    if (!current || !expected || !target || !isLasting(table)) {
       return sameRow(current, expected) ? target : undefined;
     }
     const changed = changedFields(expected, target);
