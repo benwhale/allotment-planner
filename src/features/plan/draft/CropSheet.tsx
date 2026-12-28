@@ -2,18 +2,18 @@ import { Check, Info, RotateCcw, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ScreenSheet } from '@/app/shell';
-import { amountWords, varietyNameOf } from '@/domain/grow-list/words';
+import { besideNumberWords, varietyNameOf } from '@/domain/grow-list/words';
 import { cropNoun, titleOf } from '@/domain/schedule';
-import { AMOUNTS, type Draft, type Placement, type Unplaced } from '@/domain/suggest';
+import type { Draft, Placement, Unplaced } from '@/domain/suggest';
 import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
 import { SwitchRow } from '@/ui/Fields';
-import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { YearChart } from '@/ui/YearChart';
+import { HowMuch } from '../HowMuch';
 import type { Drafted } from './data';
 import { pathToWish } from './paths';
-import { AMOUNT_NAMES, type Tweaks } from './tweaks';
+import type { Tweaks } from './tweaks';
 import { aboutWords, barsOf, notesOf, reasonsOf, wayOf, whyWords } from './words';
 
 type Crop = Placement | Unplaced;
@@ -96,6 +96,7 @@ function About({
 }) {
   const navigate = useNavigate();
   const { item, crop } = wish;
+  const { household } = input.records.plot;
   return (
     <div className="flex flex-col gap-4">
       {isPlaced(wish) ? (
@@ -123,14 +124,13 @@ function About({
         </Button>
       </div>
       <div className="flex flex-col gap-1">
-        <SegmentedControl
-          label="How much"
-          showLabel
-          value={item.amount ?? 'some'}
-          options={AMOUNTS.map((value) => ({ value, label: AMOUNT_NAMES[value] }))}
-          onChange={(amount) => void tweaks.resize(wish, amount)}
+        <HowMuch
+          crop={crop}
+          item={item}
+          household={household}
+          onChange={(asked) => void tweaks.resize(wish, asked)}
         />
-        <p className="text-small">{amountWords(crop, item)}</p>
+        <p className="text-small empty:hidden">{besideNumberWords(crop, item, household)}</p>
       </div>
       <div>
         {isPlaced(wish) && (

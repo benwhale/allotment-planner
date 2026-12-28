@@ -63,12 +63,15 @@ describe('a draft of twelve common crops on the starter plot', () => {
   });
 
   it('gives the manured beds to hungry crops, and not to carrots', () => {
-    const manured = ['Bed 4', 'Bed 5'];
-    expect(manured).toContain(beds['potato-maincrop']);
-    expect(manured).toContain(beds['winter-squash']);
-    expect(manured).not.toContain(beds.carrot);
-    const potatoes = all.find(({ item }) => item.id === 'potato-maincrop');
-    expect(potatoes?.pros[0]).toMatchObject({ kind: 'amendment', amendment: 'manure' });
+    const hungry = ['potato-maincrop', 'winter-squash', 'courgette', 'calabrese', 'leek'];
+    for (const bed of ['Bed 4', 'Bed 5']) {
+      const fed = all.filter((one) => one.bed.name === bed);
+      expect(fed.length, bed).toBeGreaterThan(0);
+      for (const { crop, pros } of fed) {
+        expect(hungry).toContain(crop.id);
+        expect(pros[0], crop.id).toMatchObject({ kind: 'amendment', amendment: 'manure' });
+      }
+    }
   });
 
   it('puts no brassica after the broccoli, and never uses a bed that is kept for something', () => {
@@ -126,6 +129,14 @@ describe('a draft of twelve common crops on the starter plot', () => {
   });
 });
 
+it('gives three pumpkins a bed of their own, with the shoots over the paths', () => {
+  for (const id of ['pumpkin', 'winter-squash']) {
+    const { place, sowings } = first(list(id)) as Placement;
+    expect(place, id).toMatchObject({ from: 0, to: 12 });
+    expect(sowings[0]?.fit, id).toMatchObject({ count: 3, trails: true, tight: false });
+  }
+});
+
 describe('a list that is too long for the plot', () => {
   // Each takes a whole bed all summer, and there are two.
   const three = list(['potato-maincrop', lots], ['winter-squash', lots], ['sweetcorn', lots]);
@@ -150,12 +161,13 @@ describe('a list that is too long for the plot', () => {
   it('offers less of a crop where that would fit', () => {
     // The squash has half a bed, which leaves one and a half for two that want a whole one.
     const items = list(
-      ['winter-squash', { mustHave: true }],
-      ['potato-maincrop', lots],
-      ['sweetcorn', lots],
+      ['winter-squash', { plants: 1, mustHave: true }],
+      ['potato-maincrop', { plants: 12 }],
+      ['sweetcorn', { plants: 20 }],
     );
     const { unplaced } = drafted(inputFor(items, plot()));
-    expect(unplaced).toMatchObject([{ why: 'room', fits: { amount: 'some' } }]);
+    expect(unplaced).toMatchObject([{ why: 'room', fits: { amount: 'little' } }]);
+    expect(unplaced[0]?.fits?.plants).toBeGreaterThanOrEqual(5);
   });
 });
 
@@ -518,7 +530,9 @@ describe('the bed that a crop gets', () => {
   });
 
   it('is the one that its family has already, but not that of potatoes for tomatoes', () => {
-    const roots = bedsOf(drafted(inputFor(list('carrot', 'leek', 'parsnip', 'onion'), plot())));
+    const some = { plants: 25 };
+    const four = list('carrot', ['leek', some], 'parsnip', ['onion', some]);
+    const roots = bedsOf(drafted(inputFor(four, plot())));
     expect(roots.carrot).toBe(roots.parsnip);
     expect(roots.onion).toBe(roots.leek);
     expect(roots.onion).not.toBe(roots.carrot);
@@ -701,8 +715,10 @@ describe('ground that another crop has, or has only just left', () => {
     // All of the bed would be on top of the potatoes. Beside them there is room.
     const squash = drafted(inputFor(list(['winter-squash', lots]), records));
     expect(placements(squash)).toEqual([]);
-    expect(squash.unplaced[0]?.fits?.amount).toBe('some');
-    expect(first(list('winter-squash'), records)?.sowings[0]?.region).toBeDefined();
+    expect(squash.unplaced[0]?.fits).toMatchObject({ amount: 'little', plants: 2 });
+    expect(
+      first(list(['winter-squash', { plants: 1 }]), records)?.sowings[0]?.region,
+    ).toBeDefined();
   });
 
   it('rests after a green manure before the next crop goes in', () => {

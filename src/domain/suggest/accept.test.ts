@@ -13,6 +13,7 @@ import {
 } from '../../test/drafting';
 import { testBed } from '../../test/growing';
 import { overlapFraction } from '../geometry';
+import { usualPlants } from '../grow-list/numbers';
 import { expectationOf, groundPeriod, statusOf } from '../schedule';
 import { fitPlants, spacingOf } from '../spacing';
 import { type Planting, PlantingSchema, type Shape } from '../types';
@@ -120,12 +121,13 @@ describe('using a draft', () => {
   });
 });
 
-it('has as many plants as there is room for on their usual support', () => {
+it('has as many plants as were asked for, if there is room for them on their usual support', () => {
   const items = list('climbing-french-bean', 'runner-bean', 'pea', 'sweet-pea', 'leek');
   for (const row of accepted(drafted(inputFor(items, starterPlot())))) {
     const spacing = spacingOf(crop(row.cropId), row);
     const { rowDirectionDeg, region } = row;
     const { capacity } = fitPlants(region as Shape, spacing, row.layout, { rowDirectionDeg });
-    expect(row.plantCount, row.cropId).toBe(capacity);
+    const asked = usualPlants(crop(row.cropId), {}) ?? capacity;
+    expect(row.plantCount, row.cropId).toBe(Math.min(asked, capacity));
   }
 });

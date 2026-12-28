@@ -1,6 +1,7 @@
 /** How much of a bed a crop asks for. */
 import { localBedShape } from '../geometry';
 import { shareOfBed } from '../grow-list';
+import { type HowMuch, plantsEach } from '../grow-list/numbers';
 import { strips } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
 import { withVariety } from '../schedule';
@@ -30,32 +31,76 @@ export function usualBedM2(sites: readonly Pick<Site, 'areaM2'>[]): number {
   return areas[Math.floor(areas.length / 2)] ?? USUAL_BED_M2;
 }
 
-/** All of its sowings together, in beds of the usual size. */
-export function askedShare(
-  { item: { succession, amount: listed }, crop }: Pick<Wanted, 'item' | 'crop'>,
-  amount: Amount | undefined = listed,
-): number {
-  const share = shareOfBed(crop, { amount, succession });
-  return succession ? Math.min(1, share * usualRepeat(crop).times) : share;
+/** What the sizes of the crops go by. */
+export interface Scale {
+  /** The size of an ordinary bed of the plot. */
+  bedM2: number;
+  /** How many people the plot feeds. Undefined where nobody has said. */
+  household: number | undefined;
 }
+
+const TIMES: Readonly<Record<Amount, number>> = { little: 0.5, some: 1, lots: 2 };
+
+/** What is asked for, or another amount of it: half of 'some' plants is a little. */
+function askedOf(
+  { amount: listed = 'some', plants, succession }: HowMuch,
+  amount = listed,
+): HowMuch {
+  if (plants === undefined) return { amount, succession };
+  const times = TIMES[amount] / TIMES[listed];
+  return { plants: Math.max(1, Math.round(plants * times)), succession };
+}
+
+/** The plants of each sowing, or null for a crop that goes by the ground. */
+export const plantsAsked = (
+  { item, crop }: Pick<Wanted, 'item' | 'crop'>,
+  household: number | undefined,
+  amount?: Amount,
+): number | null => plantsEach(crop, askedOf(item, amount), household);
+
+const timesOf = ({ item, crop }: Pick<Wanted, 'item' | 'crop'>): number =>
+  item.succession ? usualRepeat(crop).times : 1;
+
+/** All of its sowings together, in beds of the usual size, and never more than one. */
+export function askedShare(wanted: Wanted, { bedM2, household }: Scale, amount?: Amount): number {
+  const { item, crop, variety } = wanted;
+  const plants = plantsAsked(wanted, household, amount);
+  if (plants === null) {
+    return Math.min(1, shareOfBed(crop, askedOf(item, amount)) * timesOf(wanted));
+  }
+  const { inRowCm, betweenRowCm, perStation = 1 } = spacingOf(withVariety(crop, variety));
+  const eachM2 = (inRowCm * betweenRowCm) / perStation / 10_000;
+  return Math.min(1, (plants * timesOf(wanted) * eachM2) / bedM2);
+}
+
+/** Nobody misses one plant in ten, and a size that nearly does leaves room for another crop. */
+const NEARLY_ALL = 0.9;
 
 /** How many twelfths of a bed a crop gets there, or null when not even a few plants fit in. */
 export function sizeIn(
   wanted: Wanted,
-  { ground, areaM2 }: Pick<Site, 'ground' | 'areaM2'>,
-  bedM2: number,
-  amount: Amount | undefined = wanted.item.amount,
+  site: Pick<Site, 'bed' | 'ground' | 'areaM2'>,
+  scale: Scale,
+  amount?: Amount,
 ): number | null {
-  const asked = (askedShare(wanted, amount) * bedM2 * PARTS) / areaM2;
-  const least = leastIn(wanted, ground);
+  const least = leastIn(wanted, site.ground);
   if (least === null) return null;
+  const plants = plantsAsked(wanted, scale.household, amount);
+  if (plants !== null) {
+    const holdsAll = (size: number) =>
+      plotsFor(wanted, site, { from: 0, to: size }, timesOf(wanted)).every(
+        ({ fit }) => fit.capacity >= plants * NEARLY_ALL,
+      );
+    return SIZES.find((size) => size >= least && holdsAll(size)) ?? PARTS;
+  }
+  const asked = (askedShare(wanted, scale, amount) * scale.bedM2 * PARTS) / site.areaM2;
   return SIZES.find((size) => size >= least && size >= Math.min(PARTS, asked) - 0.5) ?? PARTS;
 }
 
 function leastIn({ item, crop: plain, variety }: Wanted, ground: Rect): number | null {
   const crop = withVariety(plain, variety);
   const layout = usualLayout(crop);
-  const times = item.succession ? usualRepeat(crop).times : 1;
+  const times = timesOf({ item, crop });
   const least = layout === 'block' ? LEAST_IN_BLOCK : 1;
   return (
     SIZES.find((size) => {
@@ -76,12 +121,16 @@ export interface Plot {
   fit: Fit;
 }
 
-/** The ground of each sowing of a crop, side by side in its part of a bed. */
+/**
+ * The ground of each sowing of a crop, side by side in its part of a bed, with so many plants in it
+ * or as many as there is room for.
+ */
 export function plotsFor(
   { crop, variety }: Pick<Wanted, 'crop' | 'variety'>,
   { bed, ground }: Pick<Site, 'bed' | 'ground'>,
   part: Part,
   sowings: number,
+  plants?: number | null,
 ): Plot[] {
   // As its usual support has it: beans on canes stand in pairs of rows.
   const spacing = spacingOf(withVariety(crop, variety));
@@ -93,6 +142,10 @@ export function plotsFor(
     // With the rows the other way, if there is room for more like that.
     const rowDirectionDeg = (usual.rowDirectionDeg + 90) % 180;
     const turned = fitPlants(shape, spacing, layout, { rowDirectionDeg });
-    return { region, fit: turned.capacity > usual.capacity ? turned : usual };
+    const fit = turned.capacity > usual.capacity ? turned : usual;
+    if (plants == null) return { region, fit };
+    const plantCount = Math.min(plants, fit.capacity);
+    const options = { rowDirectionDeg: fit.rowDirectionDeg, plantCount };
+    return { region, fit: fitPlants(shape, spacing, layout, options) };
   });
 }

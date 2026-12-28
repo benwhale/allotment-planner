@@ -78,7 +78,7 @@ export interface Plot {
 /** Whether the rows of a planting run the other way from how they would by themselves. */
 export function hasTurnedRows(
   planting: Pick<Planting, 'region' | 'rowDirectionDeg' | 'layout' | 'spacing' | 'support'>,
-  crop: Pick<Crop, 'spacing' | 'height' | 'supports'>,
+  crop: Pick<Crop, 'spacing' | 'height' | 'supports'> & { glyph?: Crop['glyph'] },
   bed: Pick<Bed, 'shape'>,
 ): boolean {
   const { region, rowDirectionDeg, layout } = planting;

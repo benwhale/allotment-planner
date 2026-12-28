@@ -24,7 +24,11 @@ import { type Grouping, groupingOf, supportOf } from './support';
 
 export type Layout = Planting['layout'];
 /** A crop's own spacing, or a planting's override, with what its support does to the rows. */
-export type Spacing = Crop['spacing'] & { grouping?: Grouping | undefined };
+export type Spacing = Crop['spacing'] & {
+  grouping?: Grouping | undefined;
+  /** How close they may stand in a single row, where their shoots run out over the paths. */
+  trailingCm?: number | undefined;
+};
 
 export interface FitOptions {
   /** 0 = rows run along the bed's own x axis; turns clockwise. Default: along the longer side. */
@@ -60,6 +64,8 @@ export interface Fit {
   rowDirectionDeg: number;
   /** The region is smaller than the space one plant needs. */
   tight: boolean;
+  /** They stand closer than they otherwise would, so their shoots have to run over the paths. */
+  trails?: boolean | undefined;
 }
 
 /** Where a wigwam stands. It can have more canes than plants, because a few would not hold it up. */
@@ -74,28 +80,48 @@ export function blockSpacing({ inRowCm, betweenRowCm, blockCm }: Spacing): numbe
   return blockCm ?? (inRowCm + betweenRowCm) / 2;
 }
 
+/** What trails needs at least a metre in the row. A bush courgette or marrow stays where it is. */
+const TRAILS_FROM_CM = 100;
+/** Giants for the show bench need all of their ground. */
+const TRAILS_TO_CM = 150;
+/** The distance that the RHS gives for bush squashes, which is as close as any of them stand. */
+const CLOSEST_CM = 90;
+
+/**
+ * Pumpkins and squashes stand 1.5 m apart because their shoots run for metres. In a bed with paths
+ * beside it the shoots can go over those, and the plants themselves can stand two thirds as far
+ * apart: three in a bed of three metres.
+ */
+function trailingCm({ glyph, spacing: { inRowCm } }: Parameters<typeof spacingOf>[0]) {
+  const trails = glyph === 'cucurbit' && inRowCm >= TRAILS_FROM_CM && inRowCm <= TRAILS_TO_CM;
+  return trails ? Math.max(CLOSEST_CM, Math.round((inRowCm * 2) / 3)) : undefined;
+}
+
 /**
  * The spacing in force for a planting: its own where it has one, otherwise the crop's. It goes with
  * the support that the planting has on ground of its own.
  */
 export function spacingOf(
-  crop: Pick<Crop, 'spacing' | 'height' | 'supports'>,
+  crop: Pick<Crop, 'spacing' | 'height' | 'supports'> & { glyph?: Crop['glyph'] },
   planting: { [K in 'spacing' | 'support']?: Planting[K] | undefined } = {},
 ): Spacing {
   const { perStation, betweenRowCm } = crop.spacing;
   const grouping = groupingOf(supportOf(planting, crop, false));
   const apartCm = grouping?.by === 'pairs' ? grouping.apartCm : betweenRowCm;
+  const closeCm = planting.spacing ? undefined : trailingCm(crop);
   return {
     ...(planting.spacing
       ? { ...planting.spacing, ...(perStation === undefined ? {} : { perStation }) }
       : { ...crop.spacing, betweenRowCm: Math.min(betweenRowCm, apartCm) }),
     ...(grouping && { grouping }),
+    ...(closeCm && { trailingCm: closeCm }),
   };
 }
 
 /**
  * Sets out plants so that each has its whole space inside the region: half a spacing from every
  * edge, as rows of `floor(length / spacing)`. A region too small for one plant still takes one.
+ * What trails stands closer in a single row, but only when more are asked for than fit otherwise.
  */
 export function fitPlants(
   region: Shape,
@@ -157,9 +183,19 @@ export function fitPlants(
     [inRowCm, betweenRowCm] = [s, isDenser ? close : s];
   }
 
+  const usualCapacity = grid.length;
+  let most = grid.length;
+  let trails = false;
+  if (layout === 'rows' && spacing.trailingCm && new Set(grid.map(({ row }) => row)).size === 1) {
+    const close = bestGrid(upright, box, spacing.trailingCm, spacing.betweenRowCm, 0, pathCm);
+    most = Math.max(most, close.length);
+    trails = most > usualCapacity && (options.plantCount ?? 0) > usualCapacity * perStation;
+    if (trails) [grid, inRowCm] = [close, spacing.trailingCm];
+  }
+
   const tight = grid.length === 0;
   if (tight) grid = [{ ...innerPoint(upright, box), row: 0 }];
-  const capacity = grid.length * perStation;
+  const capacity = Math.max(grid.length, most) * perStation;
   const wanted =
     options.plantCount === undefined
       ? grid.length
@@ -169,13 +205,14 @@ export function fitPlants(
     ...base,
     tight,
     positions: used.map(({ x, y, row }) => ({ ...rotatePoint({ x, y }, ORIGIN, direction), row })),
-    count: options.plantCount ?? capacity,
+    count: options.plantCount ?? grid.length * perStation,
     capacity,
     rows: new Set(used.map((p) => p.row)).size,
     pattern,
     inRowCm,
     betweenRowCm,
     pathCm,
+    ...(trails && { trails }),
   };
 }
 

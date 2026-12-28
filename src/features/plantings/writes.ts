@@ -389,7 +389,8 @@ async function backOnList(
   await removeAll(tx, plantings);
   const listed = item && (await tx.get('growItems', item.id));
   if (!listed) {
-    const wish = wishOf(plantings, bed, ctx);
+    const household = (await tx.get('plots', row.plotId))?.household;
+    const wish = wishOf(plantings, bed, { ...ctx, household });
     await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
     return;
   }

@@ -268,7 +268,8 @@ export function fitWords(fit: Fit, unit: LengthUnit, host?: Crop): string {
   const most = mostInRow(fit);
   const across = rows === 1 ? `One row of ${most}` : `${rows} rows of ${most}`;
   if (between) return `${across} ${between}, ${apart} apart`;
-  if (rows === 1) return `${across}, ${apart} apart`;
+  const over = fit.trails ? ', with the shoots out over the paths' : '';
+  if (rows === 1) return `${across}, ${apart} apart${over}`;
   if (pattern !== 'rows') return `${across}, ${apart} apart each way`;
   const wide = gapWords(betweenRowCm, unit);
   if (pathCm !== undefined && rows > 2) {

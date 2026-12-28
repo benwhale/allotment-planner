@@ -80,7 +80,10 @@ describe('a crop from the grow list', () => {
     expect(listedAs(wanted, growing(leek), at())).toEqual({
       start: april,
       method,
-      amount: { share: 0.25 },
+      amount: { plants: 20 },
+    });
+    expect(listedAs(item(leek, { plants: 33 }), growing(leek), at()).amount).toEqual({
+      plants: 33,
     });
     expect(listedAs(item(lettuce, { succession: true }), growing(lettuce), at()).repeat).toEqual({
       everyDays: 14,
@@ -372,14 +375,16 @@ describe('what the list says about a crop that was planned straight into a bed',
   });
 
   it('is about as much as it was in the bed, and the variety', () => {
-    const [leeks] = planned(leek, { amount: { share: 0.25 } }) as [Grown];
+    const [leeks] = planned(leek, { amount: { plants: 25 } }) as [Grown];
     const named = { ...leeks, row: { ...leeks.row, varietyId: 'x', varietyName: 'Musselburgh' } };
     expect(wishOf([named], aBed, at())).toMatchObject({
-      amount: 'little',
+      plants: 25,
+      amount: undefined,
       varietyId: 'x',
       varietyName: 'Musselburgh',
     });
-    expect(back(leek).amount).toBe('lots');
-    expect(back(leek, { amount: { share: 0.5 } }).amount).toBeUndefined();
+    // The usual number for the household says nothing that the list does not know.
+    expect(back(leek, { amount: { plants: 40 } }).plants).toBeUndefined();
+    expect(wishOf([leeks], aBed, { ...at(), household: 4 }).plants).toBe(25);
   });
 });

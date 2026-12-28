@@ -69,7 +69,9 @@ test('a crop is moved, kept there, made larger and left out', async ({ page }) =
   const name = /^Bed \d+/.exec((await other.textContent()) ?? '')?.[0].slice(0, 5) ?? '';
   await other.click();
   await expect(sheet(page).getByRole('switch', { name: `Keep it in ${name}` })).toBeChecked();
-  await sheet(page).getByText('A lot', { exact: true }).click();
+  const plants = sheet(page).getByRole('textbox', { name: 'Plants' });
+  await plants.fill('80');
+  await plants.blur();
   await expect(sheet(page).getByText(`All of ${name}`)).toBeVisible();
   await press(page, 'Leave it out');
   await expect(sheet(page)).toHaveCount(0);

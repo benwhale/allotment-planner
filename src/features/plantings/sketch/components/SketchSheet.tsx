@@ -266,7 +266,7 @@ function CropForBed({
   const pick = ({ crop, varietyId, item }: Picked) => {
     const variety = varietyIn(crop, varietyId);
     const wanted = item ?? { seasonYear: season, varietyId, varietyName: variety?.name };
-    void hands.put({ crop, item: wanted }, bed, null);
+    void hands.put({ crop, item: wanted, household: growing.household }, bed, null);
   };
   return (
     <CropPicker

@@ -125,9 +125,13 @@ describe('what is on the list', () => {
 });
 
 it('says how much an amount comes to', () => {
-  const [leek] = [crop('leek')];
-  expect(howMuchWords({ crop: leek, item: {} }, 10)).toMatch(/^About .* bed, about 10 plants\.$/);
-  expect(howMuchWords({ crop: leek, item: {} }, null)).toMatch(/^About .* bed\.$/);
-  const radish = { crop: crop('radish'), item: { succession: true } };
-  expect(howMuchWords(radish, 90)).toMatch(/every .*\. In all about 90 plants\.$/);
+  const tomato = { crop: crop('tomato'), item: {} };
+  expect(howMuchWords(tomato, 6, 2)).toBe('6 plants, for about 11 kg.');
+  expect(howMuchWords(tomato, null, 2)).toBe('6 plants, for about 11 kg.');
+  const many = { ...tomato, item: { plants: 20 } };
+  expect(howMuchWords(many, 8, 2)).toBe(
+    '20 plants, for about 36 kg. A bed holds about 8. The usual for 2 people is 6.',
+  );
+  const parsley = { crop: crop('parsley'), item: {} };
+  expect(howMuchWords(parsley, 10, 2)).toBe('About an eighth of a bed, about 10 plants.');
 });

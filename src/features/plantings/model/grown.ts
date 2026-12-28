@@ -39,6 +39,8 @@ export interface Grown {
 }
 
 export interface Growing {
+  /** How many people the plot feeds. Undefined where nobody has said. */
+  household?: number | undefined;
   catalogue: Pick<Catalogue, 'crop' | 'variety'>;
   beds: readonly Pick<Bed, 'id' | 'cover'>[];
   harvests: readonly Harvest[];

@@ -25,6 +25,8 @@ import {
 import { isForBeds } from '../spacing';
 import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '../types';
 import { type Outlook, outlookFor, shareWords } from './index';
+import { type HowMuch, plantsEach, USUAL_HOUSEHOLD, yieldWords } from './numbers';
+import { usualRepeat } from './stand';
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
@@ -107,12 +109,37 @@ export function groundWords(crop: Crop, { plan }: Pick<Planting, 'plan'>, today:
   return `In the ground from about ${from} to ${withYear(formatAbout(end), end, today)}.`;
 }
 
-/** 'About half a bed.' or 'About an eighth of a bed at a time, every 2 weeks.' */
-export function amountWords(crop: Crop, asked: Pick<GrowItem, 'amount' | 'succession'>): string {
+/**
+ * '6 plants, for about 11 kg.', or 'About half a bed.' for a crop that nobody counts. With repeat
+ * sowings 'About an eighth of a bed at a time, every 2 weeks.'
+ */
+export function amountWords(crop: Crop, asked: HowMuch, household: number | undefined): string {
   if (!isForBeds(crop)) return '';
-  const share = capital(shareWords(crop, asked));
   const every = asked.succession && crop.succession;
+  const plants = plantsEach(crop, asked, household);
+  if (plants !== null) {
+    const count = plants === 1 ? '1 plant' : `${plants} plants`;
+    const all = yieldWords(crop, every ? plants * usualRepeat(crop).times : plants);
+    const sown = every ? `${count} at a time, ${formatEvery(every.intervalDays)}` : count;
+    return `${sown}${all ? `, for about ${all}${every ? ' in all' : ''}` : ''}.`;
+  }
+  const share = capital(shareWords(crop, asked));
   return every ? `${share} at a time, ${formatEvery(every.intervalDays)}.` : `${share}.`;
+}
+
+/** 'The usual for 2 people is 6.', beside a number that the owner set themselves. */
+export function usualWords(crop: Crop, asked: HowMuch, household = USUAL_HOUSEHOLD): string {
+  const { plants, succession } = asked;
+  const usual = plantsEach(crop, { succession }, household);
+  if (plants === undefined || usual === null || usual === plants) return '';
+  return `The usual for ${household === 1 ? '1 person' : `${household} people`} is ${usual}.`;
+}
+
+/** Both, below a number that can be changed. A number alone would only say it twice. */
+export function besideNumberWords(crop: Crop, asked: HowMuch, household?: number): string {
+  const amount = amountWords(crop, asked, household);
+  const words = /^\d+ plants?\.$/.test(amount) ? '' : amount;
+  return [words, usualWords(crop, asked, household)].filter(Boolean).join(' ');
 }
 
 /** 'Planned: sow outdoors 1 to 7 May.' until something is done, and then 'Growing now.' */

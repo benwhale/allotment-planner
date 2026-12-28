@@ -5,7 +5,7 @@ import { isAvoided } from './fits';
 import { judged } from './judge';
 import { PARTS } from './parts';
 import { placeFor } from './search';
-import { AMOUNTS, type Amount } from './sizes';
+import { AMOUNTS, type Amount, plantsAsked } from './sizes';
 import type { Wanted } from './timing';
 
 export type Why =
@@ -27,7 +27,7 @@ export interface Unplaced extends Wanted {
   /** For `avoid`, what speaks against the beds, each thing once. For `room`, what it needs. */
   reasons: Reason[];
   /** The most of it that would find a place now, with all the others where they are. */
-  fits: { amount: Amount; bed: Bed } | null;
+  fits: { amount: Amount; bed: Bed; plants: number | null } | null;
 }
 
 export function unplacedOf(board: Board, crop: number): Unplaced {
@@ -67,7 +67,7 @@ export function unplacedOf(board: Board, crop: number): Unplaced {
 
 /** As much as was asked for, or the most below that. */
 function whatFits(
-  { now, sites, arrangerFor, sizeOf }: Board,
+  { now, sites, wanted, scale, arrangerFor, sizeOf }: Board,
   crop: number,
   asked: Amount,
 ): Unplaced['fits'] {
@@ -75,7 +75,10 @@ function whatFits(
   for (const amount of AMOUNTS.slice(0, AMOUNTS.indexOf(asked) + 1).reverse()) {
     const found = placeFor(arranger, now, crop, (n, site) => sizeOf(n, site, amount));
     const bed = found && sites[found.site]?.bed;
-    if (bed) return { amount, bed };
+    if (bed) {
+      const plants = plantsAsked(wanted[crop] as Wanted, scale.household, amount);
+      return { amount, bed, plants };
+    }
   }
   return null;
 }

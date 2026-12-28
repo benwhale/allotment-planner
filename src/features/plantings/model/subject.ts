@@ -41,6 +41,8 @@ export interface Subject {
   dates?: Dates | undefined;
   /** What the grow list says about it. */
   item?: Listed | undefined;
+  /** How many people the plot feeds, for how much of it that is. */
+  household?: number | undefined;
   /** A planting that is only planned so far, with its repeat sowings, to change or to move. */
   plan?:
     | { plantings: readonly Grown[]; bed: Pick<Bed, 'id' | 'name' | 'shape'> | null }
@@ -54,20 +56,20 @@ export const varietyIn = ({ varieties }: Crop, id: string | undefined) =>
 
 /** What it asks of a bed, in the words of the ranking of the beds. */
 export function wantedOf(
-  { crop, varietyId, method, item, plan }: Subject,
+  { crop, varietyId, method, item, plan, household }: Subject,
   { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Wanted {
   const [first, ...later] = plan?.plantings ?? [];
   if (first) return wantedBy([first.row, ...later.map(({ row }) => row)], first);
   const variety = varietyIn(crop, item?.varietyId) ?? varietyIn(crop, varietyId);
   const methodId = item?.methodId ?? method?.id;
-  if (item) return wantedFor({ ...item, methodId }, { crop, variety });
+  if (item) return wantedFor({ ...item, methodId }, { crop, variety }, household);
   return { crop, variety, methodId, seasonYear: nextSeason({ crop, variety }, frost, today) };
 }
 
 /** What is known about it before anybody changes anything, as far as this bed goes. */
 export function knownFor(
-  { crop, varietyId, item, plan, sharers = {} }: Subject,
+  { crop, varietyId, item, plan, household, sharers = {} }: Subject,
   bed: Pick<Bed, 'id'>,
   place: Place,
 ): Filled {
@@ -76,7 +78,11 @@ export function knownFor(
   const own = plan
     ? plannedAs(plan.plantings, bed, plan.bed ?? undefined, place)
     : item
-      ? listedAs(item, { crop, variety: found ?? varietyIn(crop, varietyId) }, place)
+      ? listedAs(
+          item,
+          { crop, variety: found ?? varietyIn(crop, varietyId) },
+          { ...place, household },
+        )
       : {};
   return {
     variety: {

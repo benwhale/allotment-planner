@@ -62,8 +62,8 @@ export function handFrom(held: Held, { all, items, beds, growing }: Sketched): H
   const inHand = (name: string, subject: Subject): Hand => ({
     held,
     name,
-    subject,
-    wanted: wantedOf(subject, growing),
+    subject: { ...subject, household: growing.household },
+    wanted: wantedOf({ ...subject, household: growing.household }, growing),
   });
   if (kind === 'crop') {
     const crop = catalogue.crop(id);
@@ -139,7 +139,7 @@ export interface Landing {
   isSame: boolean;
   /** The growing season that it goes to, if that is not the one that it was for. */
   newSeason: number | undefined;
-  /** How many plants of a plan there is room for here, if not for all of them. */
+  /** How many of its plants there is room for here, if not for all of them. */
   fewer: { fit: number; of: number } | undefined;
 }
 
@@ -175,7 +175,9 @@ export function landIn(
     sowings.length === instead.length &&
     sowings.every(({ region }, i) => isEqual(region, instead[i]?.row.region));
   const season = sowings[0] ? seasonFor(subject.crop, sowings[0]) : sketched;
-  const [fit, of] = [plantsIn(proposal), countOf(instead)];
+  // A time that is over takes some of the repeat sowings with it, which is no matter of room.
+  const { plants: each = 0 } = wantedOf(subject, growing);
+  const [fit, of] = [plantsIn(proposal), first ? countOf(instead) : each * sowings.length];
   const from = subject.plan?.bed ?? undefined;
   return {
     bed,

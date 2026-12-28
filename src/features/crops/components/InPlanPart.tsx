@@ -9,6 +9,7 @@ import {
 import { titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, GrowItem } from '@/domain/types';
+import { useHousehold } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import type { Library } from '../data';
@@ -87,6 +88,7 @@ function Listed({
   onOpen: (what: CropDialog) => void;
   onTakeOff: () => void;
 }) {
+  const household = useHousehold();
   const variety = catalogue.variety(crop.id, item.varietyId);
   const { outlook, caution } = saidOf(item, { crop, variety }, { frost, today });
   const name = varietyNameOf(item, variety);
@@ -95,7 +97,7 @@ function Listed({
       <div className="flex flex-col gap-3">
         <p>
           {name && `${titleOf(crop, name)}. `}
-          {whenWords(crop, outlook, today)} {amountWords(crop, item)}
+          {whenWords(crop, outlook, today)} {amountWords(crop, item, household)}
         </p>
         {caution && <CautionStamp {...caution} />}
         {isForBeds(crop) && (

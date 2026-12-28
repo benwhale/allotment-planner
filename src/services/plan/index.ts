@@ -1,7 +1,7 @@
 /** What the screens that plan read together, kept up to date. Undefined while loading. */
 import { useMemo } from 'react';
 import type { Catalogue } from '@/data/crops';
-import { useLayout, useRows } from '@/db';
+import { useLayout, usePlot, useRows } from '@/db';
 import type { PlotRecords } from '@/domain/grow-list/beds';
 import type { PlanRows } from '@/domain/grow-list/season';
 
@@ -31,3 +31,6 @@ export function usePlotRecords(catalogue: Catalogue | undefined): PlotRecords | 
     return { ...layout, plantings, harvests, amendments, problemLogs, crop, variety };
   }, [catalogue, layout, plantings, harvests, amendments, problemLogs]);
 }
+
+/** How many people the plot feeds. Undefined where nobody has said. */
+export const useHousehold = (): number | undefined => usePlot()?.household;

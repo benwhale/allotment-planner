@@ -72,7 +72,8 @@ const sowingsWords = ({ sowings: { length } }: Pick<Placement, 'sowings'>) =>
 function plantsWords({ crop, sowings }: Pick<Placement, 'crop' | 'sowings'>): string {
   if (sowings.some(({ fit }) => fit.pattern === 'scatter')) return '';
   const count = sowings.reduce((sum, { fit }) => sum + fit.count, 0);
-  return ` for about ${cropCount(crop, count)}`;
+  const over = sowings.some(({ fit }) => fit.trails) ? ' trailing over the paths' : '';
+  return ` for about ${cropCount(crop, count)}${over}`;
 }
 
 /** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
@@ -236,7 +237,7 @@ export function whyWords(
       if (reasons.length === 0) return 'There is no bed for it.';
       const full = describeReasons(reasons, names);
       return fits
-        ? `${full} There is room for ${AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
+        ? `${full} There is room for ${fits.plants ? `${fits.plants} of them` : AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
         : `${full}${item.mustHave ? '' : ' As a must it would choose before the others.'}`;
     }
   }

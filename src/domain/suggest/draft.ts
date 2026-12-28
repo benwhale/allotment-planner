@@ -25,7 +25,7 @@ import { type Move, movesFor } from './moves';
 import { PARTS, type Place } from './parts';
 import { search } from './search';
 import type { Site, Standing } from './sites';
-import { askedShare, type Plot, plotsFor, sizeIn } from './sizes';
+import { askedShare, type Plot, plantsAsked, plotsFor, sizeIn } from './sizes';
 import type { Chance, Stay, Wanted } from './timing';
 import { type Unplaced, unplacedOf } from './unplaced';
 import { WEIGHTS } from './weights';
@@ -183,7 +183,13 @@ function placementOf(
   const wish = wanted[crop] as Wanted;
   const { method, from, until } = chance;
   const sowings = outBy ? endedBy(outBy, board, wish, site, chance) : chance.sowings;
-  const plots = plotsFor(wish, site, part, sowings.length);
+  const plots = plotsFor(
+    wish,
+    site,
+    part,
+    sowings.length,
+    plantsAsked(wish, board.scale.household),
+  );
   return {
     ...wish,
     ...judged(terms),
@@ -247,14 +253,14 @@ function shareOfSeason({ from, until }: Stay, year: number): number {
 
 const needOf = (board: Board): Need => ({ asked: askedIn(board), room: roomIn(board) });
 
-function askedIn({ wanted, known, season }: Board): number {
+function askedIn({ wanted, known, season, scale }: Board): number {
   return wanted.reduce((sum, wish, crop) => {
     const { best } = known.usual(crop);
-    return best ? sum + askedShare(wish) * shareOfSeason(best, season) : sum;
+    return best ? sum + askedShare(wish, scale) * shareOfSeason(best, season) : sum;
   }, 0);
 }
 
-function roomIn({ sites, bedM2, season }: Board): number {
+function roomIn({ sites, scale: { bedM2 }, season }: Board): number {
   return sites.reduce((sum, { areaM2, standing }) => {
     const taken = Array.from({ length: PARTS }, (_, n) => {
       const there = standing.filter(({ mask }) => mask & (1 << n));
@@ -268,14 +274,20 @@ function roomIn({ sites, bedM2, season }: Board): number {
 }
 
 /** With all of its sowings, in the bed that is nearest to the usual size. */
-function plantsIn({ wanted, sites, known, bedM2 }: Board, crop: number): number | null {
+function plantsIn({ wanted, sites, known, scale }: Board, crop: number): number | null {
   const wish = wanted[crop] as Wanted;
-  const off = ({ areaM2 }: Site) => Math.abs(areaM2 - bedM2);
+  const off = ({ areaM2 }: Site) => Math.abs(areaM2 - scale.bedM2);
   const [site] = sites.toSorted((a, b) => off(a) - off(b));
   if (!site || usualLayout(wish.crop) === 'broadcast') return null;
-  const size = sizeIn(wish, site, bedM2);
+  const size = sizeIn(wish, site, scale);
   if (size === null) return null;
   const sowings = known.usual(crop).best?.sowings.length ?? 1;
-  const plots = plotsFor(wish, site, { from: 0, to: size }, sowings);
-  return plots.reduce((sum, { fit }) => sum + fit.capacity, 0);
+  const plots = plotsFor(
+    wish,
+    site,
+    { from: 0, to: size },
+    sowings,
+    plantsAsked(wish, scale.household),
+  );
+  return plots.reduce((sum, { fit }) => sum + fit.count, 0);
 }

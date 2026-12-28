@@ -15,7 +15,7 @@ import {
 import { type Knowledge, knowledgeOf } from './knowledge';
 import type { Part, Place } from './parts';
 import { type Site, sitesFor } from './sites';
-import { type Amount, sizeIn, usualBedM2 } from './sizes';
+import { type Amount, type Scale, sizeIn, usualBedM2 } from './sizes';
 import { FOR_GOOD, type Wanted } from './timing';
 import { WEIGHTS } from './weights';
 
@@ -50,8 +50,7 @@ export interface Board extends Pick<DraftInput, 'season' | 'frost' | 'today'> {
   wanted: readonly Wanted[];
   sites: readonly Site[];
   known: Knowledge;
-  /** The size of an ordinary bed of the plot, in square metres. */
-  bedM2: number;
+  scale: Scale;
   /** The places on the grow list, as far as they still hold. */
   stored: ReadonlyMap<number, { site: number; part: Part; isLocked: boolean }>;
   /** The same, bed by bed. */
@@ -114,7 +113,7 @@ export function boardOf(
   { sites, known, sizes } = groundworkOf(wanted, input),
 ): Board {
   const { season, frost, today } = input;
-  const bedM2 = usualBedM2(sites);
+  const scale = { bedM2: usualBedM2(sites), household: input.records.plot.household };
   const wishOf = (crop: number) => wanted[crop] as Wanted;
   const siteAt = (site: number) => sites[site] as Site;
   const canGoIn = (crop: number, site: number) =>
@@ -124,7 +123,7 @@ export function boardOf(
     const key = `${crop} ${site} ${amount}`;
     let size = sizes.get(key);
     if (size === undefined) {
-      size = canGoIn(crop, site) ? sizeIn(wishOf(crop), siteAt(site), bedM2, amount) : null;
+      size = canGoIn(crop, site) ? sizeIn(wishOf(crop), siteAt(site), scale, amount) : null;
       sizes.set(key, size);
     }
     return size;
@@ -156,7 +155,7 @@ export function boardOf(
     wanted,
     sites,
     known,
-    bedM2,
+    scale,
     stored,
     now,
     plans,

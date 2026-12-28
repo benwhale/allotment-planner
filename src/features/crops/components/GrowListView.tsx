@@ -6,7 +6,7 @@ import { type Planted, seasonList, seasonsOf, type Wish } from '@/domain/grow-li
 import { amountWords, placedWords, varietyNameOf } from '@/domain/grow-list/words';
 import { seasonAfter } from '@/domain/rotation';
 import { titleOf } from '@/domain/schedule';
-import { usePlanRows } from '@/services/plan';
+import { useHousehold, usePlanRows } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
@@ -111,6 +111,7 @@ function SeasonLists({ library }: { library: Library }) {
 }
 
 function WishRow({ wish: { item, crop, variety, outlook, caution } }: { wish: Wish }) {
+  const household = useHousehold();
   const navigate = useNavigate();
   return (
     <ListRow
@@ -118,7 +119,7 @@ function WishRow({ wish: { item, crop, variety, outlook, caution } }: { wish: Wi
       title={titleOf(crop, varietyNameOf(item, variety))}
       detail={
         <>
-          {outlook.words}. {amountWords(crop, item)}
+          {outlook.words}. {amountWords(crop, item, household)}
           {caution && (
             <span className="mt-1 block">
               <CautionStamp {...caution} />

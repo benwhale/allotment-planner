@@ -1,7 +1,9 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
 import { area, centroid, localBedShape } from '@/domain/geometry';
 import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
+import { askFor, type HowMuch, isCounted } from '@/domain/grow-list/numbers';
 import { hasTurnedRows } from '@/domain/grow-list/plots';
+import { groundFor } from '@/domain/grow-list/wanted';
 import {
   daysFor,
   firstStage,
@@ -12,7 +14,7 @@ import {
 } from '@/domain/schedule';
 import { wayWith } from '@/domain/seeds';
 import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
-import type { Grown } from './grown';
+import type { Growing, Grown } from './grown';
 import { asMuchAs, daysApart, type Place, type Proposal, type Spot, usualRepeat } from './propose';
 import type { Own } from './when';
 
@@ -20,17 +22,17 @@ import type { Own } from './when';
 
 /** A crop on the grow list, as it goes into a bed. */
 export function listedAs(
-  item: Pick<GrowItem, 'start' | 'methodId' | 'seasonYear' | 'amount' | 'succession'>,
+  item: Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'> & HowMuch,
   { crop, variety }: Pick<Grown, 'crop' | 'variety'>,
-  { frost, today }: Pick<Place, 'frost' | 'today'>,
+  { frost, today, household }: Pick<Place, 'frost' | 'today'> & Pick<Growing, 'household'>,
 ): Own {
-  const { start, methodId, seasonYear, amount, succession } = item;
+  const { start, methodId, seasonYear, succession } = item;
   const next = outlookFor({ crop, variety }, item, frost, today);
   return {
     // Not a time that has gone by. The best time can be in a season that is still far off.
     ...(start && !next.isPast ? { start } : { season: seasonYear }),
     ...(methodId && { method: methodOf(crop, methodId) }),
-    amount: { share: shareOfBed(crop, { amount, succession }) },
+    amount: groundFor(crop, item, household),
     ...(succession && { repeat: usualRepeat(crop) }),
   };
 }
@@ -160,7 +162,7 @@ export function seasonChange(
 export function wishOf(
   sowings: readonly Pick<Grown, 'row' | 'crop' | 'variety'>[],
   bed: Pick<Bed, 'shape'>,
-  { frost, today }: Pick<Place, 'frost' | 'today'>,
+  { frost, today, household }: Pick<Place, 'frost' | 'today'> & Pick<Growing, 'household'>,
 ): Pick<
   GrowItem,
   | 'seasonYear'
@@ -170,6 +172,7 @@ export function wishOf(
   | 'varietyName'
   | 'seedPacketId'
   | 'amount'
+  | 'plants'
   | 'succession'
 > {
   const [first] = sowings;
@@ -195,8 +198,10 @@ export function wishOf(
     varietyId,
     varietyName,
     seedPacketId,
-    amount: amountOf(crop, row, bed, isRepeated),
     succession: isRepeated || undefined,
+    ...(isCounted(crop) && row.plantCount
+      ? askFor(crop, row.plantCount, { succession: isRepeated }, household)
+      : { amount: amountOf(crop, row, bed, isRepeated) }),
   };
 }
 
