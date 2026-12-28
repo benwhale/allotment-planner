@@ -3,14 +3,14 @@
 // one line, which validate.mjs looks for in the log, and never ends with an error: GitHub would
 // email that to the owner, and whoever validates hears of it anyway.
 //
-//   node scripts/validate-part.mjs iPhone 3/11
+//   node scripts/validate-part.mjs 'iPhone 3/11'
 //
-// The parts are: `checks`, `speed`, `unit`, `iPhone` and `Pixel`.
+// The parts are `checks and speed`, and shares of `unit`, `iPhone` and `Pixel`.
 import { spawn } from 'node:child_process';
 import { globSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { browserTests, readJson, speedTest, unitTests } from './validate.mjs';
+import { allTests, browserTests, readJson, speedTest, unitTests } from './validate.mjs';
 
 /** What the line with the result begins with. */
 export const MARK = 'RESULT OF THIS PART: ';
@@ -71,6 +71,12 @@ const perform = (command, env = {}) =>
     child.on('close', (code) => resolve({ isPassed: code === 0, printed }));
   });
 
+/** How long each test took, by the same name as in the file above. */
+export const timesOf = (report) =>
+  Object.fromEntries(
+    allTests(report).map((t) => [`[${t.phone}] › ${t.file} › ${t.title}`, t.seconds]),
+  );
+
 async function browserPart(project, part, of) {
   const work = mkdtempSync(join(tmpdir(), 'part-'));
   const [list, builds] = await Promise.all([
@@ -91,11 +97,24 @@ async function browserPart(project, part, of) {
   for (const file of globSync('test-results/**/*.md')) {
     console.log(`── ${file}\n${readFileSync(file, 'utf8')}`);
   }
-  const tests = browserTests(readJson(report));
-  return { isPassed, ...tests, asked: mine.length, total: all.length };
+  const found = readJson(report);
+  return {
+    isPassed,
+    ...browserTests(found),
+    asked: mine.length,
+    total: all.length,
+    times: timesOf(found),
+  };
 }
 
-async function speedPart() {
+/** The checks take a few seconds. Then the machine is quiet, as a test that measures time needs it. */
+async function checksAndSpeedPart() {
+  const checks = await Promise.all([
+    perform('npm run privacy'),
+    perform('npm run lint'),
+    perform('npm run typecheck'),
+  ]);
+  if (checks.some((c) => !c.isPassed)) return { isPassed: false };
   const report = join(mkdtempSync(join(tmpdir(), 'part-')), 'report.json');
   const { isPassed } = await perform(
     `npx playwright test ${speedTest} --trace off --forbid-only --retries 1 --workers 1 --reporter line,json`,
@@ -112,27 +131,15 @@ async function unitPart(part, of) {
   return { isPassed, ...unitTests(readJson(report)) };
 }
 
-async function checksPart() {
-  const all = await Promise.all([
-    perform('npm run privacy'),
-    perform('npm run lint'),
-    perform('npm run typecheck'),
-  ]);
-  return { isPassed: all.every((c) => c.isPassed) };
-}
-
-function run(kind, part, of) {
-  if (kind === 'checks') return checksPart();
-  if (kind === 'speed') return speedPart();
-  if (kind === 'unit') return unitPart(part, of);
-  return browserPart(kind, part, of);
-}
-
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
-  const [kind, share = '1/1'] = process.argv.slice(2);
-  const [part, of] = share.split('/').map(Number);
+  const name = process.argv[2];
+  const [, kind, part, of] = /^(\w+) (\d+)\/(\d+)$/.exec(name) ?? [];
   const start = Date.now();
-  const result = await run(kind, part, of);
+  const result = !kind
+    ? await checksAndSpeedPart()
+    : kind === 'unit'
+      ? await unitPart(part, of)
+      : await browserPart(kind, Number(part), Number(of));
   const seconds = Math.round((Date.now() - start) / 1000);
-  console.log(`\n${MARK}${JSON.stringify({ kind, part, of, seconds, ...result })}`);
+  console.log(`\n${MARK}${JSON.stringify({ name, seconds, ...result })}`);
 }

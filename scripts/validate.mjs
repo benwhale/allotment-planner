@@ -92,25 +92,36 @@ export function unitTests({ testResults = [] } = {}) {
 }
 
 /**
- * @typedef {{ projectName?: string, status: string }} Result
+ * @typedef {{ projectName?: string, status: string, results?: { duration: number }[] }} Result
  * @typedef {{ file: string, line: number, title: string, tests: Result[] }} Spec
  * @typedef {{ specs?: Spec[], suites?: Suite[] }} Suite
  * @param {{ suites?: Suite[] }} [report] Playwright's
  */
-export function browserTests({ suites = [] } = {}) {
-  /** @returns {{ name: string, status: string }[]} */
+export function allTests({ suites = [] } = {}) {
   const inSuite = (/** @type {Suite} */ suite) => [
     ...(suite.suites ?? []).flatMap(inSuite),
     ...(suite.specs ?? []).flatMap(({ file, line, title, tests }) =>
-      tests.map((test) => ({
-        name: `${test.projectName}: ${file}:${line} ${title}`,
-        status: test.status,
-        seconds: Math.max(0, ...(test.results ?? []).map((r) => r.duration ?? 0)) / 1000,
+      tests.map(({ projectName, status, results = [] }) => ({
+        phone: projectName,
+        file,
+        line,
+        title,
+        status,
+        /** Of its longest try. */
+        seconds: Math.round(Math.max(0, ...results.map((r) => r.duration)) / 100) / 10,
       })),
     ),
   ];
-  const all = suites.flatMap(inSuite);
-  const named = (status) => all.filter((t) => t.status === status).map((t) => t.name);
+  return suites.flatMap(inSuite);
+}
+
+/** @param {{ suites?: Suite[] }} [report] Playwright's */
+export function browserTests(report) {
+  const all = allTests(report);
+  const named = (status) =>
+    all
+      .filter((t) => t.status === status)
+      .map(({ phone, file, line, title }) => `${phone}: ${file}:${line} ${title}`);
   return {
     passed: named('expected').length + named('flaky').length,
     failed: named('unexpected'),
