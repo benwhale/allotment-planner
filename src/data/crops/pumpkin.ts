@@ -128,8 +128,8 @@ export default {
     },
     {
       name: 'Pinch out the tips',
-      afterStage: 'firstHarvest',
-      offsetDays: -25,
+      afterStage: 'plantOut',
+      offsetDays: 63,
       note: 'Once three or four fruits have set, so the plant ripens them instead of growing.',
     },
     {

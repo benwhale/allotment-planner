@@ -118,6 +118,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 35,
+      note: 'If you sowed them closer than about 20 cm, or two to a cane. Keep the strongest.',
+    },
+    {
       name: 'Pinch out the tips',
       afterStage: 'sowIndoors',
       offsetDays: 35,

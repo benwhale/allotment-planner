@@ -321,6 +321,22 @@ describe('jobs for a planting', () => {
     expect(jobs(addDays(end, 1))).toEqual([]);
   });
 
+  it('has nothing to thin in a seedbed once the plants have been moved', () => {
+    const care = [{ name: 'Thin the seedbed', afterStage: 'sowDirect' as const, offsetDays: 25 }];
+    const methods = leek.methods.map((m) => ({ ...m, id: 'direct-sow' as const }));
+    const crop = { ...leek, care, methods };
+    const jobs = (plantOut?: string) =>
+      tasksForPlanting(
+        aPlanting(crop, {
+          methodId: 'direct-sow',
+          actual: { sowDirect: '2027-05-01', ...(plantOut && { plantOut }) },
+        }),
+        { crop, frost, today: '2027-06-01' },
+      ).filter((t) => t.kind === 'care').length;
+    expect(jobs()).toBe(1);
+    expect(jobs('2027-05-30')).toBe(0);
+  });
+
   it('counts a job for grown plants from later on when they were sown where they grow', () => {
     const care = [
       { name: 'Pinch out', afterStage: 'plantOut' as const, offsetDays: 14 },

@@ -529,10 +529,9 @@ function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
  */
 export function laterFromSeed(
   crop: Crop,
-  { afterStage, offsetDays, putsUpSupport }: Crop['care'][number],
+  { afterStage, offsetDays }: Crop['care'][number],
 ): number {
-  const isForOlder = afterStage === 'plantOut' && offsetDays > 0 && !putsUpSupport;
-  return isForOlder ? transplantAgeDays(crop) : 0;
+  return afterStage === 'plantOut' && offsetDays > 0 ? transplantAgeDays(crop) : 0;
 }
 
 /** The first day for one of the crop's jobs. Null when this way of growing has no need of it. */
@@ -612,7 +611,9 @@ function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Ta
 function lastDayOf(task: Task, e: Expectation): ISODate {
   const { to } = task.window;
   if (!isThinning(task)) return addDays(to, CARE_LINGER_DAYS);
-  const next = (e.get('plantOut') ?? e.get('firstHarvest'))?.expected.from;
+  const moved = e.get('plantOut');
+  if (moved?.state === 'done') return addDays(moved.expected.from, -1);
+  const next = (moved ?? e.get('firstHarvest'))?.expected.from;
   const last = addDays(to, THINNING_LINGERS_DAYS);
   return next ? earlier(last, later(to, next)) : last;
 }

@@ -519,7 +519,6 @@ describe('crop library', () => {
       'runner-bean': 'one seed to a plant',
       pea: 'grows well crowded',
       mangetout: 'grows well crowded',
-      'sweet-pea': 'one seed to a plant',
       'spring-onion': 'grows well crowded',
       leek: 'sown thinly in a seedbed, and sorted when they are moved',
     };
