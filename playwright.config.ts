@@ -32,6 +32,7 @@ export default defineConfig({
           env: {
             ...process.env,
             MESA_SHADER_CACHE_DISABLE: 'true',
+            // Painting without the detour through a made-up graphics chip takes a quarter less time.
             WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1',
           },
         },
@@ -40,9 +41,9 @@ export default defineConfig({
       // even an empty sheet of the map's size takes it 30 ms a frame) and cannot be slowed down by a
       // known amount. What the map itself costs per frame is checked on both, in map.spec.ts.
       testIgnore: 'map-frames.spec.ts',
-      // One page of it keeps more than one core busy for the same reason. Four at once take hardly
-      // less time than two, but each is so slow that the longer tests of the map run out of it. The
-      // others of a run test the Pixel meanwhile.
+      // One page of it keeps more than one core busy for the same reason, and beside the Pixel tests
+      // more than two are so slow that the longer tests of the map run out of time. Where a machine
+      // has nothing but these to do, it takes as many as it has cores (scripts/validate-part.mjs).
       workers: Number(process.env.IPHONE_WORKERS ?? 2),
       timeout: 60_000,
     },

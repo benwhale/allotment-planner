@@ -13,9 +13,9 @@ This is a personal, phone-first allotment planner built by several AI threads in
 
 - `npm run dev`: local dev server
 - `npm run check`: Biome, `tsc --noEmit`, Vitest. Run it before every push.
-- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Before a push, run the files that the change touches.
-- `npm run validate -- <number of the PR>`: all of it, on the PR merged with the latest `main`, in a clean folder. It takes about ten minutes, so allow it fifteen, and posts the result on the PR. GitHub runs no tests on a PR, so nothing is merged without this (`docs/04-build-plan.md` section 2.2).
-- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project. `validate` does it by itself.
+- `npm run e2e`: Playwright on the iPhone and Pixel projects. Pass `--trace off` unless debugging. Run single files with it while you work on them. For all of them use `validate`, which is many times faster.
+- `npm run validate -- <number of the PR>`: all of it, on the PR merged with the latest `main`, on 19 of GitHub's machines at once. It takes under two minutes, so allow it five, and posts the result on the PR. Nothing starts it by itself, and nothing is merged without it (`docs/04-build-plan.md` section 2.2). With `--here` it runs on your own machine instead, in about twenty minutes.
+- `scripts/get-webkit.sh`: once per cloud sandbox, gets the browser of the iPhone project.
 - `npm run build`: production build into `dist/`
 - `npm run preview`: serves the build under `/allotment-planner/`, as GitHub Pages does
 - `npm run format`: fixes formatting and import order

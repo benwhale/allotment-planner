@@ -18,7 +18,7 @@ export const sharp = {
 
 /**
  * A picture for reviewers in each theme, and one in grey, which shows what is told by colour alone.
- * `npm run validate` leaves them in screenshots/.
+ * They go to screenshots/ (docs/03-architecture.md, section 9).
  */
 export async function shoot(page: Page, name: string, project: string): Promise<void> {
   await page.waitForTimeout(400);

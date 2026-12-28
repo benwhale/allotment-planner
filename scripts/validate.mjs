@@ -6,7 +6,7 @@
 //   npm run validate -- 52 --here   the same on this machine, in a clean folder, one step after the
 //                                   other. For when GitHub's machines are out of order, and for the
 //                                   pictures of the key screens: it leaves them all in screenshots/.
-//                                   Takes a quarter of an hour.
+//                                   Takes about twenty minutes.
 //   npm run validate                tests what is committed here, on this machine, and posts nothing
 //
 // It ends with an error unless every test ran and passed at the first try and main is still what it
@@ -336,7 +336,7 @@ async function runHere({ head, main: mainSha, title }) {
 
 /**
  * GitHub runs 20 at once for an account like this one, and the preview of a pull request needs one.
- * What stands in one line is done by one machine, one after the other. The speed of the map comes
+ * What stands in one name is done by one machine, one after the other. The speed of the map comes
  * right after the checks, while the machine has nothing else to do.
  */
 const shares = (kind, of) => Array.from({ length: of }, (_, i) => `${kind} ${i + 1}/${of}`);

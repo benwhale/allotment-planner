@@ -4,8 +4,6 @@
 name: validate
 run-name: validate ${{ inputs.id }}
 on:
-  push:
-    branches: [claude/project-thread-9hpg56]
   workflow_dispatch:
     inputs:
       id: { description: What validate.mjs finds this run by, required: true }
@@ -17,21 +15,21 @@ permissions:
 jobs:
   part:
     name: ${{ matrix.part }}
-    # These have four real cores. The usual ones have two that count as four, and take a third longer.
+    # The iPhone tests took less time on these than on ubuntu-latest, with as many cores.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 8
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts || '["checks, speed, unit 1/5", "unit 2/5, unit 3/5", "unit 4/5, unit 5/5", "iPhone 1/10", "iPhone 2/10", "iPhone 3/10", "iPhone 4/10", "iPhone 5/10", "iPhone 6/10", "iPhone 7/10", "iPhone 8/10", "iPhone 9/10", "iPhone 10/10", "Pixel 1/6", "Pixel 2/6", "Pixel 3/6", "Pixel 4/6", "Pixel 5/6", "Pixel 6/6"]') }}
+        part: ${{ fromJSON(inputs.parts) }}
     env:
       BROWSER: ${{ startsWith(matrix.part, 'iPhone') && 'webkit' || startsWith(matrix.part, 'unit') && 'none' || 'chromium' }}
     steps:
       - name: Get the pull request, merged with main
         env:
-          HEAD: ${{ inputs.head || github.sha }}
-          MAIN: ${{ inputs.main || '20a159bfaa87b6e95a540db67f79efed3fe3a171' }}
+          HEAD: ${{ inputs.head }}
+          MAIN: ${{ inputs.main }}
         run: |
           git init -q .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -43,9 +41,10 @@ jobs:
           git -c user.name=validate -c user.email=validate@localhost merge -q --no-edit "$MAIN"
       - uses: actions/setup-node@v7
         with: { node-version: 24, package-manager-cache: false }
+      # Kept for as long as somebody validates once a week. Without it a part takes a minute longer.
       - uses: actions/cache@v6
         with:
-          key: validate-2-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
+          key: validate-1-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
           path: |
             node_modules
             ~/.cache/ms-playwright
