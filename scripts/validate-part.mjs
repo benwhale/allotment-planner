@@ -3,12 +3,13 @@
 // one line, which validate.mjs looks for in the log, and never ends with an error: GitHub would
 // email that to the owner, and whoever validates hears of it anyway.
 //
-//   node scripts/validate-part.mjs 'iPhone 3/11'
+//   node scripts/validate-part.mjs 'iPhone 3/10'
 //
-// The parts are `checks and speed`, and shares of `unit`, `iPhone` and `Pixel`.
+// A part is one of these or several, with a comma between: `checks`, `speed`, and a share of `unit`,
+// `iPhone` or `Pixel`.
 import { spawn } from 'node:child_process';
 import { globSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { availableParallelism, cpus, tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   allTests,
@@ -79,7 +80,7 @@ export const timesOf = (report) =>
     allTests(report).map((t) => [`[${t.phone}] › ${t.file} › ${t.title}`, t.seconds]),
   );
 
-async function browserPart(project, part, of) {
+async function browser(project, part, of) {
   const work = mkdtempSync(join(tmpdir(), 'part-'));
   const [list, builds] = await Promise.all([
     perform(`npx playwright test --list --project=${project} --grep-invert ${speedTest}`),
@@ -91,7 +92,6 @@ async function browserPart(project, part, of) {
   const mine = split(all, readJson(timesFile) ?? {}, of)[part - 1];
   writeFileSync(join(work, 'list.txt'), mine.join('\n'));
   const report = join(work, 'report.json');
-  const before = cpus();
   const { isPassed } = await perform(
     `npx playwright test --test-list ${join(work, 'list.txt')} --trace off --forbid-only --retries 1 --max-failures 10 --workers ${availableParallelism()} --reporter line,json`,
     {
@@ -99,15 +99,6 @@ async function browserPart(project, part, of) {
       IPHONE_WORKERS: String(availableParallelism()),
       PLAYWRIGHT_JSON_OUTPUT_FILE: report,
     },
-  );
-  console.log(
-    `TRIAL busy ${JSON.stringify(
-      cpus().map((c, i) => {
-        const d = (k) => c.times[k] - before[i].times[k];
-        const all = ['user', 'nice', 'sys', 'idle', 'irq'].reduce((q, k) => q + d(k), 0);
-        return +(1 - d('idle') / all).toFixed(2);
-      }),
-    )} ${cpus()[0].model}`,
   );
   // What was on the page when a test failed.
   for (const file of globSync('test-results/**/*.md')) {
@@ -122,14 +113,16 @@ async function browserPart(project, part, of) {
   };
 }
 
-/** The checks take a few seconds. Then the machine is quiet, as a test that measures time needs it. */
-async function checksAndSpeedPart() {
-  const checks = await Promise.all([
+async function checks() {
+  const all = await Promise.all([
     perform('npm run privacy'),
     perform('npm run lint'),
     perform('npm run typecheck'),
   ]);
-  if (checks.some((c) => !c.isPassed)) return { isPassed: false };
+  return { isPassed: all.every((c) => c.isPassed) };
+}
+
+async function speed() {
   const report = join(mkdtempSync(join(tmpdir(), 'part-')), 'report.json');
   const { isPassed } = await perform(
     `npx playwright test ${speedTest} --trace off --forbid-only --retries 1 --workers 1 --reporter line,json`,
@@ -138,7 +131,7 @@ async function checksAndSpeedPart() {
   return { isPassed, ...browserTests(readJson(report)) };
 }
 
-async function unitPart(part, of) {
+async function unit(part, of) {
   const report = join(mkdtempSync(join(tmpdir(), 'part-')), 'report.json');
   const { isPassed } = await perform(
     `npx vitest run --shard ${part}/${of} --reporter=default --reporter=json --outputFile.json=${report}`,
@@ -146,15 +139,21 @@ async function unitPart(part, of) {
   return { isPassed, ...unitTests(readJson(report)) };
 }
 
+function carryOut(task) {
+  const [kind, share = '1/1'] = task.split(' ');
+  const [part, of] = share.split('/').map(Number);
+  if (kind === 'checks') return checks();
+  if (kind === 'speed') return speed();
+  if (kind === 'unit') return unit(part, of);
+  return browser(kind, part, of);
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
-  const name = process.argv[2];
-  const [, kind, part, of] = /^(\w+) (\d+)\/(\d+)$/.exec(name) ?? [];
-  const start = Date.now();
-  const result = !kind
-    ? await checksAndSpeedPart()
-    : kind === 'unit'
-      ? await unitPart(part, of)
-      : await browserPart(kind, Number(part), Number(of));
-  const seconds = Math.round((Date.now() - start) / 1000);
-  console.log(`\n${MARK}${JSON.stringify({ name, seconds, ...result })}`);
+  const results = {};
+  for (const task of process.argv[2].split(', ')) {
+    const start = Date.now();
+    const result = await carryOut(task);
+    results[task] = { ...result, seconds: Math.round((Date.now() - start) / 1000) };
+  }
+  console.log(`\n${MARK}${JSON.stringify(results)}`);
 }

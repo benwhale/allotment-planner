@@ -143,22 +143,27 @@ Total: 2 tests in 2 files`;
 });
 
 describe('what the machines say, put together', () => {
-  const names = ['checks and speed', 'unit 1/1', 'iPhone 1/2', 'iPhone 2/2', 'Pixel 1/1'];
+  const names = ['checks, speed, unit 1/2', 'unit 2/2', 'iPhone 1/2', 'iPhone 2/2', 'Pixel 1/1'];
   const good = { isPassed: true, passed: 3, failed: [], shaky: [], skipped: [], seconds: 9 };
+  /** Of all tasks as they should be, but for some. */
   const results = (over: Record<string, object | undefined> = {}) =>
     new Map(
       names
-        .map(
-          (name) =>
-            [name, { ...good, ...(/iP/.test(name) && { total: 6 }), ...over[name] }] as const,
-        )
-        .filter(([name]) => !(name in over && !over[name])),
+        .filter((name) => !(name in over && !over[name]))
+        .map((name) => {
+          const tasks = name.split(', ').map((task) => {
+            const total = task.startsWith('iPhone') ? { total: 6 } : {};
+            return [task, { ...good, ...total, ...over[task] }];
+          });
+          return [name, Object.fromEntries(tasks)];
+        }),
     );
   const iPhone = (over?: Record<string, object | undefined>) => stepsFrom(names, results(over))[2];
 
   it('adds up the parts of a phone, and takes the time of the slowest', () => {
     expect(stepsFrom(names, results()).every((s) => s.isPassed)).toBe(true);
     expect(iPhone({ 'iPhone 2/2': { seconds: 12 } })).toMatchObject({ passed: 6, seconds: 12 });
+    expect(stepsFrom(names, results())[1]).toMatchObject({ name: 'Unit tests', passed: 6 });
   });
 
   it('is not good when a test failed, a part is missing or a test was in no part', () => {
@@ -317,9 +322,9 @@ describe('a run', () => {
       `const [, time, part] = /jobs\\/(\\d+)-(.*)\\/logs/.exec(process.argv[2]);
        const name = decodeURIComponent(part);
        const total = Number(/^(?:iPhone|Pixel) .*\\/(\\d+)/.exec(name)?.[1]) || undefined;
-       const good = { name, isPassed: true, seconds: 9, passed: 1, failed: [], shaky: [], skipped: [], total };
+       const good = { isPassed: true, seconds: 9, passed: 1, failed: [], shaky: [], skipped: [], total };
        const over = (${gitHub})(name, Number(time));
-       console.log(over === null ? 'stuck' : '2026 ${MARK}' + JSON.stringify({ ...good, ...over }));`,
+       console.log(over === null ? 'stuck' : '2026 ${MARK}' + JSON.stringify(Object.fromEntries(name.split(', ').map((task) => [task, { ...good, ...over }]))));`,
     );
 
     return { at, read, env, git, commit, head, main };
@@ -488,20 +493,20 @@ describe('a run', () => {
       const [parts, ...more] = p.read('parts').trim().split('\n');
       expect(more).toEqual([]);
       expect(JSON.parse(parts ?? '')).toEqual(
-        expect.arrayContaining(['checks and speed', 'unit 1/2', 'iPhone 11/11', 'Pixel 5/5']),
+        expect.arrayContaining(['checks, speed, unit 1/5', 'iPhone 10/10', 'Pixel 6/6']),
       );
       expect(p.read('ref')).toBe('ref=main\n');
       expect(p.read('npm-calls')).toBe('');
       const posted = p.read('posted');
       expect(firstLine(posted)).toBe(`body=Validate: PASSED at ${p.head} with main ${p.main}`);
-      expect(posted).toContain('| Browser tests on the iPhone | Passed, 11 tests | 9 s |');
+      expect(posted).toContain('| Browser tests on the iPhone | Passed, 10 tests | 9 s |');
       expectNoTrace(p);
     });
 
     it('does not run a part again in which a test failed or was shaky', async () => {
       const shaky = ['Pixel: a.spec.ts:1 a test'];
       const p = project({
-        gitHub: `(name) => name === 'Pixel 2/5' ? { shaky: ${JSON.stringify(shaky)} } : {}`,
+        gitHub: `(name) => name === 'Pixel 2/6' ? { shaky: ${JSON.stringify(shaky)} } : {}`,
       });
       const { code, printed } = await validate(p, '7');
       expect(code).toBe(1);
@@ -509,21 +514,21 @@ describe('a run', () => {
       expect(p.read('posted')).toMatch(
         /^body=Validate: FAILED[\s\S]*second try.*\n- `Pixel: a.spec/,
       );
-      const log = /What Pixel 2\/5 printed is in (.*)/.exec(printed)?.[1] ?? '';
+      const log = /What Pixel 2\/6 printed is in (.*)/.exec(printed)?.[1] ?? '';
       expect(readFileSync(log, 'utf8')).toContain('a.spec.ts:1');
     });
 
     it('gives a part another machine when the first one gave up, once', async () => {
       const once = project({
-        gitHub: "(name, time) => name === 'unit 1/2' && time === 1 ? null : {}",
+        gitHub: "(name, time) => name === 'unit 4/5, unit 5/5' && time === 1 ? null : {}",
       });
       expect((await validate(once, '7')).code).toBe(0);
-      expect(once.read('parts').trim().split('\n')[1]).toBe('["unit 1/2"]');
+      expect(once.read('parts').trim().split('\n')[1]).toBe('["unit 4/5, unit 5/5"]');
 
-      const always = project({ gitHub: "(name) => name === 'unit 1/2' ? null : {}" });
+      const always = project({ gitHub: "(name) => name === 'unit 4/5, unit 5/5' ? null : {}" });
       expect((await validate(always, '7')).code).toBe(1);
       expect(always.read('parts').trim().split('\n')).toHaveLength(2);
-      expect(always.read('posted')).toContain('- `unit 1/2 did not end`');
+      expect(always.read('posted')).toContain('- `unit 5/5 did not end`');
     });
 
     it('takes the workflow from the pull request if that changes it', async () => {

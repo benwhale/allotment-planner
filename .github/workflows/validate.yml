@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts || '["checks and speed", "unit 1/2", "unit 2/2", "iPhone 1/11", "iPhone 2/11", "iPhone 3/11", "iPhone 4/11", "iPhone 5/11", "iPhone 6/11", "iPhone 7/11", "iPhone 8/11", "iPhone 9/11", "iPhone 10/11", "iPhone 11/11", "Pixel 1/5", "Pixel 2/5", "Pixel 3/5", "Pixel 4/5", "Pixel 5/5"]') }}
+        part: ${{ fromJSON(inputs.parts || '["checks, speed, unit 1/5", "unit 2/5, unit 3/5", "unit 4/5, unit 5/5", "iPhone 1/10", "iPhone 2/10", "iPhone 3/10", "iPhone 4/10", "iPhone 5/10", "iPhone 6/10", "iPhone 7/10", "iPhone 8/10", "iPhone 9/10", "iPhone 10/10", "Pixel 1/6", "Pixel 2/6", "Pixel 3/6", "Pixel 4/6", "Pixel 5/6", "Pixel 6/6"]') }}
     env:
       BROWSER: ${{ startsWith(matrix.part, 'iPhone') && 'webkit' || startsWith(matrix.part, 'unit') && 'none' || 'chromium' }}
     steps:

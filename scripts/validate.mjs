@@ -13,7 +13,7 @@
 // was, so that a merge can follow it with `&&`: docs/04-build-plan.md section 2.2.
 //
 // What each of GitHub's machines does is in validate-part.mjs and .github/workflows/validate.yml.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   closeSync,
@@ -29,8 +29,9 @@ import {
 import { createServer } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 
+const execLater = promisify(execFile);
 const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
 const git = (...args) => run('git', ...args);
 const github = (path, ...args) =>
@@ -335,17 +336,17 @@ async function runHere({ head, main: mainSha, title }) {
 
 /**
  * GitHub runs 20 at once for an account like this one, and the preview of a pull request needs one.
- * An iPhone test takes about twice as long as the same one on the Pixel.
+ * What stands in one line is done by one machine, one after the other. The speed of the map comes
+ * right after the checks, while the machine has nothing else to do.
  */
+const shares = (kind, of) => Array.from({ length: of }, (_, i) => `${kind} ${i + 1}/${of}`);
 const PARTS = [
-  'checks and speed',
-  ...shares('unit', 2),
-  ...shares('iPhone', 11),
-  ...shares('Pixel', 5),
+  'checks, speed, unit 1/5',
+  'unit 2/5, unit 3/5',
+  'unit 4/5, unit 5/5',
+  ...shares('iPhone', 10),
+  ...shares('Pixel', 6),
 ];
-function shares(kind, of) {
-  return Array.from({ length: of }, (_, i) => `${kind} ${i + 1}/${of}`);
-}
 
 /** What the line with the result of a part begins with, in its log. */
 export const MARK = 'RESULT OF THIS PART: ';
@@ -360,7 +361,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function logOf(job) {
   for (let i = 0; i < 5; i++) {
     try {
-      return run('gh', 'api', `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`);
+      const path = `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`;
+      const { stdout } = await execLater('gh', ['api', path], { maxBuffer: 64 * 1024 * 1024 });
+      return stdout;
     } catch {
       await wait(1000);
     }
@@ -390,10 +393,8 @@ async function runParts(parts, { head, main, ref }) {
       ).workflow_runs.find((r) => r.display_title.endsWith(id));
       if (!found) continue;
       const { jobs } = github(`actions/runs/${found.id}/jobs?per_page=100`);
-      for (const job of jobs) {
-        if (job.status !== 'completed' || logs.has(job.name)) continue;
-        logs.set(job.name, await logOf(job));
-      }
+      const ended = jobs.filter((job) => job.status === 'completed' && !logs.has(job.name));
+      await Promise.all(ended.map(async (job) => logs.set(job.name, await logOf(job))));
     } catch (error) {
       console.log(`GitHub did not answer, and is asked again: ${error.message.split('\n')[0]}`);
     }
@@ -401,56 +402,49 @@ async function runParts(parts, { head, main, ref }) {
   return logs;
 }
 
-/** @returns {{ name: string, isPassed: boolean } | undefined} what a part says came of it */
+/** @returns {Record<string, any> | undefined} what came of each thing that a part did */
 export function resultIn(log = '') {
   const line = log.split('\n').findLast((l) => l.includes(MARK));
   return line && JSON.parse(line.slice(line.indexOf(MARK) + MARK.length));
 }
 
 /**
- * The parts as a few steps. One counts as passed only if all of its parts did, and if each test of a
- * phone was run by one of them.
+ * The parts as a few steps. One counts as passed only if it did in all parts that have some of it, and
+ * if each test of a phone was run by one of them.
  *
  * @param {string[]} names of all parts
- * @param {Map<string, any>} results of those that have one
+ * @param {Map<string, any>} results of those that have one: by what the part did, such as `unit 1/5`
  */
 export function stepsFrom(names, results) {
   const titles = {
-    checks: 'Privacy, format, types, and the speed of the map',
+    checks: 'Privacy, format and types',
     unit: 'Unit tests',
     iPhone: 'Browser tests on the iPhone',
     Pixel: 'Browser tests on the Pixel',
+    speed: 'Speed of the map, on its own',
   };
+  const tasks = names.flatMap((part) =>
+    part.split(', ').map((task) => ({ task, result: results.get(part)?.[task] })),
+  );
   return Object.entries(titles).map(([kind, name]) => {
-    const mine = names.filter((n) => n.startsWith(kind));
-    const all = mine.map(
-      (n) => results.get(n) ?? { isPassed: false, failed: [`${n} did not end`] },
-    );
-    const sum = (of) => all.reduce((total, r) => total + (r[of] ?? 0), 0);
-    const list = (of) => all.flatMap((r) => r[of] ?? []);
-    const unexplained = mine.filter((n) => {
-      const { isPassed, failed = [] } = results.get(n) ?? {};
-      return isPassed === false && failed.length === 0;
+    const mine = tasks.filter(({ task }) => task.split(' ')[0] === kind);
+    const all = mine.map(({ task, result }) => {
+      if (!result) return { isPassed: false, failed: [`${task} did not end`] };
+      const isExplained = result.isPassed || result.failed?.length > 0;
+      return isExplained ? result : { ...result, failed: [`${task}: see its log`] };
     });
-    const tests = {
-      failed: [...list('failed'), ...unexplained.map((n) => `${n}: see its log`)],
-      shaky: list('shaky'),
-      skipped: list('skipped'),
-    };
-    const passed = sum('passed');
-    const ran = passed + list('failed').length + list('skipped').length;
-    const isComplete = all.every(({ total }) => total === undefined || total === ran);
-    const isPassed = all.every((r) => r.isPassed && r.passed !== 0) && isComplete;
-    if (!isComplete && all.every((r) => r.isPassed)) {
-      tests.failed.push(`Only ${ran} of ${all[0].total} tests ran`);
+    const list = (of) => all.flatMap((r) => r[of] ?? []);
+    const [failed, shaky, skipped] = [list('failed'), list('shaky'), list('skipped')];
+    const passed = all.reduce((sum, r) => sum + (r.passed ?? 0), 0);
+    let isPassed = all.every((r) => r.isPassed && r.passed !== 0);
+    const ran = passed + failed.length + skipped.length;
+    const total = all.find((r) => r.total !== undefined)?.total;
+    if (isPassed && total !== undefined && total !== ran) {
+      isPassed = false;
+      failed.push(`Only ${ran} of ${total} tests ran`);
     }
-    return {
-      name,
-      isPassed,
-      seconds: Math.max(0, ...all.map((r) => r.seconds ?? 0)),
-      passed,
-      ...tests,
-    };
+    const seconds = Math.max(0, ...all.map((r) => r.seconds ?? 0));
+    return { name, isPassed, seconds, passed, failed, shaky, skipped };
   });
 }
 
@@ -486,7 +480,7 @@ async function runOnGitHub({ head, main, branch, title }, shouldSaveTimes) {
   for (const step of steps) {
     console.log(`${step.isPassed ? '✓' : '✗'} ${step.name}, ${inWords(step.seconds)}`);
   }
-  const unclean = PARTS.filter((name) => !results.has(name) || !isClean(results.get(name)));
+  const unclean = PARTS.filter((name) => !Object.values(results.get(name) ?? [{}]).every(isClean));
   if (unclean.length > 0) {
     const folder = mkdtempSync(join(tmpdir(), 'validate-'));
     for (const name of unclean) {
@@ -496,7 +490,9 @@ async function runOnGitHub({ head, main, branch, title }, shouldSaveTimes) {
     }
   }
   if (shouldSaveTimes && unclean.length === 0) {
-    const times = [...results.values()].flatMap((r) => Object.entries(r.times ?? {}));
+    const times = [...results.values()]
+      .flatMap((r) => Object.values(r))
+      .flatMap((task) => Object.entries(task.times ?? {}));
     const sorted = Object.fromEntries(times.toSorted(([a], [b]) => (a < b ? -1 : 1)));
     writeFileSync(timesFile, `${JSON.stringify(sorted, null, 2)}\n`);
   }
