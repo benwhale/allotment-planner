@@ -326,14 +326,17 @@ export function whatFits({ of, from, gone = [], dropped }: FreeGround, plot: Plo
     ...(drafted && { drafted }),
     gone: new Set(gone),
   };
-  const found = suggestForBed(of.bedId, from, input, crops.length, of.region);
+  const found = suggestForBed(of.bedId, from, input, crops.length, {
+    ...(of.region && { region: of.region }),
+    isFor: ({ dated: { plan } }, gap) => {
+      const inGround = (plan.plantOut ?? plan.sowDirect)?.from;
+      return !inGround || inGround <= addDays(gap.from, LONG_WAIT_DAYS);
+    },
+  });
   // Something else has the ground first.
   if (!found || found.gap.from > later(from, today)) return [];
-  const last = addDays(found.gap.from, LONG_WAIT_DAYS);
   const region = partOf(of.region, found.gap);
-  return found.suggestions
-    .filter(({ dated: { plan } }) => ((plan.plantOut ?? plan.sowDirect)?.from ?? last) <= last)
-    .map((crop) => ({ crop, ...(region && { region }) }));
+  return found.suggestions.map((crop) => ({ crop, ...(region && { region }) }));
 }
 
 /** More than this of some ground is all of it. */

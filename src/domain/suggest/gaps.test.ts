@@ -105,6 +105,23 @@ describe('the gaps of a year', () => {
   });
 });
 
+describe('what is asked of a bed for one season', () => {
+  it('has the crops that would do better in another one', () => {
+    const today = '2027-08-10';
+    const input = inputOn([], today, []);
+    const inSeason = (season: number) =>
+      suggestForBed('Bed 1', today, input, 200, { isFor: (one) => one.season === season })
+        ?.suggestions ?? [];
+    const both = suggestForBed('Bed 1', today, input, 200)?.suggestions ?? [];
+    const [now, next] = [inSeason(2027), inSeason(2028)];
+    expect(new Set([...now, ...next].map(({ season }) => season))).toEqual(new Set([2027, 2028]));
+    // A crop is there once when nobody asks for a season, and for each season that it can have.
+    const twice = now.filter(({ cropId }) => next.some((one) => one.cropId === cropId));
+    expect(twice.length).toBeGreaterThan(0);
+    expect(now.length + next.length).toBe(both.length + twice.length);
+  });
+});
+
 describe('a draft that nobody has used yet', () => {
   const today = '2027-04-12';
   const wished = list('winter-squash', 'leek');

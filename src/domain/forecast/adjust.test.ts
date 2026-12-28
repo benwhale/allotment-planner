@@ -260,7 +260,7 @@ describe('what is proposed for ground that is free', () => {
     const plot = plotOf(today, { plantings: [tomatoes, beans] });
     const [best] = planAdjustments(plot, []);
     const input = { ...plot, packets: plot.records.seedPackets };
-    const own = suggestForBed('1', today, input, 3, half);
+    const own = suggestForBed('1', today, input, 3, { region: half });
     expect(own?.gap.ground).toMatchObject({ x: 150, w: 150 });
     expect(best?.kind).toBe('catch-crop');
     expect(best?.create?.[0]?.cropId).toBe(own?.suggestions[0]?.cropId);

@@ -134,21 +134,23 @@ export const sitesOf = (
 /**
  * What could go into a bed from a day on, or once there is ground free for it. Null when there is none
  * in the year after that, or when the bed is not for crops of a season. With a region it is about the
- * ground that is free there, which can be larger.
+ * ground that is free there, which can be larger. `isFor` picks before each crop is left with only the
+ * better one of its seasons, so that a crop is not lost for a season in which nobody asked for it.
  */
 export function suggestForBed(
   bedId: Bed['id'],
   date: ISODate,
   input: SuggestInput,
   most = 8,
-  region?: Shape,
+  { region, isFor }: { region?: Shape; isFor?: (one: BedSuggestion, gap: Gap) => boolean } = {},
 ): { gap: Gap; suggestions: BedSuggestion[] } | null {
   const site = sitesOf(input, seasonAfter(date)).find(({ bed }) => bed.id === bedId);
   const from = date < input.today ? input.today : date;
   const gap = site && gapAt(gapsOf(site, from, addDays(from, YEAR_DAYS)), region);
   if (!gap) return null;
   const [all = []] = suitedTo([gap], input);
-  return { gap, suggestions: mixed([all], most)[0] ?? [] };
+  const wanted = isFor ? all.filter((one) => isFor(one, gap)) : all;
+  return { gap, suggestions: mixed([wanted], most)[0] ?? [] };
 }
 
 /** The first gap that has at least half of a region, or else the one that has most of it. */
