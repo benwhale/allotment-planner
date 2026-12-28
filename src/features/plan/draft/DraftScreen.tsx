@@ -254,7 +254,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
               <CropRow
                 key={wish.item.id}
                 wish={wish}
-                detail={amountWords(wish.crop, wish.item)}
+                detail={amountWords(wish.crop, wish.item, input.records.plot.household)}
                 action={
                   <Button
                     variant="secondary"

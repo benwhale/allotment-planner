@@ -14,9 +14,11 @@ import {
   type Amount,
   type Draft,
   FOR_GOOD,
+  isShort,
   type Judgement,
   type Move,
   type Need,
+  PARTS,
   type Place,
   type Placement,
   type Standing,
@@ -68,11 +70,23 @@ const afterWords = (after: Crop | null) => (after ? `, after the ${cropNoun(afte
 const sowingsWords = ({ sowings: { length } }: Pick<Placement, 'sowings'>) =>
   length > 1 ? ` in ${length} sowings` : '';
 
-/** ' for about 40 leeks', but nothing for what is scattered. */
-function plantsWords({ crop, sowings }: Pick<Placement, 'crop' | 'sowings'>): string {
+const plantsOf = ({ sowings }: Pick<Placement, 'sowings'>): number =>
+  sowings.reduce((sum, { fit }) => sum + fit.count, 0);
+
+/** It has a smaller place than it needs by now, such as from before the household grew. */
+export const couldBeLarger = (placement: Placement): boolean =>
+  placement.place.to - placement.place.from < PARTS &&
+  isShort(plantsOf(placement), placement.asked);
+
+/** ' for about 40 leeks', ' for 20 of the 40 leeks', but nothing for what is scattered. */
+function plantsWords(placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>): string {
+  const { crop, sowings, asked } = placement;
   if (sowings.some(({ fit }) => fit.pattern === 'scatter')) return '';
-  const count = sowings.reduce((sum, { fit }) => sum + fit.count, 0);
-  return ` for about ${cropCount(crop, count)}`;
+  const count = plantsOf(placement);
+  if (asked !== null && isShort(count, asked))
+    return ` for ${count} of the ${cropCount(crop, asked)}`;
+  const over = sowings.some(({ fit }) => fit.trails) ? ' trailing over the paths' : '';
+  return ` for about ${cropCount(crop, count)}${over}`;
 }
 
 /** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
@@ -236,7 +250,7 @@ export function whyWords(
       if (reasons.length === 0) return 'There is no bed for it.';
       const full = describeReasons(reasons, names);
       return fits
-        ? `${full} There is room for ${AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
+        ? `${full} There is room for ${fits.plants ? `${fits.plants} of them` : AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
         : `${full}${item.mustHave ? '' : ' As a must it would choose before the others.'}`;
     }
   }

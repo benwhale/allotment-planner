@@ -1,17 +1,34 @@
 import { useState } from 'react';
 import { saved } from '@/app/shell';
-import { amountWords, whenWords } from '@/domain/grow-list/words';
+import {
+  askFor,
+  isCounted,
+  MOST,
+  plantsEach,
+  sownAgain,
+  stepFor,
+} from '@/domain/grow-list/numbers';
+import { besideNumberWords, whenWords } from '@/domain/grow-list/words';
 import { capital } from '@/domain/reasons';
 import { cropNoun, usualMonths } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, GrowItem } from '@/domain/types';
+import { useHousehold } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
-import { SelectField, SwitchRow, TextField } from '@/ui/Fields';
+import { SelectField, Stepper, SwitchRow, TextField } from '@/ui/Fields';
 import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Library } from '../data';
-import { type Amount, answerTo, type Draft, draftOf, TYPED, type When } from '../model/want';
+import {
+  type Amount,
+  answerTo,
+  askedIn,
+  type Draft,
+  draftOf,
+  TYPED,
+  type When,
+} from '../model/want';
 import { successionWords } from '../model/words';
 import { changeItem } from '../writes';
 import { CautionStamp } from './CautionStamp';
@@ -39,6 +56,9 @@ export function WantDialog({
   const variety = crop.varieties.find((v) => v.id === fields.varietyId);
   const method = crop.methods.find((m) => m.id === draft.methodId);
 
+  const household = useHousehold();
+  const asked = askedIn(draft);
+  const plants = isCounted(crop) ? plantsEach(crop, asked, household) : null;
   const [isSaving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
@@ -120,18 +140,31 @@ export function WantDialog({
         />
         {isForBeds(crop) && (
           <div className="flex flex-col gap-1">
-            <SegmentedControl<Amount>
-              label="How much"
-              showLabel
-              value={draft.amount}
-              options={[
-                { value: 'little', label: 'A little' },
-                { value: 'some', label: 'Some' },
-                { value: 'lots', label: 'A lot' },
-              ]}
-              onChange={(amount) => change({ amount })}
-            />
-            <p className="text-small">{amountWords(crop, draft)}</p>
+            {plants === null ? (
+              <SegmentedControl<Amount>
+                label="How much"
+                showLabel
+                value={draft.amount}
+                options={[
+                  { value: 'little', label: 'A little' },
+                  { value: 'some', label: 'Some' },
+                  { value: 'lots', label: 'A lot' },
+                ]}
+                onChange={(amount) => change({ amount })}
+              />
+            ) : (
+              <Stepper
+                label={draft.succession ? 'Plants each time' : 'Plants'}
+                value={plants}
+                min={1}
+                max={MOST}
+                step={stepFor(plants)}
+                onChange={(next) =>
+                  change({ plants: askFor(crop, next, asked, household).plants, amount: 'some' })
+                }
+              />
+            )}
+            <p className="text-small empty:hidden">{besideNumberWords(crop, asked, household)}</p>
           </div>
         )}
         {crop.succession && (
@@ -139,7 +172,9 @@ export function WantDialog({
             label="Keep it coming"
             detail={successionWords(crop)}
             checked={draft.succession}
-            onChange={(succession) => change({ succession })}
+            onChange={(isAgain) =>
+              change({ ...sownAgain(crop, asked, isAgain), succession: isAgain })
+            }
           />
         )}
       </div>

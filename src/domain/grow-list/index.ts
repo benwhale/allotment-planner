@@ -183,15 +183,10 @@ const MANY_SOWINGS = 4;
 
 /**
  * How much of a bed is 'some' of a crop, where that is not half of it. These are our own judgements:
- * the staples get the most ground, and what is quick to grow gets a row in ground that is to spare.
+ * what is quick to grow gets a row in ground that is to spare. The grow list goes by numbers of
+ * plants for most crops (`numbers.ts`), and by this for those that nobody counts.
  */
 export const USUAL_SHARES: Readonly<Record<string, number>> = {
-  'potato-first-early': 1,
-  'potato-second-early': 1,
-  'potato-maincrop': 1,
-  courgette: 1,
-  tomato: 0.75,
-  'tomato-greenhouse': 0.75,
   pea: 0.5,
   mangetout: 0.5,
   'dwarf-french-bean': 0.5,

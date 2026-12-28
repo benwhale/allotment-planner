@@ -7,6 +7,7 @@ export {
   drafting,
   type Need,
   type Placement,
+  type PlantsIn,
   type ProposeOptions,
   type Sowing,
 } from './draft';
@@ -18,7 +19,7 @@ export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';
 export type { Standing } from './sites';
-export { AMOUNTS, type Amount } from './sizes';
+export { AMOUNTS, type Amount, isShort } from './sizes';
 export { FOR_GOOD, type Wanted } from './timing';
 export type { Unplaced, Why } from './unplaced';
 export { USUAL_CROPS } from './usual';

@@ -69,10 +69,10 @@ export function BedChooser({
       return { ...choice, seasonYear: nextSeason(choice, frost, today) };
     }
     const listed = catalogue.variety(crop.id, item.varietyId);
-    const wish = wantedFor(item, { crop: from, variety: listed ?? variety });
+    const wish = wantedFor(item, { crop: from, variety: listed ?? variety }, plot?.household);
     // The list can name a way that does not start from this packet.
     return { ...wish, methodId: from.methods.find(({ id }) => id === wish.methodId)?.id };
-  }, [catalogue, records, crop, from, variety, item, moving, frost, today]);
+  }, [catalogue, records, plot?.household, crop, from, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
     if (!records || !wanted) return undefined;
     return bedsFor(wanted, records, frost, today).filter(({ bed }) => bed.id !== moving?.bedId);

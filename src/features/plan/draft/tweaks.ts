@@ -1,7 +1,8 @@
 /** What can be done with a draft. Each is on the screen at once, and has an Undo. */
 import { saved } from '@/app/shell';
 import { db } from '@/db';
-import { capital, listOf } from '@/domain/reasons';
+import { amountWords } from '@/domain/grow-list/words';
+import { capital, listOf, small } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import {
   type Amount,
@@ -31,7 +32,7 @@ import {
 /** A crop of the draft, or one that it has no place for. */
 type Wish = Pick<Placement, 'item' | 'crop'>;
 
-type Asked = Partial<Pick<GrowItem, 'amount' | 'succession' | 'mustHave'>>;
+type Asked = Partial<Pick<GrowItem, 'amount' | 'plants' | 'succession' | 'mustHave'>>;
 
 export const AMOUNT_NAMES: Record<Amount, string> = {
   little: 'A little',
@@ -153,9 +154,9 @@ export function tweaksOf(page: Page) {
       }),
 
     /** A place of the new size, in its bed if there is room. The others stay. */
-    resize: ({ item, crop }: Wish, amount: Amount) =>
+    resize: ({ item, crop }: Wish, asked: Pick<GrowItem, 'amount' | 'plants'>) =>
       act(async (now) => {
-        const changes: Changes = new Map([[item.id, { amount }]]);
+        const changes: Changes = new Map([[item.id, asked]]);
         const there = placedIn(now, item.id);
         const next = sizedAs(now, changes, item.id);
         const isLocked = there?.place.kept === true;
@@ -164,7 +165,8 @@ export function tweaksOf(page: Page) {
           showToast({ title: `No room for that much${where}`, detail: 'Nothing was changed.' });
           return false;
         }
-        const title = `${crop.name}: ${AMOUNT_NAMES[amount].toLowerCase()}`;
+        const words = amountWords(crop, { ...item, ...asked }, records.plot.household);
+        const title = `${crop.name}: ${small(words.replace(/[,.].*$/, ''))}`;
         const place = next && isLocked ? { ...next, kept: true } : next;
         return save(title, changesFor(new Map([[item.id, place ?? null]]), changes));
       }),
@@ -230,7 +232,7 @@ export function tweaksOf(page: Page) {
         const changes: Changes = new Map([[item.id, fields]]);
         const there = placedIn(now, item.id);
         const title = `${capital(the(crop))} changed`;
-        const isSize = 'amount' in fields || 'succession' in fields;
+        const isSize = 'amount' in fields || 'plants' in fields || 'succession' in fields;
         if (!there || !isSize) return changeItems(changes, title).then(() => true);
         const next = sizedAs(now, changes, item.id);
         if (there.place.kept && !next) {

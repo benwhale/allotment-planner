@@ -326,7 +326,9 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 - It opens from "Choose crops" and "Add crops" in the Grow list view, and from the draft.
 - Crops are chips to tap, in three groups: "From your seed box" (with "Add all"), "You grew in 2026" and "Popular on allotments". A crop is in the first group that it belongs to. Search finds anything else that grows in a bed. What has a bed for that season already is named in a line under them.
-- Each chosen crop takes a rough amount in one tap: a little, some or a lot. The row then says what that comes to on this plot: "About half a bed, about 10 plants". What was tapped last is at the top of the list. The staples get the most: a bed for each kind of potato and for courgettes, three quarters for tomatoes, and half for each kind of bean and pea. What is quick to grow, such as radish, gets one row. Of a herb that is a few plants, and each of several sowings is half of what a single one would be.
+- Each chosen crop comes with a number of plants that suits the household, and what those should give: "6 plants, for about 11 kg". A stepper changes the number, and then the row says what is usual as well: "The usual for 2 people is 6". The household is set once, in Settings, under "Who you grow for". It is two until somebody says otherwise, and the list says for how many it counts, with a way there. A number that the owner set stays when the household changes. What was tapped last is at the top of the list.
+- With repeat sowings the number is for each of them. The season's plants are then shared out between the sowings, but a batch of what is eaten young, such as lettuce or radish, stays as large as it was.
+- Nobody counts parsley, rocket or marigolds. Herbs, flowers and leaves to cut take a rough amount in one tap instead: a little, some or a lot. The row says what that comes to: "About half a bed, about 10 plants".
 - Two optional switches per crop: "Keep it coming" (repeat sowings, offered only for crops that suit them) and "Must have", which finds a place first when space is short.
 - A running line stays at the foot of the screen, over "Draft my plan", and compares what is asked for with what there is, over the growing season: "The list asks for about 7 beds, and there is room for about 8 beds." Asking for too much is allowed, because the draft says what did not fit and why. What the owner keeps in a bed is the exception: it is never moved, so more of it than fits there is refused.
 - Back in a draft that is there already, what is new gets a place beside the others, and a must-have that finds none gets one before them. The message then names what lost its place.
@@ -346,7 +348,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Action | What it does |
 |---|---|
 | Move | Lists the other beds, the best first, under how well they suit the crop, as "Choose a bed" does. Each says why, and what would have to make way: "The onions go to Bed 2". A tap moves the crop, which then stays where its owner put it. |
-| More or less | A little, some or a lot. The crop gets a place of the new size, in its bed if there is room, and the others stay. |
+| More or less | The number of plants, or a little, some or a lot of what nobody counts. The crop gets a place of the new size, in its bed if there is room, and the others stay. |
 | Earlier or later | Sets the time on the grow list. The crop keeps its place, and what follows it in the bed waits for it. |
 | Keep it in Bed 3 | Locks a crop in the place that the draft chose. |
 | Leave out | Takes the crop out of the draft. It stays on the list. |

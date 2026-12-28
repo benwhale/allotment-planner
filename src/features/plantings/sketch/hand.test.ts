@@ -129,6 +129,7 @@ describe('where it lands', () => {
   it('is beside what is there at that time', () => {
     // Garlic stands until July, so leeks that go out in June have half of the bed.
     const now = sketched({
+      items: [{ ...item, plants: 20 }],
       all: [
         aGrown(today, garlic, { id: 'garlic', region: half, actual: { plantOut: '2026-10-20' } }),
       ],
@@ -405,6 +406,9 @@ describe('a crop does what the sign on the bed says', () => {
     ),
   ) as [string, string][];
 
+  /** As many as the bed has room for, whatever two people eat. */
+  const bedful = { amount: 'lots', plants: 999 } as const;
+
   it.each([
     ['2027-01-05', 38],
     ['2027-05-25', 23],
@@ -414,7 +418,7 @@ describe('a crop does what the sign on the bed says', () => {
       const empty = sketched({ growing: library(day), beds: [bed, other] });
       const full = new Map(
         PAIRS.map(([id]) => {
-          const { subject } = inHand(known(id), empty, { amount: 'lots' });
+          const { subject } = inHand(known(id), empty, bedful);
           return [id, put(landIn(subject, bed, null, empty, 2027), empty, day)];
         }),
       );
@@ -466,7 +470,7 @@ describe('a crop does what the sign on the bed says', () => {
         if (sign !== truth) differ.push(`${id} to ${names}: ${sign}, but ${truth}`);
       };
       for (const [there, next] of PAIRS) {
-        const { landing } = comeTo(empty, there, { amount: 'lots' });
+        const { landing } = comeTo(empty, there, bedful);
         const now = put(landing, empty, day);
         const until = now.all[0]?.ground?.until;
         if (!until) throw new Error(`${there} is not in the bed`);
@@ -498,7 +502,7 @@ describe('a crop does what the sign on the bed says', () => {
     let now = sketched({ growing: library(day), beds: [bed] });
     const signs: string[] = [];
     for (const id of ['leek', 'garlic', 'carrot', 'beetroot']) {
-      const hand = inHand(known(id), now);
+      const hand = inHand(known(id), now, { plants: 30 });
       const choice = choiceOf(hand, now);
       const landing = landIn(hand.subject, bed, null, now, 2027);
       signs.push(`${id}: ${choice.suits}, ${promised(choice)}`);

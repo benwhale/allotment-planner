@@ -4,13 +4,14 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useSaving, useToday } from '@/app/shell';
 import { CropTile } from '@/art';
 import { useCatalogue, usePlot, useRows } from '@/db';
+import { sownAgain, USUAL_HOUSEHOLD } from '@/domain/grow-list/numbers';
 import { seasonList, type Wish } from '@/domain/grow-list/season';
 import { varietyNameOf } from '@/domain/grow-list/words';
 import { listOf } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, isPerennial, titleOf } from '@/domain/schedule';
 import { packetsIn } from '@/domain/seeds';
-import { AMOUNTS, type Need } from '@/domain/suggest';
+import type { Need, PlantsIn } from '@/domain/suggest';
 import type { Bed, Crop } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -18,12 +19,12 @@ import { Chip } from '@/ui/Chip';
 import { Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { plural } from '@/ui/format';
-import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Stamp } from '@/ui/Stamp';
 import { type Drafted, useDraft } from '../draft/data';
 import { CROPS, GROW_LIST, pathToDraft, pathToNewCrop } from '../draft/paths';
-import { AMOUNT_NAMES, type Tweaks, tweaksOf } from '../draft/tweaks';
+import { type Tweaks, tweaksOf } from '../draft/tweaks';
 import { needWords } from '../draft/words';
+import { HowMuch } from '../HowMuch';
 import {
   howMuchWords,
   listedAs,
@@ -81,6 +82,7 @@ function soFarWords(wishes: readonly Wish[], need: Need): string {
 function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
   const { input } = drafted;
   const { season, records, items, frost, today } = input;
+  const { household = USUAL_HOUSEHOLD } = records.plot;
   const already = new Map(drafted.draft.already.map(({ item, bed }) => [item.id, bed]));
   const navigate = useNavigate();
   const catalogue = useCatalogue();
@@ -170,13 +172,26 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
       <div ref={heading} tabIndex={-1} className="outline-none">
         {wishes.length > 0 && (
           <Card title={`Your list for ${season}`}>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-small">
+                Plant numbers are for {household === 1 ? '1 person' : `${household} people`}.
+              </p>
+              <Button
+                variant="quiet"
+                aria-label="Change how many people you grow for"
+                onClick={() => navigate('/settings#household')}
+              >
+                Change
+              </Button>
+            </div>
             <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
               {wishes.map((wish) => (
                 <WishRow
                   key={wish.item.id}
                   wish={wish}
                   season={season}
-                  plants={drafted.plantsOf(wish.item.id)}
+                  inBed={drafted.plantsOf(wish.item.id)}
+                  household={records.plot.household}
                   bed={already.get(wish.item.id)}
                   tweaks={tweaks}
                   onGone={() => heading.current?.focus({ preventScroll: true })}
@@ -243,14 +258,17 @@ function Group({
 function WishRow({
   wish,
   season,
-  plants,
+  inBed,
+  household,
   bed,
   tweaks,
   onGone,
 }: {
   wish: Wish;
   season: number;
-  plants: number | null;
+  inBed: PlantsIn | null;
+  /** How many people the plot feeds. */
+  household: number | undefined;
   /** The one that has the crop for this season already. */
   bed: Bed | undefined;
   tweaks: Tweaks;
@@ -266,7 +284,7 @@ function WishRow({
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{name}</p>
             <p className="text-small text-ink-muted">
-              {outlook.words}. {howMuchWords(wish, plants)}
+              {outlook.words}. {howMuchWords(wish, inBed, household)}
               {item.leftOut === season && ' Left out of the draft for now.'}
               {bed && ` ${bed.name} has it already, so the draft leaves it out.`}
             </p>
@@ -287,13 +305,12 @@ function WishRow({
           />
         </div>
         <div className="mt-2 flex flex-col gap-2">
-          <SegmentedControl
-            label={`How much: ${name}`}
-            value={item.amount ?? 'some'}
-            options={AMOUNTS.map((value) => ({ value, label: AMOUNT_NAMES[value] }))}
-            onChange={(value) =>
-              void tweaks.ask(wish, { amount: value === 'some' ? undefined : value })
-            }
+          <HowMuch
+            crop={crop}
+            item={item}
+            household={household}
+            of={name}
+            onChange={(asked) => void tweaks.ask(wish, asked)}
           />
           <div className="flex flex-wrap gap-2">
             <Chip
@@ -307,7 +324,7 @@ function WishRow({
               <Chip
                 selected={item.succession === true}
                 icon={item.succession ? Check : Plus}
-                onClick={() => void tweaks.ask(wish, { succession: !item.succession || undefined })}
+                onClick={() => void tweaks.ask(wish, sownAgain(crop, item, !item.succession))}
               >
                 Keep it coming
               </Chip>

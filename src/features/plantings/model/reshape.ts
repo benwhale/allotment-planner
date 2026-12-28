@@ -107,7 +107,7 @@ function directionOf(grown: Grown, mix: readonly Grown[], bed: Ground): number |
   return fit.pattern === 'rows' ? fit.rowDirectionDeg : undefined;
 }
 
-const countOf = ({ pattern, capacity }: Fit) => (pattern === 'scatter' ? undefined : capacity);
+const countOf = ({ pattern, count }: Fit) => (pattern === 'scatter' ? undefined : count);
 
 /** How many plants are to be in each part. Undefined for as many as there is room for. */
 function countsIn(

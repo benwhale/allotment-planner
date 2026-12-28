@@ -174,7 +174,7 @@ function seasonsFrom(day: ISODate): number[] {
 function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): BedSuggestion[][] {
   const { frost, today } = input;
   const all = sitesOf(input, season);
-  const bedM2 = usualBedM2(all);
+  const scale = { bedM2: usualBedM2(all), household: input.records.plot.household };
   const wanted = candidatesFor(season, input);
   const grown = new Set(
     input.records.plantings.flatMap((row) => (row.seasonYear === season ? row.cropId : [])),
@@ -195,7 +195,7 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
       const list = wanted.flatMap((candidate, crop): BedSuggestion[] => {
         if (!COVERS.includes(site.bed.cover) && !growsOutside(candidate)) return [];
         // A few of them are enough where there is no room for more.
-        const size = sizeIn(candidate, site, bedM2) ?? sizeIn(candidate, site, bedM2, 'little');
+        const size = sizeIn(candidate, site, scale) ?? sizeIn(candidate, site, scale, 'little');
         if (size === null) return [];
         const settled = arranger.settle(at, [{ crop, part: { from: 0, to: size } }])?.settled[0];
         if (!settled) return [];

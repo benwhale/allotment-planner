@@ -5,6 +5,7 @@ import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
 import type { PacketBox } from '@/domain/seeds';
+import { useHousehold } from '@/services/plan';
 import { useFrostDates } from '@/services/weather';
 import type { Records } from './model/advice';
 import { createJoin, type Growing, type Grown } from './model/grown';
@@ -17,9 +18,10 @@ export function useGrowing(): (Growing & { catalogue: Catalogue }) | undefined {
   const beds = useRows('beds');
   const harvests = useRows('harvests');
   const frost = useFrostDates(yearOf(today));
+  const household = useHousehold();
   return useMemo(
-    () => catalogue && beds && harvests && { catalogue, beds, harvests, frost, today },
-    [catalogue, beds, harvests, frost, today],
+    () => catalogue && beds && harvests && { catalogue, beds, harvests, frost, today, household },
+    [catalogue, beds, harvests, frost, today, household],
   );
 }
 

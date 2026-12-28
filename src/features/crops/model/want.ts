@@ -1,6 +1,7 @@
 /** What the owner says about a crop on the grow list: when, how, which variety and how much. */
 import { monthOf } from '@/domain/dates';
 import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
+import type { HowMuch } from '@/domain/grow-list/numbers';
 import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
 import { type CropChoice, isWholeMonth, monthAhead, varietyHint } from '@/domain/schedule';
 import { packetAfter } from '@/domain/seeds';
@@ -21,6 +22,8 @@ export interface Draft {
   /** The library's id, `TYPED` for a name that it does not know, or empty for any. */
   varietyId: string;
   amount: Amount;
+  /** The owner's own number of plants. */
+  plants: number | undefined;
   succession: boolean;
 }
 
@@ -36,13 +39,14 @@ export type Item = Pick<
   | 'varietyName'
   | 'seedPacketId'
   | 'amount'
+  | 'plants'
   | 'succession'
 >;
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
 /** The form as it opens, with what the list knows. */
 export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Draft {
-  const { start, methodId, varietyId, varietyName, amount, succession } = item;
+  const { start, methodId, varietyId, varietyName, amount, plants, succession } = item;
   const { from } = outlookFor(growing, item, frost, today).start;
   return {
     when: !start ? 'best' : isWholeMonth(start) ? 'month' : 'day',
@@ -51,9 +55,17 @@ export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Dr
     methodId: methodId ?? '',
     varietyId: varietyId ?? (varietyName ? TYPED : ''),
     amount: amount ?? 'some',
+    plants,
     succession: succession ?? false,
   };
 }
+
+/** How much of it, as the list stores that. */
+export const askedIn = ({ amount, plants, succession }: Draft): HowMuch => ({
+  amount: amount === 'some' ? undefined : amount,
+  plants,
+  succession: succession || undefined,
+});
 
 export interface Answer {
   /** What to store. */
@@ -100,8 +112,7 @@ export function answerTo(draft: Draft, item: Item, crop: Crop, { frost, today }:
       varietyName: variety?.name ?? (isUnknown ? item.varietyName : undefined),
       // A packet is of one variety, and for what starts from it.
       seedPacketId: isSameVariety ? packetAfter(crop, item, methodId) : undefined,
-      amount: draft.amount === 'some' ? undefined : draft.amount,
-      succession: draft.succession || undefined,
+      ...askedIn(draft),
     },
     outlook,
     problem,

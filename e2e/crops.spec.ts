@@ -150,7 +150,7 @@ test('a crop is planned for a month, goes into a bed, and comes out of it again'
 
   const wishes = rows(page, 'No bed yet');
   await page.goto('./#/plan/list');
-  await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\. About half a bed\./]);
+  await expect(wishes).toHaveText([/^LeekSow in a seedbed in April\. 40 plants, for about 7 kg\./]);
   await wishes.click();
 
   // The beds that suit it best come first, and say why. Alliums stood in Bed 8 until now.

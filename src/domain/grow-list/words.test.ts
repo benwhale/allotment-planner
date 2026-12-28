@@ -3,7 +3,17 @@ import { builtInCatalogue } from '../../data/crops';
 import { monthAhead, nextPlan, referenceFrost } from '../schedule';
 import type { Crop, GrowItem, Planting } from '../types';
 import { outlookFor } from '.';
-import { amountWords, groundWords, placedWords, saidOf, varietyNameOf, whenWords } from './words';
+import type { HowMuch } from './numbers';
+import {
+  amountWords,
+  besideNumberWords,
+  groundWords,
+  placedWords,
+  saidOf,
+  usualWords,
+  varietyNameOf,
+  whenWords,
+} from './words';
 
 const frost = referenceFrost(2027);
 const today = '2026-12-24';
@@ -33,11 +43,33 @@ describe('the words for a crop on the list', () => {
   });
 
   it('say how much of a bed it takes', () => {
-    expect(amountWords(crop('leek'), {})).toBe('About half a bed.');
-    expect(amountWords(crop('beetroot'), { succession: true, amount: 'lots' })).toBe(
-      'About a quarter of a bed at a time, every 24 days.',
+    const words = (id: string, asked: HowMuch, household?: number) =>
+      amountWords(crop(id), asked, household);
+    expect(words('tomato', {})).toBe('6 plants, for about 11 kg.');
+    expect(words('tomato', { plants: 1 })).toBe('1 plant, for about 2 kg.');
+    expect(words('courgette', {}, 1)).toBe('2 plants.');
+    expect(words('sweetcorn', {})).toBe('12 plants, for about 16 cobs.');
+    expect(words('radish', { succession: true })).toMatch(/^40 plants at a time, every /);
+    expect(words('beetroot', { succession: true, amount: 'lots' })).toBe(
+      '13 plants at a time, every 24 days.',
     );
-    expect(amountWords(crop('apple'), {})).toBe('');
+    // What nobody counts goes by the ground.
+    expect(words('parsley', {})).toBe('About an eighth of a bed.');
+    expect(words('rocket', { succession: true })).toMatch(/^A corner of a bed at a time, every /);
+    expect(words('apple', {})).toBe('');
+  });
+
+  it('say what is usual, beside a number of their own', () => {
+    const tomato = crop('tomato');
+    expect(usualWords(tomato, {})).toBe('');
+    expect(usualWords(tomato, { plants: 6 })).toBe('');
+    expect(usualWords(tomato, { plants: 8 })).toBe('The usual for 2 people is 6.');
+    expect(usualWords(tomato, { plants: 6 }, 1)).toBe('The usual for 1 person is 3.');
+    // A number alone would only repeat the one above it.
+    expect(besideNumberWords(crop('pumpkin'), {})).toBe('');
+    expect(besideNumberWords(tomato, { plants: 8 })).toBe(
+      '8 plants, for about 14 kg. The usual for 2 people is 6.',
+    );
   });
 
   it('name the variety, also one that the library does not have', () => {

@@ -133,6 +133,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     method: crop.methods.find(({ id }) => id === params.get('method')),
     dates: datesFromText(params.get('dates')),
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
+    household: growing.household,
     plan,
     sharers: among && { among },
   };

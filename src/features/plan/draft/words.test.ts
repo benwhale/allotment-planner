@@ -67,7 +67,7 @@ describe('a crop in its bed', () => {
 
   it('is a part of it, from when to when, after what', () => {
     expect(placeWords(potatoes)).toMatch(
-      /^All of the bed for about \d+ second early potato plants, \w+ \w+ to \w+ \w+\.$/,
+      /^All of the bed for 12 of the 24 second early potato plants, \w+ \w+ to \w+ \w+\.$/,
     );
     expect(placeWords(leeks)).toMatch(/, after the second early potatoes\.$/);
     expect(aboutWords(leeks)).toMatch(
@@ -108,6 +108,14 @@ describe('a crop in its bed', () => {
   });
 });
 
+it('says where pumpkins are to trail', () => {
+  const [pumpkins] = placements(drafted(inputFor(list('pumpkin'), plot({ beds: oneBed }))));
+  if (!pumpkins) throw new Error('There is a bed for them');
+  expect(aboutWords(pumpkins)).toBe(
+    'All of Bed 1 for about 3 pumpkin plants trailing over the paths.',
+  );
+});
+
 it('says what is in a bed whatever the draft does', () => {
   const words = (from: string, until: string) => standingWords({ from, until }, TODAY);
   expect(words('', '2027-04-05')).toBe('Growing now, until about early Apr.');
@@ -118,7 +126,7 @@ it('says what is in a bed whatever the draft does', () => {
 
 it('says of another bed what would have to make way there', () => {
   const items = list(
-    ['carrot', { ...at('Bed 1', 0, 3) }],
+    ['carrot', { ...at('Bed 1', 0, 3), plants: 60 }],
     ['onion', { ...at('Bed 2', 0, 12), ...lots }],
   );
   const input = inputFor(items, plot());
@@ -146,12 +154,12 @@ describe('a crop without a place', () => {
   const bed = testBed('Bed 2');
 
   it('has a reason, and what would help', () => {
-    expect(why({ why: 'untried', fits: { amount: 'some', bed } })).toBe(
+    expect(why({ why: 'untried', fits: { amount: 'some', plants: 12, bed } })).toBe(
       'There is room for it in Bed 2.',
     );
     expect(why({ why: 'late' })).toBe('It is too late to start it for 2027.');
     const reasons = [{ kind: 'no-room' as const, from: '2027-05-25', until: '2027-09-25' }];
-    expect(why({ reasons, fits: { amount: 'little', bed } })).toBe(
+    expect(why({ reasons, fits: { amount: 'little', plants: null, bed } })).toBe(
       'No bed has room for it from about late May to late Sep. There is room for a little of it in Bed 2.',
     );
     const full = 'No bed has room for it from about late May to late Sep.';

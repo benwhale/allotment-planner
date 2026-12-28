@@ -60,7 +60,7 @@ export {
 
 /** Everything on the plot that is not a bed. */
 export interface Surroundings {
-  plot: Pick<Plot, 'northBearingDeg' | 'location'>;
+  plot: Pick<Plot, 'northBearingDeg' | 'location' | 'household'>;
   trees: Tree[];
   areas: Area[];
   structures: Structure[];

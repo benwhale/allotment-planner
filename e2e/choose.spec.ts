@@ -29,11 +29,9 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await expect(need(page)).toContainText('3 crops so far. The list asks for about');
 
   const leek = row(page, 'Leek');
-  await expect(leek).toContainText(/bed, about \d+ plants\./);
-  const before = await leek.textContent();
-  await leek.getByText('A lot', { exact: true }).click();
-  await expect(leek.getByRole('radio', { name: 'A lot' })).toBeChecked();
-  await expect(leek).not.toHaveText(before ?? '');
+  await expect(leek).toContainText('40 plants, for about 7 kg.');
+  await leek.getByRole('button', { name: /^More/ }).click();
+  await expect(leek).toContainText('45 plants, for about 8 kg. The usual for 2 people is 40.');
   await leek.getByRole('button', { name: 'Must have' }).click();
   await expect(leek.getByRole('button', { name: 'Must have' })).toHaveAttribute(
     'aria-pressed',
@@ -42,11 +40,29 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await row(page, 'Beetroot').getByRole('button', { name: 'Keep it coming' }).click();
   await expect(row(page, 'Beetroot')).toContainText('at a time');
   await page.reload();
-  await expect(row(page, 'Leek').getByRole('radio', { name: 'A lot' })).toBeChecked();
+  await expect(row(page, 'Leek')).toContainText('45 plants');
 
   await press(page, 'Draft my plan');
   await expect(heading(page, 'Draft my plan')).toBeVisible();
   await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
+});
+
+test('the household is set once, and the numbers follow it', async ({ page }) => {
+  await choose(page, 'Leek', 'Courgette');
+  await row(page, 'Leek').getByRole('button', { name: /^More/ }).click();
+  await expect(row(page, 'Leek')).toContainText('45 plants');
+  await expect(row(page, 'Courgette')).toContainText('3 plants.');
+  await press(page, 'Change how many people you grow for');
+  const people = page.getByRole('textbox', { name: 'People you grow for' });
+  await expect(people).toHaveValue('2');
+  await people.fill('4');
+  await people.blur();
+  await page.goBack();
+  await expect(page.getByText('Plant numbers are for 4 people.')).toBeVisible();
+  await expect(row(page, 'Courgette')).toContainText('6 plants.');
+  // Their own number stays.
+  await expect(row(page, 'Leek')).toContainText('45 plants');
+  await expect(row(page, 'Leek')).toContainText('The usual for 4 people is 80.');
 });
 
 test('a crop is taken off again, and that can be undone', async ({ page }) => {

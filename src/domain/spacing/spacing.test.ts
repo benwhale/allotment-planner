@@ -47,6 +47,62 @@ function closest({ positions }: Fit): number {
   return least;
 }
 
+describe('what trails', () => {
+  const squash = (inRowCm: number, betweenRowCm: number, glyph = 'cucurbit') =>
+    spacingOf({
+      glyph,
+      spacing: { inRowCm, betweenRowCm },
+      height: { cm: 60, needsSupport: false },
+    } as Parameters<typeof spacingOf>[0]);
+  const pumpkins = squash(150, 180);
+
+  it('has room for a third pumpkin in a 3 m bed, with the shoots over the paths', () => {
+    const three = fitPlants(bed, pumpkins, 'rows', { plantCount: 3 });
+    expect(three).toMatchObject({ count: 3, capacity: 3, rows: 1, tight: false, trails: true });
+    expect(three.positions.map(({ x }) => x)).toEqual([50, 150, 250]);
+    expect(regionForCount(bed, pumpkins, 'rows', 3)?.region.w).toBe(300);
+  });
+
+  it('keeps its usual distance where that is enough, or where nobody said how many', () => {
+    for (const options of [{ plantCount: 2 }, {}]) {
+      const two = fitPlants(bed, pumpkins, 'rows', options);
+      expect(two).toMatchObject({ count: 2, capacity: 3, inRowCm: 150 });
+      expect(two.positions.map(({ x }) => x)).toEqual([75, 225]);
+      expect(two.trails).toBeUndefined();
+    }
+  });
+
+  it('is given its usual distance where the ground has room for that', () => {
+    const two = regionForCount(bed, pumpkins, 'rows', 2);
+    expect(two?.region.w).toBe(300);
+    expect(fitPlants(two?.region as Rect, pumpkins, 'rows', { plantCount: 2 })).toMatchObject({
+      count: 2,
+      inRowCm: 150,
+    });
+    // Beside another crop there is not, and then they are better close than not at all.
+    expect(regionForCount(rect(0, 0, 200, 120), pumpkins, 'rows', 2)?.region.w).toBe(200);
+  });
+
+  it('never stands closer than bush plants do, nor over the paths from between other rows', () => {
+    expect(fitPlants(bed, squash(120, 150), 'rows').capacity).toBe(3);
+    expect(squash(100, 120).trailingCm).toBe(90);
+    // Two rows have each other beside them, and not a path.
+    expect(fitPlants(rect(0, 0, 400, 400), pumpkins, 'rows').capacity).toBe(4);
+  });
+
+  it('is no bush courgette, no giant pumpkin and no cabbage', () => {
+    for (const other of [squash(90, 90), squash(240, 240), squash(100, 100, 'brassica-head')]) {
+      expect(other.trailingCm).toBeUndefined();
+    }
+  });
+
+  it('stands as its owner says, if they did', () => {
+    const crop = { spacing: pumpkins, glyph: 'cucurbit', height: { cm: 60, needsSupport: false } };
+    const own = { spacing: { inRowCm: 150, betweenRowCm: 180 } };
+    expect(spacingOf(crop as Parameters<typeof spacingOf>[0], own).trailingCm).toBeUndefined();
+  });
+});
+
 describe('rows', () => {
   it('fits 80 leeks in a 3 m by 1.2 m bed: four rows of twenty', () => {
     const fit = fitPlants(bed, leeks, 'rows');

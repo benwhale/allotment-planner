@@ -15,6 +15,7 @@ import { growTogether, spacingOf, usualLayout } from '../spacing';
 import type { Bed, Crop, CropMethod, GrowItem, ISODate, Planting, Variety } from '../types';
 import { followersOf, type Newcomer, type Shared, sharedWith } from './company';
 import { type Asked, type Dates, isTooLate, outlookFor, seasonFor, shareOfBed } from './index';
+import { type HowMuch, plantsEach } from './numbers';
 import { type Amount, allot, hasTurnedRows, setOut, usualAmount } from './plots';
 import { groundIn, type Place, planned, type Quantity, slotFor, spaceIn } from './slot';
 import { daysApart, type Repeat, type Stand, standIn, usualRepeat } from './stand';
@@ -33,24 +34,34 @@ export type Wanted = Pick<CropChoice, 'crop' | 'variety'> &
     actual?: Planting['actual'] | undefined;
   };
 
+/** So many plants in each sowing, or a part of the ground for a crop that nobody counts. */
+export function groundFor(
+  crop: Crop,
+  asked: HowMuch,
+  household: number | undefined,
+): { plants: number } | { share: number } {
+  const plants = plantsEach(crop, asked, household);
+  return plants === null ? { share: shareOfBed(crop, asked) } : { plants };
+}
+
 /** What a crop on the grow list asks of a bed. */
 export const wantedFor = (
   {
     start,
     methodId,
     seasonYear,
-    amount,
-    succession,
-  }: Pick<GrowItem, 'start' | 'methodId' | 'seasonYear' | 'amount' | 'succession'>,
+    ...asked
+  }: Pick<GrowItem, 'start' | 'methodId' | 'seasonYear'> & HowMuch,
   { crop, variety }: Pick<CropChoice, 'crop' | 'variety'>,
+  household: number | undefined,
 ): Wanted => ({
   crop,
   variety,
   start,
   methodId,
   seasonYear,
-  share: shareOfBed(crop, { amount, succession }),
-  repeat: succession ? usualRepeat(crop) : undefined,
+  ...groundFor(crop, asked, household),
+  repeat: asked.succession ? usualRepeat(crop) : undefined,
 });
 
 /**

@@ -5,7 +5,8 @@ import { isAvoided } from './fits';
 import { judged } from './judge';
 import { PARTS } from './parts';
 import { placeFor } from './search';
-import { AMOUNTS, type Amount } from './sizes';
+import type { Site } from './sites';
+import { AMOUNTS, type Amount, mostIn, plantsAsked, SIZES } from './sizes';
 import type { Wanted } from './timing';
 
 export type Why =
@@ -27,7 +28,7 @@ export interface Unplaced extends Wanted {
   /** For `avoid`, what speaks against the beds, each thing once. For `room`, what it needs. */
   reasons: Reason[];
   /** The most of it that would find a place now, with all the others where they are. */
-  fits: { amount: Amount; bed: Bed } | null;
+  fits: { amount: Amount; bed: Bed; plants: number | null } | null;
 }
 
 export function unplacedOf(board: Board, crop: number): Unplaced {
@@ -67,15 +68,35 @@ export function unplacedOf(board: Board, crop: number): Unplaced {
 
 /** As much as was asked for, or the most below that. */
 function whatFits(
-  { now, sites, arrangerFor, sizeOf }: Board,
+  { now, sites, wanted, scale, arrangerFor, sizeOf }: Board,
   crop: number,
   asked: Amount,
 ): Unplaced['fits'] {
   const arranger = arrangerFor(() => false);
+  const wish = wanted[crop] as Wanted;
+  const each = plantsAsked(wish, scale.household);
+  if (each !== null) {
+    const all = placeFor(arranger, now, crop, sizeOf);
+    const there = all && sites[all.site];
+    if (there) return { amount: asked, bed: there.bed, plants: each };
+    // The largest part of a bed that is free, with as many as it holds.
+    for (const size of [...SIZES].reverse()) {
+      const inPart = (n: number, site: number) => {
+        const full = sizeOf(n, site);
+        const isSmaller = full !== null && size < full;
+        return isSmaller && mostIn(wish, sites[site] as Site, size, each) !== null ? size : null;
+      };
+      const found = placeFor(arranger, now, crop, inPart);
+      const site = found && sites[found.site];
+      const plants = site && mostIn(wish, site, size, each);
+      if (plants) return { amount: 'little', bed: site.bed, plants };
+    }
+    return null;
+  }
   for (const amount of AMOUNTS.slice(0, AMOUNTS.indexOf(asked) + 1).reverse()) {
     const found = placeFor(arranger, now, crop, (n, site) => sizeOf(n, site, amount));
     const bed = found && sites[found.site]?.bed;
-    if (bed) return { amount, bed };
+    if (bed) return { amount, bed, plants: null };
   }
   return null;
 }

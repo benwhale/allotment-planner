@@ -219,20 +219,23 @@ test('a bare bed is given a crop, and the list a few more', async ({ page }) => 
 });
 
 test('a crop stays in the season that is sketched, however full the bed is', async ({ page }) => {
-  const crops = ['Leek', 'Garlic', 'Carrot', 'Beetroot'];
+  const crops = ['Leek', 'Beetroot', 'Carrot'];
   await sketch(page, ...crops);
   const summer = page.getByRole('radio', { name: 'Summer', exact: true });
   for (const [crop, words] of [
     ['Leek', '40 leeks planned in Bed 5.'],
-    ['Garlic', '20 garlic plants planned in Bed 5.'],
-    ['Carrot', '15 carrots planned in Bed 5.'],
+    ['Beetroot', '25 beetroot plants planned in Bed 5.'],
     // What is left is too little, and next year there would be a whole bed.
-    ['Beetroot', 'Planned in Bed 5. Little room for it.'],
+    ['Carrot', /^Planned in Bed 5\. Free from/],
   ] as const) {
-    await waiting(page).filter({ hasText: crop }).tap();
-    await expect(bed(page, 'Bed 5')).toHaveAccessibleName(
-      crop === 'Beetroot' ? /, could work$/ : /, good$/,
-    );
+    // A tap does nothing until the crop that was put down last is stored.
+    await expect(async () => {
+      await waiting(page).filter({ hasText: crop }).tap();
+      await expect(bed(page, 'Bed 5')).toHaveAccessibleName(
+        crop === 'Carrot' ? /, could work$/ : /, good$/,
+        { timeout: 1000 },
+      );
+    }).toPass();
     await bed(page, 'Bed 5').press('Enter');
     await says(page, words);
     await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
