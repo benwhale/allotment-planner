@@ -95,6 +95,8 @@ export interface SyncBase {
   /** The schema version that `row` was stored with. */
   version: number;
   row: SyncedRow;
+  /** The version that is being sent instead, until the service's answer has come. */
+  sent?: SyncedRow;
 }
 
 /** What one device wrote and another replaced, so that the owner can put it back. */
