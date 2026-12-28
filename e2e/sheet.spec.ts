@@ -107,7 +107,12 @@ test('a form opens at its top, and afterwards the sheet is where it was', async 
   await sheetAtRest(page);
   const place = () =>
     sheet(page).evaluate((el) => Math.round(el.lastElementChild?.scrollTop ?? -1));
-  await sheet(page).evaluate((el) => el.lastElementChild?.scrollTo(0, 120));
+  // The app hears of it a frame later. No finger is quick enough to press a button before that.
+  await sheet(page).evaluate(async ({ lastElementChild: content }) => {
+    const isHeard = new Promise((done) => content?.addEventListener('scroll', done, { once: true }));
+    content?.scrollTo(0, 120);
+    await isHeard;
+  });
   await expect.poll(place).toBe(120);
   const button = page.getByRole('button', { name: 'Example note', exact: true });
   await button.evaluate((el: HTMLElement) => el.click());
