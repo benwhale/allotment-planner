@@ -115,6 +115,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin to one at each spot',
+      afterStage: 'sowDirect',
+      offsetDays: 24,
+      note: 'If you sowed two or three seeds together. Keep the strongest and nip the others off, so that its roots stay put.',
+    },
+    {
       name: 'Guide the stems',
       afterStage: 'plantOut',
       offsetDays: 35,
@@ -122,8 +128,8 @@ export default {
     },
     {
       name: 'Pinch out the tips',
-      afterStage: 'plantOut',
-      offsetDays: 70,
+      afterStage: 'firstHarvest',
+      offsetDays: -35,
       note: 'Once three or four fruits have set, so the plant ripens them instead of growing.',
     },
     {

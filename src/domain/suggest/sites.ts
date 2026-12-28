@@ -45,6 +45,8 @@ export interface Standing extends Stay {
   /** Bed-local. Absent for all of the bed. */
   region?: Shape;
   mask: number;
+  /** It is in a draft, and nobody has used that yet. */
+  isDrafted?: true;
 }
 
 export interface Drinker {

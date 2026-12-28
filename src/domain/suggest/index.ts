@@ -12,6 +12,7 @@ export {
   type ProposeOptions,
   type Sowing,
 } from './draft';
+export { type Drafted, storedDraft } from './drafted';
 export type { Con } from './fits';
 export { type BedSuggestion, type SuggestInput, suggestForBed } from './for-bed';
 export type { Gap } from './free';
@@ -20,6 +21,7 @@ export { type FilledGap, gaps, spareGround, spareIn } from './gaps';
 export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';
+export type { PassedOver } from './passed';
 export { type Reopened, type Reopening, reopened } from './reopen';
 export { type SeedForSeason, seedFor } from './seed';
 export type { Standing } from './sites';
@@ -27,3 +29,4 @@ export { AMOUNTS, type Amount, isShort } from './sizes';
 export { FOR_GOOD, type Wanted } from './timing';
 export type { Unplaced, Why } from './unplaced';
 export { USUAL_CROPS } from './usual';
+export { dateWords } from './words';

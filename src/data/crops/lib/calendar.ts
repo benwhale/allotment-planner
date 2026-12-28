@@ -3,7 +3,12 @@
  * that a gardener can read (calendar.txt).
  */
 import { addDays, yearOf } from '../../../domain/dates';
-import { type CropChoice, firstStage, resolveMethod } from '../../../domain/schedule';
+import {
+  type CropChoice,
+  firstStage,
+  laterFromSeed,
+  resolveMethod,
+} from '../../../domain/schedule';
 import type { DateWindow, FrostDates } from '../../../domain/types';
 
 export interface Grown {
@@ -40,10 +45,14 @@ export function careDates(
   { crop, method }: CropChoice,
   grown: Grown,
 ): { name: string; when: DateWindow }[] {
-  return crop.care.flatMap(({ name, afterStage, offsetDays }) => {
-    if (afterStage === 'sowDirect' && firstStage(method) !== 'sowDirect') return [];
+  return crop.care.flatMap((care) => {
+    const { name, afterStage } = care;
+    const first = firstStage(method);
+    if (/^sow/.test(afterStage) && first !== afterStage) return [];
     const { start, plantOut = start, firstHarvest, lastHarvest } = grown;
     const anchor = { plantOut, firstHarvest, lastHarvest }[afterStage as string] ?? start;
+    const isFromSeed = first === 'sowDirect' && !grown.plantOut;
+    const offsetDays = care.offsetDays + (isFromSeed ? laterFromSeed(crop, care) : 0);
     const when = { from: addDays(anchor.from, offsetDays), to: addDays(anchor.to, offsetDays) };
     return [{ name, when }];
   });

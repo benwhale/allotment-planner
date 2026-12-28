@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { addDays, daysBetween } from '../dates';
-import type { Crop, CropMethod, Planting, Variety, WeatherDay } from '../types';
+import type { Crop, CropMethod, Planting, Task, Variety, WeatherDay } from '../types';
 import {
   asPlanned,
   cropCount,
   cropNoun,
   editWindow,
   expectationOf,
+  isAskingIf,
   logStage,
   methodOf,
   nextPlan,
@@ -20,6 +21,7 @@ import {
   titleOf,
   treeSeason,
 } from '.';
+import { transplantAgeDays } from './crop';
 import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
@@ -250,8 +252,50 @@ describe('jobs for a planting', () => {
     const ctx = { crop: garlic, frost, today: '2027-07-10' };
     expect(tasksForPlanting(over, ctx)).toEqual([]);
     expect(tasksForPlanting({ ...over, actual: {}, failed: true }, ctx)).toEqual([]);
-    const missed = aPlanting(parsnip);
-    expect(tasksForPlanting(missed, { crop: parsnip, frost, today: '2027-09-01' })).toEqual([]);
+  });
+
+  it('asks whether a crop went in once its time is over, for half a year', () => {
+    const on = (today: string, over: Partial<Planting> = {}) =>
+      tasksForPlanting(aPlanting(parsnip, over), { crop: parsnip, frost, today });
+    const [question, ...others] = on('2027-09-01');
+    expect(others).toEqual([]);
+    expect(question).toMatchObject({
+      key: 'p1:missed',
+      title: 'Did you sow parsnips?',
+      action: { stage: 'sowDirect' },
+    });
+    expect(isAskingIf(question as Task)).toBe(true);
+    expect(on('2028-02-01')).toEqual([]);
+    expect(on('2027-09-01', { failed: true })).toEqual([]);
+  });
+
+  it('says until when a start is worth while, always before it asks whether it was done', () => {
+    // Raised crops have to be sown long before they could still be planted.
+    for (const [cropId, methodId] of [
+      ['tomato', 'indoor-sow'],
+      ['pea', 'indoor-sow'],
+      ['parsnip', 'direct-sow'],
+      ['kale', 'direct-sow'],
+      ['garlic', 'autumn-sets'],
+      ['leek', 'plants'],
+    ] as const) {
+      const crop = builtInCatalogue.crop(cropId) as Crop;
+      const plan = nextPlan({ crop, method: methodOf(crop, methodId) }, frost, '2027-01-05');
+      const on = (today: string) =>
+        tasksForPlanting(aPlanting(crop, { methodId, plan }), { crop, frost, today });
+      const start = on('2027-01-05').find(({ lastChance }) => lastChance);
+      const last = start?.lastChance ?? '';
+      expect(last >= (start?.window.to ?? ''), cropId).toBe(true);
+      expect(on(last).some(isAskingIf), cropId).toBe(false);
+      expect(on(addDays(last, 22)).some(isAskingIf), cropId).toBe(true);
+    }
+  });
+
+  it('gives no last chance to a crop that is in', () => {
+    const inGround = aPlanting(parsnip, { actual: { sowDirect: '2027-04-10' } });
+    const rest = tasksForPlanting(inGround, { crop: parsnip, frost, today: '2027-05-10' });
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest.filter(({ lastChance }) => lastChance)).toEqual([]);
   });
 
   it('numbers repeat sowings', () => {
@@ -294,6 +338,69 @@ describe('jobs for a planting', () => {
     ).toEqual([
       ['p1:care:earth-up-the-potatoes', '2027-05-01'],
       ['p1:care:earth-up-the-potatoes-2', '2027-05-22'],
+    ]);
+  });
+
+  it('keeps thinning on the list for longer, until there is something to pick', () => {
+    const care = [
+      { name: 'Thin the seedlings', afterStage: 'sowDirect' as const, offsetDays: 21 },
+      { name: 'Weed the rows', afterStage: 'sowDirect' as const, offsetDays: 21 },
+    ];
+    const crop = { ...lettuce, care };
+    const planting = aPlanting(crop, {
+      methodId: 'direct-sow',
+      actual: { sowDirect: '2027-04-01' },
+    });
+    const jobs = (today: string) =>
+      tasksForPlanting(planting, { crop, frost, today })
+        .filter((t) => t.kind === 'care')
+        .map((t) => t.title);
+    // Both are for 22 April to 2 May.
+    expect(jobs('2027-05-16')).toEqual(['Thin the seedlings', 'Weed the rows']);
+    expect(jobs('2027-05-17')).toEqual(['Thin the seedlings']);
+    const ready = expectationOf(planting, { crop, frost, today: '2027-05-17' }).get('firstHarvest');
+    const end = [ready?.expected.from ?? '', '2027-05-30'].sort()[0] as string;
+    expect(jobs(end)).toEqual(['Thin the seedlings']);
+    expect(jobs(addDays(end, 1))).toEqual([]);
+  });
+
+  it('has nothing to thin in a seedbed once the plants have been moved', () => {
+    const care = [{ name: 'Thin the seedbed', afterStage: 'sowDirect' as const, offsetDays: 25 }];
+    const methods = leek.methods.map((m) => ({ ...m, id: 'direct-sow' as const }));
+    const crop = { ...leek, care, methods };
+    const jobs = (plantOut?: string) =>
+      tasksForPlanting(
+        aPlanting(crop, {
+          methodId: 'direct-sow',
+          actual: { sowDirect: '2027-05-01', ...(plantOut && { plantOut }) },
+        }),
+        { crop, frost, today: '2027-06-01' },
+      ).filter((t) => t.kind === 'care').length;
+    expect(jobs()).toBe(1);
+    expect(jobs('2027-05-30')).toBe(0);
+  });
+
+  it('counts a job for grown plants from later on when they were sown where they grow', () => {
+    const care = [
+      { name: 'Pinch out', afterStage: 'plantOut' as const, offsetDays: 14 },
+      { name: 'Water in', afterStage: 'plantOut' as const, offsetDays: 0 },
+    ];
+    const crop = { ...lettuce, care };
+    const daysAfter = (methodId: 'direct-sow' | 'indoor-sow', stage: 'sowDirect' | 'plantOut') => {
+      const planting = aPlanting(crop, { methodId });
+      const ctx = { crop, frost, today: '2027-01-05' };
+      const start = expectationOf(planting, ctx).get(stage)?.expected.from ?? '';
+      return tasksForPlanting(planting, ctx)
+        .filter((t) => t.kind === 'care')
+        .map((t) => [t.title, daysBetween(start, t.window.from)]);
+    };
+    expect(daysAfter('indoor-sow', 'plantOut')).toEqual([
+      ['Water in', 0],
+      ['Pinch out', 14],
+    ]);
+    expect(daysAfter('direct-sow', 'sowDirect')).toEqual([
+      ['Water in', 0],
+      ['Pinch out', 14 + transplantAgeDays(crop)],
     ]);
   });
 
@@ -402,7 +509,10 @@ describe('waiting for the weather', () => {
       key: 'p1:sowDirect:wait',
       kind: 'wait',
       title: 'Wait to sow parsnips',
-      reasons: [{ kind: 'soil-temp', c: 4.6, needC: 7 }],
+      reasons: [
+        { kind: 'soil-temp', c: 4.6, needC: 7 },
+        { kind: 'text', text: 'The next few days look no better' },
+      ],
       action: { stage: 'sowDirect' },
     });
   });
@@ -435,7 +545,10 @@ describe('waiting for the weather', () => {
     };
     expect(jobWhen(4)).toMatchObject({
       kind: 'wait',
-      reasons: [{ kind: 'text', text: 'Soil is 8 °C now, but will drop to about 4 °C this week' }],
+      reasons: [
+        { kind: 'text', text: 'Soil is 8 °C now, but will drop to about 4 °C this week' },
+        { kind: 'text', text: 'The next few days look no better' },
+      ],
     });
     expect(jobWhen(6)?.kind).toBe('sow-direct'); // seed sits out a cool morning or two
   });
@@ -466,6 +579,10 @@ describe('waiting for the weather', () => {
     const planting = aPlanting(tomato, {
       actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
     });
+    const fromFriday = {
+      kind: 'text',
+      text: 'It should be warm enough from about Fri 28 May',
+    };
     /** One cold night, in three days' time unless said otherwise. */
     const jobWith = (night: Partial<WeatherDay>, over: Partial<TaskContext> = {}, inDays = 3) => {
       const weather = soilAt(today, 13);
@@ -478,7 +595,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 1.2 })).toMatchObject({
         kind: 'wait',
         title: 'Wait to plant out the outdoor tomatoes',
-        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }],
+        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }, fromFriday],
       });
       expect(jobWith({ tMinC: 6 })?.kind).toBe('plant-out');
     });
@@ -500,7 +617,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 3.5 })?.kind).toBe('plant-out');
       expect(jobWith({ tMinC: 3.5 }, { frostSettings })).toMatchObject({
         kind: 'wait',
-        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }],
+        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }, fromFriday],
       });
     });
 

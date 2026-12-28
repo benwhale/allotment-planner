@@ -362,6 +362,17 @@ describe('the day that a step was done', () => {
   });
 });
 
+describe('a date beside one that is only about right', () => {
+  const actual = { sowIndoors: '2027-03-15' };
+  const grown = aGrown('2027-06-20', leek, { actual, about: actual });
+  const problem = (date: string) => dateProblem(grown, 'plantOut', date, '2027-06-20');
+
+  it('can be a few days on the wrong side of it, and is told how sure that one is', () => {
+    expect(problem('2027-03-11')).toBeUndefined();
+    expect(problem('2027-03-05')).toBe('That is before it was sown indoors about mid Mar.');
+  });
+});
+
 describe('what a bed is waiting for', () => {
   const ahead = (today: string, over: Partial<Planting> = {}) =>
     startsAhead([aGrown(today, leek, over)], today).map(({ step }) => step.stage);

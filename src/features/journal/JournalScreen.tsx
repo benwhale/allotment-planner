@@ -4,6 +4,7 @@ import { Screen, useToday } from '@/app/shell';
 import { Glyph, stageToDraw } from '@/art';
 import { monthOf, yearOf } from '@/domain/dates';
 import { capital, MONTH_NAMES, plural } from '@/domain/reasons';
+import { totalWords } from '@/domain/results';
 import { cropNoun } from '@/domain/schedule';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -15,7 +16,7 @@ import { StepBetween } from '@/ui/StepBetween';
 import { EntryList } from './components/EntryList';
 import { PlaceField } from './components/parts';
 import { useJournal } from './data';
-import { harvestTotals, harvestYears, totalWords } from './model/amounts';
+import { harvestTotals, harvestYears } from './model/amounts';
 import { type Entry, entriesOf, isAt, type JournalRecords, type Place } from './model/entries';
 
 const FILTERS = [

@@ -20,7 +20,7 @@ import {
 import { TEXTURE_KEYS } from '../src/art/textures';
 import type { Crop } from '../src/domain/types';
 import { misfits } from './helpers';
-import { sharp } from './pictures';
+import { sharp, snap } from './pictures';
 
 test.use(sharp);
 
@@ -311,7 +311,7 @@ test('the art gallery shows every glyph, in the three themes', async ({ page }, 
     await page.getByRole('radio', { name }).check();
     for (let y = 0; y < height; y += PICTURE_HEIGHT) {
       const part = y / PICTURE_HEIGHT + 1;
-      await page.screenshot({
+      await snap(page, {
         path: `screenshots/art-gallery-${name.toLowerCase().replace(' ', '-')}-${part}-${info.project.name}.png`,
         fullPage: true,
         clip: { x: 0, y, width: 390, height: Math.min(PICTURE_HEIGHT, height - y) },
@@ -331,7 +331,7 @@ for (const theme of SHEET_THEMES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
-    await page.screenshot({
+    await snap(page, {
       path: `screenshots/art-glyphs-${theme}-${info.project.name}.png`,
       fullPage: true,
     });
@@ -345,7 +345,7 @@ for (const theme of SHEET_THEMES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
-    await page.screenshot({
+    await snap(page, {
       path: `screenshots/art-crops-${theme}-${info.project.name}.png`,
       fullPage: true,
     });

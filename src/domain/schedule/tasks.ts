@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import { soilTemperature } from '../weather';
 import { earlier, later, yearlyWindow } from './anchors';
+import { bestDayWords, waitWords } from './best-day';
 import {
   firstStage,
   isDugUp,
@@ -28,6 +29,7 @@ import {
   isPlantedDormant,
   methodOf,
   perennialSeasons,
+  transplantAgeDays,
   withVariety,
 } from './crop';
 import {
@@ -36,6 +38,7 @@ import {
   type Expectation,
   expectationOf,
   isInBed,
+  lastChanceOf,
   type ScheduleContext,
   type Scheduled,
   statusOf,
@@ -74,6 +77,11 @@ type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex
 /** A care job nobody ticked off stops being worth a line after this long. */
 const CARE_LINGER_DAYS = 14;
 const CARE_WINDOW_DAYS = 10;
+/** Late thinning still does a lot of good, and nobody notices that it was forgotten. */
+const THINNING_LINGERS_DAYS = 28;
+
+/** Thinning what was sown in the ground. Those jobs all have a name that starts with "Thin". */
+export const isThinning = ({ key }: Pick<Task, 'key'>): boolean => /:care:thin-/.test(key);
 
 /** Leeks and roots stand until they are wanted, so there is no hurry between one and the next. */
 const LIFT_EVERY_DAYS = 14;
@@ -118,8 +126,10 @@ function nextPicking(crop: Crop, picked: ISODate, today: ISODate): ISODate {
 export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task[] {
   const e = expectationOf(planting, ctx);
   const status = statusOf(planting, ctx.today, ctx.crop, ctx.variety);
-  if (status === 'failed' || status === 'cleared' || e.lapsed || e.gone) return [];
+  if (status === 'failed' || status === 'cleared' || e.gone) return [];
+  if (e.lapsed) return missedTasks(planting, e, ctx);
   const tasks = [
+    ...missedTasks(planting, e, ctx),
     ...stageTasks(planting, e, ctx),
     ...careTasks(planting, e, ctx),
     ...supportTasks(planting, e, ctx),
@@ -199,6 +209,42 @@ const firstHarvestDay = (e: Expectation): ISODate | null =>
 /** When a perennial is to make way, if that is planned at all. */
 const clearingDay = (e: Expectation): ISODate | null => e.get('clear')?.expected.from ?? null;
 
+// ── What nobody has said anything about ──────────────────────────────────────
+
+/** Longer after its time than this, nobody is asked about it any more. */
+const ASK_DAYS = 183;
+const missedKey = (id: string): string => `${id}:missed`;
+export const isAskingIf = ({ key }: Pick<Task, 'key'>): boolean => key.endsWith(':missed');
+
+/**
+ * Asks whether a crop went in, once its time is over and nobody has said so: one that was never
+ * started, or plants that were raised and by now are only taken to be in their bed.
+ */
+function missedTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
+  const { actual } = planting;
+  const isRaised = Boolean(actual.sowIndoors ?? actual.sowDirect);
+  const isAssumed = isRaised && e.get('plantOut')?.state === 'skipped' && !isKnownInBed(actual);
+  const [first] = e.stages;
+  const step = isAssumed ? e.get('plantOut') : e.lapsed ? first : undefined;
+  if (!step || daysBetween(step.due.to, ctx.today) > ASK_DAYS) return [];
+  const { stage, due } = step;
+  const job = titleOf(stage, cropNoun(ctx.crop), planting, ctx);
+  return [
+    {
+      ...{ plantingId: planting.id, ...bedOf(planting) },
+      key: missedKey(planting.id),
+      kind: KIND[stage],
+      title: `Did you ${job.charAt(0).toLowerCase()}${job.slice(1)}?`,
+      window: { ...due },
+      reasons: [{ kind: 'season', note: `It was due ${formatRange(due)}` }],
+      action: { stage },
+    },
+  ];
+}
+
+const isKnownInBed = ({ plantOut, firstHarvest, lastHarvest, clear }: Planting['actual']) =>
+  Boolean(plantOut ?? firstHarvest ?? lastHarvest ?? clear);
+
 // ── Stages ───────────────────────────────────────────────────────────────────
 
 const KIND: Record<StageKey, Task['kind']> = {
@@ -217,6 +263,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   const noun = cropNoun(crop);
   const base = { plantingId: planting.id, ...bedOf(planting) };
   const tasks: Task[] = [];
+  const lastChance = lastChanceOf(planting, ctx);
   for (const { stage, state, due } of e.stages) {
     if (state === 'done' || state === 'skipped') continue;
     if (stage === 'firstHarvest' || stage === 'lastHarvest') continue; // see harvestTask
@@ -229,8 +276,11 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       window: stage === 'clear' ? clearingOf(e, due, ctx) : { ...due },
       reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
+      ...(lastChance && state === 'next' && isStart(stage) && { lastChance }),
     };
     const waitFor = due.from <= ctx.today ? reasonsToWait(planting, stage, ctx) : null;
+    const until = task.lastChance ? earlier(due.to, task.lastChance) : due.to;
+    const onWhichDay = waitFor ? dayReasons(planting, stage, until, waitFor, ctx) : [];
     if (waitFor && waitFor.blocks.length > 0) {
       const verb = task.title.charAt(0).toLowerCase() + task.title.slice(1);
       tasks.push({
@@ -238,15 +288,21 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
         key: `${task.key}:wait`,
         kind: 'wait',
         title: `Wait to ${verb}`,
-        reasons: waitFor.blocks,
+        reasons: [...waitFor.blocks, ...onWhichDay],
       });
     } else {
-      tasks.push({ ...task, reasons: [...(waitFor?.clears ?? []), ...task.reasons] });
+      tasks.push({
+        ...task,
+        reasons: [...(waitFor?.clears ?? []), ...onWhichDay, ...task.reasons],
+      });
     }
   }
   const harvest = isPerennial(crop) ? null : harvestTask(planting, e, ctx);
   return harvest ? [...tasks, harvest] : tasks;
 }
+
+const isStart = (stage: StageKey): boolean =>
+  stage === 'sowIndoors' || stage === 'sowDirect' || stage === 'plantOut';
 
 /** What stood the winter runs to seed in the course of this many days. */
 const CLEARING_DAYS = 21;
@@ -363,7 +419,44 @@ interface Gate {
   clears: Reason[];
 }
 
-function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext): Gate {
+/** Minimum temperatures more than a week from now are too uncertain to act on. */
+const NIGHTS_AHEAD = 7;
+
+/** Which day it could be done on, or is best done on, where the forecast tells them apart. */
+function dayReasons(
+  planting: TaskPlanting,
+  stage: StageKey,
+  until: ISODate,
+  now: Gate,
+  ctx: TaskContext,
+): Reason[] {
+  const { weather, today, hour } = ctx;
+  if (!weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return [];
+  // The main crop of a bed is waited for as well, and that has nothing to do with the weather.
+  if (now.blocks.some(({ kind }) => kind === 'sharing')) return [];
+  // The frost of a cold morning belongs to that day, so a day to come starts before dawn.
+  const isHeldBackOn = (date: ISODate) => {
+    if (date === today) return now.blocks.length > 0;
+    const nights = NIGHTS_AHEAD + 1 - daysBetween(today, date);
+    const then = { ...ctx, today: date, hour: 0 };
+    return reasonsToWait(planting, stage, then, nights).blocks.length > 0;
+  };
+  const isUnderGlass = WARMS_SOIL.includes(ctx.bed?.cover ?? 'open');
+  const text =
+    now.blocks.length > 0
+      ? waitWords(weather, today, isHeldBackOn)
+      : isUnderGlass
+        ? null
+        : bestDayWords(weather, { today, until, hour }, isHeldBackOn);
+  return text ? [{ kind: 'text', text }] : [];
+}
+
+function reasonsToWait(
+  planting: TaskPlanting,
+  stage: StageKey,
+  ctx: TaskContext,
+  nights = NIGHTS_AHEAD,
+): Gate {
   const gate: Gate = { blocks: [], clears: [] };
   if (stage !== 'sowDirect' && stage !== 'plantOut') return gate;
   const { crop, today, weather, frostSettings, hour, company } = ctx;
@@ -395,7 +488,7 @@ function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext
   // Seed is safe in the ground for longer than the forecast can see.
   if (stage === 'plantOut' && !isPlantedDormant(planting.methodId)) {
     const grown = withVariety(crop, ctx.variety);
-    const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour })
+    const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour, nights })
       .filter((night) => isHarmedBy(night, grown, cover))
       .sort((a, b) => a.tMinC - b.tMinC);
     if (coldest) gate.blocks.push(...coldest.reasons);
@@ -517,10 +610,22 @@ function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
   return (e.get(stage) ?? (other && e.get(other)))?.expected ?? null;
 }
 
+/**
+ * Days that a job comes later for a crop that is sown where it grows. One that is so many days after
+ * planting out is for plants that were weeks old by then.
+ */
+export function laterFromSeed(
+  crop: Crop,
+  { afterStage, offsetDays }: Crop['care'][number],
+): number {
+  return afterStage === 'plantOut' && offsetDays > 0 ? transplantAgeDays(crop) : 0;
+}
+
 /** The first day for one of the crop's jobs. Null when this way of growing has no need of it. */
-export function careDay(e: Expectation, care: Crop['care'][number]): ISODate | null {
+export function careDay(e: Expectation, crop: Crop, care: Crop['care'][number]): ISODate | null {
   const anchor = anchorFor(e, care.afterStage);
-  return anchor && addDays(anchor.from, care.offsetDays);
+  const wait = e.get(care.afterStage) ? 0 : laterFromSeed(crop, care);
+  return anchor && addDays(anchor.from, care.offsetDays + wait);
 }
 
 /** What holds it up. Beans that climb the sweetcorn need no canes. */
@@ -551,7 +656,7 @@ function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
   const goesIn = anchorFor(e, 'plantOut')?.from ?? null;
   const own = care.find((c) => c.putsUpSupport);
   const after = HELD_AFTER_DAYS[support] ?? -HELD_BEFORE_DAYS;
-  const from = own ? careDay(e, own) : goesIn && addDays(goesIn, after);
+  const from = own ? careDay(e, ctx.crop, own) : goesIn && addDays(goesIn, after);
   if (!from) return [];
   const to = goesIn && from < goesIn ? goesIn : addDays(from, CARE_WINDOW_DAYS);
   // The crop's file is about the usual one.
@@ -572,7 +677,7 @@ function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const names = keyNames(ctx.crop.care.map((c) => c.name));
   const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
-    const from = careDay(e, care);
+    const from = careDay(e, ctx.crop, care);
     if (!from || care.putsUpSupport) return [];
     return [
       {
@@ -586,7 +691,18 @@ function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Ta
       },
     ];
   });
-  return tasks.filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
+  return tasks.filter((t) => lastDayOf(t, e) >= ctx.today);
+}
+
+/** Until when a care job is worth a line. Nobody thins what is ready to pick, or has been moved. */
+function lastDayOf(task: Task, e: Expectation): ISODate {
+  const { to } = task.window;
+  if (!isThinning(task)) return addDays(to, CARE_LINGER_DAYS);
+  const moved = e.get('plantOut');
+  if (moved?.state === 'done') return addDays(moved.expected.from, -1);
+  const next = (moved ?? e.get('firstHarvest'))?.expected.from;
+  const last = addDays(to, THINNING_LINGERS_DAYS);
+  return next ? earlier(last, later(to, next)) : last;
 }
 
 const SATISFIED_BY: Record<Crop['protection'][number]['type'], readonly Cover[]> = {

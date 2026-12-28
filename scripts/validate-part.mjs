@@ -96,6 +96,7 @@ async function browser(project, part, of) {
     `npx playwright test --test-list ${join(work, 'list.txt')} --trace off --forbid-only --retries 1 --max-failures 10 --workers ${availableParallelism()} --reporter line,json`,
     {
       E2E_IS_BUILT: '1',
+      NO_PICTURES: '1', // nobody gets them from here (e2e/pictures.ts)
       IPHONE_WORKERS: String(availableParallelism()),
       PLAYWRIGHT_JSON_OUTPUT_FILE: report,
     },

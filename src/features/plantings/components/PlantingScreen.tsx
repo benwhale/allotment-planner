@@ -1,17 +1,21 @@
 import { CircleHelp, Sprout } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
-import { ErrorBoundary, Screen, saved, useExtensions, useToday } from '@/app/shell';
+import { ErrorBoundary, Screen, saved, useExtensions, useSaving, useToday } from '@/app/shell';
 import { useRow, useRows, useSetting } from '@/db';
-import { cropCount } from '@/domain/schedule';
+import { cropCount, isLeftOutOf } from '@/domain/schedule';
 import { isUsedUp, type PacketBox, packetsIn, packetWords } from '@/domain/seeds';
 import { fitOf, hostOf } from '@/domain/sharing';
-import type { Bed, ISODate } from '@/domain/types';
+import { failedAnswers } from '@/domain/tasks';
+import type { Bed, Planting as PlantingRow } from '@/domain/types';
+import { causesFor, causeWords, fail, sayWhy, takeBack, whyOf } from '@/services/ending';
 import { useForecast } from '@/services/forecast';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
+import { ChipChoice } from '@/ui/ChipChoice';
 import { Dialog } from '@/ui/Dialog';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { FailedDialog } from '@/ui/FailedDialog';
 import { TextField } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SeedStamp } from '@/ui/SeedStamp';
@@ -24,7 +28,7 @@ import { nextTime } from '../model/plan';
 import { isStanding, togetherWith } from '../model/reshape';
 import { dateProblem } from '../model/steps';
 import { cropLabel, cropsWords, fitWords, progressOf, statusWords } from '../model/words';
-import { confirmPlanting, planAgain, removePlantings, setFailed, setNotes } from '../writes';
+import { confirmPlanting, planAgain, removePlantings, setNotes } from '../writes';
 import { AdviceList } from './AdviceList';
 import { ChangePlan, GiveUpPlan } from './PlanParts';
 import { GrowAmong, matesNow, SameGround } from './SameGround';
@@ -105,7 +109,11 @@ function Planting({
       <Split
         first={
           <>
-            <p className="text-lead">{opening || statusWords(grown, today, forecast)}</p>
+            <p className="text-lead">
+              {[opening || statusWords(grown, today, forecast), whyWords(row)]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
             <ToDecide grown={grown} bed={bed} all={all} />
             {sections.map(({ id, Component }) => (
               <ErrorBoundary key={id} inline>
@@ -138,6 +146,14 @@ function Planting({
   );
 }
 
+/** 'Late blight.', and what the user wrote about it. */
+const whyWords = ({ failed, failedWhy }: PlantingRow): string =>
+  failed
+    ? [causeWords(failedWhy), failedWhy?.note]
+        .flatMap((words) => (words ? `${words}.` : []))
+        .join(' ')
+    : '';
+
 /** What only the user can say: whether a guess is right, and what to do about a missed season. */
 function ToDecide({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly Grown[] }) {
   const items = useRows('growItems') ?? [];
@@ -164,6 +180,9 @@ function ToDecide({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readon
         </Button>
       </Notice>
     );
+  }
+  if (grown.status === 'failed' && !grown.row.failedWhy && !isLeftOutOf(grown.row)) {
+    return <WhyNotice grown={grown} />;
   }
   if (!grown.row.needsConfirm) return null;
   const title = `${cropLabel(grown.crop)} checked`;
@@ -336,19 +355,29 @@ function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
   const [isAsking, setAsking] = useState(false);
   const { crop, status, row } = grown;
   const name = cropLabel(crop);
+  const isLeftOut = isLeftOutOf(row);
   const remove = async (plantings: readonly Grown[], title: string) => {
     if (await saved(title, removePlantings(plantings, title))) leave(row.bedId);
   };
   return (
     <Card title="If it goes wrong">
-      <p>A crop that failed stays in the history of the bed. Deleting is for mistakes.</p>
+      <p>
+        {isLeftOut
+          ? 'It stays on record as one that never went in. Deleting is for mistakes.'
+          : 'A crop that failed stays in the history of the bed. Deleting is for mistakes.'}
+      </p>
       <div className="mt-3 flex flex-col gap-3">
         {status === 'failed' ? (
           <Button
             variant="secondary"
-            onClick={() => void saved(`${name} growing after all`, setFailed(grown, null, name))}
+            onClick={() =>
+              void saved(
+                `${name}: ${isLeftOut ? 'planned' : 'growing'} after all`,
+                takeBack(name, { id: row.id, crop }),
+              )
+            }
           >
-            It is growing after all
+            {isLeftOut ? 'Plan it after all' : 'It is growing after all'}
           </Button>
         ) : (
           status !== 'cleared' && (
@@ -371,40 +400,77 @@ function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
           </Button>
         )}
       </div>
-      {isAsking && <FailedDialog grown={grown} onClose={() => setAsking(false)} />}
+      {isAsking && <Failing grown={grown} onClose={() => setAsking(false)} />}
     </Card>
   );
 }
 
-/** From when on its ground is free again. */
-function FailedDialog({ grown, onClose }: { grown: Grown; onClose: () => void }) {
+/** Why it failed and roughly when. Its ground is free from then on. */
+function Failing({ grown, onClose }: { grown: Grown; onClose: () => void }) {
   const today = useToday();
-  const [on, setOn] = useState<ISODate>(today);
-  const problem = dateProblem(grown, 'clear', on, today);
+  const [isSaving, saveOnce] = useSaving();
+  const { crop, row, planting } = grown;
+  const causes = causesFor(crop, row, today);
+  const whens = failedAnswers(today, planting);
+  return (
+    <FailedDialog
+      title={`${cropLabel(crop)} failed`}
+      causes={causes}
+      whens={whens}
+      first={whens[0]}
+      today={today}
+      problemOn={(date) => dateProblem(grown, 'clear', date, today)}
+      isSaving={isSaving}
+      onClose={onClose}
+      onSave={({ when: { date, isRough }, causeId, note }) =>
+        saveOnce(async () => {
+          const title = `${cropLabel(crop)} failed`;
+          const why = whyOf(causes, causeId, note);
+          if (await saved(title, fail(title, { id: row.id, crop }, { date, isRough }, why))) {
+            onClose();
+            // What became of it stands at the top, with what could have its ground.
+            window.scrollTo(0, 0);
+          }
+        })
+      }
+    />
+  );
+}
+
+/** For one of which nobody has said why. Next year's choices go by it. */
+function WhyNotice({ grown }: { grown: Grown }) {
+  const today = useToday();
+  const [isAsking, setAsking] = useState(false);
+  const [causeId, setCauseId] = useState<string>();
+  const { crop, row } = grown;
+  const causes = causesFor(crop, row, row.actual.clear ?? today);
+  const why = causeId ? whyOf(causes, causeId) : undefined;
   const save = async () => {
-    const title = `${cropLabel(grown.crop)} failed`;
-    if (await saved(title, setFailed(grown, on, title))) onClose();
+    const title = `${cropLabel(crop)}: noted what went wrong`;
+    if (why && (await saved(title, sayWhy(title, row.id, why)))) setAsking(false);
   };
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title="When did it fail?"
-      actions={
-        <Button disabled={Boolean(problem)} onClick={() => void save()}>
-          Save
-        </Button>
-      }
-    >
-      <TextField
-        type="date"
-        label="Failed on"
-        hint="Its ground is free from then on. About right is fine."
-        error={problem}
-        max={today}
-        value={on}
-        onChange={(e) => e.target.value && setOn(e.target.value)}
-      />
-    </Dialog>
+    <Notice title="What went wrong?" detail="It helps to know when you choose next year’s crops.">
+      <Button variant="secondary" onClick={() => setAsking(true)}>
+        Say why
+      </Button>
+      <Dialog
+        open={isAsking}
+        onClose={() => setAsking(false)}
+        title={`${cropLabel(crop)} failed`}
+        actions={
+          <Button disabled={!why} onClick={() => void save()}>
+            Save
+          </Button>
+        }
+      >
+        <ChipChoice
+          label="What went wrong?"
+          options={causes}
+          value={causeId}
+          onChange={setCauseId}
+        />
+      </Dialog>
+    </Notice>
   );
 }

@@ -120,6 +120,9 @@ test('repeat sowings are changed one at a time or together', async ({ page }) =>
   await page.getByRole('button', { name: 'Say which variety' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Salad Bowl' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
+  // A tap while the dialog is on its way out can miss the row.
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(page.getByText('Salad Bowl.', { exact: true })).toBeVisible();
   await others.last().click();
   await expect(heading(page, 'Lettuce, loose-leaf ‘Salad Bowl’')).toBeVisible();
   await expect(page.getByText('Sowing 4 of 4.')).toBeVisible();
@@ -260,8 +263,14 @@ test('the bed of what is growing is put right, and it can fail on a day', async 
 
   await growing(page).click();
   await page.getByRole('button', { name: 'It failed' }).press('Enter');
-  await page.getByLabel('Failed on').fill('2027-06-15');
-  await page.getByRole('button', { name: 'Save' }).press('Enter');
+  const failing = page.getByRole('dialog', { name: 'Leeks failed' });
+  await failing.getByRole('button', { name: 'Dried out' }).press('Enter');
+  await failing.getByRole('button', { name: 'On a day I know' }).press('Enter');
+  await failing.getByLabel('Which day').fill('2027-06-15');
+  await failing.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(page.getByText(/^It failed Tue 15 Jun\. Dried out\.$/)).toBeVisible();
+  // Its ground is free now, and this says what for.
+  await expect(page.getByRole('heading', { name: 'What could go in its place' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'It is growing after all' })).toBeVisible();
 });
 

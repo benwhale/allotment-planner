@@ -4,6 +4,7 @@ import {
   capital,
   formatAbout,
   formatDay,
+  formatDuration,
   formatRange,
   formatSpell,
   small,
@@ -18,6 +19,12 @@ import { firstSeen, milestonesOf } from './sightings';
 /** Whether it has been picked, so that only the end of it is still to come. */
 export const isBegun = ({ basis }: Pick<HarvestForecast, 'basis'>): boolean =>
   basis.some((reason) => reason.kind === 'counted-since' && reason.event === 'firstHarvest');
+
+/** The day on which the picking began, or 'about mid Jul' when nobody knew it better. */
+const begunOn = ({ basis, firstHarvest }: HarvestForecast): string =>
+  basis.some((r) => r.kind === 'counted-since' && r.event === 'firstHarvest' && r.about)
+    ? `about ${formatAbout(firstHarvest.from)}`
+    : formatDay(firstHarvest.from);
 
 /** The day on which the grower said that it was ready. */
 const saidReady = ({ basis }: HarvestForecast): ISODate | undefined =>
@@ -57,21 +64,33 @@ export function forecastInShort(forecast: HarvestForecast, crop: Crop, today: IS
 export function forecastInFull(forecast: HarvestForecast, crop: Crop, today: ISODate): string {
   const short = forecastInShort(forecast, crop, today);
   const { firstHarvest, likelyFirst, confidence } = forecast;
-  if (firstHarvest.from <= today || saidReady(forecast) || widthOf(firstHarvest) < 7) return short;
+  if (firstHarvest.from <= today || saidReady(forecast) || isBegun(forecast)) return short;
+  const away = awayWords(firstHarvest, today);
+  if (widthOf(firstHarvest) < 7) return `${short}${away}`;
   const likely =
     confidence === 'low'
       ? formatAbout(likelyFirst)
       : `the week of ${dayOf(later(mondayOf(likelyFirst), firstHarvest.from))}`;
-  return `${short.slice(0, -1)}, most likely ${likely}.`;
+  return `${short.slice(0, -1)}, most likely ${likely}.${away}`;
+}
+
+/** Further off than this, the dates say more than a count of months. */
+const COUNTED_DAYS = 180;
+
+/** ' That is 6 to 8 weeks away.' A range, because a crop is not ready on a day that is known. */
+function awayWords({ from, to }: DateWindow, today: ISODate): string {
+  if (daysBetween(today, from) > COUNTED_DAYS) return '';
+  return ` That is ${formatDuration([daysBetween(today, from), daysBetween(today, to)])} away.`;
 }
 
 /** 'Picking since 3 Jul, until about mid Sep.' */
-function untilWords({ firstHarvest, lastHarvest }: HarvestForecast, crop: Crop, today: ISODate) {
+function untilWords(forecast: HarvestForecast, crop: Crop, today: ISODate) {
+  const { lastHarvest } = forecast;
   if (widthOf(lastHarvest) === 0 && lastHarvest.to <= today) {
     const { done } = harvestWords(crop);
-    return `${capital(done)} from ${formatDay(firstHarvest.from)} to ${formatDay(lastHarvest.to)}.`;
+    return `${capital(done)} from ${begunOn(forecast)} to ${formatDay(lastHarvest.to)}.`;
   }
-  const since = `${capital(harvestWords(crop).doing)} since ${formatDay(firstHarvest.from)}`;
+  const since = `${capital(harvestWords(crop).doing)} since ${begunOn(forecast)}`;
   if (lastHarvest.to < today) return `${since}.`;
   return `${since}, until about ${formatAbout(lastHarvest.to)}.`;
 }

@@ -29,8 +29,13 @@ describe('a forecast in words', () => {
       'Ready to pick about 10 to 24 Jun.',
     );
     expect(forecastInFull(known({}), crop, '2027-05-01')).toBe(
-      'Ready to pick about 10 to 24 Jun, most likely the week of 14 Jun.',
+      'Ready to pick about 10 to 24 Jun, most likely the week of 14 Jun. That is 6 to 8 weeks away.',
     );
+  });
+
+  it('counts how far off it is as a range, and not from half a year ahead', () => {
+    expect(forecastInFull(known({}), crop, '2027-06-05')).toMatch(/ That is 5 to 19 days away\.$/);
+    expect(forecastInFull(known({}), crop, '2026-11-01')).toMatch(/the week of 14 Jun\.$/);
   });
 
   it('is no more exact than it is sure', () => {
@@ -40,7 +45,7 @@ describe('a forecast in words', () => {
       likelyFirst: '2027-07-01',
     });
     expect(forecastInFull(guess, crop, '2027-05-01')).toBe(
-      'Ready to pick about early Jun to late Jul, most likely early Jul.',
+      'Ready to pick about early Jun to late Jul, most likely early Jul. That is 6 to 12 weeks away.',
     );
   });
 
@@ -89,7 +94,9 @@ describe('a forecast in words', () => {
       firstHarvest: { from: '2027-04-20', to: '2027-04-28' },
       likelyFirst: '2027-04-23',
     });
-    expect(forecastInFull(narrow, crop, '2027-03-01')).toMatch(/most likely the week of 20 Apr\.$/);
+    expect(forecastInFull(narrow, crop, '2027-03-01')).toMatch(
+      /most likely the week of 20 Apr\. That is 7 to 8 weeks away\.$/,
+    );
   });
 
   it('takes the season of what stays as it comes, noted or not', () => {

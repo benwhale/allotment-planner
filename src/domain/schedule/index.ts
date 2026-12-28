@@ -4,6 +4,7 @@ export {
   type CropChoice,
   canLiftAll,
   firstStage,
+  harvestSeason,
   isLifted,
   isPerennial,
   isTransplanted,
@@ -14,9 +15,11 @@ export {
   STAGES,
   suitedWays,
   suitOf,
+  weeksToTransplant,
   withVariety,
 } from './crop';
 export * from './edit';
+export * from './ending';
 export * from './growth';
 export { type Phases, phasesOf, type Stay as PhaseStay } from './phases';
 export {
@@ -29,6 +32,7 @@ export {
   type GroundPeriod,
   groundPeriod,
   isInBed,
+  lastChanceOf,
   reflow,
   type ScheduleContext,
   type Scheduled,

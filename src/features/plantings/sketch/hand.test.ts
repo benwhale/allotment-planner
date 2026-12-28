@@ -17,8 +17,10 @@ import { garlic, kale, leek, lettuce } from '@/domain/schedule/test-crops';
 import { hostIdOf, isOverfull } from '@/domain/sharing';
 import { startedFrom } from '@/domain/sharing/test-bed';
 import { fitPlants, isForBeds, usualLayout } from '@/domain/spacing';
+import { type BedSuggestion, suggestForBed } from '@/domain/suggest';
 import type { Bed, Crop, GrowItem } from '@/domain/types';
-import { type Grown, grownFrom } from '../model/grown';
+import { frost, planting, plot } from '@/test/drafting';
+import { createJoin, type Grown, grownFrom } from '../model/grown';
 import { aBed, aGrown, aRow, growing } from '../model/test-grown';
 import { createFlags } from './flags';
 import {
@@ -51,6 +53,45 @@ const sketched = (over: Partial<Sketched> = {}): Sketched => ({
 const leeks = (over: Partial<Grown['row']> = {}) =>
   aGrown(today, leek, { id: 'plan', growItemId: 'leeks', ...over });
 const plan: Held = { kind: 'plan', id: 'plan' };
+
+describe('a crop that was suggested for a bed', () => {
+  const day = '2027-04-12';
+
+  it('lands as it was suggested: by the same way, on the same dates, from the same packet', () => {
+    const cabbage = planting('summer-cabbage', bed.id, {
+      seasonYear: 2027,
+      plan: { clear: { from: '2027-07-01', to: '2027-07-01' } },
+      actual: { plantOut: '2027-04-10' },
+    });
+    const records = plot({ beds: [bed], plantings: [cabbage] });
+    const { crops } = builtInCatalogue;
+    const input = { crops, items: [], packets: [], records, frost, today: day };
+    const isFor = ({ season }: BedSuggestion) => season === 2027;
+    const { suggestions = [] } = suggestForBed(bed.id, day, input, 200, { isFor }) ?? {};
+    expect(suggestions.length).toBeGreaterThan(20);
+    const growing = { catalogue: builtInCatalogue, beds: [bed], harvests: [], frost, today: day };
+    const now = sketched({
+      items: [],
+      all: createJoin()([cabbage], growing),
+      beds: [bed],
+      growing,
+    });
+    const packet = { id: 'packet' };
+    for (const { crop, variety, methodId, dated, season } of suggestions) {
+      const method = crop.methods.find(({ id }) => id === methodId);
+      const wanted = { seasonYear: season, varietyId: variety?.id };
+      const subject = { crop, method, dates: dated, packetId: packet.id, item: wanted };
+      const landing = landIn(subject, bed, null, now, 2027);
+      const [first] = landing.proposal.sowings;
+      expect({ id: crop.id, way: landing.proposal.wish.method.id, ...first?.plan }).toEqual({
+        id: crop.id,
+        way: methodId,
+        ...dated.plan,
+      });
+      expect(landing.variety.packetId).toBe(packet.id);
+    }
+  });
+});
 
 describe('what is in hand', () => {
   it('is a crop on the grow list, until that has a bed', () => {

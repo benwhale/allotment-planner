@@ -278,13 +278,6 @@ function dated(
   };
 }
 
-/** It failed, and its ground is free from that day on. Null when it is growing after all. */
-export const setFailed = (grown: Grown, on: ISODate | null, label: string): Saved =>
-  change(label, [grown], (row) => ({
-    ...logStage(row, 'clear', on, grown.crop),
-    failed: on ? true : undefined,
-  }));
-
 /** The user has looked at a guess and says that it is right. */
 export const confirmPlanting = (grown: Grown, label: string): Saved =>
   change(label, [grown], () => ({ needsConfirm: undefined }));

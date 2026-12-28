@@ -3,6 +3,7 @@ import { datesToText } from '@/domain/grow-list/dates-text';
 import type { BedSuggestion } from '@/domain/suggest';
 
 export const GAPS = '/plan/gaps';
+export const pathToDraft = (season: number) => `/plan/draft?season=${season}`;
 
 /** The planting form of the bed, filled in with what was suggested. */
 export function pathToPlant(suggestion: BedSuggestion): string {

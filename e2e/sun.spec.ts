@@ -1,9 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showLayer } from './helpers';
-import { sharp, shoot } from './pictures';
+import { sharpPictures, shoot } from './pictures';
 import { plotWith, shed } from './things';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 
@@ -137,11 +137,13 @@ test('pictures of the sun and shade', async ({ page }, info) => {
   await openChoices(page, 'June');
   await picture('choices');
   await choices(page).getByRole('button', { name: 'Close' }).click();
+  await expect(choices(page)).toBeHidden();
   await mapAtRest(page);
   await picture('layer');
   await openChoices(page, 'June');
   await choose(page, '9:00');
   await choices(page).getByRole('button', { name: 'Close' }).click();
+  await expect(choices(page)).toBeHidden();
   await mapAtRest(page);
   await picture('shadows');
   await openSunOf(page, 'Fruit bed');
