@@ -330,11 +330,14 @@ describe('the beds for a crop', () => {
     // It is picked in the spring after next, which is no use to a crop for this summer.
     const broccoli = planting('purple-sprouting-broccoli', 'bed-1', 2027);
     const taken = /^Taken by the purple sprouting broccoli until about \w+ (Apr|May) 2028\.$/;
-    for (const id of ['lettuce-loose-leaf', 'carrot', 'beetroot']) {
+    for (const id of ['carrot', 'beetroot']) {
       const [only] = choices(id, records([bed('Bed 1')], [broccoli]));
       expect(only).toMatchObject({ suits: 'poor', room: 'full' });
       expect(only?.roomWords).toMatch(taken);
     }
+    // A quick crop is out from between them before they need the room.
+    const [lettuce] = choices('lettuce-loose-leaf', records([bed('Bed 1')], [broccoli]));
+    expect(lettuce).toMatchObject({ suits: 'good', room: 'shared' });
     const start = { from: '2027-07-01', to: '2027-07-31' };
     const [july] = choices('carrot', records([bed('Bed 1')], [broccoli]), { start });
     expect(july?.roomWords).toMatch(taken);

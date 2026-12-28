@@ -387,6 +387,13 @@ Reasons are shown with the strongest first. A caution is always shown, and never
 
 **Limits, said plainly in the app.** It is a starter. It gives each crop one part of one bed. It does not grow one crop among another, which the planting form does (4.2). It leaves everything alone that is planted or planned already, and every bed that is kept for something else, such as one for fruit trees. And it only knows the beds of the plot, so it cannot offer to grow a crop in pots at home.
 
+**Sharing, space and seed.** The owner asked for beds "sharing" and not "just monoculture", for enough from the list first and others suggested "if there's still space", and for the seed they have to be used "when sensible".
+
+- A quick crop, such as radish or lettuce, goes where there is room among a slow one, or into ground that is free before or after it. It never costs a main crop its place. Its row says so: "Among the courgettes with room for about 40 radishes".
+- "Space left" lists the ground that the draft leaves. "Suggest crops for it" shows up to three for each piece that are not on the list. "Add" puts one on the list and in the draft. Nothing is added by itself.
+- "Seed for it" says for which crops the seed box has what they need, and lists what to get and why. It does not order anything or remind anybody.
+- "Rearrange what isn’t started", under "More ways to change it", takes the plans that nobody has begun back into the draft, at the places that they have. What is sown or planted stays. It has one Undo.
+
 ## 5. Visual design: "Living Plot"
 
 The evidence, the audit of the first design and the typeface tests are in [`research/13-visual-identity.md`](research/13-visual-identity.md).
