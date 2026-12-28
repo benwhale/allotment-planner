@@ -101,7 +101,14 @@ export default {
       why: 'Keeps heads sound after the first frosts',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 28,
+      note: 'To about 30 cm apart in the end, a few at a time as they grow.',
+    },
+  ],
   milestones: [
     {
       key: 'heading',

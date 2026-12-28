@@ -84,6 +84,12 @@ export default {
   protection: [],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 32,
+      note: 'To about 30 cm apart, and a little more for the tall kinds.',
+    },
+    {
       name: 'Pinch out the tips',
       afterStage: 'plantOut',
       offsetDays: 14,
@@ -163,6 +169,7 @@ export default {
     'https://www.kingsseeds.com/58120-Cosmos-Dazzler',
     'https://www.kingsseeds.com/58112-Cosmos-bipinnatus-Xanthos',
     'https://www.sarahraven.com/blogs/growing-guides/how-to-plant-and-grow-cosmos',
+    'https://mr-fothergills.co.uk/collections/cosmos-seeds',
   ],
   quality: 'reviewed',
 } satisfies Crop;

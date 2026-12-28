@@ -742,6 +742,7 @@ brussels-sprouts           indoor-sow         Feed in early summer              
 brussels-sprouts           indoor-sow         Draw soil up round the stems           30 Jul to 17 Sep
 brussels-sprouts           indoor-sow         Stake tall plants                      30 Jul to 17 Sep
 brussels-sprouts           indoor-sow         Take off yellow leaves                 1 Oct to 6 Nov
+brussels-sprouts           direct-sow         Thin the seedbed                       14 Apr to 19 May
 brussels-sprouts           direct-sow         Feed in early summer                   26 Jun to 31 Jul
 brussels-sprouts           direct-sow         Draw soil up round the stems           20 Aug to 24 Sep
 brussels-sprouts           direct-sow         Stake tall plants                      20 Aug to 24 Sep
@@ -752,6 +753,7 @@ brussels-sprouts           plants             Stake tall plants                 
 brussels-sprouts           plants             Take off yellow leaves                 1 Oct to 6 Nov
 buckwheat                  direct-sow         Cut down and cover                     17 Jul to 23 Oct
 calabrese                  indoor-sow         Feed as the head forms                 7 May to 6 Aug
+calabrese                  direct-sow         Thin to one at each spot               19 May to 28 Jul
 calabrese                  direct-sow         Feed as the head forms                 2 Jul to 15 Oct
 calabrese                  plants             Feed as the head forms                 19 May to 29 Aug
 calendula                  direct-sow         Thin the seedlings                     26 Apr to 5 Jul
@@ -761,12 +763,14 @@ calendula                  autumn-direct-sow  Take off dead flowers             
 carrot                     direct-sow         Thin the seedlings                     5 May to 11 Aug
 cauliflower                indoor-sow         Feed for bigger leaves                 15 May to 7 Aug
 cauliflower                indoor-sow         Fold leaves over the curd              12 Jun to 25 Oct
+cauliflower                direct-sow         Thin the seedbed                       21 Apr to 16 Jun
 cauliflower                direct-sow         Feed for bigger leaves                 12 Jun to 14 Aug
 cauliflower                direct-sow         Fold leaves over the curd              10 Jul to 1 Nov
 cauliflower                plants             Feed for bigger leaves                 22 May to 7 Aug
 cauliflower                plants             Fold leaves over the curd              21 Jun to 26 Oct
 cavolo-nero                indoor-sow         Firm in before the gales               30 Jul to 5 Nov
 cavolo-nero                indoor-sow         Stake each plant                       30 Jul to 5 Nov
+cavolo-nero                direct-sow         Thin the seedbed                       28 Apr to 21 Jul
 cavolo-nero                direct-sow         Firm in before the gales               20 Aug to 12 Nov
 cavolo-nero                direct-sow         Stake each plant                       20 Aug to 12 Nov
 cavolo-nero                plants             Firm in before the gales               13 Aug to 5 Nov
@@ -782,16 +786,20 @@ celery                     indoor-sow         Wrap or shade the sticks          
 celery                     plants             Feed with nitrogen                     23 Jun to 24 Jul
 celery                     plants             Wrap or shade the sticks               21 Jul to 18 Sep
 chard                      direct-sow         Thin the row                           8 May to 14 Aug
+chervil                    direct-sow         Thin the seedlings                     8 May to 25 Sep
+chicory                    direct-sow         Thin the seedlings                     26 Jun to 21 Aug
 chilli                     indoor-sow         Pinch out the growing tip              2 Jun to 23 Jun
 chilli                     indoor-sow         Start a high-potash feed               30 Jun to 21 Jul
 chilli                     plants             Pinch out the growing tip              2 Jun to 25 Jun
 chilli                     plants             Start a high-potash feed               30 Jun to 23 Jul
+chinese-cabbage            direct-sow         Thin the seedlings                     10 Jul to 26 Aug
 chinese-cabbage            direct-sow         Tie the leaves up                      14 Aug to 4 Nov
 chinese-cabbage            indoor-sow         Tie the leaves up                      24 Jul to 30 Oct
 climbing-french-bean       indoor-sow         Help them start to climb               9 Jun to 3 Aug
 climbing-french-bean       indoor-sow         Pinch out at the top                   11 Jul to 4 Sep
 climbing-french-bean       direct-sow         Help them start to climb               29 Jun to 28 Aug
 climbing-french-bean       direct-sow         Pinch out at the top                   31 Jul to 29 Sep
+coriander                  direct-sow         Thin the seedlings                     3 May to 13 Sep
 cornflower                 direct-sow         Thin the seedlings                     26 Apr to 21 Jun
 cornflower                 direct-sow         Take off dead flowers                  25 Jun to 14 Sep
 cornflower                 autumn-direct-sow  Thin the seedlings                     3 Oct to 31 Oct
@@ -799,11 +807,13 @@ cornflower                 autumn-direct-sow  Take off dead flowers             
 cosmos                     indoor-sow         Pinch out the tips                     2 Jun to 10 Jul
 cosmos                     indoor-sow         Stake the tall kinds                   18 Jun to 26 Jul
 cosmos                     indoor-sow         Take off dead flowers                  21 Jun to 28 Aug
-cosmos                     direct-sow         Pinch out the tips                     29 May to 26 Jun
+cosmos                     direct-sow         Thin the seedlings                     16 Jun to 14 Jul
+cosmos                     direct-sow         Pinch out the tips                     10 Jul to 7 Aug
 cosmos                     direct-sow         Stake the tall kinds                   14 Jun to 12 Jul
 cosmos                     direct-sow         Take off dead flowers                  7 Aug to 25 Sep
 courgette                  indoor-sow         Mulch round the plants                 5 Jun to 26 Jun
-courgette                  direct-sow         Mulch round the plants                 9 Jun to 26 Jun
+courgette                  direct-sow         Thin to one at each spot               19 Jun to 6 Jul
+courgette                  direct-sow         Mulch round the plants                 14 Jul to 31 Jul
 courgette                  plants             Mulch round the plants                 5 Jun to 3 Jul
 crimson-clover             direct-sow         Cut down and cover                     15 May to 24 Nov
 crimson-clover             autumn-direct-sow  Cut down and cover                     1 Apr'28 to 20 May'28
@@ -816,10 +826,13 @@ dahlia                     tubers             Lift or cover the tubers          
 dahlia                     plants             Pinch out the main stem                10 Jun to 5 Aug
 dahlia                     plants             Stake and tie in                       26 May to 26 Jun
 dahlia                     plants             Lift or cover the tubers               22 Oct to 22 Oct
+dill                       direct-sow         Thin the seedlings                     17 May to 16 Aug
 dwarf-french-bean          indoor-sow         Prop up the plants                     19 Jun to 28 Aug
 dwarf-french-bean          direct-sow         Prop up the plants                     7 Jul to 7 Sep
 endive                     indoor-sow         Blanch the hearts                      7 Jul to 24 Oct
+endive                     direct-sow         Thin the seedlings                     26 Jun to 11 Sep
 endive                     direct-sow         Blanch the hearts                      28 Jul to 31 Oct
+florence-fennel            direct-sow         Thin the seedlings                     2 Jul to 16 Aug
 florence-fennel            direct-sow         Earth up the bulbs                     4 Aug to 14 Oct
 florence-fennel            indoor-sow         Earth up the bulbs                     10 Jul to 7 Oct
 french-marigold            indoor-sow         Take off dead flowers                  24 Jun to 4 Sep
@@ -841,11 +854,13 @@ greenhouse-cucumber        plants             Start a high-potash feed          
 greenhouse-cucumber        plants             Damp down the floor                    3 Jul to 6 Aug
 kale                       indoor-sow         Firm in before the gales               30 Jul to 5 Nov
 kale                       indoor-sow         Stake the tall kinds                   30 Jul to 5 Nov
+kale                       direct-sow         Thin the seedbed                       28 Apr to 21 Jul
 kale                       direct-sow         Firm in before the gales               20 Aug to 12 Nov
 kale                       direct-sow         Stake the tall kinds                   20 Aug to 12 Nov
 kale                       plants             Firm in before the gales               13 Aug to 5 Nov
 kale                       plants             Stake the tall kinds                   13 Aug to 5 Nov
 kohlrabi                   direct-sow         Thin to one every 15 cm                12 May to 25 Aug
+lambs-lettuce              direct-sow         Thin the seedlings                     27 Aug to 29 Oct
 leek                       direct-sow         Draw soil up round the stems           21 Jul to 15 Sep
 leek                       indoor-sow         Draw soil up round the stems           16 Jun to 1 Sep
 leek                       plants             Draw soil up round the stems           14 Jul to 15 Sep
@@ -854,26 +869,33 @@ lettuce-loose-leaf         direct-sow         Thin the seedlings                
 mangetout                  direct-sow         Put in sticks or netting               11 Apr to 8 Aug
 mangetout                  indoor-sow         Put in sticks or netting               2 Apr to 30 May
 marrow                     indoor-sow         Lift the fruit off the soil            7 Jul to 21 Aug
+marrow                     direct-sow         Thin to one at each spot               15 Jun to 6 Jul
 marrow                     direct-sow         Lift the fruit off the soil            24 Jul to 6 Sep
 marrow                     plants             Lift the fruit off the soil            7 Jul to 21 Aug
+mizuna                     direct-sow         Thin the seedlings                     8 May to 2 Oct
 mustard                    direct-sow         Cut down and cover                     14 Jun to 10 Nov
 nasturtium                 direct-sow         Thin the seedlings                     14 Jun to 12 Jul
 new-zealand-spinach        indoor-sow         Pinch out the tips                     23 Jun to 24 Jul
-new-zealand-spinach        direct-sow         Pinch out the tips                     19 Jun to 17 Jul
+new-zealand-spinach        direct-sow         Thin the seedlings                     3 Jul to 31 Jul
+new-zealand-spinach        direct-sow         Pinch out the tips                     31 Jul to 28 Aug
 onion                      sets               Hand weed                              24 Apr to 11 Jul
 onion                      sets               Stop watering                          24 Jun to 10 Sep
 onion                      autumn-sets        Hand weed                              18 Mar'28 to 17 Apr'28
 onion                      autumn-sets        Stop watering                          18 May'28 to 17 Jun'28
 onion                      indoor-sow         Hand weed                              8 May to 25 Jul
 onion                      indoor-sow         Stop watering                          8 Jul to 24 Sep
+onion                      direct-sow         Thin the seedlings                     24 Apr to 26 May
+onion                      direct-sow         Thin again                             22 May to 23 Jun
 onion                      direct-sow         Hand weed                              27 May to 2 Aug
 onion                      direct-sow         Stop watering                          27 Jul to 2 Oct
 onion                      autumn-indoor-sow  Hand weed                              18 Mar'28 to 1 Apr'28
 onion                      autumn-indoor-sow  Stop watering                          18 May'28 to 1 Jun'28
 outdoor-cucumber           indoor-sow         Pinch out the tip                      19 Jun to 10 Jul
-outdoor-cucumber           direct-sow         Pinch out the tip                      19 Jun to 3 Jul
+outdoor-cucumber           direct-sow         Thin to one at each spot               22 Jun to 6 Jul
+outdoor-cucumber           direct-sow         Pinch out the tip                      21 Jul to 4 Aug
 outdoor-cucumber           plants             Pinch out the tip                      19 Jun to 17 Jul
 pak-choi                   direct-sow         Thin or crop as baby leaves            9 Jun to 14 Sep
+parsley                    direct-sow         Thin the seedlings                     29 May to 25 Sep
 parsnip                    direct-sow         Thin the seedlings                     27 Apr to 22 Jun
 parsnip                    direct-sow         Mark the rows                          29 Sep to 24 Nov
 pea                        direct-sow         Put in sticks or netting               10 Apr to 10 Aug
@@ -892,17 +914,19 @@ potato-second-early        tubers             Set tubers out to chit            
 potato-second-early        tubers             Earth up                               8 May to 1 Jun
 potato-second-early        tubers             Earth up again                         28 May to 21 Jun
 pumpkin                    indoor-sow         Guide the stems                        30 Jun to 21 Jul
-pumpkin                    indoor-sow         Pinch out the tips                     4 Aug to 25 Aug
+pumpkin                    indoor-sow         Pinch out the tips                     4 Aug to 20 Sep
 pumpkin                    indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
-pumpkin                    direct-sow         Guide the stems                        26 Jun to 10 Jul
-pumpkin                    direct-sow         Pinch out the tips                     31 Jul to 14 Aug
+pumpkin                    direct-sow         Thin to one at each spot               15 Jun to 29 Jun
+pumpkin                    direct-sow         Guide the stems                        28 Jul to 11 Aug
+pumpkin                    direct-sow         Pinch out the tips                     20 Aug to 20 Sep
 pumpkin                    direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
 pumpkin                    plants             Guide the stems                        30 Jun to 21 Jul
-pumpkin                    plants             Pinch out the tips                     4 Aug to 25 Aug
+pumpkin                    plants             Pinch out the tips                     4 Aug to 20 Sep
 pumpkin                    plants             Lift the fruit off the soil            8 Aug to 24 Sep
 purple-sprouting-broccoli  indoor-sow         Feed if growth is slow                 29 Jun to 21 Sep
 purple-sprouting-broccoli  indoor-sow         Draw soil up round the stems           13 Aug to 5 Nov
 purple-sprouting-broccoli  indoor-sow         Stake each plant                       13 Aug to 5 Nov
+purple-sprouting-broccoli  direct-sow         Thin the seedbed                       28 Apr to 14 Jul
 purple-sprouting-broccoli  direct-sow         Feed if growth is slow                 6 Jul to 28 Sep
 purple-sprouting-broccoli  direct-sow         Draw soil up round the stems           20 Aug to 12 Nov
 purple-sprouting-broccoli  direct-sow         Stake each plant                       20 Aug to 12 Nov
@@ -911,9 +935,11 @@ purple-sprouting-broccoli  plants             Draw soil up round the stems      
 purple-sprouting-broccoli  plants             Stake each plant                       27 Aug to 5 Nov
 radish                     direct-sow         Thin to 3 cm apart                     25 Mar to 16 Sep
 red-cabbage                indoor-sow         Feed if growth is slow                 3 Jun to 5 Aug
+red-cabbage                direct-sow         Thin the seedbed                       28 Apr to 9 Jun
 red-cabbage                direct-sow         Feed if growth is slow                 1 Jul to 12 Aug
 red-cabbage                plants             Feed if growth is slow                 10 Jun to 5 Aug
 red-clover                 direct-sow         Cut back and leave the clippings       12 Jun to 12 Dec
+rocket                     direct-sow         Thin the seedlings                     24 Apr to 25 Sep
 runner-bean                indoor-sow         Put up canes                           19 May to 19 Jun
 runner-bean                indoor-sow         Tie in the first shoots                27 May to 19 Jul
 runner-bean                indoor-sow         Pinch out at the top                   8 Jul to 30 Aug
@@ -926,11 +952,16 @@ shallot                    autumn-sets        Hand weed                         
 shallot                    autumn-sets        Stop watering                          6 Jun'28 to 13 Jun'28
 shallot                    indoor-sow         Hand weed                              28 May to 22 Jul
 shallot                    indoor-sow         Stop watering                          28 Jul to 21 Sep
+shallot                    direct-sow         Thin the seedlings                     1 May to 29 May
+shallot                    direct-sow         Thin again                             29 May to 26 Jun
 shallot                    direct-sow         Hand weed                              19 May to 16 Jul
 shallot                    direct-sow         Stop watering                          19 Jul to 15 Sep
+spinach                    direct-sow         Thin the seedlings                     10 Apr to 11 Sep
+spinach                    autumn-direct-sow  Thin the seedlings                     24 Sep to 22 Oct
 spring-cabbage             autumn-indoor-sow  Firm in after frost and wind           17 Jan'28 to 1 Feb'28
 spring-cabbage             autumn-indoor-sow  Feed as growth restarts                26 Feb'28 to 12 Mar'28
 spring-cabbage             autumn-indoor-sow  Cut every other plant as greens        1 Apr'28 to 16 Apr'28
+spring-cabbage             autumn-direct-sow  Thin the seedbed                       17 Aug to 14 Sep
 spring-cabbage             autumn-direct-sow  Firm in after frost and wind           17 Jan'28 to 1 Feb'28
 spring-cabbage             autumn-direct-sow  Feed as growth restarts                26 Feb'28 to 12 Mar'28
 spring-cabbage             autumn-direct-sow  Cut every other plant as greens        1 Apr'28 to 16 Apr'28
@@ -940,22 +971,28 @@ spring-cabbage             autumn-plants      Cut every other plant as greens   
 spring-onion               direct-sow         Weed between the rows                  14 Apr to 14 Aug
 spring-onion               autumn-direct-sow  Weed between the rows                  14 Sep to 15 Oct
 summer-cabbage             indoor-sow         Feed if growth is slow                 8 May to 7 Aug
+summer-cabbage             direct-sow         Thin the seedbed                       21 Apr to 9 Jun
 summer-cabbage             direct-sow         Feed if growth is slow                 12 Jun to 7 Aug
 summer-cabbage             plants             Feed if growth is slow                 15 May to 7 Aug
 summer-raspberry           bare-root          Cut new canes to 25 cm                 1 Nov to 20 Mar'28
 summer-raspberry           plants             Cut new canes to 25 cm                 1 Oct to 30 Apr'28
 summer-sprouting-broccoli  indoor-sow         Feed after the first cut               4 Jun to 17 Oct
+summer-sprouting-broccoli  direct-sow         Thin to one at each spot               12 May to 14 Jul
 summer-sprouting-broccoli  direct-sow         Feed after the first cut               9 Jul to 10 Oct
 summer-sprouting-broccoli  plants             Feed after the first cut               9 Jun to 30 Sep
 sunflower                  indoor-sow         Stake tall kinds                       19 May to 12 Jun
+sunflower                  direct-sow         Thin the seedlings                     14 Jun to 12 Jul
 sunflower                  direct-sow         Stake tall kinds                       15 May to 12 Jun
 swede                      direct-sow         Thin in stages                         29 May to 17 Jul
 swede                      direct-sow         Water in dry spells                    20 Jul to 27 Oct
 swede                      indoor-sow         Water in dry spells                    20 Jul to 23 Oct
+sweet-pea                  indoor-sow         Pinch out the tips                     20 Mar to 15 May
 sweet-pea                  indoor-sow         Tie in the shoots                      17 Apr to 29 May
 sweet-pea                  indoor-sow         Cut every flower                       11 Jun to 24 Aug
-sweet-pea                  direct-sow         Tie in the shoots                      17 Apr to 22 May
+sweet-pea                  direct-sow         Pinch out the tips                     15 May to 19 Jun
+sweet-pea                  direct-sow         Tie in the shoots                      5 Jun to 10 Jul
 sweet-pea                  direct-sow         Cut every flower                       6 Jul to 31 Aug
+sweet-pea                  autumn-indoor-sow  Pinch out the tips                     9 Nov to 24 Dec
 sweet-pea                  autumn-indoor-sow  Tie in the shoots                      28 Mar'28 to 12 May'28
 sweet-pea                  autumn-indoor-sow  Cut every flower                       11 Jun'28 to 26 Jun'28
 sweet-pepper               indoor-sow         Stake and tie in                       20 Jun to 11 Jul
@@ -964,7 +1001,8 @@ sweet-pepper               plants             Stake and tie in                  
 sweet-pepper               plants             Start a high-potash feed               30 Jun to 23 Jul
 sweetcorn                  indoor-sow         Draw soil up round the stems           26 Jun to 17 Jul
 sweetcorn                  indoor-sow         Tap the plants on a still day          30 Jun to 26 Aug
-sweetcorn                  direct-sow         Draw soil up round the stems           26 Jun to 14 Jul
+sweetcorn                  direct-sow         Thin to one at each spot               15 Jun to 3 Jul
+sweetcorn                  direct-sow         Draw soil up round the stems           28 Jul to 15 Aug
 sweetcorn                  direct-sow         Tap the plants on a still day          24 Jul to 10 Sep
 tomato                     indoor-sow         Tie in and pinch out side shoots       5 Jun to 19 Jun
 tomato                     indoor-sow         Start a high-potash feed               26 Jun to 10 Jul
@@ -983,28 +1021,33 @@ tomato-greenhouse          plants             Pinch out the top                 
 turnip                     direct-sow         Thin early                             31 Mar to 1 Sep
 winter-cabbage             indoor-sow         Feed in high summer                    24 Jun to 9 Sep
 winter-cabbage             indoor-sow         Firm in and clear yellow leaves        18 Oct to 2 Nov
+winter-cabbage             direct-sow         Thin the seedbed                       5 May to 30 Jun
 winter-cabbage             direct-sow         Feed in high summer                    8 Jul to 9 Sep
 winter-cabbage             direct-sow         Firm in and clear yellow leaves        18 Oct to 2 Nov
 winter-cabbage             plants             Feed in high summer                    8 Jul to 9 Sep
 winter-cabbage             plants             Firm in and clear yellow leaves        18 Oct to 2 Nov
 winter-cauliflower         indoor-sow         Firm in before the gales               17 Sep to 29 Oct
 winter-cauliflower         indoor-sow         Feed in late winter                    4 Feb'28 to 20 Mar'28
+winter-cauliflower         direct-sow         Thin the seedbed                       26 May to 7 Jul
 winter-cauliflower         direct-sow         Firm in before the gales               17 Sep to 29 Oct
 winter-cauliflower         direct-sow         Feed in late winter                    4 Feb'28 to 20 Mar'28
 winter-cauliflower         plants             Firm in before the gales               17 Sep to 29 Oct
 winter-cauliflower         plants             Feed in late winter                    4 Feb'28 to 20 Mar'28
 winter-field-bean          autumn-direct-sow  Cut down and cover                     20 Feb'28 to 20 Apr'28
+winter-purslane            direct-sow         Thin the seedlings                     27 Aug to 15 Oct
 winter-radish              direct-sow         Thin while small                       14 Jul to 1 Sep
 winter-squash              indoor-sow         Guide the stems                        30 Jun to 21 Jul
-winter-squash              indoor-sow         Pinch out the tips                     4 Aug to 25 Aug
+winter-squash              indoor-sow         Pinch out the tips                     4 Aug to 20 Sep
 winter-squash              indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
-winter-squash              direct-sow         Guide the stems                        26 Jun to 10 Jul
-winter-squash              direct-sow         Pinch out the tips                     31 Jul to 14 Aug
+winter-squash              direct-sow         Thin to one at each spot               15 Jun to 29 Jun
+winter-squash              direct-sow         Guide the stems                        28 Jul to 11 Aug
+winter-squash              direct-sow         Pinch out the tips                     20 Aug to 20 Sep
 winter-squash              direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
 winter-squash              plants             Guide the stems                        30 Jun to 21 Jul
-winter-squash              plants             Pinch out the tips                     4 Aug to 25 Aug
+winter-squash              plants             Pinch out the tips                     4 Aug to 20 Sep
 winter-squash              plants             Lift the fruit off the soil            8 Aug to 24 Sep
 winter-tares               autumn-direct-sow  Cut down and cover                     10 Mar'28 to 30 Apr'28
 winter-tares               direct-sow         Cut down and cover                     22 May to 29 Oct
 zinnia                     indoor-sow         Pinch out the tips                     12 Jun to 10 Jul
-zinnia                     direct-sow         Pinch out the tips                     12 Jun to 26 Jun
+zinnia                     direct-sow         Thin the seedlings                     26 Jun to 10 Jul
+zinnia                     direct-sow         Pinch out the tips                     17 Jul to 31 Jul

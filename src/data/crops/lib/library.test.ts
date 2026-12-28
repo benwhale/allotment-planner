@@ -3,6 +3,7 @@ import { addDays, daysBetween, monthOf } from '../../../domain/dates';
 import {
   bestWays,
   type CropChoice,
+  firstStage,
   lastStartDate,
   methodOf,
   referenceFrost,
@@ -508,6 +509,49 @@ describe('crop library', () => {
       };
       expect(thinned('beetroot', 'direct-sow')).toBe(true);
       expect(thinned('beetroot', 'indoor-sow')).toBe(false);
+    });
+
+    /** What is sown where it grows and has no thinning job, on purpose. */
+    const NOT_THINNED: Record<string, string> = {
+      'broad-bean': 'one seed to a plant',
+      'climbing-french-bean': 'one seed to a plant',
+      'dwarf-french-bean': 'one seed to a plant',
+      'runner-bean': 'one seed to a plant',
+      pea: 'grows well crowded',
+      mangetout: 'grows well crowded',
+      'sweet-pea': 'one seed to a plant',
+      'spring-onion': 'grows well crowded',
+      leek: 'sown thinly in a seedbed, and sorted when they are moved',
+    };
+
+    it('every crop sown in the ground is thinned, or there is a reason not to', () => {
+      const missing = crops
+        .filter((crop) => crop.category !== 'green-manure' && !NOT_THINNED[crop.id])
+        .flatMap((crop) =>
+          crop.methods
+            .filter((method) => firstStage(method) === 'sowDirect')
+            .filter(
+              (method) =>
+                !careDates({ crop, method }, grow({ crop, method }, usual)).some((c) =>
+                  c.name.startsWith('Thin'),
+                ),
+            )
+            .map((method) => `${crop.id} ${method.id}`),
+        );
+      expect(missing).toEqual([]);
+    });
+
+    it('nothing is thinned before it can have come up', () => {
+      const early = crops.flatMap((crop) =>
+        crop.methods
+          .filter((method) => firstStage(method) === 'sowDirect')
+          .flatMap((method) => {
+            const [thin] = crop.care.filter((c) => c.name.startsWith('Thin'));
+            const up = method.germinationDays?.[1] ?? 0;
+            return thin && thin.offsetDays < up ? [`${crop.id} ${method.id}`] : [];
+          }),
+      );
+      expect(early).toEqual([]);
     });
 
     it('broad beans lose their tips between flowering and picking', () => {
