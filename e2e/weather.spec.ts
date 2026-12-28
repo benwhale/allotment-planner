@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { serveWeather, setLocation } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });

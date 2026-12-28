@@ -20,6 +20,9 @@ import {
 import { TEXTURE_KEYS } from '../src/art/textures';
 import type { Crop } from '../src/domain/types';
 import { misfits } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 // All of these but the first draw straight from src/art in a real browser, on a blank page: they do
 // not depend on any screen of the app. The place to look at the art by hand is #/dev/art.

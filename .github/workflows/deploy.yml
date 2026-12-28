@@ -1,8 +1,7 @@
 # Publishes main to the root of gh-pages, leaving pr-preview/ in place.
 #
-# These are the only checks that run on GitHub, and quick ones. Everything is tested before a merge,
-# with `npm run validate`. If something fails here all the same, nothing is published, and the app
-# stays as it was.
+# These are only the quick checks. Everything is tested before a merge, with `npm run validate`. If
+# something fails here all the same, nothing is published, and the app stays as it was.
 name: deploy
 on:
   push:
