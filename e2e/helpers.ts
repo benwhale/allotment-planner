@@ -12,9 +12,18 @@ export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).get
 /**
  * Dismisses a message. Each stays for some seconds, and two of them reach so far up that they lie
  * over what a test presses next. It would wait for them, and run out of time when all is slow.
+ *
+ * A message rests on the sheet, which gets a line higher once it has heard of what was just planned.
+ * That can move the cross away in the middle of a press, and then it takes another press.
  */
-export const putAway = (page: Page, message: string | RegExp) =>
-  page.getByRole('dialog', { name: message }).getByLabel('Dismiss').click();
+export async function putAway(page: Page, message: string | RegExp) {
+  const toast = page.getByRole('dialog', { name: message });
+  await expect(toast).toBeVisible();
+  await expect(async () => {
+    if (await toast.isVisible()) await toast.getByLabel('Dismiss').click({ timeout: 2000 });
+    await expect(toast).toBeHidden({ timeout: 1000 });
+  }).toPass();
+}
 
 /**
  * Waits until the sheet has stood still for five frames. A test with motion needs this in two places:
@@ -184,6 +193,8 @@ export async function setLocation(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Use these' }).click();
   await expect(page.getByText('Location saved')).toBeVisible();
   await expect(page.getByText('Each dot is one of the last 30 years')).toBeVisible();
+  // The page still says "Updating…" for a moment, and a film that starts then has two pages on it.
+  await expect(page.getByText('Updated just now')).toBeVisible();
 }
 
 /**

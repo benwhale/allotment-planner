@@ -15,7 +15,7 @@ import {
 } from '../domain/types';
 import { db, repo } from '.';
 import { createLive, type Live, readShared, shared, useAnswer } from './live';
-import { type RecordOf, type RecordTable, recordTables } from './schema';
+import { type RecordOf, type RecordTable, recordTables, type SyncClash } from './schema';
 
 const isLive = (row: { deletedAt: number | null }) => row.deletedAt === null;
 
@@ -127,6 +127,11 @@ const settingOf = onePer((key: SettingKey) => createLive(['settings'], () => rep
 export function useSetting<K extends SettingKey>(key: K): Settings[K] | undefined {
   return useAnswer(settingOf(key) as Live<Settings[K]>);
 }
+
+/** What sync had to set aside because two devices changed the same thing. The latest comes first. */
+export const useSyncClashes: () => SyncClash[] | undefined = shared(['syncClashes'], () =>
+  db.syncClashes.orderBy('id').reverse().toArray(),
+);
 
 const undoIn = onePer((scope: string) =>
   createLive(['editHistory'], async () => {
