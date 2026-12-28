@@ -44,8 +44,8 @@ export function BackupCard() {
       }
     >
       {due.last === null
-        ? 'Everything that you have entered is only on this device.'
-        : `The last one was ${formatAgo(due.last, Date.now())}. What you have entered since is only on this device.`}{' '}
+        ? 'Everything that you have entered is only on your own devices.'
+        : `The last one was ${formatAgo(due.last, Date.now())}. What you have entered since is only on your own devices.`}{' '}
       Keep the file somewhere else, for example in an email to yourself.
     </Notice>
   );
