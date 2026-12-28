@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { heading, putAway, sheet, sheetAtRest } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 const TODAY = '2026-07-14';
 const PHOTO = 'public/icons/apple-touch-icon.png';

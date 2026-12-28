@@ -1,0 +1,68 @@
+# The machines of `npm run validate -- <number>` (scripts/validate.mjs), which starts this, collects
+# what each part prints and posts the result. Nothing else starts it, and nothing here ever counts as
+# failed for GitHub, which would email that to the owner.
+name: validate
+run-name: validate ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      id: { description: What validate.mjs finds this run by, required: true }
+      head: { description: Commit of the pull request, required: true }
+      main: { description: Commit of main to merge it with, required: true }
+      parts: { description: "Names of the parts to run, as JSON", required: true }
+permissions:
+  contents: read
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    # The iPhone tests took less time on these than on ubuntu-latest, with as many cores.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      BROWSER: ${{ startsWith(matrix.part, 'iPhone') && 'webkit' || startsWith(matrix.part, 'unit') && 'none' || 'chromium' }}
+    steps:
+      - name: Get the pull request, merged with main
+        env:
+          HEAD: ${{ inputs.head }}
+          MAIN: ${{ inputs.main }}
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # Now and then GitHub leaves one of so many waiting.
+          for _ in 1 2 3; do
+            timeout 20 git fetch -q --no-tags origin "$HEAD" "$MAIN" && break
+          done
+          git checkout -q "$HEAD"
+          git -c user.name=validate -c user.email=validate@localhost merge -q --no-edit "$MAIN"
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, package-manager-cache: false }
+      # Kept for as long as somebody validates once a week. Without it a part takes a minute longer.
+      # `npm ci` also makes sure that both files agree, so it runs again when either has changed.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          key: validate-1-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          path: &kept |
+            node_modules
+            ~/.cache/ms-playwright
+            ~/browser-libraries
+      - name: Prepare
+        timeout-minutes: 3
+        run: .github/scripts/prepare-validate.sh "$BROWSER"
+      # Before the tests, so that nothing they leave behind gets into the runs of others.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+          path: *kept
+      # validate.mjs goes by this name: a part that got this far is not given another machine.
+      - name: Test
+        env:
+          PART: ${{ matrix.part }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: node scripts/validate-part.mjs "$PART"
