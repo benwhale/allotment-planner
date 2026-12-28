@@ -63,7 +63,7 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
     const title = `${name} back on your grow list`;
     const season = seasonFor(grown.crop, (sowings[0] ?? grown).row);
     const list = { otherAction: { label: 'Show the list', run: () => showList(season) } };
-    if (await saved(title, takeOut(sowings, wanted, bed, title, { along }), list)) leave(bed.id);
+    if (await saved(title, takeOut(sowings, wanted, title, { along }), list)) leave(bed.id);
   };
   const drop = async () => {
     const isAll = isOne || isMix;

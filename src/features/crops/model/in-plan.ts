@@ -1,8 +1,12 @@
 /** What the plan has of a crop by now: on the grow list, in the beds, and on the trees. */
+
+import { outlookFor } from '@/domain/grow-list';
 import { currentPlan, type Placed, type PlanRows } from '@/domain/grow-list/season';
+import type { Now } from '@/domain/grow-list/words';
 import { treesIn } from '@/domain/influences';
-import { isPerennial } from '@/domain/schedule';
+import { firstStage, isPerennial, methodOf } from '@/domain/schedule';
 import type { Bed, Crop, GrowItem, ISODate, Tree } from '@/domain/types';
+import { type Lot, lotOf } from './want';
 
 /** The same with the trees, and where the beds are, to know which of them stand in one. */
 export interface PlotRows extends PlanRows {
@@ -53,6 +57,23 @@ export function planLookup(
     };
   };
 }
+
+/** Each lot of a crop that there is: those on the list, and those that have a bed. */
+export const lotsOf = (
+  crop: Crop,
+  { items, placed }: Pick<InPlan, 'items' | 'placed'>,
+  { frost, today }: Now,
+): Lot[] => [
+  ...items.map((item) => {
+    const variety = crop.varieties.find(({ id }) => id === item.varietyId);
+    const { start, plan } = outlookFor({ crop, variety }, item, frost, today);
+    return lotOf(start, plan);
+  }),
+  ...placed.flatMap(({ row }) => {
+    const start = row.plan[firstStage(methodOf(crop, row.methodId))];
+    return start ? [lotOf(start, row.plan)] : [];
+  }),
+];
 
 /** 'Bed 5', '3 beds', or nothing for a crop that is in none. */
 export function bedsWords(placed: readonly Pick<Placed, 'bedName'>[]): string {

@@ -54,7 +54,11 @@ export async function listCrop(
 }
 
 /** Changes what the list knows about a crop. A field that is undefined is taken out. */
-export async function changeItem(item: GrowItem, fields: Partial<Item>, label: string): Saved {
+export async function changeItem(
+  item: GrowItem,
+  fields: Partial<Item & Pick<GrowItem, 'mustHave'>>,
+  label: string,
+): Saved {
   const { historyId } = await repo.transaction(label, (tx) =>
     tx.update('growItems', item.id, fields),
   );

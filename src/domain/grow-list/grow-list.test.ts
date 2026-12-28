@@ -261,6 +261,8 @@ describe('how much of a bed', () => {
 });
 
 describe('a crop on the list and what is in the beds', () => {
+  const now = (id: string, today = '2026-12-24') => ({ crop: crop(id), frost, today });
+
   it('belong together while there is a planting that names it', () => {
     const leeks = [{ growItemId: 'leeks' }, { growItemId: 'leeks' }];
     expect([...plantedItems([...leeks, { growItemId: undefined }, {}])]).toEqual(['leeks']);
@@ -274,19 +276,19 @@ describe('a crop on the list and what is in the beds', () => {
     const next = item('next', { seasonYear: 2028 });
     const garlic = item('garlic', { cropId: 'garlic' });
     const found = (items: GrowItem[], plantings: { growItemId: string }[] = []) =>
-      itemFor(wanted, items, plantings, '2026-12-24')?.id;
+      itemFor(wanted, items, plantings, now('leek'))?.id;
     expect(found([other, next, garlic])).toBeUndefined();
     expect(found([other, any, same])).toBe('same');
     expect(found([any, same], [{ growItemId: 'same' }])).toBe('any');
     // Which variety it is has not been decided yet.
     const undecided = { cropId: 'leek', seasonYear: 2027, start: march };
-    expect(itemFor(undecided, [other], [], '2026-12-24')?.id).toBe('other');
+    expect(itemFor(undecided, [other], [], now('leek'))?.id).toBe('other');
     // One that the library does not know goes by its name.
     const own = item('own', { varietyName: 'From Dad' });
     expect(found([own])).toBeUndefined();
-    expect(itemFor(undecided, [own], [], '2026-12-24')?.id).toBe('own');
+    expect(itemFor(undecided, [own], [], now('leek'))?.id).toBe('own');
     const again = { ...undecided, varietyName: 'From Dad' };
-    expect(itemFor(again, [any, own], [], '2026-12-24')?.id).toBe('own');
+    expect(itemFor(again, [any, own], [], now('leek'))?.id).toBe('own');
   });
 
   it('are matched by the time of the year when it is wanted at two', () => {
@@ -297,7 +299,7 @@ describe('a crop on the list and what is in the beds', () => {
         { cropId: 'carrot', seasonYear: 2027, start: { from, to: addDays(from, 14) } },
         items,
         [],
-        today,
+        now('carrot', today),
       )?.id;
     expect(found('2027-07-05')).toBe('summer');
     expect(found('2027-04-05')).toBe('spring');
@@ -308,6 +310,10 @@ describe('a crop on the list and what is in the beds', () => {
     const whenever = item('whenever', { cropId: 'carrot' });
     expect(found('2027-07-05', [whenever, spring])).toBe('whenever');
     expect(found('2027-04-05', [whenever, spring])).toBe('spring');
+    // At the best time it is the one that was wanted then, though May is not far off.
+    const may = item('may', { cropId: 'carrot', start: monthAhead(5, '2026-12-24') });
+    expect(found('2027-03-31', [may, whenever])).toBe('whenever');
+    expect(found('2027-05-10', [may, whenever])).toBe('may');
     // Nobody got round to it in April, so by June it is wanted as soon as may be.
     expect(found('2027-06-10', [spring], '2027-06-10')).toBe('spring');
     expect(found('2027-06-10', [spring, summer], '2027-06-10')).toBe('summer');

@@ -120,8 +120,7 @@ export function useHands(
       const { followers } = landing;
       const chosen = { proposal, bed, variety, asked: {} };
       const rows = now.all.map(({ row }) => row);
-      const listed =
-        item?.id ?? listedWith(proposal, variety, now.items, rows, now.growing.today)?.id;
+      const listed = item?.id ?? listedWith(proposal, variety, now.items, rows, now.growing)?.id;
       // It stands in for what is not stored yet.
       preview(landing);
       settling.current = now.all;
@@ -150,7 +149,7 @@ export function useHands(
       const along = leavingWith(plan, now.all, now.items);
       const { label, ...said } = leftWords(planting.crop, plan, bed, { ...way, along });
       const write = way.isOpen
-        ? takeOut(plan, way.wanted, bed, label, { ...steps, along })
+        ? takeOut(plan, way.wanted, label, { ...steps, along })
         : removePlantings(plan, label, undefined, { ...steps, along });
       await doing.keep(write, said);
       preview(null);

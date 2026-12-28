@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { saved } from '@/app/shell';
 import {
   askFor,
   isCounted,
@@ -9,10 +8,9 @@ import {
   stepFor,
 } from '@/domain/grow-list/numbers';
 import { besideNumberWords, whenWords } from '@/domain/grow-list/words';
-import { capital } from '@/domain/reasons';
-import { cropNoun, usualMonths } from '@/domain/schedule';
+import { usualMonths } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
-import type { Crop, GrowItem } from '@/domain/types';
+import type { Crop } from '@/domain/types';
 import { useHousehold } from '@/services/plan';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
@@ -26,11 +24,11 @@ import {
   askedIn,
   type Draft,
   draftOf,
+  type Item,
   TYPED,
   type When,
 } from '../model/want';
 import { successionWords } from '../model/words';
-import { changeItem } from '../writes';
 import { CautionStamp } from './CautionStamp';
 
 /** When a crop on the grow list is started, how, which variety, and how much of it. */
@@ -38,12 +36,17 @@ export function WantDialog({
   library: { catalogue, frost, today },
   crop,
   item,
+  title = 'When and how much',
+  onSave,
   onSaved,
   onClose,
 }: {
   library: Library;
   crop: Crop;
-  item: GrowItem;
+  item: Item;
+  title?: string;
+  /** Returns whether it is saved. */
+  onSave: (fields: Item) => Promise<boolean>;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -62,15 +65,14 @@ export function WantDialog({
   const [isSaving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
-    const title = `${capital(cropNoun(crop))} changed on your grow list`;
-    if (await saved(title, changeItem(item, fields, title))) onSaved();
+    if (await onSave(fields)) onSaved();
     else setSaving(false);
   };
   return (
     <Dialog
       open
       onClose={onClose}
-      title="When and how much"
+      title={title}
       actions={
         <Button disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
           Save
