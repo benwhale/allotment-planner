@@ -1,18 +1,24 @@
 /** The ways of growing a crop, each with its year on this plot. */
-import { daysBetween, onYear, yearOf } from '@/domain/dates';
-import { formatRange } from '@/domain/reasons';
+import { addDays, daysBetween, onYear, yearOf } from '@/domain/dates';
+import { formatAbout, formatRange } from '@/domain/reasons';
 import {
   type CropChoice,
+  firstStage,
   frostInYear,
+  harvestSeason,
   harvestWords,
   isPerennial,
   isSeasonTooShort,
+  isTransplanted,
+  maturityDays,
   nextStart,
   perennialSeasons,
+  planFrom,
   resolveMethod,
   type Start,
   stageWords,
   usualMethod,
+  weeksToTransplant,
   withVariety,
 } from '@/domain/schedule';
 import type { DateWindow, FrostDates, ISODate, StageKey } from '@/domain/types';
@@ -22,6 +28,8 @@ export interface Way extends Start {
   /** The plot's frosts leave no time for it. */
   isTooShort: boolean;
   bars: YearBar[];
+  /** What starting early or late does to the harvest. Null when there is little to choose. */
+  earlyOrLate: string | null;
 }
 
 /** Every way of growing a crop: first the one to take from here on, then the soonest to start. */
@@ -39,9 +47,58 @@ export function waysToGrow(
       // Its last day decides whose season it is: seed for spring can be sown just before new year.
       const year = yearOf(start.window.to);
       const isTooShort = isSeasonTooShort(choice, frost, yearOf(start.window.from));
-      return { ...start, isTooShort, bars: barsOf(choice, frost, year) };
+      const earlyOrLate = isTooShort ? null : earlyOrLateWords(choice, start, frost, today);
+      return { ...start, isTooShort, bars: barsOf(choice, frost, year), earlyOrLate };
     })
     .sort((a, b) => rank(a) - rank(b) || a.window.from.localeCompare(b.window.from));
+}
+
+/** With less time than this between the first start and the last, there is little to choose. */
+const CHOICE_DAYS = 21;
+/** Harvests that begin this close together are at the same time. */
+const SAME_TIME_DAYS = 7;
+
+/**
+ * 'Sown in mid Mar, ready about early Jun to early Jul. Sown in mid Jun, ready about mid Sep to
+ * early Oct.' How long a crop takes depends on when it is started, and some, such as garlic and
+ * sprouting broccoli, are ready when their season comes, whenever that was.
+ */
+export function earlyOrLateWords(
+  choice: CropChoice,
+  { window, bestUntil }: Pick<Start, 'window' | 'bestUntil'>,
+  frost: FrostDates,
+  today: ISODate,
+): string | null {
+  const { crop, method } = choice;
+  if (isPerennial(crop) || crop.category === 'green-manure') return null;
+  const isNow = window.from <= today;
+  const early = isNow ? today : window.from;
+  if (daysBetween(early, bestUntil) < CHOICE_DAYS) return null;
+  const readyFrom = (day: ISODate) =>
+    planFrom(choice, { from: day, to: day }, frost).firstHarvest ?? null;
+  const [first, last] = [readyFrom(early), readyFrom(bestUntil)];
+  if (!first || !last) return null;
+  if (harvestSeason(choice) && !waitsForSeason(choice, bestUntil, last.from)) {
+    return null;
+  }
+  const started = firstStage(method) === 'plantOut' ? 'Planted' : 'Sown';
+  if (daysBetween(first.from, last.from) <= SAME_TIME_DAYS) {
+    return `${started} early or late, it is ready at about the same time.`;
+  }
+  const soon = `${started} ${isNow ? 'now' : `in ${formatAbout(early)}`}, ready about ${about(first)}.`;
+  return `${soon} ${started} in ${formatAbout(bestUntil)}, ready about ${about(last)}.`;
+}
+
+/**
+ * Whether a crop that is started late still has all its days before its season, as garlic does. The
+ * plan of a kale sown in June opens with that season too, but then it is small, and that is not ready
+ * at the same time.
+ */
+function waitsForSeason(choice: CropChoice, started: ISODate, season: ISODate): boolean {
+  const { crop, method } = choice;
+  const isCountedFromBed = crop.maturityFrom === 'transplant' && isTransplanted(method);
+  const inPots = isCountedFromBed ? weeksToTransplant(method) * 7 : 0;
+  return addDays(started, inPots + maturityDays(choice)[0]) <= season;
 }
 
 /** What lasts this long has no time of year to name. */
