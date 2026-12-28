@@ -472,9 +472,9 @@ describe('waiting for the weather', () => {
     const planting = aPlanting(tomato, {
       actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
     });
-    const fromThursday = {
+    const fromFriday = {
       kind: 'text',
-      text: 'It should be warm enough from about Thu 27 May',
+      text: 'It should be warm enough from about Fri 28 May',
     };
     /** One cold night, in three days' time unless said otherwise. */
     const jobWith = (night: Partial<WeatherDay>, over: Partial<TaskContext> = {}, inDays = 3) => {
@@ -488,7 +488,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 1.2 })).toMatchObject({
         kind: 'wait',
         title: 'Wait to plant out the outdoor tomatoes',
-        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }, fromThursday],
+        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }, fromFriday],
       });
       expect(jobWith({ tMinC: 6 })?.kind).toBe('plant-out');
     });
@@ -510,7 +510,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 3.5 })?.kind).toBe('plant-out');
       expect(jobWith({ tMinC: 3.5 }, { frostSettings })).toMatchObject({
         kind: 'wait',
-        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }, fromThursday],
+        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }, fromFriday],
       });
     });
 

@@ -1,13 +1,16 @@
 /** The ways of growing a crop, each with its year on this plot. */
-import { daysBetween, onYear, yearOf } from '@/domain/dates';
+import { addDays, daysBetween, onYear, yearOf } from '@/domain/dates';
 import { formatAbout, formatRange } from '@/domain/reasons';
 import {
   type CropChoice,
   firstStage,
   frostInYear,
+  harvestSeason,
   harvestWords,
   isPerennial,
   isSeasonTooShort,
+  isTransplanted,
+  maturityDays,
   nextStart,
   perennialSeasons,
   planFrom,
@@ -15,6 +18,7 @@ import {
   type Start,
   stageWords,
   usualMethod,
+  weeksToTransplant,
   withVariety,
 } from '@/domain/schedule';
 import type { DateWindow, FrostDates, ISODate, StageKey } from '@/domain/types';
@@ -74,12 +78,27 @@ export function earlyOrLateWords(
     planFrom(choice, { from: day, to: day }, frost).firstHarvest ?? null;
   const [first, last] = [readyFrom(early), readyFrom(bestUntil)];
   if (!first || !last) return null;
+  if (harvestSeason(choice) && !waitsForSeason(choice, bestUntil, last.from)) {
+    return null;
+  }
   const started = firstStage(method) === 'plantOut' ? 'Planted' : 'Sown';
   if (daysBetween(first.from, last.from) <= SAME_TIME_DAYS) {
     return `${started} early or late, it is ready at about the same time.`;
   }
   const soon = `${started} ${isNow ? 'now' : `in ${formatAbout(early)}`}, ready about ${about(first)}.`;
   return `${soon} ${started} in ${formatAbout(bestUntil)}, ready about ${about(last)}.`;
+}
+
+/**
+ * Whether a crop that is started late still has all its days before its season, as garlic does. The
+ * plan of a kale sown in June opens with that season too, but then it is small, and that is not ready
+ * at the same time.
+ */
+function waitsForSeason(choice: CropChoice, started: ISODate, season: ISODate): boolean {
+  const { crop, method } = choice;
+  const isCountedFromBed = crop.maturityFrom === 'transplant' && isTransplanted(method);
+  const inPots = isCountedFromBed ? weeksToTransplant(method) * 7 : 0;
+  return addDays(started, inPots + maturityDays(choice)[0]) <= addDays(season, SAME_TIME_DAYS);
 }
 
 /** What lasts this long has no time of year to name. */

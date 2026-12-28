@@ -18,6 +18,7 @@ const forecast = (
     const n = i - 5;
     return aDay(addDays(today, n), {
       soilTemp6cmC: soil[Math.max(0, Math.min(n, soil.length - 1))] ?? 12,
+      kind: n < 0 ? 'observed' : 'forecast',
       ...usual,
       rainMm: rain[n] ?? 0,
     });
@@ -35,7 +36,7 @@ describe('the best day to sow', () => {
 
   it('is the dry one before rain', () => {
     expect(said(forecast(today, { rain: [0, 0, 0, 0, 4] }))).toEqual([
-      'Thu 15 Apr or Fri 16 Apr look best: dry, with rain to follow',
+      'Thu 15 Apr or Fri 16 Apr looks best: dry, with rain to follow',
     ]);
     expect(said(forecast(today, { rain: [0, 4] }))).toEqual([
       'Today looks best: dry, with rain to follow',
@@ -48,9 +49,31 @@ describe('the best day to sow', () => {
 
   it('is not on wet ground, or just before a downpour', () => {
     expect(said(forecast(today, { rain: [12, 0, 0, 0, 0, 0, 0] }))).toEqual([
-      'Thu 15 Apr, Fri 16 Apr or Sat 17 Apr look best: rain leaves the ground too wet on the other days',
+      'Thu 15 Apr, Fri 16 Apr or Sat 17 Apr looks best: clear of the heaviest rain',
     ]);
-    expect(said(forecast(today, { rain: [0, 0, 0, 0, 0, 30] }))).toEqual([]);
+    expect(said(forecast(today, { rain: [0, 0, 0, 0, 0, 30] }))).toEqual([
+      'Today, tomorrow or Thu 15 Apr looks best: clear of the heaviest rain',
+    ]);
+  });
+
+  it('is never just before a downpour, or on ground that is soaked', () => {
+    expect(said(forecast(today, { rain: [6, 0, 0, 0, 30] }))).toEqual([
+      'Tomorrow looks best: clear of the heaviest rain',
+    ]);
+    const saidAfter = (past: Partial<WeatherDay>[]) => {
+      const weather = forecast(today, { rain: [0, 4] });
+      past.forEach((day, i) => {
+        weather[4 - i] = aDay(addDays(today, -1 - i), {
+          ...{ kind: 'observed', soilTemp6cmC: 12 },
+          ...day,
+        });
+      });
+      return said(weather).join();
+    };
+    // It fell, however unlikely it had been.
+    expect(saidAfter([{ rainMm: 12, rainProb: 30 }])).not.toMatch(/^Today/);
+    expect(saidAfter([{ rainMm: 9 }, { rainMm: 9 }, { rainMm: 9 }])).not.toMatch(/^Today/);
+    expect(saidAfter([])).toBe('Today looks best: dry, with rain to follow');
   });
 
   it('does not count on rain that is unlikely', () => {
@@ -99,7 +122,7 @@ describe('from when a job that waits can be done', () => {
     expect(textsOf(waiting([4], 8))).toEqual([]);
   });
 
-  it('is the day after the last night that would harm what is planted out', () => {
+  it('is the day after the last cold morning that would harm what is planted out', () => {
     const day = '2027-05-24'; // a Monday
     const planting = aPlanting(tomato, {
       actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
@@ -110,7 +133,7 @@ describe('from when a job that waits can be done', () => {
       const tasks = tasksForPlanting(planting, { crop: tomato, frost, today: day, weather });
       return textsOf(tasks.find(({ kind }) => kind === 'wait'));
     };
-    expect(wordsWith(3)).toEqual(['It should be warm enough from about Thu 27 May']);
+    expect(wordsWith(3)).toEqual(['It should be warm enough from about Fri 28 May']);
     expect(wordsWith(6)).toEqual(['The next few days look no better']);
   });
 });

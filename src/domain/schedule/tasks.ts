@@ -383,10 +383,12 @@ function dayReasons(
   if (!weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return [];
   // The main crop of a bed is waited for as well, and that has nothing to do with the weather.
   if (now.blocks.some(({ kind }) => kind === 'sharing')) return [];
+  // The frost of a cold morning belongs to that day, so a day to come starts before dawn.
   const isHeldBackOn = (date: ISODate) => {
-    const later = date === today ? ctx : { ...ctx, today: date, hour: undefined };
-    const nights = NIGHTS_AHEAD - daysBetween(today, date);
-    return reasonsToWait(planting, stage, later, nights).blocks.length > 0;
+    if (date === today) return now.blocks.length > 0;
+    const nights = NIGHTS_AHEAD + 1 - daysBetween(today, date);
+    const then = { ...ctx, today: date, hour: 0 };
+    return reasonsToWait(planting, stage, then, nights).blocks.length > 0;
   };
   const isUnderGlass = WARMS_SOIL.includes(ctx.bed?.cover ?? 'open');
   const text =

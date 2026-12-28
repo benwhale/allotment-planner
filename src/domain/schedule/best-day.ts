@@ -16,8 +16,13 @@ const EVENING_HOUR = 18;
 // too wet to work. How many millimetres that takes is a rule of thumb of our own.
 const STICKY_MM = 5;
 const STICKY_NEXT_DAY_MM = 10;
-/** This much waters seeds and plants in. A downpour washes them out. */
-const WATERS_IN_MM = [2, 15] as const;
+const SOAKED_IN_3_DAYS_MM = 20;
+/** Less than this leaves a day as good as dry. */
+const DRY_MM = 1;
+/** This much waters seeds and plants in. */
+const WATERS_IN_MM = 2;
+/** This much washes them out, or leaves a crust. */
+const DOWNPOUR_MM = 15;
 const LIKELY_PCT = 50;
 /** From April to September the top of the soil dries out, and rain is a help. */
 const DRY_MONTHS = [4, 9] as const;
@@ -29,9 +34,11 @@ const daysFrom = (today: ISODate, first: number): ISODate[] =>
 
 const dayOn = (weather: Weather, date: ISODate) => weather.find((day) => day.date === date);
 
+/** What fell counts whole, however unlikely it had been. */
 const rainOn = (weather: Weather, date: ISODate): number => {
   const day = dayOn(weather, date);
-  return day && (day.rainProb ?? 100) >= LIKELY_PCT ? day.rainMm : 0;
+  if (!day) return 0;
+  return day.kind === 'observed' || (day.rainProb ?? 100) >= LIKELY_PCT ? day.rainMm : 0;
 };
 
 /** For a job that has to wait for warmth: from when it need not. Null when nobody knows. */
@@ -49,17 +56,20 @@ export function waitWords(
     : 'The next few days look no better';
 }
 
-type Kind = 'ideal' | 'fine' | 'wet';
+type Kind = 'ideal' | 'fine' | 'poor';
 
 function kindOf(weather: Weather, date: ISODate): Kind {
   const rain = rainOn(weather, date);
-  if (rain >= STICKY_MM || rainOn(weather, addDays(date, -1)) >= STICKY_NEXT_DAY_MM) return 'wet';
-  const month = monthOf(date);
-  const [least, most] = WATERS_IN_MM;
+  const [last, ...earlier] = [1, 2, 3].map((n) => rainOn(weather, addDays(date, -n)));
+  const lately = earlier.reduce((sum, mm) => sum + mm, last ?? 0);
   const after = [1, 2].map((n) => rainOn(weather, addDays(date, n)));
-  const isWateredIn = after.some((mm) => mm >= least) && after.every((mm) => mm <= most);
+  const isSticky =
+    rain >= STICKY_MM || (last ?? 0) >= STICKY_NEXT_DAY_MM || lately >= SOAKED_IN_3_DAYS_MM;
+  if (isSticky || after.some((mm) => mm >= DOWNPOUR_MM)) return 'poor';
+  const month = monthOf(date);
   const isHelp = month >= DRY_MONTHS[0] && month <= DRY_MONTHS[1];
-  return isHelp && isWateredIn && rain < least ? 'ideal' : 'fine';
+  const isWateredIn = after.some((mm) => mm >= WATERS_IN_MM);
+  return isHelp && isWateredIn && rain < DRY_MM ? 'ideal' : 'fine';
 }
 
 /**
@@ -78,12 +88,9 @@ export function bestDayWords(
   if (new Set(kinds).size < 2) return null;
   const best: Kind = kinds.includes('ideal') ? 'ideal' : 'fine';
   const names = days.filter((_, i) => kinds[i] === best).map((date) => nameOf(date, today));
-  const why =
-    best === 'ideal'
-      ? 'dry, with rain to follow'
-      : 'rain leaves the ground too wet on the other days';
+  const why = best === 'ideal' ? 'dry, with rain to follow' : 'clear of the heaviest rain';
   const words = listOf(names, 'or');
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)} ${names.length > 1 ? 'look' : 'looks'} best: ${why}`;
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)} looks best: ${why}`;
 }
 
 const nameOf = (date: ISODate, today: ISODate): string => {

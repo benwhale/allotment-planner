@@ -4,6 +4,7 @@ export {
   type CropChoice,
   canLiftAll,
   firstStage,
+  harvestSeason,
   isLifted,
   isPerennial,
   isTransplanted,
@@ -14,6 +15,7 @@ export {
   STAGES,
   suitedWays,
   suitOf,
+  weeksToTransplant,
   withVariety,
 } from './crop';
 export * from './edit';

@@ -552,7 +552,9 @@ test('a job to sow says which day of the week is best, and a crop how far off it
   await page.goto('./#/today');
   await page.getByRole('button', { name: /^Sow beetroot/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Sow beetroot' });
-  await expect(dialog).toContainText('Tomorrow or Wed 17 Jun look best: dry, with rain to follow.');
+  await expect(dialog).toContainText(
+    'Tomorrow or Wed 17 Jun looks best: dry, with rain to follow.',
+  );
   await page.screenshot({ path: `screenshots/today-best-day-light-${info.project.name}.png` });
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await page.goto('./#/planting/sown');

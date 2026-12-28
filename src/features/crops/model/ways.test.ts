@@ -64,6 +64,9 @@ describe('the ways of growing a crop', () => {
     expect(wordsFor('garlic', 'autumn-sets')).toBe(
       'Planted early or late, it is ready at about the same time.',
     );
+    // One sown at the end of June is small in September, whatever the plan calls its season.
+    expect(wordsFor('kale', 'indoor-sow')).toBeNull();
+    expect(wordsFor('winter-cabbage', 'indoor-sow')).toBeNull();
     // Two weeks are no choice, and what stays for years or is dug in has none.
     expect(wordsFor('potato-first-early', 'tubers')).toBeNull();
     expect(wordsFor('pea', 'direct-sow', '2027-06-10')).toBeNull();
