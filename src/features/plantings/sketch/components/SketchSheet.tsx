@@ -265,16 +265,23 @@ function CropForBed({
 }) {
   const { growing, all, items, advice } = now;
   const place = useMemo(() => placeIn(bed, all, growing), [bed, all, growing]);
-  const best = useBest(bed.id);
-  const pick = ({ crop, varietyId, item }: Picked) => {
+  const best = useBest(bed.id, { season });
+  const pick = ({ crop, varietyId, item, suggested: like }: Picked) => {
     const variety = varietyIn(crop, varietyId);
     const wanted = item ?? { seasonYear: season, varietyId, varietyName: variety?.name };
-    void hands.put({ crop, item: wanted, household: growing.household }, bed, null);
+    // As it was suggested, so that the dates that were read are the ones that it gets.
+    const suggested = like && {
+      method: crop.methods.find(({ id }) => id === like.methodId),
+      packetId: like.packet?.id,
+      dates: like.dated,
+    };
+    const { household } = growing;
+    void hands.put({ crop, item: wanted, household, ...suggested }, bed, null);
   };
   if (!best) return <Loading />;
   return (
     <CropPicker
-      best={best.filter((one) => one.season === season)}
+      best={best}
       bedId={bed.id}
       catalogue={growing.catalogue}
       items={items.filter(({ seasonYear }) => seasonYear === season)}

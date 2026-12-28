@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
+import { daysBetween } from '../dates';
+import { overlapFraction } from '../geometry';
 import { frost } from '../schedule/test-crops';
-import { suggestForBed } from '../suggest';
+import { type Drafted, suggestForBed } from '../suggest';
+import { maskOf } from '../suggest/parts';
 import { aBed } from '../tasks/test-plot';
 import type {
+  Crop,
   DateWindow,
   ISODate,
   PlanAdjustment,
   Planting,
+  Rect,
   SeedPacket,
   TaskState,
 } from '../types';
 import { acceptance, givenUpWith } from './accept';
 import { type AdjustRecords, type Plot, planAdjustments } from './adjust';
+import { whatFits } from './options';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
 
@@ -259,6 +265,87 @@ describe('what is proposed for ground that is free', () => {
     expect(best?.kind).toBe('catch-crop');
     expect(best?.create?.[0]?.cropId).toBe(own?.suggestions[0]?.cropId);
     expect(best?.create?.[0]?.window).toEqual(own?.suggestions[0]?.window);
+  });
+
+  /** Tomatoes that failed on their half of the bed, beside whatever else is there. */
+  const half: Rect = { type: 'rect', x: 150, y: 0, w: 150, h: 120 };
+  const failedOn = (region: Rect | undefined, day: ISODate) =>
+    grown('tomato', 'indoor-sow', '2027-03-25', {
+      ...(region && { region }),
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: day },
+    });
+  const fitsOn = (today: ISODate, of: Planting, others: Planting[], drafted?: Drafted) =>
+    whatFits(
+      { of, from: today, gone: [of.id] },
+      { ...plotOf(today, { plantings: [of, ...others] }), ...(drafted && { drafted }) },
+    );
+
+  it('goes into the ground within weeks, and not when the bed is free again next year', () => {
+    for (const today of ['2027-06-20', '2027-07-14', '2027-09-10', '2027-11-20'] as const) {
+      for (const { crop } of fitsOn(today, failedOn(undefined, today), [])) {
+        const { plantOut, sowDirect } = crop.dated.plan;
+        const inGround = (plantOut ?? sowDirect)?.from as ISODate;
+        expect(daysBetween(today, inGround), crop.cropId).toBeLessThanOrEqual(28);
+      }
+    }
+    expect(fitsOn('2027-07-14', failedOn(undefined, '2027-07-14'), []).length).toBeGreaterThan(0);
+  });
+
+  it('is nothing when something else has the ground already', () => {
+    const today = '2027-07-14';
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01');
+    expect(fitsOn(today, failedOn(undefined, today), [beans])).toEqual([]);
+  });
+
+  it('gets only the ground that is free, beside what grows there', () => {
+    const today = '2027-07-14';
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01', {
+      region: { ...half, x: 0, w: 120 },
+    });
+    // It had all of the bed, or a part that something else has reached into since.
+    for (const region of [undefined, { ...half, x: 90, w: 210 }]) {
+      const fits = fitsOn(today, failedOn(region, today), [beans]);
+      expect(fits.length).toBeGreaterThan(0);
+      for (const fit of fits) {
+        expect(fit.region && overlapFraction(fit.region, beans.region as Rect)).toBe(0);
+      }
+    }
+  });
+
+  it('keeps clear of a draft that nobody has used yet', () => {
+    const today = '2027-07-14';
+    const failed = failedOn(undefined, today);
+    const kale = grown('kale', 'indoor-sow', '2027-06-01');
+    const { crop, variety } = builtInCatalogue;
+    const region: Rect = { ...half, x: 0 };
+    const about = { crop: crop('kale') as Crop, variety: variety('kale', undefined) };
+    const drafted: Drafted = new Map([
+      [
+        '1',
+        [
+          {
+            ...about,
+            plantingId: kale.id,
+            row: { ...kale, region },
+            group: about.crop.rotationGroup,
+            from: today,
+            until: '2028-03-01',
+            mask: maskOf({ ...region, w: 300 }, region),
+            region,
+            isDrafted: true,
+          },
+        ],
+      ],
+    ]);
+    const fits = fitsOn(today, failed, [], drafted);
+    expect(fits.length).toBeGreaterThan(0);
+    for (const fit of fits) {
+      expect(fit.region && overlapFraction(fit.region, region)).toBe(0);
+    }
+    const [plan] = planAdjustments({ ...plotOf(today, { plantings: [failed] }), drafted }, []);
+    const there = plan?.create?.[0]?.region;
+    expect(there && overlapFraction(there, region)).toBe(0);
   });
 });
 

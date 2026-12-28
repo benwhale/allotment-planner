@@ -1,6 +1,6 @@
 /** The ways out when ground comes free too late or too soon, as an experienced grower knows them. */
 import { addDays, daysBetween } from '../dates';
-import { area } from '../geometry';
+import { area, overlapFraction } from '../geometry';
 import { bedsFor, type PlotRecords as GrowRecords } from '../grow-list/beds';
 import { wantedToMove } from '../grow-list/wanted';
 import { formatDay } from '../reasons/format';
@@ -22,7 +22,7 @@ import { canLiftAll } from '../schedule/crop';
 import { frostOr, maxHoldDays, plantBy, plantOutWindow } from '../schedule/resolve';
 import { goWellTogether } from '../sharing';
 import { freeDuring, regionForCount, spacingOf } from '../spacing';
-import { type BedSuggestion, type Drafted, suggestForBed } from '../suggest';
+import { type BedSuggestion, type Drafted, type Gap, suggestForBed } from '../suggest';
 import type {
   Crop,
   CropMethod,
@@ -35,6 +35,7 @@ import type {
   Reason,
   Rect,
   SeedPacket,
+  Shape,
 } from '../types';
 import { earlier, later, midday } from './estimate';
 import { dueInBed } from './follow';
@@ -299,14 +300,18 @@ export interface FreeGround {
   dropped?: Planting['id'];
 }
 
+/** A crop for some ground, and the part of that which it can have. Absent for the whole bed. */
+export interface Fitting {
+  crop: BedSuggestion;
+  region?: Shape;
+}
+
 /**
- * What could go on some ground, the best first. It is what the page of the bed suggests for it, so
- * that the two never differ.
+ * What could go on some ground soon after it is free, the best first. These are the suggestions on the
+ * page of the bed, in the same order, but for those that would leave the ground bare for weeks: here
+ * they would read as something to do now.
  */
-export function whatFits(
-  { of, from, gone = [], dropped }: FreeGround,
-  plot: Plot,
-): BedSuggestion[] {
+export function whatFits({ of, from, gone = [], dropped }: FreeGround, plot: Plot): Fitting[] {
   const { records, crops, items, drafted, frost, today } = plot;
   if (of.bedId === null) return [];
   const input = {
@@ -321,13 +326,40 @@ export function whatFits(
     ...(drafted && { drafted }),
     gone: new Set(gone),
   };
-  return suggestForBed(of.bedId, from, input, crops.length, of.region)?.suggestions ?? [];
+  const found = suggestForBed(of.bedId, from, input, crops.length, of.region);
+  // Something else has the ground first.
+  if (!found || found.gap.from > later(from, today)) return [];
+  const last = addDays(found.gap.from, LONG_WAIT_DAYS);
+  const region = partOf(of.region, found.gap);
+  return found.suggestions
+    .filter(({ dated: { plan } }) => ((plan.plantOut ?? plan.sowDirect)?.from ?? last) <= last)
+    .map((crop) => ({ crop, ...(region && { region }) }));
 }
 
-export const isGreenManure = ({ crop }: BedSuggestion): boolean => crop.category === 'green-manure';
+/** More than this of some ground is all of it. */
+const NEARLY_ALL = 0.98;
+
+/** The ground of the crop before, or as much of it as is free. Undefined for all of the bed. */
+function partOf(region: Shape | undefined, { ground, share }: Gap): Shape | undefined {
+  if (!region) return share >= NEARLY_ALL ? undefined : ground;
+  if (overlapFraction(region, ground) >= NEARLY_ALL) return region;
+  if (region.type !== 'rect') return ground;
+  const x = Math.max(region.x, ground.x);
+  const y = Math.max(region.y, ground.y);
+  const w = Math.min(region.x + region.w, ground.x + ground.w) - x;
+  const h = Math.min(region.y + region.h, ground.y + ground.h) - y;
+  return w > 0 && h > 0 ? { type: 'rect', x, y, w, h } : ground;
+}
+
+/** Young plants from a shop, for which nobody has to have seed. */
+const BOUGHT: ReadonlySet<string> = new Set(['plants', 'autumn-plants']);
+
+export const isGreenManure = ({ crop: { crop } }: Fitting): boolean =>
+  crop.category === 'green-manure';
 
 /** Out again soon, so that it fits in before something that is planned. */
-export function isQuick({ dated: { plan } }: BedSuggestion): boolean {
+export function isQuick({ crop: { dated } }: Fitting): boolean {
+  const { plan } = dated;
   const ground = plan.plantOut ?? plan.sowDirect;
   return Boolean(
     ground && plan.clear && daysBetween(ground.from, midday(plan.clear)) <= QUICK_DAYS,
@@ -336,7 +368,7 @@ export function isQuick({ dated: { plan } }: BedSuggestion): boolean {
 
 /** Another crop, in place of what it `drops`, before what follows, or on ground that is just free. */
 export function growInstead(
-  { crop, methodId, window, dated }: BedSuggestion,
+  { crop: { crop, methodId, window, dated }, region }: Fitting,
   like: Planting,
   { drops, isBefore = false }: { drops?: string[]; isBefore?: boolean },
 ): Option {
@@ -354,13 +386,18 @@ export function growInstead(
         cropId: crop.id,
         methodId,
         bedId: like.bedId as string,
-        ...(like.region && { region: like.region }),
+        ...(region && { region }),
         window,
       },
     ],
     reasons: isGreen
       ? [{ kind: 'text', text: 'It feeds the soil and keeps weeds down until the next crop' }]
-      : picking(crop, dated.plan),
+      : [
+          ...(BOUGHT.has(methodId)
+            ? [{ kind: 'text' as const, text: 'With young plants from a shop' }]
+            : []),
+          ...picking(crop, dated.plan),
+        ],
   };
 }
 

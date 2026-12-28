@@ -63,7 +63,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
 
   // What is to be written down, or to share the ground of another crop, is no choice of the best one.
   const isAsked = !params.has('crop') && !params.has('done') && !hostId && !params.has('planting');
-  const best = useBest(target.id, isAsked);
+  const best = useBest(target.id, { isAsked });
 
   // The bed stays in sight above the sheet, which grows to make room for the choices. They are still
   // here while the sheet slides away, when the bed is not selected any more.

@@ -2,7 +2,7 @@
 import { yearOf } from '../dates';
 import { plantedItems } from '../grow-list';
 import { countsAs } from '../rotation';
-import type { Bed, GrowItem } from '../types';
+import type { Bed } from '../types';
 import { rowsOf } from './accept';
 import type { DraftInput } from './board';
 import { type BedDraft, drafting } from './draft';
@@ -34,16 +34,16 @@ export const draftedIn = (beds: readonly BedDraft[]): Drafted =>
 export function storedDraft(input: Omit<DraftInput, 'season'>): Drafted {
   const { items, records, today } = input;
   const planted = plantedItems(records.plantings);
-  const bySeason = new Map<number, GrowItem[]>();
-  for (const item of items) {
-    const { place, seasonYear } = item;
-    if (place?.seasonYear !== seasonYear || planted.has(item.id)) continue;
-    if (seasonYear < yearOf(today) || item.leftOut === seasonYear) continue;
-    bySeason.set(seasonYear, [...(bySeason.get(seasonYear) ?? []), item]);
-  }
+  const seasons = new Set(
+    items.flatMap(({ id, place, seasonYear, leftOut }) => {
+      const isDrafted = place?.seasonYear === seasonYear && !planted.has(id);
+      return isDrafted && seasonYear >= yearOf(today) && leftOut !== seasonYear ? seasonYear : [];
+    }),
+  );
   const all = new Map<Bed['id'], Standing[]>();
-  for (const [season, placed] of bySeason) {
-    const { beds } = drafting({ ...input, items: placed, season }).draft;
+  for (const season of seasons) {
+    // With all of the list, because a crop on it can have a planting that is not for another one.
+    const { beds } = drafting({ ...input, season });
     for (const [bedId, standing] of draftedIn(beds)) {
       all.set(bedId, [...(all.get(bedId) ?? []), ...standing]);
     }

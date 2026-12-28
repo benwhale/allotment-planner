@@ -1,5 +1,5 @@
 import { ClipboardList, Lock, SquareDashed } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useSaving, useToday } from '@/app/shell';
 import { CropTile } from '@/art';
@@ -455,6 +455,8 @@ function BedPart({
   onUse: () => void;
 }) {
   const navigate = useNavigate();
+  // It takes every other bed to know what suits a crop better, so the page is there first.
+  const isDrawn = useDeferredValue(true, false);
   return (
     <div id={partId(bed.id)} className="scroll-mt-4">
       <Card
@@ -480,7 +482,7 @@ function BedPart({
             <PlacementRow
               key={placement.item.id}
               placement={placement}
-              passed={passedOver(placement.item.id)}
+              passed={isDrawn ? passedOver(placement.item.id) : null}
               names={names}
               onSelect={() => onOpen(placement.item.id)}
             />

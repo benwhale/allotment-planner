@@ -135,14 +135,14 @@ interface Passed {
   passed: PassedOver | null;
 }
 
-/** 'Bed 5 would suit it better by itself, but the leeks and tomatoes have that.' */
+/** 'Bed 5 would suit it better by itself, but that is taken by the leeks and tomatoes.' */
 function passedWords({ bed, crops }: PassedOver): string {
   const [first, second, ...more] = crops.map(cropNoun);
   const some = listOf(
     [first, second, more.length > 0 ? 'others' : undefined].filter(isWord),
     'and',
   );
-  return `${bed.name} would suit it better by itself, but the ${some} have that.`;
+  return `${bed.name} would suit it better by itself, but that is taken by the ${some}.`;
 }
 const isWord = (word: string | undefined): word is string => word !== undefined;
 

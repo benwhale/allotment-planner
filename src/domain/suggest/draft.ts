@@ -103,6 +103,8 @@ export interface PlantsIn {
 export interface Drafting {
   /** There are beds and crops, and none of the crops has a place yet. */
   isBlank: boolean;
+  /** The beds of the draft, without what has no place in them. */
+  readonly beds: BedDraft[];
   /** With the places that are on the grow list now. It is worked out when it is first asked for. */
   readonly draft: Draft;
   /** That of the draft, without working out the rest of it. */
@@ -128,13 +130,21 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   const board = boardOf(wanted, input, groundwork);
   const { sites, plans, stored } = board;
   let draft: Draft | undefined;
+  let inBeds: BedDraft[] | undefined;
+  const bedsNow = () => {
+    inBeds ??= sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? []));
+    return inBeds;
+  };
   const passed = new Map<ItemId, PassedOver | null>();
   return {
     groundwork,
     isBlank: sites.length > 0 && wanted.length > 0 && stored.size === 0,
+    get beds() {
+      return bedsNow();
+    },
     get draft() {
       draft ??= {
-        beds: sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? [])),
+        beds: bedsNow(),
         unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
         staying,
         leftOut,

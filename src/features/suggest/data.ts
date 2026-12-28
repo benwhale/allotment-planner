@@ -6,7 +6,7 @@ export { type Asked, useAnswer, useSuggestInput } from '@/services/suggest';
 
 /**
  * Today shows all of its cards at once, so this one is worked out before the page is drawn. That takes
- * about a tenth of a second, and only once for the same records.
+ * a moment, and only once for the same records.
  */
 let last: { rows: readonly unknown[]; found: FilledGap[] } | undefined;
 

@@ -133,6 +133,17 @@ describe('a draft that nobody has used yet', () => {
     expect(next.length).toBeGreaterThan(0);
   });
 
+  it('keeps one of two of the same crop when the other has gone into its bed', () => {
+    const two = proposed(inputFor(list('leek', ['leek', { id: 'more-leeks' }]), plot(), { today }));
+    expect(two.map(({ place }) => place?.seasonYear)).toEqual([2027, 2027]);
+    for (const [used, kept] of [two, [...two].reverse()]) {
+      if (!used?.place || !kept) throw new Error('There should be two');
+      const row = planned('leek', used.place.bedId, '2027-04-15', { growItemId: used.id });
+      const standing = [...storedDraft(inputOn([row], today, two)).values()].flat();
+      expect(standing.map((one) => one.row.growItemId)).toEqual([kept.id]);
+    }
+  });
+
   it('leaves out what is planted by now, left out, or for a season that is over', () => {
     const [squash] = items;
     if (!squash) throw new Error('There should be one');

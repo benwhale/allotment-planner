@@ -157,7 +157,7 @@ function waysOut(late: Late, plot: Plot): Option[] {
     gone: [first.planting.id, id],
     ...(!isGoing && { dropped: id }),
   };
-  const fitting = whatFits(ground, plot).filter(({ cropId }) => cropId !== next.ctx.crop.id);
+  const fitting = whatFits(ground, plot).filter(({ crop }) => crop.cropId !== next.ctx.crop.id);
   const other = (isGreen: boolean, count: number) =>
     fitting
       .filter((one) => isGreenManure(one) === isGreen)
@@ -230,7 +230,7 @@ function notUp(one: Foreseen, plot: Plot): Matter | null {
   const { planting } = one;
   const { sown, days } = missing;
   const ground = { of: planting, from: plot.today, gone: [planting.id] };
-  const instead = whatFits(ground, plot).filter(({ cropId }) => cropId !== planting.cropId);
+  const instead = whatFits(ground, plot).filter(({ crop }) => crop.cropId !== planting.cropId);
   return {
     about: planting.id,
     what: 'again',
