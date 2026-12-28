@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { keptFor } from '@/domain/grow-list/beds';
+import { treesIn } from '@/domain/influences';
 import { type SuggestInput, suggestForBed } from '@/domain/suggest';
 import { Card } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
@@ -52,6 +54,9 @@ function Ideas({
   const answer = useAnswer(input, find);
   if (!answer) return <Loading />;
   const { found } = answer;
+  const { beds, trees } = input.records;
+  const bed = beds.find(({ id }) => id === bedId);
+  const isKept = bed && (keptFor(bed, trees) !== 'any' || treesIn(bed, trees).length > 0);
   return (
     <Card title="What could go in its place">
       {found ? (
@@ -69,7 +74,11 @@ function Ideas({
           )}
         </div>
       ) : (
-        <p>Something else has that ground for the year ahead.</p>
+        <p>
+          {isKept
+            ? 'This bed is kept for something else.'
+            : 'That ground has no gap of three weeks or more in the year ahead.'}
+        </p>
       )}
     </Card>
   );

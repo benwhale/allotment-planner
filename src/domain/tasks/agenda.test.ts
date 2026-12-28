@@ -323,6 +323,13 @@ describe('a last chance', () => {
     expect(ids(lists).overdue).toEqual(expect.arrayContaining(['late', 'lettuce-1']));
   });
 
+  it('comes for a job that waits for the weather as well', () => {
+    const wait = { ...sow('parsnip-1', '2027-05-14'), kind: 'wait' as const };
+    const { closing, week } = day([wait]);
+    expect(week).toEqual([]);
+    expect(closing.map(({ lastChance }) => lastChance)).toEqual(['2027-05-14']);
+  });
+
   it('is never cut from the short list', () => {
     const many = Array.from({ length: 8 }, (_, i) => task(`t${i}`, '2027-04-01', '2027-05-01'));
     const { closing } = shortList(day([...many, sow('parsnip-1', '2027-05-14')]));

@@ -17,8 +17,9 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { WhenChoice } from '@/ui/WhenChoice';
 import { useDay } from './day';
 import { save } from './save';
+import { useDateProblem } from './use-date-problem';
 import { Words } from './Words';
-import { catchUp, questionOf } from './writes';
+import { catchUp, questionOf, startsCrop } from './writes';
 
 type Verdict = 'done' | 'failed' | 'later' | 'skip';
 interface Answer {
@@ -49,6 +50,9 @@ function verdictsOn({ tasks: [first] }: Job): readonly { value: Verdict; label: 
   return [{ value: 'done', label: 'Done' }, LATER, SKIP];
 }
 
+const apart = ({ tasks }: Job): Job[] =>
+  tasks.map((task) => ({ id: task.key, tasks: [task], window: task.window }));
+
 /** Whether the day is written down anywhere, and so has to be asked for. */
 const isDated = ({ action }: Task): boolean =>
   action !== undefined && ('stage' in action || 'amendment' in action || 'cover' in action);
@@ -64,15 +68,29 @@ const isAnswered = ({ tasks: [first] }: Job, answer: Answer | undefined): boolea
  * After a while away: what is overdue, to say of each whether it was done and roughly when. Nothing
  * is filled in, and what gets no answer stays as it is.
  */
-export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose: () => void }) {
+export function CatchUpDialog({
+  jobs: rows,
+  onClose,
+}: {
+  jobs: readonly Job[];
+  onClose: () => void;
+}) {
   const { today, names, records } = useDay();
   const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map());
   const [isSaving, saveOnce] = useSaving();
+  const problemOn = useDateProblem();
+  // What is one row on Today can have been done in one bed and not in the other.
+  const jobs = rows.flatMap(apart);
   const given = jobs.flatMap((job) => {
     const answer = answers.get(job.id);
     return answer ? [{ job, answer }] : [];
   });
+  const problemOf = ({ tasks: [task] }: Job, { verdict, when }: Answer) =>
+    when && (verdict === 'done' || verdict === 'failed')
+      ? problemOn(task, when.date, verdict === 'failed' ? 'clear' : undefined)
+      : undefined;
   const lacking = given.filter(({ job, answer }) => !isAnswered(job, answer)).length;
+  const isWrong = given.some(({ job, answer }) => problemOf(job, answer));
   const isAnything = given.some(({ answer }) => answer.verdict !== 'later');
 
   const say = (id: string, answer: Answer) => setAnswers(new Map(answers).set(id, answer));
@@ -112,7 +130,7 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
       onClose={onClose}
       title="Catch up"
       actions={
-        <Button disabled={isSaving || !isAnything || lacking > 0} onClick={onSave}>
+        <Button disabled={isSaving || !isAnything || lacking > 0 || isWrong} onClick={onSave}>
           Save
         </Button>
       }
@@ -155,6 +173,7 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
                     label="Roughly when?"
                     options={whensFor(first)}
                     value={answer.when}
+                    error={problemOf(job, answer)}
                     today={today}
                     onChange={(when) => say(job.id, { ...answer, when })}
                   />
@@ -176,6 +195,7 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
 function SkipWords({ job }: { job: Job }) {
   const { records } = useDay();
   const [first] = job.tasks;
+  if (startsCrop(first)) return <p className="text-small">The crop is left out this year.</p>;
   if (first.kind !== 'custom') return null;
   const own = records.customTasks.find(({ id }) => id === customIdOf(first));
   return (

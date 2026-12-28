@@ -1,5 +1,5 @@
 /** How a planting is doing in plain sentences, the same ones on every screen. */
-import { daysBetween, yearOf } from '../dates';
+import { addDays, daysBetween, yearOf } from '../dates';
 import { capital, formatAbout, formatDay, formatMonth, formatRange } from '../reasons/format';
 import { isOnlyAYear } from '../rotation';
 import {
@@ -10,6 +10,7 @@ import {
   isRoughly,
   methodOf,
   type ScheduleContext,
+  STAGES,
   seasonAhead,
   stageWords,
 } from '../schedule';
@@ -51,6 +52,9 @@ export const onWords = (date: ISODate, today: ISODate): string =>
 /** 'mid Apr', 'mid Apr 2029' */
 export const aboutWords = (date: ISODate, today: ISODate): string =>
   `${formatAbout(date)}${needsYear(date, today) ? ` ${yearOf(date)}` : ''}`;
+
+/** How far a day that stands for a part of a month can be from the right one. */
+const ROUGH_DAYS = 5;
 
 /** This close, people think in days. */
 const NEAR_DAYS = 14;
@@ -115,7 +119,9 @@ export function progressOf(
 
   if (status === 'failed') {
     if (isLeftOutOf(row)) return { done: 'You left it out. It was planned, and never went in.' };
-    return { done: actual.clear ? `It failed ${on('clear')}.` : 'It failed.' };
+    if (actual.clear) return { done: `It failed ${on('clear')}.` };
+    const isRaised = Boolean(actual.sowIndoors) && !actual.plantOut;
+    return { done: isRaised ? 'You gave it up before it went into its bed.' : 'It failed.' };
   }
   if (status === 'cleared') {
     if (isOnlyAYear(row)) return { done: `Grew here in ${row.seasonYear}.` };
@@ -236,3 +242,27 @@ export const seasonWords = ({ from, to }: DateWindow, crop: Crop, today: ISODate
   from <= today
     ? `In season, until ${roughly(to, today)}.`
     : `Start ${harvestWords(crop).doing} from ${roughly(from, today)}.`;
+
+/** What is wrong with a date for something that was done, or nothing. */
+export function dateProblem(
+  { planting, crop, row }: Pick<Progressing, 'planting' | 'crop' | 'row'>,
+  stage: StageKey,
+  date: ISODate,
+  today: ISODate,
+): string | undefined {
+  if (date > today) return 'That day is still to come.';
+  const method = methodOf(crop, row.methodId);
+  const at = STAGES.indexOf(stage);
+  for (const [i, other] of STAGES.entries()) {
+    const when = planting.actual[other];
+    if (!when || other === stage) continue;
+    // One that is only about right can be off by a part of a month.
+    const isRough = isRoughly(planting, other);
+    const off = isRough ? ROUGH_DAYS : 0;
+    const on = isRough ? doneOnWords(planting, other, today) : onWords(when, today);
+    const words = `${stageWords(other, crop, method).done.toLowerCase()} ${on}`;
+    if (i < at && date < addDays(when, -off)) return `That is before it was ${words}.`;
+    if (i > at && date > addDays(when, off)) return `That is after it was ${words}.`;
+  }
+  return undefined;
+}

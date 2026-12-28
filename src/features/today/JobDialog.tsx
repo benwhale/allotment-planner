@@ -161,8 +161,11 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
                 isStart
                   ? act(
                       (title) => `Left out this year: ${midSentence(title)}`,
-                      (label) => leaveOut(label, chosen, today, records),
-                      seeSpace(chosen[0]?.plantingId ?? '', navigate),
+                      (label) => leaveOut(label, chosen, records),
+                      seeSpace(
+                        records.plantings.find(({ id }) => id === chosen[0]?.plantingId),
+                        navigate,
+                      ),
                     )
                   : act(
                       (title) => `${own ? 'Deleted' : 'Not needed'}: ${midSentence(title)}`,

@@ -8,6 +8,7 @@ import { FailedDialog } from '@/ui/FailedDialog';
 import { useDay } from './day';
 import { nothingWords, seeSpace } from './said';
 import { save } from './save';
+import { useDateProblem } from './use-date-problem';
 
 /** A crop that came to nothing: why, and roughly when. */
 export function NothingDialog({
@@ -23,6 +24,7 @@ export function NothingDialog({
   const { today, records, names } = useDay();
   const navigate = useNavigate();
   const [isSaving, saveOnce] = useSaving();
+  const problemOn = useDateProblem();
   const crop = names.crop(task);
   const row = records.plantings.find(({ id }) => id === task.plantingId);
   if (!crop || !row) return null;
@@ -36,6 +38,7 @@ export function NothingDialog({
       whens={isLongAgo ? doneAnswers(task, today, planting) : recent}
       first={isLongAgo ? undefined : recent[0]}
       today={today}
+      problemOn={(date) => problemOn(task, date, 'clear')}
       isSaving={isSaving}
       onClose={onClose}
       onSave={({ when: { date, isRough }, causeId, note }) =>
@@ -44,7 +47,7 @@ export function NothingDialog({
           await save(
             `Noted: ${nothingWords(crop).toLowerCase()}`,
             (label) => fail(label, { id: row.id, crop }, { date, isRough }, why),
-            { otherAction: seeSpace(row.id, navigate) },
+            { otherAction: seeSpace(row, navigate) },
           );
           onClose();
         })

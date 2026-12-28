@@ -170,7 +170,13 @@ function JobRow({
         )
       }
       title={title}
-      detail={isAlone ? <Words {...words} why="" /> : shortWords(job, today, names)}
+      detail={
+        isAlone ? (
+          <Words {...words} why={kind === 'wait' ? words.why : ''} />
+        ) : (
+          shortWords(job, today, names)
+        )
+      }
       // Nothing more is to be said of one that is ticked off, until it goes.
       onSelect={() => !isTicked && onOpen()}
       swipe={{

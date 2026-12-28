@@ -11,14 +11,14 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
-import type { Bed, Crop, Harvest, Planting } from '@/domain/types';
+import type { Bed, Crop, Harvest, Planting, Task } from '@/domain/types';
 import { weatherService } from '@/services/weather';
 import { aBed, aPlot } from '@/test/db';
 import { archiveReply, forecastReply, type MadeUpDay } from '@/test/weather';
 import { Toaster } from '@/ui/Toast';
 import { MonthSection } from './MonthSection';
 import { LaterScreen, TodayScreen } from './TodayScreen';
-import { canComeToNothing } from './writes';
+import { canComeToNothing, leaveOut } from './writes';
 
 // Every step reads and writes the whole plot, which can take a while on a busy machine.
 configure({ asyncUtilTimeout: 3000 });
@@ -841,6 +841,20 @@ describe('coming back after a while', () => {
     );
     await waitFor(() => expect(screen.queryByText(/Did you sow/)).toBeNull());
     expect(await screen.findByRole('button', { name: 'What could go there?' })).toBeTruthy();
+  });
+
+  it('gives up plants in pots without a day or a cause that nobody said', async () => {
+    comeOn('2026-07-10');
+    const row = await grow(await aBedOfOurs(), {
+      cropId: 'tomato',
+      methodId: 'indoor-sow',
+      actual: { sowIndoors: '2026-04-05' },
+      plan: { plantOut: { from: '2026-05-25', to: '2026-06-10' } },
+    });
+    const task = { plantingId: row.id } as Task;
+    await leaveOut('Left out', [task], { library: builtInCatalogue });
+    const { actual, failed, failedWhy } = (await plantings()).get('tomato') as Planting;
+    expect([actual, failed, failedWhy]).toEqual([{ sowIndoors: '2026-04-05' }, true, undefined]);
   });
 
   it('puts a crop first whose last chance is near', async () => {

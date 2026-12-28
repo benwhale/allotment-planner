@@ -398,6 +398,19 @@ describe('accepting a change to the plan', () => {
     }
   });
 
+  it('does not say of seedlings that give way to something else that they never came up', () => {
+    const inSeedbed = { ...leeks, methodId: 'direct-sow', actual: { sowDirect: '2027-04-10' } };
+    const plantings = [garlic, { ...inSeedbed } as Planting];
+    const drops = proposals('2027-07-05', { plantings, observations: [green] }).filter((one) =>
+      one.drops?.includes(leeks.id),
+    );
+    expect(drops.length).toBeGreaterThan(0);
+    for (const one of drops) {
+      const { changed } = acceptance(one, plotOn('2027-07-05', plantings));
+      expect(changed).toEqual([{ id: leeks.id, fields: { failed: true } }]);
+    }
+  });
+
   it('keeps what was sown on record as failed, and sows the same again', () => {
     const carrots = grown('carrot', 'direct-sow', '2027-05-01', { plantCount: 80 });
     const bare = saw('carrot', '2027-06-10', { milestone: 'germinated', notYet: true });

@@ -110,8 +110,10 @@ export function agenda(
 
 function listFor({ task, from, to }: Dated, today: ISODate): List | null {
   if (from > addDays(today, SOON_DAYS)) return 'later';
-  if (from > today || task.kind === 'wait') return 'week';
+  if (from > today) return 'week';
+  // One that waits for the weather runs out of time as well.
   if (task.lastChance && daysBetween(today, task.lastChance) <= CLOSING_DAYS) return 'closing';
+  if (task.kind === 'wait') return 'week';
   if (task.kind !== 'harvest') return to < today ? 'overdue' : 'today';
   if (to >= today) return 'harvest';
   // What is past its season has been eaten or is past eating. What is left is to clear the ground.

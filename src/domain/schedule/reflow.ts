@@ -637,6 +637,13 @@ export interface GroundPeriod {
   soonest: ISODate | null;
 }
 
+/** It failed before it was due in its bed, and nobody noted that it went there sooner. */
+const diedInPots = ({ failed, actual }: Scheduled, e: Expectation): boolean => {
+  const out = e.get('plantOut');
+  if (!failed || !out || !actual.clear || !(actual.sowIndoors ?? actual.sowDirect)) return false;
+  return out.state !== 'done' && !actual.firstHarvest && actual.clear < out.due.from;
+};
+
 /**
  * When a planting takes up room in its bed. Null when it never did: still unplanted when it
  * failed or lapsed.
@@ -647,6 +654,7 @@ export function groundPeriod(planting: Scheduled, ctx: ScheduleContext): GroundP
   const inGround = e.get('plantOut') ?? e.get('sowDirect');
   const isIn = isInBed(e);
   if ((planting.failed || e.lapsed) && !isIn) return null;
+  if (diedInPots(planting, e)) return null;
 
   const from = inGround?.expected.from ?? null;
   const endingOn = (date: ISODate | null): GroundPeriod => ({ from, until: date, soonest: date });

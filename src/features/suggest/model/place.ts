@@ -1,6 +1,6 @@
 /** Whether the ground of a planting has come free, so that something else could go there. */
 import { daysBetween } from '@/domain/dates';
-import { expectationOf, isLeftOutOf, type ScheduleContext, statusOf } from '@/domain/schedule';
+import { expectationOf, type ScheduleContext, statusOf } from '@/domain/schedule';
 import type { ISODate, Planting } from '@/domain/types';
 
 /** After this long, what grew there before is only history. */
@@ -16,7 +16,9 @@ export function freePlaceOf(planting: Planting, ctx: ScheduleContext): FreePlace
   const { crop, today } = ctx;
   if (!planting.bedId || !today) return undefined;
   const { lapsed } = expectationOf(planting, ctx);
-  const isUnused = lapsed || isLeftOutOf(planting);
+  // Given up in its pots, it has no day on which it left the bed.
+  const { plantOut, clear } = planting.actual;
+  const isUnused = lapsed || Boolean(planting.failed && !plantOut && !clear);
   const status = statusOf(planting, today, crop);
   if (!isUnused && status !== 'failed' && status !== 'cleared') return undefined;
   const due = [planting.plan.sowDirect, planting.plan.plantOut, planting.plan.sowIndoors];

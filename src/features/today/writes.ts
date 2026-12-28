@@ -76,12 +76,11 @@ export const startsCrop = ({ action, plantingId }: Pick<Task, 'action' | 'planti
 export async function leaveOut(
   label: string,
   tasks: readonly Task[],
-  today: ISODate,
   known: Pick<Known, 'library'>,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const task of tasks) await leaveOutOne(tx, task, today, known);
+    for (const task of tasks) await leaveOutOne(tx, task, known);
   });
   return historyId;
 }
@@ -89,15 +88,13 @@ export async function leaveOut(
 async function leaveOutOne(
   tx: Tx,
   { plantingId }: Pick<Task, 'plantingId'>,
-  today: ISODate,
   { library }: Pick<Known, 'library'>,
 ): Promise<void> {
   const row = plantingId && (await tx.get('plantings', plantingId));
   const crop = row && library.crop(row.cropId);
   if (!crop) return;
-  if (Object.keys(row.actual).length === 0) return leaveOutIn(tx, row.id);
-  const when = { date: today, isRough: true };
-  await failIn(tx, { id: row.id, crop }, when, { cause: 'no-time' });
+  // Also what is in pots: it held no ground, and nobody has said when it went or why.
+  await leaveOutIn(tx, row.id);
 }
 
 /** A crop that is not over yet, whatever its season says: it lasts until then, and is asked after. */
@@ -145,7 +142,7 @@ export async function catchUp(
     }
     for (const task of letGo) {
       if (startsCrop(task)) {
-        await leaveOutOne(tx, task, today, known);
+        await leaveOutOne(tx, task, known);
         continue;
       }
       const customId = customIdOf(task);

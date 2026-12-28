@@ -11,6 +11,7 @@ import { WhenChoice } from '@/ui/WhenChoice';
 import { useDay } from './day';
 import { seeSpace } from './said';
 import { save } from './save';
+import { useDateProblem } from './use-date-problem';
 import { finish, leaveOut } from './writes';
 
 /** A crop whose time went by without a word: it went in, roughly then, or it did not. */
@@ -19,10 +20,12 @@ export function MissedDialog({ task, onClose }: { task: Task; onClose: () => voi
   const navigate = useNavigate();
   const [when, setWhen] = useState<WhenAnswer>();
   const [isSaving, saveOnce] = useSaving();
+  const problemOn = useDateProblem();
   const crop = names.crop(task);
   const row = records.plantings.find(({ id }) => id === task.plantingId);
   if (!crop || !row) return null;
   const noun = cropNoun(crop);
+  const problem = when && problemOn(task, when.date);
   const onYes = async () => {
     if (!when) return;
     const { date, isRough } = when;
@@ -32,8 +35,8 @@ export function MissedDialog({ task, onClose }: { task: Task; onClose: () => voi
     onClose();
   };
   const onNo = async () => {
-    await save(`Left out: ${noun}`, (label) => leaveOut(label, [task], today, records), {
-      otherAction: seeSpace(row.id, navigate),
+    await save(`Left out: ${noun}`, (label) => leaveOut(label, [task], records), {
+      otherAction: seeSpace(row, navigate),
     });
     onClose();
   };
@@ -44,7 +47,7 @@ export function MissedDialog({ task, onClose }: { task: Task; onClose: () => voi
       title={task.title}
       actions={
         <>
-          <Button disabled={isSaving || !when} onClick={() => saveOnce(onYes)}>
+          <Button disabled={isSaving || !when || Boolean(problem)} onClick={() => saveOnce(onYes)}>
             Yes, it’s in
           </Button>
           <Button variant="secondary" disabled={isSaving} onClick={() => saveOnce(onNo)}>
@@ -60,6 +63,7 @@ export function MissedDialog({ task, onClose }: { task: Task; onClose: () => voi
           options={doneAnswers(task, today, withHarvests(row, records.harvests))}
           value={when}
           today={today}
+          error={problem}
           onChange={setWhen}
         />
       </div>

@@ -4,6 +4,7 @@ import {
   choiceOf,
   editWindow,
   frostUnderCover,
+  isTransplanted,
   logStage,
   methodOf,
   nextPlan,
@@ -67,10 +68,12 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
 
   // What was sown stays on record as failed. What was only planned never was.
   const removed: string[] = [];
+  // Any other crop that is dropped is only in the way, whatever has become of it.
+  const isAgain = (id: string) => adjustment.key.startsWith(`${id}:adjust:again:`);
   for (const id of drops) {
     const one = known.get(id);
     if (!one || !isStarted(one.planting)) removed.push(id);
-    else change(id, { ...endOf(one.planting, one.ctx.crop, today), failed: true });
+    else change(id, { ...(isAgain(id) && neverCameUp(one, today)), failed: true });
   }
   // What was only planned to grow among it goes as well. What grows there already stays, by itself.
   for (const { planting } of guestsLeftBy(adjustment, all)) {
@@ -90,11 +93,14 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
   };
 }
 
-/** Seed that never came up leaves its ground free from today. What is still in pots holds none. */
-const endOf = (planting: Planting, crop: Crop, today: ISODate): Partial<Planting> =>
-  planting.actual.sowDirect && !planting.actual.plantOut
-    ? { ...logStage(planting, 'clear', today, crop), failedWhy: { cause: 'no-show' } }
-    : {};
+/** Seed that never came up leaves its ground free from today. In a seedbed elsewhere it held none. */
+function neverCameUp({ planting, ctx: { crop } }: Plot['all'][number], today: ISODate) {
+  const isInPlace = !isTransplanted(methodOf(crop, planting.methodId));
+  return {
+    ...(isInPlace && logStage(planting, 'clear', today, crop)),
+    failedWhy: { cause: 'no-show' as const },
+  };
+}
 
 const isStarted = (planting: Planting | undefined): boolean => {
   const { sowIndoors, sowDirect, plantOut } = planting?.actual ?? {};

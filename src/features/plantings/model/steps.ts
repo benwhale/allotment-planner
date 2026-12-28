@@ -18,6 +18,8 @@ import { type Grown, phaseOf, type Series } from './grown';
 import { startedStage } from './propose';
 import { aboutWords, capital, dayWords, doneOnWords, onWords, windowWords } from './words';
 
+export { dateProblem } from '@/domain/forecast';
+
 export interface Step {
   stage: StageKey;
   state: StageState;
@@ -226,24 +228,4 @@ export function planProblem(
   const gone = grown.expectation.get('clear')?.due.from;
   if (!gone || startAfter(grown, change, step.stage, today)) return undefined;
   return `The ground is cleared ${onWords(gone, today)}, before that season. Change that day first.`;
-}
-
-/** What is wrong with a date for something that was done, or nothing. */
-export function dateProblem(
-  { planting, crop, row }: Grown,
-  stage: StageKey,
-  date: ISODate,
-  today: ISODate,
-): string | undefined {
-  if (date > today) return 'That day is still to come.';
-  const method = methodOf(crop, row.methodId);
-  const at = STAGES.indexOf(stage);
-  for (const [i, other] of STAGES.entries()) {
-    const when = planting.actual[other];
-    if (!when || other === stage) continue;
-    const words = `${stageWords(other, crop, method).done.toLowerCase()} ${onWords(when, today)}`;
-    if (i < at && date < when) return `That is before it was ${words}.`;
-    if (i > at && date > when) return `That is after it was ${words}.`;
-  }
-  return undefined;
 }
