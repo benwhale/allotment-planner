@@ -106,6 +106,54 @@ function whereWords({ tasks }: Job, names: PlotNames): string {
   return upperFirst([noun, inBeds].filter(Boolean).join(` ${link} `));
 }
 
+/** The jobs of one place, under its name. */
+export interface PlaceJobs {
+  /** 'Bed 2', 'Beds 1 and 3', 'Apple tree', 'Indoors', or 'Elsewhere' for what is not tied to any. */
+  place: string;
+  jobs: Job[];
+}
+
+const placeOf = ({ tasks }: Job, names: PlotNames): string => {
+  // What is sown on a windowsill is not in its bed yet.
+  if (tasks[0].kind === 'sow-indoors') return 'Indoors';
+  const trees = known(unique(tasks.map(({ treeId }) => treeId && names.tree(treeId))));
+  if (trees.length > 0) return nameList(trees);
+  const beds = known(unique(tasks.map(({ bedId }) => bedId && names.bed(bedId))));
+  if (beds.length === 0) return 'Elsewhere';
+  return beds.length > NAMED_BEDS ? plural(beds.length, 'bed') : nameList(beds);
+};
+
+/**
+ * What is to be done in the same bed stands together, so that nobody walks to and fro. The places
+ * come in the order of the first job of each, which is that of how pressing they are.
+ */
+export function byPlace(jobs: readonly Job[], names: PlotNames): PlaceJobs[] {
+  const places = new Map<string, Job[]>();
+  for (const job of jobs) {
+    const place = placeOf(job, names);
+    places.set(place, [...(places.get(place) ?? []), job]);
+  }
+  return [...places].map(([place, jobs]) => ({ place, jobs }));
+}
+
+/** Under a title that stands under its place: 'Carrots, by Sat 20 Jun.' Why is a tap away. */
+export function shortWords(job: Job, today: ISODate, names: PlotNames): string {
+  const [first] = job.tasks;
+  if (first.kind === 'sow-indoors') {
+    // Which bed it is for is not in the heading.
+    const parts = [whereWords(job, names), whenWords(job, today)].filter(Boolean);
+    return `${upperFirst(parts.join(', '))}.`;
+  }
+  const crop = first.kind === 'condition' ? undefined : names.crop(first);
+  // 'Strawberry bed' says which crop it is as well as a title does.
+  const said = `${first.title} ${placeOf(job, names)}`.toLowerCase();
+  const isSaid = crop && [cropNoun(crop), crop.name].some((n) => said.includes(n.toLowerCase()));
+  const when = whenWords(job, today);
+  const words = `${upperFirst(crop && !isSaid ? `${cropNoun(crop)}, ${when}` : when)}.`;
+  // What cannot be done yet says at once what it waits for.
+  return first.kind === 'wait' ? `${words} ${whyWords(job, today)}` : words;
+}
+
 /** The first thing there is to say for it. The rest is a tap away. */
 function whyWords({ tasks: [first], window: { from } }: Job, today: ISODate): string {
   const [reason] = first.reasons;

@@ -50,3 +50,5 @@ export function BackupCard() {
     </Notice>
   );
 }
+
+export const BackupLine = () => useBackupDue() && <span>Time for a backup.</span>;

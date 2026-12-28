@@ -5,7 +5,16 @@ import { type Agenda, agenda } from './agenda';
 import { plotTasks } from './gather';
 import { nameList, type PlotNames, titleWith } from './names';
 import { aHarvest, aTree, namesOf, outlook, records } from './test-plot';
-import { harvestWords, jobTitle, jobWords, leadSentence, placeWords, pouredWords } from './words';
+import {
+  byPlace,
+  harvestWords,
+  jobTitle,
+  jobWords,
+  leadSentence,
+  placeWords,
+  pouredWords,
+  shortWords,
+} from './words';
 
 const today = '2027-05-12';
 const crops: Record<string, Crop> = { leek, strawberry, tomato };
@@ -51,6 +60,52 @@ describe('nameList', () => {
 
   it('counts things that have the same name', () => {
     expect(nameList(['Plum tree', 'Apple tree', 'Plum tree'])).toBe('2 Plum trees and Apple tree');
+  });
+});
+
+describe('byPlace', () => {
+  const places = (...tasks: Task[]) =>
+    byPlace(agenda(tasks, [], today, names).today, names).map(({ place, jobs }) => [
+      place,
+      ...jobs.map((job) => `${jobTitle(job, names)}: ${shortWords(job, today, names)}`),
+    ]);
+
+  it('puts the jobs of a bed together, where the most pressing of them is', () => {
+    const inBed = (title: string, bedId: string, to: string) =>
+      task({ key: title, title, bedId, plantingId: 'tomato', window: { from: today, to } });
+    expect(
+      places(
+        inBed('Pinch out the side shoots', 'b2', '2027-05-14'),
+        inBed('Stake them', 'b1', '2027-05-20'),
+        inBed('Feed the outdoor tomatoes', 'b2', '2027-05-31'),
+      ),
+    ).toEqual([
+      [
+        'Bed 2',
+        'Pinch out the side shoots: Outdoor tomatoes, by Fri 14 May.',
+        'Feed the outdoor tomatoes: By Mon 31 May.',
+      ],
+      ['Bed 1', 'Stake them: Outdoor tomatoes, by Thu 20 May.'],
+    ]);
+  });
+
+  it('has what is sown on a windowsill indoors, with the bed that it is for', () => {
+    const sow = { kind: 'sow-indoors', title: 'Sow indoors', plantingId: 'tomato' } as const;
+    expect(places(task({ ...sow, bedId: 'b2' }))).toEqual([
+      ['Indoors', 'Sow indoors: Outdoor tomatoes for Bed 2, by Mon 31 May.'],
+    ]);
+  });
+
+  it('names trees and several beds, and keeps what has no place to itself', () => {
+    const own = { kind: 'custom', title: 'Mend the gate', key: 'own' } as const;
+    expect(
+      places(
+        task({ plantingId: 'tomato', bedId: 'b1' }),
+        task({ plantingId: 'tomato', bedId: 'b2' }),
+        task({ kind: 'tree-care', title: 'Thin the fruit', treeId: 'apple' }),
+        task(own),
+      ).map(([place]) => place),
+    ).toEqual(['Beds 1 and 2', 'Apple tree', 'Elsewhere']);
   });
 });
 

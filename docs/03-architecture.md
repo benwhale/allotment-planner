@@ -90,7 +90,7 @@ Rules that keep parallel threads from colliding:
 
    | Extension point | Collected by | Item shape (indicative) |
    |---|---|---|
-   | `todayCards` | Today screen | `{ id, order, Component }` |
+   | `todayCards` | Today screen | `{ id, order, Component, Line? }`. One with a `Line` has no day: it is on the page "No hurry", and `Line` is what the last row of Today says about it |
    | `sheetSections` | Bed, tree and structure sheets | `{ id, order, appliesTo: 'bed' \| 'tree' \| 'structure' \| 'area', onlyIf?, mode?, title, Component({ target }), Peek? }`; `Peek` is a line that shows at every sheet height |
    | `plantingSections` | The page of a planting, below what it asks to decide and above its plan | `{ id, order, Component({ plantingId }) }`, typed as `PlantingSection`. It draws nothing when it has nothing to say |
    | `sheetActions` | Sheet action row and long-press menu | `{ id, order, appliesTo, onlyIf?, mode?, label, icon, showsOnMap?, run({ target, today, choose }) \| Component({ target, onDone }) }`; one with both acts at once, and `choose` opens `Component` to change what it did. With `showsOnMap` the sheet makes room for the map meanwhile and afterwards |

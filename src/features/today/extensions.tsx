@@ -2,7 +2,7 @@ import type { SettingsSection, TodayCard } from '@/app/extensions';
 import { FrostCard } from './FrostCard';
 import { HarvestCard } from './HarvestCard';
 import { JobsCard } from './JobsCard';
-import { MonthCard } from './MonthCard';
+import { MonthCard, MonthLine } from './MonthCard';
 import { MonthSection } from './MonthSection';
 import { StartCard } from './StartCard';
 import { SummaryCard } from './SummaryCard';
@@ -17,7 +17,7 @@ export const todayCards: TodayCard[] = [
   { id: 'water', order: 30, Component: WaterCard },
   { id: 'jobs', order: 40, Component: JobsCard },
   { id: 'harvest', order: 50, Component: HarvestCard },
-  { id: 'month', order: 58, Component: MonthCard },
+  { id: 'month', order: 58, Component: MonthCard, Line: MonthLine },
   { id: 'start', order: 90, Component: StartCard },
 ];
 

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FrostSettings, WeatherDay } from '../types';
 import { buildTimeline } from '../water';
-import {
-  momentWords,
-  rainAheadWords,
-  rainPastWords,
-  skyWords,
-  weekAhead,
-  weekOfWater,
-} from './weather-words';
+import { momentWords, rainAheadWords, skyWords, weekAhead, weekOfWater } from './weather-words';
 
 const aDay = (date: string, over: Partial<WeatherDay> = {}): WeatherDay => ({
   key: `sample:${date}`,
@@ -79,24 +72,20 @@ describe('skyWords', () => {
 
 describe('rain in words', () => {
   const now = { date: '2027-06-10', hour: 9 };
-  it('looks back', () => {
-    expect(rainPastWords(0.3)).toBe('No rain in the last 7 days.');
-    expect(rainPastWords(8.6)).toBe('9 mm of rain in the last 7 days.');
-  });
   it('looks ahead, with how sure it is and when it starts', () => {
     const ahead = { hoursKnown: 48, mm: 4.2, probPct: 80 };
     const startsAt = { date: '2027-06-11', hour: 14 };
     expect(rainAheadWords({ ...ahead, startsAt }, now)).toBe(
-      'About 4 mm is likely in the next two days, starting tomorrow afternoon (80%).',
+      'About 4 mm of rain is likely in the next two days, starting tomorrow afternoon (80%).',
     );
     expect(rainAheadWords({ ...ahead, probPct: 45 }, now)).toBe(
-      'About 4 mm is possible in the next two days (45%).',
+      'About 4 mm of rain is possible in the next two days (45%).',
     );
     expect(rainAheadWords({ hoursKnown: 48, mm: 0.6 }, now)).toBe(
-      'About 1 mm is expected in the next two days.',
+      'About 1 mm of rain is expected in the next two days.',
     );
     expect(rainAheadWords({ hoursKnown: 48, mm: 0 }, now)).toBe(
-      'None is expected in the next two days.',
+      'No rain is expected in the next two days.',
     );
   });
   it('is silent when the forecast has run out', () => {

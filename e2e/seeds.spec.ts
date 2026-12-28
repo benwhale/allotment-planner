@@ -301,6 +301,7 @@ test('Today brings up the seed order in winter, until it is put away', async ({ 
   await expect(rows(page, 'In the box')).toHaveCount(1);
   await page.getByLabel('Dismiss').click();
   await page.goto('./#/today');
+  await press(page, /^No hurry.*Seed to order\./);
   await expect(page.getByRole('heading', { name: 'Before you order seed' })).toBeVisible();
   await press(page, 'See the list');
   await expect(part(page, /^Replace/)).toBeChecked();

@@ -249,13 +249,13 @@ describe('the short list', () => {
     return [overdue.length, due.length, week.length, more];
   };
 
-  it('shows seven, and says how many more there are', () => {
-    expect(listed(1, 4, 6)).toEqual([1, 4, 2, 4]);
-    expect(listed(0, 12, 0)).toEqual([0, 7, 0, 5]);
+  it('shows five, and says how many more there are', () => {
+    expect(listed(1, 3, 6)).toEqual([1, 3, 1, 5]);
+    expect(listed(0, 12, 0)).toEqual([0, 5, 0, 7]);
   });
 
-  it('shows eight when there are no more than that', () => {
-    expect(listed(2, 3, 3)).toEqual([2, 3, 3, 0]);
+  it('shows six when there are no more than that', () => {
+    expect(listed(2, 3, 1)).toEqual([2, 3, 1, 0]);
   });
 
   it('counts the user’s own jobs that are further ahead, and does not show them at first', () => {
@@ -263,14 +263,14 @@ describe('the short list', () => {
     const few = shortList(day([...jobs(2, '2027-05-01', '2027-05-31', 'now'), own]));
     expect([few.today.length, few.later, few.more]).toEqual([2, [], 1]);
     const many = shortList(day([...jobs(9, '2027-05-01', '2027-05-31', 'now'), own]));
-    expect([many.today.length, many.later, many.more]).toEqual([7, [], 3]);
+    expect([many.today.length, many.later, many.more]).toEqual([5, [], 5]);
   });
 
   it('leaves room for today, however much is late', () => {
-    expect(listed(4, 5, 2)).toEqual([4, 3, 0, 4]);
+    expect(listed(4, 5, 2)).toEqual([3, 2, 0, 6]);
     // So many are gone through in one go, and not one by one.
     expect(listed(5, 0, 0)).toEqual([3, 0, 0, 2]);
-    expect(listed(20, 5, 2)).toEqual([3, 4, 0, 20]);
+    expect(listed(20, 5, 2)).toEqual([3, 2, 0, 22]);
     expect(listed(20, 0, 2)).toEqual([3, 0, 2, 17]);
   });
 });

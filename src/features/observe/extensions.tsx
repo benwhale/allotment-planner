@@ -33,5 +33,5 @@ export const plantingSections: PlantingSection[] = [
 
 export const todayCards: TodayCard[] = [
   { id: 'plan-changes', order: 35, Component: AdjustmentsCard },
-  { id: 'questions', order: 45, Component: QuestionsCard },
+  { id: 'questions', order: 52, Component: QuestionsCard },
 ];

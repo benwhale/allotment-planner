@@ -10,7 +10,7 @@ import { type PlotNames, titleWith } from './names';
 /** What starts within this many days is on its way. */
 const SOON_DAYS = 7;
 /** A handful of jobs that matter, and never the hundred of a whole month (docs/01 §3). */
-const SHORT_LIST = 7;
+const SHORT_LIST = 5;
 
 /** One row of the list. */
 export interface Job {

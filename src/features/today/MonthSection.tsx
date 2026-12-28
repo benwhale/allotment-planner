@@ -31,11 +31,12 @@ export function MonthSection() {
   return (
     <div className="flex flex-col gap-3">
       <p>
-        Upkeep that fits your plot and the time of year, such as cleaning the tools. Today shows
-        four a month at most, and none of them is ever overdue.
+        Upkeep that fits your plot and the time of year, such as cleaning the tools. The page behind
+        the last row of Today, “No hurry”, shows four a month at most, and none of them is ever
+        overdue.
       </p>
       <SwitchRow
-        label="Show them on Today"
+        label="Show them under “No hurry”"
         checked={areMonthJobsOn(taskStates)}
         disabled={isSaving}
         onChange={onSwitch}

@@ -1,7 +1,16 @@
 import { Clock, Hourglass, ListChecks, Plus } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { isAskingAfter } from '@/domain/schedule';
-import { isBehind, type Job, jobTitle, jobWords, laterDays, shortList } from '@/domain/tasks';
+import {
+  byPlace,
+  isBehind,
+  type Job,
+  jobTitle,
+  jobWords,
+  laterDays,
+  shortList,
+  shortWords,
+} from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
@@ -15,7 +24,6 @@ import { JobDialog } from './JobDialog';
 import { OverDialog } from './OverDialog';
 import { doneWords, laterWords, whereWords } from './said';
 import { save } from './save';
-import { Words } from './Words';
 import { finish, putOff, questionOf } from './writes';
 
 /** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
@@ -26,7 +34,8 @@ export function JobsCard() {
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const short = shortList(agenda);
-  const { overdue, today: now, week, later } = isAll ? agenda : short;
+  const lists = isAll ? agenda : short;
+  const shown = [...lists.overdue, ...lists.today, ...lists.week, ...lists.later];
 
   const onDone = (job: Job) => {
     // A few have to be asked something first.
@@ -48,38 +57,41 @@ export function JobsCard() {
     );
   };
 
-  const list = (title: string, jobs: readonly Job[], action?: ReactNode) =>
-    jobs.length > 0 && (
-      <Card title={title}>
-        <List label={title}>
-          {jobs.map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              isTicked={ticks.isTicked(job.id)}
-              onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
-              onLater={() => onLater(job)}
-              onOpen={() => setOpen(job)}
-            />
-          ))}
-        </List>
-        {action}
-      </Card>
-    );
   return (
     <>
-      {list(
-        'Overdue jobs',
-        overdue,
-        isBehind(agenda) && (
-          <Button variant="secondary" icon={ListChecks} onClick={() => setIsCatchingUp(true)}>
-            Catch up on all {agenda.overdue.length}
-          </Button>
-        ),
+      {shown.length > 0 && (
+        <Card title="Jobs">
+          <div className="flex flex-col gap-3">
+            {byPlace(shown, names).map(({ place, jobs }) => (
+              <section key={place}>
+                <h3 className="text-small font-semibold">{place}</h3>
+                <List label={`Jobs: ${place}`}>
+                  {jobs.map((job) => (
+                    <JobRow
+                      key={job.id}
+                      job={job}
+                      isTicked={ticks.isTicked(job.id)}
+                      onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
+                      onLater={() => onLater(job)}
+                      onOpen={() => setOpen(job)}
+                    />
+                  ))}
+                </List>
+              </section>
+            ))}
+          </div>
+          {isBehind(agenda) && (
+            <Button
+              variant="secondary"
+              icon={ListChecks}
+              className="mt-3"
+              onClick={() => setIsCatchingUp(true)}
+            >
+              Catch up on all {agenda.overdue.length}
+            </Button>
+          )}
+        </Card>
       )}
-      {list('Jobs for today', now)}
-      {list('Coming up this week', week)}
-      {list('Later', later)}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="secondary" icon={Plus} onClick={() => setIsAdding(true)}>
           Add a job
@@ -121,7 +133,7 @@ function JobRow({
 }) {
   const { today, names } = useDay();
   const title = jobTitle(job, names);
-  const words = jobWords(job, today, names);
+  const { where } = jobWords(job, today, names);
   // There is nothing to tick off while the weather says to wait, or before a crop is ready. That is
   // the day in the job, which is later than the one in its task when it was put off.
   const [{ kind }] = job.tasks;
@@ -136,14 +148,14 @@ function JobRow({
         ) : (
           // Several rows can have the same title, such as "Thin the seedlings".
           <TickBox
-            label={`Done: ${[title, words.where].filter(Boolean).join(', ')}`}
+            label={`Done: ${[title, where].filter(Boolean).join(', ')}`}
             checked={isTicked}
             onChange={onTick}
           />
         )
       }
       title={title}
-      detail={<Words {...words} />}
+      detail={shortWords(job, today, names)}
       // Nothing more is to be said of one that is ticked off, until it goes.
       onSelect={() => !isTicked && onOpen()}
       swipe={{

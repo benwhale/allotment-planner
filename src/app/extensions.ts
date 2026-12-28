@@ -42,6 +42,11 @@ interface Ordered {
 /** A card on Today. Render null when it has nothing to say. */
 export interface TodayCard extends Ordered {
   Component: ComponentType;
+  /**
+   * For what has no day: it is not on Today, but on the page "No hurry" behind the last row
+   * of it. This is what the row says about it in one short sentence ("Time for a backup."), or null.
+   */
+  Line?: ComponentType;
 }
 
 export interface SheetProps {

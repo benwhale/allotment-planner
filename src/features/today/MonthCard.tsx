@@ -1,5 +1,6 @@
 import { Clock } from 'lucide-react';
 import { useState } from 'react';
+import { monthName, plural } from '@/domain/reasons';
 import { type MonthJob, showAgain } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -80,4 +81,16 @@ export function MonthCard() {
       {open && <MonthJobDialog key={open.key} job={open} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+export function MonthLine() {
+  const { month, today } = useDay();
+  const { shown, more } = month;
+  if (shown.length + more.length === 0) return null;
+  // Once four are done none is shown, but the card still leads to the others.
+  const what =
+    shown.length > 0
+      ? `${plural(shown.length, 'small job')} for ${monthName(today)}`
+      : `${plural(more.length, 'small job')} that can wait`;
+  return <span>{what}.</span>;
 }

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { toastUndo } from '@/app/shell';
 import { useRows } from '@/db';
-import type { FilledGap } from '@/domain/suggest';
+import type { BedSuggestion } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { type Asked, gapsSoon, useSuggestInput } from '../data';
@@ -12,26 +12,32 @@ import { Suggestions } from './Suggestions';
 
 /** Two crops at most that could go in now, while a bed is empty or about to be. */
 export function GapsCard() {
+  const found = useGaps();
+  return found && <Now {...found} />;
+}
+
+function useGaps() {
   const asked = useSuggestInput();
   const taskStates = useRows('taskStates');
   if (!asked || !taskStates || asked.input.records.plantings.length === 0) return null;
   if (isPutOff(taskStates, asked.input.today)) return null;
-  return <Now asked={asked} all={gapsSoon(asked.input)} taskStates={taskStates} />;
+  const some = forToday(gapsSoon(asked.input), asked.input.today);
+  return some.length > 0 ? { asked, some, taskStates } : null;
 }
+
+export const GapsLine = () => useGaps() && <span>Ground that is free.</span>;
 
 function Now({
   asked: { input, names },
-  all,
+  some,
   taskStates,
 }: {
   asked: Asked;
-  all: readonly FilledGap[];
+  some: readonly BedSuggestion[];
   taskStates: Parameters<typeof putOff>[1];
 }) {
   const navigate = useNavigate();
   const { today, records } = input;
-  const some = forToday(all, today);
-  if (some.length === 0) return null;
   const later = async () => {
     toastUndo('Free ground put off for two weeks', await putOff(today, taskStates));
   };

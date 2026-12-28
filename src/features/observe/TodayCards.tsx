@@ -7,6 +7,7 @@ import type { MilestoneKey, Observation, Task } from '@/domain/types';
 import { useObservationPrompts, usePlanAdjustments } from '@/services/forecast';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { More } from '@/ui/More';
 import { AdjustmentCard } from './AdjustmentCard';
 import { ownerOf, useReasonNames, useWatched, type Watched } from './data';
 import { ReadyButtons, useHarvestLog } from './ReadinessTest';
@@ -30,13 +31,19 @@ const REST_DAYS = 10;
 export function QuestionsCard() {
   const tasks = useObservationPrompts();
   const [log, askForHarvest] = useHarvestLog();
-  if (!tasks || tasks.length === 0) return log;
+  const [first, ...others] = tasks ?? [];
+  if (!first) return log;
   return (
-    <Card title={tasks.length === 1 ? 'A question for you' : 'Two questions for you'}>
+    <Card title="A question for you">
       <div className="flex flex-col gap-5">
-        {tasks.map((task) => (
-          <Question key={task.key} task={task} onReady={askForHarvest} />
-        ))}
+        <Question key={first.key} task={first} onReady={askForHarvest} />
+        {others.length > 0 && (
+          <More label="One more question">
+            {others.map((task) => (
+              <Question key={task.key} task={task} onReady={askForHarvest} />
+            ))}
+          </More>
+        )}
         {log}
       </div>
     </Card>
