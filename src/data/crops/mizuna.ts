@@ -114,7 +114,14 @@ export default {
       why: 'Keeps autumn sowings growing for longer',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 21,
+      note: 'To 10 to 15 cm apart. Eat the thinnings. There is no need if you cut them as baby leaves.',
+    },
+  ],
   milestones: [
     {
       key: 'bolting',

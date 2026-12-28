@@ -90,6 +90,12 @@ export default {
   protection: [],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 28,
+      note: 'To about 30 cm apart, once they have two pairs of leaves.',
+    },
+    {
       name: 'Pinch out the tips',
       afterStage: 'plantOut',
       offsetDays: 14,
@@ -144,6 +150,7 @@ export default {
     'https://www.rhs.org.uk/plants/zinnia/growing-guide',
     'https://www.kingsseeds.com/76502-Zinnia-Dahlia-Flowered',
     'https://www.kingsseeds.com/76515-Zinnia-Envy',
+    'https://www.gardenersworld.com/plants/how-to/grow-plants/how-to-sow-zinnia-seeds-outdoors/',
   ],
   quality: 'reviewed',
 } satisfies Crop;
