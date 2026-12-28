@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue as library } from '@/data/crops';
 import { builtInProblems, problemById } from '@/data/problems';
+import { totalWords } from '@/domain/results';
 import { aBed, aRow, aTree } from '@/domain/tasks/test-plot';
 import type { Harvest, Note, Planting, ProblemLog } from '@/domain/types';
-import { harvestTotals, harvestYears, totalWords } from './amounts';
+import { harvestTotals, harvestYears } from './amounts';
 import { entriesOf, isAt, type JournalRecords } from './entries';
 import { likelyNow, searchProblems, soilWords } from './problems';
 

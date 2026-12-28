@@ -14,6 +14,7 @@ import { type ReactNode, useState } from 'react';
 import { CropTile, Glyph } from '../../art';
 import { builtInCrops } from '../../data/crops';
 import { formatRange } from '../../domain/reasons/format';
+import { type CropResult, sumOf } from '../../domain/results';
 import type { Harvest } from '../../domain/types';
 import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
@@ -44,6 +45,7 @@ import { MapKey, MapKeyItem } from '../../ui/MapKey';
 import { MonthField } from '../../ui/MonthField';
 import { type FrostBand, MonthStrip } from '../../ui/MonthStrip';
 import { Notice } from '../../ui/Notice';
+import { ResultNote } from '../../ui/ResultNote';
 import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -72,6 +74,22 @@ const themes: { name: ThemeName; label: string }[] = [
   { name: 'sun', label: 'Bright sun' },
 ];
 
+const [firstCrop] = builtInCrops;
+/** One of each outcome. */
+const results: CropResult[] = firstCrop
+  ? (['failed', 'partly', 'well', 'grown'] as const).map((outcome) => {
+      const size = outcome === 'well' ? 'trug' : 'handful';
+      const isFailed = outcome === 'failed' || outcome === 'partly';
+      const picked =
+        outcome === 'failed' ? [] : [{ quantity: { kind: 'rough' as const, size } as const }];
+      return {
+        ...{ crop: firstCrop, season: 2027, outcome, sowings: 1, cameThrough: [], problems: [] },
+        failures: isFailed ? [{ why: { cause: 'disease' }, varietyName: undefined }] : [],
+        picked: { times: picked.length, amount: sumOf(picked) },
+        failedBefore: [],
+      };
+    })
+  : [];
 const watering = {
   soil: 'loam',
   wateringMethod: 'can',
@@ -510,6 +528,13 @@ function Specimens() {
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(['good', 'use-this-year', 'test-first', 'replace'] as const).map((state) => (
             <SeedStamp key={state} judged={{ state, nextUse: '2026-06-01' }} today={TODAY} />
+          ))}
+        </div>
+      </Specimen>
+      <Specimen name="Result note">
+        <div className="flex flex-col items-start gap-2">
+          {results.map((result) => (
+            <ResultNote key={result.outcome} result={result} names={{ cause: () => 'Blight' }} />
           ))}
         </div>
       </Specimen>
