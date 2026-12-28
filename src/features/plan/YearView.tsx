@@ -37,6 +37,7 @@ export function YearView() {
 
 const BUTTONS: Record<YearStage, string> = {
   empty: 'Draft my plan',
+  aside: 'Open my draft',
   listed: 'Draft my plan',
   drafted: 'Open my draft',
   planned: 'Change my plan',
@@ -59,9 +60,11 @@ function Season() {
       </EmptyState>
     );
   }
-  const { stage, count, waiting } = stageOf(drafted, season);
+  const soFar = stageOf(drafted, season);
+  const { stage, waiting } = soFar;
   const paths: Record<YearStage, string> = {
     empty: pathToChoose(season),
+    aside: pathToDraft(season),
     listed: pathToDraft(season),
     drafted: pathToDraft(season),
     planned: pathToSketch(season),
@@ -70,7 +73,7 @@ function Season() {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-heading">Your plan for {season}</h2>
-      <p>{yearWords({ stage, count, waiting }, season)}</p>
+      <p>{yearWords(soFar, season)}</p>
       {isOnPicture && <DraftPicture drafted={drafted} onPickBed={() => navigate(paths[stage])} />}
       <Button block onClick={() => navigate(paths[stage])}>
         {BUTTONS[stage]}

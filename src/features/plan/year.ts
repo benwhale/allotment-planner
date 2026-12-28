@@ -3,24 +3,30 @@ import { seasonAfter } from '@/domain/rotation';
 import { type Draft, FOR_GOOD } from '@/domain/suggest';
 import { plural } from '@/ui/format';
 
-/** Nothing chosen, crops without a place, a draft of places, or plans in the beds. */
-export type YearStage = 'empty' | 'listed' | 'drafted' | 'planned';
+/**
+ * Nothing chosen, only crops that the draft leaves to their owner, crops without a place, a draft of
+ * places, or plans in the beds.
+ */
+export type YearStage = 'empty' | 'aside' | 'listed' | 'drafted' | 'planned';
 
 export interface YearSoFar {
   stage: YearStage;
-  /** Crops that the stage is about: listed, drafted or planned. */
+  /** Crops that the stage is about: set aside, listed, drafted or planned. */
   count: number;
+  /** Crops that are planned in the beds, also while others are only drafted. */
+  planned: number;
   /** Crops on the list that have no place yet. */
   waiting: number;
 }
 
 export function stageOf(
-  { draft: { beds, unplaced } }: { draft: Pick<Draft, 'beds' | 'unplaced'> },
+  {
+    draft: { beds, unplaced, staying, leftOut },
+  }: { draft: Pick<Draft, 'beds' | 'unplaced' | 'staying' | 'leftOut'> },
   season: number,
 ): YearSoFar {
   const waiting = unplaced.length;
   const drafted = beds.reduce((sum, { placements }) => sum + placements.length, 0);
-  if (drafted > 0) return { stage: 'drafted', count: drafted, waiting };
   // Neither rhubarb nor what is left of the season before is a plan for this one.
   const planned = new Set(
     beds.flatMap(({ standing }) =>
@@ -29,24 +35,31 @@ export function stageOf(
         .map(({ crop }) => crop.id),
     ),
   ).size;
-  if (planned > 0) return { stage: 'planned', count: planned, waiting };
-  return waiting > 0
-    ? { stage: 'listed', count: waiting, waiting }
-    : { stage: 'empty', count: 0, waiting };
+  const at = (stage: YearStage, count: number): YearSoFar => ({ stage, count, planned, waiting });
+  if (drafted > 0) return at('drafted', drafted);
+  if (planned > 0) return at('planned', planned);
+  if (waiting > 0) return at('listed', waiting);
+  const aside = staying.length + leftOut.length;
+  return aside > 0 ? at('aside', aside) : at('empty', 0);
 }
 
-export function yearWords({ stage, count, waiting }: YearSoFar, season: number): string {
+export function yearWords({ stage, count, planned, waiting }: YearSoFar, season: number): string {
   const crops = plural(count, 'crop');
+  const inBeds = `${plural(planned, 'crop')} ${planned === 1 ? 'is' : 'are'} in your beds for ${season}`;
+  const others = `${waiting} on your list ${waiting === 1 ? 'has' : 'have'} no bed yet.`;
   switch (stage) {
     case 'empty':
       return `Pick what you want to grow, and the app finds each crop a bed and a time.`;
+    case 'aside':
+      return `You have ${crops} on your list. The draft has none of them, because you left them out or they stay for years, and then the bed is yours to choose.`;
     case 'listed':
       return `You have ${crops} on your list. The app can find each one a bed and a time.`;
     case 'drafted':
+      if (planned > 0) {
+        return `${inBeds} already. Your draft has a place for ${count} more, which you can still use.${waiting > 0 ? ` ${others}` : ''}`;
+      }
       return `Your draft has a place for ${count} of your ${plural(count + waiting, 'crop')}. Nothing is planned until you use it.`;
     case 'planned':
-      return `${crops} ${count === 1 ? 'is' : 'are'} in your beds for ${season}.${
-        waiting > 0 ? ` ${waiting} on your list ${waiting === 1 ? 'has' : 'have'} no bed yet.` : ''
-      }`;
+      return `${inBeds}.${waiting > 0 ? ` ${others}` : ''}`;
   }
 }
