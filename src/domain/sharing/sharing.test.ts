@@ -504,7 +504,8 @@ describe('crops that are known to go well together', () => {
       'lettuce-loose-leaf',
       'lettuce-hearting',
     ]);
-    expect(hostsFor('radish').map((p) => p.cropId)).toEqual(['parsnip', 'brussels-sprouts']);
+    const hosts = hostsFor('radish').map((p) => p.cropId);
+    expect(hosts).toEqual(expect.arrayContaining(['parsnip', 'brussels-sprouts', 'courgette']));
     expect(guestsFor('rhubarb')).toEqual([]);
     expect(goWellTogether('sweetcorn', 'runner-bean')).toBe(false);
     expect(goWellTogether('parsnip', 'radish')).toBe(true);

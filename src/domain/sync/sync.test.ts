@@ -127,6 +127,22 @@ describe('mergeRow', () => {
     const merged = mergeRow('plantings', was, right, noted).row;
     expect(merged).toMatchObject({ actual: day, notes: 'x' });
     expect(merged).not.toHaveProperty('about');
+
+    // One moved the day, still roughly, and the other put the old one right. The later one says it.
+    const next = { sowDirect: '2027-04-25' };
+    const moved = edited(20, { actual: next, about: next });
+    const sure = edited(30, { actual: day });
+    const said = mergeRow('plantings', was, moved, sure);
+    expect(said.row).toEqual(sure);
+    expect(said.lost && restoreLost(said.row, said.lost)).toMatchObject({
+      actual: next,
+      about: next,
+    });
+    const back = mergeRow('plantings', was, edited(30, { actual: next, about: next }), right);
+    expect(back.row).toMatchObject({ actual: next, about: next });
+    const restored = back.lost && restoreLost(back.row, back.lost);
+    expect(restored).toMatchObject({ actual: day });
+    expect(restored).not.toHaveProperty('about');
   });
 
   it('makes a mixture a version of its own, so that it is sent', () => {

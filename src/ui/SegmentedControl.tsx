@@ -13,7 +13,8 @@ export function SegmentedControl<T extends string>({
   showLabel,
 }: {
   label: string;
-  value: T;
+  /** Undefined while nothing is chosen. */
+  value: T | undefined;
   options: readonly {
     value: T;
     label: string;

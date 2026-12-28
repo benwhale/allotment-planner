@@ -79,7 +79,14 @@ export default {
     },
   ],
   protection: [],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 30,
+      note: 'To 15 to 20 cm apart. Use the thinnings in the kitchen.',
+    },
+  ],
   milestones: [
     {
       key: 'bolting',

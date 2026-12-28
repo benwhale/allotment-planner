@@ -1,9 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mapAtRest, misfits, openSection, sheet, sheetAtRest, showLayer } from './helpers';
-import { sharp, shoot } from './pictures';
+import { sharpPictures, shoot } from './pictures';
 import { plotWith, shed, type Thing } from './things';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 

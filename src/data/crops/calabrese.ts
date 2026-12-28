@@ -137,6 +137,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin to one at each spot',
+      afterStage: 'sowDirect',
+      offsetDays: 25,
+      note: 'If you sowed a few seeds together. Keep the strongest, or they all stay small.',
+    },
+    {
       name: 'Feed as the head forms',
       afterStage: 'firstHarvest',
       offsetDays: -21,

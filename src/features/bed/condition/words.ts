@@ -1,4 +1,5 @@
 import { isFresh } from '@/domain/condition';
+import { aboutWords } from '@/domain/forecast';
 import { amendmentName } from '@/domain/reasons';
 import type { Amendment, ISODate } from '@/domain/types';
 import { dayWords } from '../day-words';
@@ -6,9 +7,9 @@ import { coverNames, mulchNames } from './kinds';
 
 const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** 'Manured on Sat 2 May' */
-export const entryTitle = ({ kind, date }: Amendment, today: ISODate): string =>
-  `${amendmentName(kind)} ${dayWords(date, today)}`;
+/** 'Manured on Sat 2 May', or 'Manured about early May' when nobody knew it better. */
+export const entryTitle = ({ kind, date, about }: Amendment, today: ISODate): string =>
+  `${amendmentName(kind)} ${about ? `about ${aboutWords(date, today)}` : dayWords(date, today)}`;
 
 /** What it was and how much: 'Horse manure, well rotted, 3 barrows'. Empty when nobody said. */
 export function entryDetail(entry: Amendment): string {

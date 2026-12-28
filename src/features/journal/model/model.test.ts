@@ -95,6 +95,28 @@ describe('entriesOf', () => {
   });
 });
 
+describe('what is only known roughly, and what failed', () => {
+  const ended = (over: Partial<Planting>) =>
+    entriesOf(journal({ plantings: [{ ...leeks, actual: { clear: '2027-07-15' }, ...over }] }))[0];
+
+  it('says that a crop failed, and why, and not that it was cleared', () => {
+    const failedWhy = { cause: 'disease', problemId: 'leek-rust', note: 'All of them' } as const;
+    const entry = ended({ failed: true, failedWhy, about: { clear: '2027-07-15' } });
+    expect(entry).toMatchObject({ title: 'Leeks failed', isRough: true });
+    expect(entry?.detail).toBe('Leek rust. All of them. Bed 1.');
+    expect(ended({ failed: true })?.detail).toBe('Bed 1.');
+    expect(ended({})?.title).toBe('Leeks cleared');
+  });
+
+  it('marks a day as rough only while it is the one that was guessed', () => {
+    expect(ended({ about: { clear: '2027-07-05' } })).not.toHaveProperty('isRough');
+    const amendments = [
+      { ...meta, id: 'a', bedId: '2', date: '2027-02-05', kind: 'compost', about: true } as const,
+    ];
+    expect(entriesOf(journal({ plantings: [], amendments }))[0]).toMatchObject({ isRough: true });
+  });
+});
+
 describe('harvest totals', () => {
   const harvests = [
     harvest('a', '2027-09-01', { kind: 'g', g: 700 }),

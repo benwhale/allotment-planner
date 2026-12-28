@@ -95,6 +95,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 30,
+      note: 'To about 45 cm apart. Keep the strongest.',
+    },
+    {
       name: 'Stake tall kinds',
       afterStage: 'plantOut',
       offsetDays: 0,
@@ -167,6 +173,7 @@ export default {
   sources: [
     'https://www.rhs.org.uk/plants/helianthus/growing-guide',
     'https://www.kingsseeds.com/74701-giant-single-sunflower-seeds',
+    'https://www.rhs.org.uk/education-learning/children-young-people/family-activities/grow-it/sunflower',
   ],
   quality: 'reviewed',
 } satisfies Crop;

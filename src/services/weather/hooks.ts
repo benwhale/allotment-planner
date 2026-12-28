@@ -71,6 +71,23 @@ export function useWeather(): Weather {
   return useMemo(() => ({ ...state, age, refresh }), [state, age]);
 }
 
+/** Nobody waits longer than this for the weather. Without it nothing is held back for it. */
+const WAIT_MS = 1000;
+
+/**
+ * Whether a page that is drawn by the weather should still wait for it. Dates move when it comes,
+ * so a page that did not wait would change under the finger.
+ */
+export function useIsWeatherAwaited(orElse = false): boolean {
+  const { status } = useWeather();
+  const [isOver, setIsOver] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsOver(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return !isOver && (status === 'loading' || orElse);
+}
+
 /** Frost dates for a year, from local history, the microclimate and the user's own dates. */
 export function useFrostDates(year: number): FrostDates {
   const { climate } = useWeather();

@@ -23,6 +23,7 @@ import {
 import { type Judgement, judged } from './judge';
 import { type Move, movesFor } from './moves';
 import { PARTS, type Place } from './parts';
+import { type PassedOver, passedOver } from './passed';
 import { search } from './search';
 import type { Site, Standing } from './sites';
 import { askedShare, type Plot, plantsAsked, plotsFor, sizeIn } from './sizes';
@@ -49,6 +50,8 @@ export interface Placement extends Wanted, Judgement {
   harvest: DateWindow | null;
   /** It goes in once this one is out. */
   after: Crop | null;
+  /** It grows among this one: a crop of the draft, or one that has a planting already. */
+  among: { crop: Crop; itemId?: ItemId; plantingId?: string } | null;
   /** The day by which it has to be out for the next crop, when that is sooner than usual. */
   outBy: ISODate | null;
 }
@@ -87,6 +90,8 @@ export interface ProposeOptions {
   within?: Bed['id'];
   /** Other beds than now, wherever they do about as well. */
   isAnother?: boolean;
+  /** Quick crops that nobody has locked make way if a main crop finds no place otherwise. */
+  overFillers?: boolean;
 }
 
 export interface PlantsIn {
@@ -98,6 +103,8 @@ export interface PlantsIn {
 export interface Drafting {
   /** There are beds and crops, and none of the crops has a place yet. */
   isBlank: boolean;
+  /** The beds of the draft, without what has no place in them. */
+  readonly beds: BedDraft[];
   /** With the places that are on the grow list now. It is worked out when it is first asked for. */
   readonly draft: Draft;
   /** That of the draft, without working out the rest of it. */
@@ -111,6 +118,8 @@ export interface Drafting {
   propose(options?: ProposeOptions): Places;
   /** Every other bed that a crop can go in, the best first. */
   movesFor(itemId: ItemId): Move[];
+  /** A bed that is clearly better for a crop by itself, but that other crops have. */
+  passedOver(itemId: ItemId): PassedOver | null;
   groundwork: Groundwork;
 }
 
@@ -121,12 +130,21 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   const board = boardOf(wanted, input, groundwork);
   const { sites, plans, stored } = board;
   let draft: Draft | undefined;
+  let inBeds: BedDraft[] | undefined;
+  const bedsNow = () => {
+    inBeds ??= sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? []));
+    return inBeds;
+  };
+  const passed = new Map<ItemId, PassedOver | null>();
   return {
     groundwork,
     isBlank: sites.length > 0 && wanted.length > 0 && stored.size === 0,
+    get beds() {
+      return bedsNow();
+    },
     get draft() {
       draft ??= {
-        beds: sites.map((site, at) => bedDraftOf(board, site, plans[at]?.settled ?? [])),
+        beds: bedsNow(),
         unplaced: wanted.flatMap((_, crop) => (stored.has(crop) ? [] : unplacedOf(board, crop))),
         staying,
         leftOut,
@@ -147,10 +165,37 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
       const crop = wanted.findIndex(({ item }) => item.id === itemId);
       return crop < 0 ? [] : movesFor(board, crop);
     },
+    passedOver(itemId) {
+      let found = passed.get(itemId);
+      if (found === undefined) {
+        const crop = wanted.findIndex(({ item }) => item.id === itemId);
+        found = crop < 0 ? null : passedOver(board, crop);
+        passed.set(itemId, found);
+      }
+      return found;
+    },
   };
 }
 
-function propose(board: Board, { only, within, isAnother = false }: ProposeOptions = {}): Places {
+function propose(board: Board, options: ProposeOptions = {}): Places {
+  const places = proposed(board, options);
+  const { only, overFillers, within } = options;
+  if (!only || !overFillers) return places;
+  const { wanted, known, stored } = board;
+  const idOf = (crop: number) => (wanted[crop] as Wanted).item.id;
+  const all = wanted.map((_, crop) => crop);
+  const lacks = (found: Places) =>
+    all.filter((crop) => only.has(idOf(crop)) && !known.isFiller(crop) && !found.get(idOf(crop)));
+  if (lacks(places).length === 0) return places;
+  const fillers = all.filter(
+    (crop) => known.isFiller(crop) && stored.get(crop)?.isLocked === false,
+  );
+  const wider = new Set([...only, ...fillers.map(idOf)]);
+  const others = proposed(board, { ...(within && { within }), only: wider });
+  return lacks(others).length < lacks(places).length ? others : places;
+}
+
+function proposed(board: Board, { only, within, isAnother = false }: ProposeOptions): Places {
   const { wanted, sites, stored, arrangerFor, worthOf } = board;
   const sizeOf: Board['sizeOf'] = (crop, site, amount) =>
     within && sites[site]?.bed.id !== within ? null : board.sizeOf(crop, site, amount);
@@ -161,12 +206,19 @@ function propose(board: Board, { only, within, isAnother = false }: ProposeOptio
   const leaning = new Map(
     [...stored].map(([crop, { site }]) => [crop, { bedId: (sites[site] as Site).bed.id, points }]),
   );
-  const found = search(arrangerFor(isFree, { leaning }), {
-    sizeOf,
-    worthOf,
-    kept: new Map([...stored].filter(([crop]) => !isFree(crop))),
-    free,
-  });
+  const arranger = arrangerFor(isFree, { leaning });
+  const kept = new Map(
+    [...stored].flatMap(([crop, { site, part }]) => (isFree(crop) ? [] : [[crop, { site, part }]])),
+  );
+  // What fills the gaps comes after all the others, so that it never costs one of them its place.
+  const isFiller = (crop: number) => board.known.isFiller(crop);
+  const main = free.filter((crop) => !isFiller(crop));
+  const first = search(arranger, { sizeOf, worthOf, kept, free: main });
+  const there = first.flatMap((entries, site) =>
+    entries.map(({ crop, part }) => [crop, { site, part }] as const),
+  );
+  const fillers = free.filter(isFiller);
+  const found = search(arranger, { sizeOf, worthOf, kept: new Map(there), free: fillers });
   return placesIn(board, found, free);
 }
 
@@ -186,14 +238,16 @@ function bedDraftOf(board: Board, site: Site, settled: readonly Settled[]): BedD
 function placementOf(
   board: Board,
   site: Site,
-  { crop, part, chance, terms, after, outBy }: Settled,
+  { crop, part, chance, terms, after, outBy, among }: Settled,
 ): Placement {
   const { wanted } = board;
   const wish = wanted[crop] as Wanted;
   const { method, from, until } = chance;
   const sowings = outBy ? endedBy(outBy, board, wish, site, chance) : chance.sowings;
   const each = plantsAsked(wish, board.scale.household);
-  const plots = plotsFor(wish, site, part, sowings.length, each);
+  const plots: Plot[] = among
+    ? [{ region: among.region, fit: among.fit }]
+    : plotsFor(wish, site, part, sowings.length, each);
   return {
     ...wish,
     ...judged(terms),
@@ -206,8 +260,18 @@ function placementOf(
     until: outBy ?? until,
     harvest: harvestOf(sowings, outBy ?? until),
     after: after && ('chance' in after ? (wanted[after.crop] as Wanted).crop : after.crop),
+    among: among && hostOf(among.host, wanted),
     outBy,
   };
+}
+
+function hostOf(
+  host: NonNullable<Settled['among']>['host'],
+  wanted: Board['wanted'],
+): Placement['among'] {
+  if (!('chance' in host)) return { crop: host.crop, plantingId: host.plantingId };
+  const { crop, item } = wanted[host.crop] as Wanted;
+  return { crop, itemId: item.id };
 }
 
 /** The dates of a crop that has to be out by a day, for those of its sowings that were to stay longer. */

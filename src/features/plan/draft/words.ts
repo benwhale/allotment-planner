@@ -7,6 +7,7 @@ import {
   formatAbout,
   formatPart,
   formatRange,
+  listOf,
   type ReasonNames,
 } from '@/domain/reasons';
 import { cropCount, cropNoun, harvestWords, stageWords } from '@/domain/schedule';
@@ -19,6 +20,7 @@ import {
   type Move,
   type Need,
   PARTS,
+  type PassedOver,
   type Place,
   type Placement,
   type Standing,
@@ -56,6 +58,12 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
   return `${count} ${needWords({ asked, room })}`;
 }
 
+/** Once there is nothing left to draft. */
+export const doneWords = (season: number, isAll: boolean): string =>
+  isAll
+    ? `What you chose for ${season} is in your beds. You can change it at any time.`
+    : `The rest of what you chose for ${season} is in your beds. Crops without one are listed on this page.`;
+
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {
   if (room === 0) return 'No bed is free for it yet.';
@@ -89,22 +97,28 @@ function plantsWords(placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>): 
   return ` for about ${cropCount(crop, count)}${over}`;
 }
 
+/** 'Among the courgettes with room for about 40 radishes' */
+const amongWords = (host: Crop, placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>) =>
+  `Among the ${cropNoun(host)}${plantsWords(placement).replace(/^ for/, ' with room for')}`;
+
 /** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
 export const placeWords = (placement: Placement): string => {
-  const { place, from, until, after } = placement;
+  const { place, from, until, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)}, ${about({ from, to: until })}.`;
   const part = `${partOf(place, 'the bed')}${plantsWords(placement)}${sowingsWords(placement)}`;
   return `${part}, ${about({ from, to: until })}${afterWords(after)}.`;
 };
 
 /** 'Half of Bed 4 for about 40 leeks, after the second early potatoes.' */
 export function aboutWords(placement: Placement): string {
-  const { bed, place, after } = placement;
+  const { bed, place, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)} in ${bed.name}.`;
   return `${partOf(place, bed.name)}${plantsWords(placement)}${sowingsWords(placement)}${afterWords(after)}.`;
 }
 
 /** What to know about it that is neither for the place nor against it. */
 export function notesOf(
-  { notes, outBy }: Pick<Placement, 'notes' | 'outBy'>,
+  { notes, outBy, passed = null }: Pick<Placement, 'notes' | 'outBy'> & Partial<Passed>,
   names: ReasonNames,
 ): string[] {
   // How long ago its family was there is no praise here, so it goes by the year.
@@ -112,12 +126,29 @@ export function notesOf(
   return [
     ...notes.map((note) => `${describeReason(note, plain)}.`),
     ...(outBy ? [`It has to be out by about ${formatAbout(outBy)}, for the crop after it.`] : []),
+    ...(passed ? [passedWords(passed)] : []),
   ];
 }
 
+/** Why it is not in a bed that would be better for it. */
+interface Passed {
+  passed: PassedOver | null;
+}
+
+/** 'Bed 5 would suit it better by itself, but that is taken by the leeks and tomatoes.' */
+function passedWords({ bed, crops }: PassedOver): string {
+  const [first, second, ...more] = crops.map(cropNoun);
+  const some = listOf(
+    [first, second, more.length > 0 ? 'others' : undefined].filter(isWord),
+    'and',
+  );
+  return `${bed.name} would suit it better by itself, but that is taken by the ${some}.`;
+}
+const isWord = (word: string | undefined): word is string => word !== undefined;
+
 /** What speaks for a place, and everything that speaks against it, as `BedReasons` shows it. */
 export function reasonsFor(
-  { pros, cons, notes }: Judgement,
+  { pros, cons, notes, passed = null }: Judgement & Partial<Passed>,
   names: ReasonNames,
   most = pros.length,
 ): Pick<BedChoice, 'goodWords' | 'noteWords' | 'warnings'> {
@@ -125,7 +156,7 @@ export function reasonsFor(
     goodWords: pros.slice(0, most).map((pro) => `${describeReason(pro, names)}.`),
     // The bed says by itself that nobody knows what grew there.
     noteWords: notesOf(
-      { notes: notes.filter(({ kind }) => kind !== 'no-history'), outBy: null },
+      { notes: notes.filter(({ kind }) => kind !== 'no-history'), outBy: null, passed },
       names,
     ).join(' '),
     warnings: cons.map(({ level, title, reasons }) => ({
@@ -138,7 +169,11 @@ export function reasonsFor(
 }
 
 /** The same for a crop in the draft, of which there is always something to say. */
-export function reasonsOf(placement: Judgement, names: ReasonNames, most?: number) {
+export function reasonsOf(
+  placement: Judgement & Partial<Passed>,
+  names: ReasonNames,
+  most?: number,
+) {
   const found = reasonsFor(placement, names, most);
   if (found.goodWords.length + found.warnings.length > 0) return found;
   return { ...found, goodWords: ['The ground is free for all the time it needs.'] };

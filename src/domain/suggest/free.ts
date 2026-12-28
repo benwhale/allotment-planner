@@ -13,7 +13,7 @@ export interface Gap {
   /** The day on which something else goes in there. Null when nothing is planned. */
   until: ISODate | null;
   /** What that is. */
-  next: { cropId: string } | null;
+  next: { cropId: string; isDrafted?: true } | null;
   /** The largest free piece that is square, bed-local. */
   ground: Rect;
   /** How much of the bed that is, from 0 to 1. */
@@ -54,7 +54,7 @@ function gapOn({ bed, standing }: Pick<Site, 'bed' | 'standing'>, day: ISODate):
     bed,
     from: day,
     until: next?.from ?? null,
-    next: next ? { cropId: next.crop.id } : null,
+    next: next ? { cropId: next.crop.id, ...(next.isDrafted && { isDrafted: true }) } : null,
     ground: largest,
     share: whole ? Math.min(1, area(largest) / area(whole)) : 1,
   };

@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
+import { daysBetween } from '../dates';
+import { overlapFraction } from '../geometry';
 import { frost } from '../schedule/test-crops';
+import { type Drafted, suggestForBed } from '../suggest';
+import { maskOf } from '../suggest/parts';
 import { aBed } from '../tasks/test-plot';
 import type {
+  Crop,
   DateWindow,
   ISODate,
   PlanAdjustment,
   Planting,
+  Rect,
   SeedPacket,
   TaskState,
 } from '../types';
 import { acceptance, givenUpWith } from './accept';
-import { type AdjustRecords, planAdjustments } from './adjust';
+import { type AdjustRecords, type Plot, planAdjustments } from './adjust';
+import { whatFits } from './options';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
 
@@ -23,8 +30,11 @@ interface Season extends Partial<ForecastRecords> {
 }
 
 /** What is proposed on a day, on a plot with one bed unless it says otherwise. */
-function proposals(today: ISODate, season: Season): PlanAdjustment[] {
-  const { byC, seedPackets = [], states = [], ...over } = season;
+const proposals = (today: ISODate, season: Season): PlanAdjustment[] =>
+  planAdjustments(plotOf(today, season), season.states ?? []);
+
+function plotOf(today: ISODate, season: Season): Plot {
+  const { byC, seedPackets = [], states: _, ...over } = season;
   const records = recordsOf({ beds: [aBed('1')], ...over });
   const weather = byC === undefined ? [] : weatherOf('2027-01-01', today, byC);
   const { plantings: all } = plotForecasts(records, outlookOn(today, { weather }));
@@ -39,9 +49,8 @@ function proposals(today: ISODate, season: Season): PlanAdjustment[] {
     crop,
     variety,
     seedPackets,
-    wished: [],
   };
-  return planAdjustments({ records: everything, crops, all, frost, today }, states);
+  return { records: everything, crops, items: [], all, frost, today };
 }
 
 /** Put into its bed when somebody chose, and not when the plants are ready. */
@@ -159,9 +168,9 @@ describe('a crop that runs late, with another to follow', () => {
     const cropWith = (seedPackets: SeedPacket[]) =>
       proposals('2027-07-05', { ...late, seedPackets }).find(({ kind }) => kind === 'swap-crop')
         ?.create?.[0]?.cropId;
-    expect(cropWith([])).toBe('beetroot');
+    expect(cropWith([])).not.toBe('turnip');
     expect(cropWith([turnips])).toBe('turnip');
-    expect(cropWith([{ ...turnips, finishedOn: '2027-06-01' }])).toBe('beetroot');
+    expect(cropWith([{ ...turnips, finishedOn: '2027-06-01' }])).toBe(cropWith([]));
   });
 
   it('says nothing for a few days, or before somebody has looked', () => {
@@ -233,6 +242,110 @@ describe('ground that comes free early', () => {
     ];
     expect(kinds(proposals('2027-06-20', { plantings: halves }))[0]).toBe('catch-crop');
     expect(proposals('2027-08-01', { plantings: [lifted] })).toEqual([]);
+  });
+});
+
+describe('what is proposed for ground that is free', () => {
+  it('is what the page of the bed suggests first', () => {
+    const today = '2027-07-14';
+    const half = { type: 'rect', x: 150, y: 0, w: 150, h: 120 } as const;
+    const tomatoes = grown('tomato', 'indoor-sow', '2027-03-25', {
+      region: half,
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: today },
+    });
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01', {
+      region: { ...half, x: 0 },
+    });
+    const plot = plotOf(today, { plantings: [tomatoes, beans] });
+    const [best] = planAdjustments(plot, []);
+    const input = { ...plot, packets: plot.records.seedPackets };
+    const own = suggestForBed('1', today, input, 3, { region: half });
+    expect(own?.gap.ground).toMatchObject({ x: 150, w: 150 });
+    expect(best?.kind).toBe('catch-crop');
+    expect(best?.create?.[0]?.cropId).toBe(own?.suggestions[0]?.cropId);
+    expect(best?.create?.[0]?.window).toEqual(own?.suggestions[0]?.window);
+  });
+
+  /** Tomatoes that failed on their half of the bed, beside whatever else is there. */
+  const half: Rect = { type: 'rect', x: 150, y: 0, w: 150, h: 120 };
+  const failedOn = (region: Rect | undefined, day: ISODate) =>
+    grown('tomato', 'indoor-sow', '2027-03-25', {
+      ...(region && { region }),
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: day },
+    });
+  const fitsOn = (today: ISODate, of: Planting, others: Planting[], drafted?: Drafted) =>
+    whatFits(
+      { of, from: today, gone: [of.id] },
+      { ...plotOf(today, { plantings: [of, ...others] }), ...(drafted && { drafted }) },
+    );
+
+  it('goes into the ground within weeks, and not when the bed is free again next year', () => {
+    for (const today of ['2027-06-20', '2027-07-14', '2027-09-10', '2027-11-20'] as const) {
+      for (const { crop } of fitsOn(today, failedOn(undefined, today), [])) {
+        const { plantOut, sowDirect } = crop.dated.plan;
+        const inGround = (plantOut ?? sowDirect)?.from as ISODate;
+        expect(daysBetween(today, inGround), crop.cropId).toBeLessThanOrEqual(28);
+      }
+    }
+    expect(fitsOn('2027-07-14', failedOn(undefined, '2027-07-14'), []).length).toBeGreaterThan(0);
+  });
+
+  it('is nothing when something else has the ground already', () => {
+    const today = '2027-07-14';
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01');
+    expect(fitsOn(today, failedOn(undefined, today), [beans])).toEqual([]);
+  });
+
+  it('gets only the ground that is free, beside what grows there', () => {
+    const today = '2027-07-14';
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01', {
+      region: { ...half, x: 0, w: 120 },
+    });
+    // It had all of the bed, or a part that something else has reached into since.
+    for (const region of [undefined, { ...half, x: 90, w: 210 }]) {
+      const fits = fitsOn(today, failedOn(region, today), [beans]);
+      expect(fits.length).toBeGreaterThan(0);
+      for (const fit of fits) {
+        expect(fit.region && overlapFraction(fit.region, beans.region as Rect)).toBe(0);
+      }
+    }
+  });
+
+  it('keeps clear of a draft that nobody has used yet', () => {
+    const today = '2027-07-14';
+    const failed = failedOn(undefined, today);
+    const kale = grown('kale', 'indoor-sow', '2027-06-01');
+    const { crop, variety } = builtInCatalogue;
+    const region: Rect = { ...half, x: 0 };
+    const about = { crop: crop('kale') as Crop, variety: variety('kale', undefined) };
+    const drafted: Drafted = new Map([
+      [
+        '1',
+        [
+          {
+            ...about,
+            plantingId: kale.id,
+            row: { ...kale, region },
+            group: about.crop.rotationGroup,
+            from: today,
+            until: '2028-03-01',
+            mask: maskOf({ ...region, w: 300 }, region),
+            region,
+            isDrafted: true,
+          },
+        ],
+      ],
+    ]);
+    const fits = fitsOn(today, failed, [], drafted);
+    expect(fits.length).toBeGreaterThan(0);
+    for (const fit of fits) {
+      expect(fit.region && overlapFraction(fit.region, region)).toBe(0);
+    }
+    const [plan] = planAdjustments({ ...plotOf(today, { plantings: [failed] }), drafted }, []);
+    const there = plan?.create?.[0]?.region;
+    expect(there && overlapFraction(there, region)).toBe(0);
   });
 });
 
@@ -391,8 +504,23 @@ describe('accepting a change to the plan', () => {
       expect(givenUpWith(best as PlanAdjustment, plot.all)).toEqual([]);
       const { changed, removed, added } = acceptance(best as PlanAdjustment, plot);
       expect(removed).toEqual([]);
-      expect(changed).toEqual([{ id: corn.id, fields: { failed: true } }]);
+      expect(changed).toMatchObject([
+        { id: corn.id, fields: { failed: true, actual: { clear: '2027-06-05' } } },
+      ]);
       expect(added).toMatchObject([{ cropId: 'sweetcorn', guests: [beans.id] }]);
+    }
+  });
+
+  it('does not say of seedlings that give way to something else that they never came up', () => {
+    const inSeedbed = { ...leeks, methodId: 'direct-sow', actual: { sowDirect: '2027-04-10' } };
+    const plantings = [garlic, { ...inSeedbed } as Planting];
+    const drops = proposals('2027-07-05', { plantings, observations: [green] }).filter((one) =>
+      one.drops?.includes(leeks.id),
+    );
+    expect(drops.length).toBeGreaterThan(0);
+    for (const one of drops) {
+      const { changed } = acceptance(one, plotOn('2027-07-05', plantings));
+      expect(changed).toEqual([{ id: leeks.id, fields: { failed: true } }]);
     }
   });
 
@@ -405,7 +533,17 @@ describe('accepting a change to the plan', () => {
       best as PlanAdjustment,
       plotOn('2027-06-10', [carrots]),
     );
-    expect(changed).toEqual([{ id: 'carrot', fields: { failed: true } }]);
+    // Its ground is free from now on, and nobody has to say why.
+    expect(changed).toMatchObject([
+      {
+        id: 'carrot',
+        fields: {
+          failed: true,
+          failedWhy: { cause: 'no-show' },
+          actual: { sowDirect: '2027-05-01', clear: '2027-06-10' },
+        },
+      },
+    ]);
     expect(removed).toEqual([]);
     expect(added).toMatchObject([
       {

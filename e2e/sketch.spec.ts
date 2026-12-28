@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { heading, mapAtRest, misfits, openView, sheet, sheetAtRest } from './helpers';
+import { heading, mapAtRest, misfits, openView, putOnList, sheet, sheetAtRest } from './helpers';
 
 /** Two days before Christmas, with the whole of next year to plan. */
 const goToDate = (page: Page) => page.clock.setFixedTime('2026-12-23T10:00:00');
@@ -18,13 +18,7 @@ const says = (page: Page, words: string | RegExp) =>
 /** Puts crops on the grow list from the Crops view. */
 async function list(page: Page, ...crops: string[]) {
   await page.goto('./#/plan/crops');
-  const search = page.getByRole('searchbox', { name: 'Find a crop or variety' });
-  for (const crop of crops) {
-    await search.fill(crop);
-    const plus = page.getByRole('button', { name: `${crop} on your grow list`, exact: true });
-    await plus.click();
-    await expect(plus).toHaveAttribute('aria-pressed', 'true');
-  }
+  for (const crop of crops) await putOnList(page, crop);
   // Their messages would lie over the crops of the sketch, and are gone once the page loads again.
   await page.reload();
 }
@@ -236,7 +230,12 @@ test('a crop stays in the season that is sketched, however full the bed is', asy
         { timeout: 1000 },
       );
     }).toPass();
-    await bed(page, 'Bed 5').press('Enter');
+    // Nor does a press on a bed. Once the crop has its bed, one more would open that.
+    await expect(async () => {
+      const isInHand = (await waiting(page).filter({ hasText: crop }).count()) > 0;
+      if (isInHand) await bed(page, 'Bed 5').press('Enter');
+      await expect(waiting(page).filter({ hasText: crop })).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
     await says(page, words);
     await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
     await expect(summer).toBeChecked();
