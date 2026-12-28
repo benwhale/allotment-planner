@@ -7,23 +7,23 @@ import { seedFor } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import type { Drafted } from './data';
-import { SEEDS } from './paths';
+import { SEEDS, SEEDS_TO_GET } from './paths';
 
-/** Which crops of the draft the seed box has seed for, and what there is to get. */
+/** Which crops of the plan and the draft the seed box has seed for, and what there is to get. */
 export function SeedForDraft({ drafted }: { drafted: Drafted }) {
   const navigate = useNavigate();
   const { draft, input, taskStates } = drafted;
-  const { packets, frost, today, records } = input;
+  const { packets, frost, today, records, season } = input;
   const { crop: crops, beds, plantings } = records;
   const { fromBox, toGet } = useMemo(
-    () => seedFor(draft, { packets, taskStates, crops, beds, plantings, frost, today }),
-    [draft, packets, taskStates, crops, beds, plantings, frost, today],
+    () => seedFor(draft, season, { packets, taskStates, crops, beds, plantings, frost, today }),
+    [draft, season, packets, taskStates, crops, beds, plantings, frost, today],
   );
   // Without a box there is nothing to say of each crop but that it is not there.
   if (packets.length === 0) {
     return (
-      <Card title="Seed for it">
-        <p>Note the seed you have, and the draft uses that first and lists what to get.</p>
+      <Card title={`Seed for ${season}`}>
+        <p>Note the seed you have, and a draft uses that first and lists what to get.</p>
         <Button variant="secondary" className="mt-3 self-start" onClick={() => navigate(SEEDS)}>
           Open your seeds
         </Button>
@@ -31,9 +31,9 @@ export function SeedForDraft({ drafted }: { drafted: Drafted }) {
     );
   }
   if (fromBox.length + toGet.length === 0) return null;
-  const names = [...new Set(fromBox.map(({ crop }) => crop.name))];
+  const names = fromBox.map(({ name }) => name);
   return (
-    <Card title="Seed for it">
+    <Card title={`Seed for ${season}`}>
       {names.length > 0 && <p>You have what you need for {listOf(names, 'and')}.</p>}
       {toGet.length > 0 ? (
         <>
@@ -48,6 +48,9 @@ export function SeedForDraft({ drafted }: { drafted: Drafted }) {
               />
             ))}
           </List>
+          <Button block variant="secondary" className="mt-3" onClick={() => navigate(SEEDS_TO_GET)}>
+            Open your shopping list
+          </Button>
         </>
       ) : (
         <p className="mt-2">There is nothing to get.</p>

@@ -1,33 +1,45 @@
-/** What a draft is started from: the packets in the box, and what there is still to get. */
-import { type ReplaceLine, replaceList, type SeedBox } from '../seeds';
+/** What the plan for a season is started from: the packets in the box, and what there is to get. */
+import {
+  comesFrom,
+  isUsable,
+  packetsIn,
+  type ReplaceLine,
+  replaceList,
+  type SeedBox,
+  type Wish,
+  wishesIn,
+} from '../seeds';
+import type { Crop } from '../types';
 import { rowsOf } from './accept';
-import type { Draft, Placement } from './draft';
-import { packetTo } from './from-box';
+import type { Draft } from './draft';
 
-export interface SeedForDraft {
-  /** Those with a packet in the box that will do. */
-  fromBox: Placement[];
+export interface SeedForSeason {
+  /** Those with a packet in the box that will do, by name. */
+  fromBox: Crop[];
   /** What is used up, too old, too little or not there, the first that is needed first. */
   toGet: ReplaceLine[];
 }
 
-/** By the rules of the seed box, as if all of the draft were in the plan. */
+/** By the rules of the seed box, for what is planned and not started, with all of the draft. */
 export function seedFor(
   { beds }: Pick<Draft, 'beds'>,
-  box: Omit<SeedBox, 'growItems'>,
-): SeedForDraft {
-  const all = beds.flatMap(({ placements }) => placements);
-  const rows = all.flatMap(rowsOf);
-  const ids = new Set(rows.map(({ id }) => id));
-  const lines = replaceList({ ...box, growItems: [], plantings: [...box.plantings, ...rows] });
-  const toGet = lines.filter(({ wishes }) =>
-    wishes.some(({ planting }) => planting && ids.has(planting.id)),
+  season: number,
+  records: Omit<SeedBox, 'growItems'>,
+): SeedForSeason {
+  const rows = beds.flatMap(({ placements }) => placements.flatMap(rowsOf));
+  const box: SeedBox = { ...records, growItems: [], plantings: [...records.plantings, ...rows] };
+  const isFor = ({ planting }: Wish) => planting?.seasonYear === season;
+  const toGet = replaceList(box).filter(({ wishes }) => wishes.some(isFor));
+  const lacking = new Set(
+    toGet.flatMap(({ wishes }) => wishes.map(({ planting }) => planting?.id)),
   );
-  const waiting = new Set(
-    toGet.flatMap(({ wishes }) => wishes.map(({ planting }) => planting?.growItemId)),
-  );
+  const packets = packetsIn(box).filter(isUsable);
+  const crops = wishesIn(box)
+    .filter((wish) => isFor(wish) && !lacking.has(wish.planting?.id))
+    .filter((wish) => packets.some((packet) => comesFrom(wish, packet)))
+    .map(({ crop }) => crop);
   return {
-    fromBox: all.filter((one) => packetTo(one, one.method) && !waiting.has(one.item.id)),
+    fromBox: [...new Set(crops)].sort((a, b) => a.name.localeCompare(b.name)),
     toGet,
   };
 }

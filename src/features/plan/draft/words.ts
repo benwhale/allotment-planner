@@ -56,6 +56,10 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
   return `${count} ${needWords({ asked, room })}`;
 }
 
+/** Once there is nothing left to draft. */
+export const doneWords = (season: number): string =>
+  `What you chose for ${season} is in your beds. You can change it at any time.`;
+
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {
   if (room === 0) return 'No bed is free for it yet.';

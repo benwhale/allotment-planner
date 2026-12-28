@@ -20,7 +20,7 @@ export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';
 export { type Reopened, reopened } from './reopen';
-export { type SeedForDraft, seedFor } from './seed';
+export { type SeedForSeason, seedFor } from './seed';
 export type { Standing } from './sites';
 export { AMOUNTS, type Amount, isShort } from './sizes';
 export { FOR_GOOD, type Wanted } from './timing';

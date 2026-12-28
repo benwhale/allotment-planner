@@ -21,7 +21,6 @@ import { BedReasons } from '@/ui/BedReasons';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { SketchIcon } from '@/ui/icons';
 import { More } from '@/ui/More';
 import { Split } from '@/ui/Split';
 import { CropSheet } from './CropSheet';
@@ -39,7 +38,7 @@ import {
 import { SeedForDraft } from './SeedForDraft';
 import { SpareGround } from './SpareGround';
 import { type Tweaks, tweaksOf } from './tweaks';
-import { placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
+import { doneWords, placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
 
 /** "Draft my plan": a place in the plot for everything on the grow list, to be changed at will. */
 export function DraftScreen() {
@@ -51,7 +50,7 @@ export function DraftScreen() {
   return (
     <Screen
       title="Draft my plan"
-      subtitle={`For ${season}. Nothing is planned until you use it.`}
+      subtitle={`For ${season}. A draft is no plan until you use it.`}
       back={YEAR}
       wide
     >
@@ -66,8 +65,6 @@ function Pages({ drafted }: { drafted: Drafted }) {
   const navigate = useNavigate();
   const tweaks = useMemo(() => tweaksOf(drafted), [drafted]);
   const [isBeginning, setBeginning] = useState(isBlank);
-  const [isSaving, saveOnce, letAgain] = useSaving();
-  const again = (work: () => Promise<unknown>) => saveOnce(() => work().finally(letAgain));
   const hasStarted = useRef(false);
   useEffect(() => {
     if (!isBeginning || hasStarted.current) return;
@@ -86,21 +83,9 @@ function Pages({ drafted }: { drafted: Drafted }) {
   const isDrafted = beds.some(({ placements }) => placements.length > 0);
   const hasCrops =
     isDrafted || [unplaced, staying, leftOut, already].some((some) => some.length > 0);
-  if (!hasCrops) {
-    const { season, items } = input;
-    const isAllPlanned = items.some(({ seasonYear }) => seasonYear === season);
-    return isAllPlanned ? (
-      <EmptyState
-        icon={SketchIcon}
-        title="Everything on your list is in the plan"
-        action={<Button onClick={() => navigate(pathToSketch(season))}>See it on the plot</Button>}
-      >
-        <div className="flex flex-col gap-4">
-          <p>Add more crops to your list to draft a place for them.</p>
-          <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
-        </div>
-      </EmptyState>
-    ) : (
+  if (!hasCrops && !input.items.some(({ seasonYear }) => seasonYear === input.season)) {
+    const { season } = input;
+    return (
       <EmptyState
         icon={ClipboardList}
         title={`Nothing on your list for ${season} yet`}
@@ -127,6 +112,7 @@ function Pages({ drafted }: { drafted: Drafted }) {
 
 const partId = (bedId: string) => `draft-${bedId}`;
 const FREE = partId('free');
+const TOP = partId('top');
 
 function goToPart(bedId: string) {
   const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -155,37 +141,55 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
   const takeAll = () =>
     saveOnce(async () => {
       const isUsed = await tweaks.use(all, `Your plan for ${season}`);
-      if (isUsed) navigate(pathToSketch(season));
+      // The page then says what comes next, from the top.
+      if (isUsed) document.getElementById(TOP)?.scrollIntoView();
       letAgain();
     });
-  const canUse = all.length > 0 && !isSaving;
+  const isDrafted = all.length > 0;
+  const canUse = isDrafted && !isSaving;
   return (
     <>
       <Split
         stays="first"
         first={
           <>
-            <p>{summaryWords(draft)}</p>
+            <p id={TOP} className="scroll-mt-24">
+              {isDrafted || unplaced.length > 0 ? summaryWords(draft) : doneWords(season)}
+            </p>
             <DraftPicture drafted={drafted} onPickBed={goToPart} />
             <p>
-              A dashed name or picture is only in this draft. One with a solid line is in your plan
-              already. Tap a bed to read about it.
+              {isDrafted &&
+                'A dashed name or picture is only in this draft. One with a solid line is in your plan already. '}
+              Tap a bed to read about it.
             </p>
-            <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
-              <Button block disabled={!canUse} onClick={takeAll}>
-                Use this plan
-              </Button>
-            </Choice>
-            <Choice words="The same crops in other beds. Those that you locked stay where they are.">
-              <Button
-                block
-                variant="secondary"
-                disabled={!canUse}
-                onClick={() => again(tweaks.tryAnother)}
-              >
-                Try other beds
-              </Button>
-            </Choice>
+            {isDrafted ? (
+              <>
+                <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
+                  <Button block disabled={!canUse} onClick={takeAll}>
+                    Use this plan
+                  </Button>
+                </Choice>
+                <Choice words="The same crops in other beds. Those that you locked stay where they are.">
+                  <Button
+                    block
+                    variant="secondary"
+                    disabled={!canUse}
+                    onClick={() => again(tweaks.tryAnother)}
+                  >
+                    Try other beds
+                  </Button>
+                </Choice>
+              </>
+            ) : (
+              <>
+                <Choice words="Drag a crop to another bed, or tap it to change it.">
+                  <Button block onClick={() => navigate(pathToSketch(season))}>
+                    See it on the plot
+                  </Button>
+                </Choice>
+                <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
+              </>
+            )}
             <More label="More ways to change it">
               <div className="flex flex-col gap-4">
                 <Choice words="Add crops, take some off, or change how many.">
@@ -203,13 +207,16 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                     Draft again from the start
                   </Button>
                 </Choice>
-                <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
+                {isDrafted && (
+                  <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
+                )}
               </div>
             </More>
           </>
         }
         second={
           <>
+            {!isDrafted && <SeedForDraft drafted={drafted} />}
             {unplaced.length > 0 && (
               <Card title="No place yet">
                 <List label="No place yet">
@@ -278,7 +285,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                 again={again}
               />
             </div>
-            {all.length > 0 && <SeedForDraft drafted={drafted} />}
+            {isDrafted && <SeedForDraft drafted={drafted} />}
 
             {already.length > 0 && (
               <Card title="In a bed already">
@@ -343,15 +350,17 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
               </Card>
             )}
 
-            <Card title="Happy with it?">
-              <p>
-                It turns into plans with dates and jobs, and you can still move them on the plot.
-                One Undo takes it all back.
-              </p>
-              <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
-                Use all of it
-              </Button>
-            </Card>
+            {isDrafted && (
+              <Card title="Happy with it?">
+                <p>
+                  It turns into plans with dates and jobs, and you can still move them on the plot.
+                  One Undo takes it all back.
+                </p>
+                <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
+                  Use all of it
+                </Button>
+              </Card>
+            )}
           </>
         }
       />

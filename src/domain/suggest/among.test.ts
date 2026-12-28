@@ -135,11 +135,11 @@ describe('seed that is in the box', () => {
   it('is told from what there is to get', () => {
     const draft = drafted(inputFor(list('leek', 'carrot'), plot(), { packets: [packet] }));
     const { frost, today, records } = inputFor([], plot());
-    const { fromBox, toGet } = seedFor(draft, {
+    const { fromBox, toGet } = seedFor(draft, SEASON, {
       ...{ packets: [packet], plantings: [], taskStates: [], beds: records.beds },
       ...{ crops: records.crop, frost, today },
     });
-    expect(fromBox.map(({ crop }) => crop.id)).toEqual(['leek']);
+    expect(fromBox.map(({ id }) => id)).toEqual(['leek']);
     expect(toGet.map(({ crop, why }) => [crop.id, why])).toEqual([['carrot', 'missing']]);
   });
 
