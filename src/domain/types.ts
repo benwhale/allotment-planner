@@ -1037,7 +1037,10 @@ export const SettingsSchema = z.strictObject({
    */
   frostSeen: z
     .strictObject({
-      /** `updatedAt` of the plot then. A plot that has moved, or sits colder, has another forecast. */
+      /**
+       * `updatedAt` of the plot then. A plot that has moved, or sits colder, has another forecast. Any
+       * other edit of the plot counts too, so at worst a change of the forecast goes untold.
+       */
       plotAt: z.number(),
       /** When that forecast was fetched. An older one, as in another tab, never takes its place. */
       forecastAt: z.number(),
