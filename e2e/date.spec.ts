@@ -290,7 +290,11 @@ test('makes way for a form that is open beside the plot', async ({ page }) => {
 });
 
 async function bedId(page: Page): Promise<string> {
-  await bed(page, /^Bed 5\b/).press('Enter');
+  // On a computer, Today stands beside the map and names the bed as well.
+  await page
+    .getByRole('group', { name: /^Map of/ })
+    .getByRole('button', { name: /^Bed 5\b/ })
+    .press('Enter');
   await expect(page).toHaveURL(/plot\/bed\//);
   return /bed\/([^?]+)/.exec(page.url())?.[1] ?? '';
 }

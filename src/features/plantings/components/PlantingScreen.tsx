@@ -15,6 +15,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { TextField } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SeedStamp } from '@/ui/SeedStamp';
+import { Split } from '@/ui/Split';
 import { Stamp } from '@/ui/Stamp';
 import { usePacketBox, usePlantings } from '../data';
 import { placesAdvice } from '../model/advice';
@@ -99,29 +100,40 @@ function Planting({
       title={nameOf(grown)}
       subtitle={`${which}${amount} ${where}.`}
       back={pathToBed(row.bedId)}
+      wide
     >
-      <p className="text-lead">{opening || statusWords(grown, today, forecast)}</p>
-      <ToDecide grown={grown} bed={bed} all={all} />
-      {sections.map(({ id, Component }) => (
-        <ErrorBoundary key={id} inline>
-          <Component plantingId={row.id} />
-        </ErrorBoundary>
-      ))}
-      {isPlan && <ChangePlan grown={grown} bed={bed} series={series} />}
-      <Card title="Steps">
-        <Steps grown={grown} series={series} />
-      </Card>
-      {series && <OtherSowings series={series} />}
-      <SameGround grown={grown} all={all} />
-      <Space grown={grown} bed={bed} all={all} />
-      <SupportCard grown={grown} bed={bed} all={all} />
-      <VarietyPart grown={grown} series={series} box={box} />
-      <Notes grown={grown} />
-      {isPlan ? (
-        <GiveUpPlan grown={grown} bed={bed} series={series} all={all} />
-      ) : (
-        <Removal grown={grown} series={series} />
-      )}
+      <Split
+        first={
+          <>
+            <p className="text-lead">{opening || statusWords(grown, today, forecast)}</p>
+            <ToDecide grown={grown} bed={bed} all={all} />
+            {sections.map(({ id, Component }) => (
+              <ErrorBoundary key={id} inline>
+                <Component plantingId={row.id} />
+              </ErrorBoundary>
+            ))}
+            {isPlan && <ChangePlan grown={grown} bed={bed} series={series} />}
+            <Card title="Steps">
+              <Steps grown={grown} series={series} />
+            </Card>
+            {series && <OtherSowings series={series} />}
+          </>
+        }
+        second={
+          <>
+            <SameGround grown={grown} all={all} />
+            <Space grown={grown} bed={bed} all={all} />
+            <SupportCard grown={grown} bed={bed} all={all} />
+            <VarietyPart grown={grown} series={series} box={box} />
+            <Notes grown={grown} />
+            {isPlan ? (
+              <GiveUpPlan grown={grown} bed={bed} series={series} all={all} />
+            ) : (
+              <Removal grown={grown} series={series} />
+            )}
+          </>
+        }
+      />
     </Screen>
   );
 }

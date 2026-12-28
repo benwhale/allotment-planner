@@ -45,7 +45,18 @@ export interface Doing extends Hands {
 
 export function useHands(
   now: Now,
-  { season, scene, strip }: { season: number; scene: Scene; strip: RefObject<HTMLElement | null> },
+  {
+    season,
+    scene,
+    strip,
+    isBeside,
+  }: {
+    season: number;
+    scene: Scene;
+    strip: RefObject<HTMLElement | null>;
+    /** The crops without a bed are in a panel beside the map, and not in a strip over its foot. */
+    isBeside: boolean;
+  },
 ): Doing {
   const measure = useTextMeasure();
   const isSaving = useRef(false);
@@ -170,7 +181,9 @@ export function useHands(
       if (!isSame(before.held, held)) take(held);
       const at = carriedTo(from, finger, type);
       const { viewport, toWorld, insetsByOwner } = useMapStore.getState();
-      const isOverStrip = finger.y > viewport.height - (strip.current?.offsetHeight ?? 0);
+      const isOverStrip = isBeside
+        ? finger.x > viewport.width
+        : finger.y > viewport.height - (strip.current?.offsetHeight ?? 0);
       // The strip of seasons and the title bar hide the beds that are below them.
       const isOverPlot = !isOverStrip && at.y >= (insetsByOwner['sketch-top']?.top ?? 0);
       const world = toWorld(at);

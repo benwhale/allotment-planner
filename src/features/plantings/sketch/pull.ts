@@ -8,12 +8,18 @@ const SLOP_PX = 10;
 const MOUSE_SLOP_PX = 4;
 
 /**
- * A crop is pulled up and out of the strip, while a finger that goes sideways scrolls the strip.
+ * A crop is pulled up and out of the strip, while a finger that goes sideways scrolls the strip. From
+ * a panel beside the plot it is pulled to the left, and up and down scroll.
  * Undefined until it is clear which of the two it is.
  */
-export function wayOf({ x, y }: Vec, type: PointerType): 'out' | 'along' | undefined {
+export function wayOf(
+  { x, y }: Vec,
+  type: PointerType,
+  isBeside = false,
+): 'out' | 'along' | undefined {
   if (type === 'mouse') return Math.hypot(x, y) > MOUSE_SLOP_PX ? 'out' : undefined;
-  if (-y > SLOP_PX && -y > Math.abs(x)) return 'out';
+  const [out, across] = isBeside ? [-x, y] : [-y, x];
+  if (out > SLOP_PX && out > Math.abs(across)) return 'out';
   return Math.hypot(x, y) > SLOP_PX ? 'along' : undefined;
 }
 

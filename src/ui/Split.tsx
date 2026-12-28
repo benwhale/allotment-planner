@@ -4,7 +4,7 @@ import { cn } from './cn';
 const shares = {
   even: 'computer:grid-cols-2',
   /** The second is what the page is about, such as the months of a year. */
-  second: 'computer:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]',
+  second: 'computer:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
 };
 const column = 'contents computer:flex computer:min-w-0 computer:flex-col computer:gap-y-[inherit]';
 /**

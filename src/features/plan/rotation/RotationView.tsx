@@ -155,7 +155,7 @@ function BedRow({ line, season, catalogue }: { line: BedLine; season: number; ca
       <button
         type="button"
         onClick={() => open({ kind: 'bed', id: bed.id })}
-        className={`${columns} min-h-14 w-full py-2 text-left active:bg-wash`}
+        className={`${columns} min-h-14 w-full py-2 text-left hover:bg-wash active:bg-wash`}
       >
         <span className="font-semibold">{bed.name}</span>
         <span className="sr-only">{lineWords(line, catalogue.crop, season)}</span>

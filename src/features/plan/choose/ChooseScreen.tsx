@@ -314,7 +314,7 @@ function WishRow({
             }}
           />
         </div>
-        <div className="mt-2 flex flex-col gap-2">
+        <div className="mt-2 flex flex-col gap-2 computer:mt-1 computer:flex-row computer:flex-wrap computer:items-end computer:gap-x-4 computer:pl-15">
           <HowMuch
             crop={crop}
             item={item}

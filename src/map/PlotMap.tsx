@@ -16,9 +16,10 @@ import { useShallow } from 'zustand/shallow';
 import { centroid, type Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import { isDeepEqual } from './equal';
+import { HoverName } from './HoverName';
 import { hitTest, nextSelection, selectable, shapeById, shapeOf } from './hit-test';
 import { SceneView } from './SceneView';
-import { createSceneBuilder, mergeLooks, withDrafts, withExtraNodes } from './scene';
+import { createSceneBuilder, mergeLooks, spokenWords, withDrafts, withExtraNodes } from './scene';
 import { type MapStore, shownLayerId, useMapStore } from './store';
 import { createSurface, overscan, type Surface } from './surface';
 import type {
@@ -55,8 +56,8 @@ export interface PlotMapProps {
    */
   isAtEdge?: boolean;
   /**
-   * Whether a `StandingPanel` is beside it. That is no panel that comes and goes: the plot is laid out
-   * in the room that is left.
+   * Whether a column stands beside it for good, as on a computer. That is no panel that comes and
+   * goes: the plot is laid out in the room that is left.
    */
   isBesidePanel?: boolean;
   /** False draws the ground in flat colours, without printed marks that say nothing. */
@@ -232,7 +233,7 @@ export function PlotMap({
       const page = document.documentElement;
       // A phone on its side keeps a strip there for itself, with a panel and without one.
       const own = Number.parseFloat(getComputedStyle(page).getPropertyValue('--safe-right')) || 0;
-      const standing = document.querySelector<HTMLElement>('[data-standing-panel]');
+      const standing = document.querySelector<HTMLElement>('[data-standing-column]');
       const edge = page.clientWidth - own - (standing?.offsetWidth ?? 0);
       const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
       store
@@ -344,9 +345,9 @@ export function PlotMap({
     };
   }, [store, context, toolsNow, isAtEdge]);
 
-  // A sheet is as wide as the panel, so one can take the place of the other without any change to the
+  // A sheet is as wide as the column, so with one open that can come or go without any change to the
   // size of the map, which the observer above would hear of.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the panel comes or goes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the column comes or goes
   useLayoutEffect(() => measureNow.current?.(), [isBesidePanel]);
 
   // The picture's size follows the screen's, so it has to be placed again once React has drawn it.
@@ -411,6 +412,25 @@ export function PlotMap({
     e.preventDefault();
     action();
   }
+
+  const names = useMemo(
+    () =>
+      new Map([
+        ...scene.layout.trees.map(({ id, name }) => [id, name] as const),
+        ...scene.layout.areas.map(({ id, name }) => [id, name] as const),
+        ...spokenWords(scene),
+      ]),
+    [scene],
+  );
+  const findAt = useCallback(
+    (at: Vec) => {
+      const ctx = context();
+      const [target] = ctx.hitTest(ctx.toWorld(at));
+      const words = target && names.get(target.id);
+      return words ? { target, words } : null;
+    },
+    [context, names],
+  );
 
   const targets = useMemo(() => selectable(scene.layout, mode), [scene.layout, mode]);
   const size = {
@@ -483,6 +503,8 @@ export function PlotMap({
             </div>
           ),
       )}
+      {/* Names are on the plot while it is edited, and a layer or a day says its own words there. */}
+      {mode !== 'edit' && <HoverName surface={root} find={findAt} />}
       {children}
     </div>
   );

@@ -48,14 +48,74 @@ test('Today stands beside the plot, and a bed takes its place without moving the
   await expect(heading(page, 'What did you do?')).toBeVisible();
 });
 
-test('editing the layout has all the room, and gives it back', async ({ page }) => {
+test('what a mode works with takes the place of Today, and the plot keeps its size and place', async ({
+  page,
+}) => {
   await page.goto('./#/plot');
+  // That line over the map is not there in a mode.
+  await page.getByRole('button', { name: 'They’re all right' }).click();
   const zoom = await mapAtRest(page);
+  const place = await placeOf(bed(page));
+
   await page.getByRole('button', { name: 'Edit layout' }).click();
+  const add = page.getByRole('complementary', { name: 'Add to the plot' });
+  await expect(add).toBeVisible();
   await expect(today(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeHidden();
+  expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+  expect(await placeOf(bed(page))).toEqual(place);
+
+  await add.getByRole('button', { name: /^Round bed/ }).click();
+  const undo = page
+    .getByRole('group', { name: 'Edit layout' })
+    .getByRole('button', { name: 'Undo' });
+  await undo.click();
+  await expect(undo).toBeDisabled();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(today(page)).toBeVisible();
-  await mapAtRest(page, zoom);
+  expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+  expect(await placeOf(bed(page))).toEqual(place);
+});
+
+test('a crop is dragged from the side onto a bed, and back out of it', async ({ page }) => {
+  await listForNextYear(page, 'Leek', 'Courgette');
+  await page.goto('./#/plot?tool=sketch&season=2027');
+  const waiting = page.getByRole('complementary', { name: 'No bed yet' });
+  const leek = waiting.getByRole('button', { name: 'Leek', exact: true });
+  await expect(leek).toBeVisible();
+  await mapAtRest(page);
+  const from = await placeOf(leek);
+  const to = await placeOf(bed(page));
+  const middle = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 40, from.y + 60, { steps: 4 });
+  await expect(page.getByTestId('carried')).toBeVisible();
+  await page.mouse.move(middle.x, middle.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(leek).toHaveCount(0);
+  await expect(bed(page)).toHaveAccessibleName(/leek/i);
+
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await undo.click();
+  await expect(leek).toBeVisible();
+  // Without a drag: the crop, then the bed.
+  await leek.click();
+  await page.mouse.click(middle.x, middle.y);
+  await expect(leek).toHaveCount(0);
+});
+
+test('a mouse that rests on a bed is told what it is', async ({ page }) => {
+  await page.goto('./#/plot');
+  await mapAtRest(page);
+  const { x, y, width, height } = await placeOf(bed(page));
+  await page.mouse.move(x + width / 2, y + height / 2);
+  const name = page.getByTestId('hover-name');
+  await expect(name).toHaveText(/^Bed 5\b/);
+  const box = await page.getByRole('group', { name: /^Map of/ }).boundingBox();
+  if (!box) throw new Error('There is no map');
+  await page.mouse.move(box.x + 4, box.y + 4);
+  await expect(name).toHaveCount(0);
 });
 
 test('the plot is clear of Today again when Done is pressed with a bed open', async ({ page }) => {

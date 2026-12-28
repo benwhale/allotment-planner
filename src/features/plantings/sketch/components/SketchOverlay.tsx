@@ -3,7 +3,14 @@ import { Check, ListOrdered, Plus, Redo2, Undo2 } from 'lucide-react';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useShallow } from 'zustand/shallow';
-import { Mode, ModeButton, reportUndo, useBackFirst, useUndoKeys } from '@/app/shell';
+import {
+  Mode,
+  ModeButton,
+  reportUndo,
+  useBackFirst,
+  useIsComputer,
+  useUndoKeys,
+} from '@/app/shell';
 import { repo, useUndoState } from '@/db';
 import { dayOf } from '@/domain/grow-list/season-days';
 import { seasonAfter } from '@/domain/rotation';
@@ -17,6 +24,7 @@ import { type Sign, signsFor } from '../signs';
 import { show, take, useSketch } from '../store';
 import { steps, useHands } from '../use-hands';
 import { bestWords, carriedWords, handWords, idleWords, pickedWords, say } from '../words';
+import { CropPanel } from './CropPanel';
 import { CropStrip } from './CropStrip';
 import { Ghost } from './Ghost';
 import { SeasonStrip } from './SeasonStrip';
@@ -59,7 +67,9 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
   const choices = useMemo(() => hand && bedsForHand(hand, now.records, now.growing), [hand, now]);
   const late = useMemo(() => hand && lateFor(hand, season, now.growing), [hand, season, now]);
   const list = useSeason(now, season);
-  const hands = useHands(now, { season, scene, strip });
+  const isBeside = useIsComputer();
+  const Crops = isBeside ? CropPanel : CropStrip;
+  const hands = useHands(now, { season, scene, strip, isBeside });
   useFirstInHand();
   useSeasonOnMap(season);
   const signs = useMemo(() => choices && signsFor(choices), [choices]);
@@ -87,8 +97,8 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
   const detail =
     (under && carriedWords(landing, under, signs?.[under.bed.id] ?? under.suits)) ??
     said?.short ??
-    (picked && pickedWords(picked)) ??
-    (choices ? bestWords(choices, late) : idleWords({ waiting, beds: now.beds.length }));
+    (picked && pickedWords(picked, isBeside)) ??
+    (choices ? bestWords(choices, late) : idleWords({ waiting, beds: now.beds.length }, isBeside));
   const leave = useLeave();
 
   return (
@@ -111,7 +121,13 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
         {hand ? (
           <ModeButton icon={ListOrdered} label="Beds" onClick={() => show({ what: 'beds' })} />
         ) : (
-          <ModeButton icon={Plus} label="Crops" onClick={() => show({ what: 'crops' })} />
+          <ModeButton
+            icon={Plus}
+            label="Crops"
+            // The panel has it there.
+            className="computer:hidden"
+            onClick={() => show({ what: 'crops' })}
+          />
         )}
         <ModeButton variant="primary" icon={Check} label="Done" onClick={leave} />
       </Mode>
@@ -119,7 +135,7 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
         {said?.full ?? (hand && choices ? handWords(hand.name, choices, late) : '')}
       </span>
       <SeasonStrip season={season} signs={signs} />
-      <CropStrip
+      <Crops
         strip={strip}
         waiting={list}
         hand={hand}
@@ -127,7 +143,7 @@ function Sketching({ scene, now, season }: { scene: Scene; now: Now; season: num
         season={season}
         hasPlans={list.inBeds.some(({ row }) => row.seasonYear === season)}
       />
-      <Ghost hand={hand} />
+      <Ghost hand={hand} isBeside={isBeside} />
       <SketchSheet now={now} season={season} hand={hand} choices={choices} hands={hands} />
     </>
   );

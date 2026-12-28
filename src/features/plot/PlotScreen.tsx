@@ -14,6 +14,7 @@ import {
   ErrorBoundary,
   openQuickActions,
   Screen,
+  StandingColumn,
   useExtensions,
   useIsComputer,
   useOpenAction,
@@ -65,8 +66,7 @@ export function PlotScreen() {
       </Screen>
     );
   }
-  // Editing and sketching are about the plot alone, and take all the room there is. A tool that a form
-  // in a sheet has on is neither, and must not move the map.
+  // Editing and sketching have panels of their own to work with.
   const toolMode = tools.find(({ id }) => id === toolId)?.mode;
   const isAlone = isEditing || (toolId !== null && toolMode !== 'date');
   const Panel = isComputer && !isAlone ? panels[0]?.Component : undefined;
@@ -90,7 +90,7 @@ export function PlotScreen() {
       <PlotMapView
         layout={layout}
         toolId={toolId}
-        isBesidePanel={Panel !== undefined}
+        isBesidePanel={isComputer}
         onShowList={() => {
           setSwitched(true);
           toggle();
@@ -100,6 +100,7 @@ export function PlotScreen() {
   return (
     <>
       {shown}
+      {isComputer && <StandingColumn />}
       {Panel && (
         <ErrorBoundary inline>
           <Panel />

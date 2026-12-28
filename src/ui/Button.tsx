@@ -8,17 +8,22 @@ type Variant = 'primary' | 'water' | 'secondary' | 'quiet' | 'destructive';
 export const inkWhenPressed =
   'enabled:active:border-ink enabled:active:bg-ink enabled:active:text-ground';
 
+/** What a mouse points at says that it can be pressed: a white block is washed, a filled one underlined. */
+export const washedWhenPointedAt = 'enabled:hover:bg-wash';
+const underlinedWhenPointedAt =
+  'enabled:hover:underline decoration-(length:--stroke) underline-offset-4';
+
 /** What cannot be pressed yet is dashed and empty. Nothing is faded. */
 export const dashedWhenDisabled =
   'disabled:border-dashed disabled:border-control-line disabled:bg-surface disabled:text-ink-muted';
 
 const looks: Record<Variant, string> = {
-  primary: cn('border-leaf bg-leaf text-on-leaf', dashedWhenDisabled),
-  water: cn('border-water bg-water text-on-water', dashedWhenDisabled),
-  secondary: cn('border-control-line bg-surface text-ink', dashedWhenDisabled),
+  primary: cn('border-leaf bg-leaf text-on-leaf', underlinedWhenPointedAt, dashedWhenDisabled),
+  water: cn('border-water bg-water text-on-water', underlinedWhenPointedAt, dashedWhenDisabled),
+  secondary: cn('border-control-line bg-surface text-ink', washedWhenPointedAt, dashedWhenDisabled),
   quiet:
-    'border-transparent text-ink underline decoration-(length:--stroke) underline-offset-4 disabled:text-ink-muted disabled:no-underline',
-  destructive: cn('border-alert bg-surface text-alert', dashedWhenDisabled),
+    'border-transparent text-ink underline decoration-(length:--stroke) underline-offset-4 enabled:hover:bg-wash disabled:text-ink-muted disabled:no-underline',
+  destructive: cn('border-alert bg-surface text-alert', washedWhenPointedAt, dashedWhenDisabled),
 };
 
 export interface ButtonProps extends ComponentProps<'button'> {
@@ -104,7 +109,11 @@ export function IconButton({
         word ? 'size-12' : 'size-[48px]',
         pressed
           ? 'border-control-line bg-ink text-ground'
-          : cn('text-ink', raised ? 'border-control-line bg-surface' : 'border-transparent'),
+          : cn(
+              'text-ink',
+              washedWhenPointedAt,
+              raised ? 'border-control-line bg-surface' : 'border-transparent',
+            ),
         word && 'flex-col text-label font-semibold',
         dashedWhenDisabled,
         inkWhenPressed,

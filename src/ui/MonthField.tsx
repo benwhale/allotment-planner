@@ -37,7 +37,9 @@ export function MonthField({
               className={cn(
                 'relative flex min-h-12 cursor-pointer items-center justify-center rounded-control border-(length:--stroke) border-control-line text-small font-semibold',
                 'has-focus-visible:outline-3 has-focus-visible:outline-water',
-                isChosen ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',
+                isChosen
+                  ? 'bg-ink text-ground'
+                  : 'bg-surface text-ink hover:bg-wash active:bg-wash',
               )}
             >
               <input

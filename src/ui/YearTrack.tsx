@@ -1,6 +1,7 @@
 /** Many things along one year: a head with its months, and under it a row with a track for each. */
 import type { ReactNode } from 'react';
 import type { ISODate } from '../domain/types';
+import { List } from './Card';
 import { cn } from './cn';
 import type { FrostBand } from './MonthStrip';
 import { alongYear, MONTH_LETTERS, percent, yearSpans } from './year';
@@ -15,22 +16,25 @@ const columns = 'grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3';
 export const YearTable = ({ children }: { children: ReactNode }) => (
   <div className="@container/year">{children}</div>
 );
-const besideTrack = '@min-[41rem]/year:grid @min-[41rem]/year:grid-cols-[13rem_minmax(0,1fr)]';
+const besideTrack = '@min-[41rem]/year:grid @min-[41rem]/year:grid-cols-[15rem_minmax(0,1fr)]';
 
 /** The months over a list of `YearRow`s, with frost along their foot. */
 export function YearHead({
   year,
   today,
   frost = [],
+  isGrouped = false,
 }: {
   year: number;
   today: ISODate;
   frost?: readonly FrostBand[];
+  /** The rows are in `YearGroup`s. */
+  isGrouped?: boolean;
 }) {
   return (
-    <div aria-hidden className={columns}>
+    <div aria-hidden className={cn(columns, isGrouped && '@min-[50rem]/year:ml-[7rem]')}>
       <span className="self-center text-small font-semibold">{year}</span>
-      <div className="relative h-7 border-y-(length:--stroke) border-rule @min-[41rem]/year:ml-[13rem]">
+      <div className="relative h-7 border-y-(length:--stroke) border-rule @min-[41rem]/year:ml-[15rem]">
         <div className="grid grid-cols-12 divide-x divide-line text-center text-label font-semibold">
           {MONTH_LETTERS.map((letter, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the months never change places
@@ -159,16 +163,25 @@ export function YearRow({
       <button
         type="button"
         onClick={onSelect}
-        className={cn(columns, 'w-full py-2.5 text-left active:bg-wash')}
+        className={cn(
+          columns,
+          'w-full py-2.5 text-left hover:bg-wash active:bg-wash @min-[41rem]/year:py-1',
+        )}
       >
         {picture}
         <span className={cn(besideTrack, '@min-[41rem]/year:items-center')}>
-          <span className="block @min-[41rem]/year:pr-4">
+          <span className="block min-w-0 @min-[41rem]/year:pr-4">
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 font-semibold">{title}</span>
               {aside && <span className="shrink-0 text-small">{aside}</span>}
             </span>
-            <span className="mb-1.5 block text-small @min-[41rem]/year:mb-0">{detail}</span>
+            <span
+              // On one line there, and in full for a mouse that rests on it.
+              title={detail}
+              className="mb-1.5 block text-small @min-[41rem]/year:mb-0 @min-[41rem]/year:truncate"
+            >
+              {detail}
+            </span>
             {spoken && <span className="sr-only">{spoken}</span>}
           </span>
           {children}
@@ -177,6 +190,16 @@ export function YearRow({
     </li>
   );
 }
+
+/** The rows of one bed. Its name is a heading over them or, with the room for it, stands at their left. */
+export const YearGroup = ({ name, children }: { name: string; children: ReactNode }) => (
+  <section className="border-t-(length:--stroke) border-rule pt-3 @min-[50rem]/year:grid @min-[50rem]/year:grid-cols-[7rem_minmax(0,1fr)] @min-[50rem]/year:pt-0">
+    <h2 className="mb-2 text-heading @min-[50rem]/year:mb-0 @min-[50rem]/year:pt-3 @min-[50rem]/year:pr-3 @min-[50rem]/year:text-body @min-[50rem]/year:font-semibold">
+      {name}
+    </h2>
+    <List label={name}>{children}</List>
+  </section>
+);
 
 /** What each look on a `YearTrack` stands for. */
 export function YearKey({

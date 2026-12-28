@@ -65,7 +65,9 @@ function Tab({ to, label, icon: Icon, className }: (typeof tabs)[number] & { cla
           // As high as on a phone held upright, where the screen is high enough for all of them.
           'beside:min-h-12 beside:flex-[0_1_4rem]',
           // The tab you are on is a solid block, so it shows with all colour removed.
-          isActive ? 'bg-leaf text-on-leaf' : 'text-ink active:bg-ink active:text-ground',
+          isActive
+            ? 'bg-leaf text-on-leaf'
+            : 'text-ink hover:bg-wash active:bg-ink active:text-ground',
           className,
         )
       }

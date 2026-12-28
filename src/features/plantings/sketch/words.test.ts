@@ -105,6 +105,7 @@ describe('the line in the title bar', () => {
 
   it('says what to do when nothing is in hand', () => {
     expect(idleWords({ waiting: 2, beds: 9 })).toBe('Pick a crop below, or tap a bed.');
+    expect(idleWords({ waiting: 2, beds: 9 }, true)).toBe('Pick a crop at the side, or tap a bed.');
     expect(idleWords({ waiting: 0, beds: 9 })).toBe('Tap a bed to plan something for it.');
   });
 

@@ -9,6 +9,12 @@ describe('a finger on a crop in the strip', () => {
     expect(wayOf({ x: -3, y: 14 }, 'touch')).toBe('along');
   });
 
+  it('pulls it to the left out of a panel beside the plot, where up and down scroll', () => {
+    expect(wayOf({ x: -14, y: 6 }, 'touch', true)).toBe('out');
+    expect(wayOf({ x: 6, y: -14 }, 'touch', true)).toBe('along');
+    expect(wayOf({ x: 14, y: 2 }, 'touch', true)).toBe('along');
+  });
+
   it('is a mouse that can take it in any direction', () => {
     expect(wayOf({ x: 3, y: 0 }, 'mouse')).toBeUndefined();
     expect(wayOf({ x: 9, y: 2 }, 'mouse')).toBe('out');
