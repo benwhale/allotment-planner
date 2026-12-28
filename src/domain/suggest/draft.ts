@@ -23,6 +23,7 @@ import {
 import { type Judgement, judged } from './judge';
 import { type Move, movesFor } from './moves';
 import { PARTS, type Place } from './parts';
+import { type PassedOver, passedOver } from './passed';
 import { search } from './search';
 import type { Site, Standing } from './sites';
 import { askedShare, type Plot, plantsAsked, plotsFor, sizeIn } from './sizes';
@@ -115,6 +116,8 @@ export interface Drafting {
   propose(options?: ProposeOptions): Places;
   /** Every other bed that a crop can go in, the best first. */
   movesFor(itemId: ItemId): Move[];
+  /** A bed that is clearly better for a crop by itself, but that other crops have. */
+  passedOver(itemId: ItemId): PassedOver | null;
   groundwork: Groundwork;
 }
 
@@ -125,6 +128,7 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   const board = boardOf(wanted, input, groundwork);
   const { sites, plans, stored } = board;
   let draft: Draft | undefined;
+  const passed = new Map<ItemId, PassedOver | null>();
   return {
     groundwork,
     isBlank: sites.length > 0 && wanted.length > 0 && stored.size === 0,
@@ -150,6 +154,15 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
     movesFor(itemId) {
       const crop = wanted.findIndex(({ item }) => item.id === itemId);
       return crop < 0 ? [] : movesFor(board, crop);
+    },
+    passedOver(itemId) {
+      let found = passed.get(itemId);
+      if (found === undefined) {
+        const crop = wanted.findIndex(({ item }) => item.id === itemId);
+        found = crop < 0 ? null : passedOver(board, crop);
+        passed.set(itemId, found);
+      }
+      return found;
     },
   };
 }

@@ -5,6 +5,7 @@ import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
 import { type RotationCheck, rotationTitle } from '@/domain/rotation';
 import { startWords, titleOf } from '@/domain/schedule';
+import { type BedSuggestion, dateWords } from '@/domain/suggest';
 import type { Crop, GrowItem } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
 import { SearchField } from '@/ui/Fields';
@@ -38,15 +39,23 @@ export interface Picked {
   crop: Crop;
   varietyId?: string | undefined;
   item?: GrowItem | undefined;
+  /** For one that was suggested, so that the form opens with what the suggestion said. */
+  suggested?: BedSuggestion | undefined;
 }
 
-/** What to put in this bed: first what is on the grow list, then what can be started now. */
+const NONE: readonly BedSuggestion[] = [];
+
+/**
+ * What to put in this bed: first what does best there, then what is on the grow list, and then what can
+ * be started now.
+ */
 export function CropPicker({
   bedId,
   catalogue,
   items,
   place,
   records,
+  best = NONE,
   isDone = false,
   onPick,
 }: {
@@ -55,6 +64,8 @@ export function CropPicker({
   items: readonly GrowItem[];
   place: Place;
   records: Records;
+  /** The first of the suggestions for the bed. */
+  best?: readonly BedSuggestion[];
   /** It was sown or planted already, and is only written down. */
   isDone?: boolean;
   onPick: (picked: Picked) => void;
@@ -126,6 +137,19 @@ export function CropPicker({
         </>
       ) : (
         <>
+          <Group title="Suggested for this bed">
+            {best.filter(isOfKind).map((one) => (
+              <CropRow
+                key={one.key}
+                title={titleOf(one.crop, one.variety?.name ?? one.item?.varietyName)}
+                words={dateWords(one, today)}
+                rotation={options.find(({ crop }) => crop.id === one.cropId)?.rotation}
+                onSelect={() =>
+                  onPick({ crop: one.crop, item: one.item ?? undefined, suggested: one })
+                }
+              />
+            ))}
+          </Group>
           {fromList(mine)}
           <Group title={isDone ? 'In season now' : 'Good to start now'}>
             {rows(shown.filter((o) => o.isOpen))}
@@ -152,13 +176,13 @@ function Group({ title, children }: { title: string; children: ReactNode[] }) {
 function CropRow({
   title,
   words,
-  rotation: { level, reasons, season },
+  rotation,
   onSelect,
 }: {
   title: string;
   /** When it is started. */
   words: string;
-  rotation: RotationCheck;
+  rotation: RotationCheck | undefined;
   onSelect: () => void;
 }) {
   return (
@@ -167,14 +191,14 @@ function CropRow({
       detail={
         <>
           {words}
-          {level !== 'ok' && (
+          {rotation && rotation.level !== 'ok' && (
             <span className="mt-1 block">
               <Stamp
-                tone={level === 'avoid' ? 'today' : 'soon'}
+                tone={rotation.level === 'avoid' ? 'today' : 'soon'}
                 icon={RotateCcw}
-                detail={describeReasons(reasons, { year: season })}
+                detail={describeReasons(rotation.reasons, { year: rotation.season })}
               >
-                {rotationTitle(reasons)}.
+                {rotationTitle(rotation.reasons)}.
               </Stamp>
             </span>
           )}

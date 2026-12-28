@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import type { SheetProps } from '@/app/extensions';
 import { useRow, useRows } from '@/db';
-import { datesFromText } from '@/domain/grow-list/dates-text';
+import { datesFromText, datesToText } from '@/domain/grow-list/dates-text';
 import { amongOf } from '@/domain/sharing';
 import { useMapStore } from '@/map';
 import { Loading } from '@/ui/EmptyState';
@@ -16,6 +16,7 @@ import { CropPicker, type Picked } from './CropPicker';
 import { PlannedHere } from './PlannedHere';
 import { PlantForm } from './PlantForm';
 import { SpaceForm } from './SpaceForm';
+import { useBest } from './use-best';
 
 /**
  * Plans something for a bed: first which crop, then everything else on one screen. The address
@@ -60,6 +61,10 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     return host && amongOf(host, all);
   }, [bed, all, planned, hostId]);
 
+  // What is to be written down, or to share the ground of another crop, is no choice of the best one.
+  const isAsked = !params.has('crop') && !params.has('done') && !hostId && !params.has('planting');
+  const best = useBest(target.id, isAsked);
+
   // The bed stays in sight above the sheet, which grows to make room for the choices. They are still
   // here while the sheet slides away, when the bed is not selected any more.
   const shape = bed?.shape;
@@ -95,13 +100,14 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   const isDone = params.has('done') && !planned;
   const choose = (next: Picked | null) => {
     const to = new URLSearchParams(params);
+    const like = next?.suggested;
     const chosen = {
       crop: next?.crop.id,
-      variety: next?.varietyId,
+      variety: like?.variety?.id ?? next?.varietyId,
       item: next?.item?.id,
-      packet: undefined,
-      method: undefined,
-      dates: undefined,
+      packet: like?.packet?.id,
+      method: like?.methodId,
+      dates: like && datesToText(like.dated),
     };
     for (const [key, value] of Object.entries(chosen)) {
       if (value) to.set(key, value);
@@ -112,6 +118,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
   };
   const crop = planned?.[0]?.crop ?? growing.catalogue.crop(params.get('crop') ?? '');
   if (!crop) {
+    if (isAsked && !best) return <Loading />;
     const picker = (
       <CropPicker
         bedId={bed.id}
@@ -119,6 +126,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
         items={items}
         place={place}
         records={records}
+        best={best}
         isDone={isDone}
         onPick={choose}
       />

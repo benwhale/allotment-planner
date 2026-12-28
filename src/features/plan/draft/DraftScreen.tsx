@@ -9,6 +9,7 @@ import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, titleOf } from '@/domain/schedule';
 import {
   type BedDraft,
+  type PassedOver,
   type Placement,
   reopened,
   type Standing,
@@ -442,7 +443,7 @@ function CropRow({
 /** What is in a bed, and what the draft has for it, in the order in which it goes in. */
 function BedPart({
   part: { bed, placements, standing, isUnrecorded },
-  drafted: { input, names },
+  drafted: { input, names, passedOver },
   isSaving,
   onOpen,
   onUse,
@@ -479,6 +480,7 @@ function BedPart({
             <PlacementRow
               key={placement.item.id}
               placement={placement}
+              passed={passedOver(placement.item.id)}
               names={names}
               onSelect={() => onOpen(placement.item.id)}
             />
@@ -501,14 +503,16 @@ function BedPart({
 
 function PlacementRow({
   placement,
+  passed,
   names,
   onSelect,
 }: {
   placement: Placement;
+  passed: PassedOver | null;
   names: Drafted['names'];
   onSelect: () => void;
 }) {
-  const reasons = reasonsOf(placement, names, 2);
+  const reasons = reasonsOf({ ...placement, passed }, names, 2);
   return (
     <CropRow
       wish={placement}

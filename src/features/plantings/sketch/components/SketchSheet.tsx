@@ -15,10 +15,12 @@ import { BedChoices } from '@/ui/BedChoices';
 import type { SheetSize } from '@/ui/BottomSheet';
 import { Button, IconButton } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
+import { Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { AdviceList } from '../../components/AdviceList';
 import { CropPicker, type Picked } from '../../components/CropPicker';
 import { PlantForm } from '../../components/PlantForm';
+import { useBest } from '../../components/use-best';
 import { type Grown, nameOf, placeIn } from '../../model/grown';
 import { besides, leaderOf } from '../../model/mix';
 import { adviceOn, amongFor, leavingWith, plannedWith, wayOutOf } from '../../model/plan';
@@ -263,13 +265,16 @@ function CropForBed({
 }) {
   const { growing, all, items, advice } = now;
   const place = useMemo(() => placeIn(bed, all, growing), [bed, all, growing]);
+  const best = useBest(bed.id);
   const pick = ({ crop, varietyId, item }: Picked) => {
     const variety = varietyIn(crop, varietyId);
     const wanted = item ?? { seasonYear: season, varietyId, varietyName: variety?.name };
     void hands.put({ crop, item: wanted, household: growing.household }, bed, null);
   };
+  if (!best) return <Loading />;
   return (
     <CropPicker
+      best={best.filter((one) => one.season === season)}
       bedId={bed.id}
       catalogue={growing.catalogue}
       items={items.filter(({ seasonYear }) => seasonYear === season)}

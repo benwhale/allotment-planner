@@ -1,26 +1,27 @@
 /** What the screens say about free ground and about the crops for it. */
 import { daysBetween } from '@/domain/dates';
-import { whenWords } from '@/domain/grow-list/words';
-import { capital, describeReason, formatAbout, type ReasonNames } from '@/domain/reasons';
+import {
+  capital,
+  describeReason,
+  formatAbout,
+  formatRange,
+  listOf,
+  type ReasonNames,
+} from '@/domain/reasons';
 import { cropsOf } from '@/domain/rotation/groups';
-import { cropNoun, methodOf, startWords, titleOf } from '@/domain/schedule';
-import type { BedSuggestion, Gap } from '@/domain/suggest';
+import { cropNoun, titleOf } from '@/domain/schedule';
+import {
+  type BedSuggestion,
+  dateWords,
+  type FilledGap,
+  type Gap,
+  type Standing,
+} from '@/domain/suggest';
 import type { Crop, ISODate, Reason } from '@/domain/types';
 import type { BedReasons } from '@/ui/BedReasons';
 
 export const suggestionTitle = ({ crop, variety, item }: BedSuggestion): string =>
   titleOf(crop, variety?.name ?? item?.varietyName);
-
-/** 'Sow outdoors now, until mid May, and pick from about early Aug.' */
-export function dateWords(
-  { crop, methodId, window, dated }: BedSuggestion,
-  today: ISODate,
-): string {
-  const method = methodOf(crop, methodId);
-  const start = { method, window, bestUntil: window.to, isOpen: window.from <= today };
-  const words = startWords(crop, start, today);
-  return whenWords(crop, { words, method, plan: dated.plan }, today);
-}
 
 /** More of them than this is a lecture. */
 const MOST_REASONS = 2;
@@ -98,5 +99,26 @@ export function gapWords(
   if (!until || !next) return `${what} ${since}, and nothing is planned after that.`;
   const crop = cropOf(next.cropId);
   const noun = crop ? cropNoun(crop) : 'the next crop';
-  return `${what} ${since}, until the ${noun} in about ${day(until)}.`;
+  const planned = next.isDrafted ? `${noun} in your draft` : noun;
+  return `${what} ${since}, until the ${planned} in about ${day(until)}.`;
+}
+
+/** What an unused draft has for a bed: 'Your draft has carrots here, late Jun to early Dec.' */
+export function draftWords(standing: readonly Standing[]): string | null {
+  const byItem = new Map<string, Standing[]>();
+  for (const one of standing) {
+    const key = one.row.growItemId ?? one.plantingId;
+    byItem.set(key, [...(byItem.get(key) ?? []), one]);
+  }
+  const crops = [...byItem.values()].map((some) => {
+    const { crop, from, until } = some[0] as Standing;
+    return `${cropNoun(crop)} (${formatRange({ from, to: until }, { about: true })})`;
+  });
+  return crops.length > 0 ? `Your draft has a place here for ${listOf(crops, 'and')}.` : null;
+}
+
+/** Something on the grow list is wanted once, and is suggested for more than one bed. */
+export function isRepeated(all: readonly FilledGap[]): boolean {
+  const listed = all.flatMap(({ fillers }) => fillers.flatMap(({ item }) => item?.id ?? []));
+  return new Set(listed).size < listed.length;
 }
