@@ -30,6 +30,7 @@ export const TOGETHER: readonly (readonly string[])[] = [
   ['start', 'methodId'], // the day on which that way of growing begins
   ['start', 'seasonYear'], // and the season in which that is
   ['kind', 'butt'],
+  ['failed', 'failedWhy'],
 ];
 
 /**
@@ -55,13 +56,14 @@ const MERGED_TOGETHER: readonly (readonly string[])[] = [
   ['x', 'y'],
   ['soilDepthCm', 'raised'],
   ['place', 'leftOut'],
+  ['failed', 'failedWhy'],
 ];
 
 const groupOf = (key: string): readonly string[] =>
   MERGED_TOGETHER.find((group) => group.includes(key)) ?? [key];
 
 /** Fields that hold one entry for each step of a crop, which are logged one at a time. */
-const BY_ENTRY: readonly string[] = ['actual'];
+const BY_ENTRY: readonly string[] = ['actual', 'about'];
 
 /** Equal in content, ignoring key order. */
 export function sameContent(a: unknown, b: unknown): boolean {

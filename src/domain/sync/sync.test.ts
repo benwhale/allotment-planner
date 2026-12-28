@@ -88,6 +88,28 @@ describe('mergeRow', () => {
     expect(lost && restoreLost(row, lost)).toMatchObject({ ...item, ...a, updatedAt: 30, rev: 2 });
   });
 
+  it('keeps a failure and its cause together, and rough dates step by step', () => {
+    const crop: SyncedRow = { ...base, actual: {} };
+    const on = (at: number, over: Record<string, unknown>) => ({ ...edited(at, over) });
+    const blight = on(20, { actual: {}, failed: true, failedWhy: { cause: 'disease' } });
+    const slugs = on(30, { actual: {}, failed: true, failedWhy: { cause: 'pest' } });
+    const failed = mergeRow('plantings', crop, blight, slugs);
+    expect(failed.row).toMatchObject({ failed: true, failedWhy: { cause: 'pest' } });
+    expect(failed.lost?.keys).toEqual(['failed', 'failedWhy']);
+
+    const sown = on(20, {
+      actual: { sowDirect: '2027-04-15' },
+      about: { sowDirect: '2027-04-15' },
+    });
+    const picked = on(30, {
+      actual: { firstHarvest: '2027-07-01' },
+      about: { firstHarvest: '2027-07-01' },
+    });
+    const both = mergeRow('plantings', crop, sown, picked);
+    expect(both.row.about).toEqual(both.row.actual);
+    expect(both.lost).toBeNull();
+  });
+
   it('makes a mixture a version of its own, so that it is sent', () => {
     const mine = edited(20, { soil: 'clay' });
     const theirs = edited(30, { name: 'Theirs' });
