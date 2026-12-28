@@ -21,7 +21,7 @@ const SOAKED_IN_3_DAYS_MM = 20;
 const DRY_MM = 1;
 /** This much waters seeds and plants in. */
 const WATERS_IN_MM = 2;
-/** This much washes them out, or leaves a crust. */
+/** This much in the two days after washes them out, or leaves a crust. */
 const DOWNPOUR_MM = 15;
 const LIKELY_PCT = 50;
 /** From April to September the top of the soil dries out, and rain is a help. */
@@ -65,7 +65,7 @@ function kindOf(weather: Weather, date: ISODate): Kind {
   const after = [1, 2].map((n) => rainOn(weather, addDays(date, n)));
   const isSticky =
     rain >= STICKY_MM || (last ?? 0) >= STICKY_NEXT_DAY_MM || lately >= SOAKED_IN_3_DAYS_MM;
-  if (isSticky || after.some((mm) => mm >= DOWNPOUR_MM)) return 'poor';
+  if (isSticky || after.reduce((sum, mm) => sum + mm, 0) >= DOWNPOUR_MM) return 'poor';
   const month = monthOf(date);
   const isHelp = month >= DRY_MONTHS[0] && month <= DRY_MONTHS[1];
   const isWateredIn = after.some((mm) => mm >= WATERS_IN_MM);

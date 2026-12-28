@@ -60,6 +60,7 @@ describe('the best day to sow', () => {
     expect(said(forecast(today, { rain: [6, 0, 0, 0, 30] }))).toEqual([
       'Tomorrow looks best: clear of the heaviest rain',
     ]);
+    expect(said(forecast(today, { rain: [0, 14, 14] })).join()).not.toMatch(/^Today/);
     const saidAfter = (past: Partial<WeatherDay>[]) => {
       const weather = forecast(today, { rain: [0, 4] });
       past.forEach((day, i) => {

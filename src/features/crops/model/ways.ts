@@ -98,7 +98,7 @@ function waitsForSeason(choice: CropChoice, started: ISODate, season: ISODate): 
   const { crop, method } = choice;
   const isCountedFromBed = crop.maturityFrom === 'transplant' && isTransplanted(method);
   const inPots = isCountedFromBed ? weeksToTransplant(method) * 7 : 0;
-  return addDays(started, inPots + maturityDays(choice)[0]) <= addDays(season, SAME_TIME_DAYS);
+  return addDays(started, inPots + maturityDays(choice)[0]) <= season;
 }
 
 /** What lasts this long has no time of year to name. */

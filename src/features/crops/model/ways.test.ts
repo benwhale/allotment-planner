@@ -66,6 +66,7 @@ describe('the ways of growing a crop', () => {
     );
     // One sown at the end of June is small in September, whatever the plan calls its season.
     expect(wordsFor('kale', 'indoor-sow')).toBeNull();
+    expect(wordsFor('brussels-sprouts', 'indoor-sow')).toBeNull();
     expect(wordsFor('winter-cabbage', 'indoor-sow')).toBeNull();
     // Two weeks are no choice, and what stays for years or is dug in has none.
     expect(wordsFor('potato-first-early', 'tubers')).toBeNull();
