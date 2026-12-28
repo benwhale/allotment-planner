@@ -7,7 +7,7 @@ permissions:
 jobs:
   part:
     name: ${{ matrix.part }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 8
     continue-on-error: true
     strategy:
@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 24, package-manager-cache: false }
       - uses: actions/cache@v6
         with:
-          key: validate-2-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
+          key: validate-2-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
           path: |
             node_modules
             ~/.cache/ms-playwright
