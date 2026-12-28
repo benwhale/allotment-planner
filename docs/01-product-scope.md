@@ -24,7 +24,7 @@ One user, one plot (the model allows more plots later). No account, no subscript
 These settle arguments during the build. When two conflict, the earlier one wins.
 
 1. **Phone at the plot first.** Every operating action is at most two taps with no typing. Targets are at least 48 px, 56 px on the Today screen. Everything works offline.
-2. **Never lose the user's data.** Local-first storage, persistent-storage request, one-tap full export, visible "last backup" age, and later self-hosted sync.
+2. **Never lose the user's data.** Local-first storage, persistent-storage request, one-tap full export, visible "last backup" age, and sync between the owner's devices.
 3. **Always show the reason.** Every recommendation, warning and state shows its inputs in plain words: "Dry: 3 mm of rain in 9 days, and the apple tree takes about a fifth".
 4. **The user's observation beats the model.** A soil check, a rain-gauge reading or an edited date always overrides a computed value, and the model carries on from the correction.
 5. **Plans re-flow from what actually happened.** Logging "sown today" moves every later date. The app never leaves the user "behind".
@@ -63,7 +63,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R20 | Usability superb, best in class | Phone-first IA, View and Edit modes, bottom sheets, quick-log, time scrubber, accessibility and outdoor mode | 02 | all U and P packages, X3 |
 | R21 | Planning and operating made easy | Plan tab (timeline, calendar, rotation) and Today tab (jobs, water, harvest) over one model | 02 §2 | U4, U5 |
 | R22 | Validate from a phone over Christmas | Static PWA auto-deployed from `main`, plus a preview link per PR | 03 §7 | F0 |
-| R23 | Run on Tailscale in about a week | Same static build served from a home machine (H1, Release 1), then an optional small sync server (S1) | 03 §8 | H1, S1 |
+| R23 | Run on Tailscale in about a week | Same static build served from a home machine (H1, Release 1), after which sync between devices (S1) came to need no home machine | 03 §8 | H1, S1 |
 | R24 | Independent review and autonomous merge | Reviewer agent separate from the author on every feature, all tests before every merge, squash merge | 04 §2 | process |
 | R25 | Observe growth: when flowers start, how tall plants are | One-tap growth observations per planting (milestones such as first flower, pods filling, tops falling; height; "behind / on track / ahead"), prompted at the right time, with photos | 02 §4.9, 03 §4.3 | C1, D8, U9 |
 | R26 | Predict when harvest starts and how long it lasts | A live harvest forecast per planting, refined by observations, warmth so far and actual pickings; cropping period ends are forecast and confirmed by "that was the last of it" | 02 §4.9, 03 §5.10 | D8, U9 |
@@ -105,7 +105,7 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 
 ### Release 3: "Lives at home"
 
-- A small sync and backup server for the self-hosted setup so phone and laptop share data.
+- Sync, so that phone and PC share data (S1, 03 §8).
 - Printable plan and sowing calendar.
 - Notifications for frost and watering once installed.
 
