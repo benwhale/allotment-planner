@@ -6,6 +6,7 @@ import {
   GrowItemSchema,
   ObservationSchema,
   PlantingSchema,
+  PlotSchema,
   SeedPacketSchema,
   StructureSchema,
   TreeSchema,
@@ -171,6 +172,12 @@ describe('a variety', () => {
     expect(accepts([{ id: 'broadcast' }])).toBe(false);
     expect(accepts([{ id: 'direct-sow', depthCm: 5 }])).toBe(false);
   });
+});
+
+it('a plot feeds from one to twelve people, if it says how many', () => {
+  const accepts = (value: unknown) => PlotSchema.shape.household.safeParse(value).success;
+  expect([undefined, 1, 12].every(accepts)).toBe(true);
+  expect([0, 13, 2.5, null].some(accepts)).toBe(false);
 });
 
 describe('a crop on the grow list', () => {
