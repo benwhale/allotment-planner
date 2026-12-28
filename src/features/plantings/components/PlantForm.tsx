@@ -163,7 +163,7 @@ export function PlantForm({
       }),
     };
     const title = doneWords(proposal, bed, plan, planned);
-    const listed = item ?? listedWith(proposal, taken.variety, items, records.plantings, today);
+    const listed = item ?? listedWith(proposal, taken.variety, items, records.plantings, place);
     const followers = [...along, ...takenIn];
     const write = (steps?: Steps) =>
       plan

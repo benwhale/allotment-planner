@@ -7,7 +7,7 @@ import { problemById, problemsOf } from '@/data/problems';
 import { useRow, useSetting } from '@/db';
 import { listOf, small } from '@/domain/reasons';
 import { countsAs, rotationGroups } from '@/domain/rotation';
-import { isPerennial, startWords } from '@/domain/schedule';
+import { cropNoun, isPerennial, startWords } from '@/domain/schedule';
 import { inOrder, isUsedUp } from '@/domain/seeds';
 import type { Crop } from '@/domain/types';
 import { causeWords } from '@/services/ending/causes';
@@ -21,7 +21,9 @@ import { ResultNote } from '@/ui/ResultNote';
 import { Section } from '@/ui/Section';
 import { Split } from '@/ui/Split';
 import { type Library, useLibrary, useOwnVarieties, usePackets, useResults } from '../data';
+import { lotsOf } from '../model/in-plan';
 import { harmWords } from '../model/problems';
+import { anotherLot } from '../model/want';
 import { type Way, waysToGrow } from '../model/ways';
 import {
   firstCropWords,
@@ -204,6 +206,19 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
             library={library}
             crop={crop}
             item={item}
+            onSave={async (fields) => (await growList?.change(crop, item, fields)) ?? false}
+            onSaved={close}
+            onClose={close}
+          />
+        )
+      ) : action === 'another' ? (
+        growList && (
+          <WantDialog
+            library={library}
+            crop={crop}
+            item={anotherLot(crop, lotsOf(crop, growList.inPlan(crop), library), library)}
+            title={`Another lot of ${cropNoun(crop)}`}
+            onSave={(fields) => growList.addAnother(crop, fields)}
             onSaved={close}
             onClose={close}
           />

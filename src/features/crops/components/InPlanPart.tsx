@@ -6,7 +6,7 @@ import {
   varietyNameOf,
   whenWords,
 } from '@/domain/grow-list/words';
-import { titleOf } from '@/domain/schedule';
+import { isPerennial, titleOf } from '@/domain/schedule';
 import { isForBeds } from '@/domain/spacing';
 import type { Crop, GrowItem } from '@/domain/types';
 import { useHousehold } from '@/services/plan';
@@ -37,6 +37,7 @@ export function InPlanPart({
   const { placed, trees } = inPlan;
   const listed = [...inPlan.over, ...inPlan.items];
   const isGrown = placed.length + trees.length > 0;
+  const canHaveMore = isForBeds(crop) && !isPerennial(crop) && listed.length + placed.length > 0;
   return (
     <>
       {listed.map((item) => (
@@ -50,15 +51,25 @@ export function InPlanPart({
         />
       ))}
       {isGrown && <OnPlot library={library} crop={crop} inPlan={inPlan} />}
+      {canHaveMore && (
+        <div className="flex flex-col gap-3">
+          <Button block variant="secondary" onClick={() => onOpen({ do: 'another' })}>
+            Add another lot
+          </Button>
+          <p>For an early and a late one, or for more than one bed.</p>
+        </div>
+      )}
       {listed.length === 0 && (
         <div className="flex flex-col gap-3">
-          <Button
-            block
-            variant={isGrown ? 'secondary' : 'primary'}
-            onClick={() => void growList.add(crop)}
-          >
-            Add to grow list
-          </Button>
+          {!canHaveMore && (
+            <Button
+              block
+              variant={isGrown ? 'secondary' : 'primary'}
+              onClick={() => void growList.add(crop)}
+            >
+              Add to grow list
+            </Button>
+          )}
           {isForBeds(crop) && (
             <Button block variant="secondary" onClick={() => onOpen({ do: 'plant' })}>
               Choose a bed

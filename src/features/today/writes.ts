@@ -1,8 +1,17 @@
 /** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
-import { type Repo, repo, type Tx } from '@/db';
+import { db, type Repo, repo, type Tx } from '@/db';
 import { editWindow, isPerennial, logStage, type ScheduleContext } from '@/domain/schedule';
 import { customDone, customIdOf, firstDueOf, nextTurn, type When } from '@/domain/tasks';
-import type { Amendment, Crop, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
+import type {
+  Amendment,
+  Crop,
+  CustomTask,
+  FrostSeen,
+  ISODate,
+  New,
+  Task,
+  TaskState,
+} from '@/domain/types';
 import { failIn, leaveOutIn } from '@/services/ending';
 import type { Records } from './records';
 
@@ -236,17 +245,17 @@ async function dropOne(tx: Tx, task: Keyed, known: Decided): Promise<void> {
   else if (await tx.get('customTasks', customId)) await tx.remove('customTasks', customId);
 }
 
-/** Marks a warning as dealt with, or a general job of the month as done. */
+/** Marks a warning as dealt with, which can take several keys, or a general job as done. */
 export async function settle(
   label: string,
-  key: string,
+  keys: string | readonly string[],
   date: ISODate,
   known: Decided,
   on: On = { repo },
 ): Saved {
-  const { historyId } = await on.repo.transaction(label, (tx) =>
-    decide(tx, known, key, { state: 'done', doneAt: date }),
-  );
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const key of [keys].flat()) await decide(tx, known, key, { state: 'done', doneAt: date });
+  });
   return historyId;
 }
 
@@ -254,15 +263,28 @@ export async function settle(
 export async function bringBack(
   label: string,
   key: string,
-  { taskStates }: Decided,
+  known: Decided,
   on: On = { repo },
 ): Saved {
-  const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const { id, taskKey } of taskStates) {
-      if (taskKey === key && (await tx.get('taskStates', id))) await tx.remove('taskStates', id);
-    }
-  });
+  const { historyId } = await on.repo.transaction(label, (tx) => forget(tx, [key], known));
   return historyId;
+}
+
+async function forget(tx: Tx, keys: readonly string[], { taskStates }: Decided): Promise<void> {
+  for (const { id, taskKey } of taskStates) {
+    if (keys.includes(taskKey) && (await tx.get('taskStates', id))) {
+      await tx.remove('taskStates', id);
+    }
+  }
+}
+
+/** Forgets that a frost was dealt with, once it is gone. The user did nothing, so it is no step. */
+export async function forgetFrost(
+  keys: readonly string[],
+  known: Decided,
+  on: On = { repo },
+): Promise<void> {
+  await on.repo.transaction('Frost gone', (tx) => forget(tx, keys, known), { undoable: false });
 }
 
 type CustomFields = Pick<New<CustomTask>, 'title' | 'due' | 'repeat' | 'bedId'>;
@@ -282,4 +304,20 @@ export async function saveCustomJob(
     else await tx.add('customTasks', job);
   });
   return historyId;
+}
+
+/**
+ * Remembers the frosts that Today has shown, unless something else is remembered by now than what
+ * they were compared with. Today compares them again then, or a change would never be told.
+ */
+export async function rememberFrost(
+  news: FrostSeen,
+  comparedWith: FrostSeen | null,
+  on = { db, repo },
+): Promise<void> {
+  await on.db.transaction('rw', on.db.settings, async () => {
+    const seen = await on.repo.getSetting('frostSeen');
+    if (JSON.stringify(seen) !== JSON.stringify(comparedWith)) return;
+    await on.repo.setSetting('frostSeen', news);
+  });
 }

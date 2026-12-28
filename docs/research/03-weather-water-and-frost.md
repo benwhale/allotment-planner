@@ -461,6 +461,8 @@ From the hourly forecast for tonight and the next 3 nights, after applying the s
 | tmin ≤ 4 °C **and** night cloud cover < 30% **and** wind < 8 km/h | **Ground frost possible** (radiative night) |
 | tmin > 4 °C or cloudy and breezy | No alert |
 
+**How far ahead a low can be relied on.** The Met Office checks its forecasts at about 120 UK sites and counts a temperature as right when it is within 2 °C. For night minimums that was [83% a day ahead and 58% five days ahead in winter 2025/26](https://www.metoffice.gov.uk/blog/2026/how-accurate-was-the-met-office-during-winters-weather), and [86% and 59% in spring 2026](https://www.metoffice.gov.uk/blog/2026/how-accurate-was-the-met-office-forecast-during-a-record-laden-spring-) (both ✅). It gives nothing for the days between or beyond. A straight line puts three days ahead at about 70% ⚠️, and the app calls a frost "possible" from there on. The app's forecast is from Open-Meteo, for which we have no such check.
+
 A dew point below 0 °C in the evening raises confidence in a damaging frost. Use the ensemble for a probability ("40% chance of frost Thursday night"). Only show alerts when something frost-tender is actually planted out, hardening off, or in blossom — otherwise it is noise from October to March.
 
 ### 4.5 Soil temperature for sowing

@@ -152,7 +152,7 @@ describe('a crop from the grow list', () => {
     // The same when the season is only noticed on the way back to the list.
     await repo.update('growItems', item.id, { seasonYear: 2027 });
     const all = (await live()).filter((row) => row.cropId === 'garlic').map((row) => grown(row));
-    await takeOut(all, item, bed, 'Out');
+    await takeOut(all, item, 'Out');
     expect(await listed(item)).toMatchObject({ start, seasonYear: 2028 });
   });
 
@@ -161,7 +161,7 @@ describe('a crop from the grow list', () => {
     const item = await list(lettuce, known);
     const { all } = await plant(lettuce, {}, item);
     expect(await listed(item)).toMatchObject(known);
-    await takeOut(all, item, bed, 'Out');
+    await takeOut(all, item, 'Out');
     expect(await listed(item)).toMatchObject(known);
   });
 
@@ -313,7 +313,7 @@ describe('a packet from the seed box', () => {
     expect(await live()).toMatchObject([{ seedPacketId: 'packet', varietyName: 'Musselburgh' }]);
     expect(await listed(item)).not.toHaveProperty('seedPacketId');
     // It is on the list once the plan is taken out of its bed, as the variety is.
-    await takeOut(await again(), item, bed, 'Out');
+    await takeOut(await again(), item, 'Out');
     expect(await listed(item)).toMatchObject({
       seedPacketId: 'packet',
       varietyName: 'Musselburgh',
@@ -378,7 +378,7 @@ describe('a packet from the seed box', () => {
   it('is on the list when the crop was planned straight into a bed', async () => {
     const before = await wishes();
     await savePlantings(chosen(onion, bySeed, bed, seed), 'Plant');
-    await takeOut(await again(), undefined, bed, 'Out');
+    await takeOut(await again(), undefined, 'Out');
     const added = (await wishes()).filter(({ id }) => !before.some((item) => item.id === id));
     expect(added).toMatchObject([{ ...fields, methodId: 'indoor-sow' }]);
   });
@@ -390,7 +390,7 @@ describe('taking a plan out of its bed', () => {
     const { all } = await plant(leek, { start: april }, item);
     await setVariety(all, { id: 'musselburgh', name: 'Musselburgh' }, 'Variety', item.id);
     const named = (await live()).map((row) => grown(row));
-    const historyId = await takeOut(named, item, bed, 'Out');
+    const historyId = await takeOut(named, item, 'Out');
     expect(await live()).toEqual([]);
     expect(await listed(item)).toMatchObject({
       start: april,
@@ -409,7 +409,7 @@ describe('taking a plan out of its bed', () => {
     await setVariety(all.slice(0, 1), {}, 'Only this one');
     expect(await listed(item)).toMatchObject({ varietyId: 'x', varietyName: 'X' });
     await setVariety(all, {}, 'All', item.id);
-    await takeOut(all, item, bed, 'Out');
+    await takeOut(all, item, 'Out');
     expect(await listed(item)).not.toHaveProperty('varietyId');
     expect(await listed(item)).not.toHaveProperty('varietyName');
   });
@@ -428,24 +428,24 @@ describe('taking a plan out of its bed', () => {
     );
     expect(await listed(item)).not.toHaveProperty('varietyId');
     await markStage((await again())[0] as Grown, 'sowDirect', null, 'Not sown');
-    await takeOut(await again(), item, bed, 'Out');
+    await takeOut(await again(), item, 'Out');
     expect(await listed(item)).toMatchObject(names);
     // Noted for one sowing, of which the other has gone since.
     const other = await list(lettuce, { varietyId: 'x', varietyName: 'X' });
     const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 2 } }, other);
     await setVariety(all.slice(1), claret, 'Only this one');
-    const historyId = await takeOut(await again(), other, bed, 'Both out');
+    const historyId = await takeOut(await again(), other, 'Both out');
     expect((await listed(other))?.varietyId).toBe('x');
     await repo.undo({ historyId: historyId as number });
     await removePlantings(all.slice(0, 1), 'Drop one');
-    await takeOut(await again(), other, bed, 'Out');
+    await takeOut(await again(), other, 'Out');
     expect(await listed(other)).toMatchObject(names);
   });
 
   it('puts one on the list that was planned straight into the bed', async () => {
     const before = await wishes();
     const { all } = await plant(lettuce, { repeat: { everyDays: 14, times: 3 } });
-    await takeOut(all, undefined, bed, 'Out');
+    await takeOut(all, undefined, 'Out');
     expect(await live()).toEqual([]);
     const added = (await wishes()).filter(({ id }) => !before.some((item) => item.id === id));
     expect(added).toHaveLength(1);
@@ -459,7 +459,7 @@ describe('taking a plan out of its bed', () => {
     const late = grown(await stored(all[0] as Grown), '2028-01-05');
     const next = nextTime(late, bed, [late]);
     await planAgain(next, late, { items: [item], plantings: [late] }, 'Again');
-    await takeOut([grown(await stored(late), '2028-01-05')], item, bed, 'Out');
+    await takeOut([grown(await stored(late), '2028-01-05')], item, 'Out');
     expect(await listed(item)).toMatchObject({ seasonYear: 2028 });
     expect(await listed(item)).not.toHaveProperty('start');
   });

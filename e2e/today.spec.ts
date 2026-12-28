@@ -611,6 +611,25 @@ test.describe('pictures', () => {
     await shoot(page, info, 'frost');
   });
 
+  test('a frost that may come, and one that has moved or gone', async ({ page }, info) => {
+    const frostAfter = (days: number) => (day: number) => (day === days ? { minC: -1.6 } : {});
+    await openToday(page, MAY, { hour: 16, dayOf: frostAfter(5) });
+    await plantedOut(page, 'Bed 3', 'Courgette', '2026-05-11');
+    await expect(title(page, 'Frost possible on the night of Sat 16 May')).toBeVisible();
+    await shoot(page, info, 'frost-possible');
+
+    await visitToday(page, '2026-05-13', { dayOf: frostAfter(5) });
+    await expect(title(page, 'Frost possible on the night of Sun 17 May')).toBeVisible();
+    await expect(page.getByText(/the night of Sat 16 May now looks milder/)).toBeVisible();
+    await shoot(page, info, 'frost-moved');
+
+    await visitToday(page, '2026-05-14');
+    await expect(title(page, 'Frost less likely on the night of Sun 17 May')).toBeVisible();
+    await shoot(page, info, 'frost-gone');
+    await button(page, 'Got it').tap();
+    await expect(page.getByText(/^Frost less likely/).first()).toHaveText(/: dealt with$/);
+  });
+
   test('blight weather, wind and a pest', async ({ page }, info) => {
     const dayOf = (day: number) => ({ ...blightDays(day), ...(day === 1 && { windKmh: 29 }) });
     await openToday(page, JULY, { dayOf });
