@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openSection, sheet, showList } from './helpers';
+import { openSection, sheet, sheetAtRest, showList } from './helpers';
 import { setPlace, summerWeather } from './weather';
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
@@ -129,7 +129,8 @@ test('what is logged moves the bed at once with no signal', async ({ page, conte
   // It was dry before the water, which says nothing about how it is now.
   await expect(feel('Dry')).not.toBeChecked();
 
-  await block(page, 'Condition').click();
+  await block(page, 'Log').click();
+  await block(page, 'Fed or mulched').click();
   await sheet(page).getByRole('button', { name: 'Covered' }).click();
   await sheet(page).getByRole('button', { name: 'Fleece' }).click();
   await expect(onMap(page, 'Bed 1')).toHaveAccessibleName(/covered/);
@@ -190,7 +191,8 @@ test('what was done to a bed is one tap, a label and a line that can be changed'
   await dryPlot(page);
   await open(page, 'Bed 3');
   await page.getByRole('button', { name: 'Show more' }).press('Enter');
-  await block(page, 'Condition').click();
+  await block(page, 'Log').click();
+  await block(page, 'Fed or mulched').click();
   await block(page, 'Manured').click();
   await expect(block(page, 'Manured')).toHaveAttribute('aria-pressed', 'true');
 
@@ -320,4 +322,67 @@ test('a plot without a place says what it needs, and still keeps the log', async
   await expect(sheet(page).getByRole('list', { name: 'Waterings' })).toContainText('Watered today');
   await block(page, 'Say where it is').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
+test('a tap on a bed shows its three buttons, and nothing has to be pulled up', async ({
+  page,
+}) => {
+  await page.goto('./#/plot');
+  await onMap(page, 'Bed 1').press('Enter');
+  await sheetAtRest(page);
+  for (const name of ['Watered', 'Log', 'Plant']) {
+    await expect(block(page, name)).toBeInViewport({ ratio: 1 });
+  }
+  // Nothing else is there but the head of the sheet and what the bed is like.
+  await expect(sheet(page).locator('[data-action]:visible')).toHaveCount(4);
+});
+
+test('from the lowest height an action comes up, and Back brings the map and the focus back', async ({
+  page,
+}) => {
+  await page.goto('./#/plot');
+  await onMap(page, 'Bed 1').press('Enter');
+  await sheetAtRest(page);
+  const top = async () => (await sheet(page).boundingBox())?.y ?? 0;
+  const low = await top();
+  const log = block(page, 'Log');
+  await log.press('Enter');
+  await sheetAtRest(page);
+  expect(await top()).toBeLessThan(low);
+  await expect(log).toBeFocused();
+  // One thing in it leads to choices of its own.
+  await block(page, 'Fed or mulched').press('Enter');
+  await expect(block(page, 'Manured')).toBeVisible();
+  await page.goBack();
+  await expect(block(page, 'Plant')).toBeVisible();
+  await sheetAtRest(page);
+  await expect.poll(top).toBe(low);
+  await expect(log).toBeFocused();
+});
+
+test('all the question marks on the map go at once, and come back with Undo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/plot');
+  const words = page.getByText(/^\d+ to check$/);
+  await expect(words).toBeVisible();
+  await page.getByRole('button', { name: 'They’re all right' }).click();
+  await expect(words).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(words).toBeVisible();
+
+  // A low phone needs the height for the plot, and there the sheet of any of them has the button.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(words).toBeHidden();
+  await open(page, 'Fruit bed');
+  await block(page, 'Show more').click();
+  await expect(
+    sheet(page)
+      .getByText(/^Check this/)
+      .first(),
+  ).toBeVisible();
+  await sheet(page)
+    .getByRole('button', { name: /^All \d+ are right$/ })
+    .click();
+  await expect(words).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: 'It’s right' })).toHaveCount(0);
 });

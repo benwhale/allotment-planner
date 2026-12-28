@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import type { MadeUpDay } from '../src/test/weather';
-import { heading, misfits, serveWeather, setLocation, sheet } from './helpers';
+import { heading, misfits, serveWeather, setLocation, sheet, sheetAtRest } from './helpers';
 import { plotFrom } from './things';
 
 // Requests of a page that has a service worker would not pass the test.
@@ -354,6 +354,8 @@ async function plantedOut(page: Page, bed: string, crop: string, day: string, ho
   // Its form closes once it is saved, and says so.
   const added = page.getByText(/ added to /);
   await expect(added).toBeVisible();
+  // The message rides on the sheet, which goes down once the form has closed.
+  await sheetAtRest(page);
   await page.getByLabel('Dismiss').tap();
   await expect(added).toBeHidden();
   await page.goto('./#/today');

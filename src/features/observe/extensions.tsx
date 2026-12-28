@@ -14,6 +14,7 @@ export const sheetActions: SheetAction[] = [
     icon: Eye,
     Component: ObserveAction,
     log: { order: 70, label: 'How it’s doing' },
+    isMinor: true,
   },
 ];
 

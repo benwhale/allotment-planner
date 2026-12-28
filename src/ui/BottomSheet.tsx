@@ -23,6 +23,10 @@ const TOP_GAP_PX = 24;
 /** … and under what the phone keeps for itself at the top, such as the Dynamic Island. */
 const ISLAND_GAP_PX = 8;
 const HALF = 0.5;
+/** Half height shows at least this much under the head of the sheet, however much is in that. */
+const UNDER_HEAD_PX = 176;
+/** But it leaves some of the page in sight. */
+const MOST_AT_HALF = 0.75;
 /** Longer than the sheet needs to find its place after a turn of the phone. */
 const TURN_MS = 400;
 
@@ -442,7 +446,9 @@ function PhoneSheet({
 
   const points: Record<SheetSize, number> = {
     peek: Math.min(peekPx, viewport * 0.45),
-    half: Math.round(viewport * HALF),
+    half: Math.round(
+      Math.max(viewport * HALF, Math.min(peekPx + UNDER_HEAD_PX, viewport * MOST_AT_HALF)),
+    ),
     full: viewport - topGap,
   };
   const covered = open && !isBeside ? points[size] + floorPx : 0;

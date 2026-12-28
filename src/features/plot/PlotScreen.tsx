@@ -25,6 +25,7 @@ import { isForLooking, PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { takeFocus } from '@/ui/focus';
+import { CheckAll } from './CheckAll';
 import { LayerKey } from './LayerKey';
 import { MapControls } from './MapControls';
 import { PlotList } from './PlotList';
@@ -144,6 +145,9 @@ function PlotMapView({
   const { plot } = layout;
   const Strip = tools.find((tool) => tool.Strip)?.Strip;
   const isInOtherMode = useMapStore((s) => !isForLooking(s));
+  // By the address, which is ahead of the store: a line that goes a moment later moves the map.
+  const toolOn = tools.find(({ id }) => id === toolId);
+  const hasRoomToCheck = !isInOtherMode && (!toolOn || toolOn.mode === 'date');
   // Another day would take the form away that is open beside the map, with what is typed in it.
   const hidesStrip = useOpenAction() !== null || isInOtherMode;
 
@@ -170,6 +174,12 @@ function PlotMapView({
           layers={layers}
           onHide={() => viewButton.current?.focus({ preventScroll: true })}
         />
+        {hasRoomToCheck && (
+          <CheckAll
+            layout={layout}
+            onDone={() => viewButton.current?.focus({ preventScroll: true })}
+          />
+        )}
         <div ref={frame} className="relative min-h-0 flex-1">
           <PlotMap
             className="h-full"

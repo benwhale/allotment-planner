@@ -17,6 +17,7 @@ export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
 export { useBackFirst, useUndoKeys } from './mode-keys';
 export { Screen, ScreenSheet, useBack } from './Screen';
+export { confirmAll, type Unchecked, unchecked } from './sheet/check-all';
 export { useReportedHeight, useSheetHeight } from './sheet/height';
 export { useSaving } from './use-saving';
 

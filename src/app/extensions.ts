@@ -91,6 +91,11 @@ interface SheetActionBase extends ForTargets {
    * go into the address beside `do`, for a `Component` that has to know that it is done already.
    */
   log?: { order: number; label: string; params?: Record<string, string> };
+  /**
+   * Not one of the buttons at the top of the sheet, of which there are three at most. It is in the
+   * long-press menu, and in "Log" or else at the end of the sheet.
+   */
+  isMinor?: boolean;
 }
 
 type RunAction = (
