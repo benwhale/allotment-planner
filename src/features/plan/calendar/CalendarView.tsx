@@ -11,6 +11,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { Split } from '@/ui/Split';
 import { pathToCrop, pathToPlanting } from '../draft/paths';
 import {
   allIn,
@@ -74,56 +75,69 @@ function Months({ input }: { input: CalendarInput }) {
   const name = `${MONTH_NAMES[month - 1]} ${yearOf(when.from)}`;
   return (
     <div className="flex flex-col gap-5">
-      <MonthField
-        label="Month"
-        value={month}
-        usual={busy}
-        usualLabel="jobs in your plan"
-        onChange={(one) => choose('month', String(one))}
-      />
-      <Card title={`Your plan for ${name}`}>
-        {jobs.length > 0 ? <Rows label="Your plan" rows={jobs} /> : <p>Nothing to sow or plant.</p>}
-      </Card>
-      <Card title="Ready to pick">
-        {ready.length > 0 ? (
-          <Rows label="Ready to pick" rows={ready} />
-        ) : (
-          <p>Nothing is expected to be ready.</p>
-        )}
-      </Card>
-      <Card title="What else could be started">
-        {all.length === 0 ? (
-          <p>It is not the time to sow or plant anything.</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {mine.length > 0 ? (
-              <SegmentedControl
-                label="Which crops"
-                value={isAll ? 'all' : 'mine'}
-                options={[
-                  { value: 'mine', label: 'Your crops' },
-                  { value: 'all', label: 'All crops' },
-                ]}
-                onChange={(show) => choose('show', show)}
-              />
+      <Split
+        stays="first"
+        first={
+          <>
+            <MonthField
+              label="Month"
+              value={month}
+              usual={busy}
+              usualLabel="jobs in your plan"
+              onChange={(one) => choose('month', String(one))}
+            />
+            <Card title={`Your plan for ${name}`}>
+              {jobs.length > 0 ? (
+                <Rows label="Your plan" rows={jobs} />
+              ) : (
+                <p>Nothing to sow or plant.</p>
+              )}
+            </Card>
+            <Card title="Ready to pick">
+              {ready.length > 0 ? (
+                <Rows label="Ready to pick" rows={ready} />
+              ) : (
+                <p>Nothing is expected to be ready.</p>
+              )}
+            </Card>
+          </>
+        }
+        second={
+          <Card title="What else could be started">
+            {all.length === 0 ? (
+              <p>It is not the time to sow or plant anything.</p>
             ) : (
-              <p>None of your crops is started in this month. These could be.</p>
+              <div className="flex flex-col gap-4">
+                {mine.length > 0 ? (
+                  <SegmentedControl
+                    label="Which crops"
+                    value={isAll ? 'all' : 'mine'}
+                    options={[
+                      { value: 'mine', label: 'Your crops' },
+                      { value: 'all', label: 'All crops' },
+                    ]}
+                    onChange={(show) => choose('show', show)}
+                  />
+                ) : (
+                  <p>None of your crops is started in this month. These could be.</p>
+                )}
+                {starts.map(({ start, title }) => {
+                  const rows = (isAll ? all : mine)
+                    .filter((one) => one.start === start)
+                    .map((one) => ({ ...one, aside: one.mine ? belongs[one.mine] : undefined }));
+                  if (rows.length === 0) return null;
+                  return (
+                    <section key={start}>
+                      <h3 className="text-body font-semibold">{title}</h3>
+                      <Rows label={title} rows={rows} />
+                    </section>
+                  );
+                })}
+              </div>
             )}
-            {starts.map(({ start, title }) => {
-              const rows = (isAll ? all : mine)
-                .filter((one) => one.start === start)
-                .map((one) => ({ ...one, aside: one.mine ? belongs[one.mine] : undefined }));
-              if (rows.length === 0) return null;
-              return (
-                <section key={start}>
-                  <h3 className="text-body font-semibold">{title}</h3>
-                  <Rows label={title} rows={rows} />
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </Card>
+          </Card>
+        }
+      />
     </div>
   );
 }

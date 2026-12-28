@@ -66,15 +66,17 @@ function CropList({
   const name = shown.trim();
   return (
     <div className="flex flex-col gap-4">
-      <SearchField label="Find a crop or variety" value={search} onChange={type} />
-      {!name && (
-        <SegmentedControl<Show>
-          label="Kind of crop"
-          value={show}
-          options={showsOf(catalogue)}
-          onChange={(next) => keep('show', next === 'all' ? '' : next)}
-        />
-      )}
+      <div className="flex max-w-2xl flex-col gap-[inherit]">
+        <SearchField label="Find a crop or variety" value={search} onChange={type} />
+        {!name && (
+          <SegmentedControl<Show>
+            label="Kind of crop"
+            value={show}
+            options={showsOf(catalogue)}
+            onChange={(next) => keep('show', next === 'all' ? '' : next)}
+          />
+        )}
+      </div>
       {groups.length === 0 ? (
         <EmptyState
           icon={Search}
@@ -93,7 +95,7 @@ function CropList({
         <>
           {groups.map(({ title, entries }) => (
             <Card key={title} title={title}>
-              <List label={title}>
+              <List label={title} isLong>
                 {entries.map((entry) => {
                   const { crop, variety } = entry;
                   return (

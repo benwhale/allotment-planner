@@ -11,9 +11,11 @@ import { useMatch, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { MapTarget, MapTool } from '@/app/extensions';
 import {
+  ErrorBoundary,
   openQuickActions,
   Screen,
   useExtensions,
+  useIsComputer,
   useOpenAction,
   usePlotSheet,
   useSheet,
@@ -47,6 +49,9 @@ export function PlotScreen() {
   const isEditing = useMapStore((s) => s.mode === 'edit');
   const toolId = useToolInAddress();
   const layers = useExtensions('mapLayers');
+  const panels = useExtensions('plotPanels');
+  const isComputer = useIsComputer();
+  const isLooking = useMapStore(isForLooking);
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -60,30 +65,43 @@ export function PlotScreen() {
       </Screen>
     );
   }
+  // Editing and sketching are about the plot alone, and take all the room there is.
+  const Panel = isComputer && isLooking ? panels[0]?.Component : undefined;
   // Editing needs the map, also when it was started from the list. Done goes back to that. So does
   // a tool that other screens lead to.
-  return view === 'list' && !isEditing && !toolId ? (
-    <PlotList
-      layout={layout}
-      layers={layers}
-      aside={
-        <IconButton
-          ref={isSwitched ? takeLostFocus : undefined}
-          icon={MapIcon}
-          label="Show the map"
-          onClick={toggle}
-        />
-      }
-    />
-  ) : (
-    <PlotMapView
-      layout={layout}
-      toolId={toolId}
-      onShowList={() => {
-        setSwitched(true);
-        toggle();
-      }}
-    />
+  const shown =
+    view === 'list' && !isEditing && !toolId ? (
+      <PlotList
+        layout={layout}
+        layers={layers}
+        aside={
+          <IconButton
+            ref={isSwitched ? takeLostFocus : undefined}
+            icon={MapIcon}
+            label="Show the map"
+            onClick={toggle}
+          />
+        }
+      />
+    ) : (
+      <PlotMapView
+        layout={layout}
+        toolId={toolId}
+        onShowList={() => {
+          setSwitched(true);
+          toggle();
+        }}
+      />
+    );
+  return (
+    <>
+      {shown}
+      {Panel && (
+        <ErrorBoundary inline>
+          <Panel />
+        </ErrorBoundary>
+      )}
+    </>
   );
 }
 

@@ -51,7 +51,8 @@ export function List({
       aria-label={label}
       className={cn(
         'divide-y divide-line',
-        isLong && 'computer:grid computer:grid-cols-2 computer:gap-x-10',
+        isLong && // Neither of the last two has a line under it.
+          'computer:grid computer:grid-cols-2 computer:gap-x-10 computer:[&>:nth-last-child(2):nth-child(odd)]:border-b-0',
       )}
     >
       {children}

@@ -23,7 +23,7 @@ export function StandingPanel({
       aria-label={title}
       className="fixed inset-y-0 right-0 z-20 flex w-(--panel-width) flex-col border-l-(length:--stroke) border-rule bg-surface"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-3.5 pb-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-3.5 pb-8 *:shrink-0">
         <header>
           <h2 className="text-title">{title}</h2>
           {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}

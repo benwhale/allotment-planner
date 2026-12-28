@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import type { TodayCard } from '@/app/extensions';
-import { ErrorBoundary, Screen, useExtensions, useToday } from '@/app/shell';
+import {
+  ErrorBoundary,
+  Screen,
+  StandingPanel,
+  useExtensions,
+  useIsComputer,
+  useToday,
+} from '@/app/shell';
 import { formatDay } from '@/domain/reasons';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -16,45 +23,64 @@ const LATER_TITLE = 'No hurry';
 /** What needs doing today. Its blocks are cards, so that other features can add theirs. */
 export function TodayScreen() {
   const today = useToday();
+  // It is beside the plot there.
+  if (useIsComputer()) return <Navigate to="/plot" replace />;
+  return (
+    <Screen title="Today" subtitle={formatDay(today)} foot={<LogButton />}>
+      <TodayList />
+    </Screen>
+  );
+}
+
+/** The same beside the map, on a computer. */
+export function TodayPanel() {
+  const today = useToday();
+  return (
+    <StandingPanel title="Today" subtitle={formatDay(today)} foot={<LogButton />}>
+      <TodayList />
+    </StandingPanel>
+  );
+}
+
+function LogButton() {
+  const navigate = useNavigate();
+  return (
+    <Button block icon={LogIcon} onClick={() => navigate('/log', { state: { depth: 1 } })}>
+      Log something you’ve done
+    </Button>
+  );
+}
+
+function TodayList() {
   const navigate = useNavigate();
   const cards = useExtensions('todayCards');
   return (
-    <Screen
-      title="Today"
-      subtitle={formatDay(today)}
-      foot={
-        <Button block icon={LogIcon} onClick={() => navigate('/log', { state: { depth: 1 } })}>
-          Log something you’ve done
-        </Button>
-      }
-    >
-      <Day>
-        <Cards cards={cards.filter(({ Line }) => !Line)} />
-        {/* Only the lines themselves know whether they have anything to say. */}
-        <div className="has-[[data-lines]:empty]:hidden">
-          <Card>
-            <List label={LATER_TITLE}>
-              <ListRow
-                title={LATER_TITLE}
-                detail={
-                  <span data-lines className="flex flex-wrap gap-x-1">
-                    {cards.map(
-                      ({ id, Line }) =>
-                        Line && (
-                          <ErrorBoundary key={id} inline>
-                            <Line />
-                          </ErrorBoundary>
-                        ),
-                    )}
-                  </span>
-                }
-                onSelect={() => navigate(LATER)}
-              />
-            </List>
-          </Card>
-        </div>
-      </Day>
-    </Screen>
+    <Day>
+      <Cards cards={cards.filter(({ Line }) => !Line)} />
+      {/* Only the lines themselves know whether they have anything to say. */}
+      <div className="has-[[data-lines]:empty]:hidden">
+        <Card>
+          <List label={LATER_TITLE}>
+            <ListRow
+              title={LATER_TITLE}
+              detail={
+                <span data-lines className="flex flex-wrap gap-x-1">
+                  {cards.map(
+                    ({ id, Line }) =>
+                      Line && (
+                        <ErrorBoundary key={id} inline>
+                          <Line />
+                        </ErrorBoundary>
+                      ),
+                  )}
+                </span>
+              }
+              onSelect={() => navigate(LATER)}
+            />
+          </List>
+        </Card>
+      </div>
+    </Day>
   );
 }
 

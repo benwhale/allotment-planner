@@ -225,7 +225,9 @@ export function PlotMap({
       const page = document.documentElement;
       // A phone on its side keeps a strip there for itself, with a panel and without one.
       const own = Number.parseFloat(getComputedStyle(page).getPropertyValue('--safe-right')) || 0;
-      const edge = page.clientWidth - own;
+      // One that is always there is no panel that comes and goes: the plot is laid out beside it.
+      const standing = document.querySelector<HTMLElement>('[data-standing-panel]');
+      const edge = page.clientWidth - own - (standing?.offsetWidth ?? 0);
       const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
       store
         .getState()

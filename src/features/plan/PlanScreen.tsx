@@ -29,7 +29,7 @@ export function PlanScreen() {
   );
   if (current.under === 'year') {
     return (
-      <Screen title={current.label} back="/plan">
+      <Screen title={current.label} back="/plan" wide>
         {shown}
       </Screen>
     );
@@ -40,29 +40,32 @@ export function PlanScreen() {
   return (
     <Screen
       title="Plan"
+      wide
       aside={
         current.id !== 'crops' && (
           <IconButton icon={Search} label="Find a crop" onClick={() => navigate(CROPS)} />
         )
       }
     >
-      <SegmentedControl
-        label="View"
-        value={tab}
-        options={views.map(({ id, label }) => ({ value: id, label }))}
-        onChange={go}
-      />
-      {tab === 'crops' && parts.length > 1 && (
+      <div className="flex max-w-2xl flex-col gap-[inherit]">
         <SegmentedControl
-          label="Which crops"
-          value={current.id}
-          options={parts.map(({ id, label }) => ({
-            value: id,
-            label: id === tab ? 'All crops' : label,
-          }))}
+          label="View"
+          value={tab}
+          options={views.map(({ id, label }) => ({ value: id, label }))}
           onChange={go}
         />
-      )}
+        {tab === 'crops' && parts.length > 1 && (
+          <SegmentedControl
+            label="Which crops"
+            value={current.id}
+            options={parts.map(({ id, label }) => ({
+              value: id,
+              label: id === tab ? 'All crops' : label,
+            }))}
+            onChange={go}
+          />
+        )}
+      </div>
       {shown}
     </Screen>
   );

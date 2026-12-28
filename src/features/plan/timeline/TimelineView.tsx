@@ -11,7 +11,7 @@ import { Button } from '@/ui/Button';
 import { Card, List } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { YearHead, YearKey, YearRow, YearTrack } from '@/ui/YearTrack';
+import { YearHead, YearKey, YearRow, YearTable, YearTrack } from '@/ui/YearTrack';
 import { byCrop, type TimelineInput, type TimelineRow, timelineOf, yearsOf } from './model';
 import { emptyWords, spokenWords } from './words';
 
@@ -84,7 +84,7 @@ function Years({ input }: { input: TimelineInput }) {
               { look: 'harvest', isPlanned: true, label: 'Planned' },
             ]}
           />
-          <div>
+          <YearTable>
             <div className="sticky top-0 z-10 bg-ground pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-2">
               <YearHead year={year} today={today} frost={frost} />
             </div>
@@ -102,7 +102,7 @@ function Years({ input }: { input: TimelineInput }) {
                 })}
               </div>
             )}
-          </div>
+          </YearTable>
           {empty.length > 0 && (
             <Card title={year < next ? 'Nothing on record' : 'Nothing planned yet'}>
               <p>{emptyWords(empty, year, year < next)}</p>

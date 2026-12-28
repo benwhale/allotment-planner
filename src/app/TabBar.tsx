@@ -1,5 +1,5 @@
 import { type LucideIcon, Settings } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { cn } from '../ui/cn';
 import { JournalIcon, PlanIcon, PlotIcon, TodayIcon } from '../ui/icons';
 import { useShellStore } from './store';
@@ -23,6 +23,8 @@ export const barFrame = cn(
 /** The four tabs. They give way to the buttons of a `<Mode>`. */
 export function TabBar() {
   const isHidden = useShellStore((s) => s.tabBarHidden || s.mode !== null);
+  // On a computer Today stands beside the plot, and has no page of its own (docs/02-design.md §2).
+  const isToday = useLocation().pathname.startsWith('/today');
   if (isHidden) return null;
   return (
     <nav
@@ -33,7 +35,14 @@ export function TabBar() {
       )}
     >
       {tabs.map((tab) => (
-        <Tab key={tab.to} {...tab} />
+        <Tab
+          key={tab.to}
+          {...tab}
+          className={cn(
+            tab.to === '/today' && 'computer:hidden',
+            tab.to === '/plot' && isToday && 'computer:bg-leaf computer:text-on-leaf',
+          )}
+        />
       ))}
       {/* Elsewhere the title bar has it. */}
       <Tab

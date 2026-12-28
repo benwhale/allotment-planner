@@ -106,7 +106,7 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 ### Release 3: "Lives at home"
 
 - A small sync and backup server for the self-hosted setup so phone and laptop share data.
-- Desktop layout refinements, printable plan and sowing calendar.
+- Printable plan and sowing calendar.
 - Notifications for frost and watering once installed.
 
 ### Not in scope (for now)

@@ -15,6 +15,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import { More } from '@/ui/More';
+import { Split } from '@/ui/Split';
 import { CropSheet } from './CropSheet';
 import { DraftPicture } from './DraftPicture';
 import { type Drafted, useDraft } from './data';
@@ -42,6 +43,7 @@ export function DraftScreen() {
       title="Draft my plan"
       subtitle={`For ${season}. Nothing is planned until you use it.`}
       back={YEAR}
+      wide
     >
       {drafted ? <Pages key={season} drafted={drafted} /> : <Loading />}
     </Screen>
@@ -139,173 +141,189 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
   const canUse = all.length > 0 && !isSaving;
   return (
     <>
-      <p>{summaryWords(draft)}</p>
-      <DraftPicture drafted={drafted} onPickBed={goToPart} />
-      <p>
-        A dashed name or picture is only in this draft. One with a solid line is in your plan
-        already. Tap a bed to read about it.
-      </p>
-      <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
-        <Button block disabled={!canUse} onClick={takeAll}>
-          Use this plan
-        </Button>
-      </Choice>
-      <Choice words="The same crops in other beds. Those that you locked stay where they are.">
-        <Button
-          block
-          variant="secondary"
-          disabled={!canUse}
-          onClick={() => again(tweaks.tryAnother)}
-        >
-          Try other beds
-        </Button>
-      </Choice>
-      <More label="More ways to change it">
-        <div className="flex flex-col gap-4">
-          <Choice words="Add crops, take some off, or change how many.">
-            <Button block variant="secondary" onClick={() => navigate(pathToChoose(season))}>
-              Change what you grow
-            </Button>
-          </Choice>
-          <Choice words="Forgets the places so far, apart from the locked ones, and finds new ones.">
-            <Button
-              block
-              variant="secondary"
-              disabled={isSaving}
-              onClick={() => again(tweaks.draftAll)}
-            >
-              Draft again from the start
-            </Button>
-          </Choice>
-        </div>
-      </More>
-
-      {unplaced.length > 0 && (
-        <Card title="No place yet">
-          <List label="No place yet">
-            {unplaced.map((one) => (
-              <CropRow
-                key={one.item.id}
-                wish={one}
-                detail={whyWords(one, names)}
-                onSelect={() => setOpenId(one.item.id)}
-              />
-            ))}
-          </List>
-          {waiting.length > 0 && (
-            <Button
-              block
-              className="mt-3"
-              disabled={isSaving}
-              onClick={() => again(() => tweaks.findPlaces(waiting.map(({ item }) => item.id)))}
-            >
-              {waiting.length === 1 ? 'Find a place for it' : `Find places for ${waiting.length}`}
-            </Button>
-          )}
-        </Card>
-      )}
-
-      {beds
-        .filter((one) => !free.includes(one))
-        .map((one) => (
-          <BedPart
-            key={one.bed.id}
-            part={one}
-            drafted={drafted}
-            isSaving={isSaving}
-            onOpen={setOpenId}
-            onUse={() =>
-              again(() => tweaks.use(one.placements, `${one.bed.name}: planned for ${season}`))
-            }
-          />
-        ))}
-      {free.length > 0 && (
-        <div id={FREE} className="scroll-mt-4">
-          <Card title="Still free">
+      <Split
+        stays="first"
+        first={
+          <>
+            <p>{summaryWords(draft)}</p>
+            <DraftPicture drafted={drafted} onPickBed={goToPart} />
             <p>
-              Nothing is drafted for{' '}
-              {listOf(
-                free.map(({ bed }) => bed.name),
-                'or',
-              )}
-              .
+              A dashed name or picture is only in this draft. One with a solid line is in your plan
+              already. Tap a bed to read about it.
             </p>
-          </Card>
-        </div>
-      )}
-
-      {already.length > 0 && (
-        <Card title="In a bed already">
-          <p className="mb-2">So the draft has no second lot of them.</p>
-          <List label="In a bed already">
-            {already.map((wish) => (
-              <CropRow
-                key={wish.item.id}
-                wish={wish}
-                detail={`In ${wish.bed.name} for ${season}`}
-                action={
+            <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
+              <Button block disabled={!canUse} onClick={takeAll}>
+                Use this plan
+              </Button>
+            </Choice>
+            <Choice words="The same crops in other beds. Those that you locked stay where they are.">
+              <Button
+                block
+                variant="secondary"
+                disabled={!canUse}
+                onClick={() => again(tweaks.tryAnother)}
+              >
+                Try other beds
+              </Button>
+            </Choice>
+            <More label="More ways to change it">
+              <div className="flex flex-col gap-4">
+                <Choice words="Add crops, take some off, or change how many.">
+                  <Button block variant="secondary" onClick={() => navigate(pathToChoose(season))}>
+                    Change what you grow
+                  </Button>
+                </Choice>
+                <Choice words="Forgets the places so far, apart from the locked ones, and finds new ones.">
                   <Button
+                    block
                     variant="secondary"
                     disabled={isSaving}
-                    aria-label={`Draft more: ${wish.crop.name}`}
-                    onClick={() => again(() => tweaks.draftMore(wish))}
+                    onClick={() => again(tweaks.draftAll)}
                   >
-                    Draft more
+                    Draft again from the start
                   </Button>
-                }
-              />
-            ))}
-          </List>
-        </Card>
-      )}
-      {staying.length > 0 && (
-        <Card title="These stay for years">
-          <p className="mb-2">So the bed is yours to choose.</p>
-          <List label="These stay for years">
-            {staying.map((wish) => (
-              <CropRow
-                key={wish.item.id}
-                wish={wish}
-                detail="Choose a bed"
-                onSelect={() => navigate(pathToBeds(wish.crop.id, wish.item.id))}
-              />
-            ))}
-          </List>
-        </Card>
-      )}
-      {leftOut.length > 0 && (
-        <Card title={`Left out for ${season}`}>
-          <List label={`Left out for ${season}`}>
-            {leftOut.map((wish) => (
-              <CropRow
-                key={wish.item.id}
-                wish={wish}
-                detail={amountWords(wish.crop, wish.item, input.records.plot.household)}
-                action={
+                </Choice>
+              </div>
+            </More>
+          </>
+        }
+        second={
+          <>
+            {unplaced.length > 0 && (
+              <Card title="No place yet">
+                <List label="No place yet">
+                  {unplaced.map((one) => (
+                    <CropRow
+                      key={one.item.id}
+                      wish={one}
+                      detail={whyWords(one, names)}
+                      onSelect={() => setOpenId(one.item.id)}
+                    />
+                  ))}
+                </List>
+                {waiting.length > 0 && (
                   <Button
-                    variant="secondary"
+                    block
+                    className="mt-3"
                     disabled={isSaving}
-                    aria-label={`Put back: ${wish.crop.name}`}
-                    onClick={() => again(() => tweaks.putBack(wish))}
+                    onClick={() =>
+                      again(() => tweaks.findPlaces(waiting.map(({ item }) => item.id)))
+                    }
                   >
-                    Put back
+                    {waiting.length === 1
+                      ? 'Find a place for it'
+                      : `Find places for ${waiting.length}`}
                   </Button>
-                }
-              />
-            ))}
-          </List>
-        </Card>
-      )}
+                )}
+              </Card>
+            )}
 
-      <Card title="Happy with it?">
-        <p>
-          It turns into plans with dates and jobs, and you can still move them on the plot. One Undo
-          takes it all back.
-        </p>
-        <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
-          Use all of it
-        </Button>
-      </Card>
+            {beds
+              .filter((one) => !free.includes(one))
+              .map((one) => (
+                <BedPart
+                  key={one.bed.id}
+                  part={one}
+                  drafted={drafted}
+                  isSaving={isSaving}
+                  onOpen={setOpenId}
+                  onUse={() =>
+                    again(() =>
+                      tweaks.use(one.placements, `${one.bed.name}: planned for ${season}`),
+                    )
+                  }
+                />
+              ))}
+            {free.length > 0 && (
+              <div id={FREE} className="scroll-mt-4">
+                <Card title="Still free">
+                  <p>
+                    Nothing is drafted for{' '}
+                    {listOf(
+                      free.map(({ bed }) => bed.name),
+                      'or',
+                    )}
+                    .
+                  </p>
+                </Card>
+              </div>
+            )}
+
+            {already.length > 0 && (
+              <Card title="In a bed already">
+                <p className="mb-2">So the draft has no second lot of them.</p>
+                <List label="In a bed already">
+                  {already.map((wish) => (
+                    <CropRow
+                      key={wish.item.id}
+                      wish={wish}
+                      detail={`In ${wish.bed.name} for ${season}`}
+                      action={
+                        <Button
+                          variant="secondary"
+                          disabled={isSaving}
+                          aria-label={`Draft more: ${wish.crop.name}`}
+                          onClick={() => again(() => tweaks.draftMore(wish))}
+                        >
+                          Draft more
+                        </Button>
+                      }
+                    />
+                  ))}
+                </List>
+              </Card>
+            )}
+            {staying.length > 0 && (
+              <Card title="These stay for years">
+                <p className="mb-2">So the bed is yours to choose.</p>
+                <List label="These stay for years">
+                  {staying.map((wish) => (
+                    <CropRow
+                      key={wish.item.id}
+                      wish={wish}
+                      detail="Choose a bed"
+                      onSelect={() => navigate(pathToBeds(wish.crop.id, wish.item.id))}
+                    />
+                  ))}
+                </List>
+              </Card>
+            )}
+            {leftOut.length > 0 && (
+              <Card title={`Left out for ${season}`}>
+                <List label={`Left out for ${season}`}>
+                  {leftOut.map((wish) => (
+                    <CropRow
+                      key={wish.item.id}
+                      wish={wish}
+                      detail={amountWords(wish.crop, wish.item, input.records.plot.household)}
+                      action={
+                        <Button
+                          variant="secondary"
+                          disabled={isSaving}
+                          aria-label={`Put back: ${wish.crop.name}`}
+                          onClick={() => again(() => tweaks.putBack(wish))}
+                        >
+                          Put back
+                        </Button>
+                      }
+                    />
+                  ))}
+                </List>
+              </Card>
+            )}
+
+            <Card title="Happy with it?">
+              <p>
+                It turns into plans with dates and jobs, and you can still move them on the plot.
+                One Undo takes it all back.
+              </p>
+              <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
+                Use all of it
+              </Button>
+            </Card>
+          </>
+        }
+      />
       <CropSheet
         drafted={drafted}
         tweaks={tweaks}

@@ -13,6 +13,7 @@ import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LetterMark } from '@/ui/LetterMark';
+import { Split } from '@/ui/Split';
 import { pathToChoose, pathToPlanting } from '../draft/paths';
 import { type BedLine, isForDisease, type PlotRotation, plotRotation, type Repeat } from './model';
 import { apartWords, familyWords, infectedWords, limitWords, lineWords } from './words';
@@ -50,68 +51,80 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
   }
   return (
     <div className="flex flex-col gap-6">
-      {since === undefined ? (
-        <p>Nothing is written down for the last few years. Tap a bed to add what grew there.</p>
-      ) : (
-        <Key groups={shown} />
-      )}
-      <div>
-        <Seasons years={years} />
-        <List label="Beds">
-          {lines.map((line) => (
-            <BedRow key={line.bed.id} line={line} season={season} catalogue={catalogue} />
-          ))}
-        </List>
-        {apartWords(apart).map((words) => (
-          <p key={words} className="mt-2 text-small">
-            {words}
-          </p>
-        ))}
-      </div>
-      <Repeats
-        title="Planned where a disease is in the soil"
-        repeats={repeats.filter(isForDisease)}
-        catalogue={catalogue}
-      />
-      <Repeats
-        title="Back sooner than is best"
-        repeats={repeats.filter((one) => !isForDisease(one))}
-        catalogue={catalogue}
-      />
-      <Card title={`What suits which bed in ${season}`}>
-        <p>{['This goes only by what grew there.', ...limitWords(plot)].join(' ')}</p>
-        <List label="Families">
-          {families.map((family) => (
-            <ListRow
-              key={family.group}
-              picture={
-                <LetterMark
-                  letter={rotationGroups[family.group].letter}
-                  fill={fillOf(family.group)}
-                />
-              }
-              title={rotationGroups[family.group].name}
-              detail={familyWords(family, season, problemName).map((words) => (
-                <span key={words} className="block">
+      <Split
+        first={
+          <>
+            {since === undefined ? (
+              <p>
+                Nothing is written down for the last few years. Tap a bed to add what grew there.
+              </p>
+            ) : (
+              <Key groups={shown} />
+            )}
+            <div>
+              <Seasons years={years} />
+              <List label="Beds">
+                {lines.map((line) => (
+                  <BedRow key={line.bed.id} line={line} season={season} catalogue={catalogue} />
+                ))}
+              </List>
+              {apartWords(apart).map((words) => (
+                <p key={words} className="mt-2 text-small">
                   {words}
-                </span>
+                </p>
               ))}
+            </div>
+          </>
+        }
+        second={
+          <>
+            <Repeats
+              title="Planned where a disease is in the soil"
+              repeats={repeats.filter(isForDisease)}
+              catalogue={catalogue}
             />
-          ))}
-        </List>
-        <p className="mt-2">
-          Squash, salads, sweetcorn and the rest can go almost anywhere, and are only better off in
-          another bed after two years in the same one.
-        </p>
-        {others.map((one) => (
-          <p key={`${one.bed.id} ${one.disease.problemId}`} className="mt-2">
-            {infectedWords(one, '', problemName)}
-          </p>
-        ))}
-      </Card>
-      <Button block onClick={() => navigate(pathToChoose(season))}>
-        Choose crops for {season}
-      </Button>
+            <Repeats
+              title="Back sooner than is best"
+              repeats={repeats.filter((one) => !isForDisease(one))}
+              catalogue={catalogue}
+            />
+            <Card title={`What suits which bed in ${season}`}>
+              <p>{['This goes only by what grew there.', ...limitWords(plot)].join(' ')}</p>
+              <List label="Families">
+                {families.map((family) => (
+                  <ListRow
+                    key={family.group}
+                    picture={
+                      <LetterMark
+                        letter={rotationGroups[family.group].letter}
+                        fill={fillOf(family.group)}
+                      />
+                    }
+                    title={rotationGroups[family.group].name}
+                    detail={familyWords(family, season, problemName).map((words) => (
+                      <span key={words} className="block">
+                        {words}
+                      </span>
+                    ))}
+                  />
+                ))}
+              </List>
+              <p className="mt-2">
+                Squash, salads, sweetcorn and the rest can go almost anywhere, and are only better
+                off in another bed after two years in the same one.
+              </p>
+              {others.map((one) => (
+                <p key={`${one.bed.id} ${one.disease.problemId}`} className="mt-2">
+                  {infectedWords(one, '', problemName)}
+                </p>
+              ))}
+            </Card>
+            <Button block onClick={() => navigate(pathToChoose(season))}>
+              Choose crops for {season}
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

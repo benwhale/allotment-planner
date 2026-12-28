@@ -19,6 +19,7 @@ import { Chip } from '@/ui/Chip';
 import { Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { plural } from '@/ui/format';
+import { Split } from '@/ui/Split';
 import { Stamp } from '@/ui/Stamp';
 import { type Drafted, useDraft } from '../draft/data';
 import { CROPS, GROW_LIST, pathToDraft, pathToNewCrop } from '../draft/paths';
@@ -61,6 +62,7 @@ const Frame = ({
     title="What to grow"
     subtitle={`In ${season}. Tap what you would like, and change it whenever you want.`}
     back={GROW_LIST}
+    wide
     {...rest}
   />
 );
@@ -139,68 +141,76 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
   );
   return (
     <Frame season={season} foot={foot}>
-      <SearchField label="Find a crop or variety" value={search} onChange={setSearch} />
-      {groups.map((group) => (
-        <Group key={group.id} group={group} input={input} tweaks={tweaks} plotId={plotId} />
-      ))}
-      {sought && found.length === 0 && (
-        <Card title={`Nothing matches “${sought}”`}>
-          <p>Try part of the name, or add it from what the seed packet says.</p>
-          <Button
-            variant="secondary"
-            className="mt-3"
-            onClick={() => navigate(pathToNewCrop(sought))}
-          >
-            Add it as your own crop
-          </Button>
-        </Card>
-      )}
-      {!sought && offers.planned.length > 0 && (
-        <p>
-          In a bed for {season} already: {namesOf(offers.planned)}.
-        </p>
-      )}
-      {!sought && offers.homeless.length > 0 && (
-        <p>Planned, and in need of a new bed: {namesOf(offers.homeless)}.</p>
-      )}
-      {!sought && (
-        <Button variant="quiet" className="-ml-4 self-start" onClick={() => navigate(CROPS)}>
-          Look through all the crops
-        </Button>
-      )}
-
-      <div ref={heading} tabIndex={-1} className="outline-none">
-        {wishes.length > 0 && (
-          <Card title={`Your list for ${season}`}>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-small">
-                Plant numbers are for {household === 1 ? '1 person' : `${household} people`}.
+      <Split
+        stays="second"
+        first={
+          <>
+            <SearchField label="Find a crop or variety" value={search} onChange={setSearch} />
+            {groups.map((group) => (
+              <Group key={group.id} group={group} input={input} tweaks={tweaks} plotId={plotId} />
+            ))}
+            {sought && found.length === 0 && (
+              <Card title={`Nothing matches “${sought}”`}>
+                <p>Try part of the name, or add it from what the seed packet says.</p>
+                <Button
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={() => navigate(pathToNewCrop(sought))}
+                >
+                  Add it as your own crop
+                </Button>
+              </Card>
+            )}
+            {!sought && offers.planned.length > 0 && (
+              <p>
+                In a bed for {season} already: {namesOf(offers.planned)}.
               </p>
-              <Button
-                variant="quiet"
-                aria-label="Change how many people you grow for"
-                onClick={() => navigate('/settings#household')}
-              >
-                Change
+            )}
+            {!sought && offers.homeless.length > 0 && (
+              <p>Planned, and in need of a new bed: {namesOf(offers.homeless)}.</p>
+            )}
+            {!sought && (
+              <Button variant="quiet" className="-ml-4 self-start" onClick={() => navigate(CROPS)}>
+                Look through all the crops
               </Button>
-            </div>
-            <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
-              {wishes.map((wish) => (
-                <WishRow
-                  key={wish.item.id}
-                  wish={wish}
-                  season={season}
-                  inBed={drafted.plantsOf(wish.item.id)}
-                  household={records.plot.household}
-                  bed={already.get(wish.item.id)}
-                  tweaks={tweaks}
-                  onGone={() => heading.current?.focus({ preventScroll: true })}
-                />
-              ))}
-            </ul>
-          </Card>
-        )}
-      </div>
+            )}
+          </>
+        }
+        second={
+          <div ref={heading} tabIndex={-1} className="outline-none">
+            {wishes.length > 0 && (
+              <Card title={`Your list for ${season}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-small">
+                    Plant numbers are for {household === 1 ? '1 person' : `${household} people`}.
+                  </p>
+                  <Button
+                    variant="quiet"
+                    aria-label="Change how many people you grow for"
+                    onClick={() => navigate('/settings#household')}
+                  >
+                    Change
+                  </Button>
+                </div>
+                <ul aria-label={`Your list for ${season}`} className="divide-y divide-line">
+                  {wishes.map((wish) => (
+                    <WishRow
+                      key={wish.item.id}
+                      wish={wish}
+                      season={season}
+                      inBed={drafted.plantsOf(wish.item.id)}
+                      household={records.plot.household}
+                      bed={already.get(wish.item.id)}
+                      tweaks={tweaks}
+                      onGone={() => heading.current?.focus({ preventScroll: true })}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </div>
+        }
+      />
     </Frame>
   );
 }

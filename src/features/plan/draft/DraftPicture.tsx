@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useIsComputer } from '@/app/shell';
 import { bounds, contains, localBedShape, overlapFraction, regionToWorld } from '@/domain/geometry';
 import { dayOf, SEASON_NAMES, SEASON_PARTS, type SeasonPart } from '@/domain/grow-list/season-days';
 import { capital } from '@/domain/reasons';
@@ -12,6 +13,8 @@ import { aroundBeds, type Seen, seenOn } from './picture';
 
 /** Not so high that nothing of the draft in words is in sight below it. */
 const MOST_HIGH_PX = 340;
+/** On a computer the words are beside it, and only the buttons are below. */
+const MOST_HIGH_BESIDE_PX = 520;
 
 /**
  * The beds as they would look in each part of the season, with a tile for each crop. What is only
@@ -35,16 +38,17 @@ export function DraftPicture({
     [seen],
   );
   const within = useMemo(() => aroundBeds(draft, layout.plot), [draft, layout]);
+  const mostHigh = useIsComputer() ? MOST_HIGH_BESIDE_PX : MOST_HIGH_PX;
   const isSideways = turn === 90 || turn === 270;
   const high = isSideways ? within.w / within.h : within.h / within.w;
-  const drawnPx = Math.min(widthPx, MOST_HIGH_PX / high);
+  const drawnPx = Math.min(widthPx, mostHigh / high);
   // The words come first. The picture keeps its room and follows, because it is slow to draw.
   const isDrawn = useDeferredValue(widthPx > 0, false);
   return (
     <div className="flex flex-col gap-3">
       <div
         ref={frame}
-        className="-mx-4 box-content flex justify-center border-y-(length:--stroke) border-rule"
+        className="-mx-4 box-content flex justify-center border-y-(length:--stroke) border-rule computer:mx-0"
         style={{ height: drawnPx * high }}
       >
         {isDrawn && (
