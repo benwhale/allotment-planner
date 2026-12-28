@@ -1023,7 +1023,14 @@ export const SettingsSchema = z.strictObject({
   keepAwake: z.boolean(),
   lastBackupAt: z.number().nullable(),
   onboardingChecklist: z.record(z.string(), z.boolean()),
-  syncCursor: z.record(z.string(), z.number()),
+  /** Null until this device is paired. The code is the key to the records, so it is in no backup. */
+  sync: z
+    .strictObject({
+      code: z.string().min(1),
+      cursor: z.string(), // how far this device has read, in the service's own words
+      lastSyncedAt: z.number().nullable(),
+    })
+    .nullable(),
   demoMode: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -1040,7 +1047,7 @@ export const defaultSettings: Settings = {
   keepAwake: false,
   lastBackupAt: null,
   onboardingChecklist: {},
-  syncCursor: {},
+  sync: null,
   demoMode: false,
 };
 
