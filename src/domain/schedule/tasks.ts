@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import { soilTemperature } from '../weather';
 import { earlier, later, yearlyWindow } from './anchors';
+import { bestDayWords, waitWords } from './best-day';
 import {
   firstStage,
   isDugUp,
@@ -278,6 +279,8 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       ...(lastChance && state === 'next' && isStart(stage) && { lastChance }),
     };
     const waitFor = due.from <= ctx.today ? reasonsToWait(planting, stage, ctx) : null;
+    const until = task.lastChance ? earlier(due.to, task.lastChance) : due.to;
+    const onWhichDay = waitFor ? dayReasons(planting, stage, until, waitFor, ctx) : [];
     if (waitFor && waitFor.blocks.length > 0) {
       const verb = task.title.charAt(0).toLowerCase() + task.title.slice(1);
       tasks.push({
@@ -285,10 +288,13 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
         key: `${task.key}:wait`,
         kind: 'wait',
         title: `Wait to ${verb}`,
-        reasons: waitFor.blocks,
+        reasons: [...waitFor.blocks, ...onWhichDay],
       });
     } else {
-      tasks.push({ ...task, reasons: [...(waitFor?.clears ?? []), ...task.reasons] });
+      tasks.push({
+        ...task,
+        reasons: [...(waitFor?.clears ?? []), ...onWhichDay, ...task.reasons],
+      });
     }
   }
   const harvest = isPerennial(crop) ? null : harvestTask(planting, e, ctx);
@@ -413,7 +419,44 @@ interface Gate {
   clears: Reason[];
 }
 
-function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext): Gate {
+/** Minimum temperatures more than a week from now are too uncertain to act on. */
+const NIGHTS_AHEAD = 7;
+
+/** Which day it could be done on, or is best done on, where the forecast tells them apart. */
+function dayReasons(
+  planting: TaskPlanting,
+  stage: StageKey,
+  until: ISODate,
+  now: Gate,
+  ctx: TaskContext,
+): Reason[] {
+  const { weather, today, hour } = ctx;
+  if (!weather || (stage !== 'sowDirect' && stage !== 'plantOut')) return [];
+  // The main crop of a bed is waited for as well, and that has nothing to do with the weather.
+  if (now.blocks.some(({ kind }) => kind === 'sharing')) return [];
+  // The frost of a cold morning belongs to that day, so a day to come starts before dawn.
+  const isHeldBackOn = (date: ISODate) => {
+    if (date === today) return now.blocks.length > 0;
+    const nights = NIGHTS_AHEAD + 1 - daysBetween(today, date);
+    const then = { ...ctx, today: date, hour: 0 };
+    return reasonsToWait(planting, stage, then, nights).blocks.length > 0;
+  };
+  const isUnderGlass = WARMS_SOIL.includes(ctx.bed?.cover ?? 'open');
+  const text =
+    now.blocks.length > 0
+      ? waitWords(weather, today, isHeldBackOn)
+      : isUnderGlass
+        ? null
+        : bestDayWords(weather, { today, until, hour }, isHeldBackOn);
+  return text ? [{ kind: 'text', text }] : [];
+}
+
+function reasonsToWait(
+  planting: TaskPlanting,
+  stage: StageKey,
+  ctx: TaskContext,
+  nights = NIGHTS_AHEAD,
+): Gate {
   const gate: Gate = { blocks: [], clears: [] };
   if (stage !== 'sowDirect' && stage !== 'plantOut') return gate;
   const { crop, today, weather, frostSettings, hour, company } = ctx;
@@ -445,7 +488,7 @@ function reasonsToWait(planting: TaskPlanting, stage: StageKey, ctx: TaskContext
   // Seed is safe in the ground for longer than the forecast can see.
   if (stage === 'plantOut' && !isPlantedDormant(planting.methodId)) {
     const grown = withVariety(crop, ctx.variety);
-    const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour })
+    const [coldest] = frostOutlook(weather, today, { frost: frostSettings, hour, nights })
       .filter((night) => isHarmedBy(night, grown, cover))
       .sort((a, b) => a.tMinC - b.tMinC);
     if (coldest) gate.blocks.push(...coldest.reasons);

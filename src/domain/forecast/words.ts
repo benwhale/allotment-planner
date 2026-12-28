@@ -4,6 +4,7 @@ import {
   capital,
   formatAbout,
   formatDay,
+  formatDuration,
   formatRange,
   formatSpell,
   small,
@@ -63,12 +64,23 @@ export function forecastInShort(forecast: HarvestForecast, crop: Crop, today: IS
 export function forecastInFull(forecast: HarvestForecast, crop: Crop, today: ISODate): string {
   const short = forecastInShort(forecast, crop, today);
   const { firstHarvest, likelyFirst, confidence } = forecast;
-  if (firstHarvest.from <= today || saidReady(forecast) || widthOf(firstHarvest) < 7) return short;
+  if (firstHarvest.from <= today || saidReady(forecast) || isBegun(forecast)) return short;
+  const away = awayWords(firstHarvest, today);
+  if (widthOf(firstHarvest) < 7) return `${short}${away}`;
   const likely =
     confidence === 'low'
       ? formatAbout(likelyFirst)
       : `the week of ${dayOf(later(mondayOf(likelyFirst), firstHarvest.from))}`;
-  return `${short.slice(0, -1)}, most likely ${likely}.`;
+  return `${short.slice(0, -1)}, most likely ${likely}.${away}`;
+}
+
+/** Further off than this, the dates say more than a count of months. */
+const COUNTED_DAYS = 180;
+
+/** ' That is 6 to 8 weeks away.' A range, because a crop is not ready on a day that is known. */
+function awayWords({ from, to }: DateWindow, today: ISODate): string {
+  if (daysBetween(today, from) > COUNTED_DAYS) return '';
+  return ` That is ${formatDuration([daysBetween(today, from), daysBetween(today, to)])} away.`;
 }
 
 /** 'Picking since 3 Jul, until about mid Sep.' */

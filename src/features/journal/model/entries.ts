@@ -1,6 +1,7 @@
 /** Everything that was written down about the plot, as one story, the latest first. */
 import type { Catalogue } from '@/data/crops';
 import { amendmentName, capital } from '@/domain/reasons';
+import { amountWords } from '@/domain/results';
 import { cropNoun, isRoughly } from '@/domain/schedule';
 import type {
   Amendment,
@@ -14,7 +15,6 @@ import type {
   Tree,
 } from '@/domain/types';
 import { causeWords } from '@/services/ending/causes';
-import { amountWords } from './amounts';
 
 export interface JournalRecords {
   library: Catalogue;

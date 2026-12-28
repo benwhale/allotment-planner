@@ -529,6 +529,46 @@ test('after a while away, what is overdue is settled in one go', async ({ page }
   await expect(button(page, /^Catch up on all 5$/)).toBeVisible();
 });
 
+test('a job to sow says which day of the week is best, and a crop how far off its harvest is', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await plotFrom(
+    page,
+    ({ plots, beds, plantings }) => {
+      const five = beds?.find(({ name }) => name === 'Bed 5');
+      const row = {
+        ...{ plotId: plots?.[0]?.id, bedId: five?.id, layout: 'rows', seasonYear: 2026, seed: 1 },
+        ...{ methodId: 'direct-sow', rev: 1, createdAt: 0, updatedAt: 0, deletedAt: null },
+      };
+      const plan = { sowDirect: { from: '2026-06-10', to: '2026-06-30' } };
+      plantings?.splice(
+        0,
+        plantings.length,
+        { ...row, id: 'planned', cropId: 'beetroot', plan, actual: {} },
+        { ...row, id: 'sown', cropId: 'carrot', plan: {}, actual: { sowDirect: '2026-05-10' } },
+      );
+    },
+    // It is a Monday, and rains on Thursday.
+    { rain: { 3: 6 } },
+  );
+  await page.goto('./#/today');
+  await page.getByRole('button', { name: /^Sow beetroot/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sow beetroot' });
+  await expect(dialog).toContainText(
+    'Tomorrow or Wed 17 Jun looks best: dry, with rain to follow.',
+  );
+  await page.screenshot({ path: `screenshots/today-best-day-light-${info.project.name}.png` });
+  expect(await misfits(page)).toEqual({ width: 390, small: [] });
+  await page.goto('./#/planting/sown');
+  await expect(
+    page.getByText(/^Ready to (lift|pull) .* That is \d+ to \d+ weeks away\.$/),
+  ).toBeVisible();
+  await page.screenshot({
+    path: `screenshots/planting-how-far-off-light-${info.project.name}.png`,
+  });
+});
+
 test.describe('pictures', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

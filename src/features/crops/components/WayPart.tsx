@@ -21,6 +21,7 @@ export function WayPart({ crop, way, today }: { crop: Crop; way: Way; today: ISO
         </Stamp>
       )}
       <YearChart bars={way.bars} today={today} />
+      {way.earlyOrLate && <p>{way.earlyOrLate}</p>}
       <p>{howWords(way.method)}</p>
       {which && <p>{which}</p>}
     </div>

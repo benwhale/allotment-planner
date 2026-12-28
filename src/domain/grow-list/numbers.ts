@@ -155,15 +155,24 @@ export const plantsEach = (
 const tidy = (plants: number): number =>
   Math.max(1, plants < 30 ? Math.round(plants) : Math.round(plants / 5) * 5);
 
-/** About how much so many plants give: '11 kg' or '16 cobs'. Null where nobody has a figure. */
-export function yieldWords({ id }: Pick<Crop, 'id'>, plants: number): string | null {
+/** What so many plants should give, in kilograms unless there is a unit. */
+export function yieldOf(
+  { id }: Pick<Crop, 'id'>,
+  plants: number,
+): { amount: number; unit?: string } | null {
   const { gives, unit } = FOR_TWO[id] ?? EATEN[id] ?? {};
   if (gives === undefined) return null;
-  const all = gives * plants;
+  return { amount: gives * plants, ...(unit && { unit }) };
+}
+
+/** About how much so many plants give: '11 kg' or '16 cobs'. Null where nobody has a figure. */
+export function yieldWords(crop: Pick<Crop, 'id'>, plants: number): string | null {
+  const { amount, unit } = yieldOf(crop, plants) ?? {};
+  if (amount === undefined) return null;
   // One plant that gives one head says nothing that its number did not.
-  if (unit) return gives === 1 || all < 1.5 ? null : `${Math.round(all)} ${unit}`;
-  if (all < 0.25) return null;
-  return `${all < 3 ? Math.round(all * 2) / 2 : Math.round(all)} kg`;
+  if (unit) return amount === plants || amount < 1.5 ? null : `${Math.round(amount)} ${unit}`;
+  if (amount < 0.25) return null;
+  return `${amount < 3 ? Math.round(amount * 2) / 2 : Math.round(amount)} kg`;
 }
 
 // ── What the owner changes ───────────────────────────────────────────────────
