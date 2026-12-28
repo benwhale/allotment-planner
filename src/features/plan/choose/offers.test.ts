@@ -47,6 +47,30 @@ describe('the crops to choose from', () => {
     expect(none).toEqual([]);
   });
 
+  it('begin with how they did last time, what failed first, and are in no other group then', () => {
+    const leeks = { ...grew('leek', 'Bed 1'), id: 'leeks' };
+    const failed = { ...grew('tomato', 'Bed 1'), failed: true };
+    const old = { ...grew('carrot', 'Bed 1', SEASON - 3), failed: true };
+    const trug = { kind: 'rough', size: 'trug' } as const;
+    const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+    const found = offers({
+      packets: [packet('leek', 'Musselburgh'), packet('carrot')],
+      records: {
+        plantings: [leeks, failed, old, grew('beetroot', 'Bed 2')],
+        harvests: [{ ...meta, id: 'h', plantingId: 'leeks', date: '2026-10-01', quantity: trug }],
+      },
+    });
+    expect(found.known.map(({ crop, result }) => [crop.id, result.outcome])).toEqual([
+      ['tomato', 'failed'],
+      ['leek', 'well'],
+    ]);
+    // It is the one that there is seed of.
+    expect(found.known[1]?.varietyName).toBe('Musselburgh');
+    expect(ids(found, 'box')).toEqual(['carrot']);
+    expect(ids(found, 'last')).toEqual(['beetroot']);
+    expect(ids(found, 'usual')).not.toContain('tomato');
+  });
+
   it('are each in the first group that they belong to', () => {
     const found = offers({
       packets: [packet('leek')],

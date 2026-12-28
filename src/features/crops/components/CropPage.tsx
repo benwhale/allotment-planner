@@ -3,22 +3,24 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen } from '@/app/shell';
 import { CropTile } from '@/art';
-import { problemsOf } from '@/data/problems';
+import { problemById, problemsOf } from '@/data/problems';
 import { useRow, useSetting } from '@/db';
 import { listOf, small } from '@/domain/reasons';
 import { countsAs, rotationGroups } from '@/domain/rotation';
 import { isPerennial, startWords } from '@/domain/schedule';
 import { inOrder, isUsedUp } from '@/domain/seeds';
 import type { Crop } from '@/domain/types';
+import { causeWords } from '@/services/ending/causes';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
 import { WaterIcon } from '@/ui/icons';
+import { ResultNote } from '@/ui/ResultNote';
 import { Section } from '@/ui/Section';
 import { Split } from '@/ui/Split';
-import { type Library, useLibrary, useOwnVarieties, usePackets } from '../data';
+import { type Library, useLibrary, useOwnVarieties, usePackets, useResults } from '../data';
 import { harmWords } from '../model/problems';
 import { type Way, waysToGrow } from '../model/ways';
 import {
@@ -107,14 +109,16 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
     dialogs > 0 ? navigate(-1) : navigate(pathToCrop(crop.id), { replace: true });
   const growList = useGrowList(library);
   const packets = usePackets(library);
+  const results = useResults(library);
   // They stand near the top. If they came later than the rest, that would move from under the finger.
-  if (growList === undefined || !packets) {
+  if (growList === undefined || !packets || !results) {
     return (
       <Screen title={crop.name} back={CROPS}>
         <Loading />
       </Screen>
     );
   }
+  const result = results.get(crop.id);
   const kept = inOrder(
     packets.filter((from) => from.crop.id === crop.id && !isUsedUp(from.packet)),
   );
@@ -124,6 +128,12 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
         first={
           <>
             <Head crop={crop} way={first} library={library} />
+            {result && (
+              <ResultNote
+                result={result}
+                names={{ problem: (problem) => problemById(problem)?.name, cause: causeWords }}
+              />
+            )}
             {growList && (
               <InPlanPart library={library} crop={crop} growList={growList} onOpen={open} />
             )}
