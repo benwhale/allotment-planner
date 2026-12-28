@@ -1,13 +1,12 @@
 /** What every suggestion of a crop is made from, kept up to date. Undefined while loading. */
 import { useEffect, useMemo, useState } from 'react';
-import { useToday } from '@/app/shell';
 import { useCatalogue, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { type SuggestInput, storedDraft } from '@/domain/suggest';
 import { usePlotRecords } from '@/services/plan';
-import { useFrostDates } from '@/services/weather';
+import { useFrostDates, usePlotTime } from '@/services/weather';
 
 export interface Asked {
   input: SuggestInput;
@@ -16,7 +15,7 @@ export interface Asked {
 }
 
 export function useSuggestInput(): Asked | undefined {
-  const today = useToday();
+  const { date: today } = usePlotTime();
   const catalogue = useCatalogue();
   const frost = useFrostDates(yearOf(today));
   const records = usePlotRecords(catalogue);

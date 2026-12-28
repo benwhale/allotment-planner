@@ -90,10 +90,15 @@ export function CropPicker({
   const kinds = KINDS.filter(
     ({ value }) => value === 'all' || catalogue.crops.some((c) => c.category === value),
   );
+  // What is suggested is not said again below, where its dates would be those of any bed.
+  const isBest = (cropId: string, itemId?: string) =>
+    !isSearch && best.some((one) => one.cropId === cropId && one.item?.id === itemId);
   const isOfKind = ({ crop }: { crop: Crop }) =>
     isSearch || kind === 'all' || crop.category === kind;
-  const shown = options.filter(isOfKind);
-  const mine = isSearch ? listedAmong(listed, shown, query) : listed.filter(isOfKind);
+  const shown = options.filter((one) => isOfKind(one) && !isBest(one.crop.id));
+  const mine = isSearch
+    ? listedAmong(listed, shown, query)
+    : listed.filter((one) => isOfKind(one) && !isBest(one.crop.id, one.item.id));
   const rows = (some: readonly CropOption[]) =>
     some.map((option) => {
       const { crop, variety, rotation } = option;

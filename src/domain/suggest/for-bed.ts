@@ -6,7 +6,7 @@ import type { PlotRecords } from '../grow-list/beds';
 import type { Dated } from '../grow-list/slot';
 import { treesIn } from '../influences';
 import { seasonAfter } from '../rotation';
-import { firstStage, isPerennial } from '../schedule';
+import { firstStage, frostUnderCover, isPerennial, nextStart, type Start } from '../schedule';
 import { isForBeds } from '../spacing';
 import type {
   Bed,
@@ -63,6 +63,11 @@ export interface BedSuggestion extends Suggestion {
   packet: SeedPacket | null;
   /** The dates of its first sowing. */
   dated: Dated;
+  /**
+   * For one that can be started now on ground that nothing else is waiting for: until when that is
+   * worth doing, as for the crop anywhere else.
+   */
+  start?: Start;
   /** What speaks against it, the most serious first. `cautions` has the reasons of all of them. */
   cons: Con[];
   /** Small things against it, which are no warnings. */
@@ -235,7 +240,12 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
         if (size === null) return [];
         const settled = arranger.settle(at, [{ crop, part: { from: 0, to: size } }])?.settled[0];
         if (!settled) return [];
-        const one = suggested(candidate, settled, { gap, season, grown });
+        const one = suggested(candidate, settled, {
+          gap,
+          season,
+          grown,
+          now: { frost: frostUnderCover(frost, site.bed.cover), today },
+        });
         return one ? [one] : [];
       });
       return [gap, list] as const;
@@ -312,7 +322,17 @@ function notBefore(known: Knowledge, days: readonly ISODate[]): Knowledge {
 function suggested(
   { crop: some, variety, item, isListed, packet }: Candidate,
   { chance, terms }: Settled,
-  { gap, season, grown }: { gap: Gap; season: number; grown: ReadonlySet<string> },
+  {
+    gap,
+    season,
+    grown,
+    now,
+  }: {
+    gap: Gap;
+    season: number;
+    grown: ReadonlySet<string>;
+    now: Pick<SuggestInput, 'frost' | 'today'>;
+  },
 ): BedSuggestion | null {
   const { method } = chance;
   const [dated] = chance.sowings;
@@ -331,6 +351,9 @@ function suggested(
     (isListed ? listedPoints(item) : 0) -
     (!isListed && grown.has(some.id) ? COUNTS.repeated : 0) -
     Math.min(COUNTS.mostIdle, idle);
+  const start = nextStart({ crop: some, variety, method }, now.frost, now.today);
+  const { from } = window;
+  const isOpen = from <= now.today && start.isOpen && gap.until === null;
   return {
     key: `suggest:${gap.bed.id}:${isListed ? item.id : some.id}:${season}`,
     cropId: some.id,
@@ -347,6 +370,7 @@ function suggested(
     item: isListed ? item : null,
     packet: packetTo({ packet }, method),
     dated,
+    ...(isOpen && !item.start && { start }),
     season,
   };
 }
