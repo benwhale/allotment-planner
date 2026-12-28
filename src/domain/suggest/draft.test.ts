@@ -734,12 +734,13 @@ describe('ground that another crop has, or has only just left', () => {
     drafted(input).beds.flatMap(({ placements: all, standing }) => {
       const stays = [
         ...all.map((p) => ({ ...p, id: p.item.id, mask: maskFor(p.place) })),
-        ...standing.map((s) => ({ ...s, id: s.plantingId })),
+        ...standing.map((s) => ({ ...s, id: s.plantingId, among: null })),
       ];
       return stays.flatMap((a, i) =>
         stays
           .slice(i + 1)
           .filter((b) => a.mask & b.mask && a.from < b.until && b.from < a.until)
+          .filter((b) => a.among?.itemId !== b.id && b.among?.itemId !== a.id)
           .map((b) => `${a.id} and ${b.id}`),
       );
     });
