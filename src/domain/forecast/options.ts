@@ -371,11 +371,12 @@ export function isQuick({ crop: { dated } }: Fitting): boolean {
 
 /** Another crop, in place of what it `drops`, before what follows, or on ground that is just free. */
 export function growInstead(
-  { crop: { crop, methodId, window, dated }, region }: Fitting,
+  { crop: { crop, variety, item, packet, methodId, window, dated }, region }: Fitting,
   like: Planting,
   { drops, isBefore = false }: { drops?: string[]; isBefore?: boolean },
 ): Option {
   const noun = cropNoun(crop);
+  const varietyName = variety?.name ?? item?.varietyName;
   const isGreen = crop.category === 'green-manure';
   const title = isBefore ? `Fit in some ${noun} first` : `Grow some ${noun} there`;
   return {
@@ -391,6 +392,10 @@ export function growInstead(
         bedId: like.bedId as string,
         ...(region && { region }),
         window,
+        ...(item && { growItemId: item.id }),
+        ...(variety && { varietyId: variety.id }),
+        ...(varietyName && { varietyName }),
+        ...(packet && { seedPacketId: packet.id }),
       },
     ],
     reasons: isGreen

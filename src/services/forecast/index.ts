@@ -56,9 +56,14 @@ export function useAcceptance(): ((adjustment: PlanAdjustment) => Acceptance) | 
   const beds = useLayout()?.beds;
   const frost = useFrost(today);
   if (!known || !records || !beds) return undefined;
-  const { crop } = records.library;
+  const { crop, variety } = records.library;
   return (adjustment) =>
-    acceptance(adjustment, { all: known.plantings, frost, today, records: { beds, crop } });
+    acceptance(adjustment, {
+      all: known.plantings,
+      frost,
+      today,
+      records: { beds, crop, variety },
+    });
 }
 
 const recordsUsed = [

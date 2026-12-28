@@ -1383,6 +1383,11 @@ export interface PlanAdjustment {
     region?: Shape;
     window?: DateWindow;
     like?: string;
+    /** For what was suggested: the entry on the grow list that it is, and which variety and packet. */
+    growItemId?: string;
+    varietyId?: string;
+    varietyName?: string;
+    seedPacketId?: string;
   }[];
   /** What to do besides, such as potting on. */
   jobs?: { title: string; due: ISODate }[];

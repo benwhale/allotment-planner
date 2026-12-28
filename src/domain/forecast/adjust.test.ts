@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
+import { list } from '../../test/drafting';
 import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
+import { plantedItems } from '../grow-list';
 import { frost } from '../schedule/test-crops';
 import { type Drafted, suggestForBed } from '../suggest';
 import { maskOf } from '../suggest/parts';
@@ -460,7 +462,7 @@ describe('accepting a change to the plan', () => {
     all: plotForecasts(recordsOf({ plantings }), outlookOn(today)).plantings,
     frost,
     today,
-    records: { beds: recordsOf({}).beds, crop: builtInCatalogue.crop },
+    records: { ...builtInCatalogue, beds: recordsOf({}).beds },
   });
   const late = { plantings: [garlic, leeks], observations: [green] };
 
@@ -556,6 +558,51 @@ describe('accepting a change to the plan', () => {
     expect(removed).toEqual(['leek']);
     expect(added[0]?.plan.sowDirect?.from).toBe('2027-07-06');
     expect(added[0]?.plantCount).toBeGreaterThan(0);
+  });
+
+  it('is the crop from the grow list, with its variety and its packet', () => {
+    const today = '2027-06-20';
+    const failed = grown('tomato', 'indoor-sow', '2027-03-25', {
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: today },
+    });
+    const ofLibrary = { varietyId: 'boltardy' };
+    for (const named of [ofLibrary, { varietyName: 'From Dad' }]) {
+      const items = list(['beetroot', { mustHave: true, ...named }]);
+      const packet = {
+        ...{
+          id: 'packet',
+          cropId: 'beetroot',
+          unit: 'seeds',
+          packedYear: 2026,
+          varietyName: 'Boltardy',
+        },
+        ...named,
+      } as SeedPacket;
+      const plot = { ...plotOf(today, { plantings: [failed], seedPackets: [packet] }), items };
+      const proposal = planAdjustments(plot, []).find(
+        ({ create }) => create?.[0]?.cropId === 'beetroot',
+      );
+      const [beetroot] = acceptance(proposal as PlanAdjustment, plot).added;
+      expect(beetroot).toMatchObject({
+        cropId: 'beetroot',
+        growItemId: items[0]?.id,
+        seedPacketId: 'packet',
+        ...named,
+      });
+      expect(beetroot?.varietyName).toBeTruthy();
+      expect(plantedItems(beetroot ? [beetroot] : [])).toEqual(new Set([items[0]?.id]));
+      // It is off the list then, and not proposed once more.
+      const after = {
+        ...plot,
+        records: {
+          ...plot.records,
+          plantings: [failed, { ...beetroot, id: 'beetroot' } as Planting],
+        },
+      };
+      const again = whatFits({ of: failed, from: today, gone: [failed.id] }, after);
+      expect(again.map(({ crop }) => crop.item?.id)).not.toContain(items[0]?.id);
+    }
   });
 
   it('takes what grows among a crop along to another bed', () => {

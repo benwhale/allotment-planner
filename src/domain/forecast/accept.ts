@@ -27,7 +27,7 @@ export interface Acceptance {
 }
 
 export interface AcceptPlot extends Pick<Plot, 'all' | 'frost' | 'today'> {
-  records: Pick<AdjustRecords, 'beds' | 'crop'>;
+  records: Pick<AdjustRecords, 'beds' | 'crop' | 'variety'>;
 }
 
 export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Acceptance {
@@ -119,14 +119,15 @@ function planted(
   { records, all, frost }: AcceptPlot,
   today: ISODate,
 ): NewPlanting | null {
-  const { cropId, methodId, bedId, region, window, like } = wanted;
+  const { cropId, methodId, bedId, region, window, like, growItemId } = wanted;
+  const { varietyId, varietyName, seedPacketId } = wanted;
   const bed = records.beds.find(({ id }) => id === bedId);
   const crop = records.crop(cropId);
   if (!bed || !crop) return null;
   const model = all.find(({ planting }) => planting.id === like);
   const choice = model
     ? { ...choiceOf(model.planting, model.ctx), method: methodOf(crop, methodId) }
-    : { crop, method: methodOf(crop, methodId) };
+    : { crop, variety: records.variety(cropId, varietyId), method: methodOf(crop, methodId) };
   const there = frostUnderCover(frostOr(frost, today), bed.cover);
   const plan = nextPlan(choice, there, window?.from ?? today);
   return {
@@ -135,6 +136,10 @@ function planted(
     cropId,
     methodId,
     ...(region && { region }),
+    ...(growItemId && { growItemId }),
+    ...(varietyId && { varietyId }),
+    ...(varietyName && { varietyName }),
+    ...(seedPacketId && { seedPacketId }),
     plan,
     actual: {},
     seasonYear: seasonYearOf(plan) ?? Number(today.slice(0, 4)),
