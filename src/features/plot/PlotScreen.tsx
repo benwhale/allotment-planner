@@ -50,8 +50,8 @@ export function PlotScreen() {
   const toolId = useToolInAddress();
   const layers = useExtensions('mapLayers');
   const panels = useExtensions('plotPanels');
+  const tools = useExtensions('mapTools');
   const isComputer = useIsComputer();
-  const isLooking = useMapStore(isForLooking);
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -65,8 +65,11 @@ export function PlotScreen() {
       </Screen>
     );
   }
-  // Editing and sketching are about the plot alone, and take all the room there is.
-  const Panel = isComputer && isLooking ? panels[0]?.Component : undefined;
+  // Editing and sketching are about the plot alone, and take all the room there is. A tool that a form
+  // in a sheet has on is neither, and must not move the map.
+  const toolMode = tools.find(({ id }) => id === toolId)?.mode;
+  const isAlone = isEditing || (toolId !== null && toolMode !== 'date');
+  const Panel = isComputer && !isAlone ? panels[0]?.Component : undefined;
   // Editing needs the map, also when it was started from the list. Done goes back to that. So does
   // a tool that other screens lead to.
   const shown =
@@ -87,6 +90,7 @@ export function PlotScreen() {
       <PlotMapView
         layout={layout}
         toolId={toolId}
+        isBesidePanel={Panel !== undefined}
         onShowList={() => {
           setSwitched(true);
           toggle();
@@ -125,10 +129,12 @@ function useToolInAddress(): string | null {
 function PlotMapView({
   layout,
   toolId,
+  isBesidePanel,
   onShowList,
 }: {
   layout: Layout;
   toolId: string | null;
+  isBesidePanel: boolean;
   onShowList: () => void;
 }) {
   const navigate = useNavigate();
@@ -208,6 +214,7 @@ function PlotMapView({
             tools={tools}
             onLongPress={openQuickActions}
             isAtEdge
+            isBesidePanel={isBesidePanel}
             hasTextures={hasTextures}
           >
             <MapControls

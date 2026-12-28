@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { useOpenAction } from '@/app/shell';
 import {
   homeFrame,
+  isForLooking,
   type MapStoreState,
   type MapTurn,
   roomiestTurn,
@@ -54,10 +55,16 @@ function laidFor(s: MapStoreState) {
   };
 }
 
+const isSameHold = (a: string, b: string) => a.split(',')[0] === b.split(',')[0];
+
 /** While the plot is edited its size may change under the finger, which is no reason to turn it. */
 function isLaid(s: MapStoreState): boolean {
   const { screen, plot } = laidFor(s);
-  return s.laid?.screen === screen && (s.laid.plot === plot || s.mode === 'edit');
+  if (!s.laid) return false;
+  // On a computer a mode takes the room of the panel beside the map, and gives it back. The plot
+  // would turn under the pointer each time.
+  const isInMode = !isForLooking(s) && isSameHold(s.laid.screen, screen);
+  return (isInMode || s.laid.screen === screen) && (s.laid.plot === plot || s.mode === 'edit');
 }
 
 /**

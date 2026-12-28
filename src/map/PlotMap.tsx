@@ -54,6 +54,11 @@ export interface PlotMapProps {
    * and the plot keeps its size meanwhile.
    */
   isAtEdge?: boolean;
+  /**
+   * Whether a `StandingPanel` is beside it. That is no panel that comes and goes: the plot is laid out
+   * in the room that is left.
+   */
+  isBesidePanel?: boolean;
   /** False draws the ground in flat colours, without printed marks that say nothing. */
   hasTextures?: boolean;
   /** Controls drawn over the map. */
@@ -86,6 +91,7 @@ export function PlotMap({
   tools = none,
   onLongPress,
   isAtEdge = false,
+  isBesidePanel = false,
   hasTextures = true,
   children,
   className = '',
@@ -213,6 +219,7 @@ export function PlotMap({
   const paper = useRef<HTMLDivElement>(null);
   const group = useRef<SVGGElement>(null);
   const surface = useRef<Surface>(null);
+  const measureNow = useRef<() => void>(null);
 
   useLayoutEffect(() => {
     store.getState().setPlot(extentOf(stored));
@@ -225,7 +232,6 @@ export function PlotMap({
       const page = document.documentElement;
       // A phone on its side keeps a strip there for itself, with a panel and without one.
       const own = Number.parseFloat(getComputedStyle(page).getPropertyValue('--safe-right')) || 0;
-      // One that is always there is no panel that comes and goes: the plot is laid out beside it.
       const standing = document.querySelector<HTMLElement>('[data-standing-panel]');
       const edge = page.clientWidth - own - (standing?.offsetWidth ?? 0);
       const panelPx = isAtEdge ? edge - el.getBoundingClientRect().right : 0;
@@ -234,6 +240,7 @@ export function PlotMap({
         .setViewport(el.clientWidth, el.clientHeight, Math.max(0, Math.round(panelPx)));
     };
     measure();
+    measureNow.current = measure;
 
     let owner: MapTool | null = null;
     /** What a double tap goes to, from its first tap; null when a tool used that one. */
@@ -336,6 +343,11 @@ export function PlotMap({
       store.setState({ isHeld: false });
     };
   }, [store, context, toolsNow, isAtEdge]);
+
+  // A sheet is as wide as the panel, so one can take the place of the other without any change to the
+  // size of the map, which the observer above would hear of.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the panel comes or goes
+  useLayoutEffect(() => measureNow.current?.(), [isBesidePanel]);
 
   // The picture's size follows the screen's, so it has to be placed again once React has drawn it.
   // It is another picture then, so its names are fitted to it before anyone sees it.

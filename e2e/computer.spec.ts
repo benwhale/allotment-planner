@@ -58,6 +58,54 @@ test('editing the layout has all the room, and gives it back', async ({ page }) 
   await mapAtRest(page, zoom);
 });
 
+test('the plot is clear of Today again when Done is pressed with a bed open', async ({ page }) => {
+  await page.goto('./#/plot');
+  // That line comes and goes with the mode, and would have the map look at its size again.
+  await page.getByRole('button', { name: 'They’re all right' }).click();
+  const zoom = await mapAtRest(page);
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await bed(page).press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Bed 5' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(today(page)).toBeVisible();
+  await mapAtRest(page, zoom);
+  const east = await placeOf(page.getByRole('button', { name: /^East hedge\b/ }));
+  expect(east.right).toBeLessThanOrEqual((await placeOf(today(page))).x);
+});
+
+test('the plot does not turn for a mode in a window that is nearly square', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1024 });
+  await page.goto('./#/plot');
+  await mapAtRest(page);
+  const isLevel = async () => {
+    const { width, height } = await placeOf(bed(page));
+    return width > height;
+  };
+  const before = await isLevel();
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await mapAtRest(page);
+  expect(await isLevel()).toBe(before);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(today(page)).toBeVisible();
+  await mapAtRest(page);
+  expect(await isLevel()).toBe(before);
+});
+
+test('a tool that a form has on leaves the map where it is', async ({ page }) => {
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: 'They’re all right' }).click();
+  await bed(page).press('Enter');
+  await page.getByRole('button', { name: 'Plant', exact: true }).click();
+  await page.getByRole('button', { name: /^Leek/ }).first().click();
+  const own = page.getByText('My own', { exact: true });
+  await own.scrollIntoViewIfNeeded();
+  const zoom = await mapAtRest(page);
+  await own.click();
+  await expect(page.getByTestId('planting-space')).toBeAttached();
+  await expect(page.locator('[data-standing-panel]')).toBeAttached();
+  expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+});
+
 test('a window that gets narrower has Today on its own tab again', async ({ page }) => {
   await page.goto('./#/plot');
   await expect(today(page)).toBeVisible();
