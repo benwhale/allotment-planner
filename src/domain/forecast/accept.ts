@@ -138,7 +138,7 @@ function planted(
   today: ISODate,
 ): NewPlanting | null {
   const { cropId, methodId, bedId, region, window, like, growItemId } = wanted;
-  const { plants, varietyId, varietyName, seedPacketId } = wanted;
+  const { varietyId, varietyName, seedPacketId } = wanted;
   const bed = records.beds.find(({ id }) => id === bedId);
   const crop = records.crop(cropId);
   if (!bed || !crop) return null;
@@ -162,7 +162,7 @@ function planted(
     plan,
     actual: {},
     seasonYear: seasonYearOf(plan) ?? Number(today.slice(0, 4)),
-    ...(model ? sameAs(model.planting) : setOutIn(bed, withVariety(crop, variety), region, plants)),
+    ...(model ? sameAs(model.planting) : setOutIn(bed, withVariety(crop, variety), wanted)),
   };
 }
 
@@ -189,10 +189,16 @@ function sameAs({
   };
 }
 
-function setOutIn(bed: Bed, crop: Crop, region: Planting['region'], plantCount?: number) {
+function setOutIn(
+  bed: Bed,
+  crop: Crop,
+  { region, plants: plantCount, rowDirectionDeg }: Wanted,
+): Pick<Planting, 'layout' | 'plantCount' | 'rowDirectionDeg'> {
   const layout = usualLayout(crop);
-  const ground = region ?? localBedShape(bed.shape);
-  const fit = fitPlants(ground, spacingOf(crop), layout, plantCount ? { plantCount } : {});
+  const fit = fitPlants(region ?? localBedShape(bed.shape), spacingOf(crop), layout, {
+    ...(plantCount !== undefined && { plantCount }),
+    ...(rowDirectionDeg !== undefined && { rowDirectionDeg }),
+  });
   return {
     layout,
     ...(fit.pattern !== 'scatter' && {

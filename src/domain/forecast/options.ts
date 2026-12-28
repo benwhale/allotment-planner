@@ -453,7 +453,7 @@ function sownIn(
     ...about,
     ...(own && { region: own }),
     window: inTime[i]?.plan[start] ?? window,
-    ...(fit.pattern !== 'scatter' && { plants: fit.count }),
+    ...(fit.pattern !== 'scatter' && { plants: fit.count, rowDirectionDeg: fit.rowDirectionDeg }),
     growItemId: item.id,
   }));
 }

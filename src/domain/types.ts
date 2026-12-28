@@ -1388,6 +1388,8 @@ export interface PlanAdjustment {
     like?: string;
     /** Plants in it. Absent = as many as its ground has room for. */
     plants?: number;
+    /** The way that its rows run for them. Absent = the way that suits the ground best. */
+    rowDirectionDeg?: number;
     /** For what was suggested: the entry on the grow list that it is, and which variety and packet. */
     growItemId?: string;
     varietyId?: string;

@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { list } from '../../test/drafting';
 import { daysBetween } from '../dates';
-import { overlapFraction } from '../geometry';
+import { localBedShape, overlapFraction } from '../geometry';
 import { plantedItems } from '../grow-list';
 import { frost } from '../schedule/test-crops';
+import { fitPlants, spacingOf } from '../spacing';
 import { type Drafted, suggestForBed } from '../suggest';
 import { maskOf } from '../suggest/parts';
 import { aBed } from '../tasks/test-plot';
 import type {
+  Bed,
   Crop,
   DateWindow,
   GrowItem,
@@ -642,7 +644,11 @@ describe('accepting a change to the plan', () => {
       cropId: string,
       over: Partial<GrowItem> = {},
       seed: Partial<SeedPacket>[] = [],
-      { today, isWay = () => true }: { today: ISODate; isWay?: (way: string) => boolean } = {
+      {
+        today,
+        beds = [aBed('1')],
+        isWay = () => true,
+      }: { today: ISODate; beds?: Bed[]; isWay?: (way: string) => boolean } = {
         today: '2027-06-20',
       },
     ) => {
@@ -651,7 +657,7 @@ describe('accepting a change to the plan', () => {
         (one) => ({ id: 'packet', cropId, unit: 'seeds', packedYear: 2026, ...one }) as SeedPacket,
       );
       const plot = {
-        ...plotOf(today, { plantings: [failed], seedPackets }),
+        ...plotOf(today, { beds, plantings: [failed], seedPackets }),
         items: list([cropId, { mustHave: true, ...over }]),
       };
       const fits = whatFits({ of: failed, from: today, gone: [failed.id] }, plot).find(
@@ -677,6 +683,27 @@ describe('accepting a change to the plan', () => {
       const single = addedFor('beetroot', { plants: 10 });
       expect([single.added.length, single.isSeries]).toEqual([1, undefined]);
       expect(single.added[0]?.plantCount).toBe(10);
+    });
+
+    it('has room for the plants that it says, the way that its rows run', () => {
+      const { crop } = builtInCatalogue;
+      const tall = { type: 'rect', x: 0, y: 0, w: 120, h: 300 } as const;
+      for (const cropId of ['turnip', 'beetroot', 'kohlrabi', 'carrot']) {
+        for (const shape of [undefined, tall]) {
+          for (const over of [{ plants: 10 }, { plants: 10, succession: true }]) {
+            const beds = [{ ...aBed('1'), ...(shape && { shape }) }];
+            const { added } = addedFor(cropId, over, [], { today: '2027-06-20', beds });
+            for (const { region, layout, plantCount = 0, rowDirectionDeg } of added) {
+              const ground = region ?? localBedShape((beds[0] as Bed).shape);
+              const turned = rowDirectionDeg === undefined ? {} : { rowDirectionDeg };
+              const fit = fitPlants(ground, spacingOf(crop(cropId) as Crop), layout, turned);
+              if (fit.pattern === 'scatter') continue;
+              expect(plantCount, cropId).toBeGreaterThan(0);
+              expect(fit.capacity, cropId).toBeGreaterThanOrEqual(plantCount);
+            }
+          }
+        }
+      }
     });
 
     it('stands as far apart as its variety does', () => {
