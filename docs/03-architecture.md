@@ -17,10 +17,10 @@ Phone or laptop browser
 │             frost, rotation, condition, problems, suggest     │
 │      │                                                        │
 │  db/        Dexie (IndexedDB) + repository + export/import    │
-│  services/  weather (Open-Meteo), later sync                  │
+│  services/  weather (Open-Meteo), sync                        │
 └──────────────┬───────────────────────────────┬────────────────┘
                │ HTTPS, no key                 │ later, over Tailscale
-        Open-Meteo APIs                 Sync server (Hono + SQLite)
+        Open-Meteo APIs                 Sync service (Cloudflare)  
 ```
 
 - **Static, local-first, no backend in Release 1.** All data lives in IndexedDB on the device. Weather comes straight from Open-Meteo in the browser (open CORS, no key, CC BY 4.0).
@@ -78,7 +78,7 @@ src/
     today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
     suggest/  structures/  observe/  settings/  records/  onboarding/
 e2e/                Playwright specs, one per feature
-server/             sync server (Release 3)
+server/             the sync service (a Cloudflare Worker, §8)
 docs/               this folder
 ```
 
@@ -322,7 +322,7 @@ interface ClimateStats { key: string; computedAt: number; years: number;
 interface Setting { key: string; value: unknown }
 ```
 
-Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory`. There is no outbox table: sync (Release 3) finds changes by `updatedAt` against a per-server cursor kept in `settings`. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
+Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory, syncBase, syncClashes`. The last two belong to the device and serve sync (§8): `syncBase` has each record as the devices last had it in common, and `syncClashes` what a merge set aside. There is no outbox table: a record whose version (`rev`, `updatedAt` and `deletedAt`) differs from the one in `syncBase` is one that the others have not seen. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
 
 The database name is `allotment` plus an optional build-time namespace (`VITE_DB_NAMESPACE`) so that PR previews on the same origin never touch real data.
 
@@ -522,7 +522,7 @@ interface PlanAdjustment { key: string;                                // derive
 
 A **file of records** (`src/features/records/`, `kind: 'records'`) is not a backup. It names beds instead of ids, replaces nothing, and is checked line by line in the app before it is saved. It adds crops, ledger lines, areas and structures, and can take an area or structure off the map that is not really there. A record that is on the plot already gets only what it lacks, so adding a file twice makes no doubles. What may be there already is left unticked. All of it is one undo step in the scope `records`. Such files are private: never commit one.
 
-Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `windUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `syncCursor` and `demoMode`. `onboardingChecklist.welcome` is false only on a plot in which nobody has entered anything yet. The repository makes it true together with the first step that can be undone, or with a restored backup. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
+Typed settings keys (`settings` table, per device, not synced): `theme`, `pinnedTab`, `lengthUnit`, `windUnit`, `textures`, `calm`, `keepAwake`, `lastBackupAt`, `onboardingChecklist`, `sync` and `demoMode`. `sync` is null until the device is paired, and has the pairing code, which is the key to the records, so it is in no backup. `onboardingChecklist.welcome` is false only on a plot in which nobody has entered anything yet. The repository makes it true together with the first step that can be undone, or with a restored backup. Can size and hose rate live in `Plot.defaults`, so that they travel with a backup.
 
 Ownership of overlapping jobs, so that nothing is built twice:
 
@@ -888,13 +888,26 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - Data moves between origins and devices by export and import (a single JSON file, with photos optional) until sync exists.
 - Safari may evict storage for sites not on the home screen after seven days without use. Mitigations: an install coach on iOS, `navigator.storage.persist()`, a visible "last backup" age, and a weekly backup nudge.
 
-## 8. Self-hosting and sync (Release 3)
+## 8. Sync and self-hosting
 
-- `server/`: Hono on Node with SQLite. It serves `dist/` and two endpoints, `POST /api/sync/push` and `GET /api/sync/pull?since=`, with last-write-wins per record on `updatedAt` and a server sequence number as the pull cursor. Append-only event tables merge by id. Photos sync as files by id.
-- Before sync exists, self-hosting is just serving `dist/`: package H1 ships a tiny static server script and Dockerfile with `tailscale serve` instructions, and data moves by export and import.
-- Run with `docker compose up` or `node server`, exposed with `tailscale serve` to get HTTPS on the tailnet (required for service workers). Access control is the tailnet plus a shared token.
-- Every row already carries `updatedAt` and tombstones, so sync is an addition, not a rewrite. First sync from a device offers "merge" or "replace".
-- With a server present, it can also proxy weather and send push notifications.
+The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to keep them in step through a small service on Cloudflare's free plan. The app stays where it is served from, because each browser ties its records to that address.
+
+**What the service knows.** Nothing about the plot. Each device encrypts a record before it leaves (AES-GCM), with a key that comes from the pairing code. The service holds an opaque name, a number and the encrypted record for each, and can tell only that a device synced, when, and how much. The pairing code is made on the first device, typed in on the next, and never sent.
+
+**Numbers instead of clocks.** The service gives every change a number, and a change has to name the number of the version that it replaces. If another device was first, it is refused. The device then takes in the other's change, merges, and tries again. So no change is overwritten unseen, however wrong a clock is.
+
+**Merging** is done on the devices, by `domain/sync` (pure) and `db/sync.ts`, with three versions of a record: the one last held in common, mine and theirs.
+
+- Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
+- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
+- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
+- Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
+- A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
+- There is one `taskStates` row for a `taskKey` and one `rainReadings` row for a day: the later one.
+
+**Other rules.** The first device's records are the ones that count: a device that joins takes them over, after offering a backup of its own. A record says which schema version wrote it. An older one is upgraded as in a backup, and a newer one stops sync until the app is updated. Restoring a backup on a paired device restores it for all, so what is not in the file is deleted. Settings, weather and undo history stay on the device. Photos follow in a later step, in Cloudflare's file storage. PR previews have no sync.
+
+**Self-hosting** is no longer needed for sync, and package H1 (the static build at home, over Tailscale) waits until the owner wants it. The service is written against a small storage interface, so that it could move to a machine at home.
 
 ## 9. Testing and quality gates
 

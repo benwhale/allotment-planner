@@ -85,3 +85,30 @@ it('gives previews their own database', () => {
   expect(databaseName()).toBe('allotment');
   expect(databaseName('pr-12')).toBe('allotment-pr-12');
 });
+
+it('adds the tables for sync and leaves the records and their undo history alone', async () => {
+  const name = 'migrations-sync';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 12),
+  );
+  const bed = { ...aBed('plot'), id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  await old.beds.put(bed);
+  await old.editHistory.add({
+    at: 0,
+    label: 'x',
+    scope: 'x',
+    undoneSeq: null,
+    before: [],
+    after: [],
+  });
+  old.close();
+
+  const db = createDb(name);
+  expect(await db.beds.toArray()).toEqual([bed]);
+  expect(await db.editHistory.count()).toBe(1);
+  expect(await db.syncBase.count()).toBe(0);
+  expect(await db.syncClashes.count()).toBe(0);
+  db.close();
+});

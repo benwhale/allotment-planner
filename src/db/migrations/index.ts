@@ -9,6 +9,7 @@ import { draftPlaces } from './008-draft-places';
 import { juneDropAndFirstDue } from './009-june-drop-and-first-due';
 import { treesInTheJournal } from './010-trees-in-the-journal';
 import { plantNumbers } from './011-plant-numbers';
+import { sync } from './012-sync';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -39,4 +40,5 @@ export const migrations: readonly Migration[] = [
   juneDropAndFirstDue,
   treesInTheJournal,
   plantNumbers,
+  sync,
 ];
