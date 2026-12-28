@@ -1,5 +1,6 @@
 import Dexie from 'dexie';
 import { expect, it, onTestFinished } from 'vitest';
+import { PlantingSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
@@ -110,5 +111,28 @@ it('adds the tables for sync and leaves the records and their undo history alone
   expect(await db.editHistory.count()).toBe(1);
   expect(await db.syncBase.count()).toBe(0);
   expect(await db.syncClashes.count()).toBe(0);
+  db.close();
+});
+
+it('keeps the plantings of a device from before rough dates and causes', async () => {
+  const name = 'migrations-honest';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 13),
+  );
+  const row = {
+    ...{ id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 },
+    ...{ plotId: 'plot', bedId: 'bed', cropId: 'tomato', methodId: 'indoor-sow', layout: 'rows' },
+    ...{ seasonYear: 2026, plan: {}, actual: { clear: '2026-07-14' }, failed: true, seed: 1 },
+  };
+  await old.table('plantings').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.plantings.get('a');
+  expect(kept).toEqual(row);
+  const now = { ...kept, about: { clear: '2026-07-14' }, failedWhy: { cause: 'disease' } };
+  expect(PlantingSchema.parse(now)).toEqual(now);
   db.close();
 });

@@ -88,6 +88,47 @@ describe('mergeRow', () => {
     expect(lost && restoreLost(row, lost)).toMatchObject({ ...item, ...a, updatedAt: 30, rev: 2 });
   });
 
+  it('keeps a failure and its cause together, and rough dates step by step', () => {
+    const crop: SyncedRow = { ...base, actual: {} };
+    const on = (at: number, over: Record<string, unknown>) => ({ ...edited(at, over) });
+    const blight = on(20, { actual: {}, failed: true, failedWhy: { cause: 'disease' } });
+    const slugs = on(30, { actual: {}, failed: true, failedWhy: { cause: 'pest' } });
+    const failed = mergeRow('plantings', crop, blight, slugs);
+    expect(failed.row).toMatchObject({ failed: true, failedWhy: { cause: 'pest' } });
+    expect(failed.lost?.keys).toEqual(['failed', 'failedWhy']);
+
+    const sown = on(20, {
+      actual: { sowDirect: '2027-04-15' },
+      about: { sowDirect: '2027-04-15' },
+    });
+    const picked = on(30, {
+      actual: { firstHarvest: '2027-07-01' },
+      about: { firstHarvest: '2027-07-01' },
+    });
+    const both = mergeRow('plantings', crop, sown, picked);
+    expect(both.row.about).toEqual(both.row.actual);
+    expect(both.lost).toBeNull();
+  });
+
+  it('takes a day as exact or rough from whoever logged it last', () => {
+    const day = { sowDirect: '2027-04-15' };
+    const crop: SyncedRow = { ...base, actual: {} };
+    const rough = edited(20, { actual: day, about: day });
+    const exact = edited(30, { actual: day });
+    expect(mergeRow('plantings', crop, rough, exact).row).toEqual(exact);
+    const { row, lost } = mergeRow('plantings', crop, exact, rough);
+    expect(row).toEqual(exact);
+    expect(lost && restoreLost(row, lost)).toMatchObject({ about: day });
+
+    // Put right on one device, while the other one only wrote a note.
+    const was: SyncedRow = { ...base, actual: day, about: day };
+    const right = edited(20, { actual: day });
+    const noted = edited(30, { actual: day, about: day, notes: 'x' });
+    const merged = mergeRow('plantings', was, right, noted).row;
+    expect(merged).toMatchObject({ actual: day, notes: 'x' });
+    expect(merged).not.toHaveProperty('about');
+  });
+
   it('makes a mixture a version of its own, so that it is sent', () => {
     const mine = edited(20, { soil: 'clay' });
     const theirs = edited(30, { name: 'Theirs' });

@@ -644,6 +644,24 @@ export const PinSchema = z.strictObject({
 });
 export type Pin = z.infer<typeof PinSchema>;
 
+/** Why a crop came to nothing, asked while it is still known. The next plan can learn from it. */
+export const FailureSchema = z.strictObject({
+  cause: z.enum([
+    'no-show', // the seed never came up
+    'pest',
+    'disease',
+    'weather', // frost, wind, or too much rain
+    'dry',
+    'bolted', // it ran to seed
+    'no-time', // nobody got round to it
+    'other',
+    'unknown', // asked, and the owner does not know
+  ]),
+  problemId: Kebab.optional(), // which pest or disease, when the library has it
+  note: z.string().optional(),
+});
+export type Failure = z.infer<typeof FailureSchema>;
+
 export const PlantingSchema = stored({
   plotId: Id,
   bedId: Id.nullable(), // null = planned but unplaced, or in pots at home
@@ -678,7 +696,14 @@ export const PlantingSchema = stored({
   plan: z.partialRecord(StageKeySchema, z.strictObject({ from: ISODateSchema, to: ISODateSchema })),
   pinned: z.array(PinSchema).optional(), // the dates in plan that stay as set, in the order set
   actual: z.partialRecord(StageKeySchema, ISODateSchema),
+  /**
+   * The dates in `actual` that are only about right, each written out again. An entry counts while
+   * the two are the same day, so a date that is put right is exact whoever changed it. Ask
+   * `schedule.isRoughly`.
+   */
+  about: z.partialRecord(StageKeySchema, ISODateSchema).optional(),
   failed: z.boolean().optional(), // status is derived: schedule.statusOf(planting, today)
+  failedWhy: FailureSchema.optional(), // absent for one that failed = nobody has said
   seed: z.int(), // for stable glyph variation
   needsConfirm: z.boolean().optional(), // set when a smaller bed clipped its region
   notes: z.string().optional(),
@@ -798,6 +823,7 @@ export type RainReading = z.infer<typeof RainReadingSchema>;
 export const AmendmentSchema = stored({
   bedId: Id,
   date: ISODateSchema,
+  about: z.boolean().optional(), // the date is only about right
   kind: z.enum([
     'manure',
     'compost',
@@ -1122,6 +1148,7 @@ export type Reason =
       date: ISODate;
       days?: [number, number];
       planned?: boolean;
+      about?: boolean; // the date is only about right
     }
   /** Days that the weather has put on (+) or taken off, against a usual year on this plot. */
   | { kind: 'weather-pace'; days: number }
@@ -1233,6 +1260,8 @@ export interface Task {
     | 'wait';
   title: string;
   window: DateWindow;
+  /** The last day on which it is still worth doing. After that the crop has missed its season. */
+  lastChance?: ISODate;
   bedId?: string;
   plantingId?: string;
   treeId?: string;
