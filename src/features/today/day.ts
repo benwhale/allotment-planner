@@ -1,21 +1,26 @@
 /** The day, worked out once for all the blocks on the screen. */
 import { createContext, use, useMemo } from 'react';
+import { useSetting } from '@/db';
 import { yearOf } from '@/domain/dates';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import {
   type Agenda,
   agenda,
+  type FrostLook,
   type FrostWatch,
+  frostRisks,
   frostWatch,
+  lookAtFrost,
   type MonthJobs,
   monthJobs,
+  outdatedTaps,
   type PlotNames,
   type PlotOutlook,
   placePlantings,
   plotTasks,
 } from '@/domain/tasks';
-import type { ISODate, Plot, WateringEvent } from '@/domain/types';
+import type { FrostSeen, ISODate, Plot, WateringEvent } from '@/domain/types';
 import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
@@ -35,7 +40,15 @@ export interface Day {
   agenda: Agenda;
   /** The general jobs of the month. */
   month: MonthJobs;
+  /** The frost to speak of, unless it has been dealt with. */
   frost: FrostWatch | null;
+  /** How the forecast of frost has changed since the last look. */
+  frostLook: FrostLook & {
+    comparedWith: FrostSeen | null;
+    forecastAt: number | null;
+    /** What was dealt with for nights that have turned mild since. */
+    outdated: string[];
+  };
   /** The beds to water, driest first. */
   thirsty: AdvisedBedWater[];
   /** Beds that would be among them if rain were not on its way. */
@@ -63,10 +76,11 @@ export function useWorkedOutDay(): Day | undefined {
   const frost = useFrostDates(yearOf(today));
   const water = usePlotWater();
   const forecasts = useForecasts()?.of;
+  const frostSeen = useSetting('frostSeen');
   const isAwaited = useIsWeatherAwaited(water.status === 'loading');
 
   const day = useMemo(() => {
-    if (!records?.plot) return undefined;
+    if (!records?.plot || frostSeen === undefined) return undefined;
     const { plot, library, taskStates } = records;
     const outlook: PlotOutlook = {
       library,
@@ -78,8 +92,16 @@ export function useWorkedOutDay(): Day | undefined {
       forecasts,
     };
     const names = namesIn(records);
-    const frosty = frostWatch(placePlantings(records, outlook), outlook);
-    const isDealtWith = taskStates.some((state) => state.taskKey === frosty?.key);
+    const plantings = placePlantings(records, outlook);
+    const risks = frostRisks(plantings, outlook);
+    const look = {
+      plantings,
+      outlook,
+      risks,
+      plotAt: plot.updatedAt,
+      forecastAt: weather.updatedAt,
+    };
+    const dealtWith = new Set(taskStates.map(({ taskKey }) => taskKey));
     return {
       today,
       hour,
@@ -89,9 +111,15 @@ export function useWorkedOutDay(): Day | undefined {
       reasonNames: { ...reasonNamesIn(records, names), today },
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
       month: monthJobs({ ...records, plot }, outlook),
-      frost: isDealtWith ? null : frosty,
+      frost: frostWatch(risks, (key) => dealtWith.has(key)),
+      frostLook: {
+        ...lookAtFrost(frostSeen, look),
+        comparedWith: frostSeen,
+        forecastAt: weather.updatedAt,
+        outdated: outdatedTaps([...dealtWith], risks, outlook),
+      },
     };
-  }, [records, today, hour, frost, weather.days, forecasts]);
+  }, [records, today, hour, frost, weather.days, weather.updatedAt, forecasts, frostSeen]);
 
   const beds = useMemo(() => {
     const all = byDryness(water.beds.values());
