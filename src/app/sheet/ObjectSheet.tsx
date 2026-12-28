@@ -42,6 +42,7 @@ export function ObjectSheet() {
     if (isGone) leave();
   }, [isGone]);
 
+  const [open, setOpen] = useState(false);
   const sizeBefore = useRef<SheetSize | null>(null);
   // Another mode has other things to show, about a map that must be in view. An action that was open
   // closes with it, and does not bring back the height that the sheet had.
@@ -56,8 +57,9 @@ export function ObjectSheet() {
   // the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
-      // One action can lead to another, as "Log" does.
-      sizeBefore.current ??= size;
+      // One action can lead to another, as "Log" does. One that a link opened had no sheet before
+      // it, and what it did is worth seeing.
+      sizeBefore.current ??= open ? size : 'half';
       const action = allActions.find((a) => a.id === actionId);
       setSize(size === 'full' && !action?.showsOnMap ? 'full' : 'half');
     } else {
@@ -66,6 +68,10 @@ export function ObjectSheet() {
     }
   });
   useEffect(() => onActionChange(actionId !== null), [actionId]);
+  /** For what an action has done to the bed, such as a new planting: that is under the head. */
+  const showResult = () => {
+    if (sizeBefore.current === 'peek') sizeBefore.current = 'half';
+  };
   /** For what an action has done on the map. */
   const showMap = () => {
     // Its choices close a moment later, which must not bring the sheet up again.
@@ -78,7 +84,6 @@ export function ObjectSheet() {
   const isShown =
     shown?.record === record && shown?.actionId === actionId && shown?.historyKey === key;
   if (target && record && !isShown) setShown({ target, record, actionId, historyKey: key });
-  const [open, setOpen] = useState(false);
   const isLoading = record === undefined;
   const shouldOpen = Boolean(target) && (isLoading ? open : record !== null);
   if (shouldOpen !== open) setOpen(shouldOpen);
@@ -138,6 +143,7 @@ export function ObjectSheet() {
           onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
           onCloseAction={() => closeAction(shown.historyKey, shown.target)}
           onShowMap={showMap}
+          onShowResult={showResult}
         />
       )}
     </BottomSheet>
@@ -161,6 +167,7 @@ function SheetBody({
   onOpenAction,
   onCloseAction,
   onShowMap,
+  onShowResult,
   isLow,
 }: Shown & {
   /** Only the head of the sheet shows, and what is under it cannot take the focus yet. */
@@ -168,6 +175,7 @@ function SheetBody({
   onOpenAction: (id: string) => void;
   onCloseAction: () => void;
   onShowMap: () => void;
+  onShowResult: () => void;
 }) {
   const mode = useMapStore((s) => s.mode);
   const isMeant = (item: SheetSection | SheetAction) => applies(item, target.kind, record, mode);
@@ -225,6 +233,7 @@ function SheetBody({
             target={target}
             onDone={() => {
               if (chosen.showsOnMap) onShowMap();
+              else onShowResult();
               onCloseAction();
             }}
           />

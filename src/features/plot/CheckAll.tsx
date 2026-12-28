@@ -1,7 +1,6 @@
 import { CircleHelp } from 'lucide-react';
 import { confirmAll, unchecked, useSaving } from '@/app/shell';
 import type { Layout } from '@/db';
-import { isForLooking, useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
 
 /**
@@ -16,10 +15,9 @@ export function CheckAll({
   /** It is gone then, and the focus with it. */
   onDone: () => void;
 }) {
-  const isLooking = useMapStore(isForLooking);
   const [isSaving, saveOnce, letAgain] = useSaving();
   const all = unchecked(layout);
-  if (all.length === 0 || !isLooking) return null;
+  if (all.length === 0) return null;
   const confirm = async () => {
     await confirmAll(all);
     letAgain();
