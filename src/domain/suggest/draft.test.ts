@@ -247,7 +247,7 @@ it('takes as many as it said that there is room for, also when they are sown aga
   }
   expect(refused).toEqual([]);
   expect(offers).toBeGreaterThan(20);
-});
+}, 30_000); // The whole library, which takes a busy machine more than the usual five seconds.
 
 describe('why a crop has no place', () => {
   const why = (items: DraftInput['items'], records = plot(), over: Partial<DraftInput> = {}) =>

@@ -8,15 +8,17 @@
 // The parts are `checks and speed`, and shares of `unit`, `iPhone` and `Pixel`.
 import { spawn } from 'node:child_process';
 import { globSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allTests, browserTests, readJson, speedTest, unitTests } from './validate.mjs';
-
-/** What the line with the result begins with. */
-export const MARK = 'RESULT OF THIS PART: ';
-
-/** How long each browser test took in some run, by its name. `--save-times` brings it up to date. */
-const timesFile = join(import.meta.dirname, 'test-times.json');
+import {
+  allTests,
+  browserTests,
+  MARK,
+  readJson,
+  speedTest,
+  timesFile,
+  unitTests,
+} from './validate.mjs';
 
 /** Tests in Playwright's list, such as `[Pixel] › bed.spec.ts:12:3 › a bed is watered`. */
 export const testsIn = (list) =>
@@ -89,9 +91,23 @@ async function browserPart(project, part, of) {
   const mine = split(all, readJson(timesFile) ?? {}, of)[part - 1];
   writeFileSync(join(work, 'list.txt'), mine.join('\n'));
   const report = join(work, 'report.json');
+  const before = cpus();
   const { isPassed } = await perform(
     `npx playwright test --test-list ${join(work, 'list.txt')} --trace off --forbid-only --retries 1 --max-failures 10 --workers ${availableParallelism()} --reporter line,json`,
-    { E2E_IS_BUILT: '1', PLAYWRIGHT_JSON_OUTPUT_FILE: report },
+    {
+      E2E_IS_BUILT: '1',
+      IPHONE_WORKERS: String(availableParallelism()),
+      PLAYWRIGHT_JSON_OUTPUT_FILE: report,
+    },
+  );
+  console.log(
+    `TRIAL busy ${JSON.stringify(
+      cpus().map((c, i) => {
+        const d = (k) => c.times[k] - before[i].times[k];
+        const all = ['user', 'nice', 'sys', 'idle', 'irq'].reduce((q, k) => q + d(k), 0);
+        return +(1 - d('idle') / all).toFixed(2);
+      }),
+    )} ${cpus()[0].model}`,
   );
   // What was on the page when a test failed.
   for (const file of globSync('test-results/**/*.md')) {
@@ -101,7 +117,6 @@ async function browserPart(project, part, of) {
   return {
     isPassed,
     ...browserTests(found),
-    asked: mine.length,
     total: all.length,
     times: timesOf(found),
   };
