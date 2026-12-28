@@ -86,6 +86,11 @@ interface SheetActionBase extends ForTargets {
    * for the choices of `Component`, and to its lowest once they are made or `run` is done.
    */
   showsOnMap?: boolean;
+  /**
+   * It can write down something that was done, so "Log" offers it as well, in these words. `params`
+   * go into the address beside `do`, for a `Component` that has to know that it is done already.
+   */
+  log?: { order: number; label: string; params?: Record<string, string> };
 }
 
 type RunAction = (

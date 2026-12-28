@@ -96,3 +96,25 @@ describe('what a planting is started from', () => {
     expect(take({ packetId: 'sets' }, [seed, sets], { method: fromSeed }, onion)).toEqual({});
   });
 });
+
+describe('what was started today', () => {
+  const garlic = cropOf('garlic');
+  const date = '2027-03-20';
+  const took = (crop: Crop, as: 'sown' | 'planted', packets: SeedPacket[]) =>
+    takenFrom({}, crop, inBox(crop, packets), {
+      method: undefined,
+      started: { as, date },
+      mayPick: true,
+    }).variety.packetId;
+  it('came out of the box as seed when it was sown, and as sets or cloves when it was planted', () => {
+    expect(took(leek, 'sown', [noName])).toBe('p3');
+    expect(took(leek, 'planted', [noName])).toBeUndefined();
+    expect(took(garlic, 'planted', [aPacket('g', garlic)])).toBe('g');
+    const seed = aPacket('seed', onion, { unit: 'seeds' });
+    const sets = aPacket('sets', onion, { unit: 'sets' });
+    expect(took(onion, 'planted', [sets])).toBe('sets');
+    expect(took(onion, 'planted', [seed])).toBeUndefined();
+    expect(took(onion, 'sown', [sets])).toBeUndefined();
+    expect(took(onion, 'sown', [sets, seed])).toBe('seed');
+  });
+});

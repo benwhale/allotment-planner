@@ -64,6 +64,16 @@ export function sayWhen(
   return { ...none, started: done, repeat: undefined };
 }
 
+/** It was started today, so what was planned about when and how says nothing any more. */
+export const doneToday = (known: Own, started: Started): Own => ({
+  ...known,
+  start: undefined,
+  kept: undefined,
+  repeat: undefined,
+  method: undefined,
+  started,
+});
+
 /**
  * Shares its ground with others from now on, or with nobody any more. Among others there is another
  * amount of room at another time, so the number and the dates that a plan had do not go along. The

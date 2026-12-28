@@ -114,8 +114,14 @@ export const useStrip = (): Strip => useShellStore((s) => s.strip);
 export function useSheet() {
   const { open, close } = useSheetNavigation();
   return {
-    /** Shows something, in place of what the sheet shows now. `action` opens its choices. */
-    open: (target: MapTarget, { action }: { action?: string } = {}) => open(target, action),
+    /**
+     * Shows something, in place of what the sheet shows now. `action` opens its choices, and `params`
+     * go into the address for them.
+     */
+    open: (
+      target: MapTarget,
+      { action, params }: { action?: string; params?: Record<string, string> } = {},
+    ) => open(target, action, params),
     close,
   };
 }

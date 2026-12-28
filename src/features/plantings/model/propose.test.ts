@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
-import { firstStage } from '@/domain/schedule';
+import { firstStage, nextStart } from '@/domain/schedule';
 import {
   firstEarlyPotato,
   frost,
@@ -24,6 +24,7 @@ import {
   propose,
   type Started,
   startedMethod,
+  startedToday,
   usualRepeat,
   usualWish,
   type Wish,
@@ -476,6 +477,20 @@ describe('a crop that is growing already', () => {
     expect(way(garlic, 'planted', '2027-02-20')).toBe('sets');
     expect(way(leek, 'planted', '2027-07-04')).toBe('indoor-sow');
     expect(way(leek, 'sown', '2027-02-20')).toBe('indoor-sow');
+  });
+
+  it('was sown or planted today, whichever it is the time for', () => {
+    const as = (crop: Crop, today: string) =>
+      startedToday({ crop, variety: undefined }, { frost, today });
+    expect(as(leek, '2027-07-04')).toEqual({ as: 'planted', date: '2027-07-04' });
+    expect(as(leek, '2027-02-20')).toEqual({ as: 'sown', date: '2027-02-20' });
+    // What the list says to do now is what was done.
+    const calabrese = builtInCatalogue.crop('calabrese') as Crop;
+    const at = { frost, today: '2027-07-14' };
+    const { method } = nextStart({ crop: calabrese, variety: undefined }, frost, at.today);
+    expect(as(calabrese, at.today).as).toBe(firstStage(method) === 'plantOut' ? 'planted' : 'sown');
+    // Garlic only comes as cloves.
+    expect(as(garlic, '2027-04-30').as).toBe('planted');
   });
 
   it('is more likely to be in this bed than in pots when it was sown', () => {

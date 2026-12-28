@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useToday } from '@/app/shell';
 import { Glyph, stageToDraw } from '@/art';
 import { monthOf, yearOf } from '@/domain/dates';
@@ -7,13 +7,11 @@ import { capital, MONTH_NAMES, plural } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
-import { Dialog } from '@/ui/Dialog';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { JournalIcon } from '@/ui/icons';
+import { JournalIcon, LogIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { StepBetween } from '@/ui/StepBetween';
 import { EntryList } from './components/EntryList';
-import { LOG_KINDS, LOGS, type LogKind } from './components/LogChoice';
 import { PlaceField } from './components/parts';
 import { useJournal } from './data';
 import { harvestTotals, harvestYears, totalWords } from './model/amounts';
@@ -34,29 +32,16 @@ const PAGE = 40;
 export function JournalScreen() {
   const today = useToday();
   const journal = useJournal();
-  const [kind, setKind] = useState<LogKind | null>(null);
+  const navigate = useNavigate();
   return (
     <Screen title="Journal">
       {journal ? (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            {LOG_KINDS.map((one) => (
-              <Button
-                key={one}
-                variant="secondary"
-                tall
-                icon={LOGS[one].icon}
-                onClick={() => setKind(one)}
-              >
-                {LOGS[one].label}
-              </Button>
-            ))}
-          </div>
+          <Button icon={LogIcon} onClick={() => navigate('/log', { state: { depth: 1 } })}>
+            Log something you’ve done
+          </Button>
           <Harvests journal={journal} today={today} />
           <Story journal={journal} today={today} />
-          {kind && (
-            <LogDialog kind={kind} journal={journal} today={today} onClose={() => setKind(null)} />
-          )}
         </>
       ) : (
         <Loading label="Opening the journal" />
@@ -68,20 +53,6 @@ export function JournalScreen() {
 interface Reading {
   journal: JournalRecords;
   today: string;
-}
-
-function LogDialog({
-  kind,
-  journal,
-  today,
-  onClose,
-}: Reading & { kind: LogKind; onClose: () => void }) {
-  const { Form, title } = LOGS[kind];
-  return (
-    <Dialog open onClose={onClose} title={title}>
-      <Form journal={journal} today={today} onDone={onClose} />
-    </Dialog>
-  );
 }
 
 /** What each crop gave in a year. */

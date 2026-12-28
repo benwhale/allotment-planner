@@ -13,6 +13,7 @@ import {
   type Step,
   shifted,
   startAfter,
+  startsAhead,
   stepDue,
   stepsOf,
 } from './steps';
@@ -358,5 +359,30 @@ describe('the day that a step was done', () => {
     expect(dateProblem(old, 'firstHarvest', '2019-03-01', '2027-06-20')).toBe(
       'That is before it was planted in Mar 2019.',
     );
+  });
+});
+
+describe('what a bed is waiting for', () => {
+  const ahead = (today: string, over: Partial<Planting> = {}) =>
+    startsAhead([aGrown(today, leek, over)], today).map(({ step }) => step.stage);
+
+  it('is the next step of a plan, until the crop is in the ground', () => {
+    expect(ahead('2027-01-05')).toEqual(['sowIndoors']);
+    expect(ahead('2027-05-20', { actual: { sowIndoors: '2027-03-01' } })).not.toContain(
+      'sowDirect',
+    );
+    expect(ahead('2027-07-20', { actual: { plantOut: '2027-06-02' } })).toEqual([]);
+  });
+
+  it('has a plan that was passed over for a while, because it may be done late', () => {
+    const plan = { sowDirect: { from: '2027-07-01', to: '2027-07-15' } };
+    const lapsed = (today: string) => aGrown(today, lettuce, { methodId: 'direct-sow', plan });
+    const on = (today: string) => startsAhead([lapsed(today)], today).map((s) => s.step.stage);
+    const day = ['2027-08-01', '2027-08-20', '2027-09-10', '2027-10-01'].find(
+      (one) => lapsed(one).expectation.lapsed,
+    );
+    expect(day).toBeDefined();
+    expect(on(day ?? '')).toEqual(['sowDirect']);
+    expect(on('2028-02-01')).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ export const sheetActions: SheetAction[] = [
     label: 'Plant',
     icon: PlantIcon,
     Component: PlantAction,
+    log: { order: 10, label: 'Sowed or planted', params: { done: 'today' } },
   },
 ];
 

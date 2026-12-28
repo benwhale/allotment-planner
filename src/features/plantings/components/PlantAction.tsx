@@ -13,6 +13,7 @@ import { amongFor, plannedWith } from '../model/plan';
 import type { Subject } from '../model/subject';
 import { AmongPicker } from './AmongPicker';
 import { CropPicker, type Picked } from './CropPicker';
+import { PlannedHere } from './PlannedHere';
 import { PlantForm } from './PlantForm';
 import { SpaceForm } from './SpaceForm';
 
@@ -27,6 +28,7 @@ import { SpaceForm } from './SpaceForm';
  *   #/plot/bed/<id>?do=plant&crop=leek&item=<id>        a crop on the grow list
  *   #/plot/bed/<id>?do=plant&crop=leek&planting=<id>    a plan to change, or to move to this bed. Or
  *                                                       what has been started, to move here
+ *   #/plot/bed/<id>?do=plant&done=today                 to write down what was sown or planted today
  *   #/plot/bed/<id>?do=plant&with=<id>                  something to grow among a planting
  *   #/plot/bed/<id>?do=plant&space=<id>                 where in the bed a planting stands
  */
@@ -90,6 +92,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     return <SpaceForm key={spaceFor} grown={grown} bed={bed} all={all} onSaved={onDone} />;
   }
 
+  const isDone = params.has('done') && !planned;
   const choose = (next: Picked | null) => {
     const to = new URLSearchParams(params);
     const chosen = {
@@ -116,9 +119,19 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
         items={items}
         place={place}
         records={records}
+        isDone={isDone}
         onPick={choose}
       />
     );
+    if (isDone) {
+      const here = all.filter(({ row }) => row.bedId === bed.id);
+      return (
+        <div className="flex flex-col gap-4">
+          <PlannedHere all={here} onDone={onDone} />
+          {picker}
+        </div>
+      );
+    }
     if (!among) return picker;
     return (
       <AmongPicker {...{ among, bed, place, records, items }} onSaved={onDone}>
@@ -135,6 +148,7 @@ export function PlantAction({ target, onDone }: SheetProps & { onDone: () => voi
     item: items.find(({ id, cropId }) => id === params.get('item') && cropId === crop.id),
     household: growing.household,
     plan,
+    isDone,
     sharers: among && { among },
   };
   return (

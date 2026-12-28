@@ -13,6 +13,7 @@ export const sheetActions: SheetAction[] = [
     label: 'Observe',
     icon: Eye,
     Component: ObserveAction,
+    log: { order: 70, label: 'How it’s doing' },
   },
 ];
 

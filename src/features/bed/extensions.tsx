@@ -25,6 +25,7 @@ export const sheetActions: SheetAction[] = [
     primary: true,
     run: waterNow,
     Component: WaterAction,
+    log: { order: 30, label: 'Watered' },
   },
   {
     id: 'condition',
@@ -33,6 +34,7 @@ export const sheetActions: SheetAction[] = [
     label: 'Condition',
     icon: ConditionIcon,
     Component: ConditionAction,
+    log: { order: 40, label: 'Fed or mulched' },
   },
 ];
 
