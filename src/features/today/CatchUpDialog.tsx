@@ -1,61 +1,100 @@
 import { useState } from 'react';
 import { useSaving } from '@/app/shell';
-import { isAskingAfter, withHarvests } from '@/domain/schedule';
-import { type Job, jobTitle, jobWords, likelyDay } from '@/domain/tasks';
+import { isAskingAfter, isAskingIf, withHarvests } from '@/domain/schedule';
+import { doneAnswers, type Job, jobTitle, jobWords, type WhenAnswer } from '@/domain/tasks';
+import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
-import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import { plural } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { TickBox } from '@/ui/TickBox';
+import { WhenChoice } from '@/ui/WhenChoice';
 import { useDay } from './day';
 import { save } from './save';
 import { Words } from './Words';
-import { catchUp, questionOf, usualAnswers } from './writes';
+import { catchUp, questionOf } from './writes';
 
-type Rest = 'keep' | 'drop';
-const RESTS: readonly { value: Rest; label: string }[] = [
-  { value: 'keep', label: 'Keep them' },
-  { value: 'drop', label: 'Drop them' },
-];
+type Verdict = 'done' | 'failed' | 'later' | 'skip';
+interface Answer {
+  verdict: Verdict;
+  when?: WhenAnswer | undefined;
+}
 
-/** After a while away: one list of what is overdue, to tick what was done and settle the rest. */
+const LATER = { value: 'later', label: 'Still to do' } as const;
+const SKIP = { value: 'skip', label: 'Skip it' } as const;
+
+/** What can have become of a job. A question gets the answers that fit it. */
+function verdictsOn({ tasks: [first] }: Job): readonly { value: Verdict; label: string }[] {
+  if (isAskingIf(first)) {
+    return [
+      { value: 'done', label: 'Yes' },
+      { value: 'skip', label: 'No' },
+    ];
+  }
+  if (isAskingAfter(first)) {
+    return [
+      { value: 'done', label: 'Used up' },
+      { value: 'failed', label: 'It failed' },
+      { value: 'later', label: 'Still there' },
+    ];
+  }
+  // What was measured, or put down, has to be said as well, and there is no room for that here.
+  if (questionOf(first)) return [LATER, SKIP];
+  return [{ value: 'done', label: 'Done' }, LATER, SKIP];
+}
+
+/** Whether the day is written down anywhere, and so has to be asked for. */
+const isDated = ({ action }: Task): boolean =>
+  action !== undefined && ('stage' in action || 'amendment' in action || 'cover' in action);
+
+const isAnswered = ({ tasks: [first] }: Job, answer: Answer | undefined): boolean =>
+  answer !== undefined &&
+  (answer.verdict === 'later' ||
+    answer.verdict === 'skip' ||
+    answer.when !== undefined ||
+    !isDated(first));
+
+/**
+ * After a while away: what is overdue, to say of each whether it was done and roughly when. Nothing
+ * is filled in, and what gets no answer stays as it is.
+ */
 export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose: () => void }) {
   const { today, names, records } = useDay();
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [rest, setRest] = useState<Rest>('keep');
+  const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map());
   const [isSaving, saveOnce] = useSaving();
-  // Nobody can say afterwards what a test showed.
-  const known = jobs.filter(({ tasks }) => !tasks.some((task) => questionOf(task) === 'ph'));
-  const isAll = known.every(({ id }) => ticked.has(id));
-  const left = jobs.filter(({ id }) => !ticked.has(id));
+  const given = jobs.flatMap((job) => {
+    const answer = answers.get(job.id);
+    return answer ? [{ job, answer }] : [];
+  });
+  const lacking = given.filter(({ job, answer }) => !isAnswered(job, answer)).length;
+  const isAnything = given.some(({ answer }) => answer.verdict !== 'later');
 
-  const onTick = (id: string, on: boolean) => {
-    const next = new Set(ticked);
-    if (on) next.add(id);
-    else next.delete(id);
-    setTicked(next);
+  const say = (id: string, answer: Answer) => setAnswers(new Map(answers).set(id, answer));
+  const plantingOf = ({ plantingId }: Task) => {
+    const row = records.plantings.find(({ id }) => id === plantingId);
+    return row && withHarvests(row, records.harvests);
   };
+  const whensFor = (task: Task) => doneAnswers(task, today, plantingOf(task));
+
   const onSave = () =>
     saveOnce(async () => {
-      const done = jobs
-        .filter(({ id }) => ticked.has(id))
-        .flatMap(({ tasks }) =>
-          tasks.map((task) => {
-            const row = records.plantings.find(({ id }) => id === task.plantingId);
-            const planting = row && withHarvests(row, records.harvests);
-            return [task, likelyDay(task, today, planting)] as const;
-          }),
-        )
-        // What came first in the life of a crop is written down first.
-        .sort(([, a], [, b]) => a.localeCompare(b));
-      const letGo = rest === 'drop' ? left.flatMap(({ tasks }) => tasks) : [];
-      const said = [
-        ticked.size > 0 && `${plural(ticked.size, 'job')} done`,
-        letGo.length > 0 && `${left.length} dropped`,
-      ];
+      const as = (verdict: Verdict) => given.filter(({ answer }) => answer.verdict === verdict);
+      const dated = (verdict: Verdict) =>
+        as(verdict)
+          .flatMap(({ job, answer }) =>
+            job.tasks.map((task) => {
+              // For one whose day is written down nowhere, any will do.
+              const when = answer.when ?? { date: today, isRough: true };
+              return [task, when] as const;
+            }),
+          )
+          // What came first in the life of a crop is written down first.
+          .sort(([, a], [, b]) => a.date.localeCompare(b.date));
+      const letGo = as('skip').flatMap(({ job }) => job.tasks);
+      const count = (verdict: Verdict, words: string) =>
+        as(verdict).length > 0 && `${as(verdict).length} ${words}`;
+      const said = [count('done', 'done'), count('failed', 'failed'), count('skip', 'left out')];
       await save(`Caught up: ${said.filter(Boolean).join(', ')}`, (label) =>
-        catchUp(label, { done, letGo }, today, records, usualAnswers(records.amendments)),
+        catchUp(label, { done: dated('done'), failed: dated('failed'), letGo }, today, records, {}),
       );
       onClose();
     });
@@ -66,65 +105,77 @@ export function CatchUpDialog({ jobs, onClose }: { jobs: readonly Job[]; onClose
       onClose={onClose}
       title="Catch up"
       actions={
-        <Button
-          disabled={isSaving || (ticked.size === 0 && (rest === 'keep' || left.length === 0))}
-          onClick={onSave}
-        >
+        <Button disabled={isSaving || !isAnything || lacking > 0} onClick={onSave}>
           Save
         </Button>
       }
     >
       <div className="flex flex-col gap-4">
         <p>
-          Tick what has been done. It is noted for about the day that it was due, and you can change
-          a date on the page of the crop.
+          Say what became of each, and roughly when. Leave out what you don’t know, and it stays on
+          your list.
         </p>
-        <Button
-          variant="secondary"
-          onClick={() => setTicked(new Set(isAll ? [] : known.map(({ id }) => id)))}
-        >
-          {isAll ? 'Tick none' : 'Tick all'}
-        </Button>
-        <List label="Overdue jobs">
+        <ul aria-label="Overdue jobs" className="divide-y divide-line">
           {jobs.map((job) => {
-            const title = titleIn(job, jobTitle(job, names));
+            const [first] = job.tasks;
+            const title = jobTitle(job, names);
             const words = jobWords(job, today, names);
+            const answer = answers.get(job.id);
+            const about = [title, words.where].filter(Boolean).join(', ');
+            const isWhen =
+              isDated(first) && (answer?.verdict === 'done' || answer?.verdict === 'failed');
             return (
-              <ListRow
-                key={job.id}
-                lead={
-                  <TickBox
-                    label={`Done: ${[title, words.where].filter(Boolean).join(', ')}`}
-                    checked={ticked.has(job.id)}
-                    disabled={!known.includes(job)}
-                    onChange={(on) => onTick(job.id, on)}
+              <li key={job.id} className="flex flex-col gap-3 py-4 first:pt-0">
+                <div>
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="text-small">
+                    <Words {...words} why="" />
+                  </p>
+                </div>
+                <SegmentedControl
+                  label={`What became of it: ${about}`}
+                  value={answer?.verdict}
+                  options={verdictsOn(job)}
+                  onChange={(verdict) => say(job.id, { verdict, when: answer?.when })}
+                />
+                {questionOf(first) && (
+                  <p className="text-small">
+                    If you did this, tap it on your list: it needs an answer first.
+                  </p>
+                )}
+                {isWhen && (
+                  <WhenChoice
+                    label="Roughly when?"
+                    options={whensFor(first)}
+                    value={answer.when}
+                    today={today}
+                    onChange={(when) => say(job.id, { ...answer, when })}
                   />
-                }
-                title={title}
-                detail={<Words {...words} why="" />}
-              />
+                )}
+                {answer?.verdict === 'skip' && <SkipWords job={job} />}
+              </li>
             );
           })}
-        </List>
-        {rest === 'drop' && left.some(({ tasks: [first] }) => first.kind === 'custom') && (
-          <p>
-            Jobs that you wrote yourself are deleted, but one that repeats waits for its next time.
-          </p>
-        )}
-        {left.length > 0 && (
-          <SegmentedControl
-            label={ticked.size > 0 ? `The other ${plural(left.length, 'job')}` : 'All of them'}
-            showLabel
-            value={rest}
-            options={RESTS}
-            onChange={setRest}
-          />
+        </ul>
+        {lacking > 0 && (
+          <p role="status">Say roughly when for {plural(lacking, 'more job')}, then save.</p>
         )}
       </div>
     </Dialog>
   );
 }
 
-/** A question cannot be ticked, so it is put as what was done. */
-const titleIn = ({ tasks: [first] }: Job, title: string): string =>
-  isAskingAfter(first) ? title.replace(/^What became of (.*)\?$/, 'Used up $1') : title;
+/** What it means for what is not a job of a day. */
+function SkipWords({ job }: { job: Job }) {
+  const { records } = useDay();
+  const [first] = job.tasks;
+  if (first.kind !== 'custom') return null;
+  const own = records.customTasks.find(({ id }) => first.key.endsWith(id));
+  return (
+    <p className="text-small">
+      {own?.repeat
+        ? 'It waits for its next time.'
+        : 'You wrote this one yourself, so it is deleted.'}
+    </p>
+  );
+}

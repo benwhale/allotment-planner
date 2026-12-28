@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '../dates';
 import type { Scheduled } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
-import { isAskingAfter } from '../schedule/tasks';
+import { isAskingAfter, isAskingIf } from '../schedule/tasks';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
 import { latestDecisions } from './decisions';
 import { type PlotNames, titleWith } from './names';
@@ -12,6 +12,12 @@ const SOON_DAYS = 7;
 /** A handful of jobs that matter, and never the hundred of a whole month (docs/01 §3). */
 const SHORT_LIST = 5;
 
+/**
+ * With so many days left it is the last chance. Somebody who goes to the plot once a week has to
+ * hear of it on the visit before.
+ */
+const CLOSING_DAYS = 10;
+
 /** One row of the list. */
 export interface Job {
   /** The key of the first of its tasks. */
@@ -20,9 +26,13 @@ export interface Job {
   tasks: readonly [Task, ...Task[]];
   /** From the day the first of them can start to the day the first of them runs out. */
   window: DateWindow;
+  /** Set when time is running out: the last day on which the first of them is still worth doing. */
+  lastChance?: ISODate;
 }
 
 export interface JobLists {
+  /** Sowing and planting that is soon too late for the season. It goes before all else. */
+  closing: Job[];
   /** Their time has passed. The least late come first, because they can still be put right. */
   overdue: Job[];
   /** To be done from now on. What runs out soonest comes first. */
@@ -60,7 +70,14 @@ export function agenda(
   names: PlotNames,
 ): Agenda {
   const decided = latestDecisions(states);
-  const lists: Record<List, Dated[]> = { overdue: [], today: [], week: [], harvest: [], later: [] };
+  const lists: Record<List, Dated[]> = {
+    closing: [],
+    overdue: [],
+    today: [],
+    week: [],
+    harvest: [],
+    later: [],
+  };
   for (const task of tasks) {
     const { state, until = '' } = decided.get(task.key) ?? {};
     if (state === 'done' || state === 'dismissed') continue;
@@ -73,7 +90,13 @@ export function agenda(
   const [next] = [...lists.week, ...lists.later]
     .filter(({ task, from }) => from > today && task.kind !== 'wait')
     .sort(byStart);
+  const lastDay = ({ task, to }: Dated) => task.lastChance ?? to;
+  const closing = lists.closing.sort((a, b) => lastDay(a).localeCompare(lastDay(b)));
   return {
+    closing: together(closing, names).map((job) => ({
+      ...job,
+      lastChance: job.tasks[0].lastChance ?? job.window.to,
+    })),
     overdue: together(lists.overdue.sort(byEnd).reverse(), names),
     today: together(lists.today.sort(byEnd), names),
     week: together(lists.week.sort(byStart), names),
@@ -88,6 +111,7 @@ export function agenda(
 function listFor({ task, from, to }: Dated, today: ISODate): List | null {
   if (from > addDays(today, SOON_DAYS)) return 'later';
   if (from > today || task.kind === 'wait') return 'week';
+  if (task.lastChance && daysBetween(today, task.lastChance) <= CLOSING_DAYS) return 'closing';
   if (task.kind !== 'harvest') return to < today ? 'overdue' : 'today';
   if (to >= today) return 'harvest';
   // What is past its season has been eaten or is past eating. What is left is to clear the ground.
@@ -129,27 +153,28 @@ function together(dated: readonly Dated[], names: PlotNames): Job[] {
 
 /** The same for jobs that read as one: covering two beds, or thinning the fruit of two trees. */
 function likeness(task: Task, names: PlotNames): string {
-  if (task.kind === 'custom' || isAskingAfter(task)) return task.key;
+  if (task.kind === 'custom' || isAskingAfter(task) || isAskingIf(task)) return task.key;
   if (task.kind === 'condition') return `${task.kind}: ${titleWith('…', task, names)}`;
   return `${task.kind} ${task.treeId ? 'trees' : names.crop(task)?.id}: ${task.title}`;
 }
 
 /** The first few jobs, and how many more there are. None of them is further ahead than this week. */
 export function shortList(
-  { overdue, today, week, later }: JobLists,
-  limit = SHORT_LIST,
+  { closing, overdue, today, week, later }: JobLists,
+  most = SHORT_LIST,
 ): JobLists & { more: number } {
+  const limit = Math.max(1, most - closing.length);
   const all = overdue.length + today.length + week.length;
   // A button for one more job would take up as much room as the job.
   if (all <= limit + 1 && !isBehind({ overdue }))
-    return { overdue, today, week, later: [], more: later.length };
+    return { closing, overdue, today, week, later: [], more: later.length };
   // However much is late, what can be done today is not pushed out by it.
-  const most = Math.max(limit - today.length, Math.ceil(limit / 2));
-  const late = overdue.slice(0, isBehind({ overdue }) ? FEW : most);
+  const mostLate = Math.max(limit - today.length, Math.ceil(limit / 2));
+  const late = overdue.slice(0, isBehind({ overdue }) ? FEW : mostLate);
   const now = today.slice(0, limit - late.length);
   const soon = week.slice(0, limit - late.length - now.length);
   const more = all - late.length - now.length - soon.length + later.length;
-  return { overdue: late, today: now, week: soon, later: [], more };
+  return { closing, overdue: late, today: now, week: soon, later: [], more };
 }
 
 /** With so many overdue, somebody has been away, and would rather go through them in one go. */
@@ -188,11 +213,13 @@ export const comesUpOn = (due: ISODate): ISODate => addDays(due, -SOON_DAYS);
 
 /**
  * The days that a job can be put off to, soonest first. For one that is still to come, only those
- * after the day it starts, because the others would change nothing.
+ * after the day it starts, because the others would change nothing. None is after the last day on
+ * which it is worth doing.
  */
 export function laterDays(
   today: ISODate,
   { from }: { from: ISODate } = { from: today },
+  lastChance?: ISODate,
 ): { label: string; until: ISODate }[] {
   const tomorrow = addDays(today, 1);
   // 3 January 2026 was a Saturday.
@@ -204,5 +231,5 @@ export function laterDays(
     { label: 'In a week', until: addDays(today, 7) },
     { label: 'In two weeks', until: addDays(today, 14) },
   ];
-  return days.filter(({ until }) => until > from);
+  return days.filter(({ until }) => until > from && (!lastChance || until <= lastChance));
 }

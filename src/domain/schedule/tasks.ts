@@ -32,6 +32,7 @@ import {
 } from './crop';
 import {
   asPlanned,
+  canWaitUntil,
   choiceOf,
   type Expectation,
   expectationOf,
@@ -118,8 +119,10 @@ function nextPicking(crop: Crop, picked: ISODate, today: ISODate): ISODate {
 export function tasksForPlanting(planting: TaskPlanting, ctx: TaskContext): Task[] {
   const e = expectationOf(planting, ctx);
   const status = statusOf(planting, ctx.today, ctx.crop, ctx.variety);
-  if (status === 'failed' || status === 'cleared' || e.lapsed || e.gone) return [];
+  if (status === 'failed' || status === 'cleared' || e.gone) return [];
+  if (e.lapsed) return missedTasks(planting, e, ctx);
   const tasks = [
+    ...missedTasks(planting, e, ctx),
     ...stageTasks(planting, e, ctx),
     ...careTasks(planting, e, ctx),
     ...supportTasks(planting, e, ctx),
@@ -199,6 +202,42 @@ const firstHarvestDay = (e: Expectation): ISODate | null =>
 /** When a perennial is to make way, if that is planned at all. */
 const clearingDay = (e: Expectation): ISODate | null => e.get('clear')?.expected.from ?? null;
 
+// ── What nobody has said anything about ──────────────────────────────────────
+
+/** Longer after its time than this, nobody is asked about it any more. */
+const ASK_DAYS = 183;
+const missedKey = (id: string): string => `${id}:missed`;
+export const isAskingIf = ({ key }: Pick<Task, 'key'>): boolean => key.endsWith(':missed');
+
+/**
+ * Asks whether a crop went in, once its time is over and nobody has said so: one that was never
+ * started, or plants that were raised and by now are only taken to be in their bed.
+ */
+function missedTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
+  const { actual } = planting;
+  const isRaised = Boolean(actual.sowIndoors ?? actual.sowDirect);
+  const isAssumed = isRaised && e.get('plantOut')?.state === 'skipped' && !isKnownInBed(actual);
+  const [first] = e.stages;
+  const step = isAssumed ? e.get('plantOut') : e.lapsed ? first : undefined;
+  if (!step || daysBetween(step.due.to, ctx.today) > ASK_DAYS) return [];
+  const { stage, due } = step;
+  const job = titleOf(stage, cropNoun(ctx.crop), planting, ctx);
+  return [
+    {
+      ...{ plantingId: planting.id, ...bedOf(planting) },
+      key: missedKey(planting.id),
+      kind: KIND[stage],
+      title: `Did you ${job.charAt(0).toLowerCase()}${job.slice(1)}?`,
+      window: { ...due },
+      reasons: [{ kind: 'season', note: `It was due ${formatRange(due)}` }],
+      action: { stage },
+    },
+  ];
+}
+
+const isKnownInBed = ({ plantOut, firstHarvest, lastHarvest, clear }: Planting['actual']) =>
+  Boolean(plantOut ?? firstHarvest ?? lastHarvest ?? clear);
+
 // ── Stages ───────────────────────────────────────────────────────────────────
 
 const KIND: Record<StageKey, Task['kind']> = {
@@ -217,6 +256,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   const noun = cropNoun(crop);
   const base = { plantingId: planting.id, ...bedOf(planting) };
   const tasks: Task[] = [];
+  const lastChance = canWaitUntil(planting, ctx);
   for (const { stage, state, due } of e.stages) {
     if (state === 'done' || state === 'skipped') continue;
     if (stage === 'firstHarvest' || stage === 'lastHarvest') continue; // see harvestTask
@@ -229,6 +269,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
       window: stage === 'clear' ? clearingOf(e, due, ctx) : { ...due },
       reasons: stageReasons(planting, stage, e, ctx),
       action: { stage },
+      ...(lastChance && state === 'next' && isStart(stage) && { lastChance }),
     };
     const waitFor = due.from <= ctx.today ? reasonsToWait(planting, stage, ctx) : null;
     if (waitFor && waitFor.blocks.length > 0) {
@@ -247,6 +288,9 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   const harvest = isPerennial(crop) ? null : harvestTask(planting, e, ctx);
   return harvest ? [...tasks, harvest] : tasks;
 }
+
+const isStart = (stage: StageKey): boolean =>
+  stage === 'sowIndoors' || stage === 'sowDirect' || stage === 'plantOut';
 
 /** What stood the winter runs to seed in the course of this many days. */
 const CLEARING_DAYS = 21;

@@ -1,6 +1,6 @@
 import { Clock, Hourglass, ListChecks, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { isAskingAfter } from '@/domain/schedule';
+import { isAskingAfter, isAskingIf } from '@/domain/schedule';
 import {
   byPlace,
   isBehind,
@@ -21,9 +21,11 @@ import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { HarvestDialog } from './HarvestDialog';
 import { JobDialog } from './JobDialog';
+import { MissedDialog } from './MissedDialog';
 import { OverDialog } from './OverDialog';
 import { doneWords, laterWords, whereWords } from './said';
 import { save } from './save';
+import { Words } from './Words';
 import { finish, putOff, questionOf } from './writes';
 
 /** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
@@ -39,7 +41,8 @@ export function JobsCard() {
 
   const onDone = (job: Job) => {
     // A few have to be asked something first.
-    if (job.tasks.some((task) => questionOf(task) || isAskingAfter(task))) return setOpen(job);
+    if (job.tasks.some((task) => questionOf(task) || isAskingAfter(task) || isAskingIf(task)))
+      return setOpen(job);
     const saving = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
@@ -48,7 +51,7 @@ export function JobsCard() {
     ticks.tick([job.id], saving);
   };
   const onLater = (job: Job) => {
-    const [soonest] = laterDays(today, job.window);
+    const [soonest] = laterDays(today, job.window, job.tasks[0].lastChance);
     if (!soonest) return setOpen(job);
     void save(
       laterWords(jobTitle(job, names), soonest.until, today),
@@ -57,26 +60,32 @@ export function JobsCard() {
     );
   };
 
+  const rowFor = (job: Job, isAlone = false) => (
+    <JobRow
+      key={job.id}
+      job={job}
+      isAlone={isAlone}
+      isTicked={ticks.isTicked(job.id)}
+      onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
+      onLater={() => onLater(job)}
+      onOpen={() => setOpen(job)}
+    />
+  );
+
   return (
     <>
+      {lists.closing.length > 0 && (
+        <Card title="Last chance this year">
+          <List label="Last chance this year">{lists.closing.map((job) => rowFor(job, true))}</List>
+        </Card>
+      )}
       {shown.length > 0 && (
         <Card title="Jobs">
           <div className="flex flex-col gap-3">
             {byPlace(shown, names).map(({ place, jobs }) => (
               <section key={place}>
                 <h3 className="text-small font-semibold">{place}</h3>
-                <List label={`Jobs: ${place}`}>
-                  {jobs.map((job) => (
-                    <JobRow
-                      key={job.id}
-                      job={job}
-                      isTicked={ticks.isTicked(job.id)}
-                      onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
-                      onLater={() => onLater(job)}
-                      onOpen={() => setOpen(job)}
-                    />
-                  ))}
-                </List>
+                <List label={`Jobs: ${place}`}>{jobs.map((job) => rowFor(job))}</List>
               </section>
             ))}
           </div>
@@ -106,7 +115,9 @@ export function JobsCard() {
         <CatchUpDialog jobs={agenda.overdue} onClose={() => setIsCatchingUp(false)} />
       )}
       {open &&
-        (isAskingAfter(open.tasks[0]) ? (
+        (isAskingIf(open.tasks[0]) ? (
+          <MissedDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
+        ) : isAskingAfter(open.tasks[0]) ? (
           <OverDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
         ) : open.tasks[0].kind === 'harvest' ? (
           <HarvestDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
@@ -120,12 +131,15 @@ export function JobsCard() {
 
 function JobRow({
   job,
+  isAlone,
   isTicked,
   onTick,
   onLater,
   onOpen,
 }: {
   job: Job;
+  /** It does not stand under the name of its place, so it says it itself. */
+  isAlone: boolean;
   isTicked: boolean;
   onTick: (on: boolean) => void;
   onLater: () => void;
@@ -133,7 +147,8 @@ function JobRow({
 }) {
   const { today, names } = useDay();
   const title = jobTitle(job, names);
-  const { where } = jobWords(job, today, names);
+  const words = jobWords(job, today, names);
+  const { where } = words;
   // There is nothing to tick off while the weather says to wait, or before a crop is ready. That is
   // the day in the job, which is later than the one in its task when it was put off.
   const [{ kind }] = job.tasks;
@@ -155,7 +170,7 @@ function JobRow({
         )
       }
       title={title}
-      detail={shortWords(job, today, names)}
+      detail={isAlone ? <Words {...words} why="" /> : shortWords(job, today, names)}
       // Nothing more is to be said of one that is ticked off, until it goes.
       onSelect={() => !isTicked && onOpen()}
       swipe={{

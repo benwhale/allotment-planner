@@ -49,7 +49,14 @@ export function jobWords(job: Job, today: ISODate, names: PlotNames): RowWords {
   return { where: whereWords(job, names), when: whenWords(job, today), why: whyWords(job, today) };
 }
 
-function whenWords({ tasks: [first], window: { from, to } }: Job, today: ISODate): string {
+function whenWords(job: Job, today: ISODate): string {
+  const {
+    tasks: [first],
+    window: { from, to },
+    lastChance,
+  } = job;
+  if (lastChance && lastChance < today) return `the last good day was ${formatDay(lastChance)}`;
+  if (lastChance) return `last chance, by ${dayOrToday(lastChance, today)}`;
   if (first.kind === 'wait' && from <= today) return 'not yet';
   if (from > today) return fromWords(first, from, today);
   const left = daysBetween(today, to);
@@ -59,6 +66,9 @@ function whenWords({ tasks: [first], window: { from, to } }: Job, today: ISODate
   if (left >= ANY_TIME_DAYS) return 'any time';
   return left === 0 ? 'today' : `by ${left === 1 ? 'tomorrow' : formatDay(to)}`;
 }
+
+const dayOrToday = (day: ISODate, today: ISODate): string =>
+  day === today ? 'today' : dayAhead(day, today);
 
 /** Beyond this, the part of the month is as exact as it needs to be. */
 const NEAR_DAYS = 14;

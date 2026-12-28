@@ -11,9 +11,10 @@ import { Dialog } from '@/ui/Dialog';
 import { isNoAmount } from '@/ui/HarvestAmount';
 import { HarvestFields, type Picked } from '@/ui/HarvestFields';
 import { useDay } from './day';
-import { laterWords, nothingWords } from './said';
+import { NothingDialog } from './NothingDialog';
+import { laterWords } from './said';
 import { save } from './save';
-import { canComeToNothing, giveUp, putOff } from './writes';
+import { canComeToNothing, putOff } from './writes';
 
 /** Asks how much was picked. An amount is chosen already, so "Log harvest" can be the next tap. */
 export function HarvestDialog({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -39,6 +40,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   }));
   const { quantity, isLast, on: pickedOn } = picked;
   const [isSaving, saveOnce] = useSaving();
+  const [isFailing, setFailing] = useState(false);
   const isFuture = pickedOn > today;
   // Once some of it was picked, whatever became of the rest, it has not failed.
   const isUntouched = canComeToNothing(crop, plantingId, records);
@@ -59,10 +61,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
     );
     onClose();
   };
-  const onNothing = async () => {
-    await save(nothingWords(crop), (label) => giveUp(label, task, pickedOn, records));
-    onClose();
-  };
+  if (isFailing) return <NothingDialog task={task} onClose={onClose} />;
   return (
     <Dialog
       open
@@ -88,11 +87,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
                 See the {noun}
               </Button>
               {isUntouched && (
-                <Button
-                  variant="quiet"
-                  disabled={isSaving || isFuture}
-                  onClick={() => saveOnce(onNothing)}
-                >
+                <Button variant="quiet" disabled={isSaving} onClick={() => setFailing(true)}>
                   It came to nothing
                 </Button>
               )}

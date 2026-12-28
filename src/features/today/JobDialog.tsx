@@ -21,7 +21,8 @@ import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
-import { doneWords, laterWords, nothingWords, whereWords } from './said';
+import { NothingDialog } from './NothingDialog';
+import { doneWords, laterWords, seeSpace, whereWords } from './said';
 import { save } from './save';
 import { Words } from './Words';
 import {
@@ -29,9 +30,10 @@ import {
   canComeToNothing,
   drop,
   finish,
-  giveUp,
+  leaveOut,
   putOff,
   questionOf,
+  startsCrop,
   usualAnswers,
 } from './writes';
 
@@ -52,28 +54,35 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const [doneOn, setDoneOn] = useState(today);
   const [answers, setAnswers] = useState<Answers>(() => usualAnswers(records.amendments));
   const [isChanging, setIsChanging] = useState(false);
+  const [isFailing, setFailing] = useState(false);
   const [isSaving, saveOnce] = useSaving();
 
   const own = records.customTasks.find((row) => row.id === customIdOf(first));
+  if (isFailing) return <NothingDialog task={first} onClose={onClose} />;
   if (isChanging && own) return <CustomJobDialog row={own} onClose={onClose} />;
 
   const title = jobTitle(job, names);
   const words = jobWords(job, today, names);
   const question = questionOf(first);
   const crop = names.crop(first);
+  const isStart = startsCrop(first);
   const isWaiting = first.kind === 'wait';
   const isFuture = doneOn > today;
-  const days = laterDays(today, job.window);
+  const days = laterDays(today, job.window, first.lastChance);
 
   /** Does it for the places that are ticked, which may be fewer. */
   const act = (
     words: (title: string) => string,
     write: (label: string) => Promise<number | null>,
+    otherAction?: ReturnType<typeof seeSpace>,
   ) => {
     const part = { ...job, tasks: chosen as Job['tasks'] };
     saveOnce(async () => {
       const detail = () => whereWords(part, today, names);
-      await save(words(jobTitle(part, names)), write, { detail });
+      await save(words(jobTitle(part, names)), write, {
+        detail,
+        ...(otherAction && { otherAction }),
+      });
       onClose();
     });
   };
@@ -138,13 +147,8 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
                 <Button
                   variant="quiet"
                   className="-ml-4"
-                  disabled={isSaving || isFuture}
-                  onClick={() =>
-                    act(
-                      () => (crop ? nothingWords(crop) : title),
-                      (label) => giveUp(label, first, doneOn, records),
-                    )
-                  }
+                  disabled={isSaving}
+                  onClick={() => setFailing(true)}
                 >
                   It came to nothing
                 </Button>
@@ -154,13 +158,19 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
               className="-mx-4"
               disabled={isSaving || chosen.length === 0}
               onClick={() =>
-                act(
-                  (title) => `${own ? 'Deleted' : 'Not needed'}: ${midSentence(title)}`,
-                  (label) => drop(label, chosen, records),
-                )
+                isStart
+                  ? act(
+                      (title) => `Left out this year: ${midSentence(title)}`,
+                      (label) => leaveOut(label, chosen, today, records),
+                      seeSpace(chosen[0]?.plantingId ?? '', navigate),
+                    )
+                  : act(
+                      (title) => `${own ? 'Deleted' : 'Not needed'}: ${midSentence(title)}`,
+                      (label) => drop(label, chosen, records),
+                    )
               }
             >
-              {own ? 'Delete it' : 'Not needed'}
+              {own ? 'Delete it' : isStart ? 'Not this year' : 'Not needed'}
             </Button>
           </div>
         </>

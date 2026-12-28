@@ -16,7 +16,13 @@ export const IN_SETTINGS = 'You can bring it back in Settings, under Jobs for th
 export const doneWords = (title: string): string => `Done: ${midSentence(title)}`;
 
 /** For a crop that failed. */
-export const nothingWords = (crop: Crop): string => `Noted: nothing came of the ${cropNoun(crop)}`;
+export const nothingWords = (crop: Crop): string => `Nothing came of the ${cropNoun(crop)}`;
+
+/** The page of a crop that is gone says what could take its place. */
+export const seeSpace = (plantingId: string, navigate: (to: string) => unknown) => ({
+  label: 'What could go there?',
+  run: () => void navigate(`/planting/${encodeURIComponent(plantingId)}`),
+});
 
 /** 'Put off until April: turn the compost' */
 export const showAgainWords = (title: string, when: string): string =>
