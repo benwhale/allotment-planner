@@ -82,7 +82,7 @@ describe('how a crop did', () => {
     });
     expect(said('leek', failed({}))).toEqual(['Failed in 2027', '']);
     expect(said('leek', failed({ failedWhy: { cause: 'unknown' } }))?.[1]).toBe('');
-    const own = { cause: 'other', note: 'a badger dug it up' } as const;
+    const own = { cause: 'other', note: 'a badger dug it up. ' } as const;
     expect(said('leek', failed({ failedWhy: own }))?.[1]).toBe('A badger dug it up.');
   });
 

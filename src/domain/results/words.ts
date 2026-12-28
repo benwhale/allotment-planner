@@ -41,7 +41,9 @@ export function resultTitle({ outcome, season, failedBefore }: CropResult): stri
 /** Each cause once, with the varieties it took where that tells them apart. */
 function failureWords(failures: readonly FailedSowing[], names: ResultNames): string[] {
   const isTold = new Set(failures.map(({ varietyName }) => varietyName)).size > 1;
-  const byCause = groupBy(failures, ({ why }) => (why && (names.cause(why) ?? why.note)) || '');
+  // An owner's note may end with a full stop of its own.
+  const wordsFor = (why: Failure) => names.cause(why) ?? why.note?.trim().replace(/\.+$/, '');
+  const byCause = groupBy(failures, ({ why }) => (why && wordsFor(why)) || '');
   return [...byCause].flatMap(([cause, those]) => {
     if (!cause) return [];
     const varieties = [...new Set(those.flatMap(({ varietyName }) => varietyName ?? []))];
