@@ -257,6 +257,7 @@ export const PlotSchema = stored({
   ground: SurfaceSchema,
   location: PlotLocationSchema.optional(),
   frost: FrostSettingsSchema.optional(),
+  household: z.int().min(1).max(12).optional(), // how many people it feeds, absent = 2
   rotationScheme: z
     .strictObject({
       years: z.union([z.literal(3), z.literal(4)]),
@@ -701,6 +702,11 @@ export const GrowItemSchema = stored({
   varietyName: z.string().optional(),
   seedPacketId: Id.optional(),
   amount: z.enum(['little', 'some', 'lots']).optional(), // absent = some
+  /**
+   * How many plants the owner wants in each sowing, where they set a number. It goes before
+   * `amount`. Absent = as many as suit the household (docs/03 §4.6).
+   */
+  plants: z.int().min(1).max(999).optional(),
   /**
    * When the owner wants to start it, in that season: a day, or all of a month for one who only
    * knows that. It is the first stage of the way it is grown: sowing, or planting what is not sown.

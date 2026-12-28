@@ -6,6 +6,7 @@ import {
   GrowItemSchema,
   ObservationSchema,
   PlantingSchema,
+  PlotSchema,
   SeedPacketSchema,
   StructureSchema,
   TreeSchema,
@@ -173,6 +174,12 @@ describe('a variety', () => {
   });
 });
 
+it('a plot feeds from one to twelve people, if it says how many', () => {
+  const accepts = (value: unknown) => PlotSchema.shape.household.safeParse(value).success;
+  expect([undefined, 1, 12].every(accepts)).toBe(true);
+  expect([0, 13, 2.5, null].some(accepts)).toBe(false);
+});
+
 describe('a crop on the grow list', () => {
   const item = { ...row, plotId: 'p', seasonYear: 2027, cropId: 'leek' };
 
@@ -193,6 +200,12 @@ describe('a crop on the grow list', () => {
       'The last day comes before the first',
     ]);
     expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
+  });
+
+  it('can have a number of plants, which is at least one and whole', () => {
+    const accepts = (plants: unknown) => GrowItemSchema.safeParse({ ...item, plants }).success;
+    expect([undefined, 1, 200].every(accepts)).toBe(true);
+    expect([0, 2.5, 1000, null].some(accepts)).toBe(false);
   });
 
   it('can have a place in the draft of a season, as a part of a bed', () => {
