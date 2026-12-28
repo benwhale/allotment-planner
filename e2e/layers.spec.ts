@@ -142,7 +142,8 @@ test('pictures of the layers', async ({ page }, info) => {
   for (const layer of ['Moisture', 'Rotation', 'Soil', 'Harvest', 'Gaps']) {
     await showLayer(page, layer);
     await page.getByRole('button', { name: 'View options' }).click();
-    await expect(page).not.toHaveURL(/sheet=view/); // or the next layer is looked for in what closes
+    // Or the next layer is looked for in what is closing.
+    await expect(page.getByRole('dialog', { name: 'View', exact: true })).toBeHidden();
     await mapAtRest(page);
     await shoot(page, `layer-${layer.toLowerCase()}`, info.project.name);
   }
