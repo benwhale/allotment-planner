@@ -4,6 +4,8 @@ import {
   choiceOf,
   editWindow,
   frostUnderCover,
+  isTransplanted,
+  logStage,
   methodOf,
   nextPlan,
   seasonYearOf,
@@ -66,9 +68,12 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
 
   // What was sown stays on record as failed. What was only planned never was.
   const removed: string[] = [];
+  // Any other crop that is dropped is only in the way, whatever has become of it.
+  const isAgain = (id: string) => adjustment.key.startsWith(`${id}:adjust:again:`);
   for (const id of drops) {
-    if (isStarted(known.get(id)?.planting)) change(id, { failed: true });
-    else removed.push(id);
+    const one = known.get(id);
+    if (!one || !isStarted(one.planting)) removed.push(id);
+    else change(id, { ...(isAgain(id) && neverCameUp(one, today)), failed: true });
   }
   // What was only planned to grow among it goes as well. What grows there already stays, by itself.
   for (const { planting } of guestsLeftBy(adjustment, all)) {
@@ -85,6 +90,15 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
       return row ? [{ ...row, ...(guests.length > 0 && { guests }) }] : [];
     }),
     jobs: jobs.map((job) => ({ ...job, bedId })),
+  };
+}
+
+/** Seed that never came up leaves its ground free from today. In a seedbed elsewhere it held none. */
+function neverCameUp({ planting, ctx: { crop } }: Plot['all'][number], today: ISODate) {
+  const isInPlace = !isTransplanted(methodOf(crop, planting.methodId));
+  return {
+    ...(isInPlace && logStage(planting, 'clear', today, crop)),
+    failedWhy: { cause: 'no-show' as const },
   };
 }
 

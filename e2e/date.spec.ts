@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { Planting } from '../src/domain/types';
 import { heading, mapAtRest, misfits, sheet, sheetAtRest, showLayer, tab } from './helpers';
-import { sharp, shoot } from './pictures';
+import { sharpPictures, shoot } from './pictures';
 import { plotFrom, plotWith, shed } from './things';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 

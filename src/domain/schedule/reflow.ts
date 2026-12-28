@@ -565,6 +565,21 @@ export function canWaitUntil(planting: Scheduled, ctx: ScheduleContext): ISODate
   return earlier(grown, addDays(out.to, KEEPS_IN_POTS_DAYS));
 }
 
+/**
+ * The last day for the step that comes next in starting a crop: to sow it, or to plant out what was
+ * raised. Null when it is started, or was planned in no way.
+ */
+export function lastChanceOf(planting: Scheduled, ctx: ScheduleContext): ISODate | null {
+  const { actual } = planting;
+  if (actual.sowIndoors ?? actual.sowDirect) return canWaitUntil(planting, ctx);
+  const e = expectationOf(planting, ctx);
+  const { plan, choice, frost } = basePlan(planting, ctx);
+  const start = e.stages.find(({ stage }) => stage === rootStage(plan))?.due;
+  return start && !isInBed(e)
+    ? lastStartDate(choice, frost, seasonOf(choice, frost, start.from))
+    : null;
+}
+
 /** Every stage's expected window (03 §5.5 `reflow`): actual dates move everything after them. */
 export function reflow(planting: Scheduled, ctx: ScheduleContext): Plan {
   return Object.fromEntries(
@@ -622,6 +637,13 @@ export interface GroundPeriod {
   soonest: ISODate | null;
 }
 
+/** It failed before it was due in its bed, and nobody noted that it went there sooner. */
+const diedInPots = ({ failed, actual }: Scheduled, e: Expectation): boolean => {
+  const out = e.get('plantOut');
+  if (!failed || !out || !actual.clear || !(actual.sowIndoors ?? actual.sowDirect)) return false;
+  return out.state !== 'done' && !actual.firstHarvest && actual.clear < out.due.from;
+};
+
 /**
  * When a planting takes up room in its bed. Null when it never did: still unplanted when it
  * failed or lapsed.
@@ -632,6 +654,7 @@ export function groundPeriod(planting: Scheduled, ctx: ScheduleContext): GroundP
   const inGround = e.get('plantOut') ?? e.get('sowDirect');
   const isIn = isInBed(e);
   if ((planting.failed || e.lapsed) && !isIn) return null;
+  if (diedInPots(planting, e)) return null;
 
   const from = inGround?.expected.from ?? null;
   const endingOn = (date: ISODate | null): GroundPeriod => ({ from, until: date, soonest: date });

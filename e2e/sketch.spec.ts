@@ -230,7 +230,12 @@ test('a crop stays in the season that is sketched, however full the bed is', asy
         { timeout: 1000 },
       );
     }).toPass();
-    await bed(page, 'Bed 5').press('Enter');
+    // Nor does a press on a bed. Once the crop has its bed, one more would open that.
+    await expect(async () => {
+      const isInHand = (await waiting(page).filter({ hasText: crop }).count()) > 0;
+      if (isInHand) await bed(page, 'Bed 5').press('Enter');
+      await expect(waiting(page).filter({ hasText: crop })).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
     await says(page, words);
     await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
     await expect(summer).toBeChecked();

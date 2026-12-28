@@ -1,7 +1,7 @@
 /** Everything that was written down about the plot, as one story, the latest first. */
 import type { Catalogue } from '@/data/crops';
 import { amendmentName, capital } from '@/domain/reasons';
-import { cropNoun } from '@/domain/schedule';
+import { cropNoun, isRoughly } from '@/domain/schedule';
 import type {
   Amendment,
   Bed,
@@ -13,6 +13,7 @@ import type {
   StageKey,
   Tree,
 } from '@/domain/types';
+import { causeWords } from '@/services/ending/causes';
 import { amountWords } from './amounts';
 
 export interface JournalRecords {
@@ -55,6 +56,8 @@ export interface Entry {
   /** The record behind it. */
   id: string;
   date: ISODate;
+  /** The date is only about right. */
+  isRough?: boolean;
   title: string;
   detail: string;
   bedId?: string | undefined;
@@ -160,6 +163,7 @@ export function entriesOf(records: JournalRecords): Entry[] {
       kind: 'soil',
       id: row.id,
       date: row.date,
+      ...(row.about && { isRough: true }),
       title: amendmentName(row.kind),
       detail: sentences([
         place,
@@ -178,14 +182,21 @@ export function entriesOf(records: JournalRecords): Entry[] {
     for (const [stage, words] of Object.entries(STAGES)) {
       const date = row.actual[stage as StageKey];
       if (!date) continue;
+      const hasFailed = stage === 'clear' && row.failed;
       found.push({
         ...ids,
         key: `growing:${row.id}:${stage}`,
         kind: 'growing',
         id: row.id,
         date,
-        title: `${capital(noun)} ${words}`,
-        detail: sentences([row.varietyName, place]),
+        ...(isRoughly(row, stage as StageKey) && { isRough: true }),
+        title: `${capital(noun)} ${hasFailed ? 'failed' : words}`,
+        detail: sentences([
+          hasFailed && causeWords(row.failedWhy),
+          hasFailed && row.failedWhy?.note,
+          row.varietyName,
+          place,
+        ]),
         photoIds: [],
         writtenAt: row.createdAt,
       });

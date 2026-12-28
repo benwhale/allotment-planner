@@ -116,6 +116,9 @@ export async function showList(page: Page): Promise<void> {
   const list = page.getByRole('button', { name: 'Show as a list' });
   if (!(await list.isVisible())) await openView(page);
   await list.click();
+  // View goes by a step back in the history, a moment after the list has come. A page that is loaded
+  // again before that starts with View open.
+  await expect(page).not.toHaveURL(/sheet=view/);
 }
 
 export async function openList(page: Page): Promise<void> {

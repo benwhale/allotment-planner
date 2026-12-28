@@ -703,6 +703,19 @@ describe('what really happened', () => {
     expect(groundPeriod(eaten, at('2027-06-10'))?.until).toBe('2027-06-10');
   });
 
+  it('takes no ground for plants that died in their pots, on the day that was noted', () => {
+    const today = '2027-08-20';
+    const died = (clear: string) =>
+      groundPeriod(aPlanting(leek, { actual: { sowIndoors: '2027-03-01', clear }, failed: true }), {
+        crop: leek,
+        frost,
+        today,
+      });
+    expect(died('2027-04-10')).toBeNull();
+    // By then they had been taken to their bed, whether or not anybody said so.
+    expect(died('2027-08-10')?.until).toBe('2027-08-10');
+  });
+
   it('has everything planted in one season come into crop together', () => {
     const first = (plantOut: string) =>
       reflow(aPlanting(strawberry, { actual: { plantOut } }), {

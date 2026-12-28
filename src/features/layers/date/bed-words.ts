@@ -1,7 +1,7 @@
 /** What the sheet of a bed says of the day that the map shows. */
 import { daysBetween, yearOf } from '@/domain/dates';
 import { capital, formatAbout, formatRange, listOf } from '@/domain/reasons/format';
-import { cropNoun, harvestWords, titleOf } from '@/domain/schedule';
+import { cropNoun, harvestWords, isRoughly, titleOf } from '@/domain/schedule';
 import type { Crop, DateWindow, HarvestForecast, ISODate } from '@/domain/types';
 import type { Grown } from '../model/grown';
 import { pickingOf } from '../model/picking';
@@ -23,8 +23,13 @@ function stayWords(
   // A crop that runs late is there for as long as there is some to pick.
   const isLater = planned && !clear && pickedUntil && pickedUntil > planned;
   const until = isLater ? pickedUntil : planned;
-  const start = from && dayWords(from, wentIn?.state === 'done');
-  const end = until && dayWords(until, until === clear || until === lastHarvest);
+  const start =
+    from && dayWords(from, wentIn?.state === 'done' && !isRoughly(planting, wentIn.stage));
+  const isLogged =
+    until === clear
+      ? !isRoughly(planting, 'clear')
+      : until === lastHarvest && !isRoughly(planting, 'lastHarvest');
+  const end = until && dayWords(until, isLogged);
   const yearOfDay = (day: ISODate) => (yearOf(day) === yearOf(date) ? '' : ` ${yearOf(day)}`);
   if (from && start && until && end) {
     // Both are in the year that stands at the end, or each has its own.

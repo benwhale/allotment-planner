@@ -60,11 +60,11 @@ const MERGED_TOGETHER: readonly (readonly string[])[] = [
   ['failed', 'failedWhy'],
 ];
 
-const groupOf = (key: string): readonly string[] =>
-  MERGED_TOGETHER.find((group) => group.includes(key)) ?? [key];
-
 /** Fields that hold one entry for each step of a crop, which are logged one at a time. */
 const BY_ENTRY: readonly string[] = ['actual', 'about'];
+
+const groupOf = (key: string): readonly string[] =>
+  [BY_ENTRY, ...MERGED_TOGETHER].find((group) => group.includes(key)) ?? [key];
 
 /** Equal in content, ignoring key order. */
 export function sameContent(a: unknown, b: unknown): boolean {
@@ -141,40 +141,32 @@ const contentKeys = (...rows: SyncedRow[]): string[] =>
     (k) => !['id', 'createdAt', 'updatedAt', 'rev', 'deletedAt'].includes(k),
   );
 
-/** Steps whose day both devices changed. Whether that day is only about right goes along with it. */
-const settledSteps = (base: SyncedRow, winner: SyncedRow, loser: SyncedRow): Set<string> => {
-  const [was, first, second] = [base, winner, loser].map(
-    ({ actual }) => (actual ?? {}) as Record<string, unknown>,
-  ) as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
-  const steps = Object.keys({ ...was, ...first, ...second });
-  return new Set(steps.filter((k) => first[k] !== was[k] && second[k] !== was[k]));
-};
+type Entries = Record<string, unknown>;
+const entriesOf = (row: SyncedRow, key: string): Entries => (row[key] ?? {}) as Entries;
 
 /** What is optional is left out when nothing is left in it. `actual` is always there. */
 const isLeftOut = (key: string, entries: object): boolean =>
   key !== 'actual' && Object.keys(entries).length === 0;
 
-/** `settled` are the entries that the winner decides, also where it did not change them. */
-function mergeEntries(
-  base: unknown,
-  winner: unknown,
-  loser: unknown,
-  settled: ReadonlySet<string> = new Set(),
-) {
-  type Entries = Record<string, unknown>;
-  const [was, first, second] = [base ?? {}, winner ?? {}, loser ?? {}] as [
-    Entries,
-    Entries,
-    Entries,
-  ];
-  const merged: Entries = {};
-  const lost: Entries = {};
-  for (const k of new Set([...Object.keys(was), ...Object.keys(first), ...Object.keys(second)])) {
-    const isByWinner = settled.has(k) || !sameContent(first[k], was[k]);
-    const isByLoser = !sameContent(second[k], was[k]);
-    const value = isByLoser && !isByWinner ? second[k] : first[k];
-    if (value !== undefined) merged[k] = value;
-    if (isByWinner && isByLoser && !sameContent(first[k], second[k])) lost[k] = second[k] ?? null;
+/** Step by step. What else is known of a step, such as that its day is a guess, goes along with it. */
+function mergeSteps(base: SyncedRow, winner: SyncedRow, loser: SyncedRow) {
+  const all = [base, winner, loser].flatMap((row) => BY_ENTRY.map((key) => entriesOf(row, key)));
+  const merged = Object.fromEntries(BY_ENTRY.map((key) => [key, {} as Entries]));
+  const lost: Record<string, Entries> = {};
+  for (const step of new Set(all.flatMap(Object.keys))) {
+    const isSame = (a: SyncedRow, b: SyncedRow) =>
+      BY_ENTRY.every((key) => sameContent(entriesOf(a, key)[step], entriesOf(b, key)[step]));
+    const [isByWinner, isByLoser] = [!isSame(winner, base), !isSame(loser, base)];
+    const from = isByLoser && !isByWinner ? loser : winner;
+    for (const key of BY_ENTRY) {
+      const value = entriesOf(from, key)[step];
+      if (value !== undefined) (merged[key] as Entries)[step] = value;
+      if (!isByWinner || !isByLoser || isSame(winner, loser)) continue;
+      const other = entriesOf(loser, key)[step] ?? null;
+      // Nothing to put back, and nothing to take away.
+      if (other === null && value === undefined) continue;
+      lost[key] = { ...lost[key], [step]: other };
+    }
   }
   return { merged, lost };
 }
@@ -223,10 +215,11 @@ export function mergeRow(
   for (const group of new Set(changedFields(base, loser).map(groupOf))) {
     const key = group[0] ?? '';
     if (BY_ENTRY.includes(key)) {
-      const settled = key === 'about' ? settledSteps(base, winner, loser) : undefined;
-      const { merged, lost } = mergeEntries(base[key], winner[key], loser[key], settled);
-      mixture = withFields(mixture, [key], isLeftOut(key, merged) ? {} : { [key]: merged });
-      if (Object.keys(lost).length > 0) entries[key] = lost;
+      const steps = mergeSteps(base, winner, loser);
+      for (const [k, merged] of Object.entries(steps.merged)) {
+        mixture = withFields(mixture, [k], isLeftOut(k, merged) ? {} : { [k]: merged });
+      }
+      Object.assign(entries, steps.lost);
     } else if (!group.some((k) => byWinner.has(k))) {
       mixture = withFields(mixture, group, pick(loser, group));
     } else if (!group.every((k) => sameContent(winner[k], loser[k]))) {
