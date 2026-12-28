@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mapAtRest, sheet, sheetAtRest, showExamples, showLayer, showList, tab } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 // How the map moves is part of what this file tests.
 test.use({ reducedMotion: 'no-preference' });

@@ -25,6 +25,7 @@ export default defineConfig({
       name: 'iPhone',
       use: {
         ...devices['iPhone 15'],
+        deviceScaleFactor: 1, // The real one is in e2e/pictures.ts, for the tests that need it.
         // WebKit on Linux keeps the shaders that it has compiled. Once a cloud sandbox has moved to
         // another processor, they can crash its pages.
         launchOptions: {

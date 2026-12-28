@@ -23,7 +23,7 @@ jobs:
         run: |
           git init -q .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --no-tags origin "$HEAD" "$MAIN"
+          for _ in 1 2 3; do timeout 20 git fetch -q --no-tags origin "$HEAD" "$MAIN" && break; done
           git checkout -q "$HEAD"
           git -c user.name=validate -c user.email=validate@localhost merge -q --no-edit "$(git rev-parse --verify -q "$MAIN" || git ls-remote origin "refs/heads/$MAIN" | cut -f1)"
       - uses: actions/setup-node@v7

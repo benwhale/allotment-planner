@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openSection, openView, showExamples, showLayer, showList } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {

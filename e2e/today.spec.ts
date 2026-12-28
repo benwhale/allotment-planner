@@ -1,7 +1,10 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import type { MadeUpDay } from '../src/test/weather';
 import { heading, misfits, serveWeather, setLocation, sheet, sheetAtRest } from './helpers';
+import { sharp } from './pictures';
 import { plotFrom } from './things';
+
+test.use(sharp);
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
