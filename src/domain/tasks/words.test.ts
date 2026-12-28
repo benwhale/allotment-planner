@@ -89,6 +89,13 @@ describe('byPlace', () => {
     ]);
   });
 
+  it('has what is sown on a windowsill indoors, with the bed that it is for', () => {
+    const sow = { kind: 'sow-indoors', title: 'Sow indoors', plantingId: 'tomato' } as const;
+    expect(places(task({ ...sow, bedId: 'b2' }))).toEqual([
+      ['Indoors', 'Sow indoors: Outdoor tomatoes for Bed 2, by Mon 31 May.'],
+    ]);
+  });
+
   it('names trees and several beds, and keeps what has no place to itself', () => {
     const own = { kind: 'custom', title: 'Mend the gate', key: 'own' } as const;
     expect(

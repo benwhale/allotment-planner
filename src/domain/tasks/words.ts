@@ -108,12 +108,14 @@ function whereWords({ tasks }: Job, names: PlotNames): string {
 
 /** The jobs of one place, under its name. */
 export interface PlaceJobs {
-  /** 'Bed 2', 'Beds 1 and 3', 'Apple tree', or 'Elsewhere' for what is not tied to any. */
+  /** 'Bed 2', 'Beds 1 and 3', 'Apple tree', 'Indoors', or 'Elsewhere' for what is not tied to any. */
   place: string;
   jobs: Job[];
 }
 
 const placeOf = ({ tasks }: Job, names: PlotNames): string => {
+  // What is sown on a windowsill is not in its bed yet.
+  if (tasks[0].kind === 'sow-indoors') return 'Indoors';
   const trees = known(unique(tasks.map(({ treeId }) => treeId && names.tree(treeId))));
   if (trees.length > 0) return nameList(trees);
   const beds = known(unique(tasks.map(({ bedId }) => bedId && names.bed(bedId))));
@@ -137,6 +139,11 @@ export function byPlace(jobs: readonly Job[], names: PlotNames): PlaceJobs[] {
 /** Under a title that stands under its place: 'Carrots, by Sat 20 Jun.' Why is a tap away. */
 export function shortWords(job: Job, today: ISODate, names: PlotNames): string {
   const [first] = job.tasks;
+  if (first.kind === 'sow-indoors') {
+    // Which bed it is for is not in the heading.
+    const parts = [whereWords(job, names), whenWords(job, today)].filter(Boolean);
+    return `${upperFirst(parts.join(', '))}.`;
+  }
   const crop = first.kind === 'condition' ? undefined : names.crop(first);
   // 'Strawberry bed' says which crop it is as well as a title does.
   const said = `${first.title} ${placeOf(job, names)}`.toLowerCase();

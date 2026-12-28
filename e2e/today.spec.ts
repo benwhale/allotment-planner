@@ -574,3 +574,31 @@ test.describe('pictures', () => {
     await shoot(page, info, 'alerts');
   });
 });
+
+test('with nothing left that has no day, Today has no row for it, and its page says so', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime('2026-07-15T10:00:00');
+  await page.goto('./#/settings');
+  await page.getByRole('switch', { name: 'Show them under “No hurry”' }).click();
+  await page.goto('./#/today/later');
+  await expect(page.getByRole('heading', { name: 'No hurry' })).toBeVisible();
+  const empty = page.getByText('Nothing here just now');
+  await expect(empty).toBeHidden();
+  const away = page.getByRole('button', { name: /^(Put this list away|Hide.*|Later|Not now)$/ });
+  await expect(away.first()).toBeVisible();
+  // The list of things to set up is put away from its end.
+  await page
+    .getByRole('button', { name: /^Show \d+ more$/ })
+    .first()
+    .click();
+  while ((await away.count()) > 0) {
+    const before = await away.count();
+    await away.first().click();
+    await expect.poll(() => away.count()).toBeLessThan(before);
+  }
+  await expect(empty).toBeVisible();
+  await page.goto('./#/today');
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^No hurry/ })).toBeHidden();
+});

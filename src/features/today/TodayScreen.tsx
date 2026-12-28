@@ -4,7 +4,8 @@ import type { TodayCard } from '@/app/extensions';
 import { ErrorBoundary, Screen, useExtensions, useToday } from '@/app/shell';
 import { formatDay } from '@/domain/reasons';
 import { Card, List, ListRow } from '@/ui/Card';
-import { Loading } from '@/ui/EmptyState';
+import { EmptyState, Loading } from '@/ui/EmptyState';
+import { TodayIcon } from '@/ui/icons';
 import { DayContext, useWorkedOutDay } from './day';
 import { useHeld } from './use-held';
 
@@ -20,26 +21,29 @@ export function TodayScreen() {
     <Screen title="Today" subtitle={formatDay(today)}>
       <Day>
         <Cards cards={cards.filter(({ Line }) => !Line)} />
-        <Card>
-          <List label={LATER_TITLE}>
-            <ListRow
-              title={LATER_TITLE}
-              detail={
-                <span className="flex flex-wrap gap-x-1">
-                  {cards.map(
-                    ({ id, Line }) =>
-                      Line && (
-                        <ErrorBoundary key={id} inline>
-                          <Line />
-                        </ErrorBoundary>
-                      ),
-                  )}
-                </span>
-              }
-              onSelect={() => navigate(LATER)}
-            />
-          </List>
-        </Card>
+        {/* Only the lines themselves know whether they have anything to say. */}
+        <div className="has-[[data-lines]:empty]:hidden">
+          <Card>
+            <List label={LATER_TITLE}>
+              <ListRow
+                title={LATER_TITLE}
+                detail={
+                  <span data-lines className="flex flex-wrap gap-x-1">
+                    {cards.map(
+                      ({ id, Line }) =>
+                        Line && (
+                          <ErrorBoundary key={id} inline>
+                            <Line />
+                          </ErrorBoundary>
+                        ),
+                    )}
+                  </span>
+                }
+                onSelect={() => navigate(LATER)}
+              />
+            </List>
+          </Card>
+        </div>
       </Day>
     </Screen>
   );
@@ -51,7 +55,14 @@ export function LaterScreen() {
   return (
     <Screen title={LATER_TITLE} subtitle="None of this is ever late." back="/today">
       <Day>
-        <Cards cards={cards.filter(({ Line }) => Line)} />
+        <div className="peer flex flex-col gap-4 empty:hidden">
+          <Cards cards={cards.filter(({ Line }) => Line)} />
+        </div>
+        <div className="hidden peer-empty:block">
+          <EmptyState icon={TodayIcon} title="Nothing here just now">
+            Things to set up, jobs of the month, seed to order and free ground show here.
+          </EmptyState>
+        </div>
       </Day>
     </Screen>
   );
