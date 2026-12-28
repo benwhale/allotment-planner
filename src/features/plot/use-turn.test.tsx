@@ -205,6 +205,26 @@ describe('useTurnThatFits', () => {
     expect(store().turn).toBe(0);
   });
 
+  it('waits for a number whose field was entered just now, before any timer has run', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const field = document.createElement('input');
+    document.body.append(field);
+    onTestFinished(() => field.remove());
+    turnOnScreen(390, 650);
+    renderTurn();
+    act(() => store().setMode('edit'));
+
+    act(() => field.focus());
+    turnOnScreen(844, 260);
+    expect(store().turn).toBe(90);
+    act(() => {
+      field.blur();
+      vi.runAllTimers();
+    });
+    expect(store().turn).toBe(0);
+  });
+
   it('waits for the choices of an action, which may lay things out across and down', async () => {
     turnOnScreen(844, 260);
     const { goTo } = renderTurn();

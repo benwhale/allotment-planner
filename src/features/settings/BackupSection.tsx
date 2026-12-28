@@ -29,6 +29,7 @@ const problems: Record<ImportProblem, string> = {
 
 export function BackupSection() {
   const last = useSetting('lastBackupAt');
+  const isPaired = Boolean(useSetting('sync'));
   const today = useToday();
   const picker = useRef<HTMLInputElement>(null);
   const zone = usePlot()?.location?.timezone ?? DEFAULT_TIME_ZONE;
@@ -135,8 +136,10 @@ export function BackupSection() {
           {plural(chosen?.counts.harvests ?? 0, 'harvest')}.
         </p>
         <p className="mt-2">
-          It replaces everything now on this device, and that can’t be undone. Save a backup first
-          if you might want it back.
+          {isPaired
+            ? 'It replaces everything on this device and on all the devices that it syncs with, and that can’t be undone.'
+            : 'It replaces everything now on this device, and that can’t be undone.'}{' '}
+          Save a backup first if you might want it back.
         </p>
       </ConfirmDialog>
     </div>
