@@ -113,6 +113,26 @@ describe('mergeRow', () => {
     });
   });
 
+  it('gives the number of plants to whoever placed them', () => {
+    const crop = { ...base, bedId: 'b1', region: 'whole', plantCount: 20 };
+    const mine = { ...crop, rev: 2, updatedAt: 20, region: 'half', plantCount: 10 };
+    const theirs = { ...crop, rev: 2, updatedAt: 30, bedId: 'b2', region: 'there' };
+    const { row, lost } = mergeRow('plantings', crop, mine, theirs);
+    expect(row).toEqual(theirs);
+    expect(lost?.values).toEqual({ bedId: 'b1', region: 'half', plantCount: 10 });
+  });
+
+  it('puts back a whole crop without wiping the steps that only the other had', () => {
+    const mine = { ...base, updatedAt: 20, notes: 'mine', actual: { sow: '2027-03-01' } };
+    const theirs = { ...base, updatedAt: 30, actual: { plantOut: '2027-05-01' } };
+    const { row, lost } = mergeRow('plantings', undefined, mine, theirs);
+    expect(row).toEqual(theirs);
+    expect(lost && restoreLost(row, lost)).toMatchObject({
+      notes: 'mine',
+      actual: { sow: '2027-03-01', plantOut: '2027-05-01' },
+    });
+  });
+
   it('does not count a change that was taken back', () => {
     const undone = { ...base, rev: 3, updatedAt: 40 };
     const gone = edited(20, { deletedAt: 20 });

@@ -45,6 +45,7 @@ import {
   recordSchemas,
   recordTables,
 } from './schema';
+import { createSyncStore } from './sync';
 
 /** What a feature supplies for a new row. */
 export type NewRecord<T extends RecordTable> = New<RecordOf<T>>;
@@ -177,6 +178,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     ...recordTables.map((t) => db.table(t)),
     db.table('editHistory'),
     db.table('settings'),
+    db.syncBase,
+    db.syncClashes,
   ];
 
   function parse<T extends RecordTable>(table: T, row: unknown): RecordOf<T> {
@@ -478,6 +481,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       refitPlantings,
       refitRestored,
       refreshLastHarvest,
+      remeasureHistory,
     };
   }
 
@@ -737,9 +741,13 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     });
   }
 
+  const sync = createSyncStore({ db, atomic, unitOfWork, transaction, endWelcome, now });
+
   return {
     transaction,
     withLocation,
+    /** What `services/sync` reads and writes. It leaves no undo steps. */
+    sync,
 
     /** Shorthand for a transaction with one new row. */
     async add<T extends RecordTable>(
@@ -802,9 +810,12 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
     async importBackup(contents: BackupContents, mode: 'replace' | 'merge'): Promise<void> {
       await atomic(async () => {
         if (mode === 'replace') memoryLocations.clear();
+        const synced = mode === 'replace' ? await sync.beforeReplacing() : null;
         await writeBackup(db, contents, mode, (table, row) =>
           table === 'plots' ? keepLocationOut(row as AnyRow) : row,
         );
+        // The other devices have to hear that what is not in the file is gone.
+        await synced?.deleteTheRest();
         // Beds and ledger lines merge separately, so they may disagree until this runs.
         if (mode === 'merge') await settleLedger();
         await endWelcome();
