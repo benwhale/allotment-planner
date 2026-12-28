@@ -33,10 +33,27 @@ export function Card({
   );
 }
 
-/** A list of rows with a line between them. */
-export function List({ children, label }: { children: ReactNode; label?: string }) {
+/**
+ * A list of rows with a line between them. `isLong` is for one with dozens of rows on a
+ * `<Screen wide>`: they stand in two columns on a computer, and are read across.
+ */
+export function List({
+  children,
+  label,
+  isLong = false,
+}: {
+  children: ReactNode;
+  label?: string;
+  isLong?: boolean;
+}) {
   return (
-    <ul aria-label={label} className="divide-y divide-line">
+    <ul
+      aria-label={label}
+      className={cn(
+        'divide-y divide-line',
+        isLong && 'computer:grid computer:grid-cols-2 computer:gap-x-10',
+      )}
+    >
       {children}
     </ul>
   );

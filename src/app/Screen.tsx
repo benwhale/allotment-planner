@@ -28,6 +28,7 @@ export function Screen({
   aside,
   back,
   fill,
+  wide = false,
   strip,
   hidesStrip = false,
   foot,
@@ -41,6 +42,8 @@ export function Screen({
   back?: string;
   /** Children fill the space under the title edge to edge, for the map. */
   fill?: boolean;
+  /** Takes all the width there is on a computer, for a `Split`. Other pages are a column to read. */
+  wide?: boolean;
   /**
    * One line of controls, 48 px high, for a screen that fills: the strip of the year. `useStrip`
    * tells how much of the page it covers. Beside a panel it can be in a title bar with little room;
@@ -71,6 +74,9 @@ export function Screen({
             // brought into view.
             cn(
               'max-w-2xl px-4',
+              // Where the title of the plot is as well, so that it stays there from tab to tab.
+              'computer:group-data-[tabs=shown]/shell:mx-0',
+              wide && 'computer:max-w-[100rem]',
               foot
                 ? 'pb-(--chrome-bottom)'
                 : 'pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+5.5rem)]',
@@ -188,7 +194,7 @@ function Foot({ children }: { children: ReactNode }) {
       ref={foot}
       className="sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3"
     >
-      {children}
+      <div className="max-w-2xl">{children}</div>
     </div>
   );
 }

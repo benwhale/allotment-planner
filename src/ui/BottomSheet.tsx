@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom';
 import { IconButton } from './Button';
 import { cn } from './cn';
+import { ON_ITS_SIDE, useScreen, WIDE } from './screen';
 import { type SheetSize, sizeAfterPull, sizeAfterTap } from './sheet-size';
 
 export type { SheetSize };
@@ -30,23 +31,7 @@ const MOST_AT_HALF = 0.75;
 /** Longer than the sheet needs to find its place after a turn of the phone. */
 const TURN_MS = 400;
 
-/** Together these are `beside:` in index.css, where there is room for a sheet beside the page. */
-export const WIDE = '(min-width: 64rem)';
-export const ON_ITS_SIDE = '(min-width: 41rem) and (max-height: 30rem)';
-
 const pxOf = (length: string) => Number.parseFloat(length) || 0; // it can be `auto`, or missing
-
-function useScreen(query: string): boolean {
-  const follow = useCallback(
-    (onChange: () => void) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', onChange);
-      return () => list.removeEventListener('change', onChange);
-    },
-    [query],
-  );
-  return useSyncExternalStore(follow, () => window.matchMedia(query).matches);
-}
 
 const onResize = (onChange: () => void) => {
   window.addEventListener('resize', onChange);

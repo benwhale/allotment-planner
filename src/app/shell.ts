@@ -7,6 +7,7 @@ import { useMatch, useSearchParams } from 'react-router';
 import { repo, type UndoResult, usePlot } from '../db';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import type { ISODate } from '../domain/types';
+import { COMPUTER, useScreen } from '../ui/screen';
 import { showToast, type ToastOptions } from '../ui/Toast';
 import type { Extensions, MapTarget } from './extensions';
 import { extensions } from './registry';
@@ -17,9 +18,13 @@ export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
 export { useBackFirst, useUndoKeys } from './mode-keys';
 export { Screen, ScreenSheet, useBack } from './Screen';
+export { StandingPanel } from './StandingPanel';
 export { confirmAll, type Unchecked, unchecked } from './sheet/check-all';
 export { useReportedHeight, useSheetHeight } from './sheet/height';
 export { useSaving } from './use-saving';
+
+/** Whether there is room for more than a page and a sheet: `computer:` in the styles. */
+export const useIsComputer = (): boolean => useScreen(COMPUTER);
 
 /** Everything features have plugged into one place, in order. */
 export function useExtensions<K extends keyof Extensions>(key: K): Extensions[K] {

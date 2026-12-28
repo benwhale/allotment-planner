@@ -49,6 +49,14 @@ export interface TodayCard extends Ordered {
   Line?: ComponentType;
 }
 
+/**
+ * What stands beside the map on a computer while nothing is selected, as a `StandingPanel`. There is
+ * room for one: the first.
+ */
+export interface PlotPanel extends Ordered {
+  Component: ComponentType;
+}
+
 export interface SheetProps {
   target: MapTarget;
 }
@@ -156,6 +164,7 @@ export interface Overlay extends Ordered {
 
 export interface Extensions {
   todayCards: TodayCard[];
+  plotPanels: PlotPanel[];
   sheetSections: SheetSection[];
   sheetActions: SheetAction[];
   mapSources: MapSource[];
