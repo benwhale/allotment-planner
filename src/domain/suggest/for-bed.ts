@@ -1,6 +1,6 @@
 /** "What could go here?": the crops that would do well on ground that is free, the best first. */
 import { addDays, daysBetween, monthOf, yearOf } from '../dates';
-import { area } from '../geometry';
+import { area, intersectionArea } from '../geometry';
 import { plantedItems } from '../grow-list';
 import type { PlotRecords } from '../grow-list/beds';
 import type { Dated } from '../grow-list/slot';
@@ -17,6 +17,7 @@ import type {
   Planting,
   Reason,
   SeedPacket,
+  Shape,
   Suggestion,
   Variety,
 } from '../types';
@@ -48,6 +49,8 @@ export interface SuggestInput {
   today: ISODate;
   /** What a draft has for each bed, which counts as planned. */
   drafted?: Drafted;
+  /** These plantings make way, so their ground is free. They stay in the history of the bed. */
+  gone?: ReadonlySet<Planting['id']>;
 }
 
 /** A crop for a bed, with what the planting form needs to begin with it. */
@@ -104,32 +107,51 @@ const growsOutside = (one: Candidate): boolean =>
 
 /** The beds for crops of a season: not those for what stays, for trees or seedlings, or that rest. */
 export const sitesOf = (
-  { records, frost, today, drafted }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted'>,
+  {
+    records,
+    frost,
+    today,
+    drafted,
+    gone,
+  }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted' | 'gone'>,
   season: number,
 ): Site[] =>
   sitesFor({ records, season, frost, today })
     .filter(({ bed }) => treesIn(bed, records.trees).length === 0)
     .map((site) => ({
       ...site,
-      standing: [...site.standing, ...(drafted?.get(site.bed.id) ?? [])],
+      standing: [
+        ...site.standing.filter(({ plantingId }) => !gone?.has(plantingId)),
+        ...(drafted?.get(site.bed.id) ?? []),
+      ],
     }));
 
 /**
  * What could go into a bed from a day on, or once there is ground free for it. Null when there is none
- * in the year after that, or when the bed is not for crops of a season.
+ * in the year after that, or when the bed is not for crops of a season. With a region it is about the
+ * ground that is free there, which can be larger.
  */
 export function suggestForBed(
   bedId: Bed['id'],
   date: ISODate,
   input: SuggestInput,
   most = 8,
+  region?: Shape,
 ): { gap: Gap; suggestions: BedSuggestion[] } | null {
   const site = sitesOf(input, seasonAfter(date)).find(({ bed }) => bed.id === bedId);
   const from = date < input.today ? input.today : date;
-  const [gap] = site ? gapsOf(site, from, addDays(from, YEAR_DAYS)) : [];
+  const gap = site && gapAt(gapsOf(site, from, addDays(from, YEAR_DAYS)), region);
   if (!gap) return null;
   const [all = []] = suitedTo([gap], input);
   return { gap, suggestions: mixed([all], most)[0] ?? [] };
+}
+
+/** The first gap that has at least half of a region, or else the one that has most of it. */
+function gapAt(gaps: readonly Gap[], region: Shape | undefined): Gap | undefined {
+  if (!region) return gaps[0];
+  const shareIn = ({ ground }: Gap) => intersectionArea(region, ground) / Math.max(1, area(region));
+  const [most] = gaps.toSorted((a, b) => shareIn(b) - shareIn(a));
+  return gaps.find((gap) => shareIn(gap) >= 0.5) ?? (most && shareIn(most) > 0 ? most : undefined);
 }
 
 /** The best crops for each of these gaps, as if it were the only one. */

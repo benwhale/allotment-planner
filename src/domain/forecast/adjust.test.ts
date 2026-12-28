@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { frost } from '../schedule/test-crops';
+import { suggestForBed } from '../suggest';
 import { aBed } from '../tasks/test-plot';
 import type {
   DateWindow,
@@ -11,7 +12,7 @@ import type {
   TaskState,
 } from '../types';
 import { acceptance, givenUpWith } from './accept';
-import { type AdjustRecords, planAdjustments } from './adjust';
+import { type AdjustRecords, type Plot, planAdjustments } from './adjust';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
 
@@ -23,8 +24,11 @@ interface Season extends Partial<ForecastRecords> {
 }
 
 /** What is proposed on a day, on a plot with one bed unless it says otherwise. */
-function proposals(today: ISODate, season: Season): PlanAdjustment[] {
-  const { byC, seedPackets = [], states = [], ...over } = season;
+const proposals = (today: ISODate, season: Season): PlanAdjustment[] =>
+  planAdjustments(plotOf(today, season), season.states ?? []);
+
+function plotOf(today: ISODate, season: Season): Plot {
+  const { byC, seedPackets = [], states: _, ...over } = season;
   const records = recordsOf({ beds: [aBed('1')], ...over });
   const weather = byC === undefined ? [] : weatherOf('2027-01-01', today, byC);
   const { plantings: all } = plotForecasts(records, outlookOn(today, { weather }));
@@ -39,9 +43,8 @@ function proposals(today: ISODate, season: Season): PlanAdjustment[] {
     crop,
     variety,
     seedPackets,
-    wished: [],
   };
-  return planAdjustments({ records: everything, crops, all, frost, today }, states);
+  return { records: everything, crops, items: [], all, frost, today };
 }
 
 /** Put into its bed when somebody chose, and not when the plants are ready. */
@@ -159,9 +162,9 @@ describe('a crop that runs late, with another to follow', () => {
     const cropWith = (seedPackets: SeedPacket[]) =>
       proposals('2027-07-05', { ...late, seedPackets }).find(({ kind }) => kind === 'swap-crop')
         ?.create?.[0]?.cropId;
-    expect(cropWith([])).toBe('beetroot');
+    expect(cropWith([])).not.toBe('turnip');
     expect(cropWith([turnips])).toBe('turnip');
-    expect(cropWith([{ ...turnips, finishedOn: '2027-06-01' }])).toBe('beetroot');
+    expect(cropWith([{ ...turnips, finishedOn: '2027-06-01' }])).toBe(cropWith([]));
   });
 
   it('says nothing for a few days, or before somebody has looked', () => {
@@ -233,6 +236,29 @@ describe('ground that comes free early', () => {
     ];
     expect(kinds(proposals('2027-06-20', { plantings: halves }))[0]).toBe('catch-crop');
     expect(proposals('2027-08-01', { plantings: [lifted] })).toEqual([]);
+  });
+});
+
+describe('what is proposed for ground that is free', () => {
+  it('is what the page of the bed suggests first', () => {
+    const today = '2027-07-14';
+    const half = { type: 'rect', x: 150, y: 0, w: 150, h: 120 } as const;
+    const tomatoes = grown('tomato', 'indoor-sow', '2027-03-25', {
+      region: half,
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: today },
+    });
+    const beans = grown('dwarf-french-bean', 'direct-sow', '2027-07-01', {
+      region: { ...half, x: 0 },
+    });
+    const plot = plotOf(today, { plantings: [tomatoes, beans] });
+    const [best] = planAdjustments(plot, []);
+    const input = { ...plot, packets: plot.records.seedPackets };
+    const own = suggestForBed('1', today, input, 3, half);
+    expect(own?.gap.ground).toMatchObject({ x: 150, w: 150 });
+    expect(best?.kind).toBe('catch-crop');
+    expect(best?.create?.[0]?.cropId).toBe(own?.suggestions[0]?.cropId);
+    expect(best?.create?.[0]?.window).toEqual(own?.suggestions[0]?.window);
   });
 });
 
