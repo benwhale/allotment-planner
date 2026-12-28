@@ -118,6 +118,24 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 35,
+      note: 'If you sowed them closer than about 20 cm, or two to a cane. Keep the strongest.',
+    },
+    {
+      name: 'Pinch out the tips',
+      afterStage: 'sowIndoors',
+      offsetDays: 35,
+      note: 'At about 10 cm tall, for a bushier plant with more flowers.',
+    },
+    {
+      name: 'Pinch out the tips',
+      afterStage: 'sowDirect',
+      offsetDays: 42,
+      note: 'At about 10 cm tall, for a bushier plant with more flowers.',
+    },
+    {
       name: 'Tie in the shoots',
       afterStage: 'plantOut',
       offsetDays: 14,
@@ -180,6 +198,7 @@ export default {
     'https://www.rhs.org.uk/plants/lathyrus/growing-guide',
     'https://www.kingsseeds.com/76736-Sweet-Pea-Gwendoline',
     'https://www.kingsseeds.com/76886-Sweet-Pea-Cupani',
+    'https://www.rhs.org.uk/education-learning/children-young-people/family-activities/grow-it/sweet-peas',
   ],
   quality: 'reviewed',
 } satisfies Crop;

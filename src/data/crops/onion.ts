@@ -114,6 +114,18 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 42,
+      note: 'To about 5 cm apart for now. Water first, so that they slide out.',
+    },
+    {
+      name: 'Thin again',
+      afterStage: 'sowDirect',
+      offsetDays: 70,
+      note: 'To their final 10 cm. Eat what you pull as spring onions.',
+    },
+    {
       name: 'Hand weed',
       afterStage: 'firstHarvest',
       offsetDays: -75,

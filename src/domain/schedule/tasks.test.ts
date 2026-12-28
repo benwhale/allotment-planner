@@ -20,6 +20,7 @@ import {
   titleOf,
   treeSeason,
 } from '.';
+import { transplantAgeDays } from './crop';
 import { lastPickedOf, nextOccurrence, seasonAhead, type TaskContext } from './tasks';
 import {
   aCrop,
@@ -294,6 +295,69 @@ describe('jobs for a planting', () => {
     ).toEqual([
       ['p1:care:earth-up-the-potatoes', '2027-05-01'],
       ['p1:care:earth-up-the-potatoes-2', '2027-05-22'],
+    ]);
+  });
+
+  it('keeps thinning on the list for longer, until there is something to pick', () => {
+    const care = [
+      { name: 'Thin the seedlings', afterStage: 'sowDirect' as const, offsetDays: 21 },
+      { name: 'Weed the rows', afterStage: 'sowDirect' as const, offsetDays: 21 },
+    ];
+    const crop = { ...lettuce, care };
+    const planting = aPlanting(crop, {
+      methodId: 'direct-sow',
+      actual: { sowDirect: '2027-04-01' },
+    });
+    const jobs = (today: string) =>
+      tasksForPlanting(planting, { crop, frost, today })
+        .filter((t) => t.kind === 'care')
+        .map((t) => t.title);
+    // Both are for 22 April to 2 May.
+    expect(jobs('2027-05-16')).toEqual(['Thin the seedlings', 'Weed the rows']);
+    expect(jobs('2027-05-17')).toEqual(['Thin the seedlings']);
+    const ready = expectationOf(planting, { crop, frost, today: '2027-05-17' }).get('firstHarvest');
+    const end = [ready?.expected.from ?? '', '2027-05-30'].sort()[0] as string;
+    expect(jobs(end)).toEqual(['Thin the seedlings']);
+    expect(jobs(addDays(end, 1))).toEqual([]);
+  });
+
+  it('has nothing to thin in a seedbed once the plants have been moved', () => {
+    const care = [{ name: 'Thin the seedbed', afterStage: 'sowDirect' as const, offsetDays: 25 }];
+    const methods = leek.methods.map((m) => ({ ...m, id: 'direct-sow' as const }));
+    const crop = { ...leek, care, methods };
+    const jobs = (plantOut?: string) =>
+      tasksForPlanting(
+        aPlanting(crop, {
+          methodId: 'direct-sow',
+          actual: { sowDirect: '2027-05-01', ...(plantOut && { plantOut }) },
+        }),
+        { crop, frost, today: '2027-06-01' },
+      ).filter((t) => t.kind === 'care').length;
+    expect(jobs()).toBe(1);
+    expect(jobs('2027-05-30')).toBe(0);
+  });
+
+  it('counts a job for grown plants from later on when they were sown where they grow', () => {
+    const care = [
+      { name: 'Pinch out', afterStage: 'plantOut' as const, offsetDays: 14 },
+      { name: 'Water in', afterStage: 'plantOut' as const, offsetDays: 0 },
+    ];
+    const crop = { ...lettuce, care };
+    const daysAfter = (methodId: 'direct-sow' | 'indoor-sow', stage: 'sowDirect' | 'plantOut') => {
+      const planting = aPlanting(crop, { methodId });
+      const ctx = { crop, frost, today: '2027-01-05' };
+      const start = expectationOf(planting, ctx).get(stage)?.expected.from ?? '';
+      return tasksForPlanting(planting, ctx)
+        .filter((t) => t.kind === 'care')
+        .map((t) => [t.title, daysBetween(start, t.window.from)]);
+    };
+    expect(daysAfter('indoor-sow', 'plantOut')).toEqual([
+      ['Water in', 0],
+      ['Pinch out', 14],
+    ]);
+    expect(daysAfter('direct-sow', 'sowDirect')).toEqual([
+      ['Water in', 0],
+      ['Pinch out', 14 + transplantAgeDays(crop)],
     ]);
   });
 
