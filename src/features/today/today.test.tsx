@@ -605,6 +605,83 @@ describe('the nights on Today', () => {
   });
 });
 
+describe('a frost further ahead', () => {
+  const visit = async (day: string, frostOn?: string) => {
+    leave();
+    const cold = (n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString();
+    comeOn(day, (n) => ({ minC: cold(n).startsWith(frostOn ?? 'never') ? -1 : 6 }));
+    await open();
+  };
+
+  /** Whoever reads the page is there for longer than it takes to remember what it showed. */
+  const remembered = (night: string) =>
+    waitFor(async () =>
+      expect((await repo.getSetting('frostSeen'))?.nights.map(({ date }) => date)).toEqual([night]),
+    );
+
+  it('is only possible, and Today says when the forecast has moved it or taken it back', async () => {
+    comeOn('2026-05-12');
+    await grow(await aBedOfOurs(), {
+      cropId: 'courgette',
+      methodId: 'plants',
+      actual: { plantOut: '2026-05-08' },
+    });
+    await visit('2026-05-12', '2026-05-17');
+    await screen.findByText('Frost possible on the night of Sat 16 May');
+    expect(screen.queryByText(/The forecast has changed/)).toBeNull();
+    await remembered('2026-05-17');
+
+    await visit('2026-05-13', '2026-05-18');
+    await screen.findByText('Frost possible on the night of Sun 17 May');
+    await screen.findByText(
+      /The forecast has changed: the night of Sat 16 May now looks milder, at about 6 °C\.$/,
+    );
+    await remembered('2026-05-18');
+
+    await visit('2026-05-14');
+    await screen.findByText('Frost less likely on the night of Sun 17 May');
+    await press('Got it');
+    await waitFor(() =>
+      expect(screen.queryByText('Frost less likely on the night of Sun 17 May')).toBeNull(),
+    );
+    const seen = await repo.getSetting('frostSeen');
+    expect(seen).toMatchObject({ nights: [], shift: { date: '2026-05-18', on: '2026-05-14' } });
+  });
+});
+
+describe('a frost that was dealt with', () => {
+  it('is announced again when it has gone and come back', async () => {
+    const saturday = (day: string) => (n: number) =>
+      new Date(Date.parse(day) + n * 86_400_000).toISOString().startsWith('2026-05-17');
+    const visit = async (day: string, minC: number) => {
+      leave();
+      const isIt = saturday(day);
+      comeOn(day, (n) => ({ minC: isIt(n) ? minC : 6 }));
+      await open();
+    };
+    const taps = async () =>
+      (await db.taskStates.toArray()).filter((row) => row.deletedAt === null).length;
+    await grow(await aBedOfOurs(), {
+      cropId: 'courgette',
+      methodId: 'plants',
+      actual: { plantOut: '2026-05-08' },
+    });
+    await visit('2026-05-12', -1);
+    await press('Got it');
+    await waitFor(() =>
+      expect(screen.queryByText('Frost possible on the night of Sat 16 May')).toBeNull(),
+    );
+    expect(await taps()).toBe(1);
+
+    await visit('2026-05-13', 6);
+    await screen.findByText('Frost less likely on the night of Sat 16 May');
+    await waitFor(async () => expect(await taps()).toBe(0));
+
+    await visit('2026-05-14', -3);
+    await screen.findByText('Frost on the night of Sat 16 May');
+  });
+});
+
 describe('the jobs of the month', () => {
   /** The titles in the block, or null when there is no block. */
   const inMonth = () => {

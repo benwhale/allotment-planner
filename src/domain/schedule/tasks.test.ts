@@ -509,7 +509,10 @@ describe('waiting for the weather', () => {
       key: 'p1:sowDirect:wait',
       kind: 'wait',
       title: 'Wait to sow parsnips',
-      reasons: [{ kind: 'soil-temp', c: 4.6, needC: 7 }],
+      reasons: [
+        { kind: 'soil-temp', c: 4.6, needC: 7 },
+        { kind: 'text', text: 'The next few days look no better' },
+      ],
       action: { stage: 'sowDirect' },
     });
   });
@@ -542,7 +545,10 @@ describe('waiting for the weather', () => {
     };
     expect(jobWhen(4)).toMatchObject({
       kind: 'wait',
-      reasons: [{ kind: 'text', text: 'Soil is 8 °C now, but will drop to about 4 °C this week' }],
+      reasons: [
+        { kind: 'text', text: 'Soil is 8 °C now, but will drop to about 4 °C this week' },
+        { kind: 'text', text: 'The next few days look no better' },
+      ],
     });
     expect(jobWhen(6)?.kind).toBe('sow-direct'); // seed sits out a cool morning or two
   });
@@ -573,6 +579,10 @@ describe('waiting for the weather', () => {
     const planting = aPlanting(tomato, {
       actual: { sowIndoors: '2027-03-25', prickOut: '2027-04-12', hardenOff: '2027-05-09' },
     });
+    const fromFriday = {
+      kind: 'text',
+      text: 'It should be warm enough from about Fri 28 May',
+    };
     /** One cold night, in three days' time unless said otherwise. */
     const jobWith = (night: Partial<WeatherDay>, over: Partial<TaskContext> = {}, inDays = 3) => {
       const weather = soilAt(today, 13);
@@ -585,7 +595,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 1.2 })).toMatchObject({
         kind: 'wait',
         title: 'Wait to plant out the outdoor tomatoes',
-        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }],
+        reasons: [{ kind: 'frost-risk', date: '2027-05-27', tMinC: 1.2 }, fromFriday],
       });
       expect(jobWith({ tMinC: 6 })?.kind).toBe('plant-out');
     });
@@ -607,7 +617,7 @@ describe('waiting for the weather', () => {
       expect(jobWith({ tMinC: 3.5 })?.kind).toBe('plant-out');
       expect(jobWith({ tMinC: 3.5 }, { frostSettings })).toMatchObject({
         kind: 'wait',
-        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }],
+        reasons: [{ kind: 'frost-risk', tMinC: 1.5 }, fromFriday],
       });
     });
 
