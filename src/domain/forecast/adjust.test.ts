@@ -391,7 +391,9 @@ describe('accepting a change to the plan', () => {
       expect(givenUpWith(best as PlanAdjustment, plot.all)).toEqual([]);
       const { changed, removed, added } = acceptance(best as PlanAdjustment, plot);
       expect(removed).toEqual([]);
-      expect(changed).toEqual([{ id: corn.id, fields: { failed: true } }]);
+      expect(changed).toMatchObject([
+        { id: corn.id, fields: { failed: true, actual: { clear: '2027-06-05' } } },
+      ]);
       expect(added).toMatchObject([{ cropId: 'sweetcorn', guests: [beans.id] }]);
     }
   });
@@ -405,7 +407,17 @@ describe('accepting a change to the plan', () => {
       best as PlanAdjustment,
       plotOn('2027-06-10', [carrots]),
     );
-    expect(changed).toEqual([{ id: 'carrot', fields: { failed: true } }]);
+    // Its ground is free from now on, and nobody has to say why.
+    expect(changed).toMatchObject([
+      {
+        id: 'carrot',
+        fields: {
+          failed: true,
+          failedWhy: { cause: 'no-show' },
+          actual: { sowDirect: '2027-05-01', clear: '2027-06-10' },
+        },
+      },
+    ]);
     expect(removed).toEqual([]);
     expect(added).toMatchObject([
       {

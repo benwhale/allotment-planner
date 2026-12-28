@@ -303,3 +303,35 @@ describe('laterDays', () => {
     expect(labels('2027-05-16')).toContain('On Saturday');
   });
 });
+
+describe('a last chance', () => {
+  const sow = (key: string, lastChance: string, to = '2027-05-10') =>
+    task(key, '2027-04-10', to, { kind: 'sow-direct', lastChance });
+
+  it('comes before everything else from ten days before it, the soonest first', () => {
+    const late = task('late', '2027-04-01', '2027-05-01');
+    const [a, b, far] = [
+      sow('parsnip-1', '2027-05-22'),
+      sow('leek-1', '2027-05-14'),
+      sow('lettuce-1', '2027-05-23'),
+    ];
+    const lists = day([late, a, b, far]);
+    expect(lists.closing.map(({ id, lastChance }) => [id, lastChance])).toEqual([
+      ['leek-1', '2027-05-14'],
+      ['parsnip-1', '2027-05-22'],
+    ]);
+    expect(ids(lists).overdue).toEqual(expect.arrayContaining(['late', 'lettuce-1']));
+  });
+
+  it('is never cut from the short list', () => {
+    const many = Array.from({ length: 8 }, (_, i) => task(`t${i}`, '2027-04-01', '2027-05-01'));
+    const { closing } = shortList(day([...many, sow('parsnip-1', '2027-05-14')]));
+    expect(closing).toHaveLength(1);
+  });
+
+  it('cannot be put off beyond it', () => {
+    const untils = laterDays(today, undefined, '2027-05-15').map(({ until }) => until);
+    expect(untils).toEqual(['2027-05-13', '2027-05-15']);
+    expect(laterDays(today, undefined, today)).toEqual([]);
+  });
+});

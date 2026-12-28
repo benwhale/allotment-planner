@@ -237,13 +237,14 @@ const PRESSING_DAYS = 7;
  * more can wait and 2 crops are ready.'
  */
 export function leadSentence(
-  { overdue, today: open, harvest, next }: Agenda,
+  { closing, overdue, today: open, harvest, next }: Agenda,
   thirstyBeds: number,
   today: ISODate,
 ): string {
   const limit = addDays(today, PRESSING_DAYS);
-  const due = overdue.length + open.filter((job) => job.window.to < limit).length;
-  const others = overdue.length + open.length - due;
+  const pressing = closing.length + overdue.length;
+  const due = pressing + open.filter((job) => job.window.to < limit).length;
+  const others = pressing + open.length - due;
   // Two plum trees are one crop.
   const crops = unique(harvest.map((task) => task.title)).length;
   const needs = [

@@ -16,7 +16,7 @@ import {
 import type { DateWindow, ISODate, Planting, StageKey } from '@/domain/types';
 import { type Grown, phaseOf, type Series } from './grown';
 import { startedStage } from './propose';
-import { aboutWords, dayWords, onWords, windowWords } from './words';
+import { aboutWords, capital, dayWords, doneOnWords, onWords, windowWords } from './words';
 
 export interface Step {
   stage: StageKey;
@@ -43,7 +43,9 @@ export function stepsOf(grown: Grown, today: ISODate): Step[] {
   const steps = stages.map(({ stage, state, due, expected, pinned }): Step => {
     const words = stageWords(stage, crop, method);
     if (state === 'done') {
-      const when = dayWords(expected.from, today);
+      const when = capital(
+        doneOnWords(grown.planting, stage, today) || dayWords(expected.from, today),
+      );
       return { stage, state, label: words.done, when, window: expected, isPlanned: true };
     }
     const isUnnoted = state === 'skipped' && (expectation.established || isFollowed(grown, stage));

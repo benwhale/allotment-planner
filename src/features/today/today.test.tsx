@@ -752,11 +752,23 @@ describe('coming back after a while', () => {
     await leftAlone(['chinese-cabbage', '2026-08-05']);
     fireEvent.click(await screen.findByRole('checkbox', { name: /What became of the Chinese/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'It came to nothing' }));
+    const dialog = within(await screen.findByRole('dialog', { name: /^Nothing came of the/ }));
+    const button = dialog.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    fireEvent.click(dialog.getByRole('button', { name: 'Dried out' }));
+    // Nothing is filled in for a season that is long over.
+    expect(button.disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Can’t remember' }));
+    fireEvent.click(button);
     await waitFor(async () =>
-      expect((await plantings()).get('chinese-cabbage')).toMatchObject({ failed: true }),
+      expect((await plantings()).get('chinese-cabbage')).toMatchObject({
+        failed: true,
+        failedWhy: { cause: 'dry' },
+      }),
     );
-    const { clear = '' } = (await plantings()).get('chinese-cabbage')?.actual ?? {};
+    const { actual, about } = (await plantings()).get('chinese-cabbage') as Planting;
+    const { clear = '' } = actual;
     expect(clear > '2026-10-01' && clear < '2026-12-10').toBe(true);
+    expect(about).toEqual({ clear });
     await waitFor(() => expect(screen.queryByText(/What became of/)).toBeNull());
   });
 
@@ -772,12 +784,24 @@ describe('coming back after a while', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Catch up on all \d+$/ }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Catch up' }));
     expect((dialog.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(dialog.getByRole('checkbox', { name: /Used up the endive/ }));
-    fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Catch up/ })).toBeNull());
-    const { lastHarvest = '' } = (await plantings()).get('endive')?.actual ?? {};
+    const save = () => dialog.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    const jobs = dialog.getByRole('list', { name: 'Overdue jobs' });
+    const endive = within(
+      within(jobs)
+        .getByText(/endive/)
+        .closest('li') as HTMLElement,
+    );
+    fireEvent.click(endive.getAllByRole('radio')[0] as HTMLElement);
+    // It is not saved with a day that nobody gave.
+    expect(save().disabled).toBe(true);
+    fireEvent.click(endive.getByRole('button', { name: 'Can’t remember' }));
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const { actual, about } = (await plantings()).get('endive') as Planting;
+    const { lastHarvest = '' } = actual;
     expect(lastHarvest > '2026-10-01' && lastHarvest < '2027-01-01').toBe(true);
+    expect(about).toEqual({ lastHarvest });
+    // What got no answer is as it was.
     expect((await plantings()).get('florence-fennel')?.actual.lastHarvest).toBeUndefined();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await screen.findByRole('button', { name: /^Catch up on all/ });
@@ -798,6 +822,41 @@ describe('coming back after a while', () => {
     expect(await screen.findByText('Ready to harvest')).toBeTruthy();
   });
 
+  it('asks whether a crop that nobody sowed went in, and leaves it out if not', async () => {
+    comeOn('2026-07-10');
+    await grow(await aBedOfOurs(), {
+      cropId: 'parsnip',
+      methodId: 'direct-sow',
+      actual: {},
+      plan: { sowDirect: { from: '2026-04-01', to: '2026-04-20' } },
+    });
+    await open();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Did you sow parsnips/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Did you sow parsnips?' }));
+    const yes = dialog.getByRole('button', { name: 'Yes, it’s in' }) as HTMLButtonElement;
+    expect(yes.disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'No, not this year' }));
+    await waitFor(async () =>
+      expect((await plantings()).get('parsnip')).toMatchObject({ failed: true, actual: {} }),
+    );
+    await waitFor(() => expect(screen.queryByText(/Did you sow/)).toBeNull());
+    expect(await screen.findByRole('button', { name: 'What could go there?' })).toBeTruthy();
+  });
+
+  it('puts a crop first whose last chance is near', async () => {
+    comeOn('2026-05-28');
+    await grow(await aBedOfOurs(), {
+      cropId: 'parsnip',
+      methodId: 'direct-sow',
+      actual: {},
+      plan: { sowDirect: { from: '2026-04-01', to: '2026-04-20' } },
+    });
+    await open();
+    const list = await screen.findByRole('list', { name: 'Last chance this year' });
+    expect(within(list).getByText('Sow parsnips')).toBeTruthy();
+    expect(within(list).getByText(/last chance/i)).toBeTruthy();
+  });
+
   it('never drops a job of one’s own that repeats', async () => {
     comeOn('2026-12-28');
     await aBedOfOurs();
@@ -808,9 +867,14 @@ describe('coming back after a while', () => {
     await open();
     fireEvent.click(await screen.findByRole('button', { name: 'Catch up on all 6' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Catch up' }));
-    fireEvent.click(dialog.getByRole('checkbox', { name: /Strim/ }));
-    fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
-    expect(dialog.getByText(/one that repeats waits for its next time/)).toBeTruthy();
+    for (const item of within(dialog.getByRole('list', { name: 'Overdue jobs' })).getAllByRole(
+      'listitem',
+    )) {
+      const name = within(item).queryByText('Strim') ? 'Done' : 'Skip it';
+      fireEvent.click(within(item).getByRole('radio', { name }));
+    }
+    expect(dialog.getAllByText('It waits for its next time.')).toHaveLength(1);
+    expect(dialog.getAllByText(/so it is deleted/)).toHaveLength(4);
     fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Catch up/ })).toBeNull());
     const left = (await db.customTasks.toArray()).filter(({ deletedAt }) => deletedAt === null);

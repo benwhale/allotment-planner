@@ -4,6 +4,8 @@ import { logStage } from '@/domain/schedule';
 import type { When } from '@/domain/tasks';
 import type { Crop, Failure } from '@/domain/types';
 
+export { type Cause, causesFor, causeWords, whyOf } from './causes';
+
 type On = { repo: Repo };
 
 /** It failed, and its ground is free from that day on. Without a cause, nobody has said why. */

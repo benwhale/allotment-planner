@@ -19,6 +19,12 @@ import { firstSeen, milestonesOf } from './sightings';
 export const isBegun = ({ basis }: Pick<HarvestForecast, 'basis'>): boolean =>
   basis.some((reason) => reason.kind === 'counted-since' && reason.event === 'firstHarvest');
 
+/** The day on which the picking began, or 'about mid Jul' when nobody knew it better. */
+const begunOn = ({ basis, firstHarvest }: HarvestForecast): string =>
+  basis.some((r) => r.kind === 'counted-since' && r.event === 'firstHarvest' && r.about)
+    ? `about ${formatAbout(firstHarvest.from)}`
+    : formatDay(firstHarvest.from);
+
 /** The day on which the grower said that it was ready. */
 const saidReady = ({ basis }: HarvestForecast): ISODate | undefined =>
   basis.flatMap((r) => (r.kind === 'readiness' && r.answer === 'ready' ? [r.date] : [])).at(0);
@@ -66,12 +72,13 @@ export function forecastInFull(forecast: HarvestForecast, crop: Crop, today: ISO
 }
 
 /** 'Picking since 3 Jul, until about mid Sep.' */
-function untilWords({ firstHarvest, lastHarvest }: HarvestForecast, crop: Crop, today: ISODate) {
+function untilWords(forecast: HarvestForecast, crop: Crop, today: ISODate) {
+  const { lastHarvest } = forecast;
   if (widthOf(lastHarvest) === 0 && lastHarvest.to <= today) {
     const { done } = harvestWords(crop);
-    return `${capital(done)} from ${formatDay(firstHarvest.from)} to ${formatDay(lastHarvest.to)}.`;
+    return `${capital(done)} from ${begunOn(forecast)} to ${formatDay(lastHarvest.to)}.`;
   }
-  const since = `${capital(harvestWords(crop).doing)} since ${formatDay(firstHarvest.from)}`;
+  const since = `${capital(harvestWords(crop).doing)} since ${begunOn(forecast)}`;
   if (lastHarvest.to < today) return `${since}.`;
   return `${since}, until about ${formatAbout(lastHarvest.to)}.`;
 }

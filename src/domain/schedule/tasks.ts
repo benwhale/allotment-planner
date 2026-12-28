@@ -32,11 +32,11 @@ import {
 } from './crop';
 import {
   asPlanned,
-  canWaitUntil,
   choiceOf,
   type Expectation,
   expectationOf,
   isInBed,
+  lastChanceOf,
   type ScheduleContext,
   type Scheduled,
   statusOf,
@@ -256,7 +256,7 @@ function stageTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): T
   const noun = cropNoun(crop);
   const base = { plantingId: planting.id, ...bedOf(planting) };
   const tasks: Task[] = [];
-  const lastChance = canWaitUntil(planting, ctx);
+  const lastChance = lastChanceOf(planting, ctx);
   for (const { stage, state, due } of e.stages) {
     if (state === 'done' || state === 'skipped') continue;
     if (stage === 'firstHarvest' || stage === 'lastHarvest') continue; // see harvestTask

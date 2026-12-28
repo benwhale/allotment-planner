@@ -30,6 +30,7 @@ export {
   type GroundPeriod,
   groundPeriod,
   isInBed,
+  lastChanceOf,
   reflow,
   type ScheduleContext,
   type Scheduled,

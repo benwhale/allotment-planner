@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
-import { causesFor, withHarvests } from '@/domain/schedule';
+import { withHarvests } from '@/domain/schedule';
 import { doneAnswers, failedAnswers } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
-import { fail } from '@/services/ending';
+import { causesFor, fail, whyOf } from '@/services/ending';
 import { FailedDialog } from '@/ui/FailedDialog';
 import { useDay } from './day';
 import { nothingWords, seeSpace } from './said';
@@ -40,11 +40,10 @@ export function NothingDialog({
       onClose={onClose}
       onSave={({ when: { date, isRough }, causeId, note }) =>
         saveOnce(async () => {
-          const why = causes.find(({ id }) => id === causeId)?.why;
-          const known = why && { ...why, ...(note && { note }) };
+          const why = whyOf(causes, causeId, note);
           await save(
             `Noted: ${nothingWords(crop).toLowerCase()}`,
-            (label) => fail(label, { id: row.id, crop }, { date, isRough }, known),
+            (label) => fail(label, { id: row.id, crop }, { date, isRough }, why),
             { otherAction: seeSpace(row.id, navigate) },
           );
           onClose();

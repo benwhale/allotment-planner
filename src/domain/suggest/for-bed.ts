@@ -1,6 +1,6 @@
 /** "What could go here?": the crops that would do well on ground that is free, the best first. */
 import { addDays, daysBetween, monthOf, yearOf } from '../dates';
-import { area } from '../geometry';
+import { area, intersectionArea } from '../geometry';
 import { plantedItems } from '../grow-list';
 import type { PlotRecords } from '../grow-list/beds';
 import type { Dated } from '../grow-list/slot';
@@ -26,6 +26,7 @@ import type {
   ISODate,
   Reason,
   SeedPacket,
+  Shape,
   Suggestion,
   Variety,
 } from '../types';
@@ -115,20 +116,31 @@ export const sitesOf = ({ records, frost, today }: SuggestInput, season: number)
 
 /**
  * What could go into a bed from a day on, or once there is ground free for it. Null when there is none
- * in the year after that, or when the bed is not for crops of a season.
+ * in the year after that, or when the bed is not for crops of a season. With a `region`, only for the ground that it covers.
  */
 export function suggestForBed(
   bedId: Bed['id'],
   date: ISODate,
   input: SuggestInput,
   most = 8,
+  region?: Shape,
 ): { gap: Gap; suggestions: BedSuggestion[] } | null {
   const site = sitesOf(input, seasonAfter(date)).find(({ bed }) => bed.id === bedId);
   const from = date < input.today ? input.today : date;
-  const [gap] = site ? gapsOf(site, from, addDays(from, YEAR_DAYS)) : [];
+  const found = site ? gapsOf(site, from, addDays(from, YEAR_DAYS)) : [];
+  const gap = region ? gapAt(region, found) : found[0];
   if (!gap) return null;
   const [all = []] = suitedTo([gap], input);
   return { gap, suggestions: mixed([all], most)[0] ?? [] };
+}
+
+/** The first gap that has half of this ground, or else the one that has the most of it. */
+function gapAt(region: Shape, gaps: readonly Gap[]): Gap | undefined {
+  const shares = gaps
+    .map((gap) => ({ gap, share: intersectionArea(region, gap.ground) / area(region) }))
+    .filter(({ share }) => share > 0);
+  const half = shares.find(({ share }) => share >= 0.5);
+  return (half ?? shares.sort((a, b) => b.share - a.share)[0])?.gap;
 }
 
 /**

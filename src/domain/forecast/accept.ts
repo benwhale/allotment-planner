@@ -4,6 +4,7 @@ import {
   choiceOf,
   editWindow,
   frostUnderCover,
+  logStage,
   methodOf,
   nextPlan,
   seasonYearOf,
@@ -67,8 +68,9 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
   // What was sown stays on record as failed. What was only planned never was.
   const removed: string[] = [];
   for (const id of drops) {
-    if (isStarted(known.get(id)?.planting)) change(id, { failed: true });
-    else removed.push(id);
+    const one = known.get(id);
+    if (!one || !isStarted(one.planting)) removed.push(id);
+    else change(id, { ...endOf(one.planting, one.ctx.crop, today), failed: true });
   }
   // What was only planned to grow among it goes as well. What grows there already stays, by itself.
   for (const { planting } of guestsLeftBy(adjustment, all)) {
@@ -87,6 +89,12 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
     jobs: jobs.map((job) => ({ ...job, bedId })),
   };
 }
+
+/** Seed that never came up leaves its ground free from today. What is still in pots holds none. */
+const endOf = (planting: Planting, crop: Crop, today: ISODate): Partial<Planting> =>
+  planting.actual.sowDirect && !planting.actual.plantOut
+    ? { ...logStage(planting, 'clear', today, crop), failedWhy: { cause: 'no-show' } }
+    : {};
 
 const isStarted = (planting: Planting | undefined): boolean => {
   const { sowIndoors, sowDirect, plantOut } = planting?.actual ?? {};

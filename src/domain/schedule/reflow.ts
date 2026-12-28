@@ -565,6 +565,21 @@ export function canWaitUntil(planting: Scheduled, ctx: ScheduleContext): ISODate
   return earlier(grown, addDays(out.to, KEEPS_IN_POTS_DAYS));
 }
 
+/**
+ * The last day for the step that comes next in starting a crop: to sow it, or to plant out what was
+ * raised. Null when it is started, or was planned in no way.
+ */
+export function lastChanceOf(planting: Scheduled, ctx: ScheduleContext): ISODate | null {
+  const { actual } = planting;
+  if (actual.sowIndoors ?? actual.sowDirect) return canWaitUntil(planting, ctx);
+  const e = expectationOf(planting, ctx);
+  const { plan, choice, frost } = basePlan(planting, ctx);
+  const start = e.stages.find(({ stage }) => stage === rootStage(plan))?.due;
+  return start && !isInBed(e)
+    ? lastStartDate(choice, frost, seasonOf(choice, frost, start.from))
+    : null;
+}
+
 /** Every stage's expected window (03 §5.5 `reflow`): actual dates move everything after them. */
 export function reflow(planting: Scheduled, ctx: ScheduleContext): Plan {
   return Object.fromEntries(
