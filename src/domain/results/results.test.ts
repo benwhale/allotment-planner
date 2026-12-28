@@ -82,7 +82,7 @@ describe('how a crop did', () => {
     });
     expect(said('leek', failed({}))).toEqual(['Failed in 2027', '']);
     expect(said('leek', failed({ failedWhy: { cause: 'unknown' } }))?.[1]).toBe('');
-    const own = { cause: 'other', note: 'a badger dug it up. ' } as const;
+    const own = { cause: 'other', note: 'a badger dug it up! ' } as const;
     expect(said('leek', failed({ failedWhy: own }))?.[1]).toBe('A badger dug it up.');
   });
 
@@ -128,6 +128,32 @@ describe('how a crop did', () => {
     // Twenty leeks should give 3.6 kg.
     expect(outcome(pick('a', { kind: 'g', g: 1400 }))).toBe('grown');
     expect(outcome(pick('a', { kind: 'g', g: 1900 }))).toBe('well');
+  });
+
+  it('did not do well when it gave far less than so many plants should', () => {
+    const of = (cropId: string, plantCount: number | undefined, ...of: Harvest['quantity'][]) =>
+      resultOf(cropId, {
+        plantings: [sown(cropId, 'a', plantCount === undefined ? {} : { plantCount })],
+        harvests: of.map((quantity) => pick('a', quantity)),
+      })?.outcome;
+    expect(of('potato-maincrop', 9, { kind: 'g', g: 1600 })).toBe('grown');
+    expect(of('tomato', 6, { kind: 'g', g: 1600 })).toBe('grown');
+    expect(of('potato-maincrop', 30, trug)).toBe('grown');
+    expect(of('potato-maincrop', 9, { kind: 'count', n: 5 })).toBe('grown');
+    expect(of('tomato', 6, trug, trug)).toBe('well');
+    expect(of('courgette', 3, trug)).toBe('well');
+    // Nobody knows how many plants gave it.
+    expect(of('leek', undefined, { kind: 'g', g: 1600 })).toBe('well');
+  });
+
+  it('leaves out who may fail yet', () => {
+    const records = {
+      plantings: [
+        sown('tomato', 'a', { ...blight, varietyName: 'Moneymaker' }),
+        sown('tomato', 'b', { varietyName: 'Old Faithful', actual: { sowIndoors: '2027-04-01' } }),
+      ],
+    };
+    expect(said('tomato', records)?.[1]).toBe('1 of 2 sowings. Blight.');
   });
 
   it('counts what goes by number, and what is lifted by its plants', () => {
@@ -184,8 +210,14 @@ describe('how a crop did', () => {
 
   it('has nothing to say of what was never started, stays for years or has no record', () => {
     expect(resultOf('leek', { plantings: [sown('leek', 'a', { actual: {} })] })).toBeUndefined();
-    const skipped = sown('leek', 'a', { actual: {}, failed: true });
-    expect(resultOf('leek', { plantings: [skipped] })).toBeUndefined();
+    const plan = { plantOut: { from: '2027-06-01', to: '2027-06-20' } };
+    for (const actual of [{}, { clear: '2027-07-01' }]) {
+      const skipped = sown('leek', 'a', { plan, actual, failed: true });
+      expect(resultOf('leek', { plantings: [skipped] })).toBeUndefined();
+    }
+    // Of a year before the app only the end is known.
+    const old = sown('leek', 'a', { actual: { clear: '2027-07-01' }, failed: true });
+    expect(resultOf('leek', { plantings: [old] })?.outcome).toBe('failed');
     expect(resultOf('leek', { plantings: [sown('leek', 'a')] })).toBeUndefined();
     const harvests = [pick('a', trug)];
     expect(resultOf('rhubarb', { plantings: [sown('rhubarb', 'a')], harvests })).toBeUndefined();
