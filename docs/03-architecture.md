@@ -68,7 +68,7 @@ src/
   services/         weather/ (client, cache, provider interface),
                     plan/ (what is on the grow list and in the beds, for the screens that plan),
                     water/ (every bed's water, worked out once for the whole app),
-                    backup/ (makes the file and hands it to the phone), sync/ (later)
+                    backup/ (makes the file and hands it to the phone), sync/ (§8)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
@@ -78,7 +78,7 @@ src/
     today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
     suggest/  structures/  observe/  settings/  records/  onboarding/
 e2e/                Playwright specs, one per feature
-server/             the sync service (a Cloudflare Worker, §8)
+server/             the sync service (on Cloudflare Pages, §8)
 docs/               this folder
 ```
 
@@ -898,12 +898,18 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
 - For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
-- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
+- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back. A deletion that lost is not listed, because the thing can be deleted again. What was changed in a thing just before it was deleted goes with the deletion.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
 - There is one `taskStates` row for a `taskKey` and one `rainReadings` row for a day: the later one.
 
+A change that was set aside is listed on the device that did the merge.
+
+**Answers get lost.** Before a device sends a version it writes down which one (`syncBase.sent`). If the answer never comes, it knows its own version when that comes back, so that an undo made meanwhile stands. One case is left: if another device changed the same record on top of the version whose answer got lost, the undo is overruled.
+
 **Other rules.** The first device's records are the ones that count: a device that joins takes them over, after offering a backup of its own. A record says which schema version wrote it. An older one is upgraded as in a backup, and a newer one stops sync until the app is updated. Restoring a backup on a paired device restores it for all, so what is not in the file is deleted. Settings, weather and undo history stay on the device. Photos follow in a later step, in Cloudflare's file storage. PR previews have no sync.
+
+**The parts.** `server/` is the service: `service.ts` with the whole of it, on Cloudflare Pages with a D1 database in the EU. It is a Pages project and not a plain Worker, because a Worker's address has the name of the account in it and this repository is public. `.github/workflows/sync.yml` runs `server/deploy.sh` when `server/` changes on `main`. The first device to come has the service to itself, and any other set of devices is refused. If the pairing code is lost on every device, run that workflow by hand with "reset", which deletes the encrypted copy so that a device can start again. `src/services/sync/` holds the code, the encryption and the exchange, and decides when: when the app opens or comes back, three seconds after a change, when there is signal again, and every minute while it is on the screen. An iPhone does nothing for an app that is closed.
 
 **Self-hosting** is no longer needed for sync, and package H1 (the static build at home, over Tailscale) waits until the owner wants it. The service is written against a small storage interface, so that it could move to a machine at home.
 
