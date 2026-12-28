@@ -80,6 +80,7 @@ export const sheetActions: SheetAction[] = [
     order: 90,
     appliesTo: everything,
     label: 'Move or resize',
+    isMinor: true,
     icon: PencilRuler,
     run: ({ target }) => startEditing(target),
   },

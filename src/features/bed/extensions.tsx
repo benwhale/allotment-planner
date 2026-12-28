@@ -35,6 +35,7 @@ export const sheetActions: SheetAction[] = [
     icon: ConditionIcon,
     Component: ConditionAction,
     log: { order: 40, label: 'Fed or mulched' },
+    isMinor: true,
   },
 ];
 

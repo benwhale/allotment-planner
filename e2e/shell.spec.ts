@@ -152,12 +152,15 @@ test('a flick or a drag moves the sheet one height at a time', async ({ page }) 
   await expect(sheet(page)).toBeVisible();
   const peek = await restingTop(page);
   const { height } = page.viewportSize() ?? { height: 0 };
+  // Half way, or higher where the head of the sheet would leave too little under it.
   const isHalf = () =>
-    expect.poll(async () => Math.abs((await top(page)) - height / 2)).toBeLessThan(3);
+    expect.poll(async () => Math.abs((await top(page)) - middle)).toBeLessThan(3);
   const isFull = () => expect.poll(() => top(page)).toBeLessThan(60);
 
   await flick(page, -100);
-  await isHalf();
+  const middle = await restingTop(page);
+  expect(middle).toBeLessThan(height / 2 + 3);
+  expect(middle).toBeGreaterThan(height / 4 - 3);
   await flick(page, -100);
   await isFull();
   await flick(page, 100);
@@ -304,11 +307,11 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await openBed(page);
   await page.getByRole('button', { name: 'Show more' }).press('Enter');
   await sheetAtRest(page);
+  const before = await restingTop(page);
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.reload();
   const field = page.getByRole('textbox', { name: 'Example note' });
   await expect(field).toBeInViewport();
-  const half = await restingTop(page);
   // Typing needs the room above the keyboard. Afterwards the plot comes back into view.
   if (hasTouch) await field.tap();
   else await field.click();
@@ -318,7 +321,7 @@ test('the choices of an action survive a reload, and Back leads to the sheet', a
   await page.goBack();
   await expect(field).toBeHidden();
   await expect(sheet(page).getByRole('heading', { name: 'Fruit bed' })).toBeVisible();
-  await expect.poll(() => top(page)).toBe(half);
+  await expect.poll(() => top(page)).toBe(before);
 
   // With a keyboard, the focus stays on the action both ways.
   const button = page.getByRole('button', { name: 'Example note', exact: true });
@@ -356,7 +359,7 @@ test('the sheet stays on the screen when the phone is turned', async ({ page }) 
     await expect(cross).toBeInViewport({ ratio: 1 });
     if (width > height)
       await expect.poll(() => top(page)).toBe(0); // beside the page
-    else await expect.poll(async () => height - (await top(page))).toBeLessThan(200);
+    else await expect.poll(async () => height - (await top(page))).toBeLessThan(300);
   }
 });
 

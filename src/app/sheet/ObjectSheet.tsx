@@ -1,7 +1,7 @@
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useMatch, useSearchParams } from 'react-router';
-import { repo, useSetting } from '../../db';
+import { repo, useLayout, useSetting } from '../../db';
 import { useMapStore } from '../../map';
 import { BottomSheet, type SheetSize } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
@@ -10,6 +10,7 @@ import { Stamp } from '../../ui/Stamp';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapTarget, SheetAction, SheetSection, TargetRecord } from '../extensions';
 import { toastUndo, useExtensions } from '../shell';
+import { confirmAll, unchecked } from './check-all';
 import { useReportedHeight, useSheetFloor } from './height';
 import { useSheetNavigation } from './navigation';
 import { applies, describeTarget, parseTarget, useTargetRecord } from './records';
@@ -106,6 +107,15 @@ export function ObjectSheet() {
         shown && (
           <div className="flex flex-col gap-1">
             <p className="text-small text-ink-muted">{dimensions}</p>
+            {/* The layout is edited with an eye on the map, so then they are further down. */}
+            {!shown.actionId && mode !== 'edit' && (
+              <MainActions
+                key={shownKey}
+                {...shown}
+                onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
+                onShowMap={showMap}
+              />
+            )}
             {allSections.map(
               (section) =>
                 section.Peek &&
@@ -160,8 +170,6 @@ function SheetBody({
   const actions = useExtensions('sheetActions').filter(isMeant);
   const chosen = actions.find((a) => a.id === actionId);
   const [params] = useSearchParams();
-  const runAction = useRunAction();
-  const body = useRef<HTMLDivElement>(null);
 
   // Opening or leaving an action takes away the button that was pressed, and the focus with it.
   // It goes to that action's button here, unless the action's own fields have taken it.
@@ -171,16 +179,13 @@ function SheetBody({
     const isMove = lastAction.current !== actionId;
     lastAction.current = actionId;
     if (!isMove || !id || document.activeElement !== document.body) return;
-    const button = body.current?.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
+    const button = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
     button?.focus({ preventScroll: true });
   }, [actionId]);
 
-  const finish = (action: SheetAction) => action.showsOnMap && onShowMap();
-  const press = async (action: SheetAction) => {
-    if (!action.run) return onOpenAction(action.id);
-    await runAction(action, target);
-    finish(action);
-  };
+  const press = usePress(target, { onOpenAction, onShowMap });
+  // "Log" offers those that write something down.
+  const minor = actions.filter((action) => action.isMinor && !action.log);
 
   // The address may name an action that is not offered here, or that its own save has ruled out.
   const lostIn = actionId !== null && !chosen?.Component ? historyKey : null;
@@ -192,7 +197,7 @@ function SheetBody({
   if (chosen?.Component) {
     const { Component } = chosen;
     return (
-      <div ref={body} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <button
           type="button"
           data-action={chosen.id}
@@ -207,7 +212,7 @@ function SheetBody({
           <Component
             target={target}
             onDone={() => {
-              finish(chosen);
+              if (chosen.showsOnMap) onShowMap();
               onCloseAction();
             }}
           />
@@ -217,26 +222,18 @@ function SheetBody({
   }
 
   return (
-    <div ref={body} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {record.needsConfirm && mode !== 'date' && <CheckMe target={target} />}
-      {actions.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3">
-          {actions.map((action) => (
-            <Button
-              key={action.id}
-              tall
-              variant={action.primary ? 'water' : 'secondary'}
-              icon={action.icon}
-              data-action={action.id}
-              onClick={() => void press(action)}
-            >
-              {action.label}
-            </Button>
-          ))}
-        </div>
-      )}
       {mode === 'date' && sections.length === 0 && (
         <p>Go back to today to see more about this, or to change it.</p>
+      )}
+      {mode === 'edit' && (
+        <MainActions
+          target={target}
+          record={record}
+          onOpenAction={onOpenAction}
+          onShowMap={onShowMap}
+        />
       )}
       <div>
         {sections.map(({ id, title, Component }, i) => (
@@ -247,6 +244,58 @@ function SheetBody({
           </Section>
         ))}
       </div>
+      {minor.map((action) => (
+        <Button
+          key={action.id}
+          variant="secondary"
+          icon={action.icon}
+          data-action={action.id}
+          onClick={() => void press(action)}
+        >
+          {action.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface ActionProps {
+  onOpenAction: (id: string) => void;
+  onShowMap: () => void;
+}
+
+/** Does what an action does: at once, or by opening its choices. */
+function usePress(target: MapTarget, { onOpenAction, onShowMap }: ActionProps) {
+  const runAction = useRunAction();
+  return async (action: SheetAction) => {
+    if (!action.run) return onOpenAction(action.id);
+    await runAction(action, target);
+    if (action.showsOnMap) onShowMap();
+  };
+}
+
+/** The buttons right under the name, so that they are in reach at every height of the sheet. */
+function MainActions({ target, record, ...props }: Pick<Shown, 'target' | 'record'> & ActionProps) {
+  const mode = useMapStore((s) => s.mode);
+  const press = usePress(target, props);
+  const actions = useExtensions('sheetActions').filter(
+    (action) => !action.isMinor && applies(action, target.kind, record, mode),
+  );
+  if (actions.length === 0) return null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-3 py-2">
+      {actions.map((action) => (
+        <Button
+          key={action.id}
+          tall
+          variant={action.primary ? 'water' : 'secondary'}
+          icon={action.icon}
+          data-action={action.id}
+          onClick={() => void press(action)}
+        >
+          {action.label}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -260,6 +309,8 @@ function CheckMe({ target }: { target: MapTarget }) {
   const table = ({ bed: 'beds', tree: 'trees', structure: 'structures', area: 'areas' } as const)[
     target.kind
   ];
+  const layout = useLayout();
+  const all = layout ? unchecked(layout) : [];
   const confirm = async () => {
     const { historyId } = await repo.update(
       table,
@@ -278,9 +329,16 @@ function CheckMe({ target }: { target: MapTarget }) {
       >
         Check this.
       </Stamp>
-      <Button variant="secondary" onClick={() => void confirm()}>
-        It’s right
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" onClick={() => void confirm()}>
+          It’s right
+        </Button>
+        {all.length > 1 && (
+          <Button variant="secondary" onClick={() => void confirmAll(all)}>
+            All {all.length} are right
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

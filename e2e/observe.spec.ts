@@ -47,13 +47,13 @@ const beans: Row = {
 const openBed1 = (page: Page) => page.getByRole('button', { name: /^Bed 1\b/ }).press('Enter');
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click();
 
-test('two taps on a bed say that the beans flower, and the forecast goes by that', async ({
+test('a few taps on a bed say that the beans flower, and the forecast goes by that', async ({
   page,
 }, info) => {
   await plotOf(page, [beans]);
   await openBed1(page);
-  await press(page, 'Show more');
-  await press(page, 'Observe');
+  await press(page, 'Log');
+  await press(page, 'How it’s doing');
   const forecast = sheet(page).getByText(/^Ready to pick/);
   const before = await forecast.textContent();
   await shoot(page, 'observe-bed', info.project.name);

@@ -45,7 +45,8 @@ test('pictures of the bed sheet', async ({ page }, info) => {
   await sheet(page).getByRole('list', { name: 'Waterings' }).scrollIntoViewIfNeeded();
   await shoot('water-more');
 
-  await press('Condition');
+  await press('Log');
+  await press('Fed or mulched');
   await press('Manured');
   await press('Dug');
   await shoot('condition');

@@ -25,6 +25,7 @@ import { isForLooking, PlotMap, useMapStore } from '@/map';
 import { IconButton } from '@/ui/Button';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { takeFocus } from '@/ui/focus';
+import { CheckAll } from './CheckAll';
 import { LayerKey } from './LayerKey';
 import { MapControls } from './MapControls';
 import { PlotList } from './PlotList';
@@ -170,6 +171,7 @@ function PlotMapView({
           layers={layers}
           onHide={() => viewButton.current?.focus({ preventScroll: true })}
         />
+        <CheckAll layout={layout} />
         <div ref={frame} className="relative min-h-0 flex-1">
           <PlotMap
             className="h-full"
