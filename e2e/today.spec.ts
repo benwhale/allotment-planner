@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import type { MadeUpDay } from '../src/test/weather';
 import { heading, misfits, serveWeather, setLocation, sheet, sheetAtRest } from './helpers';
-import { sharp } from './pictures';
+import { sharpPictures, snap } from './pictures';
 import { plotFrom } from './things';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
@@ -520,7 +520,7 @@ test('after a while away, what is overdue is settled in one go', async ({ page }
     await page.evaluate((t) => {
       document.documentElement.dataset.theme = t;
     }, theme);
-    await page.screenshot({ path: `screenshots/today-catch-up-${theme}-${info.project.name}.png` });
+    await snap(page, { path: `screenshots/today-catch-up-${theme}-${info.project.name}.png` });
   }
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -538,7 +538,7 @@ test.describe('pictures', () => {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);
-      await page.screenshot({
+      await snap(page, {
         path: `screenshots/today-${name}-${theme}-${info.project.name}.png`,
       });
     }

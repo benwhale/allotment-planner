@@ -25,6 +25,9 @@ export async function plotFrom(
 ) {
   await summerWeather(page, weather, now);
   await setPlace(page);
+  // What the weather says comes in above the button, and would move it away under the press.
+  await page.getByText('Updated just now').waitFor();
+  await page.getByText('30 years of local weather have not loaded yet').waitFor();
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a backup' }).click();
   const backup = JSON.parse(await readFile(await (await saving).path(), 'utf8'));
