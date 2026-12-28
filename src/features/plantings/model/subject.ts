@@ -48,6 +48,8 @@ export interface Subject {
   plan?:
     | { plantings: readonly Grown[]; bed: Pick<Bed, 'id' | 'name' | 'shape'> | null }
     | undefined;
+  /** It was sown or planted today, and is only written down. */
+  isDone?: boolean | undefined;
   /** With whom it is to share its ground. */
   sharers?: UsualSharers | undefined;
 }

@@ -46,17 +46,21 @@ export function WhenFields({
   const { frost, today } = place;
   const { start, started, method, isMethodChosen } = wish;
   const when = whenOf(wish);
+  // Written down after it was done, so there is nothing to choose, and the day stays as it is.
+  const isLog = ways.length === 1;
   return (
     <>
-      <SegmentedControl
-        label="When"
-        value={when}
-        options={ways.map((value) => ({
-          value,
-          label: value === 'kept' && isSuggested ? 'As suggested' : NAMES[value],
-        }))}
-        onChange={(next) => onChange(sayWhen(next, proposal, place, known))}
-      />
+      {!isLog && (
+        <SegmentedControl
+          label="When"
+          value={when}
+          options={ways.map((value) => ({
+            value,
+            label: value === 'kept' && isSuggested ? 'As suggested' : NAMES[value],
+          }))}
+          onChange={(next) => onChange(sayWhen(next, proposal, place, known))}
+        />
+      )}
       {when === 'month' && start && (
         <MonthField
           label="Start in"
@@ -83,14 +87,19 @@ export function WhenFields({
       )}
       {started && new Set(crop.methods.flatMap(startsAs)).size > 1 && (
         <SegmentedControl
-          label="How far it has got"
+          label={isLog ? 'What you did' : 'How far it has got'}
           value={started.as}
           options={[
             { value: 'sown', label: 'Sown' },
             { value: 'planted', label: 'Planted out' },
           ]}
           onChange={(as) =>
-            onChange({ started: guessStarted({ crop, variety }, place, as), method: undefined })
+            onChange({
+              started: isLog
+                ? { as, date: started.date }
+                : guessStarted({ crop, variety }, place, as),
+              method: undefined,
+            })
           }
         />
       )}

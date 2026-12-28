@@ -16,9 +16,9 @@ import type { Grown } from '../model/grown';
 import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
 import { takenFrom } from '../model/packet';
-import type { Place, Proposal } from '../model/propose';
+import { type Place, type Proposal, startedToday } from '../model/propose';
 import { begunWith, knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
-import { type Own, shareGround, type When, whenProblem } from '../model/when';
+import { doneToday, type Own, shareGround, type When, whenProblem } from '../model/when';
 import { aboutWords, amountWords, doneWords, nounsOf, proposalWords } from '../model/words';
 import { previewOf, usePreview } from '../preview';
 import { replan, type Saved, type Steps, savePlantings } from '../writes';
@@ -89,7 +89,9 @@ export function PlantForm({
     return { ...variety, ...named, packetId: subject.packetId ?? variety.packetId };
   });
   const [begun] = useState<Filled>(() => ({
-    own: begunWith(startFrom(subject.packetId, opened.own), subject),
+    own: asked.isDone
+      ? doneToday(opened.own, startedToday({ crop, variety: varietyIn(crop, choice.id) }, place))
+      : begunWith(startFrom(subject.packetId, opened.own), subject),
     variety: choice,
   }));
   const [own, setOwn] = useState<Own>(begun.own);
@@ -190,7 +192,7 @@ export function PlantForm({
           from={from}
           place={place}
           known={begun.own}
-          ways={waysToSay(begun.own, plan)}
+          ways={asked.isDone ? ['started'] : waysToSay(begun.own, plan)}
           isSuggested={!plan}
           problem={problem}
           onChange={change}
@@ -248,7 +250,7 @@ export function PlantForm({
 
       <SaveBar>
         <Button block disabled={isSaving || Boolean(problem)} onClick={() => void save()}>
-          {saveWords(whatFrom(proposal, planned), wish, bed, plan)}
+          {saveWords(whatFrom(proposal, planned), asked, wish, bed)}
         </Button>
       </SaveBar>
     </div>
@@ -280,7 +282,13 @@ const whatFrom = (proposal: Proposal, others: readonly Crop[]): string => {
 };
 
 /** 'Plan 80 leeks', because that is all it does until they are ticked off as sown. */
-function saveWords(what: string, { started }: Proposal['wish'], bed: Bed, plan: Plan): string {
+function saveWords(
+  what: string,
+  { plan, isDone }: Pick<Subject, 'plan' | 'isDone'>,
+  { started }: Proposal['wish'],
+  bed: Bed,
+): string {
+  if (isDone) return `Log ${what}`;
   if (plan) return isIn(bed, plan) ? 'Save the plan' : `Move ${what} here`;
   return `${started ? 'Add' : 'Plan'} ${what}`;
 }

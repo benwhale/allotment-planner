@@ -13,7 +13,7 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const said = (page: Page, words: string) => page.getByText(words, { exact: true });
 
 /** Opens "Log" in the sheet of a bed, and one of its three forms. */
-async function log(page: Page, bed: RegExp, what: 'Harvest' | 'Problem' | 'Note') {
+async function log(page: Page, bed: RegExp, what: 'Picked' | 'Problem' | 'Note') {
   await page.goto('./#/plot');
   await button(page, bed).press('Enter');
   await button(page, 'Show more').press('Enter');
@@ -62,7 +62,7 @@ test('a problem is logged with a photo, and shows on the bed and in the journal'
 });
 
 test('a harvest counts towards the year, and can be put right', async ({ page }) => {
-  await log(page, /^Strawberry bed\b/, 'Harvest');
+  await log(page, /^Strawberry bed\b/, 'Picked');
   await sheet(page).getByText('Trug', { exact: true }).click();
   await button(page, 'Log harvest').click();
   await expect(said(page, 'Harvest logged: strawberries')).toBeVisible();
@@ -88,6 +88,7 @@ test('a note is written in the journal, found by its bed, and its photo goes to 
   page,
 }) => {
   await page.goto('./#/journal');
+  await page.getByRole('button', { name: 'Log something you’ve done' }).click();
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('What do you want to remember?').fill('The first beans are in flower');
   const large = await page.evaluate(() => {
@@ -102,7 +103,7 @@ test('a note is written in the journal, found by its bed, and its photo goes to 
     mimeType: 'image/png',
     buffer: Buffer.from(large, 'base64'),
   });
-  await page.getByRole('dialog').getByLabel('Where').selectOption({ label: 'Bed 3' });
+  await page.getByLabel('Where').selectOption({ label: 'Bed 3' });
   await button(page, 'Save note').click();
   await expect(said(page, 'Note saved')).toBeVisible();
   await expect(button(page, /^Note on Bed 3/)).toBeVisible();
@@ -150,12 +151,13 @@ test.describe('pictures', () => {
     await shoot(page, info, 'problem-named');
     await button(page, 'Log problem').click();
     await putAway(page, /: logged$/);
-    await log(page, /^Strawberry bed\b/, 'Harvest');
+    await log(page, /^Strawberry bed\b/, 'Picked');
     await shoot(page, info, 'harvest');
     await button(page, 'Log harvest').click();
     await putAway(page, /^Harvest logged/);
     await page.goto('./#/journal');
     await expect(heading(page, 'Journal')).toBeVisible();
+    await page.getByRole('button', { name: 'Log something you’ve done' }).click();
     await page.getByRole('button', { name: 'Note', exact: true }).click();
     await page.getByLabel('What do you want to remember?').fill('The first beans are in flower');
     await addPhoto(page);

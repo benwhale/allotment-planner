@@ -131,6 +131,22 @@ export function stepDue(grown: Grown, today: ISODate): Step | undefined {
   return next?.stage === 'lastHarvest' ? undefined : next;
 }
 
+/** The steps that put a crop in the ground, or in the pots that it goes there from. */
+const STARTS: readonly StageKey[] = ['sowIndoors', 'sowDirect', 'plantOut'];
+
+/** What is still to be sown or planted in a bed, with that step, the first due first. */
+export const startsAhead = (
+  all: readonly Grown[],
+  today: ISODate,
+): { grown: Grown; step: Step }[] =>
+  all
+    .flatMap((grown) => {
+      const step =
+        phaseOf(grown) !== 'past' && stepsOf(grown, today).find(({ state }) => state === 'next');
+      return step && STARTS.includes(step.stage) ? [{ grown, step }] : [];
+    })
+    .sort((a, b) => a.step.window.from.localeCompare(b.step.window.from));
+
 /** Whether a stage can be given another date, and is not just worked out from the others. */
 export const canMove = (step: Step): step is Step & { stage: MovableStage } =>
   isMovable(step.stage) && step.state !== 'done' && step.state !== 'skipped';

@@ -47,6 +47,7 @@ export function CropPicker({
   items,
   place,
   records,
+  isDone = false,
   onPick,
 }: {
   bedId: string;
@@ -54,6 +55,8 @@ export function CropPicker({
   items: readonly GrowItem[];
   place: Place;
   records: Records;
+  /** It was sown or planted already, and is only written down. */
+  isDone?: boolean;
   onPick: (picked: Picked) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -124,8 +127,12 @@ export function CropPicker({
       ) : (
         <>
           {fromList(mine)}
-          <Group title="Good to start now">{rows(shown.filter((o) => o.isOpen))}</Group>
-          <Group title="Later">{rows(shown.filter((o) => !o.isOpen))}</Group>
+          <Group title={isDone ? 'In season now' : 'Good to start now'}>
+            {rows(shown.filter((o) => o.isOpen))}
+          </Group>
+          <Group title={isDone ? 'At another time' : 'Later'}>
+            {rows(shown.filter((o) => !o.isOpen))}
+          </Group>
         </>
       )}
     </div>

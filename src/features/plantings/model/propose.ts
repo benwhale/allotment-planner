@@ -239,6 +239,12 @@ export function startedMethod(
   { as, date }: Started,
   frost: FrostDates,
 ): CropMethod {
+  return (waysFor({ crop, variety }, { as, date }, frost)[0]?.method ??
+    crop.methods[0]) as CropMethod;
+}
+
+/** The ways of growing that it can have been, the likeliest first. */
+function waysFor({ crop, variety }: Growing, { as, date }: Started, frost: FrostDates) {
   const fitting = crop.methods.filter((method) => startsAs(method).includes(as));
   const ways = (fitting.length > 0 ? fitting : crop.methods).map((method) => {
     const windows = [-1, 0, 1].flatMap((n) => {
@@ -251,8 +257,21 @@ export function startedMethod(
   });
   // Seed is more likely to be in this bed already than in pots that will go there.
   const isAway = (method: CropMethod) => as === 'sown' && isTransplanted(method);
-  ways.sort((a, b) => a.daysOff - b.daysOff || Number(isAway(a.method)) - Number(isAway(b.method)));
-  return (ways[0]?.method ?? crop.methods[0]) as CropMethod;
+  return ways.sort(
+    (a, b) => a.daysOff - b.daysOff || Number(isAway(a.method)) - Number(isAway(b.method)),
+  );
+}
+
+/** What was started today: sown or planted out, whichever it is nearer to the time for. */
+export function startedToday(
+  growing: Growing,
+  { frost, today }: Pick<Place, 'frost' | 'today'>,
+): Started {
+  const daysOff = (as: Started['as']) =>
+    growing.crop.methods.some((method) => startsAs(method).includes(as))
+      ? (waysFor(growing, { as, date: today }, frost)[0]?.daysOff ?? Infinity)
+      : Infinity;
+  return { as: daysOff('planted') < daysOff('sown') ? 'planted' : 'sown', date: today };
 }
 
 const daysOutside = ({ from, to }: DateWindow, date: ISODate): number =>

@@ -159,6 +159,7 @@ function SheetBody({
   const sections = useExtensions('sheetSections').filter(isMeant);
   const actions = useExtensions('sheetActions').filter(isMeant);
   const chosen = actions.find((a) => a.id === actionId);
+  const [params] = useSearchParams();
   const runAction = useRunAction();
   const body = useRef<HTMLDivElement>(null);
 
@@ -199,7 +200,7 @@ function SheetBody({
           className="flex min-h-12 items-center gap-2 text-lead font-semibold"
         >
           <ArrowLeft aria-hidden className="size-5" />
-          {chosen.label}
+          {isLog(chosen, params) ? chosen.log?.label : chosen.label}
         </button>
         {/* Choosing the same action again starts it afresh. */}
         <ErrorBoundary key={historyKey} inline>
@@ -249,6 +250,10 @@ function SheetBody({
     </div>
   );
 }
+
+/** Whether an action was opened from "Log", to write down what was done already. */
+const isLog = ({ log }: SheetAction, params: URLSearchParams): boolean =>
+  Object.entries(log?.params ?? {}).some(([name, value]) => params.get(name) === value);
 
 /** Things read off a screenshot are guesses until the owner says they are right. */
 function CheckMe({ target }: { target: MapTarget }) {

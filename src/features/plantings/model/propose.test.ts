@@ -24,6 +24,7 @@ import {
   propose,
   type Started,
   startedMethod,
+  startedToday,
   usualRepeat,
   usualWish,
   type Wish,
@@ -476,6 +477,15 @@ describe('a crop that is growing already', () => {
     expect(way(garlic, 'planted', '2027-02-20')).toBe('sets');
     expect(way(leek, 'planted', '2027-07-04')).toBe('indoor-sow');
     expect(way(leek, 'sown', '2027-02-20')).toBe('indoor-sow');
+  });
+
+  it('was sown or planted today, whichever it is the time for', () => {
+    const as = (crop: Crop, today: string) =>
+      startedToday({ crop, variety: undefined }, { frost, today });
+    expect(as(leek, '2027-07-04')).toEqual({ as: 'planted', date: '2027-07-04' });
+    expect(as(leek, '2027-02-20')).toEqual({ as: 'sown', date: '2027-02-20' });
+    // Garlic only comes as cloves.
+    expect(as(garlic, '2027-04-30').as).toBe('planted');
   });
 
   it('is more likely to be in this bed than in pots when it was sown', () => {

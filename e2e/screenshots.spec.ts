@@ -413,6 +413,16 @@ const screens: Picture[] = [
   { name: 'seeds-new', path: './#/seeds/new?crop=onion' },
   { name: 'problem', path: './#/problems/clubroot', fullPage: true },
   { name: 'journal', path: './#/journal' },
+  { name: 'log', path: './#/log' },
+  {
+    name: 'log-sowing',
+    path: './#/log/plant',
+    steps: async (page) => {
+      await page.getByRole('button', { name: /^Bed 5\b/ }).click();
+      await page.getByRole('button', { name: /^Carrot/ }).click();
+      await expect(page.getByRole('button', { name: /^Log \d+ carrots/ })).toBeVisible();
+    },
+  },
   { name: 'settings', path: './#/settings', fullPage: true },
 ];
 

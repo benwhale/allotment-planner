@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router';
 import type { TodayCard } from '@/app/extensions';
 import { ErrorBoundary, Screen, useExtensions, useToday } from '@/app/shell';
 import { formatDay } from '@/domain/reasons';
+import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { TodayIcon } from '@/ui/icons';
+import { LogIcon, TodayIcon } from '@/ui/icons';
 import { DayContext, useWorkedOutDay } from './day';
 import { useHeld } from './use-held';
 
@@ -18,7 +19,15 @@ export function TodayScreen() {
   const navigate = useNavigate();
   const cards = useExtensions('todayCards');
   return (
-    <Screen title="Today" subtitle={formatDay(today)}>
+    <Screen
+      title="Today"
+      subtitle={formatDay(today)}
+      foot={
+        <Button block icon={LogIcon} onClick={() => navigate('/log', { state: { depth: 1 } })}>
+          Log something you’ve done
+        </Button>
+      }
+    >
       <Day>
         <Cards cards={cards.filter(({ Line }) => !Line)} />
         {/* Only the lines themselves know whether they have anything to say. */}

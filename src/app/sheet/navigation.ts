@@ -16,10 +16,15 @@ import { parseTarget } from './records';
 /** What a sheet is about: one thing on the plot, or the plot as a whole, by the name of the sheet. */
 type About = MapTarget | string;
 
-export function sheetPath(about: About, actionId?: string, tool?: string | null): string {
+export function sheetPath(
+  about: About,
+  actionId?: string,
+  tool?: string | null,
+  params?: Record<string, string>,
+): string {
   if (typeof about === 'string') return pathWith('/plot', { tool, sheet: about });
   const path = `/plot/${about.kind}/${encodeURIComponent(about.id)}`;
-  return pathWith(path, { tool, do: actionId });
+  return pathWith(path, { tool, do: actionId, ...params });
 }
 
 /** The plot without a sheet, and with a tool that is on. */
@@ -123,10 +128,10 @@ export function useSheetNavigation() {
    * In place of what the sheet shows now. Only the choices of an action go on top of their own
    * sheet, so that Back returns to it.
    */
-  const show = (about: About, action?: string) => {
+  const show = (about: About, action?: string, params?: Record<string, string>) => {
     const { sheet, action: isChoosing, depth, onPlot, toolOnPlot } = whereNow();
     const isOnTop = action !== undefined && !isChoosing && sheet === sheetPath(about);
-    navigate(sheetPath(about, action, toolToKeep()), {
+    navigate(sheetPath(about, action, toolToKeep(), params), {
       replace: sheet !== null && !isOnTop,
       state: { depth: isOnTop ? depth + 1 : 1, onPlot, toolOnPlot } satisfies Entry,
     });
@@ -142,10 +147,10 @@ export function useSheetNavigation() {
   };
 
   return {
-    open: (about: About, action?: string) =>
+    open: (about: About, action?: string, params?: Record<string, string>) =>
       whenArrived(() => {
-        if (whereNow().depth > 1) goBack(navigate, 1, () => show(about, action));
-        else show(about, action);
+        if (whereNow().depth > 1) goBack(navigate, 1, () => show(about, action, params));
+        else show(about, action, params);
       }),
 
     close: () => whenArrived(close),

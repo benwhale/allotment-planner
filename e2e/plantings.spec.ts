@@ -516,3 +516,40 @@ test('fits a phone, with every control big enough', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: /^Sow/ })).toBeVisible();
   expect(await misfits(page), 'a date').toEqual(fits);
 });
+
+test('what was sown is logged from Today, dated today, and a plan is not logged twice', async ({
+  page,
+}) => {
+  await goToDate(page, '2027-07-14');
+  await page.goto('./#/today');
+  const log = async () => {
+    await page.getByRole('button', { name: 'Log something you’ve done' }).click();
+    await page.getByRole('button', { name: 'Sowed or planted' }).click();
+    await page.getByRole('button', { name: /^Bed 5\b/ }).click();
+  };
+  await log();
+  await sheet(page)
+    .getByRole('button', { name: /^Carrot/ })
+    .click();
+  await expect(sheet(page).getByLabel('Sown on')).toHaveValue('2027-07-14');
+  await sheet(page)
+    .getByRole('button', { name: /^Log \d+ carrots/ })
+    .click();
+  await expect(page.getByText(/carrots added to Bed 5/)).toBeVisible();
+
+  // A plan for the same bed is the first thing on offer, and one tap ticks it.
+  await openBed(page, 'Bed 5');
+  await sheet(page).getByRole('button', { name: 'Plant', exact: true }).click();
+  await sheet(page)
+    .getByRole('button', { name: /^Radish/ })
+    .click();
+  await save(page).click();
+  // Saving goes a page back, and only then is there another to go to.
+  await expect(growing(page)).toHaveCount(2);
+  await page.goto('./#/today');
+  await log();
+  const planned = sheet(page).getByRole('list', { name: 'Planned for this bed' });
+  await planned.getByRole('button', { name: /^Radish/ }).click();
+  await expect(page.getByText(/^Radish.* today$/)).toBeVisible();
+  await expect(growing(page)).toHaveCount(2);
+});
