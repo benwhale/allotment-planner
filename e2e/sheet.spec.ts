@@ -109,7 +109,9 @@ test('a form opens at its top, and afterwards the sheet is where it was', async 
     sheet(page).evaluate((el) => Math.round(el.lastElementChild?.scrollTop ?? -1));
   // The app hears of it a frame later. No finger is quick enough to press a button before that.
   await sheet(page).evaluate(async ({ lastElementChild: content }) => {
-    const isHeard = new Promise((done) => content?.addEventListener('scroll', done, { once: true }));
+    const isHeard = new Promise((done) =>
+      content?.addEventListener('scroll', done, { once: true }),
+    );
     content?.scrollTo(0, 120);
     await isHeard;
   });
