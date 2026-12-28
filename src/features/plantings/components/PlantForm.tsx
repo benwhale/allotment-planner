@@ -274,7 +274,7 @@ const waysToSay = ({ kept }: Own, plan: Plan): When[] => [
   'best',
   'month',
   'day',
-  ...(plan || kept ? [] : (['started'] as const)),
+  ...(plan ? [] : (['started'] as const)),
 ];
 
 /** '80 leeks', '4 sowings' or '3 crops' */

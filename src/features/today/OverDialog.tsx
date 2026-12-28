@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
 import { addDays, yearOf } from '@/domain/dates';
@@ -9,9 +10,10 @@ import { useFrostDates } from '@/services/weather';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { useDay } from './day';
-import { laterWords, nothingWords } from './said';
+import { NothingDialog } from './NothingDialog';
+import { laterWords } from './said';
 import { save } from './save';
-import { finish, giveUp, keepUntil } from './writes';
+import { finish, keepUntil } from './writes';
 
 /** It is asked about again after so many days while some of it is still there. */
 const LOOK_AGAIN_DAYS = 14;
@@ -21,10 +23,12 @@ export function OverDialog({ task, onClose }: { task: Task; onClose: () => void 
   const { today, records, names } = useDay();
   const navigate = useNavigate();
   const [isSaving, saveOnce] = useSaving();
+  const [isFailing, setFailing] = useState(false);
   const frost = useFrostDates(yearOf(today));
   const crop = names.crop(task);
   const planting = records.plantings.find(({ id }) => id === task.plantingId);
   if (!crop || !planting) return null;
+  if (isFailing) return <NothingDialog task={task} isLongAgo onClose={onClose} />;
   const noun = cropNoun(crop);
   const day = likelyDay(task, today, withHarvests(planting, records.harvests));
   const cover = records.beds.find(({ id }) => id === planting.bedId)?.cover ?? 'open';
@@ -49,15 +53,15 @@ export function OverDialog({ task, onClose }: { task: Task; onClose: () => void 
         <>
           <Button
             disabled={isSaving}
-            onClick={() => say(`Noted: ${noun} used up`, (l) => finish(l, [task], day, records))}
+            onClick={() =>
+              say(`Noted: ${noun} used up`, (l) =>
+                finish(l, [task], { date: day, isRough: true }, records),
+              )
+            }
           >
             Picked and used
           </Button>
-          <Button
-            variant="secondary"
-            disabled={isSaving}
-            onClick={() => say(nothingWords(crop), (l) => giveUp(l, task, day, records))}
-          >
+          <Button variant="secondary" disabled={isSaving} onClick={() => setFailing(true)}>
             It came to nothing
           </Button>
           <Button

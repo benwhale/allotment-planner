@@ -14,6 +14,7 @@ import { type ReactNode, useState } from 'react';
 import { CropTile, Glyph } from '../../art';
 import { builtInCrops } from '../../data/crops';
 import { formatRange } from '../../domain/reasons/format';
+import { type CropResult, sumOf } from '../../domain/results';
 import type { Harvest } from '../../domain/types';
 import { resolveWatering, type WateringChoice } from '../../domain/water';
 import { type Conditions, conditionLabels } from '../../domain/weather';
@@ -22,6 +23,7 @@ import { type SheetSize, ShortSheet } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
 import { Card, List, ListRow } from '../../ui/Card';
 import { Chip, ChipRow, Tag } from '../../ui/Chip';
+import { ChipChoice } from '../../ui/ChipChoice';
 import { DateDots } from '../../ui/DateDots';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Loading } from '../../ui/EmptyState';
@@ -43,6 +45,7 @@ import { MapKey, MapKeyItem } from '../../ui/MapKey';
 import { MonthField } from '../../ui/MonthField';
 import { type FrostBand, MonthStrip } from '../../ui/MonthStrip';
 import { Notice } from '../../ui/Notice';
+import { ResultNote } from '../../ui/ResultNote';
 import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -58,6 +61,7 @@ import { WaterAmount } from '../../ui/WaterAmount';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
 import { WaterSource } from '../../ui/WaterSource';
 import { WeatherIcon } from '../../ui/WeatherIcon';
+import { WhenChoice, type WhenOption } from '../../ui/WhenChoice';
 import { type YearBar, YearChart } from '../../ui/YearChart';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
@@ -70,6 +74,22 @@ const themes: { name: ThemeName; label: string }[] = [
   { name: 'sun', label: 'Bright sun' },
 ];
 
+const [firstCrop] = builtInCrops;
+/** One of each outcome. */
+const results: CropResult[] = firstCrop
+  ? (['failed', 'partly', 'well', 'grown'] as const).map((outcome) => {
+      const size = outcome === 'well' ? 'trug' : 'handful';
+      const isFailed = outcome === 'failed' || outcome === 'partly';
+      const picked =
+        outcome === 'failed' ? [] : [{ quantity: { kind: 'rough' as const, size } as const }];
+      return {
+        ...{ crop: firstCrop, season: 2027, outcome, sowings: 1, cameThrough: [], problems: [] },
+        failures: isFailed ? [{ why: { cause: 'disease' }, varietyName: undefined }] : [],
+        picked: { times: picked.length, amount: sumOf(picked) },
+        failedBefore: [],
+      };
+    })
+  : [];
 const watering = {
   soil: 'loam',
   wateringMethod: 'can',
@@ -511,6 +531,13 @@ function Specimens() {
           ))}
         </div>
       </Specimen>
+      <Specimen name="Result note">
+        <div className="flex flex-col items-start gap-2">
+          {results.map((result) => (
+            <ResultNote key={result.outcome} result={result} names={{ cause: () => 'Blight' }} />
+          ))}
+        </div>
+      </Specimen>
       <Specimen name="Sureness stamp">
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(['high', 'medium', 'low'] as const).map((confidence) => (
@@ -529,6 +556,9 @@ function Specimens() {
             { value: 'month', label: 'Month' },
           ]}
         />
+      </Specimen>
+      <Specimen name="Chip choice and when choice">
+        <EndingChoices />
       </Specimen>
       <Specimen name="Stepper">
         <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
@@ -782,5 +812,36 @@ function Overlays() {
         </div>
       </ModeSheet>
     </Card>
+  );
+}
+
+/** What is asked about a crop that failed, or of a job that was done some time ago. */
+function EndingChoices() {
+  const [cause, setCause] = useState<string>();
+  const [when, setWhen] = useState<WhenOption>();
+  return (
+    <div className="flex flex-col gap-4">
+      <ChipChoice
+        label="What went wrong?"
+        options={[
+          { id: 'blight', label: 'Blight' },
+          { id: 'dry', label: 'Dried out' },
+          { id: 'unknown', label: 'Not sure' },
+        ]}
+        value={cause}
+        onChange={setCause}
+      />
+      <WhenChoice
+        label="Roughly when?"
+        options={[
+          { id: 'mid', label: 'Mid May', date: '2027-05-15', isRough: true },
+          { id: 'late', label: 'Late May', date: '2027-05-25', isRough: true },
+          { id: 'forgotten', label: 'Can’t remember', date: '2027-05-20', isRough: true },
+        ]}
+        value={when}
+        today="2027-06-10"
+        onChange={setWhen}
+      />
+    </div>
   );
 }

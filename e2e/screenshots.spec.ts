@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openSection, openView, showExamples, showLayer, showList } from './helpers';
-import { sharp } from './pictures';
+import { rest, sharp, sharpPictures, snap } from './pictures';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {
@@ -14,11 +14,11 @@ const openBed = async (page: Page, name: RegExp) => {
   await page.getByRole('button', { name }).press('Enter');
   // With a key: the button still moves down a line when the sheet hears whose roots are in the bed.
   await page.getByRole('button', { name: 'Show more' }).press('Enter');
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 const choose = async (page: Page, name: string | RegExp) => {
   await page.getByRole('dialog').getByRole('button', { name }).click();
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 
 /** Takes the notice off the picture. Its button has a role only while the notice is hovered or focused. */
@@ -38,7 +38,7 @@ const draft = async (page: Page) => {
   await page.goto('./#/plan/list');
   await page.getByRole('button', { name: 'Draft my plan' }).click();
   await expect(page.getByRole('button', { name: 'Try other beds' })).toBeVisible();
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 
 /** Begins a sketch with three crops, of which garlic goes where onions have just been. */
@@ -48,7 +48,7 @@ const sketch = async (page: Page) => {
   await page.getByRole('button', { name: 'Garlic', exact: true }).press('Enter');
   await page.getByRole('button', { name: /^Bed 8\b/ }).press('Enter');
   await expect(page.getByRole('button', { name: /^Bed 8, Garlic/ })).toBeVisible();
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 
 /** Opens the form for sweetcorn in a bed, with the other two of the three sisters ticked. */
@@ -59,7 +59,7 @@ const pickSisters = async (page: Page) => {
   for (const name of ['Grow something among', 'Climbing French bean', 'Winter squash']) {
     await page.getByRole('switch', { name }).check();
   }
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 const planSisters = async (page: Page) => {
   await pickSisters(page);
@@ -74,7 +74,7 @@ const pickWigwam = async (page: Page) => {
   const support = page.getByLabel('Held up by');
   await support.selectOption('Wigwam');
   await support.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
+  await rest(page);
 };
 /** Plans one crop for a bed, as the form has it, and leaves the bed open. */
 const planAlone = async (page: Page, crop: RegExp) => {
@@ -82,6 +82,8 @@ const planAlone = async (page: Page, crop: RegExp) => {
   await choose(page, 'Plant');
   await choose(page, crop);
   await choose(page, /^Plan \d+ /);
+  // The form goes a moment later, and has buttons with "plant" in their names too.
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Plan \d+ / })).toBeHidden();
   await dismiss(page);
 };
 
@@ -143,7 +145,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       const box = await page.getByRole('button', { name: /^Bed 6\b/ }).boundingBox();
       if (box) await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -152,7 +154,7 @@ const screens: Picture[] = [
     path: './#/dev/gallery',
     steps: async (page) => {
       for (const name of ['Mode', 'Add']) await page.getByRole('button', { name }).last().click();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   { name: 'edit', path: './#/plot', steps: (page) => edit(page, /^Bed 5\b/) },
@@ -163,7 +165,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await edit(page, /^Bed 5\b/);
       await page.getByRole('button', { name: 'Show more' }).press('Enter');
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -174,7 +176,7 @@ const screens: Picture[] = [
       await openSection(page, 'Shape');
       await page.getByRole('radio', { name: 'L-shape' }).check();
       await page.getByRole('textbox', { name: /^Side C/ }).focus();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -183,7 +185,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await page.getByRole('button', { name: 'Edit layout' }).click();
       await page.getByRole('button', { name: 'The plot' }).click();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -295,7 +297,7 @@ const screens: Picture[] = [
       await page.goto('./#/crops/climbing-french-bean?do=plant');
       // Behind the beds that have nothing in them.
       await page.getByText('Among the sweetcorn.').scrollIntoViewIfNeeded();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -314,7 +316,7 @@ const screens: Picture[] = [
       await planSisters(page);
       await page.goto('./#/plot?tool=sketch');
       await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   { name: 'plan', path: './#/plan', fullPage: true },
@@ -344,7 +346,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await page.getByRole('button', { name: /^\d+ varieties$/ }).click();
       await page.getByRole('button', { name: /^Oarsman/ }).click();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -352,7 +354,7 @@ const screens: Picture[] = [
     path: './#/crops/leek',
     steps: async (page) => {
       await page.getByRole('button', { name: 'Choose a bed' }).click();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -396,7 +398,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await draft(page);
       await page.getByRole('button', { name: /^Leek .* of the bed/ }).click();
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   { name: 'sketch', path: './#/plan/list', steps: sketch },
@@ -407,7 +409,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await sketch(page);
       await page.getByRole('button', { name: 'Leek', exact: true }).press('Enter');
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   {
@@ -416,7 +418,7 @@ const screens: Picture[] = [
     steps: async (page) => {
       await sketch(page);
       await page.getByRole('button', { name: /^Bed 8\b/ }).press('Enter');
-      await page.waitForTimeout(400);
+      await rest(page);
     },
   },
   { name: 'crop-own', path: './#/crops/new?name=Oca&like=potato-maincrop', fullPage: true },
@@ -449,7 +451,7 @@ for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
     if (list) await showList(page);
     if (select) {
       await page.getByRole('button', { name: select }).press('Enter');
-      await page.waitForTimeout(400);
+      await rest(page);
     }
     if (sheet) await openBed(page, /^Bed 5\b/);
     await steps?.(page);
@@ -459,7 +461,7 @@ for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
         document.documentElement.dataset.theme = t;
         return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       }, theme);
-      await page.screenshot({
+      await snap(page, {
         path: `screenshots/${name}-${theme}-${info.project.name}.png`,
         fullPage,
       });
@@ -467,69 +469,76 @@ for (const { name, path, list, sheet, select, fullPage, steps } of screens) {
   });
 }
 
-// docs/04, P1: the same elements as in the concept, in each theme, and every bed's state without colour.
-test('screenshots of the plot beside the design concept', async ({ page, context }, info) => {
-  const phone = { width: 390, height: 844 };
-  await page.setViewportSize(phone);
-  await page.goto('./#/dev/gallery');
-  await showExamples(page); // gives each bed one of the two marks for water
-  await page.goto('./#/plot');
-  await expect(page.getByRole('button', { name: /^Bed 5\b/ })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const concept = await context.newPage();
-  await concept.setViewportSize(phone);
-  await concept.goto('./design/concept.html');
+test.describe('pictures that are looked at here too', () => {
+  test.use(sharp);
 
-  const pictures: Buffer[] = [];
-  for (const [theme, label] of Object.entries({
-    light: 'Light',
-    dark: 'Dark',
-    sun: 'Bright sun',
-  })) {
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
-      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }, theme);
-    await concept.getByRole('button', { name: label, exact: true }).click();
-    pictures.push(await page.screenshot(), await concept.screenshot());
-  }
-  await page.setViewportSize({ width: pictures.length * (phone.width + 8), height: phone.height });
-  await page.setContent(
-    `<body style="margin:0;display:flex;gap:8px;background:#777">${pictures
-      .map((png) => `<img width="390" src="data:image/png;base64,${png.toString('base64')}">`)
-      .join('')}</body>`,
-  );
-  const path = `screenshots/plot-beside-concept`;
-  await page.screenshot({ path: `${path}-${info.project.name}.png` });
-  // On each picture by itself: WebKit draws nothing at all for a filter on so wide a page.
-  await page.addStyleTag({ content: 'img { filter: grayscale(1) }' });
-  const grey = await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
-  expect(grey.length).toBeGreaterThan(300_000); // an empty one is under 100 kB
-});
+  // docs/04, P1: the same elements as in the concept, in each theme, and every bed's state without colour.
+  test('screenshots of the plot beside the design concept', async ({ page, context }, info) => {
+    const phone = { width: 390, height: 844 };
+    await page.setViewportSize(phone);
+    await page.goto('./#/dev/gallery');
+    await showExamples(page); // gives each bed one of the two marks for water
+    await page.goto('./#/plot');
+    await expect(page.getByRole('button', { name: /^Bed 5\b/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const concept = await context.newPage();
+    await concept.setViewportSize(phone);
+    await concept.goto('./design/concept.html');
 
-test('screenshots of the gallery', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/dev/gallery');
-  await page.evaluate(() => document.fonts.ready);
-  for (const label of ['Light', 'Dark', 'Bright sun']) {
-    const name = label.toLowerCase().replace(' ', '-');
-    await page
-      .getByRole('region', { name: label, exact: true })
-      .screenshot({ path: `screenshots/gallery-${name}-${info.project.name}.png` });
-  }
-  // The same with the colour taken out: a stamp, a block and what is chosen must still be told apart.
-  for (const label of ['Light', 'Dark', 'Bright sun']) {
-    const name = label.toLowerCase().replace(' ', '-');
-    const region = page.getByRole('region', { name: label, exact: true });
-    // On its parts, because WebKit draws nothing for a filter on something so long.
-    await region.evaluate((el) => {
-      for (const part of el.querySelectorAll<HTMLElement>(':scope > *')) {
-        part.style.filter = 'grayscale(1)';
-      }
+    const pictures: Buffer[] = [];
+    for (const [theme, label] of Object.entries({
+      light: 'Light',
+      dark: 'Dark',
+      sun: 'Bright sun',
+    })) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+        return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, theme);
+      await concept.getByRole('button', { name: label, exact: true }).click();
+      pictures.push(await page.screenshot(), await concept.screenshot());
+    }
+    await page.setViewportSize({
+      width: pictures.length * (phone.width + 8),
+      height: phone.height,
     });
-    const grey = await region.screenshot({
-      path: `screenshots/gallery-${name}-grey-${info.project.name}.png`,
-    });
+    await page.setContent(
+      `<body style="margin:0;display:flex;gap:8px;background:#777">${pictures
+        .map((png) => `<img width="390" src="data:image/png;base64,${png.toString('base64')}">`)
+        .join('')}</body>`,
+    );
+    const path = `screenshots/plot-beside-concept`;
+    await snap(page, { path: `${path}-${info.project.name}.png` });
+    // On each picture by itself: WebKit draws nothing at all for a filter on so wide a page.
+    await page.addStyleTag({ content: 'img { filter: grayscale(1) }' });
+    const grey = await page.screenshot({ path: `${path}-grey-${info.project.name}.png` });
     expect(grey.length).toBeGreaterThan(300_000); // an empty one is under 100 kB
-  }
+  });
+
+  test('screenshots of the gallery', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#/dev/gallery');
+    await page.evaluate(() => document.fonts.ready);
+    for (const label of ['Light', 'Dark', 'Bright sun']) {
+      const name = label.toLowerCase().replace(' ', '-');
+      await snap(page.getByRole('region', { name: label, exact: true }), {
+        path: `screenshots/gallery-${name}-${info.project.name}.png`,
+      });
+    }
+    // The same with the colour taken out: a stamp, a block and what is chosen must still be told apart.
+    for (const label of ['Light', 'Dark', 'Bright sun']) {
+      const name = label.toLowerCase().replace(' ', '-');
+      const region = page.getByRole('region', { name: label, exact: true });
+      // On its parts, because WebKit draws nothing for a filter on something so long.
+      await region.evaluate((el) => {
+        for (const part of el.querySelectorAll<HTMLElement>(':scope > *')) {
+          part.style.filter = 'grayscale(1)';
+        }
+      });
+      const grey = await region.screenshot({
+        path: `screenshots/gallery-${name}-grey-${info.project.name}.png`,
+      });
+      expect(grey.length).toBeGreaterThan(300_000); // an empty one is under 100 kB
+    }
+  });
 });

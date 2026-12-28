@@ -120,6 +120,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin to one at each spot',
+      afterStage: 'sowDirect',
+      offsetDays: 24,
+      note: 'If you sowed two or three seeds together. Keep the strongest and nip the others off, so that its roots stay put.',
+    },
+    {
       name: 'Pinch out the tip',
       afterStage: 'plantOut',
       offsetDays: 21,

@@ -172,7 +172,11 @@ export function ripeningDay(
 ): ISODate | null {
   const job = crop?.care.find((c) => c.name === STOP_WATERING);
   if (!crop || !job) return null;
-  return careDay(expectationOf(planting, { crop, variety: varietyOf(planting, crop), today }), job);
+  return careDay(
+    expectationOf(planting, { crop, variety: varietyOf(planting, crop), today }),
+    crop,
+    job,
+  );
 }
 
 type StageDays = Crop['water']['stageDays'];

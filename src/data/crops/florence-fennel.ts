@@ -95,6 +95,12 @@ export default {
   protection: [],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 30,
+      note: 'To 25 to 30 cm apart, a few at a time. Hold the soil down round the ones that stay, because disturbed roots make it bolt.',
+    },
+    {
       name: 'Earth up the bulbs',
       afterStage: 'firstHarvest',
       offsetDays: -21,

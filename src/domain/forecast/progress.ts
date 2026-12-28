@@ -1,13 +1,16 @@
 /** How a planting is doing in plain sentences, the same ones on every screen. */
-import { daysBetween, yearOf } from '../dates';
+import { addDays, daysBetween, yearOf } from '../dates';
 import { capital, formatAbout, formatDay, formatMonth, formatRange } from '../reasons/format';
 import { isOnlyAYear } from '../rotation';
 import {
   type Expectation,
   harvestWords,
+  isLeftOutOf,
   isPerennial,
+  isRoughly,
   methodOf,
   type ScheduleContext,
+  STAGES,
   seasonAhead,
   stageWords,
 } from '../schedule';
@@ -50,6 +53,9 @@ export const onWords = (date: ISODate, today: ISODate): string =>
 export const aboutWords = (date: ISODate, today: ISODate): string =>
   `${formatAbout(date)}${needsYear(date, today) ? ` ${yearOf(date)}` : ''}`;
 
+/** How far a day that stands for a part of a month can be from the right one. */
+const ROUGH_DAYS = 5;
+
 /** This close, people think in days. */
 const NEAR_DAYS = 14;
 
@@ -59,6 +65,17 @@ const jobWords = (date: ISODate, today: ISODate): string =>
 
 /** 'about mid May' */
 export const roughly = (date: ISODate, today: ISODate) => `about ${aboutWords(date, today)}`;
+
+/** The day on which something was done: 'Thu 14 May', or 'about mid May' when nobody knew it better. */
+export const doneOnWords = (
+  planting: Pick<Planting, 'actual' | 'about'>,
+  stage: StageKey,
+  today: ISODate,
+): string => {
+  const date = planting.actual[stage];
+  if (!date) return '';
+  return isRoughly(planting, stage) ? roughly(date, today) : dayWords(date, today);
+};
 
 const HARVESTING: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
 
@@ -98,11 +115,18 @@ export function progressOf(
   const { actual } = planting;
   const say = (stage: StageKey) => stageWords(stage, crop, methodOf(crop, row.methodId));
 
-  if (status === 'failed') return { done: 'It failed.' };
+  const on = (stage: StageKey) => doneOnWords(planting, stage, today);
+
+  if (status === 'failed') {
+    if (isLeftOutOf(row)) return { done: 'You left it out. It was planned, and never went in.' };
+    if (actual.clear) return { done: `It failed ${on('clear')}.` };
+    const isRaised = Boolean(actual.sowIndoors) && !actual.plantOut;
+    return { done: isRaised ? 'You gave it up before it went into its bed.' : 'It failed.' };
+  }
   if (status === 'cleared') {
     if (isOnlyAYear(row)) return { done: `Grew here in ${row.seasonYear}.` };
-    const gone = actual.clear ?? actual.lastHarvest;
-    return { done: gone ? `Cleared ${dayWords(gone, today)}.` : 'Cleared.' };
+    const gone = on('clear') || on('lastHarvest');
+    return { done: gone ? `Cleared ${gone}.` : 'Cleared.' };
   }
   if (expectation.gone) {
     return {
@@ -130,7 +154,7 @@ export function progressOf(
   if (start && raised && start.stage === 'plantOut' && start.state !== 'done') {
     const { from, to } = start.expected;
     return {
-      done: `${say(raised).done} ${dayWords(actual[raised] as ISODate, today)}.`,
+      done: `${say(raised).done} ${on(raised)}.`,
       next:
         from <= today
           ? `Ready to plant out, until ${jobWords(to, today)}.`
@@ -146,7 +170,7 @@ export function progressOf(
         ? `What comes through the winter crops again from ${roughly(again.from, today)}.`
         : `Expect more until ${roughly(again.to, today)}.`;
     return {
-      done: `${capital(harvestWords(crop).doing)} since ${dayWords(actual.firstHarvest, today)}.`,
+      done: `${capital(harvestWords(crop).doing)} since ${on('firstHarvest')}.`,
       next: spring,
     };
   }
@@ -155,7 +179,7 @@ export function progressOf(
   const isOver = !isPerennial(crop) && actual.lastHarvest !== undefined;
   const harvest = forecast && !isOver ? { next: forecastInShort(forecast, crop, today) } : planned;
   if (harvest.done || start?.state !== 'done') return harvest;
-  return { done: `${say(start.stage).done} ${dayWords(start.expected.from, today)}.`, ...harvest };
+  return { done: `${say(start.stage).done} ${on(start.stage)}.`, ...harvest };
 }
 
 /** The same in one piece: 'Planted out Fri 25 Jun. Ready to lift from about mid Oct.' */
@@ -178,7 +202,7 @@ function clearingProgress({ crop, expectation, row }: Progressing, today: ISODat
 }
 
 function harvestProgress(grown: Progressing, today: ISODate): Progress {
-  const { crop, expectation } = grown;
+  const { crop, expectation, planting } = grown;
   const { verb, doing, done: past } = harvestWords(crop);
   const job = verb.toLowerCase();
   const first = expectation.get('firstHarvest');
@@ -192,12 +216,12 @@ function harvestProgress(grown: Progressing, today: ISODate): Progress {
       : { next: `Ready to ${job} from ${roughly(from, today)}.` };
   }
   if (last?.stage === 'lastHarvest' && last.state === 'done') {
-    const [from, to] = [first, last].map((one) => dayWords(one.expected.from, today));
+    const [from, to] = [first, last].map((one) => doneOnWords(planting, one.stage, today));
     return {
       done: from === to ? `${capital(past)} ${to}.` : `${capital(past)} from ${from} to ${to}.`,
     };
   }
-  const done = `${capital(doing)} since ${dayWords(first.expected.from, today)}.`;
+  const done = `${capital(doing)} since ${doneOnWords(planting, 'firstHarvest', today)}.`;
   if (!last || last.expected.to < today) return { done };
   const until = roughly(last.expected.to, today);
   const { style } = crop.harvest;
@@ -218,3 +242,27 @@ export const seasonWords = ({ from, to }: DateWindow, crop: Crop, today: ISODate
   from <= today
     ? `In season, until ${roughly(to, today)}.`
     : `Start ${harvestWords(crop).doing} from ${roughly(from, today)}.`;
+
+/** What is wrong with a date for something that was done, or nothing. */
+export function dateProblem(
+  { planting, crop, row }: Pick<Progressing, 'planting' | 'crop' | 'row'>,
+  stage: StageKey,
+  date: ISODate,
+  today: ISODate,
+): string | undefined {
+  if (date > today) return 'That day is still to come.';
+  const method = methodOf(crop, row.methodId);
+  const at = STAGES.indexOf(stage);
+  for (const [i, other] of STAGES.entries()) {
+    const when = planting.actual[other];
+    if (!when || other === stage) continue;
+    // One that is only about right can be off by a part of a month.
+    const isRough = isRoughly(planting, other);
+    const off = isRough ? ROUGH_DAYS : 0;
+    const on = isRough ? doneOnWords(planting, other, today) : onWords(when, today);
+    const words = `${stageWords(other, crop, method).done.toLowerCase()} ${on}`;
+    if (i < at && date < addDays(when, -off)) return `That is before it was ${words}.`;
+    if (i > at && date > addDays(when, off)) return `That is after it was ${words}.`;
+  }
+  return undefined;
+}

@@ -4,6 +4,7 @@ import { db, repo } from '@/db';
 import { daysBetween } from '@/domain/dates';
 import { garlic, leek, lettuce, rhubarb, runnerBean } from '@/domain/schedule/test-crops';
 import type { Bed, Crop, CropMethod, GrowItem, Planting } from '@/domain/types';
+import { fail, takeBack } from '@/services/ending';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { type Growing, type Grown, grownFrom, placeIn } from './model/grown';
 import { askedOn, type Filled } from './model/known';
@@ -21,7 +22,6 @@ import {
   replan,
   resetStage,
   savePlantings,
-  setFailed,
   setNotes,
   setSupport,
   setVariety,
@@ -678,19 +678,24 @@ describe('the rest', () => {
   it('notes that it failed, that a guess is right, and what the user writes', async () => {
     const { all } = await plant(leek);
     const [one] = all as [Grown];
+    const subject = ({ row, crop }: Grown) => ({ id: row.id, crop });
     await repo.update('plantings', one.row.id, { needsConfirm: true });
     await confirmPlanting(one, 'Right');
-    await setFailed(one, '2027-04-10', 'Failed');
+    await fail('Failed', subject(one), { date: '2027-04-10', isRough: true }, { cause: 'pest' });
     await setNotes(one, '  Slugs again. ', 'Note');
     expect(await stored(one)).toMatchObject({
       failed: true,
+      failedWhy: { cause: 'pest' },
       actual: { clear: '2027-04-10' },
+      about: { clear: '2027-04-10' },
       notes: 'Slugs again.',
     });
     expect(await stored(one)).not.toHaveProperty('needsConfirm');
-    await setFailed(one, null, 'Not failed');
+    await takeBack('Not failed', subject(one));
     await setNotes(one, ' ', 'Note');
-    expect(await stored(one)).not.toHaveProperty('failed');
+    for (const gone of ['failed', 'failedWhy', 'about']) {
+      expect(await stored(one)).not.toHaveProperty(gone);
+    }
     expect((await stored(one)).actual).toEqual({});
     expect(await stored(one)).not.toHaveProperty('notes');
   });

@@ -1,12 +1,10 @@
 /** Where the plot has ground to spare in the year ahead, and what could fill it. */
 import { addDays, onYear } from '../dates';
-import { countsAs, seasonAfter } from '../rotation';
-import { rowsOf } from './accept';
-import type { BedDraft, Draft } from './draft';
-import { type BedSuggestion, type SuggestInput, sitesOf, suggestFor } from './for-bed';
+import { seasonAfter } from '../rotation';
+import type { Draft } from './draft';
+import { draftedIn } from './drafted';
+import { type BedSuggestion, type SuggestInput, sitesOf, suggestEach, suggestFor } from './for-bed';
 import { type Gap, gapsOf, YEAR_DAYS } from './free';
-import { maskFor } from './parts';
-import type { Standing } from './sites';
 
 export interface FilledGap extends Gap {
   key: string;
@@ -16,7 +14,8 @@ export interface FilledGap extends Gap {
 
 /**
  * Every gap of three weeks or more that begins within so many days, the soonest first, each with the
- * crops that suit it best.
+ * crops that suit it best. Those are the first of what `suggestForBed` has for it, so the same crop can
+ * come up in more than one bed. Sharing them out is what a draft is for.
  */
 export function gaps(
   input: SuggestInput,
@@ -26,7 +25,7 @@ export function gaps(
   const found = sitesOf(input, seasonAfter(today))
     .flatMap((site) => gapsOf(site, today, addDays(today, withinDays)))
     .sort((a, b) => a.from.localeCompare(b.from) || byName(a.bed.name, b.bed.name));
-  const fillers = suggestFor(found, input, most);
+  const fillers = suggestEach(found, input, most);
   return found.map((gap, at) => ({
     ...gap,
     key: `gap:${gap.bed.id}:${gap.from}`,
@@ -39,21 +38,10 @@ const LEAST_SHARE = 0.25;
 /** What is free after this day is ground for a green manure, or for the next season. */
 const LAST_DAY = '09-01';
 
-/** What a draft has in a bed, as if it were planned already. */
-const standingOf = ({ placements }: BedDraft): Standing[] =>
-  placements.flatMap((one) => {
-    const { crop, variety, from, until, place } = one;
-    const mask = maskFor(place);
-    return rowsOf(one).map((row): Standing => {
-      const about = { plantingId: row.id, row, crop, variety, group: countsAs(crop) };
-      return { ...about, from, until, mask, ...(row.region && { region: row.region }) };
-    });
-  });
-
 type Spare = Pick<SuggestInput, 'items' | 'records' | 'frost' | 'today'>;
 const withDraft = <T extends Spare>(input: T, { beds }: Pick<Draft, 'beds'>) => ({
   ...input,
-  drafted: new Map(beds.map((one) => [one.bed.id, standingOf(one)])),
+  drafted: draftedIn(beds),
 });
 
 /** The ground that is still free in the season of a draft once that is used. */

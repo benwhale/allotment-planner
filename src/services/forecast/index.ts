@@ -13,6 +13,7 @@ import {
   planAdjustments,
   plotForecasts,
 } from '@/domain/forecast';
+import { type Drafted, storedDraft } from '@/domain/suggest';
 import type {
   ClimateStats,
   FrostDates,
@@ -135,14 +136,26 @@ const adjustments = once(
     today: ISODate,
   ) => {
     if (!all || !layout || !records) return undefined;
-    const { library, growItems, taskStates, plantings } = records;
+    const { library, growItems: items, taskStates } = records;
     const { crop, variety, crops } = library;
-    const planned = new Set(plantings.map(({ growItemId }) => growItemId));
-    const wished = growItems.filter(({ id }) => !planned.has(id));
+    const known = { ...layout, ...records, crop, variety };
+    let drafted: Drafted | undefined;
     return planAdjustments(
       {
-        records: { ...layout, ...records, crop, variety, wished },
+        records: known,
         crops,
+        items,
+        // Most days nothing is proposed, and then nobody asks for it.
+        get drafted() {
+          drafted ??= storedDraft({
+            items,
+            records: known,
+            packets: known.seedPackets,
+            frost,
+            today,
+          });
+          return drafted;
+        },
         all: all.plantings,
         frost,
         today,

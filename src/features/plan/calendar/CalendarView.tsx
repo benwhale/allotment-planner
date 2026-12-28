@@ -6,7 +6,7 @@ import { useCatalogue, useLayout, useRows } from '@/db';
 import { monthOf, yearOf } from '@/domain/dates';
 import { MONTH_NAMES } from '@/domain/reasons/format';
 import { useForecasts } from '@/services/forecast';
-import { useFrostDates } from '@/services/weather';
+import { useFrostDates, useIsWeatherAwaited } from '@/services/weather';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { MonthField } from '@/ui/MonthField';
@@ -40,7 +40,8 @@ export function CalendarView() {
     const { beds, trees } = layout;
     return { crops, cropOf, varietyOf, beds, trees, forecasts, items, packets, frost, today };
   }, [catalogue, layout, forecasts, items, packets, frost, today]);
-  return input ? <Months input={input} /> : <Loading label="Looking up the month" />;
+  const isAwaited = useIsWeatherAwaited();
+  return input && !isAwaited ? <Months input={input} /> : <Loading label="Looking up the month" />;
 }
 
 const starts = [

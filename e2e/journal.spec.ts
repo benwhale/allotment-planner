@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { heading, putAway, sheet, sheetAtRest } from './helpers';
-import { sharp } from './pictures';
+import { sharpPictures, snap } from './pictures';
 
-test.use(sharp);
+test.use(sharpPictures);
 
 const TODAY = '2026-07-14';
 const PHOTO = 'public/icons/apple-touch-icon.png';
@@ -139,7 +139,7 @@ test.describe('pictures', () => {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);
-      await page.screenshot({
+      await snap(page, {
         path: `screenshots/journal-${name}-${theme}-${info.project.name}.png`,
       });
     }

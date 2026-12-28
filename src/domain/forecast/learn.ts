@@ -3,7 +3,8 @@
  * One season can be odd, so it takes a few before a record weighs much.
  */
 import { addDays, daysBetween, yearOf } from '../dates';
-import { expectationOf, isPerennial, perennialSeasons } from '../schedule';
+import { groupBy } from '../group-by';
+import { expectationOf, isPerennial, isRoughly, perennialSeasons } from '../schedule';
 import { yearlyWindow } from '../schedule/anchors';
 import type { Crop, Harvest, ISODate, Observation, Planting, Variety } from '../types';
 import { widthOf } from './estimate';
@@ -36,15 +37,6 @@ const within = (value: number, least: number, most: number) =>
 const settled = (values: readonly number[], library: number) =>
   (LIBRARY_SEASONS * library + values.reduce((a, b) => a + b, 0)) /
   (LIBRARY_SEASONS + values.length);
-
-function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
-  const groups = new Map<K, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return groups;
-}
 
 /** How each crop that is sown or planted anew has done here, by its id. */
 export function learnRecords(grown: readonly Grown[]): (cropId: string) => OwnRecord | undefined {
@@ -88,6 +80,8 @@ function resultOf({ planting, ctx }: Grown): Result | null {
   const picked = actual.firstHarvest;
   // Without the day on which it was started, nobody knows how long it took.
   if (!picked || isPerennial(ctx.crop) || !STARTS.some((stage) => actual[stage])) return null;
+  // A date that is only about right would teach it something that never happened.
+  if ([...STARTS, 'firstHarvest' as const].some((stage) => isRoughly(planting, stage))) return null;
   const started = STARTS.filter((stage) => actual[stage]).map((stage) => [stage, actual[stage]]);
   const before: Planting = {
     ...planting,

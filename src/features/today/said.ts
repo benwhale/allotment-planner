@@ -8,7 +8,7 @@ import {
   midSentence,
   type PlotNames,
 } from '@/domain/tasks';
-import type { Crop, ISODate } from '@/domain/types';
+import type { Crop, ISODate, Planting } from '@/domain/types';
 
 /** For something that can be found again there. */
 export const IN_SETTINGS = 'You can bring it back in Settings, under Jobs for the month.';
@@ -16,7 +16,19 @@ export const IN_SETTINGS = 'You can bring it back in Settings, under Jobs for th
 export const doneWords = (title: string): string => `Done: ${midSentence(title)}`;
 
 /** For a crop that failed. */
-export const nothingWords = (crop: Crop): string => `Noted: nothing came of the ${cropNoun(crop)}`;
+export const nothingWords = (crop: Crop): string => `Nothing came of the ${cropNoun(crop)}`;
+
+/** The page of a crop that is gone says what could take its place. */
+export const seeSpace = (
+  planting: Pick<Planting, 'id' | 'bedId'> | undefined,
+  navigate: (to: string) => unknown,
+) =>
+  planting?.bedId
+    ? {
+        label: 'What could go there?',
+        run: () => void navigate(`/planting/${encodeURIComponent(planting.id)}`),
+      }
+    : undefined;
 
 /** 'Put off until April: turn the compost' */
 export const showAgainWords = (title: string, when: string): string =>
