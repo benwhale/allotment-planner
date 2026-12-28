@@ -98,7 +98,7 @@ export async function finish(
 /** Carries out a change to the plan. The proposal is decided with it, and so are its alternatives. */
 export async function accept(
   label: string,
-  { changed, removed, added, jobs }: Acceptance,
+  { changed, removed, added, isSeries, jobs }: Acceptance,
   decided: { key: string; today: ISODate; states: States },
   on: On = { repo },
 ): Saved {
@@ -111,9 +111,16 @@ export async function accept(
     for (const id of removed) {
       if (await tx.get('plantings', id)) await tx.remove('plantings', id);
     }
-    for (const { guests = [], ...row } of added) {
+    let group: string | undefined;
+    for (const [successionIndex, { guests = [], ...row }] of added.entries()) {
       const seed = Math.floor(Math.random() * 2 ** 31);
-      const { id: hostId } = await tx.add('plantings', { ...row, seed });
+      const linked = group ? { successionGroupId: group, successionIndex } : {};
+      const { id: hostId } = await tx.add('plantings', { ...row, ...linked, seed });
+      if (isSeries && !group) {
+        // The first one lends its id to the group.
+        group = hostId;
+        await tx.update('plantings', hostId, { successionGroupId: group, successionIndex: 0 });
+      }
       for (const id of guests) {
         if (await tx.get('plantings', id)) await tx.update('plantings', id, { hostId });
       }

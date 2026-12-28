@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
+import { list } from '../../test/drafting';
 import { daysBetween } from '../dates';
-import { overlapFraction } from '../geometry';
+import { localBedShape, overlapFraction } from '../geometry';
+import { plantedItems } from '../grow-list';
 import { frost } from '../schedule/test-crops';
+import { fitPlants, spacingOf } from '../spacing';
 import { type Drafted, suggestForBed } from '../suggest';
 import { maskOf } from '../suggest/parts';
 import { aBed } from '../tasks/test-plot';
 import type {
+  Bed,
   Crop,
   DateWindow,
+  GrowItem,
   ISODate,
   PlanAdjustment,
   Planting,
@@ -18,7 +23,7 @@ import type {
 } from '../types';
 import { acceptance, givenUpWith } from './accept';
 import { type AdjustRecords, type Plot, planAdjustments } from './adjust';
-import { whatFits } from './options';
+import { growInstead, whatFits } from './options';
 import { type ForecastRecords, plotForecasts } from './plot';
 import { grown, outlookOn, picked, recordsOf, saw, weatherOf } from './test-season';
 
@@ -460,7 +465,7 @@ describe('accepting a change to the plan', () => {
     all: plotForecasts(recordsOf({ plantings }), outlookOn(today)).plantings,
     frost,
     today,
-    records: { beds: recordsOf({}).beds, crop: builtInCatalogue.crop },
+    records: { ...builtInCatalogue, beds: recordsOf({}).beds },
   });
   const late = { plantings: [garlic, leeks], observations: [green] };
 
@@ -581,6 +586,146 @@ describe('accepting a change to the plan', () => {
     expect(removed).toEqual(['leek']);
     expect(added[0]?.plan.sowDirect?.from).toBe('2027-07-06');
     expect(added[0]?.plantCount).toBeGreaterThan(0);
+  });
+
+  it('is the crop from the grow list, with its variety and its packet', () => {
+    const today = '2027-06-20';
+    const failed = grown('tomato', 'indoor-sow', '2027-03-25', {
+      failed: true,
+      actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: today },
+    });
+    const ofLibrary = { varietyId: 'boltardy' };
+    for (const named of [ofLibrary, { varietyName: 'From Dad' }]) {
+      const items = list(['beetroot', { mustHave: true, ...named }]);
+      const packet = {
+        ...{
+          id: 'packet',
+          cropId: 'beetroot',
+          unit: 'seeds',
+          packedYear: 2026,
+          varietyName: 'Boltardy',
+        },
+        ...named,
+      } as SeedPacket;
+      const plot = { ...plotOf(today, { plantings: [failed], seedPackets: [packet] }), items };
+      const proposal = planAdjustments(plot, []).find(
+        ({ create }) => create?.[0]?.cropId === 'beetroot',
+      );
+      const [beetroot] = acceptance(proposal as PlanAdjustment, plot).added;
+      expect(beetroot).toMatchObject({
+        cropId: 'beetroot',
+        growItemId: items[0]?.id,
+        seedPacketId: 'packet',
+        ...named,
+      });
+      expect(beetroot?.varietyName).toBeTruthy();
+      expect(plantedItems(beetroot ? [beetroot] : [])).toEqual(new Set([items[0]?.id]));
+      // It is off the list then, and not proposed once more.
+      const after = {
+        ...plot,
+        records: {
+          ...plot.records,
+          plantings: [failed, { ...beetroot, id: 'beetroot' } as Planting],
+        },
+      };
+      const again = whatFits({ of: failed, from: today, gone: [failed.id] }, after);
+      expect(again.map(({ crop }) => crop.item?.id)).not.toContain(items[0]?.id);
+    }
+  });
+
+  describe('from the grow list', () => {
+    const failedOn = (day: ISODate) =>
+      grown('tomato', 'indoor-sow', '2027-03-25', {
+        failed: true,
+        actual: { sowIndoors: '2027-03-25', plantOut: '2027-06-01', clear: day },
+      });
+    /** What accepting it would add, when a crop is proposed in some way. */
+    const addedFor = (
+      cropId: string,
+      over: Partial<GrowItem> = {},
+      seed: Partial<SeedPacket>[] = [],
+      {
+        today,
+        beds = [aBed('1')],
+        isWay = () => true,
+      }: { today: ISODate; beds?: Bed[]; isWay?: (way: string) => boolean } = {
+        today: '2027-06-20',
+      },
+    ) => {
+      const failed = failedOn(today);
+      const seedPackets = seed.map(
+        (one) => ({ id: 'packet', cropId, unit: 'seeds', packedYear: 2026, ...one }) as SeedPacket,
+      );
+      const plot = {
+        ...plotOf(today, { beds, plantings: [failed], seedPackets }),
+        items: list([cropId, { mustHave: true, ...over }]),
+      };
+      const fits = whatFits({ of: failed, from: today, gone: [failed.id] }, plot).find(
+        ({ crop }) => crop.cropId === cropId && isWay(crop.methodId),
+      );
+      if (!fits) throw new Error(`${cropId} should fit`);
+      const option = growInstead(fits, failed, plot, { drops: [failed.id] });
+      const proposal = { ...option, key: 'x', about: failed.id } as PlanAdjustment;
+      return { ...acceptance(proposal, plot), proposal };
+    };
+
+    it('has the number of plants and the repeat sowings that the list asks for', () => {
+      const { added, isSeries, proposal } = addedFor('beetroot', { plants: 10, succession: true });
+      expect(added.length).toBeGreaterThan(1);
+      expect(isSeries).toBe(true);
+      expect(added.map(({ plantCount }) => plantCount)).toEqual(added.map(() => 10));
+      expect(new Set(added.map(({ growItemId }) => growItemId)).size).toBe(1);
+      const starts = added.map(({ plan }) => plan.sowDirect?.from as ISODate);
+      expect(starts).toEqual([...new Set(starts)].sort());
+      const [one, two] = added.map(({ region }) => region as Rect);
+      expect(overlapFraction(one as Rect, two as Rect)).toBe(0);
+      expect(JSON.stringify(proposal.reasons)).toContain(`Sown ${added.length} times`);
+      const single = addedFor('beetroot', { plants: 10 });
+      expect([single.added.length, single.isSeries]).toEqual([1, undefined]);
+      expect(single.added[0]?.plantCount).toBe(10);
+    });
+
+    it('has room for the plants that it says, the way that its rows run', () => {
+      const { crop } = builtInCatalogue;
+      const tall = { type: 'rect', x: 0, y: 0, w: 120, h: 300 } as const;
+      for (const cropId of ['turnip', 'beetroot', 'kohlrabi', 'carrot']) {
+        for (const shape of [undefined, tall]) {
+          for (const over of [{ plants: 10 }, { plants: 10, succession: true }]) {
+            const beds = [{ ...aBed('1'), ...(shape && { shape }) }];
+            const { added } = addedFor(cropId, over, [], { today: '2027-06-20', beds });
+            for (const { region, layout, plantCount = 0, rowDirectionDeg } of added) {
+              const ground = region ?? localBedShape((beds[0] as Bed).shape);
+              const turned = rowDirectionDeg === undefined ? {} : { rowDirectionDeg };
+              const fit = fitPlants(ground, spacingOf(crop(cropId) as Crop), layout, turned);
+              if (fit.pattern === 'scatter') continue;
+              expect(plantCount, cropId).toBeGreaterThan(0);
+              expect(fit.capacity, cropId).toBeGreaterThanOrEqual(plantCount);
+            }
+          }
+        }
+      }
+    });
+
+    it('stands as far apart as its variety does', () => {
+      const [big] = addedFor('kohlrabi', { varietyId: 'superschmelz', plants: 500 }).added;
+      const [usual] = addedFor('kohlrabi', { plants: 500 }).added;
+      expect(big?.plantCount).toBeGreaterThan(0);
+      expect(big?.plantCount).toBeLessThan((usual?.plantCount ?? 0) / 2);
+    });
+
+    it('is of the variety on a packet only when it is started from that', () => {
+      const sown = addedFor('beetroot', {}, [{ varietyId: 'boltardy' }]).added[0];
+      expect(sown).toMatchObject({ varietyId: 'boltardy', seedPacketId: 'packet' });
+      const own = addedFor('beetroot', {}, [{ varietyName: 'Grandad Red' }]).added[0];
+      expect(own).toMatchObject({ varietyName: 'Grandad Red', seedPacketId: 'packet' });
+      const kale = addedFor('kale', {}, [{ varietyId: 'red-russian' }], {
+        today: '2027-07-14',
+        isWay: (way) => way === 'plants',
+      });
+      expect(kale.added[0]?.methodId).toBe('plants');
+      for (const field of ['varietyId', 'varietyName', 'seedPacketId'])
+        expect(kale.added[0]).not.toHaveProperty(field);
+    });
   });
 
   it('takes what grows among a crop along to another bed', () => {

@@ -7,6 +7,7 @@ import type { Dated } from '../grow-list/slot';
 import { treesIn } from '../influences';
 import { seasonAfter } from '../rotation';
 import { firstStage, frostUnderCover, isPerennial, nextStart, type Start } from '../schedule';
+import { varietyOn } from '../seeds';
 import { isForBeds } from '../spacing';
 import type {
   Bed,
@@ -56,13 +57,18 @@ export interface SuggestInput {
 /** A crop for a bed, with what the planting form needs to begin with it. */
 export interface BedSuggestion extends Suggestion {
   crop: Crop;
+  /** That of the grow list, or of the packet that it would be started from. */
   variety: Variety | undefined;
+  /** Also of one that the library does not know. */
+  varietyName: string | undefined;
   /** It is on the grow list, and has no place yet. */
   item: GrowItem | null;
   /** There is seed of it, or whatever else it is started from. */
   packet: SeedPacket | null;
   /** The dates of its first sowing. */
   dated: Dated;
+  /** With its repeat sowings, if the grow list asks for them. */
+  sowings: readonly Dated[];
   /**
    * For one that can be started now on ground that nothing else is waiting for: until when that is
    * worth doing, as for the crop anywhere else.
@@ -353,7 +359,12 @@ function suggested(
     (isListed ? listedPoints(item) : 0) -
     (!isListed && grown.has(some.id) ? COUNTS.repeated : 0) -
     Math.min(COUNTS.mostIdle, idle);
-  const start = nextStart({ crop: some, variety, method }, now.frost, now.today);
+  const fromBox = packetTo({ packet }, method);
+  const onPacket = fromBox && packet ? varietyOn(packet) : undefined;
+  const isNamed = item.varietyId !== undefined || item.varietyName !== undefined;
+  // What a packet says does not go for plants from a shop.
+  const known = isNamed || fromBox ? variety : undefined;
+  const start = nextStart({ crop: some, variety: known, method }, now.frost, now.today);
   const { from } = window;
   const isOpen = from <= now.today && start.isOpen && gap.until === null;
   return {
@@ -368,10 +379,12 @@ function suggested(
     cons,
     notes,
     crop: some,
-    variety,
+    variety: known,
+    varietyName: known?.name ?? item.varietyName ?? onPacket?.varietyName,
     item: isListed ? item : null,
-    packet: packetTo({ packet }, method),
+    packet: fromBox,
     dated,
+    sowings: chance.sowings,
     ...(isOpen && !item.start && { start }),
     season,
   };

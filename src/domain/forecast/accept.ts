@@ -9,6 +9,7 @@ import {
   methodOf,
   nextPlan,
   seasonYearOf,
+  withVariety,
 } from '../schedule';
 import { frostOr, isMovable } from '../schedule/resolve';
 import { fitPlants, spacingOf, usualLayout } from '../spacing';
@@ -25,11 +26,13 @@ export interface Acceptance {
   removed: string[];
   /** `guests` are plantings that grow among it from now on, as they were to among the one before. */
   added: (NewPlanting & { guests?: string[] })[];
+  /** What is added are the repeat sowings of one crop, the first of them first. */
+  isSeries?: boolean;
   jobs: { title: string; due: ISODate; bedId: string }[];
 }
 
 export interface AcceptPlot extends Pick<Plot, 'all' | 'frost' | 'today'> {
-  records: Pick<AdjustRecords, 'beds' | 'crop'>;
+  records: Pick<AdjustRecords, 'beds' | 'crop' | 'variety'>;
 }
 
 export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Acceptance {
@@ -89,6 +92,7 @@ export function acceptance(adjustment: PlanAdjustment, plot: AcceptPlot): Accept
       const guests = guestsOf(sownAgain(wanted, drops), all).map(({ planting }) => planting.id);
       return row ? [{ ...row, ...(guests.length > 0 && { guests }) }] : [];
     }),
+    ...(create.length > 1 && { isSeries: true }),
     jobs: jobs.map((job) => ({ ...job, bedId })),
   };
 }
@@ -133,14 +137,16 @@ function planted(
   { records, all, frost }: AcceptPlot,
   today: ISODate,
 ): NewPlanting | null {
-  const { cropId, methodId, bedId, region, window, like } = wanted;
+  const { cropId, methodId, bedId, region, window, like, growItemId } = wanted;
+  const { varietyId, varietyName, seedPacketId } = wanted;
   const bed = records.beds.find(({ id }) => id === bedId);
   const crop = records.crop(cropId);
   if (!bed || !crop) return null;
+  const variety = records.variety(cropId, varietyId);
   const model = all.find(({ planting }) => planting.id === like);
   const choice = model
     ? { ...choiceOf(model.planting, model.ctx), method: methodOf(crop, methodId) }
-    : { crop, method: methodOf(crop, methodId) };
+    : { crop, variety, method: methodOf(crop, methodId) };
   const there = frostUnderCover(frostOr(frost, today), bed.cover);
   const plan = nextPlan(choice, there, window?.from ?? today);
   return {
@@ -149,10 +155,14 @@ function planted(
     cropId,
     methodId,
     ...(region && { region }),
+    ...(growItemId && { growItemId }),
+    ...(varietyId && { varietyId }),
+    ...(varietyName && { varietyName }),
+    ...(seedPacketId && { seedPacketId }),
     plan,
     actual: {},
     seasonYear: seasonYearOf(plan) ?? Number(today.slice(0, 4)),
-    ...(model ? sameAs(model.planting) : setOutIn(bed, crop, region)),
+    ...(model ? sameAs(model.planting) : setOutIn(bed, withVariety(crop, variety), wanted)),
   };
 }
 
@@ -179,9 +189,16 @@ function sameAs({
   };
 }
 
-function setOutIn(bed: Bed, crop: Crop, region: Planting['region']) {
+function setOutIn(
+  bed: Bed,
+  crop: Crop,
+  { region, plants: plantCount, rowDirectionDeg }: Wanted,
+): Pick<Planting, 'layout' | 'plantCount' | 'rowDirectionDeg'> {
   const layout = usualLayout(crop);
-  const fit = fitPlants(region ?? localBedShape(bed.shape), spacingOf(crop), layout);
+  const fit = fitPlants(region ?? localBedShape(bed.shape), spacingOf(crop), layout, {
+    ...(plantCount !== undefined && { plantCount }),
+    ...(rowDirectionDeg !== undefined && { rowDirectionDeg }),
+  });
   return {
     layout,
     ...(fit.pattern !== 'scatter' && {

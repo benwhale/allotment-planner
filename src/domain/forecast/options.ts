@@ -1,8 +1,9 @@
 /** The ways out when ground comes free too late or too soon, as an experienced grower knows them. */
 import { addDays, daysBetween } from '../dates';
-import { area, overlapFraction } from '../geometry';
+import { area, largestFreeRect, localBedShape, overlapFraction } from '../geometry';
 import { bedsFor, type PlotRecords as GrowRecords } from '../grow-list/beds';
-import { wantedToMove } from '../grow-list/wanted';
+import { allot } from '../grow-list/plots';
+import { groundFor, wantedToMove } from '../grow-list/wanted';
 import { formatDay } from '../reasons/format';
 import {
   choiceOf,
@@ -13,6 +14,7 @@ import {
   groundPeriod,
   isTransplanted,
   lastStartDate,
+  methodOf,
   planForGap,
   plantingAgeDays,
   seasonOf,
@@ -21,7 +23,7 @@ import {
 import { canLiftAll } from '../schedule/crop';
 import { frostOr, maxHoldDays, plantBy, plantOutWindow } from '../schedule/resolve';
 import { goWellTogether } from '../sharing';
-import { freeDuring, regionForCount, spacingOf } from '../spacing';
+import { freeDuring, regionForCount, spacingOf, usualLayout } from '../spacing';
 import { type BedSuggestion, type Drafted, type Gap, suggestForBed } from '../suggest';
 import type {
   Crop,
@@ -304,6 +306,8 @@ export interface FreeGround {
 export interface Fitting {
   crop: BedSuggestion;
   region?: Shape;
+  /** The day on which something else is due there. Null when nothing is. */
+  until: ISODate | null;
 }
 
 /**
@@ -336,7 +340,8 @@ export function whatFits({ of, from, gone = [], dropped }: FreeGround, plot: Plo
   // Something else has the ground first.
   if (!found || found.gap.from > later(from, today)) return [];
   const region = partOf(of.region, found.gap);
-  return found.suggestions.map((crop) => ({ crop, ...(region && { region }) }));
+  const { until } = found.gap;
+  return found.suggestions.map((crop) => ({ crop, until, ...(region && { region }) }));
 }
 
 /** More than this of some ground is all of it. */
@@ -371,10 +376,13 @@ export function isQuick({ crop: { dated } }: Fitting): boolean {
 
 /** Another crop, in place of what it `drops`, before what follows, or on ground that is just free. */
 export function growInstead(
-  { crop: { crop, methodId, window, dated }, region }: Fitting,
+  fits: Fitting,
   like: Planting,
+  plot: Pick<Plot, 'records'>,
   { drops, isBefore = false }: { drops?: string[]; isBefore?: boolean },
 ): Option {
+  const { crop, methodId, dated } = fits.crop;
+  const create = sownIn(fits, like.bedId as string, plot);
   const noun = cropNoun(crop);
   const isGreen = crop.category === 'green-manure';
   const title = isBefore ? `Fit in some ${noun} first` : `Grow some ${noun} there`;
@@ -384,24 +392,70 @@ export function growInstead(
     bedId: like.bedId as string,
     changes: [],
     ...(drops && { drops }),
-    create: [
-      {
-        cropId: crop.id,
-        methodId,
-        bedId: like.bedId as string,
-        ...(region && { region }),
-        window,
-      },
-    ],
+    create,
     reasons: isGreen
       ? [{ kind: 'text', text: 'It feeds the soil and keeps weeds down until the next crop' }]
       : [
           ...(BOUGHT.has(methodId)
             ? [{ kind: 'text' as const, text: 'With young plants from a shop' }]
             : []),
+          ...(create.length > 1
+            ? [{ kind: 'text' as const, text: `Sown ${create.length} times, as on your grow list` }]
+            : []),
           ...picking(crop, dated.plan),
         ],
   };
+}
+
+/**
+ * What becomes of a suggestion: as many plants and repeat sowings as the grow list asks for, as far as
+ * there is room and time for them, or all the ground for a crop that is not on it.
+ */
+function sownIn(
+  { crop: suggestion, region, until }: Fitting,
+  bedId: string,
+  { records }: Pick<Plot, 'records'>,
+): NonNullable<PlanAdjustment['create']> {
+  const { crop, variety, varietyName, item, packet, methodId, window, sowings } = suggestion;
+  const about = {
+    cropId: crop.id,
+    methodId,
+    bedId,
+    ...(variety && { varietyId: variety.id }),
+    ...(varietyName && { varietyName }),
+    ...(packet && { seedPacketId: packet.id }),
+  };
+  const bed = records.beds.find(({ id }) => id === bedId);
+  if (!item || !bed) return [{ ...about, ...(region && { region }), window }];
+
+  const setting = {
+    spacing: spacingOf(withVariety(crop, variety)),
+    layout: usualLayout(crop),
+    amount: groundFor(crop, item, records.plot.household),
+  };
+  const ground = region ?? localBedShape(bed.shape);
+  const free = {
+    freeCm2: area(ground),
+    freeFraction: region ? 0 : 1,
+    largest: ground.type === 'rect' ? ground : largestFreeRect(ground, []),
+  };
+  const inTime = sowings.filter(
+    ({ plan: { clear } }, i) => i === 0 || !until || !clear || clear.to <= until,
+  );
+  const plotsFor = (times: number) => allot(free, times, bed, setting).plots;
+  let plots = plotsFor(inTime.length);
+  // Fewer sowings are better than some without a plant.
+  while (plots.length > 1 && plots.some(({ fit }) => fit.count === 0)) {
+    plots = plotsFor(plots.length - 1);
+  }
+  const start = firstStage(methodOf(crop, methodId));
+  return plots.map(({ region: own, fit }, i) => ({
+    ...about,
+    ...(own && { region: own }),
+    window: inTime[i]?.plan[start] ?? window,
+    ...(fit.pattern !== 'scatter' && { plants: fit.count, rowDirectionDeg: fit.rowDirectionDeg }),
+    growItemId: item.id,
+  }));
 }
 
 /** When the next of a series is sown this soon, it takes the place of the one that failed. */
