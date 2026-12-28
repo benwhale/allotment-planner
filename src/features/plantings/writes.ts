@@ -257,7 +257,7 @@ export async function planAgain(
     for (const { grown: planned, fields } of all) {
       const { crop, ctx } = planned;
       await redate(tx, planned, (row) => {
-        const item = listedFor(crop, { ...row, ...fields }, items, rows, ctx.today);
+        const item = listedFor(crop, { ...row, ...fields }, items, rows, ctx);
         return { ...fields, ...(item && { growItemId: item.id }) };
       });
     }
@@ -355,15 +355,14 @@ async function removeAll(tx: Tx, plantings: readonly Grown[]): Promise<void> {
 export async function takeOut(
   plantings: readonly Grown[],
   item: GrowItem | undefined,
-  bed: Pick<Bed, 'shape'>,
   label: string,
   { along = [], ...steps }: Together = {},
 ): Saved {
   if (plantings.length === 0) return null;
   const work = async (tx: Tx) => {
-    await backOnList(tx, plantings, item, bed);
+    await backOnList(tx, plantings, item);
     for (const { plantings: some, wanted, isOpen } of along) {
-      if (isOpen) await backOnList(tx, some, wanted, bed);
+      if (isOpen) await backOnList(tx, some, wanted);
       else await removeAll(tx, some);
     }
   };
@@ -374,7 +373,6 @@ async function backOnList(
   tx: Tx,
   plantings: readonly Grown[],
   item: GrowItem | undefined,
-  bed: Pick<Bed, 'shape'>,
 ): Promise<void> {
   const [first] = plantings;
   if (!first) return;
@@ -383,7 +381,7 @@ async function backOnList(
   const listed = item && (await tx.get('growItems', item.id));
   if (!listed) {
     const household = (await tx.get('plots', row.plotId))?.household;
-    const wish = wishOf(plantings, bed, { ...ctx, household });
+    const wish = wishOf(plantings, { ...ctx, household });
     await tx.add('growItems', { plotId: row.plotId, cropId: crop.id, ...wish });
     return;
   }

@@ -11,12 +11,12 @@ export const CROPS = '/plan/crops';
 
 /**
  * What is open on the page of a crop: a variety or its form (`variety`), the choice of a bed
- * (`plant`), or when and how much of it to grow (`want`). The seed box opens the choice of a bed
+ * (`plant`), when and how much of it to grow (`want`), or the same for a further lot (`another`). The seed box opens the choice of a bed
  * with the packet that the crop is to be started from (`packet`), and in which way (`method`).
  */
 export interface CropDialog {
   variety?: string | undefined;
-  do?: 'plant' | 'variety' | 'want';
+  do?: 'plant' | 'variety' | 'want' | 'another';
   /** The entry of the grow list that it is about. */
   item?: string | undefined;
 }

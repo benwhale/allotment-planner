@@ -306,7 +306,7 @@ describe('what was asked for on a form', () => {
 describe('a planting that was not picked from the grow list', () => {
   const found = (items: GrowItem[], own: Own = {}) => {
     const [leeks] = planned(leek, own) as [Grown];
-    return listedFor(leek, leeks.row, items, [], today)?.id;
+    return listedFor(leek, leeks.row, items, [], at())?.id;
   };
 
   it('is still for the crop that is on it, in that season and about that time', () => {
@@ -323,7 +323,7 @@ describe('a planting that was not picked from the grow list', () => {
       const place = at();
       const choice = { crop: leek, variety: undefined };
       const proposal = propose(choice, { ...usualWish(choice, place, own), ...own }, place);
-      return listedWith(proposal, variety, [item(leek)], [], today)?.id;
+      return listedWith(proposal, variety, [item(leek)], [], at())?.id;
     };
     expect(proposed({})).toBe('leek');
     expect(proposed({}, { id: 'musselburgh', name: 'Musselburgh' })).toBe('leek');
@@ -332,13 +332,13 @@ describe('a planting that was not picked from the grow list', () => {
 
   it('is for none when it has stood for years', () => {
     const old = { plan: {}, methodId: leek.methods[0]?.id ?? '', seasonYear: 2027 };
-    expect(listedFor(leek, old as never, [item(leek)], [], today)).toBeUndefined();
+    expect(listedFor(leek, old as never, [item(leek)], [], at())).toBeUndefined();
   });
 });
 
 describe('what the list says about a crop that was planned straight into a bed', () => {
   const back = (crop: Crop, own: Own = {}, on = today) =>
-    wishOf(planned(crop, own, on), aBed, { frost, today: on });
+    wishOf(planned(crop, own, on), { frost, today: on });
 
   it('is the season, and nothing about a time that nobody asked for', () => {
     for (const crop of allCrops) {
@@ -374,10 +374,20 @@ describe('what the list says about a crop that was planned straight into a bed',
     expect(back(leek, { method: other })).toMatchObject({ methodId: other?.id, start: undefined });
   });
 
+  it('is no amount for a crop that nobody counts, as the form may have chosen its ground', () => {
+    const mint = builtInCatalogue.crop('mint') as Crop;
+    const usual = usualWish(growing(mint), at());
+    const [sowing] = propose(growing(mint), usual, at()).sowings;
+    const row = { ...sowing, methodId: usual.method.id } as unknown as Planting;
+    const wish = wishOf([{ row, ...growing(mint) }], { frost, today });
+    expect(wish.amount).toBeUndefined();
+    expect(wish.plants).toBeUndefined();
+  });
+
   it('is about as much as it was in the bed, and the variety', () => {
     const [leeks] = planned(leek, { amount: { plants: 25 } }) as [Grown];
     const named = { ...leeks, row: { ...leeks.row, varietyId: 'x', varietyName: 'Musselburgh' } };
-    expect(wishOf([named], aBed, at())).toMatchObject({
+    expect(wishOf([named], at())).toMatchObject({
       plants: 25,
       amount: undefined,
       varietyId: 'x',
@@ -385,6 +395,6 @@ describe('what the list says about a crop that was planned straight into a bed',
     });
     // The usual number for the household says nothing that the list does not know.
     expect(back(leek, { amount: { plants: 40 } }).plants).toBeUndefined();
-    expect(wishOf([leeks], aBed, { ...at(), household: 4 }).plants).toBe(25);
+    expect(wishOf([leeks], { ...at(), household: 4 }).plants).toBe(25);
   });
 });
