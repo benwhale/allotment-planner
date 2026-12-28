@@ -1,6 +1,7 @@
 /** Saying what became of a crop: one that failed, one that nobody sowed, and one that soon cannot be. */
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { misfits } from './helpers';
+import { snap } from './pictures';
 import { plotFrom } from './things';
 
 // Requests of a page that has a service worker would not pass the test.
@@ -14,7 +15,7 @@ async function shoot(page: Page, info: TestInfo, name: string) {
     await page.evaluate((t) => {
       document.documentElement.dataset.theme = t;
     }, theme);
-    await page.screenshot({ path: `screenshots/ending-${name}-${theme}-${info.project.name}.png` });
+    await snap(page, { path: `screenshots/ending-${name}-${theme}-${info.project.name}.png` });
   }
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
 }
