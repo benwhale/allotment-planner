@@ -3,9 +3,15 @@ import { monthOf } from '@/domain/dates';
 import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
 import type { HowMuch } from '@/domain/grow-list/numbers';
 import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
-import { type CropChoice, isWholeMonth, monthAhead, varietyHint } from '@/domain/schedule';
+import {
+  type CropChoice,
+  isWholeMonth,
+  monthAhead,
+  usualMonths,
+  varietyHint,
+} from '@/domain/schedule';
 import { packetAfter } from '@/domain/seeds';
-import type { Crop, CropMethod, GrowItem, ISODate } from '@/domain/types';
+import type { Crop, CropMethod, DateWindow, GrowItem, ISODate } from '@/domain/types';
 
 export type When = 'best' | 'month' | 'day';
 export type Amount = NonNullable<GrowItem['amount']>;
@@ -58,6 +64,32 @@ export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Dr
     plants,
     succession: succession ?? false,
   };
+}
+
+/** Lots that start this many months apart are an early and a late one. */
+const MONTHS_APART = 2;
+
+/**
+ * What to begin with for a further lot of a crop, given when the others start: the next month that
+ * is usual for it and well away from theirs. A crop with one season only has the best time again,
+ * which is how it gets a second bed.
+ */
+export function anotherLot(crop: Crop, others: readonly DateWindow[], { frost, today }: Now): Item {
+  const taken = others.map(({ from }) => monthOf(from));
+  const isApart = (month: number) =>
+    taken.every((other) => {
+      const between = Math.abs(month - other);
+      return Math.min(between, 12 - between) >= MONTHS_APART;
+    });
+  const [next] = usualMonths({ crop }, frost, today)
+    .filter(isApart)
+    .map((month) => monthAhead(month, today))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const growing = { crop, variety: undefined };
+  const seasonYear = nextSeason(growing, frost, today);
+  if (!next) return { seasonYear };
+  const { seasonYear: itsOwn } = outlookFor(growing, { start: next, seasonYear }, frost, today);
+  return { seasonYear: itsOwn, start: next };
 }
 
 /** How much of it, as the list stores that. */

@@ -142,6 +142,42 @@ test('a crop goes on the grow list in one tap, and one Undo takes it off', async
   await expect(rows(page, 'No bed yet')).toHaveText([/^GarlicPlant from early Feb\./]);
 });
 
+test('a crop is on the list twice, for an early and a late lot, and the draft has both', async ({
+  page,
+}) => {
+  await goToDate(page, '2026-12-24');
+  await page.goto('./#/crops/carrot');
+  await expect(page.getByRole('button', { name: 'Add another lot' })).toBeHidden();
+  await press(page, 'Add to grow list');
+  await putAway(page, 'Carrots are on your grow list for 2027');
+
+  // It begins well away from the first lot, and nothing is on the list until it is saved.
+  await press(page, 'Add another lot');
+  const another = dialog(page, 'Another lot of carrots');
+  await expect(another.getByRole('radio', { name: 'A month' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(another).toBeHidden();
+  const listed = page.getByRole('heading', { name: 'On your grow list for 2027', exact: true });
+  await expect(listed).toHaveCount(1);
+
+  const fits = { width: page.viewportSize()?.width, small: [] };
+  await press(page, 'Add another lot');
+  await another.getByRole('radio', { name: 'June' }).check();
+  expect(await misfits(page), 'the form').toEqual(fits);
+  await another.getByRole('button', { name: 'Save' }).click();
+  await putAway(page, 'Another lot of carrots is on your grow list for 2027');
+  await expect(listed).toHaveCount(2);
+  expect(await misfits(page), 'the page').toEqual(fits);
+
+  await page.goto('./#/plan/list');
+  await expect(rows(page, 'No bed yet')).toHaveText([
+    /^CarrotSow .*Mar/,
+    /^CarrotSow outdoors in June\./,
+  ]);
+  await press(page, 'Draft my plan');
+  await expect(page.getByText('All your 2 crops have a place.')).toBeVisible();
+});
+
 test('a crop is planned for a month, goes into a bed, and comes out of it again', async ({
   page,
 }) => {

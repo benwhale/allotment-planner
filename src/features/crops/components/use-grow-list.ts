@@ -8,7 +8,7 @@ import { cropNoun, titleOf } from '@/domain/schedule';
 import type { Crop, GrowItem, Variety } from '@/domain/types';
 import { type Library, usePlanLookup } from '../data';
 import type { InPlan } from '../model/in-plan';
-import { listedWords, namedAs } from '../model/want';
+import { type Item, listedWords, namedAs } from '../model/want';
 import { isMany } from '../model/words';
 import { changeItem, listCrop, unlistCrops } from '../writes';
 
@@ -19,6 +19,10 @@ export interface GrowList {
   meant: (crop: Crop, variety?: Variety) => GrowItem | undefined;
   /** Puts a crop on the list, in one step that can be undone. */
   add: (crop: Crop, variety?: Variety) => Promise<boolean>;
+  /** Changes when, how and how much of it is wanted. */
+  change: (crop: Crop, item: GrowItem, fields: Item) => Promise<boolean>;
+  /** Puts a further lot of it on the list, beside those that are there or in a bed. */
+  addAnother: (crop: Crop, fields: Item) => Promise<boolean>;
   takeOff: (crop: Crop, items: readonly GrowItem[]) => Promise<boolean>;
 }
 
@@ -60,6 +64,17 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | nu
           : listedWords(capital(cropNoun(crop)), isMany(crop), fields.seasonYear);
         if (known) return saved(title, changeItem(known, fields, title));
         return saved(title, listCrop({ plotId, cropId: crop.id, ...fields }, title));
+      },
+      change(crop, item, fields) {
+        const title = `${capital(cropNoun(crop))} changed on your grow list`;
+        return saved(title, changeItem(item, fields, title));
+      },
+      addAnother(crop, fields) {
+        const title = listedWords(`Another lot of ${cropNoun(crop)}`, false, fields.seasonYear);
+        // At the best time, a lot in a bed would do for it. Whoever asks for more wants both.
+        const isMore = !fields.start && inPlan(crop).placed.length > 0;
+        const row = { plotId, cropId: crop.id, ...fields, ...(isMore && { mustHave: true }) };
+        return saved(title, listCrop(row, title));
       },
       takeOff(crop, items) {
         const title = `${capital(cropNoun(crop))} off your grow list`;

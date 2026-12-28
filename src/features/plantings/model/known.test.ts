@@ -9,6 +9,7 @@ import {
   leek,
   lettuce,
 } from '@/domain/schedule/test-crops';
+import { isForBeds } from '@/domain/spacing';
 import type { Crop, CropMethod, GrowItem, Planting, Shape } from '@/domain/types';
 import type { Grown } from './grown';
 import {
@@ -21,7 +22,7 @@ import {
   plannedAs,
   wishOf,
 } from './known';
-import { type Place, propose, usualWish } from './propose';
+import { type Place, propose, usualRepeat, usualWish } from './propose';
 import { aBed, aGrown, day } from './test-grown';
 import type { Own } from './when';
 
@@ -372,6 +373,24 @@ describe('what the list says about a crop that was planned straight into a bed',
     const usual = usualWish(growing(leek), at()).method;
     const [other] = leek.methods.filter(({ id }) => id !== usual.id);
     expect(back(leek, { method: other })).toMatchObject({ methodId: other?.id, start: undefined });
+  });
+
+  it('is no amount that nobody asked for, whatever ground the form took by itself', () => {
+    for (const crop of builtInCatalogue.crops) {
+      if (!isForBeds(crop)) continue;
+      const asked: Own[] = crop.succession ? [{}, { repeat: usualRepeat(crop) }] : [{}];
+      for (const own of asked) {
+        const usual = usualWish(growing(crop), at(), own);
+        const { sowings } = propose(growing(crop), { ...usual, ...own }, at());
+        const rows = sowings.map((sowing) => ({
+          row: { ...sowing, methodId: usual.method.id } as unknown as Planting,
+          ...growing(crop),
+        }));
+        // Some need more room than this bed has.
+        if (rows.length === 0) continue;
+        expect(wishOf(rows, aBed, { frost, today }).amount, crop.id).toBeUndefined();
+      }
+    }
   });
 
   it('is about as much as it was in the bed, and the variety', () => {

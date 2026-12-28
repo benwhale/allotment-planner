@@ -2,7 +2,7 @@
 import { area, centroid, localBedShape } from '@/domain/geometry';
 import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
 import { askFor, type HowMuch, isCounted } from '@/domain/grow-list/numbers';
-import { hasTurnedRows } from '@/domain/grow-list/plots';
+import { hasTurnedRows, usualAmount } from '@/domain/grow-list/plots';
 import { groundFor } from '@/domain/grow-list/wanted';
 import {
   daysFor,
@@ -201,7 +201,7 @@ export function wishOf(
     succession: isRepeated || undefined,
     ...(isCounted(crop)
       ? row.plantCount && askFor(crop, row.plantCount, { succession: isRepeated }, household)
-      : { amount: amountOf(crop, row, bed, isRepeated) }),
+      : { amount: amountOf(crop, row, bed, sowings.length) }),
   };
 }
 
@@ -228,12 +228,16 @@ function amountOf(
   crop: Crop,
   { region }: Pick<Spot, 'region'>,
   bed: Pick<Bed, 'shape'>,
-  isRepeated: boolean,
+  sowings: number,
 ): GrowItem['amount'] {
   const share = region ? area(region) / area(localBedShape(bed.shape)) : 1;
+  // What the form fills in by itself is more than the list has in mind, and nobody asked for it.
+  // It is rounded to whole rows.
+  const filledIn = Math.min(usualAmount(crop).share, 1 / sowings);
+  if (Math.abs(share - filledIn) < filledIn / 4) return undefined;
   const [nearest] = AMOUNTS.map((amount) => ({
     amount,
-    off: Math.abs(shareOfBed(crop, { amount, succession: isRepeated }) - share),
+    off: Math.abs(shareOfBed(crop, { amount, succession: sowings > 1 }) - share),
   })).sort((a, b) => a.off - b.off);
   return nearest?.amount === 'some' ? undefined : nearest?.amount;
 }

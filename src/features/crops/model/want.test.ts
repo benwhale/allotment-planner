@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
 import type { Crop } from '@/domain/types';
-import { answerTo, type Draft, draftOf, type Item, listedWords, namedAs, TYPED } from './want';
+import {
+  anotherLot,
+  answerTo,
+  type Draft,
+  draftOf,
+  type Item,
+  listedWords,
+  namedAs,
+  TYPED,
+} from './want';
 
 const now = { frost: referenceFrost(2027), today: '2026-12-24' };
 const crop = (id: string) => builtInCatalogue.crop(id) as Crop;
@@ -155,4 +164,31 @@ describe('the form for a crop on the list', () => {
 it('says which season’s list it is on', () => {
   expect(listedWords('Leeks', true, 2027)).toBe('Leeks are on your grow list for 2027');
   expect(listedWords('Garlic', false, 2028)).toBe('Garlic is on your grow list for 2028');
+});
+
+describe('a further lot of a crop', () => {
+  const start = (id: string, ...others: string[]) =>
+    anotherLot(
+      crop(id),
+      others.map((from) => ({ from, to: from })),
+      now,
+    );
+
+  it('begins with the other season of a crop that has two', () => {
+    // Beans from autumn are in the ground, so the others are for spring, and the other way round.
+    expect(start('broad-bean', '2026-11-05')).toMatchObject({ seasonYear: 2027 });
+    expect(start('broad-bean', '2026-11-05').start?.from).toMatch(/^2027-0[1-4]-01$/);
+    const autumn = start('broad-bean', '2027-03-01');
+    expect(autumn.start?.from).toMatch(/^2027-1[0-2]-01$/);
+    expect(autumn.seasonYear).toBe(2028);
+  });
+
+  it('is well away from each of the others', () => {
+    const { start: next } = start('lettuce-loose-leaf', '2027-03-10');
+    expect(next?.from).toBe('2027-05-01');
+  });
+
+  it('is at the best time again for a crop with one season', () => {
+    expect(start('potato-maincrop', '2027-04-10')).toEqual({ seasonYear: 2027 });
+  });
 });
