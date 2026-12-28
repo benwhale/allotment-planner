@@ -75,7 +75,7 @@ function LocationPicker({
         Used for local weather and frost dates.{' '}
         {isDemoHost(window.location.hostname)
           ? 'This demo forgets it when you close the page.'
-          : 'It is kept on this device; a rough position goes to Open-Meteo to fetch the weather.'}
+          : 'It is kept on your own devices; a rough position goes to Open-Meteo to fetch the weather.'}
       </p>
       <PlaceSearch onPick={onPick} />
       <DeviceLocation onPick={onPick} />

@@ -214,7 +214,10 @@ interface Planting extends SyncMeta {
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
   pinned?: Pin[];                             // the dates in plan that stay as they were set, in the order set (§5.5)
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
+  about?: Partial<Record<StageKey, ISODate>>; // the dates in actual that are only about right, written out again; ask schedule.isRoughly
   failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
+  failedWhy?: { cause: 'no-show' | 'pest' | 'disease' | 'weather' | 'dry' | 'bolted' | 'no-time' | 'other' | 'unknown';
+                problemId?: string; note?: string };   // absent for one that failed = nobody has said
   seed: number;                               // for stable glyph variation
   needsConfirm?: boolean;                     // "Check me": a smaller bed clipped its region, or its dates are a guess
   notes?: string;
@@ -267,7 +270,7 @@ interface WateringEvent extends SyncMeta {
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
 interface RainReading extends SyncMeta { plotId: string; date: ISODate; mm: number }   // user's rain gauge
 interface Amendment extends SyncMeta {                    // the bed condition ledger
-  bedId: string; date: ISODate;
+  bedId: string; date: ISODate; about?: boolean;          // about = the date is only about right
   kind: 'manure' | 'compost' | 'leafmould' | 'lime' | 'fertiliser' | 'mulch' | 'mulch-removed' | 'green-manure-sown'
       | 'green-manure-dug-in' | 'dug' | 'forked' | 'weeded' | 'covered' | 'uncovered' | 'ph-test';
   cover?: Bed['cover']; mulch?: Bed['mulch'];              // required for 'covered' and 'mulch': what was put on
@@ -458,7 +461,7 @@ type Reason =                                                          // struct
   | { kind: 'thermal-time'; pct: number } | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
   // forecasts (5.10)
-  | { kind: 'counted-since'; event: StageKey | MilestoneKey; date: ISODate; days?: [number, number]; planned?: boolean }
+  | { kind: 'counted-since'; event: StageKey | MilestoneKey; date: ISODate; days?: [number, number]; planned?: boolean; about?: boolean }
   | { kind: 'weather-pace'; days: number } | { kind: 'own-record'; days: number; seasons: number; general?: boolean }
   | { kind: 'readiness'; answer: Observation['readiness']; date: ISODate } | { kind: 'vigour'; vigour: Observation['vigour']; date: ISODate }
   | { kind: 'rough-figures' } | { kind: 'ends-with'; what: HarvestEnd; date: ISODate }
@@ -494,6 +497,7 @@ interface Task { key: string;                                          // stable
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
       | 'water' | 'protect' | 'condition' | 'tree-care' | 'custom' | 'wait' | 'observe';
   title: string; window: { from: ISODate; to: ISODate }; bedId?: string; plantingId?: string; treeId?: string;
+  lastChance?: ISODate;                                               // the last day on which it is still worth doing
   reasons: Reason[]; action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true } | { observe: MilestoneKey }
     | { readiness: true } | { cover: Exclude<Cover, 'open'> } }          // the readiness test; and the bed counts as covered once it is done
 interface Alert { key: string; kind: 'frost' | 'blight' | 'pest-window' | 'wind' | 'heat' | 'dry-spell';
@@ -642,7 +646,7 @@ A *choice* is `{ crop, variety?, method }`, and a `Plan` is `Planting['plan']`: 
 - `groundPeriod` says when a planting takes up room in its bed: `from`, `until` (the middle of the clearing window: when it will probably be gone) and `soonest` (when it could be gone if the space were wanted: a week after it is ready for a crop that can all be lifted, or 60% of the way through picking for one that cannot). Both are null for a perennial, unless its plan says when it is to be cleared. The whole result is null for a crop that never got there. `growthOn(planting, date, ctx)` is how big it is on any day, for drawing.
 - `editWindow(planting, stage, when, ctx) → { plan, pinned }` is what to store when the user moves a date. The stage is then due just as they asked, unless it cannot be. It pins that date, leaves the other pinned ones as they are, and fills in the rest afresh. For a perennial that was added as growing already it stores the chosen dates only, because nobody planned to plant it. If the day on which it went in is then taken back, it has simply always been there.
 - `resetWindow(planting, stage, ctx) → { plan, pinned }` lets a stage follow the engine again. A clearing that only the user could want, such as a perennial's, goes. The first stage has nothing to follow, so its date stays.
-- `logStage` gives the `actual` to store when they log a stage. A crop that was started in another way than planned keeps only its pinned harvest and clearing, and the rest is worked out from that start.
+- `logStage` gives the `actual` to store when they log a stage. With `isRough` it notes the same day in `about`, for a date that is only about right. Such an entry counts while it is the same as the one in `actual`, so a date that is put right is exact, also when that was done on another device. `isRoughly` asks for it. A crop that was started in another way than planned keeps only its pinned harvest and clearing, and the rest is worked out from that start.
 - `tasksForPlanting(planting, ctx) → Task[]` and `tasksForTree(tree, crop, today)`. With `ctx.weather`, sowing outside waits for the soil: `soilTemperature` must be up to what the crop needs, with no morning ahead more than 1 °C colder. Soil under glass or plastic is not judged by the open ground. Planting out waits as well while `frostOutlook` shows a night that would harm the crop: any frost risk for a tender one, air frost for a half-hardy one, and 2 °C colder than that under a cover. Pass the plot's `frostSettings` and the `hour`. A job that has to wait has the kind `wait` and says why. Task keys stay the same from day to day, except that each picking round and each year has its own.
 - **Picking** comes round every `harvest.pickEveryDays`, or else at a rhythm that suits the style. When the season of a lifted crop is over, a job asks for the last harvest, because that is what frees the ground. Garlic, onions and other crops lifted all together for storing get that job as soon as the first are up. Other crops have one for clearing the bed.
 - **Words.** Every screen names a step or a number of plants in the same words: `stageWords(stage, crop, method) → { todo, done }` ("Plant out", "Planted out"), `harvestWords(crop) → { verb, doing, done }` ("Lift", "lifting", "lifted"), `cropNoun(crop)` ("leeks") and `cropCount(crop, n)` ("80 leeks", but "6 tomato plants").
@@ -899,7 +903,7 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 **Merging** is done on the devices, by `domain/sync` (pure) and `db/sync.ts`, with three versions of a record: the one last held in common, mine and theirs.
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
-- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
+- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, a crop with its way of growing, its dates and its season, or a failure and its cause. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one, and so do those in `about`: when both logged the same step, whether its day is only about right goes along with the day.
 - The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back. A deletion that lost is not listed, because the thing can be deleted again. What was changed in a thing just before it was deleted goes with the deletion.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
