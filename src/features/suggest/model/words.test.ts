@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { datesFromText } from '@/domain/grow-list/dates-text';
-import { type FilledGap, gaps } from '@/domain/suggest';
+import { dateWords, type FilledGap, gaps, storedDraft } from '@/domain/suggest';
 import type { ISODate, Planting, TaskState } from '@/domain/types';
 import { frost, list, planned, plot } from '@/test/drafting';
 import { pathToPlant } from '../paths';
 import { forToday, isPutOff } from './today';
-import { dateWords, gapWords, suggestionWords } from './words';
+import { draftWords, gapWords, isRepeated, suggestionWords } from './words';
 
 const APRIL = '2027-04-12';
 
@@ -82,6 +82,29 @@ describe('what is said about a crop', () => {
     const { warnings } = suggestionWords({ ...listed, cons: [...cons] }, {}, APRIL);
     expect(warnings[0]?.id).toBe('rotation');
     expect(warnings[0]?.detail).toBe('Brassicas have a place here in 2027 as well.');
+  });
+});
+
+describe('what is said about a draft', () => {
+  const place = { seasonYear: 2027, bedId: 'Bed 1', from: 0, to: 12 };
+  const items = list(['leek', { place }]);
+  const input = { ...inputOn(APRIL, [], []), items };
+  const drafted = storedDraft(input);
+
+  it('is what it has for the bed, and that the ground is free until then', () => {
+    const words = draftWords(drafted.get('Bed 1') ?? []);
+    expect(words).toMatch(/^Your draft has a place here for leeks \(.+\)\.$/);
+    expect(draftWords(drafted.get('Bed 2') ?? [])).toBeNull();
+    const gap = gaps({ ...input, drafted }).find(({ bed }) => bed.id === 'Bed 1');
+    if (!gap) throw new Error('It should be there');
+    expect(gapWords(gap, builtInCatalogue.crop, APRIL)).toMatch(
+      /^Free now, until the leeks in your draft in about /,
+    );
+  });
+
+  it('is that it shares the list out, when a crop on that comes up twice', () => {
+    expect(isRepeated(find(APRIL, [], 'beetroot'))).toBe(true);
+    expect(isRepeated(find(APRIL))).toBe(false);
   });
 });
 
