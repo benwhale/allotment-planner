@@ -1,5 +1,5 @@
 /** The first frost ahead that would harm something growing on the plot. */
-import { addDays, monthOf } from '../dates';
+import { addDays, daysBetween, monthOf } from '../dates';
 import { type FrostNight, frostOutlook, isHarmedBy } from '../frost';
 import {
   type Expectation,
@@ -29,6 +29,10 @@ export interface FrostWatch {
   night: FrostNight;
   /** `last-night` is the frost to look at in the morning. `tonight` cannot wait. */
   when: 'last-night' | 'tonight' | 'later';
+  /** 0 is tonight, 1 is tomorrow night. */
+  nightsAway: number;
+  /** Too far ahead for the forecast to be relied on. */
+  isUnsure: boolean;
   plants: PlantAtRisk[];
 }
 
@@ -38,6 +42,13 @@ const KEYS: Record<FrostWatch['when'], string> = {
   'last-night': 'alert:frost-after',
 };
 
+/**
+ * From this many nights ahead a frost is only possible. In the Met Office's own check of the winter
+ * of 2025 to 2026, 83% of its night minimums were within 2 °C a day ahead, and 58% five days ahead
+ * (research 03 §4.4). It gives no figure for the days between. A straight line puts it at
+ * about 70% three days ahead, so there nearly one night in three is out by more than 2 °C.
+ */
+const UNSURE_NIGHTS = 3;
 /** A frost is at its worst about dawn. */
 const DAWN_HOUR = 6;
 /** Seedlings are up in about a week, for a crop that does not say. */
@@ -49,27 +60,52 @@ const LINGERS_DAYS = 28;
 export const endOfTonight = ({ date, hour }: PlotTime): ISODate =>
   hour < DAWN_HOUR ? date : addDays(date, 1);
 
-/** Null when no frost is forecast, or none that would harm what is out. */
-export function frostWatch(
-  plantings: readonly Placed[],
-  { weather, today, hour = 12, frostSettings }: PlotOutlook,
-): FrostWatch | null {
-  if (!weather) return null;
+/** Every night in the forecast with a frost that would harm what is out, soonest first. */
+export function frostRisks(plantings: readonly Placed[], outlook: PlotOutlook): FrostWatch[] {
+  const { weather, today, hour = 12, frostSettings } = outlook;
+  if (!weather) return [];
   const nights = frostOutlook(weather, today, {
     hour,
     ...(frostSettings && { frost: frostSettings }),
   });
   const tonight = endOfTonight({ date: today, hour });
-  const watches = nights.flatMap((night): FrostWatch[] => {
-    const plants = plantings.flatMap((placed) => atRisk(placed, night) ?? []);
+  return nights.flatMap((night): FrostWatch[] => {
+    const plants = plantsAtRisk(plantings, night);
     if (plants.length === 0) return [];
-    const when = night.date < tonight ? 'last-night' : night.date > tonight ? 'later' : 'tonight';
-    return [{ key: `${KEYS[when]}:${night.date}`, night, plants, when }];
+    const nightsAway = daysBetween(tonight, night.date);
+    const when = nightsAway < 0 ? 'last-night' : nightsAway > 0 ? 'later' : 'tonight';
+    const isUnsure = nightsAway >= UNSURE_NIGHTS;
+    return [{ key: `${KEYS[when]}:${night.date}`, night, plants, when, nightsAway, isUnsure }];
   });
-  return watches.find(({ when }) => when === 'tonight') ?? watches[0] ?? null;
 }
 
-function atRisk({ planting, cover, ctx }: Placed, night: FrostNight): PlantAtRisk | null {
+/**
+ * The frost to speak of: tonight's, or else the first one. Null when there is none. One that has
+ * been dealt with makes way for a later one only if that would harm something else, because whoever
+ * has the fleece ready for Saturday has it ready for Sunday.
+ */
+export function frostWatch(
+  risks: readonly FrostWatch[],
+  isDealtWith: (key: string) => boolean = () => false,
+): FrostWatch | null {
+  const seenTo = new Set<string>();
+  const open = risks.filter(({ key, when, plants }) => {
+    if (isDealtWith(key)) {
+      if (when !== 'last-night') for (const plant of plants) seenTo.add(plant.plantingId);
+      return false;
+    }
+    return when !== 'later' || plants.some((plant) => !seenTo.has(plant.plantingId));
+  });
+  return open.find(({ when }) => when === 'tonight') ?? open[0] ?? null;
+}
+
+type ColdNight = Pick<FrostNight, 'date' | 'tMinC'>;
+
+/** What a night as cold as this would harm. */
+export const plantsAtRisk = (plantings: readonly Placed[], night: ColdNight): PlantAtRisk[] =>
+  plantings.flatMap((placed) => atRisk(placed, night) ?? []);
+
+function atRisk({ planting, cover, ctx }: Placed, night: ColdNight): PlantAtRisk | null {
   const { crop, variety, today } = ctx;
   const status = statusOf(planting, today, crop, variety);
   if (status === 'failed' || status === 'cleared') return null;

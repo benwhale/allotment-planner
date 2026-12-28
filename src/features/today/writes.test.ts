@@ -4,7 +4,16 @@ import { aPlanting, leek, tomato } from '@/domain/schedule/test-crops';
 import { customJobs } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { aBed, aPlot, testDb } from '@/test/db';
-import { bringBack, drop, finish, putOff, questionOf, saveCustomJob, settle } from './writes';
+import {
+  bringBack,
+  drop,
+  finish,
+  putOff,
+  questionOf,
+  rememberFrost,
+  saveCustomJob,
+  settle,
+} from './writes';
 
 const date = '2027-04-10';
 
@@ -179,5 +188,25 @@ describe('jobs of my own', () => {
     await saveCustomJob('Changed', changed, row?.id, on);
     const [now] = await rows('customTasks');
     expect([now?.due, now?.repeat, now?.bedId]).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe('the frosts that were seen', () => {
+  it('are kept only if they were compared with what is remembered', async () => {
+    const on = testDb();
+    const kept = () => on.repo.getSetting('frostSeen');
+    const first = { plotAt: 1, forecastAt: 2, until: '2027-05-19', nights: [], shift: null };
+    const second = { ...first, forecastAt: 3 };
+    const third = { ...first, forecastAt: 4 };
+    await rememberFrost(first, null, on);
+    // Two tabs at the same time, and one that had not heard of the first look.
+    await Promise.all([
+      rememberFrost(third, null, on),
+      rememberFrost(second, await kept(), on),
+      rememberFrost(third, first, on),
+    ]);
+    expect(await kept()).toEqual(second);
+    await rememberFrost(third, second, on);
+    expect(await kept()).toEqual(third);
   });
 });

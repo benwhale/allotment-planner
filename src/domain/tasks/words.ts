@@ -13,6 +13,7 @@ import type { ISODate, Plot, Structure, Task, WateringEvent } from '../types';
 import { aboutLitres, fromButt, unitsFor, wateringWords } from '../water';
 import type { Agenda, Job } from './agenda';
 import { ANY_TIME_DAYS } from './custom';
+import type { FrostShift } from './frost-shift';
 import type { FrostWatch, PlantAtRisk } from './frost-watch';
 import { joined, nameList, type PlotNames, titleWith } from './names';
 
@@ -263,11 +264,17 @@ export function leadSentence(
 
 const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
 
-const frostNames: Record<FrostWatch['night']['level'], (when: string) => string> = {
-  'air-frost': (when) => `Frost ${when}`,
-  'ground-frost': (when) => `Ground frost ${when}`,
-  'ground-frost-possible': (when) => `Ground frost possible ${when}`,
-};
+/** 'Ground frost' is possible for two reasons: the sky may stay clear, or the night is far ahead. */
+function frostName({ night, isUnsure }: FrostWatch): string {
+  const name = night.level === 'air-frost' ? 'Frost' : 'Ground frost';
+  return isUnsure || night.level === 'ground-frost-possible' ? `${name} possible` : name;
+}
+
+/** 'tomorrow night', for a night after tonight that ends on that morning. */
+function onNight(date: ISODate, today: ISODate): string {
+  const evening = addDays(date, -1);
+  return evening === addDays(today, 1) ? 'tomorrow night' : `on the night of ${formatDay(evening)}`;
+}
 
 /** 'the tomatoes in Beds 4 and 5, and the courgettes in Bed 2' */
 export function plantsList(plants: readonly PlantAtRisk[], names: PlotNames): string {
@@ -285,23 +292,24 @@ export function plantsList(plants: readonly PlantAtRisk[], names: PlotNames): st
   );
 }
 
-/** What the frost warning says: which night, how cold, and what to do for which crops. */
+/** What the frost warning says: which night, how cold and how sure, and what to do for which crops. */
 export function frostWords(
-  { night, when, plants }: FrostWatch,
+  watch: FrostWatch,
   names: PlotNames,
   today: ISODate,
+  shift: FrostShift | null = null,
 ): { title: string; text: string } {
-  const evening = addDays(night.date, -1);
-  const isTomorrow = evening === addDays(today, 1);
+  const { night, when, plants, nightsAway, isUnsure } = watch;
   const at = {
     'last-night': 'last night',
     tonight: 'tonight',
-    later: isTomorrow ? 'tomorrow night' : `on the night of ${formatDay(evening)}`,
+    later: onNight(night.date, today),
   }[when];
   const cold =
     night.level === 'air-frost'
       ? `Down to about ${degrees(night.tMinC)}.`
       : `The air goes down to about ${degrees(night.tMinC)}, and the ground gets colder.`;
+  const doubt = isUnsure && `That is ${nightsAway} nights away, so it may well change.`;
 
   const inPots = plants.filter((p) => p.isHardeningOff);
   const inBeds = plants.filter((p) => !p.isHardeningOff);
@@ -319,7 +327,33 @@ export function frostWords(
   if (inPots.length > 0) {
     const them = plantsList(inPots, names);
     if (when === 'last-night') advice.push(`Check ${them} that you are hardening off.`);
+    else if (isUnsure) advice.push(`Be ready to bring in ${them} that you are hardening off.`);
     else advice.push(`Bring in ${them} that you are hardening off.`);
   }
-  return { title: frostNames[night.level](at), text: [cold, ...advice].join(' ') };
+  const changed = shift?.next === night.date && shiftWords(shift, today);
+  const text = [cold, doubt, ...advice, changed].filter(Boolean).join(' ');
+  return { title: `${frostName(watch)} ${at}`, text };
+}
+
+/** 'The forecast has changed: the night of Sat 2 Jan now looks milder, at about 3 °C.' */
+function shiftWords({ date, isTonight, kind, nowC }: FrostShift, today: ISODate): string {
+  const when = isTonight ? 'tonight' : onNight(date, today);
+  return kind === 'sooner'
+    ? `The forecast has changed: the first frost was to be ${when}.`
+    : `The forecast has changed: ${when.replace(/^on /, '')} now looks milder, at about ${degrees(nowC)}.`;
+}
+
+/** When the frost that was warned of has gone from the forecast, and no other has come. */
+export function frostGoneWords(
+  { date, isTonight, tMinC, nowC }: FrostShift,
+  today: ISODate,
+): { title: string; text: string } {
+  const [was, now] = [degrees(tMinC), degrees(nowC)];
+  return {
+    title: `Frost less likely ${isTonight ? 'tonight' : onNight(date, today)}`,
+    text:
+      was === now
+        ? `The forecast has changed a little. At about ${now} the night is now just mild enough for what you have out.`
+        : `The forecast has changed, from about ${was} to about ${now}. That is mild enough for what you have out.`,
+  };
 }

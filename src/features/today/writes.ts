@@ -1,8 +1,17 @@
 /** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
-import { type Repo, repo, type Tx } from '@/db';
+import { db, type Repo, repo, type Tx } from '@/db';
 import { editWindow, isPerennial, logStage, type ScheduleContext } from '@/domain/schedule';
 import { customDone, customIdOf, firstDueOf, nextTurn } from '@/domain/tasks';
-import type { Amendment, Crop, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
+import type {
+  Amendment,
+  Crop,
+  CustomTask,
+  FrostSeen,
+  ISODate,
+  New,
+  Task,
+  TaskState,
+} from '@/domain/types';
 import type { Records } from './records';
 
 type Saved = Promise<number | null>;
@@ -249,4 +258,20 @@ export async function saveCustomJob(
     else await tx.add('customTasks', job);
   });
   return historyId;
+}
+
+/**
+ * Remembers the frosts that Today has shown, unless something else is remembered by now than what
+ * they were compared with. Today compares them again then, or a change would never be told.
+ */
+export async function rememberFrost(
+  news: FrostSeen,
+  comparedWith: FrostSeen | null,
+  on = { db, repo },
+): Promise<void> {
+  await on.db.transaction('rw', on.db.settings, async () => {
+    const seen = await on.repo.getSetting('frostSeen');
+    if (JSON.stringify(seen) !== JSON.stringify(comparedWith)) return;
+    await on.repo.setSetting('frostSeen', news);
+  });
 }

@@ -3,6 +3,7 @@ export * from './agenda';
 export * from './custom';
 export * from './decisions';
 export { asForeseen, type Forecasts } from './foreseen';
+export * from './frost-shift';
 export * from './frost-watch';
 export * from './gather';
 export * from './harvest';

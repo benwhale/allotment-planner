@@ -8,7 +8,7 @@ import {
   tomato,
 } from '../schedule/test-crops';
 import type { Cover, Crop, New, Planting } from '../types';
-import { frostWatch } from './frost-watch';
+import { frostRisks, frostWatch } from './frost-watch';
 import { placePlantings } from './gather';
 import { aBed, aRow, forecast, namesOf, outlook, records } from './test-plot';
 import { skyWords } from './weather-words';
@@ -31,7 +31,7 @@ function watch(plantings: Planting[], { on = today, minC, hour, cover = 'open' }
   const cold = minC ?? { [tonight]: -1 };
   const plot = records({ beds: [aBed('1', { cover }), aBed('2')], plantings });
   const view = outlook({ today: on, weather: forecast(on, cold), hour });
-  const found = frostWatch(placePlantings(plot, view), view);
+  const found = frostWatch(frostRisks(placePlantings(plot, view), view));
   return found && { ...found, ...frostWords(found, namesOf(plot), on) };
 }
 
@@ -61,7 +61,7 @@ describe('which plants a frost would harm', () => {
   it('says nothing when the weather is not known', () => {
     const plot = records({ plantings: [out] });
     const view = outlook({ today });
-    expect(frostWatch(placePlantings(plot, view), view)).toBeNull();
+    expect(frostWatch(frostRisks(placePlantings(plot, view), view))).toBeNull();
   });
 
   it('asks for plants that are hardening off to be brought in, also when their bed is covered', () => {
@@ -125,9 +125,33 @@ describe('which night it warns of', () => {
       title: 'Frost tomorrow night',
       text: 'Down to about −1 °C. Have fleece ready for the outdoor tomatoes in Bed 1.',
     });
-    expect(watch([out], { minC: { '2027-05-17': -1 } })?.title).toBe(
-      'Frost on the night of Sun 16 May',
+    expect(watch([out], { minC: { '2027-05-15': -1 } })).toMatchObject({
+      title: 'Frost on the night of Fri 14 May',
+      text: 'Down to about −1 °C. Have fleece ready for the outdoor tomatoes in Bed 1.',
+    });
+  });
+
+  it('calls one possible from three nights ahead, and says why', () => {
+    expect(watch([out], { minC: { '2027-05-16': -1 } })).toMatchObject({
+      isUnsure: true,
+      title: 'Frost possible on the night of Sat 15 May',
+      text: 'Down to about −1 °C. That is 3 nights away, so it may well change. Have fleece ready for the outdoor tomatoes in Bed 1.',
+    });
+    expect(watch([out], { minC: { '2027-05-16': 1 } })?.title).toBe(
+      'Ground frost possible on the night of Sat 15 May',
     );
+    const inPots = planted(tomato, {
+      actual: { sowIndoors: '2027-03-22', hardenOff: '2027-05-05' },
+    });
+    expect(watch([inPots], { minC: { '2027-05-16': -1 } })?.text).toContain(
+      'Be ready to bring in the outdoor tomatoes that you are hardening off.',
+    );
+  });
+
+  it('counts the nights from the one that is still going on', () => {
+    const minC = { '2027-05-15': -1 };
+    const at = (hour: number) => watch([out], { minC, hour })?.isUnsure;
+    expect([at(2), at(12)]).toEqual([true, false]);
   });
 
   it('means the same night by "tonight" as the weather does, at every hour', () => {
@@ -164,6 +188,40 @@ describe('which night it warns of', () => {
       when: 'tonight',
       title: 'Frost tonight',
     });
+  });
+});
+
+describe('once a warning has been dealt with', () => {
+  const potatoes = planted(firstEarlyPotato, {
+    bedId: '2',
+    plan: { plantOut: { from: '2027-04-10', to: '2027-04-10' } },
+    actual: { plantOut: '2027-04-10' },
+  });
+  const next = (minC: Record<string, number>, ...keys: string[]) => {
+    const plot = records({
+      beds: [aBed('1'), aBed('2', { cover: 'fleece' })],
+      plantings: [out, potatoes],
+    });
+    const view = outlook({ today, weather: forecast(today, minC) });
+    const risks = frostRisks(placePlantings(plot, view), view);
+    return frostWatch(risks, (key) => keys.includes(key));
+  };
+
+  it('is quiet about a later night for the same plants', () => {
+    const minC = { '2027-05-14': -1, '2027-05-15': -1 };
+    expect(next(minC)?.night.date).toBe('2027-05-14');
+    expect(next(minC, 'alert:frost-ahead:2027-05-14')).toBeNull();
+  });
+
+  it('still warns of a colder one that would harm others too', () => {
+    const minC = { '2027-05-14': 1, '2027-05-15': -5 };
+    expect(next(minC, 'alert:frost-ahead:2027-05-14')?.night.date).toBe('2027-05-15');
+  });
+
+  it('warns of a frost that comes before it, and again on the night', () => {
+    const later = 'alert:frost-ahead:2027-05-15';
+    expect(next({ '2027-05-14': -1, '2027-05-15': -1 }, later)?.night.date).toBe('2027-05-14');
+    expect(next({ [tonight]: -1 }, `alert:frost-ahead:${tonight}`)?.when).toBe('tonight');
   });
 });
 
