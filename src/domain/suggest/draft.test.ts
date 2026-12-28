@@ -224,6 +224,31 @@ it('says how many there is room for, however many were asked for', () => {
   expect(unplaced[0]?.fits?.plants).toBeLessThanOrEqual(50);
 });
 
+it('takes as many as it said that there is room for, also when they are sown again', () => {
+  const refused: string[] = [];
+  let offers = 0;
+  for (const w of [150, 200, 225]) {
+    const kept = planned('onion', 'Bed 1', `${SEASON}-03-10`, {
+      region: { type: 'rect', x: 0, y: 0, w, h: 120 },
+      plan: { sowDirect: { from: `${SEASON}-03-01`, to: `${SEASON}-03-07` } },
+    });
+    const now = plot({ beds: oneBed, plantings: [kept] });
+    const records = { ...now, plot: { ...now.plot, household: 4 } };
+    for (const { id } of builtInCrops.filter(isCounted)) {
+      for (const succession of [undefined, true]) {
+        const place = (plants?: number) =>
+          drafted(inputFor(list([id, { succession, plants }]), records));
+        const plants = place().unplaced[0]?.fits?.plants;
+        if (!plants) continue;
+        offers++;
+        if (place(plants).unplaced.length > 0) refused.push(`${plants} ${id} beside ${w} cm`);
+      }
+    }
+  }
+  expect(refused).toEqual([]);
+  expect(offers).toBeGreaterThan(20);
+});
+
 describe('why a crop has no place', () => {
   const why = (items: DraftInput['items'], records = plot(), over: Partial<DraftInput> = {}) =>
     drafted(inputFor(items, records, over)).unplaced.map((one) => one.why);
@@ -768,7 +793,7 @@ describe('ground that another crop has, or has only just left', () => {
     // All of the bed would be on top of the potatoes. Beside them there is room.
     const squash = drafted(inputFor(list(['winter-squash', lots]), records));
     expect(placements(squash)).toEqual([]);
-    expect(squash.unplaced[0]?.fits).toMatchObject({ amount: 'little', plants: 2 });
+    expect(squash.unplaced[0]?.fits).toMatchObject({ amount: 'little', plants: 1 });
     expect(
       first(list(['winter-squash', { plants: 1 }]), records)?.sowings[0]?.region,
     ).toBeDefined();

@@ -84,12 +84,12 @@ function whatFits(
       const inPart = (n: number, site: number) => {
         const full = sizeOf(n, site);
         const isSmaller = full !== null && size < full;
-        return isSmaller && mostIn(wish, sites[site] as Site, size) !== null ? size : null;
+        return isSmaller && mostIn(wish, sites[site] as Site, size, each) !== null ? size : null;
       };
       const found = placeFor(arranger, now, crop, inPart);
       const site = found && sites[found.site];
-      const plants = site && mostIn(wish, site, size);
-      if (plants) return { amount: 'little', bed: site.bed, plants: Math.min(each, plants) };
+      const plants = site && mostIn(wish, site, size, each);
+      if (plants) return { amount: 'little', bed: site.bed, plants };
     }
     return null;
   }

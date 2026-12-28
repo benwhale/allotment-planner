@@ -97,19 +97,26 @@ function sizeFor(wanted: Wanted, ground: Rect, plants: number): number {
   const isLong = ground.w >= ground.h;
   const [length, whole] = isLong ? [each.w, ground.w] : [each.h, ground.h];
   const times = timesOf(wanted);
-  // A centimetre is lost where a strip is cut.
-  return SIZES.find((size) => (whole * size) / PARTS / times >= length - 1) ?? PARTS;
+  return SIZES.find((size) => Math.floor((whole * size) / PARTS / times) >= length) ?? PARTS;
 }
 
-/** The most plants for each sowing in a part of that size, or null where not even one has room. */
+/**
+ * The most plants for each sowing for which a part of that size would be picked, up to so many. Null
+ * where there are none, or too few to be of use.
+ */
 export function mostIn(
   wanted: Wanted,
   site: Pick<Site, 'bed' | 'ground'>,
   size: number,
+  asked: number,
 ): number | null {
-  if (size < sizeFor(wanted, site.ground, 1)) return null;
   const plots = plotsFor(wanted, site, { from: 0, to: size }, timesOf(wanted));
-  return Math.min(...plots.map(({ fit }) => fit.capacity));
+  const most = Math.min(asked, ...plots.map(({ fit }) => fit.capacity));
+  const least = usualLayout(wanted.crop) === 'block' ? Math.min(asked, LEAST_IN_BLOCK) : 1;
+  for (let count = most; count >= least; count--) {
+    if (sizeFor(wanted, site.ground, count) <= size) return count;
+  }
+  return null;
 }
 
 /** So few of the plants that were asked for that somebody would want to know. */
