@@ -916,7 +916,7 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 - Unit tests of `src/domain`, `src/data` and `scripts` run without a page, which is quicker and holds the domain to its rule.
 - Crop data is validated against the Zod schema in a test; every crop must resolve to a sensible calendar for a sample frost date (a snapshot table that reviewers can read).
 - Every schema change ships with a Dexie migration and a migration test.
-- Playwright takes pictures of the key screens for the reviewer, in `screenshots/`. `npm run e2e -- --trace off <file>` makes those of one file, and `npm run validate -- <n> --here` all of them. From GitHub's machines they do not come back.
+- Playwright takes pictures of the key screens for the reviewer, in `screenshots/`. `npm run e2e -- --trace off <file>` makes those of one file, and `npm run validate -- <n> --here` all of them. From GitHub's machines they would not come back, so those skip them (`NO_PICTURES`), but take every step on the way to them and make every check. In a test, `snap`, `shoot` and `rest` from `e2e/pictures.ts` are for pictures that only reviewers look at.
 
 ## 10. Risks
 

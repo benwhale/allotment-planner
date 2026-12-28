@@ -13,8 +13,11 @@ export const beds = (page: Page) => page.getByRole('list', { name: 'Beds' }).get
  * Dismisses a message. Each stays for some seconds, and two of them reach so far up that they lie
  * over what a test presses next. It would wait for them, and run out of time when all is slow.
  */
-export const putAway = (page: Page, message: string | RegExp) =>
-  page.getByRole('dialog', { name: message }).getByLabel('Dismiss').click();
+export async function putAway(page: Page, message: string | RegExp): Promise<void> {
+  const toast = page.getByRole('dialog', { name: message });
+  await toast.getByLabel('Dismiss').click();
+  await expect(toast).toBeHidden(); // or its Undo is there beside that of the next one
+}
 
 /**
  * Waits until the sheet has stood still for five frames. A test with motion needs this in two places:
@@ -107,6 +110,9 @@ export async function showList(page: Page): Promise<void> {
   const list = page.getByRole('button', { name: 'Show as a list' });
   if (!(await list.isVisible())) await openView(page);
   await list.click();
+  // View goes by a step back in the history, a moment after the list has come. A page that is loaded
+  // again before that starts with View open.
+  await expect(page).not.toHaveURL(/sheet=view/);
 }
 
 export async function openList(page: Page): Promise<void> {
