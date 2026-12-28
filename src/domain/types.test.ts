@@ -195,6 +195,12 @@ describe('a crop on the grow list', () => {
     expect(GrowItemSchema.safeParse({ ...item, amount: 'plenty' }).success).toBe(false);
   });
 
+  it('can have a number of plants, which is at least one and whole', () => {
+    const accepts = (plants: unknown) => GrowItemSchema.safeParse({ ...item, plants }).success;
+    expect([undefined, 1, 200].every(accepts)).toBe(true);
+    expect([0, 2.5, 1000, null].some(accepts)).toBe(false);
+  });
+
   it('can have a place in the draft of a season, as a part of a bed', () => {
     const problemsOf = (fields: object) =>
       problems(GrowItemSchema.safeParse({ ...item, ...fields }));

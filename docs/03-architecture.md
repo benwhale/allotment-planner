@@ -135,6 +135,7 @@ interface Plot extends SyncMeta {
   location?: { lat: number; lon: number; elevationM?: number; label?: string; timezone: string };
   frost?: FrostSettings;              // §4.7; user overrides and microclimate
   rotationScheme?: { years: 3 | 4; startYear: number; groups: string[][] };   // optional template; beds point at it with rotationSlot
+  household?: number;                 // how many people it feeds, 1 to 12; absent = 2
   defaults: { soil: SoilType; wateringMethod: 'can' | 'hose' | 'drip'; canLitres: number; hoseLitresPerMin: number };
 }
 
@@ -232,6 +233,7 @@ interface GrowItem extends SyncMeta {                       // a crop on the gro
   seasonYear: number;                                       // the growing season it is wanted for, as rotation counts them (§5.6)
   cropId: string; varietyId?: string; varietyName?: string; seedPacketId?: string;
   amount?: 'little' | 'some' | 'lots';                      // absent = some
+  plants?: number;                                          // how many the owner wants, before `amount`; absent = as many as suit the household
   start?: { from: ISODate; to: ISODate };                   // when the owner wants to sow it, or plant what is not sown, in that season: a day, or a whole month; absent = at the best time
   methodId?: string;                                        // absent = the way that suits the time
   succession?: boolean;                                     // "Keep it coming": sow it again and again
