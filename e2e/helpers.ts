@@ -193,6 +193,8 @@ export async function setLocation(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Use these' }).click();
   await expect(page.getByText('Location saved')).toBeVisible();
   await expect(page.getByText('Each dot is one of the last 30 years')).toBeVisible();
+  // The page still says "Updating…" for a moment, and a film that starts then has two pages on it.
+  await expect(page.getByText('Updated just now')).toBeVisible();
 }
 
 /**
