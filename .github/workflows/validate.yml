@@ -42,16 +42,25 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, package-manager-cache: false }
       # Kept for as long as somebody validates once a week. Without it a part takes a minute longer.
-      - uses: actions/cache@v6
+      # `npm ci` also makes sure that both files agree, so it runs again when either has changed.
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
-          key: validate-1-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
-          path: |
+          key: validate-1-${{ runner.arch }}-${{ env.BROWSER }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          path: &kept |
             node_modules
             ~/.cache/ms-playwright
             ~/browser-libraries
       - name: Prepare
         timeout-minutes: 3
         run: .github/scripts/prepare-validate.sh "$BROWSER"
+      # Before the tests, so that nothing they leave behind gets into the runs of others.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+          path: *kept
+      # validate.mjs goes by this name: a part that got this far is not given another machine.
       - name: Test
         env:
           PART: ${{ matrix.part }}

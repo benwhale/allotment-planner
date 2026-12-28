@@ -14,6 +14,7 @@ npx playwright install "$browser"
 if [[ -d $libraries ]]; then
   # Only their files. Installing them properly takes four times as long, for the sake of manuals and
   # menus. What the machine has got in a newer version by now stays as it is.
+  shopt -s nullglob
   for file in "$libraries"/*.deb; do
     read -r name version < <(dpkg-deb --show --showformat='${Package} ${Version}\n' "$file")
     has=$(dpkg-query --show --showformat='${Version}' "$name" 2>/dev/null || true)

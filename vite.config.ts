@@ -115,7 +115,7 @@ export default defineConfig({
         test: {
           name: 'logic',
           environment: 'node',
-          include: ['src/{domain,data}/**/*.test.ts', 'scripts/**/*.test.ts'],
+          include: ['src/{domain,data}/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
         },
       },
       {

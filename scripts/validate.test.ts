@@ -13,7 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { browserTests, comment, MARK, resultIn, stepsFrom, unitTests } from './validate.mjs';
+import playwright from '../playwright.config';
+import { browserTests, comment, MARK, PARTS, resultIn, stepsFrom, unitTests } from './validate.mjs';
 import { nameOf, split, testsIn, timesOf } from './validate-part.mjs';
 
 const [head, main] = ['a'.repeat(40), 'b'.repeat(40)];
@@ -185,6 +186,14 @@ describe('what the machines say, put together', () => {
     );
   });
 
+  it('has a share for every phone that Playwright knows', () => {
+    const phones = playwright.projects?.map(({ name }) => name);
+    const inParts = new Set(
+      PARTS.map((p) => p.split(' ')[0]).filter((k) => /^[A-Z]|^iP/.test(k ?? '')),
+    );
+    expect([...inParts].toSorted()).toEqual(phones?.toSorted());
+  });
+
   it('is read from the last such line of a log', () => {
     expect(resultIn(`2026 one\n2026 ${MARK}{"a":1}\n2026 ${MARK}{"a":2}\n2026 end`)).toEqual({
       a: 2,
@@ -314,7 +323,8 @@ describe('a run', () => {
       `import { readFileSync } from 'node:fs';
        const asked = readFileSync('${at('parts')}', 'utf8').trim().split('\\n');
        const jobs = JSON.parse(asked.at(-1)).map((name) =>
-         ({ id: asked.length + '-' + encodeURIComponent(name), name, status: 'completed' }));
+         ({ id: asked.length + '-' + encodeURIComponent(name), name, status: 'completed',
+           steps: [{ name: 'Test', conclusion: (${gitHub})(name, asked.length) === null ? 'skipped' : 'success' }] }));
        console.log(JSON.stringify({ jobs }));`,
     );
     writeFileSync(
@@ -324,7 +334,7 @@ describe('a run', () => {
        const total = Number(/^(?:iPhone|Pixel) .*\\/(\\d+)/.exec(name)?.[1]) || undefined;
        const good = { isPassed: true, seconds: 9, passed: 1, failed: [], shaky: [], skipped: [], total };
        const over = (${gitHub})(name, Number(time));
-       console.log(over === null ? 'stuck' : '2026 ${MARK}' + JSON.stringify(Object.fromEntries(name.split(', ').map((task) => [task, { ...good, ...over }]))));`,
+       console.log(over === null || over.isCutOff ? 'stuck' : '2026 ${MARK}' + JSON.stringify(Object.fromEntries(name.split(', ').map((task) => [task, { ...good, ...over }]))));`,
     );
 
     return { at, read, env, git, commit, head, main };
@@ -523,12 +533,22 @@ describe('a run', () => {
         gitHub: "(name, time) => name === 'unit 4/5, unit 5/5' && time === 1 ? null : {}",
       });
       expect((await validate(once, '7')).code).toBe(0);
+      expect(once.read('posted')).toMatch(/second machine.*: unit 4\/5, unit 5\/5\./);
       expect(once.read('parts').trim().split('\n')[1]).toBe('["unit 4/5, unit 5/5"]');
 
       const always = project({ gitHub: "(name) => name === 'unit 4/5, unit 5/5' ? null : {}" });
       expect((await validate(always, '7')).code).toBe(1);
       expect(always.read('parts').trim().split('\n')).toHaveLength(2);
       expect(always.read('posted')).toContain('- `unit 5/5 did not end`');
+    });
+
+    it('does not give a part another machine once its tests have begun', async () => {
+      const p = project({
+        gitHub: "(name, time) => name === 'Pixel 2/6' && time === 1 ? { isCutOff: true } : {}",
+      });
+      expect((await validate(p, '7')).code).toBe(1);
+      expect(p.read('parts').trim().split('\n')).toHaveLength(1);
+      expect(p.read('posted')).toContain('- `Pixel 2/6 did not end`');
     });
 
     it('takes the workflow from the pull request if that changes it', async () => {
