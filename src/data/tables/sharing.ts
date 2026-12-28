@@ -48,6 +48,13 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.gardenhealth.com/advice/grow-your-own/intercropping',
   },
   {
+    // These stand far apart, and take weeks to need the room.
+    hosts: ['courgette', 'marrow', 'leek'],
+    guests: ['radish', 'rocket', 'lettuce-loose-leaf'],
+    how: 'quick',
+    source: 'https://www.growveg.co.uk/guides/intercropping-vegetables-to-increase-your-harvest',
+  },
+  {
     hosts: ['summer-cabbage', 'red-cabbage', 'winter-cabbage', 'cauliflower', 'brussels-sprouts'],
     guests: ['spring-onion', ...LETTUCE],
     how: 'quick',
