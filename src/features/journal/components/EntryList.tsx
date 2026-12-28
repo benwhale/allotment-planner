@@ -1,7 +1,7 @@
 import { Bug, NotebookPen, ShoppingBasket } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { formatDay } from '@/domain/reasons';
+import { formatAbout, formatDay } from '@/domain/reasons';
 import { List, ListRow } from '@/ui/Card';
 import { ConditionIcon, PlantIcon } from '@/ui/icons';
 import type { Entry, EntryKind, JournalRecords } from '../model/entries';
@@ -43,7 +43,12 @@ export function EntryList({
             <ListRow
               icon={icons[entry.kind]}
               title={entry.title}
-              detail={[`${formatDay(entry.date)}.`, entry.detail].filter(Boolean).join(' ')}
+              detail={[
+                `${entry.isRough ? `About ${formatAbout(entry.date)}` : formatDay(entry.date)}.`,
+                entry.detail,
+              ]
+                .filter(Boolean)
+                .join(' ')}
               onSelect={() => onSelect(entry)}
             />
             {entry.photoIds.length > 0 && (

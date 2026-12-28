@@ -89,6 +89,22 @@ describe('what could go into a bed', () => {
     expect(onions?.reasons.map(({ kind }) => kind)).toContain('rotation-clear');
   });
 
+  it('is for the ground that a crop left, and not for another part of the bed', () => {
+    const [left, right] = [0, 150].map((x) => ({ type: 'rect', x, y: 0, w: 150, h: 120 }) as const);
+    const leeks = planting('leek', 'Bed 1', {
+      seasonYear: 2027,
+      region: right,
+      actual: { plantOut: '2027-04-01' },
+    });
+    const asked = input({ plantings: [leeks] });
+    const gapFor = (region: typeof left) =>
+      suggestForBed('Bed 1', asked.today, asked, 3, { region })?.gap;
+    expect(gapFor(left)).toMatchObject({ from: APRIL });
+    expect(gapFor(left)?.ground.w).toBeLessThanOrEqual(150);
+    // That is free only once the leeks are out.
+    expect((gapFor(right)?.from ?? '') > APRIL).toBe(true);
+  });
+
   it('is never what stays for years, a tree, or what needs a greenhouse', () => {
     const ids = idsOf(all(input()));
     for (const id of ['rhubarb', 'strawberry', 'apple', 'tomato-greenhouse']) {

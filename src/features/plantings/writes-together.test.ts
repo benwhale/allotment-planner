@@ -4,6 +4,7 @@ import { builtInCatalogue } from '@/data/crops';
 import { db, repo } from '@/db';
 import { amongOf, fitOf, hostOf } from '@/domain/sharing';
 import type { Bed, GrowItem, Planting } from '@/domain/types';
+import { fail } from '@/services/ending';
 import { aBed as aNewBed, aPlot } from '@/test/db';
 import { chosenFrom } from './components/use-sharing';
 import { type Grown, grownFrom, placeIn } from './model/grown';
@@ -22,7 +23,6 @@ import {
   saveGuests,
   savePlantings,
   saveSpace,
-  setFailed,
   takeOut,
 } from './writes';
 
@@ -160,7 +160,7 @@ describe('a new main crop', () => {
 
   it('can take the place of one that failed, among the same beans and squash', async () => {
     const { corn: lost } = await plan();
-    await setFailed(lost, today, 'Failed');
+    await fail('Failed', { id: lost.row.id, crop: lost.crop }, { date: today, isRough: false });
     const { corn, all } = await add(await live());
     expect(corn.row.id).not.toBe(lost.row.id);
     const hosts = all.filter((g) => g.crop.id !== 'sweetcorn').map((g) => g.row.hostId);

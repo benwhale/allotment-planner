@@ -1,7 +1,7 @@
 /** What the forecast of a crop starts from, whether it is sown every year or there for good. */
 import { addDays, daysBetween, yearOf } from '../dates';
 import { formatRange } from '../reasons/format';
-import { choiceOf, type Expectation, perennialSeasons } from '../schedule';
+import { choiceOf, type Expectation, isRoughly, perennialSeasons } from '../schedule';
 import { yearlyWindow } from '../schedule/anchors';
 import { harvestSeason, rootStage } from '../schedule/crop';
 import { maturityStage } from '../schedule/resolve';
@@ -73,7 +73,9 @@ export function annual(
   const start = bySeason ? null : startOf(planting, e, first, ctx);
   if (start) {
     const { days, planned: isPlanned, ...from } = start;
-    reasons.unshift({ kind: 'counted-since', ...from, days, ...(isPlanned && { planned: true }) });
+    const isRough = isRoughly(planting, start.event);
+    const known = { ...(isPlanned && { planned: true }), ...(isRough && { about: true }) };
+    reasons.unshift({ kind: 'counted-since', ...from, days, ...known });
   } else {
     reasons.unshift({ kind: 'season', note: `In season ${formatRange(first, { about: true })}` });
   }

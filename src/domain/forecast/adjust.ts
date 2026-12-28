@@ -24,6 +24,8 @@ import {
   growInstead,
   hold,
   interplant,
+  isGreenManure,
+  isQuick,
   isToCome,
   type Late,
   moveBed,
@@ -146,13 +148,21 @@ function lateGround(plot: Plot): Matter[] {
 
 /** In the order in which a grower would think of them. The first that will do is the proposal. */
 function waysOut(late: Late, plot: Plot): Option[] {
-  const { next, free, until } = late;
-  const gap = { bedId: next.planting.bedId as string, from: free, to: until };
-  const drops = [next.planting.id];
-  const other = (kind: 'food' | 'green-manure', count: number) =>
-    whatFits(gap, plot, kind, [next.ctx.crop.id])
+  const { first, next, free } = late;
+  const id = next.planting.id;
+  const isGoing = Object.keys(next.planting.actual).length > 0;
+  const ground = {
+    of: next.planting,
+    from: free,
+    gone: [first.planting.id, id],
+    ...(!isGoing && { dropped: id }),
+  };
+  const fitting = whatFits(ground, plot).filter(({ crop }) => crop.cropId !== next.ctx.crop.id);
+  const other = (isGreen: boolean, count: number) =>
+    fitting
+      .filter((one) => isGreenManure(one) === isGreen)
       .slice(0, count)
-      .map((fits) => growInstead(fits, next.planting, { drops }));
+      .map((one) => growInstead(one, next.planting, { drops: [id] }));
   const keeping = present([
     hold(late),
     shift(late),
@@ -160,11 +170,7 @@ function waysOut(late: Late, plot: Plot): Option[] {
     clearSoon(late),
     moveBed(late, plot),
   ]);
-  return [
-    ...keeping,
-    ...other('food', Math.max(1, 3 - keeping.length)),
-    ...other('green-manure', 1),
-  ];
+  return [...keeping, ...other(false, Math.max(1, 3 - keeping.length)), ...other(true, 1)];
 }
 
 // ── Too soon ─────────────────────────────────────────────────────────────────
@@ -184,9 +190,9 @@ function earlyGround(plot: Plot): Matter[] {
     const due = follower?.from ?? null;
     if (due && daysBetween(from, due) < NOTABLE_DAYS) return [];
     const isSpell = !due || daysBetween(from, due) >= CATCH_CROP_DAYS;
-    const gap = { bedId: first.planting.bedId as string, from, to: due };
     const quick = isSpell
-      ? whatFits(gap, plot, due ? 'catch' : 'food', [first.ctx.crop.id])
+      ? whatFits({ of: first.planting, from, gone: [first.planting.id] }, plot)
+          .filter((one) => !due || isQuick(one))
           .slice(0, 2)
           .map((fits) => growInstead(fits, first.planting, { isBefore: due !== null }))
       : [];
@@ -223,9 +229,8 @@ function notUp(one: Foreseen, plot: Plot): Matter | null {
   if (!missing) return null;
   const { planting } = one;
   const { sown, days } = missing;
-  const [follower] = followersOf(one, plot.all, plot.today);
-  const gap = { bedId: planting.bedId ?? '', from: plot.today, to: follower?.from ?? null };
-  const instead = planting.bedId ? whatFits(gap, plot, 'food', [planting.cropId]) : [];
+  const ground = { of: planting, from: plot.today, gone: [planting.id] };
+  const instead = whatFits(ground, plot).filter(({ crop }) => crop.cropId !== planting.cropId);
   return {
     about: planting.id,
     what: 'again',

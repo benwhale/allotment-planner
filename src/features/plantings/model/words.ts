@@ -2,6 +2,7 @@
 import {
   aboutWords,
   dayWords,
+  doneOnWords,
   forecastInShort,
   roughly,
   seasonWords,
@@ -28,7 +29,7 @@ import { type Neighbour, type Proposal, type Sowing, startedStage } from './prop
 import { type StandingTree, treeNoun } from './trees';
 
 export { onWords, type Progress, progressOf } from '@/domain/forecast';
-export { aboutWords, dayWords, monthName, statusWords, windowWords };
+export { aboutWords, dayWords, doneOnWords, monthName, statusWords, windowWords };
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 

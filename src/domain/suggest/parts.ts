@@ -53,6 +53,17 @@ export function maskOf(ground: Rect, region: Shape | undefined): number {
 
 const BESIDE = 1 << PARTS;
 const ALL = 2 * BESIDE - 1;
+/** The twelve parts, without what is beside them. */
+export const INSIDE = BESIDE - 1;
+
+/** The part that has just these bits. Null where they do not lie next to each other. */
+export function partOf(mask: number): Part | null {
+  const inside = mask & INSIDE;
+  const from = [...Array(PARTS).keys()].find((n) => inside & (1 << n));
+  if (from === undefined) return null;
+  const to = 32 - Math.clz32(inside);
+  return (maskFor({ from, to }) & INSIDE) === inside ? { from, to } : null;
+}
 
 export const maskFor = (part: Part): number =>
   isWhole(part) ? ALL : ((1 << (part.to - part.from)) - 1) << part.from;

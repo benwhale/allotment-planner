@@ -69,6 +69,8 @@ export const WEIGHTS = {
 
   /** After a crop that does the ground good for it. One that needs little gains little. */
   goodAfter: { heavy: 10, moderate: 10, light: 4 },
+  /** On ground that another crop has already, where the two are known to do well together. */
+  among: 12,
   /** Beside its own family, and beside another one that has a place in the rotation. */
   family: 10,
   mixed: 5,

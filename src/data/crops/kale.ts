@@ -136,6 +136,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedbed',
+      afterStage: 'sowDirect',
+      offsetDays: 25,
+      note: 'To 10 to 15 cm apart. Crowded seedlings grow thin and weak, and do badly once they are moved.',
+    },
+    {
       name: 'Firm in before the gales',
       afterStage: 'plantOut',
       offsetDays: 90,

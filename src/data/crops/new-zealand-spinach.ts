@@ -79,6 +79,12 @@ export default {
   protection: [],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 42,
+      note: 'To 30 to 45 cm apart, a few at a time.',
+    },
+    {
       name: 'Pinch out the tips',
       afterStage: 'plantOut',
       offsetDays: 28,

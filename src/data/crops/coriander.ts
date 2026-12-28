@@ -93,7 +93,14 @@ export default {
     },
   ],
   protection: [],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 30,
+      note: 'To about 5 cm apart for leaves, or 20 cm for plants that you leave to make seed.',
+    },
+  ],
   milestones: [
     {
       key: 'true-leaves',

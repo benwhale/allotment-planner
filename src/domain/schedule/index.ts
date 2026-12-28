@@ -19,6 +19,7 @@ export {
   withVariety,
 } from './crop';
 export * from './edit';
+export * from './ending';
 export * from './growth';
 export { type Phases, phasesOf, type Stay as PhaseStay } from './phases';
 export {
@@ -31,6 +32,7 @@ export {
   type GroundPeriod,
   groundPeriod,
   isInBed,
+  lastChanceOf,
   reflow,
   type ScheduleContext,
   type Scheduled,

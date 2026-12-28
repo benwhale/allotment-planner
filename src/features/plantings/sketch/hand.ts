@@ -15,6 +15,7 @@ import { besides, type UsualSharers } from '../model/mix';
 import { amongFor, plannedWith, type WayOut, wayOutOf } from '../model/plan';
 import { asMuchAs, type Proposal, plantsIn } from '../model/propose';
 import {
+  begunWith,
   knownFor,
   proposalClear,
   proposalFor,
@@ -160,15 +161,18 @@ export function landIn(
   const among = amongFor(instead, bed, all);
   const sharers: UsualSharers =
     subject.sharers ?? (among ? { among } : usualSharers(subject, { bed, place, all }, near));
-  const { own, variety } = knownFor({ ...subject, sharers }, bed, place);
+  const known = knownFor({ ...subject, sharers }, bed, place);
+  // What a suggestion came with goes along, as it does in the form.
+  const own = begunWith(known.own, subject);
+  const variety = { ...known.variety, packetId: subject.packetId ?? known.variety.packetId };
   const [first] = instead;
   const isHere = first !== undefined && instead.every(({ row }) => row.bedId === bed.id);
   const moved = isHere && at ? { amount: asMuchAs(first.row, bed) } : {};
   const wanted = { crop: subject.crop, variety: varietyIn(subject.crop, variety.id) };
-  const known = { ...own, ...moved, near };
+  const asked = { ...own, ...moved, near };
   const proposal = advice
-    ? proposalClear(wanted, known, { ...place, bed, records: recordsWithout(advice, instead) })
-    : proposalFor(wanted, known, place);
+    ? proposalClear(wanted, asked, { ...place, bed, records: recordsWithout(advice, instead) })
+    : proposalFor(wanted, asked, place);
   const { sowings } = proposal;
   const isSame =
     isHere &&

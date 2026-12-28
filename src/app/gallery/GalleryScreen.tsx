@@ -22,6 +22,7 @@ import { type SheetSize, ShortSheet } from '../../ui/BottomSheet';
 import { Button, IconButton } from '../../ui/Button';
 import { Card, List, ListRow } from '../../ui/Card';
 import { Chip, ChipRow, Tag } from '../../ui/Chip';
+import { ChipChoice } from '../../ui/ChipChoice';
 import { DateDots } from '../../ui/DateDots';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Loading } from '../../ui/EmptyState';
@@ -58,6 +59,7 @@ import { WaterAmount } from '../../ui/WaterAmount';
 import { WaterChart, type WaterChartDay } from '../../ui/WaterChart';
 import { WaterSource } from '../../ui/WaterSource';
 import { WeatherIcon } from '../../ui/WeatherIcon';
+import { WhenChoice, type WhenOption } from '../../ui/WhenChoice';
 import { type YearBar, YearChart } from '../../ui/YearChart';
 import { examplesOn, setExamplesOn } from '../registry';
 import { Screen } from '../Screen';
@@ -530,6 +532,9 @@ function Specimens() {
           ]}
         />
       </Specimen>
+      <Specimen name="Chip choice and when choice">
+        <EndingChoices />
+      </Specimen>
       <Specimen name="Stepper">
         <Stepper label="Water" unit="litres" min={0} max={99} value={litres} onChange={setLitres} />
         <Stepper label="Rows" min={1} max={9} value={rows} onChange={setRows} />
@@ -782,5 +787,36 @@ function Overlays() {
         </div>
       </ModeSheet>
     </Card>
+  );
+}
+
+/** What is asked about a crop that failed, or of a job that was done some time ago. */
+function EndingChoices() {
+  const [cause, setCause] = useState<string>();
+  const [when, setWhen] = useState<WhenOption>();
+  return (
+    <div className="flex flex-col gap-4">
+      <ChipChoice
+        label="What went wrong?"
+        options={[
+          { id: 'blight', label: 'Blight' },
+          { id: 'dry', label: 'Dried out' },
+          { id: 'unknown', label: 'Not sure' },
+        ]}
+        value={cause}
+        onChange={setCause}
+      />
+      <WhenChoice
+        label="Roughly when?"
+        options={[
+          { id: 'mid', label: 'Mid May', date: '2027-05-15', isRough: true },
+          { id: 'late', label: 'Late May', date: '2027-05-25', isRough: true },
+          { id: 'forgotten', label: 'Can’t remember', date: '2027-05-20', isRough: true },
+        ]}
+        value={when}
+        today="2027-06-10"
+        onChange={setWhen}
+      />
+    </div>
   );
 }

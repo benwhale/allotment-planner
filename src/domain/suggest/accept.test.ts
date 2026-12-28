@@ -87,10 +87,11 @@ describe('using a draft', () => {
 
   it.each([
     ['potato-second-early', false],
+    // As a must it is no filler, so the leeks wait for it.
     ['turnip', true],
   ])('ends %s in time for the next crop', (cropId, succession) => {
     const lots = { amount: 'lots' as const };
-    const both = list([cropId, { ...lots, succession }], ['leek', lots]);
+    const both = list([cropId, { ...lots, succession, mustHave: true }], ['leek', lots]);
     const next = drafted(inputFor(both, plot({ beds: [testBed('Bed 1')] })));
     const [early, leeks] = placements(next);
     expect([early?.item.id, leeks?.item.id]).toEqual([cropId, 'leek']);

@@ -83,7 +83,14 @@ export default {
       fromStage: 'sowDirect',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 21,
+      note: 'To about 15 cm apart, because crowded plants bolt sooner. Eat the thinnings. There is no need if you cut them as baby leaves.',
+    },
+  ],
   milestones: [
     {
       key: 'bolting',

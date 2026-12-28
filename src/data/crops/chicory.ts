@@ -101,7 +101,14 @@ export default {
       why: 'Keeps heads sound after the first frosts',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 28,
+      note: 'A few at a time as they grow, to about 30 cm apart in the end, or 15 cm for the kinds that you force, such as Witloof.',
+    },
+  ],
   milestones: [
     {
       key: 'heading',

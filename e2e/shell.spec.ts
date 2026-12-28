@@ -429,7 +429,14 @@ test('a backup brings everything back on a new phone', async ({ page, browser, b
   const choose = async (name: string, buffer: Buffer) =>
     fresh.getByLabel('Backup file').setInputFiles({ name, mimeType: 'application/json', buffer });
   await choose('holiday.json', Buffer.from('{"a":1}'));
-  await expect(fresh.getByText('That file isn’t a backup from this app.')).toBeVisible();
+  const refusal = fresh.getByText('That file isn’t a backup from this app.');
+  await expect(refusal)
+    .toBeVisible()
+    .catch(async (error: unknown) => {
+      // It once stayed away for reasons unknown, and the report only has the screen of the first phone.
+      console.log(`The second phone:\n${await fresh.locator('body').ariaSnapshot()}`);
+      throw error;
+    });
 
   // Saving first, as the dialog suggests, shows a toast. It must not cover the dialog's buttons.
   await fresh.getByRole('button', { name: 'Save a backup' }).click();

@@ -1,14 +1,14 @@
 /** How the seed box says things: what the plan has for a packet, and what to buy. */
 import { formatAbout, formatRange } from '@/domain/reasons';
-import { cropNoun, titleOf } from '@/domain/schedule';
+import { cropNoun, isRoughly, titleOf } from '@/domain/schedule';
 import {
   type Amount,
   type Planned,
   type ReplaceLine,
   type Sowable,
-  stockName,
   type Used,
   type Wish,
+  wantedTitle,
 } from '@/domain/seeds';
 import type { Bed, Crop, ISODate, SeedPacket, StageKey } from '@/domain/types';
 
@@ -65,22 +65,14 @@ function doneWords({ planting }: Pick<Wish, 'planting'>): string {
   const [first] = Object.entries(planting?.actual ?? {}).sort(([, a], [, b]) => a.localeCompare(b));
   const [stage, day] = (first ?? []) as [StageKey?, ISODate?];
   const done = stage && DONE[stage];
-  return done && day ? `${done} ${formatRange({ from: day, to: day })}` : 'growing already';
+  if (!done || !day) return 'growing already';
+  const isRough = planting && isRoughly(planting, stage);
+  return `${done} ${isRough ? `about ${formatAbout(day)}` : formatRange({ from: day, to: day })}`;
 }
 
 /** While nothing can be started: 'Nothing to sow from your box until mid Feb.' */
 export const waitWords = ({ start }: Pick<Sowable, 'start'>): string =>
   `Nothing to sow from your box until ${formatAbout(start.window.from)}.`;
-
-type Wanted = Pick<ReplaceLine, 'crop' | 'stock' | 'varietyName'>;
-
-/** What to ask for in a shop: 'Leek seed ‘Musselburgh’', 'Seed potatoes, first early' */
-export function wantedTitle({ crop, stock, varietyName }: Wanted): string {
-  const name = stockName(crop, stock);
-  if (varietyName) return `${name} ‘${varietyName}’`;
-  const [, kind] = /[,(]\s*([^)]+)/.exec(crop.name) ?? [];
-  return kind ? `${name}, ${kind}` : name;
-}
 
 const HELD: Record<Amount, string> = {
   full: 'It was full before.',

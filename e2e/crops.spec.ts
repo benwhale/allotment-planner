@@ -1,5 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, misfits, openBed, openList, openSection, putAway, sheet } from './helpers';
+import {
+  findCrop,
+  heading,
+  misfits,
+  openBed,
+  openList,
+  openSection,
+  putAway,
+  sheet,
+} from './helpers';
 
 /** The app takes the date from the clock, so a test can visit any season. */
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
@@ -124,7 +133,7 @@ test('a crop goes on the grow list in one tap, and one Undo takes it off', async
 
   // The plus beside a crop in the list of crops does the same, and takes it off again.
   await page.goto('./#/plan/crops');
-  await search(page).fill('garlic');
+  await findCrop(page, 'garlic');
   const plus = page.getByRole('button', { name: 'Garlic on your grow list', exact: true });
   await expect(plus).toHaveAttribute('aria-pressed', 'false');
   await plus.click();

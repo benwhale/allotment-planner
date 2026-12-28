@@ -101,7 +101,11 @@ export function EntryForm({ entry, onRemoved }: { entry: Amendment; onRemoved: (
           onSave={(words) => save({ amount: words || undefined })}
         />
       )}
-      <DayChoice date={date} today={today} onChange={(next) => save({ date: next })} />
+      <DayChoice
+        date={date}
+        today={today}
+        onChange={(next) => save({ date: next, about: undefined })}
+      />
       <Button variant="quiet" className="-ml-4 self-start" onClick={() => void remove()}>
         Remove this
       </Button>

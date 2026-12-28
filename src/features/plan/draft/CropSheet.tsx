@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { ScreenSheet } from '@/app/shell';
 import { besideNumberWords, varietyNameOf } from '@/domain/grow-list/words';
 import { cropNoun, titleOf } from '@/domain/schedule';
-import type { Draft, Placement, Unplaced } from '@/domain/suggest';
+import type { Draft, PassedOver, Placement, Unplaced } from '@/domain/suggest';
 import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
 import { SwitchRow } from '@/ui/Fields';
@@ -82,7 +82,7 @@ export function CropSheet({
 }
 
 function About({
-  drafted: { names, input },
+  drafted: { names, input, passedOver },
   tweaks,
   crop: wish,
   onMove,
@@ -103,7 +103,7 @@ function About({
         <>
           <p>{aboutWords(wish)}</p>
           <YearChart bars={barsOf(wish)} today={input.today} />
-          <Why placement={wish} names={names} />
+          <Why placement={wish} passed={passedOver(item.id)} names={names} />
         </>
       ) : (
         <p>{whyWords(wish, names)}</p>
@@ -169,7 +169,15 @@ function About({
 }
 
 /** Everything that speaks for its place and against it, a sentence each. */
-function Why({ placement, names }: { placement: Placement; names: Drafted['names'] }) {
+function Why({
+  placement,
+  passed,
+  names,
+}: {
+  placement: Placement;
+  passed: PassedOver | null;
+  names: Drafted['names'];
+}) {
   const { goodWords, warnings } = reasonsOf(placement, names);
   const line = (key: string, icon: ReactNode, words: string) => (
     <li key={key} className="flex gap-2">
@@ -192,7 +200,7 @@ function Why({ placement, names }: { placement: Placement; names: Drafted['names
         </li>
       ))}
       {goodWords.map((words) => line(words, <Check aria-hidden className={look} />, words))}
-      {notesOf(placement, names).map((words) =>
+      {notesOf({ ...placement, passed }, names).map((words) =>
         line(words, <Info aria-hidden className={look} />, words),
       )}
     </ul>

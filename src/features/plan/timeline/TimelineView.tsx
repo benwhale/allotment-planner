@@ -6,7 +6,7 @@ import { CropTile } from '@/art';
 import { useCatalogue, useLayout } from '@/db';
 import { seasonAfter } from '@/domain/rotation';
 import { useForecasts } from '@/services/forecast';
-import { useFrostBands } from '@/services/weather';
+import { useFrostBands, useIsWeatherAwaited } from '@/services/weather';
 import { Button } from '@/ui/Button';
 import { Card, List } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
@@ -28,7 +28,8 @@ export function TimelineView() {
         : undefined,
     [catalogue, layout, forecasts, today],
   );
-  return input ? <Years input={input} /> : <Loading label="Drawing the year" />;
+  const isAwaited = useIsWeatherAwaited();
+  return input && !isAwaited ? <Years input={input} /> : <Loading label="Drawing the year" />;
 }
 
 function Years({ input }: { input: TimelineInput }) {

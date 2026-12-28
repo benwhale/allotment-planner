@@ -734,12 +734,13 @@ describe('ground that another crop has, or has only just left', () => {
     drafted(input).beds.flatMap(({ placements: all, standing }) => {
       const stays = [
         ...all.map((p) => ({ ...p, id: p.item.id, mask: maskFor(p.place) })),
-        ...standing.map((s) => ({ ...s, id: s.plantingId })),
+        ...standing.map((s) => ({ ...s, id: s.plantingId, among: null })),
       ];
       return stays.flatMap((a, i) =>
         stays
           .slice(i + 1)
           .filter((b) => a.mask & b.mask && a.from < b.until && b.from < a.until)
+          .filter((b) => a.among?.itemId !== b.id && b.among?.itemId !== a.id)
           .map((b) => `${a.id} and ${b.id}`),
       );
     });
@@ -923,5 +924,30 @@ describe('what the list comes to', () => {
     const now = drafting(inputFor(list('phacelia'), plot()));
     expect(now.plantsOf('phacelia')).toBeNull();
     expect(now.plantsOf('leek')).toBeNull();
+  });
+});
+
+describe('a better bed that others have', () => {
+  const fed = plot({ amendments: [testAmendment('Bed 1', 'manure', '2026-11-08')] });
+  const passed = (items: GrowItem[]) => {
+    const input = inputFor(items, fed);
+    return items.map(({ id }) => drafting(input).passedOver(id));
+  };
+
+  it('is named with what is there', () => {
+    const [squash, leek] = passed(
+      list(['winter-squash', at('Bed 1', 0, 12)], ['leek', at('Bed 2', 0, 6)]),
+    );
+    expect(squash).toBeNull();
+    expect(leek).toMatchObject({ bed: { id: 'Bed 1' }, crops: [{ id: 'winter-squash' }] });
+  });
+
+  it('is not named when there is room in it, nor for a crop that its owner keeps where it is', () => {
+    expect(passed(list(['leek', at('Bed 2', 0, 6)]))).toEqual([null]);
+    const kept = list(
+      ['winter-squash', at('Bed 1', 0, 12)],
+      ['leek', at('Bed 2', 0, 6, { kept: true })],
+    );
+    expect(passed(kept)[1]).toBeNull();
   });
 });

@@ -21,18 +21,32 @@ import {
   soilDiseases,
 } from '../rotation';
 import { frostUnderCover, groundPeriod, withHarvests } from '../schedule';
-import type { Bed, Crop, FrostDates, ISODate, Rect, RotationGroup, Shape } from '../types';
+import type {
+  Bed,
+  Crop,
+  FrostDates,
+  ISODate,
+  Planting,
+  Rect,
+  RotationGroup,
+  Shape,
+  Variety,
+} from '../types';
 import { groundOf, maskOf } from './parts';
 import { FOR_GOOD, type Stay } from './timing';
 
 /** Something that is in the bed, or is planned there, whatever the draft says. */
 export interface Standing extends Stay {
   plantingId: string;
+  row: Planting;
   crop: Crop;
+  variety: Variety | undefined;
   group: RotationGroup;
   /** Bed-local. Absent for all of the bed. */
   region?: Shape;
   mask: number;
+  /** It is in a draft, and nobody has used that yet. */
+  isDrafted?: true;
 }
 
 export interface Drinker {
@@ -128,17 +142,20 @@ function drinkersOf(bed: Bed, records: PlotRecords, thirstPct: number): Drinker[
 }
 
 function standingIn(bed: Bed, ground: Rect, { records, frost: open, today }: Around): Standing[] {
-  const { plantings, harvests, crop: cropOf, variety } = records;
+  const { plantings, harvests, crop: cropOf, variety: varietyOf } = records;
   const frost = frostUnderCover(open, bed.cover);
   return plantings.flatMap((row) => {
     const crop = cropOf(row.cropId);
     if (row.bedId !== bed.id || !crop) return [];
-    const ctx = { crop, variety: variety(row.cropId, row.varietyId), frost, today };
+    const variety = varietyOf(row.cropId, row.varietyId);
+    const ctx = { crop, variety, frost, today };
     const period = groundPeriod(withHarvests(row, harvests), ctx);
     if (!period || (period.until !== null && period.until <= today)) return [];
     return {
       plantingId: row.id,
+      row,
       crop,
+      variety,
       group: countsAs(crop),
       ...(row.region && { region: row.region }),
       mask: maskOf(ground, row.region),

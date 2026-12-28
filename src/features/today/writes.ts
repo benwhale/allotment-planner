@@ -1,8 +1,9 @@
 /** Everything that Today saves. Each call is one step that can be undone, and returns its id. */
 import { type Repo, repo, type Tx } from '@/db';
 import { editWindow, isPerennial, logStage, type ScheduleContext } from '@/domain/schedule';
-import { customDone, customIdOf, firstDueOf, nextTurn } from '@/domain/tasks';
+import { customDone, customIdOf, firstDueOf, nextTurn, type When } from '@/domain/tasks';
 import type { Amendment, Crop, CustomTask, ISODate, New, Task, TaskState } from '@/domain/types';
+import { failIn, leaveOutIn } from '@/services/ending';
 import type { Records } from './records';
 
 type Saved = Promise<number | null>;
@@ -39,13 +40,14 @@ export function usualAnswers(
 export async function finish(
   label: string,
   tasks: readonly Task[],
-  date: ISODate,
+  day: ISODate | When,
   known: Known,
   answers: Answers = {},
   on: On = { repo },
 ): Saved {
+  const when = typeof day === 'string' ? { date: day, isRough: false } : day;
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const task of tasks) await finishOne(tx, task, date, known, answers);
+    for (const task of tasks) await finishOne(tx, task, when, known, answers);
   });
   return historyId;
 }
@@ -63,23 +65,36 @@ export function canComeToNothing(
   );
 }
 
-/** A crop that came to nothing. Its ground is free from that day, and it stays on record. */
-export async function giveUp(
+/** Whether a job is to start a crop, so that without it nothing comes of the plan. */
+export const startsCrop = ({ action, plantingId }: Pick<Task, 'action' | 'plantingId'>): boolean =>
+  plantingId !== undefined &&
+  action !== undefined &&
+  'stage' in action &&
+  ['sowIndoors', 'sowDirect', 'plantOut'].includes(action.stage);
+
+/** Leaves out crops this year that nobody started, or gives up plants that never went into a bed. */
+export async function leaveOut(
   label: string,
-  { plantingId }: Pick<Task, 'plantingId'>,
-  date: ISODate,
-  { library }: Pick<Known, 'library'>,
+  tasks: readonly Task[],
+  known: Pick<Known, 'library'>,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    const row = plantingId && (await tx.get('plantings', plantingId));
-    const crop = row && library.crop(row.cropId);
-    if (crop) {
-      const { actual } = logStage(row, 'clear', date, crop);
-      await tx.update('plantings', row.id, { actual, failed: true });
-    }
+    for (const task of tasks) await leaveOutOne(tx, task, known);
   });
   return historyId;
+}
+
+async function leaveOutOne(
+  tx: Tx,
+  { plantingId }: Pick<Task, 'plantingId'>,
+  { library }: Pick<Known, 'library'>,
+): Promise<void> {
+  const row = plantingId && (await tx.get('plantings', plantingId));
+  const crop = row && library.crop(row.cropId);
+  if (!crop) return;
+  // Also what is in pots: it held no ground, and nobody has said when it went or why.
+  await leaveOutIn(tx, row.id);
 }
 
 /** A crop that is not over yet, whatever its season says: it lasts until then, and is asked after. */
@@ -99,21 +114,37 @@ export async function keepUntil(
   return historyId;
 }
 
+export interface CaughtUp {
+  done: readonly (readonly [Task, When])[];
+  /** Crops that came to nothing. Why is asked on their page. */
+  failed?: readonly (readonly [Task, When])[];
+  letGo: readonly Task[];
+}
+
 /**
  * Goes through what was left lying: some was done on a day of its own, and some is let go. What
  * comes round again does so after today.
  */
 export async function catchUp(
   label: string,
-  { done, letGo }: { done: readonly (readonly [Task, ISODate])[]; letGo: readonly Task[] },
+  { done, failed = [], letGo }: CaughtUp,
   today: ISODate,
   known: Known,
   answers: Answers,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const [task, date] of done) await finishOne(tx, task, date, known, answers, today);
+    for (const [task, when] of done) await finishOne(tx, task, when, known, answers, today);
+    for (const [{ plantingId: id = '' }, when] of failed) {
+      const row = await tx.get('plantings', id);
+      const crop = row && known.library.crop(row.cropId);
+      if (crop) await failIn(tx, { id, crop }, when);
+    }
     for (const task of letGo) {
+      if (startsCrop(task)) {
+        await leaveOutOne(tx, task, known);
+        continue;
+      }
       const customId = customIdOf(task);
       const own = customId ? await tx.get('customTasks', customId) : undefined;
       if (own?.repeat) {
@@ -129,12 +160,13 @@ export async function catchUp(
 async function finishOne(
   tx: Tx,
   task: Task,
-  date: ISODate,
+  { date, isRough }: When,
   known: Known,
   answers: Answers,
   today: ISODate = date,
 ): Promise<void> {
   const { action, plantingId, bedId } = task;
+  const about = isRough ? { about: true } : {};
   const customId = customIdOf(task);
   if (customId) {
     const row = await tx.get('customTasks', customId);
@@ -142,14 +174,15 @@ async function finishOne(
   } else if (action && 'stage' in action && plantingId) {
     const row = await tx.get('plantings', plantingId);
     const crop = row && known.library.crop(row.cropId);
-    if (crop) await tx.update('plantings', row.id, logStage(row, action.stage, date, crop));
+    if (crop)
+      await tx.update('plantings', row.id, logStage(row, action.stage, date, crop, { isRough }));
   } else if (action && 'amendment' in action && bedId) {
     const question = questionOf(task);
     const answer = question ? { [question]: answers[question] } : {};
-    await tx.add('amendments', { bedId, date, kind: action.amendment, ...answer });
+    await tx.add('amendments', { bedId, date, ...about, kind: action.amendment, ...answer });
   } else {
     if (action && 'cover' in action && bedId) {
-      await tx.add('amendments', { bedId, date, kind: 'covered', cover: action.cover });
+      await tx.add('amendments', { bedId, date, ...about, kind: 'covered', cover: action.cover });
     }
     await decide(tx, known, task.key, { state: 'done', doneAt: date });
   }
