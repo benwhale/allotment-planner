@@ -60,6 +60,8 @@ export interface Timing {
   isDated: boolean;
   /** Once the ground is free, and out again before it is needed. */
   between(from: ISODate, to: ISODate): Chance | null;
+  /** With dates that were found in another way. Null when that is too late in the season. */
+  onDates(method: CropMethod, dated: Dated): Chance | null;
 }
 
 /** For how long there is something to pick. */
@@ -123,6 +125,8 @@ export function timingOf(
   let best: (Chance & { picking: number }) | null = null;
   if (outlook.seasonYear <= seasonYear) best = chance(outlook.method, planned(outlook.plan));
 
+  const isWorthIt = ({ overdueDays, lost }: Chance) =>
+    overdueDays <= MOST_OVERDUE_DAYS && lost <= MOST_LOST;
   const known = new Map<string, Chance | null>();
   const others = methodId
     ? []
@@ -135,7 +139,7 @@ export function timingOf(
       if (!gap || gap.overrunDays > 0) continue;
       if (seasonFor(crop, { plan: gap.plan, seasonYear }) > seasonYear) continue;
       const found = chance(method, planned(gap.plan, gap.pinned), gap.holdDays);
-      if (found.overdueDays > MOST_OVERDUE_DAYS || found.lost > MOST_LOST) continue;
+      if (!isWorthIt(found)) continue;
       if (found.from >= from && found.until <= to) return found;
     }
     return null;
@@ -144,6 +148,11 @@ export function timingOf(
     outlook,
     best,
     isDated: start !== undefined && !outlook.isPast,
+    onDates(method, dated) {
+      if (seasonFor(crop, { plan: dated.plan, seasonYear }) > seasonYear) return null;
+      const found = chance(method, dated);
+      return isWorthIt(found) ? found : null;
+    },
     between(from, to) {
       const key = `${from} ${to}`;
       let found = known.get(key);

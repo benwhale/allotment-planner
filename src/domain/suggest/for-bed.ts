@@ -35,7 +35,7 @@ import type { Con } from './fits';
 import { type Gap, gapsOf, YEAR_DAYS } from './free';
 import { judged } from './judge';
 import { type Knowledge, knowledgeOf } from './knowledge';
-import { maskOf, PARTS } from './parts';
+import { INSIDE, maskOf } from './parts';
 import { type Site, sitesFor } from './sites';
 import { sizeIn, usualBedM2 } from './sizes';
 import { FOR_GOOD, type Wanted } from './timing';
@@ -186,7 +186,12 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
   });
   const sites = found.map(({ site }) => site);
   const known = notBefore(
-    knowledgeOf(wanted, sites, { season, frost, today }),
+    knowledgeOf(wanted, sites, {
+      season,
+      frost,
+      today,
+      household: input.records.plot.household,
+    }),
     found.map(({ gap }) => gap.from),
   );
   const arranger = createArranger(known, { held: new Map() });
@@ -266,9 +271,6 @@ const withinGap = (site: Site, { ground }: Gap): Site => ({
   areaM2: area(ground) / 10_000,
   standing: site.standing.map((one) => ({ ...one, mask: maskOf(ground, one.region) & INSIDE })),
 });
-
-/** Without the bit for what a bed has beside its parts. */
-const INSIDE = (1 << PARTS) - 1;
 
 /** The same knowledge, but nothing goes in before the ground is free. */
 function notBefore(known: Knowledge, days: readonly ISODate[]): Knowledge {

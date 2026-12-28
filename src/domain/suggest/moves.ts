@@ -25,6 +25,13 @@ export interface Move extends Judgement {
 
 type Weighed = Move & { points: number };
 
+interface Others {
+  /** All that stays where it is. */
+  rest: Arrangement;
+  /** What grew among the crop, and goes wherever it does best. */
+  guests: readonly number[];
+}
+
 /** Moving another crop for it counts for about as much as a small thing against a bed. */
 const MOVED = 10;
 
@@ -32,28 +39,57 @@ const SUITS: readonly Suits[] = ['good', 'possible', 'poor'];
 
 /** Every other bed that a crop can go in, the best first. */
 export function movesFor(board: Board, crop: number): Move[] {
-  const { sites, stored, now, canGoIn } = board;
-  const rest = without(now, [crop]);
+  const { sites, stored, now, canGoIn, plans } = board;
+  // What grows among it needs another place as well.
+  const guests = plans.flatMap(({ settled }) =>
+    settled.flatMap(({ crop: guest, among }) =>
+      among && 'chance' in among.host && among.host.crop === crop && !stored.get(guest)?.isLocked
+        ? guest
+        : [],
+    ),
+  );
+  const rest = without(now, [crop, ...guests]);
   return sites
     .flatMap((_, site) => {
       if (site === stored.get(crop)?.site || !canGoIn(crop, site)) return [];
-      return moveInto(board, crop, site, rest) ?? makeRoom(board, crop, site, rest);
+      const ways = { rest, guests };
+      return moveInto(board, crop, site, ways) ?? makeRoom(board, crop, site, ways);
     })
     .sort((a, b) => SUITS.indexOf(a.suits) - SUITS.indexOf(b.suits) || b.points - a.points)
     .map(({ points: _, ...move }) => move);
 }
 
 /** With all the others as they are. Null when there is no room for that. */
-function moveInto(board: Board, crop: number, site: number, rest: Arrangement): Weighed | null {
-  const arranger = board.arrangerFor((n) => n === crop, { chosen: crop });
+function moveInto(
+  board: Board,
+  crop: number,
+  site: number,
+  { rest, guests }: Others,
+): Weighed | null {
+  const isFree = (n: number) => n === crop || guests.includes(n);
+  const arranger = board.arrangerFor(isFree, { chosen: crop });
   const inThis = (n: number, at: number) => (at === site ? board.sizeOf(n, at) : null);
   const found = placeFor(arranger, rest, crop, inThis);
-  return found && weigh(board, { arranger, beds: withOne(rest, found), found, out: [] });
+  if (!found) return null;
+  const beds = withAll(board, arranger, withOne(rest, found), guests);
+  return weigh(board, { arranger, beds, found, out: guests });
 }
 
+/** Each of these in the best place that is left. */
+const withAll = (
+  { sizeOf }: Board,
+  arranger: Arranger,
+  beds: Arrangement,
+  crops: readonly number[],
+): Arrangement =>
+  crops.reduce((so, n) => {
+    const next = placeFor(arranger, so, n, sizeOf);
+    return next ? withOne(so, next) : so;
+  }, beds);
+
 /** In the part of the bed where the fewest others lose by making way. */
-function makeRoom(board: Board, crop: number, site: number, rest: Arrangement): Weighed {
-  const { sites, stored, arrangerFor, sizeOf } = board;
+function makeRoom(board: Board, crop: number, site: number, { rest, guests }: Others): Weighed {
+  const { sites, stored, arrangerFor, sizeOf, known } = board;
   const size = sizeOf(crop, site);
   const there = rest[site] ?? [];
   const parts = size === null ? [] : partsFor({ sites }, site, there, size);
@@ -62,16 +98,16 @@ function makeRoom(board: Board, crop: number, site: number, rest: Arrangement): 
     const isInTheWay = (entry: Entry) =>
       Boolean(maskFor(entry.part) & mask) && !stored.get(entry.crop)?.isLocked;
     const out = there.filter(isInTheWay).map((entry) => entry.crop);
-    const isFree = (n: number) => n === crop || out.includes(n);
+    const others = [...out, ...guests].sort(
+      (a, b) => Number(known.isFiller(a)) - Number(known.isFiller(b)),
+    );
+    const isFree = (n: number) => n === crop || others.includes(n);
     const arranger = arrangerFor(isFree, { chosen: crop });
     const found = { site, entry: { crop, part } };
     const first = withOne(without(rest, out), found);
     if (out.length === 0 || !arranger.settle(site, first[site] ?? [])) return [];
-    const beds = out.reduce<Arrangement>((so, n) => {
-      const next = placeFor(arranger, so, n, sizeOf);
-      return next ? withOne(so, next) : so;
-    }, first);
-    return [weigh(board, { arranger, beds, found, out })];
+    const beds = withAll(board, arranger, first, others);
+    return [weigh(board, { arranger, beds, found, out: others })];
   });
   const [best] = ways.sort((a, b) => b.points - a.points);
   if (best) return best;

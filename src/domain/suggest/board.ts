@@ -94,8 +94,15 @@ export function groundworkOf(
     last.today === today;
   if (isSamePlot && groundworkKey(last.wanted) === groundworkKey(wanted)) return last;
   const around = { records, season, frost, today };
+  const { household } = records.plot;
   const sites = isSamePlot ? last.sites : sitesFor(around);
-  return { ...around, wanted, sites, known: knowledgeOf(wanted, sites, around), sizes: new Map() };
+  return {
+    ...around,
+    wanted,
+    sites,
+    known: knowledgeOf(wanted, sites, { season, frost, today, household }),
+    sizes: new Map(),
+  };
 }
 
 /** All of the grow list but what the groundwork leaves out. The crops themselves are in the records. */

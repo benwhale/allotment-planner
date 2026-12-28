@@ -48,6 +48,27 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.gardenhealth.com/advice/grow-your-own/intercropping',
   },
   {
+    // Crops that start slowly, or stand far apart. Radishes are out before these need the room.
+    hosts: [
+      'courgette',
+      'marrow',
+      'pumpkin',
+      'winter-squash',
+      'sweetcorn',
+      'parsnip',
+      'leek',
+      'celeriac',
+      'kale',
+      'cavolo-nero',
+      'purple-sprouting-broccoli',
+      'winter-cabbage',
+      'brussels-sprouts',
+    ],
+    guests: ['radish', 'rocket', 'spinach', 'pak-choi', ...LETTUCE],
+    how: 'quick',
+    source: 'https://blog.stihl.co.uk/5-cropping-techniques-for-growing-vegetables/',
+  },
+  {
     hosts: ['summer-cabbage', 'red-cabbage', 'winter-cabbage', 'cauliflower', 'brussels-sprouts'],
     guests: ['spring-onion', ...LETTUCE],
     how: 'quick',

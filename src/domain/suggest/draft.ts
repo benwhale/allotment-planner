@@ -49,6 +49,8 @@ export interface Placement extends Wanted, Judgement {
   harvest: DateWindow | null;
   /** It goes in once this one is out. */
   after: Crop | null;
+  /** It grows among this one: a crop of the draft, or one that has a planting already. */
+  among: { crop: Crop; itemId?: ItemId; plantingId?: string } | null;
   /** The day by which it has to be out for the next crop, when that is sooner than usual. */
   outBy: ISODate | null;
 }
@@ -161,12 +163,19 @@ function propose(board: Board, { only, within, isAnother = false }: ProposeOptio
   const leaning = new Map(
     [...stored].map(([crop, { site }]) => [crop, { bedId: (sites[site] as Site).bed.id, points }]),
   );
-  const found = search(arrangerFor(isFree, { leaning }), {
-    sizeOf,
-    worthOf,
-    kept: new Map([...stored].filter(([crop]) => !isFree(crop))),
-    free,
-  });
+  const arranger = arrangerFor(isFree, { leaning });
+  const kept = new Map(
+    [...stored].flatMap(([crop, { site, part }]) => (isFree(crop) ? [] : [[crop, { site, part }]])),
+  );
+  // What fills the gaps comes after all the others, so that it never costs one of them its place.
+  const isFiller = (crop: number) => board.known.isFiller(crop);
+  const main = free.filter((crop) => !isFiller(crop));
+  const first = search(arranger, { sizeOf, worthOf, kept, free: main });
+  const there = first.flatMap((entries, site) =>
+    entries.map(({ crop, part }) => [crop, { site, part }] as const),
+  );
+  const fillers = free.filter(isFiller);
+  const found = search(arranger, { sizeOf, worthOf, kept: new Map(there), free: fillers });
   return placesIn(board, found, free);
 }
 
@@ -186,14 +195,16 @@ function bedDraftOf(board: Board, site: Site, settled: readonly Settled[]): BedD
 function placementOf(
   board: Board,
   site: Site,
-  { crop, part, chance, terms, after, outBy }: Settled,
+  { crop, part, chance, terms, after, outBy, among }: Settled,
 ): Placement {
   const { wanted } = board;
   const wish = wanted[crop] as Wanted;
   const { method, from, until } = chance;
   const sowings = outBy ? endedBy(outBy, board, wish, site, chance) : chance.sowings;
   const each = plantsAsked(wish, board.scale.household);
-  const plots = plotsFor(wish, site, part, sowings.length, each);
+  const plots: Plot[] = among
+    ? [{ region: among.region, fit: among.fit }]
+    : plotsFor(wish, site, part, sowings.length, each);
   return {
     ...wish,
     ...judged(terms),
@@ -206,8 +217,18 @@ function placementOf(
     until: outBy ?? until,
     harvest: harvestOf(sowings, outBy ?? until),
     after: after && ('chance' in after ? (wanted[after.crop] as Wanted).crop : after.crop),
+    among: among && hostOf(among.host, wanted),
     outBy,
   };
+}
+
+function hostOf(
+  host: NonNullable<Settled['among']>['host'],
+  wanted: Board['wanted'],
+): Placement['among'] {
+  if (!('chance' in host)) return { crop: host.crop, plantingId: host.plantingId };
+  const { crop, item } = wanted[host.crop] as Wanted;
+  return { crop, itemId: item.id };
 }
 
 /** The dates of a crop that has to be out by a day, for those of its sowings that were to stay longer. */
