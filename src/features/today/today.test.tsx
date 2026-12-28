@@ -624,6 +624,39 @@ describe('a frost further ahead', () => {
   });
 });
 
+describe('a frost that was dealt with', () => {
+  it('is announced again when it has gone and come back', async () => {
+    const saturday = (day: string) => (n: number) =>
+      new Date(Date.parse(day) + n * 86_400_000).toISOString().startsWith('2026-05-17');
+    const visit = async (day: string, minC: number) => {
+      leave();
+      const isIt = saturday(day);
+      comeOn(day, (n) => ({ minC: isIt(n) ? minC : 6 }));
+      await open();
+    };
+    const taps = async () =>
+      (await db.taskStates.toArray()).filter((row) => row.deletedAt === null).length;
+    await grow(await aBedOfOurs(), {
+      cropId: 'courgette',
+      methodId: 'plants',
+      actual: { plantOut: '2026-05-08' },
+    });
+    await visit('2026-05-12', -1);
+    await press('Got it');
+    await waitFor(() =>
+      expect(screen.queryByText('Frost possible on the night of Sat 16 May')).toBeNull(),
+    );
+    expect(await taps()).toBe(1);
+
+    await visit('2026-05-13', 6);
+    await screen.findByText('Frost less likely on the night of Sat 16 May');
+    await waitFor(async () => expect(await taps()).toBe(0));
+
+    await visit('2026-05-14', -3);
+    await screen.findByText('Frost on the night of Sat 16 May');
+  });
+});
+
 describe('the jobs of the month', () => {
   /** The titles in the block, or null when there is no block. */
   const inMonth = () => {

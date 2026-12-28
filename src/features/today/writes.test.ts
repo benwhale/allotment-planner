@@ -8,6 +8,7 @@ import {
   bringBack,
   drop,
   finish,
+  forgetFrost,
   putOff,
   questionOf,
   rememberFrost,
@@ -208,5 +209,23 @@ describe('the frosts that were seen', () => {
     expect(await kept()).toEqual(second);
     await rememberFrost(third, second, on);
     expect(await kept()).toEqual(third);
+  });
+});
+
+describe('a frost that was dealt with', () => {
+  it('is one step for all its plants, and is forgotten without one', async () => {
+    const { on, rows, known, undo } = await setUp();
+    const keys = ['alert:frost:2027-05-13:a', 'alert:frost:2027-05-13:b'];
+    const stored = async () => (await rows('taskStates')).map((row) => row.taskKey).sort();
+    const step = await settle('Covered', keys, date, await known(), on);
+    expect(await stored()).toEqual(keys);
+    await undo(step);
+    expect(await stored()).toEqual([]);
+
+    await settle('Covered', keys, date, await known(), on);
+    const steps = await on.db.editHistory.count();
+    await forgetFrost(['alert:frost:2027-05-13:a'], await known(), on);
+    expect(await stored()).toEqual(['alert:frost:2027-05-13:b']);
+    expect(await on.db.editHistory.count()).toBe(steps);
   });
 });

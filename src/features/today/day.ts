@@ -14,6 +14,7 @@ import {
   lookAtFrost,
   type MonthJobs,
   monthJobs,
+  outdatedTaps,
   type PlotNames,
   type PlotOutlook,
   placePlantings,
@@ -42,7 +43,12 @@ export interface Day {
   /** The frost to speak of, unless it has been dealt with. */
   frost: FrostWatch | null;
   /** How the forecast of frost has changed since the last look. */
-  frostLook: FrostLook & { comparedWith: FrostSeen | null };
+  frostLook: FrostLook & {
+    comparedWith: FrostSeen | null;
+    forecastAt: number | null;
+    /** What was dealt with for nights that have turned mild since. */
+    outdated: string[];
+  };
   /** The beds to water, driest first. */
   thirsty: AdvisedBedWater[];
   /** Beds that would be among them if rain were not on its way. */
@@ -109,7 +115,12 @@ export function useWorkedOutDay(): Day | undefined {
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
       month: monthJobs({ ...records, plot }, outlook),
       frost: frostWatch(risks, (key) => dealtWith.has(key)),
-      frostLook: { ...lookAtFrost(frostSeen, look), comparedWith: frostSeen },
+      frostLook: {
+        ...lookAtFrost(frostSeen, look),
+        comparedWith: frostSeen,
+        forecastAt: weather.updatedAt,
+        outdated: outdatedTaps([...dealtWith], risks, outlook),
+      },
     };
   }, [records, today, hour, frost, weather.days, weather.updatedAt, forecasts, frostSeen]);
 

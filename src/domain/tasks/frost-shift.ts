@@ -8,7 +8,10 @@ export interface FrostShift {
   /** The night that was warned of before, by the morning that it ends on. */
   date: ISODate;
   isTonight: boolean;
-  /** `milder`: it would no longer harm anything. `sooner`: a frost has come up before it. */
+  /**
+   * `milder`: it would no longer harm anything, because it is warmer, or because cloud or wind keep
+   * the ground from freezing. `sooner`: a frost has come up before it.
+   */
   kind: 'milder' | 'sooner';
   /** How cold it was to be, and how cold it is to be now. */
   tMinC: number;
@@ -81,6 +84,7 @@ export function lookAtFrost(
   const night = { date, isTonight: date === tonight, tMinC, nowC, next };
   if (next !== null && next < date) return { news, shift: { ...night, kind: 'sooner' } };
   // The frost that had gone may be back, or what it would have harmed may have been cleared.
-  if (ahead.includes(date) || nowC <= tMinC) return { news, shift: null };
+  if (ahead.includes(date) || plantsAtRisk(plantings, shift).length === 0)
+    return { news, shift: null };
   return { news, shift: { ...night, kind: 'milder' } };
 }

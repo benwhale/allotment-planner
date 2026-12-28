@@ -262,7 +262,8 @@ export function leadSentence(
 
 // ── Frost ────────────────────────────────────────────────────────────────────
 
-const degrees = (c: number) => `${Math.round(c) || 0} °C`.replace('-', '−');
+/** With a space that no line ends on. */
+const degrees = (c: number) => `${Math.round(c) || 0}\u00a0°C`.replace('-', '−');
 
 /** 'Ground frost' is possible for two reasons: the sky may stay clear, or the night is far ahead. */
 function frostName({ night, isUnsure }: FrostWatch): string {
@@ -336,24 +337,27 @@ export function frostWords(
 }
 
 /** 'The forecast has changed: the night of Sat 2 Jan now looks milder, at about 3 °C.' */
-function shiftWords({ date, isTonight, kind, nowC }: FrostShift, today: ISODate): string {
+function shiftWords(shift: FrostShift, today: ISODate): string {
+  const { date, isTonight, kind, nowC } = shift;
   const when = isTonight ? 'tonight' : onNight(date, today);
-  return kind === 'sooner'
-    ? `The forecast has changed: the first frost was to be ${when}.`
-    : `The forecast has changed: ${when.replace(/^on /, '')} now looks milder, at about ${degrees(nowC)}.`;
+  if (kind === 'sooner') return `The forecast has changed: the first frost was to be ${when}.`;
+  const looks = isCloudier(shift)
+    ? 'now looks cloudier or windier, so a frost is less likely'
+    : `now looks milder, at about ${degrees(nowC)}`;
+  return `The forecast has changed: ${when.replace(/^on /, '')} ${looks}.`;
 }
 
+/** No warmer than before, so it is the sky or the wind that keeps the frost off. */
+const isCloudier = ({ tMinC, nowC }: FrostShift) => nowC <= tMinC;
+
 /** When the frost that was warned of has gone from the forecast, and no other has come. */
-export function frostGoneWords(
-  { date, isTonight, tMinC, nowC }: FrostShift,
-  today: ISODate,
-): { title: string; text: string } {
-  const [was, now] = [degrees(tMinC), degrees(nowC)];
-  return {
-    title: `Frost less likely ${isTonight ? 'tonight' : onNight(date, today)}`,
-    text:
-      was === now
-        ? `The forecast has changed a little. At about ${now} the night is now just mild enough for what you have out.`
-        : `The forecast has changed, from about ${was} to about ${now}. That is mild enough for what you have out.`,
-  };
+export function frostGoneWords(shift: FrostShift, today: ISODate): { title: string; text: string } {
+  const [was, now] = [degrees(shift.tMinC), degrees(shift.nowC)];
+  const text = isCloudier(shift)
+    ? `The forecast has changed. It is still about ${now}, but cloud or wind should keep the ground from freezing.`
+    : was === now
+      ? `The forecast has changed a little. At about ${now} the night is now just mild enough for what you have out.`
+      : `The forecast has changed, from about ${was} to about ${now}. That is mild enough for what you have out.`;
+  const when = shift.isTonight ? 'tonight' : onNight(shift.date, today);
+  return { title: `Frost less likely ${when}`, text };
 }

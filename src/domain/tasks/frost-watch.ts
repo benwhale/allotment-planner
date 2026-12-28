@@ -1,6 +1,6 @@
 /** The first frost ahead that would harm something growing on the plot. */
 import { addDays, daysBetween, monthOf } from '../dates';
-import { type FrostNight, frostOutlook, isHarmedBy } from '../frost';
+import { type FrostNight, frostOutlook, isHarmedBy, nightsAhead } from '../frost';
 import {
   type Expectation,
   expectationOf,
@@ -24,7 +24,7 @@ export interface PlantAtRisk {
 }
 
 export interface FrostWatch {
-  /** For the `TaskState` that says it has been dealt with. Each look at a night has its own. */
+  /** Each look at a night has its own. `tapKeys` makes of it those that say what was dealt with. */
   key: string;
   night: FrostNight;
   /** `last-night` is the frost to look at in the morning. `tonight` cannot wait. */
@@ -42,6 +42,8 @@ const KEYS: Record<FrostWatch['when'], string> = {
   'last-night': 'alert:frost-after',
 };
 
+/** A key of `tapKeys` for a frost that is not over. */
+const TAP = /^alert:frost(?:-ahead)?:(\d{4}-\d\d-\d\d):(.+)$/;
 /**
  * From this many nights ahead a frost is only possible. In the Met Office's own check of the winter
  * of 2025 to 2026, 83% of its night minimums were within 2 °C a day ahead, and 58% five days ahead
@@ -79,24 +81,55 @@ export function frostRisks(plantings: readonly Placed[], outlook: PlotOutlook): 
   });
 }
 
+const tapKey = (key: string, { plantingId }: PlantAtRisk) => `${key}:${plantingId}`;
+
 /**
- * The frost to speak of: tonight's, or else the first one. Null when there is none. One that has
- * been dealt with makes way for a later one only if that would harm something else, because whoever
- * has the fleece ready for Saturday has it ready for Sunday.
+ * For the `TaskState`s that say the warning has been dealt with. There is one for each planting, so
+ * that what goes in later, or is only harmed by a colder night, is still warned about.
+ */
+export const tapKeys = ({ key, plants }: FrostWatch): string[] =>
+  plants.map((plant) => tapKey(key, plant));
+
+/**
+ * The frost to speak of: tonight's, or else the first one, with the plants that have not been dealt
+ * with. Null when there is none. A later one leaves out what was dealt with for a night before it,
+ * because whoever has the fleece ready for Saturday has it ready for Sunday.
  */
 export function frostWatch(
   risks: readonly FrostWatch[],
-  isDealtWith: (key: string) => boolean = () => false,
+  isDealtWith: (tapKey: string) => boolean = () => false,
 ): FrostWatch | null {
   const seenTo = new Set<string>();
-  const open = risks.filter(({ key, when, plants }) => {
-    if (isDealtWith(key)) {
-      if (when !== 'last-night') for (const plant of plants) seenTo.add(plant.plantingId);
-      return false;
+  const open = risks.flatMap((risk): FrostWatch[] => {
+    const isTapped = (plant: PlantAtRisk) => isDealtWith(tapKey(risk.key, plant));
+    const plants = risk.plants.filter(
+      (plant) => !isTapped(plant) && !(risk.when === 'later' && seenTo.has(plant.plantingId)),
+    );
+    if (risk.when !== 'last-night') {
+      for (const plant of risk.plants) if (isTapped(plant)) seenTo.add(plant.plantingId);
     }
-    return when !== 'later' || plants.some((plant) => !seenTo.has(plant.plantingId));
+    return plants.length > 0 ? [{ ...risk, plants }] : [];
   });
   return open.find(({ when }) => when === 'tonight') ?? open[0] ?? null;
+}
+
+/**
+ * What was dealt with for a night to come that would no longer harm it. That has to be forgotten,
+ * or nothing would be said when the frost comes back.
+ */
+export function outdatedTaps(
+  keys: readonly string[],
+  risks: readonly FrostWatch[],
+  { weather, today, hour = 12 }: PlotOutlook,
+): string[] {
+  const tonight = endOfTonight({ date: today, hour });
+  const { to } = nightsAhead(today, { hour });
+  return keys.filter((key) => {
+    const [, date = '', plantingId] = TAP.exec(key) ?? [];
+    if (date < tonight || date > to || !weather?.some((day) => day.date === date)) return false;
+    const risk = risks.find(({ night }) => night.date === date);
+    return !risk?.plants.some((plant) => plant.plantingId === plantingId);
+  });
 }
 
 type ColdNight = Pick<FrostNight, 'date' | 'tMinC'>;

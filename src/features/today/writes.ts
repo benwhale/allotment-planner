@@ -212,17 +212,17 @@ async function dropOne(tx: Tx, task: Keyed, known: Decided): Promise<void> {
   else if (await tx.get('customTasks', customId)) await tx.remove('customTasks', customId);
 }
 
-/** Marks a warning as dealt with, or a general job of the month as done. */
+/** Marks a warning as dealt with, which can take several keys, or a general job as done. */
 export async function settle(
   label: string,
-  key: string,
+  keys: string | readonly string[],
   date: ISODate,
   known: Decided,
   on: On = { repo },
 ): Saved {
-  const { historyId } = await on.repo.transaction(label, (tx) =>
-    decide(tx, known, key, { state: 'done', doneAt: date }),
-  );
+  const { historyId } = await on.repo.transaction(label, async (tx) => {
+    for (const key of [keys].flat()) await decide(tx, known, key, { state: 'done', doneAt: date });
+  });
   return historyId;
 }
 
@@ -230,15 +230,28 @@ export async function settle(
 export async function bringBack(
   label: string,
   key: string,
-  { taskStates }: Decided,
+  known: Decided,
   on: On = { repo },
 ): Saved {
-  const { historyId } = await on.repo.transaction(label, async (tx) => {
-    for (const { id, taskKey } of taskStates) {
-      if (taskKey === key && (await tx.get('taskStates', id))) await tx.remove('taskStates', id);
-    }
-  });
+  const { historyId } = await on.repo.transaction(label, (tx) => forget(tx, [key], known));
   return historyId;
+}
+
+async function forget(tx: Tx, keys: readonly string[], { taskStates }: Decided): Promise<void> {
+  for (const { id, taskKey } of taskStates) {
+    if (keys.includes(taskKey) && (await tx.get('taskStates', id))) {
+      await tx.remove('taskStates', id);
+    }
+  }
+}
+
+/** Forgets that a frost was dealt with, once it is gone. The user did nothing, so it is no step. */
+export async function forgetFrost(
+  keys: readonly string[],
+  known: Decided,
+  on: On = { repo },
+): Promise<void> {
+  await on.repo.transaction('Frost gone', (tx) => forget(tx, keys, known), { undoable: false });
 }
 
 type CustomFields = Pick<New<CustomTask>, 'title' | 'due' | 'repeat' | 'bedId'>;

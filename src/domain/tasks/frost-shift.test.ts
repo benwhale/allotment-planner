@@ -48,7 +48,8 @@ function look(
   const words = watch
     ? frostWords(watch, namesOf(plot), on, shift)
     : shift && frostGoneWords(shift, on);
-  return { news, shift, seen: news ?? seen, words };
+  const plain = words && { title: words.title, text: words.text.replaceAll('\u00a0', ' ') };
+  return { news, shift, seen: news ?? seen, words: plain };
 }
 
 const first = () => look(null, { [saturday]: -1 }, { forecastAt: 1 }).seen;
@@ -83,6 +84,23 @@ describe('a forecast that has changed', () => {
     const seen = look(null, { [saturday]: 2 }, { forecastAt: 1 }).seen;
     expect(look(seen, { [saturday]: 2.4 }, { forecastAt: 2 }).words?.text).toBe(
       'The forecast has changed a little. At about 2 °C the night is now just mild enough for what you have out.',
+    );
+  });
+
+  it('is told when cloud or wind keep the ground from freezing, at no higher a temperature', () => {
+    const at = (cloudPct: number, forecastAt: number, seen: FrostSeen | null) => {
+      const plot = records({ beds: [aBed('1')], plantings: [out] });
+      const weather = forecast(today).map((day) =>
+        day.date === saturday ? { ...day, night: { minC: 3, cloudPct, windKmh: 4 } } : day,
+      );
+      const view = outlook({ today, weather });
+      const plantings = placePlantings(plot, view);
+      const risks = frostRisks(plantings, view);
+      return lookAtFrost(seen, { plantings, outlook: view, risks, plotAt: 1, forecastAt });
+    };
+    const { shift } = at(90, 2, at(5, 1, null).news);
+    expect(shift && frostGoneWords(shift, today).text.replaceAll('\u00a0', ' ')).toBe(
+      'The forecast has changed. It is still about 3 °C, but cloud or wind should keep the ground from freezing.',
     );
   });
 
