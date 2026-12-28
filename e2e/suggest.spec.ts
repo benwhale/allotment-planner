@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { GrowItem } from '../src/domain/types';
-import { misfits, putAway, sheet } from './helpers';
+import { listForNextYear, misfits, openSection, putAway, sheet } from './helpers';
 
 const APRIL = '2027-04-12T10:00:00';
 
@@ -112,4 +112,45 @@ test('free ground is a page of My year, and Today names two at most', async ({ p
   await button(page, 'Undo').press('Enter');
   await page.clock.runFor(1000);
   await expect(list(page, 'You have ground free').getByRole('button')).toHaveCount(2);
+});
+
+/** The names of the crops in a list, in order. */
+const cropsIn = async (page: Page, name: string) => {
+  const rows = list(page, name).getByRole('button');
+  await expect(rows.first()).toBeVisible();
+  return rows.locator('.font-semibold:first-child').allTextContents();
+};
+
+test('a bed, Free ground and the planting form suggest the same', async ({ page }) => {
+  await page.clock.setFixedTime('2027-07-14T10:00:00');
+  await page.goto('./#/plan/gaps');
+  const [first, second] = await cropsIn(page, 'For Bed 5');
+  expect(first).toBeTruthy();
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
+  const paper = sheet(page);
+  await paper.getByRole('button', { name: 'Show more' }).press('Enter');
+  await openSection(page, 'What could go here?');
+  const own = await cropsIn(page, 'What could go here');
+  expect(own.slice(0, 2)).toEqual([first, second]);
+  await paper.getByRole('button', { name: 'Plant', exact: true }).press('Enter');
+  expect(await cropsIn(page, 'Suggested for this bed')).toEqual(own);
+  // It is one of those, so it is not in the rest of the list as well.
+  await expect(paper.getByRole('button', { name: new RegExp(`^${first} `) })).toHaveCount(1);
+  expect(await misfits(page)).toEqual({ small: [], width: page.viewportSize()?.width });
+});
+
+test('a bed says what a draft has for it, and leaves room for that', async ({ page }) => {
+  await listForNextYear(page, 'Leek', 'Sweetcorn');
+  await button(page, 'Draft my plan').press('Enter');
+  const beds = page.getByRole('list', { name: /^Bed/ }).filter({ hasText: 'Leek' });
+  const name = (await beds.first().getAttribute('aria-label')) ?? '';
+  await page.goto('./#/plot');
+  await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
+  const paper = sheet(page);
+  await paper.getByRole('button', { name: 'Show more' }).press('Enter');
+  await openSection(page, 'What could go here?');
+  await expect(paper.getByText(/^Your draft has a place here for .*leeks/)).toBeVisible();
+  await paper.getByRole('button', { name: 'See the draft' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Draft my plan' })).toBeVisible();
 });

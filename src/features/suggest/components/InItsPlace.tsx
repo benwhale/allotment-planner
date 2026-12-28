@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { keptFor } from '@/domain/grow-list/beds';
 import { treesIn } from '@/domain/influences';
 import { type SuggestInput, suggestForBed } from '@/domain/suggest';
+import type { Planting } from '@/domain/types';
 import { Card } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { type Asked, useAnswer, useSuggestInput } from '../data';
@@ -39,7 +40,7 @@ function Ideas({
 }: {
   asked: Asked;
   bedId: string;
-  region: Parameters<typeof suggestForBed>[4];
+  region: Planting['region'];
   /** The crop that was left out. */
   without: string | undefined;
 }) {
@@ -47,7 +48,9 @@ function Ideas({
     (some: SuggestInput) => {
       const crops = some.crops.filter(({ id }) => id !== without);
       const items = some.items.filter(({ cropId }) => cropId !== without);
-      return { found: suggestForBed(bedId, some.today, { ...some, crops, items }, MOST, region) };
+      return {
+        found: suggestForBed(bedId, some.today, { ...some, crops, items }, MOST, { region }),
+      };
     },
     [bedId, region, without],
   );

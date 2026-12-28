@@ -98,7 +98,7 @@ describe('what could go into a bed', () => {
     });
     const asked = input({ plantings: [leeks] });
     const gapFor = (region: typeof left) =>
-      suggestForBed('Bed 1', asked.today, asked, 3, region)?.gap;
+      suggestForBed('Bed 1', asked.today, asked, 3, { region })?.gap;
     expect(gapFor(left)).toMatchObject({ from: APRIL });
     expect(gapFor(left)?.ground.w).toBeLessThanOrEqual(150);
     // That is free only once the leeks are out.

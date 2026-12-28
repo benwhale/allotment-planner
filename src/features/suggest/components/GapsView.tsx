@@ -6,7 +6,7 @@ import { Card } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { Pairs } from '@/ui/Split';
 import { type Asked, useAnswer, useSuggestInput } from '../data';
-import { gapWords } from '../model/words';
+import { gapWords, isRepeated } from '../model/words';
 import { Suggestions } from './Suggestions';
 
 const yearAhead = (input: SuggestInput) => gaps(input);
@@ -38,7 +38,11 @@ export function GapsView() {
   }
   return (
     <div className="flex flex-col gap-5">
-      <p>Ground that is free for three weeks or more, and what would do well in it.</p>
+      <p>
+        Ground that is free for three weeks or more, and what would do best in it.
+        {isRepeated(all) &&
+          ' Each bed is judged by itself, so a crop can come up more than once. Draft my plan shares your grow list out between the beds.'}
+      </p>
       <Pairs>
         {all.map((gap) => (
           <GapPart key={gap.key} gap={gap} asked={asked} />

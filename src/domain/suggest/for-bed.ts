@@ -6,7 +6,7 @@ import type { PlotRecords } from '../grow-list/beds';
 import type { Dated } from '../grow-list/slot';
 import { treesIn } from '../influences';
 import { seasonAfter } from '../rotation';
-import { firstStage, isPerennial } from '../schedule';
+import { firstStage, frostUnderCover, isPerennial, nextStart, type Start } from '../schedule';
 import { isForBeds } from '../spacing';
 import type {
   Bed,
@@ -14,6 +14,7 @@ import type {
   FrostDates,
   GrowItem,
   ISODate,
+  Planting,
   Reason,
   SeedPacket,
   Shape,
@@ -22,16 +23,18 @@ import type {
 } from '../types';
 import { createArranger, type Settled } from './arrange';
 import { alreadyIn, needsCover } from './board';
+import type { Drafted } from './drafted';
 import type { Con } from './fits';
 import { type Gap, gapsOf, YEAR_DAYS } from './free';
 import { packetTo, wantedFrom } from './from-box';
 import { judged } from './judge';
 import { type Knowledge, knowledgeOf } from './knowledge';
 import { INSIDE, maskOf } from './parts';
-import { type Site, type Standing, sitesFor } from './sites';
+import { type Site, sitesFor } from './sites';
 import { sizeIn, usualBedM2 } from './sizes';
 import { FOR_GOOD, type Wanted } from './timing';
 import { USUAL_CROPS } from './usual';
+import { WEIGHTS } from './weights';
 
 export interface SuggestInput {
   /** Every crop that the app knows. */
@@ -45,7 +48,9 @@ export interface SuggestInput {
   frost: FrostDates;
   today: ISODate;
   /** What a draft has for each bed, which counts as planned. */
-  drafted?: ReadonlyMap<Bed['id'], readonly Standing[]>;
+  drafted?: Drafted;
+  /** These plantings make way, so their ground is free. They stay in the history of the bed. */
+  gone?: ReadonlySet<Planting['id']>;
 }
 
 /** A crop for a bed, with what the planting form needs to begin with it. */
@@ -58,6 +63,11 @@ export interface BedSuggestion extends Suggestion {
   packet: SeedPacket | null;
   /** The dates of its first sowing. */
   dated: Dated;
+  /**
+   * For one that can be started now on ground that nothing else is waiting for: until when that is
+   * worth doing, as for the crop anywhere else.
+   */
+  start?: Start;
   /** What speaks against it, the most serious first. `cautions` has the reasons of all of them. */
   cons: Con[];
   /** Small things against it, which are no warnings. */
@@ -102,47 +112,65 @@ const growsOutside = (one: Candidate): boolean =>
 
 /** The beds for crops of a season: not those for what stays, for trees or seedlings, or that rest. */
 export const sitesOf = (
-  { records, frost, today, drafted }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted'>,
+  {
+    records,
+    frost,
+    today,
+    drafted,
+    gone,
+  }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted' | 'gone'>,
   season: number,
 ): Site[] =>
   sitesFor({ records, season, frost, today })
     .filter(({ bed }) => treesIn(bed, records.trees).length === 0)
     .map((site) => ({
       ...site,
-      standing: [...site.standing, ...(drafted?.get(site.bed.id) ?? [])],
+      standing: [
+        ...site.standing.filter(({ plantingId }) => !gone?.has(plantingId)),
+        ...(drafted?.get(site.bed.id) ?? []),
+      ],
     }));
 
 /**
  * What could go into a bed from a day on, or once there is ground free for it. Null when there is none
- * in the year after that, or when the bed is not for crops of a season. With a `region`, only for the ground that it covers.
+ * in the year after that, or when the bed is not for crops of a season. With a region it is about the
+ * ground that is free there, which can be larger. `isFor` picks before each crop is left with only the
+ * better one of its seasons, so that a crop is not lost for a season in which nobody asked for it.
  */
 export function suggestForBed(
   bedId: Bed['id'],
   date: ISODate,
   input: SuggestInput,
   most = 8,
-  region?: Shape,
+  { region, isFor }: { region?: Shape; isFor?: (one: BedSuggestion, gap: Gap) => boolean } = {},
 ): { gap: Gap; suggestions: BedSuggestion[] } | null {
   const site = sitesOf(input, seasonAfter(date)).find(({ bed }) => bed.id === bedId);
   const from = date < input.today ? input.today : date;
-  const found = site ? gapsOf(site, from, addDays(from, YEAR_DAYS)) : [];
-  const gap = region ? gapAt(region, found) : found[0];
+  const gap = site && gapAt(gapsOf(site, from, addDays(from, YEAR_DAYS)), region);
   if (!gap) return null;
   const [all = []] = suitedTo([gap], input);
-  return { gap, suggestions: mixed([all], most)[0] ?? [] };
+  const wanted = isFor ? all.filter((one) => isFor(one, gap)) : all;
+  return { gap, suggestions: mixed([wanted], most)[0] ?? [] };
 }
 
-/** The first gap that has half of this ground, or else the one that has the most of it. */
-function gapAt(region: Shape, gaps: readonly Gap[]): Gap | undefined {
-  const shares = gaps
-    .map((gap) => ({ gap, share: intersectionArea(region, gap.ground) / area(region) }))
-    .filter(({ share }) => share > 0);
-  const half = shares.find(({ share }) => share >= 0.5);
-  return (half ?? shares.sort((a, b) => b.share - a.share)[0])?.gap;
+/** The first gap that has at least half of a region, or else the one that has most of it. */
+function gapAt(gaps: readonly Gap[], region: Shape | undefined): Gap | undefined {
+  if (!region) return gaps[0];
+  const shareIn = ({ ground }: Gap) => intersectionArea(region, ground) / Math.max(1, area(region));
+  const [most] = gaps.toSorted((a, b) => shareIn(b) - shareIn(a));
+  return gaps.find((gap) => shareIn(gap) >= 0.5) ?? (most && shareIn(most) > 0 ? most : undefined);
 }
+
+/** The best crops for each of these gaps, as if it were the only one. */
+export const suggestEach = (
+  gaps: readonly Gap[],
+  input: SuggestInput,
+  most: number,
+): BedSuggestion[][] =>
+  suitedTo(gaps, input).map((all) => mixed([all], most)[0] as BedSuggestion[]);
 
 /**
- * The best crops for each of these gaps, in the same order. Each crop is offered where it does best,
+ * The best crops for each of these gaps, in the same order, shared out between them. Each crop is offered where it does best,
  * so that the gaps do not all get the same ones.
  */
 export const suggestFor = (
@@ -187,7 +215,7 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
   const scale = { bedM2: usualBedM2(all), household: input.records.plot.household };
   const wanted = candidatesFor(season, input);
   const grown = new Set(
-    input.records.plantings.flatMap((row) => (row.seasonYear === season ? row.cropId : [])),
+    inPlan(input).flatMap((row) => (row.seasonYear === season ? row.cropId : [])),
   );
   // The free ground stands for the bed, so that its parts are those of the gap.
   const found = gaps.flatMap((gap) => {
@@ -214,7 +242,12 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
         if (size === null) return [];
         const settled = arranger.settle(at, [{ crop, part: { from: 0, to: size } }])?.settled[0];
         if (!settled) return [];
-        const one = suggested(candidate, settled, { gap, season, grown });
+        const one = suggested(candidate, settled, {
+          gap,
+          season,
+          grown,
+          now: { frost: frostUnderCover(frost, site.bed.cover), today },
+        });
         return one ? [one] : [];
       });
       return [gap, list] as const;
@@ -223,11 +256,15 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
   return gaps.map((gap) => lists.get(gap) ?? []);
 }
 
-function candidatesFor(
-  season: number,
-  { crops, items, packets, records, frost, today }: SuggestInput,
-): Candidate[] {
-  const planted = plantedItems(records.plantings);
+/** What is planted or planned, and what a draft would plan. */
+const inPlan = ({ records, drafted }: SuggestInput): Planting[] => [
+  ...records.plantings,
+  ...[...(drafted?.values() ?? [])].flat().map(({ row }) => row),
+];
+
+function candidatesFor(season: number, input: SuggestInput): Candidate[] {
+  const { crops, items, packets, records, frost, today } = input;
+  const planted = plantedItems(inPlan(input));
   const box = { packets, records, frost, today };
   const bedOf = alreadyIn({ items, records, season, frost, today });
   const listed = items.filter(
@@ -287,7 +324,17 @@ function notBefore(known: Knowledge, days: readonly ISODate[]): Knowledge {
 function suggested(
   { crop: some, variety, item, isListed, packet }: Candidate,
   { chance, terms }: Settled,
-  { gap, season, grown }: { gap: Gap; season: number; grown: ReadonlySet<string> },
+  {
+    gap,
+    season,
+    grown,
+    now,
+  }: {
+    gap: Gap;
+    season: number;
+    grown: ReadonlySet<string>;
+    now: Pick<SuggestInput, 'frost' | 'today'>;
+  },
 ): BedSuggestion | null {
   const { method } = chance;
   const [dated] = chance.sowings;
@@ -297,12 +344,18 @@ function suggested(
   const idle = Math.max(0, daysBetween(growingFrom(gap.from), chance.from) / 7) * COUNTS.idleWeek;
   const score =
     terms.reduce((sum, { points }) => sum + points, 0) +
+    // A draft starts a crop late when it could have had another bed. Here the ground sets the day, and
+    // what starting then costs of the harvest is in `lost`.
+    WEIGHTS.late * chance.late ** 2 +
     COUNTS.category[some.category] +
     (USUAL_CROPS.has(some.id) ? COUNTS.usual : 0) +
     (packet ? COUNTS.inBox : 0) +
     (isListed ? listedPoints(item) : 0) -
     (!isListed && grown.has(some.id) ? COUNTS.repeated : 0) -
     Math.min(COUNTS.mostIdle, idle);
+  const start = nextStart({ crop: some, variety, method }, now.frost, now.today);
+  const { from } = window;
+  const isOpen = from <= now.today && start.isOpen && gap.until === null;
   return {
     key: `suggest:${gap.bed.id}:${isListed ? item.id : some.id}:${season}`,
     cropId: some.id,
@@ -319,6 +372,7 @@ function suggested(
     item: isListed ? item : null,
     packet: packetTo({ packet }, method),
     dated,
+    ...(isOpen && !item.start && { start }),
     season,
   };
 }
