@@ -291,6 +291,9 @@ test('a feature folder alone adds a route, a card, a question and parts of the s
   await page.getByRole('button', { name: 'Example note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Example note' }).fill('Slugs about');
   await page.getByRole('button', { name: 'Save note' }).click();
+  // The sheet moves once it is saved, and a tap on the way can miss.
+  await expect(notes).toBeVisible();
+  await sheetAtRest(page);
   await notes.click();
   await expect(page.getByText('Slugs about')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
